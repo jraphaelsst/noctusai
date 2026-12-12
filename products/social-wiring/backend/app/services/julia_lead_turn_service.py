@@ -267,7 +267,10 @@ class LeadSender:
         from app.schemas.whatsapp import extract_waha_message_id
 
         julia_envio_gate.conferir(self._liberacao, self._c.id)  # the outbound gate (two gates) passed for this line
-        result = await self._waha.send_text(sender, text)
+        result = await self._waha.send_text(
+            sender, text,
+            link_preview_hosts=julia_conhecimento_service.link_preview_hosts(self._d.scoped, self._c.org_id),
+        )
         provider_message_id = extract_waha_message_id(result) if isinstance(result, dict) else None
         now = datetime.now(timezone.utc).isoformat()
         stored = None

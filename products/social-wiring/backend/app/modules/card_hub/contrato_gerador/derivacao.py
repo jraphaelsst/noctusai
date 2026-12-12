@@ -59,6 +59,7 @@ from noctusai_lib.integrations.documents.cnpj import is_valid as cnpj_valido
 from noctusai_lib.integrations.documents.cpf import is_valid as cpf_valido
 from noctusai_lib.primitives.accents import fold_accents
 
+from app.modules.card_hub import marcos_prazo
 from app.modules.card_hub.banco_texto import banco_tem_dados_de_conta
 from app.modules.card_hub.documento_checklist_service import CHAVE_RG_SO_DA_CNH, ROTULO_RG_SO_DA_CNH
 from app.modules.card_hub.contrato_gerador import certidao_pcen, especificacoes, frases, profissoes
@@ -2433,6 +2434,24 @@ def _certidoes_do_imovel(
             )
 
 
+def _prazos_marco(av: Avaliacao, d: DadosContrato, sw: dict[str, bool]) -> None:
+    """[Migration 422] The financing / escritura deadlines (termos). Optional
+    — an unset deadline prints nothing. Refused: a financing deadline in a
+    deal with no financing, or a deadline tied to a financing marco (boleto /
+    contrato de financiamento) when there is none."""
+    t = d.termos
+    if t.financiamento_prazo_marco and not sw["tem_financiamento"]:
+        av.bloqueia(
+            "PRAZO_FINANCIAMENTO_SEM_FINANCIAMENTO",
+            "Há prazo para o contrato de financiamento, mas não há parcela de financiamento.",
+        )
+    if t.escritura_prazo_marco in marcos_prazo.MARCOS_DO_FINANCIAMENTO and not sw["tem_financiamento"]:
+        av.bloqueia(
+            "PRAZO_ESCRITURA_CITA_FINANCIAMENTO",
+            "O prazo da escritura depende de um marco do financiamento, mas não há parcela de financiamento.",
+        )
+
+
 def _negociacao(
     av: Avaliacao,
     d: DadosContrato,
@@ -2450,6 +2469,7 @@ def _negociacao(
     (`MAIS_DE_UM_SINAL`, an fgts parcela with no moment)."""
     if d.valor_negociado is None:
         av.falta("negociacao.valor_negociado", "Valor negociado", "negociacao")
+    _prazos_marco(av, d, sw)
     parcelas = parcelas_ordenadas(d)
     if not parcelas:
         av.falta("negociacao.parcelas", "Parcelas do preço", "negociacao")
@@ -2478,7 +2498,15 @@ def _negociacao(
         rot = f"Parcela {numeros[p.id]}"
         if p.valor is None or p.valor <= 0:
             av.falta(f"negociacao.parcela.{p.id}.valor", f"Valor da {rot}", "negociacao")
-        if not p.vencimento and not (p.evento or "").strip() and p.tipo not in sem_momento_proprio:
+        # [Migration 422] An EVENT marco is a moment on its own ("na
+        # assinatura da escritura"); a 'data' marco without its date is not.
+        tem_marco = p.vencimento_marco in marcos_prazo.MARCOS_EVENTO
+        if p.vencimento_marco in marcos_prazo.MARCOS_DO_FINANCIAMENTO and not sw["tem_financiamento"]:
+            av.bloqueia(
+                "MARCO_CITA_FINANCIAMENTO",
+                f"A {rot} vence em um marco do financiamento, mas não há parcela de financiamento.",
+            )
+        if not p.vencimento and not tem_marco and not (p.evento or "").strip() and p.tipo not in sem_momento_proprio:
             # A permuta parcela is settled by the deed, not on a date: its
             # wording carries the imóveis, never a vencimento/evento. An fgts
             # parcela prints inside the financing parcela, on ITS moment

@@ -29,6 +29,8 @@ from noctusai_lib.security.app_config import FakeAppConfigStore
 from app.config import Settings
 from app.services.billing_config import BillingConfig, secret_key_name
 from app.services.billing_context import BillingContext
+from app.services.lifecycle_logs import LICENSE_LOG, SUBSCRIPTION_LOG
+from tests.lifecycle_fakes import MockDbTransitionLog
 from noctusai_lib.testing import MockSupabaseClient
 
 NOW = datetime(2026, 9, 16, 12, 0, tzinfo=timezone.utc)
@@ -67,6 +69,8 @@ class Fakes:
     store: FakeAppConfigStore
     gateway_requests: list[tuple[str, str]] = field(default_factory=list)
     customer_billing: FakeCustomerBilling = field(default_factory=FakeCustomerBilling)
+    subscription_log: Optional[MockDbTransitionLog] = None
+    license_log: Optional[MockDbTransitionLog] = None
 
 
 def default_secrets() -> dict[str, str]:
@@ -173,6 +177,8 @@ def make_ctx(
         inbox=FakeEventInbox(),
         fx=FakeFxRateAdapter(bulletins=dict(ptax or {})),
         store=store,
+        subscription_log=MockDbTransitionLog(db, SUBSCRIPTION_LOG),
+        license_log=MockDbTransitionLog(db, LICENSE_LOG),
     )
     config = BillingConfig(db, store_factory=store_factory, clock=clock)
 
@@ -190,6 +196,8 @@ def make_ctx(
         fx=fakes.fx,
         clock=clock,
         customer_billing_factory=lambda gateway_mode: fakes.customer_billing,
+        subscription_log_override=fakes.subscription_log,
+        license_log_override=fakes.license_log,
     )
     return ctx, fakes
 

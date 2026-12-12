@@ -7,6 +7,8 @@ name: Remote test
 # NO secrets and read-only token (tests need no prod secrets; asserted by tests/test_remote_test.py); the result is bound
 # to the exact head sha (the job refuses a moved ref; the caller re-checks the run's head_sha); a re-dispatch of the same
 # command on the same ref cancels the stale run.
+# The run-name carries the caller's nonce: two dispatches on one branch+sha are told apart by it, never by "newest".
+run-name: "Remote test [${{ inputs.nonce }}] ${{ inputs.workdir }}: ${{ inputs.cmd }}"
 on:
   workflow_dispatch:
     inputs:
@@ -23,6 +25,10 @@ on:
       cmd:
         description: the test command (allowlist - pytest, python -m pytest, vitest, npx vitest, npm test)
         required: true
+      nonce:
+        description: the caller's correlation id, rendered into run-name so the caller judges ITS run (never the newest)
+        required: false
+        default: ""
 
 permissions:
   contents: read

@@ -9653,9 +9653,19 @@ def check_mutation_invalidate_only(repo_root: Path | None = None) -> list[dict]:
 # (tests excluded). Severity high, blocking (no baseline: every live hit was
 # fixed when the keeper landed). Escape, per finding, with a reason:
 # `// noc-allow: silent-refusal — <why>` on the line or up to 3 lines above.
+#   * `form_submit_refusal_unrendered` (rule C, 2026-12-10 — the assistant "Novo lead"
+#     422 whose `campos[]` nobody showed): a `mutate`/`mutateAsync` on an
+#     `onSubmit`/`handleSubmit` path whose failure nobody observes. Unlike A/B this
+#     one is a RATCHET (existing awake-product hits are baselined per file in
+#     `mcp/noctusai/tests/form_submit_refusal_baseline.json`; a file may carry
+#     fewer, never more; a lowered count must lower the baseline —
+#     `--lower-form-submit-refusal-baseline`). Construction:
+#     `useRecusaDoFormulario` + `<RecusaDoFormulario>` (`@noctusai/lib/form-refusal`).
 # KB § PATTERNS/frontend/silent-refusal.md
 # ---------------------------------------------------------------------------
 
+_FSR_RULE = "form_submit_refusal_unrendered"
+_FSR_BASELINE_REL = ("mcp", "noctusai", "tests", "form_submit_refusal_baseline.json")
 _SILENT_REFUSAL_SCRIPT_REL = ("mcp", "noctusai", "node", "silent_refusal_scan.mjs")
 _SILENT_REFUSAL_TIMEOUT_SECONDS = 300  # ~10 s on an idle machine for the whole fleet; generous under a parallel vitest
 _SILENT_REFUSAL_SEED_ROOTS = ("seed/lib/frontend/src", "seed/framework/frontend/src")
@@ -9668,6 +9678,11 @@ _SILENT_REFUSAL_RULE_FIX: dict[str, str] = {
     "upload_raw_unhandled": "route it through useUploadDocumento + <UploadErro> (@noctusai/lib/upload-refusal)",
     "upload_void_callback": "return `X.mutateAsync(…)` so the receiving slot's useUploadDocumento draws the refusal",
     "upload_organ_erro_unread": "render it: <UploadErro erro={envio.erro} />",
+    _FSR_RULE: (
+        "route the refusal to the screen: `const recusa = useRecusaDoFormulario()`, `onError: recusa.registrar`, render "
+        "<RecusaDoFormulario recusa={recusa.recusa} /> and mark each `recusa.recusa.campos[chave]` field "
+        "(react-hook-form: `aplicarRecusaAoFormulario`) — @noctusai/lib/form-refusal"
+    ),
 }
 
 
@@ -9703,19 +9718,62 @@ def silent_refusal_scan(files: list[Path], root: Path | None = None) -> tuple[di
                                          timeout=_SILENT_REFUSAL_TIMEOUT_SECONDS, label="silent-refusal AST scan")
 
 
-def check_silent_refusal(repo_root: Path | None = None) -> list[dict]:
-    """A refusal the user never sees: a query's empty branch reachable while it is in ERROR
-    (`empty_over_error` — F76), or an upload whose failure nobody observes
-    (`upload_mutate_unhandled` / `upload_raw_unhandled` / `upload_void_callback` /
-    `upload_organ_erro_unread` — F78, F86, F75b). ts-morph AST scan over ACTIVE products' and the
-    seed's frontend sources (`mcp/noctusai/node/silent_refusal_scan.mjs`). Severity `high`.
-    Escape: `// noc-allow: silent-refusal — <why>`. A scan that cannot run is ONE explicit
-    finding, never a silent pass. KB § PATTERNS/frontend/silent-refusal.md."""
-    root = repo_root or REPO_ROOT
+def _silent_refusal_findings(root: Path) -> tuple[list[dict], dict[str, str], str | None, dict[str, str]]:
+    """``(findings with path/owner/rel, per-file errors, bootstrap error, owner_of)`` from one AST scan."""
     groups = _silent_refusal_files(root)
     files = [f for fs in groups.values() for f in fs]
     owner_of = {str(f): owner for owner, fs in groups.items() for f in fs}
     results, errors, bootstrap = silent_refusal_scan(files, root)
+    flat: list[dict] = []
+    for path, found in sorted(results.items()):
+        rel = Path(path).relative_to(root).as_posix() if path.startswith(str(root)) else path
+        for f in found:
+            flat.append({**f, "_path": path, "_rel": rel, "_owner": owner_of.get(path, "*")})
+    return flat, errors, bootstrap, owner_of
+
+
+def form_submit_refusal_counts(repo_root: Path | None = None) -> dict[str, int]:
+    """``{repo-relative file: form_submit_refusal_unrendered count}`` for every awake-product/seed file with one (the baseline's shape)."""
+    root = repo_root or REPO_ROOT
+    flat, errors, bootstrap, _ = _silent_refusal_findings(root)
+    if bootstrap is not None or errors:
+        raise RuntimeError(f"silent-refusal scan could not run cleanly ({bootstrap or sorted(errors)[:3]}); the baseline is not re-derived from a partial scan")
+    counts: dict[str, int] = {}
+    for f in flat:
+        if f.get("rule") == _FSR_RULE:
+            counts[f["_rel"]] = counts.get(f["_rel"], 0) + 1
+    return counts
+
+
+def lower_form_submit_refusal_baseline(repo_root: Path | None = None) -> dict[str, int]:
+    """Re-derive the rule-C ratchet baseline DOWNWARD from the tree: each file keeps ``min(baseline, current)``, a file
+    at zero drops out; it never raises an entry. Also how parallel slices resolve a baseline merge conflict (derived, never hand-merged)."""
+    root = repo_root or REPO_ROOT
+    path = root.joinpath(*_FSR_BASELINE_REL)
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    current = form_submit_refusal_counts(root)
+    lowered = {
+        rel: min(int(n), current.get(rel, 0))
+        for rel, n in sorted(doc.get("arquivos", {}).items())
+        if min(int(n), current.get(rel, 0)) > 0
+    }
+    doc["arquivos"] = lowered
+    path.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return lowered
+
+
+def check_silent_refusal(repo_root: Path | None = None) -> list[dict]:
+    """A refusal the user never sees: a query's empty branch reachable while it is in ERROR
+    (`empty_over_error` — F76), an upload whose failure nobody observes
+    (`upload_mutate_unhandled` / `upload_raw_unhandled` / `upload_void_callback` /
+    `upload_organ_erro_unread` — F78, F86, F75b), or a form submit whose refusal is never rendered
+    (`form_submit_refusal_unrendered` — the "Novo lead" 422; a RATCHET against
+    `mcp/noctusai/tests/form_submit_refusal_baseline.json`, per file, may only go down). ts-morph AST
+    scan over ACTIVE products' and the seed's frontend sources (`mcp/noctusai/node/silent_refusal_scan.mjs`).
+    Severity `high`. Escape: `// noc-allow: silent-refusal — <why>`. A scan that cannot run is ONE
+    explicit finding, never a silent pass. KB § PATTERNS/frontend/silent-refusal.md."""
+    root = repo_root or REPO_ROOT
+    flat, errors, bootstrap, owner_of = _silent_refusal_findings(root)
     if bootstrap is not None:
         return [{
             "product": "*", "file": "mcp/noctusai/node/silent_refusal_scan.mjs", "severity": "high",
@@ -9728,19 +9786,45 @@ def check_silent_refusal(repo_root: Path | None = None) -> list[dict]:
             "product": owner_of.get(path, "*"), "file": rel, "severity": "high",
             "issue": f"silent-refusal scan could not read this file ({message[:200]}) — fix the parse error; a skipped file is not a clean one.",
         })
-    for path, findings in sorted(results.items()):
-        rel = Path(path).relative_to(root).as_posix() if path.startswith(str(root)) else path
-        for f in findings:
-            rule = f.get("rule", "?")
+    baseline_path = root.joinpath(*_FSR_BASELINE_REL)
+    try:
+        baseline: dict[str, int] = json.loads(baseline_path.read_text(encoding="utf-8")).get("arquivos", {})
+    except (OSError, ValueError):
+        baseline = {}
+    ratchet: dict[str, list[dict]] = {}
+    for f in flat:
+        if f.get("rule") == _FSR_RULE:
+            ratchet.setdefault(f["_rel"], []).append(f)
+            continue
+        rule = f.get("rule", "?")
+        issues.append({
+            "product": f["_owner"], "file": f["_rel"], "line": f.get("line"), "rule": rule, "severity": "high",
+            "issue": (
+                f"[{rule}] line {f.get('line')}: {f.get('detail')}. Fix: {_SILENT_REFUSAL_RULE_FIX.get(rule, '')}. "
+                "Escape (with a reason): `// noc-allow: silent-refusal — why`. KB § PATTERNS/frontend/silent-refusal.md"
+            ),
+        })
+    baseline_rel = "/".join(_FSR_BASELINE_REL)
+    for rel in sorted(set(ratchet) | set(baseline)):
+        found = ratchet.get(rel, [])
+        have, allowed = len(found), int(baseline.get(rel, 0))
+        product = rel.split("/")[1] if rel.startswith("products/") else "seed"
+        if have > allowed:
+            for f in found:
+                issues.append({
+                    "product": product, "file": rel, "line": f.get("line"), "rule": _FSR_RULE, "severity": "high",
+                    "issue": (
+                        f"[{_FSR_RULE}] line {f.get('line')}: {f.get('detail')} ({have} in this file, baseline allows {allowed}). "
+                        f"Fix: {_SILENT_REFUSAL_RULE_FIX[_FSR_RULE]}. "
+                        "Escape (with a reason): `// noc-allow: silent-refusal — why`. KB § PATTERNS/frontend/silent-refusal.md"
+                    ),
+                })
+        elif have < allowed:
             issues.append({
-                "product": owner_of.get(path, "*"),
-                "file": rel,
-                "line": f.get("line"),
-                "rule": rule,
-                "severity": "high",
+                "product": product, "file": rel, "severity": "high",
                 "issue": (
-                    f"[{rule}] line {f.get('line')}: {f.get('detail')}. Fix: {_SILENT_REFUSAL_RULE_FIX.get(rule, '')}. "
-                    "Escape (with a reason): `// noc-allow: silent-refusal — why`. KB § PATTERNS/frontend/silent-refusal.md"
+                    f"{have} unrendered form-submit refusal(s) left but the baseline still allows {allowed}: lower "
+                    f"`{rel}` in {baseline_rel} — run `python mcp/noctusai/cli.py --lower-form-submit-refusal-baseline` (the ratchet only shrinks)."
                 ),
             })
     return issues

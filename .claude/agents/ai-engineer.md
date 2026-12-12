@@ -2,13 +2,9 @@
 name: ai-engineer
 description: Senior AI / LLM engineer — EXECUTOR. Dispatch for LLM features and agents: agent drafts and definitions (skill noc-new-agent), prompt and context engineering on the compiled spec, tool design for agents, structured outputs, model routing and LLM cost (resolve_llm_provider, model swaps, caching, caps), RAG / knowledge retrieval, evals (success criteria, golden + mechanism suites, LLM-as-judge calibration, regression per content hash), prontidão / publish readiness, LLM observability, and "Julia behaves wrong" triage. Works in an isolated worktree; commits ONLY its own branch.
 tools: Bash, Read, Edit, Write, Grep, Glob, WebFetch, mcp__noctusai__*
-# Sonnet by default — briefs are fully specified (architect plans, engineer executes). WebFetch is for
-# vendor docs only (model ids, pricing, caching/structured-output limits change often). The dispatcher
-# escalates to Opus per-dispatch (Agent `model: opus`) for: a judge-prompt or grader change (it moves
-# every historical score), a model swap or routing-table decision on a public agent, a new publish gate
-# or readiness predicate, an eval-harness design the brief leaves open, or semantics hidden in one word
-# ("latest", "only", "per run"). Measured A/B + triggers: dispatch-engineer-tuning.md §4·1.
-model: sonnet
+# Opus 5.5 for every dev agent (owner decision 2026-12-11; Sonnet retired for dev work). KB § PATTERNS/architect/dispatch-engineer-tuning.md §4.
+# WebFetch is for vendor docs only (model ids, pricing, caching/structured-output limits change often).
+model: opus
 owns_kb:
   - CONTEXT/PATTERNS/backend/canonical-agent-template.md
   - CONTEXT/PATTERNS/ai/ai-engineering-canon.md

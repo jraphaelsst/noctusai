@@ -164,6 +164,33 @@ class TestReadPutDeleteApiKey:
 
 class TestResolveApiKeyDetail:
     def test_local_tier_wins_when_configured(self):
+        from noctusai_lib.config import credentials as cred
+        from noctusai_lib.testing import MockSupabaseClient
+        from noctusai_lib.testing.credentials import patch_credentials_to_mock
+
+        mock = MockSupabaseClient()
+        mock.set_table_data("organizations", [{"id": "org1", "is_platform": True}])  # a platform org keeps its key
+        cred._reset_for_testing()
+        with patch_credentials_to_mock(mock):
+            self._local_tier_wins()
+        cred._reset_for_testing()
+
+    def test_a_client_orgs_local_llm_key_is_not_honoured(self):
+        from noctusai_lib.config import credentials as cred
+        from noctusai_lib.testing import MockSupabaseClient
+        from noctusai_lib.testing.credentials import patch_credentials_to_mock
+
+        mock = MockSupabaseClient()
+        mock.set_table_data("organizations", [{"id": "org1", "is_platform": False}])
+        cred._reset_for_testing()
+        store = build_api_key_store(None, encryption_key=generate_key().decode())
+        put_api_key(store, "org1", "openai_api_key", "sk-local")
+        with patch_credentials_to_mock(mock):
+            res = resolve_api_key_detail("openai_api_key", "org1", store=store, resolver=lambda k, o: "sk-platform")
+        cred._reset_for_testing()
+        assert (res.value, res.source) == ("sk-platform", "platform")
+
+    def _local_tier_wins(self):
         key = generate_key().decode()
         store = build_api_key_store(None, encryption_key=key)
         put_api_key(store, "org1", "openai_api_key", "sk-local")

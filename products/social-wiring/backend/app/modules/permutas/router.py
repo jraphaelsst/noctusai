@@ -14,6 +14,7 @@ MODULES level for `clientes_router`.
 """
 from __future__ import annotations
 
+import asyncio
 from typing import Optional
 from uuid import UUID
 
@@ -84,7 +85,7 @@ def motivos_rejeicao_route(auth: tuple = Depends(get_current_user_org)) -> dict:
 
 
 @router.post("/gerar")
-def gerar_route(
+async def gerar_route(
     body: GerarMatchesBody,
     auth: tuple = Depends(get_current_user_org),
 ) -> dict:
@@ -93,8 +94,13 @@ def gerar_route(
     if body.score_minimo is not None:
         kwargs["score_minimo"] = body.score_minimo
     # A full run first brings the registry in step with Vista, so "Gerar" never scores a stale registry.
-    sincronizacao = None if body.ativo_id else sincronizar_vista(client, org_id)
-    return {**svc.gerar_matches(client, org_id, **kwargs), "sincronizacao_vista": sincronizacao}
+    # The Supabase client is blocking, so the sync parts run off the event loop; the provider call is async.
+    sincronizacao = None if body.ativo_id else await asyncio.to_thread(sincronizar_vista, client, org_id)
+    # Pending vectors are embedded before scoring so the semantic layer is current. A provider failure does
+    # not stop matching — it is returned in `vetores` (disponivel=False + motivo) for the page to show.
+    vetores = None if body.ativo_id else await emb.embutir_pendentes(client, org_id)
+    resultado = await asyncio.to_thread(lambda: svc.gerar_matches(client, org_id, **kwargs))
+    return {**resultado, "sincronizacao_vista": sincronizacao, "vetores": vetores}
 
 
 @router.post("/embeddings")

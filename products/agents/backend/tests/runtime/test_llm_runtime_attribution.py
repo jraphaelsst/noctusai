@@ -176,3 +176,30 @@ async def test_unverifiable_budget_and_spend_refusals_become_a_retryable_capacit
     for exc in (SpendCeilingExceeded("agents", str(ORG), 5.0, 0.0, 1.0), SpendCeilingUnverifiable("agents", str(ORG), "x"),
                 LLMBudgetUnverifiable(str(ORG), "x")):
         assert isinstance(_map_error(exc, "openai"), LlmCapacityError)
+
+
+@pytest.mark.asyncio
+async def test_turn_on_behalf_of_a_product_is_billed_to_that_product():
+    spy = _Spy(tool_responses=_ok())
+    _ = [e async for e in _rt(spy).run_turn(_spec("julia"), _ctx(caller_product="assistant"), "ola", broker=None)]
+    attr = spy.seen[0]
+    assert (attr.product, attr.agent_key) == ("assistant", "julia")
+
+
+@pytest.mark.asyncio
+async def test_turn_with_no_caller_stays_on_agents():
+    spy = _Spy(tool_responses=_ok())
+    _ = [e async for e in _rt(spy).run_turn(_spec("julia"), _ctx(), "ola", broker=None)]
+    assert spy.seen[0].product == "agents"
+
+
+@pytest.mark.asyncio
+async def test_structured_extract_on_behalf_of_a_product_is_billed_to_it():
+    spy = _Spy(tool_responses=_pick_responses() * 2)
+    rt = _rt(spy)
+    tool = ToolSpec("pick", "pick")
+    await rt.structured_extract(provider="openai", model="m", org_id=ORG, system="s", user="u", tool=tool,
+                                agent_key="julia", product="assistant")
+    await rt.structured_extract(provider="openai", model="m", org_id=ORG, system="s", user="u", tool=tool,
+                                agent_key="julia")
+    assert (spy.seen[0].product, spy.seen[1].product) == ("assistant", "agents")

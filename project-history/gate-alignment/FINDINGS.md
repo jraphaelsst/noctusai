@@ -2,7 +2,7 @@
 
 > GENERATED next to `findings.ndjson` by `noctus.dev.findings_ledger` (`cli.py --findings-ledger-reconcile gate-walls`). Never edit by hand. Read your scope's open rows before you touch it. KB § PATTERNS/common/living-findings-ledgers.md.
 
-**47 open / in-progress**, 3 fixed, 24 accepted (74 total).
+**46 open / in-progress**, 4 fixed, 24 accepted (74 total).
 
 | scope | open | critical | high | medium | in-progress | fixed |
 |---|---:|---:|---:|---:|---:|---:|
@@ -12,7 +12,7 @@
 | feat/julia-turn-redesign | 4 | 0 | 0 | 4 | 0 | 0 |
 | frontend-engineer | 3 | 0 | 0 | 3 | 0 | 0 |
 | keeper:check-applied-md-ledger-parity | 1 | 0 | 0 | 1 | 0 | 0 |
-| keeper:check-config-sem-tela | 1 | 0 | 0 | 1 | 1 | 0 |
+| keeper:check-config-sem-tela | 0 | 0 | 0 | 0 | 0 | 1 |
 | keeper:check-learning-ledger-lifecycle | 1 | 0 | 0 | 1 | 0 | 0 |
 | keeper:check-skill-listing-budget | 1 | 0 | 0 | 1 | 0 | 0 |
 | keeper:check-vendored-skill-register | 1 | 0 | 0 | 1 | 0 | 0 |
@@ -49,7 +49,6 @@
 | GW-f78f6b18 | frontend-engineer | `keeper:check-silent-refusal` | wall | medium | open | keeper 2026-11-06 |
 | GW-4c7d252b | frontend-engineer | `keeper:check-tailwind-v4-class-names:pre-commit:shadow-sm-renders-differently-in-tailwind` | refusal-class | medium | open | refusal-recurrence 2026-12-07 |
 | GW-cea8cd06 | keeper:check-applied-md-ledger-parity | `D45/branch` | matrix-pending | medium | open | keeper 2026-11-19 |
-| GW-3d35d2ff | keeper:check-config-sem-tela | `D55/branch` | matrix-pending | medium | in-progress (branch unknown): fix 2964a8aa8 awaiting landing on origin/dev | keeper 2026-12-10 |
 | GW-d5001cdc | keeper:check-learning-ledger-lifecycle | `D48/branch` | matrix-pending | medium | open | agent 2026-12-02 |
 | GW-70c25281 | keeper:check-skill-listing-budget | `D46/branch` | matrix-pending | medium | open | agent 2026-11-28 |
 | GW-6e36790d | keeper:check-vendored-skill-register | `D49/branch` | matrix-pending | medium | open | scanner 2026-12-03 |

@@ -253,6 +253,46 @@ describe("a análise semântica é visível", () => {
       expect(getByText(/não estarem disponíveis para permuta.*ONE3333, ONE4444/)).toBeTruthy();
     });
   });
+
+  const base = {
+    encontrados: 5, gravados: 5, protegidos: 0, imoveis_avaliados: 99, permutas_avaliadas: 14,
+    sem_semantica: 0, imoveis_nao_resolvidos: [], imoveis_indisponiveis: {}, sincronizacao_vista: null,
+  };
+
+  it("mostra o resumo dos vetores no resultado do Gerar, com os ativos sem desejos descritos", async () => {
+    const { fireEvent, waitFor } = await import("@testing-library/react");
+    const { toast } = await import("sonner");
+    mockGerar.mockResolvedValue({
+      ...base,
+      vetores: {
+        disponivel: true, motivo: null, provedor: "openai", modelo: "text-embedding-3-small",
+        processados: 111, pendentes: 0, sem_texto: 174, ja_prontos: 0, reembutidos: 0, nao_resolvidos: 0,
+      },
+    });
+    const { getByText } = await render();
+    fireEvent.click(getByText("Gerar matches"));
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith(
+        "Matching concluído",
+        expect.objectContaining({
+          description: expect.stringContaining("Vetores: 111 gerado(s), 174 sem desejos descritos"),
+        }),
+      );
+    });
+  });
+
+  it("🔴 avisa quando a camada semântica ficou indisponível, em vez de calar", async () => {
+    const { fireEvent, waitFor } = await import("@testing-library/react");
+    mockGerar.mockResolvedValue({
+      ...base,
+      vetores: { disponivel: false, motivo: "semantic layer unavailable: chave ausente", ativos_sem_vetor: 285 },
+    });
+    const { getByText } = await render();
+    fireEvent.click(getByText("Gerar matches"));
+    await waitFor(() => {
+      expect(getByText(/Camada semântica indisponível \(chave ausente\) — 285 ativo\(s\) sem vetores/)).toBeTruthy();
+    });
+  });
 });
 
 describe("decisões herdadas", () => {

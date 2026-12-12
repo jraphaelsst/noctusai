@@ -307,6 +307,12 @@ class Parcela:
     #: [Migration 294] 'mes' = `vencimento` is the 1st of the deadline month
     #: ("prazo máximo de pagamento até maio de 2027"); 'dia' = exact date.
     vencimento_precisao: str = "dia"
+    #: [Migration 422] WHEN it is due, from `marcos_prazo.MARCOS_PRAZO`:
+    #: 'data' (= `vencimento`) or an event marco, plus N dias corridos from
+    #: it (`None`/0 = at the marco). `None` = not scheduled by a marco (a
+    #: legacy row: `vencimento`/`evento` decide, as before 422).
+    vencimento_marco: Optional[str] = None
+    vencimento_prazo_dias: Optional[int] = None
 
     @property
     def vencimento_limite(self) -> Optional[date]:
@@ -710,6 +716,15 @@ class Termos:
     #: [Migration 207] Per-deal override of `Imobiliaria.posse_multa_diaria`;
     #: None = the office default (`derivacao.posse_multa_diaria`).
     posse_multa_diaria: Optional[Decimal] = None
+    #: [Migration 422] Deadline to sign the financing contract / the
+    #: escritura, from the SAME marco vocabulary as a parcela's due date
+    #: (`marcos_prazo`): marco + dias corridos, or 'data' + the date.
+    financiamento_prazo_marco: Optional[str] = None
+    financiamento_prazo_dias: Optional[int] = None
+    financiamento_prazo_data: Optional[date] = None
+    escritura_prazo_marco: Optional[str] = None
+    escritura_prazo_dias: Optional[int] = None
+    escritura_prazo_data: Optional[date] = None
 
 
 @dataclass

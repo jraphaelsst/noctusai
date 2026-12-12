@@ -159,6 +159,7 @@ def classificar_documento_route(
     (the same background job a card upload schedules, via the registry)."""
     _user, org_id = auth_parts(auth)
     out = intake.classificar_manualmente(client, org_id, cliente_id, documento_id, body.tipo_documento)
+    # NOC-REMEDIATE[extracao-orcamento-cobertura]: direct background.add_task, not the seed organ's Enqueuer (disparar_apos_upload); the processos slice wires uploads through the Enqueuer — 2026-12-11
     background.add_task(
         registry.extrair,
         body.tipo_documento, client, storage, org_id, cliente_id, documento_id,

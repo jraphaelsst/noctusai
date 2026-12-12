@@ -71,10 +71,20 @@ whichever `extrair`/`extrair_cartao` a surface exposes.
 from __future__ import annotations
 
 import logging
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Optional
 from uuid import UUID
+
+from noctusai_lib.domain.document_extraction import (
+    VOCABULARIO_PADRAO,
+    Estado,
+    ExtractionEvent,
+    Resultado,
+    make_event_log,
+)
+from noctusai_lib.integrations.documents.leitura_paga import ERRO_ORCAMENTO_ESGOTADO
 
 from app.services import table_reads
 
@@ -110,6 +120,33 @@ def marcar(client: Any, table: str, documento_id: UUID, **campos: Any) -> None:
     reading columns (and any table-specific extras) without re-deriving
     `table_reads.table(...)` itself."""
     _t(client, table).update(campos).eq("id", str(documento_id)).execute()
+
+
+def _registrar_evento(
+    client: Any, table: str, doc: Optional[dict], para: Estado, resultado: Resultado,
+    *, de: Optional[Estado] = None, motivo: Optional[str] = None, custo_usd: Optional[float] = None,
+) -> None:
+    """One row in the seed organ's append-only extraction event log per state transition (ids + enums + cost +
+    duration -- never document text). Never raises (the log's own contract): a measurement must not fail a read."""
+    if not doc:
+        return
+    t0 = doc.get("_extracao_t0")
+    duracao = int((time.monotonic() - t0) * 1000) if t0 is not None and para is not Estado.PROCESSANDO else None
+    make_event_log("table", table=lambda nome: _t(client, nome)).registrar(
+        ExtractionEvent(
+            org_id=str(doc.get("org_id")), alvo=table, documento_id=str(doc.get("id")),
+            tipo_documento=str(doc.get("tipo_documento") or "") or None, de_estado=de, para_estado=para,
+            resultado=resultado, tentativa=int(doc.get("extracao_tentativas") or 0) or None,
+            motivo=motivo, custo_usd=custo_usd, duracao_ms=duracao,
+        )
+    )
+
+
+def _custo_da_leitura(leitura: Any) -> Optional[float]:
+    """USD the read cost, when the extractor reports it (`IdentityFields.roteamento.usd_total`); None otherwise."""
+    resumo = getattr(leitura, "roteamento", None)
+    usd = getattr(resumo, "usd_total", None)
+    return float(usd) if isinstance(usd, (int, float)) else None
 
 
 @dataclass(frozen=True)
@@ -182,11 +219,14 @@ async def preparar(
         return None, None, {"status": ERRO, "erro": ERRO_TIPO_NAO_EXTRAIVEL}
 
     tentativas = int(doc.get("extracao_tentativas") or 0) + 1
+    estado_anterior = VOCABULARIO_PADRAO.estado(doc.get("extracao_status"))
     marcar(
         client, config.table, documento_id,
         extracao_status="processando", extracao_em=_now(), extracao_tentativas=tentativas,
     )
     doc["extracao_tentativas"] = tentativas
+    doc["_extracao_t0"] = time.monotonic()
+    _registrar_evento(client, config.table, doc, Estado.PROCESSANDO, Resultado.INICIADA, de=estado_anterior)
 
     try:
         blob = await storage.get(bucket=config.bucket, key=doc["storage_path"])
@@ -196,12 +236,18 @@ async def preparar(
             client, config.table, documento_id,
             extracao_status=ERRO, extracao_erro=f"storage: {exc}", extracao_em=_now(),
         )
+        _registrar_evento(
+            client, config.table, doc, Estado.FALHOU, Resultado.ERRO, de=Estado.PROCESSANDO, motivo=ERRO_STORAGE,
+        )
         return None, None, {"status": ERRO, "erro": ERRO_STORAGE}
 
     if blob is None:
         marcar(
             client, config.table, documento_id,
             extracao_status=ERRO, extracao_erro="objeto ausente no storage", extracao_em=_now(),
+        )
+        _registrar_evento(
+            client, config.table, doc, Estado.FALHOU, Resultado.ERRO, de=Estado.PROCESSANDO, motivo=ERRO_OBJETO_AUSENTE,
         )
         return None, None, {"status": ERRO, "erro": ERRO_OBJETO_AUSENTE}
 
@@ -225,6 +271,22 @@ async def executar_com_blob(
     leitura = await config.ler(blob.data, doc)
 
     erro_codigo = config.leitura_erro(leitura)
+    if erro_codigo == ERRO_ORCAMENTO_ESGOTADO:
+        # The org's monthly extraction budget is spent: NO paid read ran (seed `leitura_paga`). Not a failure of the
+        # document -- it goes back to `pendente`, with the reason on the row, and the attempt it just consumed is given
+        # back (a budget pause must never walk a document toward the sweep's attempt cap). The sweep re-runs it when
+        # the budget allows (next month, or a raised limit).
+        tentativas = max(int(doc.get("extracao_tentativas") or 1) - 1, 0)
+        marcar(
+            client, config.table, documento_id,
+            extracao_status="pendente", extracao_erro=ERRO_ORCAMENTO_ESGOTADO, extracao_em=_now(),
+            extracao_tentativas=tentativas,
+        )
+        _registrar_evento(
+            client, config.table, doc, Estado.PENDENTE, Resultado.ORCAMENTO_ESGOTADO, de=Estado.PROCESSANDO,
+            motivo=ERRO_ORCAMENTO_ESGOTADO, custo_usd=_custo_da_leitura(leitura),
+        )
+        return {"status": "pendente", "erro": ERRO_ORCAMENTO_ESGOTADO}
     if erro_codigo:
         # The DPS-tripwire rule every sibling follows: a failed reading is
         # NEVER persisted — `extracao_dados` stays whatever it already was.
@@ -235,6 +297,10 @@ async def executar_com_blob(
             extracao_erro=f"{erro_codigo}: {mensagem}".strip(": "),
             extracao_fonte=config.leitura_fonte(leitura),
             extracao_em=_now(),
+        )
+        _registrar_evento(
+            client, config.table, doc, Estado.FALHOU, Resultado.ERRO, de=Estado.PROCESSANDO, motivo=erro_codigo,
+            custo_usd=_custo_da_leitura(leitura),
         )
         return {"status": ERRO, "erro": erro_codigo}
 
@@ -254,6 +320,10 @@ async def executar_com_blob(
             client, config.table, documento_id,
             extracao_status=ERRO, extracao_erro=f"{config.erro_aplicar_codigo}: {exc}", extracao_em=_now(),
         )
+        _registrar_evento(
+            client, config.table, doc, Estado.FALHOU, Resultado.ERRO, de=Estado.PROCESSANDO,
+            motivo=config.erro_aplicar_codigo, custo_usd=_custo_da_leitura(leitura),
+        )
         return {"status": ERRO, "erro": config.erro_aplicar_codigo}
 
     # (e) — only NOW the terminal status lands, and ONLY the fields this
@@ -264,6 +334,10 @@ async def executar_com_blob(
     if config.suporta_aviso:
         terminal["extracao_aviso"] = resultado.get("aviso")
     marcar(client, config.table, documento_id, **terminal)
+    _registrar_evento(
+        client, config.table, doc, VOCABULARIO_PADRAO.estado(status) or Estado.CONCLUIDA,
+        VOCABULARIO_PADRAO.resultado(status) or Resultado.OK, de=Estado.PROCESSANDO, custo_usd=_custo_da_leitura(leitura),
+    )
     return {**resultado, "status": status}
 
 

@@ -366,9 +366,26 @@ def _parse_worktrees(porcelain: str) -> list[dict[str, str]]:
             cur["head"] = line[len("HEAD "):].strip()
         elif line.startswith("branch "):
             cur["branch"] = line[len("branch "):].strip()
+        elif line == "locked" or line.startswith("locked "):
+            cur["locked"] = line[len("locked"):].strip() or "(no reason given)"
     if cur:
         blocks.append(cur)
     return blocks
+
+
+# Claude Code's Agent tool (`isolation: worktree`) creates + locks `.claude/worktrees/agent-<id>`; its lock reason is
+# `claude agent agent-<id> (pid N ...)`. That lock (and only that shape) is the harness's own: safe to lift once the
+# tree is clean and its content landed. Any other lock belongs to someone else and is refused.
+_CLAUDE_AGENT_LOCK = re.compile(r"^claude agent agent-[0-9A-Za-z]+\b")
+
+
+def _lock_reason_for_path(porcelain: str, abs_wt: str) -> str | None:
+    """The git lock reason of the worktree at `abs_wt` (None when not locked / not listed)."""
+    real = os.path.realpath(abs_wt)
+    for wt in _parse_worktrees(porcelain):
+        if wt.get("path") and os.path.realpath(wt["path"]) == real:
+            return wt.get("locked")
+    return None
 
 
 def _branch_for_path(porcelain: str, wt_path: str) -> str | None:
@@ -423,7 +440,11 @@ def _is_dirty_excluding_gitignored(runner, wt_path: str) -> bool:
     are never shown ⇒ a worktree that is "dirty" only because of gitignored files
     is clean by this predicate. Pure git plumbing, no banned tokens.
     """
-    rc, out, _e = runner(["git", "status", "--porcelain"], cwd=wt_path)
+    try:
+        rc, out, _e = runner(["git", "status", "--porcelain"], cwd=wt_path)
+    except FileNotFoundError:
+        # the worktree folder is gone: nothing there can be dirty (it is "already removed")
+        return False
     if rc != 0:
         # If git status itself fails, conservatively report dirty.
         return True
@@ -4440,18 +4461,35 @@ def task_branch(
     # spurious — git considers those files non-blocking. We force-remove via
     # a direct subprocess call (intentionally bypassing _git() whose banned-
     # token list guards history-rewriting ops, not clean-worktree teardown).
+    abs_wt_now = _absolute_wt_path(wt_path, _resolve_primary_root(primary_root))
     rc, out, err = git("worktree", "remove", wt_path)
+    if rc != 0 and not os.path.isdir(abs_wt_now) and re.search(
+            r"not a working tree|does not exist|No such file", err + out):
+        # folder already gone (removed by its steward / the harness): nothing to remove; go on to prune,
+        # branch delete and pointer close
+        rc = 0
+        plan["worktree_already_gone"] = True
     if rc != 0:
-        if _is_dirty_excluding_gitignored(
-                runner, _absolute_wt_path(wt_path, _resolve_primary_root(primary_root))):
+        if _is_dirty_excluding_gitignored(runner, abs_wt_now):
             return {**plan, "status": "error", "exit_code": 1, "salvage_ledger": salvage_ledger,
                     "error": f"worktree remove refused (has real uncommitted changes — "
                              f"integrate or discard first): {err.strip() or out.strip()}"}
-        # Only gitignored files present — safe to force-remove (verified clean).
-        # LEDGER_ROOT (never REPO_ROOT): must be the PRIMARY checkout. See
-        # workspace.get_ledger_root() docstring.
-        from settings import LEDGER_ROOT  # lazy: only when not injected
-        abs_wt = wt_path if os.path.isabs(wt_path) else os.path.join(str(LEDGER_ROOT), wt_path)
+        # Only gitignored files present (or a lock) — safe to force-remove (verified clean).
+        abs_wt = abs_wt_now
+        # A git lock: only Claude Code's own agent lock is lifted (clean + merged are proven above).
+        rc_wl2, wl2, _wl2e = git("worktree", "list", "--porcelain")
+        lock = _lock_reason_for_path(wl2 if rc_wl2 == 0 else "", abs_wt)
+        if lock is not None:
+            if not _CLAUDE_AGENT_LOCK.match(lock):
+                return {**plan, "status": "error", "exit_code": 1, "salvage_ledger": salvage_ledger,
+                        "error": f"worktree is locked by someone else (lock reason: {lock!r}); not unlocking it. "
+                                 "Ask the lock owner, or unlock it yourself."}
+            rcu, ou, eu = runner(["git", "worktree", "unlock", abs_wt])
+            if rcu != 0:
+                return {**plan, "status": "error", "exit_code": 1, "salvage_ledger": salvage_ledger,
+                        "error": f"could not unlock the claude agent worktree lock ({lock!r}): "
+                                 f"{eu.strip() or ou.strip()}"}
+            plan["unlocked_claude_agent_lock"] = lock
         rc2, _o2, err2 = runner(["git", "worktree", "remove", "--force", abs_wt])
         if rc2 != 0:
             return {**plan, "status": "error", "exit_code": 1, "salvage_ledger": salvage_ledger,

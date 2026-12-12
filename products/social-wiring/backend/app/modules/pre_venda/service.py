@@ -413,7 +413,7 @@ class PreVendaServico:
             lambda: self.fontes.ficha(org, [caso.cliente_id] if caso.cliente_id else [], caso.lead_ids,
                                       [caso.imovel_codigo.strip().upper()] if caso.imovel_codigo else []),
             (lambda: self.fontes.corretores(org)) if previo is None else (lambda: roster),
-            lambda: self.fontes.imoveis(org, [caso.imovel_codigo] if caso.imovel_codigo else []),
+            lambda: self.fontes.imoveis(org, [c for c in dict.fromkeys([caso.imovel_codigo, caso.visita_imovel, *caso.visitados]) if c]),
             lambda: self._nomes(org, {e["ator_id"] or "" for e in caso.eventos}))
         (versao, cfg, existe), dossie, extra, roster, imoveis, atores = lidos
         pessoas, leads, rotulos, do_imovel = extra["pessoas"], extra["leads"], extra["rotulos"], extra["do_imovel"]
@@ -445,6 +445,9 @@ class PreVendaServico:
             "situacao": caso.situacao, "rotulo": rot.get(caso.situacao) or cat.ROTULOS_SITUACAO[caso.situacao],
             "tarefa": (livre or tarefa) if tarefa else None, "corretor": corretor, "volta_em": caso.volta_em,
             "atrasado_dias": domain.atraso_dias(caso.situacao, caso.volta_em, hoje), "visitas": caso.visitas, "visita_em": caso.visita_em,
+            "visita_imovel": self._imovel(caso.visita_imovel, imoveis),
+            # the properties whose visit happened: each one can become its own proposal (a lead may have several at the same time)
+            "visitados": [self._imovel(c, imoveis) for c in caso.visitados],
             "entrou_em": _t(caso.entrou_em), "situacao_desde": _t(caso.situacao_desde), "reentradas": caso.reentradas, "reentrada_em": _t(caso.reentrada_em),
             "terminal": caso.terminal, "encerramento": encerramento, "caso_anterior_id": caso.caso_anterior_id, "proximo_passo": passo, "perfil": dossie["criterios"],
             "perfil_campanha": {k: v for k, v in campanha.items() if k not in dossie["criterios"]},
@@ -594,6 +597,11 @@ class PreVendaServico:
             raise invalido("expected_version_obrigatorio")
         if esperado != caso.versao:
             raise conflito("versao_desatualizada", versao_atual=caso.versao)
+        if comando == "marcar_visita" and body.get("imovel_codigo"):
+            canonico = self.fontes.resolver_imovel(caller.org_id, body["imovel_codigo"])
+            if canonico is None:
+                raise invalido("imovel_invalido", "Não encontrei esse imóvel pelo código.")
+            body["imovel_codigo"] = canonico
         ctx = self._ctx(caller, chave, versao_cfg, cfg, roster)
         dec = domain.decidir(comando, body, caso, ctx)
         meta = {"actor_id": caller.user_id, "actor_kind": "user", "correlation_id": chave}

@@ -1,0 +1,26 @@
+name: AICreditBadge
+path: seed/lib/frontend/src/design-system/ai/AICreditBadge.tsx
+phase: pilot-seed
+registered_at: "2026-12-11"
+organ_version: "1.0"
+validation_status: emerging
+
+known_facts:
+  - "Header card 'R$ 37,20 de IA' + Recarregar (AICreditTopUpDialog). Default-mounted for every createProductLayout product via DEFAULT_AI_BADGES; Core mounts it in CoreHeader with its own client/org (Core keeps its own session, not the shared supabase one)."
+  - "Reads Core GET /api/credits/balance (ANY member of the selected org, require_org_member_dep: balance R$ + state ok/low/zero/blocked only) through coreApi; the gateways (GET /api/credits/wallet, owner/admin/manager) are read only when the top-up dialog opens, and POST /api/credits/purchase is manager-only. Members see the balance and, at zero, 'IA pausada — fale com o administrador'; only managers get Recarregar. 403/404/503 resolve to null (render nothing), other failures show 'Saldo de IA indisponível'."
+  - "The balance has its own key (aiCreditKeys.balance); a purchase invalidates it AND Core's creditKeys.wallet, so header and Créditos e uso page settle together. The balance only moves on the gateway's paid webhook, so the purchase settles by invalidate + refetch-on-focus when the user returns from the checkout tab."
+  - "Never shows provider cost or margin. BYOK orgs and orgs with no wallet render nothing."
+
+errors_encountered: []
+drifts_surfaced: []
+alternatives_considered:
+  - "A per-product header card was rejected (products-consume-canonical-organs)."
+  - "Members read a dedicated minimal /api/credits/balance instead of loosening the admin-gated wallet route (which carries purchases/entries)."
+manual_validation_log: []
+integration_test_status: unknown
+e2e_test:
+  path: null
+  status: pending
+  last_run: null
+  runs_in_ci: false
+bugs_fixed_during_dev: []

@@ -3,6 +3,8 @@ export { SSOCallback } from './SSOCallback';
 export type { SSOCallbackProps } from './SSOCallback';
 export { createAuthProvider } from './AuthProvider';
 export { FakeModeBadge } from './FakeModeBadge';
+export { EmNegociacaoBadge, EM_NEGOCIACAO_LABEL, EM_NEGOCIACAO_HINT } from './EmNegociacaoBadge';
+export type { EmNegociacaoBadgeProps } from './EmNegociacaoBadge';
 export type { FakeModeBadgeProps, FakeModeBadgeVariant } from './FakeModeBadge';
 export { ConfirmProvider, useConfirm } from './confirm';
 export type { ConfirmOptions, ConfirmFn } from './confirm';
@@ -32,6 +34,8 @@ export {
 export type { RetryableErrorProps, QueryErrorStateProps, RetryableQueryLike } from './RetryableError';
 export { UploadErro } from './UploadErro';
 export type { UploadErroProps } from './UploadErro';
+export { RecusaDoFormulario } from './RecusaDoFormulario';
+export type { RecusaDoFormularioProps } from './RecusaDoFormulario';
 export { InfoPopover, InfoSecoes } from './InfoPopover';
 export type { InfoPopoverProps, InfoSecoesProps, InfoSecao } from './InfoPopover';
 export type { SideDrawerProps, SideDrawerWidth } from './SideDrawer';
@@ -212,8 +216,61 @@ export type { MarkdownRendererProps } from './markdown';
 // backend factory `noctusai_lib.domain.help_chat.create_help_chat_router`.
 // A product enables both with a config line + a knowledge markdown file;
 // see `seed/lib/backend/noctusai_lib/domain/help_chat/README.md`.
-export { HelpChatBubble } from './help-chat';
-export type { HelpChatBubbleProps, HelpChatMessage } from './help-chat';
+export {
+  AGENT_ERROR_MESSAGES,
+  ChatComposer,
+  ChatTranscript,
+  ConfirmCard,
+  HelpChatBubble,
+  HelpChatTransportError,
+  createAgentFrameTransport,
+  createDefaultTransport,
+  linkPermitido,
+  sanitizarSaida,
+} from './help-chat';
+export type {
+  AgentCard,
+  CardDecisao,
+  CardResultado,
+  ChatComposerProps,
+  ChatTranscriptProps,
+  ConfirmCardProps,
+  EgressPolicy,
+  HelpChatBubbleProps,
+  HelpChatEvent,
+  HelpChatMessage,
+  HelpChatSendRequest,
+  HelpChatThreads,
+  HelpChatTransport,
+  ToolStatus,
+  TranscriptItem,
+} from './help-chat';
+
+// Screen context — which screen the person is on, as a typed `{tipo, id}`
+// (Bia v0 S2). Mounted by `createProductLayout`; pages declare with
+// `useDeclareScreenContext`. Server half: `help_chat/contexto_tela.py`.
+export {
+  FRAME_TIPOS,
+  FRAMES_SO_AGENTS,
+  ScreenContextAutoProvider,
+  ScreenContextProvider,
+  TELA_TIPOS,
+  formatarFrame,
+  telaParaCorpo,
+  telaValida,
+  useDeclareScreenContext,
+  useScreenContext,
+  validarGramatica,
+} from './screen-context';
+export type {
+  CorpoContextoTela,
+  FrameTipo,
+  ScreenContextNavItem,
+  ScreenContextProviderProps,
+  ScreenContextValue,
+  TelaRef,
+  TelaTipo,
+} from './screen-context';
 
 // Team — the canonical product Equipe page over the seed `/api/team` router
 // (roster + policy-driven invite + pending invitations; removal is Core-only).

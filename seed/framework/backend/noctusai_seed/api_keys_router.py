@@ -66,7 +66,11 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from noctusai_lib.api import StrictHttpModel
 from noctusai_lib.api.integration_errors import integration_error
-from noctusai_lib.config.credentials import resolve_credential
+from noctusai_lib.config.credentials import (
+    is_llm_platform_managed_setting,
+    org_may_use_own_llm_keys,
+    resolve_credential,
+)
 from noctusai_lib.security.api_keys import (
     ApiKeySpec,
     EncryptionNotConfigured,
@@ -151,6 +155,7 @@ def create_api_keys_router(
     require_admin: Callable[[Any, str], None] = _open_admin_gate,
     require_admin_in_org: Optional[Callable[[Any, Any, str], None]] = None,
     resolver: Callable[[str, Optional[str]], Optional[str]] = resolve_credential,
+    llm_write_allowed: Callable[[Optional[str]], bool] = org_may_use_own_llm_keys,
     prefix: str = "/api/settings",
 ) -> APIRouter:
     """Build the ``/api/settings/api-keys*`` router.
@@ -216,6 +221,15 @@ def create_api_keys_router(
             updated_at=resolution.updated_at,
         )
 
+    def _llm_gate(spec: ApiKeySpec, raw_org: Any) -> None:
+        """LLM vendor keys + `llm_*_provider` are platform-managed: 403 unless the org is a platform org
+        (or carries the explicit per-org exemption). Clients run on NoctusAI's key (owner, 2026-12-11)."""
+        if is_llm_platform_managed_setting(spec.name) and not llm_write_allowed(str(raw_org) if raw_org else None):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="A IA roda na chave da plataforma NoctusAI; esta configuração não pode ser alterada pela organização.",
+            )
+
     def _gate(auth: tuple, request: Any, user: Any) -> None:
         if require_admin_in_org is not None:
             require_admin_in_org(auth, request, "Chaves de API")
@@ -242,6 +256,7 @@ def create_api_keys_router(
         user, _token, raw_org = auth
         _gate(auth, request, user)
         spec = _spec_or_404(key, specs_by_name)
+        _llm_gate(spec, raw_org)
 
         value = payload.value.strip()
         if not value:
@@ -274,7 +289,6 @@ def create_api_keys_router(
         user, _token, raw_org = auth
         _gate(auth, request, user)
         spec = _spec_or_404(key, specs_by_name)
-
         removed = delete_api_key(store, str(raw_org), spec.name)
         logger.info(
             "api_keys: %s local override %s for org %s",

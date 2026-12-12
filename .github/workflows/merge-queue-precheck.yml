@@ -1,0 +1,98 @@
+name: Merge Queue Pre-check
+
+# Per-entry pre-check of the merge queue (2026-12-11). Why: the batch candidate is a full `Tests & Build`
+# (~25-35 min) and almost every red was a CHEAP keeper (live-tree / ratchet / compliance / commit-range) that
+# names its file - found only after the whole batch had queued behind it, then bisected at another ~30 min a step.
+# Here each entry is merged onto current dev and judged ALONE, in parallel with every other entry, in minutes.
+# The verdict is the commit status `merge-queue/precheck` on the entry sha; the drain
+# (mcp/noctusai/tools/noctus/dev/merge_queue.py, gate_precheck) batches only entries whose pre-check is green,
+# ejects a red one alone with the reason, and lets a pending one wait while the rest of the queue keeps draining.
+#
+# Security model (same as merge-queue.yml): dispatched ON dev by the `kick` job, so THIS file and the driver it
+# runs come from dev, never from the queued branch's edited copy. It reads no secret and writes nothing but a
+# commit status (plus one `gh workflow run` to wake the drain): contents read, statuses + actions write. Nothing
+# here is trusted by the final gate - dev still only moves to a green full `Tests & Build` candidate - so a missing,
+# errored or stuck pre-check only costs the speed-up (it proceeds "unmeasured", never red).
+# KB § PATTERNS/devops/merge-queue.md § 6g.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: the entry's tip sha (40 hex)
+        required: true
+      ref:
+        description: the queue ref (mq/<slug>--<sha7>)
+        required: true
+
+permissions:
+  contents: read
+  statuses: write   # the merge-queue/precheck verdict on the entry sha
+  actions: write    # wake the drain once the verdict is in
+
+jobs:
+  precheck:
+    name: Pre-check one queue entry
+    runs-on: ubuntu-latest
+    timeout-minutes: 20  # target <= ~12; the status goes `error` (proceeds unmeasured) if the runner never finishes
+    # One run per entry sha (a re-dispatch replaces it); different entries run fully in parallel.
+    concurrency:
+      group: mq-precheck-${{ github.event.inputs.sha }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: dev
+          fetch-depth: 0
+      - name: Configure git identity for the throwaway merge
+        run: |
+          git config user.name "noctus-merge-queue"
+          git config user.email "noctus-merge-queue@users.noreply.github.com"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: mcp/noctusai/requirements.txt
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: "20"
+      - name: Install system build deps (libpq for psycopg; ffi for cffi)
+        timeout-minutes: 20
+        uses: ./.github/actions/apt-install
+        with:
+          packages: libffi-dev libpq-dev pkg-config
+      - name: Install toolkit deps (incl. -e seed/lib/backend)
+        working-directory: mcp/noctusai
+        run: pip install -r requirements.txt
+      - name: Install MCP toolkit node deps (ts-morph, PGlite)
+        working-directory: mcp/noctusai/node
+        run: npm ci --no-audit --no-fund
+      - name: Register merge drivers (the throwaway merge must resolve derived files like the drain)
+        run: bash scripts/hooks/register-merge-drivers.sh "$GITHUB_WORKSPACE"
+      - name: Prime hermetic state (version stamp + structural caches; zero OpenAI)
+        working-directory: mcp/noctusai
+        run: |
+          python cli.py --stamp-seed-version
+          python cli.py --refresh-keeper-cache
+          python cli.py --refresh-agent-context-cache
+          python cli.py --refresh-auto-improvement-cache
+          python cli.py --refresh-noc-graph
+      - name: Pre-check the entry (merge onto dev, run the keepers, post the status, wake the drain)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          ENTRY_SHA: ${{ github.event.inputs.sha }}
+          ENTRY_REF: ${{ github.event.inputs.ref }}
+          NOCTUS_EMBED_MIN_INTERVAL_MS: "0"
+          NOCTUS_DISABLE_AUTO_CACHE_PULL: "1"
+        run: python3 mcp/noctusai/tools/noctus/dev/merge_queue.py precheck --sha "$ENTRY_SHA" --ref "$ENTRY_REF"
+      # Setup died before the driver could post a verdict (apt/pip/npm blip): the kick's `pending` would otherwise
+      # hold the entry for the full wait cap. `error` = unmeasured: it proceeds, the batch CI is still the gate.
+      - name: Setup failed - mark the pre-check unmeasured and wake the drain
+        if: ${{ failure() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ENTRY_SHA: ${{ github.event.inputs.sha }}
+        run: |
+          gh api -X POST "repos/${REPO}/statuses/${ENTRY_SHA}" -f state=error -f context="merge-queue/precheck" -f description="unmeasured: pre-check job failed before a verdict" >/dev/null
+          gh workflow run merge-queue.yml --ref dev -R "${REPO}"

@@ -5,6 +5,8 @@ Vocabulary translation: `app.services.waha` → `noctusai_lib.integrations.whats
 The legacy `Waha*` class aliases preserve sibling import shape.
 """
 
+import asyncio
+
 import pytest
 
 from noctusai_lib.integrations.whatsapp import (
@@ -363,8 +365,6 @@ def test_ignores_own_message_any_events() -> None:
 
 
 def test_fake_adapter_records_the_same_link_preview_decision_as_the_body_builder() -> None:
-    import asyncio
-
     from noctusai_lib.integrations.whatsapp.fake_adapter import FakeWahaClient
 
     fake = FakeWahaClient()
@@ -372,3 +372,15 @@ def test_fake_adapter_records_the_same_link_preview_decision_as_the_body_builder
     asyncio.run(fake.send_text("5511999999999@c.us", "https://exemplo.test/a", link_preview_hosts=["exemplo.test"]))
     fake.send_text_sync("5511999999999@c.us", "https://exemplo.test/a https://x.test", link_preview_hosts=["exemplo.test"])
     assert [m["linkPreview"] for m in fake.sent_messages] == [False, True, False]
+
+
+def test_send_text_to_phone_carries_the_allowlist_in_both_fake_variants() -> None:
+    from noctusai_lib.integrations.whatsapp.fake_adapter import FakeWahaClient
+
+    fake = FakeWahaClient()
+    asyncio.run(fake.send_text_to_phone("5511999999999", "https://exemplo.test/a"))
+    asyncio.run(fake.send_text_to_phone("5511999999999", "https://exemplo.test/a", link_preview_hosts=["exemplo.test"]))
+    fake.send_text_to_phone_sync(
+        "5511999999999", "https://exemplo.test/a https://x.test", link_preview_hosts=["exemplo.test"])
+    fake.send_text_to_phone_sync("5511999999999", "https://www.exemplo.test/a", link_preview_hosts=["exemplo.test"])
+    assert [m["linkPreview"] for m in fake.sent_messages] == [False, True, False, True]

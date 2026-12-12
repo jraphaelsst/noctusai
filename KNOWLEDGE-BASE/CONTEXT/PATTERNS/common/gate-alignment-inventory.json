@@ -866,7 +866,7 @@
   "keeper:check-config-sem-tela": {
    "mechanism": "KB § PATTERNS/frontend/product-internal-wiring.md § 2c (page owns its CRUD; the keeper message carries the fix + marker)",
    "owner": "tooling-engineer",
-   "placement": "warn",
+   "placement": "blocking",
    "standard": "",
    "new": false,
    "declared": "2026-12-10",
@@ -2969,7 +2969,7 @@
     "pre-commit"
    ],
    "standard": "Keeper (2026-10-24, N=4: F75b F76 F78 F86): a refusal the user never sees — a query's empty branch (rows.length === 0 / isEmpty=) reachable while the query is in ERROR (a failed search read as 'Nenhum … encontrado' + 'Cadastrar novo'), or a",
-   "mechanism": "",
+   "mechanism": "KB § PATTERNS/frontend/silent-refusal.md (seed organs UploadErro + RecusaDoFormulario: the refusal is state the screen renders)",
    "owner": "frontend-engineer",
    "placement": "blocking",
    "firings": {
@@ -2978,7 +2978,9 @@
    },
    "class": "wall",
    "telemetry": "cli exit wrapper -> guard-events.ndjson",
-   "remediation": "NOC-REMEDIATE[gate-wall]: construction leg missing; owner to ship (see pattern wall table)"
+   "remediation": "NOC-REMEDIATE[gate-wall]: construction leg missing; owner to ship (see pattern wall table)",
+   "new": false,
+   "declared": "2026-12-10"
   },
   "keeper:check-skill-format": {
    "severity": "high",

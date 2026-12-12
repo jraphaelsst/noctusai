@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import dataclasses
 import functools
 import inspect
 import logging
@@ -212,6 +213,16 @@ def make_budget_guard(
 DEFAULT_MAX_OUTPUT_TOKENS = 16000
 
 
+def _with_rolling_cache_breakpoint(msgs: Any) -> list[Any]:
+    """A copy of ``msgs`` whose LAST message asks for a prompt-cache breakpoint (the loop's own list is untouched, so
+    markers never pile up past Anthropic's 4): the next tool-loop iteration / next turn reads everything up to here at
+    the cache price. The compiled prompt keeps its own breakpoint; OpenAI ignores the flag and caches the prefix."""
+    out = list(msgs)
+    if out and out[-1].role != "system":
+        out[-1] = dataclasses.replace(out[-1], cache=True)
+    return out
+
+
 def _map_error(exc: BaseException, provider: str) -> BaseException:
     """Seed/vendor failures → the typed runtime errors. Anything else (a
     programming error) is returned unchanged so it surfaces as the bug it is."""
@@ -379,7 +390,7 @@ class LlmToolRuntime:
                 return ChatToolsResponse(text="", tool_calls=(), usage=LLMUsage(), finish_reason="stop")
             t0 = time.perf_counter()
             try:
-                resp = await chat(msgs, specs_)
+                resp = await chat(_with_rolling_cache_breakpoint(msgs), specs_)
                 if (
                     not (getattr(resp, "text", "") or "").strip()
                     and not getattr(resp, "tool_calls", ())
@@ -400,7 +411,7 @@ class LlmToolRuntime:
                 # create_task and the `with` opens and closes in the same task). An ephemeral (eval) turn has
                 # no conversation row -> conversation_id stays null, never a throwaway id.
                 with llm_usage_context(
-                    product="agents",
+                    product=ctx.caller_product or "agents",
                     agent_key=spec.key,
                     conversation_id=None if ctx.ephemeral else str(ctx.conversation_id),
                     org_id=str(ctx.org_id),
@@ -477,6 +488,7 @@ class LlmToolRuntime:
         agent_key: str | None = None,
         conversation_id: UUID | None = None,
         purpose: str | None = None,
+        product: str | None = None,
     ) -> tuple[dict[str, Any], Any]:
         """One structured-output call (Lais F-AG ``/resumo``): the model is
         FORCED to call ``tool`` (the provider-neutral structured-output path of
@@ -494,7 +506,7 @@ class LlmToolRuntime:
             model = resolve_model(provider, purpose) or model
         try:
             with llm_usage_context(
-                product="agents", agent_key=agent_key,
+                product=product or "agents", agent_key=agent_key,
                 conversation_id=str(conversation_id) if conversation_id else None, org_id=str(org_id),
                 purpose=purpose,
             ):

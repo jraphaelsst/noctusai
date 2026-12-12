@@ -305,7 +305,7 @@ async def run_channel_turn(
                 threads=threads, controles=controles, conformidade=conformidade, qual=qual, padroes=padroes,
                 ident=ident, sw=sw, skills_factory=skills_factory, notificacoes=notificacoes, alertas=alertas,
                 resumo_factory=resumo_factory, metricas=metricas),
-            runtime=runtime, inbound=inbound, controles=controles, plataforma=plataforma)
+            runtime=runtime, inbound=inbound, controles=controles, plataforma=plataforma, caller_product=ctx.issuer)
     channel_ref = payload.channel_ref.canonical()
     connection_id = payload.channel_ref.connection_id
     batch = list(payload.messages)
@@ -462,7 +462,7 @@ async def run_channel_turn(
                 contexto=payload.contexto, gatilho=payload.gatilho, remetente=payload.remetente, lote_lead=lote_lead, lote_entrada=lote_entrada,
                 ultima_resposta_em=ultima, agora=agora,
                 mensagem_entrada_id=novos[-1].id if novos else None,
-                entrada_em=min((m.at for m in batch), default=None),
+                entrada_em=min((m.at for m in batch), default=None), caller_product=ctx.issuer,
             )
         except LlmRuntimeError as exc:
             logger.warning(
@@ -763,6 +763,7 @@ async def _resumir(
                     provider=active.provider, model=active.model, org_id=org_id,
                     system=system, user=user, tool=tool,
                     agent_key=agent.key, conversation_id=conversation_id, purpose="summarize",
+                    product=ctx.issuer,
                 )
             shaped = extracao.shape_resumo(raw, extracao.desfechos_oferecidos(conteudo))
         except LlmRuntimeError as exc:
@@ -897,7 +898,7 @@ async def decide_channel_choice(
                 raw, usage = await runtime.structured_extract(
                     provider=active.provider, model=active.model, org_id=org_id,
                     system=system, user=user, tool=tool,
-                    agent_key=agent.key, purpose="extract",
+                    agent_key=agent.key, purpose="extract", product=ctx.issuer,
                 )
             escolha = raw.get("escolha")
             if escolha not in efetivas:
