@@ -251,7 +251,7 @@ describe("marco = 'parcela' exige uma parcela", () => {
 });
 
 describe("PUT — o corpo inteiro é sempre enviado", () => {
-  it("🔴 salvar envia as 23 chaves de TERMOS_CAMPOS, mesmo em branco", async () => {
+  it("🔴 salvar envia as 29 chaves de TERMOS_CAMPOS, mesmo em branco", async () => {
     const { getByTestId } = await render(aggregate());
     const { fireEvent } = await import("@testing-library/react");
 
@@ -284,6 +284,12 @@ describe("PUT — o corpo inteiro é sempre enviado", () => {
         "corretagem_num_parcelas",
         "clausulas_extras",
         "posse_multa_diaria",
+        "financiamento_prazo_marco",
+        "financiamento_prazo_dias",
+        "financiamento_prazo_data",
+        "escritura_prazo_marco",
+        "escritura_prazo_dias",
+        "escritura_prazo_data",
       ].sort(),
     );
   });
@@ -608,5 +614,77 @@ describe("Multa diária da posse — override por negócio (migration 207)", () 
     expect(getByTestId("termos-posse-multa-erro")).toBeTruthy();
     fireEvent.change(getByTestId("termos-posse-multa"), { target: { value: "" } });
     expect(queryByTestId("termos-posse-multa-erro")).toBeNull();
+  });
+});
+
+const MARCOS = [
+  { chave: "data", rotulo: "Em uma data", aceita_prazo_dias: false },
+  { chave: "assinatura_contrato_particular", rotulo: "Na assinatura do contrato particular", aceita_prazo_dias: true },
+  { chave: "apresentacao_boleto_financiamento", rotulo: "Na apresentação do boleto do financiamento", aceita_prazo_dias: true },
+  { chave: "assinatura_contrato_financiamento", rotulo: "Na assinatura do contrato de financiamento", aceita_prazo_dias: true },
+  { chave: "assinatura_escritura", rotulo: "Na assinatura da escritura", aceita_prazo_dias: true },
+] as const;
+
+describe("Prazos do financiamento e da escritura (marcos de vencimento)", () => {
+  const comMarcos = (over: Partial<NegociacaoEstruturada> = {}) =>
+    aggregate({ termos_opcoes: { ...OPCOES, marcos_prazo: [...MARCOS] }, ...over });
+
+  it("não aparece sem o vocabulário do servidor", async () => {
+    const { queryByTestId } = await render(aggregate({ termos_opcoes: OPCOES }));
+    expect(queryByTestId("termos-prazos")).toBeNull();
+  });
+
+  it("🔴 escritura em X dias após a assinatura do contrato particular — salva marco + dias, sem data", async () => {
+    const { getByTestId } = await render(comMarcos());
+    const { fireEvent, within } = await import("@testing-library/react");
+    // sem financiamento: o prazo do financiamento não aparece, nem os marcos do financiamento
+    expect(() => getByTestId("termos-prazo-financiamento")).toThrow();
+    const esc = within(getByTestId("termos-prazo-escritura"));
+    expect(esc.queryByText("Na apresentação do boleto do financiamento")).toBeNull();
+    expect(esc.queryByText("Na assinatura da escritura")).toBeNull(); // não é marco de si mesmo
+    fireEvent.click(esc.getByText("Na assinatura do contrato particular"));
+    fireEvent.change(getByTestId("termos-prazo-escritura-dias"), { target: { value: "90" } });
+    fireEvent.click(getByTestId("negest-termos-salvar"));
+    expect(mockAtualizarTermos.mock.calls[0][0]).toMatchObject({
+      escritura_prazo_marco: "assinatura_contrato_particular",
+      escritura_prazo_dias: 90,
+      escritura_prazo_data: null,
+      financiamento_prazo_marco: null,
+    });
+  });
+
+  it("com financiamento: o prazo do financiamento aparece, sem o próprio marco", async () => {
+    const { getByTestId } = await render(comMarcos({ parcelas: [parcela({ tipo: "financiamento" })] }));
+    const { fireEvent, within } = await import("@testing-library/react");
+    const fin = within(getByTestId("termos-prazo-financiamento"));
+    expect(fin.queryByText("Na assinatura do contrato de financiamento")).toBeNull();
+    fireEvent.click(fin.getByText("Em uma data"));
+    // "Em uma data" sem a data não salva
+    expect((getByTestId("negest-termos-salvar") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(getByTestId("termos-prazo-financiamento-data"), { target: { value: "2027-02-15" } });
+    fireEvent.click(getByTestId("negest-termos-salvar"));
+    expect(mockAtualizarTermos.mock.calls[0][0]).toMatchObject({
+      financiamento_prazo_marco: "data",
+      financiamento_prazo_dias: null,
+      financiamento_prazo_data: "2027-02-15",
+    });
+  });
+
+  it("um prazo salvo volta preenchido", async () => {
+    const { getByTestId } = await render(
+      comMarcos({
+        termos: { ...termosVazios(), escritura_prazo_marco: "assinatura_contrato_particular", escritura_prazo_dias: 60 },
+      }),
+    );
+    expect((getByTestId("termos-prazo-escritura-dias") as HTMLInputElement).value).toBe("60");
+  });
+
+  it("dias inválidos bloqueiam e dizem por quê", async () => {
+    const { getByTestId } = await render(comMarcos());
+    const { fireEvent, within } = await import("@testing-library/react");
+    fireEvent.click(within(getByTestId("termos-prazo-escritura")).getByText("Na assinatura do contrato particular"));
+    fireEvent.change(getByTestId("termos-prazo-escritura-dias"), { target: { value: "3,5" } });
+    expect(getByTestId("termos-prazo-escritura-dias-erro")).toBeTruthy();
+    expect((getByTestId("negest-termos-salvar") as HTMLButtonElement).disabled).toBe(true);
   });
 });
