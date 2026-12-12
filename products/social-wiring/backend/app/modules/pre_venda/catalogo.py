@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.modules import documentos_coleta as _coleta
+
 STREAM = "pre_venda_caso"
 PROJECAO_CASOS, PROJECAO_LEADS = "pre_venda_casos_idx", "pre_venda_leads_idx"
 TABELA_CASOS, TABELA_LEADS = "pre_venda_casos", "pre_venda_leads"
@@ -86,7 +88,7 @@ ENVIO_DOCUMENTOS_PADRAO: dict[str, tuple[str, ...]] = {DONO: ETAPAS_DOCUMENTO, A
                                                        PAPEL_CORRETOR: ()}
 PAPEIS_DE_ENVIO = tuple(ENVIO_DOCUMENTOS_PADRAO)
 #: how a document reached the person who uploaded it (measurable later: completeness per broker and per channel)
-CANAIS_DOCUMENTO = ("whatsapp", "email", "presencial", "sistema", "outro")
+CANAIS_DOCUMENTO = _coleta.CANAIS          # one list for the lead and the sale (`app.modules.documentos_coleta`)
 EVENTO_DOCUMENTO = "documento_anexado"
 
 #: command -> the event it appends. They record what the broker REPORTED to the person who asked (nothing is sent to anyone).

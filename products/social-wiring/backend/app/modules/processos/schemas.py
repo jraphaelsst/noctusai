@@ -13,6 +13,7 @@ from pydantic import Field, StrictBool, StrictInt, StrictStr
 
 from noctusai_lib.api import StrictHttpModel
 
+from app.modules import documentos_coleta as coleta
 from app.modules.imovel_hub.schemas import ImovelManualIn
 
 from .errors import invalid
@@ -236,6 +237,12 @@ class DocumentoIn(StrictHttpModel):
     subetapa: Optional[StrictStr] = Field(default=None, max_length=60)
     evidencia: Optional[Literal["sinal_comprovante", "laudo", "contrato_banco", "itbi_comprovante", "matricula", "outro"]] = None
     categoria: Optional[StrictStr] = Field(default=None, max_length=60)
+    # Who should have collected it / who handed it over / how (`app.modules.documentos_coleta`, the lead's vocabulary). The type is
+    # required when the file is a checklist document (`categoria` set); the screen pre-fills the processo's broker (one click).
+    responsavel_coleta_tipo: Optional[coleta.TipoResponsavel] = None
+    responsavel_coleta_corretor_id: Optional[UUID] = None
+    recebido_de_corretor_id: Optional[UUID] = None
+    canal: Optional[coleta.Canal] = None
 
 
 class DocumentoMarcaIn(StrictHttpModel):

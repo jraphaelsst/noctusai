@@ -44,6 +44,7 @@ class AvisosContados(AvisoService):
         self.rodadas += 1
         return super().preparar(*a, **k)
 
+from app.modules.pre_venda.fontes import FakeFontes
 from app.modules.processos.identidade import FakeIdentidade
 from app.modules.processos.imoveis_manuais import FakeCadastroImovel
 from app.modules.processos.minuta_gerada import GeradorMinuta
@@ -61,6 +62,10 @@ CORRETOR_A = "44444444-4444-4444-8444-444444444444"
 CORRETOR_B = "55555555-5555-4555-8555-555555555555"
 INATIVO = "66666666-6666-4666-8666-666666666666"
 ESTRANHO = "77777777-7777-4777-8777-777777777777"
+#: the broker ROSTER (`lead_corretores`, not users): CORRETOR_A's login is roster broker ROSTER_A; ROSTER_FORA is inactive
+ROSTER_A = "a4a4a4a4-0000-4000-8000-0000000000a4"
+ROSTER_B = "b5b5b5b5-0000-4000-8000-0000000000b5"
+ROSTER_FORA = "c6c6c6c6-0000-4000-8000-0000000000c6"
 KID = "bff-test-1"
 
 TOKENS = {
@@ -132,6 +137,10 @@ class Mundo:
         self.extrator = FakeIdentityExtractor()
         self.extrator_pedidos: list[tuple[str, str]] = []
         self.gerador = GeradorMinuta(self.servico, carregar_imovel=_imovel_por_codigo, adapter=FakeDocxRenderAdapter(), hoje=self.servico.hoje)
+        self.corretores = FakeFontes()
+        self.corretores.roster[ORG] = [{"id": ROSTER_A, "nome": "Corretor A", "ativo": True}, {"id": ROSTER_B, "nome": "Corretor B", "ativo": True},
+                                       {"id": ROSTER_FORA, "nome": "Corretor Antigo", "ativo": False}]
+        self.corretores.vincular_login(ORG, ROSTER_A, CORRETOR_A)
         self.verifier = AssertionVerifier({KID: self.chave_privada.public_key()})
         app = FastAPI()
         app.add_exception_handler(HTTPException, http_exception_handler)
@@ -140,6 +149,7 @@ class Mundo:
         app.dependency_overrides[deps.get_servico] = lambda: self.servico
         app.dependency_overrides[deps.get_verifier] = lambda: self.verifier
         app.dependency_overrides[deps.get_storage] = lambda: self.storage
+        app.dependency_overrides[deps.get_corretores] = lambda: self.corretores
         app.dependency_overrides[deps.get_cadastro_imovel] = lambda: self.cadastro
         app.dependency_overrides[deps.get_extrator_factory] = lambda: self._extrator_para
         app.dependency_overrides[deps.get_gerador_minuta] = lambda: self.gerador

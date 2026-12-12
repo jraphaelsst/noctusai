@@ -23,7 +23,8 @@ CPF_LIDO = "52998224725"
 
 def anexar(mundo, pid, categoria="identidade_comprador", parte="comprador", user=GILSON):
     r = mundo.post(f"/{pid}/documentos/uploads", {"parte": parte, "tipo": "pessoal", "nome": "doc.pdf", "mime": "application/pdf",
-                                                  "tamanho_bytes": len(BYTES), "categoria": categoria}, user)
+                                                  "tamanho_bytes": len(BYTES), "categoria": categoria,
+                                                  "responsavel_coleta_tipo": "escritorio"}, user)
     assert r.status_code == 201, r.text
     doc = r.json()["data"]["documento_id"]
     assert mundo.chamar("PUT", f"/{pid}/documentos/{doc}/conteudo", user, raw=BYTES, headers={"Content-Type": "application/pdf"}).status_code == 200

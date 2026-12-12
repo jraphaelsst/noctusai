@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
 
-from .conftest import CORRETOR_A, CORRETOR_B, GILSON, JOSI, ORG, Mundo, composicao_a_vista, composicao_financiada, proposta
+from .conftest import CORRETOR_A, CORRETOR_B, GILSON, JOSI, ORG, ROSTER_A, Mundo, composicao_a_vista, composicao_financiada, proposta
 from .jornada import Jornada, fx
 
 #: the files this suite reads live in the assistant: a change there must run it (contract_of.py)
@@ -105,8 +105,12 @@ def _extracao_e_minuta(c: Colecao) -> None:
     m.aceitar(pid)
     m.abrir_contrato(pid)
     dados = b"%PDF-1.4 identidade"
+    c.cap("documentos_coleta", m.get(f"/{pid}/documentos/coleta", GILSON))
+    c.cap("err_422_doc_sem_responsavel", m.post(f"/{pid}/documentos/uploads", {"parte": "comprador", "tipo": "pessoal", "nome": "rg.pdf",
+                                                "mime": "application/pdf", "tamanho_bytes": len(dados), "categoria": "identidade_comprador"}, GILSON))
     r = m.post(f"/{pid}/documentos/uploads", {"parte": "comprador", "tipo": "pessoal", "nome": "rg.pdf", "mime": "application/pdf",
-                                             "tamanho_bytes": len(dados), "categoria": "identidade_comprador"}, GILSON)
+                                             "tamanho_bytes": len(dados), "categoria": "identidade_comprador",
+                                             "responsavel_coleta_tipo": "corretor", "responsavel_coleta_corretor_id": ROSTER_A, "canal": "whatsapp"}, GILSON)
     doc = r.json()["data"]["documento_id"]
     m.chamar("PUT", f"/{pid}/documentos/{doc}/conteudo", GILSON, raw=dados, headers={"Content-Type": "application/pdf"})
     c.cap("doc_confirmar_com_leitura", m.post(f"/{pid}/documentos/{doc}/confirmar", {}, GILSON))

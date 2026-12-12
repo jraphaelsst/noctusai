@@ -29,6 +29,7 @@ from pydantic import ValidationError
 from noctusai_lib.domain.event_store import ANY_VERSION, NewEvent
 from noctusai_lib.domain.real_estate.processo_venda import PROCESSO_VENDA_STREAM_TYPE as PROCESSO_STREAM
 
+from app.modules import documentos_coleta as coleta
 from app.modules.processos import documentos_etapas as de
 
 from . import catalogo as cat, schemas
@@ -90,10 +91,11 @@ def levar_ao_processo(*, store: Any, processos_repo: Any, docs_repo: Any, org_id
         processos_repo.gravar_documento(org_id, {
             "documento_id": pdoc, "processo_id": processo_id, "parte": row["parte"], "tipo": row["tipo"], "categoria": row["categoria"],
             "trilha": None, "subetapa": None, "evidencia": None, "nome": row["nome"], "mime": row["mime"], "tamanho_bytes": row["tamanho_bytes"],
-            "storage_key": row["storage_key"], "estado": "confirmado", "enviado_por": row["enviado_por"], "confirmado_em": row.get("confirmado_em")})
+            "storage_key": row["storage_key"], "estado": "confirmado", "enviado_por": row["enviado_por"], "confirmado_em": row.get("confirmado_em"),
+            **coleta.campos_de(row)})
         data = {"documento_id": pdoc, "parte": row["parte"], "tipo": row["tipo"], "categoria": row["categoria"], "trilha": None, "subetapa": None,
                 "evidencia": None, "sha256": f.get("sha256"), "origem": "lead", "caso_id": caso.id, "origem_documento_id": f["documento_id"],
-                **{k: f.get(k) for k in ("responsavel_coleta_tipo", "responsavel_coleta_corretor_id", "recebido_de_corretor_id", "canal")}}
+                **coleta.campos_de(f)}
         eventos.append(NewEvent("documento_anexado", data, event_id=str(uuid.uuid5(uuid.UUID(pdoc), "anexado")),
                                 metadata={"actor_id": actor_id, "actor_kind": "user", "correlation_id": correlation_id}))
     if not eventos:
@@ -158,7 +160,7 @@ class DocumentoLeadServico:
 
     def _publico(self, r: dict[str, Any]) -> dict[str, Any]:
         return {k: r.get(k) for k in ("documento_id", "categoria", "parte", "tipo", "etapa", "nome", "mime", "tamanho_bytes", "estado", "enviado_por",
-                                      "responsavel_coleta_tipo", "responsavel_coleta_corretor_id", "recebido_de_corretor_id", "canal",
+                                      *coleta.CAMPOS,
                                       "criado_em", "confirmado_em")}
 
     def ler(self, caller: Caller, caso_id: str) -> dict[str, Any]:
@@ -173,7 +175,7 @@ class DocumentoLeadServico:
         return {"caso_id": caso.id, "etapa_atual": etapa, "etapas": linhas, "avisos": de.avisos_lead(linhas),
                 "documentos": [self._publico(r) for r in rows if r["estado"] == "confirmado"],
                 "pode_enviar": bool(existe and cfg.ativo and self._pode_enviar(cfg, papeis, etapa)),
-                "corretor_id": caso.corretor_id, "canais": list(cat.CANAIS_DOCUMENTO)}
+                "corretor_id": caso.corretor_id, "canais": list(coleta.CANAIS)}
 
     def acesso(self, caller: Caller, caso_id: str, doc: str) -> dict[str, Any]:
         caso, _, _ = self._abrir(caller, caso_id)
@@ -225,26 +227,21 @@ class DocumentoLeadServico:
         item = de.categorias_do_lead().get(body["categoria"])
         if item is None:
             raise invalido("campo_invalido", "Documento desconhecido nesta etapa do lead.", campos=[{"chave": "categoria", "mensagem": "Documento desconhecido."}])
-        roster = {c["id"] for c in self.base.fontes.corretores(caller.org_id) if c.get("ativo", True)}
         so_corretor = papeis == {cat.PAPEL_CORRETOR} or (cat.PAPEL_CORRETOR in papeis and not caller.ve_tudo)
         if so_corretor:                                         # the broker's own upload: he collected it and handed it over himself
-            body.update(responsavel_coleta_tipo="corretor", responsavel_coleta_corretor_id=meu, recebido_de_corretor_id=meu, canal="sistema")
+            body.update(coleta.do_corretor(meu))
         else:
-            tipo, quem = body.get("responsavel_coleta_tipo"), body.get("responsavel_coleta_corretor_id")
-            if tipo is None:
-                raise invalido("campo_invalido", "Diga quem deveria ter coletado este documento.",
-                               campos=[{"chave": "responsavel_coleta_tipo", "mensagem": "Escolha o corretor ou o escritório."}])
-            if (tipo == "corretor") != bool(quem) or (quem and quem not in roster):
-                raise invalido("corretor_invalido", campos=[{"chave": "responsavel_coleta_corretor_id", "mensagem": "Escolha um corretor ativo da lista."}])
-        if body.get("recebido_de_corretor_id") and body["recebido_de_corretor_id"] not in roster:
-            raise invalido("corretor_invalido", campos=[{"chave": "recebido_de_corretor_id", "mensagem": "Escolha um corretor ativo da lista."}])
+            try:
+                coleta.validar(body, coleta.ativos(self.base.fontes.corretores(caller.org_id)))
+            except coleta.ColetaRecusada as r:
+                raise invalido(r.codigo, r.mensagem, campos=r.campos) from None
         doc = str(uuid.uuid5(uuid.UUID(chave), "documento"))
         self.base.repo.gravar_documento(caller.org_id, {
             "documento_id": doc, "caso_id": caso.id, "parte": item["parte"], "tipo": "certidao" if item["tipo"] == "certidao" else "pessoal",
             "categoria": body["categoria"], "etapa": etapa_da_categoria(body["categoria"]), "etapa_do_caso": etapa_caso, "nome": body["nome"],
             "mime": body["mime"], "tamanho_bytes": body["tamanho_bytes"], "estado": "pendente", "enviado_por": caller.user_id,
             "storage_key": chave_storage(caller.org_id, caso.id, doc),
-            **{k: body.get(k) for k in ("responsavel_coleta_tipo", "responsavel_coleta_corretor_id", "recebido_de_corretor_id", "canal")}})
+            **coleta.campos_de(body)})
         res = Resultado(201, {"documento_id": doc, "estado": "pendente",
                                         "upload": {"method": "PUT", "path": f"/api/assistant/pre-venda/{caso.id}/documentos/{doc}/conteudo",
                                                    "content_type": body["mime"], "expires_at": (self.base.clock() + timedelta(minutes=15)).isoformat()}})

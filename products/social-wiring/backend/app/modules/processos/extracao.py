@@ -9,7 +9,7 @@ Facts (processo_venda stream, ids/enums only -- LGPD):
 - `documento_extracao_concluida{documento_id, extracao_id, modelo, campos: {campo: confianca}, tipo_provavel?}`;
 - `documento_extracao_falhou{documento_id, extracao_id, motivo}` (`arquivo_ausente` | `ilegivel` | `erro_do_leitor`);
 - `dados_da_parte_confirmados{parte, confirmacao_id, extracao_id?, campos_confirmados, campos_corrigidos, campos_manuais}`.
-The VALUES live in tenant tables (migration 423, tier org): `processo_documento_extracoes` (what was read) and
+The VALUES live in tenant tables (migration 426, tier org): `processo_documento_extracoes` (what was read) and
 `processo_dados_confirmados` (what the team vouched for). Both append-only: a correction never overwrites the reading.
 """
 from __future__ import annotations

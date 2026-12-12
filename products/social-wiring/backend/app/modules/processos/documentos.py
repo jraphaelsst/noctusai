@@ -5,6 +5,10 @@ Flow (the storage Protocol has no signed-upload verb, so the bytes pass through 
 `POST /documentos/{id}/confirmar` (object verified, event appended once). `POST /documentos/{id}/acesso` issues a SHORT (<= 60 s)
 signed URL after the role+participation check and logs EVERY issuance. Staff only (dono/admin); a corretor never touches documents.
 The event carries ids/enums only: no file name, no free text.
+
+A checklist document (`categoria` set) records WHO SHOULD HAVE COLLECTED it and, optionally, who handed it over and how -- the lead's
+vocabulary and rule (`app.modules.documentos_coleta`), so the lead and the sale read the same way. The screen pre-fills the processo's broker
+(`GET /documentos/coleta`: the roster broker whose login is the case's corretor).
 """
 from __future__ import annotations
 
@@ -19,6 +23,8 @@ from pydantic import ValidationError
 
 from noctusai_lib.domain.event_store import ANY_VERSION, NewEvent
 from noctusai_lib.domain.real_estate import processo_venda as pack
+
+from app.modules import documentos_coleta as coleta
 
 from . import documentos_etapas, schemas
 from .domain import Caller
@@ -41,8 +47,13 @@ def _chave_storage(org_id: str, processo_id: str, documento_id: str) -> str:
 
 
 class DocumentoServico:
-    def __init__(self, base: ProcessoServico, storage: Any) -> None:
-        self.base, self.storage = base, storage
+    def __init__(self, base: ProcessoServico, storage: Any, corretores: Any = None) -> None:
+        """`corretores`: the org's broker roster (`corretores(org) -> [{id, nome, ativo}]`, `corretor_do_usuario(org, user) -> id|None`; the
+        lead's `pre_venda.fontes`). None = no roster: a checklist upload that names a broker is refused, `escritorio` still works."""
+        self.base, self.storage, self.corretores = base, storage, corretores
+
+    def _roster(self, org_id: str) -> list[dict[str, Any]]:
+        return self.corretores.corretores(org_id) if self.corretores is not None else []
 
     # ---------------------------------------------------------------- guards
 
@@ -83,6 +94,11 @@ class DocumentoServico:
                 raise invalid("campo_invalido", "Trilha desconhecida.", chave="trilha") from None
         if body["subetapa"] and not body["trilha"]:
             raise invalid("campo_invalido", "Informe a trilha da etapa.", chave="trilha")
+        body = {**body, **{k: (str(v) if v is not None else None) for k, v in coleta.campos_de(body).items()}}
+        try:
+            coleta.validar(body, coleta.ativos(self._roster(caller.org_id)), exige_responsavel=body.get("categoria") is not None)
+        except coleta.ColetaRecusada as r:
+            raise DomainError(422, r.codigo, r.mensagem, campos=r.campos) from None
         doc = str(uuid.uuid5(uuid.UUID(chave), "documento"))
         self.base.repo.gravar_documento(caller.org_id, {
             "documento_id": doc, "processo_id": p.id, **body, "estado": "pendente", "enviado_por": caller.user_id,
@@ -114,7 +130,8 @@ class DocumentoServico:
         if blob is None or len(blob.data) != int(row["tamanho_bytes"]):
             raise DomainError(409, "upload_nao_confirmado", "O arquivo ainda não chegou.")
         data = {"documento_id": doc, "parte": row["parte"], "tipo": row["tipo"], "categoria": row.get("categoria"), "trilha": row.get("trilha"),
-                "subetapa": row.get("subetapa"), "evidencia": row.get("evidencia"), "sha256": hashlib.sha256(blob.data).hexdigest()}
+                "subetapa": row.get("subetapa"), "evidencia": row.get("evidencia"), "sha256": hashlib.sha256(blob.data).hexdigest(),
+                **coleta.campos_de(row)}
         out = self.base.store.append(caller.org_id, STREAM, p.id, [NewEvent("documento_anexado", data, event_id=str(uuid.uuid5(uuid.UUID(doc), "anexado")),
                                      metadata={"actor_id": caller.user_id, "actor_kind": "user", "correlation_id": chave})],
                                      expected_version=ANY_VERSION)
@@ -145,7 +162,19 @@ class DocumentoServico:
 
     def _publico(self, r: dict[str, Any]) -> dict[str, Any]:
         return {k: r.get(k) for k in ("documento_id", "parte", "tipo", "categoria", "trilha", "subetapa", "evidencia", "nome", "mime",
-                                      "tamanho_bytes", "estado", "enviado_por", "criado_em", "confirmado_em")}
+                                      "tamanho_bytes", "estado", "enviado_por", *coleta.CAMPOS, "criado_em", "confirmado_em")}
+
+    def coleta(self, caller: Caller, pid: str) -> dict[str, Any]:
+        """What the upload form needs to say who should have collected a document: the roster (active brokers), the broker of THIS case
+        on that roster (`corretor_id`, the pre-filled choice; None = no roster broker has that login -> the screen pre-fills the office) and
+        the channels."""
+        p = self._staff(caller, pid)
+        roster = self._roster(caller.org_id)
+        meu = None
+        if p.corretor_user_id and self.corretores is not None:
+            meu = self.corretores.corretor_do_usuario(caller.org_id, p.corretor_user_id)
+        return {"corretor_id": meu, "corretores": [{"id": str(c["id"]), "nome": c.get("nome"), "ativo": bool(c.get("ativo", True))} for c in roster],
+                "canais": list(coleta.CANAIS)}
 
     def listar(self, caller: Caller, pid: str, trilha: Optional[str], evidencia: Optional[str]) -> list[dict[str, Any]]:
         p = self._staff(caller, pid)

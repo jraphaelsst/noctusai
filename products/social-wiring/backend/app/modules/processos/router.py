@@ -308,6 +308,13 @@ async def get_documentos_lista(pid: str, trilha: Optional[str] = Query(None, max
     return {"data": itens, "total": len(itens)}
 
 
+@router.get("/{pid}/documentos/coleta")
+@access_tier("service")
+async def get_documentos_coleta(pid: str, caller: Caller = Depends(LER), docs: DocumentoServico = Depends(get_documentos)) -> dict[str, Any]:
+    """What the upload form needs to say who should have collected a document: the broker roster, this case's broker on it, the channels."""
+    return {"data": await run_in_threadpool(docs.coleta, caller, pid)}
+
+
 @router.post("/{pid}/documentos/uploads")
 @access_tier("service")
 async def post_documento_uploads(pid: str, request: Request, caller: Caller = Depends(ESCREVER), docs: DocumentoServico = Depends(get_documentos),

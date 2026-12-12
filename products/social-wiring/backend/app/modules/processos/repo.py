@@ -310,7 +310,7 @@ class FakeProcessoRepo:
         v = self.minutas.get((processo_id, versao_n))
         return copy.deepcopy(v) if v and v["org_id"] == org_id else None
 
-    # append-only (migration 423): an extraction / a confirmation is never updated, the next one is a new row
+    # append-only (migration 426): an extraction / a confirmation is never updated, the next one is a new row
     def gravar_extracao(self, org_id, row):
         with self._lock:
             if not any(e["extracao_id"] == row["extracao_id"] for e in self.extracoes):

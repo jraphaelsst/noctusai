@@ -15,6 +15,8 @@ from noctusai_lib.primitives.phone import normalize_phone
 
 from noctusai_lib.api import StrictHttpModel
 
+from app.modules import documentos_coleta as coleta
+
 from . import catalogo as cat
 
 CHAVE = r"^[a-z][a-z0-9_.\-]{0,59}$"
@@ -204,8 +206,8 @@ class DocumentoLeadIn(StrictHttpModel):
     mime: StrictStr = Field(min_length=3, max_length=100, pattern=r"^[\w.+-]+/[\w.+-]+$")
     tamanho_bytes: StrictInt = Field(ge=1)
     recebido_de_corretor_id: Optional[UUID] = None
-    canal: Optional[Literal["whatsapp", "email", "presencial", "sistema", "outro"]] = None
-    responsavel_coleta_tipo: Optional[Literal["corretor", "escritorio"]] = None
+    canal: Optional[coleta.Canal] = None
+    responsavel_coleta_tipo: Optional[coleta.TipoResponsavel] = None
     responsavel_coleta_corretor_id: Optional[UUID] = None
 
 

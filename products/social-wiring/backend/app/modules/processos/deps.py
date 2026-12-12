@@ -89,8 +89,16 @@ def get_storage() -> Any:
     return _storage_real()
 
 
-def get_documentos(svc: ProcessoServico = Depends(get_servico), storage: Any = Depends(get_storage)) -> DocumentoServico:
-    return DocumentoServico(svc, storage)
+def get_corretores() -> Any:
+    """DI seam: the org's broker roster (`lead_corretores`), read through the lead's sources -- one reader, one roster for both flows."""
+    from app.modules.pre_venda.fontes import SupabaseFontes
+
+    return SupabaseFontes(get_scoped_admin_client("social_wiring"))
+
+
+def get_documentos(svc: ProcessoServico = Depends(get_servico), storage: Any = Depends(get_storage),
+                   corretores: Any = Depends(get_corretores)) -> DocumentoServico:
+    return DocumentoServico(svc, storage, corretores)
 
 
 def get_minuta(svc: ProcessoServico = Depends(get_servico)) -> MinutaServico:
