@@ -88,6 +88,7 @@ from app.modules.card_hub.contrato_testemunhas_router import (
 from app.modules.card_hub.negociacao_estruturada_router import (
     router as negociacao_estruturada_router,
 )
+from app.modules.card_hub.negocio_fechamento_router import router as negocio_fechamento_router
 from app.modules.card_hub.partes_schemas import ConjugeDaCertidaoBody, ParteCreateBody
 from app.modules.card_hub import roteiro_erros
 from app.modules.card_hub.roteiro_schemas import (
@@ -148,6 +149,8 @@ logger = logging.getLogger(__name__)
 # already-1300-line one, and why this is additive (no other line in this
 # file changes for it).
 router.include_router(negociacao_estruturada_router)
+# Deal closing, sinal payment confirm/estorno, distrato (migration negocio_fechamento) — .../negocio[...].
+router.include_router(negocio_fechamento_router)
 # F5 — contract generation (GET .../contratos/{id}/geracao, POST .../gerar).
 router.include_router(contrato_gerador_router)
 # Aditivos (migration 193) — .../contratos/{id}/aditivos[...].

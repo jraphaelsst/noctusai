@@ -84,6 +84,12 @@ export interface NegociacaoParcela {
   /** Migration 294. `"mes"` = only the month of `vencimento` counts ("até
    *  maio de 2027"). Optional for a pre-294 backend ⇒ read as `"dia"`. */
   vencimento_precisao?: "dia" | "mes";
+  /** Migration vencimento_marcos — WHEN the parcela falls due: `"data"` (the
+   *  `vencimento` date) or an event marco (`MarcoPrazo`), optionally plus
+   *  `vencimento_prazo_dias` dias corridos. `null` = not defined yet.
+   *  Optional for an older backend (read a set `vencimento` as `"data"`). */
+  vencimento_marco?: MarcoPrazo | null;
+  vencimento_prazo_dias?: number | null;
   evento: string | null;
   forma_pagamento: string | null;
   favorecido_id: string | null;
@@ -313,6 +319,39 @@ export interface NegociacaoTermos {
    *  (`termos_opcoes.posse_multa_diaria_padrao`). Optional for a pre-207
    *  backend. */
   posse_multa_diaria?: string | null;
+  /** Migration vencimento_marcos — when the financing contract must be signed
+   *  and when the escritura must be signed: a marco (same vocabulary as the
+   *  parcelas, `termos_opcoes.marcos_prazo`) + dias corridos, or `"data"` + a
+   *  date. Optional for an older backend. */
+  financiamento_prazo_marco?: MarcoPrazo | null;
+  financiamento_prazo_dias?: number | null;
+  financiamento_prazo_data?: string | null;
+  escritura_prazo_marco?: MarcoPrazo | null;
+  escritura_prazo_dias?: number | null;
+  escritura_prazo_data?: string | null;
+}
+
+/** Migration vencimento_marcos — the ONE vocabulary of "when" (backend
+ *  `card_hub/marcos_prazo.py`): a fixed date or an event of the deal. */
+export type MarcoPrazo =
+  | "data"
+  | "assinatura_contrato_particular"
+  | "apresentacao_boleto_financiamento"
+  | "assinatura_contrato_financiamento"
+  | "assinatura_escritura";
+
+/** The marcos that are events of the financing (need a financed deal). */
+export const MARCOS_DO_FINANCIAMENTO: MarcoPrazo[] = [
+  "apresentacao_boleto_financiamento",
+  "assinatura_contrato_financiamento",
+];
+
+/** Server-served option (`termos_opcoes.marcos_prazo`): the label is the
+ *  backend's, never re-typed here. */
+export interface MarcoPrazoOpcao {
+  chave: MarcoPrazo;
+  rotulo: string;
+  aceita_prazo_dias: boolean;
 }
 
 /** "acrescentar" prints the typed paragraphs after the clause's standard ones;
@@ -341,6 +380,9 @@ export interface TermosOpcoes {
   /** The office's daily posse fine (decimal string) — the per-deal
    *  override's placeholder; `null` when the office has none registered. */
   posse_multa_diaria_padrao: string | null;
+  /** Migration vencimento_marcos — the "when" vocabulary, in display order.
+   *  Optional for an older backend (then no marco selector is offered). */
+  marcos_prazo?: MarcoPrazoOpcao[];
 }
 
 /** PUT body — same shape as `NegociacaoTermos` minus the read-only parts
@@ -431,6 +473,9 @@ export interface ParcelaCreate {
   vencimento?: string | null;
   /** Migration 294. Only sent when the caller offers month precision. */
   vencimento_precisao?: "dia" | "mes";
+  /** Migration vencimento_marcos. Only sent by the negociação (not aditivos). */
+  vencimento_marco?: MarcoPrazo | null;
+  vencimento_prazo_dias?: number | null;
   evento?: string | null;
   forma_pagamento?: string | null;
   favorecido_id?: string | null;
