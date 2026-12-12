@@ -86,7 +86,7 @@ services:
 
   legacy-redis:
     # Same digest-pinned 7.4.6 the fleet's ACL Redis uses.
-    image: redis:7.4.6-alpine@sha256:3b73847e72874be07e6657b129a94761662b79bc0f679273757d4218573b2a98
+    image: redis:8.12.1-alpine@sha256:87c61606a75b9881ae72965b6c1e3a6d676294877cad108035812c34b06b7434
     container_name: legacy-permutas-redis
     env_file:
       - path: ./redis-auth/legacy.env   # LEGACY_REDIS_PASSWORD, derived
