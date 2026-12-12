@@ -22,7 +22,8 @@ function etapas(): EtapaDocumentos[] {
   return dados<ProcessoFicha>("ficha_contrato__em_redacao").documentos_por_etapa ?? [];
 }
 
-const escolher = (input: HTMLElement) => fireEvent.change(input, { target: { files: [new File(["%PDF"], "cpf.pdf", { type: "application/pdf" })] } });
+const ROTULO = "Escolher o arquivo: Documento de identidade (RG e CPF, CNH ou CIN) do comprador";
+const escolher = (input: HTMLElement) => fireEvent.change(input, { target: { files: [new File(["%PDF"], "rg.pdf", { type: "application/pdf" })] } });
 
 describe("Documentos da venda: quem deveria ter coletado", () => {
   it("pré-seleciona o corretor do caso e envia os quatro campos com o arquivo", async () => {
@@ -35,10 +36,10 @@ describe("Documentos da venda: quem deveria ter coletado", () => {
     expect(quem).toHaveDisplayValue(corretor.nome);
     expect(screen.queryByRole("option", { name: "Corretor Antigo" })).not.toBeInTheDocument();     // an inactive broker is not offered
     ator.choose(screen.getByLabelText("Por onde chegou"), "whatsapp");
-    escolher(screen.getByLabelText("Escolher o arquivo: CPF do comprador"));
+    escolher(screen.getByLabelText(ROTULO));
     await waitFor(() => expect(chamadas.some((c) => c.tipo === "upload")).toBe(true));
     const enviado = chamadas.find((c) => c.tipo === "upload")!.body;
-    expect(enviado).toMatchObject({ categoria: "cpf_comprador", responsavel_coleta_tipo: "corretor", responsavel_coleta_corretor_id: corretor.id,
+    expect(enviado).toMatchObject({ categoria: "identidade_comprador", responsavel_coleta_tipo: "corretor", responsavel_coleta_corretor_id: corretor.id,
                                     recebido_de_corretor_id: null, canal: "whatsapp" });
   });
 
@@ -47,7 +48,7 @@ describe("Documentos da venda: quem deveria ter coletado", () => {
     setProcessosApi(api);
     montarNo(<ChecklistPorEtapa processoId={PID} etapas={etapas()} />);
     ator.choose(await screen.findByLabelText("Quem deveria ter coletado"), "escritorio");
-    escolher(screen.getByLabelText("Escolher o arquivo: CPF do comprador"));
+    escolher(screen.getByLabelText(ROTULO));
     await waitFor(() => expect(chamadas.some((c) => c.tipo === "upload")).toBe(true));
     expect(chamadas.find((c) => c.tipo === "upload")!.body).toMatchObject({ responsavel_coleta_tipo: "escritorio", responsavel_coleta_corretor_id: null });
   });

@@ -1,0 +1,39 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/documentos/coleta",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "corretor_id": "00000000-0000-4000-8000-000000000002",
+        "corretores": [
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Corretor A",
+            "ativo": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "nome": "Corretor Antigo",
+            "ativo": false
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "nome": "Corretor B",
+            "ativo": true
+          }
+        ],
+        "canais": [
+          "whatsapp",
+          "email",
+          "presencial",
+          "sistema",
+          "outro"
+        ]
+      }
+    }
+  }
+}

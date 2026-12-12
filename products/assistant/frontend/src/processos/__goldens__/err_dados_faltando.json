@@ -1,0 +1,236 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/minuta/gerar",
+    "body": {
+      "expected_version": 11
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "detail": "Faltam dados para gerar o contrato.",
+      "code": "dados_faltando",
+      "faltando": [
+        {
+          "campo": "partes.vendedores",
+          "rotulo": "Ao menos um vendedor (proprietário) no card",
+          "onde": "partes",
+          "parte_id": null
+        },
+        {
+          "campo": "qualificacao.nacionalidade",
+          "rotulo": "Nacionalidade — FULANO DE TAL SILVA",
+          "onde": "partes",
+          "parte_id": "comprador"
+        },
+        {
+          "campo": "qualificacao.estado_civil",
+          "rotulo": "Estado civil — FULANO DE TAL SILVA",
+          "onde": "partes",
+          "parte_id": "comprador"
+        },
+        {
+          "campo": "qualificacao.endereco",
+          "rotulo": "Endereço completo — FULANO DE TAL SILVA",
+          "onde": "partes",
+          "parte_id": "comprador"
+        },
+        {
+          "campo": "qualificacao.genero",
+          "rotulo": "Gênero — FULANO DE TAL SILVA",
+          "onde": "partes",
+          "parte_id": "comprador"
+        },
+        {
+          "campo": "imovel.logradouro",
+          "rotulo": "Logradouro do imóvel",
+          "onde": "imovel",
+          "parte_id": null
+        },
+        {
+          "campo": "imovel.numero",
+          "rotulo": "Número do imóvel",
+          "onde": "imovel",
+          "parte_id": null
+        },
+        {
+          "campo": "imovel.cidade",
+          "rotulo": "Cidade do imóvel",
+          "onde": "imovel",
+          "parte_id": null
+        },
+        {
+          "campo": "imovel.uf",
+          "rotulo": "UF do imóvel",
+          "onde": "imovel",
+          "parte_id": null
+        },
+        {
+          "campo": "imovel.numero_matricula",
+          "rotulo": "Número da matrícula",
+          "onde": "imovel",
+          "parte_id": null
+        },
+        {
+          "campo": "imovel.numero_registro_imoveis",
+          "rotulo": "Cartório de registro de imóveis",
+          "onde": "imovel",
+          "parte_id": null
+        },
+        {
+          "campo": "imovel.inscricao_municipal",
+          "rotulo": "Inscrição municipal (cadastro na prefeitura)",
+          "onde": "imovel",
+          "parte_id": null
+        },
+        {
+          "campo": "imovel.condominio",
+          "rotulo": "Informe o condomínio do imóvel ou marque 'Casa de rua'",
+          "onde": "imovel",
+          "parte_id": null
+        },
+        {
+          "campo": "matricula.atos",
+          "rotulo": "Atos da matrícula selecionados para o contrato",
+          "onde": "matricula",
+          "parte_id": null
+        },
+        {
+          "campo": "matricula.titulo_aquisitivo",
+          "rotulo": "Título aquisitivo confirmado na matrícula",
+          "onde": "matricula",
+          "parte_id": null
+        },
+        {
+          "campo": "matricula.titulo_aquisitivo_texto",
+          "rotulo": "Redação confirmada do título aquisitivo (instrumento, data, livro/folhas, tabelionato)",
+          "onde": "matricula",
+          "parte_id": null
+        },
+        {
+          "campo": "imovel.situacao_onus",
+          "rotulo": "Situação de ônus do imóvel",
+          "onde": "imovel",
+          "parte_id": null
+        },
+        {
+          "campo": "negociacao.parcela.processo-1.favorecido",
+          "rotulo": "Favorecido da Parcela 01",
+          "onde": "negociacao",
+          "parte_id": null
+        },
+        {
+          "campo": "negociacao.parcela.processo-1.forma_pagamento",
+          "rotulo": "Forma de pagamento da Parcela 01",
+          "onde": "negociacao",
+          "parte_id": null
+        },
+        {
+          "campo": "negociacao.parcela.processo-2.forma_pagamento",
+          "rotulo": "Forma de pagamento da Parcela 02",
+          "onde": "negociacao",
+          "parte_id": null
+        },
+        {
+          "campo": "negociacao.parcela.processo-3.momento",
+          "rotulo": "Vencimento ou evento da Parcela 03",
+          "onde": "negociacao",
+          "parte_id": null
+        },
+        {
+          "campo": "negociacao.posse_prazo_dias",
+          "rotulo": "Prazo de entrega da posse (dias; 0 = concomitante ao marco)",
+          "onde": "negociacao",
+          "parte_id": null
+        },
+        {
+          "campo": "negociacao.posse_marco",
+          "rotulo": "Marco inicial do prazo da posse",
+          "onde": "negociacao",
+          "parte_id": null
+        },
+        {
+          "campo": "matricula.ultima_transferencia",
+          "rotulo": "Data do registro da última transferência de propriedade na matrícula — confirme na página do imóvel",
+          "onde": "imovel",
+          "parte_id": null
+        },
+        {
+          "campo": "imobiliaria.selecao",
+          "rotulo": "Imobiliária que assina o contrato",
+          "onde": "imobiliaria",
+          "parte_id": null
+        },
+        {
+          "campo": "imobiliaria.razao_social",
+          "rotulo": "Razão social da imobiliária",
+          "onde": "imobiliaria",
+          "parte_id": null
+        },
+        {
+          "campo": "imobiliaria.cnpj",
+          "rotulo": "CNPJ da imobiliária",
+          "onde": "imobiliaria",
+          "parte_id": null
+        },
+        {
+          "campo": "imobiliaria.responsavel_nome",
+          "rotulo": "Responsável legal da imobiliária",
+          "onde": "imobiliaria",
+          "parte_id": null
+        },
+        {
+          "campo": "imobiliaria.responsavel_creci",
+          "rotulo": "CRECI do responsável",
+          "onde": "imobiliaria",
+          "parte_id": null
+        },
+        {
+          "campo": "imobiliaria.endereco_cidade",
+          "rotulo": "Cidade da imobiliária (local de assinatura)",
+          "onde": "imobiliaria",
+          "parte_id": null
+        },
+        {
+          "campo": "imobiliaria.testemunhas",
+          "rotulo": "Ao menos 2 testemunhas selecionadas",
+          "onde": "imobiliaria",
+          "parte_id": null
+        },
+        {
+          "campo": "imobiliaria.plataforma_assinatura",
+          "rotulo": "Plataforma de assinatura digital (nome e endereço)",
+          "onde": "imobiliaria",
+          "parte_id": null
+        },
+        {
+          "campo": "imobiliaria.posse_multa_diaria",
+          "rotulo": "Multa diária por atraso na entrega da posse (valor da imobiliária)",
+          "onde": "imobiliaria",
+          "parte_id": null
+        },
+        {
+          "campo": "negociacao.itens_integrantes",
+          "rotulo": "Itens integrantes (relacione-os, ou confirme que não há nenhum)",
+          "onde": "negociacao",
+          "parte_id": null
+        },
+        {
+          "campo": "negociacao.ad_corpus",
+          "rotulo": "Venda ad corpus (sim ou não)",
+          "onde": "negociacao",
+          "parte_id": null
+        },
+        {
+          "campo": "negociacao.foro_comarca",
+          "rotulo": "Comarca do cartório da matrícula — não encontrada no texto da matrícula; informe o cartório de registro de imóveis na página do imóvel (ex.: \"1º Oficial de Registro de Imóveis de Cotia\")",
+          "onde": "matricula",
+          "parte_id": null
+        }
+      ],
+      "bloqueios": [],
+      "confirmacoes_pendentes": []
+    }
+  }
+}

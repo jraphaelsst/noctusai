@@ -1,0 +1,37 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/partes/comprador/dados",
+    "body": {
+      "extracao_id": "00000000-0000-4000-8000-000000000002",
+      "campos": {
+        "nome_oficial": "FULANO DE TAL SILVA",
+        "cpf": "11144477735"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "processo_id": "00000000-0000-4000-8000-000000000001",
+        "parte": "comprador",
+        "confirmacao_id": "00000000-0000-4000-8000-000000000003",
+        "campos": [
+          {
+            "campo": "nome_oficial",
+            "rotulo": "Nome completo",
+            "valor": "FULANO DE TAL SILVA",
+            "origem": "extraido"
+          },
+          {
+            "campo": "cpf",
+            "rotulo": "CPF",
+            "valor": "11144477735",
+            "origem": "corrigido"
+          }
+        ]
+      }
+    }
+  }
+}

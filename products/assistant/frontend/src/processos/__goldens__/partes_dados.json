@@ -1,0 +1,33 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/partes/dados",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "comprador": [
+          {
+            "campo": "nome_oficial",
+            "rotulo": "Nome completo",
+            "valor": "FULANO DE TAL SILVA",
+            "origem": "extraido",
+            "em": "2026-12-01T12:00:00+00:00",
+            "por": "00000000-0000-4000-8000-000000000002"
+          },
+          {
+            "campo": "cpf",
+            "rotulo": "CPF",
+            "valor": "11144477735",
+            "origem": "corrigido",
+            "em": "2026-12-01T12:00:00+00:00",
+            "por": "00000000-0000-4000-8000-000000000002"
+          }
+        ],
+        "vendedor": []
+      }
+    }
+  }
+}
