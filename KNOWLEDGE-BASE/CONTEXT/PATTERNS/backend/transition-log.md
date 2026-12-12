@@ -101,6 +101,14 @@ Results: `TransitionOutcome(status, event, code, current_state, detail)` and
 Real adapter on real Postgres (PGlite, harness `noctusai_lib.testing.pglite`) — parity is proven, not asserted. In CI (`NOC_REQUIRE_REAL_PG=1`) a missing PGlite harness fails instead of skipping.
 The TRUNCATE guard is the shared `truncate_guard_sql` (`noctusai_lib.domain.sql_templates`), also used by the event store.
 
+## 4a. Enforcement — the same verdict at commit and in CI
+
+`check_transition_log_hand_written` BLOCKS at pre-commit (promoted from shadow-warn 2026-12-12)
+and in CI (`test_transition_log_hand_written`). While the hook only warned, two slices
+(billing-cancel core 132, the Assistant value funnel) committed a hand-written history table,
+reached the merge queue and were ejected there — a warn-only local gate under a blocking CI gate
+just moves the refusal later. Render the table with `transition_log_migration`; no baseline entry.
+
 ## 5. Guard probes
 
 `verify_db_guards` derives probes for every rendered aggregate in any product (from the
