@@ -47,6 +47,7 @@ from noctusai_lib.primitives.postgrest_errors import is_unique_violation
 
 from app.modules.imovel_hub import dados_service as dados_svc
 from app.modules.imovel_hub import duplicatas_service as dup_svc
+from app.modules.imovel_hub import parceiras_service as parceiras_svc
 from app.services import table_reads
 
 logger = logging.getLogger(__name__)
@@ -65,6 +66,7 @@ CAMPOS_CAPTACAO: tuple[str, ...] = (
     "area_total", "area_privativa", "area_construida",
     "dormitorios", "suites", "vagas",
     "descricao_web", "observacoes",
+    "parceira_id",   # migration 420: the partner agency the property belongs to (NULL = ours)
 )
 
 #: Every column of the Vista mirror `imoveis` (+ the generated `codigo_norm`):
@@ -212,6 +214,8 @@ def imovel_manual_out(registry: dict, captacao: Optional[dict], dados: Optional[
         orientacao_solar=[],
         dias_desde_atualizacao=None,
         fonte="manual",
+        parceira_id=captacao.get("parceira_id"),
+        parceira_nome=None,   # `obter_manual` fills the name (it has a client); a bare shape never guesses one
         **condominio_campos(dados),
         referencias=dados_svc.referencias_da_linha(dados),
     )
@@ -266,6 +270,9 @@ def obter_manual(client: Any, org_id: UUID, codigo: str) -> Optional[dict]:
     dados = dados_svc.linha(client, org_id, canonico)
     out = imovel_manual_out(registry, captacao, dados)
     out["condominio"] = dados_svc.condominio_resumo(client, org_id, (dados or {}).get("condominio_id"))
+    if out.get("parceira_id"):
+        parceira = next((p for p in parceiras_svc.listar(client, org_id) if p["id"] == str(out["parceira_id"])), None)
+        out["parceira_nome"] = parceira["nome"] if parceira else None
     return out
 
 
@@ -274,6 +281,8 @@ def obter_manual(client: Any, org_id: UUID, codigo: str) -> Optional[dict]:
 
 def _captacao_patch(valores: dict, usuario_id: Optional[UUID]) -> dict:
     patch = {k: valores[k] for k in CAMPOS_CAPTACAO if k in valores}
+    if patch.get("parceira_id") is not None:
+        patch["parceira_id"] = str(patch["parceira_id"])
     if "finalidades" in patch:
         patch["finalidades"] = list(patch["finalidades"] or [])
     patch["updated_por"] = str(usuario_id) if usuario_id else None
@@ -288,7 +297,7 @@ def _inserir_captacao(
         {
             "org_id": str(org_id),
             "codigo_canonical": codigo,
-            **{k: valores[k] for k in CAMPOS_CAPTACAO if k in valores},
+            **{k: (str(valores[k]) if k == "parceira_id" and valores[k] is not None else valores[k]) for k in CAMPOS_CAPTACAO if k in valores},
             "finalidades": list(valores.get("finalidades") or []),
             "created_por": str(usuario_id) if usuario_id else None,
             "updated_por": str(usuario_id) if usuario_id else None,
@@ -347,6 +356,7 @@ def registrar_manual(
     validar_finalidades(valores)
     if "drive_folder_url" in valores:
         dados_svc.parse_drive_folder_url(valores["drive_folder_url"])
+    parceiras_svc.exigir_da_org(client, org_id, valores.get("parceira_id"))   # before the first write: known-bad input leaves nothing behind
 
     codigo = None
     for _ in range(MAX_TENTATIVAS_CODIGO):
@@ -414,6 +424,7 @@ def atualizar_manual(
     validar_finalidades(valores)
     if "drive_folder_url" in valores:
         dados_svc.parse_drive_folder_url(valores["drive_folder_url"])
+    parceiras_svc.exigir_da_org(client, org_id, valores.get("parceira_id"))
 
     existente = captacao_da_linha(client, org_id, canonico)
     if existente is None:

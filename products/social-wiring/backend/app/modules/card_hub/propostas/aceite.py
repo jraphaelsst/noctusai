@@ -58,6 +58,7 @@ from app.modules.card_hub.schemas import (
     TermosNegocioPutBody,
 )
 from app.modules.imovel_hub.busca_service import canonical
+from app.services import assistant_valor_service as metrica
 from app.services import table_reads
 from app.services.documento_store import now_iso
 
@@ -742,6 +743,11 @@ def aceitar(
             "updated_por": str(actor) if actor else None,
         })
         passos.append(_passo("status", "ok"))
+        # NOC-REMEDIATE[valor-eventos-same-transaction]: this fact is written AFTER the proposta state write (a second call), not in its transaction; destination: a per-entity transition log over atendimento_propostas.status carrying it (follow-up option C) -- 2026-12-12
+        metrica.registrar_seguro(  # the value metric (migration 427): recorded once the accepted status stands
+            client, org_id, "assistant_valor_proposta", {"proposta_id": str(proposta_id), "tipo": metrica.PROPOSTA_ACEITA},
+            lambda: metrica.registrar_proposta(client, org_id, metrica.PROPOSTA_ACEITA, row),
+        )
     except Exception as exc:  # noqa: BLE001
         passos.append(_passo("status", "erro", _mensagem_de(exc)))
         passos += [
