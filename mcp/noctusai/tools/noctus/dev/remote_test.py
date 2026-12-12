@@ -20,6 +20,15 @@ forwarded), a non-test runner (build/playwright), a detached HEAD, uncommitted c
 sha, not the edits), an unpushed HEAD, `gh` missing/unauthenticated, the workflow missing on GitHub. With
 `NOCTUS_TEST_BACKEND=remote` there is NO fallback: an unmet precondition exits 75 and runs nothing.
 
+RUN ATTRIBUTION (2026-12-12): two runs dispatched ~1s apart on one branch+sha are indistinguishable by branch/sha/
+"newest", and both callers once reported the SAME run (one suite's verdict for another's). Every dispatch carries a
+fresh `nonce` input that the workflow renders into its `run-name`; the client judges ONLY the run whose
+`display_title` carries its nonce. Dispatched but not identifiable = UNMEASURED (75), never a borrowed verdict.
+
+BRANCH RESOLUTION: the dispatched ref is the REMOTE branch that holds HEAD - the configured upstream (`@{u}` on
+origin) when its tip is HEAD, else the same-named branch, else any origin branch whose tip is HEAD (a harness
+worktree's local `worktree-agent-xxxx` is pushed as `feat/<slug>`).
+
 SEAMS, nothing patched: GitHub is `ci_verdict.RealGithubClient` (shells `gh`; tests put a real recorder `gh` on PATH);
 the clock/sleep/output are parameters.
 
@@ -28,6 +37,7 @@ KB: PATTERNS/devops/hardware-admission-budget.md (remote-by-default) · PATTERNS
 from __future__ import annotations
 
 import hashlib
+import importlib
 import importlib.util
 import os
 import re
@@ -58,6 +68,8 @@ _TEST_KINDS = {"pytest", "vitest"}  # heavy_run_guard._heavy_kind results that a
 
 def _sibling(name: str):
     """Load a sibling module (works as a package member and when this file is run by path on a CI runner)."""
+    if __package__:  # a package member: the SAME module object its importers hold (one CiVerdictError class)
+        return importlib.import_module(f"{__package__}.{name}")
     mod = sys.modules.get(f"noc_{name}")
     if mod is not None:
         return mod
@@ -209,6 +221,57 @@ def summarize(lines: list[str], tail: int = 15, failed_cap: int = 60) -> list[st
 # ── the run ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 
+def new_nonce() -> str:
+    """The correlation id one dispatch carries into its run-name (unique per call, safe in a title)."""
+    return f"rt-{uuid.uuid4().hex[:16]}"
+
+
+def _own_run(runs: list[dict[str, Any]], nonce: str, head: str) -> dict[str, Any] | None:
+    """The run carrying `nonce` in its title at `head`; never "the newest run for the sha"."""
+    tag = f"[{nonce}]"
+    for r in runs:
+        if tag in str(r.get("display_title") or r.get("name") or "") and r.get("head_sha") == head:
+            return r
+    return None
+
+
+def resolve_remote_branch(top: str, local: str, head: str, client: Any) -> tuple[str | None, str]:
+    """(origin branch whose tip is `head`, how it was found) - else (None, what was checked)."""
+    tried: list[str] = []
+    up = ""
+    rc, remote = _git(top, "config", "--get", f"branch.{local}.remote")
+    rc2, merge = _git(top, "config", "--get", f"branch.{local}.merge")
+    if rc == 0 and rc2 == 0 and remote == "origin" and merge.startswith("refs/heads/"):
+        up = merge[len("refs/heads/"):]
+        tip = client.remote_tip(up)
+        if tip == head:
+            return up, "upstream"
+        tried.append(f"upstream origin/{up} is at {str(tip)[:9]}")
+    if local != up:
+        tip = client.remote_tip(local)
+        if tip == head:
+            return local, "same name"
+        tried.append(f"origin/{local} is at {str(tip)[:9]}")
+    rc, out = _git(top, "ls-remote", "--heads", "origin")
+    if rc == 0:
+        at_head = sorted(ref[len("refs/heads/"):] for sha, _t, ref in
+                         (ln.partition("\t") for ln in out.splitlines()) if sha == head and ref.startswith("refs/heads/"))
+        if at_head:
+            return at_head[0], "tip match"
+        tried.append("no origin branch has its tip there")
+    else:
+        tried.append("cannot list origin's branches")
+    return None, "; ".join(tried)
+
+
+def _dispatch_refused_reason(exc: Exception) -> str:
+    text = str(exc)
+    if "Unexpected inputs" in text and "nonce" in text:
+        return ("the branch's remote-test.yml predates the nonce input (run attribution): rebase onto origin/dev "
+                f"so the run can be identified ({text[-160:]})")
+    return f"GitHub unavailable: {text}"
+
+
 def resolve_mode(flag: str | None = None) -> str:
     raw = (flag or os.environ.get(ENV_BACKEND) or "auto").strip().lower()
     if raw not in MODES:
@@ -227,7 +290,7 @@ def _timeout_s() -> float:
 def try_remote(job: str, argv: list[str], *, cwd: str, mode: str | None = None, client: Any = None,
                log: Callable[[dict[str, Any]], None] | None = None, err: Any = None,
                sleep: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.monotonic,
-               polls: int = 8, interval_s: float = 4.0) -> int | None:
+               polls: int = 15, interval_s: float = 4.0) -> int | None:
     """Run `argv` on GitHub and return the test command's exit code; None = the caller runs it on the local slot.
 
     A fallback is never silent: it prints `REMOTE-TEST FALLBACK: <reason>` and logs a `remote_fallback` row.
@@ -258,8 +321,8 @@ def try_remote(job: str, argv: list[str], *, cwd: str, mode: str | None = None, 
     if isinstance(plan, str):
         # a build / playwright / any non-test command is local BY DESIGN, not a fallback: no noise, no row
         return None if plan.startswith(NOT_A_TEST) else decline(plan)
-    rc, branch = _git(plan.top, "symbolic-ref", "--short", "-q", "HEAD")
-    if rc != 0 or not branch:
+    rc, local = _git(plan.top, "symbolic-ref", "--short", "-q", "HEAD")
+    if rc != 0 or not local:
         return decline("detached HEAD (a workflow runs a branch tip)")
     rc, head = _git(plan.top, "rev-parse", "HEAD")
     rc2, dirty = _git(plan.top, "status", "--porcelain")
@@ -270,35 +333,44 @@ def try_remote(job: str, argv: list[str], *, cwd: str, mode: str | None = None, 
     ci = _sibling("ci_verdict")
     try:
         client = client or ci.make_client(plan.top)
-        tip = client.remote_tip(branch)
-        if tip != head:
-            return decline(f"HEAD not pushed: origin/{branch} is at {str(tip)[:9]}, local HEAD {head[:9]} (push first)")
+        branch, found = resolve_remote_branch(plan.top, local, head, client)
+        if branch is None:
+            return decline(f"HEAD not pushed: {found}; local HEAD {head[:9]} (push first)")
         if not client.workflow_exists(WORKFLOW):
             return decline(f"workflow {WORKFLOW} is missing on GitHub (it must exist on the default branch to be dispatchable)")
-        before = {str(r["id"]) for r in client.runs_for_workflow(WORKFLOW, branch)}
         cmd = shlex.join(plan.argv)
-        nonce = uuid.uuid4().hex
-        client.dispatch_workflow(WORKFLOW, branch, {"ref": branch, "sha": head, "workdir": plan.workdir or ".", "cmd": cmd,
-                                                    "key": hashlib.sha1(cmd.encode()).hexdigest()[:16], "nonce": nonce})
-        run: dict[str, Any] | None = None
+        nonce = new_nonce()
+        try:
+            client.dispatch_workflow(WORKFLOW, branch, {"ref": branch, "sha": head, "workdir": plan.workdir or ".",
+                                                        "cmd": cmd, "nonce": nonce,
+                                                        "key": hashlib.sha1(cmd.encode()).hexdigest()[:16]})
+        except ci.CiVerdictError as exc:  # nothing was dispatched: the local slot is still a real measurement
+            return decline(_dispatch_refused_reason(exc))
+    except ci.CiVerdictError as exc:
+        return decline(f"GitHub unavailable: {exc}")
+    row: dict[str, Any] = {"event": "remote_run", "backend": "remote", "job": job, "mode": mode, "nonce": nonce,
+                           "sha": head, "branch": branch, "branch_from": found, "workdir": plan.workdir or ".", "cmd": cmd}
+    run: dict[str, Any] | None = None
+    try:
         for i in range(polls):
-            for r in client.runs_for_workflow(WORKFLOW, branch):
-                if (str(r["id"]) not in before and r.get("head_sha") == head
-                        and nonce in str(r.get("display_title") or r.get("name") or "")):
-                    run = r
-                    break
+            run = _own_run(client.runs_for_workflow(WORKFLOW, branch), nonce, head)
             if run or i == polls - 1:
                 break
             sleep(interval_s)
-        if run is None:
-            return decline(f"dispatched {WORKFLOW} but no new run on {head[:9]} appeared")
     except ci.CiVerdictError as exc:
-        return decline(f"GitHub unavailable: {exc}")
+        log({**row, "outcome": {"exit_code": EX_TEMPFAIL, "conclusion": "gh_error", "error": str(exc)[:200]}})
+        say(f"REMOTE-TEST UNMEASURED: dispatched {WORKFLOW} (nonce {nonce}) but lost GitHub while finding the run "
+            f"({exc}). Exit {EX_TEMPFAIL}.")
+        return EX_TEMPFAIL
+    if run is None:  # a run was dispatched; another run on this sha is NOT ours, so there is no verdict to report
+        log({**row, "outcome": {"exit_code": EX_TEMPFAIL, "conclusion": "unidentified"}})
+        say(f"REMOTE-TEST UNMEASURED: dispatched {WORKFLOW} on {branch}@{head[:9]} but no run titled [{nonce}] appeared "
+            f"after {polls} polls; another run on this sha is never borrowed. Exit {EX_TEMPFAIL}.")
+        return EX_TEMPFAIL
     run_id, url = str(run["id"]), run.get("html_url") or str(run["id"])
     t0 = clock()
     say(f"REMOTE-TEST START job={job} backend=remote run={url} sha={head[:9]} workdir={plan.workdir or '.'} cmd={cmd}")
-    row: dict[str, Any] = {"event": "remote_run", "backend": "remote", "job": job, "mode": mode, "run_id": run_id,
-                           "run_url": url, "sha": head, "branch": branch, "workdir": plan.workdir or ".", "cmd": cmd}
+    row = {**row, "run_id": run_id, "run_url": url}
     try:
         seen: set[str] = set()  # `gh run watch` redraws the whole table each interval: print only lines not seen yet
 
@@ -314,6 +386,11 @@ def try_remote(job: str, argv: list[str], *, cwd: str, mode: str | None = None, 
             say(f"REMOTE-TEST UNMEASURED: still running after {wall}s: {url} (watch it: gh run watch {run_id}). Exit {EX_TEMPFAIL}.")
             return EX_TEMPFAIL
         final = client.run(run_id) or {}
+        if final.get("display_title") is not None and f"[{nonce}]" not in str(final.get("display_title")):
+            wall = round(clock() - t0, 1)  # verdict-channel integrity: the exit code must belong to THIS dispatch
+            log({**row, "wall_s": wall, "outcome": {"exit_code": EX_TEMPFAIL, "conclusion": "unidentified"}})
+            say(f"REMOTE-TEST UNMEASURED: run {run_id} is not titled [{nonce}]. Exit {EX_TEMPFAIL}.")
+            return EX_TEMPFAIL
         if final.get("head_sha") != head:  # verdict-channel integrity: the exit code must belong to THIS head
             wall = round(clock() - t0, 1)
             log({**row, "wall_s": wall, "outcome": {"exit_code": EX_TEMPFAIL, "conclusion": "sha_mismatch"}})

@@ -7,13 +7,8 @@ name: Remote test
 # NO secrets and read-only token (tests need no prod secrets; asserted by tests/test_remote_test.py); the result is bound
 # to the exact head sha (the job refuses a moved ref; the caller re-checks the run's head_sha); a re-dispatch of the same
 # command on the same ref cancels the stale run.
-# Why `key` and `nonce` (2026-12-12): the concurrency group used to embed the whole `cmd`; a long command (6 files)
-# made the workflow file invalid in ~2 s ("workflow file issue"), 3 files or fewer worked. The group now carries `key`,
-# the dispatcher's sha1 of the command (bounded length; same command = same group, so a re-dispatch still cancels the
-# stale run). `nonce` is unique per dispatch and rides in the run title, so the dispatcher attributes the run it
-# started, never a sibling dispatched in the same second.
-run-name: Remote test ${{ inputs.nonce }}
-
+# The run-name carries the caller's nonce: two dispatches on one branch+sha are told apart by it, never by "newest".
+run-name: "Remote test [${{ inputs.nonce }}] ${{ inputs.workdir }}: ${{ inputs.cmd }}"
 on:
   workflow_dispatch:
     inputs:
@@ -31,11 +26,12 @@ on:
         description: the test command (allowlist - pytest, python -m pytest, vitest, npx vitest, npm test)
         required: true
       key:
-        description: sha1 of cmd, computed by the dispatcher (the concurrency group; keeps it short)
+        description: sha1 of cmd, computed by the dispatcher (the concurrency group; a long cmd in the group made the file invalid)
         required: true
       nonce:
-        description: unique per dispatch; names the run so the dispatcher finds its own
-        required: true
+        description: the caller's correlation id, rendered into run-name so the caller judges ITS run (never the newest)
+        required: false
+        default: ""
 
 permissions:
   contents: read
