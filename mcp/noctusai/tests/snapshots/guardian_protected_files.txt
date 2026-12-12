@@ -24,7 +24,6 @@ mcp/noctusai/tools/noctus/dev/council_ledger.py
 mcp/noctusai/tools/noctus/dev/decision_log.py
 mcp/noctusai/tools/noctus/dev/deploy_pull.py
 mcp/noctusai/tools/noctus/dev/deploy_verify.py
-mcp/noctusai/tools/noctus/dev/dispatch_token_log.py
 mcp/noctusai/tools/noctus/dev/doc_staleness.py
 mcp/noctusai/tools/noctus/dev/findings_ledger.py
 mcp/noctusai/tools/noctus/dev/gate_alignment.py
@@ -48,6 +47,7 @@ mcp/noctusai/tools/noctus/dev/release_notices.py
 mcp/noctusai/tools/noctus/dev/release_steward.py
 mcp/noctusai/tools/noctus/dev/self_patch_predicate.py
 mcp/noctusai/tools/noctus/dev/ship_consent.py
+mcp/noctusai/tools/noctus/dev/slice_score_gate.py
 mcp/noctusai/tools/noctus/dev/spec_trace.py
 mcp/noctusai/tools/noctus/dev/symbol_scope.py
 mcp/noctusai/tools/noctus/dev/task_branch.py

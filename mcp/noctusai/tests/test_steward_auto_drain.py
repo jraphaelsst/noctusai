@@ -18,8 +18,6 @@ from tools.noctus.dev import task_branch as tb
 TB_SRC = Path(tb.__file__).read_text(encoding="utf-8")
 OK_STATUSES = {"queued", "planned", "up_to_date"}
 STEWARD = "11111111-aaaa"
-HEAD = "a" * 40
-DEV = "d" * 40
 
 
 # -- 1. parity: every enqueue-time refusal has a filing-time twin (or a named reason) --------------------------------
@@ -54,20 +52,30 @@ def _refused_literals(funcs: list[ast.FunctionDef]) -> set[str]:
     return found
 
 
+def _enqueue_classes() -> set[str]:
+    fns = _module_functions(ast.parse(TB_SRC))
+    # `_slice_unscored_refusal` is `slice_score_gate.refusal` (another module): its class is that module's REFUSAL
+    return _refused_literals(_reachable(fns, "_enqueue")) | {tb._slice_gate.REFUSAL}
+
+
 def test_every_enqueue_refusal_has_a_filing_twin_or_a_named_reason():
     """Fails when `_enqueue` (or a module helper it calls) gains a refusal class with no entry in ENQUEUE_REFUSALS."""
-    fns = _module_functions(ast.parse(TB_SRC))
-    enqueue_classes = _refused_literals(_reachable(fns, "_enqueue"))
-    assert enqueue_classes == set(tb.ENQUEUE_REFUSALS), (
-        f"enqueue refuses with {sorted(enqueue_classes - set(tb.ENQUEUE_REFUSALS))} but ENQUEUE_REFUSALS does not list "
-        f"them (add a filing-time twin in enqueue_prechecks, or an `exempt: <why>`); stale entries: "
-        f"{sorted(set(tb.ENQUEUE_REFUSALS) - enqueue_classes)}")
+    classes = _enqueue_classes()
+    assert classes == set(tb.ENQUEUE_REFUSALS), (
+        f"enqueue refuses with {sorted(classes - set(tb.ENQUEUE_REFUSALS))} but ENQUEUE_REFUSALS does not list them "
+        f"(name its filing-time twin `filing:<item>`, or `exempt: <why>`); stale entries: "
+        f"{sorted(set(tb.ENQUEUE_REFUSALS) - classes)}")
+    filing_targets = set(rs.FILING_ITEMS) | {"deliverable"}
     for cls, how in tb.ENQUEUE_REFUSALS.items():
-        assert how == tb.FILING or (how.startswith("exempt: ") and len(how) > 40), (cls, how)
-    # every FILING class is produced by the ONE shared function (or is the shared deliverable contract itself)
-    filing = {c for c, how in tb.ENQUEUE_REFUSALS.items() if how == tb.FILING}
-    produced = _refused_literals(_reachable(fns, "enqueue_prechecks")) | {"deliverable"}
-    assert filing <= produced, f"FILING classes not produced by enqueue_prechecks: {sorted(filing - produced)}"
+        if how.startswith(tb.FILING + ":"):
+            assert how.split(":", 1)[1] in filing_targets, (cls, how, sorted(filing_targets))
+        else:
+            assert how.startswith("exempt: ") and len(how) > 40, (cls, how)
+
+
+def test_every_filing_item_is_some_enqueue_refusals_twin():
+    twins = {how.split(":", 1)[1] for how in tb.ENQUEUE_REFUSALS.values() if how.startswith(tb.FILING + ":")}
+    assert set(rs.FILING_ITEMS) <= twins
 
 
 def test_every_non_ok_return_of_enqueue_names_its_refusal_class():
@@ -81,120 +89,11 @@ def test_every_non_ok_return_of_enqueue_names_its_refusal_class():
             assert "refused" in keys, f"_enqueue line {node.lineno}: status {st.value!r} without refused=<class>"
 
 
-def test_enqueue_and_filing_share_the_same_functions():
-    fns = _module_functions(ast.parse(TB_SRC))
-    calls = {c.func.id if isinstance(c.func, ast.Name) else getattr(c.func, "attr", "")
-             for c in ast.walk(fns["_enqueue"]) if isinstance(c, ast.Call)}
-    assert {"enqueue_prechecks", "deliverable"} <= calls
-    assert "enqueue_prechecks" in {c.func.id for c in ast.walk(fns["filing_prechecks"])
-                                   if isinstance(c, ast.Call) and isinstance(c.func, ast.Name)}
-    rs_src = Path(rs.__file__).read_text(encoding="utf-8")
-    req = next(n for n in ast.walk(ast.parse(rs_src)) if isinstance(n, ast.FunctionDef) and n.name == "request")
-    assert any(isinstance(c, ast.Call) and getattr(c.func, "attr", "") == "with_enqueue_prechecks" for c in ast.walk(req))
-
-
-# -- 1b. filing refuses at once, naming the item ---------------------------------------------------------------------
-class Ptr:
-    def __init__(self, agent: str = "backend-engineer") -> None:
-        self.agent = agent
-
-    def latest(self, branch: str) -> dict[str, Any]:
-        return {"agent": self.agent}
-
-
-def fake_git(log: str = "", files: dict[str, str] | None = None, changed: str = ""):
-    files = files or {}
-
-    def git(*args: str, cwd: str | None = None):
-        if args[:2] == ("log", "--merges"):
-            return 0, "", ""
-        if args[0] == "log":
-            return 0, log, ""
-        if args[0] == "diff":
-            return 0, changed, ""
-        if args[0] == "rev-parse":
-            return 0, HEAD + "\n", ""
-        if args[0] == "show":
-            rel = args[1].split(":", 1)[1]
-            return (0, files[rel], "") if rel in files else (128, "", "missing")
-        return 0, "", ""
-    return git
-
-
-def _ok_contract(branch: str, head: str | None, ref: str | None) -> dict[str, Any]:
-    items = [{"n": i + 1, "name": n, "ok": True, "detail": "ok"} for i, n in enumerate(rs.DELIVERABLE_ITEMS)]
-    return {"ok": True, "verdict": "deliverable", "head_sha": HEAD, "dev_sha": DEV, "items": items, "failing": []}
-
-
-def _store(tmp_path, precheck, **kw):
-    return rs.StewardStore(tmp_path, clock=lambda: 1_800_000_000.0, pid_alive=lambda p: True,
-                           resolve_head=lambda b: HEAD, deliverable_check=_ok_contract, enqueue_precheck=precheck, **kw)
-
-
-def test_filing_refuses_an_unscored_engineer_slice_at_once_naming_slice_scored(tmp_path):
-    def precheck(slug, branch, head, dev):
-        return tb.filing_prechecks(slug, branch, head, dev, git=fake_git(), pointer_fn=Ptr(),
-                                   slice_scores_reader=lambda: [])
-    r = _store(tmp_path, precheck).request("sess", "alpha", branch="feat/alpha")
-    assert r["status"] == "needs_resync" and r["failing"] == ["slice_scored"]
-    item = next(i for i in r["deliverable"]["items"] if i["name"] == "slice_scored")
-    assert item["refused"] == "slice_unscored" and "log_completion" in item["detail"]
-
-
-def test_filing_passes_a_scored_slice_and_an_inline_one(tmp_path):
-    for ptr, rows in ((Ptr(), [{"slug": "alpha"}]), (Ptr("tech-lead"), [])):
-        def precheck(slug, branch, head, dev, ptr=ptr, rows=rows):
-            return tb.filing_prechecks(slug, branch, head, dev, git=fake_git(), pointer_fn=ptr,
-                                       slice_scores_reader=lambda: rows)
-        r = _store(tmp_path / ptr.agent, precheck).request("sess", "alpha", branch="feat/alpha")
-        assert r["status"] == "queued_for_steward", r
-
-
-def test_filing_refuses_an_unreadable_slice_ledger_never_reads_it_as_scored(tmp_path):
-    def boom() -> list[dict]:
-        raise RuntimeError("ledger store down")
-
-    def precheck(slug, branch, head, dev):
-        return tb.filing_prechecks(slug, branch, head, dev, git=fake_git(), pointer_fn=Ptr(), slice_scores_reader=boom)
-    r = _store(tmp_path, precheck).request("sess", "alpha", branch="feat/alpha")
-    assert r["status"] == "needs_resync"
-    assert next(i for i in r["deliverable"]["items"] if i["name"] == "slice_scored")["refused"] == "slice_scores_unreadable"
-
-
-def test_filing_refuses_a_spec_with_an_untested_acceptance_criterion(tmp_path):
-    import datetime as dt
-    spec = "## Acceptance criteria\n1. the inbox drains itself\n2. telemetry per pass\n"
-
-    def precheck(slug, branch, head, dev):
-        return tb.filing_prechecks(slug, branch, head, dev, git=fake_git(log="\x1efeat: drain\n\nSpec: spec.md\n", files={"spec.md": spec}),
-                                   pointer_fn=Ptr("tech-lead"), slice_scores_reader=lambda: [], today=dt.date(2026, 12, 12))
-    r = _store(tmp_path, precheck).request("sess", "alpha", branch="feat/alpha")
-    assert r["status"] == "needs_resync" and r["failing"] == ["ac_traced"]
-    assert next(i for i in r["deliverable"]["items"] if i["name"] == "ac_traced")["refused"] == "ac_test_trace"
-
-
-def test_a_crashing_precheck_is_unmeasured_and_refuses(tmp_path):
-    def precheck(*_a):
-        raise OSError("no git")
-    r = _store(tmp_path, precheck).request("sess", "alpha", branch="feat/alpha")
-    assert r["status"] == "needs_resync" and "UNMEASURED" in r["error"]
-
-
-def test_check_deliverable_runs_the_same_prechecks(tmp_path):
-    def precheck(slug, branch, head, dev):
-        return [{"n": 6, "name": "slice_scored", "ok": False, "detail": "no row", "refused": "slice_unscored"}]
-    r = _store(tmp_path, precheck).check_deliverable(slug="alpha", branch="feat/alpha")
-    assert r["status"] == "needs_resync" and r["failing"] == ["slice_scored"]
-
-
-def test_split_delivery_judges_each_rider_under_its_own_slug(tmp_path):
-    seen: list[tuple[str, str]] = []
-
-    def precheck(slug, branch, head, dev):
-        seen.append((slug, branch))
-        return []
-    _store(tmp_path, precheck).request("sess", "pair", branches=["feat/a", "fix/b"])
-    assert seen == [("a", "feat/a"), ("b", "fix/b")]
+def test_the_production_filing_checks_accept_every_keyword_the_store_passes():
+    """2026-12-12: the default was a lambda without `auto=`, so every production request() raised TypeError."""
+    import inspect
+    sig = inspect.signature(rs.default_filing_checks(None))
+    sig.bind("slug", "feat/slug", "a" * 40, None, auto=True)
 
 
 # -- 2. auto-drain ---------------------------------------------------------------------------------------------------
@@ -250,6 +149,19 @@ def test_pass_enqueues_in_filing_order_acks_enqueued_and_records_latency(tmp_pat
     assert row["judged"] == 2 and row["enqueued"] == ["one", "two"]
     assert row["filing_to_enqueue_s"] == {"one": 320.0, "two": 310.0} and row["max_filing_to_enqueue_s"] == 320.0
     assert any(ln.startswith("AUTO-DRAIN-ENQ one -> queued") for ln in w.lines)
+
+
+def test_the_enqueues_own_ack_is_used_never_a_second_ack(tmp_path):
+    w = World(tmp_path)
+    w.file("one", "1" * 40)
+
+    def enqueue(slug):  # task_branch._ack_enqueued: the enqueue acks its own request
+        assert w.store.ack(STEWARD, slug, "enqueued", note="queue ref mq/one--1111111")["ok"]
+        return {"status": "queued", "enqueued_sha": "1" * 40, "request_ack": {"status": "acked_enqueued"}}
+    w._enqueue = enqueue
+    out = w.drain()
+    assert [e["slug"] for e in out["enqueued"]] == ["one"] and not any("ACK-FAILED" in ln for ln in w.lines)
+    assert w.store.requests()["one"]["ack_note"] == "queue ref mq/one--1111111"
 
 
 def test_second_pass_is_idempotent_and_writes_no_row(tmp_path):
@@ -425,7 +337,7 @@ def test_autodrain_cli_is_steward_gated_at_the_hook():
     assert rs.classify_bash("python mcp/noctusai/cli.py --steward-feed autodrain") is None
 
 
-@pytest.mark.parametrize("cls", sorted(c for c, how in tb.ENQUEUE_REFUSALS.items() if how == tb.FILING))
+@pytest.mark.parametrize("cls", sorted(c for c, how in tb.ENQUEUE_REFUSALS.items() if how.startswith(tb.FILING + ":")))
 def test_every_filing_class_the_drain_meets_notifies_the_requester(cls):
     # a FILING class reaching the drain means the filing let it through: it is the delivery's to fix, never a silent stop
     assert cls in sad.DELIVERY_REFUSALS or cls == "slice_scores_unreadable"

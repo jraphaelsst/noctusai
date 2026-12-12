@@ -72,14 +72,17 @@ def events_path() -> Path:
 
 def record_event(gate: str, outcome: str, *, kind: str, target: str = "",
                  reason: str = "", source: str = "", log_path: Path | None = None,
-                 class_key: str = "") -> None:
+                 class_key: str = "", stage: str = "") -> None:
     """Append one gate event. `outcome` is 'deny' (refusal), 'warn' (advisory, not a refusal) or 'pass'. Never raises.
 
     `class_key` (a `refusal_class(...)` key) is stored as `class` so recurrence counting
-    is exact; absent, a deny's class is derived at read time (`event_class`)."""
+    is exact; absent, a deny's class is derived at read time (`event_class`). `stage` ('filing' | 'enqueue')
+    says WHEN a delivery refusal fired: the late-refusal rate (`stage_split`) is enqueue / (filing + enqueue)."""
     extra = {"kind": kind, "source": source}
     if class_key:
         extra["class"] = class_key
+    if stage:
+        extra["stage"] = stage
     try:
         _guard_module().log_event(
             gate, outcome, reason,
@@ -473,6 +476,20 @@ def file_missing_findings(root: Path | None = None, *, rows: list[dict] | None =
     return {"filed": filed, "failed": failed, "backlog": snap}
 
 
+def stage_split(events: list[dict] | None = None, *, window_days: int = 14) -> dict:
+    """Delivery refusals by WHEN they fired: `filing` (the requester's own `request`/`deliverable` - shift-left)
+    vs `enqueue` (the steward refused late). `late_rate` = enqueue / (filing + enqueue), None when nothing
+    was measured (never a 0). Covers the delivery contract and the AC trace (spec_trace records kind=source)."""
+    evs = events if events is not None else read_events()
+    counts = {"filing": 0, "enqueue": 0}
+    for e in class_events_all(evs, window_days):
+        st = e.get("stage") or (e.get("kind") if e.get("kind") in counts else "")
+        if st in counts:
+            counts[st] += 1
+    total = counts["filing"] + counts["enqueue"]
+    return {**counts, "late_rate": round(counts["enqueue"] / total, 3) if total else None}
+
+
 def backlog_stats(root: Path | None = None, *, events: list[dict] | None = None, window_days: int = 14) -> dict:
     """Backlog telemetry: classes at the threshold, how many are uncovered / owned by an auto-filed row / intended."""
     root = root or REPO_ROOT
@@ -487,7 +504,8 @@ def backlog_stats(root: Path | None = None, *, events: list[dict] | None = None,
     return {"recurring": len(owned), "uncovered": sum(1 for o in owned if not o),
             "intended": sum(1 for o in owned if o.startswith("intended:")),
             "auto_filed_open": len(auto_open), "auto_filed_total": len(auto),
-            "oldest_auto_filed_open": min((str(r.get("found_at", "")) for r in auto_open), default="")}
+            "oldest_auto_filed_open": min((str(r.get("found_at", "")) for r in auto_open), default=""),
+            "delivery_refusals_by_stage": stage_split(evs, window_days=window_days)}
 
 
 def record_backlog_snapshot(root: Path | None = None, *, events: list[dict] | None = None, **extra: Any) -> dict:

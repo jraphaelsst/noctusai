@@ -666,7 +666,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--redis-acl-services", metavar="SVC,SVC", default=None, help="With --redis-acl=render --redis-acl-write: the services to CUT OVER (written to the host-local compose.redis-auth.prod.yml). Re-render without a service to roll it back; an empty value removes the override.")
     parser.add_argument("--merge-queue-interval", type=float, default=60, help="With --merge-queue=watch: poll interval in seconds.")
     parser.add_argument("--merge-queue-idle-exit", action="store_true", help="With --merge-queue=watch: print MQ-IDLE and exit 0 once the queue is empty AND no handed run is pending (run it under scripts/bg_run.py --done-when; no 30-min Monitor cap to re-arm).")
-    parser.add_argument("--steward-feed", metavar="ACTION", choices=["register", "pending", "autodrain"], help="The release steward's handed-run registry (one append per handoff; the --merge-queue watch polls every registered run, enqueues on green, records landings). register needs --feed-slug --feed-run --feed-sha [--feed-after SLUG]; pending lists what the watch still waits on; autodrain runs ONE inbox auto-drain pass (lease holder only: enqueue every request filed deliverable, ack it; plan only without --feed-confirm) - the watch spawns it every minute. KB § PATTERNS/devops/release-steward.md § 7b, § 7e.")
+    parser.add_argument("--steward-feed", metavar="ACTION", choices=["register", "pending", "autodrain"], help="The release steward's handed-run registry (one append per handoff; the --merge-queue watch polls every registered run, enqueues on green, records landings). register needs --feed-slug --feed-run --feed-sha [--feed-after SLUG]; pending lists what the watch still waits on; autodrain runs ONE inbox auto-drain pass (lease holder only: enqueue every request filed deliverable, ack it; plan only without --feed-confirm) - the watch spawns it every minute. KB § PATTERNS/devops/release-steward.md § 7b, § 7f.")
     parser.add_argument("--feed-confirm", action="store_true", help="With --steward-feed autodrain: actually enqueue + ack (steward lease required). Without it: the read-only plan.")
     parser.add_argument("--feed-slug", default=None, help="With --steward-feed register: the feat/<slug> handed off.")
     parser.add_argument("--feed-run", default=None, help="With --steward-feed register: the gh run id of the test.yml run.")
@@ -728,6 +728,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--steward-ref", default=None, help="With --release-steward position: the needs_info id (ni-N) being answered.")
     parser.add_argument("--steward-confirm", action="store_true", help="With --release-steward reconcile: actually ack the already-landed requests.")
     parser.add_argument("--steward-since", default=None, help="With --release-steward verdicts: only records at/after this ISO timestamp.")
+    parser.add_argument("--steward-score", default=None, metavar="JSON", help="With --release-steward request: the slice-score payload as a JSON object ({model, q:{Q1..Q7}, duration_minutes?, agent?, engineer_return?, ...}, the dispatch_log_completion score shape). An engineer slice with no slice-scores row (delivery-contract item 6 slice_scored) gets a JUDGED row from it; without it the filing writes a PROVISIONAL row from measured data anyway (nothing to remember). Carries the MCP score= across the fresh-subprocess hop.")
+    parser.add_argument("--slice-score-auto", action="store_true", help="noctus.dev.slice_score_auto: give an engineer slice its PROVISIONAL slice-scores row from measured data if it has none (transcript tokens/tool uses/wall time, rework commits, changed files, red-evidence; Q1..Q7 null). Needs --slice-score-auto-branch or --slice-score-auto-transcript. DRY-RUN unless --slice-score-auto-confirm. Run DETACHED by the SubagentStop hook (scripts/hooks/claude-slice-score-at-handback.py).")
+    parser.add_argument("--slice-score-auto-branch", default=None, help="With --slice-score-auto: the landing branch (feat/<slug>, fix/<slug>, ...).")
+    parser.add_argument("--slice-score-auto-transcript", default=None, help="With --slice-score-auto: a subagent transcript (.jsonl); the branch it pushed most is scored.")
+    parser.add_argument("--slice-score-auto-agent", default=None, help="With --slice-score-auto: the subagent type, used when the branch has no branch-tree pointer.")
+    parser.add_argument("--slice-score-auto-source", default="auto-at-handback", choices=["auto-at-handback", "auto-at-filing", "auto-at-enqueue"], help="With --slice-score-auto: the moment recorded in the row's `source`.")
+    parser.add_argument("--slice-score-auto-confirm", action="store_true", help="With --slice-score-auto: write the row (default: plan only).")
     parser.add_argument("--steward-include-done", action="store_true", help="With --release-steward inbox/mine: include finished requests.")
     parser.add_argument("--task-branch-post-integrate", action="store_true", help="Run task_branch integrate's slow best-effort tail (structural cache settle, then the primary ledger drain). Spawned DETACHED by integrate on the real runner; prints the JSON result.")
     parser.add_argument("--task-branch-post-dev-branch", default="dev", help="With --task-branch-post-integrate: the dev branch name.")
@@ -735,7 +742,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--task-branch-accept-unmeasured", default=None, help="With --task-branch integrate: comma-separated in-scope merged-tip gates that TIMED OUT and that you knowingly accept as unmeasured (requires --task-branch-accept-unmeasured-reason). Without it a timed-out in-scope gate blocks the integrate (status gate_timeout).")
     parser.add_argument("--task-branch-accept-unmeasured-reason", default=None, help="With --task-branch-accept-unmeasured: the audited reason (recorded in the integrate result and the branch pointer).")
     parser.add_argument("--task-branch-accept-unscored", default=None, metavar="REASON", help="With --task-branch integrate: land an engineer slice that has no slice-scores.ndjson row, with this audited reason (>=10 chars; recorded in the result). Without it an unscored engineer slice is refused (refused=slice_unscored).")
-    parser.add_argument("--task-branch-score", default=None, metavar="JSON", help="With --task-branch integrate|enqueue: the slice-score payload as a JSON object ({model, q:{Q1..Q7}, duration_minutes?, agent?, engineer_return?, ...}, the dispatch_log_completion score shape). With --task-branch-confirm it WRITES the slice-scores row instead of refusing slice_unscored (plan mode reports would_score). Carries the MCP score= across the fresh-subprocess hop.")
+    parser.add_argument("--task-branch-score", default=None, metavar="JSON", help="With --task-branch integrate|enqueue: the slice-score payload as a JSON object ({model, q:{Q1..Q7}, duration_minutes?, agent?, engineer_return?, ...}, the dispatch_log_completion score shape). With --task-branch-confirm it WRITES a JUDGED slice-scores row (plan mode reports would_score); without it an unscored engineer slice gets a PROVISIONAL row from measured data (would_auto_score in plan mode) - it is never refused for a missing score. Carries the MCP score= across the fresh-subprocess hop.")
     parser.add_argument("--task-branch-keep-worktree", action="store_true", help="With --task-branch integrate: do NOT auto-clean the worktree after a successful integrate (default: integrate tears down its worktree + merged branch).")
     parser.add_argument("--task-branch-allow-stale-toolkit", action="store_true", help="With --task-branch: bypass the toolkit-staleness refusal on a mutating action for THIS CLI process (rarely needed here — a freshly-launched cli.py process is never stale against itself; mirrors the MCP tool's own escape hatch). Never set automatically by the R4 fresh-subprocess fallback — the child never needs it. See toolkit_freshness.refuse_gate.")
     parser.add_argument("--catalog", action="store_true", help="Regenerate shared-library catalog (symbols, importers, orphans, duplicates)")
@@ -4924,9 +4931,18 @@ def main():
             role=args.steward_role, op=args.steward_role_op, confirm=args.steward_confirm,
             question=args.steward_question, addressed_to=args.steward_addressed_to,
             deadline_min=args.steward_deadline_min, ref=args.steward_ref,
-            verdict_ref=args.steward_verdict_ref, run_scoped=args.steward_run_scoped, since=args.steward_since)
+            verdict_ref=args.steward_verdict_ref, run_scoped=args.steward_run_scoped, since=args.steward_since,
+            score=_task_branch_score_arg(getattr(args, "steward_score", None), "--steward-score"))
         print(json.dumps(r, indent=2, default=str))
         sys.exit(_rs.cli_exit_code(r))
+
+    elif args.slice_score_auto:
+        from tools.noctus.dev.slice_score_gate import score_unscored
+        res = score_unscored(branch=args.slice_score_auto_branch, transcript=args.slice_score_auto_transcript,
+                             agent=args.slice_score_auto_agent, source=args.slice_score_auto_source,
+                             confirm=args.slice_score_auto_confirm)
+        print(json.dumps(res, indent=2, default=str))
+        sys.exit(0 if res.get("ok") or res.get("status") == "no_branch" else 1)
 
     elif args.task_branch_post_integrate:
         from tools.noctus.dev.task_branch import run_post_integrate

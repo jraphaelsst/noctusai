@@ -8,6 +8,7 @@ optionally bucketed by ISO week. KB § CONTEXT/PATTERNS/common/dispatch-token-lo
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from datetime import datetime
 from typing import Any
@@ -61,7 +62,36 @@ def load_rows() -> list[dict[str, Any]]:
         key = (r.get("slug"), r.get("sha"))
         if key not in latest or r.get("ts", "") >= latest[key].get("ts", ""):
             latest[key] = r
-    return list(latest.values())
+    return supersede_provisional(list(latest.values()))
+
+
+def is_provisional(r: dict[str, Any]) -> bool:
+    return bool(r.get("provisional"))
+
+
+def _norm_slug(s: Any) -> str:
+    return re.sub(r"-v\d+$", "", str(s or ""))
+
+
+def supersede_provisional(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A PROVISIONAL row (auto-written at handback/filing/enqueue, Q1..Q7 null) is dropped once a later JUDGED row
+    exists for the same slice (slug, `-vN` re-push names folded) - whatever sha either recorded. Latest wins."""
+    judged_at: dict[str, str] = {}
+    for r in rows:
+        if not is_provisional(r):
+            k = _norm_slug(r.get("slug"))
+            judged_at[k] = max(judged_at.get(k, ""), str(r.get("ts", "")))
+    return [r for r in rows if not (is_provisional(r) and judged_at.get(_norm_slug(r.get("slug")), "") >= str(r.get("ts", "")))]
+
+
+def provenance(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Judged vs auto-written rows (after supersession): the signal that judged scoring is decaying. `judged_ratio`
+    is None when no row was measured (never 0 from nothing)."""
+    auto = Counter(str(r.get("source") or "auto") for r in rows if is_provisional(r))
+    judged = sum(1 for r in rows if not is_provisional(r))
+    n = judged + sum(auto.values())
+    return {"judged": judged, "provisional": sum(auto.values()), "provisional_by_source": dict(sorted(auto.items())),
+            "judged_ratio": round(judged / n, 3) if n else None}
 
 
 def _mean(xs: list[float]) -> float | None:
@@ -82,6 +112,8 @@ def _group_stats(rows: list[dict[str, Any]]) -> dict[str, Any]:
     tagged = oc["fixed"] + oc["fixing"] + oc["deferred"]
     return {
         "n": n,
+        "judged": sum(1 for r in rows if not is_provisional(r)),
+        "provisional": sum(1 for r in rows if is_provisional(r)),
         "mean_q_weighted": _mean(qw),
         "first_pass_yield": round(sum(1 for r in rows if r.get("first_pass")) / n, 3),
         "rework_rate": round(sev / n, 3),
@@ -110,7 +142,8 @@ def rollup(rows: list[dict[str, Any]], *, agent: str | None = None,
             entry["week"] = key[2]
         entry.update(_group_stats(groups[key]))
         out.append(entry)
-    return {"groups": out, "total_rows": sum(len(v) for v in groups.values()),
+    kept = [r for v in groups.values() for r in v]
+    return {"groups": out, "total_rows": len(kept), "provenance": provenance(kept),
             "cost_note": COST_NOTE}
 
 
@@ -131,7 +164,8 @@ class AgentMetricsInput(BaseModel):
 class AgentMetricsOutput(BaseModel):
     metrics: dict[str, Any] = Field(
         description=(
-            "Per (agent, model[, week]) group: n, mean_q_weighted, first_pass_yield, "
+            "Per (agent, model[, week]) group: n, judged / provisional row counts, mean_q_weighted (judged rows "
+            "only: a provisional row's Q1..Q7 are null), first_pass_yield, "
             "rework_rate (severity-weighted 3/2/1 per slice), tokens_per_accepted_slice, "
             "cost_usd_est (90/10 in/out estimate), self_estimate_error_ratio, top_drifts."
         )
@@ -152,8 +186,11 @@ def register(server) -> None:
             "Per-agent/per-model slice-score trend from slice-scores.ndjson: "
             "n, mean weighted quality (0-4), first-pass yield, rework rate, "
             "tokens per accepted slice, estimated cost USD (90/10 in/out "
-            "split assumed), self-estimate error ratio, top recurring drifts. "
-            "Optional by_week bucket. Read-only."
+            "split assumed), self-estimate error ratio, top recurring drifts; plus "
+            "provenance {judged, provisional, provisional_by_source, judged_ratio} - "
+            "auto-written provisional rows (slice_score_auto) vs judged ones, a judged "
+            "row superseding the provisional one for its slice; by_week shows whether "
+            "judged scoring decays. Read-only."
         ),
     )
     def _handler(payload: AgentMetricsInput) -> AgentMetricsOutput:

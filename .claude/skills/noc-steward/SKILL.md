@@ -15,7 +15,7 @@ The steward is the ONE session that enqueues, runs `landed`, withdraws, blesses,
 ## 1 · Take the role
 
 1. `ListAgents` + `noctus.dev.release_steward action=status`. Stale or no holder ⇒ `claim`, announce to every peer (`SendMessage`).
-2. Start the watch (§ 2): it drains the inbox itself every minute (`AUTO-DRAIN*` lines; `KB § PATTERNS/devops/release-steward.md` § 7e) and acks each request. **Fallback only** (watch down, or an `AUTO-DRAIN-SKIP … uncertain`): `release_steward action=inbox`, one batched enqueue pass (`task_branch action=enqueue slug=… confirm=True`), `ack` each. An `AUTO-DRAIN-REFUSED … (steward)` line is yours to fix; `(requester notified)` is the branch steward's.
+2. Start the watch (§ 2): it drains the inbox itself every minute (`AUTO-DRAIN*` lines; `KB § PATTERNS/devops/release-steward.md` § 7f); the enqueue acks its own request. **Fallback** (watch down, or an `AUTO-DRAIN-SKIP … uncertain`): `release_steward action=inbox`, ONE batched enqueue pass (`task_branch action=enqueue slug=… confirm=True`). An `AUTO-DRAIN-REFUSED … (steward)` line is yours to fix; `(requester notified)` is the branch steward's. The hook enforces the drain either way: while `stale_unenqueued` (top-level in `inbox`/`status`, any request waiting > 60 min) is non-empty, the Stop hook will not let you end the turn; clear each row with its `fix` (enqueue, or `ask`/`decision` with a reason). KB § PATTERNS/devops/release-steward.md § 7e.
 3. Write the shift into a memory file `project_ci_steward_<date>_<name>.md`: the plan, the holds, the consents (verbatim, with where they were typed), and a log line per event. It is what survives a compaction.
 
 ## 2 · Watch — one feed, every terminal state

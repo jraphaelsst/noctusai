@@ -3,7 +3,7 @@
 WHY (2026-12-12). The owner (2026-12-11): "n aguento mais cair nos frozen dessa fila" and "most of these questions the
 queue stopped for could have being answered without me". The steward session missed 10 filed requests for hours: the
 inbox drained only when a human-paced session remembered to read it. Since filing now runs every check enqueue can refuse
-on (`task_branch.ENQUEUE_REFUSALS`, `release_steward.StewardStore.with_enqueue_prechecks`), a request filed `deliverable`
+on (`task_branch.ENQUEUE_REFUSALS`, `release_steward.FILING_ITEMS` at `request`), a request filed `deliverable`
 is enqueueable by construction, so nothing is left for memory.
 
 One PASS (`AutoDrain.__call__`, run by the merge-queue watch as a detached `cli --steward-feed autodrain --feed-confirm`
@@ -16,7 +16,8 @@ child at most once a minute, see `steward_feed.real_autodrain_fn`):
     lease, then ONE `task_branch enqueue confirm` (or `train` then `enqueue` for a `branches=[...]` delivery) - the enqueue
     IS the judgement (it re-runs the whole contract at the request's filed head and pushes exactly that sha, never a moved
     one: item 1 refuses a branch that moved past its filed head);
-  * `queued` -> ack `enqueued` (only when the queued sha is still the filed head); a delivery-class refusal -> ack
+  * `queued` -> the enqueue's own `enqueued` ack (task_branch._ack_enqueued), else ack it here (only when the queued
+    sha is still the filed head); a delivery-class refusal -> ack
     `needs_resync` with the reason, which queues the requester's notice (release_notices) - and the pass STOPS there;
     an infrastructure refusal (`ENQUEUE_REFUSALS` exempt classes) stops the pass without an ack (the next pass retries);
   * one `auto_drain` row in release-steward.ndjson per pass that judged anything: judged / enqueued / refused (reason) /
@@ -24,7 +25,7 @@ child at most once a minute, see `steward_feed.real_autodrain_fn`):
 
 Idempotent: an acked request leaves `queued_for_steward`; a crash between push and ack re-runs the enqueue next pass,
 which pushes the same sha to the same queue ref (a no-op) and acks. Seams (never patched): store, enqueue_fn, train_fn,
-heartbeat_fn, session_id, emit, clock. KB § PATTERNS/devops/release-steward.md § 7e.
+heartbeat_fn, session_id, emit, clock. KB § PATTERNS/devops/release-steward.md § 7f.
 """
 from __future__ import annotations
 
@@ -178,15 +179,18 @@ class AutoDrain:
 
     def _enqueued(self, slug: str, cur: dict[str, Any], res: dict[str, Any], out: dict[str, Any]) -> bool:
         sha = str(res.get("enqueued_sha") or "")
+        acked_by_enqueue = (res.get("request_ack") or {}).get("status") == "acked_enqueued"
         now_req = self.store.requests().get(slug) or {}
         one_branch = len(cur.get("branches") or []) <= 1   # a train queues the train's sha, never the filed head
-        if one_branch and sha and now_req.get("head_sha") and not sha.startswith(str(now_req["head_sha"])):
+        if (not acked_by_enqueue and one_branch and sha and now_req.get("head_sha")
+                and not sha.startswith(str(now_req["head_sha"]))):
             # re-filed while the enqueue ran: the queued sha is not the filed head any more - never ack a moved head
             self.emit(f"AUTO-DRAIN-HEAD-MOVED {slug} queued {sha[:9]}, filed now {now_req['head_sha'][:9]} (steward decides)")
             out["skipped"].append({"slug": slug, "why": "head moved while enqueueing"})
             return True
-        ack = self.store.ack(self.session_id, slug, "enqueued",
-                             note=f"auto-drain: {res.get('queue_ref') or ''} {sha[:9]}".strip())
+        # the enqueue acks its own request (task_branch._ack_enqueued, 2026-12-12); ack here only when it reported none
+        ack = {"ok": True} if acked_by_enqueue else self.store.ack(
+            self.session_id, slug, "enqueued", note=f"auto-drain: {res.get('queue_ref') or ''} {sha[:9]}".strip())
         if not ack.get("ok"):
             self.emit(f"AUTO-DRAIN-ACK-FAILED {slug}: {str(ack.get('error'))[:160]}")
             return True

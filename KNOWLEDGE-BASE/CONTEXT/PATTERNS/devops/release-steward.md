@@ -294,6 +294,44 @@ head ships them, must import from inside the export, else UNMEASURED), so it nev
 
 Not measurable is never green: an item that cannot run fails as `UNMEASURED`.
 
+**Filing-time items 6-7 - the requester hears it, never the steward later (owner, 2026-12-11).** Requesters kept being refused at
+the steward's enqueue for things knowable at filing, then fixed and re-filed - a loop. The rule: every enqueue-time refusal a
+requester can satisfy is ALSO a contract item judged at `request` / `deliverable` (`release_steward.FILING_ITEMS`, added by the
+store's `filing_checks`; `task_branch enqueue` keeps its own copy as the backstop and calls the SAME code):
+
+| # | Item | Passes when |
+|---|---|---|
+| 6 | `slice_scored` | the branch is inline (tech-lead pointer) or an engineer slice with a `slice-scores.ndjson` row. ONE resolver, `slice_score_gate.unscored`, shared with enqueue: a row matches when its slug or branch slug equals the REQUEST slug or the branch slug after stripping a trailing `-vN` on both sides (a rebased branch is re-pushed as `feat/<slug>-v2` in this harness: force-push is blocked), or its `sha` is the head. With no row, `request` WRITES one (see below) and the item passes; `request score={model, q:{Q1..Q7}, ...}` writes a JUDGED row instead; read-only `deliverable` writes nothing and reports `would_auto_score`. Only a failed write refuses (with `log_completion_calls`, the exact `dispatch_log_completion` call). Patch-id matching was left out: one `git patch-id` per ledger row per check, and slug/`-vN` covers the observed re-push path |
+| 7 | `ac_test_trace` | `spec_trace.trace` (the enqueue's AC <-> test trace) is not BLOCKING; inconclusive is reported, not failed |
+
+Audit of the other enqueue-time refusals (2026-12-11): `refusal_recurrence` (the andon) is NOT a requester item - it names
+a refusal CLASS with no open fix across sessions and is the steward's to clear (requesters are never blocked by it);
+`slice_scores_unreadable` surfaces at filing as item 6 UNMEASURED; `pending_ci` is item 5's own state; a pre-push hook
+rejection of the queue push and a stale `request_head` that no longer resolves depend on the moment of the push and cannot
+be judged earlier; `spike` branches were already refused at filing. Telemetry: every failing item is a gate event with
+`stage=filing|enqueue` (`gate_alignment.record_event`); `gate_alignment.stage_split` (also in each refusal-backlog snapshot as
+`delivery_refusals_by_stage`) gives the LATE-refusal rate = enqueue / (filing + enqueue), which should fall toward 0.
+
+**The score row is written by construction, never remembered (owner, 2026-12-12).** "Agents never remember": five slices in one
+day bounced at the steward for a missing `slice-scores.ndjson` row, each a round trip. An unscored engineer slice is now never
+refused for it; `slice_score_gate.auto_score_now` writes a PROVISIONAL row at the FIRST of three moments that sees the slice:
+
+| Moment | Where | `source` |
+|---|---|---|
+| the engineer hands back | SubagentStop hook `scripts/hooks/claude-slice-score-at-handback.py` (detached; runs `noctus.dev.slice_score_auto` on the branch the subagent pushed most) | `auto-at-handback` |
+| the slice is filed | `release_steward request` (item 6) | `auto-at-filing` |
+| the steward enqueues | `task_branch enqueue|integrate` (backstop) | `auto-at-enqueue` |
+
+The row holds measured data only: tokens, tool uses, wall time, model and the handback text from the subagent transcript
+(`slice_tokens.slice_measure`); commits, rework commits (`fixup!`/`squash!`/`Revert`/"rework"/"address review" subjects;
+`first_pass` = none) and changed files (tests counted) from the branch diff; the red-evidence status when a handback text
+exists. Every unmeasurable leg is named in `evidence`, never a zero. The rubric Q1..Q7 is the neutral default `null`
+(unjudged): `q_weighted` is None, so a provisional row never moves `mean_q_weighted` - a made-up mid score would. A judged
+row (`dispatch_log_completion score=...`, or `request score=...`) for the same slice SUPERSEDES it, `-vN` names folded
+(`agent_metrics.supersede_provisional`, latest wins). Telemetry: `noctus.team.agent_metrics` returns `provenance {judged,
+provisional, provisional_by_source, judged_ratio}` (and per-group judged/provisional counts; `by_week` shows a decay of judged
+scoring); `auto-at-enqueue` rows count slices whose filing never ran. Only a failed write refuses: not measured is never green.
+
 **One CI before `dev`: the queue's (owner, 2026-12-08).** A filing starts NO test run, on GitHub or locally; the steward enqueues it at once
 and the merge queue's GitHub run on the composed tree is the only CI. Why: each delivery ran `test.yml` twice in sequence (median 24 + 19
 min), and the queue's run is the one that cannot be dropped. Accepted cost: the branch run was red in 58 of 234 runs (2026-11-30..12-08),
@@ -506,15 +544,27 @@ Telemetry: `remote_run` rows carry `api_calls` + `rate_remaining_*` (`ci_verdict
 
 **What still relies on a person:** the steward must actually SendMessage the line and run `op=sent` (the Stop hook forces it, it cannot do it); `sent` is attested, not verified; a deploy made outside `deploy_image` is caught only by the audit. **Never again answer a missed notice with a reminder: check the mechanism fired** (`action=notices`).
 
-## 7e · The inbox drains itself; the manual drain is the fallback (owner, 2026-12-12)
+## 7e · Stale filing: a filed request cannot be left un-enqueued (owner, 2026-12-12)
+
+**Failure that made it mechanical.** The steward read a filtered view of `inbox` and left 18 `queued_for_steward` requests from 4 sessions un-enqueued for hours: no refusal, no notice. Its stated fix, "I'll read the full list", was memory again (owner principle: a rule that depends on an agent remembering fails; build it into the tool). Triad, one change:
+
+| Leg | What | Where |
+|---|---|---|
+| **Detection** | A request still `queued_for_steward` (not enqueued, acked, withdrawn, landed, ejected or `needs_resync`) whose wait exceeds the threshold (default 60 min, env `NOCTUS_STEWARD_STALE_FILING_MIN`) is STALE. The wait starts when it first entered the queue (`queued_since`: a re-filing does not reset it), restarts at the latest `ask`/`position`, and a `decision` after it entered the queue clears that revision. `inbox` AND `status` carry it as a top-level `stale_unenqueued[]` (slug, requester, age, `fix`) and lead `next` with `STALE:`; no view (`include_done`, a filtered read of `requests`) can drop it. | `release_notices.stale_unenqueued` / `flag_stale` · `StewardStore.stale_unenqueued` |
+| **Backstop** | The steward's **Stop** hook (the same `claude-guard-steward-notices.py`) refuses to end the lease holder's turn while `stale_unenqueued` is non-empty, naming each slug and its fix: `task_branch action=enqueue` (a train for a multi-branch request), or `release_steward action=ask` (restarts the clock) / `action=decision` (final for the revision) with a reason. Not capped by the notice nag limit: ask/decision is always available, so the steward is never wedged. The read goes through the steward's own fold (no git), so hook and `inbox` agree. A failed read fails OPEN for this leg only, loudly (stderr + a guard `error` row); the notices leg still runs. | `.claude/settings.json` (Stop) |
+| **Construction** | An enqueue IS the `enqueued` ack: `task_branch action=enqueue` confirm=True that pushes the queue ref acks the slug's open request itself (`train-<slug>` acks the multi-branch request `<slug>`), result key `request_ack`. A failed ack is reported there with the manual `ack` call, never hidden. | `task_branch._ack_enqueued` |
+| **Requester** | The FIRST time a request goes stale, its requester gets one notice (`STALE <slug>: ...`, outcome `stale`, backlog-style: shown by the requester's own hook, not a relay the steward owes). A steward-filed request gets none. | `release_notices.flag_stale` |
+| **Telemetry** | Every read with stale rows writes one `stale_unenqueued` row (count, newly stale, slugs, max age) to `release-steward.ndjson`: the per-drain count. Each newly stale row writes one `gate_alignment` event (gate `steward-notices`, class `stale-filing`); hook blocks land in `guard-events.ndjson` (`stale-filing: N`). | `release_steward._stale_filing_event` |
+
+## 7f · The inbox drains itself; the manual drain is the fallback (owner, 2026-12-12)
 
 **Failure.** 2026-12-12: the steward missed 10 filed requests for hours, because the inbox drained only when a session remembered to read it. Requests filed `deliverable` were then refused at enqueue for things filing never checked: no slice-scores row, a spec with no numbered acceptance criteria, a stale head after a re-filing. Owner: "most of these questions the queue stopped for could have being answered without me". Triad, one change:
 
 | Leg | What | Where |
 |---|---|---|
-| **Construction: filing parity** | Filing runs EVERY enqueue refusal that is knowable at filing. `task_branch.enqueue_prechecks` is ONE function used by `_enqueue` and, through the `StewardStore(enqueue_precheck=)` seam (`with_enqueue_prechecks`), by `request` and `deliverable`. It adds items 6 `slice_scored` (refused `slice_unscored` / `slice_scores_unreadable`) and 7 `ac_traced` (refused `ac_test_trace`, block mode from 2026-12-11) to the five-item contract, so the requester gets `needs_resync` naming the item at filing. A crashing precheck is `UNMEASURED`, never green. A split delivery judges each rider under its own slug (`rider_slug`). | `task_branch.py` (`ENQUEUE_REFUSALS`, `enqueue_prechecks`, `filing_prechecks`) · `release_steward.py` |
-| **Construction: auto-drain** | The lease holder's `--merge-queue watch` spawns ONE detached `cli.py --steward-feed autodrain --feed-confirm` pass at most every 60 s (`steward_feed.build_feed`, the only place the watch's hooks are wired; it also wires `autocut_fn`, § 10). A pass (`steward_autodrain.AutoDrain`): lease holder only; `queued_for_steward` requests, priority notes (`MQ-Priority` / "priority") first, then filing order; at most `merge_queue.DEFAULT_BATCH` per pass; re-reads each request (a re-filing skips it); heartbeats; ONE `task_branch enqueue confirm` (or `train` then one enqueue for `branches=[...]`), which re-runs the contract at the filed head. `queued` → ack `enqueued` (never when the queued sha is not the filed head any more); a delivery refusal (`deliverable`, `slice_unscored`, `ac_test_trace`, `push_rejected`, train conflict) → ack `needs_resync` with the reason, which queues the requester's notice (§ 7d), and the pass STOPS; an infrastructure refusal stops without an ack (the next pass retries); `pending_ci` / `up_to_date` are skipped. An `--idle-exit` watch does not exit while the inbox holds work. Plan only: `--steward-feed autodrain` without `--feed-confirm`. | `steward_autodrain.py` · `steward_feed.py` · `merge_queue.watch_live` |
-| **Backstop** | `tests/test_steward_auto_drain.py` collects every `refused=` class `_enqueue` and its module callees can return (AST) and requires it in `ENQUEUE_REFUSALS`, as `filing` (produced by `enqueue_prechecks`) or `exempt: <why>` (pending CI, the recurrence andon, unresolved refs, attestation/push failures: not knowable at filing). A new enqueue refusal with no filing twin fails the suite. Every non-ok return of `_enqueue` must name its class. The CLI pass is steward-gated at the hook (`_CLI_GATES`). | test + `release_steward._CLI_GATES` |
+| **Construction: filing parity** | Filing runs every enqueue refusal that is knowable at filing: items 6 `slice_scored` and 7 `ac_test_trace` (`release_steward.FILING_ITEMS`, `filing_checks_default`, added by `merge_filing_items` at `request` and `deliverable`, same resolver as enqueue; item 6 auto-scores a provisional row and refuses only when that write fails, § 7e/slice-score-auto). `task_branch.ENQUEUE_REFUSALS` maps every class `_enqueue` refuses with to its filing twin (`filing:<item>`, or `filing:deliverable` for items 1-5) or to `exempt: <why>`. The production `filing_checks` default is `default_filing_checks` (it forwards `auto=`; the inline lambda it replaced raised TypeError on every production `request()`). | `task_branch.py` (`ENQUEUE_REFUSALS`) · `release_steward.py` · `slice_score_gate.py` |
+| **Construction: auto-drain** | The lease holder's `--merge-queue watch` spawns ONE detached `cli.py --steward-feed autodrain --feed-confirm` pass at most every 60 s (`steward_feed.build_feed`, the only place the watch's hooks are wired; it also wires `autocut_fn`, § 10). A pass (`steward_autodrain.AutoDrain`): lease holder only; `queued_for_steward` requests, priority notes (`MQ-Priority` / "priority") first, then filing order; at most `merge_queue.DEFAULT_BATCH` per pass; re-reads each request (a re-filing skips it); heartbeats; ONE `task_branch enqueue confirm` (or `train` then one enqueue for `branches=[...]`), which re-runs the contract at the filed head. `queued` → the enqueue's own `enqueued` ack (§ 7e, `request_ack`), else acked here (never when the queued sha is not the filed head any more); a delivery refusal (`deliverable`, `slice_unscored`, `ac_test_trace`, `push_rejected`, train conflict) → ack `needs_resync` with the reason, which queues the requester's notice (§ 7d), and the pass STOPS; an infrastructure refusal stops without an ack (the next pass retries); `pending_ci` / `up_to_date` are skipped. An `--idle-exit` watch does not exit while the inbox holds work. Plan only: `--steward-feed autodrain` without `--feed-confirm`. | `steward_autodrain.py` · `steward_feed.py` · `merge_queue.watch_live` |
+| **Backstop** | `tests/test_steward_auto_drain.py` collects every `refused=` class `_enqueue` and its module callees can return (AST, plus `slice_score_gate.REFUSAL`) and requires it in `ENQUEUE_REFUSALS`; each `filing:<item>` must name a `FILING_ITEMS` entry or `deliverable`, and every `FILING_ITEMS` entry must be some refusal's twin. A new enqueue refusal with no filing twin or reason fails the suite. Every non-ok return of `_enqueue` names its class. The CLI pass is steward-gated at the hook (`_CLI_GATES`). The § 7e Stop hook stays the backstop for a request the drain skipped. | test + `release_steward._CLI_GATES` |
 | **Telemetry** | One `auto_drain` row in `release-steward.ndjson` per pass that judged or refused anything (empty passes write none, else ~1440 rows a day): `judged`, `enqueued`, `refused` [{slug, class, reason, notified}], `skipped`, `filing_to_enqueue_s` {slug: seconds from (re)filing to enqueue}, `max_filing_to_enqueue_s`. The watch prints `AUTO-DRAIN judged=… enqueued=…`, `AUTO-DRAIN-ENQ`, `AUTO-DRAIN-REFUSED`, `AUTO-DRAIN-SKIP`, `AUTO-DRAIN-HEAD-MOVED`, `AUTO-DRAIN-ERROR`. | `release-steward.ndjson` |
 
 **What still relies on a person:** a refusal stops the pass until the requester re-files (by design: the first refusal is the signal); an `uncertain`/`unresolvable` request is left for the steward; the watch must be running. The manual drain (`release_steward action=inbox` + enqueue + `ack`) stays as the fallback when the watch is down.
