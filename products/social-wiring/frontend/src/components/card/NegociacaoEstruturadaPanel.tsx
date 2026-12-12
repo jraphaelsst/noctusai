@@ -105,6 +105,7 @@ import {
   rotuloNegociacaoOrigem,
 } from "@/types/negociacaoEstruturada";
 import TermosNegocioSection from "@/components/card/TermosNegocioSection";
+import NegocioFechamentoCard from "@/components/card/negociacao/NegocioFechamentoCard";
 import { FavorecidoCombobox } from "@/components/favorecidos/FavorecidoCombobox";
 import { FavorecidoDialog } from "@/components/favorecidos/FavorecidoDialog";
 import {
@@ -117,6 +118,7 @@ import {
   numeroParcela,
   ordenarPorOrdem,
 } from "@/components/card/negociacao/parcelaOrdem";
+import { exibirMarco } from "@/components/card/negociacao/marcoPrazo";
 import { mensagemErroServidor } from "@/lib/erroServidor";
 import { rotuloEspecificacao } from "@/lib/especificacoes";
 import { exibirMoeda, exibirVencimento, lerValorDigitado } from "@/lib/moedaDecimal";
@@ -382,6 +384,7 @@ export default function NegociacaoEstruturadaPanel({
       <ConflitosNegociacaoBanner clienteId={clienteId} />
       <CompletudeCard completude={data.completude} />
       <ValorNegociadoCard data={data} />
+      <NegocioFechamentoCard clienteId={clienteId} />
       <Tabs
         value={subtabAtiva}
         onValueChange={(v) => setSubtab(v as NegociacaoSubtab)}
@@ -776,7 +779,12 @@ function ParcelasSection({
                       />
                     </div>
                   </TableCell>
-                  <TableCell>{exibirVencimento(p.vencimento, p.vencimento_precisao) ?? p.evento ?? "—"}</TableCell>
+                  <TableCell>
+                    {exibirMarco(p.vencimento_marco, p.vencimento_prazo_dias, data.termos_opcoes?.marcos_prazo) ??
+                      exibirVencimento(p.vencimento, p.vencimento_precisao) ??
+                      p.evento ??
+                      "—"}
+                  </TableCell>
                   <TableCell>
                     {(p.favorecidos_divisao?.length ?? 0) > 0 ? (
                       <ul className="space-y-0.5 text-xs" data-testid={`parcela-divisao-${p.id}`}>
@@ -848,6 +856,7 @@ function ParcelasSection({
         permutaAtivos={permutaAtivos.data ?? []}
         permiteVencimentoMes
         permitePagamentoDetalhado
+        marcosPrazo={data.termos_opcoes?.marcos_prazo}
         saving={criar.isPending || atualizar.isPending}
         error={formError}
         onSubmit={(payload) => {

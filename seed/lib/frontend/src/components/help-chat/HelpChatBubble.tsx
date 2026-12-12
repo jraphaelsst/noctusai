@@ -26,21 +26,54 @@
  * doesn't lose the thread. The server stores the conversation itself
  * (keyed by `conversaId`; see the backend organ README) — this mirror is
  * only the tab's own copy.
+ *
+ * Seams (all optional — a consumer that passes none gets exactly the
+ * behaviour above; Bia v0 S3):
+ *   - `transport`     — who talks to the network. Default = the `/api/ajuda`
+ *                       transport; `createAgentFrameTransport` speaks the typed
+ *                       SSE frames of an internal agent (text, tool status,
+ *                       confirm card, errors).
+ *   - `threads`       — `{mode:'server'}`: the SERVER owns the conversation. The
+ *                       bubble opens empty, nothing is created by opening it,
+ *                       the first message creates the thread, nothing is kept in
+ *                       sessionStorage, and a "Ver conversas" link is offered.
+ *   - `screenContext` — send the current screen (`tipo` + `id`, nothing else) as
+ *                       `contexto_tela` and show the "Falando sobre" chip with
+ *                       Soltar / Usar esta tela.
+ *   - `egress`        — rules for what the reply may render (no images, no HTML,
+ *                       only allowed links). On by default in server mode.
+ * The message list and the composer live in `Transcript.tsx` / `Composer.tsx`
+ * so the conversations page reuses the same parts.
  */
 import * as React from "react";
-import { MessageCircle, Plus, Send, Star, X } from "lucide-react";
+import { MessageCircle, Plus, Star, X } from "lucide-react";
 
 import { cn } from "../../utils";
-import { useSheetLayout } from "../card-hub/useSheetLayout";
-import { MarkdownRenderer } from "../markdown";
-import { extractErrorMessage } from "../../api";
-import { readSseStream } from "../../realtime/readSseStream";
 import type { CreateApiClientOptions } from "../../api";
+import { useSheetLayout } from "../card-hub/useSheetLayout";
+import { telaParaCorpo, useScreenContext } from "../screen-context";
+import { ChatComposer } from "./Composer";
+import { sanitizarSaida } from "./egress";
+import type { EgressPolicy } from "./egress";
+import { ChatTranscript } from "./Transcript";
+import type { TranscriptItem } from "./Transcript";
+import { HelpChatTransportError, createDefaultTransport } from "./transport";
+import type { AgentCard, CardDecisao, HelpChatTransport } from "./transport";
 
 export interface HelpChatMessage {
   role: "user" | "assistant";
   content: string;
 }
+
+export type HelpChatThreads =
+  | { mode: "session" }
+  | {
+      mode: "server";
+      /** Where the full list of conversations lives, e.g. "/bia". */
+      conversationsHref: string;
+      /** Optional SPA navigation for the "Ver conversas" link (the href stays as the fallback). */
+      onOpenConversations?: () => void;
+    };
 
 export interface HelpChatBubbleProps
   extends Pick<CreateApiClientOptions, "getBaseUrl" | "getAuthToken"> {
@@ -63,12 +96,28 @@ export interface HelpChatBubbleProps
   /** Minutes without a new user message (after >=1 answer) before the attendance closes and a rating is asked. */
   inactivityMinutes?: number;
   className?: string;
+  /** Replaces the default `/api/ajuda` transport. */
+  transport?: HelpChatTransport;
+  /** Who owns the conversation. Default `{ mode: "session" }` (today's behaviour). */
+  threads?: HelpChatThreads;
+  /** Send the current screen as `contexto_tela` and show the "Falando sobre" chip. */
+  screenContext?: boolean;
+  /**
+   * What an assistant reply may render. Default: on in server mode (images and HTML
+   * removed, only internal links), off in session mode. `false` forces it off.
+   */
+  egress?: EgressPolicy | false;
+  /** pt-BR text per error `code`, merged over the defaults and the transport's. */
+  errorMessages?: Record<string, string>;
+  /** Called for a relative link in a reply (SPA navigation). */
+  onNavigateLink?: (href: string) => void;
 }
 
 type RatingMotivo = "concluido" | "inatividade";
 
 interface StoredConversation {
-  conversaId: string;
+  /** `null` only in server mode, before the first message created the thread. */
+  conversaId: string | null;
   messages: HelpChatMessage[];
   /** Epoch ms of the last user message — drives the inactivity window across reloads. */
   lastActivity: number;
@@ -95,8 +144,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   ia_indisponivel: "O assistente não respondeu. Tente novamente em instantes.",
 };
 
-function friendlyError(code: string | undefined, fallback: string): string {
-  if (code && ERROR_MESSAGES[code]) return ERROR_MESSAGES[code];
+function friendlyError(code: string | undefined, fallback: string, map: Record<string, string>): string {
+  if (code && map[code]) return map[code];
   return fallback;
 }
 
@@ -124,6 +173,11 @@ export function stripMarcador(content: string): string {
 
 function freshConversation(): StoredConversation {
   return { conversaId: newConversaId(), messages: [], lastActivity: Date.now(), pendingMotivo: null };
+}
+
+/** Server mode: the thread does not exist until the first message creates it. */
+function freshServerConversation(): StoredConversation {
+  return { conversaId: null, messages: [], lastActivity: Date.now(), pendingMotivo: null };
 }
 
 function isMessage(m: any): m is HelpChatMessage {
@@ -159,18 +213,13 @@ function saveConversation(storageKey: string, conv: StoredConversation, cap: num
   }
 }
 
-function TypingIndicator() {
-  return (
-    <div className="flex items-center gap-1 px-1 py-2" aria-label="Assistente digitando" role="status">
-      {[0, 1, 2].map((i) => (
-        <span
-          key={i}
-          className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground"
-          style={{ animationDelay: `${i * 120}ms` }}
-        />
-      ))}
-    </div>
-  );
+/** The user/assistant turns only (context markers are display-only), without any extra field. */
+function toTurns(items: TranscriptItem[]): HelpChatMessage[] {
+  const out: HelpChatMessage[] = [];
+  for (const m of items) {
+    if (m.role === "user" || m.role === "assistant") out.push({ role: m.role, content: m.content });
+  }
+  return out;
 }
 
 interface RatingCardProps {
@@ -275,25 +324,67 @@ export function HelpChatBubble({
   ratingEndpoint = DEFAULT_RATING_ENDPOINT,
   inactivityMinutes = DEFAULT_INACTIVITY_MINUTES,
   className,
+  transport: transportProp,
+  threads,
+  screenContext = false,
+  egress,
+  errorMessages: errorMessagesProp,
+  onNavigateLink,
 }: HelpChatBubbleProps) {
   const resolvedStorageKey = storageKey ?? `noctus-help-chat:${title}`;
   const isSheet = useSheetLayout();
+  const serverThreads = threads?.mode === "server" ? threads : null;
+  const serverMode = serverThreads !== null;
+
+  const transport = transportProp ?? createDefaultTransport({ getBaseUrl, getAuthToken, endpoint, ratingEndpoint });
+  // The latest transport, read by the async handlers (a host that rebuilds its
+  // callbacks every render must not re-create `send`).
+  const transportRef = React.useRef(transport);
+  transportRef.current = transport;
+  const errorMap = React.useMemo(
+    () => ({ ...ERROR_MESSAGES, ...(transport.errorMessages ?? {}), ...(errorMessagesProp ?? {}) }),
+    [transport.errorMessages, errorMessagesProp],
+  );
+  const errorMapRef = React.useRef(errorMap);
+  errorMapRef.current = errorMap;
+
+  const egressPolicy: EgressPolicy | null = egress === false ? null : egress ?? (serverMode ? {} : null);
 
   const [open, setOpen] = React.useState(false);
-  const [initial] = React.useState<StoredConversation>(() => loadConversation(resolvedStorageKey));
-  const [messages, setMessages] = React.useState<HelpChatMessage[]>(initial.messages);
-  const [conversaId, setConversaId] = React.useState(initial.conversaId);
+  const [initial] = React.useState<StoredConversation>(() =>
+    serverMode ? freshServerConversation() : loadConversation(resolvedStorageKey),
+  );
+  const [messages, setMessages] = React.useState<TranscriptItem[]>(initial.messages);
+  const [conversaId, setConversaId] = React.useState<string | null>(initial.conversaId);
   const [lastActivity, setLastActivity] = React.useState(initial.lastActivity);
   const [pendingMotivo, setPendingMotivo] = React.useState<RatingMotivo | null>(initial.pendingMotivo);
   const [thanks, setThanks] = React.useState(false);
   const [input, setInput] = React.useState("");
   const [streaming, setStreaming] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  // Server mode: a refusal before the stream restores the draft instead of leaving a dead turn.
+  const [retryable, setRetryable] = React.useState(true);
   // The backend already continues a long answer for a few rounds on its own;
   // this is set only when it says the reply is STILL cut off (`truncated`
   // frame) — so the user is told, instead of reading half an answer as whole.
   const [truncated, setTruncated] = React.useState(false);
   const [configured, setConfigured] = React.useState(true);
+  // Screen context: whether the next message carries the current screen.
+  const [anexar, setAnexar] = React.useState(true);
+
+  const tela = useScreenContext();
+  const telaRef = React.useRef(tela);
+  telaRef.current = tela;
+  const anexarRef = React.useRef(anexar);
+  anexarRef.current = anexar;
+
+  // A let-go context comes back when another record opens (and only then).
+  const processoVisto = React.useRef<string | null>(tela.tela.tipo === "processo" ? tela.tela.id : null);
+  React.useEffect(() => {
+    const atual = tela.tela.tipo === "processo" ? tela.tela.id : null;
+    if (atual && atual !== processoVisto.current) setAnexar(true);
+    processoVisto.current = atual;
+  }, [tela.tela.tipo, tela.tela.id]);
 
   const messagesRef = React.useRef(messages);
   messagesRef.current = messages;
@@ -323,13 +414,20 @@ export function HelpChatBubble({
   }, [open]);
 
   const persist = React.useCallback(
-    (next: HelpChatMessage[], override: Partial<StoredConversation> = {}) =>
-      saveConversation(resolvedStorageKey, { ...convRef.current, messages: next, ...override }, maxHistoryMessages),
-    [resolvedStorageKey, maxHistoryMessages],
+    (next: TranscriptItem[], override: Partial<StoredConversation> = {}) => {
+      // Server mode: the server holds the thread; the tab keeps nothing.
+      if (serverMode) return;
+      saveConversation(
+        resolvedStorageKey,
+        { ...convRef.current, messages: toTurns(next), ...override } as StoredConversation,
+        maxHistoryMessages,
+      );
+    },
+    [serverMode, resolvedStorageKey, maxHistoryMessages],
   );
 
   const startFreshConversation = React.useCallback(() => {
-    const fresh = freshConversation();
+    const fresh = serverMode ? freshServerConversation() : freshConversation();
     setConversaId(fresh.conversaId);
     setLastActivity(fresh.lastActivity);
     setPendingMotivo(null);
@@ -337,7 +435,7 @@ export function HelpChatBubble({
     messagesRef.current = [];
     convRef.current = { conversaId: fresh.conversaId, lastActivity: fresh.lastActivity, pendingMotivo: null };
     persist([], fresh);
-  }, [persist]);
+  }, [persist, serverMode]);
 
   const markEnded = React.useCallback(
     (motivo: RatingMotivo) => {
@@ -362,11 +460,13 @@ export function HelpChatBubble({
     return () => clearTimeout(t);
   }, [pendingMotivo, streaming, hasAnswer, lastActivity, inactivityMinutes, markEnded]);
 
-  const applyDelta = React.useCallback((delta: string) => {
+  /** Update the assistant item being filled (always the last one). */
+  const updateLast = React.useCallback((fn: (last: Extract<TranscriptItem, { role: "assistant" }>) => TranscriptItem) => {
     setMessages((prev) => {
+      const last = prev[prev.length - 1];
+      if (!last || last.role !== "assistant") return prev;
       const next = [...prev];
-      const last = next[next.length - 1];
-      next[next.length - 1] = { ...last, content: last.content + delta };
+      next[next.length - 1] = fn(last);
       return next;
     });
   }, []);
@@ -377,69 +477,97 @@ export function HelpChatBubble({
       if (!trimmed || streaming) return;
 
       setError(null);
+      setRetryable(true);
       setTruncated(false);
       setThanks(false);
       const now = Date.now();
       setLastActivity(now);
       convRef.current = { ...convRef.current, lastActivity: now };
-      const history = [...messagesRef.current, { role: "user" as const, content: trimmed }];
-      const withPlaceholder: HelpChatMessage[] = [...history, { role: "assistant" as const, content: "" }];
+      const history: TranscriptItem[] = [...messagesRef.current, { role: "user" as const, content: trimmed }];
+      const withPlaceholder: TranscriptItem[] = [...history, { role: "assistant" as const, content: "" }];
       setMessages(withPlaceholder);
       setInput("");
       setStreaming(true);
 
       const controller = new AbortController();
       abortRef.current = controller;
+      const map = () => errorMapRef.current;
 
       try {
-        const token = await getAuthToken();
-        const res = await fetch(`${getBaseUrl()}${endpoint}`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-          body: JSON.stringify({
-            conversa_id: convRef.current.conversaId,
-            messages: history.slice(-maxHistoryMessages),
-            pagina_atual: typeof window !== "undefined" ? window.location.pathname : null,
-          }),
-          signal: controller.signal,
-        });
-
-        if (!res.ok) {
-          const data = await res.json().catch(() => null);
-          const code = data?.code as string | undefined;
-          setError(friendlyError(code, extractErrorMessage(data, res.status)));
-          if (code === "ia_nao_configurada") setConfigured(false);
-          setMessages((prev) => {
-            const next = prev.slice(0, -1); // drop the empty assistant placeholder
-            persist(next);
-            return next;
-          });
-          return;
-        }
-
         let sawError: { code?: string; message: string } | null = null;
         let sawTruncated = false;
         let sawEncerrado = false;
 
-        for await (const payload of readSseStream<any>(res, { signal: controller.signal })) {
-          if (typeof payload?.delta === "string") {
-            applyDelta(payload.delta);
-          } else if (payload?.error) {
-            sawError = payload.error;
-          } else if (payload?.truncated === true) {
-            sawTruncated = true;
-          } else if (payload?.encerrado === true) {
-            sawEncerrado = true;
+        const events = transportRef.current.send({
+          texto: trimmed,
+          history: toTurns(history).slice(-maxHistoryMessages),
+          conversaId: convRef.current.conversaId,
+          mensagemClienteId: newConversaId(),
+          paginaAtual: typeof window !== "undefined" ? window.location.pathname : null,
+          contextoTela: screenContext ? telaParaCorpo(telaRef.current, { anexar: anexarRef.current }) : null,
+          signal: controller.signal,
+        });
+
+        for await (const ev of events) {
+          switch (ev.type) {
+            case "delta":
+              updateLast((last) => ({ ...last, content: last.content + ev.text }));
+              break;
+            case "error":
+              sawError = { code: ev.code, message: ev.message };
+              break;
+            case "truncated":
+              sawTruncated = true;
+              break;
+            case "encerrado":
+              sawEncerrado = true;
+              break;
+            case "conversa":
+              setConversaId(ev.conversaId);
+              convRef.current = { ...convRef.current, conversaId: ev.conversaId };
+              break;
+            case "contexto":
+              // The server saw the screen change since the last message: say so in the thread.
+              if (ev.marca && ev.rotulo) {
+                setMessages((prev) => {
+                  const at = Math.max(prev.length - 2, 0);
+                  const next = [...prev];
+                  next.splice(at, 0, { role: "marca", content: `Você foi para ${ev.rotulo}` });
+                  return next;
+                });
+              }
+              break;
+            case "ferramenta":
+              updateLast((last) => ({ ...last, ferramenta: { rotulo: ev.rotulo, estado: ev.estado } }));
+              break;
+            case "card":
+              updateLast((last) =>
+                last.cards?.some((c) => c.confirmacao_id === ev.card.confirmacao_id)
+                  ? last
+                  : { ...last, cards: [...(last.cards ?? []), ev.card] },
+              );
+              break;
+            case "mensagem":
+              updateLast((last) => ({ ...last, id: ev.mensagemId }));
+              break;
+            // `thinking` (the typing indicator already covers it), `titulo` (the
+            // conversations page shows it) and `done` (the stream's end) need no handling.
+            default:
+              break;
           }
-          // `payload.done` needs no handling — the loop's own end is the signal.
         }
 
         if (sawError) {
-          setError(friendlyError(sawError.code, sawError.message));
+          setError(friendlyError(sawError.code, sawError.message, map()));
           if (sawError.code === "ia_nao_configurada") setConfigured(false);
+          // Server mode: an error with nothing said leaves no empty bubble behind.
+          if (serverMode) {
+            setMessages((prev) => {
+              const last = prev[prev.length - 1];
+              const vazio = last?.role === "assistant" && last.content === "" && !last.cards?.length;
+              return vazio ? prev.slice(0, -1) : prev;
+            });
+          }
         } else if (sawTruncated) {
           setTruncated(true);
         }
@@ -447,26 +575,32 @@ export function HelpChatBubble({
         if (sawEncerrado && !sawError) markEnded("concluido");
       } catch (err: any) {
         if (err?.name === "AbortError") return;
+        if (err instanceof HelpChatTransportError) {
+          const code = err.code;
+          setError(friendlyError(code, err.message, map()));
+          if (code === "ia_nao_configurada") setConfigured(false);
+          if (serverMode) {
+            // Nothing reached the server: give the draft back instead of a dead turn.
+            setMessages((prev) => prev.slice(0, -2));
+            setInput((cur) => (cur ? cur : trimmed));
+            setRetryable(false);
+          } else {
+            setMessages((prev) => {
+              const next = prev.slice(0, -1); // drop the empty assistant placeholder
+              persist(next);
+              return next;
+            });
+          }
+          return;
+        }
         setError("Falha de conexão com o assistente. Verifique sua internet e tente novamente.");
       } finally {
         setStreaming(false);
         abortRef.current = null;
       }
     },
-    [streaming, getAuthToken, getBaseUrl, endpoint, maxHistoryMessages, applyDelta, persist],
+    [streaming, maxHistoryMessages, screenContext, serverMode, updateLast, persist, markEnded],
   );
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    void send(input);
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      void send(input);
-    }
-  };
 
   const handleNovaConversa = () => {
     abortRef.current?.abort();
@@ -476,31 +610,18 @@ export function HelpChatBubble({
     startFreshConversation();
   };
 
+  const toggleOpen = () => {
+    // Server mode: the bubble ALWAYS opens empty (the thread stays in "Conversas").
+    if (!open && serverMode && !streaming && messagesRef.current.length > 0) handleNovaConversa();
+    setOpen((o) => !o);
+  };
+
   const submitRating = async (nota: number, comentario: string) => {
     const motivo = convRef.current.pendingMotivo;
-    const token = await getAuthToken();
-    let res: Response;
-    try {
-      res = await fetch(`${getBaseUrl()}${ratingEndpoint}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          conversa_id: convRef.current.conversaId,
-          nota,
-          ...(comentario ? { comentario } : {}),
-          motivo,
-        }),
-      });
-    } catch {
-      throw new Error("Falha de conexão. Verifique sua internet e tente novamente.");
-    }
-    if (!res.ok) {
-      const data = await res.json().catch(() => null);
-      throw new Error(extractErrorMessage(data, res.status));
-    }
+    const id = convRef.current.conversaId;
+    const avaliar = transportRef.current.avaliar;
+    if (!avaliar || !id) throw new Error("Não foi possível enviar a avaliação.");
+    await avaliar({ conversaId: id, nota, comentario, motivo });
     setThanks(true);
     startFreshConversation();
   };
@@ -517,11 +638,47 @@ export function HelpChatBubble({
 
   const showStarters = messages.length === 0 && !!starters?.length;
 
+  const transformContent = React.useCallback(
+    (content: string, ctx: { emAndamento: boolean }) => {
+      const limpo = stripMarcador(content);
+      return egressPolicy ? sanitizarSaida(limpo, egressPolicy, { emAndamento: ctx.emAndamento }) : limpo;
+    },
+    // `egressPolicy` is rebuilt per render for the `{}` default; its content is what matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [JSON.stringify(egressPolicy)],
+  );
+
+  const decidirCard = transport.decidirCard
+    ? (card: AgentCard, decisao: CardDecisao) => transportRef.current.decidirCard!(card, decisao)
+    : undefined;
+
+  const disclosure = serverThreads ? (
+    <p className="px-3 pb-2 text-[11px] leading-tight text-muted-foreground">
+      A conversa é salva quando você envia a primeira mensagem.{" "}
+      <a
+        href={serverThreads.conversationsHref}
+        onClick={(e) => {
+          if (serverThreads.onOpenConversations) {
+            e.preventDefault();
+            serverThreads.onOpenConversations();
+          }
+        }}
+        className="font-medium text-foreground underline underline-offset-2"
+      >
+        Ver conversas
+      </a>
+    </p>
+  ) : (
+    <p className="px-3 pb-2 text-[11px] leading-tight text-muted-foreground">
+      As conversas são registradas para melhorar o suporte.
+    </p>
+  );
+
   return (
     <>
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={toggleOpen}
         aria-label={open ? `Fechar ${title}` : `Abrir ${title}`}
         aria-expanded={open}
         className={cn(
@@ -574,34 +731,23 @@ export function HelpChatBubble({
             </div>
           </div>
 
-          <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-3">
-            {messages.length === 0 && !showStarters && (
-              <p className="text-sm text-muted-foreground">
-                Olá! Envie uma pergunta sobre o {title.replace(/^Assistente\s+/i, "")} e eu ajudo.
-              </p>
-            )}
-            {messages.map((m, i) => (
-              <div key={i} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}>
-                <div
-                  className={cn(
-                    "max-w-[85%] rounded-lg px-3 py-2 text-sm",
-                    m.role === "user"
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-foreground",
-                  )}
-                >
-                  {m.role === "assistant" ? (
-                    stripMarcador(m.content) ? (
-                      <MarkdownRenderer content={stripMarcador(m.content)} className="[&_p]:mt-0 [&_p]:text-sm" />
-                    ) : streaming && i === messages.length - 1 ? (
-                      <TypingIndicator />
-                    ) : null
-                  ) : (
-                    <span className="whitespace-pre-wrap">{m.content}</span>
-                  )}
-                </div>
-              </div>
-            ))}
+          <ChatTranscript
+            ref={listRef}
+            items={messages}
+            streaming={streaming}
+            live={serverMode}
+            transformContent={transformContent}
+            onNavigate={onNavigateLink}
+            onDecidirCard={decidirCard}
+            errorMessages={errorMap}
+            empty={
+              !showStarters ? (
+                <p className="text-sm text-muted-foreground">
+                  Olá! Envie uma pergunta sobre o {title.replace(/^Assistente\s+/i, "")} e eu ajudo.
+                </p>
+              ) : null
+            }
+          >
             {thanks && (
               <p role="status" className="text-sm text-muted-foreground">
                 Obrigado pela avaliação.
@@ -624,7 +770,7 @@ export function HelpChatBubble({
                 ))}
               </div>
             )}
-          </div>
+          </ChatTranscript>
 
           {truncated && !streaming && !error && (
             <div
@@ -643,42 +789,55 @@ export function HelpChatBubble({
           )}
 
           {error && (
-            <div className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <div
+              role="alert"
+              className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+            >
               <span>{error}</span>
-              <button type="button" onClick={retryLast} className="shrink-0 font-medium underline underline-offset-2">
-                Tentar de novo
-              </button>
+              {retryable && (
+                <button type="button" onClick={retryLast} className="shrink-0 font-medium underline underline-offset-2">
+                  Tentar de novo
+                </button>
+              )}
             </div>
           )}
 
           {pendingMotivo ? (
-            <RatingCard key={conversaId} onSubmit={submitRating} onDismiss={dismissRating} />
+            <RatingCard key={conversaId ?? "nova"} onSubmit={submitRating} onDismiss={dismissRating} />
           ) : (
-          <>
-          <form onSubmit={handleSubmit} className="flex items-end gap-2 border-t border-border p-3 pb-1">
-            <textarea
-              ref={textareaRef}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              disabled={!configured}
-              placeholder={configured ? "Digite sua pergunta..." : "Assistente indisponível no momento"}
-              rows={1}
-              className="min-h-[40px] max-h-32 flex-1 resize-none rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-            />
-            <button
-              type="submit"
-              disabled={!configured || streaming || !input.trim()}
-              aria-label="Enviar"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground disabled:opacity-50"
-            >
-              <Send className="h-4 w-4" />
-            </button>
-          </form>
-          <p className="px-3 pb-2 text-[11px] leading-tight text-muted-foreground">
-            As conversas são registradas para melhorar o suporte.
-          </p>
-          </>
+            <>
+              {screenContext && (
+                <div className="mx-4 mb-1 flex items-center justify-between gap-2 rounded-md bg-muted px-3 py-1.5 text-xs">
+                  <span aria-live="polite" className="min-w-0 truncate text-muted-foreground">
+                    {anexar ? (
+                      <>
+                        Falando sobre: <span className="font-medium text-foreground">{tela.rotulo ?? "Esta página"}</span>
+                      </>
+                    ) : (
+                      "Sem contexto"
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAnexar((a) => !a)}
+                    className="shrink-0 font-medium text-foreground underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {anexar ? "Soltar" : "Usar esta tela"}
+                  </button>
+                </div>
+              )}
+              <ChatComposer
+                ref={textareaRef}
+                value={input}
+                onChange={setInput}
+                onSubmit={() => void send(input)}
+                disabled={!configured}
+                sending={streaming}
+                placeholder={configured ? "Digite sua pergunta..." : "Assistente indisponível no momento"}
+                draftNotice={serverMode}
+                footer={disclosure}
+              />
+            </>
           )}
         </div>
       )}
