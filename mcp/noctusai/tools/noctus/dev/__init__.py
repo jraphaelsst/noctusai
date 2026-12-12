@@ -42,6 +42,7 @@ def register_all(server) -> None:
     from . import compliance
     from . import dispatch_budget
     from . import dispatch_token_log
+    from . import slice_score_gate
     from . import dispatch_warmup
     from . import doc_staleness
     from . import doc_to_code_drift
@@ -248,6 +249,7 @@ def register_all(server) -> None:
     dispatch_budget.register(server)
     dispatch_preflight.register(server)
     dispatch_token_log.register(server)
+    slice_score_gate.register(server)
     dispatch_warmup.register(server)
     doc_staleness.register(server)
     doc_to_code_drift.register(server)

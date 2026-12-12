@@ -65,17 +65,26 @@ def _ok(branch, head, ref):
             "items": [{"n": 5, "name": "scoped_green", "ok": True, "detail": "x"}]}
 
 
+def _failing_writer(*_a, **_kw):
+    return {"ok": False, "error": "ledger store down"}
+
+
+def _measurer(branch, head, *, source, base="origin/dev", git=None):
+    return {"model": "m", "q": dict(G.NEUTRAL_Q), "branch": branch, "sha": head, "provisional": True,
+            "source": source, "evidence": {"transcript": "unmeasured: test"}}
+
+
 def _store(tmp_path, *, rows, writer=None, agent=None):
-    def checks(slug, branch, head, score=None):
+    def checks(slug, branch, head, score=None, auto=False):
         return [G.filing_item(slug, branch, head, pointer_agent=_agent(agent or {f"feat/{slug}": ENG}),
-                              reader=lambda: rows, score=score, writer=writer)]
+                              reader=lambda: rows, score=score, writer=writer, auto=auto, measurer=_measurer)]
     return RS.StewardStore(tmp_path, resolve_head=lambda b: "b0" * 20, deliverable_check=_ok,
                            filing_checks=checks)
 
 
-def test_filing_time_refusal_names_the_exact_call(tmp_path, monkeypatch):
+def test_filing_time_refusal_only_when_the_automatic_row_cannot_be_written(tmp_path, monkeypatch):
     monkeypatch.setenv("NOCTUS_GUARD_EVENT_LOG", str(tmp_path / "events.ndjson"))
-    r = _store(tmp_path, rows=[]).request(SID, "x", branch="feat/x")
+    r = _store(tmp_path, rows=[], writer=_failing_writer).request(SID, "x", branch="feat/x")
     assert r["status"] == "needs_resync" and r["failing"] == ["slice_scored"]
     assert "dispatch_log_completion(slug='x', agent='backend-engineer'" in r["log_completion_calls"][0]
     assert "item 6 slice_scored" in r["error"] and "score=" in r["score_hint"]
@@ -84,10 +93,13 @@ def test_filing_time_refusal_names_the_exact_call(tmp_path, monkeypatch):
     assert any(e.get("stage") == "filing" and "slice_scored" in str(e.get("class")) for e in ev)
 
 
-def test_deliverable_reports_item_6_without_filing(tmp_path):
-    r = _store(tmp_path, rows=[]).check_deliverable("x", "feat/x")
-    assert r["status"] == "needs_resync" and "slice_scored" in r["failing"]
-    assert r["deliverable"]["items"][-1]["n"] == 6
+def test_deliverable_is_read_only_and_reports_the_automatic_row_to_come(tmp_path):
+    calls: list = []
+    r = _store(tmp_path, rows=[], writer=lambda *a, **kw: calls.append(a) or {"ok": True}).check_deliverable(
+        "x", "feat/x")
+    item = r["deliverable"]["items"][-1]
+    assert r["status"] == "deliverable" and item["n"] == 6 and item["ok"] and item["would_auto_score"] == ["x"]
+    assert calls == []  # read-only: nothing written
 
 
 def test_score_on_request_writes_the_row_and_files(tmp_path):
@@ -117,12 +129,13 @@ def test_score_param_crosses_the_fresh_subprocess_hop():
 
 # -- enqueue time: the SAME resolver --------------------------------------------------------
 
-def _enqueue(rows, *, slug="x-v2"):
+def _enqueue(rows, *, slug="x-v2", writer=None):
     fake = FakeGit(refs={"origin/dev": "d0", f"feat/{slug}": "b0"}, anc=_anc_pairs([]),
                    logs={"d0..b0": "c1 x", "b0..d0": ""}, head_sha="b0")
     # a refusing andon AFTER the gate: reaching it proves the slice gate passed
     return T.task_branch(action="enqueue", slug=slug, confirm=True, run=fake,
                          pointer_ops=FakePointerOps(latest={"feat/x": ENG}), slice_scores_reader=lambda: rows,
+                         score_writer=writer, slice_measurer=_measurer,
                          recurrence_fn=lambda keys, *, window_days=14: [
                              {"class": "k", "n_14d": 4, "sessions": 2, "open_fix": None}],
                          andon_today=dt.date(2026, 12, 11))
@@ -133,10 +146,10 @@ def test_steward_enqueue_uses_the_same_resolver_for_a_v2_repush():
     assert _enqueue([{"slug": "x", "branch": "feat/x"}])["refused"] == "refusal_recurrence"
 
 
-def test_steward_enqueue_still_refuses_an_unscored_slice_and_records_it_late(tmp_path, monkeypatch):
+def test_steward_enqueue_refuses_only_when_the_automatic_row_cannot_be_written(tmp_path, monkeypatch):
     monkeypatch.setenv("NOCTUS_GUARD_EVENT_LOG", str(tmp_path / "events.ndjson"))
-    res = _enqueue([])
-    assert res["refused"] == "slice_unscored"
+    res = _enqueue([], writer=_failing_writer)
+    assert res["refused"] == "slice_unscored" and "ledger store down" in res["score_error"]
     ev = [json.loads(ln) for ln in (tmp_path / "events.ndjson").read_text().splitlines()]
     late = [e for e in ev if e.get("stage") == "enqueue"]
     assert late and "slice_scored" in str(late[0].get("class"))

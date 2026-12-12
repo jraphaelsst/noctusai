@@ -2624,12 +2624,15 @@ def _train_riders_after_integrate(
 def _slice_score_gate(git, *, slug: str, branch: str, branch_prefix: str, dev: str, head: str,
                       pointer_fn, accept_unscored: str | None,
                       slice_scores_reader, score: dict[str, Any] | None = None,
-                      score_writer=None, confirm: bool = False,
+                      score_writer=None, confirm: bool = False, slice_measurer=None,
                       ) -> tuple[dict[str, Any] | None, dict[str, Any] | None, dict[str, Any] | None]:
     """Engineer slices must be measured before they land (train: each rider). Returns
-    (refusal | None, accepted-override | None, scored-now | None). With `score=` the row is
-    WRITTEN here (confirm=True) instead of refusing; a plan (confirm=False) reports `would_score`
-    and writes nothing. Otherwise READ-ONLY - shared by `integrate` and `enqueue`."""
+    (refusal | None, accepted-override | None, scored-now | None). With `score=` a JUDGED row is
+    WRITTEN here (confirm=True); `accept_unscored` records an override; otherwise a PROVISIONAL row
+    is written from measured data (`slice_score_gate.auto_score_now`, source auto-at-enqueue) - the
+    steward's backstop, so an unscored slice is never refused for a missing memory. A plan
+    (confirm=False) reports `would_score` / `would_auto_score` and writes nothing. Only a failed
+    write refuses. Shared by `integrate` and `enqueue`."""
     _rc_m, _m_out, _e = git("log", "--merges", "--format=%s", f"{dev}..{head}")
     _riders = _train.parse_train_riders(_m_out.splitlines() if _rc_m == 0 else []) if slug.startswith("train-") else []
     # The pointer is keyed by the REAL branch name (docs/x, fix/x ...), not feat/<slug>.
@@ -2652,9 +2655,18 @@ def _slice_score_gate(git, *, slug: str, branch: str, branch_prefix: str, dev: s
         return ({**_slice_unscored_refusal(unscored), "dev_sha": dev,
                  "score_error": done["error"]}, None, None)
     why = (accept_unscored or "").strip()
-    if len(why) < 10:
-        return {**_slice_unscored_refusal(unscored), "dev_sha": dev}, None, None
-    return None, {"reason": why, "slugs": [m["slug"] for m in unscored]}, None
+    if len(why) >= 10:
+        return None, {"reason": why, "slugs": [m["slug"] for m in unscored]}, None
+    if not confirm:
+        return None, None, {"would_auto_score": [m["slug"] for m in unscored], "provisional": True}
+    done = _slice_gate.auto_score_now(unscored, source=_slice_gate.AUTO_ENQUEUE,
+                                      branch=None if _riders else branch, head=None if _riders else head,
+                                      branch_prefix=prefix, base=dev, git=git, measurer=slice_measurer,
+                                      writer=score_writer)
+    if done["ok"]:
+        return None, None, {"scored": done["scored"], "provisional": True, "source": done["source"]}
+    return ({**_slice_unscored_refusal(unscored), "dev_sha": dev,
+             "score_error": "; ".join(done["errors"])}, None, None)
 
 
 def _write_enqueue_attestation(runner, *, head: str, slug: str, branch: str, contract: dict[str, Any],
@@ -2865,7 +2877,7 @@ def _enqueue(git, runner, *, base: dict[str, Any], slug: str, branch: str, confi
              slice_scores_reader, verdict_ref: str | None,
              deliverable_kwargs: dict[str, Any] | None, score: dict[str, Any] | None = None,
              score_writer=None, recurrence_fn=None, today: _dt.date | None = None,
-             request_head: str | None = None) -> dict[str, Any]:
+             request_head: str | None = None, slice_measurer=None) -> dict[str, Any]:
     """`action='enqueue'` - a PURE PUSH (guardian spec, 2026-11-10).
 
     Verifies the delivery contract READ-ONLY (`release_steward.deliverable`), then pushes the exact
@@ -2899,7 +2911,7 @@ def _enqueue(git, runner, *, base: dict[str, Any], slug: str, branch: str, confi
     refusal, accepted, scored_now = _slice_score_gate(
         git, slug=slug, branch=branch, branch_prefix=branch_prefix, dev=dev, head=head,
         pointer_fn=pointer_fn, accept_unscored=accept_unscored, slice_scores_reader=slice_scores_reader,
-        score=score, score_writer=score_writer, confirm=confirm)
+        score=score, score_writer=score_writer, confirm=confirm, slice_measurer=slice_measurer)
     if refusal:
         if refusal.get("unscored"):  # telemetry: a LATE refusal (item 6 should have caught it at filing)
             _steward._record_failing_items(branch, [_slice_gate.missing_item(refusal["unscored"])], stage="enqueue")
@@ -3183,6 +3195,7 @@ def task_branch(
     accept_unscored: str | None = None,
     score: dict[str, Any] | None = None,
     score_writer: "Callable[..., dict] | None" = None,
+    slice_measurer: "Callable[..., dict] | None" = None,
     recurrence_fn: "Callable[..., list[dict]] | None" = None,
     andon_today: "_dt.date | None" = None,
     slice_scores_reader: "Callable[[], list[dict]] | None" = None,
@@ -3493,7 +3506,8 @@ def task_branch(
             git, runner, base=base, slug=slug, branch=branch, confirm=confirm, remote=remote,
             dev_branch=dev_branch, branch_prefix=branch_prefix, pointer_fn=pointer_fn,
             accept_unscored=accept_unscored, slice_scores_reader=slice_scores_reader,
-            score=score, score_writer=score_writer, recurrence_fn=recurrence_fn, today=andon_today,
+            score=score, score_writer=score_writer, slice_measurer=slice_measurer,
+            recurrence_fn=recurrence_fn, today=andon_today,
             verdict_ref=verdict_ref if verdict_ref is not None else (
                 _request_verdict_ref(slug, branch) if run is None else None),
             deliverable_kwargs=deliverable_kwargs, request_head=request_head)
@@ -3718,7 +3732,7 @@ def task_branch(
             git, slug=slug, branch=branch, branch_prefix=branch_prefix, dev=dev, head=head,
             pointer_fn=pointer_fn, accept_unscored=accept_unscored,
             slice_scores_reader=slice_scores_reader, score=score, score_writer=score_writer,
-            confirm=confirm)
+            confirm=confirm, slice_measurer=slice_measurer)
         if _gate_refusal:
             return {**base, **_gate_refusal}
         behind = _commits(git, head, dev)
@@ -4630,7 +4644,7 @@ def register(server) -> None:
             "machine-wide heavy slot (noctus.dev.hw_admission); a gate not admitted is NOT run "
             "and the integrate returns status 'waiting_for_slot' (not pushed, no accept-anyway). "
             "status: status|planned|started|queued|needs_resync|integrated|conflict|up_to_date|"
-            "cleaned|partial|blocked|gate_timeout|waiting_for_slot|refused_stale_toolkit|error. SLICE-SCORE GATE: integrate (and each train rider) of an engineer slice with no slice-scores.ndjson row is refused (blocked, refused='slice_unscored', with the exact log_completion call); a row matches by request slug, branch slug or a -vN re-push name (slice_score_gate, the SAME resolver release_steward request|deliverable judge as contract item 6 at filing); accept_unscored='<reason>' (>=10 chars) overrides, recorded as accepted_unscored. score={model, q:{Q1..Q7}, duration_minutes?, agent?, engineer_return?, ...} (the dispatch_log_completion score payload) on integrate/enqueue confirm=True WRITES the slice-scores row itself instead of refusing (plan mode reports would_score). enqueue (the steward's) also reads gate_alignment.refusal_recurrence: a refusal class recurring >=3x/14d with no open fix WARNS (recurrence_andon) until 2026-11-21, then refuses (refused='refusal_recurrence'); one findings_ledger update or a NOC-REMEDIATE marker clears it; an owner branch idle >72h lapses; requesters are never blocked."
+            "cleaned|partial|blocked|gate_timeout|waiting_for_slot|refused_stale_toolkit|error. SLICE-SCORE GATE: an engineer slice (and each train rider) with no slice-scores.ndjson row is NEVER refused for it: integrate/enqueue confirm=True WRITES a PROVISIONAL row from measured data (transcript tokens/tool uses/wall time/model, rework commits, changed files, red-evidence; Q1..Q7 null; source=auto-at-enqueue; result slice_score; plan mode reports would_auto_score) - usually it already exists (auto-at-handback / auto-at-filing); only a failed write refuses (refused='slice_unscored', score_error). A row matches by request slug, branch slug or a -vN re-push name (slice_score_gate, the SAME resolver release_steward request|deliverable use as contract item 6). score={model, q:{Q1..Q7}, duration_minutes?, agent?, engineer_return?, ...} (the dispatch_log_completion score payload) writes a JUDGED row instead (plan: would_score); accept_unscored='<reason>' (>=10 chars) records an override and writes nothing. enqueue (the steward's) also reads gate_alignment.refusal_recurrence: a refusal class recurring >=3x/14d with no open fix WARNS (recurrence_andon) until 2026-11-21, then refuses (refused='refusal_recurrence'); one findings_ledger update or a NOC-REMEDIATE marker clears it; an owner branch idle >72h lapses; requesters are never blocked."
         ),
     )
     def _task_branch(

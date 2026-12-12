@@ -80,7 +80,7 @@ Every trial lands in the shared auto-improvement ledger through ONE tool, `noctu
 12. **Report loudly at wrap-up.** `action=report`. In the final reply: trials opened, key numbers, verdicts, what changed (paths), the gates created, and the trials still open and why. Open trials are carried forward by name. None is dropped silently.
 
 ## When the method on trial is a dispatch shape, a team shape or a model choice
-- **Score every slice on the shared rubric:** `noctus.dev.dispatch_log_completion` with `score=` (Q1-Q7 of `RUBRIC_V1`) and `engineer_return=`, then read the trend from `noctus.team.agent_metrics`.
+- **Judge every slice of the trial on the shared rubric:** each slice already has a provisional (measured, unjudged) row recorded automatically; add the judged one with `noctus.dev.dispatch_log_completion` `score=` (Q1-Q7 of `RUBRIC_V1`) and `engineer_return=`, then read the trend from `noctus.team.agent_metrics` (judged rows only carry `mean_q_weighted`).
 - **Baseline before the first comparison.** No ledger rows for the alternative? Dispatch the SAME brief to both arms, on the same base commit and under the same load, and score them blind. (Born 2026-11-04.)
 - **Time and cost come from the record:** `date +%s`, the FINAL task-notification `duration_ms` and `subagent_tokens`. Never an interim notification, never an estimate.
 - **Heavy runs go through the hardware gate** (`hw_admission.py run`). Run the test legs with the session env scrubbed (`env -u CLAUDE_CODE_SESSION_ID …`), the way hermetic CI does. Read the verdict from the gate's `HW-RUN DONE rc=` line, never from the pipe's exit code (`… | tail` returns `tail`'s; a run with no pytest "passed" that way).

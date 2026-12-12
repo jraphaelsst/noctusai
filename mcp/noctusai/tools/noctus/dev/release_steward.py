@@ -775,8 +775,9 @@ class StewardStore:
         fails is NOT filed as pending - it is recorded as `needs_resync` (visible in `mine`) and the refusal
         names the failing item(s). No test run starts here: the merge queue's GitHub run judges it. `verdict_ref`
         (optional) = an existing verdict, judged by item 5 when given. Items 6-7 (`FILING_ITEMS`) are the checks the
-        steward's enqueue would otherwise refuse late: 6 `slice_scored` (an engineer slice needs its slice-scores row;
-        `score=` - the dispatch_log_completion payload - WRITES it in this call) and 7 `ac_test_trace`.
+        steward's enqueue would otherwise refuse late: 6 `slice_scored` (an engineer slice needs its slice-scores row:
+        `score=` - the dispatch_log_completion payload - writes a JUDGED row in this call; without it a PROVISIONAL
+        row is written automatically from measured data, so nobody has to remember) and 7 `ac_test_trace`.
 
         Inline-cutoff gate (shadow): an over-cutoff delivery by an inline agent wants an
         ``inline_reason``; its absence is a WARNING naming who to dispatch, never a refusal."""
@@ -835,7 +836,7 @@ class StewardStore:
                 contract = self._deliverable_check(b, head_sha if b == branch else None, verdict_ref)
                 if not contract.get("ok") and contract.get("verdict") != "pending_ci":
                     break   # a rider whose run is merely still running does not hide the next rider's verdict
-        filing = self._filing_items(slug, branch, branches, head_sha, score)
+        filing = self._filing_items(slug, branch, branches, head_sha, score, auto=True)
         if filing:
             contract = merge_filing_items(contract, filing, branch, head_sha)
         if contract is not None and contract.get("verdict") == "pending_ci":
@@ -1070,7 +1071,7 @@ class StewardStore:
             check = self._deliverable_check or (lambda b, h, v: deliverable(b, head_sha=h, verdict_ref=v))
             res = check(branch, head_sha, verdict_ref)
         filing = self._filing_items(slug or _sibling("slice_score_gate").branch_slug(branch), branch, [],
-                                    head_sha or res.get("head_sha"), None)
+                                    head_sha or res.get("head_sha"), None, auto=False)
         if filing:
             res = merge_filing_items(res, filing, branch, head_sha)
         recurrence = refusal_recurrence_report(res.get("items") or []) if not res.get("ok") else []
@@ -1080,9 +1081,10 @@ class StewardStore:
                          else "needs_resync: the branch steward fixes the failing item(s) on the branch, pushes, re-requests")}
 
     def _filing_items(self, slug: str, branch: str, branches: list[str], head: str | None,
-                      score: dict[str, Any] | None) -> list[dict[str, Any]]:
+                      score: dict[str, Any] | None, *, auto: bool = False) -> list[dict[str, Any]]:
         """Items 6-7 for every branch of the delivery (a split delivery: each rider judged on its own slug; `score=`
-        applies to the request's own branch). [] when this store runs no filing checks."""
+        applies to the request's own branch). `auto=True` (the filing, never the read-only `deliverable`): an
+        unscored engineer slice gets its PROVISIONAL row written here. [] when this store runs no filing checks."""
         if self._filing_checks is None:
             return []
         out: list[dict[str, Any]] = []
@@ -1090,7 +1092,7 @@ class StewardStore:
             own = b == branch
             h = head if own else (self.resolve_head(b) if self.resolve_head else None)
             sl = slug if own else _sibling("slice_score_gate").branch_slug(b)
-            items = self._filing_checks(sl, b, h, score if own else None)
+            items = self._filing_checks(sl, b, h, score if own else None, auto=auto)
             if len(branches) > 1:
                 items = [{**i, "detail": f"{b}: {i['detail']}"} for i in items]
             out.extend(items)
@@ -3643,10 +3645,11 @@ def ac_trace_item(git: GitFn, head: str | None, *, remote: str = "origin", dev_b
 
 
 def filing_checks_default(slug: str, branch: str, head: str | None, score: dict[str, Any] | None = None, *,
-                  git: GitFn | None = None, cwd: str | Path | None = None) -> list[dict[str, Any]]:
-    """Items 6-7 for a filing (production default of `StewardStore(filing_checks=...)`)."""
+                  auto: bool = False, git: GitFn | None = None, cwd: str | Path | None = None) -> list[dict[str, Any]]:
+    """Items 6-7 for a filing (production default of `StewardStore(filing_checks=...)`). `auto=True` = a filing:
+    an unscored engineer slice gets a provisional slice-scores row written (item 6 passes)."""
     gate = _sibling("slice_score_gate")
-    return [gate.filing_item(slug, branch, head, score=score),
+    return [gate.filing_item(slug, branch, head, score=score, auto=auto),
             ac_trace_item(_ReadOnlyGit(git or _subprocess_git(cwd)), head)]
 
 
@@ -3871,12 +3874,14 @@ def register(server) -> None:
             "other holder exists; stale after ttl or dead process; then ANNOUNCE via ListAgents+SendMessage) | "
             "heartbeat | handoff to_session_id=|to_name= | release | request slug= [branch= head_sha= products=[] "
             "migrations= notes= verdict_ref= inline_reason= inline_note= score={model, q:{Q1..Q7}, ...}] (OPEN to every session, NON-BLOCKING, returns at once; "
-            "score= = the dispatch_log_completion payload: an unscored engineer slice gets its slice-scores row written IN this call; "
+            "an unscored engineer slice gets its slice-scores row written IN this call - JUDGED from score= (the dispatch_log_completion payload) or, "
+            "without it, PROVISIONAL from measured data (transcript tokens/tool uses/wall time, rework commits, changed files, red-evidence; "
+            "Q1..Q7 null, source=auto-at-filing; a later judged row supersedes it): nothing to remember; "
             "re-requesting a slug keeps the latest head_sha; an inline-agent delivery >=100 LoC or >=3 files wants "
             "inline_reason=orchestrator_owned|single_coherent_voice|shared_state|owner_directed + inline_note, else a "
             "warning names the specialists to dispatch) | mine (my requests' outcomes) | inbox [include_done] (pending, grouped by "
             "requester, with the batched drain list) | ack slug= outcome=enqueued|landed|ejected|deployed|deploy_failed|withdrawn|needs_resync [dev_sha= prod_sha= (REQUIRED for deployed|deploy_failed) "
-            "notes= (required for withdrawn|needs_resync)] (steward) | deliverable slug=|branch= [head_sha= verdict_ref= run_scoped=true] (READ-ONLY, open to all: the DELIVERY CONTRACT - head pushed + tree clean, merge-buildable (contains origin/dev OR merge-tree clean), migration numbers free, derived files current at the head, no RED verdict filed, 6 slice_scored (an engineer slice has its slice-scores row: matched by request slug, branch slug or a -vN re-push name - the SAME resolver enqueue uses; a refusal names the exact dispatch_log_completion call), 7 ac_test_trace (the enqueue's AC<->test trace, at filing) (a filing starts NO test run: the merge queue's GitHub run is the one CI before dev; optional run_scoped=true = the local CI-parity run, `ci-parity:<id>`); verdict deliverable|needs_resync, failing items named; `request` runs it at filing and the guardian re-runs it before enqueue, which is then a pure push) | withdraw slug= [notes=] (the requester or steward takes a request back) | ask slug= question= [addressed_to=<role> deadline_min=30] (steward: kind=needs_info, one bounded question; unanswered past the deadline = escalate_to_owner in inbox) | position slug= notes= [ref=<ni-id>] (answer / stance) | decision slug= notes= (steward's final call) | role role=<role> [name= op=set|clear to_session_id=] (durable ROLE->session map: dev-steward "
+            "notes= (required for withdrawn|needs_resync)] (steward) | deliverable slug=|branch= [head_sha= verdict_ref= run_scoped=true] (READ-ONLY, open to all: the DELIVERY CONTRACT - head pushed + tree clean, merge-buildable (contains origin/dev OR merge-tree clean), migration numbers free, derived files current at the head, no RED verdict filed, 6 slice_scored (an engineer slice has its slice-scores row: matched by request slug, branch slug or a -vN re-push name - the SAME resolver enqueue uses; deliverable is read-only and reports would_auto_score, request writes the provisional row; only a failed write refuses), 7 ac_test_trace (the enqueue's AC<->test trace, at filing) (a filing starts NO test run: the merge queue's GitHub run is the one CI before dev; optional run_scoped=true = the local CI-parity run, `ci-parity:<id>`); verdict deliverable|needs_resync, failing items named; `request` runs it at filing and the guardian re-runs it before enqueue, which is then a pure push) | withdraw slug= [notes=] (the requester or steward takes a request back) | ask slug= question= [addressed_to=<role> deadline_min=30] (steward: kind=needs_info, one bounded question; unanswered past the deadline = escalate_to_owner in inbox) | position slug= notes= [ref=<ni-id>] (answer / stance) | decision slug= notes= (steward's final call) | role role=<role> [name= op=set|clear to_session_id=] (durable ROLE->session map: dev-steward "
             "is derived from the lease, also branch-steward:<branch>, agents, products/sw, ...; any session sets its own, "
             "steward sets others') | verdicts [since=<ISO>] (READ-ONLY: joins item-5 verdict records to drain outcomes by head sha / verdict_ref - false-green rate (green then ejected), the zero-suite split, rejection rate per requester) | notices [op=list|sent|audit slug= outcome= deadline_min=] (every outcome - landed, deployed, deploy_failed, ejected - queues ONE notice for its requester; the steward's Stop hook refuses to end a turn while one is unsent, the requester's own hook shows it on its next prompt; op=sent slug=<slug|*> after you SendMessage it; op=audit = the backstop: landed with products, prod already holds it, no deployed row) | roles (the map, stale/dead sessions flagged) | reconcile [confirm=True] (steward: ack "
             "every inbox request already in origin/dev - `git cherry` - as landed; inbox/status list them as already_landed, "

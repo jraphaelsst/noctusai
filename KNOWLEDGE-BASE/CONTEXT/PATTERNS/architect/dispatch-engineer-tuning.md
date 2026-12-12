@@ -91,7 +91,7 @@ Slices that copied an existing shape stayed on Sonnet. In practice the dispatche
 - shipping a keeper without wiring it into a hook;
 - adding a tool param without registering it in `toolkit_freshness._MAPPED_PARAMS`.
 
-**Every slice is scored.** The requester hears it at FILING: `release_steward request|deliverable` judges contract item 6 `slice_scored` and names the exact `dispatch_log_completion` call (`request score={...}` writes the row in the same call); `task_branch integrate|enqueue` refuses with the same resolver (`refused="slice_unscored"`; escape `accept_unscored="<reason>"`), matching by request slug, branch slug or a `-vN` re-push name; `check_engineer_slice_scored` is the pre-push backstop. `KB § PATTERNS/devops/release-steward.md` (filing-time items 6-7). A model-choice verdict without a same-brief baseline is not a verdict (`noc-learn-refine`).
+**Every slice is scored - automatically; nobody has to remember (owner, 2026-12-12).** A PROVISIONAL row is written from measured data (transcript tokens/tool uses/wall time/model, rework commits, changed files, red-evidence; Q1..Q7 null) when the engineer hands back (SubagentStop hook), at filing (`release_steward request`, item 6) or at enqueue (`task_branch`), whichever sees the slice first, matching by request slug, branch slug or a `-vN` re-push name. Refine it with a judged score when you want one: `dispatch_log_completion score={model, q:{Q1..Q7}, ...} engineer_return=<text>` (or `request score=...`) - the judged row supersedes the provisional one. `check_engineer_slice_scored` stays the pre-push backstop. `KB § PATTERNS/devops/release-steward.md` (filing-time items 6-7). A model-choice verdict without a same-brief baseline is not a verdict (`noc-learn-refine`).
 
 ---
 

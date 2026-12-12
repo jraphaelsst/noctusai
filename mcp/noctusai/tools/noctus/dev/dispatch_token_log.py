@@ -16,10 +16,14 @@ Where it lives
     `dispatch_completion_summary`, never `cat` (roadmap
     `ledgers-off-dev-2026-09.md` S4 deletes the dev copies).
 
-Status (2026-12-04)
-    The ROW is automatic: `task_branch` integrate/enqueue refuses an
-    unscored engineer slice (slice-score gate) and, given `score=`, calls
-    `log_completion` itself — 490 rows on origin/ledgers by 2026-12-03. A
+Status (2026-12-12)
+    The ROW is automatic and nobody has to remember it: an unscored engineer
+    slice gets a PROVISIONAL row written from measured data at handback
+    (SubagentStop hook), filing (`release_steward request`) or enqueue
+    (`slice_score_gate.auto_score_now`, `source: auto-at-*`, Q1..Q7 null); a
+    judged `score=` row supersedes it. Before that (2026-12-04) the gate
+    refused an unscored slice and, given `score=`, called `log_completion`
+    itself — 490 rows on origin/ledgers by 2026-12-03. A
     score's `tokens` / `wall_s_measured` now fill this row's
     `estimated_tokens` / a zero `duration_minutes`.
     The TOKEN COUNT fills itself since 2026-12-07: with no caller count,
@@ -394,9 +398,14 @@ def build_score_row(
         "improvements": [{"text": d.get("text"), "target": d.get("target"), "ai_ts": d.get("ai_ts"),
                           "outcome": d.get("outcome"), "ref": d.get("ref")} for d in improvements],
         "notes": sc.get("notes"),
-        "how_it_works_now": how_it_works_now(engineer_return),  # read by noctus.dev.owner_digest
+        "how_it_works_now": how_it_works_now(engineer_return) or sc.get("how_it_works_now"),  # owner_digest reads it
         "red_evidence": red_status,              # D50 shadow leg's status for this return (None: no return linted)
         "changed_files_source": changed_source,  # explicit | branch:<b> | unavailable: <why> | none
+        # Provenance (2026-12-12): `judged` = a human/orchestrator scored Q1..Q7; `auto-at-*` = written from
+        # measured data by slice_score_gate.auto_score_now with Q1..Q7 null (provisional, superseded by a judged row).
+        "provisional": bool(sc.get("provisional")),
+        "source": str(sc.get("source") or "judged"),
+        "evidence": sc.get("evidence") if isinstance(sc.get("evidence"), dict) else None,
     }
     return {"ok": True, "row": row}
 

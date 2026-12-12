@@ -301,7 +301,7 @@ store's `filing_checks`; `task_branch enqueue` keeps its own copy as the backsto
 
 | # | Item | Passes when |
 |---|---|---|
-| 6 | `slice_scored` | the branch is inline (tech-lead pointer) or an engineer slice with a `slice-scores.ndjson` row. ONE resolver, `slice_score_gate.unscored`, shared with enqueue: a row matches when its slug or branch slug equals the REQUEST slug or the branch slug after stripping a trailing `-vN` on both sides (a rebased branch is re-pushed as `feat/<slug>-v2` in this harness: force-push is blocked), or its `sha` is the head. A refusal carries `log_completion_calls` (the exact `dispatch_log_completion` call); `request score={model, q:{Q1..Q7}, ...}` writes the row in that call instead. Patch-id matching was left out: one `git patch-id` per ledger row per check, and slug/`-vN` covers the observed re-push path |
+| 6 | `slice_scored` | the branch is inline (tech-lead pointer) or an engineer slice with a `slice-scores.ndjson` row. ONE resolver, `slice_score_gate.unscored`, shared with enqueue: a row matches when its slug or branch slug equals the REQUEST slug or the branch slug after stripping a trailing `-vN` on both sides (a rebased branch is re-pushed as `feat/<slug>-v2` in this harness: force-push is blocked), or its `sha` is the head. With no row, `request` WRITES one (see below) and the item passes; `request score={model, q:{Q1..Q7}, ...}` writes a JUDGED row instead; read-only `deliverable` writes nothing and reports `would_auto_score`. Only a failed write refuses (with `log_completion_calls`, the exact `dispatch_log_completion` call). Patch-id matching was left out: one `git patch-id` per ledger row per check, and slug/`-vN` covers the observed re-push path |
 | 7 | `ac_test_trace` | `spec_trace.trace` (the enqueue's AC <-> test trace) is not BLOCKING; inconclusive is reported, not failed |
 
 Audit of the other enqueue-time refusals (2026-12-11): `refusal_recurrence` (the andon) is NOT a requester item - it names
@@ -311,6 +311,26 @@ rejection of the queue push and a stale `request_head` that no longer resolves d
 be judged earlier; `spike` branches were already refused at filing. Telemetry: every failing item is a gate event with
 `stage=filing|enqueue` (`gate_alignment.record_event`); `gate_alignment.stage_split` (also in each refusal-backlog snapshot as
 `delivery_refusals_by_stage`) gives the LATE-refusal rate = enqueue / (filing + enqueue), which should fall toward 0.
+
+**The score row is written by construction, never remembered (owner, 2026-12-12).** "Agents never remember": five slices in one
+day bounced at the steward for a missing `slice-scores.ndjson` row, each a round trip. An unscored engineer slice is now never
+refused for it; `slice_score_gate.auto_score_now` writes a PROVISIONAL row at the FIRST of three moments that sees the slice:
+
+| Moment | Where | `source` |
+|---|---|---|
+| the engineer hands back | SubagentStop hook `scripts/hooks/claude-slice-score-at-handback.py` (detached; runs `noctus.dev.slice_score_auto` on the branch the subagent pushed most) | `auto-at-handback` |
+| the slice is filed | `release_steward request` (item 6) | `auto-at-filing` |
+| the steward enqueues | `task_branch enqueue|integrate` (backstop) | `auto-at-enqueue` |
+
+The row holds measured data only: tokens, tool uses, wall time, model and the handback text from the subagent transcript
+(`slice_tokens.slice_measure`); commits, rework commits (`fixup!`/`squash!`/`Revert`/"rework"/"address review" subjects;
+`first_pass` = none) and changed files (tests counted) from the branch diff; the red-evidence status when a handback text
+exists. Every unmeasurable leg is named in `evidence`, never a zero. The rubric Q1..Q7 is the neutral default `null`
+(unjudged): `q_weighted` is None, so a provisional row never moves `mean_q_weighted` - a made-up mid score would. A judged
+row (`dispatch_log_completion score=...`, or `request score=...`) for the same slice SUPERSEDES it, `-vN` names folded
+(`agent_metrics.supersede_provisional`, latest wins). Telemetry: `noctus.team.agent_metrics` returns `provenance {judged,
+provisional, provisional_by_source, judged_ratio}` (and per-group judged/provisional counts; `by_week` shows a decay of judged
+scoring); `auto-at-enqueue` rows count slices whose filing never ran. Only a failed write refuses: not measured is never green.
 
 **One CI before `dev`: the queue's (owner, 2026-12-08).** A filing starts NO test run, on GitHub or locally; the steward enqueues it at once
 and the merge queue's GitHub run on the composed tree is the only CI. Why: each delivery ran `test.yml` twice in sequence (median 24 + 19
