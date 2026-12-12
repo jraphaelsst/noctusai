@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 
 from noctusai_lib.domain.payments import EventInbox, make_event_inbox
+from noctusai_lib.domain.transition_log import TransitionLog
 from noctusai_lib.integrations.fx import FxRateAdapter, get_fx_rate_adapter
 from noctusai_lib.integrations.payments import make_payment_gateway
 from noctusai_lib.integrations.payments.customer_billing import CustomerBilling, make_customer_billing
@@ -21,6 +22,7 @@ from noctusai_lib.integrations.payments.protocol import PaymentGateway
 
 from app.config import Settings, settings as default_settings
 from app.database import get_admin_client
+from app.services import lifecycle_logs
 from app.services.credits.ledger import CreditLedger, RpcCreditLedger
 from app.services.billing_config import (
     ASAAS_BASE_URLS,
@@ -52,6 +54,10 @@ class BillingContext:
     #: `(mode) -> CustomerBilling` (Stripe account-side calls: cancel at period
     #: end). None = production, keyed from `config`; tests pass the Fake.
     customer_billing_factory: Optional[Callable[[str], CustomerBilling]] = None
+    #: Subscription / license status history (seed transition log, migration 132).
+    #: None = production RPCs over `db`; tests pass a Fake.
+    subscription_log_override: Optional[TransitionLog] = None
+    license_log_override: Optional[TransitionLog] = None
 
     def gateway(self, gateway: str, mode: str) -> PaymentGateway:
         return self.gateway_factory(gateway, mode)
@@ -66,6 +72,18 @@ class BillingContext:
         if not key:
             raise GatewayNotConfigured(f"Stripe sem chave para o modo '{mode}'.")
         return make_customer_billing(stripe_api_key=key)
+
+    def subscription_log(self) -> TransitionLog:
+        """The writer of `subscriptions.status` (state + event in one RPC)."""
+        if self.subscription_log_override is None:
+            self.subscription_log_override = lifecycle_logs.subscription_log(self.db)
+        return self.subscription_log_override
+
+    def license_log(self) -> TransitionLog:
+        """The writer of `licenses.status` (state + event in one RPC)."""
+        if self.license_log_override is None:
+            self.license_log_override = lifecycle_logs.license_log(self.db)
+        return self.license_log_override
 
     def credits(self) -> CreditLedger:
         """The `CreditLedger` every credit movement goes through."""
