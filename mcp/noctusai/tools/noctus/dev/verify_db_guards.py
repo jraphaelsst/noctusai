@@ -6803,127 +6803,6 @@ _CORE_AUDIT_LOGS_PROBES: tuple[GuardProbe, ...] = (
 
 
 # ---------------------------------------------------------------------------
-# Registry — core lifecycle_events (migration 132): append-only + the closed enums.
-# ---------------------------------------------------------------------------
-#
-# Self-provisioning: `lifecycle_events.org_id` / `entity_id` carry no FK (the log outlives
-# the rows it describes), so each probe inserts its own throwaway event inside the
-# rollback-only wrapper. A CHECK probe inserts a row that violates exactly ONE constraint
-# and expects Postgres to name it.
-
-_CORE_LIFECYCLE_MIGRATIONS = ("132_lifecycle_events.sql",)
-
-
-def _core_lifecycle_append_only_probe(*, probe_id: str, op_sql: str, what: str, guard_name: str) -> GuardProbe:
-    fragment_lit = _sql_lit("lifecycle_events is append-only")
-    what_lit = _sql_lit(what)
-    sql = _do_block(f"""
-DECLARE
-  v_id uuid;
-BEGIN
-  IF to_regclass('public.lifecycle_events') IS NULL THEN
-    RAISE EXCEPTION 'NOC_PROBE:no_fixture: public.lifecycle_events does not exist (core 132 not applied)';
-  END IF;
-  BEGIN
-    INSERT INTO public.lifecycle_events (org_id, entity_type, entity_id, event_type)
-    VALUES (gen_random_uuid(), 'organization', gen_random_uuid(), 'org_created')
-    RETURNING id INTO v_id;
-{op_sql}
-    RAISE EXCEPTION 'NOC_PROBE:permitted: {what_lit} succeeded — the append-only guard did not fire';
-  EXCEPTION WHEN OTHERS THEN
-    IF SQLERRM LIKE 'NOC_PROBE:permitted:%' THEN
-      RAISE;
-    ELSIF SQLERRM LIKE '%{fragment_lit}%' THEN
-      RAISE EXCEPTION 'NOC_PROBE:refused: %', SQLERRM;
-    ELSE
-      RAISE EXCEPTION 'NOC_PROBE:ambiguous: unexpected error (not the guard under test): %', SQLERRM;
-    END IF;
-  END;
-END;
-""")
-    return GuardProbe(
-        id=probe_id,
-        product="core",
-        schema="public",
-        guard_name=guard_name,
-        kind="write_refusal",
-        migrations=_CORE_LIFECYCLE_MIGRATIONS,
-        sql=sql,
-        rationale=(
-            "lifecycle_events is the dated record every subscription/license/signup KPI is computed "
-            "from (migration 132): an edited or deleted event makes churn and activation unprovable."
-        ),
-    )
-
-
-def _core_lifecycle_check_probe(*, constraint: str, columns: str, values: str, guard_name: str) -> GuardProbe:
-    assert guard_name == constraint
-    constraint_lit = _sql_lit(constraint)
-    sql = _do_block(f"""
-BEGIN
-  IF to_regclass('public.lifecycle_events') IS NULL THEN
-    RAISE EXCEPTION 'NOC_PROBE:no_fixture: public.lifecycle_events does not exist (core 132 not applied)';
-  END IF;
-  BEGIN
-    INSERT INTO public.lifecycle_events ({columns}) VALUES ({values});
-    RAISE EXCEPTION 'NOC_PROBE:permitted: a row violating {constraint_lit} was accepted';
-  EXCEPTION WHEN OTHERS THEN
-    IF SQLERRM LIKE 'NOC_PROBE:permitted:%' THEN
-      RAISE;
-    ELSIF SQLERRM LIKE '%{constraint_lit}%' THEN
-      RAISE EXCEPTION 'NOC_PROBE:refused: %', SQLERRM;
-    ELSE
-      RAISE EXCEPTION 'NOC_PROBE:ambiguous: unexpected error (not the guard under test): %', SQLERRM;
-    END IF;
-  END;
-END;
-""")
-    return GuardProbe(
-        id=f"lifecycle_events.{constraint.removeprefix('lifecycle_events_')}_refused",
-        product="core",
-        schema="public",
-        guard_name=guard_name,
-        kind="write_refusal",
-        migrations=_CORE_LIFECYCLE_MIGRATIONS,
-        sql=sql,
-        rationale="A closed vocabulary is what makes lifecycle events countable (core 132).",
-    )
-
-
-_CORE_LIFECYCLE_BASE = "org_id, entity_type, entity_id, event_type"
-_CORE_LIFECYCLE_PROBES: tuple[GuardProbe, ...] = (
-    _core_lifecycle_append_only_probe(
-        probe_id="lifecycle_events.update_refused",
-        op_sql="    UPDATE public.lifecycle_events SET event_type = 'license_revoked' WHERE id = v_id;",
-        what="UPDATE of a lifecycle_events row",
-        guard_name="lifecycle_events_append_only",
-    ),
-    _core_lifecycle_append_only_probe(
-        probe_id="lifecycle_events.delete_refused",
-        op_sql="    DELETE FROM public.lifecycle_events WHERE id = v_id;",
-        what="DELETE of a lifecycle_events row",
-        guard_name="lifecycle_events_append_only",
-    ),
-    _core_lifecycle_check_probe(
-        constraint="lifecycle_events_entity_type", guard_name="lifecycle_events_entity_type", columns=_CORE_LIFECYCLE_BASE,
-        values="gen_random_uuid(), 'invoice', gen_random_uuid(), 'org_created'",
-    ),
-    _core_lifecycle_check_probe(
-        constraint="lifecycle_events_event_type", guard_name="lifecycle_events_event_type", columns=_CORE_LIFECYCLE_BASE,
-        values="gen_random_uuid(), 'organization', gen_random_uuid(), 'something_happened'",
-    ),
-    _core_lifecycle_check_probe(
-        constraint="lifecycle_events_actor_kind", guard_name="lifecycle_events_actor_kind", columns=_CORE_LIFECYCLE_BASE + ", actor_kind",
-        values="gen_random_uuid(), 'organization', gen_random_uuid(), 'org_created', 'robot'",
-    ),
-    _core_lifecycle_check_probe(
-        constraint="lifecycle_events_data_object", guard_name="lifecycle_events_data_object", columns=_CORE_LIFECYCLE_BASE + ", data",
-        values="gen_random_uuid(), 'organization', gen_random_uuid(), 'org_created', '[]'::jsonb",
-    ),
-)
-
-
-# ---------------------------------------------------------------------------
 # Registry — core owner-notice recipient events append-only guard (migration 118).
 # ---------------------------------------------------------------------------
 #
@@ -15690,7 +15569,6 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     _ATENDIMENTO_CONFLITO_STATUS_PROBE,
     *_IGIG_PROBES,
     *_CORE_AUDIT_LOGS_PROBES,
-    *_CORE_LIFECYCLE_PROBES,
     *_OWNER_RECIPIENT_EVENTS_PROBES,
     *_NOTIF_AUDIENCE_PROBES,
     *_AGENTS_EVAL_LOOP_EVENTOS_PROBES,

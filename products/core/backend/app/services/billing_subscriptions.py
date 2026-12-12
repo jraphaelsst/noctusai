@@ -7,7 +7,11 @@ before 050 are never moved by webhooks, automations or admin actions.
 
 State changes go through the seed state machine
 (`noctusai_lib.domain.payments.transition`); an illegal move raises
-`IllegalTransition` instead of being written. The DB keeps its historical
+`IllegalTransition` instead of being written. A legal move is written by the
+subscription transition log (migration 132, `lifecycle_logs`): status + its
+intent-named event in one row-locked compare-and-set RPC; a row that moved
+under us since it was read raises `IllegalTransition` (stale), never an
+overwrite. The DB keeps its historical
 `'trial'` spelling for the seed's `TRIALING`.
 
 Licensing follows state: entering trial/active/past_due/grace grants the
@@ -29,7 +33,7 @@ from noctusai_lib.integrations.payments import PaymentGatewayError
 from noctusai_lib.integrations.payments.checkout import CheckoutRequest
 from noctusai_lib.integrations.payments.types import Money
 
-from app.services import fx_service, license_service
+from app.services import fx_service, license_service, lifecycle_logs
 from app.services.billing_config import GatewayNotConfigured
 from app.services.billing_context import BillingContext
 
@@ -143,10 +147,14 @@ def apply_status(
     target_status: str,
     *,
     fields: Optional[dict[str, Any]] = None,
+    actor_id: Optional[str] = None,
+    actor_kind: str = "system",
 ) -> TransitionOutcome:
     """Move a managed subscription to `target_status` (+ write `fields`).
 
     Same status → only `fields` are written (idempotent re-delivery).
+    `actor_kind`: `user` (a person in the app), `integration` (a gateway
+    webhook), `system` (sweeps, onboarding internals).
     """
     _require_managed(row)
     if target_status not in DB_TO_STATE:
@@ -170,7 +178,6 @@ def apply_status(
             moved = transition(snapshot, DB_TO_STATE[target_status], now=now)
         except ValueError as exc:
             raise IllegalTransition(str(exc)) from exc
-        updates["status"] = target_status
         if moved.canceled_at is not None and target_status in TERMINAL_STATUSES:
             updates["canceled_at"] = moved.canceled_at.isoformat()
         if target_status == "past_due" and not row.get("past_due_since"):
@@ -179,13 +186,23 @@ def apply_status(
             updates.setdefault("past_due_since", None)
             updates.setdefault("grace_ends_at", None)
 
-    if not updates:
+    changed = current_status != target_status
+    if not updates and not changed:
         return TransitionOutcome(row, changed=False)
+
+    if changed:
+        try:
+            lifecycle_logs.require_ok("subscription", row["id"], ctx.subscription_log().transition(
+                str(row["org_id"]), str(row["id"]), from_state=current_status, to_state=target_status,
+                event_type=lifecycle_logs.subscription_event_type(current_status, target_status),
+                data=lifecycle_logs.subscription_event_data(row), actor_id=actor_id, actor_kind=actor_kind,
+            ))
+        except lifecycle_logs.LifecycleWriteRefused as exc:
+            raise IllegalTransition(str(exc)) from exc
 
     updates["updated_at"] = now.isoformat()
     result = ctx.db.table("subscriptions").update(updates).eq("id", row["id"]).execute()
-    updated = {**row, **updates, **((result.data or [{}])[0])}
-    changed = current_status != target_status
+    updated = {**row, **updates, "status": target_status, **((result.data or [{}])[0])}
     if changed:
         logger.info(
             "billing: subscription %s %s → %s", row["id"], current_status, target_status
@@ -194,15 +211,24 @@ def apply_status(
     granted = False
     revoked = 0
     if target_status in LICENSED_STATUSES:
-        granted = ensure_license(ctx, updated)
+        granted = ensure_license(ctx, updated, actor_id=actor_id, actor_kind=actor_kind)
     elif target_status in TERMINAL_STATUSES:
         revoked = len(
-            license_service.revoke_subscription_licenses(ctx.db, str(row["id"]), clock=ctx.clock)
+            license_service.revoke_subscription_licenses(
+                ctx.db, str(row["id"]), clock=ctx.clock, log=ctx.license_log(),
+                actor_id=actor_id, actor_kind=actor_kind,
+            )
         )
     return TransitionOutcome(updated, changed=changed, granted=granted, revoked=revoked)
 
 
-def ensure_license(ctx: BillingContext, row: dict[str, Any]) -> bool:
+def ensure_license(
+    ctx: BillingContext,
+    row: dict[str, Any],
+    *,
+    actor_id: Optional[str] = None,
+    actor_kind: str = "system",
+) -> bool:
     """Grant the plan's product license to the subscription's org (idempotent)."""
     plan = _plan(ctx, str(row["plan_id"]))
     product_id = (plan or {}).get("product_id")
@@ -218,8 +244,19 @@ def ensure_license(ctx: BillingContext, row: dict[str, Any]) -> bool:
         product_id=str(product_id),
         source="subscription",
         subscription_id=str(row["id"]),
+        log=ctx.license_log(),
+        actor_id=actor_id,
+        actor_kind=actor_kind,
     )
     return result.created
+
+
+def _record_created(ctx: BillingContext, row: dict[str, Any], *, actor_id: Optional[str], actor_kind: str) -> None:
+    """The subscription's first event (seq 1, `created`) right after its insert."""
+    lifecycle_logs.require_ok("subscription", row.get("id"), ctx.subscription_log().record_created(
+        str(row["org_id"]), str(row["id"]), data=lifecycle_logs.subscription_event_data(row),
+        actor_id=actor_id, actor_kind=actor_kind,
+    ))
 
 
 # ── creating subscriptions ──────────────────────────────────────────────
@@ -277,6 +314,7 @@ def start_checkout(
     tax_id: Optional[str],
     success_url: str,
     cancel_url: str,
+    actor_id: Optional[str] = None,
 ) -> dict[str, Any]:
     """Self-serve: create the managed row, then the gateway's payment page."""
     if gateway not in ("stripe", "asaas"):
@@ -333,6 +371,7 @@ def start_checkout(
     if not inserted:
         raise RuntimeError("billing: subscription insert returned no row")
     row = inserted[0]
+    _record_created(ctx, row, actor_id=actor_id, actor_kind="user")
 
     request = CheckoutRequest(
         # The org is the gateway customer's key (one customer per org);
@@ -361,7 +400,8 @@ def start_checkout(
     except (GatewayNotConfigured, PaymentGatewayError) as exc:
         # The row never reached a gateway — close it so it does not block
         # the next attempt (incomplete → canceled is legal).
-        apply_status(ctx, row, "canceled", fields={"metadata": {"checkout_error": str(exc)[:300]}})
+        apply_status(ctx, row, "canceled", fields={"metadata": {"checkout_error": str(exc)[:300]}},
+                     actor_id=actor_id, actor_kind="system")
         raise BillingError(f"Não foi possível iniciar o pagamento: {exc}", status_code=502) from exc
 
     updates: dict[str, Any] = {
@@ -476,14 +516,22 @@ def onboard_manual(
     if not inserted:
         raise RuntimeError("billing: manual subscription insert returned no row")
     row = inserted[0]
+    _record_created(ctx, row, actor_id=actor_user_id, actor_kind="user")
     if trial_ends_at is not None:
-        outcome = apply_status(ctx, row, "trial", fields={"trial_ends_at": trial_ends_at.isoformat()})
+        outcome = apply_status(ctx, row, "trial", fields={"trial_ends_at": trial_ends_at.isoformat()},
+                               actor_id=actor_user_id, actor_kind="user")
     else:
-        outcome = apply_status(ctx, row, "active")
+        outcome = apply_status(ctx, row, "active", actor_id=actor_user_id, actor_kind="user")
     return outcome.subscription
 
 
-def renew_manual(ctx: BillingContext, row: dict[str, Any], *, period_end: datetime) -> dict[str, Any]:
+def renew_manual(
+    ctx: BillingContext,
+    row: dict[str, Any],
+    *,
+    period_end: datetime,
+    actor_id: Optional[str] = None,
+) -> dict[str, Any]:
     """Platform admin records a manual payment: active until `period_end`."""
     _require_managed(row)
     if row.get("gateway") != "manual":
@@ -496,12 +544,19 @@ def renew_manual(ctx: BillingContext, row: dict[str, Any], *, period_end: dateti
         "trial_ends_at": None,
     }
     try:
-        return apply_status(ctx, row, "active", fields=fields).subscription
+        return apply_status(ctx, row, "active", fields=fields, actor_id=actor_id, actor_kind="user").subscription
     except IllegalTransition as exc:
         raise BillingError(f"Não é possível renovar esta assinatura: {exc}", status_code=409) from exc
 
 
-def cancel(ctx: BillingContext, row: dict[str, Any], *, at_period_end: bool) -> dict[str, Any]:
+def cancel(
+    ctx: BillingContext,
+    row: dict[str, Any],
+    *,
+    at_period_end: bool,
+    actor_id: Optional[str] = None,
+    actor_kind: str = "user",
+) -> dict[str, Any]:
     """Cancel a managed subscription now, or at the end of the paid period.
 
     At period end, access continues and the row carries
@@ -531,8 +586,15 @@ def cancel(ctx: BillingContext, row: dict[str, Any], *, at_period_end: bool) -> 
         ctx.db.table("subscriptions").update(
             {"cancel_at_period_end": True, "updated_at": now}
         ).eq("id", row["id"]).execute()
+        if not row.get("cancel_at_period_end"):
+            # Same-state event: the status does not move until the period ends.
+            lifecycle_logs.require_ok("subscription", row["id"], ctx.subscription_log().transition(
+                str(row["org_id"]), str(row["id"]), from_state=status, to_state=status,
+                event_type=lifecycle_logs.CANCEL_SCHEDULED, data=lifecycle_logs.subscription_event_data(row),
+                actor_id=actor_id, actor_kind=actor_kind,
+            ))
         return {**row, "cancel_at_period_end": True, "updated_at": now}
-    return apply_status(ctx, row, "canceled").subscription
+    return apply_status(ctx, row, "canceled", actor_id=actor_id, actor_kind=actor_kind).subscription
 
 
 OPEN_STATUSES = ("incomplete", "trial", "active", "past_due", "grace")
@@ -544,6 +606,7 @@ def cancel_for_org(
     org_id: str,
     subscription_id: Optional[str],
     at_period_end: bool,
+    actor_id: Optional[str] = None,
 ) -> Optional[dict[str, Any]]:
     """The customer's own cancel: pick the org's open managed subscription, cancel it.
 
@@ -574,7 +637,7 @@ def cancel_for_org(
             "Esta organização tem mais de uma assinatura em andamento; informe qual cancelar.",
             status_code=409,
         )
-    return cancel(ctx, rows[0], at_period_end=at_period_end)
+    return cancel(ctx, rows[0], at_period_end=at_period_end, actor_id=actor_id, actor_kind="user")
 
 
 def schedule_stripe_cancel(ctx: BillingContext, mode: str, gateway_subscription_id: str) -> None:

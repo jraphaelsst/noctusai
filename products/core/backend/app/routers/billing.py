@@ -236,6 +236,7 @@ def subscribe(
             tax_id=body.tax_id,
             success_url=_safe_return_url(ctx.settings.app_base_url, body.success_url, "/billing/success"),
             cancel_url=_safe_return_url(ctx.settings.app_base_url, body.cancel_url, "/billing/cancel"),
+            actor_id=str(auth.user_id),
         )
     except billing_subscriptions.BillingError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
@@ -418,7 +419,8 @@ async def cancel_subscription(
     try:
         result = await anyio.to_thread.run_sync(
             lambda: billing_subscriptions.cancel_for_org(
-                ctx, org_id=org_id, subscription_id=body.subscription_id, at_period_end=body.at_period_end
+                ctx, org_id=org_id, subscription_id=body.subscription_id, at_period_end=body.at_period_end,
+                actor_id=str(auth.user_id),
             )
         )
     except billing_subscriptions.BillingError as exc:

@@ -71,6 +71,8 @@ async def grant_license(body: LicenseGrant, authorization: Optional[str] = Heade
             product_id=body.product_id,
             source="manual",
             fim=body.fim,
+            actor_id=str(user.id),
+            actor_kind="user",
         )
     except license_service.LicenseConflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -89,7 +91,7 @@ async def revoke_license(license_id: str, authorization: Optional[str] = Header(
     db = get_admin_client()
 
     try:
-        revoked_record = license_service.revoke_license(db, license_id)
+        revoked_record = license_service.revoke_license(db, license_id, actor_id=str(user.id))
     except license_service.PlatformLicenseProtected as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     if revoked_record is None:

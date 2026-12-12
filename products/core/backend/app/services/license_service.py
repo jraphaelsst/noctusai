@@ -16,6 +16,11 @@ already holds an active legacy/manual license for the product, a
 subscription grant does NOT create a second one (the partial unique index
 forbids it anyway) and does NOT adopt the existing one — it reports
 `covered_by_existing` and leaves that license exactly as it is.
+
+Every status write here goes through the license transition log (migration
+132, `lifecycle_logs.LICENSE_LOG`): a grant inserts the row and records its
+`created` event; a revoke moves `status` with `license_transition` (state +
+event in one row-locked RPC), then stamps `fim`.
 """
 from __future__ import annotations
 
@@ -23,6 +28,10 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional
+
+from noctusai_lib.domain.transition_log import TransitionLog
+
+from app.services import lifecycle_logs
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +74,9 @@ def grant_license(
     source: str = "manual",
     subscription_id: Optional[str] = None,
     fim: Optional[str] = None,
+    log: Optional[TransitionLog] = None,
+    actor_id: Optional[str] = None,
+    actor_kind: str = "system",
 ) -> GrantResult:
     """Insert an active license, or explain why none was needed.
 
@@ -113,20 +125,29 @@ def grant_license(
     result = db.table("licenses").insert(payload).execute()
     if not result.data:
         raise RuntimeError("Erro ao criar licença")
+    row = result.data[0]
+    lifecycle_logs.require_ok("license", row.get("id"), (log or lifecycle_logs.license_log(db)).record_created(
+        org_id, str(row["id"]), data=lifecycle_logs.license_event_data(row), actor_id=actor_id, actor_kind=actor_kind,
+    ))
     logger.info("license_service: granted org=%s product=%s source=%s", org_id, product_id, source)
-    return GrantResult(result.data[0], created=True, reason="created")
+    return GrantResult(row, created=True, reason="created")
 
 
-def revoke_license(
-    db: Any, license_id: str, *, clock: Optional[Callable[[], datetime]] = None
-) -> Optional[dict[str, Any]]:
-    """Admin revoke of one license (any source). None when it doesn't exist."""
+def _revoke(
+    db: Any,
+    log: TransitionLog,
+    row: dict[str, Any],
+    *,
+    clock: Optional[Callable[[], datetime]],
+    actor_id: Optional[str],
+    actor_kind: str,
+) -> dict[str, Any]:
+    """`row` -> revoked: status + event through the log, then `fim`."""
     try:
-        result = (
-            db.table("licenses")
-            .update({"status": "revoked", "fim": _now(clock).isoformat()})
-            .eq("id", license_id)
-            .execute()
+        outcome = log.transition(
+            str(row["org_id"]), str(row["id"]), from_state=row.get("status"), to_state="revoked",
+            event_type=lifecycle_logs.LICENSE_REVOKED, data=lifecycle_logs.license_event_data(row),
+            actor_id=actor_id, actor_kind=actor_kind,
         )
     except Exception as exc:
         if PLATFORM_LICENSE_GUARD in str(exc):
@@ -135,9 +156,40 @@ def revoke_license(
                 "(ela mantém acesso a todos os produtos)."
             ) from exc
         raise
-    if not result.data:
+    lifecycle_logs.require_ok("license", row["id"], outcome)
+    fim = _now(clock).isoformat()
+    updated = db.table("licenses").update({"fim": fim}).eq("id", row["id"]).execute().data or []
+    return {**row, "status": "revoked", "fim": fim, **(updated[0] if updated else {})}
+
+
+def revoke_license(
+    db: Any,
+    license_id: str,
+    *,
+    clock: Optional[Callable[[], datetime]] = None,
+    log: Optional[TransitionLog] = None,
+    actor_id: Optional[str] = None,
+    actor_kind: str = "user",
+) -> Optional[dict[str, Any]]:
+    """Admin revoke of one license (any source). None when it doesn't exist.
+
+    An already-revoked license is returned as it is (no second event)."""
+    rows = (
+        db.table("licenses")
+        .select("id, org_id, product_id, status, source, subscription_id, fim")
+        .eq("id", license_id)
+        .limit(1)
+        .execute()
+        .data
+        or []
+    )
+    if not rows:
         return None
-    revoked = result.data[0]
+    current = rows[0]
+    if current.get("status") == "revoked":
+        return current
+    revoked = _revoke(db, log or lifecycle_logs.license_log(db), current, clock=clock,
+                      actor_id=actor_id, actor_kind=actor_kind)
     logger.info("license_service: revoked license %s", license_id)
     invalidate_sso_sessions(db, revoked.get("org_id"))
     return revoked
@@ -148,6 +200,9 @@ def revoke_subscription_licenses(
     subscription_id: str,
     *,
     clock: Optional[Callable[[], datetime]] = None,
+    log: Optional[TransitionLog] = None,
+    actor_id: Optional[str] = None,
+    actor_kind: str = "system",
 ) -> list[dict[str, Any]]:
     """Revoke the licenses THIS subscription granted — and nothing else.
 
@@ -156,15 +211,21 @@ def revoke_subscription_licenses(
     license can never match, even if mislinked), `status='active'`
     (idempotent — a second call revokes nothing).
     """
-    result = (
+    # postgrest-unbounded-ok: one subscription grants at most one active license per product.
+    matching = (
         db.table("licenses")
-        .update({"status": "revoked", "fim": _now(clock).isoformat()})
+        .select("id, org_id, product_id, status, source, subscription_id, fim")
         .eq("subscription_id", subscription_id)
         .eq("source", "subscription")
         .eq("status", "active")
         .execute()
+        .data
+        or []
     )
-    revoked = result.data or []
+    writer = log or lifecycle_logs.license_log(db)
+    revoked = [
+        _revoke(db, writer, row, clock=clock, actor_id=actor_id, actor_kind=actor_kind) for row in matching
+    ]
     for row in revoked:
         logger.info(
             "license_service: subscription %s ended → license %s revoked", subscription_id, row.get("id")

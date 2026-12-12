@@ -108,7 +108,7 @@ def _complete(ctx: BillingContext, event: ParsedGatewayEvent, outcome: EventOutc
 
 def _transition(ctx: BillingContext, row: dict[str, Any], status: str, fields: dict[str, Any]) -> EventOutcome:
     try:
-        result = subs.apply_status(ctx, row, status, fields=fields)
+        result = subs.apply_status(ctx, row, status, fields=fields, actor_kind="integration")
     except subs.IllegalTransition as exc:
         # Out-of-order delivery (e.g. an update arriving after the row is
         # already canceled). Recorded as ignored with the reason — a 500
