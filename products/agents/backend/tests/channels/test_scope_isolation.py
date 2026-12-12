@@ -53,6 +53,7 @@ def test_the_channel_route_set_is_exactly_the_documented_ones(chan):
         ("GET", "/api/channels/uso"),
         ("PATCH", "/api/channels/threads/{thread_id}/participantes/{agent_key}"),
         ("POST", "/api/channels/agents/{agent_key}/decisoes/{chave}"),
+        ("POST", "/api/channels/bia/turnos"),
         ("POST", "/api/channels/conversations/{conversation_id}/resumo"),
         ("POST", "/api/channels/handoffs/{handoff_id}/aceite"),
         ("POST", "/api/channels/leads/{lead_ref}/descarte/confirmar"),
