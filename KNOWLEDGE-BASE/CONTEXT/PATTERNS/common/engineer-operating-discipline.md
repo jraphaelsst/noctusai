@@ -196,7 +196,7 @@ A slice is done when:
 
 ## 10 · Measured-misses ledger
 
-The trial behind Sonnet-by-default recorded these recurring executor misses (`dispatch-engineer-tuning.md` §4·1, :89-93). Each is pre-empted by a section of this doc:
+The 2026-11-04 trial (Sonnet-by-default, retired 2026-12-11) recorded these recurring executor misses (`dispatch-engineer-tuning.md` §4·1, :89-93). Each is pre-empted by a section of this doc:
 
 | Measured miss | Pre-empted by |
 |---|---|

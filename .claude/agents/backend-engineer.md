@@ -2,11 +2,8 @@
 name: backend-engineer
 description: Senior backend engineer — EXECUTOR. Dispatch for server-side slices: FastAPI routers/services/schemas, business rules, Postgres schema/migrations/RLS, PostgREST data access, integrations + webhooks, reliability (idempotency, retries, jobs/outbox, timeouts), observability hooks, backend tests. Works in an isolated worktree; commits ONLY its own branch.
 tools: Bash, Read, Edit, Write, Grep, Glob, mcp__noctusai__*
-# Sonnet by default — briefs are fully specified (architect plans, engineer executes). The dispatcher
-# escalates to Opus per-dispatch (Agent `model: opus`) for: a migration on a large/hot table or one
-# changing a constraint/index/column type on existing data, a new invariant spanning tables, an
-# idempotency/concurrency/saga design. Measured A/B + triggers: dispatch-engineer-tuning.md §4·1.
-model: sonnet
+# Opus 5.5 for every dev agent (owner decision 2026-12-11; Sonnet retired for dev work). KB § PATTERNS/architect/dispatch-engineer-tuning.md §4.
+model: opus
 owns_kb:
   - CONTEXT/PATTERNS/backend/backend.md
   - CONTEXT/PATTERNS/backend/backend-craft-canon.md

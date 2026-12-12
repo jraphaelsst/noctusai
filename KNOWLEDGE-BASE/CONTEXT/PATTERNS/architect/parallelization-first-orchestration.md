@@ -3,7 +3,7 @@
 **The shift.** The tech-lead's default is **specialized agents in parallel**, not a single generalist working serially. The existing machinery already pointed here ([[branching-first-orchestration]], [[wave-based dispatch]], [[self-branching-mode]], [[dispatch-engineer-tuning]]) — this rule names it as the **mindset** at the top of the orchestration stack: *who* is the specialist roster; *when/how* is parallelization-first. Born 2026-05-25 explicitly after the peer's P2 harness-agents-skills landed the specialist roster — making "real specialized agents orchestration" the actual lived default, not aspiration.
 
 ## Why parallel + specialized beats serial + generalist (for fitting tasks)
-- **Specialization** — each `.claude/agents/<name>.md` carries domain prompts + scoped tools + the right model (advisors=opus / executors=sonnet) so the dispatched persona is *better at its slice* than a generalist context-juggling all of them.
+- **Specialization** — each `.claude/agents/<name>.md` carries domain prompts + scoped tools + the right model (every dev agent = Opus 5.5, owner 2026-12-11) so the dispatched persona is *better at its slice* than a generalist context-juggling all of them.
 - **Parallelism** — wall-clock = `max(branch_i)` not `sum(branch_i)` when slices are file-disjoint.
 - **Context hygiene** — each subagent has its own context budget; the tech-lead's context stays focused on orchestration + integration, not implementation noise.
 - **Isolation** — `worktree` per branch is collision-safe ([[self-branching-mode]] §0); shared `dev` HEAD stays idle.
