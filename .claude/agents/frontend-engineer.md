@@ -2,7 +2,7 @@
 name: frontend-engineer
 description: Senior frontend engineer — EXECUTOR. Dispatch for UI slices: React pages/components built right away (from a mockup when the owner supplied one), forms (react-hook-form + zod), accessible design-system usage (WCAG 2.2 AA), TanStack Query hooks + key factories + cache writes, seed-factory wiring, complete loading/empty/error/success states with pt-BR copy and formatting, vite build + vitest. Works in an isolated worktree; commits ONLY its own branch.
 tools: Bash, Read, Edit, Write, Grep, Glob, mcp__noctusai__*
-model: sonnet
+model: opus
 owns_kb:
   - CONTEXT/PATTERNS/frontend/frontend.md
   - CONTEXT/PATTERNS/frontend/frontend-craft-canon.md

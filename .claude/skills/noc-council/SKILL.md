@@ -105,7 +105,7 @@ Pass the lens in the dispatch prompt: "Lens: <name>". Each lens attacks the subj
   `council-read` PreToolUse guard flags (denies once enforcing) direct reads of that path; use
   `blind_view`/`status` via `council_ledger`. Seats report failures as error text only, never claim text.
 - Cost: independent seats cost roughly 4-15x a single chat; spend them on the stage map, not by habit.
-- Claude only for now; lens councillors Sonnet, advisors their own model, chair Opus.
+- Claude only for now; every seat Opus 5.5 (owner 2026-12-11).
 - A lens that finds nothing says so; never invent an objection to look useful.
 - **No double seat.** When specialists gave position reports first (team-of-teams §2), those reports go into the brief as evidence, and the same advisors do not sit again as seats. Fill the seat with the next M/O column instead. In `25e812af` the architect sat twice; its seat was the costliest (178k tokens) and the most redundant.
 - **The first step names the gates it crosses.** Before ratifying, the tech-lead checks the chair's first step against the existing gates it would cross: the gate inventory (`KB § PATTERNS/common/gate-alignment-inventory.json`), the git hooks and the PreToolUse guards. Each one is named in the verdict as kept, changed or retired. Born 2026-11-10: guardian council 09340534's "pure-push enqueue" collided with the pre-push "main is sacred" hook, and only a peer noticed.

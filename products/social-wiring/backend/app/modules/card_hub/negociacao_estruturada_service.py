@@ -62,6 +62,7 @@ from noctusai_lib.primitives.exceptions import (
 )
 
 from app.modules.card_hub.banco_texto import com_banco_separado
+from app.modules.card_hub import marcos_prazo
 from app.modules.card_hub import negociacao_service
 from app.modules.card_hub import services as svc
 from app.modules.card_hub.contrato_gerador.dados import MODO_ACRESCENTAR, MODOS_CLAUSULA_EXTRA
@@ -134,6 +135,13 @@ _PARCELA_CAMPOS_EDITAVEIS: tuple[str, ...] = (
     "favorecido_id", "confissao_divida", "ordem", "dispara_corretagem",
     # Migration 192 — the FGTS portion of a financiamento parcela.
     "valor_fgts",
+    # Migration 422 — the due-date marco (one vocabulary: `marcos_prazo`).
+    "vencimento_marco", "vencimento_prazo_dias",
+)
+#: The four columns that together say WHEN a parcela is due (294 + 422) —
+#: always normalised together by `_normalizar_momento`.
+_PARCELA_CAMPOS_MOMENTO: tuple[str, ...] = (
+    "vencimento", "vencimento_precisao", "vencimento_marco", "vencimento_prazo_dias",
 )
 #: The parcela tipos paid INTO an account (the generator's
 #: `TIPOS_PAGOS_A_FAVORECIDO`) — the only ones a favorecido split
@@ -184,6 +192,15 @@ TERMOS_CAMPOS: tuple[str, ...] = (
     "corretagem_contratantes", "corretagem_num_parcelas",
     # Migration 207 — per-clause special conditions + the per-deal posse multa.
     "clausulas_extras", "posse_multa_diaria",
+    # Migration 422 — the financing and escritura deadlines, same marco
+    # vocabulary as the parcelas (`marcos_prazo`).
+    "financiamento_prazo_marco", "financiamento_prazo_dias", "financiamento_prazo_data",
+    "escritura_prazo_marco", "escritura_prazo_dias", "escritura_prazo_data",
+)
+#: Migration 422 — `(prefixo, genitive label, the marco it cannot be)`.
+_TERMOS_PRAZOS_MARCO: tuple[tuple[str, str, str], ...] = (
+    ("financiamento_prazo", "do prazo do financiamento", marcos_prazo.MARCO_CONTRATO_FINANCIAMENTO),
+    ("escritura_prazo", "do prazo da escritura", marcos_prazo.MARCO_ESCRITURA),
 )
 #: One clause's special-conditions text (migration 207) — a few pages at most.
 _CLAUSULA_EXTRA_TEXTO_MAX = 8000
@@ -1045,6 +1062,45 @@ def _normalizar_vencimento(
     return d.isoformat(), precisao
 
 
+def _normalizar_momento(
+    vencimento: Optional[str], precisao: Optional[str],
+    marco: Optional[str], prazo_dias: Any,
+) -> dict:
+    """The four "when is it due" columns as stored (migrations 294 + 422).
+
+    A calendar `vencimento` with no marco IS the 'data' marco. An EVENT marco
+    ("na assinatura da escritura") carries no date — sending both is two
+    answers to one question, refused. `prazo_dias` (dias corridos counted
+    from the marco) only exists on an event marco (`marcos_prazo.validar`)."""
+    if marco is None and vencimento:
+        marco = marcos_prazo.MARCO_DATA
+    marco, prazo_dias, _ = marcos_prazo.validar(
+        marco, prazo_dias, vencimento if marco == marcos_prazo.MARCO_DATA else None,
+        campo_marco="vencimento_marco", campo_prazo="vencimento_prazo_dias",
+        campo_data="vencimento", rotulo="do vencimento da parcela",
+    )
+    if marco != marcos_prazo.MARCO_DATA:
+        if vencimento:
+            raise ValidationError_(
+                "a parcela vence em um marco (assinatura, boleto…) — não informe também uma data",
+                field="vencimento",
+            )
+        if precisao == "mes":
+            raise ValidationError_(
+                "a precisão por mês só se aplica a um vencimento em data",
+                field="vencimento_precisao",
+            )
+        return {
+            "vencimento": None, "vencimento_precisao": "dia",
+            "vencimento_marco": marco, "vencimento_prazo_dias": prazo_dias,
+        }
+    venc, precisao_n = _normalizar_vencimento(vencimento, precisao)
+    return {
+        "vencimento": venc, "vencimento_precisao": precisao_n,
+        "vencimento_marco": marco, "vencimento_prazo_dias": None,
+    }
+
+
 def _parcela_out(
     row: dict, links: dict[str, list[str]],
     divisao: Optional[dict[str, list[dict]]] = None,
@@ -1062,6 +1118,9 @@ def _parcela_out(
         "valor": None if valor is None else str(valor),
         "vencimento": row.get("vencimento"),
         "vencimento_precisao": row.get("vencimento_precisao") or "dia",
+        # Migration 422 — 'data' for a legacy row with a calendar vencimento.
+        "vencimento_marco": marcos_prazo.marco_efetivo_parcela(row),
+        "vencimento_prazo_dias": row.get("vencimento_prazo_dias"),
         "evento": row.get("evento"),
         "forma_pagamento": row.get("forma_pagamento"),
         "favorecido_id": row.get("favorecido_id"),
@@ -1139,8 +1198,9 @@ def criar_parcela(
         entradas=list(valores.get("favorecidos_divisao") or []),
     )
 
-    venc, precisao = _normalizar_vencimento(
-        valores.get("vencimento"), valores.get("vencimento_precisao")
+    momento = _normalizar_momento(
+        valores.get("vencimento"), valores.get("vencimento_precisao"),
+        valores.get("vencimento_marco"), valores.get("vencimento_prazo_dias"),
     )
 
     # 🔴 `ordem` is ALWAYS server-computed on create — same "next slot after
@@ -1161,8 +1221,7 @@ def criar_parcela(
         "atendimento_id": str(atendimento_id),
         "tipo": tipo,
         "valor": str(_dec(valores["valor"])),
-        "vencimento": venc,
-        "vencimento_precisao": precisao,
+        **momento,
         "evento": valores.get("evento"),
         "forma_pagamento": valores.get("forma_pagamento"),
         "favorecido_id": (
@@ -1251,20 +1310,10 @@ def atualizar_parcela(
             )
 
     patch: dict = {}
-    if "vencimento" in valores or "vencimento_precisao" in valores:
-        venc_final = valores["vencimento"] if "vencimento" in valores else atual.get("vencimento")
-        if "vencimento_precisao" in valores:
-            precisao_pedida = valores["vencimento_precisao"]
-        elif "vencimento" in valores:
-            precisao_pedida = "dia"  # a new date without a precision is an exact date
-        else:
-            precisao_pedida = atual.get("vencimento_precisao")
-        venc_n, precisao_n = _normalizar_vencimento(
-            str(venc_final) if venc_final else None, precisao_pedida
-        )
-        patch["vencimento"], patch["vencimento_precisao"] = venc_n, precisao_n
+    if any(campo in valores for campo in _PARCELA_CAMPOS_MOMENTO):
+        patch.update(_momento_final(atual, valores))
     for campo in _PARCELA_CAMPOS_EDITAVEIS:
-        if campo not in valores or campo in ("vencimento", "vencimento_precisao"):
+        if campo not in valores or campo in _PARCELA_CAMPOS_MOMENTO:
             continue
         if campo == "valor":
             patch[campo] = str(_dec(valores[campo]))
@@ -1308,6 +1357,43 @@ def atualizar_parcela(
     return obter_estruturada(client, org_id, cliente_id)
 
 
+def _momento_final(atual: dict, valores: dict) -> dict:
+    """A PATCH's "when is it due" over the stored row (absent = keep).
+    A new calendar date without a marco switches the parcela to the 'data'
+    marco; clearing the date of a 'data' parcela leaves it unscheduled; a new
+    EVENT marco drops the stored date (unless the PATCH also sends one, which
+    `_normalizar_momento` refuses as two answers)."""
+    marco_atual = marcos_prazo.marco_efetivo_parcela(atual)
+    if "vencimento_marco" in valores:
+        marco = valores["vencimento_marco"]
+    elif "vencimento" in valores:
+        if valores["vencimento"]:
+            marco = marcos_prazo.MARCO_DATA
+        else:
+            marco = None if marco_atual == marcos_prazo.MARCO_DATA else marco_atual
+    else:
+        marco = marco_atual
+    if "vencimento" in valores:
+        venc = valores["vencimento"]
+    else:
+        venc = atual.get("vencimento") if marco == marcos_prazo.MARCO_DATA else None
+    if "vencimento_precisao" in valores:
+        precisao = valores["vencimento_precisao"]
+    elif "vencimento" in valores:
+        precisao = "dia"  # a new date without a precision is an exact date
+    elif marco == marcos_prazo.MARCO_DATA:
+        precisao = atual.get("vencimento_precisao")
+    else:
+        precisao = None
+    if "vencimento_prazo_dias" in valores:
+        prazo = valores["vencimento_prazo_dias"]
+    elif marco == marco_atual and marco in marcos_prazo.MARCOS_EVENTO:
+        prazo = atual.get("vencimento_prazo_dias")
+    else:
+        prazo = None
+    return _normalizar_momento(str(venc) if venc else None, precisao, marco, prazo)
+
+
 def remover_parcela(
     client: Any, org_id: UUID, cliente_id: UUID, parcela_id: UUID,
 ) -> None:
@@ -1328,6 +1414,17 @@ def remover_parcela(
                 "altere o marco antes de removê-la",
                 resource=TABLE_PARCELAS,
             )
+
+    # A sinal payment fact (migration negocio_fechamento) names this parcela: the
+    # history would point at nothing, and the closure rule would silently change.
+    from app.modules.card_hub import negocio_fechamento_service as negocio
+
+    if negocio.parcela_tem_pagamento(client, org_id, parcela_id):
+        raise ConflictError(
+            "esta parcela tem pagamento registrado (confirmação de sinal) — "
+            "ela não pode ser removida; estorne a confirmação e mantenha a parcela no histórico",
+            resource=TABLE_PARCELAS,
+        )
 
     # The DB CASCADEs these; deleting them explicitly first keeps the service
     # correct on its own terms rather than on a side effect.
@@ -1595,6 +1692,10 @@ def _termos_out(row: Optional[dict]) -> dict:
     out["posse_multa_diaria"] = None if multa is None else str(multa)
     for campo in ("posse_marco_parcela_id", "permuta_posse_marco_parcela_id"):
         out[campo] = None if row.get(campo) is None else str(row[campo])
+    # Migration 422 — DATE columns read as their ISO day.
+    for prefixo, _rotulo, _proibido in _TERMOS_PRAZOS_MARCO:
+        campo = f"{prefixo}_data"
+        out[campo] = None if row.get(campo) is None else str(row[campo])[:10]
     return out
 
 
@@ -1757,6 +1858,17 @@ def atualizar_termos(
             )
         termos["posse_multa_diaria"] = str(multa)
 
+    # Migration 422 — the financing / escritura deadlines, one vocabulary
+    # (`marcos_prazo`): a marco, N dias corridos from it, or a fixed date.
+    for prefixo, rotulo, proibido in _TERMOS_PRAZOS_MARCO:
+        (
+            termos[f"{prefixo}_marco"], termos[f"{prefixo}_dias"], termos[f"{prefixo}_data"],
+        ) = marcos_prazo.validar(
+            termos[f"{prefixo}_marco"], termos[f"{prefixo}_dias"], termos[f"{prefixo}_data"],
+            campo_marco=f"{prefixo}_marco", campo_prazo=f"{prefixo}_dias",
+            campo_data=f"{prefixo}_data", rotulo=rotulo, proibido=proibido,
+        )
+
     if termos["ad_corpus"] is not None and not isinstance(termos["ad_corpus"], bool):
         raise ValidationError_("ad_corpus deve ser verdadeiro ou falso", field="ad_corpus")
 
@@ -1917,6 +2029,8 @@ def _termos_opcoes(client: Any, org_id: UUID) -> dict:
             for chave in ORDEM_CLAUSULAS
         ],
         "posse_multa_diaria_padrao": None if multa is None else str(multa),
+        # Migration 422 — the ONE marco vocabulary (parcelas + deadlines).
+        "marcos_prazo": marcos_prazo.opcoes(),
     }
 
 

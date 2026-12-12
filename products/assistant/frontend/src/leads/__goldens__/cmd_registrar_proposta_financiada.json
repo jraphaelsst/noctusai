@@ -163,6 +163,8 @@
         "terminal": false,
         "versao": 8,
         "visita_em": null,
+        "visita_imovel": null,
+        "visitados": [],
         "visitas": 1,
         "volta_em": null
       }

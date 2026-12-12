@@ -38,6 +38,7 @@ import {
   AIBadgeStack,
   PendingConsentBadge,
   LLMSpendBadge,
+  AICreditBadge,
   OrgSelectionGate,
   OrgContentGate,
   OrgSwitcher,
@@ -86,6 +87,7 @@ type AnySupabaseClient = { auth: any; from: any };
 export const DEFAULT_AI_BADGES: ReactNode[] = [
   <PendingConsentBadge key="pending-consent" />,
   <LLMSpendBadge key="llm-spend" />,
+  <AICreditBadge key="ai-credit" />,
 ];
 
 export interface LayoutEnrichment {

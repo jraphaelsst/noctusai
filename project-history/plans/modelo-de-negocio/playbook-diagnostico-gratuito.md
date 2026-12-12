@@ -4,7 +4,8 @@
 > **Par deste arquivo:** `roteiro-reuniao-diagnostico.md` (o roteiro que o owner usa ao vivo, mesma pasta).
 > **Base:** `modelo-de-negocio-v0.md` e `cenarios-margem-ia.md` (mesma pasta); `perguntas-para-o-owner.md` (P4, P9, P10, P17, P18, P28).
 > **Como ler:** 🟢 confirmado (arquivo citado ou "owner disse") · 🟡 inferido ou proposta minha · 🔴 lacuna (o owner ou uma medição responde).
-> **Contagem de marcas (fora desta legenda):** 31 confirmadas · 29 inferidas/propostas · 11 lacunas.
+> **Contagem de marcas (fora desta legenda):** 31 confirmadas · 29 inferidas/propostas · 11 lacunas (contagem da revisão 4; a §0.1 é da revisão 5).
+> **Revisão 5 (11/12/2026):** o diagnóstico passa a ser **problema → tarefa → métrica** e termina num **piloto curto medido nos leads reais** da imobiliária (§0.1). A proposta só vem depois do piloto, com o antes e depois medido. Par: `operacao-gerenciada.md`.
 
 ---
 
@@ -15,7 +16,7 @@
 | D1 | O diagnóstico é **gratuito**. Diagnosticamos e esboçamos um plano sem custo; o cliente só paga se quiser a solução. O plano é o argumento de venda. | 🟢 owner disse |
 | D2 | Funil: anúncio Meta → agendamento → reunião de diagnóstico roteirizada e transcrita → análise pelos nossos agentes → apresentação do projeto na data prometida na reunião. | 🟢 owner disse |
 | D3 | A proposta só "molha o bico": resultado, valor, antes/depois, escopo em alto nível, preço e prazo. Método, mapas e plano real ficam internos. | 🟢 owner disse |
-| D4 | Sob medida: **sem preço** em anúncio e página. Preço por cliente = estrutura que ele precisa + capacidade de pagar. Grande paga mais em valor absoluto, com margem menor; pequeno paga menos, com margem proporcional maior. | 🟢 owner disse |
+| D4 | Sob medida: **sem preço** em anúncio, página, reunião e piloto (revisão 5). Preço por cliente = estrutura que ele precisa + capacidade de pagar. Grande paga mais em valor absoluto, com margem menor; pequeno paga menos, com margem proporcional maior. | 🟢 owner disse |
 | D5 | White label (planos Assistant e SW de autoatendimento) mantém preço público. | 🟢 owner disse |
 | D6 | Primeiro mercado: imobiliárias. Posicionamento: "produtora de sistemas de gestão", "a empresa vira um produto". **Não vendemos IA.** | 🟢 owner disse; `modelo-de-negocio-v0.md` §0 |
 | D7 | Jurídico: o diagnóstico é pré-venda, nunca "consultoria de gestão" (risco CRA). Software, configurações e prompts são da NoctusAI; o cliente recebe licença. Gravar exige consentimento (LGPD). Dado de cliente nunca vai ao repositório público; vai a `~/.noctusai/private/`. | 🟢 owner disse; `plano-abertura-cnpj.md` Parte B §1 |
@@ -30,6 +31,28 @@
 | Profundidade | o suficiente para dar preço e prazo com segurança | o suficiente para configurar e entrar em produção |
 
 Registro de mudança de escopo: a oferta premium sob medida entra agora (antes era roadmap). Troca nomeada: cada diagnóstico custa horas do owner e uso de IA sem receita garantida; por isso a taxa de comparecimento e a qualificação (§3) passam a ser métricas de primeira linha (§7). 🟡
+
+### 0.1 Revisão 5: problema → tarefa → métrica, terminando num piloto medido
+
+O diagnóstico deixa de produzir um "plano" genérico e passa a produzir uma **linha de base** e um **número de depois**. Três passos, na reunião:
+
+| Passo | Pergunta que responde | Saída |
+|---|---|---|
+| **Problema** | O que dói, e de que tipo é? (os quatro tipos da §8 continuam: a, b, c, d) | 1 problema escolhido, nas palavras do cliente |
+| **Tarefa** | Que tarefa concreta da operação resolve esse problema? (ex.: responder todo lead em até 5 min, qualificar pelo critério da imobiliária, agendar visita) | 1 tarefa que a plataforma executa hoje, sem construção |
+| **Métrica** | Como saberemos que melhorou? | 1–3 métricas com valor de hoje (linha de base) e meta: `tempo_primeira_resposta`, `lead_qualificado`, `visita_confirmada` |
+
+**O piloto curto.** A reunião termina com um convite: rodar essa tarefa **por ~14 dias nos leads reais** da imobiliária (Q9), medindo as métricas combinadas. Depois do piloto, apresentamos o antes e depois **medido** e a proposta: implantação, operação gerenciada ou o self-serve, conforme o número (`operacao-gerenciada.md` §1).
+
+| Regra do piloto | Por quê |
+|---|---|
+| Só tarefa que já existe e está comprovada em produção (Assistant: atender, qualificar, agendar) | piloto não é construção; nada sob medida |
+| Critério de "qualificado" escrito pela imobiliária | ela é a controladora; a métrica é dela (`operacao-gerenciada.md` §5) |
+| Termo de piloto com as cláusulas mínimas de operador (instrução, sigilo, eliminação no fim) | tratamos dados reais de leads; o `legal-advisor` revisa o modelo |
+| WhatsApp não oficial: dito por escrito, sem SLA; preferir número de teste ou Cloud API (Q10) | risco de banimento pelos termos do WhatsApp |
+| **Molhar o bico, não entregar o ouro:** o cliente vê o número de depois, nunca a configuração, os prompts ou o mapa; no fim do piloto a configuração é desligada se ele não contratar | a licença e o método são da NoctusAI (D3, D7) |
+| Sem preço para o sob medida durante a reunião e o piloto; o preço só aparece na proposta, depois do número medido | D4 |
+| Custo do piloto (horas + IA) entra no custo do diagnóstico (§7.2) | é custo de venda; o comparecimento e a conversão do piloto viram métricas |
 
 ---
 
@@ -52,13 +75,14 @@ Regra de alinhamento: **a promessa do anúncio é a promessa da página, que é 
 
 | # | Etapa | Mensagem (o que a pessoa ouve) | O que **não** dizer | Evento (§7) |
 |---|---|---|---|---|
-| 1 | **Anúncio Meta** | Dor + promessa: "Quantos leads da sua imobiliária ficaram sem resposta ontem? A gente mapeia a sua operação de graça e mostra, com prazo e preço, como ela roda num sistema só." CTA: "Agendar diagnóstico gratuito". | Preço; "IA" como herói; "consultoria"; resultado que não foi medido | `lead_captado` |
-| 2 | **Página de agendamento** | Três passos: (1) conversa de 45–60 min sobre a sua operação; (2) em até 5 dias úteis você recebe o plano: antes/depois, escopo, preço e prazo; (3) você decide, sem compromisso. Formulário curto (qualificação, §3) + escolha do horário. | "Grátis por tempo limitado" ou urgência falsa (CDC, `sales-page-anatomy.md` §3); promessa de economia sem medida | `reuniao_agendada` |
+| 1 | **Anúncio Meta** | Dor + promessa: "Quantos leads da sua imobiliária ficaram sem resposta ontem? A gente mapeia a sua operação de graça e mede, nos seus leads reais, quanto isso muda." CTA: "Agendar diagnóstico gratuito". | Preço; "IA" como herói; "consultoria"; resultado que não foi medido | `lead_captado` |
+| 2 | **Página de agendamento** | Três passos: (1) conversa de 45–60 min sobre a sua operação; (2) um piloto curto, medido nos seus leads reais; (3) você vê o antes e depois e decide, sem compromisso. Formulário curto (qualificação, §3) + escolha do horário. | "Grátis por tempo limitado" ou urgência falsa (CDC, `sales-page-anatomy.md` §3); promessa de economia sem medida | `reuniao_agendada` |
 | 3 | **Confirmação (WhatsApp)** | "Sua conversa está marcada para [data]. Para aproveitar melhor, traga três números: leads por mês, vendas por mês e quantas pessoas atendem. Quem decide sobre sistemas na imobiliária vai participar?" | Pressão; pedir documento ou dado de cliente final | `reuniao_confirmada` |
-| 4 | **Reunião de diagnóstico** | "Hoje eu quero entender como a sua imobiliária funciona. Eu não vou te vender nada nesta conversa. No fim eu te digo a data em que te mostro o plano." Ideia central: **a sua empresa vira um produto**: vendas, atendimento, contratos e financeiro rodando num sistema. | Solução detalhada na hora; preço chutado; "IA faz tudo" | `reuniao_realizada` / `no_show` |
-| 5 | **Proposta** (apresentada ao vivo, PDF depois) | "Isto é o que encontramos, isto é o que muda, e isto é o que custa." Primeiro a dor que ele trouxe, depois o que ele não sabia (§8). | Mapa de processo, configuração, prompts, plano de implantação (ficam internos, §5) | `proposta_apresentada` |
-| 6 | **Fechamento** | Contrato de licença + implantação; datas de início e de go-live. | Desconto como reflexo; promessa fora do "comprovado" | `ganho` / `perdido` (motivo) |
-| 7 | **Implantação** | "A partir de agora a gente trabalha com a sua equipe para pôr o sistema no ar até [data]." Começa a descoberta completa (paga). | — | `implantacao_iniciada`, `go_live` |
+| 4 | **Reunião de diagnóstico** | "Hoje eu quero entender como a sua imobiliária funciona. Eu não vou te vender nada nesta conversa." Sai com **problema → tarefa → métrica** (§0.1) e a data de início do piloto. Ideia central: **a sua empresa vira um produto**. | Solução detalhada na hora; qualquer preço; "IA faz tudo" | `reuniao_realizada` / `no_show` |
+| 5 | **Piloto curto (~14 dias)** | "Vamos rodar só essa tarefa nos seus leads reais e medir." Relatório curto no fim: linha de base × depois. | Configuração, prompts, mapa; promessa de resultado de vendas | `piloto_iniciado`, `piloto_concluido` |
+| 6 | **Proposta** (apresentada ao vivo, PDF depois) | "Isto é o que medimos, isto é o que muda, e isto é o que custa." Primeiro a dor que ele trouxe, depois o que ele não sabia (§8). | Mapa de processo, configuração, prompts, plano de implantação (ficam internos, §5) | `proposta_apresentada` |
+| 7 | **Fechamento** | Contrato de licença + implantação (e, se for o caso, operação gerenciada); datas de início e de go-live. | Desconto como reflexo; promessa fora do "comprovado" | `ganho` / `perdido` (motivo) |
+| 8 | **Implantação** | "A partir de agora a gente trabalha com a sua equipe para pôr o sistema no ar até [data]." Começa a descoberta completa (paga). | — | `implantacao_iniciada`, `go_live` |
 
 **Nome da oferta (para o `legal-advisor`):** recomendo **"Diagnóstico gratuito do sistema da sua imobiliária"** ou "Mapeamento gratuito da operação para o seu sistema". A palavra que carrega o peso é *sistema*. Nunca "consultoria", "assessoria de gestão" ou "plano de gestão". 🟡 (pergunta Q5)
 
@@ -85,14 +109,14 @@ O formulário grava o consentimento de marketing que o Core já guarda (`website
 
 | Dia | O que acontece | Quem |
 |---|---|---|
-| D0 (dia da reunião) | Áudio transcrito (`noctus.transcription.transcribe`, `segmentos=True`), conferido e salvo na pasta privada; card movido para "Diagnóstico feito"; data prometida gravada no card | owner (sobe o áudio) + agente |
-| D1 | Análise pelo `consultor-de-erp` (checklist 4.2, itens 3–9) | agente |
-| D2 | Custo-para-servir e preço (§6); `implantador` rascunha a proposta | agente; owner revisa os números |
-| D3 | Owner revisa e ajusta a proposta | owner |
-| D4 | Folga (pergunta de volta ao cliente, se faltou um número) | owner |
-| **D5 (5 dias úteis)** | **Apresentação ao vivo** (30 min) na data prometida; PDF enviado depois | owner |
+| D0 (dia da reunião) | Áudio transcrito (`noctus.transcription.transcribe`, `segmentos=True`), conferido e salvo na pasta privada; problema → tarefa → métrica registrado; card movido para "Diagnóstico feito"; datas do piloto e da apresentação gravadas no card | owner (sobe o áudio) + agente |
+| D1–D2 | Termo de piloto assinado; WhatsApp conectado; agente configurado com o critério de qualificado da imobiliária; linha de base anotada; análise pelo `consultor-de-erp` (checklist 4.2, itens 3–9) | owner + agente |
+| D3–D16 | **Piloto** (~14 dias): eventos medidos; exceções tratadas; horas registradas | owner + agente |
+| D17 | Relatório do piloto (antes × depois); custo-para-servir e preço (§6); `implantador` rascunha a proposta | agente; owner revisa os números |
+| D18 | Owner revisa e ajusta a proposta | owner |
+| **D19–D20** | **Apresentação ao vivo** (30 min) na data marcada na reunião; PDF depois; configuração do piloto desligada se não fechar | owner |
 
-Recomendação: prometer **5 dias úteis** na reunião e marcar a apresentação ali mesmo, no calendário. Uma data marcada vale mais que "te mando por e-mail". 🟡 (Q1)
+Recomendação: na reunião, marcar já o início do piloto e a apresentação do resultado no calendário. Uma data marcada vale mais que "te mando por e-mail". 🟡 (Q1, Q9)
 
 ### 4.2 Checklist da análise pós-reunião
 
@@ -146,7 +170,7 @@ Construção que outro cliente também usaria vai para o seed ou um órgão comp
 1. **Capa:** "O sistema da [Imobiliária]" · data · validade (15 dias, Q8).
 2. **O que ouvimos:** 3–5 frases nas palavras do cliente. Primeiro a dor que ele trouxe (tipo d).
 3. **O que encontramos:** 2–3 achados que ele não via (tipo a), cada um com o custo em horas ou reais, marcado "estimado" quando for estimativa.
-4. **Antes e depois:** tabela com 3–5 números da linha de base e a meta (ex.: tempo da primeira resposta ao lead; horas por contrato; leads sem retorno por semana).
+4. **Antes e depois:** tabela com a linha de base e o número **medido no piloto** (ex.: tempo da primeira resposta ao lead; leads qualificados; visitas confirmadas), mais a meta para os números que o piloto não cobriu, marcada "estimado".
 5. **Como a sua empresa vai funcionar:** o dia a dia depois, em alto nível, por área (atendimento, funil, contratos, financeiro). Diz *o quê*, nunca *como*.
 6. **O que está incluído:** módulos e integrações em uma lista; o que fica fora, dito com clareza.
 7. **Por que agora / por que dá certo:** resposta às objeções do tipo c (§8): tempo, dinheiro, pessoas, confiança, prioridade, fracasso anterior.
@@ -245,6 +269,7 @@ O funil do Core tem etapas que são linhas editáveis (`novo`, `contatado`, `qua
 | Lead do anúncio | `novo` (entrada automática por gatilho) | — | 🔴 `website_leads.source` só aceita `waitlist`, `brief`, `contact`, `signup_intent` (`052_website.sql:71`); falta uma origem "anúncio/agendamento". O `utm` já é gravado. |
 | Reunião agendada | `contatado` | exige WhatsApp ou e-mail | 🟡 recomendo uma etapa "Reunião agendada" (linha nova, sem código) |
 | Diagnóstico feito | `qualificado` | exige responsável | 🟡 etapa "Diagnóstico feito"; data prometida em `proxima_acao_em` |
+| Piloto em curso (revisão 5) | linha nova "Piloto" | — | 🟡 etapa nova, sem código; fim do piloto em `proxima_acao_em` |
 | Proposta apresentada | `proposta` | exige oferta com tipo e valor | `oferta_tipo='projeto'`, `valor_unico` e `valor_mensal` separados 🟢 `107_noc_funnel.sql:130-135` |
 | Fechado | ação `ganhar` | grava `ganho` no histórico | 🔴 a ponte ganho → assinatura não existe (`NOC-REMEDIATE[core-funnel-ganho-bridge]`, `noc_funnel.py:125-132`) |
 | Não comparecimento / perda | `perdido` com motivo | motivos: caro, sem orçamento, outra solução, parou de responder, fora do perfil… | 🟡 falta o motivo "não compareceu" |
@@ -259,7 +284,9 @@ O funil do Core tem etapas que são linhas editáveis (`novo`, `contatado`, `qua
 | Taxa de agendamento | reuniões agendadas ÷ leads | movimentos para "Reunião agendada" |
 | **Custo por reunião agendada** | gasto Meta ÷ reuniões agendadas | idem |
 | **Comparecimento** | reuniões realizadas ÷ agendadas | movimentos + motivo "não compareceu" |
-| Custo do diagnóstico | horas do owner × valor-hora + custo de IA da análise, por reunião | 🔴 sem registro de horas (`modelo-de-negocio-v0.md` §8) |
+| Custo do diagnóstico | horas do owner × valor-hora + custo de IA da análise **e do piloto**, por reunião | 🔴 sem registro de horas (`modelo-de-negocio-v0.md` §8) |
+| **Conversão para piloto** | pilotos iniciados ÷ reuniões realizadas | movimentos `piloto_iniciado` 🔴 (etapa nova) |
+| **Piloto com ganho medido** | pilotos em que a métrica combinada melhorou ÷ pilotos concluídos | relatório do piloto; eventos de valor do Assistant 🟡 em construção |
 | **Taxa de proposta** | propostas apresentadas ÷ reuniões realizadas | movimentos para `proposta` |
 | SLA cumprido | propostas apresentadas até a data prometida ÷ propostas | `proxima_acao_em` × data do movimento |
 | **Fechamento** | ganhos ÷ propostas | ação `ganhar` |
@@ -348,6 +375,7 @@ Regras para o agente futuro: só fonte pública e citada; dado de pessoa (nome, 
 - **Retenção:** apagar o áudio depois de conferida a transcrição; transcrição de quem não fechou apagada em 90 dias (o que foi aprendido fica só anonimizado no registro). 🟡 (Q7)
 - Pedir que não citem nome ou CPF de clientes finais na reunião; se aparecer, mascarar na transcrição (checklist item 2).
 - Licença: software, configurações e prompts são da NoctusAI; o cliente recebe licença de uso. Vai no contrato e na proposta. 🟢
+- **Piloto (revisão 5):** tratamos dados reais de leads como **operador**; o termo de piloto traz instrução documentada, sigilo, proibição de uso próprio e eliminação no fim. Nenhum lead de um piloto é usado em outro cliente. 🟡 base: `operacao-gerenciada.md` §5
 
 ---
 
@@ -388,6 +416,18 @@ a) áudio apagado após a transcrição; transcrição de quem não fechou apaga
 **Q8. Validade da proposta e fidelidade?**
 a) proposta vale 15 dias; contrato mínimo de 12 meses na mensalidade **(rec.)** · b) sem prazo mínimo
 → Muda: o contrato e a previsibilidade da receita.
+
+**Lote 3 — o piloto (revisão 5)**
+
+**Q9. Duração do piloto gratuito?**
+a) 14 dias corridos **(rec.)** · b) 7 dias · c) 30 dias
+→ Muda: o custo de venda por cliente e a força do número medido (poucos dias, poucos leads).
+✅ **Resposta do owner (11/12/2026):** manter ~14 dias como estimativa até termos dados reais (One, a própria Noctus e outros projetos) medindo o trabalho de verdade. A duração muda conforme a metodologia melhora ou piora; revisar com os números medidos.
+
+**Q10. Em que WhatsApp o piloto roda?**
+a) no número da imobiliária, com o risco do canal não oficial dito por escrito **(rec. até haver Cloud API)** · b) só em número novo de teste · c) só pela Cloud API oficial
+→ Muda: o realismo do número medido contra o risco de banimento do número do cliente.
+✅ **Resposta do owner (11/12/2026):** (a) número da imobiliária. Hoje o número da One e o nosso são o mesmo, então não há outro número a providenciar agora: a conexão atual da Julia serve para teste, desenvolvimento e até o início de produção, validando na vida real. A troca de número/Cloud API fica para depois.
 
 ---
 

@@ -235,6 +235,14 @@ def test_leitura_vazia_do_catalogo_nao_pausa_nada():
     assert {a["status"] for a in db.rows["permuta_ativos"] if a["origem"] == "vista"} == {"ativo", "pausado"}
 
 
+async def _nao_chamado(*_a, **_k):
+    raise AssertionError("embedder must not run in this test")
+
+
+#: DI seams for tests that are not about embeddings: no real provider is ever resolved or called.
+_SEM_PROVEDOR = {"provider_resolver": lambda _org: "openai", "embedder": _nao_chamado}
+
+
 # ── Daily job ───────────────────────────────────────────────────────────────
 
 
@@ -255,13 +263,72 @@ def test_uma_org_falhando_nao_para_as_outras():
         def table(self, t):
             raise RuntimeError("boom")
 
-    saida = job.rodar(boa, [str(ORG)])
+    saida = job.rodar(boa, [str(ORG)], **_SEM_PROVEDOR)
     assert saida[str(ORG)]["gravados"] >= 1
-    falha = job.rodar(_Quebrado(), ["outra"])
+    falha = job.rodar(_Quebrado(), ["outra"], **_SEM_PROVEDOR)
     assert "erro" in falha["outra"]
 
 
 def test_matching_diario_roda_com_fontes_injetadas():
     db = _db_quatro()
-    asyncio.run(job.matching_diario(lambda: (db, [str(ORG)])))
+    asyncio.run(job.matching_diario(lambda: (db, [str(ORG)]), sementes=_SEM_PROVEDOR))
     assert db.rows["permuta_matches"]
+
+
+# ── Step 2: embeddings in the daily run ─────────────────────────────────────
+
+
+def _db_com_desejo():
+    """a1 states a want, a2 states none: a1 can be vectorised, a2 cannot (by design)."""
+    db = _db_quatro()
+    db.rows["permuta_interesses"] = [
+        {"id": "i1", "ativo_id": "a1", "org_id": str(ORG), "tipo": "imovel", "observacoes": "quintal amplo"},
+    ]
+    return db
+
+
+def test_job_embute_pendentes_entre_o_sync_e_o_matching_e_conta_sem_texto():
+    db = _db_com_desejo()
+    chamadas: list[int] = []
+
+    async def embedder(textos, **_k):
+        chamadas.append(len(textos))
+        return [[0.0] * 1536 for _ in textos]
+
+    saida = job.rodar(db, [str(ORG)], provider_resolver=lambda _o: "openai", embedder=embedder)
+
+    v = saida[str(ORG)]["vetores"]
+    assert v["disponivel"] is True and v["processados"] == 1
+    assert v["sem_texto"] >= 1 and v["provedor"] == "openai"
+    assert chamadas == [2]
+    assert saida[str(ORG)]["gravados"] >= 1   # matching still ran after embedding
+
+
+def test_falha_de_embedding_nao_para_o_matching_e_e_reportada():
+    db = _db_com_desejo()
+
+    async def quebrado(_textos, **_k):
+        raise RuntimeError("chave ausente")
+
+    saida = job.rodar(db, [str(ORG)], provider_resolver=lambda _o: "openai", embedder=quebrado)
+
+    v = saida[str(ORG)]["vetores"]
+    assert v["disponivel"] is False
+    assert v["motivo"].startswith("semantic layer unavailable:") and "chave ausente" in v["motivo"]
+    assert v["ativos_sem_vetor"] == 5
+    assert saida[str(ORG)]["gravados"] >= 1 and "erro" not in saida[str(ORG)]
+
+
+def test_embutir_pendentes_atribui_o_custo_ao_processo_permutas_embeddings():
+    from noctusai_lib.integrations.llm import attribution
+
+    vistos: list[str | None] = []
+
+    async def embedder(textos, **_k):
+        vistos.append(attribution.current_attribution().feature)
+        return [[0.0] * 1536 for _ in textos]
+
+    from app.modules.permutas import embeddings as emb
+
+    asyncio.run(emb.embutir_pendentes(_db_com_desejo(), ORG, provider_resolver=lambda _o: "openai", embedder=embedder))
+    assert vistos == ["permutas.embeddings"]
