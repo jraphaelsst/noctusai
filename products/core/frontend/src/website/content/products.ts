@@ -40,7 +40,7 @@ export const PRODUCTS: Record<string, ProductCopy> = {
       en: "WhatsApp, email, Google and Meta, wired into one place.",
     },
     capabilities: [
-      { pt: "IA conversacional no WhatsApp, com agendamento automático", en: "Conversational AI on WhatsApp, with automatic scheduling" },
+      { pt: "Em teste: IA conversacional no WhatsApp, com agendamento", en: "In testing: conversational AI on WhatsApp, with scheduling" },
       { pt: "E-mail marketing com templates e disparo segmentado", en: "Email marketing with templates and segmented sending" },
       { pt: "Integrações com Google (Calendar, Maps, Drive) e Meta (Facebook, Instagram)", en: "Google (Calendar, Maps, Drive) and Meta (Facebook, Instagram) integrations" },
       { pt: "Canal YouTube conectado ao mesmo painel", en: "YouTube channel wired into the same panel" },
@@ -48,7 +48,7 @@ export const PRODUCTS: Record<string, ProductCopy> = {
     panel: {
       heading: { pt: "Central de canais", en: "Channel hub" },
       rows: [
-        { pt: "WhatsApp — 1 conversa ativa", en: "WhatsApp — 1 active conversation" },
+        { pt: "WhatsApp — conversa em andamento (exemplo)", en: "WhatsApp — conversation in progress (example)" },
         { pt: "E-mail — próximo disparo agendado", en: "Email — next send scheduled" },
         { pt: "Google Calendar — sincronizado", en: "Google Calendar — synced" },
       ],

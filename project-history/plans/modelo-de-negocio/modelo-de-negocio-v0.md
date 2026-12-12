@@ -5,6 +5,7 @@
 > **Como ler:** 🟢 confirmado (arquivo citado ou "owner disse") · 🟡 inferido (lido no código/README, não provado ao vivo, ou fonte de terceiros) · 🔴 lacuna (falta dado; o owner ou uma medição precisa responder). Nenhum número de preço está fixado: são faixas para o owner escolher.
 > **Contagem de marcas:** 🟢 41 · 🟡 37 · 🔴 14.
 > **Perguntas do owner:** `perguntas-para-o-owner.md` (mesma pasta).
+> **Revisão 5 (11/12/2026):** escada da oferta em 4 degraus e a linha de receita **operação gerenciada** (§2.1, §2.2); detalhe em `operacao-gerenciada.md` e `piloto-one-operacao-gerenciada.md`. Marcas da revisão 5 fora da contagem acima.
 
 ---
 
@@ -48,9 +49,32 @@ Duas categorias de produto:
 | **Assinatura Social Wiring (SW)** | Imobiliária que quer a operação inteira (Julia SDR, funil, contratos, certidões, imóveis) | No site, sozinho — **ou** vendida pelo owner junto com a implantação | Mensal (anual opcional), recorrente | 🟢 mesmo fluxo; 🟢 venda manual pelo admin: `billing_subscriptions.onboard_manual` |
 | **Implantação** (diagnóstico incluso) | Quem assina SW (recomendado obrigatória — P4) ou Assistant (opcional) | Vendida pelo owner (proposta + contrato) | **Uma vez**, cobrança avulsa | 🔴 não existe cobrança avulsa de serviço (`plan_prices.billing_cycle` só aceita `monthly`/`yearly`: `products/core/backend/migrations/050_billing_gateways.sql:88`) |
 | **Uso de IA** | Todo assinante | Franquia mensal incluída no plano + recarga pré-paga no app (recomendação, §5) | Créditos; recarga por Pix/boleto/cartão | 🟢 carteira, débito por uso, recarga e alertas: `products/core/backend/migrations/093_credit_wallets.sql`, `app/services/credits/` · 🔴 franquia mensal não existe |
+| **Operação gerenciada** (revisão 5) | Imobiliária que quer a pré-venda funcionando sem operar o agente | Vendida pelo owner (SOW + SLA + DPA), depois de piloto medido | Mensal, fixo por faixa de volume ou SLA; IA inclusa até um teto | 🟡 piloto na One (`piloto-one-operacao-gerenciada.md`) · 🔴 sem cobrança com parte variável; sem evento de horas |
 | **Suporte no app** (agente "Suporte" + ticket) | Todo assinante | Incluso | Incluso no plano | 🔴 não existe (há só o balão de ajuda do seed: `seed/lib/frontend/src/components/help-chat/HelpChatBubble.tsx`; nenhuma tabela de ticket) |
 
 **Licença, não propriedade.** O software, as configurações e os prompts são da NoctusAI; o cliente recebe uma licença de uso enquanto a assinatura vale. Isso precisa estar nos termos de uso (`legal-advisor`). 🟢 owner disse
+
+### 2.1 A escada da oferta (revisão 5)
+
+| # | Degrau | O cliente compra | Cobrança | Estado |
+|---|---|---|---|---|
+| 1 | Assinatura self-serve | licença; o cliente opera | mensalidade + créditos de IA | 🟢 existe |
+| 2 | Implantação | o sistema no ar | valor único | 🟢 vendida pelo owner · 🔴 cobrança avulsa (E-16) |
+| 3 | **Operação gerenciada** | pré-venda funcionando: a NoctusAI opera, monitora, trata exceções, evolui em escopo fechado e relata | mensal por volume ou SLA | 🟡 piloto One, 2–3 meses (P29) |
+| 4 | Por resultado (depois) | etapas medidas (lead qualificado, visita confirmada) | valor fixo por evento, com teto; **nunca % da venda** (risco CRECI) | 🔴 só com base medida + parecer OAB (P31) |
+
+Cada degrau inclui o anterior; o self-serve continua bom sozinho. O diagnóstico gratuito termina num piloto medido e a proposta oferece o degrau que o número justifica (`playbook-diagnostico-gratuito.md` §0.1). SLA só sobre o que controlamos; o WhatsApp não oficial (WAHA) nunca entra em SLA. 🟡
+
+### 2.2 Contas de receita (do `accountant`)
+
+O plano de contas mínimo (`plano-abertura-cnpj.md`, Parte B) ganha duas contas:
+
+| Conta | Nome | Reconhecimento |
+|---|---|---|
+| 3.1.4 | Operação gerenciada, fixo | mês de competência da mensalidade |
+| 3.1.5 | Operação gerenciada, por resultado | mês em que o resultado ocorre e é medido; NFS-e após o aceite do relatório de medição |
+
+As horas do owner na operação **não** são custo contábil (o pró-labore é despesa administrativa), mas são custo gerencial na planilha por org (`operacao-gerenciada.md` §7). Tributação igual à da assinatura (Anexo III com Fator R ≥ 28%); o pró-labore precisa acompanhar a receita extra. 🟢 parecer do `accountant`, 11/12/2026
 
 **Fora da v0 (roadmap, sem trabalho agora):**
 - Produto premium sob medida por empresa (ex.: `one.noctusai.com`), como upsell.
@@ -336,8 +360,10 @@ Critérios de aceite numerados para os testes citarem. Camada de teste entre col
 | Margem bruta por cliente | (mensalidade + créditos − IA − infra − DAS − gateway) ÷ receita | sem base 🔴 | ≥ 60% | dia 60 |
 | Margem da IA | §5.4 | ≈45% no código 🟢 | ≥ 45% sobre o preço | dia 60 |
 | Horas por implantação | horas registradas ÷ implantações | sem base 🔴 | ≤ 20 h (SW) | por implantação |
+| Horas de operação por org (revisão 5) | horas registradas por org e tipo ÷ mês | sem base 🔴 | ≤ 10 h/mês | mensal |
+| Margem líquida da operação gerenciada | (receita − DAS − gateway − custo direto) ÷ receita | sem base 🔴 | ≥ 30% a preço de tabela | mensal |
 
-Os dados de assinatura, pagamento, licença, uso e crédito já são registrados como linhas e eventos datados (máquina de estados, `payment_events`, `billing_payments`, `credit_entries` só-acréscimo, `ai_usage` só-acréscimo). Faltam eventos para: franquia concedida/expirada, entrada e saída do modo só leitura, horas de implantação, tickets. O lado dos dados é do `architect` (`measurement-by-design.md` §2).
+Os dados de assinatura, pagamento, licença, uso e crédito já são registrados como linhas e eventos datados (máquina de estados, `payment_events`, `billing_payments`, `credit_entries` só-acréscimo, `ai_usage` só-acréscimo). Faltam eventos para: franquia concedida/expirada, entrada e saída do modo só leitura, horas de implantação, **horas de operação por org** (`horas_operacao`, revisão 5), tickets. Os eventos de valor do Assistant (`lead_qualificado`, `visita_confirmada`, `tempo_primeira_resposta`) estão em construção (`metrica-de-valor-assistant.md`). O lado dos dados é do `architect` (`measurement-by-design.md` §2).
 
 ---
 
@@ -368,6 +394,7 @@ Pontos para o `legal-advisor`: contrato de operador (DPA) no kit de contratos; p
 | 11/12/2026 | Seção "Posicionamento" (produtora de sistemas de gestão, duas categorias) | +1 seção e +1 pergunta (tagline) | sem custo de código; risco jurídico de redação → `legal-advisor` | aplicado (owner) |
 | 11/12/2026 | Agente "Suporte" com ticket faz parte da oferta | +1 recurso que não existe em nenhum plano (AC-A15) | entra no critério 7 do CNPJ; se atrasar, a v0 sai com suporte por WhatsApp humano e o agente vira a próxima fatia | aplicado (owner); prazo a confirmar |
 | 11/12/2026 | Implantação "opcional" para todos | Para o SW, sem implantação o cliente não tem funil, Julia nem pré-venda configurados | **CONFLITO:** recomendação é implantação obrigatória no SW (P4) | aberto |
+| 11/12/2026 | Revisão 5: operação gerenciada como degrau 3 e escada de 4 degraus | +1 linha de receita (3.1.4, 3.1.5), +1 evento (`horas_operacao`), +1 contrato (SOW/SLA/DPA) | horas do owner (risco de capacidade, máx. 2–3 orgs); preço por resultado só após OAB | aberto (P29–P31) |
 | 11/12/2026 | "50% de margem sobre o custo" na IA | O código está em ~50% de margem bruta (markup 100%) | **CONFLITO:** escolher a definição (P9) | aberto |
 
 ---

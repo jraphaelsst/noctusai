@@ -56,10 +56,15 @@ export interface Opcao {
   valor: string;
   rotulo: string;
 }
+/** A milestone an installment can be tied to. `so`: it exists in only one kind of sale; `apos`: the phrase a "dias corridos" installment counts from. */
+export interface MarcoOpcao extends Opcao {
+  so?: "financiamento" | "a_vista";
+  apos?: string;
+}
 export interface Catalogo {
   versao_catalogo?: string;
   bancos: Opcao[];
-  marcos_da_entrada: Opcao[];
+  marcos_da_entrada: MarcoOpcao[];
   sinal_vencimentos: Opcao[];
   origens_financiamento: Opcao[];
   /** Where the credit was approved (`credito_aprovado_origem`): a financed proposal is never registered without it. */
@@ -195,7 +200,7 @@ export interface ListaParams {
 export interface Composicao {
   valor_proposto_centavos: number;
   sinal: { valor_centavos: number; vencimento: string; data?: string | null };
-  entradas: { valor_centavos: number; marco: string; data?: string | null }[];
+  entradas: { valor_centavos: number; marco: string; data?: string | null; dias?: number | null; apos?: string | null }[];
   fgts_centavos: number;
   /** "FGTS: Sim" without an amount yet. Absent on older proposals (then only `fgts_centavos` says it). */
   usa_fgts?: boolean;
@@ -403,7 +408,13 @@ export interface Imovel {
   bairro?: string | null;
   valor_tabela_centavos: number | null;
   corretor_principal?: { nome: string } | null;
+  /** The partner agency the property belongs to (null/absent = ours). */
+  parceira?: { id: string; nome: string } | null;
+  /** An open proposal exists for it (internal screens only; absent on a freshly registered property). It blocks nothing. */
+  em_negociacao?: boolean;
 }
+/** A partner agency of the org's list. */
+export interface Parceira { id: string; nome: string }
 export interface Financeiro {
   processo_id: string;
   comissao_venda: { valor_centavos: number; pct_bps: number | null };

@@ -2,11 +2,8 @@
 name: backend-engineer
 description: Senior backend engineer — EXECUTOR. Dispatch for server-side slices: FastAPI routers/services/schemas, business rules, Postgres schema/migrations/RLS, PostgREST data access, integrations + webhooks, reliability (idempotency, retries, jobs/outbox, timeouts), observability hooks, backend tests. Works in an isolated worktree; commits ONLY its own branch.
 tools: Bash, Read, Edit, Write, Grep, Glob, mcp__noctusai__*
-# Sonnet by default — briefs are fully specified (architect plans, engineer executes). The dispatcher
-# escalates to Opus per-dispatch (Agent `model: opus`) for: a migration on a large/hot table or one
-# changing a constraint/index/column type on existing data, a new invariant spanning tables, an
-# idempotency/concurrency/saga design. Measured A/B + triggers: dispatch-engineer-tuning.md §4·1.
-model: sonnet
+# Opus 5.5 for every dev agent (owner decision 2026-12-11; Sonnet retired for dev work). KB § PATTERNS/architect/dispatch-engineer-tuning.md §4.
+model: opus
 owns_kb:
   - CONTEXT/PATTERNS/backend/backend.md
   - CONTEXT/PATTERNS/backend/backend-craft-canon.md
@@ -42,6 +39,7 @@ owns_kb:
   - CONTEXT/PATTERNS/backend/metas-seed.md
   - CONTEXT/PATTERNS/backend/photo-editing-seed.md
   - CONTEXT/PATTERNS/backend/resumable-uploads.md
+  - CONTEXT/PATTERNS/backend/document-extraction-organ.md
   - CONTEXT/PATTERNS/backend/migrate-product-mcp-tool.md
   - CONTEXT/PATTERNS/backend/whatsapp-chatbot-seed.md
   - CONTEXT/PATTERNS/backend/leads-organ.md
@@ -143,6 +141,7 @@ Worktree off `origin/dev`; commit ONLY `feat/<your-branch>`. NEVER touch `dev` /
 **Logging & observability** → `KB § PATTERNS/backend/logging.md` · `KB § PATTERNS/backend/logging-at-except.md` · `KB § PATTERNS/backend/notifications.md` · `KB § PATTERNS/backend/audit-trail.md` · `KB § PATTERNS/common/performance-analysis.md`.
 **Photo editing** → `KB § PATTERNS/backend/photo-editing-seed.md`.
 **Resumable chunked uploads** → `KB § PATTERNS/backend/resumable-uploads.md`.
+**Document extraction organ** (states, registry, sweep, events, per-org monthly budget) → `KB § PATTERNS/backend/document-extraction-organ.md`.
 **Chatbot & organs** → `KB § PATTERNS/backend/whatsapp-chatbot-seed.md` · `KB § PATTERNS/backend/chatbot-operational-readiness.md` · `KB § PATTERNS/backend/scheduling-seed.md` · `KB § PATTERNS/backend/digest-seed.md` · `KB § PATTERNS/backend/metas-seed.md` · `KB § PATTERNS/backend/leads-organ.md` · `KB § PATTERNS/backend/assignment-organ.md` · `KB § PATTERNS/backend/activities-organ.md` · `KB § PATTERNS/backend/agent-inbox-organ.md` · `KB § PATTERNS/backend/retrieval-organ.md`.
 **Internal/LLM-provider adapters** → `KB § INTEGRATIONS/image-gen.md` · `KB § INTEGRATIONS/image-edit.md` · `KB § INTEGRATIONS/risk-classifier.md` · `KB § GUIDES/matricula-source-recovery.md`.
 **Server-rendered slides** → `KB § PATTERNS/frontend/svg-render-mode.md`.

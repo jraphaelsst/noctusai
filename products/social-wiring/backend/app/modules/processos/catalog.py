@@ -145,12 +145,28 @@ ORIGENS_CREDITO: tuple[str, ...] = ("app_do_banco", "com_a_one")
 QUEM_PEDIU: tuple[str, ...] = ("comprador", "vendedor", "advogado_comprador", "advogado_vendedor", "interno")
 #: The clerk (escrevente) that handles the deed of a CASH sale; "outro" asks for a name. Served by `GET /catalogo` (the UI hardcodes none).
 ESCREVENTES: tuple[str, ...] = ("dorival", "antonio", "do_cliente", "outro")
-VERSAO_CATALOGO = "2026-12-09.1"
+VERSAO_CATALOGO = "2026-12-11.1"
 
 
 def _vr(codigos: Any) -> list[dict[str, str]]:
     """`[{valor, rotulo}]`: the wire shape of EVERY enumeration of the catalog (the UI hardcodes none)."""
     return [{"valor": c, "rotulo": rotulos.rotulo_opcao(c)} for c in codigos]
+
+
+def _marcos() -> list[dict[str, Any]]:
+    """`marcos_da_entrada`: `[{valor, rotulo, so?, apos?}]`. `so` = `financiamento` | `a_vista` when the marco exists in only one kind of sale;
+    `apos` = the phrase a `dias_corridos` installment counts from (present only on the event marcos it can count from)."""
+    out: list[dict[str, Any]] = []
+    for c in pack.MARCOS_DA_ENTRADA:
+        item: dict[str, Any] = {"valor": c, "rotulo": rotulos.rotulo_marco(c)}
+        if c in pack.MARCOS_SO_COM_FINANCIAMENTO:
+            item["so"] = "financiamento"
+        elif c in pack.MARCOS_SO_SEM_FINANCIAMENTO:
+            item["so"] = "a_vista"
+        if c in rotulos.APOS_DOS_MARCOS:
+            item["apos"] = rotulos.APOS_DOS_MARCOS[c]
+        out.append(item)
+    return out
 
 
 #: pack field type -> wire type (rev6 § 1.6): a `referencia` that holds text is served and accepted as `texto`.
@@ -166,7 +182,7 @@ def catalogo(*, completo: bool) -> dict[str, Any]:
     base: dict[str, Any] = {
         "versao_catalogo": VERSAO_CATALOGO, "fases": list(FASES), "formas_pagamento": _vr(FORMAS_PAGAMENTO),
         "bancos": _vr(BANCOS), "origens_financiamento": _vr(ORIGENS_FINANCIAMENTO), "origens_credito": _vr(ORIGENS_CREDITO), "escreventes": _vr(ESCREVENTES),
-        "sinal_vencimentos": _vr(pack.SINAL_VENCIMENTOS), "marcos_da_entrada": _vr(pack.MARCOS_DA_ENTRADA),
+        "sinal_vencimentos": _vr(pack.SINAL_VENCIMENTOS), "marcos_da_entrada": _marcos(),
         "tipos_aviso": [dict(t) for t in TIPOS_AVISO],
         "status": [{"codigo": c, "rotulo": r} for c, r in STATUS],
     }

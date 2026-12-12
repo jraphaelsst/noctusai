@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 from uuid import UUID
 
-from noctusai_lib.integrations.llm import generate_embeddings_batch
+from noctusai_lib.integrations.llm import attribution, generate_embeddings_batch
 
 from app.modules.permutas import adapter
 from app.services.api_keys_store import resolve_embedding_provider
@@ -182,8 +182,14 @@ async def embutir_ativos(
 
     pendentes: list[tuple[str, str, str]] = []  # (id, texto_perfil, texto_interesses)
     reembutidos = 0
+    ja_prontos = 0
+    # 🔴 Ativos with no stated wants (or no profile) get no vector BY DESIGN —
+    # counted here, not derived by subtraction, so "already done" is never
+    # reported as "has no text".
+    sem_texto = 0
     for linha in linhas:
         if apenas_pendentes and _ja_embutido(linha, provedor, modelo):
+            ja_prontos += 1
             continue
         # A row that HAS both vectors but under another vendor is not new work
         # the operator asked for — it is the corpus converging on one space
@@ -203,6 +209,7 @@ async def embutir_ativos(
             linha, interesses_por_ativo.get(linha["id"], [])
         )
         if not perfil or not desejo:
+            sem_texto += 1
             continue
         pendentes.append((linha["id"], perfil, desejo))
         if ja_tinha:
@@ -216,7 +223,8 @@ async def embutir_ativos(
             "processados": 0,
             "reembutidos": 0,
             "pendentes": 0,
-            "sem_texto": len(linhas),
+            "sem_texto": sem_texto,
+            "ja_prontos": ja_prontos,
             "nao_resolvidos": len(nao_resolvidos),
         }
 
@@ -279,9 +287,58 @@ async def embutir_ativos(
         # that mysteriously took longer.
         "reembutidos": reembutidos,
         "pendentes": len(pendentes) - processados,
-        "sem_texto": len(linhas) - len(pendentes),
+        "sem_texto": sem_texto,
+        "ja_prontos": ja_prontos,
         "nao_resolvidos": len(nao_resolvidos),
     }
 
 
-__all__ = ["DIMENSOES", "LOTE", "MODELOS", "embutir_ativos"]
+FEATURE_USO = "permutas.embeddings"
+
+
+def _contar_sem_vetor(client: Any, org_id: UUID) -> Optional[int]:
+    """How many active ativos lack a vector pair. None when even that read fails."""
+    try:
+        linhas = (
+            client.schema(SCHEMA).table(ATIVOS).select("id,embedding,embedding_interesses")
+            .eq("org_id", str(org_id)).eq("status", "ativo").execute()
+        ).data or []
+    except Exception:  # noqa: BLE001 -- the count is diagnostics for an already-reported failure
+        logger.warning("permutas.embeddings: could not count ativos without vectors", exc_info=True)
+        return None
+    return sum(1 for r in linhas if not (r.get("embedding") and r.get("embedding_interesses")))
+
+
+async def embutir_pendentes(
+    client: Any,
+    org_id: UUID,
+    *,
+    provider_resolver: Callable[[str], str] = resolve_embedding_provider,
+    embedder: Callable[..., Any] = generate_embeddings_batch,
+) -> dict:
+    """Embed what is pending, attributed to `permutas.embeddings`, never raising.
+
+    Used by the daily job and by "Gerar": matching must run whether or not the
+    semantic layer can. A failure is NOT swallowed — it comes back as
+    `{"disponivel": False, "motivo": "semantic layer unavailable: <reason>",
+    "ativos_sem_vetor": n}` and is logged at error level, so the caller and the
+    broker both see that this run scored on rules alone.
+    """
+    try:
+        with attribution.llm_usage_context(feature=FEATURE_USO, org_id=str(org_id)):
+            resumo = await embutir_ativos(
+                client, org_id, apenas_pendentes=True,
+                provider_resolver=provider_resolver, embedder=embedder,
+            )
+        return {"disponivel": True, "motivo": None, **resumo}
+    except Exception as exc:  # noqa: BLE001 -- surfaced in the result + logged loud; matching must still run
+        motivo = f"semantic layer unavailable: {exc}"
+        logger.error("permutas.embeddings org=%s %s", org_id, motivo, exc_info=True)
+        return {
+            "disponivel": False,
+            "motivo": motivo,
+            "ativos_sem_vetor": _contar_sem_vetor(client, org_id),
+        }
+
+
+__all__ = ["DIMENSOES", "FEATURE_USO", "LOTE", "MODELOS", "embutir_ativos", "embutir_pendentes"]

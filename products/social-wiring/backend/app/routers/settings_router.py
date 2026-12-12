@@ -101,6 +101,7 @@ from noctusai_lib.integrations.vista import (
     VistaNotConfigured as CRMNotConfigured,
 )
 from app.services import vista_credenciais
+from noctusai_lib.config.credentials import is_llm_platform_managed_setting, org_may_use_own_llm_keys
 from app.services.api_keys_store import (
     API_KEY_SPECS,
     MANAGED_API_KEYS,
@@ -1022,6 +1023,16 @@ def _recusar_se_gerenciada(spec: ApiKeySpec) -> None:
         )
 
 
+def _recusar_chave_llm_de_cliente(spec: ApiKeySpec, org_id) -> None:
+    """Owner decision 2026-12-11: AI runs on NoctusAI's key. LLM vendor keys and `llm_*_provider` are written
+    only by platform orgs (seed rule `is_llm_platform_managed_setting`); a client org gets 403."""
+    if is_llm_platform_managed_setting(spec.name) and not org_may_use_own_llm_keys(str(org_id)):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="A IA roda na chave da plataforma NoctusAI; esta configuração não pode ser alterada pela organização.",
+        )
+
+
 def _api_key_status(spec: ApiKeySpec, org_id, store) -> ApiKeyStatus:
     """Resolve one key and project it onto the wire shape — value out,
     only a masked hint in."""
@@ -1088,6 +1099,7 @@ def update_api_key(
     spec = _api_key_spec_or_404(key)
     _recusar_se_gerenciada(spec)
     org_id = coerce_org_uuid(raw_org)
+    _recusar_chave_llm_de_cliente(spec, org_id)
 
     value = payload.value.strip()
     if not value:

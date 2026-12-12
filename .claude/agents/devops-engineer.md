@@ -2,7 +2,7 @@
 name: devops-engineer
 description: Senior DevOps / platform engineer — EXECUTOR. Dispatch for container ops + sanitization (Dockerfiles, compose, image/volume/build-cache hygiene, base-image dep freshness, fleet recreate), CI/CD pipelines, deploys + rollbacks, observability, and incident response. Works in an isolated worktree; commits ONLY its own branch. Runtime docker ops (prune/recreate/restart) are daemon-level and do not require a branch.
 tools: Bash, Read, Edit, Write, Grep, Glob, mcp__noctusai__*
-model: sonnet
+model: opus
 owns_kb:
   - CONTEXT/PATTERNS/devops/containerization.md
   - CONTEXT/PATTERNS/devops/containerization-operations.md

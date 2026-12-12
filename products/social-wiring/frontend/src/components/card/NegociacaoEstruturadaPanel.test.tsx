@@ -104,6 +104,16 @@ vi.mock("@/hooks/useNegociacaoEstruturada", async () => {
   };
 });
 
+// The deal-closing card (migration negocio_fechamento) reads its own query —
+// its behaviour is `negociacao/NegocioFechamentoCard.test.tsx`'s; here it only
+// has to mount without a QueryClientProvider.
+vi.mock("@/hooks/useNegocioFechamento", () => ({
+  useNegocioEstado: () => ({ data: undefined, isPending: true, isError: false, refetch: vi.fn() }),
+  useConfirmarSinal: () => ({ mutate: vi.fn(), isPending: false }),
+  useEstornarSinal: () => ({ mutate: vi.fn(), isPending: false }),
+  useDistratar: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+
 // The Favorecidos subtab's registry combobox + the shared create dialog read
 // the org registry (`useFavorecidosRegistro`) — mocked like every other hook.
 const mockUseFavorecidosRegistro = vi.fn();

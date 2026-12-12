@@ -393,12 +393,15 @@ describe("org picker gate (layout)", () => {
       const { unmount } = renderLayout(createProductLayout({ ...baseConfig(), supabase: makeSupabaseClient() }));
       expect(screen.queryByTestId("notification-bell-stub")).toBeNull();
       expect(screen.queryByTestId("llm-spend-badge-stub")).toBeNull();
+      expect(screen.queryByTestId("ai-credit-badge-stub")).toBeNull();
       expect(screen.queryByTestId("org-switcher-stub")).toBeNull(); // the picker itself is up
       expect(screen.getByTestId("logout-button")).toBeInTheDocument(); // avatar/name stays
       unmount();
       stub.orgEntryState.pending = false;
       renderLayout(createProductLayout({ ...baseConfig(), supabase: makeSupabaseClient() }));
       expect(screen.getByTestId("notification-bell-stub")).toBeInTheDocument();
+      // the AI credit card (balance + Recarregar) rides in the default AI badge stack
+      expect(screen.getByTestId("ai-credit-badge-stub")).toBeInTheDocument();
       // the member org switcher (multi-org S5) rides in the header actions
       expect(screen.getByTestId("org-switcher-stub")).toBeInTheDocument();
     } finally {
@@ -458,6 +461,31 @@ describe("helpChat layout option", () => {
     renderLayout(Layout);
 
     expect(screen.queryByTestId("help-chat-bubble-stub")).not.toBeInTheDocument();
+  });
+});
+
+describe("screen-context provider (Bia v0 S2)", () => {
+  it("mounts the provider around the shell, fed with the nav labels + hrefs", () => {
+    const sessionAuth = makeSessionAuth();
+    const Layout = createProductLayout({ ...baseConfig(), sessionAuth });
+    renderLayout(Layout);
+
+    const provider = screen.getByTestId("screen-context-provider-stub");
+    expect(provider.getAttribute("data-nav-hrefs")).toBe("/dashboard=Dashboard,/reports=Reports");
+    expect(provider.getAttribute("data-has-resolver")).toBe("false");
+    // The page children render INSIDE it, so a page's declaration reaches it.
+    expect(provider).toContainElement(screen.getByTestId("child-content"));
+  });
+
+  it("passes the product's `resolveTela` through", () => {
+    const sessionAuth = makeSessionAuth();
+    const Layout = createProductLayout({
+      ...baseConfig(),
+      sessionAuth,
+      screenContext: { resolveTela: () => null },
+    });
+    renderLayout(Layout);
+    expect(screen.getByTestId("screen-context-provider-stub").getAttribute("data-has-resolver")).toBe("true");
   });
 });
 

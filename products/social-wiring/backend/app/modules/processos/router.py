@@ -22,12 +22,13 @@ from noctusai_lib.api.access_tiers import access_tier, make_router
 
 from . import catalog
 from . import schemas
-from .deps import ESCREVER, LER, get_cadastro_imovel, get_documentos, get_minuta, get_servico, guarda_hop1
+from .deps import ESCREVER, LER, get_cadastro_imovel, get_documentos, get_minuta, get_parceiras, get_servico, guarda_hop1
 from .documentos import DocumentoServico
 from .minuta import MinutaServico
 from .domain import Caller
 from .errors import DomainError, forbidden, invalid, lista_422
 from .imoveis_manuais import CadastroImovel
+from .parceiras import Parceiras
 from .service import ProcessoServico, Resultado, chave_efetiva, corpo_hash
 
 router = make_router(tier="service", guard=guarda_hop1, prefix="/api/assistant/processos", tags=["assistant-processos"])
@@ -120,6 +121,27 @@ async def post_imovel_manual(request: Request, caller: Caller = Depends(ESCREVER
     if imovel is None:
         raise DomainError(503, "servico_indisponivel")
     return {"data": imovel}
+
+
+@router.get("/parceiras")
+@access_tier("service")
+async def get_parceiras_lista(caller: Caller = Depends(LER), parceiras: Parceiras = Depends(get_parceiras)) -> dict[str, Any]:
+    """The org's partner agencies (`[{id, nome}]` by name): the select of "Imóvel de parceiro" in the property registration."""
+    itens = await run_in_threadpool(parceiras.listar, caller.org_id)
+    return {"data": itens, "total": len(itens)}
+
+
+@router.post("/parceiras")
+@access_tier("service")
+async def post_parceira(request: Request, caller: Caller = Depends(ESCREVER), parceiras: Parceiras = Depends(get_parceiras)) -> JSONResponse:
+    """Adds a partner agency from the property registration (the name is enough). The same name -- ignoring case, accents and `&` -- answers
+    the partner that already exists (200, `criada: false`) so the screen just selects it; a new one is 201. Anyone who can register a proposal may."""
+    try:
+        corpo = schemas.ParceiraIn.model_validate(await _corpo(request))
+    except ValidationError as exc:
+        raise lista_422(json.loads(exc.json(include_url=False, include_context=False))) from None
+    feita = await run_in_threadpool(parceiras.cadastrar, caller.org_id, corpo.nome, usuario_id=caller.user_id)
+    return JSONResponse({"data": feita}, status_code=201 if feita["criada"] else 200)
 
 
 @router.get("/equipe")

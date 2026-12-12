@@ -40,6 +40,8 @@ import { TestemunhasSection } from "@/components/settings/TestemunhasSection";
 import { ConexaoPlataformaDoAgente } from "@/components/julia/ConexaoPlataforma";
 import { VistaCard } from "@/components/settings/VistaCard";
 import { LimitesDiariosSection } from "@/components/settings/LimitesDiariosSection";
+import { OrcamentoExtracaoSection } from "@/components/settings/OrcamentoExtracaoSection";
+import { useIsPlatformAdmin } from "@/hooks/useJuliaAviso";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -2217,6 +2219,7 @@ function PendenciasDadosTab() {
 // ─── Page shell ────────────────────────────────────────────────────────
 export default function Settings() {
   const ssoCtx = useEffectiveSSOContext();
+  const isPlatformAdmin = useIsPlatformAdmin();
   const isAdminOrDev = isOrgAdmin(ssoCtx) || ssoCtx.org.role === "dev";
   // Precise owner/admin check for the clientes-inactivity write form — the
   // backend's `_require_admin` accepts only these two roles (not "dev"),
@@ -2264,6 +2267,9 @@ export default function Settings() {
       ),
     },
     { key: "visibilidade", label: "Visibilidade", visible: isAdminOrDev, render: () => <VisibilidadeTab /> },
+    // Platform owner only (UX gate; the backend enforces `require_platform_admin`): the org's monthly budget for
+    // reading documents with AI.
+    { key: "leitura-documentos", label: "Leitura de documentos", visible: isPlatformAdmin, render: () => <OrcamentoExtracaoSection /> },
   ];
 
   return (
