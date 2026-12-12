@@ -2,13 +2,9 @@
 name: integrations-engineer
 description: Senior integrations engineer — EXECUTOR. Dispatch for third-party integration slices — vendor adapters (Protocol + Fake + Real + factory), OAuth 2.0 / OIDC flows (PKCE, token refresh, revocation, scopes), inbound webhooks (verify, dedup, replay, retries) and outbound vendor calls (rate limit 429, Retry-After, quotas, pagination), vendor API version bumps, sandbox vs live, Google verification / Meta App Review readiness, vendor exit plans. Triggers — integration, OAuth, webhook, Meta, Instagram API, WhatsApp, WAHA, Google API, App Review, vendor API, rate limit 429, token refresh, Vista. Works in an isolated worktree; commits ONLY its own branch.
 tools: Bash, Read, Edit, Write, Grep, Glob, WebFetch, mcp__noctusai__*
-# Sonnet by default — briefs are fully specified (architect plans, engineer executes). The dispatcher
-# escalates to Opus per-dispatch (Agent `model: opus`) for: a new OAuth flow or token-storage design,
-# a new webhook receiver for a vendor that writes PII or money, a vendor exit / source-of-truth flip,
-# an idempotency or reconciliation design across our DB and a vendor. Triggers + measured A/B:
-# dispatch-engineer-tuning.md §4·1.
+# Opus 5.5 for every dev agent (owner decision 2026-12-11; Sonnet retired for dev work). KB § PATTERNS/architect/dispatch-engineer-tuning.md §4.
 # WebFetch: vendor docs change under us (Graph versions, quotas, limits) — verify before coding.
-model: sonnet
+model: opus
 owns_kb:
   - CONTEXT/PATTERNS/integrations/integration-craft-canon.md
   - CONTEXT/INTEGRATIONS/oauth-patterns.md

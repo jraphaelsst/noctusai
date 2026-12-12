@@ -8,7 +8,8 @@ the attribution a branch-level keeper cannot have (the tech-lead commits their f
 An advisor-writer is DERIVED from `.claude/agents/*.md`: frontmatter `tools` lists `Write` AND `description` says
 ADVISOR (never a hand-listed constant; a fourth such agent is covered the day its file lands). Allowed write targets:
   - any path under a `scratchpad/` directory (the dir the brief names), and
-  - `projects/<slug>/spec/...` (product-designer: `projects/<slug>/mockups/...`; table `ALLOWED_SUBDIRS`).
+  - `projects/<slug>/spec/...` (product-designer: `projects/<slug>/mockups/...`; table `ALLOWED_SUBDIRS`),
+  - for a REPORT advisor, its repo prefixes (`ALLOWED_PREFIXES`) and private `$HOME` dirs (`PRIVATE_DIRS`).
 Anything else is a finding. Verdict is `{"reason": ...}` to deny, None to allow; the HOOK decides shadow vs enforce
 (`MODE`), so this module stays a pure function.
 
@@ -27,9 +28,16 @@ MODE = "shadow"
 ALLOWED_SUBDIRS: dict[str, tuple[str, ...]] = {"product-designer": ("mockups",)}
 DEFAULT_SUBDIRS = ("spec",)
 # An advisor whose deliverable is a REPORT, not a spec, writes outside projects/<slug>/: repo-relative prefixes it
-# owns (its agent file names them) plus a private out-of-repo dir (`~/.noctusai/private/<agent>/`, never in git).
-ALLOWED_PREFIXES: dict[str, tuple[str, ...]] = {"consultor-de-erp": ("project-history/consultoria/",)}
-PRIVATE_DIR_AGENTS = frozenset({"consultor-de-erp"})
+# owns (its agent file names them) plus private out-of-repo dirs under $HOME (never in git). Per agent: a spec advisor
+# never inherits another agent's prefixes.
+ALLOWED_PREFIXES: dict[str, tuple[str, ...]] = {
+    "consultor-de-erp": ("project-history/consultoria/",),
+    "pesquisador-de-mercado": ("project-history/mercado/",),
+}
+PRIVATE_DIRS: dict[str, tuple[str, ...]] = {
+    "consultor-de-erp": (".noctusai/private/consultor-de-erp",),
+    "pesquisador-de-mercado": (".noctusai/private/mercado",),
+}
 _ADVISOR_RE = re.compile(r"\bADVISOR\b")
 
 
@@ -64,13 +72,15 @@ def _allowed(path: str, agent: str, roots: list[Path]) -> bool:
         return False
     if "scratchpad" in parts[:-1]:
         return True
-    if agent in PRIVATE_DIR_AGENTS and p.is_absolute():
-        private = PurePosixPath(str(Path.home())) / ".noctusai" / "private" / agent
-        try:
-            p.relative_to(private)
-            return len(p.parts) > len(private.parts)
-        except ValueError:
-            pass
+    if p.is_absolute():
+        home = PurePosixPath(str(Path.home()))
+        for sub in PRIVATE_DIRS.get(agent, ()):
+            private = home / sub
+            try:
+                p.relative_to(private)
+            except ValueError:
+                continue
+            return len(p.parts) > len(private.parts)  # a file INSIDE the dir, never the dir itself
     rel = p
     if p.is_absolute():
         rel = None
@@ -107,7 +117,9 @@ def decide(tool_name: str, tool_input: dict[str, Any] | None, agent_type: str | 
     if _allowed(target, agent_type, roots):
         return None
     sub = "/".join(ALLOWED_SUBDIRS.get(agent_type, DEFAULT_SUBDIRS))
+    extra = [*ALLOWED_PREFIXES.get(agent_type, ()), *(f"~/{d}/" for d in PRIVATE_DIRS.get(agent_type, ()))]
+    report = f", or its report paths {', '.join(extra)}" if extra else ""
     return {"reason": (f"advisor '{agent_type}' may Write only spec/notes files: under the scratchpad directory its "
-                       f"brief names, or projects/<slug>/{sub}/ — not '{target}'. Never product/seed source, KB, "
+                       f"brief names, or projects/<slug>/{sub}/{report} — not '{target}'. Never product/seed source, KB, "
                        "config or git (its agent file). Return the content to the tech-lead instead."),
             "agent": agent_type, "target": target}

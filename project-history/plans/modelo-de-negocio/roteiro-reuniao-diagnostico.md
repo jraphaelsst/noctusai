@@ -1,10 +1,11 @@
 # Roteiro da reunião de diagnóstico (uso ao vivo pelo owner)
 
-> **Status:** rascunho para revisão do owner · 11/12/2026 · autor: agente `product-manager`.
+> **Status:** rascunho para revisão do owner · 11/12/2026 · autor: agente `product-manager` · **revisão 5:** a reunião sai com **problema → tarefa → métrica** e termina no convite para um piloto curto medido nos leads reais (bloco 10 e 13; playbook §0.1).
 > **Par deste arquivo:** `playbook-diagnostico-gratuito.md` (mesma pasta): SLA, checklist pós-reunião, preço, proposta, o diagnóstico como ativo de conhecimento.
 > **Duração:** 60 min (versão de 45 min: pule as perguntas marcadas ◇).
-> **Regra de ouro:** nesta reunião você **escuta e mede**. Não propõe solução, não dá preço, não promete resultado. A única promessa é a data da apresentação.
-> **Três coisas a descobrir, além dos números:** (1) o **caso da operação** (bloco 2B); (2) os **quatro tipos de necessidade** (bloco 9); (3) o que esta empresa ensina sobre o **mercado** (blocos 8B e 9.7).
+> **Regra de ouro:** nesta reunião você **escuta e mede**. Não propõe solução, **não fala de preço** do sob medida, não promete resultado. As únicas promessas são o piloto e a data em que você mostra o número medido.
+> **Quatro coisas a descobrir, além dos números:** (1) o **caso da operação** (bloco 2B); (2) os **quatro tipos de necessidade** (bloco 9); (3) **um problema → uma tarefa → uma métrica** com linha de base (bloco 10); (4) o que esta empresa ensina sobre o **mercado** (blocos 8B e 9.7).
+> **Molhar o bico, não entregar o ouro:** o cliente vê o número de depois; a configuração, os prompts e o mapa ficam conosco.
 
 ## Antes da reunião (10 min)
 
@@ -31,6 +32,7 @@
 | **MM** | entrada para o mapa de mercado (segmentos, concorrentes, fornecedores; só dado de empresa) |
 | **K** | card do funil no Core (decisor, data prometida, oferta) |
 | **PR** | o que aparece na proposta ao cliente |
+| **PM** | problema → tarefa → métrica e o plano do piloto (linha de base, critério de qualificado, datas) |
 
 Pergunte; anote o **número** sempre que houver um. Se a pessoa não souber, anote "não sabe": isso já é um achado (tipo a).
 
@@ -39,7 +41,7 @@ Pergunte; anote o **número** sempre que houver um. Se a pessoa não souber, ano
 ## Bloco 0 — Abertura e consentimento (3 min)
 
 **Fala:**
-> "Obrigado por separar esse tempo. Hoje eu quero entender como a sua imobiliária funciona por dentro: atendimento, vendas, contratos, o dia a dia. Eu não vou te vender nada nesta conversa. No fim eu te digo em que dia te mostro o plano, com o antes e depois, o escopo, o preço e o prazo. Aí você decide."
+> "Obrigado por separar esse tempo. Hoje eu quero entender como a sua imobiliária funciona por dentro: atendimento, vendas, contratos, o dia a dia. Eu não vou te vender nada nesta conversa. Se a gente achar uma tarefa que dá para medir, eu te proponho no fim um piloto curto nos seus leads reais. Depois eu te mostro o antes e depois medido, e aí você decide."
 
 **Consentimento (obrigatório, LGPD):**
 > "Antes de começar: posso gravar e transcrever esta conversa? A gravação serve para eu preparar o seu plano sem perder detalhe e, sem o nome da sua empresa, para a gente melhorar a solução para imobiliárias. O arquivo fica guardado num local privado da NoctusAI, não é compartilhado com ninguém, e você pode pedir para apagar a qualquer momento. Se preferir que eu não grave, eu só anoto."
@@ -195,13 +197,17 @@ Nunca afirme a solução aqui. Para a 9.6, faça a pergunta e deixe o número fa
 
 ---
 
-## Bloco 10 — Objetivos (3 min)
+## Bloco 10 — Problema → tarefa → métrica (5 min)
 
-| # | Pergunta | Por que perguntamos | Alimenta |
-|---|---|---|---|
-| 10.1 | "Daqui a 12 meses, como você quer que a imobiliária esteja? Em números, se possível." | a meta do antes/depois | B, PR |
-| 10.2 | "Quer crescer em equipe ou crescer sem contratar?" | argumento "pessoas" (agentes fazem parte do trabalho) | CN, PR |
-| 10.3 ◇ | "O que faria você dizer, em seis meses, que valeu a pena?" | o critério de sucesso dele; vira métrica pós go-live | B, PR |
+Escolha **um** problema dos blocos 3–9, de preferência o tipo (d) ou um (a) com número. Feche os três passos em voz alta, com as palavras dele.
+
+| # | Pergunta | Passo | Por que perguntamos | Alimenta |
+|---|---|---|---|---|
+| 10.1 | "De tudo o que falamos, qual problema, se sumisse, mudaria mais o seu mês?" | **Problema** | 1 problema só; o piloto não cobre tudo | PM, CN, PR |
+| 10.2 | "Qual tarefa, feita todo dia sem falhar, resolveria isso? Por exemplo: responder todo lead em minutos, separar quem está pronto para visita, marcar a visita." | **Tarefa** | só tarefa que a plataforma já faz e está comprovada (nada de construção) | PM, G |
+| 10.3 | "Como a gente vai saber que melhorou? Quanto é hoje?" (tempo da 1ª resposta; leads qualificados; visitas confirmadas) | **Métrica** | a linha de base; "não sei" é achado (a) e o piloto mede | PM, B |
+| 10.4 | "Para vocês, o que é um lead pronto para visita?" | critério | a imobiliária escreve o critério de qualificado; a métrica é dela | PM |
+| 10.5 ◇ | "Daqui a 12 meses, como você quer que a imobiliária esteja? Crescer em equipe ou sem contratar?" | objetivo | a meta além do piloto; argumento "pessoas" | B, CN, PR |
 
 ---
 
@@ -224,13 +230,14 @@ Faltou e ele não sabe? "Você consegue me mandar isso até amanhã?" e anote em
 
 ---
 
-## Bloco 12 — Decisor e orçamento (4 min)
+## Bloco 12 — Decisor (2 min)
+
+Revisão 5: sem conversa de orçamento ou preço do sob medida. O sinal de capacidade de pagar vem de 7.3 e 8.2.
 
 | # | Pergunta | Por que perguntamos | Alimenta |
 |---|---|---|---|
 | 12.1 | "Além de você, quem participa da decisão de trocar ou contratar um sistema?" | todos os decisores na apresentação | K, PE |
 | 12.2 | "Quando vocês decidem uma coisa dessas, quanto tempo costuma levar?" | ciclo de venda previsto | K |
-| 12.3 | "Para resolver isso, vocês já pensaram em quanto investir por mês? Mais perto do que pagam hoje em ferramentas, ou de um salário de um atendente?" | sinal de orçamento, com âncoras (nunca um preço nosso) | P$, K |
 | 12.4 ◇ | "Existe alguma data que importa? Fim de contrato, temporada, contratação?" | urgência real (nunca inventada) | K, PI |
 
 ---
@@ -238,21 +245,23 @@ Faltou e ele não sabe? "Você consegue me mandar isso até amanhã?" e anote em
 ## Bloco 13 — Fechamento e próximo passo (3 min)
 
 **Fala:**
-> "Obrigado, foi muito bom. Agora a gente vai estudar tudo o que você contou e montar o plano da sua imobiliária: o que encontramos, como ela vai funcionar num sistema só, o antes e depois, o escopo, o preço e o prazo. Eu te apresento em [dia, até 5 dias úteis], às [hora]. Leva uns 30 minutos. [Decisores] conseguem estar?"
+> "Obrigado, foi muito bom. O que eu proponho: a gente roda [tarefa] nos seus leads reais por [14 dias], e mede [métrica], que hoje está em [linha de base]. É sem custo e sem compromisso. Para isso eu preciso de três coisas: o seu critério de lead pronto por escrito, a conexão do WhatsApp e um termo curto de piloto, porque vamos tratar dados dos seus leads. No fim eu te mostro o antes e depois medido, em [dia], às [hora]. Leva uns 30 minutos. [Decisores] conseguem estar?"
 
-- **Marque a apresentação no calendário ali mesmo**, com todos os decisores. Grave a data em **K** (`proxima_acao_em`).
+- **Marque no calendário ali mesmo** o início do piloto e a apresentação do resultado, com todos os decisores. Grave as datas em **K** (`proxima_acao_em`).
+- WhatsApp não oficial: diga com clareza que o canal tem risco de bloqueio e fica fora de qualquer garantia; ofereça um número de teste (playbook Q10).
+- Ele não quer piloto? Siga com a apresentação do plano em até 5 dias úteis, sem preço do sob medida na reunião.
 - Confirme as pendências do bloco 11.
 - Repita o que vale: "É sem compromisso. Se fizer sentido, você segue; se não, você não deve nada."
 - Desligue o gravador. Mova o card para "Diagnóstico feito".
 
-**Não diga:** preço, "a IA resolve", "consultoria", nenhum resultado em número que não foi medido.
+**Não diga:** preço do sob medida, "a IA resolve", "consultoria", nenhum resultado em número que não foi medido. Não mostre a configuração, os prompts nem o mapa.
 
 ---
 
 ## Depois de desligar (5 min, no mesmo dia)
 
 1. Subir o áudio e transcrever: `noctus.transcription.transcribe` (`segmentos=True`), salvar em `transcricao.md` na pasta privada, com a linha do consentimento no topo.
-2. Escrever quatro linhas: a dor explícita (d), o caso da operação, a principal objeção (c), e uma dor que parece comum ao mercado (vai para OP, sem nome).
+2. Escrever cinco linhas: a dor explícita (d), o caso da operação, a principal objeção (c), o **problema → tarefa → métrica com a linha de base** (PM), e uma dor que parece comum ao mercado (vai para OP, sem nome).
 3. Seguir o checklist pós-reunião (`playbook-diagnostico-gratuito.md` §4.2).
 
 ## Notas
