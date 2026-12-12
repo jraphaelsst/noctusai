@@ -37,3 +37,7 @@ class CancelRequest(StrictHttpModel):
         default=True,
         description="Se True, cancela ao final do periodo atual. Se False, cancela imediatamente.",
     )
+    subscription_id: Optional[str] = Field(
+        default=None,
+        description="Qual assinatura cancelar, quando a organização tem mais de uma em andamento.",
+    )

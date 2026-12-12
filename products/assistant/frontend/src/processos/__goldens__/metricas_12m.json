@@ -323,6 +323,30 @@
             "valor_aceito_centavos": 100000000
           }
         ],
+        "por_origem": {
+          "proprio": {
+            "propostas": 6,
+            "aceitas": 3,
+            "taxa_aceite_bps": 5000,
+            "valor_aceito_centavos": 300000000,
+            "vendas_concluidas": 1
+          },
+          "parceiro": {
+            "propostas": 0,
+            "aceitas": 0,
+            "taxa_aceite_bps": null,
+            "valor_aceito_centavos": 0,
+            "vendas_concluidas": 0
+          },
+          "sem_imovel": {
+            "propostas": 0,
+            "aceitas": 0,
+            "taxa_aceite_bps": null,
+            "valor_aceito_centavos": 0,
+            "vendas_concluidas": 0
+          },
+          "parceiros": []
+        },
         "perdas": [
           {
             "codigo": "recusada",

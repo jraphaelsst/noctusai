@@ -4,7 +4,7 @@
  * sentence, never a broken page; with the module off, the existing leads stay readable and a sentence says it is not on yet.
  */
 import { useCallback, useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { SectionTabsPage, WorkHeader, WorkScreen, type SectionTab } from "@noctusai/lib/components";
 import { useBreadcrumbTrail } from "@noctusai/lib/design-system";
 
@@ -20,7 +20,7 @@ import { PARAMS_TAREFAS, ehEquipe, useEuLead, useListaLeads } from "@/leads/hook
 export default function LeadsLista() {
   useAoAbrir("Leads");
   useBreadcrumbTrail([{ label: "Leads" }]);
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   // The lead page's "Voltar para a lista" returns to the tab the person came from (the tab is the last path segment).
   useEffect(() => {
     const aba = pathname.replace(/\/+$/, "").split("/")[2];
@@ -31,7 +31,12 @@ export default function LeadsLista() {
   const equipe = ehEquipe(eu.data);
   const minhas = useListaLeads(PARAMS_TAREFAS, equipe);
   const aFazer = minhas.data?.contagens.abas.tarefas ?? 0;
-  const [novoAberto, setNovoAberto] = useState(false);
+  // "Novo lead" of the Processos header lands here with `?novo=1`: the drawer opens at once, and the mark is taken off the address so a reload does not reopen it.
+  const navigate = useNavigate();
+  const [novoAberto, setNovoAberto] = useState(() => new URLSearchParams(search).has("novo"));
+  useEffect(() => {
+    if (new URLSearchParams(search).has("novo")) navigate({ pathname, search: "" }, { replace: true });
+  }, [search, pathname, navigate]);
   const [cadastrado, setCadastrado] = useState<string | null>(null);
   const sumir = useCallback(() => setCadastrado(null), []);
 
@@ -66,7 +71,7 @@ export default function LeadsLista() {
         </>}
         sections={abas}
       />
-      {novoAberto ? <GavetaNovoLead aoFechar={() => setNovoAberto(false)} aoCriado={(nome) => setCadastrado(`Lead de ${nome} cadastrado.`)} /> : null}
+      {novoAberto && podeCriarLead(eu.data) ? <GavetaNovoLead aoFechar={() => setNovoAberto(false)} aoCriado={(nome) => setCadastrado(`Lead de ${nome} cadastrado.`)} /> : null}
       {cadastrado ? <Aviso texto={cadastrado} aoSumir={sumir} /> : null}
     </WorkScreen>
   );

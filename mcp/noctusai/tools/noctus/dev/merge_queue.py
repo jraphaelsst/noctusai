@@ -35,6 +35,10 @@ Shape
   concurrently. The first green lands; a later green lands without a re-run
   only when its re-composed tree is the exact union of the two tested trees,
   otherwise it stays queued and is re-tested. KB merge-queue.md § 6c.
+* PRE-CHECK (2026-12-11): each entry is judged ALONE, in parallel, by the cheap live-tree / ratchet / range keepers
+  (`merge-queue-precheck.yml`, status `merge-queue/precheck`) before it may join a batch; red ejects that entry only,
+  pending waits while the rest drains. A red batch whose log NAMES repo paths is attributed to the one entry touching
+  them (no bisect). KB merge-queue.md § 6g.
 * VERDICT: a commit status `merge-queue` on the ENQUEUED sha (success = landed,
   description names the dev sha; failure = ejected + why). `task_branch
   action='landed'` reads it and runs the post-landing tail.
@@ -68,6 +72,12 @@ else:  # pragma: no cover - the `python3 merge_queue.py drain` path on the runne
 QUEUE_PREFIX = "mq/"
 CANDIDATE_PREFIX = "mq-candidate/"
 STATUS_CONTEXT = "merge-queue"
+# PER-ENTRY PRE-CHECK (2026-12-11): the cheap live-tree / ratchet / range keepers run on EACH entry (merged onto dev)
+# in parallel, on its own runner, the moment it is pushed - not first inside a 30-min batch candidate. Its verdict is
+# a separate commit status; the drain batches only entries whose pre-check is green. KB merge-queue.md § 6g.
+PRECHECK_CONTEXT = "merge-queue/precheck"
+PRECHECK_WORKFLOW = "merge-queue-precheck.yml"
+PRECHECK_MAX_WAIT_S = 45 * 60  # a pre-check pending longer than this is stuck: the entry proceeds UNMEASURED, never frozen
 CI_WORKFLOW = "test.yml"
 DEFAULT_BATCH = 4
 LEDGER_ONLY_RE = re.compile(r"^project-history/.*\.ndjson$")
@@ -165,6 +175,7 @@ class Outcome:
     landed: list[dict[str, Any]] = field(default_factory=list)
     ejected: list[dict[str, Any]] = field(default_factory=list)
     rounds: list[dict[str, Any]] = field(default_factory=list)
+    stats: dict[str, Any] = field(default_factory=dict)  # per-drain telemetry, see drain_telemetry()
 
 
 # ── pure helpers (unit-tested) ───────────────────────────────────────────────
@@ -284,6 +295,84 @@ def status_description(text: str) -> str:
     return text if len(text) <= 140 else text[:137] + "..."
 
 
+# ── per-entry pre-check (2026-12-11) ─────────────────────────────────────────
+def parse_status_age(created_at: str, now: float) -> float:
+    """Seconds since a GitHub status `created_at` (`2026-12-11T10:00:00Z`); 0 when unreadable (never 'infinitely old')."""
+    import calendar
+    import time as _t
+    try:
+        return max(0.0, now - calendar.timegm(_t.strptime(created_at, "%Y-%m-%dT%H:%M:%SZ")))
+    except (ValueError, TypeError):
+        return 0.0
+
+
+def classify_precheck(state: dict[str, Any], max_wait_s: float = PRECHECK_MAX_WAIT_S) -> str:
+    """ready | waiting | red for one entry's pre-check status.
+    success -> ready. failure -> red (ejected alone, with the reason). pending -> waiting, until `max_wait_s`.
+    none / error / unavailable -> ready, UNMEASURED: a missing, inconclusive or stuck pre-check must never freeze
+    the queue nor eject anyone (unmeasurable is never red) - the batch CI remains the full gate either way."""
+    st = state.get("state")
+    if st == "failure":
+        return "red"
+    if st == "pending":
+        return "ready" if float(state.get("age_s") or 0) > max_wait_s else "waiting"
+    return "ready"
+
+
+PRECHECK_TOKENS = ("success", "failure", "error", "pending")
+SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+# A repo-relative file path as keeper / test messages print it (`seed/lib/.../MeusChamadosPage.tsx:123`).
+PATH_IN_TEXT_RE = re.compile(r"(?<![\w/.@:-])(?:[\w.@-]+/)+[\w.@+-]*\w\.[A-Za-z][A-Za-z0-9]{0,7}(?![\w/-])")
+# Log lines that name a path without being a FAILURE message: warnings, install / collection chatter.
+NOISE_LINE_RE = re.compile(r"Warning|warnings\.warn|npm (?:warn|notice)|Collecting |Downloading |Requirement already", re.I)
+TESTISH_RE = re.compile(r"(^|/)(tests?|__tests__|e2e)/|(^|/)test_[^/]*\.py$|\.(test|spec)\.[jt]sx?$")
+
+
+def paths_named_in(text: str) -> list[str]:
+    """Repo file paths a failure log NAMES in its messages, in first-seen order. Not counted: traceback frames
+    (`File "..."`, site-packages), warning / install chatter and test files themselves (the failing test is where the failure is SEEN, not the
+    code that broke it - an entry editing that test file is not thereby the culprit)."""
+    seen: list[str] = []
+    for line in (text or "").splitlines():
+        if line.lstrip().startswith('File "') or "site-packages" in line or NOISE_LINE_RE.search(line):
+            continue
+        for m in PATH_IN_TEXT_RE.finditer(line):
+            p = m.group(0)[2:] if m.group(0).startswith("./") else m.group(0)
+            if p.startswith(("http", "www.")) or TESTISH_RE.search(p) or p in seen:
+                continue
+            seen.append(p)
+    return seen
+
+
+def attribute_by_paths(log_text: str, entry_paths: dict[str, list[str]]) -> tuple[str | None, str | None]:
+    """(culprit_ref, why). A failure log that names repo paths points at the ONE entry whose diff touches them.
+    (None, None): the log names no path any entry touches -> the caller falls back to test-area attribution.
+    (None, why): SEVERAL entries touch named paths -> never guess, bisect."""
+    named = paths_named_in(log_text)
+    hits = {ref: next(p for p in named if p in set(paths)) for ref, paths in entry_paths.items()
+            if any(p in set(paths) for p in named)}
+    if len(hits) == 1:
+        ref, p = next(iter(hits.items()))
+        return ref, f"failure text names {p}, touched only by this entry"
+    if hits:
+        return None, f"{len(hits)} entries touch paths named in the failure ({', '.join(sorted(set(hits.values()))[:3])})"
+    return None, None
+
+
+def drain_telemetry(res: "Outcome", duration_s: float) -> dict[str, Any]:
+    """One drain's cost and how each red was resolved: precheck (ejected before any candidate), attributed (named
+    from the failure text / test area, no bisect), single (a red batch of one), bisect (the 30-min halving)."""
+    cis = [r.get("ci", {}) for r in res.rounds if r.get("ci")]
+    attr = [(r.get("attribution") or {}).get("path") for r in res.rounds]
+    return {"duration_s": round(duration_s), "candidates": len(cis),
+            "red": sum(1 for c in cis if c.get("verdict") == "red"),
+            "landed": len(res.landed), "ejected": len(res.ejected),
+            "attribution": {"precheck": sum(1 for x in res.ejected if x.get("kind") == "precheck_red"),
+                            "attributed": attr.count("attributed"),
+                            "single": sum(1 for x in res.ejected if x.get("kind") == "ci_red"),
+                            "bisect": attr.count("bisect")}}
+
+
 # ── culprit attribution (2026-11-11) ─────────────────────────────────────────
 # A red batch used to be binary-bisected, ~50 min of CI per step. Most reds name the failing
 # test, and the test's area (product / seed / mcp toolkit / migration replay) says which
@@ -357,9 +446,15 @@ def failure_areas(test_ids: list[str], failed_jobs: list[str], known_products: l
 
 
 def attribute_culprit(test_ids: list[str], failed_jobs: list[str],
-                      entry_paths: dict[str, list[str]]) -> tuple[str | None, str]:
+                      entry_paths: dict[str, list[str]], log_text: str = "") -> tuple[str | None, str]:
     """(culprit_ref, why). culprit_ref is None - with the reason the caller logs - unless EXACTLY ONE entry's
-    diff touches the failing areas. Pure: never guesses; every None is a documented fallback to bisect."""
+    diff touches the failing areas. Pure: never guesses; every None is a documented fallback to bisect.
+    Paths the failure text itself names (keeper messages do) are tried first: they are exact where an area is wide."""
+    by_path, path_why = attribute_by_paths(log_text, entry_paths)
+    if by_path is not None:
+        return by_path, path_why or ""
+    if path_why:
+        return None, path_why
     known = sorted({m.group(1) for ps in entry_paths.values() for p in ps if (m := ci_scope.PRODUCT_RE.match(p))})
     areas = failure_areas(test_ids, failed_jobs, known)
     if not areas:
@@ -393,7 +488,9 @@ class Queue:
                  workflow_token: bool | None = None, push_token: str | None = None,
                  regen: Callable[[str], tuple[bool, str]] | None = None,
                  derived_regen: Callable[[str, dict[str, Any]], tuple[bool, str]] | None = None,
-                 merge_loss: Callable[[str, str], str] | None = None):
+                 merge_loss: Callable[[str, str], str] | None = None,
+                 clock: Callable[[], float] = time.time):
+        self.clock = clock
         self.repo, self.remote, self.dev = repo, remote, dev
         self.merge_loss = merge_loss or self._merge_loss_shadow
         self.regen = regen or self._regen_kb_counts
@@ -603,6 +700,47 @@ class Queue:
     def delete_ref(self, ref: str) -> None:
         self.git("push", self.remote, f":refs/heads/{ref}", check=False)
 
+    # pre-check gate ----------------------------------------------------------
+    def precheck_state(self, sha: str) -> dict[str, Any]:
+        """The newest `merge-queue/precheck` status on an entry sha: {state: none|pending|success|failure|error|
+        unavailable, description, age_s}. A read failure is `unavailable` (-> proceeds unmeasured), never a crash."""
+        rc, out, err = self.run(["gh", "api", f"repos/{self.repo}/commits/{sha}/statuses", "--jq",
+                                 f'[.[] | select(.context=="{PRECHECK_CONTEXT}")][0]'], cwd=self.workdir)
+        if rc != 0:
+            return {"state": "unavailable", "detail": self._redact(err.strip()[:200])}
+        if not out.strip() or out.strip() == "null":
+            return {"state": "none"}
+        try:
+            s = json.loads(out)
+        except json.JSONDecodeError:
+            return {"state": "unavailable", "detail": "unparseable gh output"}
+        return {"state": s.get("state") if s.get("state") in PRECHECK_TOKENS else "unavailable",
+                "description": s.get("description") or "", "age_s": parse_status_age(s.get("created_at", ""), self.clock())}
+
+    def gate_precheck(self, queue: list[Entry], res: "Outcome", dry_run: bool = False) -> list[Entry]:
+        """Entries the drain may batch NOW. A red pre-check ejects THAT entry alone with the reason (nobody else is
+        touched, no candidate is spent on it); a pending one waits while the rest of the queue keeps draining; a
+        missing / errored / stuck one proceeds unmeasured (see classify_precheck)."""
+        ready: list[Entry] = []
+        waiting: list[str] = []
+        for e in queue:
+            st = self.precheck_state(e.sha)
+            verdict = classify_precheck(st)
+            if verdict == "red":
+                if dry_run:
+                    self.log(f"  would eject {e.slug}: pre-check red - {st.get('description', '')}")
+                    continue
+                x = self._eject_info(e, "precheck_red", f"pre-check red: {st.get('description', '')}")
+                self._finish_eject(x)
+                res.ejected.append(x)
+            elif verdict == "waiting":
+                waiting.append(e.slug)
+            else:
+                ready.append(e)
+        if waiting:
+            self.log(f"  pre-check pending, waiting (queue keeps draining): {waiting}")
+        return ready
+
     # lanes -------------------------------------------------------------------
     def entry_paths(self, base: str, e: Entry) -> list[str]:
         """What the entry itself changes (merge-base diff, so a branch that is behind dev is not charged with dev's
@@ -759,7 +897,7 @@ class Queue:
             paths = {e.ref: self.changed_paths(base, e.sha) for e in applied}
         except RuntimeError as exc:
             return None, f"failure unreadable ({exc})"
-        ref, why = attribute_culprit(failed_test_ids(log), list(ci.get("failed_jobs", [])), paths)
+        ref, why = attribute_culprit(failed_test_ids(log), list(ci.get("failed_jobs", [])), paths, log)
         return next((e for e in applied if e.ref == ref), None), why
 
     # land --------------------------------------------------------------------
@@ -787,6 +925,13 @@ class Queue:
 
     # drain -------------------------------------------------------------------
     def drain(self, batch_limit: int = DEFAULT_BATCH, max_rounds: int = 12, dry_run: bool = False) -> Outcome:
+        started = self.clock()
+        res = self._drain(batch_limit, max_rounds, dry_run)
+        res.stats = drain_telemetry(res, self.clock() - started)
+        self.log("MQ-TELEMETRY " + json.dumps(res.stats, sort_keys=True))
+        return res
+
+    def _drain(self, batch_limit: int, max_rounds: int, dry_run: bool) -> Outcome:
         res = Outcome()
         limit = batch_limit
         # Bisection state: the refs of a red batch not yet proven clean. While any remain queued, batches
@@ -799,6 +944,11 @@ class Queue:
             queue = self.entries()
             if not queue:
                 self.log("queue empty")
+                break
+            queue = self.gate_precheck(queue, res, dry_run)
+            if not queue:
+                # every remaining entry is ejected or waiting on its pre-check, whose last step dispatches a drain.
+                self.log("nothing batchable now (pre-check pending or ejected)")
                 break
             suspects = [r for r in suspects if any(e.ref == r for e in queue)]
             pool = [e for e in queue if e.ref in suspects] if suspects else queue
@@ -1072,6 +1222,162 @@ class Queue:
         self.log(f"  EJECTED {x['slug']}: {x['kind']} - {x['why']}")
 
 
+# ── the per-entry pre-check runner (2026-12-11) ───────────────────────────────
+# Run by `.github/workflows/merge-queue-precheck.yml` (dispatched ON DEV by the `kick` job, so the workflow file and
+# this driver come from dev, never from the queued branch). Merges ONE entry onto current dev, runs the cheap
+# live-tree / ratchet / commit-range keepers that otherwise first fail inside a 30-minute batch candidate, and posts
+# the verdict as the `merge-queue/precheck` commit status on the entry sha. Writes nothing but that status.
+LIVE_TREE_TEST_RE = re.compile(r"def test_(?:live|real)_tree\w*|holds_the_ratchet")
+LIVE_TREE_K = "live_tree or real_tree or ratchet"
+COMPLIANCE_TEST = "mcp/noctusai/tests/test_compliance.py"
+PRECHECK_WORKERS = 3
+RED_RC, UNMEASURED_NOTE = 1, "unmeasured"
+
+
+@dataclass
+class PrecheckCmd:
+    label: str
+    argv: list[str]
+    scope: str  # "range": judges only the entry's own commits | "tree": judges the whole tree (can be red on dev itself)
+
+
+@dataclass
+class PrecheckResult:
+    label: str
+    scope: str
+    rc: int
+    output: str
+    argv: list[str] = field(default_factory=list)
+
+
+def live_tree_test_files(root: str) -> list[str]:
+    """Test files that hold a live-tree / ratchet assertion - DERIVED by content, never hand-listed: a new
+    `test_live_tree_*` keeper test joins the pre-check by existing."""
+    tdir = os.path.join(root, "mcp", "noctusai", "tests")
+    found = []
+    for name in sorted(os.listdir(tdir)) if os.path.isdir(tdir) else []:
+        if name.startswith("test_") and name.endswith(".py") and name != os.path.basename(COMPLIANCE_TEST):
+            try:
+                with open(os.path.join(tdir, name), encoding="utf-8", errors="replace") as fh:
+                    if LIVE_TREE_TEST_RE.search(fh.read()):
+                        found.append(f"mcp/noctusai/tests/{name}")
+            except OSError:
+                continue
+    return found
+
+
+def precheck_commands(root: str, base: str, diff_paths: list[str], py: str = sys.executable) -> list[PrecheckCmd]:
+    cli = [py, "mcp/noctusai/cli.py"]
+    rng = f"{base}..HEAD"
+    cmds = [
+        PrecheckCmd("lgpd-entry-removal", [*cli, "--check-lgpd-entry-removal", "--lgpd-range", rng], "range"),
+        PrecheckCmd("product-guide-cochange", [*cli, "--check-product-guide-cochange", "--guide-range", rng], "range"),
+        PrecheckCmd("doc-staleness-range", [*cli, "--check-doc-staleness", "--doc-range", rng], "range"),
+        PrecheckCmd("doc-staleness-tree", [*cli, "--check-doc-staleness"], "tree"),
+        PrecheckCmd("polling-request-budget", [*cli, "--check-polling-request-budget"], "tree"),
+        PrecheckCmd("workflow-cli-flags-exist", [*cli, "--check-workflow-cli-flags-exist"], "tree"),
+        PrecheckCmd("workflow-mcp-requirements-path", [*cli, "--check-workflow-mcp-requirements-path"], "tree"),
+    ]
+    files = live_tree_test_files(root)
+    pytest = [py, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+    if files:
+        cmds.append(PrecheckCmd("live-tree+ratchet tests", [*pytest, *files, "-k", LIVE_TREE_K], "tree"))
+    cmds.append(PrecheckCmd("compliance TestSeedCompliance", [*pytest, COMPLIANCE_TEST, "-k", "TestSeedCompliance"], "tree"))
+    if any(MIGRATION_RE.match(p) or p.endswith("migration-replay.json") for p in diff_paths):
+        cmds.append(PrecheckCmd("migration-replay", [*cli, "--migration-replay", "--migration-replay-base", base], "range"))
+    return cmds
+
+
+def precheck_verdict(results: list[PrecheckResult], baseline_red: set[str],
+                     diff_paths: list[str]) -> tuple[str, str]:
+    """(state, description) for the `merge-queue/precheck` status. Red (rc 1) names the keeper and the OFFENDING FILE
+    from its own message. A tree-wide check that is ALSO red on bare dev is not this entry's fault -> unmeasured
+    (`error`, the entry proceeds). Any other non-zero exit (2 inconclusive, 5 nothing collected, ...) is unmeasured,
+    never red. Pure."""
+    red = [r for r in results if r.rc == RED_RC and r.label not in baseline_red]
+    if red:
+        r = red[0]
+        named = paths_named_in(r.output)
+        mine = [p for p in named if p in set(diff_paths)]
+        pick = (mine or named or [""])[0]
+        if not pick:
+            lines = [ln.strip() for ln in r.output.splitlines() if ln.strip()]
+            pick = lines[-1][:80] if lines else "no output"
+        more = f" (+{len(red) - 1} more)" if len(red) > 1 else ""
+        return "failure", f"red: {r.label}: {pick}{more}"
+    odd = [r for r in results if r.rc not in (0, RED_RC)]
+    pre = [r for r in results if r.rc == RED_RC and r.label in baseline_red]
+    if odd or pre:
+        why = [f"{r.label} rc={r.rc}" for r in odd] + [f"{r.label} red on dev too" for r in pre]
+        return "error", f"{UNMEASURED_NOTE}: " + "; ".join(why)
+    return "success", f"keepers green ({len(results)} checks)"
+
+
+def run_precheck(repo: str, sha: str, ref: str, run: Runner = _default_run, workdir: str | None = None,
+                 log: Callable[[str], None] = _flush_print, run_url: str = "") -> dict[str, Any]:
+    """Pre-check ONE queue entry. Returns {status, state, description}; posts the status; dispatches a drain so a
+    waiting queue resumes the moment this verdict lands."""
+    wd = workdir or os.getcwd()
+    if not SHA_RE.match(sha or "") or not re.match(r"^mq/[\w./-]+$", ref or ""):
+        return {"status": "error", "error": "precheck needs a full 40-hex --sha and an mq/... --ref"}
+
+    def git(*a: str) -> tuple[int, str, str]:
+        return run(["git", *a], cwd=wd)
+
+    def post(state: str, desc: str) -> None:
+        args = ["gh", "api", "-X", "POST", f"repos/{repo}/statuses/{sha}", "-f", f"state={state}",
+                "-f", f"context={PRECHECK_CONTEXT}", "-f", f"description={status_description(desc)}"]
+        if run_url:
+            args += ["-f", f"target_url={run_url}"]
+        run(args, cwd=wd)
+
+    def wake_drain() -> None:
+        run(["gh", "workflow", "run", "merge-queue.yml", "--ref", "dev", "-R", repo], cwd=wd)
+
+    rc, _, err = git("fetch", "--quiet", "origin", "+refs/heads/dev:refs/remotes/origin/dev",
+                     f"+refs/heads/{ref}:refs/remotes/origin/{ref}")
+    tip = git("rev-parse", f"refs/remotes/origin/{ref}")[1].strip() if rc == 0 else ""
+    if tip != sha:  # landed, ejected or re-pushed meanwhile: that entry's own pre-check owns the verdict
+        log(f"precheck: {ref} is no longer at {sha[:9]} - nothing to judge")
+        return {"status": "superseded"}
+    git("checkout", "--quiet", "--detach", "refs/remotes/origin/dev")
+    base = git("rev-parse", "HEAD")[1].strip()
+    rc, _, merr = git("merge", "--no-edit", "--no-ff", sha)
+    if rc != 0:
+        git("merge", "--abort")
+        desc = "unmeasured: does not merge onto dev as-is - the drain composes it"
+        post("error", desc)
+        wake_drain()
+        return {"status": "ok", "state": "error", "description": desc}
+    diff_paths = [p for p in git("diff", "--name-only", base, "HEAD")[1].splitlines() if p.strip()]
+    cmds = precheck_commands(wd, base, diff_paths)
+
+    def one(c: PrecheckCmd) -> PrecheckResult:
+        r, out, err2 = run(c.argv, cwd=wd)
+        return PrecheckResult(c.label, c.scope, r, redact(out + "\n" + err2)[-20000:], c.argv)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=PRECHECK_WORKERS) as ex:
+        results = list(ex.map(one, cmds))
+    # A whole-tree check that is red may be red on dev itself: re-run ONLY those on bare dev before blaming the entry.
+    baseline_red: set[str] = set()
+    failing_tree = [r for r in results if r.rc == RED_RC and r.scope == "tree"]
+    if failing_tree:
+        git("checkout", "--quiet", "--detach", base)
+        for r in failing_tree:
+            if run(r.argv, cwd=wd)[0] == RED_RC:
+                baseline_red.add(r.label)
+    state, desc = precheck_verdict(results, baseline_red, diff_paths)
+    for r in results:
+        log(f"  precheck {r.label}: rc={r.rc}")
+        if r.rc != 0:
+            log("\n".join("    | " + ln for ln in r.output.strip().splitlines()[-25:]))
+    post(state, desc)
+    wake_drain()
+    log(f"PRECHECK {state}: {desc}")
+    return {"status": "ok", "state": state, "description": desc,
+            "checks": {r.label: r.rc for r in results}, "baseline_red": sorted(baseline_red)}
+
+
 def read_status(repo: str, sha: str, run: Runner = _default_run) -> dict[str, Any]:
     """The queue verdict for an enqueued sha: queued | pending | landed | ejected | unknown."""
     rc, out, err = run(["gh", "api", f"repos/{repo}/commits/{sha}/statuses", "--jq",
@@ -1328,12 +1634,18 @@ def _summary(res: Outcome) -> str:
     for r in res.rounds:
         ci = r.get("ci", {})
         lines.append(f"- round {r['round']}: {r.get('batch')} → CI {ci.get('verdict', '-')} {ci.get('url', '')}")
+    if res.stats:
+        a = res.stats["attribution"]
+        lines += ["", f"**Telemetry**: {res.stats['duration_s']}s · {res.stats['candidates']} candidate run(s) · "
+                  f"{res.stats['red']} red · landed {res.stats['landed']} · ejected {res.stats['ejected']} · "
+                  f"red resolved by precheck {a['precheck']} / attributed {a['attributed']} / single {a['single']} / bisect {a['bisect']}"]
     return "\n".join(lines) + "\n"
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("command", choices=["drain", "list", "status", "watch"])
+    ap.add_argument("command", choices=["drain", "list", "status", "watch", "precheck"])
+    ap.add_argument("--ref", help="precheck: the queue ref (mq/<slug>--<sha7>)")
     ap.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", ""))
     ap.add_argument("--batch", type=int, default=DEFAULT_BATCH)
     ap.add_argument("--dry-run", action="store_true")
@@ -1353,6 +1665,10 @@ def main(argv: list[str] | None = None) -> int:
     run_url = ""
     if os.environ.get("GITHUB_RUN_ID"):
         run_url = f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{a.repo}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+    if a.command == "precheck":
+        out = run_precheck(a.repo, a.sha or "", a.ref or "", run_url=run_url)
+        print(json.dumps(out, indent=2))
+        return 0 if out.get("status") != "error" else 1
     q = Queue(a.repo, run_url=run_url, run_id=os.environ.get("GITHUB_RUN_ID", "local"))
     if a.command == "list":
         q.fetch()

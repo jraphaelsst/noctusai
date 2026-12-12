@@ -44,6 +44,7 @@ class AvisosContados(AvisoService):
 
 from app.modules.processos.identidade import FakeIdentidade
 from app.modules.processos.imoveis_manuais import FakeCadastroImovel
+from app.modules.processos.parceiras import FakeParceiras
 from app.modules.processos.projecoes import registrar_projecoes_fake
 from app.modules.processos.repo import FakeProcessoRepo
 from app.modules.processos.router import router
@@ -110,7 +111,8 @@ class Mundo:
         })
         self.repo.permissoes[(ORG, MARINA)] = {"minuta.aprovar", "processos.responsavel"}       # approves minutas and is the default responsible
         self.repo.permissoes[(ORG, GILSON)] = {"processos.pos_venda"}                          # the post-sale responsible (rev8: no orphan case)
-        self.cadastro = FakeCadastroImovel(self.imoveis)
+        self.parceiras = FakeParceiras()
+        self.cadastro = FakeCadastroImovel(self.imoveis, self.parceiras)
         self.sender = FakeStaffLineSender()
         self.avisos = AvisosContados(self.repo, self.identidade, self.sender)
         self.cursor = FakeReadCursorStore(self.es)
@@ -127,6 +129,7 @@ class Mundo:
         app.dependency_overrides[deps.get_verifier] = lambda: self.verifier
         app.dependency_overrides[deps.get_storage] = lambda: self.storage
         app.dependency_overrides[deps.get_cadastro_imovel] = lambda: self.cadastro
+        app.dependency_overrides[deps.get_parceiras] = lambda: self.parceiras
         app.dependency_overrides[deps.get_aal2_verifier] = lambda: (lambda jwt_, uid: jwt_ == f"aal2:{uid}" and uid in self.aal2_ok)
         self.app = app
         self.client = TestClient(app, raise_server_exceptions=False)

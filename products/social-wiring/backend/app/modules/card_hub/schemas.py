@@ -19,6 +19,8 @@ from pydantic import Field, field_validator, model_validator
 
 from noctusai_lib.api import StrictHttpModel
 
+from app.modules.card_hub.marcos_prazo import MarcoPrazo
+
 # The card's generic bodies are the seed's (`noctusai_lib.domain.card_hub`,
 # lifted from this file — wave A, 2026-09-22). Re-exported so this module stays
 # the one place the card_hub routes' bodies are importable from. The two
@@ -515,6 +517,11 @@ class ParcelaCreateBody(StrictHttpModel):
     #: [Migration 294] 'mes' = only year+month of `vencimento` is meaningful
     #: ("prazo máximo de pagamento até maio de 2027").
     vencimento_precisao: Optional[Literal["dia", "mes"]] = None
+    #: [Migration 422] WHEN it is due, from the ONE marco vocabulary
+    #: (`marcos_prazo`): 'data' (= `vencimento`) or an event ("na assinatura
+    #: da escritura"), plus N dias corridos counted from that event.
+    vencimento_marco: Optional[MarcoPrazo] = None
+    vencimento_prazo_dias: Optional[int] = None
     evento: Optional[str] = Field(default=None, max_length=200)
     forma_pagamento: Optional[str] = Field(
         default=None, max_length=FORMA_PAGAMENTO_MAX_LENGTH
@@ -552,6 +559,11 @@ class ParcelaPatchBody(StrictHttpModel):
     #: [Migration 294] 'mes' = only year+month of `vencimento` is meaningful
     #: ("prazo máximo de pagamento até maio de 2027").
     vencimento_precisao: Optional[Literal["dia", "mes"]] = None
+    #: [Migration 422] WHEN it is due, from the ONE marco vocabulary
+    #: (`marcos_prazo`): 'data' (= `vencimento`) or an event ("na assinatura
+    #: da escritura"), plus N dias corridos counted from that event.
+    vencimento_marco: Optional[MarcoPrazo] = None
+    vencimento_prazo_dias: Optional[int] = None
     evento: Optional[str] = Field(default=None, max_length=200)
     forma_pagamento: Optional[str] = Field(
         default=None, max_length=FORMA_PAGAMENTO_MAX_LENGTH
@@ -754,6 +766,17 @@ class TermosNegocioPutBody(StrictHttpModel):
     #: (BRL); absent/null = the office default. Must be > 0 (named 400).
     posse_multa_diaria: Optional[Decimal] = None
 
+    #: [Migration 422] Deadline to sign the financing contract / the
+    #: escritura — the SAME marco vocabulary as a parcela's due date: a marco,
+    #: N dias corridos from it, or (marco 'data') a fixed date. Named 400s
+    #: (`marcos_prazo.validar`), not 422s.
+    financiamento_prazo_marco: Optional[MarcoPrazo] = None
+    financiamento_prazo_dias: Optional[int] = None
+    financiamento_prazo_data: Optional[date] = None
+    escritura_prazo_marco: Optional[MarcoPrazo] = None
+    escritura_prazo_dias: Optional[int] = None
+    escritura_prazo_data: Optional[date] = None
+
 
 class EmpresaManualCreateBody(StrictHttpModel):
     """`POST /{cliente_id}/empresas` (P0c contract §D2) — a manual link.
@@ -804,3 +827,30 @@ class LinhaMatrizPatchBody(StrictHttpModel):
     """`PATCH /{cliente_id}/certidoes/matriz/linhas/{linha_id}` — rename."""
 
     nome: str = Field(..., min_length=1, max_length=200)
+
+
+# ─── negócio: fechamento, sinal pago, distrato (migration negocio_fechamento) ───
+
+
+class SinalConfirmacaoBody(StrictHttpModel):
+    """Confirm a sinal parcela was paid. `valor`/`pago_em` default (server-side) to the parcela's value and today;
+    `comprovante_documento_id` is an existing document of this atendimento (the documents upload, no new path)."""
+
+    parcela_id: UUID
+    valor: Optional[Decimal] = None
+    pago_em: Optional[date] = None
+    comprovante_documento_id: Optional[UUID] = None
+
+
+class SinalEstornoBody(StrictHttpModel):
+    """Revert one confirmation. The reason is mandatory (validated in the service, named 400)."""
+
+    motivo: Optional[str] = None
+
+
+class DistratoBody(StrictHttpModel):
+    """Who gave up — 'comprador' or 'vendedor' (validated in the service, named 400). The money is NOT an input: the
+    server computes sinal retained / returned and the multa from the confirmed sinal."""
+
+    parte_desistente: Optional[str] = None
+    motivo: Optional[str] = None
