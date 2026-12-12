@@ -8,8 +8,6 @@ GET    /api/licenses/check/{slug}
 """
 import pytest
 
-_RECORDED = {"status": "ok", "event": {"event_type": "created", "seq": 1}}
-
 
 # ---------------------------------------------------------------------------
 # GET /api/licenses
@@ -51,7 +49,6 @@ class TestListLicenses:
 class TestGrantLicense:
     def test_grant_license_as_admin(self, admin_client):
         mock_sb = admin_client.mock_supabase
-        mock_sb.set_rpc_data("license_record_created", _RECORDED)  # the license's `created` event (core 132)
         # First execute() → active check returns empty; second → insert returns new license
         mock_sb.set_table_responses("licenses", [
             [],
@@ -68,7 +65,6 @@ class TestGrantLicense:
 
     def test_grant_license_duplicate_active_returns_409(self, admin_client):
         mock_sb = admin_client.mock_supabase
-        mock_sb.set_rpc_data("license_record_created", _RECORDED)  # the license's `created` event (core 132)
         # Active check returns an existing active license → 409
         mock_sb.set_table_data("licenses", [
             {"id": "lic-1", "org_id": "org-1", "product_id": "prod-1", "status": "active"},
@@ -83,7 +79,6 @@ class TestGrantLicense:
     def test_grant_license_after_revoke_creates_new_record(self, admin_client):
         """Re-granting after revocation creates a new license (not an update)."""
         mock_sb = admin_client.mock_supabase
-        mock_sb.set_rpc_data("license_record_created", _RECORDED)  # the license's `created` event (core 132)
         # Active check returns empty (revoked license is NOT active);
         # insert returns the new license
         mock_sb.set_table_responses("licenses", [
@@ -115,7 +110,6 @@ class TestGrantLicense:
 
     def test_grant_license_with_expiry_date(self, admin_client):
         mock_sb = admin_client.mock_supabase
-        mock_sb.set_rpc_data("license_record_created", _RECORDED)  # the license's `created` event (core 132)
         mock_sb.set_table_responses("licenses", [
             [],
             [{"id": "lic-new", "org_id": "org-1", "product_id": "prod-1", "status": "active", "fim": "2026-06-01T00:00:00"}],
@@ -132,7 +126,6 @@ class TestGrantLicense:
 
     def test_grant_license_without_expiry_date(self, admin_client):
         mock_sb = admin_client.mock_supabase
-        mock_sb.set_rpc_data("license_record_created", _RECORDED)  # the license's `created` event (core 132)
         mock_sb.set_table_responses("licenses", [
             [],
             [{"id": "lic-new", "org_id": "org-1", "product_id": "prod-1", "status": "active"}],

@@ -85,7 +85,23 @@ class MockSupabaseClient(_SharedMockSupabaseClient):
             {"org_id": "org-1"},   # first execute()
             [],                     # second execute()
         ])
+
+    The lifecycle transition-log RPCs (core 132: `license_*` /
+    `subscription_*`) answer `ok` by default, so a router test that grants
+    or revokes a license need not restate them; their behaviour is proven on
+    real Postgres (seed conformance suite + the chain replay), and tests that
+    assert the events use `tests.lifecycle_fakes.MockDbTransitionLog`.
     """
+
+    _LIFECYCLE_RPCS = (
+        "license_record_created", "license_transition",
+        "subscription_record_created", "subscription_transition",
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in self._LIFECYCLE_RPCS:
+            self.set_rpc_data(name, {"status": "ok", "event": {}})
 
     def set_table_data(self, name, data):
         """Set mock data for a specific table. Delegates to the parent
