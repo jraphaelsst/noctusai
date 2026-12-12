@@ -1146,12 +1146,13 @@ class StewardStore:
                     unsure.append({**r, "evidence": c.get("evidence")})
         return todo, landed, unres, unsure
 
-    @staticmethod
-    def _auto_cut_held() -> dict[str, Any] | None:
+    def _auto_cut_held(self) -> dict[str, Any] | None:
+        """The range the risk-judged cut is holding (`auto_cut.py` writes `auto-cut-state.json` beside the lease). A plain
+        JSON read on purpose: importing `auto_cut` here would pull it into the guardian-protected set (release_steward is a root)."""
         try:
-            from .auto_cut import held_state
-            return held_state()
-        except Exception:  # noqa: BLE001 - a missing state file is simply no hold; never breaks the inbox
+            held = json.loads((self.root / "auto-cut-state.json").read_text(encoding="utf-8")).get("held")
+            return held if isinstance(held, dict) and held.get("line") else None
+        except (OSError, ValueError, AttributeError):
             return None
 
     def inbox(self, include_done: bool = False) -> dict[str, Any]:
