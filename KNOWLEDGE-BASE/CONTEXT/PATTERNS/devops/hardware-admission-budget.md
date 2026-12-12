@@ -92,7 +92,7 @@ for low memory). Every pytest / vitest / `npm test` run now goes to a GitHub Act
   heavy command is rewritten into that form by the `heavy_run_guard` (§6a), so both paths are remote by default.
 - **What runs.** Exactly the one test command (optionally behind a leading `cd <dir> &&`), from the same subdirectory,
   same args, at the **pushed** head sha, through `.github/workflows/remote-test.yml` (`workflow_dispatch` inputs
-  `ref`, `sha`, `workdir`, `cmd`). The workflow checks out `ref`, refuses a `sha` that is not its head, validates the
+  `ref`, `sha`, `workdir`, `cmd`, `nonce`). The workflow checks out `ref`, refuses a `sha` that is not its head, validates the
   command against an allowlist (pytest, python -m pytest, vitest, npx vitest, npm test: `validate_argv`, run by the workflow
   itself, no shell), sets up the toolchain (`.github/actions/python-test-env` / seed-frontend + `npm ci`), runs the
   command and prints `NOC-REMOTE-TEST-EXIT=<rc>`. No secrets, `permissions: contents: read`, one job, concurrency
@@ -101,9 +101,19 @@ for low memory). Every pytest / vitest / `npm test` run now goes to a GitHub Act
   stdout, the **exact** exit code of the test command. The caller verifies the run's `head_sha` equals local HEAD
   before trusting the code (verdict-channel integrity). A run that did not finish, finished at another sha, or never
   printed the marker exits **75** (unmeasured, never green or red), like "not admitted".
+- **Run attribution (2026-12-12).** Two dispatches ~1s apart on one branch+sha once both reported the SAME run (the
+  client took "the new run at this sha"), so one suite's green stood in for another's verdict. Each dispatch now
+  sends a fresh `nonce` that the workflow renders into its `run-name` (`Remote test [<nonce>] …`); the client judges
+  ONLY the run whose `display_title` carries it and re-checks the title after the watch. Dispatched but not
+  identifiable = **75** (`conclusion: unidentified`), never a borrowed verdict. A branch whose `remote-test.yml`
+  predates the input gets HTTP 422 on dispatch: a loud fallback naming "rebase onto origin/dev".
+- **Branch resolution.** The dispatched ref is the remote branch holding HEAD: the configured upstream (`@{u}` on
+  `origin`) when its tip is HEAD, else the same-named branch, else any `origin` branch whose tip is HEAD — so a
+  harness worktree's local `worktree-agent-xxxx` pushed as `feat/<slug>` runs remotely instead of falling back.
 - **Loud fallbacks to the local slot** (`REMOTE-TEST FALLBACK: <reason>: running on the local slot`): unpushed HEAD,
   uncommitted changes (remote tests the pushed sha, not the edits), detached HEAD, `gh` missing/unauthenticated,
-  `remote-test.yml` missing on GitHub (it must exist on the default branch to be dispatchable), env assignments / compound
+  `remote-test.yml` missing on GitHub (it must exist on the default branch to be dispatchable), env assignments (not
+  forwarded: the motivating one, `NOC_UPDATE_GOLDENS=1`, rewrites files that would be lost on the runner) / compound
   commands, a nested run that inherited a slot. `--local` or `NOCTUS_TEST_BACKEND=local` forces local;
   `--remote` / `=remote` forbids the fallback (refusal, exit 75). Build/playwright are local by design (no row, no noise).
 - **Telemetry.** `~/.noctus/hw-admission.ndjson` gets `remote_run` rows (`backend=remote`, `run_id`, `sha`, `wall_s`,
