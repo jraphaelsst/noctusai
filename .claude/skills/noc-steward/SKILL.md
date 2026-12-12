@@ -15,7 +15,7 @@ The steward is the ONE session that enqueues, runs `landed`, withdraws, blesses,
 ## 1 · Take the role
 
 1. `ListAgents` + `noctus.dev.release_steward action=status`. Stale or no holder ⇒ `claim`, announce to every peer (`SendMessage`).
-2. `release_steward action=inbox`: drain it in ONE batched enqueue pass (`task_branch action=enqueue slug=… confirm=True`), `ack` each.
+2. `release_steward action=inbox`: drain it in ONE batched enqueue pass (`task_branch action=enqueue slug=… confirm=True`; the enqueue acks its own request). The hook enforces the drain: while `stale_unenqueued` (top-level in `inbox`/`status`, any request waiting > 60 min) is non-empty, the Stop hook will not let you end the turn; clear each row with its `fix` (enqueue, or `ask`/`decision` with a reason). KB § PATTERNS/devops/release-steward.md § 7e.
 3. Write the shift into a memory file `project_ci_steward_<date>_<name>.md`: the plan, the holds, the consents (verbatim, with where they were typed), and a log line per event. It is what survives a compaction.
 
 ## 2 · Watch — one feed, every terminal state

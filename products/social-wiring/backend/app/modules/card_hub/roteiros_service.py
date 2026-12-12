@@ -83,6 +83,7 @@ from app.modules.card_hub.services import (
 )
 from app.modules.imovel_hub.busca_service import canonical, enriquecer
 from app.modules.imovel_hub.dados_service import ensure_imovel
+from app.services import assistant_valor_service as valor
 from app.services import table_reads
 
 logger = logging.getLogger(__name__)
@@ -925,6 +926,13 @@ def atualizar_visita(
             "id", str(visita_id)
         ).execute()
         _tocar(client, org_id, roteiro_id, updates["atualizado_por"])
+        # NOC-REMEDIATE[valor-eventos-same-transaction]: this fact is written AFTER the visit state write (a second call), not in its transaction; destination: a per-entity transition log over visitas.status carrying it (follow-up option C) -- 2026-12-12
+        if "status" in updates:  # the value metric (migration 427): the visit's outcome, recorded right after the state change
+            valor.registrar_seguro(
+                client, org_id, "assistant_valor_visita_desfecho", {"visita_id": str(visita_id), "status": updates["status"]},
+                lambda: valor.registrar_desfecho_visita(
+                    client, org_id, visita_id, roteiro["atendimento_id"], updates["status"], cancelada_motivo=motivo),
+            )
     return obter(client, org_id, cliente_id, roteiro_id, ator=ator)
 
 

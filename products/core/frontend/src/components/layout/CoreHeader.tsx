@@ -79,7 +79,7 @@ export function CoreHeader({ actions, variant, onMenuToggle, profileEditable = f
           <AICreditBadge
             client={api}
             orgId={organization?.id ?? user?.org_id ?? null}
-            canRead={user?.role === 'admin' || user?.role === 'manager'}
+            canManage={user?.role === 'admin' || user?.role === 'manager'}
           />
           <NotificationBell />
         </div>

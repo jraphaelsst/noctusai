@@ -335,14 +335,14 @@ def onboard_manual(
 def renew_manual(
     subscription_id: str,
     body: ManualRenewRequest,
-    _: AuthContext = Depends(require_platform_admin_dep),
+    auth: AuthContext = Depends(require_platform_admin_dep),
     ctx: BillingContext = Depends(get_billing_context),
 ):
     row = _one(ctx, "subscriptions", subscription_id)
     if not row.get("automation_managed"):
         raise HTTPException(status_code=409, detail="Assinatura anterior ao faturamento automático")
     try:
-        return {"data": subs.renew_manual(ctx, row, period_end=body.current_period_end)}
+        return {"data": subs.renew_manual(ctx, row, period_end=body.current_period_end, actor_id=str(auth.user_id))}
     except subs.BillingError as exc:
         raise _billing_error(exc) from exc
 
@@ -351,7 +351,7 @@ def renew_manual(
 def cancel_subscription(
     subscription_id: str,
     body: SubscriptionCancelRequest,
-    _: AuthContext = Depends(require_platform_admin_dep),
+    auth: AuthContext = Depends(require_platform_admin_dep),
     ctx: BillingContext = Depends(get_billing_context),
 ):
     row = _one(ctx, "subscriptions", subscription_id)
@@ -361,7 +361,7 @@ def cancel_subscription(
             detail="Assinatura anterior ao faturamento automático — use o fluxo legado.",
         )
     try:
-        return {"data": subs.cancel(ctx, row, at_period_end=body.at_period_end)}
+        return {"data": subs.cancel(ctx, row, at_period_end=body.at_period_end, actor_id=str(auth.user_id))}
     except (PaymentGatewayError, GatewayNotConfigured) as exc:
         logger.error("billing_admin: cancel %s failed at the gateway: %s", subscription_id, exc)
         raise HTTPException(status_code=502, detail=f"O gateway recusou o cancelamento: {exc}") from exc

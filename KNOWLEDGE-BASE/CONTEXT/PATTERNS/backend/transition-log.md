@@ -17,6 +17,29 @@ cannot be edited and cannot drift from the state.
 | The history IS the truth; state is a projection rebuilt from events (replay, temporal queries, several projections) | the **event store** — `KB § PATTERNS/backend/event-store.md` |
 | A request/action trail across every mutating call | `KB § PATTERNS/backend/audit-trail.md` |
 | An immutable version table (agent versions, prompt versions) | not this — a version is a snapshot, not a transition |
+| Append-only FACTS with no state row they explain (a value metric, a measurement log, a policy-event sink, evaluation labels) | the **fact log** `noctusai_lib.domain.fact_log` — §1a |
+
+### 1a. The fact log — append-only facts with no state row
+
+When the rows ARE the record (nothing "moves"; there is no current-state column the history explains), the
+transition log does not fit — and the shape must not be hand-written either. `fact_log_migration(FactLogConfig(...),
+columns=[...], constraints=[...])` (`noctusai_lib.domain.fact_log`, 2026-12-12) renders: the table (`id`, the org
+column, the product's columns, `created_at`); RLS on, `service_role_bypass`, SELECT + INSERT only for service_role,
+nothing for PUBLIC/anon/authenticated, `tier:` comment; UPDATE/DELETE refused for everyone via `guc_carveout_guard_sql`
+and TRUNCATE via `truncate_guard_sql` (SQLSTATE `TL001`); the ONE gated LGPD erasure `<table>_erase_subject(org,
+subject jsonb, reason, actor)` — the subject is any non-empty subset of the configured `subject` columns (AND), logged to
+the schema's shared `transition_log_erasures`; and a `-- fact-log-config: {json}` marker. `verify_db_guards`
+(`derive_fact_log_probes`) derives the refusal probes + the `write_allowed` erasure probe from the marker (the config's
+`probe_row` is one valid row); `check_migration_guard_has_probe` and `check_transition_log_hand_written` accept the
+render, and a hand-written `*_eventos` immutability trigger stays flagged. Product indexes and named CHECKs stay the
+product's (it probes its own named guards). Writes are plain INSERTs.
+
+Honest limit: a fact written by a service AFTER another module's state write (a second PostgREST call) is not in that
+transaction. When the fact is really a state change of an entity, the destination is a transition log over that
+entity's state column (first adopter: social-wiring `assistant_valor_eventos`, migration 427, marked
+`NOC-REMEDIATE[valor-eventos-same-transaction]` at each such call site). The three older hand-copied append-only
+renders in `sql_templates` (`ai_feedback_events`, `whatsapp_line_events`, `editorial_events`) carry
+`NOC-REMEDIATE[append-only-fact-render-adopt]`.
 
 Before this primitive the shape was hand-built about eight times (`pipeline_movimentos` ×4,
 `thread_participante_eventos`, `editorial_events`, `fotos_eventos`, `imovel_preco_historico`, …)
@@ -100,6 +123,14 @@ Results: `TransitionOutcome(status, event, code, current_state, detail)` and
 (`seed/lib/backend/tests/domain/transition_log/conformance.py`) runs against the Fake AND the
 Real adapter on real Postgres (PGlite, harness `noctusai_lib.testing.pglite`) — parity is proven, not asserted. In CI (`NOC_REQUIRE_REAL_PG=1`) a missing PGlite harness fails instead of skipping.
 The TRUNCATE guard is the shared `truncate_guard_sql` (`noctusai_lib.domain.sql_templates`), also used by the event store.
+
+## 4a. Enforcement — the same verdict at commit and in CI
+
+`check_transition_log_hand_written` BLOCKS at pre-commit (promoted from shadow-warn 2026-12-12)
+and in CI (`test_transition_log_hand_written`). While the hook only warned, two slices
+(billing-cancel core 132, the Assistant value funnel) committed a hand-written history table,
+reached the merge queue and were ejected there — a warn-only local gate under a blocking CI gate
+just moves the refusal later. Render the table with `transition_log_migration`; no baseline entry.
 
 ## 5. Guard probes
 
