@@ -9,7 +9,7 @@
 import { api } from "@/lib/api";
 import type {
   Catalogo, ComandoResposta, Comentario, Aliquota, Documento, Eu, Financeiro, HistoricoItem, Imovel, Lista, ListaParams,
-  Membro, Metricas, Minuta, PeriodoPainel, Participante, ProcessoFicha, ProcessoStatus, UploadInit,
+  Membro, Metricas, Minuta, Parceira, PeriodoPainel, Participante, ProcessoFicha, ProcessoStatus, UploadInit,
 } from "./types";
 
 export interface VistoResposta {
@@ -38,6 +38,10 @@ export interface ProcessosApi {
   catalogo(): Promise<Catalogo>;
   imoveis(q: string): Promise<Imovel[]>;
   cadastrarImovel(body: Record<string, unknown>, key: string): Promise<Imovel>;
+  /** The org's partner agencies (the select of "Imóvel de parceiro"). */
+  parceiras(): Promise<Parceira[]>;
+  /** Adds a partner by name; the same name (any case/accents) answers the existing one (`criada: false`). */
+  cadastrarParceira(nome: string, key: string): Promise<Parceira & { criada: boolean }>;
   equipe(): Promise<Membro[]>;
   lista(p: ListaParams): Promise<Lista>;
   ficha(id: string): Promise<ProcessoFicha>;
@@ -78,6 +82,8 @@ export class HttpProcessosApi implements ProcessosApi {
   catalogo = () => this.data<Catalogo>("/catalogo");
   imoveis = (q: string) => this.data<Imovel[]>("/imoveis", { q, limit: 20 });
   cadastrarImovel = async (body: Record<string, unknown>, key: string) => (await api.post<{ data: Imovel }>(`${BASE}/imoveis/manuais`, body, idem(key))).data;
+  parceiras = () => this.data<Parceira[]>("/parceiras");
+  cadastrarParceira = async (nome: string, key: string) => (await api.post<{ data: Parceira & { criada: boolean } }>(`${BASE}/parceiras`, { nome }, idem(key))).data;
   equipe = () => this.data<Membro[]>("/equipe");
   lista = (p: ListaParams) =>
     this.get<Lista>("/", clean({ filtro: p.filtro === "comigo" ? "comigo" : undefined, situacao: p.filtro === "todos" ? "todos" : p.filtro === "encerrados" ? "encerrados" : undefined, q: p.q.trim(), limit: p.limite }));

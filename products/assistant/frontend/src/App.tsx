@@ -39,7 +39,7 @@ const Avaliacao = lazy(() => import("@/pages/avaliacao/Avaliacao"));
 // Processos de venda (rev8): the module (tabs = URLs), one case (tabs = URLs), Nova proposta (steps). Acessos/Avisos left the menu (they redirect).
 const ProcessosLista = lazy(() => import("@/pages/processos/ProcessosLista"));
 const ProcessoFicha = lazy(() => import("@/pages/processos/ProcessoFicha"));
-const RegistrarProposta = lazy(() => import("@/pages/processos/RegistrarProposta"));
+const NovaPropostaRota = lazy(() => import("@/pages/processos/NovaPropostaRota"));
 // Leads (pre-venda): the module (tabs = URLs) and one lead (tabs = URLs). The sidebar link is for the staff of this module only.
 const LeadsLista = lazy(() => import("@/pages/leads/LeadsLista"));
 const LeadFicha = lazy(() => import("@/pages/leads/LeadFicha"));
@@ -141,7 +141,7 @@ export default createProductApp({
     { path: "/processos", component: ProcessosLista },
     // Each tab of the module is a static route: a case id (`/processos/:id`) can never be mistaken for a tab.
     ...ABAS_PROCESSOS.map((aba) => ({ path: `/processos/${aba}`, component: ProcessosLista })),
-    { path: "/processos/novo", component: RegistrarProposta },
+    { path: "/processos/novo", component: NovaPropostaRota },
     { path: "/processos/acessos", component: IrParaProcessos },
     { path: "/processos/avisos", component: IrParaProcessos },
     { path: "/leads", component: LeadsLista },

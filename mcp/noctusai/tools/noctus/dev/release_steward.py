@@ -1146,6 +1146,15 @@ class StewardStore:
                     unsure.append({**r, "evidence": c.get("evidence")})
         return todo, landed, unres, unsure
 
+    def _auto_cut_held(self) -> dict[str, Any] | None:
+        """The range the risk-judged cut is holding (`auto_cut.py` writes `auto-cut-state.json` beside the lease). A plain
+        JSON read on purpose: importing `auto_cut` here would pull it into the guardian-protected set (release_steward is a root)."""
+        try:
+            held = json.loads((self.root / "auto-cut-state.json").read_text(encoding="utf-8")).get("held")
+            return held if isinstance(held, dict) and held.get("line") else None
+        except (OSError, ValueError, AttributeError):
+            return None
+
     def inbox(self, include_done: bool = False) -> dict[str, Any]:
         auto_acked = self.auto_reconcile()
         rows = list(self.requests().values())
@@ -1183,6 +1192,10 @@ class StewardStore:
                      "Every outcome queues its own notice: send it at once, one per event, never batched "
                      "(action=notices)") if pending else "inbox empty",
         }
+        held = self._auto_cut_held()
+        if held:  # the risk-judged cut (auto_cut.py) holds a range for the owner: one line, here and in the owner digest
+            out["auto_cut_held"] = held["line"]
+            out["next"] += f" | {held['line']}"
         if auto_acked:
             out["next"] += (f" | AUTO-RECONCILED {len(auto_acked)} request(s) already in origin/dev as landed "
                             f"({', '.join(r['slug'] for r in auto_acked)}): each has a queued LANDED notice (action=notices)")

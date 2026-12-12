@@ -95,7 +95,7 @@ def construir() -> dict[str, dict[str, Any]]:
     m.relogio.avancar(days=1)
     g.cap("lista_tarefas_gerencia_no_prazo", m.get("?aba=tarefas", GERENTE))
     cmd("designar", {"corretor_id": BR_B}, COORD, "cmd_designar_trocando_o_corretor")
-    cmd("marcar_visita", {"data": m.dia(3)}, GERENTE)
+    cmd("marcar_visita", {"data": m.dia(3), "imovel_codigo": "AP001"}, GERENTE)
     g.cap("ficha_visita_marcada", m.get(f"/{cid}", GERENTE))
     cmd("visita_resultado", {"aconteceu": True}, GERENTE)
     cmd("continuar_conversa", {"proximo_passo": "O corretor vai ligar com a simulação", "volta_em": m.dia(4)}, GERENTE)
