@@ -108,6 +108,8 @@ def build_harness(
     max_continuations: int = 2,
     rate_limiter: Optional[HelpChatRateLimiter] = None,
     store: Optional[FakeHelpChatStore] = None,
+    chave: Optional[str] = None,
+    prompt_registry: Any = None,
 ) -> Harness:
     knowledge_path = tmp_path / "help_chat_knowledge.md"
     knowledge_path.write_text(knowledge_text, encoding="utf-8")
@@ -129,6 +131,8 @@ def build_harness(
         max_continuations=max_continuations,
         stream_fn=fake_stream,
         rate_limiter=rate_limiter,
+        chave=chave,
+        prompt_registry=prompt_registry,
     )
     app = FastAPI()
     app.add_exception_handler(AppException, app_exception_handler)

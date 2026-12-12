@@ -1,6 +1,6 @@
 """Suporte + Assistente de ajuda de Assistant — the help bubble's chat and the support tickets (seed organs).
 
-  /api/ajuda/*     help-chat organ (SSE answer from `app/knowledge/guia-assistant.md`; platform AI key, billed to the org's credits)
+  /api/ajuda/*     help-chat organ (prompt + model: registry row `suporte.ajuda_chat`; SSE answer from `app/knowledge/guia-assistant.md`; platform AI key, billed to the org's credits)
   /api/suporte/*   tickets organ (tier org): open / follow / rate; an org admin only VIEWS colleagues' tickets
 The triage of every org's tickets is Core's (`/api/admin/suporte`); a ticket opened here carries produto='assistant'.
 Contract: project-history/plans/suporte/CONTRACT-suporte-chamados.md. A missing guide fails startup.
@@ -26,7 +26,7 @@ ajuda_router = create_help_chat_router(
     auth_dependency=get_current_user_org,
     org_id_from_auth=_org_id,
     user_id_from_auth=_user_id,
-    model="claude-haiku-4-5",
+    chave="suporte.ajuda_chat",  # prompt + model live in the registry (public.plataforma_agentes) (seed row: pending core migration)
     usage_feature="suporte.chat",
     platform_key=True,
 )

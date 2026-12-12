@@ -71,6 +71,12 @@ from noctusai_lib.integrations.llm import (
 )
 
 from noctusai_lib.integrations.llm.context_window import fit_history
+from noctusai_lib.integrations.prompt_registry import (
+    PromptRegistry,
+    RegistroIAIndisponivel,
+    chave_valida,
+    prompt_e_modelo,
+)
 from noctusai_lib.realtime.sse import sse_event
 
 from .schemas import HelpChatAvaliacaoRequest, HelpChatRequest
@@ -78,6 +84,7 @@ from .service import (
     ERROR_IA_INDISPONIVEL,
     ERROR_IA_NAO_CONFIGURADA,
     ERROR_ORCAMENTO_IA_EXCEDIDO,
+    HelpChatPromptInvalido,
     HelpChatRateLimiter,
     KnowledgePath,
     MarcadorFilter,
@@ -85,6 +92,7 @@ from .service import (
     build_system_prompt,
     load_knowledge,
     rate_limit_error_body,
+    render_system_prompt,
 )
 from .store import HelpChatStore
 
@@ -174,6 +182,8 @@ def create_help_chat_router(
     usage_feature: Optional[str] = None,
     platform_key: bool = False,
     rate_limiter: Optional[HelpChatRateLimiter] = None,
+    chave: Optional[str] = None,
+    prompt_registry: Optional[PromptRegistry] = None,
 ) -> APIRouter:
     """Build the help-chat router. Mount it like any other product router:
 
@@ -236,13 +246,38 @@ def create_help_chat_router(
         usage_feature: Stamped on `public.ai_usage.feature` for every call of this router (None = the route-template default).
         platform_key: True = the provider key comes from the PLATFORM credential tiers only, never an org's own key (the call is
             still billed to the caller's org). Suporte mounts it True so the platform key pays the provider, the org's credits pay NoctusAI.
+        chave: The prompt-registry row (`public.plataforma_agentes`, `noctusai_lib.integrations.prompt_registry`) that
+            holds this assistant's prompt template AND its model + vendor. Read per request through `prompt_e_modelo`
+            (process cache, TTL) so an edit in the registry UI takes effect without a deploy; `model` / `provider`
+            are then ignored. The template carries `{product_name}`, `{marcador}` and the mandatory `{knowledge}`.
+            An unreadable / unregistered / inactive row or a template without `{knowledge}` answers 503
+            `ia_nao_configurada` (the bubble then offers "Abrir chamado"). None = the legacy in-code preamble
+            (NOC-REMEDIATE[help-chat-inline-prompt], see `service.build_system_prompt`).
+        prompt_registry: Test seam for the registry read (`FakePromptRegistry`); None = the process-wide registry.
         stream_fn / rate_limiter: Test seams — override with a
             `FakeProvider`-backed callable / a limiter with a tiny budget.
     """
     if stream_fn is None:
         stream_fn = _make_default_stream_fn(usage_feature=usage_feature, platform_key=platform_key)
+    if chave is not None and not chave_valida(chave):
+        raise ValueError(f"help_chat: chave {chave!r} is not a dotted lowercase registry id")
     knowledge = load_knowledge(knowledge_path)
-    system_prompt = build_system_prompt(product_name=product_name, knowledge=knowledge)
+    legacy_system_prompt = (
+        build_system_prompt(product_name=product_name, knowledge=knowledge) if chave is None else None
+    )
+
+    async def resolver_prompt(org_id: str) -> tuple[str, str, str]:
+        """`(system_prompt, model, provider)` for one request: the registry row when `chave` is set, else the legacy
+        in-code preamble with the mount-time `model` / `provider`."""
+        if chave is None:
+            return legacy_system_prompt, model, provider
+        try:
+            template, modelo, vendor = await run_in_threadpool(prompt_e_modelo, chave, registry=prompt_registry)
+            return render_system_prompt(template, product_name=product_name, knowledge=knowledge), modelo, vendor
+        except (RegistroIAIndisponivel, HelpChatPromptInvalido) as exc:
+            logger.error("help_chat: prompt do registro indisponível chave=%s org=%s (%s)", chave, org_id, exc)
+            raise _falha(503, ERROR_IA_NAO_CONFIGURADA,
+                         "O assistente de ajuda está indisponível no momento.") from exc
     limiter = rate_limiter or HelpChatRateLimiter(max_requests=rate_limit, window_seconds=60.0)
     resolve_user_key = user_id_from_auth or org_id_from_auth
 
@@ -301,6 +336,8 @@ def create_help_chat_router(
                     },
                 )
 
+        system_prompt, model_req, provider_req = await resolver_prompt(org_id)
+
         conversa_id = str(payload.conversa_id or uuid4())
         guardando = await guardar(
             lambda: store.registrar_turno_usuario(
@@ -317,12 +354,12 @@ def create_help_chat_router(
         history = [{"role": m.role, "content": m.content} for m in payload.messages]
         history = fit_history(history, max_tokens=max_history_tokens).messages
         messages = build_conversation_messages(
-            system_prompt=system_prompt, history=history, provider=provider
+            system_prompt=system_prompt, history=history, provider=provider_req
         )
 
         started = time.monotonic()
         outcome = StreamOutcome()
-        agen = stream_fn(messages, model=model, provider=provider, org_id=org_id, outcome=outcome)
+        agen = stream_fn(messages, model=model_req, provider=provider_req, org_id=org_id, outcome=outcome)
         try:
             first_chunk = await agen.__anext__()
         except StopAsyncIteration:
@@ -362,7 +399,7 @@ def create_help_chat_router(
                     return
                 try:
                     store.registrar_resposta(
-                        conversa_id=conversa_id, conteudo=texto, modelo=model,
+                        conversa_id=conversa_id, conteudo=texto, modelo=model_req,
                         latency_ms=int((time.monotonic() - started) * 1000),
                         truncated=outcome.truncated, parcial=parcial,
                     )
@@ -401,11 +438,11 @@ def create_help_chat_router(
                             {"role": "assistant", "content": texto},
                             {"role": "user", "content": PEDIDO_CONTINUACAO},
                         ],
-                        provider=provider,
+                        provider=provider_req,
                     )
                     outcome = StreamOutcome()
                     rodada = stream_fn(
-                        continuacao, model=model, provider=provider, org_id=org_id, outcome=outcome
+                        continuacao, model=model_req, provider=provider_req, org_id=org_id, outcome=outcome
                     )
                 resto = filtro.flush()
                 if resto:

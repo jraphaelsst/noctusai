@@ -237,12 +237,37 @@ LEMBRETE FINAL: responda como uma mensagem de WhatsApp de uma colega prestativa 
 """
 
 
+#: The placeholders a help-chat prompt template carries (the registry row's text and the legacy constant above).
+#: `{knowledge}` is mandatory: a template without it would answer with zero product knowledge.
+PLACEHOLDERS_PROMPT = ("{product_name}", "{marcador}", "{knowledge}")
+
+
+class HelpChatPromptInvalido(ValueError):
+    """The help-chat prompt template (a registry row) lacks `{knowledge}` - answering from it would invent the product."""
+
+
+def render_system_prompt(template: str, *, product_name: str, knowledge: str) -> str:
+    """Fill a help-chat prompt template (the registry row's text) with the product's name, the attendance-end marker
+    and the knowledge. Plain replacement, never `str.format`: a brace a person types in the registry UI is text, not a
+    crash. `{knowledge}` goes last, so a brace inside the knowledge is never substituted."""
+    if "{knowledge}" not in template:
+        raise HelpChatPromptInvalido("help_chat: the prompt template has no {knowledge} placeholder")
+    return (
+        template.replace("{product_name}", product_name)
+        .replace("{marcador}", MARCADOR_CONCLUSAO)
+        .replace("{knowledge}", knowledge)
+    )
+
+
 def build_system_prompt(*, product_name: str, knowledge: str) -> str:
     """Behavioural preamble + the product's knowledge, ready to hand to
-    `build_cached_messages` as the stable (cacheable) system block."""
-    return _BEHAVIOUR_PREAMBLE_TEMPLATE.format(
-        product_name=product_name, knowledge=knowledge, marcador=MARCADOR_CONCLUSAO
-    )
+    `build_cached_messages` as the stable (cacheable) system block.
+
+    Legacy path for a router mounted WITHOUT `chave` (the registry path reads the template from
+    `public.plataforma_agentes` and renders it with :func:`render_system_prompt`).
+    NOC-REMEDIATE[help-chat-inline-prompt]: the only remaining caller without `chave` is igig (asleep); when it wakes it
+    mounts `chave="suporte.ajuda_chat"` and this constant + function are deleted — 2026-12-12"""
+    return render_system_prompt(_BEHAVIOUR_PREAMBLE_TEMPLATE, product_name=product_name, knowledge=knowledge)
 
 
 def build_conversation_messages(
@@ -383,6 +408,9 @@ __all__ = [
     "FALLBACK_RETRIEVAL_ERROR",
     "HelpChatKnowledgeMissing",
     "HelpChatKnowledgeSelector",
+    "HelpChatPromptInvalido",
+    "PLACEHOLDERS_PROMPT",
+    "render_system_prompt",
     "KnowledgeSelection",
     "HelpChatRateLimiter",
     "KnowledgePath",

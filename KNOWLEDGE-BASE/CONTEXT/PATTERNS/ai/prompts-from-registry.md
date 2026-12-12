@@ -39,6 +39,8 @@ AST scan (`mcp/noctusai/tools/noctus/dev/llm_prompt_registry_scan.py`) over `pro
   repo `.md` file read via `read_text()`/`open()` in a file that has a flagged site.
 
 A site inside a function that calls `prompt_e_modelo` / `chamar_ia*` is registry-fed and not flagged.
+A `create_help_chat_router(..., chave="<row>")` call is registry-fed too: the seed router reads that row's
+template + model per request (`prompt_e_modelo`); the suporte bubble uses `suporte.ajuda_chat` (seeded once by a core migration).
 
 ## 4 Exemptions (each with its reason)
 

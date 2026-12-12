@@ -162,7 +162,9 @@ All keyword-only on `create_help_chat_router(...)`:
 | `auth_dependency` | — (required) | The product's FastAPI auth dependency — same seam as `card_hub_routers`. |
 | `org_id_from_auth` | — (required) | `(auth_value) -> org_id`. |
 | `user_id_from_auth` | `org_id_from_auth` | `(auth_value) -> user_id`, keys the rate limit. Omit for per-org limiting. |
-| `model` | `"claude-haiku-4-5"` | Cheap/fast, conversation-optimized. Override for a more demanding assistant. |
+| `chave` | `None` | **Use this.** The prompt-registry row (`public.plataforma_agentes`) holding the prompt template + model + vendor, read per request via `prompt_e_modelo`; `model`/`provider` are then ignored. Missing/inactive row or no `{knowledge}` placeholder -> 503 `ia_nao_configurada`. The suporte bubble uses `suporte.ajuda_chat`. |
+| `prompt_registry` | process registry | Test seam (`FakePromptRegistry`). |
+| `model` | `"claude-haiku-4-5"` | Legacy path only (no `chave`). Cheap/fast, conversation-optimized. Override for a more demanding assistant. |
 | `provider` | `"anthropic"` | Passed straight to the seed LLM stack. |
 | `max_turns` | `200` | Abuse bound on messages per request (422 `limite_de_turnos` above). NOT the window: the server fits a longer history itself. |
 | `max_history_tokens` | `24000` | Estimated-token budget for prior turns; older turns are dropped server-side (`context_window.fit_history`), never a 422. |
@@ -194,6 +196,10 @@ forever, readable ONLY by the NoctusAI platform team. Migration
 - `NOC-REMEDIATE[help-chat-retention]`: no purge job yet (kept forever).
 
 ## Answer style (the preamble)
+
+With `chave` the preamble is the registry row's text (edited in the registry UI, no deploy); placeholders
+`{product_name}`, `{marcador}`, `{knowledge}` (mandatory) are filled by `render_system_prompt`. The in-code
+constant below is the legacy path and the row's one-time seed content (seeded once by a core migration).
 
 `_BEHAVIOUR_PREAMBLE_TEMPLATE` is tuned against real questions from
 non-technical staff on a phone: hard format rules (no headings/tables/rules/

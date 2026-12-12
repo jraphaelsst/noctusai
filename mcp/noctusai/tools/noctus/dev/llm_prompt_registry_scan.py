@@ -182,6 +182,22 @@ def _md_prompt_loads(tree: ast.Module) -> list[tuple[int, str]]:
     return out
 
 
+def _registry_keyed_help_chat(tree: ast.Module) -> set[int]:
+    """``id`` of the callee node of every ``create_help_chat_router(..., chave=<not None>)`` call: that router reads its
+    prompt template and model from the registry row ``chave`` (``prompt_e_modelo`` per request), so it is registry-fed."""
+    keyed: set[int] = set()
+    for n in ast.walk(tree):
+        if not isinstance(n, ast.Call):
+            continue
+        callee = n.func.attr if isinstance(n.func, ast.Attribute) else getattr(n.func, "id", None)
+        if callee != HELP_CHAT_CALL:
+            continue
+        for kw in n.keywords:
+            if kw.arg == "chave" and not (isinstance(kw.value, ast.Constant) and kw.value.value is None):
+                keyed.add(id(n.func))
+    return keyed
+
+
 def scan_source(source: str, rel: str) -> list[dict]:
     """Findings for one file: ``{kind, symbol, line}``; ``kind`` in call | prompt-const | md-prompt."""
     try:
@@ -190,12 +206,13 @@ def scan_source(source: str, rel: str) -> list[dict]:
         return []
     names, modules = _seam_aliases(tree)
     owner = _enclosing_function(tree)
+    registry_keyed = _registry_keyed_help_chat(tree)
     findings: list[dict] = []
     flagged_calls: list[ast.AST] = []
     in_attr: set[int] = set()  # Name nodes that are the base of a flagged Attribute (avoid double count)
     for n in ast.walk(tree):
         label = _site_label(n, names, modules)
-        if label is None:
+        if label is None or id(n) in registry_keyed:
             continue
         if isinstance(n, ast.Attribute):
             for c in ast.walk(n.value):

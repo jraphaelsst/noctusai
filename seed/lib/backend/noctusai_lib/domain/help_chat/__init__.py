@@ -21,12 +21,14 @@ from .service import (
     ERROR_LIMITE_DE_MENSAGENS,
     ERROR_ORCAMENTO_IA_EXCEDIDO,
     HelpChatKnowledgeMissing,
+    HelpChatPromptInvalido,
     HelpChatRateLimiter,
     MARCADOR_CONCLUSAO,
     MarcadorFilter,
     build_conversation_messages,
     build_system_prompt,
     load_knowledge,
+    render_system_prompt,
 )
 from .store import (
     FakeHelpChatStore,
@@ -55,6 +57,8 @@ __all__ = [
     "HelpChatRateLimiter",
     "build_conversation_messages",
     "build_system_prompt",
+    "render_system_prompt",
+    "HelpChatPromptInvalido",
     "load_knowledge",
     "ERROR_IA_INDISPONIVEL",
     "ERROR_IA_NAO_CONFIGURADA",
