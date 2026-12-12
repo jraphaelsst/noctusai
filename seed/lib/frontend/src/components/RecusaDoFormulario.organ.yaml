@@ -1,0 +1,31 @@
+name: RecusaDoFormulario
+kind: component
+path: seed/lib/frontend/src/components/RecusaDoFormulario.tsx
+phase: pilot-seed
+registered_at: "2026-12-10"
+organ_version: "1.0"
+validation_status: emerging
+
+known_facts:
+  - "Import: import { RecusaDoFormulario } from '@noctusai/lib/components'; logic: import { useRecusaDoFormulario, recusaDoFormulario, aplicarRecusaAoFormulario, focarPrimeiroInvalido } from '@noctusai/lib/form-refusal' (also re-exported from '@noctusai/lib')."
+  - "Contract it reads (processos BFF / social-wiring): a 4xx body `{detail, code, campos:[{chave, mensagem}], chave?}` (inside `detail` when it is an object, else at the root) or a FastAPI list `detail:[{loc, msg}]`; a 5xx/transport failure names no field and shows the reason class (motivoDaRecusa)."
+  - "Non-RHF form: const recusa = useRecusaDoFormulario(); mutation.mutate(body, { onError: recusa.registrar }); render <RecusaDoFormulario recusa={recusa.recusa} /> at the form; each field reads recusa.recusa?.campos[chave] and sets aria-invalid; call focarPrimeiroInvalido() (the alert scrolls itself in)."
+  - "react-hook-form: onError: (err) => aplicarRecusaAoFormulario(recusaDoFormulario(err), { setError, campoDe }) — marks every named field (type 'servidor'), first with shouldFocus, then scrolls to the first aria-invalid. Keys with no field come back in `semCampo`: the form-level sentence must still be rendered."
+  - "The seed takes no react-hook-form dependency: setError is typed structurally (SetErrorDoFormulario)."
+  - "Backstop keeper: check_silent_refusal rule C `form_submit_refusal_unrendered` (a mutate/mutateAsync on an onSubmit/handleSubmit path whose failure nobody observes) — a ratchet with a per-file baseline; fix hint points here."
+  - "Consumers at registration: assistant GavetaNovoLead (leads/components/NovoLead.tsx)."
+
+errors_encountered: []
+drifts_surfaced:
+  - "assistant 'Novo lead' (2026-12-09): a 422 campo_invalido with campos[] was never shown (alert off-screen, campos[] unused) — the button did nothing in prod; the local fix hand-rolled the field mapping in the drawer. This organ is that mapping, once."
+alternatives_considered:
+  - "A toast-only channel — rejected for the same reason as UploadErro: it vanishes, and the person is looking at the field, not the corner."
+  - "A hard react-hook-form dependency in the seed — rejected: most work-screen drawers use plain state; setError is typed structurally instead."
+manual_validation_log: []
+integration_test_status: unit-tested (form-refusal.test.tsx); consumer test pages/__tests__/NovoLead.test.tsx
+e2e_test:
+  path: tests/campo_de_provas/e2e/journeys/19-novo-lead.spec.ts
+  status: pending
+  last_run: null
+  runs_in_ci: false
+bugs_fixed_during_dev: []

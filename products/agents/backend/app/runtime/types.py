@@ -64,6 +64,10 @@ class TurnContext:
     mensagem_correcao: str | None = None
     #: ... and the DB text a turn that exhausts its tool loop answers with ("" = silence).
     resposta_fallback: str = ""
+    #: The product the CALLER is (the channel token's issuer: ``assistant``, ``social-wiring``) -- what ``ai_usage.product``
+    #: is stamped with, so a call made on a product's behalf is billed to that product. ``None`` = no caller (an eval,
+    #: the in-app chat): the runtime falls back to ``agents``.
+    caller_product: str | None = None
 
 
 @dataclass(frozen=True)

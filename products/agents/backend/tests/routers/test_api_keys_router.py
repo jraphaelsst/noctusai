@@ -40,6 +40,16 @@ def _call(client, method, path, body):
     return client.request(method, path, json=body) if body is not None else client.request(method, path)
 
 
+def _set_platform_org(is_platform: bool):
+    from noctusai_lib.testing import MockSupabaseClient
+    from noctusai_lib.testing.credentials import patch_credentials_to_mock
+
+    mock = MockSupabaseClient()
+    mock.set_table_data("organizations", [{"id": str(DEFAULT_ORG_ID), "is_platform": is_platform}])
+    seed_credentials.invalidate_credential_cache()
+    return patch_credentials_to_mock(mock)
+
+
 @pytest.fixture
 def encrypted(monkeypatch):
     monkeypatch.setattr(settings, "encryption_key", Fernet.generate_key().decode())
@@ -81,16 +91,26 @@ class TestStatusAndWrites:
         assert resp.status_code == 403
         assert resp.json()["code"] == "admin_obrigatorio"
 
-    def test_admin_writes_the_org_key_and_the_status_shows_it_masked(self, agents_client, encrypted):
+    def test_admin_of_an_exempt_org_writes_the_key_and_the_status_shows_it_masked(self, agents_client, encrypted):
+        """Only a platform org (is_platform) or an explicitly exempt org holds its own LLM key (2026-12-11)."""
         seed_org_role(agents_client, role="owner")
-        resp = agents_client.put(f"{BASE}/openai_api_key", json={"value": "sk-secret-1234"})
-        assert resp.status_code == 200, resp.text
-        body = resp.json()
-        assert body["configured"] is True and body["source"] == "local"
-        assert body["hint"] == "...1234" and "sk-secret" not in resp.text
-        listed = {i["key"]: i for i in agents_client.get(BASE).json()["items"]}
-        assert listed["openai_api_key"]["configured"] is True
-        assert listed["anthropic_api_key"]["configured"] is False
+        with _set_platform_org(True):
+            resp = agents_client.put(f"{BASE}/openai_api_key", json={"value": "sk-secret-1234"})
+            assert resp.status_code == 200, resp.text
+            body = resp.json()
+            assert body["configured"] is True and body["source"] == "local"
+            assert body["hint"] == "...1234" and "sk-secret" not in resp.text
+            listed = {i["key"]: i for i in agents_client.get(BASE).json()["items"]}
+            assert listed["openai_api_key"]["configured"] is True
+            assert listed["anthropic_api_key"]["configured"] is False
+
+    def test_admin_of_a_client_org_cannot_write_an_llm_key_403(self, agents_client, encrypted):
+        seed_org_role(agents_client, role="owner")
+        with _set_platform_org(False):
+            resp = agents_client.put(f"{BASE}/openai_api_key", json={"value": "sk-secret-1234"})
+            assert resp.status_code == 403, resp.text
+            listed = {i["key"]: i for i in agents_client.get(BASE).json()["items"]}
+            assert listed["openai_api_key"]["configured"] is False
 
     def test_unknown_key_404(self, agents_client, encrypted):
         seed_org_role(agents_client, role="owner")

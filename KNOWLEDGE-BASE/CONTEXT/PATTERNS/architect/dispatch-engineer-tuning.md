@@ -32,7 +32,7 @@ The **deferred-tool list** looked like the cheapest waste to kill — every engi
 | # | Lever | Mechanism | Win | Status |
 |---|---|---|---|---|
 | **L1** | **Scope `tools:`** on `product-engineer.md` | allowlist `Bash, Read, Edit, Write, Grep, Glob, mcp__noctusai__*` **gates INVOCATION** to file/search/shell + the noctusai toolkit (`mcp__<server>__*` wildcard works). **⚠️ Measured (§3): does NOT remove the deferred-tool *names* from injected context** — 295 names persist regardless | **least-privilege/safety, ~0 token saving** (NOT ~12k as first asserted): engineer can't invoke WhatsApp / delete CF DNS / run docker / **dispatch** (no `Agent` tool ⇒ "engineers execute, never dispatch") | ✅ shipped (for safety) |
-| **L2** | **`model: sonnet`** default + Opus-on-demand | frontmatter sets the subagent default; the Agent/Task `model: opus` param overrides per-dispatch | biggest **wall-clock** lever — mechanical, fully-specified briefs don't need Opus latency; architect (Opus) plans, engineer (Sonnet) executes | ✅ shipped (reversible — see §4) |
+| **L2** | ~~`model: sonnet` default + Opus-on-demand~~ → **`model: opus` everywhere** | frontmatter sets the subagent model | retired 2026-12-11: the wall-clock win did not pay for the rework (§4) | ❌ retired — every dev agent runs Opus 5.5 |
 | **L3** | **Worktree env pre-wire** | `noctus.dev.task_branch action=start wire_env=True` symlinks PRIMARY `node_modules` + re-points `@noctusai/{lib,seed}` at the worktree (§5a recipe) | engineer can `vite build`/`vitest` in its own worktree instead of the slow hand-wire dance (was *the* biggest time-sink building ResourceManager) | ✅ shipped |
 | **L4** | **Scoped verification** | brief Acceptance names the narrowest check (one test file / one product build / one grep); the full compliance gate is the **architect's** single integration-time run on a clean tree | saves 5-6 min × every engineer in a wave | ✅ codified in `product-engineer.md §6a` |
 | **L5** | **Tight, concrete briefs** | exact `Files-to-modify` + a grep/test Acceptance line removes the engineer's exploration phase | the real speed win — exploration, not model speed, dominates a loose dispatch | ✅ standing (`product-engineer.md §11`) |
@@ -56,16 +56,15 @@ Greppable one-liners (extract only the number, never dump the JSONL): `grep -m1 
 
 ---
 
-## 4 · The one reversible decision: engineer model
+## 4 · Engineer model — Opus 5.5 only (owner decision, 2026-12-11)
 
-`model: sonnet` is a **reversible default**, surfaced loudly because the platform values quality (*"quality is the constraint"*). The safety design:
-- **Default Sonnet** for the mechanical, fully-specified majority (the product-engineer contract: execute, never plan).
-- **Architect escalates** a genuinely ambiguous / architectural / judgment-heavy slice to Opus at dispatch (`model: opus` on the Agent call). This is a brief-scoping decision the architect owns — hard work must not ride Sonnet *silently*.
-- **Flip the floor** by changing one frontmatter line (`model:` in `product-engineer.md`) — e.g. back to `opus`, or `inherit` to track the parent.
+**Every dev agent runs on Opus 5.5** — executors and advisors alike (`model: opus` in every `.claude/agents/*.md`; dispatches never pass `model: sonnet`). Sonnet is retired for the house's own development work. It may still be the right model for a product feature or a narrow platform task, judged on that product's own evals — this rule covers our dev agents only.
 
-If engineer output quality drops on mechanical work, that's a **brief-tightness** signal (L5) before it's a model signal — under-specified briefs fail on any model.
+**Why.** The owner judged, after days of confused, out-of-context engineer output (2026-12-11: the assistant value-metric funnel shipped lead-level counting that exceeded 100%, closing tied to a pipeline stage the agency does not use, one "responsável" for every stage — all autonomous Sonnet calls, relayed unchallenged), that Sonnet's token and time savings do not pay for the review-and-redo cycle: a Sonnet slice that must be re-checked and re-done on Opus costs more than doing it on Opus once. "Escalate on judgment" failed because the judgment hides in the slice; the dispatcher cannot see it in advance.
 
-### 4·1 · Measured evidence (2026-11-04): Opus plans, Sonnet executes
+**How to apply.** Frontmatter is the only lever: keep `model: opus` in every agent file (a new agent starts on `opus`). Do not reintroduce a cheaper default to save tokens; a proposal to change this goes to the owner with a same-brief A/B, never as a quiet frontmatter edit. The trial below is kept as history — it is why the old default existed and what it missed.
+
+### 4·1 · History — the 2026-11-04 trial (superseded by §4)
 
 Owner-requested trial, scored on the shared rubric `RUBRIC_V1` (Q1–Q7, 0–4, weighted) and recorded in `slice-scores.ndjson`. Timing comes from the engineer's own `date +%s` or the FINAL task-notification `duration_ms`. Read the trend with `noctus.team.agent_metrics`.
 
@@ -79,14 +78,14 @@ Owner-requested trial, scored on the shared rubric `RUBRIC_V1` (Q1–Q7, 0–4, 
 
   The deciding gap: the brief said *latest* score rows. Sonnet averaged all of history, which makes the feature's own purpose (showing progress) invisible. Opus honoured the window and also applied fix-on-contact to the existing self-patching tests. List prices overstate the cost gap, because cache reads cost $0.20/MTok on both models.
 
-**What this changes in the escalation rule (§4 bullet 2).** Sonnet stays the default. Escalate to `model: opus` when the slice has any of these:
+**What the trial concluded at the time (superseded).** Sonnet was kept as the default, escalating to `model: opus` when the slice had any of these:
 1. **semantics hidden in one word** of the brief (a window, an ordering, "latest", "only", "per X");
 2. **a design choice the brief leaves open** (a new seam, a gate's exemption signal, a data-model shape);
 3. **expected fix-on-contact** in code next to the change.
 
-A slice that copies an existing shape (a guard, a keeper, a CLI flag, a renderer block) stays on Sonnet: those scored highest (3.8–3.875).
+Slices that copied an existing shape stayed on Sonnet. In practice the dispatcher could not see these triggers in advance, which is why §4 retired the default.
 
-**Recurring Sonnet misses, which every brief should pre-empt.** These are now also fed back automatically through the brief's `### Your recent misses` block:
+**Recurring executor misses (first seen on Sonnet), which every brief should still pre-empt.** These are now also fed back automatically through the brief's `### Your recent misses` block:
 - patching our own module attributes in tests even when a seam exists (3 of 12 slices);
 - not re-running tests after a last-minute rename;
 - shipping a keeper without wiring it into a hook;
@@ -170,7 +169,7 @@ Acceptance: <what "done" looks like — tests pass + a specific grep returns zer
 **Tight brief = the real speed lever.** Exact files + a grep/test Acceptance removes the engineer's exploration phase — that, not raw model speed, is where dispatch wall-clock is won (§1 measurement method).
 
 **Dispatch knobs** (set on the call, not in the brief text):
-- **`model`** — Sonnet by default (frontmatter). `model: opus` only for ambiguous / architectural / judgment-heavy slices.
+- **`model`** — Opus 5.5 for every dev agent (frontmatter, §4). Never pass `model: sonnet`.
 - **Isolation** — `noctus.dev.task_branch action=start slug=<slug>` per engineer, then pass the worktree path in the brief. **Never** the Agent tool's `isolation: "worktree"` — it forks from an arbitrary base, not `origin/dev` (`KB § PATTERNS/architect/parallelization-first-orchestration.md`). `run_in_background: true` for parallel waves.
 - **`wire_env`** — defaults to `True` on `task_branch action=start`; pass `False` only for a doc-only/no-FE slice where the symlink pass is pure overhead. The product overlay is scoped to the products the brief's `paths` name (2026-10-09) — always pass `paths` for an FE slice; `wire_products=['*']` for a seed-frontend slice that builds every consumer.
 
