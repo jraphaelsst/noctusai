@@ -35,8 +35,10 @@ from noctusai_lib.domain.document_extraction import (
     EventLog,
     ExtractionEvent,
     OrcamentoExtracao,
-    Resultado,
     executar_sob_orcamento,
+)
+from noctusai_lib.domain.document_extraction import (
+    Resultado as ResultadoExtracao,  # the organ's outcome enum (`Resultado` here is the command result of `.service`)
 )
 from noctusai_lib.domain.event_store import ANY_VERSION, NewEvent
 from noctusai_lib.integrations.documents.leitura_paga import ERRO_ORCAMENTO_ESGOTADO
@@ -200,7 +202,6 @@ class ExtracaoServico:
         base_row = {"extracao_id": eid, "processo_id": pid, "documento_id": doc, "parte": job["parte"], "categoria": job["categoria"],
                     "tipo_documento": job["card_tipo"]}
         t0 = time.monotonic()
-        self._transicao(job, Estado.PENDENTE, Estado.PROCESSANDO, Resultado.INICIADA)
 
         async def rodar() -> Any:
             blob = await self.storage.get(bucket=BUCKET, key=job["storage_key"])
@@ -212,6 +213,7 @@ class ExtracaoServico:
                                           tipo_documento=job["tipo_declarado"])
 
         try:
+            self._transicao(job, Estado.PENDENTE, Estado.PROCESSANDO, ResultadoExtracao.INICIADA)
             fields = asyncio.run(executar_sob_orcamento(self.orcamento, org, rodar))
         except Exception as exc:  # noqa: BLE001 -- the outcome is recorded as `falhou` + logged loud; the team can ask for a re-read
             logger.error("processos: extraction failed org=%s doc=%s: %s", org, doc, exc, exc_info=True)
@@ -231,7 +233,7 @@ class ExtracaoServico:
         if getattr(fields, "tipo_provavel", None):
             data["tipo_provavel"] = str(fields.tipo_provavel)
         self._fato(job, "documento_extracao_concluida", data)
-        self._transicao(job, Estado.PROCESSANDO, Estado.CONCLUIDA, Resultado.OK if campos else Resultado.SEM_DADOS, t0=t0,
+        self._transicao(job, Estado.PROCESSANDO, Estado.CONCLUIDA, ResultadoExtracao.OK if campos else ResultadoExtracao.SEM_DADOS, t0=t0,
                         custo=_custo(fields))
         return "concluida"
 
@@ -239,7 +241,7 @@ class ExtracaoServico:
                 t0: Optional[float] = None, custo: Optional[float] = None) -> str:
         self.base.repo.gravar_extracao(job["org_id"], {**base_row, "situacao": "falhou", "campos": {}, "modelo": modelo, "motivo_falha": motivo})
         self._fato(job, "documento_extracao_falhou", {"documento_id": job["documento_id"], "extracao_id": job["extracao_id"], "motivo": motivo})
-        self._transicao(job, Estado.PROCESSANDO, Estado.FALHOU, Resultado.ERRO, motivo=motivo, t0=t0, custo=custo)
+        self._transicao(job, Estado.PROCESSANDO, Estado.FALHOU, ResultadoExtracao.ERRO, motivo=motivo, t0=t0, custo=custo)
         return "falhou"
 
     def _adiada(self, job: dict[str, Any], base_row: dict[str, Any], *, t0: float, custo: Optional[float]) -> str:
@@ -248,10 +250,10 @@ class ExtracaoServico:
         motivo = ERRO_ORCAMENTO_ESGOTADO
         self.base.repo.gravar_extracao(job["org_id"], {**base_row, "situacao": "adiada", "campos": {}, "modelo": None, "motivo_falha": motivo})
         self._fato(job, "documento_extracao_adiada", {"documento_id": job["documento_id"], "extracao_id": job["extracao_id"], "motivo": motivo})
-        self._transicao(job, Estado.PROCESSANDO, Estado.PENDENTE, Resultado.ORCAMENTO_ESGOTADO, motivo=motivo, t0=t0, custo=custo)
+        self._transicao(job, Estado.PROCESSANDO, Estado.PENDENTE, ResultadoExtracao.ORCAMENTO_ESGOTADO, motivo=motivo, t0=t0, custo=custo)
         return "adiada"
 
-    def _transicao(self, job: dict[str, Any], de: Estado, para: Estado, resultado: Resultado, *, motivo: Optional[str] = None,
+    def _transicao(self, job: dict[str, Any], de: Estado, para: Estado, resultado: ResultadoExtracao, *, motivo: Optional[str] = None,
                    t0: Optional[float] = None, custo: Optional[float] = None) -> None:
         """One row in the organ's append-only transition log (ids + enums + cost + duration). The log never raises."""
         self.eventos.registrar(ExtractionEvent(
