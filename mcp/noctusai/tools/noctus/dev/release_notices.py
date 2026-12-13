@@ -25,6 +25,7 @@ from __future__ import annotations
 import contextlib
 import fcntl
 import json
+import os
 import subprocess
 import time
 from collections.abc import Callable, Iterator
@@ -453,5 +454,113 @@ def git_contains(cwd: str | Path | None = None, *, landed_check: Callable[[str, 
     return check
 
 
+# -- stale filing: a request the steward has not enqueued is visible to nobody's memory, only to this ----------------
+# WHY (2026-12-12). The steward read a filtered `inbox` and left 18 `queued_for_steward` requests from 4 sessions
+# un-enqueued for hours: no refusal, no notice. "Read the full list" is memory again, so the rule is built in here:
+#   * `stale_unenqueued` is a top-level key of `inbox` AND `status` (no filter or view can drop it);
+#   * the steward's Stop hook refuses to end its turn while it is non-empty (`claude-guard-steward-notices.py`);
+#   * each newly stale request queues a notice to its REQUESTER (its own hook shows it) and one telemetry event.
+STALE_FILING_ENV = "NOCTUS_STEWARD_STALE_FILING_MIN"
+STALE_FILING_DEFAULT_MIN = 60.0
+
+
+def stale_filing_after_s(env: dict[str, str] | None = None) -> float:
+    """Minutes a request may sit `queued_for_steward` before it is STALE (env NOCTUS_STEWARD_STALE_FILING_MIN, default 60).
+    An unparseable or non-positive value falls back to the default (the threshold is never switched off by a typo)."""
+    raw = (os.environ if env is None else env).get(STALE_FILING_ENV)
+    try:
+        minutes = float(raw) if raw else STALE_FILING_DEFAULT_MIN
+    except ValueError:
+        minutes = STALE_FILING_DEFAULT_MIN
+    return (minutes if minutes > 0 else STALE_FILING_DEFAULT_MIN) * 60.0
+
+
+def stale_fix(r: dict[str, Any]) -> list[str]:
+    """The calls that clear one stale row: enqueue it (the enqueue acks the request itself), or answer it."""
+    slug = r["slug"]
+    branches = r.get("branches") or []
+    if len(branches) > 1:
+        names = ",".join(b.removeprefix("feat/") for b in branches)
+        enqueue = (f"task_branch action=train slug=train-{slug} slugs=[{names}] confirm=True, then "
+                   f"task_branch action=enqueue slug=train-{slug} confirm=True")
+    else:
+        enqueue = f"task_branch action=enqueue slug={slug} confirm=True"
+    return [enqueue,
+            f"release_steward action=ask slug={slug} question=<what it waits on> (restarts the clock)",
+            f"release_steward action=decision slug={slug} notes=<the call and its reason> (final for this revision)"]
+
+
+def stale_unenqueued(requests: dict[str, dict[str, Any]], events: list[dict[str, Any]], now: float,
+                     after_s: float) -> list[dict[str, Any]]:
+    """Every request still `queued_for_steward` (never enqueued, acked, withdrawn, landed, ejected or needs_resync) whose
+    wait exceeds `after_s`. The wait starts when it first entered the queue (`queued_since`; a re-filing does not reset
+    it) and restarts at the latest `ask` / `position` on the slug; a `decision` after it entered the queue clears it
+    for that revision (the steward made the call). Oldest first. An unparseable timestamp is listed (age None), never
+    dropped."""
+    last_talk: dict[str, str] = {}
+    decided: dict[str, str] = {}
+    for e in events:
+        slug, ts = e.get("slug"), str(e.get("ts") or "")
+        if not slug:
+            continue
+        if e.get("event") in ("needs_info", "position"):
+            last_talk[slug] = max(last_talk.get(slug, ""), ts)
+        elif e.get("event") == "decision":
+            decided[slug] = max(decided.get(slug, ""), ts)
+    rows: list[dict[str, Any]] = []
+    for r in requests.values():
+        if r.get("status") != "queued_for_steward":
+            continue
+        slug = r["slug"]
+        since_ts = str(r.get("queued_since") or r.get("requested_at") or "")
+        if slug in decided and decided[slug] >= since_ts:
+            continue
+        clock_ts = max(since_ts, last_talk.get(slug, ""))
+        start = _parse(clock_ts)
+        age = None if start is None else now - start
+        if age is not None and age < after_s:
+            continue
+        req = _requester(r.get("requester"))
+        rows.append({"slug": slug, "branch": r.get("branch"), "head_sha": r.get("head_sha"), "revision": r.get("revision"),
+                     "requester": {"session_id": req.get("session_id"), "name": req.get("name")},
+                     "queued_since": since_ts, "age_min": None if age is None else round(age / 60, 1),
+                     "fix": stale_fix(r)})
+    return sorted(rows, key=lambda x: x["queued_since"])
+
+
+def flag_stale(store: Any, *, steward_session: str | None = None, after_s: float | None = None,
+               telemetry: Callable[[dict[str, Any]], None] | None = None) -> list[dict[str, Any]]:
+    """`stale_unenqueued` over the store's outbox, plus the requester leg: each row's FIRST detection queues one notice
+    to its requester (`<slug>:r<rev>:stale`, backlog-style: the requester's hook shows it, the steward is not asked to
+    send it - the Stop hook already holds the steward on the row itself) and fires `telemetry(row)` once. A requester
+    that IS the steward gets no notice. Returns the rows, each with `newly_stale`."""
+    threshold = after_s if after_s is not None else stale_filing_after_s()
+    rows = stale_unenqueued(store.requests(), store._events(), store.clock(), threshold)
+    q = NoticeQueue(store.root, store.clock)
+    for row in rows:
+        sid = row["requester"].get("session_id")
+        nid = f"{row['slug']}:r{row['revision'] or 1}:stale"
+        text = (f"STALE {row['slug']}: filed {row['age_min']} min ago and not enqueued yet; the steward's Stop hook holds "
+                "it until it is enqueued or answered (nothing to do on your side unless the steward asks)")
+        row["newly_stale"] = False
+        if sid and sid == steward_session:
+            continue
+        if q.add(nid, row["slug"], "stale", text, row["requester"], steward_owes=False):
+            row["newly_stale"] = True
+            if telemetry is not None:
+                with contextlib.suppress(Exception):
+                    telemetry(row)
+    return rows
+
+
+def stale_block_reason(rows: list[dict[str, Any]], after_s: float) -> str:
+    lines = [f"- {r['slug']} (from {r['requester'].get('name') or r['requester'].get('session_id') or '?'}, waiting "
+             f"{r['age_min']} min): {r['fix'][0]}  |  or {r['fix'][1]}  |  or {r['fix'][2]}" for r in rows]
+    return (f"[noc-guard:steward-notices] You are the release steward and {len(rows)} filed request(s) have waited over "
+            f"{round(after_s / 60)} min without being enqueued (stale_unenqueued in inbox/status). A filing is never left "
+            "to memory: per slug, run ONE of the calls below. The hook re-checks on every stop.\n" + "\n".join(lines))
+
+
 __all__ = ["NOTICES_NAME", "REQUESTER_KEEP_S", "BACKLOG_AFTER_S", "NOTIFY_OUTCOMES", "NoticeQueue", "notice_text", "record_outcome",
-           "record_deploy_outcomes", "deploy_audit", "prod_revision_from_ledger", "git_contains"]
+           "record_deploy_outcomes", "deploy_audit", "prod_revision_from_ledger", "git_contains",
+           "STALE_FILING_ENV", "stale_filing_after_s", "stale_unenqueued", "flag_stale", "stale_block_reason"]

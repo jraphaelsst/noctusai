@@ -5,6 +5,7 @@ Real git (a bare origin + a clone in tmp dirs); `gh` is a REAL recorder script o
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import io
 import json
 import os
@@ -136,6 +137,7 @@ class TestRemoteRun:
         assert world.run() == 3
         (d,) = world.st()["dispatches"]
         nonce = d["inputs"].pop("nonce")
+        assert d["inputs"].pop("key") == hashlib.sha1(b"pytest t.py -q").hexdigest()[:16]
         assert d == {"workflow": "remote-test.yml", "ref": "feat/x",
                      "inputs": {"ref": "feat/x", "sha": world.head, "workdir": "sub", "cmd": "pytest t.py -q"}}
         assert re.fullmatch(r"rt-[0-9a-f]{16}", nonce) and world.rows[-1]["nonce"] == nonce
@@ -328,6 +330,13 @@ class TestRunnerSide:
         assert r.returncode == 1 and f"{rt.MARKER}1" in r.stdout
 
 
+def test_a_long_command_dispatches_with_a_short_bounded_key(world):
+    files = [f"sub/test_file_number_{i}_with_a_long_descriptive_name.py" for i in range(40)]
+    world.run(["pytest", *files, "-q"])
+    (d,) = world.st()["dispatches"]
+    assert len(d["inputs"]["cmd"]) > 1500 and len(d["inputs"]["key"]) == 16
+
+
 class TestWorkflowIsSafeByConstruction:
     text = WORKFLOW.read_text() + ACTION.read_text()
     wf = yaml.safe_load(WORKFLOW.read_text())
@@ -341,11 +350,12 @@ class TestWorkflowIsSafeByConstruction:
         assert list(self.wf["jobs"]) == ["test"]
         triggers = self.wf.get("on") or self.wf[True]
         assert list(triggers) == ["workflow_dispatch"]
-        assert set(triggers["workflow_dispatch"]["inputs"]) == {"ref", "sha", "workdir", "cmd", "nonce"}
+        assert set(triggers["workflow_dispatch"]["inputs"]) == {"ref", "sha", "workdir", "cmd", "nonce", "key"}
         assert "inputs.nonce" in self.wf["run-name"]  # the client matches its own run by this title
         assert self.wf["concurrency"]["cancel-in-progress"] is True
         group = self.wf["concurrency"]["group"]
-        assert "inputs.ref" in group and "inputs.cmd" in group and "inputs.workdir" in group
+        assert "inputs.ref" in group and "inputs.key" in group and "inputs.workdir" in group
+        assert "inputs.cmd" not in group  # a long command in the group made the file invalid (6-file pytest, 2026-12-12)
 
     def test_inputs_never_interpolated_into_a_shell_script(self):
         for step in self.wf["jobs"]["test"]["steps"]:

@@ -14412,11 +14412,14 @@ def transition_log_hand_written_scan(root: Path) -> list[tuple[str, int, str, st
     baseline NOT applied. `why` = `transition-columns <from>/<to>` or `append-only-trigger <name>` (a
     BEFORE UPDATE OR DELETE trigger on a history-named table). A table named in a
     `-- transition-log-ok: <table> <reason>` comment (reason >= 12 chars) is a reasoned non-fit and skipped.
-    Skipped: seed-organ renders (generated header), transition-log renders (their events tables), and a
+    Skipped: seed-organ renders (generated header), transition-log renders (their events tables), append-only
+    fact-log renders (`-- fact-log-config:` marker, `noctusai_lib.domain.fact_log`), and a
     `guc_carveout_guard_sql` render's own trigger (that keeper's job)."""
     from noctusai_lib.testing.migration_parser import _walk_statements
 
     try:
+        from noctusai_lib.domain.fact_log import CONFIG_MARKER as FACT_LOG_MARKER
+        from noctusai_lib.domain.fact_log import configs_in_migration as fact_configs_in_migration
         from noctusai_lib.domain.transition_log import configs_in_migration
         from noctusai_lib.domain.transition_log.sql import ERASURES_TABLE
     except ImportError as exc:  # never a fallback: without the primitive every render reads as hand-written
@@ -14441,6 +14444,10 @@ def transition_log_hand_written_scan(root: Path) -> list[tuple[str, int, str, st
             rendered = {c.events_table for c in configs_in_migration(raw)} | ({ERASURES_TABLE} if "transition-log-config:" in raw else set())
         except ValueError:
             rendered = set()
+        try:  # the seed's append-only FACT tables (`noctusai_lib.domain.fact_log`): no state row, rendered guard + erasure
+            rendered |= {c.table for c in fact_configs_in_migration(raw)} | ({ERASURES_TABLE} if FACT_LOG_MARKER in raw else set())
+        except ValueError:
+            pass  # an unparseable marker leaves its table to the hand-written scan (and verify_db_guards fails its probe)
         waived = {m.group(1).lower() for m in re.finditer(r"--[ \t]*transition-log-ok:[ \t]*(\w+)[ \t]+(\S[^\n]{11,})", raw)}
         guc_triggers = set(re.findall(r"guc-carveout-guard: rendered by[\s\S]*?CREATE TRIGGER (\w+)", raw))
         text = _sql_strip_comments(raw)
@@ -17462,6 +17469,24 @@ def _transition_log_declared_guard_names(content: str) -> set[str]:
     return {p.guard_name for cfg in cfgs for p in transition_log_guard_probes(cfg)}
 
 
+def _fact_log_declared_guard_names(content: str) -> set[str]:
+    """Guard names an append-only fact-log render in this file declares probes for (one marker per table;
+    `verify_db_guards.derive_fact_log_probes` builds the probes from the same markers)."""
+    try:
+        from noctusai_lib.domain.fact_log import CONFIG_MARKER, configs_in_migration, fact_log_guard_probes
+    except ImportError as exc:
+        logger.warning("compliance: cannot import noctusai_lib.domain.fact_log (%s) -- its guards stay unverified", exc)
+        return set()
+    if CONFIG_MARKER not in content:
+        return set()
+    try:
+        cfgs = configs_in_migration(content)
+    except ValueError as exc:
+        logger.warning("compliance: unparseable fact-log marker (%s) -- its guards stay unverified", exc)
+        return set()
+    return {p.guard_name for cfg in cfgs for p in fact_log_guard_probes(cfg)}
+
+
 # NOC-REMEDIATE[migration-guard-probes]: burn down the pre-existing guards with no GuardProbe, batched per product by the release lane; this keeper is the tracker (212 on 2026-10-10 — social-wiring 147, core 17, academia 4, agents 4, igig 3; asleep: erp-imobiliario 22, orbity 7, community 3, personal-finance 3, daily-life 2) — 2026-10-10
 def check_db_guard_registry_static(repo_root: Path | None = None) -> list[dict]:
     """Static sanity of `verify_db_guards.DEFAULT_REGISTRY`, cheap enough for commit time (2026-11-05).
@@ -17673,7 +17698,7 @@ def check_migration_guard_has_probe(
         organ_declared = _organ_declared_guard_names(organ_specs[organ]) if organ else None
         if paths is not None:
             findings.extend(_dropped_guards_still_probed(content, rel, sql_file.parents[2].name, REGISTERED_GUARD_NAMES))
-        tl_declared = _transition_log_declared_guard_names(content)
+        tl_declared = _transition_log_declared_guard_names(content) | _fact_log_declared_guard_names(content)
         seen_names: set[str] = set()
         for guard in _detect_guard_objects(content):
             name = guard["guard_name"]
@@ -17681,7 +17706,7 @@ def check_migration_guard_has_probe(
                 continue
             seen_names.add(name)
             if name in tl_declared:
-                continue  # rendered by the transition-log primitive: verify_db_guards derives its probe from the marker
+                continue  # rendered by the transition-log / fact-log primitive: verify_db_guards derives its probe from the marker
             if organ is not None:
                 if name in organ_declared:
                     continue
@@ -26399,12 +26424,11 @@ def check_engineer_slice_scored(
                     continue
         return out
 
+    from tools.noctus.dev import slice_score_gate as _ssg  # ONE matching rule with the filing/enqueue gate
+
     scored: set[str] = set()
     for r in _rows(scores_text):
-        if r.get("slug"):
-            scored.add(str(r["slug"]))
-        if r.get("branch"):
-            scored.add(str(r["branch"]).removeprefix("feat/"))
+        scored |= _ssg.row_keys(r)   # slug + branch slug, `-vN` re-push suffix stripped
     me = session if session is not None else os.environ.get("CLAUDE_CODE_SESSION_ID", "")
     issues: list[dict] = []
     latest = bp._latest_per_branch(_rows(text))
@@ -26419,7 +26443,7 @@ def check_engineer_slice_scored(
         for b2, r2 in latest.items():
             if b2 == row.get("branch") or r2.get("session") != row.get("session"):
                 continue
-            if not (b2.removeprefix("feat/") in scored or b2 in scored) or not r2.get("commit"):
+            if _ssg.norm(_ssg.branch_slug(b2)) not in scored or not r2.get("commit"):
                 continue
             try:
                 p = run(["cherry", str(r2["commit"]), commit])
@@ -26439,7 +26463,7 @@ def check_engineer_slice_scored(
         if str(row.get("ts", ""))[:10] < since:
             continue
         slug = branch.removeprefix("feat/")
-        if slug in scored or branch in scored:
+        if _ssg.norm(_ssg.branch_slug(branch)) in scored:
             continue
         if _contained(row):
             continue

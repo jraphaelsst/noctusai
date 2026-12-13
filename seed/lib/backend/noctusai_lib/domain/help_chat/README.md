@@ -88,9 +88,20 @@ Content-Type: application/json
     {"role": "user", "content": "Como eu crio um negócio?"}
   ],
   "pagina_atual": "/comercial/negocios",  // optional — current route pathname
-  "conversa_id": "<uuid>"                 // one per conversation; server generates one if absent
+  "conversa_id": "<uuid>",                // one per conversation; server generates one if absent
+  "contexto_tela": {                      // optional — Bia v0 screen context
+    "tela": {"tipo": "processo", "id": "<uuid>"},   // tipo in TELA_TIPOS; id only for processo/lead
+    "anexar_tela": true                              // false = person let the screen go
+  }
 }
 ```
+
+`contexto_tela` carries ONLY `tela{tipo,id}`: an extra key (a `rotulo`, a `titulo`)
+is a 422, and a `tipo`/`id` that does not fit the closed list is
+`422 tela_invalida`. The label the model sees is derived server-side from a
+static table (`contexto_tela.py`); the id is never put in the prompt. Absent =
+today's behaviour, byte for byte. The SSE frame vocabulary shared with the
+Bia stream lives in `frames.py` (TS twin: `screen-context/frames.ts`).
 
 Response: `text/event-stream`. Every event is a single `data:` JSON line —
 no custom `event:` types:
