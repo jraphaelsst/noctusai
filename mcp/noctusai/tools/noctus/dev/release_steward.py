@@ -62,6 +62,7 @@ from __future__ import annotations
 
 import contextlib
 import fcntl
+import functools
 import importlib.util
 import json
 import os
@@ -488,8 +489,10 @@ class StewardStore:
             resolve_branch_name if root is None else None)
         # Items 6-7 (FILING_ITEMS: slice score, AC trace) - the requester-satisfiable checks enqueue also runs, judged
         # at filing. Production runs the real ones; an explicit-root store (tests) skips them unless it injects them.
+        # A partial, not a lambda: it forwards every keyword the call site passes (`auto=` was dropped by a lambda once,
+        # 2026-12-12, and every filing raised TypeError).
         self._filing_checks = filing_checks if filing_checks is not None else (
-            (lambda sl, b, h, sc=None: filing_checks_default(sl, b, h, sc, cwd=repo_cwd)) if root is None else None)
+            functools.partial(filing_checks_default, cwd=repo_cwd) if root is None else None)
         self.repo_cwd = repo_cwd  # where the landed-by-branch-steward rule reads git (None = the process cwd)
         # `request(run_scoped=True)` runs the CI-parity check (minutes) and files with the ref it mints. Production runs
         # the real one; an explicit-root store (tests) has none unless it injects one - and then REFUSES the flag.
