@@ -13,6 +13,7 @@ from pydantic import Field, StrictBool, StrictInt, StrictStr
 
 from noctusai_lib.api import StrictHttpModel
 
+from app.modules import documentos_coleta as coleta
 from app.modules.imovel_hub.schemas import ImovelManualIn
 
 from .errors import invalid
@@ -217,6 +218,22 @@ class MinutaRedigidaIn(Base):
     clausulas: list[ClausulaIn] = Field(min_length=1, max_length=300)
 
 
+class DadosParteConfirmadosIn(StrictHttpModel):
+    """POST /{id}/partes/{parte}/dados: the fields the team vouches for (kept as read, corrected, or typed with no reading).
+    `null` clears a field. The field names are the closed `extracao.CAMPOS_PARTE` vocabulary (checked by the service)."""
+    extracao_id: Optional[UUID] = None
+    campos: dict[StrictStr, Optional[StrictStr]] = Field(min_length=1, max_length=40)
+
+    def model_dump(self, **kw: Any) -> dict[str, Any]:            # the uuid travels as text (it is compared with stored ids)
+        d = super().model_dump(**kw)
+        d["extracao_id"] = str(d["extracao_id"]) if d.get("extracao_id") else None
+        return d
+
+
+class MinutaGerarIn(Base):
+    """POST /{id}/minuta/gerar: generate the next version of the contract from the case's confirmed data (contrato_gerador)."""
+
+
 class DocumentoIn(StrictHttpModel):
     """POST /{id}/documentos/uploads (D26): metadata of ONE document, optionally tied to a track step as its evidence."""
     parte: Literal["comprador", "vendedor", "imovel", "venda"]
@@ -228,6 +245,12 @@ class DocumentoIn(StrictHttpModel):
     subetapa: Optional[StrictStr] = Field(default=None, max_length=60)
     evidencia: Optional[Literal["sinal_comprovante", "laudo", "contrato_banco", "itbi_comprovante", "matricula", "outro"]] = None
     categoria: Optional[StrictStr] = Field(default=None, max_length=60)
+    # Who should have collected it / who handed it over / how (`app.modules.documentos_coleta`, the lead's vocabulary). The type is
+    # required when the file is a checklist document (`categoria` set); the screen pre-fills the processo's broker (one click).
+    responsavel_coleta_tipo: Optional[coleta.TipoResponsavel] = None
+    responsavel_coleta_corretor_id: Optional[UUID] = None
+    recebido_de_corretor_id: Optional[UUID] = None
+    canal: Optional[coleta.Canal] = None
 
 
 class DocumentoMarcaIn(StrictHttpModel):

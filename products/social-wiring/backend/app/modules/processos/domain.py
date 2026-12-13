@@ -225,7 +225,8 @@ def _apply(p: Processo, e: StoredEvent) -> None:
         p.escrevente = {"codigo": d["codigo"], "nome_texto_id": d.get("nome_texto_id")} if d.get("codigo") else None
         return
     if t == "contrato_versao_gerada":
-        p.minuta_versoes.append({"n": int(d["versao_n"]), "em": e.occurred_at, "por": ator, "documento_id": d.get("documento_id")})
+        p.minuta_versoes.append({"n": int(d["versao_n"]), "em": e.occurred_at, "por": ator, "documento_id": d.get("documento_id"),
+                                 "origem": d.get("origem") or ("arquivo" if d.get("documento_id") else "redigida")})
         return
     if t == "minuta_aprovada" and d.get("versao_n") is not None:
         p.minuta_vigente = {"n": int(d["versao_n"]), "em": e.occurred_at, "por": ator}
@@ -271,7 +272,7 @@ def _apply(p: Processo, e: StoredEvent) -> None:
     elif t == "processo_desarquivado":
         p.arquivado, p.arquivamento = False, None
         return
-    elif t == "proxima_acao_removida" or t.startswith(("acesso_", "comentario_", "financeiro_", "documento_")):
+    elif t in ("proxima_acao_removida", "dados_da_parte_confirmados") or t.startswith(("acesso_", "comentario_", "financeiro_", "documento_")):
         return
     if "para" in d:
         p.estado = d["para"]
