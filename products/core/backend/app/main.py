@@ -47,6 +47,8 @@ from app.routers import website_admin as website_admin_router
 from app.routers.website_html import website_html_middleware
 from app.noc_funnel import mount_noc_funnel
 from app.routers import transcriptions as transcriptions_router
+from app.routers import ajuda as ajuda_router
+from app.routers import suporte as suporte_router
 from app.routers import brand as brand_router
 from app.routers import credits as credits_router
 from app.routers import admin_tokens as admin_tokens_router
@@ -161,6 +163,10 @@ app = create_product_app(
         # M2M tokens: seed mint/list/revoke/rotate/scopes (platform admins) + the MFA switch.
         build_tokens_router(),
         admin_tokens_router.router,
+        # Suporte: the help bubble (knowledge-only AI) + support tickets (member + platform triage).
+        ajuda_router.router,
+        suporte_router.router,
+        suporte_router.triagem_router,
     ],
 )
 

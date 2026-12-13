@@ -86,6 +86,18 @@ class TestLlmPromptFromRegistry:
         syms = sorted(x["symbol"] for x in lps.scan_tree(tmp_path)["products/p/backend/app/svc.py"])
         assert syms == ["create_help_chat_router", "digest.narrative"]
 
+    def test_help_chat_with_registry_chave_is_registry_fed(self, tmp_path):
+        _write(tmp_path, "products/p/backend/app/svc.py", """
+            from noctusai_lib.domain import help_chat
+            from noctusai_lib.domain.help_chat import create_help_chat_router
+            a = create_help_chat_router(knowledge_path="x.md", chave="suporte.ajuda_chat")
+            b = help_chat.create_help_chat_router(knowledge_path="x.md", chave="suporte.ajuda_chat")
+            c = create_help_chat_router(knowledge_path="x.md", chave=None)
+            d = create_help_chat_router(knowledge_path="x.md", model="claude-haiku-4-5")
+        """)
+        found = lps.scan_tree(tmp_path)["products/p/backend/app/svc.py"]
+        assert [(x["symbol"], x["line"]) for x in found] == [("create_help_chat_router", 6), ("create_help_chat_router", 7)]
+
     def test_prompt_constant_and_md_load_flagged_but_version_tag_not(self, tmp_path):
         _write(tmp_path, "products/p/backend/app/svc.py", SEAM + """
             from pathlib import Path

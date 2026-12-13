@@ -41,3 +41,11 @@ export const ScreenContextAutoProvider: React.FC<{
     {children}
   </div>
 );
+
+/** Suporte bubble stub (the `helpChat.suporteApi` branch); its own suite is seed/lib/frontend/src/components/suporte/suporte.test.tsx. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const SuporteHelpChat: React.FC<any> = ({ title }) => (
+  <div data-testid="suporte-help-chat-stub">
+    <span data-testid="help-chat-title">{title}</span>
+  </div>
+);
