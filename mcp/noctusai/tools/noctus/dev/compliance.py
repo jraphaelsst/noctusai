@@ -41,7 +41,7 @@ import subprocess
 import textwrap
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Callable, Iterator
 
 from pydantic import BaseModel, Field
 
@@ -13682,6 +13682,7 @@ def check_product_guide_cochange(
     repo_root: Path | None = None,
     staged: list[str] | None = None,
     commit_message: str | None = None,
+    guide_existed: Callable[[str], bool] | None = None,
 ) -> list[dict]:
     """A commit that changes product behaviour must stage the product's guide.
 
@@ -13692,6 +13693,10 @@ def check_product_guide_cochange(
     staged. Escape hatch for a genuine no-behaviour change: a commit-message
     trailer ``Guide-Unaffected: <reason>`` (reason mandatory). Guides are
     derived from ``create_help_chat_router(knowledge_path=...)`` consumers.
+    ``guide_existed`` (the CI range leg) restricts the requirement to guides
+    that already existed when the commit was made: a commit cannot be asked to
+    update a guide that did not exist yet, so a guide added later never turns
+    every earlier commit red retroactively.
     Per ``KB § PATTERNS/common/live-state-alignment.md``.
     """
     issues: list[dict] = []
@@ -13727,6 +13732,8 @@ def check_product_guide_cochange(
         return issues
 
     guides, unresolved = derive_help_chat_guides(root)
+    if guide_existed is not None:
+        guides = {s: kept for s, gs in guides.items() if (kept := [g for g in gs if guide_existed(g)])}
     staged_set = set(staged)
     trailer_hint = (
         "If this change genuinely does not alter what the guide should say, add "
@@ -14034,8 +14041,15 @@ def check_product_guide_cochange_range(
                            "issue": f"cannot read commit {sha[:9]}; fail-closed."})
             continue
         files = [f for f in files_r.stdout.splitlines() if f.strip()]
+
+        def _existed_in_parent(guide: str, _sha: str = sha) -> bool:
+            # A root commit has no parent, so no guide existed before it.
+            r = _lgpd_git(root, "cat-file", "-e", f"{_sha}^:{guide}")
+            return r is not None and r.returncode == 0
+
         for issue in check_product_guide_cochange(repo_root=root, staged=files,
-                                                  commit_message=msg_r.stdout):
+                                                  commit_message=msg_r.stdout,
+                                                  guide_existed=_existed_in_parent):
             issues.append({**issue, "issue": f"Commit {sha[:9]}: {issue['issue']}"})
     return issues
 

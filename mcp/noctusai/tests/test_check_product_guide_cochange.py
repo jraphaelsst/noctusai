@@ -164,6 +164,31 @@ class TestProductGuideCochangeRange:
         assert check_product_guide_cochange_range(
             f"{base}..HEAD", repo_root=root, accepted={bad: "predates the CI leg"}) == []
 
+    def test_guide_added_later_does_not_judge_earlier_commits(self, tmp_path):
+        # 2026-12-12: the suporte organ added guides for core/assistant/social-wiring, and the
+        # range leg then turned ~14 earlier main..dev commits red - commits made before those
+        # guides existed. A commit is judged only against guides present in its parent tree.
+        root = tmp_path
+        _w(root, "deploy/fleet/active-scope.txt", "igig\ncore\nother\n")
+        _w(root, "products/igig/backend/app/main.py", "x = 1\n")
+        _git(root, "init", "-q")
+        base = _commit(root, {}, "base (no guide, no help-chat consumer yet)")
+        _commit(root, {"products/igig/backend/app/services/x.py": "y = 2\n"}, "feat: before the guide")
+        _commit(root, {
+            GUIDE: "# guia\n",
+            "products/igig/backend/app/routers/ajuda_router.py": dedent('''
+                from pathlib import Path
+                from noctusai_lib.domain.help_chat import create_help_chat_router
+                GUIA_PATH = Path(__file__).resolve().parent.parent / "knowledge" / "guia-igig.md"
+                router = create_help_chat_router(product_name="IgIg", knowledge_path=GUIA_PATH)
+            '''),
+        }, "feat: help chat + its guide")
+        assert check_product_guide_cochange_range(f"{base}..HEAD", repo_root=root) == []
+        # ...but a behaviour commit made AFTER the guide existed is still judged.
+        after = _commit(root, {"products/igig/backend/app/services/y.py": "z = 3\n"}, "feat: after the guide")
+        out = check_product_guide_cochange_range(f"{base}..HEAD", repo_root=root)
+        assert len(out) == 1 and after[:9] in out[0]["issue"]
+
     def test_unresolvable_range_fails_closed(self, tmp_path):
         root, _ = _repo(tmp_path)
         out = check_product_guide_cochange_range("nope..HEAD", repo_root=root)
