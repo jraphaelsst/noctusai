@@ -408,7 +408,7 @@ def test_green_ci_blesses_and_records_the_evidence():
                          # the same list call proves the full suite ran (no second `gh` call)
                          "exact_full_green": "https://ci/green"}
     assert out["blessed_sha"] == "d" and out["dev_tip"] == "d"
-    assert out["skipped_tail"] == {"count": 0, "commits": [], "projects": [], "migrations": []}
+    assert out["skipped_tail"] == {"count": 0, "commits": [], "projects": [], "migrations": [], "reasons": {}}
 
 
 def test_status_surfaces_the_same_ci_verdict_read_only():
@@ -556,7 +556,7 @@ def test_bless_docs_only_path_has_empty_skipped_tail_even_after_a_failed_walk():
     out = R.release(stage="bless", confirm=True, run=fake)
     assert out["status"] == "blessed", out
     assert out["blessed_sha"] == "d2" == out["dev_tip"]
-    assert out["skipped_tail"] == {"count": 0, "commits": [], "projects": [], "migrations": []}
+    assert out["skipped_tail"] == {"count": 0, "commits": [], "projects": [], "migrations": [], "reasons": {}}
 
 
 def test_bless_walks_past_a_pending_code_tail_to_the_last_qualifying_green():
