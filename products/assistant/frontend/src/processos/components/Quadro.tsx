@@ -87,9 +87,10 @@ export function Quadro({ colunas, minhas, quemCurto }: { colunas: ColunaQuadro[]
   /** Every entry point (a drop, the "Mover para…" menu) goes through here: refused on screen, asked for a reason, or saved at once. */
   const pedir = (p: ProcessoItem, para: string) => {
     const v = politicaDoQuadro(codigoDoItem(p), para);
-    if (!v.allowed) { setRecusa(v.why ?? "Não foi possível mover o cartão."); return; }
+    // This tsconfig has strictNullChecks off, so `!v.allowed` does not narrow the union: read each branch through its own member.
+    if (!v.allowed) { setRecusa((v as Extract<Veredito, { allowed: false }>).why ?? "Não foi possível mover o cartão."); return; }
     setRecusa(null);
-    if (v.needsReason) setPendente({ card: p, para });
+    if ((v as Extract<Veredito, { allowed: true }>).needsReason) setPendente({ card: p, para });
     else void salvar(p, para);
   };
   const destinos = (p: ProcessoItem) => (equipe ? etapas.filter((e) => politicaDoQuadro(codigoDoItem(p), e).allowed) : []);
