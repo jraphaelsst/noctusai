@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { leadParaProposta } from "../support/leads";
 import { bff, db, uuidsIn, world } from "../support/world";
 
 // Access: the same personas hitting what they must not see. Strict statuses, never `in (...)`.
@@ -42,6 +43,7 @@ test.describe("acesso (API)", () => {
 
   test("corretor nao registra proposta em nome de outro corretor", async () => {
     const corpo = {
+      caso_id: await leadParaProposta({ nome: "Teste de acesso" }),     // a real lead: the refusal under test is the broker one, not lead_obrigatorio
       imovel_codigo: "CP0010", comprador_nome: "Teste de acesso", forma: "a_vista", corretor_user_id: world.people.corretor2.id,
       composicao: { valor_proposto_centavos: 10_000_000, sinal: { valor_centavos: 0, vencimento: "na_assinatura" }, entradas: [], fgts_centavos: 0,
                     saldo: { valor_centavos: 10_000_000, via: "escritura" } },

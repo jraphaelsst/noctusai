@@ -131,5 +131,38 @@ export async function casoDoLead(org: string, leadId: string, ms = 30_000, agend
   return null;
 }
 
+/**
+ * Every proposal is born from a lead (social-wiring processos, owner 2026-12-11: `POST /api/processos` without `caso_id` is 422
+ * `lead_obrigatorio`). This builds that lead through the lead module's own door, the way the office does it, as `role` (staff):
+ * the module switched on if it is off (the rest of its configuration kept), a lead added by hand (`POST /leads`), the broker chosen,
+ * a visit held -- the lead stands at "Já visitou", where the screen offers "Quer fazer proposta". `credito` = the client's credit already
+ * approved in the bank's app (a financed proposal needs it, `credito_nao_aprovado` otherwise). Returns the lead's case id.
+ */
+export async function leadParaProposta(o: { nome: string; telefone?: string; credito?: boolean; role?: string }): Promise<string> {
+  const role = o.role ?? "dono";
+  const g = await bff("dono", "GET", `${PV}/configuracao`);
+  if (g.status !== 200) throw new Error(`config read: ${g.status} ${g.text.slice(0, 200)}`);
+  if (!g.json.data.ativo) {
+    const d = g.json.data;
+    const p = await bff("dono", "PUT", `${PV}/configuracao`, { versao_base: d.versao ?? 0, conteudo: { ativo: true, entrada: d.entrada, motivos: d.motivos } }, key());
+    if (p.status !== 200) throw new Error(`config write: ${p.status} ${p.text.slice(0, 300)}`);
+  }
+  const novo = await bff(role, "POST", `${PV}/leads`, { nome: o.nome, telefone: o.telefone ?? telefoneNovo(), origem: "meta" }, key());
+  if (novo.status !== 201) throw new Error(`lead novo ${o.nome}: ${novo.status} ${novo.text.slice(0, 300)}`);
+  const casoId = novo.json.data.caso_id as string;
+  const passos: [string, object][] = [["designar", { corretor_id: world.roster.a[0] }], ["marcar_visita", { data: hojeSP() }], ["visita_resultado", { aconteceu: true }]];
+  if (o.credito) passos.push(["credito_ja_aprovado", {}]);
+  for (const [cmd, campos] of passos) {
+    const r = await comando(role, casoId, cmd, campos);
+    if (r.status !== 200) throw new Error(`lead ${o.nome} ${cmd}: ${r.status} ${r.text.slice(0, 300)}`);
+  }
+  return casoId;
+}
+
+/** The proposals a lead's case lists (its `proposta_vinculada` events, the mirror the server writes in the same create). */
+export async function propostasDoLead(casoId: string): Promise<string[]> {
+  return (await db(`es_events?stream_id=eq.${casoId}&event_type=eq.proposta_vinculada&select=data&order=version.asc`)).map((e) => e.data.processo_id as string);
+}
+
 export const caso = async (id: string) => (await db(`pre_venda_casos?caso_id=eq.${id}&select=*`))[0];
 export const eventosDo = async (id: string) => await db(`es_events?stream_id=eq.${id}&select=event_type,org_id,version,data&order=version.asc`);

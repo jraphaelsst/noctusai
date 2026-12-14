@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { Venda, como, eventosDoProcesso, indice, registrar, PR } from "../support/venda";
-import { carregada, passoPelaTela, confirmarValorSeAparecer } from "../support/telas";
+import { abrirPropostaDoLead, carregada, passoPelaTela, confirmarValorSeAparecer, propostaRegistradaNoLead } from "../support/telas";
 import { comoPessoa } from "../support/pessoas";
 import { db, world } from "../support/world";
-import { dbInsert } from "../support/leads";
+import { dbInsert, leadParaProposta } from "../support/leads";
 
 // Day-to-day use, by screen, on both devices: the wizard's broker list, a double click, a session that ends in the middle of a step, the
 // responsible changing hands, searching, paging and the board. Properties CP0001-CP0005 (desktop) / CP0006-CP0010 (phone) are this file's own.
@@ -17,8 +17,7 @@ const idsDaLista = async (page: Page) => [...new Set(await linhasDaLista(page).e
 test("a lista de corretores da proposta: so a equipe da propria organizacao", async ({ browser }, info) => {
   const { page, ctx } = await comoPessoa(browser, info, "dono");
   try {
-    await page.goto("/processos/novo");
-    await expect(page.getByRole("heading", { name: "Nova proposta" })).toBeVisible();
+    await abrirPropostaDoLead(page, await leadParaProposta({ nome: "Lista De Corretores Campo" }), false);    // the form only opens from a lead
     await page.locator("#np-imovel-busca").fill(livre(info, 4));
     await page.getByRole("button", { name: new RegExp(livre(info, 4)) }).click();
     await page.locator("#np-comprador").fill("Lista De Corretores Campo");
@@ -43,7 +42,8 @@ test("duplo clique: registrar a proposta e aceitar a proposta valem uma vez so",
   page.setDefaultTimeout(30_000);
   try {
     const COMPRADOR = `Duplo Clique ${info.project.name}`;
-    await page.goto("/processos/novo");
+    const casoId = await leadParaProposta({ nome: COMPRADOR });      // a proposal is born from a lead
+    await abrirPropostaDoLead(page, casoId, false);
     await page.locator("#np-imovel-busca").fill(livre(info, 0));
     await page.getByRole("button", { name: new RegExp(livre(info, 0)) }).click();
     await page.locator("#np-comprador").fill(COMPRADOR);
@@ -55,8 +55,7 @@ test("duplo clique: registrar a proposta e aceitar a proposta valem uma vez so",
     await page.getByRole("button", { name: "Registrar proposta" }).dblclick();
     await page.waitForTimeout(800);
     await confirmarValorSeAparecer(page);
-    await page.waitForURL(/\/processos\/[0-9a-f-]{36}/);
-    const pid = page.url().match(/processos\/([0-9a-f-]{36})/)![1];
+    const pid = await propostaRegistradaNoLead(page, casoId);      // the lead lists ONE proposal for the two clicks
     await page.waitForTimeout(1500);
     const lista = await como("dono", "GET", `${PR}/?limit=100&situacao=abertos&q=${encodeURIComponent(COMPRADOR)}`);
     expect(lista.json.data.filter((x: any) => x.processo_id), "uma proposta so para dois cliques").toHaveLength(1);
