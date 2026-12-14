@@ -3,6 +3,7 @@
     "method": "POST",
     "path": "/api/processos",
     "body": {
+      "caso_id": "00000000-0000-4000-8000-000000000001",
       "imovel_codigo": "AP001",
       "comprador_nome": "Helena Vasconcelos Teste",
       "forma": "financiado",
@@ -34,7 +35,7 @@
     "status": 201,
     "body": {
       "data": {
-        "processo_id": "00000000-0000-4000-8000-000000000001",
+        "processo_id": "00000000-0000-4000-8000-000000000002",
         "versao": 2,
         "eventos": [
           {
@@ -50,7 +51,7 @@
         ],
         "visao": "status",
         "status": {
-          "processo_id": "00000000-0000-4000-8000-000000000001",
+          "processo_id": "00000000-0000-4000-8000-000000000002",
           "versao": 2,
           "arquivado": false,
           "imovel": {

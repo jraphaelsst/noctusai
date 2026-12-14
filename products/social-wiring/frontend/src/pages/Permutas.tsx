@@ -57,6 +57,7 @@ import { Skeleton, TableSkeleton } from "@noctusai/lib/design-system";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MotivoRejeicaoDialog } from "@/components/permutas/MotivoRejeicaoDialog";
 import { PermutaAtivosLista } from "@/components/permutas/PermutaAtivosLista";
+import { QualificacaoFila } from "@/components/permutas/QualificacaoFila";
 
 const BRL = new Intl.NumberFormat("pt-BR", {
   style: "currency",
@@ -247,7 +248,7 @@ function LinhaDeMatch({
 }
 
 export default function Permutas() {
-  const [aba, setAba] = useState<"matches" | "imoveis">("matches");
+  const [aba, setAba] = useState<"matches" | "imoveis" | "qualificar">("matches");
   const [etapa, setEtapa] = useState<Etapa | undefined>(undefined);
   const [aviso, setAviso] = useState<string | null>(null);
   const [rejeitandoId, setRejeitandoId] = useState<string | null>(null);
@@ -464,11 +465,16 @@ export default function Permutas() {
         </div>
       )}
 
-      <Tabs value={aba} onValueChange={(v) => setAba(v as "matches" | "imoveis")}>
+      <Tabs value={aba} onValueChange={(v) => setAba(v as "matches" | "imoveis" | "qualificar")}>
         <TabsList>
           <TabsTrigger value="matches">Matches</TabsTrigger>
           <TabsTrigger value="imoveis">Imóveis em permuta</TabsTrigger>
+          <TabsTrigger value="qualificar">A qualificar</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="qualificar" className="mt-4">
+          <QualificacaoFila />
+        </TabsContent>
 
         <TabsContent value="imoveis" className="mt-4">
           <PermutaAtivosLista />

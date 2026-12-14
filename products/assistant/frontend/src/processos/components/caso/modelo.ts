@@ -6,7 +6,7 @@
 import { brl, fData, nomeDoBanco } from "../../format";
 import { codigoDe } from "../../status";
 import type {
-  Agora, Catalogo, CampoCatalogo, Composicao, Fase, Passo, ProcessoFicha, ProcessoStatus, RespostaRodada,
+  Agora, AnuncioPendente, Catalogo, CampoCatalogo, Composicao, Fase, Passo, ProcessoFicha, ProcessoStatus, RespostaRodada,
 } from "../../types";
 import { linhasDoPagamento } from "../../valores";
 import { tarefasDaEtapa, type TarefaVista } from "./tarefas";
@@ -78,6 +78,8 @@ export interface Caso {
   arquivado?: boolean;
   podeArquivar?: boolean;
   podeDesarquivar?: boolean;
+  /** Staff: the property's ad action still owed (server `anuncio`). */
+  anuncio?: AnuncioPendente | null;
   /** The financing bank ("Agente financeiro") of the latest proposal; `null` for a cash sale or when the server does not carry it. */
   banco: string | null;
   /** The stage the case is in now (opens first in "Etapas"). */
@@ -178,6 +180,7 @@ export function montarCaso(ficha: ProcessoFicha | undefined, status: ProcessoSta
       proximaAcao: proximaAcaoDe(ficha),
       escrevente: ficha.escrevente ?? null, podeEscrevente: !!ficha.pode?.definir_escrevente, podeVincularImovel: !!ficha.pode?.vincular_imovel,
       arquivado: !!ficha.arquivado, podeArquivar: !!ficha.pode?.arquivar, podeDesarquivar: !!ficha.pode?.desarquivar,
+      anuncio: ficha.anuncio ?? null,
     };
   }
   if (status) {

@@ -246,7 +246,9 @@ describe("nova proposta", () => {
     await conferirERegistrar();
     await waitFor(() => expect(chamadas).toHaveLength(1));
     const esperado = golden("cmd_proposta_registrada").request.body as any;
-    expect(forma(chamadas[0]!.body)).toEqual(forma(esperado));
+    // This test mounts the form with no lead; `caso_id` rides only on the lead path (asserted in Processos.corretorDoLead.test.tsx).
+    const { caso_id: _caso, ...semLead } = esperado;
+    expect(forma(chamadas[0]!.body)).toEqual(forma(semLead));
     expect(chamadas[0]!.body).toMatchObject({ forma: esperado.forma, composicao: esperado.composicao, validade: esperado.validade, condicoes: esperado.condicoes });
     expect(JSON.stringify(chamadas[0]!.body)).not.toContain("valor_tabela_centavos");
   });
