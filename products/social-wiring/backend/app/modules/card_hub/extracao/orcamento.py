@@ -1,6 +1,6 @@
 """Social Wiring's wiring of the seed's per-org monthly extraction budget (`noctusai_lib.domain.document_extraction`).
 
-The organ owns the rules (thresholds, once-per-month owner notices, the pause at 100 %); this module only supplies the
+The organ owns the rules (thresholds, once-per-month owner notices; passing the limit notifies and never stops a read); this module only supplies the
 product's collaborators:
 
 - config + alert claims: `social_wiring.document_extraction_org_config` / `..._budget_alerts` (migration 415);

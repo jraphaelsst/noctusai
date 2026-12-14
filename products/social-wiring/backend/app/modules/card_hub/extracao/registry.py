@@ -14,9 +14,9 @@ stamp `processando`/terminal status on the document row, and return the outcome 
 
 WHAT THIS ADDS OVER THE ORGAN (Social Wiring's two choices):
 - the default reader and the "is it extractable" rule (`identidade_extracao_service`);
-- every run goes through `executar_sob_orcamento`: attributed to the extraction feature in the central ledger and, when the
-  org's monthly extraction budget is spent, run with paid reads paused (the free PDF text layer still answers; the document
-  stays `pendente` with `orcamento_esgotado`). See `orcamento.py`.
+- every run goes through `executar_sob_orcamento`: attributed to the extraction feature in the central ledger and counted
+  against the org's monthly extraction budget. Passing the limit only notifies the owner; paid reads are refused only while the
+  org's spend cannot be read (the document then stays `pendente` with `orcamento_esgotado`). See `orcamento.py`.
 """
 from __future__ import annotations
 

@@ -4,8 +4,8 @@ WHY A CONTEXT VARIABLE AND NOT A PARAMETER. A document is read by a ladder of ru
 inside extractors that products construct through their own factories. Threading a boolean through every factory,
 extractor and re-read path would touch each of them (and every product's wrapper); the budget decision is one per run and
 belongs to the caller that started it. So the caller says it once for the block it runs, `DocumentTextLadder.ler` asks
-before the first paid rung, and the free rung (the PDF text layer) never asks -- a spent budget must not stop what costs
-nothing.
+before the first paid rung, and the free rung (the PDF text layer) never asks -- a budget refusal must not stop what costs
+nothing. The organ refuses only when the org's spend cannot be read; passing the monthly limit just notifies the owner.
 
 Default: allowed (nothing changes for a caller that never mentions it). The refusal is a VALUE, never an exception:
 `ladder.ler` returns `("orcamento_esgotado", ...)` in `LeituraTexto.error`, which every extractor already turns into
@@ -21,7 +21,7 @@ __all__ = ["ERRO_ORCAMENTO_ESGOTADO", "MENSAGEM_ORCAMENTO_ESGOTADO", "leitura_pa
 
 #: The `error` code a refused paid read carries (stable: products persist it as the reason a document stays pending).
 ERRO_ORCAMENTO_ESGOTADO = "orcamento_esgotado"
-MENSAGEM_ORCAMENTO_ESGOTADO = "o orçamento mensal de leitura de documentos da organização está esgotado"
+MENSAGEM_ORCAMENTO_ESGOTADO = "não foi possível conferir o gasto do mês com leitura de documentos; o documento aguarda para ser lido"
 
 _PERMITIDA: contextvars.ContextVar[bool] = contextvars.ContextVar("noctusai_documents_leitura_paga", default=True)
 

@@ -21,7 +21,7 @@ export interface OrcamentoExtracao {
   uso_percentual: number | null;
   /** Highest threshold reached (80/90/95/100), `null` below the first. */
   limiar_atual: number | null;
-  /** False once the limit is reached: paid reading is paused. */
+  /** False only while the month's spend cannot be read. Passing the limit never stops the reading. */
   leitura_paga_permitida: boolean;
   limiares: number[];
 }

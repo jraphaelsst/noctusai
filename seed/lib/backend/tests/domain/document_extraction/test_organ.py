@@ -188,9 +188,14 @@ class _Alvo:
         return row.get("erro") == "orcamento_esgotado"
 
 
-def _orcamento(gasto: float):
+def _orcamento_ilegivel():
+    return _orcamento(0.0, falha=RuntimeError("ledger down"))
+
+
+def _orcamento(gasto: float, falha=None):
     spend = InMemorySpendReader()
     spend.gasto[ORG] = gasto
+    spend.fail_with = falha
     return OrcamentoExtracao(
         config=InMemoryConfigStore(), spend=spend, alerts=InMemoryAlertStore(), notifier=RecordingNotifier(),
         now=lambda: datetime(2026, 12, 10, tzinfo=timezone.utc),
@@ -210,20 +215,24 @@ async def test_sweep_retries_bounds_attempts_and_survives_one_bad_row():
 
 
 @pytest.mark.asyncio
-async def test_sweep_leaves_budget_parked_documents_alone_until_the_budget_allows():
-    rows = [{"id": "p", "org_id": ORG, "erro": "orcamento_esgotado"}, {"id": "q", "org_id": ORG}]
-    alvo = _Alvo(rows)
-    res = await varrer(alvo, orcamento=_orcamento(200.0))
+@pytest.mark.parametrize("gasto", [10.0, 200.0, 950.0])
+async def test_sweep_reads_the_budget_parked_documents_again_whatever_the_org_has_spent(gasto):
+    alvo = _Alvo([{"id": "p", "org_id": ORG, "erro": "orcamento_esgotado"}, {"id": "q", "org_id": ORG}])
+    res = await varrer(alvo, orcamento=_orcamento(gasto))
+    assert res["adiados_orcamento"] == 0 and alvo.retomados == ["p", "q"]
+
+
+@pytest.mark.asyncio
+async def test_sweep_leaves_parked_documents_alone_while_the_meter_is_unreadable():
+    alvo = _Alvo([{"id": "p", "org_id": ORG, "erro": "orcamento_esgotado"}, {"id": "q", "org_id": ORG}])
+    res = await varrer(alvo, orcamento=_orcamento_ilegivel())
     assert res["adiados_orcamento"] == 1 and alvo.retomados == ["q"]
-    alvo2 = _Alvo(rows)
-    res2 = await varrer(alvo2, orcamento=_orcamento(10.0))  # new month / raised limit
-    assert res2["adiados_orcamento"] == 0 and alvo2.retomados == ["p", "q"]
 
 
 # ── runner + the ladder gate ─────────────────────────────────────────────────────────────────────────────────────
 
 @pytest.mark.asyncio
-async def test_runner_pauses_paid_reads_only_when_the_budget_is_spent():
+async def test_runner_pays_at_and_above_the_limit_and_refuses_only_when_the_meter_is_unreadable():
     vistos = []
 
     async def rodar():
@@ -232,16 +241,18 @@ async def test_runner_pauses_paid_reads_only_when_the_budget_is_spent():
 
     await executar_sob_orcamento(_orcamento(10.0), ORG, rodar)
     await executar_sob_orcamento(_orcamento(200.0), ORG, rodar)
+    await executar_sob_orcamento(_orcamento(950.0), ORG, rodar)
+    await executar_sob_orcamento(_orcamento_ilegivel(), ORG, rodar)
     await executar_sob_orcamento(None, ORG, rodar)
-    assert vistos == [True, False, True]
-    assert leitura_paga_permitida() is True, "the pause never leaks out of the run"
+    assert vistos == [True, True, True, False, True]
+    assert leitura_paga_permitida() is True, "the refusal never leaks out of the run"
 
 
 @pytest.mark.asyncio
-async def test_the_ladder_serves_the_free_text_layer_but_refuses_a_paid_read_when_paused():
+async def test_the_ladder_serves_the_free_text_layer_but_refuses_a_paid_read_when_refused():
     class _NaoPode:
         async def resolve(self, media):  # pragma: no cover - must never be called
-            raise AssertionError("a paused budget must not reach the vision resolver")
+            raise AssertionError("a refused paid read must not reach the vision resolver")
 
     ladder = DocumentTextLadder(resolver=_NaoPode())
     with sem_leitura_paga():

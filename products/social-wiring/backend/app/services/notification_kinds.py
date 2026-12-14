@@ -193,7 +193,7 @@ KINDS: tuple[NotificationKind, ...] = (
         kind="orcamento_extracao",
         titulo="Leitura de documentos: orçamento mensal",
         descricao="Quanto do orçamento mensal de leitura de documentos já foi usado (valores em reais e o percentual) e, "
-                  "ao chegar em 100%, o aviso de que as leituras pagas foram pausadas até o próximo mês ou até o limite subir.",
+                  "a partir de 100%, o aviso de que o limite passou e a leitura continua normalmente.",
         gatilho="O gasto do mês com a leitura de documentos cruza 80%, 90%, 95% e 100% do limite da organização (um aviso "
                 "por limiar por mês, só para o dono).",
         audiencia=AUDIENCIA_CLIENTE,

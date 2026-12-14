@@ -25,8 +25,9 @@ ORG = "00000000-0000-0000-0000-0000000000a1"
 URL = "/api/card-hub/extracao/orcamento"
 
 
-def _orcamento(gasto: float = 0.0) -> OrcamentoExtracao:
+def _orcamento(gasto: float = 0.0, falha: Exception | None = None) -> OrcamentoExtracao:
     spend = InMemorySpendReader()
+    spend.fail_with = falha
     spend.gasto[ORG] = gasto
     return OrcamentoExtracao(
         config=InMemoryConfigStore(), spend=spend, alerts=InMemoryAlertStore(), notifier=RecordingNotifier(),
@@ -79,12 +80,14 @@ def test_the_platform_admin_reads_and_changes_the_limit(cliente_web):
     assert lido["orcamento_mensal_brl"] == 200.0 and lido["padrao"] is True and lido["uso_percentual"] == 75.0
     r = cliente_web.put(URL, json={"orcamento_mensal_brl": 300})
     assert r.status_code == 200 and r.json()["orcamento_mensal_brl"] == 300.0 and r.json()["padrao"] is False
+    baixo = cliente_web.put(URL, json={"orcamento_mensal_brl": 100}).json()
+    assert baixo["limiar_atual"] == 100 and baixo["leitura_paga_permitida"] is True, "past the limit the reading goes on"
     assert cliente_web.put(URL, json={"orcamento_mensal_brl": 0}).status_code == 422
     assert cliente_web.put(URL, json={"orcamento_mensal_brl": 10, "extra": 1}).status_code == 422
 
 
 @pytest.mark.asyncio
-async def test_the_registry_runs_paid_reads_only_while_the_budget_allows():
+async def test_the_registry_pays_at_and_above_the_limit_and_refuses_only_when_the_meter_is_unreadable():
     vistos = []
 
     async def leitura(*a, **k):
@@ -93,17 +96,18 @@ async def test_the_registry_runs_paid_reads_only_while_the_budget_allows():
 
     registry.registrar("rg", leitura)
     try:
-        for gasto in (10.0, 200.0):
-            orc_wiring.configurar(_orcamento(gasto))
+        for gasto, falha in ((10.0, None), (200.0, None), (950.0, None), (0.0, RuntimeError("ledger down"))):
+            orc_wiring.configurar(_orcamento(gasto, falha))
             await registry.extrair("rg", None, None, ORG, ORG, ORG)
     finally:
         registry._REGISTRO.pop("rg", None)
-    assert vistos == [True, False]
+    assert vistos == [True, True, True, False]
 
 
-def test_the_new_kind_is_declared_for_the_owner_notice():
+def test_the_kind_is_declared_for_the_owner_notice_and_announces_no_pause():
     from noctusai_lib.domain.notification_catalog import require_declared
 
     import app.services.notification_kinds  # noqa: F401
 
-    assert require_declared("social-wiring", orc_wiring.KIND_AVISO).kind == "orcamento_extracao"
+    kind = require_declared("social-wiring", orc_wiring.KIND_AVISO)
+    assert kind.kind == "orcamento_extracao" and "continua" in kind.descricao and "pausad" not in kind.descricao
