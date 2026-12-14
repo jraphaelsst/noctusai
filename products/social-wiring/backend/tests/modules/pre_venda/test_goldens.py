@@ -176,6 +176,21 @@ def construir() -> dict[str, dict[str, Any]]:
     m.ok(recusado, "pedir_credito", {}, GERENTE)
     cmd("recusar_credito", {"proximo": "pagar_a_vista"}, GERENTE, "cmd_recusar_credito_a_vista", caso=recusado)
 
+    # documents of a lead: the checklist per stage (what is missing), a staff upload naming who should have collected it, the map of who should
+    g.cap("documentos_lead", m.get(f"/{banco}/documentos", GERENTE))
+    ini = g.cap("doc_upload_iniciar", m.chamar("POST", f"/{banco}/documentos/uploads", GERENTE, {
+        "categoria": "identidade_comprador", "nome": "rg.pdf", "mime": "application/pdf", "tamanho_bytes": 4, "responsavel_coleta_tipo": "corretor",
+        "responsavel_coleta_corretor_id": BR_A, "recebido_de_corretor_id": BR_A, "canal": "whatsapp"}))
+    doc = ini.json()["data"]["documento_id"]
+    url = f"/api/assistant/pre-venda/{banco}/documentos/{doc}/conteudo"
+    assert m.client.request("PUT", url, content=b"%PDF", headers={"Authorization": "Bearer tok_ok", "Content-Type": "application/pdf",
+                                                                 "X-Noctus-User-Assertion": m.assinar(GERENTE, "PUT", url, b"%PDF")}).status_code == 200
+    g.cap("doc_confirmar", m.chamar("POST", f"/{banco}/documentos/{doc}/confirmar", GERENTE))
+    g.cap("documentos_lead_com_identidade", m.get(f"/{banco}/documentos", GERENTE))
+    g.cap("documentos_responsabilidades", m.get("/documentos/responsabilidades", COORD))
+    g.cap("err_422_doc_sem_responsavel", m.chamar("POST", f"/{banco}/documentos/uploads", GERENTE, {
+        "categoria": "matricula", "nome": "m.pdf", "mime": "application/pdf", "tamanho_bytes": 4}))
+
     g.cap("put_configuracao", m.chamar("PUT", "/configuracao", DONO, {"versao_base": 1, "conteudo": {"ativo": True, "motivos": [{"chave": "sem_interesse", "rotulo": "Sem interesse"}]}}))
     g.cap("put_equipe", m.chamar("PUT", f"/equipe/{LEITOR}", DONO, {"papeis": ["gerencia"]}))
 

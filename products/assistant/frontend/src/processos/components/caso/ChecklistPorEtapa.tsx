@@ -3,25 +3,29 @@
  * Em qualquer etapa). One row per document: Recebido / Ainda falta / Não se aplica, an upload on the row, and the way to say "não se aplica" or
  * "recebido" (an e-mail has no file). What is missing is shown on its stage and WARNS on the step; it never blocks one.
  * The rows come from the server (`ficha.documentos_por_etapa`): nothing here decides what a stage asks.
+ * Every upload says WHO SHOULD HAVE COLLECTED the document (pre-filled with the case's broker: one click; or "o escritório") and, optionally,
+ * who handed it over and how -- the same form and fields as the lead's documents (`QuemEntregou`).
  */
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { UploadErro, useUploadDocumento } from "@noctusai/lib";
 
-import { useAnexarDocumento, useMarcarDocumento } from "../../hooks";
+import { useAnexarDocumento, useColetaDocumentos, useMarcarDocumento } from "../../hooks";
 import type { EtapaDocumentos, ItemDocumento, SituacaoDocumento } from "../../types";
 import { ACEITOS, ACCEPT_ATTR, MAX_BYTES, MENSAGEM_TIPO } from "../EnviarContrato";
+import { camposDaOrigem, origemInicial, QuemEntregou, type Origem } from "../QuemEntregou";
 import { Alerta, Btn, Chip, Meta } from "../ui";
 
 const TEXTO: Record<SituacaoDocumento, string> = { recebido: "Recebido", falta: "Ainda falta", nao_se_aplica: "Não se aplica" };
 
-function Linha({ processoId, item }: { processoId: string; item: ItemDocumento }) {
+function Linha({ processoId, item, origem }: { processoId: string; item: ItemDocumento; origem: Origem | null }) {
   const input = useRef<HTMLInputElement>(null);
   const anexar = useAnexarDocumento(processoId);
   const marcar = useMarcarDocumento(processoId);
   const envio = useUploadDocumento(
-    (file: File) => anexar.mutateAsync({ file, meta: { parte: item.parte, tipo: item.tipo, categoria: item.chave, ...(item.trilha ? { trilha: item.trilha } : {}) } }),
+    (file: File) => anexar.mutateAsync({ file, meta: { parte: item.parte, tipo: item.tipo, categoria: item.chave, ...(item.trilha ? { trilha: item.trilha } : {}),
+                                                     ...(origem ? camposDaOrigem(origem) : {}) } }),
     { aceitos: ACEITOS, maxBytes: MAX_BYTES, mensagemTipo: () => MENSAGEM_TIPO },
   );
   async function escolhido(f: File) {
@@ -42,7 +46,7 @@ function Linha({ processoId, item }: { processoId: string; item: ItemDocumento }
         {!item.dado ? (
           <>
             <input ref={input} type="file" accept={ACCEPT_ATTR} className="sr-only" aria-label={`Escolher o arquivo: ${item.rotulo}`} onChange={(e) => { const f = e.target.files?.[0]; if (f) void escolhido(f); e.target.value = ""; }} />
-            <Btn type="button" variant="outline" busy={envio.enviando} onClick={() => input.current?.click()} aria-label={`Enviar arquivo: ${item.rotulo}`}><Upload className="mr-1 h-4 w-4" aria-hidden="true" />Enviar</Btn>
+            <Btn type="button" variant="outline" busy={envio.enviando} disabled={!origem} onClick={() => input.current?.click()} aria-label={`Enviar arquivo: ${item.rotulo}`}><Upload className="mr-1 h-4 w-4" aria-hidden="true" />Enviar</Btn>
           </>
         ) : null}
         {item.situacao !== "recebido" && item.dado ? <Btn type="button" variant="outline" onClick={() => marca("recebido")}>Marcar como recebido</Btn> : null}
@@ -56,15 +60,21 @@ function Linha({ processoId, item }: { processoId: string; item: ItemDocumento }
 }
 
 export function ChecklistPorEtapa({ processoId, etapas }: { processoId: string; etapas: EtapaDocumentos[] }) {
+  const coleta = useColetaDocumentos(processoId);
+  const [origem, setOrigem] = useState<Origem | null>(null);
+  // The pre-filled choice arrives with the roster; until then the upload waits (it must say who should have collected the file).
+  useEffect(() => { if (coleta.data && origem === null) setOrigem(origemInicial(coleta.data.corretor_id)); }, [coleta.data, origem]);
   return (
     <div data-testid="checklist-por-etapa" className="space-y-6">
+      {coleta.data && origem ? <QuemEntregou origem={origem} corretores={coleta.data.corretores} aoMudar={setOrigem} canais={coleta.data.canais} />
+        : coleta.isError ? <Alerta>Não foi possível carregar a lista de corretores. Recarregue a página para enviar documentos.</Alerta> : null}
       {etapas.filter((e) => e.itens.length > 0).map((e) => (
         <section key={e.etapa} aria-labelledby={`cl-${e.etapa}`} data-etapa={e.etapa} className="space-y-3">
           <h3 id={`cl-${e.etapa}`} className="flex flex-wrap items-center gap-2 text-base font-semibold">
             {e.rotulo}{e.faltando > 0 ? <Chip tone="warn">Faltam {e.faltando}</Chip> : <Chip tone="ok">Em dia</Chip>}
           </h3>
           <ul aria-label={`Documentos: ${e.rotulo}`} className="divide-y divide-border">
-            {e.itens.map((i) => <Linha key={`${i.chave}:${i.parte}`} processoId={processoId} item={i} />)}
+            {e.itens.map((i) => <Linha key={`${i.chave}:${i.parte}`} processoId={processoId} item={i} origem={origem} />)}
           </ul>
         </section>
       ))}

@@ -245,3 +245,13 @@ def test_hook_is_wired_on_subagent_stop():
     settings = json.loads((HOOK.parents[2] / ".claude" / "settings.json").read_text())
     cmds = [hk["command"] for e in settings["hooks"].get("SubagentStop", []) for hk in e["hooks"]]
     assert any("claude-slice-score-at-handback.py" in c for c in cmds)
+
+
+def test_production_default_filing_checks_accept_every_call_site_keyword():
+    # 2026-12-12: the production default was a lambda `(sl, b, h, sc=None)` while `_filing_items` passes `auto=`,
+    # so EVERY `release_steward action=request` raised TypeError. Bind the real default (root=None) to the exact
+    # call shape `_filing_items` uses - no call, no I/O.
+    import inspect
+    default = RS.StewardStore()._filing_checks
+    assert default is not None
+    inspect.signature(default).bind("slug", "feat/slug", "a" * 40, None, auto=True)

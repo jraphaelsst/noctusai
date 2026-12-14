@@ -89,13 +89,6 @@ def test_every_non_ok_return_of_enqueue_names_its_refusal_class():
             assert "refused" in keys, f"_enqueue line {node.lineno}: status {st.value!r} without refused=<class>"
 
 
-def test_the_production_filing_checks_accept_every_keyword_the_store_passes():
-    """2026-12-12: the default was a lambda without `auto=`, so every production request() raised TypeError."""
-    import inspect
-    sig = inspect.signature(rs.default_filing_checks(None))
-    sig.bind("slug", "feat/slug", "a" * 40, None, auto=True)
-
-
 # -- 2. auto-drain ---------------------------------------------------------------------------------------------------
 class World:
     def __init__(self, tmp_path: Path, *, enqueue=None, train=None, steward: bool = True) -> None:

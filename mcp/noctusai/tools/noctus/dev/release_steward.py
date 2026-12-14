@@ -62,6 +62,7 @@ from __future__ import annotations
 
 import contextlib
 import fcntl
+import functools
 import importlib.util
 import json
 import os
@@ -488,8 +489,10 @@ class StewardStore:
             resolve_branch_name if root is None else None)
         # Items 6-7 (FILING_ITEMS: slice score, AC trace) - the requester-satisfiable checks enqueue also runs, judged
         # at filing. Production runs the real ones; an explicit-root store (tests) skips them unless it injects them.
+        # A partial, not a lambda: it forwards every keyword the call site passes (`auto=` was dropped by a lambda once,
+        # 2026-12-12, and every filing raised TypeError).
         self._filing_checks = filing_checks if filing_checks is not None else (
-            default_filing_checks(repo_cwd) if root is None else None)
+            functools.partial(filing_checks_default, cwd=repo_cwd) if root is None else None)
         self.repo_cwd = repo_cwd  # where the landed-by-branch-steward rule reads git (None = the process cwd)
         # `request(run_scoped=True)` runs the CI-parity check (minutes) and files with the ref it mints. Production runs
         # the real one; an explicit-root store (tests) has none unless it injects one - and then REFUSES the flag.
@@ -3699,15 +3702,6 @@ def ac_trace_item(git: GitFn, head: str | None, *, remote: str = "origin", dev_b
     if tr.get("blocking"):
         return _item(n, name, False, str(tr.get("fix") or "a cited spec has an untested acceptance criterion"))
     return _item(n, name, True, f"status={tr.get('status')} mode={tr.get('mode')}")
-
-
-def default_filing_checks(repo_cwd: str | Path | None) -> Callable[..., list[dict[str, Any]]]:
-    """The production `filing_checks` seam, bound to the repo cwd. It forwards EVERY keyword `_filing_items` passes
-    (`auto=`): the 2026-12-12 inline lambda took none, so every production `request()` raised TypeError while the
-    tests (which inject `filing_checks`) stayed green."""
-    def checks(slug: str, branch: str, head: str | None, score: dict[str, Any] | None = None, **kw: Any):
-        return filing_checks_default(slug, branch, head, score, cwd=repo_cwd, **kw)
-    return checks
 
 
 def filing_checks_default(slug: str, branch: str, head: str | None, score: dict[str, Any] | None = None, *,
