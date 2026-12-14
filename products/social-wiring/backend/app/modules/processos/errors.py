@@ -8,6 +8,7 @@ from fastapi import HTTPException
 #: code -> default pt-BR message (user-presentable); the `code` is what the BFF/FE branch on.
 MENSAGENS: dict[str, str] = {
     "token_invalido": "Credencial inválida.",
+    "corretor_invalido": "Escolha um corretor ativo da lista.",
     "assertion_ausente": "Identidade do usuário não informada.",
     "assertion_invalida": "Identidade do usuário inválida.",
     "assertion_expirada": "Identidade do usuário expirada.",

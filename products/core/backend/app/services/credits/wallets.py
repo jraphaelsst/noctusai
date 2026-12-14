@@ -74,6 +74,27 @@ def wallet_view(wallet: Optional[dict[str, Any]], pricing: Pricing) -> dict[str,
     }
 
 
+def balance_view(wallet: Optional[dict[str, Any]], pricing: Pricing) -> dict[str, Any]:
+    """What ANY member of the org may see: the balance in R$ and the alert state — nothing else.
+
+    `state`: `ok` | `low` (>= 80% of the alert base used) | `zero` (no balance left) |
+    `blocked` (prepaid past its overdraft: the AI is paused). No purchases, no top-up list,
+    never cost or margin.
+    """
+    view = wallet_view(wallet, pricing)
+    if not view["exists"]:
+        return {"exists": False, "mode": None, "balance_brl": 0.0, "state": "ok"}
+    if view["blocked"]:
+        state = "blocked"
+    elif view["balance_credits"] <= 0:
+        state = "zero"
+    elif view["consumed_pct"] >= 0.8:
+        state = "low"
+    else:
+        state = "ok"
+    return {"exists": True, "mode": view["mode"], "balance_brl": view["balance_brl"], "state": state}
+
+
 def ensure_wallet(
     db: Any, org_id: str, *, actor: Optional[str] = None, now: Optional[datetime] = None,
 ) -> dict[str, Any]:
@@ -92,6 +113,11 @@ def ensure_wallet(
     return created
 
 
+def _is_platform_org(db: Any, org_id: str) -> bool:
+    rows = db.table("organizations").select("is_platform").eq("id", org_id).limit(1).execute().data or []
+    return bool(rows and rows[0].get("is_platform"))
+
+
 def update_settings(
     ctx: BillingContext,
     org_id: str,
@@ -107,6 +133,13 @@ def update_settings(
         raise CreditsError("O limite de saldo negativo não pode ser negativo.")
     if alert_thresholds is not None and any(not (0 < t <= 1) for t in alert_thresholds):
         raise CreditsError("Alertas devem estar entre 0 e 1 (ex.: 0.5, 0.8, 1.0).")
+    if mode == "byok" and not _is_platform_org(ctx.db, org_id):
+        # Owner decision 2026-12-11: client orgs run AI on NoctusAI's key and are billed for it; "byok" posts
+        # 0-credit debits, i.e. free AI, so only a platform org (Noctus itself) may hold it.
+        raise CreditsError(
+            "Modo byok não está disponível: a IA das organizações clientes roda na chave da plataforma NoctusAI.",
+            status_code=422,
+        )
     ensure_wallet(ctx.db, org_id, actor=actor, now=ctx.clock())
     patch: dict[str, Any] = {"updated_by": actor, "updated_at": ctx.clock().isoformat()}
     if mode is not None:

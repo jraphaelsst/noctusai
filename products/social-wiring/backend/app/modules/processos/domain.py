@@ -225,7 +225,8 @@ def _apply(p: Processo, e: StoredEvent) -> None:
         p.escrevente = {"codigo": d["codigo"], "nome_texto_id": d.get("nome_texto_id")} if d.get("codigo") else None
         return
     if t == "contrato_versao_gerada":
-        p.minuta_versoes.append({"n": int(d["versao_n"]), "em": e.occurred_at, "por": ator, "documento_id": d.get("documento_id")})
+        p.minuta_versoes.append({"n": int(d["versao_n"]), "em": e.occurred_at, "por": ator, "documento_id": d.get("documento_id"),
+                                 "origem": d.get("origem") or ("arquivo" if d.get("documento_id") else "redigida")})
         return
     if t == "minuta_aprovada" and d.get("versao_n") is not None:
         p.minuta_vigente = {"n": int(d["versao_n"]), "em": e.occurred_at, "por": ator}
@@ -271,7 +272,7 @@ def _apply(p: Processo, e: StoredEvent) -> None:
     elif t == "processo_desarquivado":
         p.arquivado, p.arquivamento = False, None
         return
-    elif t == "proxima_acao_removida" or t.startswith(("acesso_", "comentario_", "financeiro_", "documento_")):
+    elif t in ("proxima_acao_removida", "dados_da_parte_confirmados") or t.startswith(("acesso_", "comentario_", "financeiro_", "documento_")):
         return
     if "para" in d:
         p.estado = d["para"]
@@ -531,8 +532,25 @@ def validar_composicao(comp: Mapping[str, Any], *, forma: Optional[str] = None, 
     if (sinal["vencimento"] == "data") != (sinal.get("data") is not None) or (sinal.get("data") is not None and not _data_ok(sinal["data"])):
         raise invalid("campo_invalido", "A data do sinal é obrigatória (e só vale) quando o vencimento é uma data.", chave="sinal.data")
     for i, e in enumerate(entradas):
+        for k in ("dias", "apos"):
+            if e.get(k) is None:
+                e.pop(k, None)                    # an absent key and a null are the same on the wire: only `dias_corridos` stores them
         if e.get("marco") not in _MARCOS:
             raise invalid("campo_invalido", "Valor inválido para entrada.marco.", chave=f"entradas[{i}].marco")
+        if e["marco"] == "dias_corridos" and e.get("apos") == pack.FINANCIAMENTO_MARCO:
+            raise invalid("entrada_apos_financiamento", entrada_indice=i)      # counted from the bank contract: it falls after it (D29)
+        # Boleto + deed exist only in a cash sale. (The bank-contract marco in a cash sale was never refused here and stays so: old rounds.)
+        if via == "financiamento_bancario" and e["marco"] in pack.MARCOS_SO_SEM_FINANCIAMENTO:
+            raise invalid("campo_invalido", "Essa opção de pagamento não existe nesse tipo de venda.", chave=f"entradas[{i}].marco")
+        if e["marco"] == "dias_corridos":
+            if not (isinstance(e.get("dias"), int) and not isinstance(e["dias"], bool) and e["dias"] >= 1):
+                raise invalid("campo_invalido", "Informe em quantos dias corridos a parcela é paga (1 ou mais).", chave=f"entradas[{i}].dias")
+            if e.get("apos") not in pack.MARCOS_DE_EVENTO or (via == "financiamento_bancario" and e["apos"] in pack.MARCOS_SO_SEM_FINANCIAMENTO):
+                raise invalid("campo_invalido", "Informe a partir de quando os dias contam.", chave=f"entradas[{i}].apos")
+            if e.get("data") is not None:
+                raise invalid("campo_invalido", "A data da entrada só vale quando o marco é uma data.", chave=f"entradas[{i}].data")
+        elif "dias" in e or "apos" in e:
+            raise invalid("campo_invalido", "Dias e a partir de quando só valem em dias corridos.", chave=f"entradas[{i}].dias")
         if (e["marco"] == "data") != (e.get("data") is not None) or (e.get("data") is not None and not _data_ok(e["data"])):
             raise invalid("campo_invalido", "A data da entrada é obrigatória (e só vale) quando o marco é uma data.", chave=f"entradas[{i}].data")
         if e["valor_centavos"] <= 0:

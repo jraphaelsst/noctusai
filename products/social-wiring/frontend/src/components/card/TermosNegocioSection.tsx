@@ -57,9 +57,12 @@ import {
   ONUS_QUITACOES_COM_PRAZO,
   ONUS_QUITACAO_LABELS,
   POSSE_MARCOS,
+  MARCOS_DO_FINANCIAMENTO,
   POSSE_MARCOS_IMOVEL,
   POSSE_MARCO_LABELS,
   type ClausulasExtras,
+  type MarcoPrazo,
+  type MarcoPrazoOpcao,
   type CorretagemContratantes,
   type NegociacaoEstruturada,
   type NegociacaoParcela,
@@ -121,6 +124,36 @@ interface TermosDraft {
   posse_multa_diaria: string;
   /** Migration 207 — per-clause special conditions (only filled ones). */
   clausulas_extras: ClausulasExtrasDraft;
+
+  /** Migration vencimento_marcos — the financing / escritura deadlines. */
+  financiamento_prazo: PrazoMarcoDraft;
+  escritura_prazo: PrazoMarcoDraft;
+}
+
+/** A deadline in the "when" vocabulary: "" = not set, "data" = `data`, else an
+ *  event marco + optional dias corridos. */
+interface PrazoMarcoDraft {
+  marco: MarcoPrazo | "";
+  dias: string;
+  data: string;
+}
+
+function prazoDraft(marco?: MarcoPrazo | null, dias?: number | null, data?: string | null): PrazoMarcoDraft {
+  return { marco: marco ?? "", dias: dias == null ? "" : String(dias), data: data ?? "" };
+}
+
+/** The three wire fields of one deadline — only the chosen shape travels. */
+function prazoPayload(p: PrazoMarcoDraft): [MarcoPrazo | null, number | null, string | null] {
+  if (p.marco === "") return [null, null, null];
+  if (p.marco === "data") return ["data", null, p.data || null];
+  return [p.marco, inteiroOuNulo(p.dias), null];
+}
+
+function prazoIncompleto(p: PrazoMarcoDraft): boolean {
+  if (p.marco === "data") return !p.data;
+  if (p.marco === "") return false;
+  const s = p.dias.trim();
+  return s !== "" && !/^\d+$/.test(s);
 }
 
 function toDraft(t: NegociacaoTermos): TermosDraft {
@@ -160,6 +193,9 @@ function toDraft(t: NegociacaoTermos): TermosDraft {
 
     posse_multa_diaria: t.posse_multa_diaria == null ? "" : t.posse_multa_diaria.replace(".", ","),
     clausulas_extras: { ...(t.clausulas_extras ?? {}) },
+
+    financiamento_prazo: prazoDraft(t.financiamento_prazo_marco, t.financiamento_prazo_dias, t.financiamento_prazo_data),
+    escritura_prazo: prazoDraft(t.escritura_prazo_marco, t.escritura_prazo_dias, t.escritura_prazo_data),
   };
 }
 
@@ -242,6 +278,18 @@ function toPayload(d: TermosDraft): TermosNegocioPut {
 
     posse_multa_diaria: lerValorBRL(d.posse_multa_diaria),
     clausulas_extras: clausulasExtrasPayload(d.clausulas_extras),
+    ...(() => {
+      const [fm, fd, fdt] = prazoPayload(d.financiamento_prazo);
+      const [em, ed, edt] = prazoPayload(d.escritura_prazo);
+      return {
+        financiamento_prazo_marco: fm,
+        financiamento_prazo_dias: fd,
+        financiamento_prazo_data: fdt,
+        escritura_prazo_marco: em,
+        escritura_prazo_dias: ed,
+        escritura_prazo_data: edt,
+      };
+    })(),
   };
 }
 
@@ -346,6 +394,86 @@ function ParcelaMarcoSelect({
   );
 }
 
+/**
+ * One deadline in the "when" vocabulary: the marco select (server labels),
+ * then dias corridos for an event marco or a date for "Em uma data".
+ */
+function PrazoMarcoCampos({
+  id,
+  titulo,
+  opcoes,
+  valor,
+  onChange,
+}: {
+  id: string;
+  titulo: string;
+  opcoes: MarcoPrazoOpcao[];
+  valor: PrazoMarcoDraft;
+  onChange: (v: PrazoMarcoDraft) => void;
+}) {
+  const evento = valor.marco !== "" && valor.marco !== "data";
+  return (
+    <div className="grid gap-3 sm:grid-cols-2" data-testid={id}>
+      <div className="space-y-1.5">
+        <Label htmlFor={`${id}-marco`}>{titulo}</Label>
+        <Select
+          value={valor.marco || NENHUMA_PARCELA}
+          onValueChange={(v) =>
+            onChange({ marco: v === NENHUMA_PARCELA ? "" : (v as MarcoPrazo), dias: "", data: "" })
+          }
+        >
+          <SelectTrigger id={`${id}-marco`} data-testid={`${id}-marco`}>
+            <SelectValue placeholder="Não definido" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={NENHUMA_PARCELA}>Não definido</SelectItem>
+            {opcoes.map((o) => (
+              <SelectItem key={o.chave} value={o.chave}>
+                {o.rotulo}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      {valor.marco === "data" && (
+        <div className="space-y-1.5">
+          <Label htmlFor={`${id}-data`}>Data</Label>
+          <Input
+            id={`${id}-data`}
+            data-testid={`${id}-data`}
+            type="date"
+            value={valor.data}
+            onChange={(e) => onChange({ ...valor, data: e.target.value })}
+          />
+          {!valor.data && (
+            <p className="text-xs text-destructive" data-testid={`${id}-data-erro`}>
+              Informe a data.
+            </p>
+          )}
+        </div>
+      )}
+      {evento && (
+        <div className="space-y-1.5">
+          <Label htmlFor={`${id}-dias`}>Em até (dias corridos após o marco)</Label>
+          <Input
+            id={`${id}-dias`}
+            data-testid={`${id}-dias`}
+            inputMode="numeric"
+            placeholder="no próprio ato"
+            value={valor.dias}
+            onChange={(e) => onChange({ ...valor, dias: e.target.value })}
+          />
+          {prazoIncompleto(valor) && (
+            <p className="text-xs text-destructive" data-testid={`${id}-dias-erro`}>
+              Informe um número inteiro de dias (vazio = no próprio ato).
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function TermosNegocioSection({ clienteId, data }: Props) {
   const mutation = useAtualizarTermos(clienteId);
   const [draft, setDraft] = useState<TermosDraft>(() => toDraft(data.termos));
@@ -382,8 +510,23 @@ export default function TermosNegocioSection({ clienteId, data }: Props) {
       ? null
       : Number(multaPadrao).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
+  // Migration vencimento_marcos — the deadlines, offered only when the backend
+  // serves the vocabulary. A deadline cannot be its own marco; the financing
+  // marcos need a financed deal (else the generator blocks — never offered).
+  const marcos = data.termos_opcoes?.marcos_prazo ?? [];
+  const temFinanciamento = data.parcelas.some((p) => p.tipo === "financiamento");
+  const mostraPrazoFinanciamento = temFinanciamento || draft.financiamento_prazo.marco !== "";
+  const opcoesFinanciamento = marcos.filter((o) => o.chave !== "assinatura_contrato_financiamento");
+  const opcoesEscritura = marcos.filter(
+    (o) =>
+      o.chave !== "assinatura_escritura" &&
+      (temFinanciamento || !MARCOS_DO_FINANCIAMENTO.includes(o.chave) || draft.escritura_prazo.marco === o.chave),
+  );
+  const prazosIncompletos =
+    prazoIncompleto(draft.financiamento_prazo) || prazoIncompleto(draft.escritura_prazo);
+
   const podeSalvar =
-    !multaInvalida &&
+    !multaInvalida && !prazosIncompletos &&
     !posseMarcoFaltaParcela && !posseDataFalta && !permutaMarcoFaltaParcela && !itensListaVazia;
 
   function submit() {
@@ -401,6 +544,29 @@ export default function TermosNegocioSection({ clienteId, data }: Props) {
         <CardTitle className="text-base">Termos do negócio</CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
+        {/* ─── Prazos do financiamento e da escritura ───────────────── */}
+        {marcos.length > 0 && (
+          <section className="space-y-3" data-testid="termos-prazos">
+            <h4 className="text-sm font-medium">Prazos do financiamento e da escritura</h4>
+            {mostraPrazoFinanciamento && (
+              <PrazoMarcoCampos
+                id="termos-prazo-financiamento"
+                titulo="Assinatura do contrato de financiamento"
+                opcoes={opcoesFinanciamento}
+                valor={draft.financiamento_prazo}
+                onChange={(v) => setDraft((d) => ({ ...d, financiamento_prazo: v }))}
+              />
+            )}
+            <PrazoMarcoCampos
+              id="termos-prazo-escritura"
+              titulo="Assinatura da escritura"
+              opcoes={opcoesEscritura}
+              valor={draft.escritura_prazo}
+              onChange={(v) => setDraft((d) => ({ ...d, escritura_prazo: v }))}
+            />
+          </section>
+        )}
+
         {/* ─── Posse ─────────────────────────────────────────────────── */}
         <section
           id={ALVO_POSSE}

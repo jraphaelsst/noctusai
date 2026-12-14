@@ -1,6 +1,6 @@
 /**
  * `/leads/:id/<aba>` -- ONE lead as a record page: the header (way back, client, situation, "Mais opções", the four-step bar) and the
- * tabs Resumo | Cliente | Histórico as real URLs. Resumo is ONE tinted card with the single question of the situation, beside a small
+ * tabs Resumo | Cliente | Documentos | Histórico as real URLs (Documentos: the minimum documentation per lead stage + the upload). Resumo is ONE tinted card with the single question of the situation, beside a small
  * facts box. What each person can answer comes from the server's `acoes`; the role from GET /eu. "Virou proposta" opens the existing
  * Nova proposta form pre-filled from `proposta_sugerida`; only after that process really exists does it link it to the lead.
  */
@@ -13,11 +13,12 @@ import { useBreadcrumbTrail } from "@noctusai/lib/design-system";
 import { PAGE, ListSkeleton, Meta, useAoAbrir } from "@/processos/components/ui";
 import { Aviso } from "@/leads/components/Aviso";
 import { ClienteLead, CabecalhoLead, HistoricoLead, ResumoLead } from "@/leads/components/Caso";
+import { DocumentosLead } from "@/leads/components/DocumentosLead";
 import { Estados } from "@/leads/components/Estados";
 import { GavetaDaAcao } from "@/leads/components/Gavetas";
 import { ProximoPasso } from "@/leads/components/ProximoPasso";
 import { PARAMS_TAREFAS, ehEquipe, leadKeys, useCasoLead, useConfiguracaoLead, useEuLead, useListaLeads, useRodarLead } from "@/leads/hooks";
-import type { CasoLead, CreditoLead, FormaPagamento } from "@/leads/types";
+import type { CasoLead, CreditoLead, FormaPagamento, ImovelDaProposta } from "@/leads/types";
 
 export function voltarPara(): string {
   try { return `/leads/${window.sessionStorage.getItem("leads.aba") || "tarefas"}`; } catch { return "/leads/tarefas"; }
@@ -26,6 +27,17 @@ export function voltarPara(): string {
 /** The state the Nova proposta form receives to pre-fill itself and to link the process back to this lead. */
 /** `forma`: how the person pays as the lead knows it (sent with the link so the server can tell a cash proposal from a financed one); `credito`: the approval to carry into the proposal. */
 export interface EstadoProposta { lead: { id: string; nome: string; telefone: string | null; sugerida: CasoLead["proposta_sugerida"]; forma?: FormaPagamento | null; credito?: CreditoLead | null } }
+
+/** Which property a proposal starts with: the one asked for (a visited property's button), else the only visited one; `perguntar` (or no property recorded for a visit) = the form asks. */
+export function sugeridaDaProposta(c: CasoLead, imovel?: ImovelDaProposta): CasoLead["proposta_sugerida"] {
+  const base = c.proposta_sugerida;
+  if (!base) return base;
+  const visitados = c.visitados ?? [];
+  const escolhido = imovel ?? (c.situacao === "visitou" ? (visitados.length === 1 ? visitados[0] : "perguntar") : c.situacao === "proposta" ? "perguntar" : undefined);
+  if (!escolhido) return base;
+  if (escolhido === "perguntar") return { ...base, imovel_codigo: null, imovel_titulo: null, valor_centavos: null };
+  return { ...base, imovel_codigo: escolhido.codigo, imovel_titulo: escolhido.titulo, valor_centavos: escolhido.valor_centavos };
+}
 
 export default function LeadFicha() {
   const { id = "" } = useParams();
@@ -61,7 +73,7 @@ export default function LeadFicha() {
       <Estados q={caso} skeletonRows={3} vazio={null}>
         {(c) => {
           const ativo = eu.data?.ativo ?? false;
-          const irParaProposta = (forma?: FormaPagamento) => navigate("/processos/novo", { state: { lead: { id: c.id, nome: c.cliente.nome, telefone: c.cliente.telefone, sugerida: c.proposta_sugerida, forma: forma ?? c.forma_pagamento ?? null, credito: c.credito ?? null } } satisfies EstadoProposta });
+          const irParaProposta = (forma?: FormaPagamento, imovel?: ImovelDaProposta) => navigate("/processos/novo", { state: { lead: { id: c.id, nome: c.cliente.nome, telefone: c.cliente.telefone, sugerida: sugeridaDaProposta(c, imovel), forma: forma ?? c.forma_pagamento ?? null, credito: c.credito ?? null } } satisfies EstadoProposta });
           const escolher = (comando: string) => (comando === "registrar_proposta" ? irParaProposta() : abrir(comando));
           const acaoAberta = aberta ? c.acoes.find((a) => a.comando === aberta.comando) : undefined;
           const pode = (cmd: string) => ativo && c.acoes.some((a) => a.comando === cmd);
@@ -72,6 +84,7 @@ export default function LeadFicha() {
               </ResumoLead>
             ) },
             { key: "cliente", label: "Cliente", render: () => <ClienteLead caso={c} configuracao={configuracao.data} aoEditar={pode("salvar_perfil") ? () => abrir("salvar_perfil") : null} /> },
+            { key: "documentos", label: "Documentos", render: () => <DocumentosLead casoId={c.id} /> },
             { key: "historico", label: "Histórico", render: () => <HistoricoLead caso={c} aoAnotar={pode("anotar") ? () => abrir("anotar") : null} /> },
           ];
           return (

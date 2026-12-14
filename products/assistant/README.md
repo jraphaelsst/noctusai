@@ -62,12 +62,23 @@ the owner's own sends still reach the agent's thread. Per-chat LGPD delete (`POS
 
 ## Leads (pre-venda, UI)
 
-`/leads` (tabs Minhas tarefas, Todos, Painel, Encerrados) and `/leads/:id` (Resumo, Cliente, Histórico), on the same work-screen kit as
+`/leads` (tabs Minhas tarefas, Todos, Painel, Encerrados) and `/leads/:id` (Resumo, Cliente, Documentos, Histórico), on the same work-screen kit as
 Processos. The browser calls `/api/pre-venda/*` (the BFF, `pre_venda_router.py`); `frontend/src/leads/api.ts` is that adapter and the tests
 swap it via `setPreVendaApi` for `leads/testing/goldens.ts`, which answers only from `leads/__goldens__` (copies of
 the contract's `pre-venda-goldens` folder; a test fails when that folder changes once it is in the tree). The sidebar link shows only to the staff
-of the module (`papeis` of `GET /api/pre-venda/eu`). "Quer fazer proposta" asks Financiado or À vista; cash opens `/processos/novo` pre-filled, financed first asks whether the credit is already approved (in the bank's app: straight to the proposal; not yet: the lead goes to the "Aprovação de crédito" column, between "Já visitou" and "Proposta", where it is approved or refused). The lead is linked
+of the module (`papeis` of `GET /api/pre-venda/eu`). "Quer fazer proposta" asks Financiado or À vista; cash opens `/processos/novo` pre-filled, financed first asks whether the credit is already approved (in the bank's app: straight to the proposal; not yet: the lead goes to the "Aprovação de crédito" column, between "Já visitou" and "Proposta", where it is approved or refused). Every proposal comes from a lead and from a visit that happened (owner 2026-12-11): the Processos header offers "Novo lead" (opens the Leads drawer), never a loose "Nova proposta"; `/processos/novo` without a lead (`pages/processos/NovaPropostaRota.tsx`) says "Comece pelo lead" and creates nothing. A visit records its property (`marcar_visita` `imovel_codigo`), the lead exposes `visitados`, and "Fazer proposta" is offered per visited property (no property recorded: the form asks which). A lead may have several proposals at once; its page lists each (property, stage, link: `leads/components/PropostasDoLead.tsx`). The lead is linked
 (`registrar_proposta`) only after that process exists, and the server refuses it for a financed lead without approved credit.
+
+**Documentos** (owner stage map 2026-12-11; `leads/components/DocumentosLead.tsx`): the company's minimum documentation per lead stage
+(Primeiro contato: nome, telefone, como paga, e-mail -- data from the record, nobody types; Antes da visita: identidade do comprador;
+Depois da visita, financiado só: formulário do banco, renda, FGTS, endereço; Proposta: e-mail, matrícula, IPTU) with what is still missing,
+read from `GET /api/pre-venda/{id}/documentos` (the rows come from SW's ONE catalog, `processos/documentos_etapas.py`, the same one the
+sale's checklist uses). The office uploads on a broker's behalf: every upload says who SHOULD have collected it (pre-filled with the lead's
+broker, or "o escritório") and, optionally, who sent it and by which channel. Upload = `POST {id}/documentos/uploads` -> raw `PUT
+{id}/documentos/{doc}/conteudo` (the BFF's only <= 50 MB route, content type passed through) -> `POST .../confirmar`. A missing document
+warns, it never blocks a step. Who may upload at which lead stage is SW configuration (`documentos.enviar`, default: staff always, the broker
+off). When the lead becomes a proposal its files go to the sale by reference. `GET /api/pre-venda/documentos/responsabilidades` (staff only)
+is the read of who should have collected what (no screen yet).
 
 ## Input contract (before anything is stored)
 
@@ -119,8 +130,8 @@ row is committed, scheduled in the background so the webhook still acks WAHA at 
 **The agents credential is a platform grant, not env** (KB § PATTERNS/backend/platform-grants.md). `agents` mints the agent's
 personal channel token and DELIVERS it to `PUT /api/platform/grants/agents` (one-shot delivery token minted into
 `assistant.api_tokens`, scope `platform:grant-receive`; no token = strict 401); `app/services/agents_grant.py` stores it Fernet-encrypted
-in `assistant.agent_grants` (migration 023, tier:service, one row per org) with the agent key it names, and `DELETE` of the same
-route drops it. Every change appends an event to `assistant.agent_grants_eventos` (concedido | rotacionado | revogado; token prefix
+in `assistant.agent_grants` (migration 023, tier:service, one row per ORG AND AGENT since migration 026: `?agent_key=` names the agent, the delivery token is bound to it; `acesso_do_org(org, agent_key)` requires the key and the WhatsApp line pins `assistente-pessoal`) and `DELETE` of the same
+route (naming the agent) drops only that agent's row. Every change appends an event to `assistant.agent_grants_eventos` (concedido | rotacionado | revogado | agente_alterado; token prefix
 only) from a trigger. The base URL resolves from `PRODUCT_URL_AGENTS` like social-wiring. The live reply reads the org's grant per
 message: an org with **no live grant answers nobody** (one `erro_turno / sem_grant_agents` event), never a Fake, never a boot failure.
 Connect it in `agents` Studio, Conexoes da plataforma: agent `assistente-pessoal` -> product `assistant` -> the owner's org.
@@ -179,4 +190,9 @@ uvicorn app.main:app --reload --port 8021 --app-dir products/assistant/backend
 cd products/assistant/frontend && npm run dev
 ```
 
+- **Processos: documents read on confirm + generated minuta (2026-12-11).** In the Documentos tab, each confirmed identidade / CPF / certidão de estado civil / comprovante de endereço shows what social-wiring read from it (`processos/components/caso/DadosLidos.tsx`: value, confidence, "Lido no documento" when corrected); staff confirm or correct it (`POST /api/processos/{id}/partes/{parte}/dados`) and can ask for a new reading. In the contrato stage "Gerar minuta" (`GerarMinuta` in `CasoSecoes.tsx`) asks SW for a generated version (`POST .../minuta/gerar`, `origem: gerada`, no file); a 422 `dados_faltando` shows the named pt-BR list of what is still missing. BFF grammar: `documentos/{id}/extracao`, `partes/dados`, `partes/{comprador|vendedor}/dados`, `minuta/prontidao|gerar`, plus the missing `documentos/marcas` and `documentos/coleta`. Every checklist upload of the sale says who should have collected the document, with the same form as the lead's documents (`processos/components/QuemEntregou.tsx`, now shared by `leads/components/DocumentosLead.tsx` and `caso/ChecklistPorEtapa.tsx`): pre-filled with the case's broker from `GET /api/processos/{id}/documentos/coleta` (one click), or the office; optional who handed it over and how.
 - **Processos: Arquivar / Desarquivar (2026-12-10).** The owner's item in "Mais acoes" of the case page (shown when the server says `pode.arquivar` / `pode.desarquivar`, also on ended cases): a required reason, then a toast and back to the list; an archived case offers "Desarquivar" (`processo_arquivado` / `processo_desarquivado`).
+
+## Suporte (chamados)
+
+Cada usuário pode abrir chamados de suporte (botão "Abrir chamado" no chat de ajuda ou página "Meus chamados"). Os chamados vivem no Core (`public.suporte_chamados`, migration `suporte_chamados`), e este produto monta a API `/api/suporte/*` e o chat `/api/ajuda/*` do organ seed `noctusai_lib.domain.suporte`. Contrato: `project-history/plans/suporte/CONTRACT-suporte-chamados.md`.

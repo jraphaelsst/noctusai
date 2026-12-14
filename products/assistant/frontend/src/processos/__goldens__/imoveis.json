@@ -14,7 +14,8 @@
           "titulo": "Apartamento 1",
           "bairro": "Centro",
           "valor_tabela_centavos": 100000000,
-          "corretor_principal": null
+          "corretor_principal": null,
+          "em_negociacao": false
         },
         {
           "org_id": "00000000-0000-4000-8000-000000000001",
@@ -22,7 +23,8 @@
           "titulo": "Casa 2",
           "bairro": "Jardins",
           "valor_tabela_centavos": 80000000,
-          "corretor_principal": null
+          "corretor_principal": null,
+          "em_negociacao": false
         },
         {
           "org_id": "00000000-0000-4000-8000-000000000001",
@@ -30,7 +32,8 @@
           "titulo": "Sobrado 3",
           "bairro": "Vila Nova",
           "valor_tabela_centavos": 120000000,
-          "corretor_principal": null
+          "corretor_principal": null,
+          "em_negociacao": false
         },
         {
           "org_id": "00000000-0000-4000-8000-000000000001",
@@ -38,7 +41,8 @@
           "titulo": "Sobrado 11",
           "bairro": "Vila Nova",
           "valor_tabela_centavos": 100000000,
-          "corretor_principal": null
+          "corretor_principal": null,
+          "em_negociacao": false
         },
         {
           "org_id": "00000000-0000-4000-8000-000000000001",
@@ -46,7 +50,8 @@
           "titulo": "Cobertura 12",
           "bairro": "Vila Nova",
           "valor_tabela_centavos": 100000000,
-          "corretor_principal": null
+          "corretor_principal": null,
+          "em_negociacao": false
         },
         {
           "org_id": "00000000-0000-4000-8000-000000000001",
@@ -54,7 +59,8 @@
           "titulo": "Loft 13",
           "bairro": "Vila Nova",
           "valor_tabela_centavos": 100000000,
-          "corretor_principal": null
+          "corretor_principal": null,
+          "em_negociacao": false
         }
       ]
     }

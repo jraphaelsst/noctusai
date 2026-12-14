@@ -23,7 +23,7 @@ THE TWO HARD RULES
 
 The model's output is DATA: strict parse, schema `extra=forbid`, nothing the
 server knows (ids, org) comes from it. The prompt is the registry row
-`permutas.extrair_criterios` (core migration 131), never code.
+`permutas.extrair_criterios` (core migration 135), never code.
 """
 from __future__ import annotations
 

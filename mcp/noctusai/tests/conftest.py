@@ -289,6 +289,10 @@ def _isolate_ledger_dev_copies(tmp_path, monkeypatch):
     for mod_name, (attr, fname) in targets.items():
         mod = importlib.import_module(mod_name)
         monkeypatch.setattr(mod, attr, iso / fname)
+    # The cost WRITE-AHEAD SPOOL is the path rows are appended to first; un-isolated, every test that reaches a
+    # logged embed wrote to the owner's real spool (the 94 `provider: nostream` rows, 2026-08).
+    monkeypatch.setattr(importlib.import_module("tools.noctus.dev.vector_costs"), "SPOOL_PATH",
+                        iso / ".vector-costs-spool.ndjson")
     vcal = importlib.import_module("tools.noctus.dev.vector_calibration")
     monkeypatch.setattr(vcal, "SIGNALS_PATH", iso / "vector-signals.ndjson")
     monkeypatch.setattr(vcal, "DECISIONS_PATH", iso / "vector-calibration.ndjson")

@@ -19,6 +19,9 @@ import pytest
 from fastapi import FastAPI, HTTPException, status
 from fastapi.testclient import TestClient
 
+from noctusai_lib.config import credentials as cred
+from noctusai_lib.testing import MockSupabaseClient
+from noctusai_lib.testing.credentials import patch_credentials_to_mock
 from noctusai_lib.security.api_keys import (
     ApiKeyOption,
     ApiKeySpec,
@@ -60,6 +63,18 @@ SPECS = (
         default="openai",
     ),
 )
+
+
+@pytest.fixture(autouse=True)
+def _platform_org_credentials():
+    """org-1 is a PLATFORM org by default (the pre-2026-12-11 behaviour these tests pin); tests of the
+    client-org rule swap `organizations` via `_set_platform(False)`."""
+    mock = MockSupabaseClient()
+    mock.set_table_data("organizations", [{"id": "org-1", "is_platform": True}])
+    cred._reset_for_testing()
+    with patch_credentials_to_mock(mock):
+        yield mock
+    cred._reset_for_testing()
 
 
 def _fresh_store():
@@ -304,3 +319,37 @@ class TestTestApiKey:
 
         with pytest.raises(ValueError, match="registered twice"):
             _app(testers={"openai_api_key": self._pass_tester}, org_testers={"openai_api_key": org_tester})
+
+
+class TestLlmKeysArePlatformManaged:
+    """Owner decision 2026-12-11: client orgs run on NoctusAI's AI key."""
+
+    def test_client_org_cannot_write_an_llm_key_403(self, _platform_org_credentials):
+        _platform_org_credentials.set_table_data("organizations", [{"id": "org-1", "is_platform": False}])
+        cred.invalidate_credential_cache()
+        app, store = _app()
+        resp = TestClient(app).put("/api/settings/api-keys/openai_api_key", json={"value": "sk-x"})
+        assert resp.status_code == 403
+        assert store.get("org-1", "api_key:openai_api_key") is None
+
+    def test_client_org_cannot_write_the_provider_selector_403(self, _platform_org_credentials):
+        _platform_org_credentials.set_table_data("organizations", [{"id": "org-1", "is_platform": False}])
+        cred.invalidate_credential_cache()
+        app, _ = _app()
+        resp = TestClient(app).put("/api/settings/api-keys/llm_vision_provider", json={"value": "anthropic"})
+        assert resp.status_code == 403
+
+    def test_client_org_can_still_write_a_non_llm_setting(self, _platform_org_credentials):
+        _platform_org_credentials.set_table_data("organizations", [{"id": "org-1", "is_platform": False}])
+        cred.invalidate_credential_cache()
+        app, _ = _app()
+        resp = TestClient(app).put("/api/settings/api-keys/infosimples_email_envio", json={"value": "a@b.com"})
+        assert resp.status_code == 200
+
+    def test_a_stored_client_llm_key_is_not_reported_as_live(self, _platform_org_credentials):
+        app, store = _app()
+        TestClient(app).put("/api/settings/api-keys/openai_api_key", json={"value": "sk-x"})  # while platform
+        _platform_org_credentials.set_table_data("organizations", [{"id": "org-1", "is_platform": False}])
+        cred.invalidate_credential_cache()
+        item = next(i for i in TestClient(app).get("/api/settings/api-keys").json()["items"] if i["key"] == "openai_api_key")
+        assert item["configured"] is False

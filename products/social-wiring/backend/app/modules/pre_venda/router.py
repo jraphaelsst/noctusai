@@ -15,7 +15,8 @@ from fastapi.responses import JSONResponse
 
 from noctusai_lib.api.access_tiers import access_tier, make_router
 
-from .deps import ESCREVER, LER, get_servico, guarda_hop1
+from .deps import ESCREVER, LER, get_documentos, get_servico, guarda_hop1
+from .documentos import DocumentoLeadServico
 from .domain import Caller
 from .errors import invalido, lista_422
 from .service import PreVendaServico, Resultado, chave_efetiva, corpo_hash
@@ -114,6 +115,13 @@ async def get_numeros(caller: Caller = Depends(LER), svc: PreVendaServico = Depe
     return {"data": await run_in_threadpool(svc.numeros, caller)}
 
 
+@router.get("/documentos/responsabilidades")
+@access_tier("service")
+async def get_responsabilidades(caller: Caller = Depends(LER), docs: DocumentoLeadServico = Depends(get_documentos)) -> dict[str, Any]:
+    """Staff only: per lead stage x document, files that were the broker's job vs the office's; per broker, should-have-collected vs handed-over."""
+    return {"data": await run_in_threadpool(docs.responsabilidades, caller)}
+
+
 @router.get("")
 @router.get("/")
 @access_tier("service")
@@ -134,3 +142,43 @@ async def get_caso(caso_id: str, caller: Caller = Depends(LER), svc: PreVendaSer
 async def post_comando(caso_id: str, comando: str, request: Request, caller: Caller = Depends(ESCREVER), svc: PreVendaServico = Depends(get_servico)) -> JSONResponse:
     chave, corpo = _chave(request, caller), await _corpo(request)
     return _resp(await run_in_threadpool(svc.comando, caller, caso_id, comando, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id)))
+
+
+# --------------------------------------------------------------------------- documents of a lead (stage map 2026-12-11)
+
+
+@router.get("/{caso_id}/documentos")
+@access_tier("service")
+async def get_documentos_lead(caso_id: str, caller: Caller = Depends(LER), docs: DocumentoLeadServico = Depends(get_documentos)) -> dict[str, Any]:
+    return {"data": await run_in_threadpool(docs.ler, caller, caso_id)}
+
+
+@router.post("/{caso_id}/documentos/uploads")
+@access_tier("service")
+async def post_documento_upload(caso_id: str, request: Request, caller: Caller = Depends(ESCREVER),
+                                docs: DocumentoLeadServico = Depends(get_documentos)) -> JSONResponse:
+    chave, corpo = _chave(request, caller), await _corpo(request)
+    return _resp(await run_in_threadpool(docs.iniciar, caller, caso_id, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id)))
+
+
+@router.put("/{caso_id}/documentos/{doc}/conteudo")
+@access_tier("service")
+async def put_documento_conteudo(caso_id: str, doc: str, request: Request, caller: Caller = Depends(ESCREVER),
+                                 docs: DocumentoLeadServico = Depends(get_documentos)) -> dict[str, Any]:
+    dados = await request.body()
+    return {"data": await run_in_threadpool(docs.conteudo, caller, caso_id, doc, dados, request.headers.get("content-type"))}
+
+
+@router.post("/{caso_id}/documentos/{doc}/confirmar")
+@access_tier("service")
+async def post_documento_confirmar(caso_id: str, doc: str, request: Request, caller: Caller = Depends(ESCREVER),
+                                   docs: DocumentoLeadServico = Depends(get_documentos)) -> dict[str, Any]:
+    chave = _chave(request, caller)
+    return {"data": await run_in_threadpool(docs.confirmar, caller, caso_id, doc, chave)}
+
+
+@router.post("/{caso_id}/documentos/{doc}/acesso")
+@access_tier("service")
+async def post_documento_acesso(caso_id: str, doc: str, caller: Caller = Depends(ESCREVER),
+                                docs: DocumentoLeadServico = Depends(get_documentos)) -> dict[str, Any]:
+    return {"data": await run_in_threadpool(docs.acesso, caller, caso_id, doc)}

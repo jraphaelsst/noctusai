@@ -30,7 +30,7 @@ outcomes later. Every row goes through `noctus.dev.council_ledger` (`open_sessio
 `record_objection`, `blind_view`, `record_verdict`, `record_event`, `full_view`, `report`, `status`). The ndjson ledger in git is the source of truth; a DB mirror and any UI are deferred (owner decision pending, parked design on branch `feat/council-db-parked`). Steps in the skill.
 
 Hybrid by owner decision (2026-11-09): NOW every seat is a Claude Code background subagent
-(no direct API calls). Seat models: lenses Sonnet, advisors their configured model, chair Opus.
+(no direct API calls). Seat models: every seat Opus 5.5 (owner 2026-12-11).
 
 ### 2a · Neutral recorder (owner decision 2026-11-09)
 

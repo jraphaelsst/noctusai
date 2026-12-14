@@ -38,6 +38,7 @@ import {
   AIBadgeStack,
   PendingConsentBadge,
   LLMSpendBadge,
+  AICreditBadge,
   OrgSelectionGate,
   OrgContentGate,
   OrgSwitcher,
@@ -53,8 +54,8 @@ import {
   useOrgScopeEpoch, useOrgSwapInFlight,
 } from "@noctusai/lib";
 import type { NavGroupWithRoute, NavItemWithRoute, StatusPagina } from "@noctusai/lib";
-import { HelpChatBubble, JobPollingPausedNotice } from "@noctusai/lib/components";
-import type { HelpChatBubbleProps } from "@noctusai/lib/components";
+import { HelpChatBubble, JobPollingPausedNotice, ScreenContextAutoProvider, SuporteHelpChat } from "@noctusai/lib/components";
+import type { HelpChatBubbleProps, ScreenContextProviderProps, SuporteApi } from "@noctusai/lib/components";
 import { toast } from "sonner";
 import { BackToCore } from "./components/BackToCore";
 import { goToProductLanding } from "./product-landing";
@@ -86,6 +87,7 @@ type AnySupabaseClient = { auth: any; from: any };
 export const DEFAULT_AI_BADGES: ReactNode[] = [
   <PendingConsentBadge key="pending-consent" />,
   <LLMSpendBadge key="llm-spend" />,
+  <AICreditBadge key="ai-credit" />,
 ];
 
 export interface LayoutEnrichment {
@@ -253,7 +255,21 @@ export interface ProductLayoutConfig {
    * which the generic JSON-in/JSON-out `ApiClient` cannot express) — no
    * new auth mechanism to wire.
    */
-  helpChat?: Pick<HelpChatBubbleProps, "getBaseUrl" | "getAuthToken" | "title" | "starters" | "endpoint">;
+  helpChat?: Pick<HelpChatBubbleProps, "getBaseUrl" | "getAuthToken" | "title" | "starters" | "endpoint"> & {
+    /**
+     * The product's authenticated api client. When given, the bubble is the Suporte one: its header gets "Abrir chamado" and the
+     * ticket form (`noctusai_lib.domain.suporte` mounted on the product's backend at `/api/suporte`). Omit for the bare assistant.
+     */
+    suporteApi?: SuporteApi;
+  };
+  /**
+   * Screen context (Bia v0): the layout ALWAYS mounts the seed
+   * `ScreenContextAutoProvider` around the shell, so every screen has a
+   * `{tipo, id}` context (default derived from the nav; pages declare a more
+   * specific one with `useDeclareScreenContext`, and it follows navigation).
+   * `resolveTela` is the product's optional pathname -> typed screen mapping.
+   */
+  screenContext?: Pick<ScreenContextProviderProps, "resolveTela">;
 }
 
 // Derived from the canonical role set — a hand copy here drifted (corretor was missing).
@@ -324,6 +340,7 @@ export function createProductLayout(config: ProductLayoutConfig) {
     brandSubtitleOverride,
     useLayoutEnrichment,
     helpChat,
+    screenContext,
     fetchFronts,
   } = config;
   // Fronts: only products tagging nav items with `frente` call GET /api/frentes/me.
@@ -506,8 +523,19 @@ export function createProductLayout(config: ProductLayoutConfig) {
       || roleLabelOverride
       || (ssoCtx.isProductAdmin ? "Administrador" : roleLabels[ssoCtx.org.role] || defaultRoleLabel);
 
+    // Flat (href, label) list for the screen-context chip label — local only.
+    const screenNavItems: { href: string; label: string }[] = [];
+    const collectNav = (groups: ReadonlyArray<{ items?: ReadonlyArray<{ href: string; name: string }>; groups?: ReadonlyArray<any> }>) => {
+      for (const g of groups) {
+        for (const it of g.items ?? []) screenNavItems.push({ href: it.href, label: it.name });
+        if (g.groups) collectNav(g.groups);
+      }
+    };
+    collectNav(navGroups as any[]);
+    for (const it of standaloneItems) screenNavItems.push({ href: it.href, label: it.name });
+
     return (
-      <>
+      <ScreenContextAutoProvider navItems={screenNavItems} resolveTela={screenContext?.resolveTela}>
       <OrgSelectionGate onSignOut={handleLogout} />
       <AppShell
         railMode={config.railMode}
@@ -630,7 +658,16 @@ export function createProductLayout(config: ProductLayoutConfig) {
           onExpired={() => endSessionLocally({ redirectTo: CORE_URL })}
         />
       </AppShell>
-      {helpChat && (
+      {helpChat && (helpChat.suporteApi ? (
+        <SuporteHelpChat
+          api={helpChat.suporteApi}
+          title={helpChat.title}
+          getBaseUrl={helpChat.getBaseUrl}
+          getAuthToken={helpChat.getAuthToken}
+          starters={helpChat.starters}
+          endpoint={helpChat.endpoint}
+        />
+      ) : (
         <HelpChatBubble
           title={helpChat.title}
           getBaseUrl={helpChat.getBaseUrl}
@@ -638,8 +675,8 @@ export function createProductLayout(config: ProductLayoutConfig) {
           starters={helpChat.starters}
           endpoint={helpChat.endpoint}
         />
-      )}
-      </>
+      ))}
+      </ScreenContextAutoProvider>
     );
   };
 }

@@ -14,11 +14,11 @@ MODULES level for `clientes_router`.
 """
 from __future__ import annotations
 
+import asyncio
 from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.concurrency import run_in_threadpool
 
 from noctusai_lib.integrations.llm.exceptions import LLMNotConfigured
 from noctusai_lib.integrations.prompt_registry.types import RegistroIAIndisponivel
@@ -103,12 +103,16 @@ async def gerar_route(
     if body.score_minimo is not None:
         kwargs["score_minimo"] = body.score_minimo
     # A full run first brings the registry in step with Vista, so "Gerar" never scores a stale registry.
-    sincronizacao = None if body.ativo_id else await run_in_threadpool(sincronizar_vista, client, org_id)
+    # The Supabase client is blocking, so the sync parts run off the event loop; the provider calls are async.
+    sincronizacao = None if body.ativo_id else await asyncio.to_thread(sincronizar_vista, client, org_id)
     # Then the owners' free text is read -- ONLY rows whose text (or the reader) changed (fingerprint); a
     # missing key is reported in `criterios.erro`, never blocks the scan.
     leitura = await criterios.extrair_antes_de_gerar(client, org_id, ativo_id=body.ativo_id)
-    resultado = await run_in_threadpool(lambda: svc.gerar_matches(client, org_id, **kwargs))
-    return {**resultado, "sincronizacao_vista": sincronizacao, "criterios": leitura}
+    # Pending vectors are embedded before scoring so the semantic layer is current. A provider failure does
+    # not stop matching — it is returned in `vetores` (disponivel=False + motivo) for the page to show.
+    vetores = None if body.ativo_id else await emb.embutir_pendentes(client, org_id)
+    resultado = await asyncio.to_thread(lambda: svc.gerar_matches(client, org_id, **kwargs))
+    return {**resultado, "sincronizacao_vista": sincronizacao, "criterios": leitura, "vetores": vetores}
 
 
 @router.post("/criterios/extrair")

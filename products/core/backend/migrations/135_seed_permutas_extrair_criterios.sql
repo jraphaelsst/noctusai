@@ -1,5 +1,5 @@
 -- ============================================================================
--- 131_seed_permutas_extrair_criterios.sql -- prompt registry row `permutas.extrair_criterios`.
+-- 135_seed_permutas_extrair_criterios.sql -- prompt registry row `permutas.extrair_criterios`.
 --
 -- ONE-TIME SEED of starting content, inserted ON CONFLICT DO NOTHING. After it lands the DB row
 -- (public.plataforma_agentes) is the only truth, edited in the registry UI; nothing here is ever

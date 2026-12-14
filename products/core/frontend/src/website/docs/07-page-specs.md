@@ -11,7 +11,7 @@ The owner asked for every home section to be switchable ([01](01-brief-and-decis
 | 2 | Audience row | `audiences` | on | "Is this for me?" (P3) |
 | 3 | **Products showcase** | `products` | on | Show each curated product as live UI (P10) |
 | 4 | **IA sob medida** (custom builds) | `custom_builds` | on | Process + architecture + brief form |
-| 5 | Why NoctusAI (true statements) | `trust` | on | Honest proof: LGPD, BR data, no training on your data (P7) |
+| 5 | Why NoctusAI (true statements) | `trust` | on | Honest proof: per-org data separation, BR data, no training on your data (P7) |
 | 6 | **Social proof** | `social_proof` | **off** | Logos/testimonials, only real and consented ones |
 | 7 | **Pricing** | `pricing` | on | "A partir de R$…/mês" + plan cards (BR expectation) |
 | 8 | Novidades / Blog | `news` | on, auto-hidden while < 3 items | Dated momentum (P7, P13) |
@@ -53,7 +53,7 @@ Four cards: **Pequenas empresas · Empresas · Desenvolvedores · Autônomos & s
 - **Brief form** (≤ 5 fields: nome, WhatsApp, empresa, tipo de projeto, mensagem) with Turnstile. On submit it creates a lead, then offers "Continuar no WhatsApp" with the brief prefilled ([10](10-conversion-and-leads.md)).
 
 ### 5 · Why NoctusAI (true statements)
-A 3–4 icon row: *Dados hospedados no Brasil · Conforme LGPD · Seus dados não treinam modelos · Integra com o que você já usa*. **Each statement ships only if it is verified true.** They are stored as admin-editable items with a `verified_by` + `verified_at` field ([11](11-admin-website-section.md#configurações)).
+A 3–4 icon row: *Dados hospedados no Brasil · Dados separados por organização · Seus dados não treinam modelos · Integra com o que você já usa*. **Each statement ships only if it is verified true.** They are stored as admin-editable items with a `verified_by` + `verified_at` field ([11](11-admin-website-section.md#configurações)).
 
 ### 6 · Social proof (default OFF)
 - Layouts: a logo strip (monochrome) and/or metric-first case cards (Blip).

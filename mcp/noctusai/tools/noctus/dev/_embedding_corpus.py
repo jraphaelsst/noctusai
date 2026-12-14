@@ -44,6 +44,7 @@ from typing import Any, Callable, Iterable, Iterator, Optional, TypeVar
 
 from .cache_backend import apply_locking_pragmas
 from ._llm_bootstrap import ensure_llm_configured
+from ._ai_usage_sink import attributed as _attributed, current_feature, feature_for_namespace, usage_feature
 
 _T = TypeVar("_T")
 
@@ -166,7 +167,7 @@ def embed_sync(text: str) -> list[float]:
     from noctusai_lib.integrations.llm import generate_embedding
     ensure_llm_configured()
     _throttle_embed()
-    return run_coro_blocking(generate_embedding(text))
+    return run_coro_blocking(_attributed(current_feature(), generate_embedding(text)))
 
 
 class EmbeddingUnavailable(RuntimeError):
@@ -281,7 +282,7 @@ def embed_batch_sync(texts: list[str]) -> list[list[float]]:
     from noctusai_lib.integrations.llm import generate_embeddings_batch
     ensure_llm_configured()
     _throttle_embed()
-    return run_coro_blocking(generate_embeddings_batch(texts))
+    return run_coro_blocking(_attributed(current_feature(), generate_embeddings_batch(texts)))
 
 
 def _quota_exc() -> type[BaseException]:
@@ -373,7 +374,7 @@ class UsageAccumulator:
         return self.calls > 0 and self.total_tokens > 0
 
 
-def install_capture_sink(acc: UsageAccumulator) -> Callable[[], None]:
+def install_capture_sink(acc: UsageAccumulator, feature: Optional[str] = None) -> Callable[[], None]:
     """Install a chaining capture sink that feeds `acc`; return a restore fn.
 
     Lower-level primitive for linear batch flows (kb/code refreshers) that
@@ -381,7 +382,24 @@ def install_capture_sink(acc: UsageAccumulator) -> Callable[[], None]:
     invoke the returned callable after it (ideally in a `finally`). The
     capturing sink chains to any pre-existing sink so production logging is not
     dropped. Returns a no-op restore when the LLM config is unavailable.
+
+    `feature` (optional) also names the process the embeds in this window are billed to in
+    `public.ai_usage` (`_ai_usage_sink.usage_feature`); the restore fn clears it.
     """
+    _feature_cm = usage_feature(feature) if feature else None
+    if _feature_cm is not None:
+        _feature_cm.__enter__()
+    _restore_capture = _install_capture_sink(acc)
+
+    def _restore_all() -> None:
+        _restore_capture()
+        if _feature_cm is not None:
+            _feature_cm.__exit__(None, None, None)
+
+    return _restore_all
+
+
+def _install_capture_sink(acc: UsageAccumulator) -> Callable[[], None]:
     try:
         from noctusai_lib.integrations.llm.client import get_llm_config
         config = get_llm_config()
@@ -886,7 +904,7 @@ def refresh_markdown_corpus(
     # Capture the REAL provider token usage across the batch (ground truth for
     # the cost ledger). No-op when cost_namespace is None.
     _usage = UsageAccumulator()
-    _restore_usage = install_capture_sink(_usage) if cost_namespace else (lambda: None)
+    _restore_usage = install_capture_sink(_usage, feature_for_namespace(cost_namespace)) if cost_namespace else (lambda: None)
 
     sources = list(corpus.enumerate_sources())
     if paths:

@@ -41,7 +41,7 @@ import subprocess
 import textwrap
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Callable, Iterator
 
 from pydantic import BaseModel, Field
 
@@ -9653,9 +9653,19 @@ def check_mutation_invalidate_only(repo_root: Path | None = None) -> list[dict]:
 # (tests excluded). Severity high, blocking (no baseline: every live hit was
 # fixed when the keeper landed). Escape, per finding, with a reason:
 # `// noc-allow: silent-refusal — <why>` on the line or up to 3 lines above.
+#   * `form_submit_refusal_unrendered` (rule C, 2026-12-10 — the assistant "Novo lead"
+#     422 whose `campos[]` nobody showed): a `mutate`/`mutateAsync` on an
+#     `onSubmit`/`handleSubmit` path whose failure nobody observes. Unlike A/B this
+#     one is a RATCHET (existing awake-product hits are baselined per file in
+#     `mcp/noctusai/tests/form_submit_refusal_baseline.json`; a file may carry
+#     fewer, never more; a lowered count must lower the baseline —
+#     `--lower-form-submit-refusal-baseline`). Construction:
+#     `useRecusaDoFormulario` + `<RecusaDoFormulario>` (`@noctusai/lib/form-refusal`).
 # KB § PATTERNS/frontend/silent-refusal.md
 # ---------------------------------------------------------------------------
 
+_FSR_RULE = "form_submit_refusal_unrendered"
+_FSR_BASELINE_REL = ("mcp", "noctusai", "tests", "form_submit_refusal_baseline.json")
 _SILENT_REFUSAL_SCRIPT_REL = ("mcp", "noctusai", "node", "silent_refusal_scan.mjs")
 _SILENT_REFUSAL_TIMEOUT_SECONDS = 300  # ~10 s on an idle machine for the whole fleet; generous under a parallel vitest
 _SILENT_REFUSAL_SEED_ROOTS = ("seed/lib/frontend/src", "seed/framework/frontend/src")
@@ -9668,6 +9678,11 @@ _SILENT_REFUSAL_RULE_FIX: dict[str, str] = {
     "upload_raw_unhandled": "route it through useUploadDocumento + <UploadErro> (@noctusai/lib/upload-refusal)",
     "upload_void_callback": "return `X.mutateAsync(…)` so the receiving slot's useUploadDocumento draws the refusal",
     "upload_organ_erro_unread": "render it: <UploadErro erro={envio.erro} />",
+    _FSR_RULE: (
+        "route the refusal to the screen: `const recusa = useRecusaDoFormulario()`, `onError: recusa.registrar`, render "
+        "<RecusaDoFormulario recusa={recusa.recusa} /> and mark each `recusa.recusa.campos[chave]` field "
+        "(react-hook-form: `aplicarRecusaAoFormulario`) — @noctusai/lib/form-refusal"
+    ),
 }
 
 
@@ -9703,19 +9718,62 @@ def silent_refusal_scan(files: list[Path], root: Path | None = None) -> tuple[di
                                          timeout=_SILENT_REFUSAL_TIMEOUT_SECONDS, label="silent-refusal AST scan")
 
 
-def check_silent_refusal(repo_root: Path | None = None) -> list[dict]:
-    """A refusal the user never sees: a query's empty branch reachable while it is in ERROR
-    (`empty_over_error` — F76), or an upload whose failure nobody observes
-    (`upload_mutate_unhandled` / `upload_raw_unhandled` / `upload_void_callback` /
-    `upload_organ_erro_unread` — F78, F86, F75b). ts-morph AST scan over ACTIVE products' and the
-    seed's frontend sources (`mcp/noctusai/node/silent_refusal_scan.mjs`). Severity `high`.
-    Escape: `// noc-allow: silent-refusal — <why>`. A scan that cannot run is ONE explicit
-    finding, never a silent pass. KB § PATTERNS/frontend/silent-refusal.md."""
-    root = repo_root or REPO_ROOT
+def _silent_refusal_findings(root: Path) -> tuple[list[dict], dict[str, str], str | None, dict[str, str]]:
+    """``(findings with path/owner/rel, per-file errors, bootstrap error, owner_of)`` from one AST scan."""
     groups = _silent_refusal_files(root)
     files = [f for fs in groups.values() for f in fs]
     owner_of = {str(f): owner for owner, fs in groups.items() for f in fs}
     results, errors, bootstrap = silent_refusal_scan(files, root)
+    flat: list[dict] = []
+    for path, found in sorted(results.items()):
+        rel = Path(path).relative_to(root).as_posix() if path.startswith(str(root)) else path
+        for f in found:
+            flat.append({**f, "_path": path, "_rel": rel, "_owner": owner_of.get(path, "*")})
+    return flat, errors, bootstrap, owner_of
+
+
+def form_submit_refusal_counts(repo_root: Path | None = None) -> dict[str, int]:
+    """``{repo-relative file: form_submit_refusal_unrendered count}`` for every awake-product/seed file with one (the baseline's shape)."""
+    root = repo_root or REPO_ROOT
+    flat, errors, bootstrap, _ = _silent_refusal_findings(root)
+    if bootstrap is not None or errors:
+        raise RuntimeError(f"silent-refusal scan could not run cleanly ({bootstrap or sorted(errors)[:3]}); the baseline is not re-derived from a partial scan")
+    counts: dict[str, int] = {}
+    for f in flat:
+        if f.get("rule") == _FSR_RULE:
+            counts[f["_rel"]] = counts.get(f["_rel"], 0) + 1
+    return counts
+
+
+def lower_form_submit_refusal_baseline(repo_root: Path | None = None) -> dict[str, int]:
+    """Re-derive the rule-C ratchet baseline DOWNWARD from the tree: each file keeps ``min(baseline, current)``, a file
+    at zero drops out; it never raises an entry. Also how parallel slices resolve a baseline merge conflict (derived, never hand-merged)."""
+    root = repo_root or REPO_ROOT
+    path = root.joinpath(*_FSR_BASELINE_REL)
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    current = form_submit_refusal_counts(root)
+    lowered = {
+        rel: min(int(n), current.get(rel, 0))
+        for rel, n in sorted(doc.get("arquivos", {}).items())
+        if min(int(n), current.get(rel, 0)) > 0
+    }
+    doc["arquivos"] = lowered
+    path.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return lowered
+
+
+def check_silent_refusal(repo_root: Path | None = None) -> list[dict]:
+    """A refusal the user never sees: a query's empty branch reachable while it is in ERROR
+    (`empty_over_error` — F76), an upload whose failure nobody observes
+    (`upload_mutate_unhandled` / `upload_raw_unhandled` / `upload_void_callback` /
+    `upload_organ_erro_unread` — F78, F86, F75b), or a form submit whose refusal is never rendered
+    (`form_submit_refusal_unrendered` — the "Novo lead" 422; a RATCHET against
+    `mcp/noctusai/tests/form_submit_refusal_baseline.json`, per file, may only go down). ts-morph AST
+    scan over ACTIVE products' and the seed's frontend sources (`mcp/noctusai/node/silent_refusal_scan.mjs`).
+    Severity `high`. Escape: `// noc-allow: silent-refusal — <why>`. A scan that cannot run is ONE
+    explicit finding, never a silent pass. KB § PATTERNS/frontend/silent-refusal.md."""
+    root = repo_root or REPO_ROOT
+    flat, errors, bootstrap, owner_of = _silent_refusal_findings(root)
     if bootstrap is not None:
         return [{
             "product": "*", "file": "mcp/noctusai/node/silent_refusal_scan.mjs", "severity": "high",
@@ -9728,19 +9786,45 @@ def check_silent_refusal(repo_root: Path | None = None) -> list[dict]:
             "product": owner_of.get(path, "*"), "file": rel, "severity": "high",
             "issue": f"silent-refusal scan could not read this file ({message[:200]}) — fix the parse error; a skipped file is not a clean one.",
         })
-    for path, findings in sorted(results.items()):
-        rel = Path(path).relative_to(root).as_posix() if path.startswith(str(root)) else path
-        for f in findings:
-            rule = f.get("rule", "?")
+    baseline_path = root.joinpath(*_FSR_BASELINE_REL)
+    try:
+        baseline: dict[str, int] = json.loads(baseline_path.read_text(encoding="utf-8")).get("arquivos", {})
+    except (OSError, ValueError):
+        baseline = {}
+    ratchet: dict[str, list[dict]] = {}
+    for f in flat:
+        if f.get("rule") == _FSR_RULE:
+            ratchet.setdefault(f["_rel"], []).append(f)
+            continue
+        rule = f.get("rule", "?")
+        issues.append({
+            "product": f["_owner"], "file": f["_rel"], "line": f.get("line"), "rule": rule, "severity": "high",
+            "issue": (
+                f"[{rule}] line {f.get('line')}: {f.get('detail')}. Fix: {_SILENT_REFUSAL_RULE_FIX.get(rule, '')}. "
+                "Escape (with a reason): `// noc-allow: silent-refusal — why`. KB § PATTERNS/frontend/silent-refusal.md"
+            ),
+        })
+    baseline_rel = "/".join(_FSR_BASELINE_REL)
+    for rel in sorted(set(ratchet) | set(baseline)):
+        found = ratchet.get(rel, [])
+        have, allowed = len(found), int(baseline.get(rel, 0))
+        product = rel.split("/")[1] if rel.startswith("products/") else "seed"
+        if have > allowed:
+            for f in found:
+                issues.append({
+                    "product": product, "file": rel, "line": f.get("line"), "rule": _FSR_RULE, "severity": "high",
+                    "issue": (
+                        f"[{_FSR_RULE}] line {f.get('line')}: {f.get('detail')} ({have} in this file, baseline allows {allowed}). "
+                        f"Fix: {_SILENT_REFUSAL_RULE_FIX[_FSR_RULE]}. "
+                        "Escape (with a reason): `// noc-allow: silent-refusal — why`. KB § PATTERNS/frontend/silent-refusal.md"
+                    ),
+                })
+        elif have < allowed:
             issues.append({
-                "product": owner_of.get(path, "*"),
-                "file": rel,
-                "line": f.get("line"),
-                "rule": rule,
-                "severity": "high",
+                "product": product, "file": rel, "severity": "high",
                 "issue": (
-                    f"[{rule}] line {f.get('line')}: {f.get('detail')}. Fix: {_SILENT_REFUSAL_RULE_FIX.get(rule, '')}. "
-                    "Escape (with a reason): `// noc-allow: silent-refusal — why`. KB § PATTERNS/frontend/silent-refusal.md"
+                    f"{have} unrendered form-submit refusal(s) left but the baseline still allows {allowed}: lower "
+                    f"`{rel}` in {baseline_rel} — run `python mcp/noctusai/cli.py --lower-form-submit-refusal-baseline` (the ratchet only shrinks)."
                 ),
             })
     return issues
@@ -13598,6 +13682,7 @@ def check_product_guide_cochange(
     repo_root: Path | None = None,
     staged: list[str] | None = None,
     commit_message: str | None = None,
+    guide_existed: Callable[[str], bool] | None = None,
 ) -> list[dict]:
     """A commit that changes product behaviour must stage the product's guide.
 
@@ -13608,6 +13693,10 @@ def check_product_guide_cochange(
     staged. Escape hatch for a genuine no-behaviour change: a commit-message
     trailer ``Guide-Unaffected: <reason>`` (reason mandatory). Guides are
     derived from ``create_help_chat_router(knowledge_path=...)`` consumers.
+    ``guide_existed`` (the CI range leg) restricts the requirement to guides
+    that already existed when the commit was made: a commit cannot be asked to
+    update a guide that did not exist yet, so a guide added later never turns
+    every earlier commit red retroactively.
     Per ``KB § PATTERNS/common/live-state-alignment.md``.
     """
     issues: list[dict] = []
@@ -13643,6 +13732,8 @@ def check_product_guide_cochange(
         return issues
 
     guides, unresolved = derive_help_chat_guides(root)
+    if guide_existed is not None:
+        guides = {s: kept for s, gs in guides.items() if (kept := [g for g in gs if guide_existed(g)])}
     staged_set = set(staged)
     trailer_hint = (
         "If this change genuinely does not alter what the guide should say, add "
@@ -13950,8 +14041,15 @@ def check_product_guide_cochange_range(
                            "issue": f"cannot read commit {sha[:9]}; fail-closed."})
             continue
         files = [f for f in files_r.stdout.splitlines() if f.strip()]
+
+        def _existed_in_parent(guide: str, _sha: str = sha) -> bool:
+            # A root commit has no parent, so no guide existed before it.
+            r = _lgpd_git(root, "cat-file", "-e", f"{_sha}^:{guide}")
+            return r is not None and r.returncode == 0
+
         for issue in check_product_guide_cochange(repo_root=root, staged=files,
-                                                  commit_message=msg_r.stdout):
+                                                  commit_message=msg_r.stdout,
+                                                  guide_existed=_existed_in_parent):
             issues.append({**issue, "issue": f"Commit {sha[:9]}: {issue['issue']}"})
     return issues
 
@@ -14328,11 +14426,14 @@ def transition_log_hand_written_scan(root: Path) -> list[tuple[str, int, str, st
     baseline NOT applied. `why` = `transition-columns <from>/<to>` or `append-only-trigger <name>` (a
     BEFORE UPDATE OR DELETE trigger on a history-named table). A table named in a
     `-- transition-log-ok: <table> <reason>` comment (reason >= 12 chars) is a reasoned non-fit and skipped.
-    Skipped: seed-organ renders (generated header), transition-log renders (their events tables), and a
+    Skipped: seed-organ renders (generated header), transition-log renders (their events tables), append-only
+    fact-log renders (`-- fact-log-config:` marker, `noctusai_lib.domain.fact_log`), and a
     `guc_carveout_guard_sql` render's own trigger (that keeper's job)."""
     from noctusai_lib.testing.migration_parser import _walk_statements
 
     try:
+        from noctusai_lib.domain.fact_log import CONFIG_MARKER as FACT_LOG_MARKER
+        from noctusai_lib.domain.fact_log import configs_in_migration as fact_configs_in_migration
         from noctusai_lib.domain.transition_log import configs_in_migration
         from noctusai_lib.domain.transition_log.sql import ERASURES_TABLE
     except ImportError as exc:  # never a fallback: without the primitive every render reads as hand-written
@@ -14357,6 +14458,10 @@ def transition_log_hand_written_scan(root: Path) -> list[tuple[str, int, str, st
             rendered = {c.events_table for c in configs_in_migration(raw)} | ({ERASURES_TABLE} if "transition-log-config:" in raw else set())
         except ValueError:
             rendered = set()
+        try:  # the seed's append-only FACT tables (`noctusai_lib.domain.fact_log`): no state row, rendered guard + erasure
+            rendered |= {c.table for c in fact_configs_in_migration(raw)} | ({ERASURES_TABLE} if FACT_LOG_MARKER in raw else set())
+        except ValueError:
+            pass  # an unparseable marker leaves its table to the hand-written scan (and verify_db_guards fails its probe)
         waived = {m.group(1).lower() for m in re.finditer(r"--[ \t]*transition-log-ok:[ \t]*(\w+)[ \t]+(\S[^\n]{11,})", raw)}
         guc_triggers = set(re.findall(r"guc-carveout-guard: rendered by[\s\S]*?CREATE TRIGGER (\w+)", raw))
         text = _sql_strip_comments(raw)
@@ -16857,6 +16962,69 @@ _GUARD_UNIQUE_INDEX_RE = re.compile(
 #: plausible, not yet built). NOC-REMEDIATE[rls-guard-probes]: build a role/
 #: JWT-impersonation seam for RLS-policy behaviour probes — 2026-09-18.
 _GUARD_PROBE_ALLOWLIST: tuple[tuple[str, str, str], ...] = (
+    # core 133 (suporte-tickets-v1): the ticket tables' CHECKs are vocabulary lists / length-and-range bounds only (no cross-column
+    # logic). Vocabularies are pinned to noctusai_lib.domain.suporte.lifecycle by products/core/backend/tests/test_migration_suporte.py;
+    # the bounds mirror the pydantic bodies (extra=forbid, max_length) that refuse first; the migration is unapplied (no live constraint to probe yet).
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_estado_valido",
+        "Vocabulary-only CHECK (ESTADOS); values pinned to the lifecycle constants by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_origem_valida",
+        "Vocabulary-only CHECK (ORIGENS); values pinned to the lifecycle constants by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_categoria_valida",
+        "Vocabulary-only CHECK (CATEGORIAS); values pinned to the lifecycle constants by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_prioridade_valida",
+        "Vocabulary-only CHECK (PRIORIDADES); values pinned to the lifecycle constants by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_motivo_resolucao_valido",
+        "Vocabulary-only CHECK (MOTIVOS_RESOLUCAO); values pinned to the lifecycle constants by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_motivo_fechamento_valido",
+        "Vocabulary-only CHECK (MOTIVOS_FECHAMENTO); values pinned to the lifecycle constants by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_mensagens_autor_tipo_valido",
+        "Vocabulary-only CHECK (autor_tipo literals); values pinned to the lifecycle constants by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_titulo_valido",
+        "Length/range-only CHECK mirrored by the pydantic body bounds (refused with 422 before the insert) and pinned by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_descricao_valida",
+        "Length/range-only CHECK mirrored by the pydantic body bounds (refused with 422 before the insert) and pinned by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_nota_valida",
+        "Length/range-only CHECK mirrored by the pydantic body bounds (refused with 422 before the insert) and pinned by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_comentario_valido",
+        "Length/range-only CHECK mirrored by the pydantic body bounds (refused with 422 before the insert) and pinned by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_mensagens_conteudo_valido",
+        "Length/range-only CHECK mirrored by the pydantic body bounds (refused with 422 before the insert) and pinned by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
     # social-wiring 403 (processos rev6): two vocabulary-only CHECKs WIDENED (permissao += 'processos.dono', documento tipo += 'contrato').
     # Pure value lists written from the service's fixed literals (identidade.CAPACIDADES / schemas.DocumentoIn); the constraint is
     # re-created by lookup in the file and pinned by tests/modules/processos/test_rev6_regras.py::test_migration_403_*; unapplied, so
@@ -17378,6 +17546,24 @@ def _transition_log_declared_guard_names(content: str) -> set[str]:
     return {p.guard_name for cfg in cfgs for p in transition_log_guard_probes(cfg)}
 
 
+def _fact_log_declared_guard_names(content: str) -> set[str]:
+    """Guard names an append-only fact-log render in this file declares probes for (one marker per table;
+    `verify_db_guards.derive_fact_log_probes` builds the probes from the same markers)."""
+    try:
+        from noctusai_lib.domain.fact_log import CONFIG_MARKER, configs_in_migration, fact_log_guard_probes
+    except ImportError as exc:
+        logger.warning("compliance: cannot import noctusai_lib.domain.fact_log (%s) -- its guards stay unverified", exc)
+        return set()
+    if CONFIG_MARKER not in content:
+        return set()
+    try:
+        cfgs = configs_in_migration(content)
+    except ValueError as exc:
+        logger.warning("compliance: unparseable fact-log marker (%s) -- its guards stay unverified", exc)
+        return set()
+    return {p.guard_name for cfg in cfgs for p in fact_log_guard_probes(cfg)}
+
+
 # NOC-REMEDIATE[migration-guard-probes]: burn down the pre-existing guards with no GuardProbe, batched per product by the release lane; this keeper is the tracker (212 on 2026-10-10 — social-wiring 147, core 17, academia 4, agents 4, igig 3; asleep: erp-imobiliario 22, orbity 7, community 3, personal-finance 3, daily-life 2) — 2026-10-10
 def check_db_guard_registry_static(repo_root: Path | None = None) -> list[dict]:
     """Static sanity of `verify_db_guards.DEFAULT_REGISTRY`, cheap enough for commit time (2026-11-05).
@@ -17589,7 +17775,7 @@ def check_migration_guard_has_probe(
         organ_declared = _organ_declared_guard_names(organ_specs[organ]) if organ else None
         if paths is not None:
             findings.extend(_dropped_guards_still_probed(content, rel, sql_file.parents[2].name, REGISTERED_GUARD_NAMES))
-        tl_declared = _transition_log_declared_guard_names(content)
+        tl_declared = _transition_log_declared_guard_names(content) | _fact_log_declared_guard_names(content)
         seen_names: set[str] = set()
         for guard in _detect_guard_objects(content):
             name = guard["guard_name"]
@@ -17597,7 +17783,7 @@ def check_migration_guard_has_probe(
                 continue
             seen_names.add(name)
             if name in tl_declared:
-                continue  # rendered by the transition-log primitive: verify_db_guards derives its probe from the marker
+                continue  # rendered by the transition-log / fact-log primitive: verify_db_guards derives its probe from the marker
             if organ is not None:
                 if name in organ_declared:
                     continue
@@ -26315,12 +26501,11 @@ def check_engineer_slice_scored(
                     continue
         return out
 
+    from tools.noctus.dev import slice_score_gate as _ssg  # ONE matching rule with the filing/enqueue gate
+
     scored: set[str] = set()
     for r in _rows(scores_text):
-        if r.get("slug"):
-            scored.add(str(r["slug"]))
-        if r.get("branch"):
-            scored.add(str(r["branch"]).removeprefix("feat/"))
+        scored |= _ssg.row_keys(r)   # slug + branch slug, `-vN` re-push suffix stripped
     me = session if session is not None else os.environ.get("CLAUDE_CODE_SESSION_ID", "")
     issues: list[dict] = []
     latest = bp._latest_per_branch(_rows(text))
@@ -26335,7 +26520,7 @@ def check_engineer_slice_scored(
         for b2, r2 in latest.items():
             if b2 == row.get("branch") or r2.get("session") != row.get("session"):
                 continue
-            if not (b2.removeprefix("feat/") in scored or b2 in scored) or not r2.get("commit"):
+            if _ssg.norm(_ssg.branch_slug(b2)) not in scored or not r2.get("commit"):
                 continue
             try:
                 p = run(["cherry", str(r2["commit"]), commit])
@@ -26355,7 +26540,7 @@ def check_engineer_slice_scored(
         if str(row.get("ts", ""))[:10] < since:
             continue
         slug = branch.removeprefix("feat/")
-        if slug in scored or branch in scored:
+        if _ssg.norm(_ssg.branch_slug(branch)) in scored:
             continue
         if _contained(row):
             continue

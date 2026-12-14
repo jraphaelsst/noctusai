@@ -373,6 +373,43 @@ class TestClassifyBash:
     def test_open(self, cmd):
         assert rs.classify_bash(cmd) is None, cmd
 
+    # 2026-12-10: the guard read `git push -u origin main` inside the owner's private backup repo as noctusai's `main`.
+    def test_a_push_to_another_repositorys_main_is_open(self):
+        seen = []
+
+        def foreign(remote, cwd):
+            seen.append((remote, cwd))
+            return True
+        assert rs.classify_bash("cd ~/.noctusai/private && git push -u origin main", foreign_remote=foreign) is None
+        assert seen == [("origin", os.path.expanduser("~/.noctusai/private"))]
+
+    def test_git_dash_C_is_the_push_cwd(self):
+        seen = []
+        rs.classify_bash("git -C /tmp/other push origin main", foreign_remote=lambda r, c: seen.append(c) or True)
+        assert seen == ["/tmp/other"]
+
+    def test_an_unresolvable_or_own_remote_stays_gated(self):
+        hit = rs.classify_bash("cd /nowhere && git push origin main", foreign_remote=lambda r, c: False)
+        assert hit is not None and "main" in hit.kind
+
+    def test_own_origin_is_not_foreign(self):
+        # the real resolver, in this checkout: `origin` IS this repository, so a push to its `dev` stays gated
+        assert rs.push_remote_is_foreign("origin", str(Path(rs.__file__).resolve().parent)) is False
+        assert rs.classify_bash("git push origin HEAD:dev") is not None
+
+    def test_push_remote_is_foreign_fails_closed(self, tmp_path):
+        assert rs.push_remote_is_foreign(None, None) is False
+        assert rs.push_remote_is_foreign("origin", str(tmp_path / "missing")) is False  # cannot resolve -> gated
+
+    @pytest.mark.parametrize("url,ident", [
+        ("https://github.com/jraphaelsst/noctusai-private.git", "jraphaelsst/noctusai-private"),
+        ("git@github.com:JRaphaelSST/noctusai.git", "jraphaelsst/noctusai"),
+        ("ssh://git@github.com/jraphaelsst/noctusai", "jraphaelsst/noctusai"),
+        ("", None),
+    ])
+    def test_repo_identity(self, url, ident):
+        assert rs._repo_identity(url) == ident
+
     def test_heredoc_fed_to_a_shell_is_scanned(self):
         assert rs.classify_bash("bash <<'EOF'\ngit push origin HEAD:dev\nEOF") is not None
 

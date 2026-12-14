@@ -83,15 +83,23 @@ def _enviador_avaliacao(cfg: Any):
     return build
 
 
+def _servicos_com_repo() -> tuple[Any, ...]:
+    """Every service whose module slot `build_worker` binds to the worker's repo -- ONE list, so `stop_worker` unbinds exactly
+    what was bound (it once forgot the portal opener, and a leaked slot flipped its "no repo -> fora_do_horario" path)."""
+    return (
+        julia_envio_service,  # the cold-lead hook (end of the last attempt) arms `julia_envio_frio` on THIS repo
+        julia_credito_service,  # the credit analysis (wave 13) is queued on the same repo
+        julia_avaliacoes_service,  # wave 13: the review-ask job
+        julia_capi_service,  # wave 13: the CAPI send job
+        julia_portal_primeiro_contato_service,  # Lais S1: the deferred portal opener
+    )
+
+
 def build_worker(repo: JobRepository, cfg: Any) -> Worker:
     from app.services.julia_lead_turn_service import run_reengajamento_turn
 
-    # the cold-lead hook (end of the last attempt) arms `julia_envio_frio` on THIS repo; the same worker fires it
-    julia_envio_service.registrar_repo(repo)
-    julia_credito_service.registrar_repo(repo)  # the credit analysis (wave 13) is queued on the same repo
-    julia_avaliacoes_service.registrar_repo(repo)  # wave 13: the review-ask job
-    julia_capi_service.registrar_repo(repo)  # wave 13: the CAPI send job
-    julia_portal_primeiro_contato_service.registrar_repo(repo)  # Lais S1: the deferred portal opener
+    for servico in _servicos_com_repo():
+        servico.registrar_repo(repo)
     # poll-budget: claim poll, 5s base doubling to the 300s seed cap when idle, reset on work; 1 calls/tick (rpc claim_next_job); worst 288/day per idle worker (17280/day only while busy at the 5s base); idle=backoff
     return Worker(
         repo,
@@ -153,7 +161,7 @@ async def stop_worker() -> None:
         await handle.stop()
         # `build_worker` bound this worker's repo into the services' module slots; a stopped worker must not
         # keep receiving jobs (and a leaked slot silently flips every "no repo -> runs inline" path afterwards).
-        for servico in (julia_envio_service, julia_credito_service, julia_avaliacoes_service, julia_capi_service):
+        for servico in _servicos_com_repo():
             servico.registrar_repo(None)
 
 

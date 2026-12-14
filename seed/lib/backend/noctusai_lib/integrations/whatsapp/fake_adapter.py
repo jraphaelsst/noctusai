@@ -190,7 +190,9 @@ class FakeWahaClient(LinePolicyGuard):
                 return ResolvedChat(str(phone), body["chatId"], candidate != candidates[0], "check-exists")
         raise WahaNumberNotOnWhatsApp(candidates)
 
-    async def send_text_to_phone(self, phone: str, text: str) -> dict[str, Any]:
+    async def send_text_to_phone(
+        self, phone: str, text: str, *, link_preview_hosts: Iterable[str] | None = None
+    ) -> dict[str, Any]:
         try:
             resolved = await self.resolve_chat_id(phone)
         except WahaNumberCheckError:
@@ -199,11 +201,11 @@ class FakeWahaClient(LinePolicyGuard):
                 raise WahaNumberNotOnWhatsApp([str(phone)])
             for index, candidate in enumerate(candidates):
                 if self.registered_numbers is None or candidate in self.registered_numbers:
-                    record = self._record_send(f"{candidate}@c.us", text)
+                    record = self._record_send(f"{candidate}@c.us", text, link_preview_hosts=link_preview_hosts)
                     return {**record, "resolvedChatId": record["chatId"],
                             "resolvedVariantUsed": index > 0, "resolutionMethod": "send-retry"}
             raise WahaNumberNotOnWhatsApp(candidates)
-        record = self._record_send(resolved.chat_id, text)
+        record = self._record_send(resolved.chat_id, text, link_preview_hosts=link_preview_hosts)
         return {**record, "resolvedChatId": resolved.chat_id,
                 "resolvedVariantUsed": resolved.variant_used, "resolutionMethod": resolved.method}
 
@@ -213,8 +215,10 @@ class FakeWahaClient(LinePolicyGuard):
     def resolve_chat_id_sync(self, phone: str) -> ResolvedChat:
         return asyncio.run(self.resolve_chat_id(phone))
 
-    def send_text_to_phone_sync(self, phone: str, text: str) -> dict[str, Any]:
-        return asyncio.run(self.send_text_to_phone(phone, text))
+    def send_text_to_phone_sync(
+        self, phone: str, text: str, *, link_preview_hosts: Iterable[str] | None = None
+    ) -> dict[str, Any]:
+        return asyncio.run(self.send_text_to_phone(phone, text, link_preview_hosts=link_preview_hosts))
 
     def _record_send(
         self, chat_id: str, text: str, *, link_preview_hosts: Iterable[str] | None = None

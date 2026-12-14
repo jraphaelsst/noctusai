@@ -12,10 +12,10 @@ different tables (`social_wiring.cliente_documentos` vs.
 from __future__ import annotations
 
 import importlib
-from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Literal
 
+from noctusai_lib.domain.document_extraction import Fonte as _OrganFonte
 from noctusai_lib.integrations.documents.capacidades import CAPACIDADES
 
 
@@ -59,56 +59,10 @@ class Entrada(str, Enum):
 Dominio = Literal["cliente", "imovel", "empresa", "atendimento", "certidao"]
 
 
-@dataclass(frozen=True)
-class Fonte:
-    """One `tipo_documento`'s extraction contract.
-
-    `campos` is the canonical (seed-vocabulary, see `capacidades.py`) field
-    set this product ACTUALLY claims from this tipo — checked, not assumed,
-    against `CAPACIDADES[tipo_documento]` (`test_fontes.py`). It may be
-    narrower than what the same extractor produces for a RICHER document of
-    the same family: `cpf` intentionally claims only `{"nome", "cpf"}`, even
-    though `identidade_extracao_service._valores_lidos` does not (yet)
-    type-gate its output per tipo — see that module's own scoped-improvement
-    note. `campos` is empty for a tipo with no SEED-typed capability behind
-    it (the imóvel CND/guia structured reads — an ad-hoc per-product LLM
-    prompt, not a seed parser); `estrutura_extraivel` names that leg instead.
-    """
-
-    tipo_documento: str
-    dominio: Dominio
-    entradas: frozenset[Entrada]
-    #: Dotted `module.attr` path to the function that reads this tipo.
-    extrator: str
-    #: `<campo>_origem` values this tipo's readings write. `{tipo_documento}`
-    #: for the "quinteto" pattern (`validacao_extracao._quinteto`) — the
-    #: house convention documented in `CONTRACT-FIELD-PROVENANCE-MAP.md`
-    #: §0a's write-policy paragraph — or a product's own structured-read
-    #: vocabulary (`imovel_hub.documentos_service.ORIGENS_ESTRUTURA`, mirrored
-    #: here rather than imported to avoid a fontes.py <-> documentos_service
-    #: import cycle: this module derives that module's `TIPOS_*`).
-    origens: frozenset[str]
-    #: Canonical fields this product claims from this tipo (⊆ `CAPACIDADES`).
-    campos: frozenset[str] = field(default_factory=frozenset)
-    #: The vision rung must read every page — the identity-document `TIPOS_
-    #: LEITURA_INTEGRAL` concept. Meaningless (always `False`) off `dominio
-    #: == "imovel"`.
-    leitura_integral: bool = False
-    #: Fields this product claims from this tipo that `noctusai_lib`'s
-    #: `CAPACIDADES` (the SEED's typed extractors) has no entry for — a
-    #: source that is not a seed extractor at all, e.g. the Receita/PGFN
-    #: certidão feed (`certidoes.feed_parte`), which reads an InfoSimples JSON
-    #: response, not a document. Kept apart from `campos` on purpose: guard 4
-    #: (`test_proveniencia_fontes.TestCapacidades`) holds `campos ⊆
-    #: CAPACIDADES[tipo]` so a product never over-claims what the seed can
-    #: read, and this set is the explicit, named exception to that rule —
-    #: `proveniencia.linhagem` matches candidates on `campos | campos_sem_
-    #: capacidade`.
-    campos_sem_capacidade: frozenset[str] = field(default_factory=frozenset)
-    #: Gets the imóvel structured read (migration 118, `imovel_hub.
-    #: documentos_service.extrair_estrutura` / `CAMPOS_ESTRUTURA_POR_TIPO`).
-    #: Meaningless (always `False`) off `dominio == "cliente"`.
-    estrutura_extraivel: bool = False
+# `Fonte` is the seed organ's shape (`noctusai_lib.domain.document_extraction.Fonte`): ONE definition for every product's
+# extraction catalog. This module keeps the ROWS (below) and the product's own vocabularies (`Dominio`, `Entrada`).
+# See that class's docstring for what `campos` / `campos_sem_capacidade` / `leitura_integral` / `estrutura_extraivel` mean.
+Fonte = _OrganFonte
 
 
 #: `REGISTRO`/`Avaliacao.falta()` field-name suffix -> `capacidades.py`'s

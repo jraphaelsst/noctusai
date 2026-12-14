@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 from uuid import UUID
 
-from noctusai_lib.integrations.llm import generate_embeddings_batch
+from noctusai_lib.integrations.llm import attribution, generate_embeddings_batch
 from noctusai_lib.primitives.input_fingerprint import Item, plan_work
 
 from app.modules.permutas import adapter
@@ -181,6 +181,8 @@ async def embutir_ativos(
     reaproveitados = 0
     limpar: list[tuple[str, dict]] = []  # vectors whose input text vanished
     sem_texto = 0
+    # Rows with nothing to pay for under the current provider (dev's `ja_prontos`).
+    ja_prontos = 0
     for linha in linhas:
         projetado = por_id.get(linha["id"])
         if projetado is None:
@@ -225,6 +227,9 @@ async def embutir_ativos(
             sem_texto += 1
             continue
         reaproveitados += len(plano.reaproveitados)
+        if not plano.todo:
+            ja_prontos += 1
+            continue
         for t in plano.todo:
             pendentes.append((linha["id"], t.chave, t.texto, t.sha))
             if t.refazendo:
@@ -246,6 +251,8 @@ async def embutir_ativos(
         "textos_reaproveitados": reaproveitados,
         "vetores_limpos": len(limpar),
         "nao_resolvidos": len(nao_resolvidos),
+        # Rows already embedded with this provider + unchanged text: nothing to pay.
+        "ja_prontos": ja_prontos,
     }
 
     if not pendentes:
@@ -316,4 +323,52 @@ async def embutir_ativos(
     }
 
 
-__all__ = ["DIMENSOES", "LOTE", "MODELOS", "embutir_ativos"]
+FEATURE_USO = "permutas.embeddings"
+
+
+def _contar_sem_vetor(client: Any, org_id: UUID) -> Optional[int]:
+    """How many active ativos lack a vector pair. None when even that read fails."""
+    try:
+        linhas = (
+            client.schema(SCHEMA).table(ATIVOS).select("id,embedding,embedding_interesses")
+            .eq("org_id", str(org_id)).eq("status", "ativo").execute()
+        ).data or []
+    except Exception:  # noqa: BLE001 -- the count is diagnostics for an already-reported failure
+        logger.warning("permutas.embeddings: could not count ativos without vectors", exc_info=True)
+        return None
+    return sum(1 for r in linhas if not (r.get("embedding") and r.get("embedding_interesses")))
+
+
+async def embutir_pendentes(
+    client: Any,
+    org_id: UUID,
+    *,
+    provider_resolver: Callable[[str], str] = resolve_embedding_provider,
+    embedder: Callable[..., Any] = generate_embeddings_batch,
+) -> dict:
+    """Embed what is pending, attributed to `permutas.embeddings`, never raising.
+
+    Used by the daily job and by "Gerar": matching must run whether or not the
+    semantic layer can. A failure is NOT swallowed — it comes back as
+    `{"disponivel": False, "motivo": "semantic layer unavailable: <reason>",
+    "ativos_sem_vetor": n}` and is logged at error level, so the caller and the
+    broker both see that this run scored on rules alone.
+    """
+    try:
+        with attribution.llm_usage_context(feature=FEATURE_USO, org_id=str(org_id)):
+            resumo = await embutir_ativos(
+                client, org_id, apenas_pendentes=True,
+                provider_resolver=provider_resolver, embedder=embedder,
+            )
+        return {"disponivel": True, "motivo": None, **resumo}
+    except Exception as exc:  # noqa: BLE001 -- surfaced in the result + logged loud; matching must still run
+        motivo = f"semantic layer unavailable: {exc}"
+        logger.error("permutas.embeddings org=%s %s", org_id, motivo, exc_info=True)
+        return {
+            "disponivel": False,
+            "motivo": motivo,
+            "ativos_sem_vetor": _contar_sem_vetor(client, org_id),
+        }
+
+
+__all__ = ["DIMENSOES", "FEATURE_USO", "LOTE", "MODELOS", "embutir_ativos", "embutir_pendentes"]

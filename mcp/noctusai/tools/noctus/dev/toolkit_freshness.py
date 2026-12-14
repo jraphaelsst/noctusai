@@ -511,6 +511,9 @@ def _tool_cli_argv(tool_name: str, kwargs: dict[str, Any]) -> list[str] | None:
                           ("confirm", "steward-confirm"), ("run_scoped", "steward-run-scoped")):
             if kwargs.get(key):
                 argv.append(f"--{flag}")
+        if kwargs.get("score"):  # a dict: JSON across the hop (cli `--steward-score`), never str(dict)
+            sc = kwargs["score"]
+            argv.append(f"--steward-score={sc if isinstance(sc, str) else json.dumps(sc)}")
         return argv
 
     if tool_name == "source_register":
@@ -584,6 +587,8 @@ def _tool_cli_argv(tool_name: str, kwargs: dict[str, Any]) -> list[str] | None:
             argv.append("--fold-eval-no-judge")
         if kwargs.get("keep_worktree"):
             argv.append("--fold-eval-keep-worktree")
+        if kwargs.get("rerun"):
+            argv.append("--fold-eval-rerun")
         if kwargs.get("confirm"):
             argv.append("--fold-eval-confirm")
         if kwargs.get("worktree_path"):
@@ -642,12 +647,12 @@ _MAPPED_PARAMS: dict[str, frozenset[str]] = {
     "bg_process": frozenset({
         "action", "pid", "purpose", "reason", "learnings", "term_grace_s", "session_id", "confirm",
     }),
-    "release_steward": frozenset({"action", "products", "branches", "migrations", "include_done", "confirm", "run_scoped",
+    "release_steward": frozenset({"action", "products", "branches", "migrations", "include_done", "confirm", "run_scoped", "score",
                                   *(k for k, _f in _STEWARD_VALUE_FLAGS)}),
     "platform_service_key": frozenset({"action", "org_id", "label", "token_id", "scopes", "expires_in_days", "product", "confirm"}),
     "fold_eval": frozenset({
         "action", "task", "tasks", "config", "configs", "repeat", "repeats", "trial_slug", "model",
-        "max_budget_usd", "timeout_s", "judge", "keep_worktree", "max_runs", "confirm", "worktree_path",
+        "max_budget_usd", "timeout_s", "judge", "keep_worktree", "max_runs", "rerun", "confirm", "worktree_path",
     }),
 }
 

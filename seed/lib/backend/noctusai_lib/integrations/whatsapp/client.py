@@ -612,7 +612,9 @@ class WahaClient(LinePolicyGuard):
                 return self._resolved_from_check(phone, candidates, candidate, body)
         raise WahaNumberNotOnWhatsApp(candidates)
 
-    async def send_text_to_phone(self, phone: str, text: str) -> dict[str, Any]:
+    async def send_text_to_phone(
+        self, phone: str, text: str, *, link_preview_hosts: Iterable[str] | None = None
+    ) -> dict[str, Any]:
         """Send to a phone number resolving the BR 9th-digit variant.
 
         Returns the WAHA send result plus ``resolvedChatId``,
@@ -629,7 +631,7 @@ class WahaClient(LinePolicyGuard):
             for index, candidate in enumerate(candidates):
                 chat_id = f"{candidate}@c.us"
                 try:
-                    result = await self.send_text(chat_id, text)
+                    result = await self.send_text(chat_id, text, link_preview_hosts=link_preview_hosts)
                 except httpx.HTTPStatusError as send_exc:
                     logger.warning(
                         "WAHA send to %s failed (%s); trying next variant", mask_chat_id(chat_id), scrub_digits(send_exc)
@@ -639,7 +641,7 @@ class WahaClient(LinePolicyGuard):
                 return self._with_resolution(result, chat_id, index > 0, "send-retry")
             assert last is not None
             raise last
-        result = await self.send_text(resolved.chat_id, text)
+        result = await self.send_text(resolved.chat_id, text, link_preview_hosts=link_preview_hosts)
         return self._with_resolution(result, resolved.chat_id, resolved.variant_used, resolved.method)
 
     # --- sync (worker code paths) -------------------------------------
@@ -670,7 +672,9 @@ class WahaClient(LinePolicyGuard):
                 return self._resolved_from_check(phone, candidates, candidate, body)
         raise WahaNumberNotOnWhatsApp(candidates)
 
-    def send_text_to_phone_sync(self, phone: str, text: str) -> dict[str, Any]:
+    def send_text_to_phone_sync(
+        self, phone: str, text: str, *, link_preview_hosts: Iterable[str] | None = None
+    ) -> dict[str, Any]:
         """Sync twin of ``send_text_to_phone``."""
         try:
             resolved = self.resolve_chat_id_sync(phone)
@@ -681,7 +685,7 @@ class WahaClient(LinePolicyGuard):
             for index, candidate in enumerate(candidates):
                 chat_id = f"{candidate}@c.us"
                 try:
-                    result = self.send_text_sync(chat_id, text)
+                    result = self.send_text_sync(chat_id, text, link_preview_hosts=link_preview_hosts)
                 except httpx.HTTPStatusError as send_exc:
                     logger.warning(
                         "WAHA send to %s failed (%s); trying next variant", mask_chat_id(chat_id), scrub_digits(send_exc)
@@ -691,7 +695,7 @@ class WahaClient(LinePolicyGuard):
                 return self._with_resolution(result, chat_id, index > 0, "send-retry")
             assert last is not None
             raise last
-        result = self.send_text_sync(resolved.chat_id, text)
+        result = self.send_text_sync(resolved.chat_id, text, link_preview_hosts=link_preview_hosts)
         return self._with_resolution(result, resolved.chat_id, resolved.variant_used, resolved.method)
 
     def send_text_sync(

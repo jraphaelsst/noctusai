@@ -15,6 +15,7 @@ import { useCatalogo, useFicha, usePapel, useStatus, useVisto, type WithSignals 
 import { Arquivos } from "@/processos/components/CasoSecoes";
 import { ChecklistDocumentos } from "@/processos/components/caso/ChecklistDocumentos";
 import { ChecklistPorEtapa } from "@/processos/components/caso/ChecklistPorEtapa";
+import { DadosLidos } from "@/processos/components/caso/DadosLidos";
 import FinanceiroCard from "@/processos/components/FinanceiroCard";
 import { Atividade } from "@/processos/components/caso/Atividade";
 import { Cabecalho, type PassoCtx } from "@/processos/components/caso/Cabecalho";
@@ -88,6 +89,7 @@ export default function ProcessoFicha() {
                 <div className="space-y-5">
                   {ficha.data?.documentos_por_etapa?.length ? <Folha><ChecklistPorEtapa processoId={id} etapas={ficha.data.documentos_por_etapa} /></Folha> : null}
                   <Folha><ChecklistDocumentos etapas={caso.etapas} comProposta={caso.rodadas.length > 0} /></Folha>
+                  <Folha><DadosLidos processoId={id} /></Folha>
                   <Folha><Arquivos processoId={id} etapaAtual={caso.etapaAtual} comContrato={comContrato} onFeito={setAviso} /></Folha>
                 </div>
               ) },

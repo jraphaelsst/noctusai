@@ -39,7 +39,7 @@ The cache boundary (L0 + L1 = stable / cacheable; L2 + L3 = variable) maps direc
 name: backend-engineer
 description: ...
 tools: ...
-model: sonnet
+model: opus
 owns_kb:
   - CONTEXT/PATTERNS/backend/backend.md
   - CONTEXT/PATTERNS/backend/database-rls.md

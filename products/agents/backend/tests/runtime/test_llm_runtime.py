@@ -411,3 +411,39 @@ class TestServicePrincipalAndDispatch:
             rt = get_agent_runtime(settings, agent, None)
             assert not isinstance(rt, LlmToolRuntime)
             assert isinstance(rt, FakeAgentRuntime)  # dev/test: no Anthropic key resolves
+
+
+@pytest.mark.asyncio
+class TestPromptCacheBreakpoints:
+    """Cost: the compiled prompt keeps its breakpoint AND the conversation gets a rolling one on the last message
+    of every provider call (tool-loop iterations and the next turn read the prefix from the cache)."""
+
+    async def test_every_call_marks_the_system_prompt_and_only_the_last_message(self):
+        call = ToolCall("c1", "handoff", {"motivo": "x"})
+        provider = FakeProvider(tool_responses=[
+            ChatToolsResponse(tool_calls=(call,), finish_reason="tool_calls", usage=LLMUsage(10, 5, 0, 0, 0.001)),
+            ChatToolsResponse(text="ok", usage=LLMUsage(20, 8, 0, 0, 0.002)),
+        ])
+        toolset = LlmToolset(
+            tools=(ToolSpec("handoff", "Passa para humano"),), handler=lambda c: ToolResult(c.call_id, "ok"),
+            resumo=lambda n, a: "h",
+        )
+        await _collect(_runtime(provider, tools_factory=lambda s, c: toolset), _spec(), _ctx(), "oi")
+        for rec in provider.calls:
+            msgs = rec["messages"]
+            assert msgs[0].role == "system" and msgs[0].cache is True
+            assert msgs[-1].cache is True
+            assert [m.cache for m in msgs[1:-1]] == [False] * (len(msgs) - 2)
+        assert provider.calls[1]["messages"][-1].role == "tool"
+
+    async def test_prefix_is_stable_across_two_turns_of_the_same_conversation(self):
+        hist1 = [("user", "Olá")]
+        hist2 = [("user", "Olá"), ("assistant", "Oi!"), ("user", "Quero comprar")]
+        provider = FakeProvider(tool_responses=["Oi!", "Certo"])
+        rt = _runtime(provider)
+        ctx_txt = "## Estado\nok"
+        await _collect(rt, _spec(), _ctx(historico=hist1, contexto_system=ctx_txt), "")
+        await _collect(rt, _spec(), _ctx(historico=hist2, contexto_system=ctx_txt), "")
+        a, b = provider.calls[0]["messages"], provider.calls[1]["messages"]
+        key = lambda ms: [(m.role, m.content) for m in ms]  # noqa: E731
+        assert key(a) == key(b)[: len(a)]

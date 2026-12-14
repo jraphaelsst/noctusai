@@ -56,10 +56,15 @@ export interface Opcao {
   valor: string;
   rotulo: string;
 }
+/** A milestone an installment can be tied to. `so`: it exists in only one kind of sale; `apos`: the phrase a "dias corridos" installment counts from. */
+export interface MarcoOpcao extends Opcao {
+  so?: "financiamento" | "a_vista";
+  apos?: string;
+}
 export interface Catalogo {
   versao_catalogo?: string;
   bancos: Opcao[];
-  marcos_da_entrada: Opcao[];
+  marcos_da_entrada: MarcoOpcao[];
   sinal_vencimentos: Opcao[];
   origens_financiamento: Opcao[];
   /** Where the credit was approved (`credito_aprovado_origem`): a financed proposal is never registered without it. */
@@ -195,7 +200,7 @@ export interface ListaParams {
 export interface Composicao {
   valor_proposto_centavos: number;
   sinal: { valor_centavos: number; vencimento: string; data?: string | null };
-  entradas: { valor_centavos: number; marco: string; data?: string | null }[];
+  entradas: { valor_centavos: number; marco: string; data?: string | null; dias?: number | null; apos?: string | null }[];
   fgts_centavos: number;
   /** "FGTS: Sim" without an amount yet. Absent on older proposals (then only `fgts_centavos` says it). */
   usa_fgts?: boolean;
@@ -354,9 +359,29 @@ export interface Documento {
   estado: "pendente" | "confirmado";
   /** user id of whoever sent it (resolve the name with the team list). */
   enviado_por: string;
+  /** Who should have collected it / who handed it over / how (the lead's vocabulary; null on a file that is no checklist document). */
+  responsavel_coleta_tipo?: ResponsavelColeta | null;
+  responsavel_coleta_corretor_id?: string | null;
+  recebido_de_corretor_id?: string | null;
+  canal?: CanalDocumento | null;
   criado_em: string;
   confirmado_em: string | null;
 }
+
+/** How a document reached the office, and who should have collected it: ONE vocabulary for the lead's and the sale's documents. */
+export type CanalDocumento = "whatsapp" | "email" | "presencial" | "sistema" | "outro";
+export type ResponsavelColeta = "corretor" | "escritorio";
+/** A broker of the org's roster (not a user of the system). */
+export interface CorretorRoster { id: string; nome: string; ativo?: boolean }
+/** The four origin fields of ONE upload: who SHOULD have collected it (required on a checklist upload) and who handed it over / how. */
+export interface OrigemDocumento {
+  responsavel_coleta_tipo: ResponsavelColeta;
+  responsavel_coleta_corretor_id: string | null;
+  recebido_de_corretor_id: string | null;
+  canal: CanalDocumento | null;
+}
+/** GET /{id}/documentos/coleta: the roster, this case's broker on it (the pre-filled choice; null = the office), the channels. */
+export interface ColetaDocumentos { corretor_id: string | null; corretores: CorretorRoster[]; canais: CanalDocumento[] }
 export interface UploadInit {
   documento_id: string;
   estado: "pendente";
@@ -369,9 +394,45 @@ export interface ContratoVersao {
   versao_n: number;
   criada_em: string;
   redigida_por: PessoaRef | string | null;
-  documento_id: string;
-  nome: string;
+  /** `null` on a version the platform generated or the team typed (it has no file). */
+  documento_id: string | null;
+  nome: string | null;
   estado: string;
+  /** `arquivo` (an uploaded file), `redigida` (clauses typed by the team), `gerada` (the contract generator). */
+  origem?: "arquivo" | "redigida" | "gerada" | null;
+}
+
+// ---- dados lidos dos documentos + minuta gerada (2026-12-11) ----------------------------------------------------
+/** One field read off a document, beside what the team already confirmed for that party. */
+export interface CampoLido {
+  campo: string;
+  rotulo: string;
+  valor_lido: string | null;
+  confianca: "alta" | "media" | "baixa" | string | null;
+  valor_confirmado: string | null;
+  origem: "extraido" | "corrigido" | "manual" | null;
+}
+export interface ExtracaoDocumento {
+  documento_id: string;
+  parte?: "comprador" | "vendedor";
+  categoria?: string;
+  /** `adiada` = the org's monthly document-reading budget is spent: nothing was read; read again later. */
+  situacao: "nao_extraivel" | "nao_solicitada" | "em_andamento" | "concluida" | "falhou" | "adiada";
+  extracao_id?: string | null;
+  modelo?: string | null;
+  motivo_falha?: "arquivo_ausente" | "ilegivel" | "erro_do_leitor" | "orcamento_esgotado" | null;
+  lida_em?: string | null;
+  tipo_provavel?: string | null;
+  campos: CampoLido[];
+}
+export interface DadoConfirmado { campo: string; rotulo: string; valor: string; origem: string | null; em: string | null; por: string | null }
+export interface DadosDasPartes { comprador: DadoConfirmado[]; vendedor: DadoConfirmado[] }
+export interface FaltaMinuta { campo: string; rotulo: string; onde: string | null; parte_id: string | null }
+export interface ProntidaoMinuta {
+  pronto: boolean;
+  faltando: FaltaMinuta[];
+  bloqueios: { codigo: string | null; mensagem: string | null }[];
+  confirmacoes_pendentes: { codigo: string | null; mensagem: string | null }[];
 }
 export interface Minuta {
   estado: string;
@@ -403,7 +464,13 @@ export interface Imovel {
   bairro?: string | null;
   valor_tabela_centavos: number | null;
   corretor_principal?: { nome: string } | null;
+  /** The partner agency the property belongs to (null/absent = ours). */
+  parceira?: { id: string; nome: string } | null;
+  /** An open proposal exists for it (internal screens only; absent on a freshly registered property). It blocks nothing. */
+  em_negociacao?: boolean;
 }
+/** A partner agency of the org's list. */
+export interface Parceira { id: string; nome: string }
 export interface Financeiro {
   processo_id: string;
   comissao_venda: { valor_centavos: number; pct_bps: number | null };
