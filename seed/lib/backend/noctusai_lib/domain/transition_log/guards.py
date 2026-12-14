@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from noctusai_lib.domain._organ_common.guards import OrganGuardProbe
 
-from .config import CREATED_EVENT, TransitionLogConfig
+from .config import CREATED_EVENT, SYNTHETIC_ACTOR_KIND, TransitionLogConfig
 from .sql import ERASURES_TABLE
 
 _VALUE = {
@@ -39,7 +39,9 @@ def probe_setup(cfg: TransitionLogConfig) -> str:
 
 
 def probe_insert(cfg: TransitionLogConfig, *, seq: str = "1", event_type: str = CREATED_EVENT, from_state: str = "NULL",
-                 data: str = "'{}'::jsonb", actor_kind: str = "'system'") -> str:
+                 data: str = "'{}'::jsonb", actor_kind: str = f"'{SYNTHETIC_ACTOR_KIND}'") -> str:
+    # `synthetic` is the one kind every render's actor_kind CHECK accepts (a config may replace the rest,
+    # e.g. core's suporte_chamado declares Portuguese kinds with no 'system').
     cols = ", ".join(cfg.key_names)
     vals = ", ".join(f"v_k_{n}" for n in cfg.key_names)
     return (f"INSERT INTO {cfg.schema}.{cfg.events_table} (org_id, {cols}, seq, from_state, to_state, event_type, data, actor_kind) "

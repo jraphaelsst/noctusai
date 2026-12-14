@@ -13,7 +13,8 @@ import uuid
 
 import pytest
 
-from noctusai_lib.domain.transition_log import ERASURES_TABLE, transition_log_migration
+from noctusai_lib.domain.transition_log import ERASURES_TABLE, TransitionLogConfig, transition_log_migration
+from noctusai_lib.domain.transition_log.guards import transition_log_guard_probes
 
 from noctusai_lib.testing.pglite import PgliteClient, PgliteError, pglite_available
 from .conformance import CARD, PARTICIPANT, SCHEMA, STATE_DDL
@@ -138,3 +139,37 @@ def test_function_posture(db):
 def test_transition_locks_the_state_row(db):
     body = db.query(f"SELECT prosrc FROM pg_proc WHERE proname = '{CARD.rpc('transition')}'")[0]["prosrc"]
     assert "FOR UPDATE" in body  # concurrent transitions serialise on the state row (PGlite is single-connection)
+
+
+def test_guard_probes_reach_their_guard_when_the_config_declares_its_own_actor_kinds():
+    """A config may replace the default actor kinds (core's suporte_chamado: Portuguese kinds, no 'system').
+    Every derived probe must still get PAST its setup and be refused by the guard it names -- a setup row that
+    violates the actor_kind CHECK made verify_db_guards report 'unexpected error' (prod predeploy, 2026-12-14)."""
+    if not pglite_available():
+        pytest.skip("PGlite unavailable (needs `node` and mcp/noctusai/node/node_modules)")
+    cfg = TransitionLogConfig(schema=SCHEMA, aggregate="chamado", state_table="chamados", state_column="status",
+                              actor_kinds=("membro", "sistema"))
+    client = PgliteClient(SCHEMA)
+    try:
+        client.exec(STATE_DDL + f"CREATE TABLE {SCHEMA}.chamados (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), "
+                    "org_id uuid NOT NULL, status text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), "
+                    "updated_at timestamptz NOT NULL DEFAULT now());")
+        client.exec(transition_log_migration(cfg))
+        wrong: dict[str, str] = {}
+        for p in transition_log_guard_probes(cfg):
+            frag = p.refusal_fragment.replace("'", "''")
+            try:
+                client.exec(f"""DO $noc$ DECLARE v_org uuid := gen_random_uuid(); {p.declare}
+BEGIN
+  BEGIN
+    {p.body}
+    RAISE EXCEPTION 'NOT ENFORCED';
+  EXCEPTION WHEN OTHERS THEN
+    IF position('{frag}' in SQLERRM) = 0 THEN RAISE EXCEPTION 'wrong guard: %', SQLERRM; END IF;
+  END;
+END $noc$;""")
+            except PgliteError as exc:
+                wrong[p.probe_key] = str(exc)[:300]
+        assert not wrong, wrong
+    finally:
+        client.close()
