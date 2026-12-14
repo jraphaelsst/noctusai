@@ -12,6 +12,7 @@ PID = str(uuid.uuid4())
 #: (method, path, body-for-writes, who may call it: "todos" | "staff" | "dono")
 ROTAS = [
     ("GET", "/catalogo", None, "todos"), ("GET", "/imoveis?q=ap", None, "todos"), ("GET", "/equipe", None, "staff"),
+    ("GET", "/parceiras", None, "todos"), ("POST", "/parceiras", {"nome": "Casa Azul"}, "todos"),
     ("GET", "", None, "todos"), ("GET", f"/{PID}", None, "staff"), ("GET", f"/{PID}/status", None, "todos-participante"),
     ("GET", f"/{PID}/historico", None, "staff"), ("GET", f"/{PID}/comentarios", None, "staff"), ("GET", f"/{PID}/propostas", None, "staff"),
     ("GET", f"/{PID}/participantes", None, "staff"), ("GET", f"/{PID}/financeiro", None, "dono"), ("GET", f"/{PID}/financeiro/historico", None, "dono"),
@@ -24,6 +25,7 @@ ROTAS = [
     ("GET", f"/{PID}/minuta", None, "staff"), ("GET", f"/{PID}/minuta/versoes", None, "staff"), ("GET", f"/{PID}/minuta/versoes/1", None, "staff"),
     ("GET", f"/{PID}/minuta/comparar?de=1&para=2", None, "staff"), ("POST", f"/{PID}/minuta/comandos/minuta_redigida", {}, "staff"),
     ("GET", f"/{PID}/documentos", None, "staff"), ("POST", f"/{PID}/documentos/uploads", {}, "staff"),
+    ("GET", f"/{PID}/documentos/coleta", None, "staff"),
     ("POST", f"/{PID}/documentos/{PID}/confirmar", {}, "staff"), ("POST", f"/{PID}/documentos/{PID}/acesso", {}, "staff"),
 ]
 

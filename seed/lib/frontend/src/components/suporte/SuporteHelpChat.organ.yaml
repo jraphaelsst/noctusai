@@ -1,0 +1,20 @@
+name: SuporteHelpChat
+path: seed/lib/frontend/src/components/suporte/SuporteHelpChat.tsx
+phase: pilot-seed
+registered_at: '2026-12-11'
+organ_version: '1.0'
+validation_status: emerging
+known_facts:
+- 'Frontend half of the Suporte organ (backend: noctusai_lib.domain.suporte). Contract: project-history/plans/suporte/CONTRACT-suporte-chamados.md.'
+- 'SuporteHelpChat = HelpChatBubble + AbrirChamadoDialog: the bubble gets an optional `onAbrirChamado` seam (header action "Abrir chamado"); the wrapper opens the ticket form pre-filled with the member''s last questions and links the bubble conversation only once a message went out (a ticket never points at a conversation the backend never stored).'
+- 'Opening a ticket never calls a model: the action stays available when the assistant is down or the org has no credits (owner decision S4).'
+- 'createSuporteHooks(api): every write commits the server row into the list + detail caches (useCacheWriteMutation targets) and refetches only server-derived views (timeline, messages after a state move). Two loading signals (showSkeleton / isRefreshing), never isLoading.'
+- 'MeusChamadosPage: member list/detail; isOrgAdmin adds a read-only "Da organização" tab (owner decision S5: an org admin only VIEWS colleagues'' tickets; reply/cancel/reopen/rate are author-only and hidden otherwise). TriagemChamadosPage: platform-admin queue with filters, assume, reply, internal note, ask-customer, resolve (reason), close, re-categorise, priority.'
+- 'Mounting: seed createProductLayout `helpChat` option renders <SuporteHelpChat/> when `suporte: true`; Core mounts it in CoreLayout; routes /chamados in each app and the triage page in Core''s admin.'
+errors_encountered: []
+drifts_surfaced: []
+alternatives_considered:
+- 'A per-product ticket form. Rejected: three apps need it on day one (replication-to-seed symmetry); one organ, one contract.'
+- 'Deep-linking the detail with a route param. Deferred: list + detail share one page state (no router dependency in the organ); a deep link is a named follow-up.'
+manual_validation_log: []
+integration_test_status: vitest suporte.test.tsx (member states, cache write, org-admin read-only, team actions, bubble escalation)

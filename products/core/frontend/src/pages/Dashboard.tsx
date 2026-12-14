@@ -198,7 +198,7 @@ export function Dashboard() {
             <div className="flex-1">
               <p className="font-semibold text-foreground">Desbloqueie todo o potencial do NoctusAI</p>
               <p className="text-sm text-muted-foreground mt-1">
-                Atualize seu plano para acessar recursos avançados, mais usuários e suporte prioritário.
+                Atualize seu plano para acessar recursos avançados e mais usuários.
               </p>
             </div>
             <button

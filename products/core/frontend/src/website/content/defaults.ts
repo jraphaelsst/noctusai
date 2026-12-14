@@ -60,7 +60,7 @@ export const defaultSettings: WebsiteSettings = {
     {
       key: "lgpd",
       icon: "ShieldCheck",
-      text: { pt: "Conforme a LGPD", en: "LGPD compliant" },
+      text: { pt: "Dados separados por organização", en: "Data kept separate per organization" },
       verified_by: null,
       verified_at: null,
     },
@@ -91,8 +91,8 @@ export const defaultSettings: WebsiteSettings = {
     {
       q: { pt: "Meus dados ficam seguros e onde?", en: "Are my data safe, and where do they live?" },
       a: {
-        pt: "Os dados ficam hospedados no Brasil, com controle de acesso por organização e conformidade com a LGPD.",
-        en: "Data is hosted in Brazil, with per-organization access control and LGPD compliance.",
+        pt: "Os dados ficam hospedados no Brasil, com controle de acesso por organização.",
+        en: "Data is hosted in Brazil, with per-organization access control.",
       },
     },
     {
@@ -105,8 +105,8 @@ export const defaultSettings: WebsiteSettings = {
     {
       q: { pt: "Como falo com a equipe?", en: "How do I talk to the team?" },
       a: {
-        pt: "Pelo WhatsApp, quando o canal estiver ativo, ou pelo formulário de contato.",
-        en: "Via WhatsApp, when the channel is active, or through the contact form.",
+        pt: "Pelo formulário de contato.",
+        en: "Through the contact form.",
       },
     },
     {

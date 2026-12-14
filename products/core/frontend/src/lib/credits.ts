@@ -11,7 +11,7 @@
 import { createContext, createElement, useContext, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useCacheWriteMutation } from '@noctusai/lib/cache-writes';
-import { useEffectiveSSOContext } from '@noctusai/lib/design-system';
+import { aiCreditKeys, useEffectiveSSOContext } from '@noctusai/lib/design-system';
 import { api } from './api';
 import type { HttpClient } from './billing';
 import type { CreditsAdminApi } from './credits.admin';
@@ -115,18 +115,32 @@ export interface PricingVersion {
 }
 
 export interface MarginRow {
-  revenue_brl: number;
+  /** Cash-funded (purchase) usage revenue only; granted usage is never revenue. */
+  revenue_paid_brl: number;
   provider_cost_brl: number;
+  das_brl: number;
+  gateway_brl: number;
+  iof_fx_brl: number;
+  /** das + gateway + iof_fx */
+  selling_costs_brl: number;
   gross_margin_brl: number;
   gross_margin_pct: number | null;
+  net_margin_brl: number;
+  net_margin_pct: number | null;
+  /** Full cost (provider + IOF/FX) of usage paid with granted credits: "custo de cortesia/teste". */
+  courtesy_cost_brl: number;
+  granted_usage_retail_brl: number;
   debited_credits: number;
+  paid_credits: number;
+  granted_credits: number;
   byok_calls: number;
 }
 
 export interface MarginReport {
   window: { from: string; to: string };
-  totals: { revenue_brl: number; provider_cost_brl: number; purchased_brl: number; granted_brl: number;
-    gross_margin_brl: number; gross_margin_pct: number | null };
+  allocation: 'fifo';
+  pricing_fallback_entries: number;
+  totals: MarginRow & { purchased_brl: number; granted_brl: number };
   per_org: Array<MarginRow & { org_id: string; purchased_brl: number; granted_brl: number; refunded_brl: number;
     per_product: Array<MarginRow & { product: string }> }>;
 }
@@ -166,7 +180,7 @@ export function useCreditsApi(): CreditsApi {
 }
 
 export const creditKeys = {
-  wallet: (orgId: string) => ['core-credits', orgId, 'wallet'] as const,
+  wallet: aiCreditKeys.wallet, // shared with the header's AICreditBadge: one cache entry per org
   usage: (orgId: string, from: string, to: string) => ['core-credits', orgId, 'usage', from, to] as const,
   usagePrefix: (orgId: string) => ['core-credits', orgId, 'usage'] as const,
   adminWallets: ['core-credits-admin', 'wallets'] as const,

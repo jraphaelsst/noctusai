@@ -30,6 +30,21 @@ Usage:
     from noctusai_lib.config.credentials import resolve_credential
     api_key = resolve_credential("openai_api_key", org_id=user_org_id)
 
+LLM API KEYS ARE PLATFORM-ONLY FOR CLIENT ORGS (owner decision 2026-12-11)
+--------------------------------------------------------------------------
+Paying client orgs run AI on NoctusAI's own key and never connect their own
+AI account (cost stays on our account and is billed at a margin; Noctus
+controls model quality; clients have zero setup). So for the keys in
+`LLM_API_KEY_NAMES`, tiers 0 (product-local store) and 1 (`org_settings`) are
+NOT honoured for an org unless it is exempt; resolution goes straight to
+`platform_settings` -> env. An org is exempt when it is a platform org
+(`public.organizations.is_platform`, i.e. Noctus itself) OR carries the named
+setting `ALLOW_ORG_LLM_KEYS_SETTING` = "true" in `org_settings` (default OFF;
+the future explicit per-org exemption — only a platform admin may write it,
+it is in no client-writable key spec). A failed exemption read FAILS CLOSED
+(the org is treated as a client) and is never cached. Provider / model
+selection keys (`llm_*_provider`) are NOT keys and still resolve per org.
+
 All services needing credentials (LLM providers, Resend, ClickSign, etc.)
 must use this instead of implementing their own resolution logic.
 """
@@ -57,6 +72,47 @@ _cache: TTLCache[tuple, tuple] = TTLCache(CREDENTIAL_CACHE_TTL_S, max_entries=51
 def invalidate_credential_cache() -> None:
     """Drop every cached answer. Call after writing `org_settings` / `platform_settings` in this process."""
     _cache.invalidate()
+
+#: LLM vendor API keys: platform-only for client orgs (see module docstring).
+LLM_API_KEY_NAMES = frozenset({"openai_api_key", "anthropic_api_key", "gemini_api_key"})
+#: `org_settings` key a PLATFORM ADMIN may set to "true" to exempt ONE client org. Default off.
+ALLOW_ORG_LLM_KEYS_SETTING = "allow_org_llm_keys"
+_ignored_logged: set[tuple[str, str]] = set()
+
+
+def is_llm_api_key(key: str) -> bool:
+    return key in LLM_API_KEY_NAMES
+
+
+def is_llm_platform_managed_setting(key: str) -> bool:
+    """LLM vendor keys AND the `llm_<capability>_provider` selectors: client orgs may not WRITE these."""
+    return is_llm_api_key(key) or (key.startswith("llm_") and key.endswith("_provider"))
+
+
+def org_may_use_own_llm_keys(org_id: Optional[str]) -> bool:
+    """Public, fail-closed: is this org a platform org or explicitly exempt? Used by write gates."""
+    if not org_id:
+        return False
+    return _org_may_use_own_llm_keys(str(org_id), _get_public_client())[0]
+
+
+def _org_may_use_own_llm_keys(org_id: str, db) -> tuple[bool, bool]:
+    """``(allowed, cacheable)``. Fail-closed: any read failure => not allowed, not cacheable."""
+    if db is None:
+        return False, True
+    try:
+        rows = db.table("organizations").select("is_platform").eq("id", org_id).execute().data or []
+        if rows and rows[0].get("is_platform"):
+            return True, True
+        flag = (
+            db.table("org_settings").select("value")
+            .eq("org_id", org_id).eq("key", ALLOW_ORG_LLM_KEYS_SETTING).execute().data or []
+        )
+        return bool(flag and str(flag[0].get("value")).strip().lower() == "true"), True
+    except Exception as exc:
+        logger.warning("LLM-key exemption read failed for org %s (%s) — treating as a client org", org_id, exc)
+        return False, False
+
 
 _config: Optional[dict] = None
 _public_client = None
@@ -200,10 +256,21 @@ def resolve_credential(key: str, org_id: Optional[str] = None) -> Optional[str]:
 def _resolve_stored(key: str, org_id: Optional[str], db, override) -> tuple[Optional[str], bool]:
     """Tiers 0-2. Returns ``(value, cacheable)``; ``cacheable`` is False when any tier raised."""
     cacheable = True
+    skip_org_tiers = False
+    if org_id and is_llm_api_key(key):
+        allowed, ok = _org_may_use_own_llm_keys(str(org_id), db)
+        cacheable = cacheable and ok
+        skip_org_tiers = not allowed
+        if skip_org_tiers and (str(org_id), key) not in _ignored_logged:
+            _ignored_logged.add((str(org_id), key))
+            logger.info(
+                "LLM key %s: org %s is a client org — its own key (product store / org_settings) is not "
+                "honoured; resolving from the platform key (platform_settings -> env).", key, org_id,
+            )
     # Tier 0 — product-local store, when one is registered. See
     # `register_credential_override`. Absent an override this is a single
     # `is None` test and the chain below is unchanged.
-    if override is not None:
+    if override is not None and not skip_org_tiers:
         try:
             value = override(key, org_id)
         except Exception as exc:
@@ -219,7 +286,7 @@ def _resolve_stored(key: str, org_id: Optional[str], db, override) -> tuple[Opti
                 return value, True
 
     # Tier 1 — org_settings (per-org override)
-    if org_id and db is not None:
+    if org_id and db is not None and not skip_org_tiers:
         try:
             result = (
                 db.table("org_settings")
@@ -266,6 +333,8 @@ def resolve_org_credential(key: str, org_id: Optional[str]) -> Optional[str]:
     db = _get_public_client()
     if db is None:
         return None
+    if is_llm_api_key(key) and not _org_may_use_own_llm_keys(str(org_id), db)[0]:
+        return None  # client orgs have no key of their own for LLM vendors (module docstring)
     try:
         result = (
             db.table("org_settings")
@@ -285,6 +354,7 @@ def resolve_org_credential(key: str, org_id: Optional[str]) -> Optional[str]:
 def _reset_for_testing() -> None:
     """Test-only hook to clear module-level state between test cases."""
     global _config, _public_client, _override
+    _ignored_logged.clear()
     _config = None
     _public_client = None
     _override = None

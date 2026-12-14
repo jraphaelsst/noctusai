@@ -25,6 +25,7 @@ from .domain import (
 EVENTOS_INTERNOS: frozenset[str] = frozenset({
     "campos_da_trilha_atualizados", "proxima_acao_definida", "proxima_acao_removida", "subetapa_corrigida", "comentario_adicionado",
     "acesso_concedido", "acesso_revogado", "documento_anexado", "documento_marcado", "documento_vinculado", "documento_removido_a_pedido",
+    "documento_extracao_solicitada", "documento_extracao_concluida", "documento_extracao_falhou", "dados_da_parte_confirmados",
     "financeiro_atualizado", "apontamento_registrado", "apontamento_decidido", "minuta_pdf_acessado", "processo_reaberto",
     "processo_arquivado", "processo_desarquivado", "escrevente_definido", "imovel_vinculado",
 })

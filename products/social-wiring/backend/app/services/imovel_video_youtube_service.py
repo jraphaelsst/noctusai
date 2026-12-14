@@ -14,11 +14,17 @@ WHAT GOES HERE: the standard (horizontal) video only -- a Short never does (`ext
   1. the código is canonicalised and must be in `imovel_registry` (`exigir_imovel_cadastrado`: the contract's 404 otherwise);
   2. the row is upserted on (org_id, codigo); the SAME id again is a no-op (a retried upload never writes twice);
   3. `imovel_historico` gets `video_youtube_definido` (previous URL in `valor_anterior`, the motivo in `detalhe`);
-  4. ONLY when the org switch `vista_divergencias_config.vista_escrita_ativa` is ON and the value did NOT come from Vista
-     (`origem != 'vista'`: no echo write), Vista's `VideoDestaque` is set with the motivo + our dated line at the top of the
-     ObsVenda log -- the seed `atualizar_imovel` / `observacoes` mechanism the Vista sync already uses (header untouched, a
+  4. ALWAYS (owner 2026-12-11: the horizontal video published on YouTube must reach Vista; NOT gated by the org switch
+     `vista_divergencias_config.vista_escrita_ativa`, which keeps gating ONLY the owner-confirmed prices in `vista_divergencias`)
+     when the value did NOT come from Vista (`origem != 'vista'`: no echo write), Vista's `VideoDestaque` is set with the motivo +
+     our dated line at the top of the ObsVenda log -- the seed `atualizar_imovel` / `observacoes` mechanism the Vista sync already uses (header untouched, a
      failed read writes nothing). Sent => history `enviado_ao_vista` (detalhe = the line written). Failed => history
      `envio_vista_falhou` with the failure's class name; never raised (our value is already saved), never silent.
+
+`reenviar_ao_vista(org_id, codigo, *, dry_run=False)` -- for a video that was set but never reached Vista (a send that failed, or one
+from before the switch was lifted): sends the CURRENT field video when the latest `enviado_ao_vista` / `envio_vista_falhou` row
+for THAT video is missing or a failure. Idempotent (latest outcome already `enviado_ao_vista` => `ja_enviado`, nothing written).
+Returns `ResultadoReenvio.status`: enviado | falhou | ja_enviado | enviaria (dry run) | sem_video | origem_vista.
 
 `remover` clears our row and writes `video_youtube_removido`. It does NOT clear Vista's `VideoDestaque` (deleting data in
 Vista is an owner call, not a side effect of clearing ours -- open question of S1).
@@ -54,6 +60,8 @@ ORIGENS = ("julia", "manual", "vista")
 _ORIGEM_HISTORICO = {"julia": "julia", "manual": "usuario", "vista": "vista_sync"}
 #: Who "informs" in the Vista note (`DD/MM/YY <fonte> informa via <canal>: ...`).
 _FONTE_NOTA = {"julia": "Julia", "manual": "Usuário"}
+_DESFECHOS = ("enviado_ao_vista", "envio_vista_falhou")
+MOTIVO_REENVIO = "vídeo do YouTube do imóvel reenviado ao Vista (o envio anterior não havia chegado)"
 URL_BASE = "https://www.youtube.com/watch?v="
 _ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 _HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com"}
@@ -85,6 +93,18 @@ class ImovelVideoYoutube:
             "upload_job_id": self.upload_job_id, "definido_por": self.definido_por, "criado_em": self.criado_em,
             "atualizado_em": self.atualizado_em,
         }
+
+
+@dataclass(frozen=True)
+class ResultadoReenvio:
+    """`status`: enviado | falhou | ja_enviado | enviaria (dry run) | sem_video | origem_vista."""
+    codigo: str
+    status: str
+    youtube_url: Optional[str]
+    dry_run: bool
+
+    def para_api(self) -> dict[str, Any]:
+        return {"codigo": self.codigo, "status": self.status, "youtube_url": self.youtube_url, "dry_run": self.dry_run}
 
 
 def url_de(video_id: str) -> str:
@@ -141,12 +161,6 @@ def _motivo(motivo: Optional[str]) -> str:
     return m
 
 
-def _escrita_vista_ativa(db: Any, org_id: Any) -> bool:
-    from app.services import vista_divergencias
-
-    return bool(vista_divergencias.config(db, org_id)["vista_escrita_ativa"])
-
-
 def _provider_padrao(org_id: Any) -> Any:
     from app.services import vista_credenciais
 
@@ -197,7 +211,7 @@ class ImovelVideoYoutubeService:
         novo = url_de(vid)
         hist.registrar(self._db, org_id, canonico, origem=_ORIGEM_HISTORICO[origem], acao="video_youtube_definido", campo=CAMPO,
                        anterior=anterior, novo=novo, ator=definido_por, detalhe=m)
-        if origem != "vista" and _escrita_vista_ativa(self._db, org_id):
+        if origem != "vista":
             self._enviar_ao_vista(org_id, canonico, novo, anterior, motivo=m, origem=origem, ator=definido_por)
         return _de_linha(gravada)
 
@@ -215,8 +229,13 @@ class ImovelVideoYoutubeService:
         return removido
 
     # ── Vista write-back ───────────────────────────────────────────────────
-    def _enviar_ao_vista(self, org_id: Any, codigo: str, url: str, anterior: Optional[str], *, motivo: str, origem: str, ator: Any) -> None:
-        """Set Vista's `VideoDestaque` + our ObsVenda line; the outcome lands in the history either way, never raised."""
+    def _enviar_ao_vista(
+        self, org_id: Any, codigo: str, url: str, anterior: Optional[str], *, motivo: str, origem: str, ator: Any,
+        origem_historico: Optional[str] = None,
+    ) -> bool:
+        """Set Vista's `VideoDestaque` + our ObsVenda line; the outcome lands in the history either way, never raised.
+        True when Vista took it. `origem_historico` overrides the history's origem (the resend is the system's, not the author's)."""
+        oh = origem_historico or _ORIGEM_HISTORICO[origem]
         try:
             adapter = self._vista_provider(org_id)
             nota = run_coro_sync(lambda: adapter.atualizar_imovel(
@@ -224,12 +243,38 @@ class ImovelVideoYoutubeService:
                 finalidade="venda", rotulos={CAMPO_VISTA: "vídeo do YouTube"}))
         except Exception as exc:  # the class name only: a Vista 401 body embeds the key
             logger.warning("imovel video youtube: Vista write of %s failed org=%s (%s)", codigo, org_id, type(exc).__name__)
-            hist.registrar(self._db, org_id, codigo, origem=_ORIGEM_HISTORICO[origem], acao="envio_vista_falhou", campo=CAMPO,
+            hist.registrar(self._db, org_id, codigo, origem=oh, acao="envio_vista_falhou", campo=CAMPO,
                            anterior=anterior, novo=url, ator=ator,
                            detalhe=f"Não foi possível enviar o vídeo ao Vista ({type(exc).__name__}). O vídeo ficou salvo no NoctusAI.")
-            return
-        hist.registrar(self._db, org_id, codigo, origem=_ORIGEM_HISTORICO[origem], acao="enviado_ao_vista", campo=CAMPO,
+            return False
+        hist.registrar(self._db, org_id, codigo, origem=oh, acao="enviado_ao_vista", campo=CAMPO,
                        anterior=anterior, novo=url, ator=ator, detalhe=nota)
+        return True
+
+    def _ultimo_desfecho(self, org_id: Any, codigo: str, url: str) -> Optional[str]:
+        """The latest send outcome (`enviado_ao_vista` | `envio_vista_falhou`) recorded for THIS video url, or None."""
+        rows = (self._db.table(hist.T_HISTORICO).select("*").eq("org_id", str(org_id)).eq("codigo_canonical", codigo)
+                .eq("campo", CAMPO).execute().data or [])
+        desfechos = [(str(r.get("ocorrido_em") or ""), i, r["acao"]) for i, r in enumerate(rows)
+                     if r.get("acao") in _DESFECHOS and r.get("valor_novo") == url]
+        return max(desfechos)[2] if desfechos else None
+
+    def reenviar_ao_vista(self, org_id: UUID | str, codigo: str, *, dry_run: bool = False) -> "ResultadoReenvio":
+        """Send the CURRENT field video to Vista when its latest send outcome is missing or failed; idempotent (see the module doc)."""
+        canonico = exigir_imovel_cadastrado(self._db, UUID(str(org_id)), codigo)
+        atual = self._linha(org_id, canonico)
+        if not atual:
+            return ResultadoReenvio(canonico, "sem_video", None, dry_run)
+        video = _de_linha(atual)
+        if video.origem == "vista":
+            return ResultadoReenvio(canonico, "origem_vista", video.youtube_url, dry_run)  # it came FROM Vista: nothing to send back
+        if self._ultimo_desfecho(org_id, canonico, video.youtube_url) == "enviado_ao_vista":
+            return ResultadoReenvio(canonico, "ja_enviado", video.youtube_url, dry_run)
+        if dry_run:
+            return ResultadoReenvio(canonico, "enviaria", video.youtube_url, True)
+        ok = self._enviar_ao_vista(org_id, canonico, video.youtube_url, None, motivo=MOTIVO_REENVIO, origem=video.origem, ator=None,
+                                   origem_historico="sistema")
+        return ResultadoReenvio(canonico, "enviado" if ok else "falhou", video.youtube_url, False)
 
 
 def build_imovel_video_youtube_service(client: Any, *, vista_provider: Optional[Callable[[Any], Any]] = None) -> ImovelVideoYoutubeService:
@@ -239,6 +284,6 @@ def build_imovel_video_youtube_service(client: Any, *, vista_provider: Optional[
 
 
 __all__ = [
-    "CAMPO", "CAMPO_VISTA", "ORIGENS", "ImovelVideoYoutube", "ImovelVideoYoutubeService", "VideoYoutubeInvalido", "VideoYoutubeShort",
+    "CAMPO", "CAMPO_VISTA", "ORIGENS", "ImovelVideoYoutube", "ImovelVideoYoutubeService", "MOTIVO_REENVIO", "ResultadoReenvio", "VideoYoutubeInvalido", "VideoYoutubeShort",
     "build_imovel_video_youtube_service", "extrair_video_id", "url_de",
 ]

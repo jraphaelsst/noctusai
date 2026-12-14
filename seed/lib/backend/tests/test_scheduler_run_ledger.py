@@ -312,3 +312,69 @@ class TestPlatformTimezone:
         monkeypatch.setenv(timeutil.PLATFORM_TIMEZONE_ENV, "Mars/Olympus")
         with pytest.raises(ValueError, match="NOCTUS_TIMEZONE"):
             timeutil.platform_timezone_name()
+
+
+class TestJobAttribution:
+    """Every LLM call a scheduled job makes is billed to `job:<name>` (default only)."""
+
+    @pytest.mark.asyncio
+    async def test_async_job_is_stamped_with_its_name(self):
+        from noctusai_lib.integrations.llm.attribution import current_attribution
+
+        seen = []
+
+        async def headlines():
+            seen.append(current_attribution().feature)
+
+        sched.register("headlines", headlines, hours=1)
+        await _fire("headlines")
+        assert seen == ["job:headlines"]
+
+    @pytest.mark.asyncio
+    async def test_sync_job_and_spawned_thread_and_task_inherit(self):
+        from noctusai_lib.integrations.llm.attribution import current_attribution
+
+        seen = {}
+
+        def sweep():
+            seen["job"] = current_attribution().feature
+            ctx = __import__("contextvars").copy_context()
+            t = threading.Thread(target=lambda: ctx.run(lambda: seen.__setitem__("thread", current_attribution().feature)))
+            t.start()
+            t.join()
+
+        sched.register("sweep", sweep, hours=1)
+        await _fire("sweep")
+        assert seen == {"job": "job:sweep", "thread": "job:sweep"}
+
+    @pytest.mark.asyncio
+    async def test_spawned_asyncio_task_inherits(self):
+        from noctusai_lib.integrations.llm.attribution import current_attribution
+
+        seen = []
+
+        async def parent():
+            async def child():
+                seen.append(current_attribution().feature)
+            await asyncio.ensure_future(child())
+
+        sched.register("fanout", parent, hours=1)
+        await _fire("fanout")
+        assert seen == ["job:fanout"]
+
+    @pytest.mark.asyncio
+    async def test_explicit_inner_scope_wins_and_scope_does_not_leak(self):
+        from noctusai_lib.integrations.llm import llm_usage_context
+        from noctusai_lib.integrations.llm.attribution import current_attribution
+
+        seen = []
+
+        async def job():
+            with llm_usage_context(feature="coreStudio.headlines"):
+                seen.append(current_attribution().feature)
+            seen.append(current_attribution().feature)
+
+        sched.register("named", job, hours=1)
+        await _fire("named")
+        assert seen == ["coreStudio.headlines", "job:named"]
+        assert current_attribution().feature is None

@@ -437,7 +437,13 @@ BEFORE_RETURNING_BLOCK = (
     "5. A change that writes to two systems (a database row plus a queue, a webhook, "
     "an email, a cache or another service) publishes through the outbox in the SAME "
     "transaction as the row; a second, separate write that can fail on its own is a "
-    "dual write - name the outbox event or say why this write is not one."
+    "dual write - name the outbox event or say why this write is not one.\n"
+    "6. A slice that adds or changes a SCREEN meets the Screen DoD "
+    "(KB § PATTERNS/frontend/work-screen-standard.md §7): WorkScreen kit, loading/"
+    "empty/error states, every server refusal shown on its field "
+    "(useRecusaDoFormulario / @noctusai/lib/form-refusal), 390 px phone width, and a "
+    "test per action that presses it and asserts the end state - say in the return "
+    "which row is proven by which test."
 )
 
 

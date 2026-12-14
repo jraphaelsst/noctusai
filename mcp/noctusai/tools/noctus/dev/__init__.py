@@ -42,6 +42,7 @@ def register_all(server) -> None:
     from . import compliance
     from . import dispatch_budget
     from . import dispatch_token_log
+    from . import slice_score_gate
     from . import dispatch_warmup
     from . import doc_staleness
     from . import doc_to_code_drift
@@ -201,6 +202,7 @@ def register_all(server) -> None:
     from . import absorb_check
     from . import deploy_dora
     from . import owner_digest
+    from . import release_risk, auto_cut, release_escalations
     from . import process_cost
     from . import fold_eval
 
@@ -248,6 +250,7 @@ def register_all(server) -> None:
     dispatch_budget.register(server)
     dispatch_preflight.register(server)
     dispatch_token_log.register(server)
+    slice_score_gate.register(server)
     dispatch_warmup.register(server)
     doc_staleness.register(server)
     doc_to_code_drift.register(server)
@@ -393,6 +396,9 @@ def register_all(server) -> None:
     absorb_check.register(server)
     deploy_dora.register(server)
     owner_digest.register(server)
+    release_risk.register(server)
+    auto_cut.register(server)
+    release_escalations.register(server)
     process_cost.register(server)
     fold_eval.register(server)
 

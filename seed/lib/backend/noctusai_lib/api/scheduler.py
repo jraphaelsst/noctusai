@@ -115,6 +115,7 @@ from noctusai_lib.primitives.supabase_breaker import (
     source_scope,
 )
 from noctusai_lib.primitives.timeutil import platform_timezone_name
+from noctusai_lib.integrations.llm.attribution import llm_usage_context
 
 # Silence APScheduler verbose DEBUG logging once at import time. Adopters
 # don't have to repeat this in their wrappers.
@@ -333,7 +334,9 @@ def _instrument(
         _last_start[0] = now
         calls = 0
         try:
-            with call_tally() as tally, source_scope(f"job:{source}"), \
+            # Every LLM/embedding call the job makes is billed to `job:<name>` (default only: an inner
+            # `llm_usage_context(feature=...)` the job sets itself wins). Tasks/threads it spawns inherit it.
+            with call_tally() as tally, source_scope(f"job:{source}"), llm_usage_context(feature=f"job:{name}"), \
                     job_scope(call_cap, hard=breaker.job_hard_limit(call_cap)):
                 try:
                     return await _run_instrumented(*args, **kwargs)

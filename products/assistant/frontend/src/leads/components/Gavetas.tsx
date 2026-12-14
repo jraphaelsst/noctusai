@@ -117,22 +117,30 @@ export function GavetaDesignar(b: Base) {
 }
 
 // ---- Dia (visita marcada, tentar depois) -------------------------------------------------------------------------
-export function GavetaDia({ b, comando, chave, titulo, pergunta, minimo, aviso }: { b: Base; comando: string; chave: "data" | "volta_em"; titulo: string; pergunta: string; minimo: "hoje" | "amanha"; aviso: string }) {
+export function GavetaDia({ b, comando, chave, titulo, pergunta, minimo, aviso, comImovel }: { b: Base; comando: string; chave: "data" | "volta_em"; titulo: string; pergunta: string; minimo: "hoje" | "amanha"; aviso: string; comImovel?: boolean }) {
   const formId = `dia-${useId().replace(/:/g, "")}`;
   const [dia, setDia] = useState("");
+  // A visit is about ONE property: asked here (the lead's own property comes filled, the code can be changed or emptied), so "Fazer proposta" knows which.
+  const [imovel, setImovel] = useState(b.caso.imovel?.codigo ?? "");
+  const imovelDoServidor = b.rodar.falha?.campos.imovel_codigo ?? null;
   const [erro, setErro] = useState<string | null>(null);
   const doServidor = b.rodar.falha?.campos[chave] ?? null;
   function enviar() {
     if (!dia) return setErro("Escolha o dia.");
     if (dia < minimoDe(minimo)) return setErro(minimo === "hoje" ? "O dia precisa ser hoje ou depois." : "O dia precisa ser amanhã ou depois.");
     setErro(null);
-    b.rodar.run(comando, { [chave]: dia }, fechar(b, aviso));
+    b.rodar.run(comando, { [chave]: dia, ...(comImovel && imovel.trim() ? { imovel_codigo: imovel.trim() } : {}) }, fechar(b, aviso));
   }
   return (
     <Gaveta aberta aoFechar={b.aoFechar} titulo={titulo} sujo={!!dia} formId={formId} principal="Salvar" ocupado={b.rodar.isPending} bloquear={!dia}>
       <form id={formId} noValidate className="grid gap-[18px]" onSubmit={(e) => { e.preventDefault(); enviar(); }}>
         <Falha r={b.rodar} />
         <Quando id={`${formId}-d`} pergunta={pergunta} valor={dia} aoMudar={(v) => { setDia(v); setErro(null); b.rodar.limpar(); }} minimo={minimo} erro={erro ?? doServidor} />
+        {comImovel ? (
+          <Field id={`${formId}-i`} label="Qual imóvel vai visitar? (código)" erro={imovelDoServidor}>
+            <input {...campoProps(`${formId}-i`, imovelDoServidor)} className={cx(INPUT, "max-w-[260px]")} value={imovel} maxLength={60} onChange={(e) => { setImovel(e.target.value); b.rodar.limpar(); }} />
+          </Field>
+        ) : null}
       </form>
     </Gaveta>
   );
@@ -430,7 +438,7 @@ export function GavetaDaAcao(b: Base) {
     case "designar": return <GavetaDesignar {...b} />;
     case "pedir_credito": return <GavetaQuerProposta {...b} />;
     case "recusar_credito": return <GavetaCreditoRecusado {...b} />;
-    case "marcar_visita": return <GavetaDia b={b} comando="marcar_visita" chave="data" titulo="Visita marcada" pergunta="Que dia é a visita?" minimo="hoje" aviso="Visita marcada." />;
+    case "marcar_visita": return <GavetaDia b={b} comando="marcar_visita" chave="data" titulo="Visita marcada" pergunta="Que dia é a visita?" minimo="hoje" aviso="Visita marcada." comImovel />;
     case "tentar_depois": return <GavetaDia b={b} comando="tentar_depois" chave="volta_em" titulo="Tentar depois" pergunta="Quando volta para você?" minimo="amanha" aviso="Salvo. Ele volta para você no dia marcado." />;
     case "continuar_conversa": return <GavetaConversa {...b} />;
     case "encerrar": return <GavetaEncerrar {...b} />;

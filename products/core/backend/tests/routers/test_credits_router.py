@@ -18,7 +18,8 @@ from app.services.trusted_auth import get_session_user, get_trusted_db
 from tests.billing_fakes import ASAAS_TOKEN_TEST, MEMBER_USER, asaas_event
 from tests.credits_fakes import ADMIN_USER, ORG_ID, OTHER_ORG_ID, OWNER_USER, credits_ctx, usage_row, wallet_row
 
-USERS = {"admin": ADMIN_USER, "owner": OWNER_USER, "member": MEMBER_USER}
+STRANGER_USER = "dddddddd-dddd-dddd-dddd-dddddddddddd"
+USERS = {"admin": ADMIN_USER, "owner": OWNER_USER, "member": MEMBER_USER, "stranger": STRANGER_USER}
 UNKNOWN_ORG = "99999999-9999-9999-9999-999999999999"
 
 ORG_ROUTES = [
@@ -68,6 +69,46 @@ def test_no_token_is_strictly_401(method, url, body):
     assert _call(TestClient(app), method, url, body).status_code == 401
 
 
+def test_balance_without_token_is_strictly_401():
+    app.dependency_overrides.clear()
+    assert TestClient(app).get("/api/credits/balance").status_code == 401
+
+
+def test_balance_refuses_a_non_member_of_the_selected_org(env):
+    env.user = "stranger"
+    assert env.client.get("/api/credits/balance").status_code == 403
+
+
+def test_balance_is_readable_by_a_plain_member_and_leaks_nothing_else(env):
+    env.fakes.db.set_table_data("credit_wallets", [wallet_row(balance_credits=3720, alert_base_credits=10000)])
+    env.user = "member"
+    resp = env.client.get("/api/credits/balance")
+    assert resp.status_code == 200, resp.text
+    data = resp.json()["data"]
+    assert data == {"exists": True, "mode": "prepaid", "balance_brl": 37.2, "state": "ok"}
+    assert env.client.get("/api/credits/wallet").status_code == 403  # the rich read stays admin-only
+
+
+@pytest.mark.parametrize("balance,expected", [(1500, "low"), (0, "zero"), (-5, "zero")])
+def test_balance_alert_states(env, balance, expected):
+    env.fakes.db.set_table_data("credit_wallets", [wallet_row(balance_credits=balance, alert_base_credits=10000,
+                                                              overdraft_limit_credits=100)])
+    env.user = "member"
+    assert env.client.get("/api/credits/balance").json()["data"]["state"] == expected
+
+
+def test_balance_blocked_when_prepaid_past_its_overdraft(env):
+    env.fakes.db.set_table_data("credit_wallets", [wallet_row(balance_credits=-5, overdraft_limit_credits=0)])
+    env.user = "member"
+    assert env.client.get("/api/credits/balance").json()["data"]["state"] == "blocked"
+
+
+def test_balance_without_a_wallet(env):
+    env.user = "member"
+    assert env.client.get("/api/credits/balance").json()["data"] == {
+        "exists": False, "mode": None, "balance_brl": 0.0, "state": "ok"}
+
+
 @pytest.mark.parametrize("method,url,body", ADMIN_ROUTES)
 def test_admin_routes_refuse_an_org_owner(env, method, url, body):
     env.user = "owner"
@@ -115,6 +156,11 @@ def test_grant_needs_exactly_one_amount(env):
 
 
 def test_wallet_mode_and_pricing_versions(env):
+    # byok is refused for a client org (owner decision 2026-12-11) and allowed for a platform org
+    env.fakes.db.set_table_data("organizations", [{"id": ORG_ID, "is_platform": False}])
+    refused = env.client.put(f"/api/admin/credits/{ORG_ID}/wallet", json={"mode": "byok"})
+    assert refused.status_code == 422
+    env.fakes.db.set_table_data("organizations", [{"id": ORG_ID, "is_platform": True}])
     resp = env.client.put(f"/api/admin/credits/{ORG_ID}/wallet", json={"mode": "byok"})
     assert resp.status_code == 200 and resp.json()["data"]["mode"] == "byok"
     resp = env.client.post("/api/admin/credits/pricing", json={

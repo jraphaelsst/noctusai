@@ -17,7 +17,7 @@ owner has not verified the app with Meta (no phone-number id / access token), an
 from __future__ import annotations
 
 import logging
-from typing import Any, Callable, Optional, Protocol, runtime_checkable
+from typing import Any, Callable, Iterable, Optional, Protocol, runtime_checkable
 
 from noctusai_lib.integrations.whatsapp import (
     chat_id_for_phone,
@@ -54,7 +54,9 @@ def transporte_indisponivel() -> AppException:
 class Transporte(Protocol):
     nome: str
 
-    async def enviar_texto(self, telefone: str, texto: str) -> dict[str, Any]: ...
+    async def enviar_texto(
+        self, telefone: str, texto: str, *, link_preview_hosts: Optional[Iterable[str]] = None,
+    ) -> dict[str, Any]: ...
 
     async def enviar_template(
         self, telefone: str, template_nome: str, parametros: list[str], idioma: str = IDIOMA_PADRAO,
@@ -75,8 +77,10 @@ class WahaTransporte:
     def __init__(self, client: Any):
         self._client = client
 
-    async def enviar_texto(self, telefone: str, texto: str) -> dict[str, Any]:
-        return await self._client.send_text(chat_id_for_phone(telefone), texto)
+    async def enviar_texto(
+        self, telefone: str, texto: str, *, link_preview_hosts: Optional[Iterable[str]] = None,
+    ) -> dict[str, Any]:
+        return await self._client.send_text(chat_id_for_phone(telefone), texto, link_preview_hosts=link_preview_hosts)
 
     async def enviar_template(
         self, telefone: str, template_nome: str, parametros: list[str], idioma: str = IDIOMA_PADRAO,
@@ -104,7 +108,10 @@ class CloudApiTransporte:
     def client(self) -> Any:
         return self._client
 
-    async def enviar_texto(self, telefone: str, texto: str) -> dict[str, Any]:
+    async def enviar_texto(
+        self, telefone: str, texto: str, *, link_preview_hosts: Optional[Iterable[str]] = None,
+    ) -> dict[str, Any]:
+        # Cloud API: no per-message preview switch is sent here; the allowlist is accepted for a uniform surface only.
         return await self._client.send_text(telefone.lstrip("+"), texto)
 
     async def enviar_template(

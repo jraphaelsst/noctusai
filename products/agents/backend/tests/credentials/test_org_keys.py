@@ -130,11 +130,28 @@ class TestResolveOrgLlmKey:
         seed_credentials.register_credential_override(
             lambda key, org: "sk-ant-PLATFORM" if key == "anthropic_api_key" else None
         )
-        # Sanity: the seed's general chain DOES leak the platform key ...
-        assert seed_credentials.resolve_credential("anthropic_api_key", str(ORG_A)) == "sk-ant-PLATFORM"
-        # ... and this resolver cannot see it.
+        # Sanity: for a CLIENT org the seed chain skips the tier-0 override (owner decision 2026-12-11:
+        # clients run on the platform key = platform_settings -> env, never an org/product-local key) ...
+        assert seed_credentials.resolve_credential("anthropic_api_key", str(ORG_A)) == "sk-ant-env"
+        # ... and this resolver cannot see any platform tier.
         assert resolve_org_llm_key("anthropic", ORG_A, store_factory=lambda: store) is None
         assert resolve_org_llm_key("openai", ORG_A, store_factory=lambda: store) is None
+
+    def test_platform_settings_wins_over_env_for_a_client_org(self, monkeypatch):
+        """The chain order the contract keeps: platform_settings before env (the code was right, the old
+        assertion leaned on the tier-0 override a client org no longer reaches)."""
+        from noctusai_lib.testing import MockSupabaseClient
+        from noctusai_lib.testing.credentials import patch_credentials_to_mock
+
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-env")
+        mock = MockSupabaseClient()
+        mock.set_table_data("organizations", [{"id": str(ORG_A), "is_platform": False}])
+        mock.set_table_data("platform_settings", [{"key": "anthropic_api_key", "value": "sk-ant-PLATFORM"}])
+        mock.set_table_data("org_settings", [{"org_id": str(ORG_A), "key": "anthropic_api_key", "value": "sk-ant-org"}])
+        seed_credentials.invalidate_credential_cache()
+        with patch_credentials_to_mock(mock):
+            assert seed_credentials.resolve_credential("anthropic_api_key", str(ORG_A)) == "sk-ant-PLATFORM"
+        seed_credentials.invalidate_credential_cache()
 
     def test_unusable_encryption_key_degrades_to_org_settings_not_to_a_crash(self):
         def broken():

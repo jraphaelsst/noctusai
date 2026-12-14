@@ -126,6 +126,7 @@ class StewardFeed:
                  heartbeat_fn: Callable[[], dict[str, Any]],
                  reconcile_fn: Callable[[], Any] | None = None,
                  superseded_fn: Callable[[str], str | None],
+                 autocut_fn: Callable[[], Any] | None = None,
                  emit: Callable[[str], None] = lambda line: print(line, flush=True),
                  clock: Callable[[], float] = time.monotonic,
                  base_interval: float = 60.0) -> None:
@@ -133,6 +134,7 @@ class StewardFeed:
         self.enqueue_fn, self.landed_fn = enqueue_fn, landed_fn
         self.heartbeat_fn, self.superseded_fn = heartbeat_fn, superseded_fn
         self.reconcile_fn = reconcile_fn
+        self.autocut_fn = autocut_fn
         self.emit, self.clock, self.base_interval = emit, clock, base_interval
         self._last_poll: dict[str, float] = {}
         self._rate: int | None = None
@@ -153,6 +155,11 @@ class StewardFeed:
                     self.emit(f"AUTO-LANDED {r['slug']} {str(r.get('landed_detected') or '')[:9]} (already in origin/dev)")
             except Exception as exc:  # noqa: BLE001 - loud, never stops the watch
                 self.emit(f"AUTO-RECONCILE-ERROR {str(exc)[:120]}")
+        if self.autocut_fn is not None:  # the risk-judged cut (auto_cut.py): never stops the watch
+            try:
+                self.autocut_fn()
+            except Exception as exc:  # noqa: BLE001 - loud, never stops the watch
+                self.emit(f"AUTO-CUT-ERROR {type(exc).__name__}: {str(exc)[:120]}")
         pending, done = self.reg.state()
         for r in pending:
             slug = r["slug"]
@@ -276,6 +283,48 @@ def real_reconcile() -> Callable[[], list[dict[str, Any]]]:
         from tools.noctus.dev.release_steward import StewardStore  # lazy: heavy module
         return StewardStore().auto_reconcile()
     return go
+
+
+class BackgroundAutoCut:
+    """The watch's `autocut_fn`: runs `cli --auto-cut tick --auto-cut-confirm` as a DETACHED child (a tick can run a
+    predeploy_check for minutes; the queue watch must not wait for it), at most one at a time, at most every `gap_s`.
+    When a child has exited, its `AUTO-CUT*` lines are printed by the watch (so the steward sees HELD / CUT / DEPLOYED)."""
+
+    def __init__(self, cwd: str, *, gap_s: float = 300.0, spawn: Callable[..., Any] | None = None,
+                 clock: Callable[[], float] = time.monotonic, emit: Callable[[str], None] = lambda line: print(line, flush=True),
+                 log: Path | None = None) -> None:
+        self.cwd, self.gap_s, self.clock, self.emit = cwd, gap_s, clock, emit
+        self.spawn = spawn or self._spawn
+        self.log = log or default_registry().parent / "auto-cut.log"
+        self._proc: Any = None
+        self._started: float | None = None
+
+    def _spawn(self, argv: list[str], log: Path) -> Any:
+        log.parent.mkdir(parents=True, exist_ok=True)
+        fh = log.open("w", encoding="utf-8")
+        return subprocess.Popen(argv, cwd=self.cwd, stdout=fh, stderr=subprocess.STDOUT)  # noqa: S603
+
+    def __call__(self) -> None:
+        if self._proc is not None:
+            if self._proc.poll() is None:
+                return
+            self._proc = None
+            try:
+                for ln in self.log.read_text(encoding="utf-8").splitlines():
+                    if ln.startswith("AUTO-CUT"):
+                        self.emit(ln)
+            except OSError as exc:
+                self.emit(f"AUTO-CUT-ERROR cannot read {self.log}: {exc}")
+        now = self.clock()
+        if self._started is not None and now - self._started < self.gap_s:
+            return
+        self._started = now
+        self._proc = self.spawn([sys.executable, str(_CLI), "--auto-cut", "tick", "--auto-cut-confirm"], self.log)
+
+
+def real_autocut_fn(cwd: str) -> Callable[[], Any]:
+    """Wire into the live watch as `StewardFeed(..., autocut_fn=sf.real_autocut_fn(wd))`."""
+    return BackgroundAutoCut(cwd)
 
 
 def real_heartbeat() -> Callable[[], dict[str, Any]]:

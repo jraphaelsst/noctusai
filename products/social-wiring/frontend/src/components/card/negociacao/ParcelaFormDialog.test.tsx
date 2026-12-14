@@ -268,3 +268,77 @@ describe("ParcelaFormDialog — prazo por mês (Migration 294)", () => {
     expect("vencimento_precisao" in onSubmit.mock.calls[0][0]).toBe(false);
   });
 });
+
+const MARCOS = [
+  { chave: "data", rotulo: "Em uma data", aceita_prazo_dias: false },
+  { chave: "assinatura_contrato_particular", rotulo: "Na assinatura do contrato particular", aceita_prazo_dias: true },
+  { chave: "apresentacao_boleto_financiamento", rotulo: "Na apresentação do boleto do financiamento", aceita_prazo_dias: true },
+  { chave: "assinatura_escritura", rotulo: "Na assinatura da escritura", aceita_prazo_dias: true },
+];
+
+describe("ParcelaFormDialog — marcos de vencimento", () => {
+  it("🔴 an event marco sends the marco + dias and NO date", async () => {
+    const { screen, fireEvent, onSubmit, escolher } = await render({
+      parcela: parcela({ tipo: "intermediaria", vencimento: "2027-01-10", evento: null }),
+      marcosPrazo: MARCOS,
+      permiteVencimentoMes: true,
+    });
+    escolher("parc-marco", "assinatura_escritura");
+    expect(screen.queryByTestId("parc-venc")).toBeNull();
+    fireEvent.change(screen.getByTestId("parc-marco-dias"), { target: { value: "30" } });
+    fireEvent.click(screen.getByTestId("negest-parcela-salvar"));
+    const payload = onSubmit.mock.calls[0][0];
+    expect(payload.vencimento_marco).toBe("assinatura_escritura");
+    expect(payload.vencimento_prazo_dias).toBe(30);
+    expect(payload.vencimento).toBeNull();
+    expect(payload.vencimento_precisao).toBe("dia");
+  });
+
+  it("an event marco without dias is 'no próprio ato' (null dias)", async () => {
+    const { fireEvent, screen, onSubmit, escolher } = await render({
+      parcela: parcela({ evento: null }),
+      marcosPrazo: MARCOS,
+    });
+    escolher("parc-marco", "apresentacao_boleto_financiamento");
+    fireEvent.click(screen.getByTestId("negest-parcela-salvar"));
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      vencimento_marco: "apresentacao_boleto_financiamento",
+      vencimento_prazo_dias: null,
+      vencimento: null,
+    });
+  });
+
+  it("invalid dias block the save and say why", async () => {
+    const { fireEvent, screen, escolher } = await render({ parcela: parcela({ evento: null }), marcosPrazo: MARCOS });
+    escolher("parc-marco", "assinatura_contrato_particular");
+    fireEvent.change(screen.getByTestId("parc-marco-dias"), { target: { value: "-3" } });
+    expect(screen.getByTestId("parc-marco-dias-erro")).toBeTruthy();
+    expect((screen.getByTestId("negest-parcela-salvar") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("a stored date reopens as 'Em uma data'; 'data' without a date cannot be saved", async () => {
+    const a = await render({ parcela: parcela({ vencimento: "2027-03-01", evento: null }), marcosPrazo: MARCOS });
+    expect((a.screen.getByTestId("parc-venc") as HTMLInputElement).value).toBe("2027-03-01");
+    a.fireEvent.click(a.screen.getByTestId("negest-parcela-salvar"));
+    expect(a.onSubmit.mock.calls[0][0]).toMatchObject({ vencimento: "2027-03-01", vencimento_marco: "data" });
+    a.cleanup();
+    const b = await render({ parcela: parcela({ evento: null }), marcosPrazo: MARCOS });
+    b.escolher("parc-marco", "data");
+    expect((b.screen.getByTestId("negest-parcela-salvar") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("a stored event marco reopens selected with its dias", async () => {
+    const { screen } = await render({
+      parcela: parcela({ evento: null, vencimento_marco: "assinatura_escritura", vencimento_prazo_dias: 15 }),
+      marcosPrazo: MARCOS,
+    });
+    expect((screen.getByTestId("parc-marco-dias") as HTMLInputElement).value).toBe("15");
+  });
+
+  it("without the vocabulary (aditivo schedule) nothing about marcos is shown or sent", async () => {
+    const { screen, fireEvent, onSubmit } = await render({ parcela: parcela() });
+    expect(screen.queryByTestId("parc-marco")).toBeNull();
+    fireEvent.click(screen.getByTestId("negest-parcela-salvar"));
+    expect("vencimento_marco" in onSubmit.mock.calls[0][0]).toBe(false);
+  });
+});

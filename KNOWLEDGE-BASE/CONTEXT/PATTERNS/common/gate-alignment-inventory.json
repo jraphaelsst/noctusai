@@ -866,7 +866,7 @@
   "keeper:check-config-sem-tela": {
    "mechanism": "KB § PATTERNS/frontend/product-internal-wiring.md § 2c (page owns its CRUD; the keeper message carries the fix + marker)",
    "owner": "tooling-engineer",
-   "placement": "warn",
+   "placement": "blocking",
    "standard": "",
    "new": false,
    "declared": "2026-12-10",
@@ -1108,7 +1108,7 @@
     "pre-push"
    ],
    "standard": "Backstop for the task_branch integrate slice-score gate: landed engineer slices (branch-tree pointer) with no slice-scores.ndjson row. Blocks only on this session's own pointers. KB § CONTEXT/PATTERNS/common/dispatch-token-log.md.",
-   "mechanism": "write-path: task_branch integrate refuses slice_unscored",
+   "mechanism": "write-path: slice_score_gate.auto_score_now writes a provisional measured row at handback (SubagentStop hook), filing (release_steward request) and enqueue (task_branch)",
    "owner": "tooling-engineer",
    "placement": "blocking",
    "firings": {
@@ -1116,7 +1116,9 @@
     "sessions": 0
    },
    "class": "never-fires",
-   "telemetry": "cli exit wrapper -> guard-events.ndjson"
+   "telemetry": "cli exit wrapper -> guard-events.ndjson",
+   "new": false,
+   "declared": "2026-12-12"
   },
   "keeper:check-every-test-file-is-gated": {
    "severity": "high",
@@ -2969,7 +2971,7 @@
     "pre-commit"
    ],
    "standard": "Keeper (2026-10-24, N=4: F75b F76 F78 F86): a refusal the user never sees — a query's empty branch (rows.length === 0 / isEmpty=) reachable while the query is in ERROR (a failed search read as 'Nenhum … encontrado' + 'Cadastrar novo'), or a",
-   "mechanism": "",
+   "mechanism": "KB § PATTERNS/frontend/silent-refusal.md (seed organs UploadErro + RecusaDoFormulario: the refusal is state the screen renders)",
    "owner": "frontend-engineer",
    "placement": "blocking",
    "firings": {
@@ -2978,7 +2980,9 @@
    },
    "class": "wall",
    "telemetry": "cli exit wrapper -> guard-events.ndjson",
-   "remediation": "NOC-REMEDIATE[gate-wall]: construction leg missing; owner to ship (see pattern wall table)"
+   "remediation": "NOC-REMEDIATE[gate-wall]: construction leg missing; owner to ship (see pattern wall table)",
+   "new": false,
+   "declared": "2026-12-10"
   },
   "keeper:check-skill-format": {
    "severity": "high",

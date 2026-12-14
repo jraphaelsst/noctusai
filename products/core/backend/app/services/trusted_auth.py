@@ -130,11 +130,31 @@ async def require_org_admin_dep(
     return ctx
 
 
+async def require_org_member_dep(
+    ctx: AuthContext = Depends(get_trusted_auth),
+    db: Any = Depends(get_trusted_db),
+    request: Request = None,
+) -> AuthContext:
+    """Any active member of the caller's SELECTED org (every role, including a plain `member`).
+
+    For reads that are safe for the whole org (e.g. the AI-credit balance). 403 for a
+    non-member of the selected org; no assurance gate (nothing administrative happens here).
+    """
+    role = await run_blocking(resolve_org_role_for, db, ctx, request) if ctx.org_id else None
+    if not ctx.org_id or not role:
+        raise HTTPException(
+            status_code=403,
+            detail={"detail": "Restrito a membros da organização", "code": "org_member_required"},
+        )
+    return ctx
+
+
 __all__ = [
     "get_session_aal",
     "get_session_user",
     "get_trusted_auth",
     "get_trusted_db",
     "require_org_admin_dep",
+    "require_org_member_dep",
     "require_platform_admin_dep",
 ]

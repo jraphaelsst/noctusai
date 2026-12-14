@@ -8,11 +8,11 @@
 import { lazy } from "react";
 import { Navigate } from "react-router-dom";
 import { createProductApp, createProductLayout } from "@noctusai/seed";
-import infra from '@noctusai/seed/infra';
+import infra, { api } from '@noctusai/seed/infra';
 import type { NavGroupWithRoute } from "@noctusai/lib";
 import type { NavGroup } from "@noctusai/lib/design-system";
 import {
-  LayoutDashboard, Users, Home, MessageCircle, MessageSquare, Smartphone, Settings, ClipboardCheck, ListChecks, UserPlus,
+  LayoutDashboard, Users, Home, MessageCircle, MessageSquare, Smartphone, Settings, ClipboardCheck, ListChecks, UserPlus, LifeBuoy,
 } from "lucide-react";
 
 import { useEu } from "@/processos/hooks";
@@ -28,6 +28,7 @@ const AcceptInvite = lazy(() => import("@/pages/AcceptInvite"));
 const ForgotPassword = lazy(() => import("@/pages/ForgotPassword"));
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
 const Equipe = lazy(() => import("@/pages/Equipe"));
+const Chamados = lazy(() => import("@/pages/Chamados"));
 // Settings (seed `SectionTabsPage`) -- `/configuracoes/*`; the tab is a sub-route.
 const Configuracoes = lazy(() => import("@/pages/Configuracoes"));
 const NotFound = lazy(() => import("@/pages/NotFound"));
@@ -39,7 +40,7 @@ const Avaliacao = lazy(() => import("@/pages/avaliacao/Avaliacao"));
 // Processos de venda (rev8): the module (tabs = URLs), one case (tabs = URLs), Nova proposta (steps). Acessos/Avisos left the menu (they redirect).
 const ProcessosLista = lazy(() => import("@/pages/processos/ProcessosLista"));
 const ProcessoFicha = lazy(() => import("@/pages/processos/ProcessoFicha"));
-const RegistrarProposta = lazy(() => import("@/pages/processos/RegistrarProposta"));
+const NovaPropostaRota = lazy(() => import("@/pages/processos/NovaPropostaRota"));
 // Leads (pre-venda): the module (tabs = URLs) and one lead (tabs = URLs). The sidebar link is for the staff of this module only.
 const LeadsLista = lazy(() => import("@/pages/leads/LeadsLista"));
 const LeadFicha = lazy(() => import("@/pages/leads/LeadFicha"));
@@ -78,6 +79,8 @@ const PRINCIPAL: NavGroupWithRoute = {
     { name: "Conexão", href: "/conexao", icon: Smartphone, route: "conexao" },
     { name: "Avaliação", href: "/avaliacao", icon: ClipboardCheck, route: "avaliacao" },
     { name: "Equipe", href: "/equipe", icon: Users, route: "equipe" },
+    // NOC-REMEDIATE[suporte-nav-status-pagina]: `chamados` has no status_pagina row yet; the link borrows the `dashboard` row like `leads` does above. — 2026-12-11
+    { name: "Meus chamados", href: "/chamados", icon: LifeBuoy, route: "dashboard" },
     { name: "Configurações", href: "/configuracoes/conta", icon: Settings, route: "configuracoes" },
   ],
 };
@@ -102,6 +105,14 @@ const layoutBase = {
   railMode: "expanded" as const,
   ...infra.appConfig,
   NotificationBell: infra.NotificationBell,
+  // Help bubble + "Abrir chamado" (seed Suporte organ) on every authenticated page: /api/ajuda/chat + /api/suporte.
+  helpChat: {
+    title: "Assistente do Assistant",
+    getBaseUrl: () => import.meta.env.VITE_BACKEND_API_URL ?? "",
+    getAuthToken: infra.getAuthToken,
+    suporteApi: api,
+    starters: ["Como conecto o WhatsApp?", "Como registro uma proposta?", "Como convido alguém para a equipe?"],
+  },
 };
 // The four navs are built once: the layout gets the same array for the same role (its identity never changes between renders).
 const NAV_POR_PAPEL = {
@@ -141,7 +152,7 @@ export default createProductApp({
     { path: "/processos", component: ProcessosLista },
     // Each tab of the module is a static route: a case id (`/processos/:id`) can never be mistaken for a tab.
     ...ABAS_PROCESSOS.map((aba) => ({ path: `/processos/${aba}`, component: ProcessosLista })),
-    { path: "/processos/novo", component: RegistrarProposta },
+    { path: "/processos/novo", component: NovaPropostaRota },
     { path: "/processos/acessos", component: IrParaProcessos },
     { path: "/processos/avisos", component: IrParaProcessos },
     { path: "/leads", component: LeadsLista },
@@ -154,6 +165,7 @@ export default createProductApp({
     { path: "/conexao", component: Conexao },
     { path: "/avaliacao", component: Avaliacao },
     { path: "/equipe", component: Equipe },
+    { path: "/chamados", component: Chamados },
     { path: "/configuracoes/*", component: Configuracoes },
   ],
   Layout,

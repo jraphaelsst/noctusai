@@ -37,6 +37,11 @@ export interface ImovelReferencias {
 }
 
 export interface Imovel {
+  /** INTERNAL screens only: an open proposal exists for it. It blocks nothing and never reaches a public page. */
+  em_negociacao?: boolean;
+  /** Manual properties of a partner agency (migration 420). Null/absent = ours. */
+  parceira_id?: string | null;
+  parceira_nome?: string | null;
   /** "manual" = registered on the platform (no Vista row, no photos, often no
    *  price). Absent on an older backend, so treat undefined as "vista". */
   fonte?: "vista" | "manual";

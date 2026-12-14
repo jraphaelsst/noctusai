@@ -29,6 +29,36 @@ def _declared_schemas() -> dict[str, str]:
     return out
 
 
+_RENAME_RE = re.compile(
+    r"UPDATE\s+public\.products\s+SET\s+([^;]*?)\s+WHERE\s+slug\s*=\s*'([^']+)'\s*;",
+    re.IGNORECASE,
+)
+
+
+def _renames_in(text: str) -> dict[str, tuple[str, str | None]]:
+    """Product renames in one migration. `[^;]*?` keeps a match inside ONE statement and
+    the WHERE must be a lone `slug = '<x>'`: a statement with an extra condition
+    (`... AND flag;`) is not a rename and must not swallow the next UPDATE."""
+    out: dict[str, tuple[str, str | None]] = {}
+    for set_clause, old in _RENAME_RE.findall(text):
+        new = re.search(r"\bslug\s*=\s*'([^']+)'", set_clause, re.IGNORECASE)
+        if not new:
+            continue
+        schema = re.search(r"\bdb_schema\s*=\s*'([^']+)'", set_clause, re.IGNORECASE)
+        out[old] = (new.group(1), schema.group(1) if schema else None)
+    return out
+
+
+def test_rename_parser_does_not_cross_statements():
+    text = (
+        "UPDATE public.products SET exibir_no_site = false WHERE slug = 'agents' AND exibir_no_site;\n"
+        "UPDATE public.products SET descricao_publica = 'x' WHERE slug = 'social-wiring';\n"
+    )
+    assert _renames_in(text) == {}
+    rename = "UPDATE public.products SET slug = 'new', db_schema = 'new' WHERE slug='old';"
+    assert _renames_in(rename) == {"old": ("new", "new")}
+
+
 def _later_seed_row_schemas() -> tuple[dict[str, str], dict[str, tuple[str, str | None]]]:
     """`db_schema` set by core seed-row migrations after 070 (070 is applied, so a
     product scaffolded later maps itself in its own `NNN_seed_<slug>_product.sql`),
@@ -49,16 +79,7 @@ def _later_seed_row_schemas() -> tuple[dict[str, str], dict[str, tuple[str, str 
                 re.IGNORECASE,
             )
         )
-        for set_clause, old in re.findall(
-            r"UPDATE\s+public\.products\s+SET\s+(.*?)\s+WHERE\s+slug\s*=\s*'([^']+)'\s*;",
-            text,
-            re.IGNORECASE | re.DOTALL,
-        ):
-            new = re.search(r"\bslug\s*=\s*'([^']+)'", set_clause, re.IGNORECASE)
-            if not new:
-                continue
-            schema = re.search(r"\bdb_schema\s*=\s*'([^']+)'", set_clause, re.IGNORECASE)
-            renames[old] = (new.group(1), schema.group(1) if schema else None)
+        renames.update(_renames_in(text))
     return out, renames
 
 

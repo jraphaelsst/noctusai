@@ -153,6 +153,10 @@ export const LLMSpendBadge: React.FC = () => (
   <span data-testid="llm-spend-badge-stub" />
 );
 
+export const AICreditBadge: React.FC = () => (
+  <span data-testid="ai-credit-badge-stub" />
+);
+
 /** Org picker gate: inert in the harness (needs seed infra + a query client). */
 export const OrgSelectionGate: React.FC = () => <div data-testid="org-selection-gate-stub" />;
 /** Content gate: the harness has no picker state — a marked pass-through. */

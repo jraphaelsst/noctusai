@@ -27,6 +27,7 @@ const AdminUsoCustos = lazy(() => import('../pages/admin/AdminUsoCustos').then(m
 const AdminOperacao = lazy(() => import('../pages/admin/AdminOperacao').then(m => ({ default: m.AdminOperacao })));
 const AdminNotificacoes = lazy(() => import('../pages/admin/AdminNotificacoes').then(m => ({ default: m.AdminNotificacoes })));
 const AdminFunil = lazy(() => import('../pages/admin/AdminFunil').then(m => ({ default: m.AdminFunil })));
+const AdminChamados = lazy(() => import('../pages/admin/AdminChamados'));
 const FleetControl = lazy(() => import('../pages/FleetControl').then(m => ({ default: m.FleetControl })));
 
 export const ADMIN_ROUTES: AdminRoute[] = [
@@ -38,6 +39,7 @@ export const ADMIN_ROUTES: AdminRoute[] = [
     { path: '/admin/api-keys', component: AdminApiKeys },
     { path: '/admin/plans', component: AdminPlans },
     { path: '/admin/funil', component: AdminFunil },
+    { path: '/admin/chamados', component: AdminChamados },
     { path: '/admin/products', component: AdminProducts },
     { path: '/admin/billing/*', component: AdminBilling },
     { path: '/admin/webhooks', component: AdminWebhooks },

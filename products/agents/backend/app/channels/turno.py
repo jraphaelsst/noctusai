@@ -620,7 +620,7 @@ async def _executar(
     bus: Any, contexto: Any | None, gatilho: str, lote_lead: list[str], ultima_resposta_em: datetime | None,
     agora: datetime, lote_entrada: list[str] | None = None, nota_caso: str | None = None,
     remetente: str | None = None, medida: dict[str, Any] | None = None,
-    rascunhos_bloqueados: list[dict[str, Any]] | None = None,
+    rascunhos_bloqueados: list[dict[str, Any]] | None = None, caller_product: str | None = None,
 ) -> ResultadoTurno:
     """Run the model for ``thread`` and settle everything the turn does. ``lote_lead`` are the texts of the
     batch just stored (empty for a re-engagement) that the lead SAID (typed + spoken); ``lote_entrada`` adds the text
@@ -771,6 +771,7 @@ async def _executar(
         org_id=org_id, conversation_id=thread.id, requested_by=service_principal_id(agent.id),
         instance_id="", sdk_session_id=None, contexto=contexto, julia=turno, contexto_system=contexto_system,
         historico=historico, resposta_fallback=conteudo.texto("runtime.resposta_fallback").strip(),
+        caller_product=caller_product,
     )
     ctx = replace(ctx, instance_id=_instance_id())
 

@@ -30,7 +30,7 @@ class _Waha:
         self.sent: list = []
         self._result = result if result is not None else {"id": "true_5511@c.us_ABC"}
 
-    async def send_text(self, chat, text):
+    async def send_text(self, chat, text, **_kw):
         self.sent.append((chat, text))
         return self._result
 

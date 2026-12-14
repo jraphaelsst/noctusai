@@ -13,6 +13,24 @@ See `seed/lib/backend/noctusai_lib/domain/help_chat/README.md` for the full
 usage guide (knowledge-file format, streaming/error contract, budget +
 rate-limit behaviour).
 """
+from .contexto_tela import (
+    ERROR_TELA_INVALIDA,
+    TELA_TIPOS,
+    ContextoTela,
+    TelaInvalida,
+    TelaRef,
+    estado_contexto,
+    nota_de_contexto,
+    rotulo_tela,
+    validar_tela,
+)
+from .frames import (
+    FRAME_TIPOS,
+    FRAMES_SO_AGENTS,
+    FrameGramaticaInvalida,
+    formatar_frame,
+    validar_gramatica,
+)
 from .router import HelpChatStreamFn, create_help_chat_router
 from .schemas import HelpChatAvaliacaoRequest, HelpChatMessage, HelpChatRequest
 from .service import (
@@ -21,12 +39,14 @@ from .service import (
     ERROR_LIMITE_DE_MENSAGENS,
     ERROR_ORCAMENTO_IA_EXCEDIDO,
     HelpChatKnowledgeMissing,
+    HelpChatPromptInvalido,
     HelpChatRateLimiter,
     MARCADOR_CONCLUSAO,
     MarcadorFilter,
     build_conversation_messages,
     build_system_prompt,
     load_knowledge,
+    render_system_prompt,
 )
 from .store import (
     FakeHelpChatStore,
@@ -38,6 +58,20 @@ from .store import (
 )
 
 __all__ = [
+    "ERROR_TELA_INVALIDA",
+    "TELA_TIPOS",
+    "ContextoTela",
+    "TelaInvalida",
+    "TelaRef",
+    "estado_contexto",
+    "nota_de_contexto",
+    "rotulo_tela",
+    "validar_tela",
+    "FRAME_TIPOS",
+    "FRAMES_SO_AGENTS",
+    "FrameGramaticaInvalida",
+    "formatar_frame",
+    "validar_gramatica",
     "FakeHelpChatStore",
     "HelpChatAvaliacaoRequest",
     "HelpChatConversaAlheia",
@@ -55,6 +89,8 @@ __all__ = [
     "HelpChatRateLimiter",
     "build_conversation_messages",
     "build_system_prompt",
+    "render_system_prompt",
+    "HelpChatPromptInvalido",
     "load_knowledge",
     "ERROR_IA_INDISPONIVEL",
     "ERROR_IA_NAO_CONFIGURADA",

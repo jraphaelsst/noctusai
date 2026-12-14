@@ -191,6 +191,28 @@ class TestWorkerNeedsTheDeployMarker:
         assert asyncio.run(ciclo()) is True
         assert not worker.is_running()
 
+    def test_stopping_the_worker_unbinds_every_repo_slot_it_bound(self, monkeypatch):
+        # Regression (ci-shard-sw-backend, 2026-12-12): `stop_worker` unbound 4 of the 5 slots `build_worker` binds; the portal
+        # opener kept this repo, so a later "no repo -> fora_do_horario" test read `adiado` whenever it ran after this file.
+        from noctusai_lib.domain.jobs import FakeJobRepository
+
+        from app.services import (julia_avaliacoes_service, julia_capi_service, julia_credito_service, julia_envio_service,
+                                  julia_portal_primeiro_contato_service)
+
+        servicos = (julia_envio_service, julia_credito_service, julia_avaliacoes_service, julia_capi_service,
+                    julia_portal_primeiro_contato_service)
+        monkeypatch.setenv(SCHEDULERS_ENABLED_ENV, "1")
+        repo = FakeJobRepository()
+
+        async def ciclo() -> list:
+            await worker.start_worker(World().cfg, repo=repo)
+            ligados = [s.__name__ for s in servicos if s._repo is not repo]
+            await worker.stop_worker()
+            return ligados
+
+        assert asyncio.run(ciclo()) == []  # every slot bound while running
+        assert [s.__name__ for s in servicos if s._repo is not None] == []  # and every one unbound after the stop
+
 
 # ── every automatic sender goes through the gate (flow level, real services) ─────────────────────
 class _Turnos:

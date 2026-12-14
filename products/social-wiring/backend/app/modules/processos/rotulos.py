@@ -151,6 +151,8 @@ EVENTOS: dict[str, str] = {
     "campos_da_trilha_atualizados": "Dados da etapa atualizados", "proxima_acao_definida": "Próximo passo definido",
     "proxima_acao_removida": "Próximo passo removido", "escrevente_definido": "Escrevente definido", "imovel_vinculado": "Imóvel vinculado à venda", "comentario_adicionado": "Recado da equipe", "comentario_publicado": "Recado ao corretor",
     "documento_anexado": "Arquivo enviado", "documento_vinculado": "Arquivo ligado a uma etapa", "documento_marcado": "Documento marcado",
+    "documento_extracao_solicitada": "Leitura do documento pedida", "documento_extracao_concluida": "Documento lido",
+    "documento_extracao_falhou": "Não foi possível ler o documento", "dados_da_parte_confirmados": "Dados da parte confirmados",
     "acesso_concedido": "Acesso concedido", "acesso_revogado": "Acesso retirado", "apontamento_registrado": "Apontamento registrado",
     "apontamento_decidido": "Apontamento decidido", "subetapa_corrigida": "Etapa corrigida à mão", "financeiro_atualizado": "Financeiro atualizado",
     "minuta_pdf_acessado": "Arquivo do contrato aberto",
@@ -214,6 +216,8 @@ OPCOES: dict[str, str] = {
     "ate_24h": "Em até 24 horas", "ate_48h": "Em até 48 horas", "data": "Em uma data", "na_assinatura": "Na assinatura",
     "na_entrega_das_certidoes_dos_vendedores": "Na entrega das certidões dos vendedores",
     "na_assinatura_do_contrato_de_financiamento": "Na assinatura do contrato do financiamento",
+    "na_apresentacao_do_boleto": "Na apresentação do boleto", "na_assinatura_da_escritura": "Na assinatura da escritura",
+    "dias_corridos": "Em dias corridos",
     "banco_do_brasil": "Banco do Brasil", "bradesco": "Bradesco", "c6": "C6 Bank", "caixa": "Caixa", "inter": "Inter", "itau": "Itaú",
     "outro": "Outro", "dorival": "Dorival", "antonio": "Antônio", "do_cliente": "Escrevente do cliente", "santander": "Santander", "d4sign": "Assinatura eletrônica", "presencial": "Presencial",
     "a_vista": "À vista", "financiado": "Financiado", "fgts": "Com FGTS", "permuta": "Permuta", "parcelado": "Parcelado",
@@ -271,6 +275,22 @@ def titulo_do_historico(codigo: str) -> str:
 
 def rotulo_campo(codigo: str) -> str:
     return CAMPOS.get(codigo) or _humano(codigo)
+
+
+#: "When is an installment paid": the label of each marco (the down payment keeps its own "Na assinatura") and, for the EVENT marcos,
+#: the phrase a `dias_corridos` installment counts from ("30 dias corridos após a assinatura do contrato particular").
+ROTULOS_DOS_MARCOS: dict[str, str] = {"na_assinatura": "Na assinatura do contrato particular"}
+APOS_DOS_MARCOS: dict[str, str] = {
+    "na_assinatura": "após a assinatura do contrato particular",
+    "na_entrega_das_certidoes_dos_vendedores": "após a entrega das certidões dos vendedores",
+    "na_apresentacao_do_boleto": "após a apresentação do boleto",
+    "na_assinatura_da_escritura": "após a assinatura da escritura",
+    "na_assinatura_do_contrato_de_financiamento": "após a assinatura do contrato do financiamento",
+}
+
+
+def rotulo_marco(codigo: str) -> str:
+    return ROTULOS_DOS_MARCOS.get(codigo) or rotulo_opcao(codigo)
 
 
 def rotulo_opcao(codigo: str) -> str:

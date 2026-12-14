@@ -286,6 +286,26 @@ changed is the **drain**:
 
 The pinning test is now `test_pre_commit_drains_the_spool_and_never_stages_the_ledger`.
 
+## AI-cost ledger — every toolkit paid call also lands in `public.ai_usage` (2026-12-10)
+
+`vector-costs.ndjson` is the dev-side calibration ledger (estimate vs actual). The owner's per-process cost view is
+the central `public.ai_usage` (core 091). The toolkit now feeds it through ONE seam: `_llm_bootstrap.ensure_llm_configured`
+(the funnel every toolkit LLM caller already uses) installs `_ai_usage_sink.make_dev_toolkit_usage_sink()` as
+`LLMConfig.usage_sink` and stamps `product="dev-toolkit"`; the seed provider emits one `UsageEvent` per vendor call
+(a batched embed = one row), priced at write time. `org_id` is NULL (nullable column). Fake = seed `InMemoryUsageSink`,
+Real = `DevToolkitUsageSink` (fail-open, 5 s deadline), factory = `None` under pytest / `NOC_AI_USAGE_SINK=off` /
+no service-role credentials. `feature` names the process: `dev.kb_embeddings_refresh`, `dev.code_embeddings_refresh`,
+`dev.memory_embeddings_refresh`, `dev.corpus_embeddings_refresh`, `dev.query_embed` (search-time default),
+`dev.vector_embed`, `dev.ai_brain.{discover,review,advisory}`, `dev.scaffold_rewrite`, `dev.llm.{vision_analyze,audio_transcribe}`.
+`ai_brain` no longer uses the raw OpenAI SDK; it calls the seed `chat_completion`. Label new callers with
+`_ai_usage_sink.usage_feature(...)` / `attributed(...)`.
+
+Incident notes (2026-12-10 investigation): (1) the 94 `provider: "nostream"` rows (2026-08-11/20, namespace
+`kb_recurrence_radar`) were test leakage: `test_llm_streaming` registers a provider named `nostream` as the process
+default and a later embed test appended to the REAL write-ahead spool, because conftest isolated every ledger's
+`LEDGER_PATH` but not `vector_costs.SPOOL_PATH`; fixed by isolating it. (2) The tracked dev copy stops at 2026-09-24
+by design (ledgers moved to `origin/ledgers`); the store copy is current (rows through December).
+
 ## Universality
 
 This is a `common/` pattern — owned by no single agent; every agent inherits

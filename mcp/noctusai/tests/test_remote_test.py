@@ -5,9 +5,11 @@ Real git (a bare origin + a clone in tmp dirs); `gh` is a REAL recorder script o
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import io
 import json
 import os
+import re
 import stat
 import subprocess
 import sys
@@ -41,8 +43,8 @@ GH = textwrap.dedent('''\
             if S.get("workflow_exists", True):
                 print("{}"); sys.exit(0)
             print("gh: Not Found (HTTP 404)", file=sys.stderr); sys.exit(1)
-        if "/workflows/remote-test.yml/runs" in path:
-            save(); print(json.dumps({"workflow_runs": S.get("runs", [])})); sys.exit(0)
+        if "/workflows/remote-test.yml/runs" in path:  # GitHub lists newest first
+            save(); print(json.dumps({"workflow_runs": list(reversed(S.get("runs", [])))})); sys.exit(0)
         if "/actions/runs/" in path:
             rid = path.rsplit("/", 1)[1]
             run = [r for r in S.get("runs", []) if str(r["id"]) == rid][0]
@@ -51,14 +53,23 @@ GH = textwrap.dedent('''\
             save(); print(json.dumps(run)); sys.exit(0)
     if a[:2] == ["workflow", "run"]:
         inputs = {x.split("=", 1)[0]: x.split("=", 1)[1] for i, x in enumerate(a) if i and a[i - 1] == "-f"}
+        if S.get("reject_inputs"):  # a ref whose remote-test.yml predates an input
+            save(); print("could not create workflow dispatch event: HTTP 422: Unexpected inputs provided: "
+                          + json.dumps(S["reject_inputs"]), file=sys.stderr); sys.exit(1)
         S.setdefault("dispatches", []).append({"workflow": a[2], "ref": a[a.index("--ref") + 1], "inputs": inputs})
-        S.setdefault("runs", []).append({"id": 5001, "head_sha": S["tip"], "event": "workflow_dispatch",
-                                          "html_url": "https://github.com/acme/noc/actions/runs/5001"})
+        def add(rid, nonce):  # the run-name GitHub renders from the ref's remote-test.yml
+            title = "Remote test" if S.get("no_run_name") else f"Remote test [{nonce}] {inputs.get('workdir')}: {inputs.get('cmd')}"
+            S.setdefault("runs", []).append({"id": rid, "head_sha": S["tip"], "event": "workflow_dispatch",
+                                              "display_title": title,
+                                              "html_url": f"https://github.com/acme/noc/actions/runs/{rid}"})
+        add(5001 + 10 * (len(S["dispatches"]) - 1), inputs.get("nonce", ""))
+        if S.get("concurrent_sibling"):  # another session dispatched on the same branch+sha ~1s later
+            add(5002, "rt-someoneelse0000")
         save(); sys.exit(0)
     if a[:2] == ["run", "watch"]:
-        save(); print("Run Remote test (5001) completed"); sys.exit(0)
+        save(); print(f"Run Remote test ({a[2]}) completed"); sys.exit(0)
     if a[:2] == ["run", "view"]:
-        save(); sys.stdout.write(S.get("log", "")); sys.exit(0)
+        save(); sys.stdout.write(S.get("logs", {}).get(a[2], S.get("log", ""))); sys.exit(0)
     save(); print("recorder: unhandled " + " ".join(a), file=sys.stderr); sys.exit(2)
 ''')
 
@@ -124,9 +135,12 @@ class TestRemoteRun:
     def test_pushed_clean_head_dispatches_exactly_the_command_and_returns_its_exit_code(self, world, capsys):
         world.set(log=_log(3))
         assert world.run() == 3
-        assert world.st()["dispatches"] == [{"workflow": "remote-test.yml", "ref": "feat/x",
-                                             "inputs": {"ref": "feat/x", "sha": world.head, "workdir": "sub",
-                                                        "cmd": "pytest t.py -q"}}]
+        (d,) = world.st()["dispatches"]
+        nonce = d["inputs"].pop("nonce")
+        assert d["inputs"].pop("key") == hashlib.sha1(b"pytest t.py -q").hexdigest()[:16]
+        assert d == {"workflow": "remote-test.yml", "ref": "feat/x",
+                     "inputs": {"ref": "feat/x", "sha": world.head, "workdir": "sub", "cmd": "pytest t.py -q"}}
+        assert re.fullmatch(r"rt-[0-9a-f]{16}", nonce) and world.rows[-1]["nonce"] == nonce
         assert "FAILED tests/test_a.py::test_x" in capsys.readouterr().out
         err = world.err.getvalue()
         assert "REMOTE-TEST START" in err and "actions/runs/5001" in err and "REMOTE-TEST ... Run Remote test" in err
@@ -152,6 +166,62 @@ class TestRemoteRun:
         world.set(log=_log(0, step="Install dependencies"), conclusion="failure")
         assert world.run() == rt.EX_TEMPFAIL
         assert "UNMEASURED" in world.err.getvalue()
+
+
+class TestRunAttribution:
+    """2026-12-11/12: two `hw_admission run` calls ~1s apart on one branch+sha both reported the SAME run (the newest
+    for the sha), so one suite's verdict was another suite's. A client judges ONLY the run carrying its own nonce."""
+
+    def test_concurrent_dispatch_on_the_same_sha_reports_its_own_run_not_the_newest(self, world):
+        world.set(concurrent_sibling=True, logs={"5001": _log(3), "5002": _log(0)})
+        assert world.run() == 3  # its own red, never the sibling's green
+        assert world.rows[-1]["run_id"] == "5001" and "actions/runs/5001" in world.err.getvalue()
+
+    def test_two_dispatches_get_distinct_nonces(self, world):
+        world.run()
+        world.run(["python", "-m", "pytest", "sub/t.py"])
+        a, b = (d["inputs"]["nonce"] for d in world.st()["dispatches"])
+        assert a != b
+
+    def test_a_run_without_the_nonce_is_unmeasured_never_borrowed(self, world):
+        world.set(no_run_name=True, concurrent_sibling=True, logs={"5001": _log(0), "5002": _log(0)})
+        assert world.run() == rt.EX_TEMPFAIL
+        assert "UNMEASURED" in world.err.getvalue() and world.rows[-1]["outcome"]["conclusion"] == "unidentified"
+        assert not any(c[:2] == ["run", "watch"] for c in world.st()["calls"])
+
+    def test_unidentified_is_unmeasured_even_in_auto_mode(self, world):
+        world.set(no_run_name=True)
+        assert world.run(mode="auto") == rt.EX_TEMPFAIL
+
+    def test_ref_whose_workflow_predates_the_nonce_falls_back_naming_the_fix(self, world):
+        world.set(reject_inputs=["nonce"])
+        assert world.run() is None
+        assert "predates the nonce input" in world.err.getvalue()
+
+
+class TestBranchResolution:
+    """A harness worktree's local branch (worktree-agent-xxxx) is pushed under another name (feat/<slug>)."""
+
+    def test_configured_upstream_names_the_remote_branch(self, world):
+        _git(world.dir, "branch", "-m", "worktree-agent-abc")
+        _git(world.dir, "branch", "-u", "origin/feat/x")
+        assert world.run() == 0
+        (d,) = world.st()["dispatches"]
+        assert d["ref"] == "feat/x" and d["inputs"]["ref"] == "feat/x" and world.rows[-1]["branch"] == "feat/x"
+
+    def test_no_upstream_finds_the_remote_branch_whose_tip_is_head(self, world):
+        _git(world.dir, "branch", "-m", "worktree-agent-abc")
+        _git(world.dir, "branch", "--unset-upstream")
+        assert world.run() == 0
+        assert world.st()["dispatches"][0]["ref"] == "feat/x"
+
+    def test_upstream_behind_head_still_declines_as_unpushed(self, world):
+        _git(world.dir, "branch", "-m", "worktree-agent-abc")
+        _git(world.dir, "branch", "-u", "origin/feat/x")
+        (world.dir / "sub" / "t.py").write_text("def test_a():\n    assert 1\n")
+        _git(world.dir, "commit", "-qam", "more")
+        assert world.run() is None
+        assert "HEAD not pushed" in world.err.getvalue() and "dispatches" not in world.st()
 
 
 class TestLoudFallbacks:
@@ -260,6 +330,13 @@ class TestRunnerSide:
         assert r.returncode == 1 and f"{rt.MARKER}1" in r.stdout
 
 
+def test_a_long_command_dispatches_with_a_short_bounded_key(world):
+    files = [f"sub/test_file_number_{i}_with_a_long_descriptive_name.py" for i in range(40)]
+    world.run(["pytest", *files, "-q"])
+    (d,) = world.st()["dispatches"]
+    assert len(d["inputs"]["cmd"]) > 1500 and len(d["inputs"]["key"]) == 16
+
+
 class TestWorkflowIsSafeByConstruction:
     text = WORKFLOW.read_text() + ACTION.read_text()
     wf = yaml.safe_load(WORKFLOW.read_text())
@@ -273,10 +350,12 @@ class TestWorkflowIsSafeByConstruction:
         assert list(self.wf["jobs"]) == ["test"]
         triggers = self.wf.get("on") or self.wf[True]
         assert list(triggers) == ["workflow_dispatch"]
-        assert set(triggers["workflow_dispatch"]["inputs"]) == {"ref", "sha", "workdir", "cmd"}
+        assert set(triggers["workflow_dispatch"]["inputs"]) == {"ref", "sha", "workdir", "cmd", "nonce", "key"}
+        assert "inputs.nonce" in self.wf["run-name"]  # the client matches its own run by this title
         assert self.wf["concurrency"]["cancel-in-progress"] is True
         group = self.wf["concurrency"]["group"]
-        assert "inputs.ref" in group and "inputs.cmd" in group and "inputs.workdir" in group
+        assert "inputs.ref" in group and "inputs.key" in group and "inputs.workdir" in group
+        assert "inputs.cmd" not in group  # a long command in the group made the file invalid (6-file pytest, 2026-12-12)
 
     def test_inputs_never_interpolated_into_a_shell_script(self):
         for step in self.wf["jobs"]["test"]["steps"]:

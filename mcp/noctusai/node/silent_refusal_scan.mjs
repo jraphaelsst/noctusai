@@ -62,6 +62,22 @@
  *      function calls `X.mutate(…)` — fire-and-forget; return
  *      `X.mutateAsync(…)` so the receiving component can show the refusal.
  *
+ * RULE C — `form_submit_refusal_unrendered` (.tsx). The assistant "Novo lead"
+ *   class (2026-12-09): a form submit whose server refusal (a 422 with
+ *   `campos[]`, any 4xx/5xx) is never shown, so the button "does nothing".
+ *   A `X.mutate(…)` / `X.mutateAsync(…)` call (not an upload: rule B owns
+ *   those) inside a SUBMIT HANDLER — a function that is, or is called from, a
+ *   JSX `onSubmit=` value or an argument of `handleSubmit(…)` — and nothing
+ *   observes its failure: no non-empty `onError` in the call options, no
+ *   `X.error` / `X.isError` read in the file, and — for `mutateAsync` — the
+ *   promise is neither returned, awaited in a `try` with a non-empty `catch`,
+ *   nor chained with `.catch` / a two-argument `.then`. Construction:
+ *   `useRecusaDoFormulario` + `<RecusaDoFormulario>` /
+ *   `aplicarRecusaAoFormulario` (`@noctusai/lib/form-refusal`).
+ *   Out of scope, stated: a mutation hook that handles its own error inside
+ *   its definition (another file), and a submit routed through a custom
+ *   wrapper that is not named `mutate` / `mutateAsync`.
+ *
  * Escape (per finding, same line or up to 3 lines above):
  *   `// noc-allow: silent-refusal — <why>`.
  */
@@ -688,13 +704,121 @@ function scanRuleB(sf, isTsx) {
   return findings;
 }
 
+
+// ─── Rule C ────────────────────────────────────────────────────────────────
+
+const FN_KINDS = (n) => Node.isFunctionDeclaration(n) || Node.isArrowFunction(n) || Node.isFunctionExpression(n);
+
+/** `useCallback(fn, deps)` / `(fn)` / `fn as T` -> fn. */
+function peelFunction(node) {
+  let cur = node;
+  for (let i = 0; i < 4 && cur; i += 1) {
+    if (FN_KINDS(cur)) return cur;
+    if (Node.isParenthesizedExpression(cur) || Node.isAsExpression(cur) || Node.isNonNullExpression(cur)) cur = cur.getExpression();
+    else if (Node.isCallExpression(cur) && /^(useCallback|useEvent|useEffectEvent)$/.test(calleeName(cur))) cur = cur.getArguments()[0];
+    else return null;
+  }
+  return null;
+}
+
+/** The function an identifier names (a declaration or a `const f = () => …`), or null. */
+function functionOfIdentifier(id) {
+  const sym = symbolOf(id);
+  if (!sym) return null;
+  for (const d of sym.getDeclarations()) {
+    if (Node.isFunctionDeclaration(d)) return d;
+    if (Node.isVariableDeclaration(d)) {
+      const fn = peelFunction(d.getInitializer());
+      if (fn) return fn;
+    }
+  }
+  return null;
+}
+
+/** The submit handlers of a file: the functions behind `onSubmit=` and `handleSubmit(…)`, plus the named functions they call directly (one hop). */
+function submitHandlers(sf) {
+  const out = new Set();
+  const addFrom = (expr) => {
+    if (!expr) return;
+    const fn = peelFunction(expr) ?? (Node.isIdentifier(expr) ? functionOfIdentifier(expr) : null);
+    if (!fn) return;
+    out.add(fn);
+    // one hop: the handler is `() => enviar()` / `async (v) => { await salvar(v) }`
+    for (const call of fn.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+      const callee = call.getExpression();
+      if (!Node.isIdentifier(callee)) continue;
+      const inner = functionOfIdentifier(callee);
+      if (inner) out.add(inner);
+    }
+  };
+  for (const attr of kinds(sf, SyntaxKind.JsxAttribute)) {
+    if (attr.getNameNode().getText() !== "onSubmit") continue;
+    const init = attr.getInitializer();
+    if (init && Node.isJsxExpression(init)) addFrom(init.getExpression());
+  }
+  for (const call of kinds(sf, SyntaxKind.CallExpression)) {
+    if (calleeName(call) !== "handleSubmit") continue;
+    for (const a of call.getArguments()) addFrom(a);
+  }
+  return out;
+}
+
+/** An `onError` in the call options that actually does something (a non-empty body, or a reference to a handler). */
+function hasHandlingOnError(call) {
+  for (const a of call.getArguments().slice(1)) {
+    if (!Node.isObjectLiteralExpression(a)) continue;
+    const prop = a.getProperty("onError");
+    if (!prop) continue;
+    if (Node.isPropertyAssignment(prop)) {
+      const fn = peelFunction(prop.getInitializer());
+      if (fn) {
+        const body = fn.getBody();
+        if (body && Node.isBlock(body) && body.getStatements().length === 0) continue;
+      }
+      return true;
+    }
+    if (Node.isMethodDeclaration(prop)) {
+      if (prop.getBody()?.getStatements().length) return true;
+      continue;
+    }
+    return true; // shorthand `onError`
+  }
+  return false;
+}
+
+function scanRuleC(sf) {
+  const findings = [];
+  const handlers = submitHandlers(sf);
+  if (handlers.size === 0) return findings;
+  for (const call of kinds(sf, SyntaxKind.CallExpression)) {
+    const expr = call.getExpression();
+    if (!Node.isPropertyAccessExpression(expr) || (expr.getName() !== "mutate" && expr.getName() !== "mutateAsync")) continue;
+    if (carriesFile(call.getArguments()[0])) continue; // uploads: rule B
+    const handler = call.getFirstAncestor((a) => handlers.has(a));
+    if (!handler) continue;
+    const rootText = expr.getExpression().getText();
+    if (hasHandlingOnError(call)) continue;
+    if (mutationErrorRead(sf, rootText)) continue;
+    if (expr.getName() === "mutateAsync" && promiseObserved(call)) continue;
+    const line = call.getStartLineNumber();
+    if (hasAllow(sf, line)) continue;
+    findings.push({
+      rule: "form_submit_refusal_unrendered",
+      line,
+      detail: `the submit \`${rootText}.${expr.getName()}(…)\` has no onError, its error is never read and its promise is not observed: a server refusal (a 422 with \`campos[]\`) vanishes and the button seems to do nothing`,
+    });
+  }
+  return findings;
+}
+
 function scanFile(sf) {
   const isTsx = sf.getFilePath().endsWith(".tsx");
   const text = sf.getFullText();
   // Cheap text gates: rule A needs a `.length` read, rule B an upload-ish call.
   const wantA = isTsx && text.includes(".length");
   const wantB = /mutate|\.upload\(|uploadMultipart|useUploadDocumento/.test(text);
-  const findings = [...(wantA ? scanRuleA(sf) : []), ...(wantB ? scanRuleB(sf, isTsx) : [])];
+  const wantC = isTsx && /mutate/.test(text) && /onSubmit|handleSubmit/.test(text);
+  const findings = [...(wantA ? scanRuleA(sf) : []), ...(wantB ? scanRuleB(sf, isTsx) : []), ...(wantC ? scanRuleC(sf) : [])];
   findings.sort((a, b) => a.line - b.line);
   return findings;
 }

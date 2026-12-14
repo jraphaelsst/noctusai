@@ -389,7 +389,7 @@ def _norm_token(t: str) -> str:
 
 def spec_criteria(text: str) -> dict[str, str]:
     """The spec's numbered acceptance criteria -> {normalized id: criterion text}. Sources: numbered list items inside a
-    heading containing 'acceptance criteria'; explicit ``AC-<id>`` / ``AC<n>`` labelled lines anywhere."""
+    heading containing 'acceptance criteria'; explicit ``AC-<id>`` / ``AC<n>`` labelled lines anywhere, including a markdown table row whose first cell is the label."""
     out: dict[str, str] = {}
     cur: str | None = None
     sec_level: int | None = None
@@ -402,7 +402,9 @@ def spec_criteria(text: str) -> dict[str, str]:
                 sec_level = len(h.group(1))
             cur = None
             continue
-        m_ac = re.match(r"^\s*(?:[-*]\s*)?\**AC[-_ ]?([A-Za-z0-9][\w-]*)\**[:.)\s-]+(.*)$", ln)
+        m_ac = (re.match(r"^\s*(?:[-*]\s*)?\**AC[-_ ]?([A-Za-z0-9][\w-]*)\**[:.)\s-]+(.*)$", ln)
+                # a markdown table row whose first cell is the label: `| AC-01 | text | test |`
+                or re.match(r"^\s*\|\s*\**AC[-_ ]?([A-Za-z0-9][\w-]*)\**\s*\|\s*(.*?)\s*\|?\s*$", ln))
         m_num = re.match(r"^\s*(\d+)[.)]\s+(.*)$", ln) if sec_level is not None else None
         m = m_ac or m_num
         if m:

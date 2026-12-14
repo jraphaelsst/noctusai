@@ -1,0 +1,32 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/pre-venda/documentos/responsabilidades"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "por_categoria_etapa": [
+          {
+            "categoria": "identidade_comprador",
+            "corretor": 1,
+            "escritorio": 0,
+            "etapa": "antes_da_visita",
+            "total": 1
+          }
+        ],
+        "por_corretor": [
+          {
+            "corretor_id": "00000000-0000-4000-8000-000000000001",
+            "deveria_coletar": 1,
+            "entregou": 1,
+            "nome": "Corretor A"
+          }
+        ],
+        "total": 1
+      }
+    },
+    "status": 200
+  }
+}

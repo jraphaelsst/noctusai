@@ -706,9 +706,26 @@ class TestEdgeFloors:
         if edge_kind == "semantic_neighbor":
             from tools.noctus.dev.cache_backend import cache_path as _emb_cache_path
 
-            if not _emb_cache_path("code-embeddings", _REPO_ROOT).exists():
+            emb = _emb_cache_path("code-embeddings", _REPO_ROOT)
+            if not emb.exists():
                 pytest.skip(
                     "embedding cache absent (hermetic env / no OpenAI key) — "
+                    "semantic_neighbor edges require embeddings."
+                )
+            # A file that EXISTS but holds no vectors is the same hermetic env: any test
+            # that opens the cache creates the sqlite file empty (CI full-suite runs,
+            # 2026-12-12, 0 edges vs floor 100). No vectors = unmeasurable, never red.
+            try:
+                econn = sqlite3.connect(f"file:{emb}?mode=ro", uri=True)
+                try:
+                    n_vec = econn.execute("SELECT count(*) FROM code_embeddings_json").fetchone()[0]
+                finally:
+                    econn.close()
+            except sqlite3.Error:
+                n_vec = 0
+            if not n_vec:
+                pytest.skip(
+                    "embedding cache holds no vectors (hermetic env) — "
                     "semantic_neighbor edges require embeddings."
                 )
         conn = sqlite3.connect(str(cache_p))

@@ -37,7 +37,7 @@ import re
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Iterable, Optional
 from urllib.parse import quote, urlparse
 from uuid import UUID
 
@@ -478,7 +478,11 @@ class InternoSender:
     recorded as a lead outbound. The send is bracketed by the in-flight flag (`marcar_envio_em_curso` / `encerrar_envio`) so an
     echo that beats the row write is still recognised."""
 
-    def __init__(self, *, connection: Any, waha: Any, redis: Any, liberacao: julia_envio_gate.Liberacao, message_store: Any):
+    def __init__(
+        self, *, connection: Any, waha: Any, redis: Any, liberacao: julia_envio_gate.Liberacao, message_store: Any,
+        link_preview_hosts: Optional[Iterable[str]] = None,
+    ):
+        self._link_preview_hosts = list(link_preview_hosts or ())
         self._c = connection
         self._waha = waha
         self._redis = redis
@@ -491,7 +495,7 @@ class InternoSender:
         julia_envio_gate.conferir(self._liberacao, self._c.id)  # the outbound gate (flow `interno`) passed for this line
         julia.marcar_envio_em_curso(self._redis, self._c.id, sender)
         try:
-            result = await self._waha.send_text(sender, text)
+            result = await self._waha.send_text(sender, text, link_preview_hosts=self._link_preview_hosts)
         finally:
             julia.encerrar_envio(self._redis, self._c.id, sender)
         provider_id = extract_waha_message_id(result) if isinstance(result, dict) else None
@@ -638,13 +642,15 @@ async def _enviar_texto(servicos: Any, connection: Any, numero: str, texto: str,
     except julia_envio_gate.EnvioBloqueado as exc:  # already logged + `envio_bloqueado` event by the gate
         return f"bloqueado: {exc.motivo}"
     try:
+        from app.services import julia_conhecimento_service
         from app.services.julia_linha import linha_da_conexao
 
         waha = linha_da_conexao(connection).waha_client(servicos.waha_factory)
         chat = (await waha.resolve_chat_id(numero)).chat_id
         sender = InternoSender(
             connection=connection, waha=waha, redis=servicos.redis, liberacao=liberacao,
-            message_store=_message_store(servicos, connection.org_id))
+            message_store=_message_store(servicos, connection.org_id),
+            link_preview_hosts=julia_conhecimento_service.link_preview_hosts(servicos.scoped, connection.org_id))
         esperadas = len(split_for_whatsapp(texto, enabled=True))
         # seed rule: staff notices on one org line leave >= 10 s apart, whatever produced them (pacing.py)
         await pace_notification_async(org_line_key(connection.org_id, "whatsapp"))

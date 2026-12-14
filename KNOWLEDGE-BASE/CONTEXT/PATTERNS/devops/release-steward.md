@@ -294,6 +294,44 @@ head ships them, must import from inside the export, else UNMEASURED), so it nev
 
 Not measurable is never green: an item that cannot run fails as `UNMEASURED`.
 
+**Filing-time items 6-7 - the requester hears it, never the steward later (owner, 2026-12-11).** Requesters kept being refused at
+the steward's enqueue for things knowable at filing, then fixed and re-filed - a loop. The rule: every enqueue-time refusal a
+requester can satisfy is ALSO a contract item judged at `request` / `deliverable` (`release_steward.FILING_ITEMS`, added by the
+store's `filing_checks`; `task_branch enqueue` keeps its own copy as the backstop and calls the SAME code):
+
+| # | Item | Passes when |
+|---|---|---|
+| 6 | `slice_scored` | the branch is inline (tech-lead pointer) or an engineer slice with a `slice-scores.ndjson` row. ONE resolver, `slice_score_gate.unscored`, shared with enqueue: a row matches when its slug or branch slug equals the REQUEST slug or the branch slug after stripping a trailing `-vN` on both sides (a rebased branch is re-pushed as `feat/<slug>-v2` in this harness: force-push is blocked), or its `sha` is the head. With no row, `request` WRITES one (see below) and the item passes; `request score={model, q:{Q1..Q7}, ...}` writes a JUDGED row instead; read-only `deliverable` writes nothing and reports `would_auto_score`. Only a failed write refuses (with `log_completion_calls`, the exact `dispatch_log_completion` call). Patch-id matching was left out: one `git patch-id` per ledger row per check, and slug/`-vN` covers the observed re-push path |
+| 7 | `ac_test_trace` | `spec_trace.trace` (the enqueue's AC <-> test trace) is not BLOCKING; inconclusive is reported, not failed |
+
+Audit of the other enqueue-time refusals (2026-12-11): `refusal_recurrence` (the andon) is NOT a requester item - it names
+a refusal CLASS with no open fix across sessions and is the steward's to clear (requesters are never blocked by it);
+`slice_scores_unreadable` surfaces at filing as item 6 UNMEASURED; `pending_ci` is item 5's own state; a pre-push hook
+rejection of the queue push and a stale `request_head` that no longer resolves depend on the moment of the push and cannot
+be judged earlier; `spike` branches were already refused at filing. Telemetry: every failing item is a gate event with
+`stage=filing|enqueue` (`gate_alignment.record_event`); `gate_alignment.stage_split` (also in each refusal-backlog snapshot as
+`delivery_refusals_by_stage`) gives the LATE-refusal rate = enqueue / (filing + enqueue), which should fall toward 0.
+
+**The score row is written by construction, never remembered (owner, 2026-12-12).** "Agents never remember": five slices in one
+day bounced at the steward for a missing `slice-scores.ndjson` row, each a round trip. An unscored engineer slice is now never
+refused for it; `slice_score_gate.auto_score_now` writes a PROVISIONAL row at the FIRST of three moments that sees the slice:
+
+| Moment | Where | `source` |
+|---|---|---|
+| the engineer hands back | SubagentStop hook `scripts/hooks/claude-slice-score-at-handback.py` (detached; runs `noctus.dev.slice_score_auto` on the branch the subagent pushed most) | `auto-at-handback` |
+| the slice is filed | `release_steward request` (item 6) | `auto-at-filing` |
+| the steward enqueues | `task_branch enqueue|integrate` (backstop) | `auto-at-enqueue` |
+
+The row holds measured data only: tokens, tool uses, wall time, model and the handback text from the subagent transcript
+(`slice_tokens.slice_measure`); commits, rework commits (`fixup!`/`squash!`/`Revert`/"rework"/"address review" subjects;
+`first_pass` = none) and changed files (tests counted) from the branch diff; the red-evidence status when a handback text
+exists. Every unmeasurable leg is named in `evidence`, never a zero. The rubric Q1..Q7 is the neutral default `null`
+(unjudged): `q_weighted` is None, so a provisional row never moves `mean_q_weighted` - a made-up mid score would. A judged
+row (`dispatch_log_completion score=...`, or `request score=...`) for the same slice SUPERSEDES it, `-vN` names folded
+(`agent_metrics.supersede_provisional`, latest wins). Telemetry: `noctus.team.agent_metrics` returns `provenance {judged,
+provisional, provisional_by_source, judged_ratio}` (and per-group judged/provisional counts; `by_week` shows a decay of judged
+scoring); `auto-at-enqueue` rows count slices whose filing never ran. Only a failed write refuses: not measured is never green.
+
 **One CI before `dev`: the queue's (owner, 2026-12-08).** A filing starts NO test run, on GitHub or locally; the steward enqueues it at once
 and the merge queue's GitHub run on the composed tree is the only CI. Why: each delivery ran `test.yml` twice in sequence (median 24 + 19
 min), and the queue's run is the one that cannot be dropped. Accepted cost: the branch run was red in 58 of 234 runs (2026-11-30..12-08),
@@ -506,12 +544,85 @@ Telemetry: `remote_run` rows carry `api_calls` + `rate_remaining_*` (`ci_verdict
 
 **What still relies on a person:** the steward must actually SendMessage the line and run `op=sent` (the Stop hook forces it, it cannot do it); `sent` is attested, not verified; a deploy made outside `deploy_image` is caught only by the audit. **Never again answer a missed notice with a reminder: check the mechanism fired** (`action=notices`).
 
+## 7e · Stale filing: a filed request cannot be left un-enqueued (owner, 2026-12-12)
+
+**Failure that made it mechanical.** The steward read a filtered view of `inbox` and left 18 `queued_for_steward` requests from 4 sessions un-enqueued for hours: no refusal, no notice. Its stated fix, "I'll read the full list", was memory again (owner principle: a rule that depends on an agent remembering fails; build it into the tool). Triad, one change:
+
+| Leg | What | Where |
+|---|---|---|
+| **Detection** | A request still `queued_for_steward` (not enqueued, acked, withdrawn, landed, ejected or `needs_resync`) whose wait exceeds the threshold (default 60 min, env `NOCTUS_STEWARD_STALE_FILING_MIN`) is STALE. The wait starts when it first entered the queue (`queued_since`: a re-filing does not reset it), restarts at the latest `ask`/`position`, and a `decision` after it entered the queue clears that revision. `inbox` AND `status` carry it as a top-level `stale_unenqueued[]` (slug, requester, age, `fix`) and lead `next` with `STALE:`; no view (`include_done`, a filtered read of `requests`) can drop it. | `release_notices.stale_unenqueued` / `flag_stale` · `StewardStore.stale_unenqueued` |
+| **Backstop** | The steward's **Stop** hook (the same `claude-guard-steward-notices.py`) refuses to end the lease holder's turn while `stale_unenqueued` is non-empty, naming each slug and its fix: `task_branch action=enqueue` (a train for a multi-branch request), or `release_steward action=ask` (restarts the clock) / `action=decision` (final for the revision) with a reason. Not capped by the notice nag limit: ask/decision is always available, so the steward is never wedged. The read goes through the steward's own fold (no git), so hook and `inbox` agree. A failed read fails OPEN for this leg only, loudly (stderr + a guard `error` row); the notices leg still runs. | `.claude/settings.json` (Stop) |
+| **Construction** | An enqueue IS the `enqueued` ack: `task_branch action=enqueue` confirm=True that pushes the queue ref acks the slug's open request itself (`train-<slug>` acks the multi-branch request `<slug>`), result key `request_ack`. A failed ack is reported there with the manual `ack` call, never hidden. | `task_branch._ack_enqueued` |
+| **Requester** | The FIRST time a request goes stale, its requester gets one notice (`STALE <slug>: ...`, outcome `stale`, backlog-style: shown by the requester's own hook, not a relay the steward owes). A steward-filed request gets none. | `release_notices.flag_stale` |
+| **Telemetry** | Every read with stale rows writes one `stale_unenqueued` row (count, newly stale, slugs, max age) to `release-steward.ndjson`: the per-drain count. Each newly stale row writes one `gate_alignment` event (gate `steward-notices`, class `stale-filing`); hook blocks land in `guard-events.ndjson` (`stale-filing: N`). | `release_steward._stale_filing_event` |
+
+## 10 · The risk-judged cut and the escalation rubric (owner, 2026-12-11)
+
+**Why.** Landed -> deployed took a median 26.8 h (p90 106.8 h, 2-4 manual cuts a day) while the prod image builds in 10-15 min:
+the wait was the owner's ask, not the machinery. The owner, 2026-12-11: *"not whatever, brother. but we have enough knowledge to
+judge on the process... im not loosening the leash, im just impatient with rookie decisions freezing the process that is much
+bigger. most of these questions the queue stopped for could have being answered without me."* So the leash gets a shape: a
+range that is low-risk by construction reaches prod without the ask; everything else keeps the old rule.
+
+**Triad (one change).**
+
+| Leg | What | Where |
+|---|---|---|
+| **Construction** | `release_risk.classify`: a PURE function from the landed range `prod..<candidate>` (paths, added lines, commit metadata) to tier `auto` or `owner` with the reasons. `auto_cut` runs on the steward's tick: tier `auto` + a clean `predeploy_check` for every changed product => `bless` -> `promote` -> (when the prod build is green) `deploy_image` per changed product, whose auto-rollback is the net and whose `record_deploy_outcomes` queues the existing DEPLOYED notices. Tier `owner` HOLDS the range. | `tools/noctus/dev/release_risk.py` · `auto_cut.py` · `steward_feed.BackgroundAutoCut` (the watch's `autocut_fn`) |
+| **Backstop** | Fail-closed everywhere: an unknown path, an unreadable catalog or range, an empty range, a missing predeploy result is `owner`. Bless picks its own target at confirm time, so a bless that lands a different sha than the one judged is never promoted (`AUTO-CUT-ABORTED`) and is re-judged from scratch next tick. Any failed deploy PAUSES the auto-cut until `--auto-cut resume`. Kill switch: `NOCTUS_AUTO_CUT=off` or the file `~/.noctus/auto-cut.off`. Only the lease-holding steward can run a confirm tick. | `auto_cut.AutoCut` |
+| **Telemetry** | One `release-escalations.ndjson` row (`~/.noctus/`) per hold and per question taken to the owner, with its category and whether the rubric owns it (`rubric_owner`). `--release-escalation report` lists the questions the rubric says were NOT the owner's. | `release_escalations.py` · MCP `noctus.dev.release_escalation` |
+
+**What makes a range `owner`** (reason code -> rubric category; each path set is derived from its catalog where one exists):
+
+| Reason | Trigger | Derived from |
+|---|---|---|
+| `migration` | a migration file added/changed/deleted in an AWAKE product | `migrations/*.sql` shape (the one `release_steward` + `access_tier_guard` use) |
+| `exposure_surface` | prod compose, tunnel ingress, `build-and-push.sh` | `compliance._PROD_COMPOSE_REL/_PROD_INGRESS_REL/_PROD_BUILD_PUSH_REL` |
+| `access_tier_registry` | the access-tier registry, its baselines, `deploy/consent/` | `access_tiers.REGISTRY_REL` |
+| `new_route` | an added route decorator or `include_router` in backend code | `access_tier_guard._ROUTE_RE` (tier changes live in the registry path above) |
+| `money` / `auth_legal` / `outbound_messages` | billing, credits, checkout, wallet...; auth, SSO, RLS, consent, legal...; WhatsApp, email, notifications... (non-test, non-doc paths) | the one hand list, in `release_risk.py` (no catalog names "money paths"; conservative on purpose) |
+| `data_deletion` | an added `.delete(` / `DELETE FROM` / `DROP` / `TRUNCATE` / `rmtree` in backend code | added lines of the diff |
+| `infra_config` | `deploy/`, `.github/`, compose, Dockerfiles, `.env*`, `scripts/infra/` | path shape |
+| `commit_marked_owner` | a `Release-Tier: owner` trailer (any author can set it) or a breaking-change mark | commit metadata |
+| `unclassified` | a path no rule knows, an unreadable catalog/range, an empty range | fail-closed |
+| `predeploy_not_clean` | `predeploy_check` is not `ready` for a changed product (unmeasured counts) | `auto_cut.decide` |
+
+Asleep products (not in `deploy/fleet/active-scope.txt`) are skipped: zero work, no image. The changed products come from
+`ci_scope.classify` (a `seed/` change rebuilds every product in `build-scope.txt`). A docs/tests/tooling-only range is `auto` with
+no image to deploy.
+
+**Held ranges, and main being linear.** `main` is linear and `promote` ships ALL of `prod..main`, so one `owner` commit holds every
+commit behind it. The hold is NOT reordered around (no prefix cut, no cherry-picking past it): the held line says so
+(`main is linear: N later auto-tier commit(s) wait behind <sha> (history is not reordered)`). It goes, one line per distinct hold,
+to the steward watch (`AUTO-CUT-HELD ...`), `release_steward action=inbox` (`auto_cut_held`) and the owner digest ("Held for
+you"); a hold also writes one escalation row. The owner's ask releases it exactly as before (`bless` -> `promote` -> `deploy_image`).
+
+**Cadence.** At most one cut per 30 min; commits landing meanwhile batch into the next cut. A tick is two-phase (the image is
+built by CI after `promote`): `idle -> cut (bless + promote) -> building -> deploy changed products -> idle`; a build that is red
+or over 90 min pauses. The watch runs the tick as a detached child every 5 min (`steward_feed.real_autocut_fn`); `cli.py
+--auto-cut tick [--auto-cut-confirm]` runs it by hand (dry unless confirm).
+
+**Escalation rubric: whose question is it?** The OWNER's: **money** (prices, billing, credits, checkout), **prod schema/data**
+(migrations, deleting or rewriting user data), **messages to people** (WhatsApp/email behaviour), **new exposure surfaces**
+(a route tier, a new public route, a new product on the fleet), **legal/consent** (auth, consent, terms, privacy), **product
+scope** (what the product should do). EVERYTHING ELSE is the steward's or the agent's, decided from evidence, policy or precedent,
+logged with `noctus.dev.decision_log` (tier `notify`), and it never stalls the queue: which of two equivalent fixes, whether a
+red is a flake, which order to land in, how to word a notice, whether a test is redundant, a rebase conflict in derived files.
+**Every time you do take a question to the owner, record it first**: `release_steward action=ask ...` and
+`python mcp/noctusai/cli.py --release-escalation record --escalation-category <money|prod_schema_data|messages_to_people|new_exposure_surface|legal_consent|product_scope|other> --escalation-summary "<one line>" [--escalation-slug <slug>]`.
+`other` is allowed on purpose: it is the signal. Review with `--release-escalation report`: each `not_rubric_questions` row is a
+question the steward should have decided itself, or evidence the rubric is missing a category.
+
+**What still relies on a person.** The owner's kill switch and `resume`; the rubric categories are judgement calls (`other` exists so
+a miss is visible, not hidden); the keyword families are conservative by design (a false `owner` costs a held cut, a false `auto` a
+prod incident). Prod-exposure registration of a NEW product stays the owner's decision, unchanged (`prod-exposure-consent.md`).
+
 ## 9 · Related
 
 `KB § PATTERNS/devops/merge-queue.md` (the queue this role feeds; §4 session
 rules) · `KB § PATTERNS/devops/hardware-admission-budget.md` (the machine-wide
 flock-lease pattern this reuses) · `KB § PATTERNS/devops/ship-consent-riders.md`
-§ Concurrent sessions · `KB § PATTERNS/common/self-branching-mode.md` ·
+§ Concurrent sessions · § The standing ask (2026-12-11) · `KB § PATTERNS/common/self-branching-mode.md` ·
 `KB § PATTERNS/common/gate-methodology-sync.md` · `KB § PATTERNS/common/orchestration-family-index.md` ·
 `KB § PATTERNS/architect/orchestration-craft-canon.md` (session↔session peer protocol) ·
 skills `noc-ship` · `noc-self-branch` · `noc-branch-dispatch`.

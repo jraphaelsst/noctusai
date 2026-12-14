@@ -243,7 +243,9 @@ up (max >= p95 headroom for cold caches):
 | Job | p95 / max (min) | Set |
 |---|---|---|
 | changes | 0.5 / 0.5 | 5 |
-| product-backend-tests | 2.1 / 16.0 | 30 |
+| product-backend-tests | 2.1 / 16.0 (before the social-wiring split; 9.4 and 13.4 after, 2026-12-11/12) | 25 |
+| sw-backend-shards (social-wiring shards 1-2) | 7.4 / 7.4 (two runs) | 25 |
+| sw-backend-coverage | 0.2 / 0.2 (one run) | 5 |
 | seed-backend-tests | 6.5 / 12.9 | 25 |
 | product-frontend-tests | 1.7 / 9.2 | 20 |
 | seed-frontend-tests | 2.3 / 2.7 | 15 |
@@ -367,7 +369,7 @@ uses the same splitter, so a file can never be dropped or run twice. Owner-appro
 
 ## 6e · Enqueue records what it can instead of refusing (2026-11-14)
 
-- **`score=` on enqueue/integrate.** An engineer slice with no slice-scores row used to be refused and the steward asked for a separate `dispatch_log_completion` call (66 denies in two weeks). `task_branch` now takes the same `score={model, q, duration_minutes?, agent?, engineer_return?}` payload and, on `confirm=True`, writes the row itself (plan mode reports `would_score`). A bad payload still refuses with the reason (`score_error`).
+- **`score=` on enqueue/integrate.** An engineer slice with no slice-scores row used to be refused and the steward asked for a separate `dispatch_log_completion` call (66 denies in two weeks). `task_branch` now takes the same `score={model, q, duration_minutes?, agent?, engineer_return?}` payload and, on `confirm=True`, writes the row itself (plan mode reports `would_score`). A bad payload still refuses with the reason (`score_error`). Since 2026-12-12 no payload is needed either: an unscored slice gets a provisional row from measured data (`would_auto_score` / `source: auto-at-enqueue`; `KB § PATTERNS/devops/release-steward.md`).
 - **Migration numbers include queued heads.** `next_migration_number` also reads `refs/remotes/origin/mq/*` (fetched), so a number held by a delivery waiting in the queue is not free (source `queue:<ref>`, listed in `sources_checked` as `queued-mq-heads`).
 - **Recurrence andon (steward enqueue only).** A refusal class recurring >=3 times in 14 days with no open fix (`gate_alignment.refusal_recurrence`, read behind a guarded `getattr`) is reported as `recurrence_andon`: a warning until 2026-11-21, a refusal (`refused='refusal_recurrence'`) after. One `findings_ledger` update (`in-progress <branch>` or `accepted <rationale>`) or a `NOC-REMEDIATE` marker clears it, and since 2026-11-19 the system opens the `open` finding itself when a class first crosses the threshold (`gate_alignment.file_missing_findings`; intended refusals are declared in `refusal-class-policy.json` and never count; the `check_refusal_classes_owned` keeper blocks at pre-push) so the andon points at a real row instead of an orphan (KB § PATTERNS/common/gate-methodology-sync.md, Refusal recurrence); an owner branch with no commits for 72h lapses. Requesters are never blocked: `request` does not call it.
 - **Pointer roles.** `executor` and `advisor` (the agent-file vocabulary) are accepted aliases for the `engineer` pointer role.
@@ -381,6 +383,47 @@ Every branch verdict and every queue batch was a `workflow_dispatch`, which ALWA
 - **Full-green before main.** The run title carries `[scope=full|changed]` (`run-name`, `ci_full_green.FULL_MARK`); `release stage=bless` refuses a target no green `scope=full` run covers and says how to dispatch one (`KB § PATTERNS/architect/git-branch-model.md`). A `workflow_dispatch` green is no longer a qualifying heavy run on its own - it must be `scope=full`.
 
 GitHub API calls (owner constraint, the 5000/h quota): per branch verdict ~2 before (dispatch + run lookup + polls) and the batch run no longer repeats the full suite (fewer job minutes, same call count); per queue batch unchanged (dispatch + list + view polls); per scheduled run 0 from the owner (Actions token) + 2 list calls only when red; per bless +1 (exact-sha full probe) +1 only when that sha has no full run. No loop over runs or jobs was added.
+
+## 6g · Per-entry pre-check, path attribution and drain telemetry (2026-12-11)
+
+**Why (measured 2026-12-11).** The drain is serial and each candidate is a full `Tests & Build` (~25-35 min). Drain run 48785591253 used 12 candidates and hit the 350-min timeout; run 48849110498 was on its 7th candidate after 3.5 h; 13 of that day's 23 candidate runs were red. Almost every red was a CHEAP live-tree keeper, not test logic: `test_check_silent_refusal.py::test_live_tree_is_clean` (naming `MeusChamadosPage.tsx` under the seed suporte components), `test_compliance.py::TestSeedCompliance` (a new high issue vs the baseline), `test_llm_prompt_from_registry.py::test_real_tree_holds_the_ratchet`, the commit-range keepers, a vitest. The failing message NAMED the file, yet attribution fell back to bisection (~30 min a step, everyone else waiting), because filing / `deliverable` / `enqueue` run no tests, so the red was first seen inside a batch. Owner: "toda hora qqr merdinha para a operacao inteira".
+
+**1. Pre-check (construction).** `kick` (on the `mq/**` push) posts `merge-queue/precheck` = `pending` on the entry sha, then dispatches `merge-queue-precheck.yml` ON `dev` (its file and the driver come from dev, never from the queued branch's copy; it reads no secret: `contents: read`, `statuses: write`, `actions: write`). That job merges the ONE entry onto current dev (merge drivers registered like the drain) and runs, 3 at a time, the cheap keepers: the commit-range keepers (LGPD entry removal, product-guide co-change, doc staleness range + tree, workflow cli-flags / requirements path), `check_polling_request_budget`, every test file DERIVED by content to hold a `test_live_tree_*` / `test_real_tree_*` / `*ratchet*` test (`-k "live_tree or real_tree or ratchet"`, so a new live-tree keeper test joins by existing), `test_compliance.py -k TestSeedCompliance`, and `--migration-replay` only when the diff touches migrations. Entries pre-check in parallel with each other, one runner each. Target <= ~12 min (the job timeout is 20; not yet measured on a runner - read the first runs before trusting it). Verdict: `success` | `failure` (`red: <keeper>: <offending file>`) | `error` (unmeasured), posted on the entry sha; the last step wakes the drain.
+- **Drain gate** (`Queue.gate_precheck`, every round): `success` -> may batch; `failure` -> THAT entry is ejected alone (`precheck_red`, reason = the status text) and costs no candidate; `pending` -> it waits while the rest keeps draining, up to 45 min (`PRECHECK_MAX_WAIT_S`); no status / `error` / unreadable / stuck -> proceeds UNMEASURED. A broken pre-check can therefore cost the speed-up, never freeze the queue (unmeasurable is never red) - and the full candidate CI stays the only thing that moves dev.
+- **Not blamed on the entry:** a tree-wide check that is red on bare dev too (re-run on dev only when red) is reported `error: ... red on dev too`; a throwaway merge that conflicts is `error` (the drain's compose owns conflicts and derived-file re-derive); exit codes other than 0/1 (inconclusive, nothing collected) are unmeasured.
+- **Residual:** file-disjoint is not effect-disjoint; the pre-check judges the entry on dev, not on the batch, so batch-only interactions still reach the candidate run.
+
+**2. Attribution from failure text (backstop).** `attribute_by_paths`: repo file paths the failure log NAMES (keeper messages do; traceback frames, `site-packages` and test files are ignored - the failing test is where it is seen, not what broke it) are matched to the batch entries' diffs. Exactly ONE entry touches a named path -> it is ejected without a bisect (`ci_red_attributed`). Several -> bisect; none -> the older test-area attribution, then bisect. Pure; unit-tested with the real message shapes above.
+
+**3. Telemetry.** Each drain logs one `MQ-TELEMETRY {...}` line and a step-summary line: duration, candidate runs, reds, landed/ejected, and how each red was resolved - `precheck` (ejected before any candidate) / `attributed` / `single` (red batch of one) / `bisect`. The weekly read is `grep MQ-TELEMETRY` over the drain logs; success looks like `bisect` and `candidates` per drain trending to ~0 and `precheck` carrying the reds. (Rounds were previously only in the summary text; there was no durable per-drain record.)
+
+**Expected drain time with one red entry.** Before: batch (~30 min) red + attribution by area or bisect ~2 more candidates = 1-2 h for the others. Now: the red entry is ejected at its pre-check (minutes, in parallel with the rest), the others batch in the next candidate: ~one candidate (~30 min).
+
+
+## 6h · social-wiring backend pytest is sharded like the toolkit (2026-12-11)
+
+**Before.** Run `48891840528` (a candidate run, 22:45:12-23:12:41Z, 27.5 min): `Product Backend Tests (pytest) (social-wiring)`
+ran 22:47:04-23:12:40 (25.6 min: 1.4 min setup + 24.2 min for 17,759 passed / 244 skipped, 1429s of pytest). Every other job
+ended by 23:03:46; the slowest `MCP Toolkit Tests` shard was 13.3 min (shard 3), `Seed Backend Tests (seed/lib/backend)` 11.4,
+`Product Frontend Tests (vitest) (social-wiring)` 9.6. One product suite was the whole critical path, and bisection multiplies it.
+
+**Change.** Same mechanism as 6d, not a second one: `ci_shards.py --suite sw-backend` (duration-balanced LPT over
+`scripts/ci/sw-backend-test-durations.json`, 831 files, no isolated file since the heaviest is 85s). 3 shards, from
+`1.4 setup + 24.2 / N`: N=2 predicts 13.5 min (no margin against the 13.3 floor set by the toolkit), N=3 predicts ~9.5, N=4 ~7.5
+for one more runner's setup. 3 leaves ~3 min under the toolkit shards. `SW_BACKEND_TOTAL_SHARDS` (workflow `env`) is the one knob.
+Shard 0 stays social-wiring's entry in `product-backend-tests` so the job name `... (social-wiring)` and step `Run tests`
+that `predeploy_ci_evidence` and the queue's culprit attribution read are unchanged; shards 1-2 are `sw-backend-shards`
+(names end in `(social-wiring)`, so `JOB_PRODUCT_RE` still attributes them). `sw-backend-coverage` is the gate: it finds every
+`test_*.py` / `*_test.py` under the backend dir with `find` (not through the splitter), requires the union of all shards to
+equal that set with no file twice, and requires the shard matrix to match `SW_BACKEND_TOTAL_SHARDS`. Both new jobs are in
+`scheduled-full-report.needs` (the `test_ci_scoped_verdicts` guard requires it) and skip when social-wiring is asleep.
+
+**After.** `workflow_dispatch` scope=full of the branch, run `48900971489` (2026-12-11, 23:49:07-00:08:04Z, 18.9 min):
+social-wiring backend shards 9.4 / 6.7 / 6.1 min (pytest steps 8.3 / 5.4 / 4.7; the table's equal 483s estimate is
+approximate, so shard 0 is the heavy one: refresh the table from a sharded run's shard logs when the spread matters). The
+slowest job is no longer social-wiring: toolkit shards 11.4-16.3 min (shard 1 16.3 in that run, 13.6 min of pytest; it was red only because the new jobs were
+missing from `scheduled-full-report.needs`, fixed in the next commit), `Seed Backend Tests (seed/lib/backend)` 11.3.
+Second run `48905014078` (00:20:33-00:38:11Z, 17.6 min, green on the final head): shards 13.4 / 7.4 / 5.9 min, but every job ran ~30% slower that hour (compliance 10.4 vs 7.7, toolkit shard 3 15.6), so runner noise is about +4 min on a ~9 min job. Timeouts: `product-backend-tests` 30 to 25 and the shard job 25 (max measured 13.4; rule max(2 x p95, p95 + 10) gives ~25 on two samples; tighten when more sharded runs exist).
 
 ## 7 · Limits and options
 

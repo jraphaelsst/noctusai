@@ -224,7 +224,25 @@ export interface GerarResultado {
   imoveis_indisponiveis: Record<string, "fora_do_vista" | "so_aluguel" | "nao_aceita_permuta">;
   /** A full run first brings the registry in step with Vista; null on a run for one ativo. */
   sincronizacao_vista: { inseridos: number; pausados: number; reativados: number } | null;
+  /** The semantic layer's run before scoring; null on a run for one ativo. When `disponivel` is false the run
+   *  scored on rules alone and `motivo` says why. `sem_texto` = listings with no stated wants (no vector by design). */
+  vetores: VetoresResumo | null;
 }
+
+export type VetoresResumo =
+  | {
+      disponivel: true;
+      motivo: null;
+      provedor: string;
+      modelo: string;
+      processados: number;
+      pendentes: number;
+      sem_texto: number;
+      ja_prontos: number;
+      reembutidos: number;
+      nao_resolvidos: number;
+    }
+  | { disponivel: false; motivo: string; ativos_sem_vetor: number | null };
 
 export interface EmbutirResultado {
   processados: number;

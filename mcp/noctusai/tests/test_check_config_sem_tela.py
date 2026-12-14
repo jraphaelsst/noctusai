@@ -170,9 +170,13 @@ class TestRealTree:
 
     def test_known_cases_are_named_in_the_baseline(self):
         entries = json.loads((REPO / "mcp/noctusai/tests/config_sem_tela_baseline.json").read_text())["entries"]
-        for k in ("social-wiring:PUT /api/assistant/pre-venda/equipe/{}", "social-wiring:PUT /api/assistant/pre-venda/configuracao",
-                  "social-wiring:CMD processo_arquivado"):
+        # pre-venda equipe/configuracao + processo_arquivado/desarquivado got screens (screen-standard step 1) -> left the ratchet.
+        for k in ("social-wiring:CMD processo_reaberto", "social-wiring:PUT /api/leads/ad-intake/config",
+                  "social-wiring:PUT /api/notificacoes/envio/config"):
             assert k in entries
+        for gone in ("social-wiring:PUT /api/assistant/pre-venda/equipe/{}", "social-wiring:PUT /api/assistant/pre-venda/configuracao",
+                     "social-wiring:CMD processo_arquivado"):
+            assert gone not in entries
 
 
 class TestRoleLabelMapsAreNotCommandTables:

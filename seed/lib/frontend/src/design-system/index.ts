@@ -199,6 +199,11 @@ export type {
 export {
   AIBadgeStack,
   LLMSpendBadge,
+  AICreditBadge,
+  AICreditTopUpDialog,
+  useAICredits,
+  aiCreditKeys,
+  useAICreditGateways,
   SpendDetailModal,
   useLLMSpend,
   LLM_SPEND_REFETCH_INTERVAL_MS,
@@ -206,6 +211,10 @@ export {
 export type {
   AIBadgeStackProps,
   LLMSpendBadgeProps,
+  AICreditBadgeProps,
+  AICreditTopUpDialogProps,
+  AICreditBalance,
+  AICreditState,
   SpendDetailModalProps,
   LLMSpendResponse,
   SpendStatus,

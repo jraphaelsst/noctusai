@@ -196,6 +196,23 @@ class TestReelNarrado:
         snap = run(rig.service.snapshot(ORG, POST, 1))
         assert (snap.status, snap.progress, snap.terminal) == ("concluido", 1.0, True)
 
+    def test_the_voiceover_is_recorded_in_the_central_ai_usage_ledger_priced_from_the_plan(self, rig):
+        from noctusai_lib.integrations.llm.usage import coletar_uso
+
+        async def go():
+            with coletar_uso() as eventos:
+                await rig.service.enfileirar(POST, org_id=ORG)
+                await rig.drain()
+            return eventos
+
+        eventos = run(go())
+        (ev,) = [e for e in eventos if e.operation == "tts"]
+        tts = {r["passo"]: r for r in rig.ledger(1)}["tts"]
+        assert (ev.provider, ev.model, ev.feature, ev.org_id) == ("elevenlabs", "eleven_multilingual_v2", "corestudio.reel_voiceover", ORG)
+        assert ev.cost_estimate_usd == float(tts["custo_usd"]) > 0
+        assert ev.price_version == "vendor_credits:plan_price"
+        assert ev.extra["characters"] == tts["unidades"]["caracteres"]
+
     def test_the_spoken_text_becomes_a_word_id_spec_without_markdown_or_the_footer(self):
         texto, spec = montar_spec(ROTEIRO_TEXTO)
         assert "**" not in texto and "ESTRUTURAS_USADAS" not in texto and "Gancho" not in texto and "Desenvolvimento" not in texto
