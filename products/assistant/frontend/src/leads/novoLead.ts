@@ -15,7 +15,11 @@ import { acoesDaLinha } from "./linhas";
 import type { CasoLead, EuLead, ItemLead, ListaLeads, ParamsLista } from "./types";
 
 export interface OrigemLead { slug: string; label: string; categoria: string | null; /** Portals and Meta: shown first. */ destaque: boolean }
-export interface NovoLeadCorpo { nome: string; telefone: string; origem: string; imovel_codigo?: string; corretor_id?: string }
+export interface NovoLeadCorpo {
+  nome: string; telefone: string; origem: string; imovel_codigo?: string; corretor_id?: string;
+  /** When the lead REALLY arrived (instant with offset), only for a lead typed in late; omitted = now. */
+  chegou_em?: string;
+}
 export interface ResultadoNovoLead {
   caso_id: string;
   lead_id: string;

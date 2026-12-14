@@ -25,6 +25,12 @@ const clicar = (el: Element) => { fireEvent.click(el); };
 const abrirAba = (nome: string) => { const t = screen.getByRole("tab", { name: nome }); fireEvent.mouseDown(t); fireEvent.click(t); };
 const assentar = () => act(async () => { await new Promise((r) => setTimeout(r, 30)); });
 
+/** The hour of "Quando foi a visita?" when the drawer left it blank (a past booked day with no hour). */
+function responderHora(gaveta: HTMLElement) {
+  const hora = within(gaveta).getByLabelText("Hora") as HTMLInputElement;
+  if (!hora.value) fireEvent.change(hora, { target: { value: "10:00" } });
+}
+
 async function abrirFicha(nome: string, opcoes: Parameters<typeof adaptador>[0] = {}) {
   const r = adaptador({ ficha: nome, ...opcoes });
   setPreVendaApi(r.api);
@@ -93,9 +99,40 @@ describe("the question of each situation", () => {
     clicar(await botao("Já tenho notícia"));
     expect(await screen.findByText("A visita aconteceu?")).toBeInTheDocument();
     clicar(await botao("Sim, aconteceu"));
+    // "Sim" asks WHEN: the booked day + hour once passed, else now; a past booked day with no hour asks the hour (never guessed)
+    const gaveta = await screen.findByRole("dialog", { name: "A visita aconteceu" });
+    expect(within(gaveta).getByLabelText("Quando foi a visita?")).toBeInTheDocument();
+    responderHora(gaveta);
+    clicar(within(gaveta).getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(chamadas).toHaveLength(1));
-    expect(chamadas[0]!.body).toEqual({ aconteceu: true, expected_version: dados("ficha_visita_marcada").versao });
-    expect(Object.keys(chamadas[0]!.body).sort()).toEqual(Object.keys(golden("cmd_visita_resultado").request.body).sort());
+    expect(chamadas[0]!.body.aconteceu).toBe(true);
+    expect(chamadas[0]!.body.realizada_em).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00[-+]\d{2}:\d{2}$/);
+    expect(Object.keys(chamadas[0]!.body).sort()).toEqual(Object.keys(golden("cmd_visita_resultado_no_passado").request.body).sort());
+  });
+
+  it("'Visita marcada' takes a past day and the hour (a late process back-filled)", async () => {
+    const { chamadas } = await abrirFicha("ficha_conversando");
+    clicar(await botao("Já tenho notícia"));
+    clicar(await botao("Visita marcada"));
+    const gaveta = await screen.findByRole("dialog", { name: "Visita marcada" });
+    clicar(within(gaveta).getByRole("button", { name: "Outro dia" }));
+    const dia = within(gaveta).getByLabelText("Dia") as HTMLInputElement;
+    const ontem = new Date(Date.now() - 5 * 86400000).toISOString().slice(0, 10);
+    expect(dia.min <= ontem).toBe(true);
+    fireEvent.change(dia, { target: { value: ontem } });
+    fireEvent.change(within(gaveta).getByLabelText("Que horas? (se souber)"), { target: { value: "15:00" } });
+    clicar(within(gaveta).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(chamadas).toHaveLength(1));
+    expect(chamadas[0]!.body).toMatchObject({ data: ontem, hora: "15:00" });
+    expect(Object.keys(golden("cmd_marcar_visita_no_passado").request.body)).toContain("hora");
+  });
+
+  it("a back-filled visit shows when it happened AND when it was recorded", async () => {
+    await abrirFicha("cmd_visita_resultado_no_passado");
+    abrirAba("Histórico");
+    const hist = await screen.findByTestId("historico");
+    expect(within(hist).getAllByText(/registrado em \d{2}\/\d{2}\/\d{4}/).length).toBeGreaterThan(0);
+    expect(within(hist).getByText("Visita marcada para 02/12 às 15:00")).toBeInTheDocument();
   });
 
   it("'Não aconteceu' sends aconteceu: false", async () => {
@@ -111,6 +148,9 @@ describe("the question of each situation", () => {
     // the golden of a visited lead is the answer of the command; serve it as the case
     clicar(await botao("Já tenho notícia"));
     clicar(await botao("Sim, aconteceu"));
+    const quando = await screen.findByRole("dialog", { name: "A visita aconteceu" });
+    responderHora(quando);
+    clicar(within(quando).getByRole("button", { name: "Salvar" }));
     clicar(await botao("Quer fazer proposta"));
     clicar(await screen.findByRole("button", { name: "À vista" }));
     const estado = JSON.parse((await screen.findByTestId("processos-novo")).textContent ?? "{}");
@@ -308,7 +348,7 @@ describe("a refusal is never silent", () => {
     await waitFor(() => expect(caso.mock.calls.length).toBeGreaterThan(1));
   });
 
-  it.each([["err_422_data_passada", /não pode ser anterior a hoje/], ["err_403_papel", /não tem permissão/]] as const)("%s reads as a sentence next to the button", async (erro, texto) => {
+  it.each([["err_422_data_passada", /mais de um ano atrás/], ["err_403_papel", /não tem permissão/]] as const)("%s reads as a sentence next to the button", async (erro, texto) => {
     const { api } = adaptador({ ficha: "ficha_novo" });
     setPreVendaApi({ ...api, comando: async () => { throw recusa(erro); } });
     montarLeads(`/leads/${dados("ficha_novo").id}`);
