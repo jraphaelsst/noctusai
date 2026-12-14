@@ -9,7 +9,7 @@
     "body": {
       "data": {
         "processo_id": "00000000-0000-4000-8000-000000000001",
-        "versao": 58,
+        "versao": 59,
         "arquivado": false,
         "imovel": {
           "codigo": "AP001",
@@ -274,7 +274,7 @@
         ],
         "linha_do_tempo": [
           {
-            "seq": 58,
+            "seq": 59,
             "quando": "2026-12-01T12:00:04+00:00",
             "quem": {
               "nome": "Gilson",
@@ -283,7 +283,7 @@
             "texto_publico": "Processo encerrado."
           },
           {
-            "seq": 57,
+            "seq": 58,
             "quando": "2026-12-01T12:00:05+00:00",
             "quem": {
               "nome": "Gilson",
@@ -292,7 +292,7 @@
             "texto_publico": "Encerramento: Nota fiscal emitida."
           },
           {
-            "seq": 56,
+            "seq": 57,
             "quando": "2026-12-01T12:00:06+00:00",
             "quem": {
               "nome": "Gilson",
@@ -301,7 +301,7 @@
             "texto_publico": "Encerramento: Falta emitir a nota fiscal."
           },
           {
-            "seq": 55,
+            "seq": 56,
             "quando": "2026-12-01T12:00:07+00:00",
             "quem": {
               "nome": "Gilson",
@@ -310,7 +310,7 @@
             "texto_publico": "Encerramento: Chaves entregues."
           },
           {
-            "seq": 54,
+            "seq": 55,
             "quando": "2026-12-01T12:00:08+00:00",
             "quem": {
               "nome": "Gilson",
@@ -319,7 +319,7 @@
             "texto_publico": "Encerramento: Entrega das chaves agendada."
           },
           {
-            "seq": 53,
+            "seq": 54,
             "quando": "2026-12-01T12:00:09+00:00",
             "quem": {
               "nome": "Gilson",
@@ -328,7 +328,7 @@
             "texto_publico": "Encerramento: Vendedor pago, falta combinar as chaves."
           },
           {
-            "seq": 52,
+            "seq": 53,
             "quando": "2026-12-01T12:00:10+00:00",
             "quem": {
               "nome": "Gilson",
@@ -337,7 +337,7 @@
             "texto_publico": "Encerramento: Contrato devolvido ao banco, falta o banco pagar o vendedor."
           },
           {
-            "seq": 51,
+            "seq": 52,
             "quando": "2026-12-01T12:00:11+00:00",
             "quem": {
               "nome": "Gilson",
@@ -346,7 +346,7 @@
             "texto_publico": "Registro: Compradores avisados de que o registro está pronto."
           },
           {
-            "seq": 50,
+            "seq": 51,
             "quando": "2026-12-01T12:00:12+00:00",
             "quem": {
               "nome": "Gilson",
@@ -355,7 +355,7 @@
             "texto_publico": "Registro: Registro retirado do cartório, falta avisar os compradores."
           },
           {
-            "seq": 49,
+            "seq": 50,
             "quando": "2026-12-01T12:00:13+00:00",
             "quem": {
               "nome": "Gilson",
@@ -364,7 +364,7 @@
             "texto_publico": "Registro: Imóvel registrado."
           },
           {
-            "seq": 48,
+            "seq": 49,
             "quando": "2026-12-01T12:00:14+00:00",
             "quem": {
               "nome": "Gilson",
@@ -373,7 +373,7 @@
             "texto_publico": "Registro: Taxas do registro pagas, esperando concluir."
           },
           {
-            "seq": 47,
+            "seq": 48,
             "quando": "2026-12-01T12:00:15+00:00",
             "quem": {
               "nome": "Gilson",
@@ -382,7 +382,7 @@
             "texto_publico": "Registro: Registro protocolado no cartório."
           },
           {
-            "seq": 46,
+            "seq": 47,
             "quando": "2026-12-01T12:00:16+00:00",
             "quem": {
               "nome": "Gilson",
@@ -391,7 +391,7 @@
             "texto_publico": "Financiamento: Assinado."
           },
           {
-            "seq": 45,
+            "seq": 46,
             "quando": "2026-12-01T12:00:17+00:00",
             "quem": {
               "nome": "Gilson",
@@ -400,7 +400,7 @@
             "texto_publico": "Financiamento: ITBI pago."
           },
           {
-            "seq": 44,
+            "seq": 45,
             "quando": "2026-12-01T12:00:18+00:00",
             "quem": {
               "nome": "Gilson",
@@ -409,7 +409,7 @@
             "texto_publico": "Financiamento: Esperando o pagamento do ITBI."
           },
           {
-            "seq": 43,
+            "seq": 44,
             "quando": "2026-12-01T12:00:19+00:00",
             "quem": {
               "nome": "Gilson",
@@ -418,7 +418,7 @@
             "texto_publico": "Financiamento: Guia do ITBI emitida, falta mandar para pagamento."
           },
           {
-            "seq": 42,
+            "seq": 43,
             "quando": "2026-12-01T12:00:20+00:00",
             "quem": {
               "nome": "Gilson",
@@ -427,7 +427,7 @@
             "texto_publico": "Financiamento: Contrato do banco assinado, falta a guia do ITBI."
           },
           {
-            "seq": 41,
+            "seq": 42,
             "quando": "2026-12-01T12:00:21+00:00",
             "quem": {
               "nome": "Gilson",
@@ -436,7 +436,7 @@
             "texto_publico": "Financiamento: Assinatura do contrato do banco agendada."
           },
           {
-            "seq": 40,
+            "seq": 41,
             "quando": "2026-12-01T12:00:22+00:00",
             "quem": {
               "nome": "Gilson",
@@ -445,7 +445,7 @@
             "texto_publico": "Financiamento: Contrato do banco aprovado, falta agendar a assinatura."
           },
           {
-            "seq": 39,
+            "seq": 40,
             "quando": "2026-12-01T12:00:23+00:00",
             "quem": {
               "nome": "Gilson",
@@ -454,7 +454,7 @@
             "texto_publico": "Financiamento: O banco está analisando o contrato."
           },
           {
-            "seq": 38,
+            "seq": 39,
             "quando": "2026-12-01T12:00:24+00:00",
             "quem": {
               "nome": "Gilson",
@@ -463,7 +463,7 @@
             "texto_publico": "Financiamento: Contrato enviado ao banco."
           },
           {
-            "seq": 37,
+            "seq": 38,
             "quando": "2026-12-01T12:00:25+00:00",
             "quem": {
               "nome": "Gilson",
@@ -472,7 +472,7 @@
             "texto_publico": "Financiamento: Preparando o contrato do banco."
           },
           {
-            "seq": 36,
+            "seq": 37,
             "quando": "2026-12-01T12:00:26+00:00",
             "quem": {
               "nome": "Gilson",
@@ -481,7 +481,7 @@
             "texto_publico": "Financiamento: O banco está fazendo a análise jurídica."
           },
           {
-            "seq": 35,
+            "seq": 36,
             "quando": "2026-12-01T12:00:27+00:00",
             "quem": {
               "nome": "Gilson",
@@ -490,7 +490,7 @@
             "texto_publico": "Financiamento: Laudo da avaliação emitido, falta a análise jurídica."
           },
           {
-            "seq": 34,
+            "seq": 35,
             "quando": "2026-12-01T12:00:28+00:00",
             "quem": {
               "nome": "Gilson",
@@ -499,7 +499,7 @@
             "texto_publico": "Financiamento: Vistoria do imóvel agendada."
           },
           {
-            "seq": 33,
+            "seq": 34,
             "quando": "2026-12-01T12:00:29+00:00",
             "quem": {
               "nome": "Gilson",
@@ -508,7 +508,7 @@
             "texto_publico": "Contrato: Contrato assinado e certificado de assinatura enviado às partes."
           },
           {
-            "seq": 32,
+            "seq": 33,
             "quando": "2026-12-01T12:00:30+00:00",
             "quem": {
               "nome": "Gilson",
@@ -517,7 +517,7 @@
             "texto_publico": "Contrato: Assinado."
           },
           {
-            "seq": 31,
+            "seq": 32,
             "quando": "2026-12-01T12:00:31+00:00",
             "quem": {
               "nome": "Gilson",
@@ -526,7 +526,7 @@
             "texto_publico": "Contrato: Aguardando assinatura do contrato."
           },
           {
-            "seq": 30,
+            "seq": 31,
             "quando": "2026-12-01T12:00:32+00:00",
             "quem": {
               "nome": "Gilson",
@@ -535,7 +535,7 @@
             "texto_publico": "Contrato: As partes estão de acordo, falta enviar para assinatura."
           },
           {
-            "seq": 29,
+            "seq": 30,
             "quando": "2026-12-01T12:00:33+00:00",
             "quem": {
               "nome": "Gilson",
@@ -544,7 +544,7 @@
             "texto_publico": "Contrato: Contrato com as partes para revisão."
           },
           {
-            "seq": 28,
+            "seq": 29,
             "quando": "2026-12-01T12:00:34+00:00",
             "quem": {
               "nome": "Gilson",
@@ -553,7 +553,7 @@
             "texto_publico": "Contrato: Contrato aprovado."
           },
           {
-            "seq": 27,
+            "seq": 28,
             "quando": "2026-12-01T12:00:35+00:00",
             "quem": {
               "nome": "Gilson",
@@ -562,7 +562,7 @@
             "texto_publico": "Contrato: Contrato aguardando aprovação."
           },
           {
-            "seq": 26,
+            "seq": 27,
             "quando": "2026-12-01T12:00:36+00:00",
             "quem": {
               "nome": "Gilson",
@@ -571,7 +571,7 @@
             "texto_publico": "Documentos: Documentos conferidos, falta emitir as certidões no contrato."
           },
           {
-            "seq": 25,
+            "seq": 26,
             "quando": "2026-12-01T12:00:37+00:00",
             "quem": {
               "nome": "Gilson",
@@ -580,7 +580,7 @@
             "texto_publico": "Documentos: Documentos completos."
           },
           {
-            "seq": 24,
+            "seq": 25,
             "quando": "2026-12-01T12:00:38+00:00",
             "quem": {
               "nome": "Gilson",
@@ -589,7 +589,7 @@
             "texto_publico": "Documentos: Documentos solicitados."
           },
           {
-            "seq": 23,
+            "seq": 24,
             "quando": "2026-12-01T12:00:39+00:00",
             "quem": {
               "nome": "Gilson",
@@ -598,7 +598,7 @@
             "texto_publico": "Sinal: Sinal pago."
           },
           {
-            "seq": 21,
+            "seq": 22,
             "quando": "2026-12-01T12:00:40+00:00",
             "quem": {
               "nome": "Gilson",
@@ -607,7 +607,7 @@
             "texto_publico": "Nova versão do contrato."
           },
           {
-            "seq": 19,
+            "seq": 20,
             "quando": "2026-12-01T12:00:41+00:00",
             "quem": {
               "nome": "Gilson",
@@ -616,7 +616,7 @@
             "texto_publico": "Contrato: Contrato em redação."
           },
           {
-            "seq": 18,
+            "seq": 19,
             "quando": "2026-12-01T12:00:42+00:00",
             "quem": {
               "nome": "Gilson",
@@ -625,7 +625,7 @@
             "texto_publico": "Contrato: Certidões emitidas, falta o jurídico aprovar."
           },
           {
-            "seq": 15,
+            "seq": 16,
             "quando": "2026-12-01T12:00:43+00:00",
             "quem": {
               "nome": "Josi",

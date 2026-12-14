@@ -671,6 +671,7 @@
         "concorrentes": [],
         "participantes_total": 1,
         "nao_vistos": 4,
+        "anuncio": null,
         "pode": {
           "aprovar_minuta": true,
           "exportar_pasta": false,

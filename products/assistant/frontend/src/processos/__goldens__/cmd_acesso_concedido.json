@@ -4,7 +4,7 @@
     "path": "/api/processos/00000000-0000-4000-8000-000000000001/comandos/acesso_concedido",
     "body": {
       "user_id": "00000000-0000-4000-8000-000000000002",
-      "expected_version": 15
+      "expected_version": 16
     }
   },
   "response": {
@@ -12,10 +12,10 @@
     "body": {
       "data": {
         "processo_id": "00000000-0000-4000-8000-000000000001",
-        "versao": 16,
+        "versao": 17,
         "eventos": [
           {
-            "seq": 16,
+            "seq": 17,
             "nome": "acesso_concedido",
             "em": "2026-12-01T12:00:00+00:00"
           }
@@ -23,7 +23,7 @@
         "visao": "ficha",
         "ficha": {
           "processo_id": "00000000-0000-4000-8000-000000000001",
-          "versao": 16,
+          "versao": 17,
           "versao_minuta": null,
           "fase": "em_andamento",
           "estado": "em_andamento",
@@ -986,6 +986,12 @@
           "concorrentes": [],
           "participantes_total": 2,
           "nao_vistos": 6,
+          "anuncio": {
+            "acao": "retirar",
+            "texto": "Tirar o imóvel AP001 do anúncio (Vista: site e portais).",
+            "comando": "anuncio_retirado",
+            "fora": false
+          },
           "pode": {
             "aprovar_minuta": true,
             "exportar_pasta": false,
@@ -1124,6 +1130,15 @@
               ],
               "bloqueado": null,
               "confirmar": "Cancelar a venda? O imóvel volta a ficar livre para novas propostas."
+            },
+            {
+              "comando": "anuncio_retirado",
+              "trilha": null,
+              "rotulo": "Feito: tirei o imóvel do anúncio",
+              "tipo": "secundario",
+              "pede": [],
+              "bloqueado": null,
+              "confirmar": null
             }
           ],
           "agora": {
