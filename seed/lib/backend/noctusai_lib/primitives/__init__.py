@@ -16,6 +16,9 @@ is clear: if it doesn't talk to the network or the DB, and it doesn't
 know about our domain, it goes here.
 
 **Active occupants:**
+- `cadencia.py` — `PassoCadencia`, `proximo_toque`, `proximo_dia_util`: when the next follow-up
+  touch is due (anchor = first message or previous touch; offset or "next business day at HH:MM";
+  pluggable business-day calendar). Pure; cancel-on-reply is the caller's stale-guard.
 - `parsing.py` — `safe_float`, `safe_json_loads`, `format_brl`,
   `parse_iso_or_400`, `parse_iso_or_none`
 - `responses.py` — `success_response`, `error_response`, etc.

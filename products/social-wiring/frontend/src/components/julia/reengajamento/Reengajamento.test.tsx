@@ -12,7 +12,7 @@ vi.mock("@noctusai/lib/components", async (orig) => ({ ...(await orig<object>())
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { ReengajamentoPadraoTab } from "./ReengajamentoPadraoTab";
-import { TentativasCard } from "./TentativasCard";
+import { TentativasCard, esperaTexto } from "./TentativasCard";
 import { ReguaRegrasCard } from "./ReguaRegrasCard";
 
 const CFG = { minutos_ativo: true, minutos_intervalo: 15, horas_ativo: false, horas_intervalo: 2, portal_primeiro_contato_ativo: false,
@@ -165,5 +165,15 @@ describe("ReguaRegrasCard", () => {
     fireEvent.click(screen.getByText("Editar"));
     fireEvent.click(await screen.findByText("Excluir régua"));
     await waitFor(() => expect(api.delete).toHaveBeenCalledWith("/api/julia/reengajamento/reguas/r1"));
+  });
+});
+
+describe("esperaTexto (âncora + dia útil seguinte)", () => {
+  it("descreve a espera conforme a âncora e a unidade", () => {
+    expect(esperaTexto({ espera_valor: 2, espera_unidade: "horas" })).toBe("após 2 horas");
+    expect(esperaTexto({ espera_valor: 4, espera_unidade: "horas", ancora: "primeiro_envio" })).toBe("4 horas após a primeira mensagem");
+    expect(esperaTexto({ espera_valor: 1, espera_unidade: "dia_util_seguinte", ancora: "primeiro_envio", horario: "12:30:00" })).toBe(
+      "dia útil seguinte às 12:30 (contando da primeira mensagem)",
+    );
   });
 });
