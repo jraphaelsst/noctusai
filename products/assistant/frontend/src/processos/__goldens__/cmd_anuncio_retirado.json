@@ -3,7 +3,7 @@
     "method": "POST",
     "path": "/api/processos/00000000-0000-4000-8000-000000000001/comandos/anuncio_retirado",
     "body": {
-      "expected_version": 4
+      "expected_version": 5
     }
   },
   "response": {
@@ -11,10 +11,10 @@
     "body": {
       "data": {
         "processo_id": "00000000-0000-4000-8000-000000000001",
-        "versao": 5,
+        "versao": 6,
         "eventos": [
           {
-            "seq": 5,
+            "seq": 6,
             "nome": "anuncio_retirado",
             "em": "2026-12-01T12:00:00+00:00"
           }
@@ -22,7 +22,7 @@
         "visao": "ficha",
         "ficha": {
           "processo_id": "00000000-0000-4000-8000-000000000001",
-          "versao": 5,
+          "versao": 6,
           "versao_minuta": null,
           "fase": "em_andamento",
           "estado": "em_andamento",
@@ -30,8 +30,8 @@
           "arquivado": false,
           "desfecho": null,
           "status": {
-            "codigo": "documentos",
-            "rotulo": "Documentos"
+            "codigo": "escritura",
+            "rotulo": "Escritura"
           },
           "progresso": {
             "feitas": 0,
@@ -87,6 +87,24 @@
               "codigo": "a_solicitar",
               "rotulo": "A solicitar"
             }
+          },
+          "etapa_manual": {
+            "etapa": "escritura",
+            "rotulo": "Escritura",
+            "de": {
+              "codigo": "documentos",
+              "rotulo": "Documentos e certidões"
+            },
+            "derivada": {
+              "trilha": "documentos",
+              "rotulo": "Documentos e certidões"
+            },
+            "motivo": null,
+            "por": {
+              "user_id": "00000000-0000-4000-8000-000000000003",
+              "nome": "Josi"
+            },
+            "em": "2026-12-01T12:00:01+00:00"
           },
           "regua": [
             {
@@ -714,12 +732,12 @@
                 }
               },
               "validade": "2026-12-17",
-              "criado_em": "2026-12-01T12:00:01+00:00",
+              "criado_em": "2026-12-01T12:00:02+00:00",
               "criado_por": {
                 "nome": "Corretor A"
               },
               "resposta": "aceita",
-              "respondida_em": "2026-12-01T12:00:02+00:00"
+              "respondida_em": "2026-12-01T12:00:03+00:00"
             },
             "rodadas": [
               {
@@ -740,12 +758,12 @@
                   }
                 },
                 "validade": "2026-12-17",
-                "criado_em": "2026-12-01T12:00:01+00:00",
+                "criado_em": "2026-12-01T12:00:02+00:00",
                 "criado_por": {
                   "nome": "Corretor A"
                 },
                 "resposta": "aceita",
-                "respondida_em": "2026-12-01T12:00:02+00:00"
+                "respondida_em": "2026-12-01T12:00:03+00:00"
               }
             ],
             "composicao_aceita": {
@@ -768,7 +786,7 @@
           },
           "concorrentes": [],
           "participantes_total": 1,
-          "nao_vistos": 2,
+          "nao_vistos": 3,
           "anuncio": null,
           "pode": {
             "aprovar_minuta": true,
@@ -780,6 +798,7 @@
             "desarquivar": false,
             "ver_financeiro": true,
             "definir_responsavel_prazo": true,
+            "mover_etapa": true,
             "definir_escrevente": true,
             "vincular_imovel": false
           },
@@ -886,7 +905,7 @@
           "agora": {
             "frase": "Falta pedir os documentos.",
             "com_quem": {
-              "user_id": "00000000-0000-4000-8000-000000000003",
+              "user_id": "00000000-0000-4000-8000-000000000004",
               "nome": "Marina"
             },
             "prazo": null
