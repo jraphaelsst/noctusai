@@ -15810,6 +15810,19 @@ _AGENTS_BIA_PROBES: tuple[GuardProbe, ...] = (
         rationale="A double 'propor' must not stack two live cards for the same request.",
     ),
     _bia_probe(
+        probe_id="agents.bia.approval_deferred_validity_max_15_minutes",
+        guard_name="approvals_diferida_check",
+        fragment="approvals_diferida_check",
+        op_sql=(
+            f"INSERT INTO {_AGENTS_SCHEMA}.approvals (org_id, conversation_id, tool_name, tool_input, resumo, requested_by, "
+            "instance_id, modo, acao, usuario_id, payload_sha256, expira_em, estado) "
+            "VALUES (v_org, v_c, 'propor_nota', '{}'::jsonb, 'r', v_u1, 'diferida', 'diferida', 'nota', v_u1, "
+            f"{_BIA_HASH}, now() + INTERVAL '2 hours', 'pendente');"
+        ),
+        permitted="a deferred confirmation card valid for longer than 15 minutes was inserted",
+        rationale="A deferred card dies by itself after 15 minutes of server clock; the table refuses a longer validity.",
+    ),
+    _bia_probe(
         probe_id="agents.bia.approval_state_machine",
         guard_name="bia_aprovacao_ciclo",
         fragment="is not allowed",

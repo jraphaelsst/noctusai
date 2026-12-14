@@ -407,31 +407,6 @@ def test_bia_schema_applies_twice_and_holds_every_invariant_on_the_real_chain(pg
 
 
 def test_every_registered_bia_probe_is_refused_on_the_real_chain(pglite):
-    """The verify_db_guards probes for 100 are the SAME statements prod runs after the apply: prove they read `refused` here."""
-    import re
-
-    from tools.noctus.dev import verify_db_guards as vdg
-
-    probes = vdg._AGENTS_BIA_PROBES
-    by_id = {p.id: p for p in vdg.DEFAULT_REGISTRY}
-    assert all(by_id[p.id] is p and p.migrations == ("100_bia_v0_schema.sql",) for p in probes)
-    steps = mr._steps_for(Path(REPO_ROOT), "agents", set(_TARGETS), "worktree", {})
-    for p in probes:
-        steps.append({"product": "agents", "file": p.id, "sql": vdg.wrap_rollback_only(p.sql), "mode": "file", "twice": False})
-    res = mr._run_harness(steps, 900, None)
-    assert res.get("ok"), res
-    ids = {p.id for p in probes}
-    out = {}
-    for st in res["steps"]:
-        if st["file"] in ids:
-            err = st["failures"][0]["error"] if st["failures"] else ""
-            m = re.search(r"NOC_PROBE:(\w+):", err)
-            out[st["file"]] = m.group(1) if m else f"UNCLASSIFIED: {err}"
-    bad = {k: v for k, v in out.items() if v != "refused"}
-    assert not bad and len(out) == len(probes), bad
-
-
-def test_every_registered_bia_probe_is_refused_on_the_real_chain(pglite):
     """The verify_db_guards probes for 100 are the SAME statements prod will run after the apply: prove they read `refused` here."""
     import re
 

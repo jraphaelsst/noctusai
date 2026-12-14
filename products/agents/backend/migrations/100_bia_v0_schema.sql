@@ -237,13 +237,16 @@ BEGIN
             CHECK (origem IN ('sw', 'studio', 'assistant') AND (origem <> 'assistant' OR user_id IS NOT NULL));
     END IF;
 END $c$;
+-- agent_message_feedback also holds the feedback of Julia's lead threads, so its carve-out is the message-erasure flag
+-- `agents.erasing_mensagens`, raised by EVERY function that deletes messages (bia_apagar_conversa, apagar_lead,
+-- delete_channel_conversation, purge_channel_conversations — the latter three re-declared in section 6).
 -- guc-carveout-guard: rendered by noctusai_lib.domain.sql_templates.guc_carveout_guard_sql
 CREATE OR REPLACE FUNCTION agents.guard_agent_message_feedback_append_only()
 RETURNS TRIGGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = agents, public
 AS $$
 BEGIN
-    IF TG_OP = 'DELETE' AND current_setting('agents.erasing_bia', true) = 'on' THEN
+    IF TG_OP = 'DELETE' AND current_setting('agents.erasing_mensagens', true) = 'on' THEN
         RETURN OLD;
     END IF;
     RAISE EXCEPTION 'agent_message_feedback is append-only' USING ERRCODE = 'P0001';
@@ -661,9 +664,11 @@ BEGIN
         RETURN FALSE;
     END IF;
     PERFORM set_config('agents.erasing_bia', 'on', true);
+    PERFORM set_config('agents.erasing_mensagens', 'on', true);
     DELETE FROM agents.approvals WHERE conversation_id = p_conversa_id;      -- approval_eventos go by cascade
     DELETE FROM agents.messages WHERE conversation_id = p_conversa_id;       -- feedback goes by cascade
     DELETE FROM agents.conversations WHERE id = p_conversa_id;               -- conversa_eventos / avaliacoes by cascade
+    PERFORM set_config('agents.erasing_mensagens', 'off', true);
     PERFORM set_config('agents.erasing_bia', 'off', true);
     RETURN TRUE;
 END;
@@ -694,7 +699,9 @@ BEGIN
     IF array_length(v_ids, 1) IS NULL THEN
         RETURN 0;
     END IF;
+    PERFORM set_config('agents.erasing_mensagens', 'on', true);      -- feedback goes by cascade
     DELETE FROM agents.messages WHERE conversation_id = ANY (v_ids);
+    PERFORM set_config('agents.erasing_mensagens', 'off', true);
     DELETE FROM agents.approvals WHERE conversation_id = ANY (v_ids);
     DELETE FROM agents.channel_inbound WHERE conversation_id = ANY (v_ids);
     DELETE FROM agents.conversations WHERE id = ANY (v_ids);
@@ -709,6 +716,96 @@ $$;
 
 REVOKE ALL ON FUNCTION agents.purge_channel_conversations(TIMESTAMPTZ) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION agents.purge_channel_conversations(TIMESTAMPTZ) TO service_role;
+
+-- The two lead-erasure functions (037) re-declared with ONE change each: the message delete raises the
+-- message-erasure flag, so the cascade into the now append-only agent_message_feedback is allowed (LGPD erase).
+
+CREATE OR REPLACE FUNCTION agents.apagar_lead(
+    p_org_id UUID,
+    p_produto TEXT,
+    p_ref_externa TEXT
+) RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = agents, public
+AS $$
+DECLARE
+    v_lead UUID;
+    v_threads UUID[];
+    v_msgs INTEGER;
+BEGIN
+    SELECT id INTO v_lead FROM agents.lead_refs
+     WHERE org_id = p_org_id AND produto = p_produto AND ref_externa = p_ref_externa
+     FOR UPDATE;
+    IF v_lead IS NULL THEN
+        RETURN jsonb_build_object('encontrado', false);
+    END IF;
+
+    SELECT COALESCE(array_agg(id), ARRAY[]::UUID[]) INTO v_threads
+      FROM agents.conversations
+     WHERE lead_ref_id = v_lead AND org_id = p_org_id;
+
+    PERFORM set_config('agents.erasing_lead_qualificacao', 'on', true);
+    PERFORM set_config('agents.erasing_mensagens', 'on', true);      -- feedback goes by cascade
+    DELETE FROM agents.messages
+     WHERE org_id = p_org_id
+       AND (conversation_id = ANY (v_threads) OR lead_ref_id = v_lead);
+    GET DIAGNOSTICS v_msgs = ROW_COUNT;
+    PERFORM set_config('agents.erasing_mensagens', 'off', true);
+    DELETE FROM agents.approvals WHERE conversation_id = ANY (v_threads) AND org_id = p_org_id;
+    DELETE FROM agents.channel_inbound WHERE conversation_id = ANY (v_threads) AND org_id = p_org_id;
+    DELETE FROM agents.conversations WHERE id = ANY (v_threads) AND org_id = p_org_id;
+    DELETE FROM agents.lead_refs WHERE id = v_lead AND org_id = p_org_id;
+    PERFORM set_config('agents.erasing_lead_qualificacao', 'off', true);
+
+    RETURN jsonb_build_object(
+        'encontrado', true,
+        'threads', COALESCE(array_length(v_threads, 1), 0),
+        'mensagens', v_msgs
+    );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION agents.apagar_lead(UUID, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION agents.apagar_lead(UUID, TEXT, TEXT) TO service_role;
+
+CREATE OR REPLACE FUNCTION agents.delete_channel_conversation(
+    p_org_id UUID,
+    p_conversation_id UUID
+) RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = agents, public
+AS $$
+DECLARE
+    v_found UUID;
+    v_lead UUID;
+BEGIN
+    SELECT id, lead_ref_id INTO v_found, v_lead FROM agents.conversations
+     WHERE id = p_conversation_id AND org_id = p_org_id AND channel IS NOT NULL
+     FOR UPDATE;
+    IF v_found IS NULL THEN
+        RETURN FALSE;
+    END IF;
+    PERFORM set_config('agents.erasing_mensagens', 'on', true);      -- feedback goes by cascade
+    DELETE FROM agents.messages WHERE conversation_id = v_found AND org_id = p_org_id;
+    PERFORM set_config('agents.erasing_mensagens', 'off', true);
+    DELETE FROM agents.approvals WHERE conversation_id = v_found AND org_id = p_org_id;
+    DELETE FROM agents.channel_inbound WHERE conversation_id = v_found AND org_id = p_org_id;
+    DELETE FROM agents.conversations WHERE id = v_found AND org_id = p_org_id;
+    IF v_lead IS NOT NULL THEN
+        PERFORM set_config('agents.erasing_lead_qualificacao', 'on', true);
+        DELETE FROM agents.lead_refs lr
+         WHERE lr.id = v_lead AND lr.org_id = p_org_id
+           AND NOT EXISTS (SELECT 1 FROM agents.conversations c WHERE c.lead_ref_id = lr.id);
+        PERFORM set_config('agents.erasing_lead_qualificacao', 'off', true);
+    END IF;
+    RETURN TRUE;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION agents.delete_channel_conversation(UUID, UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION agents.delete_channel_conversation(UUID, UUID) TO service_role;
 
 -- ── 7. proposals (owner only) ──────────────────────────────────────────────
 
@@ -1096,20 +1193,39 @@ CREATE TRIGGER bia_configuracao_ciclo BEFORE INSERT OR UPDATE ON agents.bia_conf
 
 -- ── 11. access: RLS service-role only, every function closed to the browser roles ─
 
-DO $acc$
-DECLARE
-    t TEXT;
-BEGIN
-    FOREACH t IN ARRAY ARRAY[
-        'conversa_eventos', 'conversa_avaliacoes', 'approval_eventos', 'bia_propostas', 'bia_proposta_eventos',
-        'bia_avisos', 'bia_aviso_eventos', 'agente_custos', 'agente_orcamento_eventos', 'bia_configuracoes',
-        'bia_configuracao_eventos']::text[]
-    LOOP
-        EXECUTE format('ALTER TABLE agents.%I ENABLE ROW LEVEL SECURITY', t);
-        EXECUTE format('DROP POLICY IF EXISTS "service_role_bypass" ON agents.%I', t);
-        EXECUTE format('CREATE POLICY "service_role_bypass" ON agents.%I FOR ALL TO service_role USING (true) WITH CHECK (true)', t);
-    END LOOP;
-END $acc$;
+ALTER TABLE agents.conversa_eventos ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "service_role_bypass" ON agents.conversa_eventos;
+CREATE POLICY "service_role_bypass" ON agents.conversa_eventos FOR ALL TO service_role USING (true) WITH CHECK (true);
+ALTER TABLE agents.conversa_avaliacoes ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "service_role_bypass" ON agents.conversa_avaliacoes;
+CREATE POLICY "service_role_bypass" ON agents.conversa_avaliacoes FOR ALL TO service_role USING (true) WITH CHECK (true);
+ALTER TABLE agents.approval_eventos ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "service_role_bypass" ON agents.approval_eventos;
+CREATE POLICY "service_role_bypass" ON agents.approval_eventos FOR ALL TO service_role USING (true) WITH CHECK (true);
+ALTER TABLE agents.bia_propostas ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "service_role_bypass" ON agents.bia_propostas;
+CREATE POLICY "service_role_bypass" ON agents.bia_propostas FOR ALL TO service_role USING (true) WITH CHECK (true);
+ALTER TABLE agents.bia_proposta_eventos ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "service_role_bypass" ON agents.bia_proposta_eventos;
+CREATE POLICY "service_role_bypass" ON agents.bia_proposta_eventos FOR ALL TO service_role USING (true) WITH CHECK (true);
+ALTER TABLE agents.bia_avisos ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "service_role_bypass" ON agents.bia_avisos;
+CREATE POLICY "service_role_bypass" ON agents.bia_avisos FOR ALL TO service_role USING (true) WITH CHECK (true);
+ALTER TABLE agents.bia_aviso_eventos ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "service_role_bypass" ON agents.bia_aviso_eventos;
+CREATE POLICY "service_role_bypass" ON agents.bia_aviso_eventos FOR ALL TO service_role USING (true) WITH CHECK (true);
+ALTER TABLE agents.agente_custos ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "service_role_bypass" ON agents.agente_custos;
+CREATE POLICY "service_role_bypass" ON agents.agente_custos FOR ALL TO service_role USING (true) WITH CHECK (true);
+ALTER TABLE agents.agente_orcamento_eventos ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "service_role_bypass" ON agents.agente_orcamento_eventos;
+CREATE POLICY "service_role_bypass" ON agents.agente_orcamento_eventos FOR ALL TO service_role USING (true) WITH CHECK (true);
+ALTER TABLE agents.bia_configuracoes ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "service_role_bypass" ON agents.bia_configuracoes;
+CREATE POLICY "service_role_bypass" ON agents.bia_configuracoes FOR ALL TO service_role USING (true) WITH CHECK (true);
+ALTER TABLE agents.bia_configuracao_eventos ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "service_role_bypass" ON agents.bia_configuracao_eventos;
+CREATE POLICY "service_role_bypass" ON agents.bia_configuracao_eventos FOR ALL TO service_role USING (true) WITH CHECK (true);
 
 DO $fn$
 DECLARE
