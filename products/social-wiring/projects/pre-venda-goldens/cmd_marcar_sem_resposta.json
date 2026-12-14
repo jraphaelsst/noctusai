@@ -18,6 +18,11 @@
                 "tipo": "data"
               },
               {
+                "chave": "hora",
+                "obrigatorio": false,
+                "tipo": "hora"
+              },
+              {
                 "chave": "imovel_codigo",
                 "obrigatorio": false,
                 "tipo": "texto"
@@ -194,41 +199,49 @@
           {
             "autor": "Gerente Teste",
             "quando": "2026-12-01T12:00:01+00:00",
+            "registrado_em": null,
             "texto": "O cliente não responde"
           },
           {
             "autor": "Gerente Teste",
             "quando": "2026-12-01T12:00:02+00:00",
+            "registrado_em": null,
             "texto": "Continua conversando. Próximo passo: O corretor vai ligar com a simulação. Volta em 12/12"
           },
           {
             "autor": "Gerente Teste",
             "quando": "2026-12-01T12:00:03+00:00",
+            "registrado_em": null,
             "texto": "A visita aconteceu"
           },
           {
             "autor": "Gerente Teste",
             "quando": "2026-12-01T12:00:04+00:00",
+            "registrado_em": null,
             "texto": "Visita marcada para 11/12"
           },
           {
             "autor": "Coord Teste",
             "quando": "2026-12-01T12:00:05+00:00",
+            "registrado_em": null,
             "texto": "Corretor trocado para Corretor B"
           },
           {
             "autor": "Coord Teste",
             "quando": "2026-12-01T12:00:06+00:00",
+            "registrado_em": null,
             "texto": "Corretor escolhido: Corretor A"
           },
           {
             "autor": "Coord Teste",
             "quando": "2026-12-01T12:00:00+00:00",
+            "registrado_em": null,
             "texto": "Anotação: Cliente prefere falar de manhã."
           },
           {
             "autor": "Sistema",
             "quando": "2026-12-01T12:00:00+00:00",
+            "registrado_em": null,
             "texto": "Lead recebido"
           }
         ],
@@ -270,6 +283,7 @@
         "terminal": false,
         "versao": 8,
         "visita_em": null,
+        "visita_hora": null,
         "visita_imovel": null,
         "visitados": [
           {

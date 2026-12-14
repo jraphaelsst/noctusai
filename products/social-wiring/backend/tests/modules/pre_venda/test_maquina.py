@@ -102,11 +102,12 @@ def test_marcar_visita_guarda_a_data_e_volta_no_dia_seguinte(mundo):
     assert mundo.ok(cid, "marcar_visita", {"data": mundo.dia(0)}, GERENTE)["volta_em"] == mundo.dia(1)       # a visit today is fine; it can be moved
 
 
-def test_marcar_visita_no_passado_422_e_sem_corretor_409(mundo):
+def test_marcar_visita_mais_de_um_ano_atras_422_e_sem_corretor_409(mundo):
     cid = mundo.caso()
     recusa(mundo, cid, "marcar_visita", {"data": mundo.dia(1)}, GERENTE, 409, "transicao_invalida")           # nothing was said by any broker yet
     mundo.ate_corretor(cid)
-    r = recusa(mundo, cid, "marcar_visita", {"data": mundo.dia(-1)}, GERENTE, 422, "campo_invalido")
+    # a past day back-fills a late process (owner 2026-12-14: test_datas_retroativas); only a day more than a year back is refused
+    r = recusa(mundo, cid, "marcar_visita", {"data": mundo.dia(-366)}, GERENTE, 422, "campo_invalido")
     assert r.json()["campos"][0]["chave"] == "data"
 
 

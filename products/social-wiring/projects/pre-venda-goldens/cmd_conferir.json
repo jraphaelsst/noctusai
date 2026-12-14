@@ -21,6 +21,11 @@
                 "tipo": "data"
               },
               {
+                "chave": "hora",
+                "obrigatorio": false,
+                "tipo": "hora"
+              },
+              {
                 "chave": "imovel_codigo",
                 "obrigatorio": false,
                 "tipo": "texto"
@@ -35,6 +40,11 @@
                 "chave": "aconteceu",
                 "obrigatorio": true,
                 "tipo": "booleano"
+              },
+              {
+                "chave": "realizada_em",
+                "obrigatorio": false,
+                "tipo": "instante"
               }
             ],
             "comando": "visita_resultado",
@@ -192,11 +202,13 @@
           {
             "autor": "Gerente Teste",
             "quando": "2026-12-01T12:00:00+00:00",
+            "registrado_em": null,
             "texto": "Situação conferida: Visita marcada"
           },
           {
             "autor": "Sistema",
             "quando": "2026-12-01T12:00:00+00:00",
+            "registrado_em": null,
             "texto": "Lead recebido, a conferir"
           }
         ],
@@ -238,6 +250,7 @@
         "terminal": false,
         "versao": 2,
         "visita_em": "2026-12-10",
+        "visita_hora": null,
         "visita_imovel": null,
         "visitados": [],
         "visitas": 0,

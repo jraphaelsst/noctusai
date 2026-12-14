@@ -207,7 +207,7 @@ def construir() -> dict[str, dict[str, Any]]:
     m.ok(novo, "designar", {"corretor_id": BR_B}, COORD)
     g.cap("err_422_motivo", m.chamar("POST", f"/{novo}/comandos/encerrar", GERENTE, {"expected_version": versao(novo)}))
     g.cap("err_422_observacao", m.chamar("POST", f"/{novo}/comandos/encerrar", COORD, {"motivo_chave": "outro", "expected_version": versao(novo)}))
-    g.cap("err_422_data_passada", m.chamar("POST", f"/{novo}/comandos/marcar_visita", GERENTE, {"data": m.dia(-1), "expected_version": versao(novo)}))
+    g.cap("err_422_data_passada", m.chamar("POST", f"/{novo}/comandos/marcar_visita", GERENTE, {"data": m.dia(-400), "expected_version": versao(novo)}))
     g.cap("err_422_volta_hoje", m.chamar("POST", f"/{novo}/comandos/tentar_depois", GERENTE, {"volta_em": m.dia(0), "expected_version": versao(novo)}))
     g.cap("err_422_campo", m.chamar("POST", f"/{novo}/comandos/salvar_perfil", GERENTE, {"campos": {"inexistente": "x"}, "expected_version": versao(novo)}))
 
@@ -218,6 +218,17 @@ def construir() -> dict[str, dict[str, Any]]:
     g.cap("lead_reentrada", m.chamar("POST", "/leads", GERENTE, {"nome": "Cliente Manual", "telefone": "(11) 98888-0202", "origem": "site"}))
     g.cap("err_422_origem", m.chamar("POST", "/leads", COORD, {**lead_novo, "origem": "nao-existe"}))
     g.cap("err_403_leitor_nao_cria", m.chamar("POST", "/leads", LEITOR, lead_novo))
+
+    # back-filling a late case (owner 2026-12-14): a lead that arrived days ago, its visit booked on a past day and hour, the visit that happened then
+    atrasado = m.chamar("POST", "/leads", COORD, {"nome": "Cliente Atrasado", "telefone": "(11) 98888-0303", "origem": "zap", "chegou_em": "2026-11-28T14:20:00-03:00"})
+    g.cap("lead_novo_chegou_antes", atrasado)
+    tarde = atrasado.json()["data"]["caso_id"]
+    m.ok(tarde, "designar", {"corretor_id": BR_A}, COORD)
+    cmd("marcar_visita", {"data": "2026-12-02", "hora": "15:00"}, GERENTE, "cmd_marcar_visita_no_passado", caso=tarde)
+    cmd("visita_resultado", {"aconteceu": True, "realizada_em": "2026-12-02T15:30:00-03:00"}, GERENTE, "cmd_visita_resultado_no_passado", caso=tarde)
+    m.ok(novo, "marcar_visita", {"data": m.dia(0)}, GERENTE)
+    g.cap("err_422_visita_no_futuro", m.chamar("POST", f"/{novo}/comandos/visita_resultado", GERENTE,
+                                              {"aconteceu": True, "realizada_em": "2027-01-10T10:00:00-03:00", "expected_version": versao(novo)}))
 
     return g.itens
 

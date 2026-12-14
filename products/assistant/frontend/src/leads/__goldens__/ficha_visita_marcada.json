@@ -16,6 +16,11 @@
                 "tipo": "data"
               },
               {
+                "chave": "hora",
+                "obrigatorio": false,
+                "tipo": "hora"
+              },
+              {
                 "chave": "imovel_codigo",
                 "obrigatorio": false,
                 "tipo": "texto"
@@ -30,6 +35,11 @@
                 "chave": "aconteceu",
                 "obrigatorio": true,
                 "tipo": "booleano"
+              },
+              {
+                "chave": "realizada_em",
+                "obrigatorio": false,
+                "tipo": "instante"
               }
             ],
             "comando": "visita_resultado",
@@ -187,26 +197,31 @@
           {
             "autor": "Gerente Teste",
             "quando": "2026-12-01T12:00:01+00:00",
+            "registrado_em": null,
             "texto": "Visita marcada para 11/12"
           },
           {
             "autor": "Coord Teste",
             "quando": "2026-12-01T12:00:02+00:00",
+            "registrado_em": null,
             "texto": "Corretor trocado para Corretor B"
           },
           {
             "autor": "Coord Teste",
             "quando": "2026-12-01T12:00:03+00:00",
+            "registrado_em": null,
             "texto": "Corretor escolhido: Corretor A"
           },
           {
             "autor": "Coord Teste",
             "quando": "2026-12-01T12:00:00+00:00",
+            "registrado_em": null,
             "texto": "Anotação: Cliente prefere falar de manhã."
           },
           {
             "autor": "Sistema",
             "quando": "2026-12-01T12:00:00+00:00",
+            "registrado_em": null,
             "texto": "Lead recebido"
           }
         ],
@@ -248,6 +263,7 @@
         "terminal": false,
         "versao": 5,
         "visita_em": "2026-12-11",
+        "visita_hora": null,
         "visita_imovel": {
           "codigo": "AP001",
           "referencia": "AP001",

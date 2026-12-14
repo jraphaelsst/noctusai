@@ -63,6 +63,19 @@ def _t(v: Any) -> Optional[str]:
     return d.isoformat() if d else None
 
 
+#: two instants closer than this are "the same moment" in the history: the real store stamps recorded_at a few ms after occurred_at
+_MESMO_MOMENTO_S = 60
+
+
+def _registrado_em(e: dict[str, Any]) -> Optional[str]:
+    """The moment a history line was RECORDED, only when it differs from the moment it HAPPENED (a back-filled visit / a lead typed in late):
+    the screen then says both ("Visita em 02/12 15:00 · registrada em 14/12"). None = the same moment, nothing extra to say."""
+    em, reg = domain.parse_dt(e.get("em")), domain.parse_dt(e.get("registrado_em"))
+    if em is None or reg is None or abs((reg - em).total_seconds()) < _MESMO_MOMENTO_S:
+        return None
+    return reg.isoformat()
+
+
 def _cursor(cursor: Optional[str]) -> int:
     try:
         return int(base64.urlsafe_b64decode(cursor.encode()).decode().removeprefix("o:")) if cursor else 0
@@ -268,9 +281,14 @@ class PreVendaServico:
             if codigo is None:
                 raise invalido("imovel_invalido", "Não encontrei esse imóvel pelo código.")
         agora = self.clock()
+        # "Chegou em": the REAL arrival of a lead typed in late (default now). It is the case's entry, the event's occurred_at and the lead's
+        # arrival day (every lead metric's cohort); the lead row's created_at and the event's recorded_at stay the recording moment.
+        chegou = agora if body.chegou_em is None else domain.momento_real(
+            body.chegou_em, agora, "chegou_em", "O lead não pode ter chegado no futuro. Confira o dia e a hora.",
+            "A data de chegada não pode ser de mais de um ano atrás.")
         lead_id = str(uuid.uuid5(uuid.UUID(chave), "lead"))          # one key, one lead: two concurrent submits land on the same row
         lead = self.fontes.criar_lead(org, lead_id, {"nome": body.nome, "telefone": body.telefone, "origem_id": origem["id"], "origem_slug": origem["slug"],
-                                                     "imovel_codigo": codigo, "corretor_id": corretor, "data_entrada": domain.hoje_de(agora).isoformat(),
+                                                     "imovel_codigo": codigo, "corretor_id": corretor, "data_entrada": domain.hoje_de(chegou).isoformat(),
                                                      "criado_em": agora})
         cliente = (lead or {}).get("cliente_id")
         if not cliente:
@@ -286,13 +304,13 @@ class PreVendaServico:
             reentrada, caso_id = True, str(aberto["caso_id"])
         elif not aberto:
             anterior = self.repo.ultimo_caso_encerrado_da_pessoa(org, cliente)
-            dados = {"lead_id": lead_id, "cliente_id": cliente, "fonte": origem["slug"], "imovel_codigo": codigo, "entrou_em": agora.isoformat(),
+            dados = {"lead_id": lead_id, "cliente_id": cliente, "fonte": origem["slug"], "imovel_codigo": codigo, "entrou_em": chegou.isoformat(),
                      "config_versao": versao_cfg, "cadastro": "manual"}
             if corretor:
                 dados["corretor_id"] = corretor
             if anterior:
                 dados["caso_anterior_id"] = str(anterior["caso_id"])
-            ev = NewEvent("lead_recebido", dados, event_id=str(uuid.uuid5(uuid.UUID(caso_id), "lead_recebido")), metadata=meta, occurred_at=agora.isoformat())
+            ev = NewEvent("lead_recebido", dados, event_id=str(uuid.uuid5(uuid.UUID(caso_id), "lead_recebido")), metadata=meta, occurred_at=chegou.isoformat())
             out = self.store.append(org, cat.STREAM, caso_id, [ev], expected_version=0)
             if out.status == "refused" and out.code == "projection_failed":       # lost a race to another case of the same person: this lead is a re-entry
                 outro = self.repo.caso_aberto_da_pessoa(org, cliente)
@@ -305,7 +323,7 @@ class PreVendaServico:
                 raise erro(503, "servico_indisponivel")
         if reentrada:
             ev = NewEvent("reentrada_registrada", {"lead_id": lead_id, "config_versao": versao_cfg, "cadastro": "manual"},
-                          event_id=str(uuid.uuid5(uuid.UUID(caso_id), lead_id)), metadata=meta, occurred_at=agora.isoformat())
+                          event_id=str(uuid.uuid5(uuid.UUID(caso_id), lead_id)), metadata=meta, occurred_at=chegou.isoformat())
             out = self.store.append(org, cat.STREAM, caso_id, [ev], expected_version=ANY_VERSION)
             if out.status not in ("ok", "replayed"):
                 logger.error("pre_venda: manual re-entry refused org=%s case=%s code=%s", org, caso_id, out.code)
@@ -360,7 +378,7 @@ class PreVendaServico:
             nome = corretores.get(d.get("corretor_id") or "") or "corretor"
             return f"Corretor escolhido: {nome}" if d.get("volta_em") else f"Corretor trocado para {nome}"
         if t == "visita_marcada":
-            return f"Visita marcada para {_dm(d.get('data'))}"
+            return f"Visita marcada para {_dm(d.get('data'))} às {d['hora']}" if d.get("hora") else f"Visita marcada para {_dm(d.get('data'))}"
         if t == "visita_feita":
             return "A visita aconteceu"
         if t == "visita_nao_aconteceu":
@@ -433,7 +451,7 @@ class PreVendaServico:
                                    [(c["id"], c["nome"]) for c in roster if c.get("ativo", True)], rot) if (existe and cfg.ativo) else []
         imovel = self._imovel(caso.imovel_codigo, imoveis)
         corpos = dossie["corpos"]
-        historico = [{"quando": _t(e["em"]), "autor": "Sistema" if e["ator_kind"] == "system" else (atores.get(e["ator_id"] or "") or None),
+        historico = [{"quando": _t(e["em"]), "registrado_em": _registrado_em(e), "autor": "Sistema" if e["ator_kind"] == "system" else (atores.get(e["ator_id"] or "") or None),
                       "texto": self._texto_evento(e, nomes_corretor, corpos, rot, motivos)} for e in reversed(caso.eventos)]
         passo = (corpos.get(caso.proximo_passo_id or "") or {}).get("texto") if caso.situacao == "conversando" else None
         livre = (corpos.get(caso.passo_livre_id or "") or {}).get("texto") if caso.passo_livre_id and domain._acompanhavel(caso) else None
@@ -452,6 +470,7 @@ class PreVendaServico:
             "situacao": caso.situacao, "rotulo": rot.get(caso.situacao) or cat.ROTULOS_SITUACAO[caso.situacao],
             "tarefa": (livre or tarefa) if tarefa else None, "corretor": corretor, "volta_em": caso.volta_em,
             "atrasado_dias": domain.atraso_dias(caso.situacao, caso.volta_em, hoje), "visitas": caso.visitas, "visita_em": caso.visita_em,
+            "visita_hora": caso.visita_hora,
             "visita_imovel": self._imovel(caso.visita_imovel, imoveis),
             # the properties whose visit happened: each one can become its own proposal (a lead may have several at the same time)
             "visitados": [self._imovel(c, imoveis) for c in caso.visitados],
@@ -612,8 +631,9 @@ class PreVendaServico:
         ctx = self._ctx(caller, chave, versao_cfg, cfg, roster)
         dec = domain.decidir(comando, body, caso, ctx)
         meta = {"actor_id": caller.user_id, "actor_kind": "user", "correlation_id": chave}
-        agora = ctx.agora.isoformat()
-        eventos = [NewEvent(t, d, event_id=str(uuid.uuid5(uuid.UUID(chave), f"ev{i}")), metadata=meta, occurred_at=agora) for i, (t, d) in enumerate(dec.eventos)]
+        # occurred_at = when it HAPPENED (a back-filled visit: its real moment); recorded_at is stamped by the store, always the server's now
+        ocorreu = dec.ocorrido_em or ctx.agora.isoformat()
+        eventos = [NewEvent(t, d, event_id=str(uuid.uuid5(uuid.UUID(chave), f"ev{i}")), metadata=meta, occurred_at=ocorreu) for i, (t, d) in enumerate(dec.eventos)]
         out = self.store.append(caller.org_id, cat.STREAM, caso.id, eventos, expected_version=caso.versao)
         if out.status == "conflict":
             raise conflito("versao_desatualizada", versao_atual=out.current_version)
