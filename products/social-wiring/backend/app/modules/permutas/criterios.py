@@ -25,6 +25,12 @@ THE TWO HARD RULES
    Every filled field carries an `evidencia` quote; :func:`aplicar` drops a field
    whose quote is not in the owner's text (case, accents and spacing folded).
    Booleans need :data:`CONFIANCA_MINIMA_BOOLEANO`: they were the invented ones.
+4. ALTERNATIVES NEVER LEAK INTO EACH OTHER (schema v3). A text offering options
+   with different conditions comes back as `alternativas`; :func:`achatar` folds
+   them into the flat columns keeping only what holds for EVERY option (types and
+   places are unioned, a ceiling is the largest, a boolean survives only when all
+   options agree). Places are canonicalised server-side against the org gazetteer
+   (:func:`canonizar_regioes`): a gazetteer name or alias becomes its key.
 
 The model's output is DATA: strict parse, schema `extra=forbid`, nothing the
 server knows (ids, org) comes from it. The prompt is the registry row
@@ -42,6 +48,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from noctusai_lib.domain.real_estate.permuta import resolver_lugares
 from noctusai_lib.integrations.llm import attribution
 from noctusai_lib.integrations.prompt_registry import chamar_ia, prompt_e_modelo
 from noctusai_lib.integrations.prompt_registry.protocol import PromptRegistry
@@ -55,7 +62,7 @@ ATIVOS = "permuta_ativos"
 CHAVE_PROMPT = "permutas.extrair_criterios"
 
 #: Bump when the extracted shape or its application changes meaning.
-SCHEMA_VERSAO = "v2"
+SCHEMA_VERSAO = "v3"
 
 #: Below this a field is read but NOT applied (owner decision 2026-12-11), and the
 #: ativo is flagged "a qualificar".
@@ -88,10 +95,20 @@ COLUNA: dict[str, str] = {
 _LISTAS = frozenset({"tipos_aceitos", "regioes"})
 _BOOLEANOS = frozenset({"aceita_pagar_diferenca", "condominio_fechado", "aceita_planta"})
 
-# NOC-REMEDIATE[permuta-criterios-alternativas]: one flat criteria set per ativo. A text with
-# alternatives ("casa em condominio na Raposo OU apto em Sao Paulo") is flattened, so a
-# condition of one alternative reads as applying to all. Needs a list of criteria sets
-# (one scorer interest each) -- a schema + scorer change, not a prompt one. -- 2026-12-14
+#: How alternatives fold into one flat set (see :func:`achatar`).
+_TETOS = frozenset({"percentual_max", "valor_max_permuta"})
+_PISOS = frozenset({"quartos_min", "vagas_min"})
+_TEXTOS = frozenset({"outros_bens", "outras_exigencias"})
+
+#: Spellings of the city of Sao Paulo an owner abbreviates (folded, letters only).
+#: Universal, not org data: the org gazetteer holds the places, this only spells one city.
+_ABREVIACOES_LUGAR = {"sp": "São Paulo", "spaulo": "São Paulo", "sampa": "São Paulo", "saopaulo": "São Paulo"}
+
+# NOC-REMEDIATE[permuta-criterios-alternativas]: the extraction now reads alternatives and the
+# flat columns keep only what holds for every option (achatar), so no condition leaks across
+# options -- but the scorer still sees ONE criteria set, so "100% in A or 50% in B" scores as
+# "up to 100% in A or B". Per-option scoring needs one scorer interest per alternative (seed
+# permuta scorer + adapter._interesse_estruturado). -- 2026-12-14
 
 COLUNAS_LIDAS = (
     "id,org_id,status,observacoes,"
@@ -103,8 +120,8 @@ COLUNAS_LIDAS = (
 Extrator = Callable[[str, str], Awaitable[str]]  # (texto do dono, contexto) -> JSON bruto
 
 
-class CriteriosExtraidos(BaseModel):
-    """What the model may say. Anything else is a refusal, not a guess."""
+class AlternativaCriterios(BaseModel):
+    """One option the owner accepts. Anything else is a refusal, not a guess."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -124,12 +141,96 @@ class CriteriosExtraidos(BaseModel):
     evidencia: dict[str, Union[str, list[str]]] = Field(default_factory=dict)
 
     @model_validator(mode="after")
-    def _chaves_conhecidas(self) -> "CriteriosExtraidos":
+    def _chaves_conhecidas(self) -> "AlternativaCriterios":
         for nome, mapa in (("confianca", self.confianca), ("evidencia", self.evidencia)):
             estranhas = set(mapa) - set(COLUNA)
             if estranhas:
                 raise ValueError(f"{nome} com chave desconhecida: {sorted(estranhas)}")
         return self
+
+
+class CriteriosExtraidos(AlternativaCriterios):
+    """The model's whole reading: the common criteria plus, when the text offers
+    options with different conditions, one :class:`AlternativaCriterios` each."""
+
+    alternativas: list[AlternativaCriterios] = Field(default_factory=list, max_length=6)
+
+
+def _campos(a: AlternativaCriterios) -> dict[str, Any]:
+    return {c: v for c, v in a.model_dump(mode="json").items() if c in COLUNA and not _vazio(v)}
+
+
+def _citacoes(*brutos: Any) -> list[str]:
+    saida: list[str] = []
+    for b in brutos:
+        for t in ([b] if isinstance(b, str) else list(b or [])):
+            if t and t not in saida:
+                saida.append(t)
+    return saida
+
+
+def achatar(extraido: CriteriosExtraidos) -> CriteriosExtraidos:
+    """Fold the alternatives into ONE flat set that is true of every option. Pure.
+
+    Each option inherits the common (top-level) fields. Then: types and places are
+    unioned; a ceiling (percentual / valor) is the largest, and only when every
+    option states one; a floor (quartos / vagas) is the smallest, only when every
+    option states one; a yes/no survives only when every option says the same;
+    free text is joined. Confidence is the lowest across the options that set the
+    field; every option's quotes are kept (each must still be in the text).
+    No alternatives = the reading unchanged.
+    """
+    if not extraido.alternativas:
+        return extraido
+    comum = _campos(extraido)
+    opcoes = [{**comum, **_campos(a)} for a in extraido.alternativas]
+    fontes = [extraido, *extraido.alternativas]
+    saida: dict[str, Any] = {}
+    for campo in COLUNA:
+        valores = [o.get(campo) for o in opcoes]
+        presentes = [v for v in valores if not _vazio(v)]
+        if not presentes:
+            continue
+        if campo in _LISTAS:
+            unidos: list[str] = []
+            for v in presentes:
+                unidos += [x for x in v if x not in unidos]
+            valor: Any = unidos
+        elif campo in _TEXTOS:
+            valor = "; ".join(dict.fromkeys(presentes))
+        elif len(presentes) < len(opcoes):
+            continue  # an option without the limit has no limit: nothing holds for all
+        elif campo in _TETOS:
+            valor = max(presentes)
+        elif campo in _PISOS:
+            valor = min(presentes)
+        elif campo in _BOOLEANOS:
+            if len(set(presentes)) != 1:
+                continue
+            valor = presentes[0]
+        else:  # pragma: no cover -- every COLUNA field is classified above
+            raise AssertionError(campo)
+        confs = [float(f.confianca[campo]) for f in fontes if campo in f.confianca]
+        saida[campo] = valor
+        saida.setdefault("confianca", {})[campo] = min(confs) if confs else 0.0
+        saida.setdefault("evidencia", {})[campo] = _citacoes(*(f.evidencia.get(campo) for f in fontes))
+    return CriteriosExtraidos.model_validate(saida)
+
+
+def canonizar_regioes(entradas: list[str], regioes: list[dict]) -> list[str]:
+    """Places as the scorer keys them: a gazetteer key/name/alias -> its key, an abbreviated
+    city spelled out, anything else kept as written. Pure; order kept, duplicates dropped."""
+    chaves = {str(r.get("chave")) for r in regioes or () if r.get("chave")}
+    saida: list[str] = []
+    for bruto in entradas or ():
+        texto = (bruto or "").strip()
+        texto = _ABREVIACOES_LUGAR.get(re.sub(r"[^a-z0-9]", "", _normalizar(texto)), texto)
+        achado = resolver_lugares([texto], regioes) if regioes else []
+        if achado and achado[0].get("chave") in chaves:
+            texto = achado[0]["chave"]
+        if texto and texto not in saida:
+            saida.append(texto)
+    return saida
 
 
 class ExtracaoInvalida(ValueError):
@@ -185,10 +286,13 @@ def texto_do_dono(ativo: dict, interesses: list[dict]) -> str:
 
 
 def aplicar(
-    ativo: dict, extraido: CriteriosExtraidos, *, texto: str,
+    ativo: dict, extraido: CriteriosExtraidos, *, texto: str, regioes: Optional[list[dict]] = None,
     minimo: float = CONFIANCA_MINIMA, minimo_booleano: float = CONFIANCA_MINIMA_BOOLEANO,
 ) -> dict:
     """Pure: what to write to the ativo for this extraction of ``texto``.
+
+    Alternatives are folded first (:func:`achatar`); places are canonicalised
+    against ``regioes`` (the org gazetteer) after the quote check.
 
     Returns ``{"payload", "aplicados", "ignorados_baixa_confianca",
     "ignorados_sem_evidencia", "protegidos_corretor", "limpos", "a_qualificar"}``.
@@ -206,7 +310,9 @@ def aplicar(
     limpos: list[str] = []
     sem_evidencia: list[str] = []
 
+    extraido = achatar(extraido)
     dados = extraido.model_dump(mode="json")
+    dados["regioes"] = canonizar_regioes(dados.get("regioes") or [], regioes or [])
     for campo, coluna in COLUNA.items():
         valor = dados.get(campo)
         atual = ativo.get(coluna)
@@ -370,7 +476,7 @@ async def extrair_criterios(
         if ia is None or not textos[aid]:
             continue
         leitura = CriteriosExtraidos.model_validate(ia["extraido"])
-        previsao = aplicar(linha, leitura, texto=textos[aid])
+        previsao = aplicar(linha, leitura, texto=textos[aid], regioes=regioes)
         item = {
             "ativo_id": aid,
             "texto": textos[aid],
@@ -447,7 +553,10 @@ __all__ = [
     "CONFIANCA_MINIMA",
     "CONFIANCA_MINIMA_BOOLEANO",
     "CHAVE_PROMPT",
+    "AlternativaCriterios",
     "CriteriosExtraidos",
+    "achatar",
+    "canonizar_regioes",
     "ExtracaoInvalida",
     "aplicar",
     "extrair_antes_de_gerar",

@@ -563,3 +563,152 @@ async def test_outras_exigencias_vira_coluna_com_origem_ia():
     linha = c.t["permuta_ativos"][0]
     assert linha["outras_exigencias"] == "terreno de no mínimo 1000m2"
     assert linha["criterios_origem"]["outras_exigencias"] == "ia"
+
+
+# ── Schema v3: alternatives fold, places canonicalised, prompt rules pinned ─
+# Invented sentences (never an owner's real text). One test per error pattern
+# the 2026-12-14 dry runs found.
+
+_GAZ = [
+    {"chave": "cotia", "nome": "Cotia", "aliases": ["cotia"]},
+    {"chave": "raposo_km_10_20", "nome": "Rodovia Exemplo km 10 a 20", "aliases": ["rodovia exemplo"]},
+    {"chave": "vale_verde", "nome": "Vale Verde", "aliases": ["vale verde", "v. verde"]},
+]
+
+
+def test_alternativas_nao_vazam_condicao_de_uma_opcao_para_outra():
+    texto = "Casa em condomínio em Cotia até 40%, ou apartamento no Centro Novo até 70%"
+    leitura = _ler({
+        "alternativas": [
+            {"tipos_aceitos": ["casa em condominio"], "regioes": ["cotia"], "condominio_fechado": True,
+             "percentual_max": 40,
+             "confianca": {"tipos_aceitos": 0.95, "regioes": 0.95, "condominio_fechado": 0.95, "percentual_max": 0.95},
+             "evidencia": {"tipos_aceitos": "Casa em condomínio", "regioes": "Cotia",
+                           "condominio_fechado": "Casa em condomínio", "percentual_max": "até 40%"}},
+            {"tipos_aceitos": ["apartamento"], "regioes": ["Centro Novo"], "percentual_max": 70,
+             "confianca": {"tipos_aceitos": 0.95, "regioes": 0.95, "percentual_max": 0.95},
+             "evidencia": {"tipos_aceitos": "apartamento", "regioes": "Centro Novo", "percentual_max": "até 70%"}},
+        ],
+    })
+    r = crit.aplicar(_ativo("a1", texto), leitura, texto=texto, regioes=_GAZ)
+    p = r["payload"]
+    assert p["tipos_aceitos"] == ["casa em condominio", "apartamento"]
+    assert p["regiao_preferida"] == ["cotia", "Centro Novo"]
+    assert p["percentual_max"] == 70, "o teto vale para alguma opção: o maior"
+    assert "condominio_fechado" not in p, "condição de uma opção só não vale para todas"
+
+
+def test_alternativas_herdam_o_comum_e_piso_so_quando_todas_dizem():
+    leitura = crit.achatar(_ler({
+        "valor_max_permuta": 900000, "confianca": {"valor_max_permuta": 0.95},
+        "evidencia": {"valor_max_permuta": "até 900 mil"},
+        "alternativas": [
+            {"quartos_min": 3, "confianca": {"quartos_min": 0.95}, "evidencia": {"quartos_min": "3 quartos"}},
+            {"tipos_aceitos": ["terreno"], "confianca": {"tipos_aceitos": 0.9}, "evidencia": {"tipos_aceitos": "terreno"}},
+        ],
+    }))
+    assert leitura.valor_max_permuta == 900000 and leitura.quartos_min is None
+    assert leitura.tipos_aceitos == ["terreno"] and leitura.alternativas == []
+
+
+def test_alternativa_com_citacao_inventada_cai_na_checagem_de_evidencia():
+    texto = "Apto em Cotia ou casa"
+    leitura = _ler({"alternativas": [
+        {"tipos_aceitos": ["apartamento"], "confianca": {"tipos_aceitos": 0.95}, "evidencia": {"tipos_aceitos": "Apto"}},
+        {"tipos_aceitos": ["casa"], "aceita_planta": True,
+         "confianca": {"tipos_aceitos": 0.95, "aceita_planta": 0.95},
+         "evidencia": {"tipos_aceitos": "casa", "aceita_planta": "na planta"}},
+    ]})
+    r = crit.aplicar(_ativo("a1", texto), leitura, texto=texto)
+    assert r["payload"]["tipos_aceitos"] == ["apartamento", "casa"]
+    assert "aceita_planta" not in r["aplicados"]
+
+
+@pytest.mark.parametrize("entrada, esperado", [
+    ("Vale Verde", "vale_verde"),             # gazetteer name -> key
+    ("v. verde", "vale_verde"),               # gazetteer alias -> key
+    ("Rodovia Exemplo km 10 a 20", "raposo_km_10_20"),
+    ("cotia", "cotia"),                       # already a key
+    ("SP", "São Paulo"),                      # abbreviated city spelled out
+    ("S. Paulo", "São Paulo"),
+    ("Bairro Inventado", "Bairro Inventado"),  # unknown place kept as written
+    ("Condomínio SP7", "Condomínio SP7"),     # letters + digits is a name, not "SP"
+    ("SP7", "SP7"),
+])
+def test_regiao_canonizada_contra_o_catalogo(entrada, esperado):
+    assert crit.canonizar_regioes([entrada], _GAZ) == [esperado]
+
+
+def test_regioes_canonizadas_sem_duplicar():
+    assert crit.canonizar_regioes(["Vale Verde", "vale_verde", "SP", "São Paulo"], _GAZ) == ["vale_verde", "São Paulo"]
+
+
+def test_aplicar_grava_a_chave_mesmo_quando_o_modelo_escreve_o_nome():
+    texto = "Aceito casa no Vale Verde ou em S P"
+    leitura = _ler({"regioes": ["Vale Verde", "S P"], "confianca": {"regioes": 0.9},
+                    "evidencia": {"regioes": ["Vale Verde", "S P"]}})
+    r = crit.aplicar(_ativo("a1", texto), leitura, texto=texto, regioes=_GAZ)
+    assert r["payload"]["regiao_preferida"] == ["vale_verde", "São Paulo"]
+
+
+def test_resposta_v3_com_alternativa_aninhada_e_recusada():
+    with pytest.raises(crit.ExtracaoInvalida):
+        _ler({"alternativas": [{"alternativas": [], "confianca": {}}]})
+
+
+def _prompt_semeado() -> str:
+    from pathlib import Path
+
+    from noctusai_lib.testing.migrations import migration_sql
+
+    core = Path(__file__).resolve().parents[5] / "core"
+    return migration_sql(core, "seed_permutas_extrair_criterios").split("$prompt$")[1]
+
+
+@pytest.mark.parametrize("regra", [
+    "JA TEM ou entrega",                      # own property is never an accepted type
+    '"SP", "S P", "S. Paulo" => "Sao Paulo"',  # abbreviated city
+    '"30% ou 40%" => 40 com 0.9',            # stated numbers are explicit
+    "condominio citado pelo nome",            # named condominio
+    '"de A ate B"',                           # a range of places lists both ends
+    "- alternativas:",                        # options with different conditions
+    "PROPRIO DONO paga",                      # who pays the difference
+    # round 2 (v3-r2):
+    "sem esse verbo, o imovel citado e o que ele aceita",  # bare "<tipo> em <lugar>" is accepted
+    '"Casa de 3 dormitorios"',                # bare type + feature is accepted
+    '"residencia", "sobrado" => "casa"',     # house synonyms
+    "cada item vai para a sua chave",         # mixed list: types vs other goods
+    '"na A ate B"',                           # second end of a range after "ate"
+    "nao e abreviacao: copie como esta",      # names with digits are not abbreviations
+    "0.9 mesmo fora do catalogo",            # a named place is explicit
+    "nunca dois textos soltos sem lista",     # several quotes go in a JSON list
+    "Cada trecho e CONTIGUO",                 # a quote is never stitched together
+])
+def test_prompt_semeado_carrega_cada_regra_dos_erros_medidos(regra):
+    assert regra in _prompt_semeado()
+
+
+def test_frase_curta_tipo_e_lugar_inventada_aplica_tipo_lugar_e_quartos():
+    texto = "Sobrado de 3 dorms na Vila Exemplo"
+    leitura = _ler({"tipos_aceitos": ["casa"], "regioes": ["Vila Exemplo"], "quartos_min": 3,
+                    "confianca": {"tipos_aceitos": 0.9, "regioes": 0.9, "quartos_min": 0.95},
+                    "evidencia": {"tipos_aceitos": "Sobrado", "regioes": "Vila Exemplo", "quartos_min": "3 dorms"}})
+    r = crit.aplicar(_ativo("a1", texto), leitura, texto=texto, regioes=_GAZ)
+    assert r["payload"]["tipos_aceitos"] == ["casa"]
+    assert r["payload"]["regiao_preferida"] == ["Vila Exemplo"]
+    assert r["payload"]["quartos_min"] == 3
+
+
+def test_trecho_costurado_de_partes_diferentes_nao_e_evidencia():
+    texto = "Aceita imovel ate 900 mil em condominio fechado"
+    leitura = _ler({"condominio_fechado": True, "confianca": {"condominio_fechado": 0.95},
+                    "evidencia": {"condominio_fechado": "imovel em condominio"}})
+    r = crit.aplicar(_ativo("a1", texto), leitura, texto=texto, regioes=_GAZ)
+    assert "condominio_fechado" not in r["payload"]
+    assert r["ignorados_sem_evidencia"] == ["condominio_fechado"]
+
+
+def test_evidencia_como_dois_textos_soltos_e_resposta_invalida():
+    bruto = '{"regioes": ["Bairro X"], "confianca": {"regioes": 0.9}, "evidencia": {"regioes": "Bairro", "X"}}'
+    with pytest.raises(crit.ExtracaoInvalida):
+        crit.parse_extracao(bruto)
