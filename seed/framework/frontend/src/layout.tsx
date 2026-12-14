@@ -54,8 +54,8 @@ import {
   useOrgScopeEpoch, useOrgSwapInFlight,
 } from "@noctusai/lib";
 import type { NavGroupWithRoute, NavItemWithRoute, StatusPagina } from "@noctusai/lib";
-import { HelpChatBubble, JobPollingPausedNotice, ScreenContextAutoProvider } from "@noctusai/lib/components";
-import type { HelpChatBubbleProps, ScreenContextProviderProps } from "@noctusai/lib/components";
+import { HelpChatBubble, JobPollingPausedNotice, ScreenContextAutoProvider, SuporteHelpChat } from "@noctusai/lib/components";
+import type { HelpChatBubbleProps, ScreenContextProviderProps, SuporteApi } from "@noctusai/lib/components";
 import { toast } from "sonner";
 import { BackToCore } from "./components/BackToCore";
 import { goToProductLanding } from "./product-landing";
@@ -255,7 +255,13 @@ export interface ProductLayoutConfig {
    * which the generic JSON-in/JSON-out `ApiClient` cannot express) — no
    * new auth mechanism to wire.
    */
-  helpChat?: Pick<HelpChatBubbleProps, "getBaseUrl" | "getAuthToken" | "title" | "starters" | "endpoint">;
+  helpChat?: Pick<HelpChatBubbleProps, "getBaseUrl" | "getAuthToken" | "title" | "starters" | "endpoint"> & {
+    /**
+     * The product's authenticated api client. When given, the bubble is the Suporte one: its header gets "Abrir chamado" and the
+     * ticket form (`noctusai_lib.domain.suporte` mounted on the product's backend at `/api/suporte`). Omit for the bare assistant.
+     */
+    suporteApi?: SuporteApi;
+  };
   /**
    * Screen context (Bia v0): the layout ALWAYS mounts the seed
    * `ScreenContextAutoProvider` around the shell, so every screen has a
@@ -652,7 +658,16 @@ export function createProductLayout(config: ProductLayoutConfig) {
           onExpired={() => endSessionLocally({ redirectTo: CORE_URL })}
         />
       </AppShell>
-      {helpChat && (
+      {helpChat && (helpChat.suporteApi ? (
+        <SuporteHelpChat
+          api={helpChat.suporteApi}
+          title={helpChat.title}
+          getBaseUrl={helpChat.getBaseUrl}
+          getAuthToken={helpChat.getAuthToken}
+          starters={helpChat.starters}
+          endpoint={helpChat.endpoint}
+        />
+      ) : (
         <HelpChatBubble
           title={helpChat.title}
           getBaseUrl={helpChat.getBaseUrl}
@@ -660,7 +675,7 @@ export function createProductLayout(config: ProductLayoutConfig) {
           starters={helpChat.starters}
           endpoint={helpChat.endpoint}
         />
-      )}
+      ))}
       </ScreenContextAutoProvider>
     );
   };

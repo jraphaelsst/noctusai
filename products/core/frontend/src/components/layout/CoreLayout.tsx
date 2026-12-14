@@ -7,9 +7,16 @@
  * not one gets the same NotFound as any unknown path. The access rule lives in `admin/access.ts`.
  */
 import { useAuth } from '../../lib/auth-context';
-import { isAuthenticated, refreshCoreSession } from '../../lib/api';
+import { api, coreApiBaseUrl, coreAuthToken, isAuthenticated, refreshCoreSession } from '../../lib/api';
 import { InactivityWarning } from '@noctusai/lib/design-system/InactivityWarning';
 import { endSessionLocally } from '@noctusai/lib/auth';
+import { SuporteHelpChat } from '@noctusai/lib/components';
+
+const STARTERS = [
+  'Como convido alguém para a minha equipe?',
+  'Onde vejo meus créditos de IA?',
+  'Como troco de plano?',
+];
 
 export function CoreLayout({ children }: { children: React.ReactNode }) {
   const { endLocally } = useAuth();
@@ -28,6 +35,16 @@ export function CoreLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
       {children}
+      {/* Help bubble + "Abrir chamado" (seed Suporte organ) on every signed-in Core page. */}
+      {isAuthenticated() && (
+        <SuporteHelpChat
+          api={api}
+          title="Assistente Core"
+          getBaseUrl={coreApiBaseUrl}
+          getAuthToken={coreAuthToken}
+          starters={STARTERS}
+        />
+      )}
       {isAuthenticated() && <InactivityWarning onExtend={onExtend} onExpired={onExpired} />}
     </>
   );

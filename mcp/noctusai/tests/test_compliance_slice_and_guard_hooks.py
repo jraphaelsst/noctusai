@@ -133,3 +133,12 @@ class TestSliceScoredContainedWork:
         out = C.check_engineer_slice_scored(session="s1", repo_root=tmp_path,
                                             scores_text=scores, runner=run)
         assert len(out) == 1 and run.calls == []
+
+
+def test_v2_repush_of_a_scored_slice_is_not_flagged(monkeypatch, tmp_path):
+    """The keeper shares slice_score_gate's matching: `feat/x-v2` (a rebased re-push) is the scored `x`."""
+    monkeypatch.setattr(C, "_branch_tree_text", lambda root: (tmp_path / "t").read_text())
+    (tmp_path / "t").write_text("\n".join(json.dumps(r) for r in [
+        _row("feat/x-v2", "backend-engineer"), _row("feat/y-v2", "backend-engineer")]))
+    out = C.check_engineer_slice_scored(session="s1", repo_root=tmp_path, scores_text=json.dumps({"slug": "x"}))
+    assert [i["issue"].split("'")[1] for i in out] == ["feat/y-v2"]

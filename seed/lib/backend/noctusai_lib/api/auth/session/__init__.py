@@ -104,6 +104,7 @@ from noctusai_lib.api.auth.session.token_admin import (
 )
 from noctusai_lib.api.auth.session.token_policy import (
     ACCEPTED_TOKEN_PREFIXES,
+    GRANT_AGENT_SCOPE_PREFIX,
     GRANT_RECEIVE_SCOPE,
     NEW_TOKEN_PREFIX,
     PLATFORM_ADMIN_SCOPE,
@@ -115,6 +116,7 @@ from noctusai_lib.api.auth.session.token_policy import (
     RotatedToken,
     TokenScopeAllowList,
     UnknownTokenScopeError,
+    grant_agent_scope,
     has_api_token_prefix,
     rotate_token,
 )
@@ -131,6 +133,7 @@ __all__ = [
     "MfaRequiredError",
     "MintPolicy",
     "ACCEPTED_TOKEN_PREFIXES",
+    "GRANT_AGENT_SCOPE_PREFIX",
     "GRANT_RECEIVE_SCOPE",
     "NEW_TOKEN_PREFIX",
     "PLATFORM_ADMIN_SCOPE",
@@ -140,6 +143,7 @@ __all__ = [
     "TOKEN_SCOPES",
     "TokenScopeAllowList",
     "UnknownTokenScopeError",
+    "grant_agent_scope",
     "has_api_token_prefix",
     "make_api_token_resolver",
     "rotate_token",

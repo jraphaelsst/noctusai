@@ -1,0 +1,30 @@
+{
+  "request": {
+    "body": null,
+    "method": "POST",
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/documentos/00000000-0000-4000-8000-000000000002/confirmar"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "canal": "whatsapp",
+        "categoria": "identidade_comprador",
+        "confirmado_em": null,
+        "criado_em": "2026-12-01T12:00:00+00:00",
+        "documento_id": "00000000-0000-4000-8000-000000000002",
+        "enviado_por": "00000000-0000-4000-8000-000000000003",
+        "estado": "confirmado",
+        "etapa": "antes_da_visita",
+        "mime": "application/pdf",
+        "nome": "rg.pdf",
+        "parte": "comprador",
+        "recebido_de_corretor_id": "00000000-0000-4000-8000-000000000004",
+        "responsavel_coleta_corretor_id": "00000000-0000-4000-8000-000000000004",
+        "responsavel_coleta_tipo": "corretor",
+        "tamanho_bytes": 4,
+        "tipo": "pessoal"
+      }
+    },
+    "status": 200
+  }
+}

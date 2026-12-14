@@ -41,7 +41,7 @@ import subprocess
 import textwrap
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Callable, Iterator
 
 from pydantic import BaseModel, Field
 
@@ -13682,6 +13682,7 @@ def check_product_guide_cochange(
     repo_root: Path | None = None,
     staged: list[str] | None = None,
     commit_message: str | None = None,
+    guide_existed: Callable[[str], bool] | None = None,
 ) -> list[dict]:
     """A commit that changes product behaviour must stage the product's guide.
 
@@ -13692,6 +13693,10 @@ def check_product_guide_cochange(
     staged. Escape hatch for a genuine no-behaviour change: a commit-message
     trailer ``Guide-Unaffected: <reason>`` (reason mandatory). Guides are
     derived from ``create_help_chat_router(knowledge_path=...)`` consumers.
+    ``guide_existed`` (the CI range leg) restricts the requirement to guides
+    that already existed when the commit was made: a commit cannot be asked to
+    update a guide that did not exist yet, so a guide added later never turns
+    every earlier commit red retroactively.
     Per ``KB § PATTERNS/common/live-state-alignment.md``.
     """
     issues: list[dict] = []
@@ -13727,6 +13732,8 @@ def check_product_guide_cochange(
         return issues
 
     guides, unresolved = derive_help_chat_guides(root)
+    if guide_existed is not None:
+        guides = {s: kept for s, gs in guides.items() if (kept := [g for g in gs if guide_existed(g)])}
     staged_set = set(staged)
     trailer_hint = (
         "If this change genuinely does not alter what the guide should say, add "
@@ -14034,8 +14041,15 @@ def check_product_guide_cochange_range(
                            "issue": f"cannot read commit {sha[:9]}; fail-closed."})
             continue
         files = [f for f in files_r.stdout.splitlines() if f.strip()]
+
+        def _existed_in_parent(guide: str, _sha: str = sha) -> bool:
+            # A root commit has no parent, so no guide existed before it.
+            r = _lgpd_git(root, "cat-file", "-e", f"{_sha}^:{guide}")
+            return r is not None and r.returncode == 0
+
         for issue in check_product_guide_cochange(repo_root=root, staged=files,
-                                                  commit_message=msg_r.stdout):
+                                                  commit_message=msg_r.stdout,
+                                                  guide_existed=_existed_in_parent):
             issues.append({**issue, "issue": f"Commit {sha[:9]}: {issue['issue']}"})
     return issues
 
@@ -16948,6 +16962,69 @@ _GUARD_UNIQUE_INDEX_RE = re.compile(
 #: plausible, not yet built). NOC-REMEDIATE[rls-guard-probes]: build a role/
 #: JWT-impersonation seam for RLS-policy behaviour probes — 2026-09-18.
 _GUARD_PROBE_ALLOWLIST: tuple[tuple[str, str, str], ...] = (
+    # core 133 (suporte-tickets-v1): the ticket tables' CHECKs are vocabulary lists / length-and-range bounds only (no cross-column
+    # logic). Vocabularies are pinned to noctusai_lib.domain.suporte.lifecycle by products/core/backend/tests/test_migration_suporte.py;
+    # the bounds mirror the pydantic bodies (extra=forbid, max_length) that refuse first; the migration is unapplied (no live constraint to probe yet).
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_estado_valido",
+        "Vocabulary-only CHECK (ESTADOS); values pinned to the lifecycle constants by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_origem_valida",
+        "Vocabulary-only CHECK (ORIGENS); values pinned to the lifecycle constants by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_categoria_valida",
+        "Vocabulary-only CHECK (CATEGORIAS); values pinned to the lifecycle constants by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_prioridade_valida",
+        "Vocabulary-only CHECK (PRIORIDADES); values pinned to the lifecycle constants by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_motivo_resolucao_valido",
+        "Vocabulary-only CHECK (MOTIVOS_RESOLUCAO); values pinned to the lifecycle constants by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_motivo_fechamento_valido",
+        "Vocabulary-only CHECK (MOTIVOS_FECHAMENTO); values pinned to the lifecycle constants by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_mensagens_autor_tipo_valido",
+        "Vocabulary-only CHECK (autor_tipo literals); values pinned to the lifecycle constants by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_titulo_valido",
+        "Length/range-only CHECK mirrored by the pydantic body bounds (refused with 422 before the insert) and pinned by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_descricao_valida",
+        "Length/range-only CHECK mirrored by the pydantic body bounds (refused with 422 before the insert) and pinned by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_nota_valida",
+        "Length/range-only CHECK mirrored by the pydantic body bounds (refused with 422 before the insert) and pinned by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_chamados_comentario_valido",
+        "Length/range-only CHECK mirrored by the pydantic body bounds (refused with 422 before the insert) and pinned by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
+    (
+        "products/core/backend/migrations/133_suporte_chamados.sql",
+        "suporte_mensagens_conteudo_valido",
+        "Length/range-only CHECK mirrored by the pydantic body bounds (refused with 422 before the insert) and pinned by test_migration_suporte; unapplied, so no live constraint to probe yet.",
+    ),
     # social-wiring 403 (processos rev6): two vocabulary-only CHECKs WIDENED (permissao += 'processos.dono', documento tipo += 'contrato').
     # Pure value lists written from the service's fixed literals (identidade.CAPACIDADES / schemas.DocumentoIn); the constraint is
     # re-created by lookup in the file and pinned by tests/modules/processos/test_rev6_regras.py::test_migration_403_*; unapplied, so
@@ -26424,12 +26501,11 @@ def check_engineer_slice_scored(
                     continue
         return out
 
+    from tools.noctus.dev import slice_score_gate as _ssg  # ONE matching rule with the filing/enqueue gate
+
     scored: set[str] = set()
     for r in _rows(scores_text):
-        if r.get("slug"):
-            scored.add(str(r["slug"]))
-        if r.get("branch"):
-            scored.add(str(r["branch"]).removeprefix("feat/"))
+        scored |= _ssg.row_keys(r)   # slug + branch slug, `-vN` re-push suffix stripped
     me = session if session is not None else os.environ.get("CLAUDE_CODE_SESSION_ID", "")
     issues: list[dict] = []
     latest = bp._latest_per_branch(_rows(text))
@@ -26444,7 +26520,7 @@ def check_engineer_slice_scored(
         for b2, r2 in latest.items():
             if b2 == row.get("branch") or r2.get("session") != row.get("session"):
                 continue
-            if not (b2.removeprefix("feat/") in scored or b2 in scored) or not r2.get("commit"):
+            if _ssg.norm(_ssg.branch_slug(b2)) not in scored or not r2.get("commit"):
                 continue
             try:
                 p = run(["cherry", str(r2["commit"]), commit])
@@ -26464,7 +26540,7 @@ def check_engineer_slice_scored(
         if str(row.get("ts", ""))[:10] < since:
             continue
         slug = branch.removeprefix("feat/")
-        if slug in scored or branch in scored:
+        if _ssg.norm(_ssg.branch_slug(branch)) in scored:
             continue
         if _contained(row):
             continue

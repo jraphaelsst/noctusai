@@ -12,6 +12,7 @@ from typing import Any, Optional, Protocol, Sequence
 from . import catalogo as cat
 
 CONFIG, PAPEIS, DOSSIE, IDEMP = "pre_venda_config", "pre_venda_papeis", "pre_venda_dossie", "pre_venda_idempotencia"
+DOCS, DOC_ACESSOS = "pre_venda_documentos", "pre_venda_documento_acessos"          # migration 423
 LIMITE_LISTA = 2000
 
 
@@ -47,6 +48,14 @@ class PreVendaRepo(Protocol):
     def ler_dossie(self, org_id: str, caso_id: str) -> dict[str, Any]: ...
     def apagar_dossie(self, org_id: str, caso_id: str) -> None: ...
     def ler_corpos(self, org_id: str, ids: Sequence[str]) -> dict[str, dict[str, Any]]: ...
+    # documents of a lead (metadata; the bytes are in the private bucket, the fact is `documento_anexado` on the case stream)
+    def gravar_documento(self, org_id: str, row: dict[str, Any]) -> None: ...
+    def ler_documento(self, org_id: str, caso_id: str, documento_id: str) -> Optional[dict[str, Any]]: ...
+    def listar_documentos(self, org_id: str, caso_id: str) -> list[dict[str, Any]]: ...
+    def listar_documentos_da_org(self, org_id: str) -> list[dict[str, Any]]:
+        """Confirmed lead files of the org, only the columns of the responsibility read (no names): etapa, categoria, responsavel_*, recebido_*."""
+    def marcar_documento(self, org_id: str, documento_id: str, estado: str) -> None: ...
+    def registrar_acesso_documento(self, org_id: str, caso_id: str, documento_id: str, user_id: str) -> None: ...
 
 
 def _vigente(rows: list[dict[str, Any]]) -> Optional[dict[str, Any]]:
@@ -72,6 +81,8 @@ class FakePreVendaRepo:
         self.papeis: dict[tuple[str, str], set[str]] = {}
         self.dossie: dict[str, dict[str, Any]] = {}
         self.idem: dict[tuple[str, str, str], dict[str, Any]] = {}
+        self.docs: dict[str, dict[str, Any]] = {}
+        self.doc_acessos: list[dict[str, Any]] = []
 
     def ler_idempotencia(self, org_id, user_id, chave):
         r = self.idem.get((org_id, user_id, chave))
@@ -153,6 +164,30 @@ class FakePreVendaRepo:
     def apagar_dossie(self, org_id, caso_id):
         for k in [k for k, r in self.dossie.items() if r["org_id"] == org_id and r["caso_id"] == caso_id]:
             del self.dossie[k]
+
+    def gravar_documento(self, org_id, row):
+        with self._lock:
+            self.docs[row["documento_id"]] = {**row, "org_id": org_id, "criado_em": self.docs.get(row["documento_id"], {}).get("criado_em") or _agora()}
+
+    def ler_documento(self, org_id, caso_id, documento_id):
+        d = self.docs.get(documento_id)
+        return dict(d) if d and d["org_id"] == org_id and d["caso_id"] == caso_id else None
+
+    def listar_documentos(self, org_id, caso_id):
+        return sorted((dict(d) for d in self.docs.values() if d["org_id"] == org_id and d["caso_id"] == caso_id and d["estado"] != "removido"),
+                      key=lambda d: d["criado_em"], reverse=True)
+
+    def listar_documentos_da_org(self, org_id):
+        return [dict(d) for d in self.docs.values() if d["org_id"] == org_id and d["estado"] == "confirmado"]
+
+    def marcar_documento(self, org_id, documento_id, estado):
+        with self._lock:
+            self.docs[documento_id]["estado"] = estado
+            if estado == "confirmado":
+                self.docs[documento_id]["confirmado_em"] = _agora()
+
+    def registrar_acesso_documento(self, org_id, caso_id, documento_id, user_id):
+        self.doc_acessos.append({"org_id": org_id, "caso_id": caso_id, "documento_id": documento_id, "user_id": user_id, "em": _agora()})
 
 
 class SupabaseRepo:
@@ -256,3 +291,33 @@ class SupabaseRepo:
 
     def apagar_dossie(self, org_id, caso_id):
         self._t(DOSSIE).delete().eq("org_id", org_id).eq("caso_id", caso_id).execute()
+
+    def gravar_documento(self, org_id, row):
+        self._t(DOCS).upsert({**row, "org_id": org_id}, on_conflict="documento_id").execute()
+
+    def ler_documento(self, org_id, caso_id, documento_id):
+        rows = self._t(DOCS).select("*").eq("org_id", org_id).eq("caso_id", caso_id).eq("documento_id", documento_id).limit(1).execute().data or []
+        return rows[0] if rows else None
+
+    def listar_documentos(self, org_id, caso_id):
+        return (self._t(DOCS).select("*").eq("org_id", org_id).eq("caso_id", caso_id).neq("estado", "removido").order("criado_em", desc=True)
+                .limit(500).execute().data or [])
+
+    def listar_documentos_da_org(self, org_id):
+        cols = "estado,etapa,categoria,responsavel_coleta_tipo,responsavel_coleta_corretor_id,recebido_de_corretor_id,canal"
+        out: list[dict[str, Any]] = []
+        for i in range(0, 20_000, 1000):
+            rows = self._t(DOCS).select(cols).eq("org_id", org_id).eq("estado", "confirmado").order("documento_id").range(i, i + 999).execute().data or []
+            out.extend(rows)
+            if len(rows) < 1000:
+                break
+        return out
+
+    def marcar_documento(self, org_id, documento_id, estado):
+        patch: dict[str, Any] = {"estado": estado}
+        if estado == "confirmado":
+            patch["confirmado_em"] = _agora()
+        self._t(DOCS).update(patch).eq("org_id", org_id).eq("documento_id", documento_id).execute()
+
+    def registrar_acesso_documento(self, org_id, caso_id, documento_id, user_id):
+        self._t(DOC_ACESSOS).insert({"org_id": org_id, "caso_id": caso_id, "documento_id": documento_id, "user_id": user_id}).execute()

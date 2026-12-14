@@ -24,6 +24,7 @@ from app.routers.google_router import callback_router as google_callback_router,
 from app.routers.pre_venda_router import router as pre_venda_router
 from app.routers.processos_router import router as processos_router
 from app.routers.whatsapp_router import router as whatsapp_router
+from app.suporte_ajuda import ajuda_router, suporte_router
 from app.services.agents_grant import build_router as build_agents_grant_router
 from app.shadow.worker import start_worker, stop_worker
 
@@ -70,7 +71,7 @@ app = create_product_app(
     required_prod_config=["ENCRYPTION_KEY", "ASSISTANT_WAHA_WEBHOOK_HMAC_SECRET", "ASSISTANT_IDENTITY_HMAC_KEY"],
     # The platform grant receiver: `agents` delivers the owner agent's channel token here (one-shot delivery token, never pasted).
     routers=[whatsapp_router, classificacao_router, processos_router, pre_venda_router, google_router, google_callback_router,
-             build_agents_grant_router(get_auth_context)],
+             build_agents_grant_router(get_auth_context), ajuda_router, suporte_router],
     lifespan_startup=start_worker,
     lifespan_shutdown=stop_worker_and_replies,
 )

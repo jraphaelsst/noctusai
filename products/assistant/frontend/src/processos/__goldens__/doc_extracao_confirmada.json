@@ -1,0 +1,113 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/documentos/00000000-0000-4000-8000-000000000002/extracao",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "documento_id": "00000000-0000-4000-8000-000000000002",
+        "parte": "comprador",
+        "categoria": "identidade_comprador",
+        "situacao": "concluida",
+        "extracao_id": "00000000-0000-4000-8000-000000000003",
+        "modelo": null,
+        "motivo_falha": null,
+        "lida_em": "2026-12-01T12:00:00+00:00",
+        "tipo_provavel": null,
+        "campos": [
+          {
+            "campo": "nome_oficial",
+            "rotulo": "Nome completo",
+            "valor_lido": "FULANO DE TAL SILVA",
+            "confianca": "alta",
+            "valor_confirmado": "FULANO DE TAL SILVA",
+            "origem": "extraido"
+          },
+          {
+            "campo": "cpf",
+            "rotulo": "CPF",
+            "valor_lido": "412.954.238-98",
+            "confianca": "alta",
+            "valor_confirmado": "11144477735",
+            "origem": "corrigido"
+          },
+          {
+            "campo": "rg",
+            "rotulo": "RG",
+            "valor_lido": "52.179.965-X",
+            "confianca": "alta",
+            "valor_confirmado": null,
+            "origem": null
+          },
+          {
+            "campo": "rg_orgao_expedidor",
+            "rotulo": "Órgão expedidor do RG",
+            "valor_lido": "SSP/SP",
+            "confianca": "alta",
+            "valor_confirmado": null,
+            "origem": null
+          },
+          {
+            "campo": "data_nascimento",
+            "rotulo": "Data de nascimento",
+            "valor_lido": "1980-05-12",
+            "confianca": "alta",
+            "valor_confirmado": null,
+            "origem": null
+          },
+          {
+            "campo": "genero",
+            "rotulo": "Gênero",
+            "valor_lido": "Masculino",
+            "confianca": "alta",
+            "valor_confirmado": null,
+            "origem": null
+          },
+          {
+            "campo": "estado_civil",
+            "rotulo": "Estado civil",
+            "valor_lido": "casado",
+            "confianca": "alta",
+            "valor_confirmado": null,
+            "origem": null
+          },
+          {
+            "campo": "regime_bens",
+            "rotulo": "Regime de bens",
+            "valor_lido": "comunhao_parcial",
+            "confianca": "alta",
+            "valor_confirmado": null,
+            "origem": null
+          },
+          {
+            "campo": "data_casamento",
+            "rotulo": "Data do casamento",
+            "valor_lido": "2010-03-12",
+            "confianca": "alta",
+            "valor_confirmado": null,
+            "origem": null
+          },
+          {
+            "campo": "nacionalidade",
+            "rotulo": "Nacionalidade",
+            "valor_lido": "brasileiro",
+            "confianca": "alta",
+            "valor_confirmado": null,
+            "origem": null
+          },
+          {
+            "campo": "profissao",
+            "rotulo": "Profissão",
+            "valor_lido": "engenheiro",
+            "confianca": "alta",
+            "valor_confirmado": null,
+            "origem": null
+          }
+        ]
+      }
+    }
+  }
+}
