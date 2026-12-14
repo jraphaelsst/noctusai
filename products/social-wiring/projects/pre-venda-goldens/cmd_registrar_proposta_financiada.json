@@ -85,41 +85,49 @@
           {
             "autor": "Gerente Teste",
             "quando": "2026-12-01T12:00:01+00:00",
+            "registrado_em": null,
             "texto": "Proposta feita"
           },
           {
             "autor": "Gerente Teste",
             "quando": "2026-12-01T12:00:02+00:00",
+            "registrado_em": null,
             "texto": "Crédito aprovado conosco, em 18/12"
           },
           {
             "autor": "Gerente Teste",
             "quando": "2026-12-01T12:00:03+00:00",
+            "registrado_em": null,
             "texto": "Crédito recusado. Vai tentar de novo em 18/12"
           },
           {
             "autor": "Gerente Teste",
             "quando": "2026-12-01T12:00:00+00:00",
+            "registrado_em": null,
             "texto": "Crédito pedido: aguardando a aprovação"
           },
           {
             "autor": "Gerente Teste",
             "quando": "2026-12-01T12:00:00+00:00",
+            "registrado_em": null,
             "texto": "A visita aconteceu"
           },
           {
             "autor": "Gerente Teste",
             "quando": "2026-12-01T12:00:00+00:00",
+            "registrado_em": null,
             "texto": "Visita marcada para 15/12"
           },
           {
             "autor": "Coord Teste",
             "quando": "2026-12-01T12:00:00+00:00",
+            "registrado_em": null,
             "texto": "Corretor escolhido: Corretor A"
           },
           {
             "autor": "Sistema",
             "quando": "2026-12-01T12:00:00+00:00",
+            "registrado_em": null,
             "texto": "Lead recebido"
           }
         ],
@@ -163,6 +171,7 @@
         "terminal": false,
         "versao": 8,
         "visita_em": null,
+        "visita_hora": null,
         "visita_imovel": null,
         "visitados": [],
         "visitas": 1,

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, Optional, Sequence
 from zoneinfo import ZoneInfo
 
@@ -15,6 +15,11 @@ from . import catalogo as cat
 from .errors import MENSAGENS, conflito, invalido
 
 TZ = ZoneInfo("America/Sao_Paulo")
+
+#: a back-filled moment (a visit, a lead's arrival) may go back this far, no further: a typo of the year is refused, a late process is not
+PASSADO_MAX = timedelta(days=365)
+#: a moment this little ahead of the server's clock is the device's clock running ahead, and counts as now; further ahead is refused
+TOLERANCIA_FUTURO = timedelta(minutes=2)
 
 
 def iso(v: Any) -> str:
@@ -48,6 +53,37 @@ def parse_dia(v: Any) -> Optional[date]:
 
 def hoje_de(agora: datetime) -> date:
     return (agora if agora.tzinfo else agora.replace(tzinfo=timezone.utc)).astimezone(TZ).date()
+
+
+def hora_txt(v: Any) -> Optional[str]:
+    """`time` / "HH:MM[:SS]" -> "HH:MM"; None stays None."""
+    if v in (None, ""):
+        return None
+    if isinstance(v, time):
+        return v.strftime("%H:%M")
+    return str(v)[:5]
+
+
+def momento_marcado(dia: Any, hora: Any) -> Optional[datetime]:
+    """The booked moment of a visit (its day + hour in America/Sao_Paulo), or None when the hour is not known."""
+    d, h = parse_dia(dia), hora_txt(hora)
+    if d is None or h is None:
+        return None
+    hh, mm = (int(x) for x in h.split(":"))
+    return datetime.combine(d, time(hh, mm), tzinfo=TZ)
+
+
+def momento_real(valor: Any, agora: datetime, chave: str, futuro: str, antigo: str) -> datetime:
+    """A moment that ALREADY happened, typed by a person: never later than now (a device clock a little ahead counts as now), never more
+    than `PASSADO_MAX` back. A refusal names the field (`chave`) with the sentence of that field."""
+    m = parse_dt(valor)
+    if m is None:
+        raise _data_campo(chave, "Data ou hora inválida.")
+    if m > agora + TOLERANCIA_FUTURO:
+        raise _data_campo(chave, futuro)
+    if m < agora - PASSADO_MAX:
+        raise _data_campo(chave, antigo)
+    return min(m, agora)
 
 
 @dataclass(frozen=True)
@@ -95,6 +131,8 @@ class Caso:
     corretor_id: Optional[str] = None
     volta_em: Optional[str] = None
     visita_em: Optional[str] = None
+    #: the booked hour of that visit ("HH:MM", America/Sao_Paulo) when it was said; None = only the day is known
+    visita_hora: Optional[str] = None
     #: the property of the visit that is booked (None = none named); moves to `visitados` once the visit happened
     visita_imovel: Optional[str] = None
     #: the properties whose visit HAPPENED, in order, no repeats: each one can become a proposal ("Fazer proposta" per property)
@@ -151,23 +189,23 @@ def dobrar(caso: Caso, tipo: str, d: dict[str, Any], em: str) -> None:
         if d.get("volta_em"):                                   # first designation: novo -> com_corretor
             _muda(caso, "com_corretor", d["volta_em"], em)
     elif tipo == "visita_marcada":
-        caso.visita_em = d["data"]
+        caso.visita_em, caso.visita_hora = d["data"], d.get("hora")
         caso.visita_imovel = d.get("imovel_codigo")
         _muda(caso, "visita_marcada", d["volta_em"], em)
     elif tipo == "visita_feita":
         caso.visitas += 1
-        caso.visita_em = None
+        caso.visita_em = caso.visita_hora = None
         if caso.visita_imovel and caso.visita_imovel not in caso.visitados:
             caso.visitados.append(caso.visita_imovel)
         caso.visita_imovel = None
         _muda(caso, "visitou", d["volta_em"], em)
     elif tipo == "visita_nao_aconteceu":
-        caso.visita_em = None
+        caso.visita_em = caso.visita_hora = None
         caso.visita_imovel = None
         _muda(caso, "com_corretor", d["volta_em"], em)
     elif tipo == "credito_pedido":                              # "Quer fazer proposta" -> financed -> credit not approved yet: the card goes to its own column
         caso.forma_pagamento = "financiado"
-        caso.visita_em = None
+        caso.visita_em = caso.visita_hora = None
         _muda(caso, "credito", d["volta_em"], em)
     elif tipo == "credito_aprovado":                           # the stage does not change: from "Já visitou" the proposal follows at once; from the credit column it is next
         caso.forma_pagamento = "financiado"
@@ -205,13 +243,14 @@ def dobrar(caso: Caso, tipo: str, d: dict[str, Any], em: str) -> None:
         if d["situacao"] == "visitou":
             caso.visitas += 1
         caso.visita_em = d.get("data") if d["situacao"] == "visita_marcada" else None
+        caso.visita_hora = None
         caso.visita_imovel = None                               # a visit confirmed by hand names no property
         if d.get("corretor_id"):
             caso.corretor_id = d["corretor_id"]
         _muda(caso, d["situacao"], d.get("volta_em"), em)
     elif tipo == "caso_encerrado":
         caso.terminal, caso.encerramento, caso.motivo_chave, caso.motivo_id = True, "descartado", d.get("motivo_chave"), d.get("motivo_id")
-        caso.visita_em = None
+        caso.visita_em = caso.visita_hora = None
         _muda(caso, "encerrado", None, em)
     elif tipo == "caso_reaberto":
         caso.terminal, caso.encerramento, caso.motivo_chave, caso.motivo_id = False, None, None, None
@@ -220,7 +259,7 @@ def dobrar(caso: Caso, tipo: str, d: dict[str, Any], em: str) -> None:
         if d["processo_id"] not in caso.processos:
             caso.processos.append(d["processo_id"])
         caso.forma_pagamento = d.get("forma_pagamento") or caso.forma_pagamento      # events written before the credit rule carry none
-        caso.visita_em = None
+        caso.visita_em = caso.visita_hora = None
         _muda(caso, "proposta", None, em)
     elif tipo == "cliente_unificado":
         caso.cliente_id = d.get("para_cliente_id") or caso.cliente_id
@@ -238,7 +277,7 @@ def fold(org_id: str, caso_id: str, events: Sequence[Any]) -> Caso:
         em = str(e.occurred_at)
         dobrar(c, e.event_type, dict(e.data), em)
         c.versao = e.version
-        c.eventos.append({"seq": e.version, "tipo": e.event_type, "em": em, "ator_id": (e.metadata or {}).get("actor_id"),
+        c.eventos.append({"seq": e.version, "tipo": e.event_type, "em": em, "registrado_em": str(getattr(e, "recorded_at", "") or "") or None, "ator_id": (e.metadata or {}).get("actor_id"),
                           "ator_kind": (e.metadata or {}).get("actor_kind", "user"), "data": dict(e.data)})
     return c
 
@@ -279,6 +318,8 @@ class Decisao:
     #: bodies written AFTER the append (idempotent upserts): (tipo, id, corpo)
     corpos: list[tuple[str, str, dict[str, Any]]] = field(default_factory=list)
     mesclar_criterios: Optional[dict[str, Any]] = None
+    #: the REAL moment of the events when it is not now (a back-filled visit): their `occurred_at`; None = now. `recorded_at` is never set here.
+    ocorrido_em: Optional[str] = None
 
 
 @dataclass
@@ -354,13 +395,32 @@ def decidir(comando: str, body: dict[str, Any], c: Caso, ctx: Ctx) -> Decisao:
         return Decisao([ev("corretor_designado", **dados)])
     if comando == "marcar_visita":
         _de(c, "com_corretor", "conversando", "visita_marcada", "visitou", "sem_resposta")
-        if body["data"] < hoje:
-            raise _data_campo("data", "A data da visita não pode ser anterior a hoje.")
-        extra = {"imovel_codigo": body["imovel_codigo"]} if body.get("imovel_codigo") else {}
-        return Decisao([ev("visita_marcada", data=iso(body["data"]), volta_em=iso(body["data"] + timedelta(days=1)), **extra)])
+        if body["data"] < hoje - PASSADO_MAX:            # a past day back-fills a late process (owner 2026-12-14); a year back is a typo
+            raise _data_campo("data", "A data da visita não pode ser de mais de um ano atrás.")
+        extra: dict[str, Any] = {"imovel_codigo": body["imovel_codigo"]} if body.get("imovel_codigo") else {}
+        if body.get("hora") is not None:
+            extra["hora"] = hora_txt(body["hora"])
+        # "A visita aconteceu?" comes the day after the visit, or today for a visit already past: a back-filled case is not born overdue
+        return Decisao([ev("visita_marcada", data=iso(body["data"]), volta_em=iso(max(body["data"] + timedelta(days=1), hoje)), **extra)])
     if comando == "visita_resultado":
         _de(c, "visita_marcada")
-        return Decisao([ev("visita_feita" if body["aconteceu"] else "visita_nao_aconteceu", volta_em=iso(hoje))])
+        if not body["aconteceu"]:
+            if body.get("realizada_em") is not None:
+                raise _data_campo("realizada_em", "A data da visita só vale quando a visita aconteceu.")
+            return Decisao([ev("visita_nao_aconteceu", volta_em=iso(hoje))])
+        quando = body.get("realizada_em")
+        if quando is None:
+            marcado, dia = momento_marcado(c.visita_em, c.visita_hora), parse_dia(c.visita_em)
+            if marcado is not None and marcado <= ctx.agora:
+                quando = marcado                              # the booked moment has passed: that is when it happened
+            elif dia is not None and dia < hoje:
+                raise _data_campo("realizada_em", "Diga o dia e a hora em que a visita aconteceu.")    # a past day with no hour: never guess
+            else:
+                quando = ctx.agora
+        real = momento_real(quando, ctx.agora, "realizada_em", "A visita não pode ter acontecido no futuro. Confira o dia e a hora.",
+                            "A data da visita não pode ser de mais de um ano atrás.")
+        # the follow-up ("what did the broker say?") is due on the day it is RECORDED, wherever the visit sits in the past
+        return Decisao([ev("visita_feita", volta_em=iso(hoje))], ocorrido_em=real.isoformat())
     if comando == "continuar_conversa":
         _de(c, "com_corretor", "conversando", "visitou", "sem_resposta")
         if body["volta_em"] < amanha:

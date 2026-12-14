@@ -118,11 +118,13 @@
           {
             "autor": "Coord Teste",
             "quando": "2026-12-01T12:00:00+00:00",
+            "registrado_em": null,
             "texto": "Anotação: Cliente prefere falar de manhã."
           },
           {
             "autor": "Sistema",
             "quando": "2026-12-01T12:00:00+00:00",
+            "registrado_em": null,
             "texto": "Lead recebido"
           }
         ],
@@ -167,6 +169,7 @@
         "terminal": false,
         "versao": 2,
         "visita_em": null,
+        "visita_hora": null,
         "visita_imovel": null,
         "visitados": [],
         "visitas": 0,

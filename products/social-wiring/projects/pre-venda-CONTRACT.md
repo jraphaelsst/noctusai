@@ -80,8 +80,8 @@ today in America/Sao_Paulo.
 | Command | Roles | Fields | Allowed from | Result |
 |---|---|---|---|---|
 | `designar` | `coordenacao` | **req** `corretor_id` (active roster broker, else 422 `corretor_invalido`) | any open case but `proposta`, another broker than the current | from `novo`: `com_corretor`, `volta_em` tomorrow; later: only the broker changes. Nothing is sent to anyone |
-| `marcar_visita` | `gerencia` | **req** `data` (>= today) | `com_corretor`, `conversando`, `visita_marcada`, `visitou`, `sem_resposta` | `visita_marcada`, `visita_em` = data, `volta_em` = data + 1 |
-| `visita_resultado` | `gerencia` | **req** `aconteceu` (strict boolean) | `visita_marcada` | true: `visitou`, `visitas` + 1, due today; false: `com_corretor`, due today |
+| `marcar_visita` | `gerencia` | **req** `data` (a future day books it; a PAST day back-fills a late process; more than 365 days back is 422 `campo_invalido`), `hora` (optional `HH:MM`, America/Sao_Paulo), `imovel_codigo` (optional) | `com_corretor`, `conversando`, `visita_marcada`, `visitou`, `sem_resposta` | `visita_marcada`, `visita_em` = data, `visita_hora` = hora, `volta_em` = the later of data + 1 and today (a back-filled visit is asked about today, never born overdue) |
+| `visita_resultado` | `gerencia` | **req** `aconteceu` (strict boolean); `realizada_em` (optional instant WITH offset, only with `aconteceu: true`, else 422) | `visita_marcada` | true: `visitou`, `visitas` + 1, due today (the day it is RECORDED); the `visita_feita` event's `occurred_at` = `realizada_em`, else the booked moment (`visita_em` + `visita_hora`) once it has passed, else now; a booked PAST day with no hour and no `realizada_em` is 422 on `realizada_em` (never guessed). `realizada_em` later than now (2 minutes of device clock skew count as now) or more than 365 days back is 422 on `realizada_em`. `recorded_at` stays the server's now; false: `com_corretor`, due today |
 | `continuar_conversa` | `gerencia` | **req** `proximo_passo` (1..600 chars), **req** `volta_em` (>= tomorrow) | `com_corretor`, `conversando`, `visitou`, `sem_resposta` | `conversando` |
 | `marcar_sem_resposta` | `gerencia` | | `com_corretor`, `conversando`, `visita_marcada`, `visitou` | `sem_resposta`, due today |
 | `cliente_respondeu` | `gerencia` | | `sem_resposta` | `com_corretor`, same broker, due tomorrow |
@@ -109,7 +109,10 @@ Not a case command: it creates the lead and its case in one step. `Idempotency-K
 (403 `modulo_desligado`); the roles are those of `anotar` (`coordenacao`, `gerencia`; `dono` always); `admin` reads only. Body (strict, an unknown field is 422):
 `nome` (1..120 chars, required), `telefone` (required, must normalise to a phone number, else 422 `campo_invalido`), `origem` (required: the `slug` of an active
 `lead_sources` row of this org, else 422 `origem_invalida`; read the choices from `GET /origens`, never hardcode them), `imovel_codigo` (optional; when sent it must be a
-known property, else 422 `imovel_invalido`), `corretor_id` (optional; an active roster broker, else 422 `corretor_invalido`).
+known property, else 422 `imovel_invalido`), `corretor_id` (optional; an active roster broker, else 422 `corretor_invalido`), `chegou_em` (optional instant WITH offset: when the
+lead REALLY arrived, for a lead typed in late; default now; later than now (2 minutes of device clock skew count as now) or more than 365 days back is 422 `campo_invalido` on
+`chegou_em`). `chegou_em` is the case's `entrou_em`, the `lead_recebido` (or `reentrada_registrada`) event's `occurred_at` and the lead's `data_entrada` (its America/Sao_Paulo day:
+the cohort of every lead metric); the lead row's `created_at` and the event's `recorded_at` stay the recording moment. The follow-up dates count from the day it is recorded.
 
 The lead is made by the SAME service as `POST /api/leads` (`leads_service.create_lead` + `clientes_service.attach_lead_now`): no second person resolution; the person is
 attached before the answer. The case is opened **at once**, as `novo` (with the broker when one was named), with a `lead_recebido` event whose data carries
@@ -130,11 +133,12 @@ so and takes the user to that case. If the person cannot be attached the lead is
  situacao, rotulo, tarefa|null, corretor: {id, nome} | null,
  forma_pagamento: "financiado"|"a_vista"|null,
  credito: {aprovado, origem: "banco"|"conosco"|null, aprovado_em|null, recusas},
- volta_em|null, atrasado_dias, visitas, visita_em|null, proximo_passo|null (only while conversando),
+ volta_em|null, atrasado_dias, visitas, visita_em|null, visita_hora|null ("HH:MM" of the booked visit when said), proximo_passo|null (only while conversando),
  entrou_em, situacao_desde, reentradas, reentrada_em|null,
  terminal, encerramento: {tipo, motivo_chave|null, motivo|null, motivo_texto|null} | null, caso_anterior_id|null,
  perfil: {criterio: valor},
- historico: [{quando, autor, texto}]  (newest first; `autor` is a name or "Sistema"),
+ historico: [{quando, registrado_em|null, autor, texto}]  (newest first; `quando` = when it HAPPENED (`occurred_at`); `registrado_em` = when it was RECORDED, only when
+   it differs by a minute or more (a back-filled visit / lead), else null; `autor` is a name or "Sistema"),
  acoes: [ {comando, rotulo, campos: [{chave, tipo, obrigatorio, opcoes?}], principal?} ],
  processos: [uuid],
  proposta_sugerida: {cliente_id, imovel_codigo, corretor_id|null} | null}
