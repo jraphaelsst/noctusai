@@ -225,18 +225,6 @@
             "trilha": null,
             "itens": [
               {
-                "chave": "cpf_comprador",
-                "rotulo": "CPF do comprador",
-                "parte": "comprador",
-                "tipo": "pessoal",
-                "situacao": "falta",
-                "documento_ids": [],
-                "opcional": false,
-                "dado": false,
-                "trilha": null,
-                "etapa": "nova"
-              },
-              {
                 "chave": "email_comprador",
                 "rotulo": "E-mail do comprador",
                 "parte": "comprador",
@@ -247,9 +235,33 @@
                 "dado": true,
                 "trilha": null,
                 "etapa": "nova"
+              },
+              {
+                "chave": "matricula",
+                "rotulo": "Matrícula do imóvel",
+                "parte": "imovel",
+                "tipo": "certidao",
+                "situacao": "falta",
+                "documento_ids": [],
+                "opcional": false,
+                "dado": false,
+                "trilha": null,
+                "etapa": "nova"
+              },
+              {
+                "chave": "iptu",
+                "rotulo": "IPTU do imóvel",
+                "parte": "imovel",
+                "tipo": "pessoal",
+                "situacao": "falta",
+                "documento_ids": [],
+                "opcional": false,
+                "dado": false,
+                "trilha": null,
+                "etapa": "nova"
               }
             ],
-            "faltando": 2
+            "faltando": 3
           },
           {
             "etapa": "em_negociacao",
@@ -351,33 +363,9 @@
                 "dado": false,
                 "trilha": null,
                 "etapa": "em_negociacao"
-              },
-              {
-                "chave": "matricula",
-                "rotulo": "Matrícula do imóvel",
-                "parte": "imovel",
-                "tipo": "certidao",
-                "situacao": "falta",
-                "documento_ids": [],
-                "opcional": false,
-                "dado": false,
-                "trilha": null,
-                "etapa": "em_negociacao"
-              },
-              {
-                "chave": "iptu",
-                "rotulo": "IPTU do imóvel",
-                "parte": "imovel",
-                "tipo": "pessoal",
-                "situacao": "falta",
-                "documento_ids": [],
-                "opcional": false,
-                "dado": false,
-                "trilha": null,
-                "etapa": "em_negociacao"
               }
             ],
-            "faltando": 8
+            "faltando": 6
           },
           {
             "etapa": "documentos",
@@ -619,6 +607,30 @@
             "trilha": "escritura",
             "itens": [
               {
+                "chave": "guia_itbi",
+                "rotulo": "Guia do ITBI",
+                "parte": "venda",
+                "tipo": "contrato",
+                "situacao": "falta",
+                "documento_ids": [],
+                "opcional": false,
+                "dado": false,
+                "trilha": "escritura",
+                "etapa": "escritura"
+              },
+              {
+                "chave": "comprovante_itbi",
+                "rotulo": "Comprovante do ITBI",
+                "parte": "venda",
+                "tipo": "contrato",
+                "situacao": "falta",
+                "documento_ids": [],
+                "opcional": false,
+                "dado": false,
+                "trilha": "escritura",
+                "etapa": "escritura"
+              },
+              {
                 "chave": "escritura_digitalizada",
                 "rotulo": "Escritura digitalizada (quando voltar do cartório)",
                 "parte": "venda",
@@ -631,7 +643,7 @@
                 "etapa": "escritura"
               }
             ],
-            "faltando": 1
+            "faltando": 3
           },
           {
             "etapa": "qualquer",
@@ -815,9 +827,11 @@
             "bloqueado": null,
             "confirmar": null,
             "documentos_faltando": [
+              "Guia do ITBI",
+              "Comprovante do ITBI",
               "Escritura digitalizada (quando voltar do cartório)"
             ],
-            "aviso_documentos": "Ainda faltam documentos desta etapa: Escritura digitalizada (quando voltar do cartório). Você pode continuar assim mesmo."
+            "aviso_documentos": "Ainda faltam documentos desta etapa: Guia do ITBI; Comprovante do ITBI; Escritura digitalizada (quando voltar do cartório). Você pode continuar assim mesmo."
           },
           {
             "comando": "vendedor_pago",

@@ -103,12 +103,8 @@ class TestStrictHttpUnknownFieldRejectedW3A:
         )
         _assert_422_names_field(resp, "definitely_not_a_field")
 
-    def test_billing_cancel_rejects_unknown_field_with_422(self, client):
-        resp = client.post(
-            "/api/billing/cancel",
-            json={"at_period_end": True, "definitely_not_a_field": "trojan"},
-        )
-        _assert_422_names_field(resp, "definitely_not_a_field")
+    # billing.CancelRequest is org-admin gated (the gate runs before body validation):
+    # its unknown-field test lives in test_billing_cancel_router.py::test_unknown_body_field_is_422.
 
     # ---- credentials ----
     def test_credentials_put_rejects_unknown_field_with_422(self, client):

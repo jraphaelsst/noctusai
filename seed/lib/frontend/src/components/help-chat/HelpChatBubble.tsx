@@ -46,7 +46,7 @@
  * so the conversations page reuses the same parts.
  */
 import * as React from "react";
-import { MessageCircle, Plus, Star, X } from "lucide-react";
+import { LifeBuoy, MessageCircle, Plus, Star, X } from "lucide-react";
 
 import { cn } from "../../utils";
 import type { CreateApiClientOptions } from "../../api";
@@ -111,6 +111,13 @@ export interface HelpChatBubbleProps
   errorMessages?: Record<string, string>;
   /** Called for a relative link in a reply (SPA navigation). */
   onNavigateLink?: (href: string) => void;
+  /**
+   * Escalation seam ("Abrir chamado"). When set, the panel shows the action and calls it with the current conversation:
+   * `conversaId` is the id the backend stores the transcript under (null until the first message went out, so a ticket never
+   * links to a conversation that does not exist) and `messages` is the transcript on screen. The host opens the ticket form.
+   * The action never calls AI, so it stays available when the assistant is down or the org has no credits.
+   */
+  onAbrirChamado?: (ctx: { conversaId: string | null; messages: HelpChatMessage[] }) => void;
 }
 
 type RatingMotivo = "concluido" | "inatividade";
@@ -330,6 +337,7 @@ export function HelpChatBubble({
   egress,
   errorMessages: errorMessagesProp,
   onNavigateLink,
+  onAbrirChamado,
 }: HelpChatBubbleProps) {
   const resolvedStorageKey = storageKey ?? `noctus-help-chat:${title}`;
   const isSheet = useSheetLayout();
@@ -711,6 +719,22 @@ export function HelpChatBubble({
           <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
             <h2 className="truncate text-sm font-semibold">{title}</h2>
             <div className="flex items-center gap-1">
+              {onAbrirChamado && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const transcript: HelpChatMessage[] = messagesRef.current.flatMap((m) =>
+                      m.role === "user" || m.role === "assistant" ? [{ role: m.role, content: m.content }] : [],
+                    );
+                    onAbrirChamado({ conversaId: transcript.length ? convRef.current.conversaId : null, messages: transcript });
+                  }}
+                  className="flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-primary hover:bg-accent"
+                  aria-label="Abrir chamado"
+                >
+                  <LifeBuoy className="h-3.5 w-3.5" />
+                  Abrir chamado
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleNovaConversa}

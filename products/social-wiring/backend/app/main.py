@@ -152,6 +152,7 @@ def _register_media_wiring() -> ModuleRegistration:
     from app.routers.julia_qualificacao_router import router as julia_qualificacao_router
     from app.routers.julia_envio_router import router as julia_envio_router
     from app.routers.julia_relatorios_router import router as julia_relatorios_router
+    from app.routers.assistant_valor_router import router as assistant_valor_router
     from app.routers.julia_captacao_router import router as julia_captacao_router
     from app.routers.julia_equipes_router import router as julia_equipes_router
     from app.routers.julia_credito_router import router as julia_credito_router
@@ -321,6 +322,7 @@ def _register_media_wiring() -> ModuleRegistration:
             julia_qualificacao_router,
             julia_envio_router,
             julia_relatorios_router,
+            assistant_valor_router,
             julia_captacao_router,
             julia_equipes_router,
             julia_credito_router,
@@ -528,6 +530,11 @@ for _register in MODULES:
     for _name in _reg.standard_routers:
         if _name not in _standard:
             _standard.append(_name)
+
+# Suporte: the help bubble's chat + support tickets (seed organs); triage is Core's.
+from app.suporte_ajuda import ajuda_router, suporte_router  # noqa: E402
+
+_routers.extend([ajuda_router, suporte_router])
 
 # Static, keeper-auditable literal of the standard-router set the MODULES
 # seam resolves at runtime. The MODULES registration stays the runtime

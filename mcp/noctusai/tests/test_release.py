@@ -408,7 +408,7 @@ def test_green_ci_blesses_and_records_the_evidence():
                          # the same list call proves the full suite ran (no second `gh` call)
                          "exact_full_green": "https://ci/green"}
     assert out["blessed_sha"] == "d" and out["dev_tip"] == "d"
-    assert out["skipped_tail"] == {"count": 0, "commits": [], "projects": [], "migrations": []}
+    assert out["skipped_tail"] == {"count": 0, "commits": [], "projects": [], "migrations": [], "reasons": {}}
 
 
 def test_status_surfaces_the_same_ci_verdict_read_only():
@@ -556,7 +556,7 @@ def test_bless_docs_only_path_has_empty_skipped_tail_even_after_a_failed_walk():
     out = R.release(stage="bless", confirm=True, run=fake)
     assert out["status"] == "blessed", out
     assert out["blessed_sha"] == "d2" == out["dev_tip"]
-    assert out["skipped_tail"] == {"count": 0, "commits": [], "projects": [], "migrations": []}
+    assert out["skipped_tail"] == {"count": 0, "commits": [], "projects": [], "migrations": [], "reasons": {}}
 
 
 def test_bless_walks_past_a_pending_code_tail_to_the_last_qualifying_green():
@@ -846,3 +846,51 @@ def test_a_run_in_flight_with_a_failed_job_is_red():
 def test_a_rerun_or_an_unreadable_run_in_flight_waits():
     assert _probe([_run("in_progress", None, rid=2, attempt=2), _run()])["verdict"] == "pending"
     assert _probe([_QUEUED, _run()], jobs_rc=1)["verdict"] == "pending"
+
+
+# ── full-green fallback (2026-12-12): never freeze on a scoped-green tail ─────
+# Observed live: the queue landed cf5c8a0ef (scoped green) on top of b7579fded (scoped AND
+# scope=full green); bless refused cf5c8a0ef instead of blessing b7579fded. The newest
+# qualifying commit that a full run covers is the target; newer ones are the tail.
+def test_bless_falls_back_to_the_newest_full_green_covered_commit():
+    fake = _walk_case(["d2", "d1", "d0"], ci_by_sha={"d2": _GREEN, "d1": _GREEN, "d0": _GREEN},
+                      logs={"m..d1": "c1 real work"})
+    fake.full_shas = {"d1"}
+    out = R.release(stage="bless", confirm=True, run=fake)
+    assert out["status"] == "blessed", out
+    assert out["blessed_sha"] == "d1"
+    assert out["full_green"]["how"] == "exact_sha"
+    assert out["skipped_tail"]["commits"] == ["d2"]
+    assert "no scope=full green covers it yet" in out["skipped_tail"]["reasons"]["d2"]
+    assert fake.pushes()[0][0] == ["git", "push", "origin", "d1:refs/heads/main"]
+
+
+def test_the_fallback_lists_the_scheduled_full_runs_once_not_per_candidate():
+    sched = [{"displayTitle": "Tests & Build [scope=full]", "headSha": "f", "event": "schedule", "url": "u"}]
+    fake = _walk_case(["d3", "d2", "d1", "d0"],
+                      ci_by_sha={s: _GREEN for s in ("d3", "d2", "d1", "d0")}, logs={})
+    fake.full_shas, fake.sched_runs = set(), sched
+    out = R.release(stage="bless", confirm=False, run=fake)
+    assert out["status"] == "blocked" and out["blessed_sha"] is None, out
+    assert "scope=full" in out["reason"] and out["candidate_sha"] == "d3"
+    sched_calls = [c for c, _e in fake.calls if c[0] == "gh" and "--event" in c]
+    assert len(sched_calls) == 1
+
+
+def test_the_fallback_fails_closed_when_gh_cannot_read_the_full_runs():
+    fake = _walk_case(["d2", "d1"], ci_by_sha={"d2": _GREEN, "d1": _GREEN}, logs={})
+    fake.full_shas = {"d1"}
+    orig = fake.__call__
+
+    class W:
+        calls = fake.calls
+        def __call__(self, cmd, env_extra=None):
+            if cmd[0] == "gh" and "--event" in cmd:
+                return (1, "", "gh: boom")
+            return orig(cmd, env_extra)
+        def __getattr__(self, n):
+            return getattr(fake, n)
+    out = R.release(stage="bless", confirm=True, run=W())
+    # d2 is uncovered and the scheduled list is unreadable: refuse, never walk on to d1 blind
+    assert out["status"] == "blocked" and out["full_green"]["verdict"] == "unavailable", out
+    assert fake.pushes() == []

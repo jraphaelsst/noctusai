@@ -1,7 +1,11 @@
-"""What each stage of a sale collects, as the checklist the sale screen shows (owner brief 2026-12-08, rev10).
+"""What each stage collects -- the company's minimum documentation template -- as ONE catalog for the lead (pre_venda) AND the sale
+(owner brief 2026-12-08 rev10; stage map 2026-12-11: identity before the visit, credit papers after it, registry + IPTU before the proposal,
+marriage certificate only once there is a deal).
 
-DERIVED, never a second list: the certidoes come from the registry that already owns them (`certidoes.registry`), the stage keys are the
-sale's own (`nova`, `em_negociacao`, `documentos`, `contrato`, `sinal`, `financiamento`, `escritura`, `qualquer`). A row is:
+DERIVED, never a second list: the certidoes come from the registry that already owns them (`certidoes.registry`); the lead stages are
+`primeiro_contato`, `antes_da_visita`, `credito`, `proposta` (`ETAPAS_LEAD`, read by `pre_venda`), the sale's are `nova`, `em_negociacao`,
+`documentos`, `contrato`, `sinal`, `financiamento`, `escritura`, `qualquer`; the sale's `nova` is drawn from the lead rows (`catalogo`).
+A lead upload carried into the sale keeps its `categoria`, so the sale checklist shows it received. A row is:
 
 - `recebido`      -- a confirmed `documento_anexado` carries its `categoria` (and `parte`), OR a person marked it received (`documento_marcado`);
 - `nao_se_aplica` -- a person marked it not applicable (`documento_marcado`), e.g. no prenuptial agreement, no company party;
@@ -46,7 +50,9 @@ def _por_pessoa(chave: str, rotulo: str, **kw: Any) -> list[dict[str, Any]]:
 # checklist shows only that one, never the old pair, and a single Serasa row.
 _FORA_DO_CHECKLIST = frozenset({"serasa", "cnd_fazenda_sp", "divida_ativa_sp"})
 # Categories that satisfy ONE item: the Crednet upload and the registry's `serasa` cell are the same document.
-CATEGORIAS_EQUIVALENTES: dict[str, tuple[str, ...]] = {"serasa_crednet": ("serasa_crednet", "certidao_serasa", "serasa")}
+CATEGORIAS_EQUIVALENTES: dict[str, tuple[str, ...]] = {"serasa_crednet": ("serasa_crednet", "certidao_serasa", "serasa"),
+                                                       # the old proposal row "CPF do comprador" (key kept: its uploads still count)
+                                                       "identidade_comprador": ("identidade_comprador", "cpf_comprador")}
 
 
 def _certidoes() -> list[dict[str, Any]]:
@@ -57,17 +63,44 @@ def _certidoes() -> list[dict[str, Any]]:
     return [_item(f"certidao_{t}", r, "vendedor", "certidao") for t, r in linhas]
 
 
-def catalogo() -> dict[str, list[dict[str, Any]]]:
-    """`{etapa: [item...]}`: the whole catalog (the sale's modality only filters it, see `checklist`)."""
+#: the lead stages (pre_venda), in the owner's order (map of 2026-12-11): what is collected BEFORE a sale exists. `trilha` is always None.
+ETAPAS_LEAD: tuple[tuple[str, str, Optional[str]], ...] = (
+    ("primeiro_contato", "Primeiro contato", None), ("antes_da_visita", "Antes da visita", None),
+    ("credito", "Depois da visita: crédito", None), ("proposta", "Proposta", None),
+)
+#: lead situation -> the lead stage it is collecting now (`visitou` of a cash lead goes straight to the proposal; closed = None)
+_ETAPA_DA_SITUACAO = {"novo": "primeiro_contato", "com_corretor": "primeiro_contato", "conversando": "primeiro_contato",
+                      "sem_resposta": "primeiro_contato", "conferir": "primeiro_contato", "visita_marcada": "antes_da_visita",
+                      "visitou": "credito", "credito": "credito", "proposta": "proposta"}
+#: lead command -> the lead stages whose missing rows WARN on it (advisory, like `faltando_da_trilha`; never a block)
+ETAPAS_DO_COMANDO_LEAD: dict[str, tuple[str, ...]] = {
+    "visita_resultado": ("antes_da_visita",), "pedir_credito": ("credito",), "aprovar_credito": ("credito",),
+    "credito_ja_aprovado": ("credito",), "registrar_proposta": ("antes_da_visita", "credito", "proposta"),
+}
+
+
+def _estrada() -> dict[str, list[dict[str, Any]]]:
+    """THE company's minimum documentation template, one list per stage of the road (lead stages, then the sale's). Every other view is
+    drawn from this: the sale's `nova` stage is derived (see `catalogo`), nothing is typed twice."""
     return {
-        "nova": [_item("cpf_comprador", "CPF do comprador", "comprador"), _item("email_comprador", "E-mail do comprador", "comprador", dado=True),
-                 _item("ficha_banco_comprador", "Formulário do banco do comprador", "comprador", so_financiado=True)],
+        "primeiro_contato": [_item("nome_comprador", "Nome do comprador", "comprador", dado=True),
+                             _item("telefone_comprador", "Telefone do comprador", "comprador", dado=True),
+                             _item("modalidade", "Como vai pagar (financiado ou à vista)", "venda", dado=True),
+                             _item("email_comprador", "E-mail do comprador (se tiver)", "comprador", dado=True, opcional=True)],
+        "antes_da_visita": [_item("identidade_comprador", "Documento de identidade do comprador (RG e CPF, CNH ou CIN)", "comprador")],
+        "credito": [_item("ficha_banco_comprador", "Formulário do banco do comprador", "comprador", so_financiado=True),
+                    _item("comprovante_renda_comprador", "Comprovante de renda do comprador", "comprador", so_financiado=True),
+                    _item("extrato_fgts_comprador", "Extrato do FGTS do comprador", "comprador", so_financiado=True),
+                    _item("comprovante_endereco_comprador", "Comprovante de endereço do comprador", "comprador", so_financiado=True)],
+        # moved EARLIER (owner 2026-12-11): confirm the seller owns the property before offering
+        "proposta": [_item("email_comprador", "E-mail do comprador", "comprador", dado=True),
+                     _item("matricula", "Matrícula do imóvel", "imovel", "certidao"), _item("iptu", "IPTU do imóvel", "imovel")],
+        # the marriage certificate waits until there is a deal
         "em_negociacao": [
             *_por_pessoa("identidade", "Documento de identidade (RG e CPF, CNH ou CIN)"),
             *_por_pessoa("certidao_estado_civil", "Certidão de nascimento ou de casamento"),
             *_por_pessoa("pacto_antenupcial", "Pacto antenupcial (se houver)", opcional=True),
-            *_por_pessoa("comprovante_endereco", "Comprovante de endereço"),
-            _item("matricula", "Matrícula do imóvel", "imovel", "certidao"), _item("iptu", "IPTU do imóvel", "imovel")],
+            *_por_pessoa("comprovante_endereco", "Comprovante de endereço")],
         "documentos": [],      # nothing new: here the team checks what came in and chases what is missing
         "contrato": [_item("serasa_crednet", "Serasa Crednet (vendedor)", "vendedor", "certidao"), *_certidoes(),
                      _item("cnd_iptu", "CND de IPTU", "imovel", "certidao"), _item("cnd_condominio", "CND de condomínio", "imovel", "certidao"),
@@ -77,53 +110,113 @@ def catalogo() -> dict[str, list[dict[str, Any]]]:
         "financiamento": [_item("contrato_banco", "Contrato do banco", "venda", "contrato", so_financiado=True),
                           _item("guia_itbi", "Guia do ITBI (depois da assinatura do contrato do banco)", "venda", "contrato", so_financiado=True),
                           _item("comprovante_itbi", "Comprovante do ITBI", "venda", "contrato", so_financiado=True)],
-        "escritura": [_item("escritura_digitalizada", "Escritura digitalizada (quando voltar do cartório)", "venda", "contrato", so_a_vista=True)],
+        "escritura": [_item("guia_itbi", "Guia do ITBI", "venda", "contrato", so_a_vista=True),
+                      _item("comprovante_itbi", "Comprovante do ITBI", "venda", "contrato", so_a_vista=True),
+                      _item("escritura_digitalizada", "Escritura digitalizada (quando voltar do cartório)", "venda", "contrato", so_a_vista=True)],
         "qualquer": [_item("comprovante_pagamento", "Outros comprovantes de pagamento", "venda", "contrato", opcional=True),
                      _item("aditivo_contrato", "Aditivo do contrato", "venda", "contrato", opcional=True),
                      _item("planta", "Planta do imóvel (se o comprador pedir)", "imovel", "contrato", opcional=True)],
     }
 
 
+def catalogo() -> dict[str, list[dict[str, Any]]]:
+    """`{etapa: [item...]}` for EVERY stage, lead and sale (the modality only filters it, see `checklist` / `checklist_lead`).
+    The sale's `nova` (a sale may start without a lead) = the file/data rows of the lead stages from the visit on, minus the rows the
+    accepted proposal asks again (the buyer's identity and address are asked once, at `em_negociacao`)."""
+    e = _estrada()
+    depois = {i["chave"] for i in e["em_negociacao"]}
+    nova = [i for etapa in ("antes_da_visita", "credito", "proposta") for i in e[etapa] if i["chave"] not in depois]
+    return {**e, "nova": nova}
+
+
 def todas_as_chaves() -> frozenset[str]:
-    return frozenset(i["chave"] for itens in catalogo().values() for i in itens)
+    """Every row key of the catalog plus the older keys an equivalent row still accepts (`cpf_comprador`, `serasa`, ...)."""
+    base = {i["chave"] for itens in catalogo().values() for i in itens}
+    return frozenset(base | {c for eq in CATEGORIAS_EQUIVALENTES.values() for c in eq})
 
 
-def _marcas(p: Processo) -> dict[tuple[str, str], str]:
+def _td(e: Any) -> tuple[str, dict[str, Any]]:
+    """(tipo, data) of an event of either log: the sale's (`.tipo`/`.data`) or a folded lead case's (`{"tipo", "data"}`)."""
+    if isinstance(e, dict):
+        return e.get("tipo") or "", dict(e.get("data") or {})
+    return e.tipo, dict(e.data or {})
+
+
+def _marcas_de(eventos: Iterable[Any]) -> dict[tuple[str, str], str]:
     """Latest manual mark per (categoria, parte): the event log is the history, the last one wins."""
     out: dict[tuple[str, str], str] = {}
-    for e in p.eventos:
-        if e.tipo == "documento_marcado":
-            out[(e.data.get("categoria") or "", e.data.get("parte") or "")] = e.data.get("situacao") or "falta"
+    for e in eventos:
+        t, d = _td(e)
+        if t == "documento_marcado":
+            out[(d.get("categoria") or "", d.get("parte") or "")] = d.get("situacao") or "falta"
     return out
 
 
-def _recebidos(p: Processo) -> dict[tuple[str, str], list[str]]:
+def recebidos_de(eventos: Iterable[Any]) -> dict[tuple[str, str], list[str]]:
+    """`{(categoria, parte): [documento_id...]}` of every confirmed upload (`documento_anexado`) of a log, lead or sale."""
     out: dict[tuple[str, str], list[str]] = {}
-    for e in p.eventos:
-        if e.tipo == "documento_anexado" and e.data.get("categoria"):
-            out.setdefault((e.data["categoria"], e.data.get("parte") or ""), []).append(e.data.get("documento_id") or "")
+    for e in eventos:
+        t, d = _td(e)
+        if t == "documento_anexado" and d.get("categoria"):
+            out.setdefault((d["categoria"], d.get("parte") or ""), []).append(d.get("documento_id") or "")
+    return out
+
+
+def _montar(etapas: Iterable[tuple[str, str, Optional[str]]], financiado: bool, marcas: dict[tuple[str, str], str],
+            recebidos: dict[tuple[str, str], list[str]], dados: Optional[dict[str, bool]] = None) -> list[dict[str, Any]]:
+    """The rows of `etapas`, drawn from the ONE catalog. `dados` (lead): data rows are received when the record has them (nobody types)."""
+    cat = catalogo()
+    out: list[dict[str, Any]] = []
+    for etapa, rotulo, trilha in etapas:
+        itens = []
+        for it in cat[etapa]:
+            if (it["so_financiado"] and not financiado) or (it["so_a_vista"] and financiado):
+                continue
+            pares = [(c, it["parte"]) for c in CATEGORIAS_EQUIVALENTES.get(it["chave"], (it["chave"],))]
+            ids = [i for par in pares for i in recebidos.get(par, [])]
+            marca = next((marcas[par] for par in pares if par in marcas), None)
+            tem_dado = bool(dados and it["dado"] and dados.get(it["chave"]))
+            situacao = "nao_se_aplica" if marca == "nao_se_aplica" else ("recebido" if (ids or marca == "recebido" or tem_dado) else "falta")
+            itens.append({"chave": it["chave"], "rotulo": it["rotulo"], "parte": it["parte"], "tipo": it["tipo"], "situacao": situacao,
+                          "documento_ids": [i for i in ids if i], "opcional": it["opcional"], "dado": it["dado"], "trilha": trilha, "etapa": etapa})
+        out.append({"etapa": etapa, "rotulo": rotulo, "trilha": trilha, "itens": itens,
+                    "faltando": sum(1 for i in itens if i["situacao"] == "falta" and not i["opcional"])})
     return out
 
 
 def checklist(p: Processo) -> list[dict[str, Any]]:
     """The per-stage checklist of this sale, stages in order. Items that do not fit the sale (a bank form in a cash sale) are left out."""
     financiado = bool(p.modalidade and p.modalidade in {"financiado", "fgts"})
-    marcas, recebidos = _marcas(p), _recebidos(p)
-    out: list[dict[str, Any]] = []
-    for etapa, rotulo, trilha in ETAPAS:
-        itens = []
-        for it in catalogo()[etapa]:
-            if (it["so_financiado"] and not financiado) or (it["so_a_vista"] and financiado):
-                continue
-            pares = [(c, it["parte"]) for c in CATEGORIAS_EQUIVALENTES.get(it["chave"], (it["chave"],))]
-            ids = [i for par in pares for i in recebidos.get(par, [])]
-            marca = next((marcas[par] for par in pares if par in marcas), None)
-            situacao = "nao_se_aplica" if marca == "nao_se_aplica" else ("recebido" if (ids or marca == "recebido") else "falta")
-            itens.append({"chave": it["chave"], "rotulo": it["rotulo"], "parte": it["parte"], "tipo": it["tipo"], "situacao": situacao,
-                          "documento_ids": [i for i in ids if i], "opcional": it["opcional"], "dado": it["dado"], "trilha": trilha, "etapa": etapa})
-        out.append({"etapa": etapa, "rotulo": rotulo, "trilha": trilha, "itens": itens,
-                    "faltando": sum(1 for i in itens if i["situacao"] == "falta" and not i["opcional"])})
-    return out
+    return _montar(ETAPAS, financiado, _marcas_de(p.eventos), recebidos_de(p.eventos))
+
+
+# ----------------------------------------------------------------------------- the lead (pre_venda) view of the same catalog
+
+
+def checklist_lead(eventos: Iterable[Any], forma_pagamento: Optional[str], dados: dict[str, bool]) -> list[dict[str, Any]]:
+    """The lead stages of the catalog for ONE lead case: its own uploads (`documento_anexado` on the case stream) and the data the record
+    holds (`dados`: name, phone, how it pays, e-mail). The credit rows only once the lead is financed (owner: financed only)."""
+    eventos = list(eventos)
+    return _montar(ETAPAS_LEAD, forma_pagamento == "financiado", _marcas_de(eventos), recebidos_de(eventos), dados)
+
+
+def etapa_do_lead(situacao: str, forma_pagamento: Optional[str]) -> Optional[str]:
+    """The lead stage a situation is collecting now (None = closed)."""
+    etapa = _ETAPA_DA_SITUACAO.get(situacao)
+    return "proposta" if (etapa == "credito" and situacao == "visitou" and forma_pagamento == "a_vista") else etapa
+
+
+def avisos_lead(linhas: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """`{comando: [labels of what is missing]}` for the lead steps that warn (advisory, never a block); a command with nothing missing is absent."""
+    falta = {e["etapa"]: [i["rotulo"] for i in e["itens"] if i["situacao"] == "falta" and not i["opcional"]] for e in linhas}
+    out = {c: [r for e in etapas for r in falta.get(e, [])] for c, etapas in ETAPAS_DO_COMANDO_LEAD.items()}
+    return {c: v for c, v in out.items() if v}
+
+
+def categorias_do_lead() -> dict[str, dict[str, Any]]:
+    """The FILE rows of the lead stages (`{chave: item}`): what a lead upload may be filed as."""
+    cat = catalogo()
+    return {i["chave"]: i for etapa, _, _ in ETAPAS_LEAD for i in cat[etapa] if not i["dado"]}
 
 
 def faltando_da_trilha(p: Processo, trilha: str) -> list[str]:

@@ -17,6 +17,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Optional, Protocol
+from urllib.parse import urlencode
 
 import httpx
 
@@ -53,6 +54,9 @@ class GrantPayload:
     credential: str
     agent_id: Optional[str] = None
     metadata: Mapping[str, Any] = field(default_factory=dict)
+    #: The agent the credential is for. Sent as the ``agent_key`` QUERY param (never a body field: a receiver that
+    #: forbids extra body fields must still accept the sender). ``None`` = legacy single-row receiver.
+    agent_key: Optional[str] = None
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -69,8 +73,10 @@ class GrantDelivery(Protocol):
         """PUT the grant. Raises :class:`GrantDeliveryError` on any failure."""
         ...
 
-    def revoke(self, product_slug: str, issuer: str, *, delivery_token: str) -> bool:
-        """Best-effort DELETE. ``True`` when the product acknowledged (2xx);
+    def revoke(
+        self, product_slug: str, issuer: str, *, delivery_token: str, agent_key: Optional[str] = None,
+    ) -> bool:
+        """Best-effort DELETE (naming ``agent_key`` when the receiver keeps one row per agent). ``True`` when the product acknowledged (2xx);
         never raises (the product sees 401 once its token is revoked anyway)."""
         ...
 
@@ -84,6 +90,7 @@ class DeliveredCall:
     issuer: str
     delivery_token: str
     payload: Optional[GrantPayload] = None
+    agent_key: Optional[str] = None
 
 
 class FakeGrantDelivery:
@@ -99,12 +106,14 @@ class FakeGrantDelivery:
     ) -> None:
         if self.fail_deliver:
             raise GrantDeliveryError("fake delivery failure", status_code=502)
-        self.calls.append(DeliveredCall("PUT", product_slug, issuer, delivery_token, payload))
+        self.calls.append(DeliveredCall("PUT", product_slug, issuer, delivery_token, payload, payload.agent_key))
 
-    def revoke(self, product_slug: str, issuer: str, *, delivery_token: str) -> bool:
+    def revoke(
+        self, product_slug: str, issuer: str, *, delivery_token: str, agent_key: Optional[str] = None,
+    ) -> bool:
         if self.fail_revoke:
             return False
-        self.calls.append(DeliveredCall("DELETE", product_slug, issuer, delivery_token))
+        self.calls.append(DeliveredCall("DELETE", product_slug, issuer, delivery_token, None, agent_key))
         return True
 
 
@@ -123,14 +132,15 @@ class HttpGrantDelivery:
         self._client = client or httpx.Client(timeout=timeout)
         self._bases = dict(db_url_bases or {})
 
-    def _url(self, product_slug: str, issuer: str) -> str:
+    def _url(self, product_slug: str, issuer: str, agent_key: Optional[str] = None) -> str:
         base = resolve_product_url(product_slug, db_url_base=self._bases.get(product_slug))
-        return f"{base}/api/platform/grants/{issuer}"
+        url = f"{base}/api/platform/grants/{issuer}"
+        return f"{url}?{urlencode({'agent_key': agent_key})}" if agent_key else url
 
     def deliver(
         self, product_slug: str, issuer: str, payload: GrantPayload, *, delivery_token: str,
     ) -> None:
-        url = self._url(product_slug, issuer)
+        url = self._url(product_slug, issuer, payload.agent_key)
         try:
             resp = self._client.put(
                 url, json=payload.to_json(), headers={"Authorization": f"Bearer {delivery_token}"},
@@ -145,10 +155,12 @@ class HttpGrantDelivery:
                 status_code=resp.status_code,
             )
 
-    def revoke(self, product_slug: str, issuer: str, *, delivery_token: str) -> bool:
+    def revoke(
+        self, product_slug: str, issuer: str, *, delivery_token: str, agent_key: Optional[str] = None,
+    ) -> bool:
         try:
             resp = self._client.delete(
-                self._url(product_slug, issuer),
+                self._url(product_slug, issuer, agent_key),
                 headers={"Authorization": f"Bearer {delivery_token}"},
             )
         except (httpx.HTTPError, ValueError) as exc:

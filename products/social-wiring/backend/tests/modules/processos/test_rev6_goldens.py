@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
 
-from .conftest import CORRETOR_A, CORRETOR_B, GILSON, JOSI, ORG, Mundo, composicao_a_vista, composicao_financiada, proposta
+from .conftest import CORRETOR_A, CORRETOR_B, GILSON, JOSI, ORG, ROSTER_A, Mundo, composicao_a_vista, composicao_financiada, proposta
 from .jornada import Jornada, fx
 
 #: the files this suite reads live in the assistant: a change there must run it (contract_of.py)
@@ -96,6 +96,33 @@ def _rev8(c: Colecao) -> None:
     c.cap("propostas_banco_outro", m.get(f"/{outro}/propostas", GILSON))
     vazio = mundo_com_responsavel_e_prazo(vazio=True)
     c.cap("metricas_vazio", vazio.get("/metricas?periodo=30d", GILSON))
+
+
+def _extracao_e_minuta(c: Colecao) -> None:
+    """2026-12-11: a document read on confirm, the team's confirmation of what was read, and 'Gerar minuta' answering what is missing."""
+    m = Mundo(clock=lambda: CLOCK)
+    pid = m.registrar(validade=(CLOCK + timedelta(days=10)).date().isoformat())
+    m.aceitar(pid)
+    m.abrir_contrato(pid)
+    dados = b"%PDF-1.4 identidade"
+    c.cap("documentos_coleta", m.get(f"/{pid}/documentos/coleta", GILSON))
+    c.cap("err_422_doc_sem_responsavel", m.post(f"/{pid}/documentos/uploads", {"parte": "comprador", "tipo": "pessoal", "nome": "rg.pdf",
+                                                "mime": "application/pdf", "tamanho_bytes": len(dados), "categoria": "identidade_comprador"}, GILSON))
+    r = m.post(f"/{pid}/documentos/uploads", {"parte": "comprador", "tipo": "pessoal", "nome": "rg.pdf", "mime": "application/pdf",
+                                             "tamanho_bytes": len(dados), "categoria": "identidade_comprador",
+                                             "responsavel_coleta_tipo": "corretor", "responsavel_coleta_corretor_id": ROSTER_A, "canal": "whatsapp"}, GILSON)
+    doc = r.json()["data"]["documento_id"]
+    m.chamar("PUT", f"/{pid}/documentos/{doc}/conteudo", GILSON, raw=dados, headers={"Content-Type": "application/pdf"})
+    c.cap("doc_confirmar_com_leitura", m.post(f"/{pid}/documentos/{doc}/confirmar", {}, GILSON))
+    c.cap("doc_extracao", m.get(f"/{pid}/documentos/{doc}/extracao", GILSON))
+    c.cap("documentos_com_leitura", m.get(f"/{pid}/documentos", GILSON))
+    ext = m.repo.listar_extracoes(ORG, pid, doc)[0]
+    c.cap("partes_dados_confirmar", m.post(f"/{pid}/partes/comprador/dados", {"extracao_id": ext["extracao_id"], "campos": {
+        "nome_oficial": "FULANO DE TAL SILVA", "cpf": "11144477735"}}, GILSON))
+    c.cap("doc_extracao_confirmada", m.get(f"/{pid}/documentos/{doc}/extracao", GILSON))
+    c.cap("partes_dados", m.get(f"/{pid}/partes/dados", GILSON))
+    c.cap("minuta_prontidao", m.get(f"/{pid}/minuta/prontidao", GILSON))
+    c.cap("err_dados_faltando", m.post(f"/{pid}/minuta/gerar", {"expected_version": m.servico.carregar(ORG, pid).versao}, GILSON))
 
 
 def _percorrer() -> Colecao:
@@ -259,6 +286,7 @@ def _percorrer() -> Colecao:
     c.cap("lista_encerrados", m.get("?etapa=encerrado", GILSON))
     c.cap("lista_todos_com_encerrados", m.get("?situacao=todos", GILSON))        # rev7 L7: open and closed together
     _rev8(c)
+    _extracao_e_minuta(c)
 
     # ---- P8: the WHOLE cash sale (the escritura track, every state and command), straight to closed
     j8 = registrar("AP011", "a_vista")

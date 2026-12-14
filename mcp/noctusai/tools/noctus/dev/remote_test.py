@@ -36,6 +36,7 @@ KB: PATTERNS/devops/hardware-admission-budget.md (remote-by-default) · PATTERNS
 """
 from __future__ import annotations
 
+import hashlib
 import importlib
 import importlib.util
 import os
@@ -341,7 +342,8 @@ def try_remote(job: str, argv: list[str], *, cwd: str, mode: str | None = None, 
         nonce = new_nonce()
         try:
             client.dispatch_workflow(WORKFLOW, branch, {"ref": branch, "sha": head, "workdir": plan.workdir or ".",
-                                                        "cmd": cmd, "nonce": nonce})
+                                                        "cmd": cmd, "nonce": nonce,
+                                                        "key": hashlib.sha1(cmd.encode()).hexdigest()[:16]})
         except ci.CiVerdictError as exc:  # nothing was dispatched: the local slot is still a real measurement
             return decline(_dispatch_refused_reason(exc))
     except ci.CiVerdictError as exc:

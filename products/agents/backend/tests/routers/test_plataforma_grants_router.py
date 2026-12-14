@@ -28,6 +28,7 @@ from app.stores.studio_definitions import FakeStudioDefinitionStore
 from noctusai_lib.api.auth.grants import FakeGrantDelivery
 from noctusai_lib.api.auth.session import (
     GRANT_RECEIVE_SCOPE,
+    grant_agent_scope,
     AuthContext,
     FakeProductTokenAdmin,
     UnknownTokenScopeError,
@@ -192,7 +193,10 @@ class TestCreate:
         assert call.payload.agent_id == str(agent.id) and call.payload.credential.startswith("noc_")
         assert k.admin.find_by_secret("agents", call.payload.credential).id == UUID(channel["id"])
         delivery_row = k.admin.find_by_secret("social_wiring", call.delivery_token)
-        assert list(delivery_row.scopes) == [GRANT_RECEIVE_SCOPE] and delivery_row.revoked_at is not None
+        # the delivery token is bound to THIS agent: a receiver keeping one row per agent refuses it for any other
+        assert sorted(delivery_row.scopes) == sorted([GRANT_RECEIVE_SCOPE, grant_agent_scope("julia")])
+        assert delivery_row.revoked_at is not None
+        assert call.agent_key == call.payload.agent_key == "julia"  # named on the wire (query param), not only in metadata
         assert 0 < (delivery_row.expires_at - delivery_row.created_at).total_seconds() <= 300
         assert call.payload.metadata["grant_id"] == out["id"] and call.payload.metadata["agent_key"] == "julia"
         # audit: the channel mint is on the trail, with the acting platform admin
@@ -369,6 +373,8 @@ class TestRevoke:
         assert stored.status == "revogado" and stored.revoked_at and stored.revoked_by == DEFAULT_USER_ID
         (delete,) = [c for c in k.delivery.calls if c.method == "DELETE"]
         assert (delete.product_slug, delete.issuer) == ("social-wiring", "agents")
+        assert delete.agent_key == "julia"  # the DELETE names the agent too
+        assert grant_agent_scope("julia") in k.admin.find_by_secret("social_wiring", delete.delivery_token).scopes
         assert k.admin.find_by_secret("social_wiring", delete.delivery_token).revoked_at is not None  # also spent
         assert [r.method for r in k.audit.rows] == ["MINT", "REVOKE"]
         # idempotent, and the triple is free again
@@ -456,6 +462,8 @@ class TestAssistantGrant:
         (call,) = k.delivery.calls
         assert (call.method, call.product_slug, call.issuer) == ("PUT", "assistant", "agents")
         assert call.payload.metadata["agent_key"] == "assistente-pessoal" and call.payload.credential.startswith("noc_")
+        assert call.agent_key == "assistente-pessoal"
+        assert grant_agent_scope("assistente-pessoal") in k.admin.find_by_secret("assistant", call.delivery_token).scopes
         assert k.admin.find_by_secret("agents", call.payload.credential).id == UUID(channel["id"])
         assert call.payload.credential not in resp.text
 
@@ -471,7 +479,7 @@ class TestAssistantGrant:
         assert assistant.delete(f"{URL}/{grant['id']}").status_code == 204
         assert k.live("agents") == [] and k.grants.get(UUID(grant["id"])).status == "revogado"
         assert [c.method for c in k.delivery.calls] == ["PUT", "PUT", "DELETE"]
-        assert k.delivery.calls[-1].product_slug == "assistant"
+        assert k.delivery.calls[-1].product_slug == "assistant" and k.delivery.calls[-1].agent_key == "assistente-pessoal"
 
     def test_a_second_agent_cannot_be_granted_to_the_assistant(self, assistant):
         resp = assistant.post(URL, json={"agent_key": "julia", "product": "assistant", "org_id": str(TARGET_ORG)})
