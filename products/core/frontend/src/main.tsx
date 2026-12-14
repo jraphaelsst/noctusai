@@ -33,6 +33,7 @@ const APIKeys = lazy(() => import('./pages/APIKeys').then(m => ({ default: m.API
 const Onboarding = lazy(() => import('./pages/Onboarding').then(m => ({ default: m.Onboarding })));
 const EsqueciSenha = lazy(() => import('./pages/EsqueciSenha').then(m => ({ default: m.EsqueciSenha })));
 const RedefinirSenha = lazy(() => import('./pages/RedefinirSenha').then(m => ({ default: m.RedefinirSenha })));
+const Chamados = lazy(() => import('./pages/Chamados'));
 const AcceptInvite = lazy(() => import('./pages/AcceptInvite').then(m => ({ default: m.AcceptInvite })));
 
 // Unknown-path fallback. For a platform admin / marketing user it loads the code-split admin
@@ -62,6 +63,7 @@ const App = createProductApp({
     { path: '/checkout/success', component: CheckoutSuccess },
     { path: '/checkout/cancel', component: CheckoutCancel },
     { path: '/team', component: TeamManagement },
+    { path: '/chamados', component: Chamados },
     { path: '/settings', component: AccountSettings },
     { path: '/security', component: Security },
     { path: '/org-settings', component: OrgSettings },

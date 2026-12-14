@@ -3664,8 +3664,13 @@ _PLAIN_HOME_LICENSED_SQL = """
                         AND l.status = 'active' AND (l.fim IS NULL OR l.fim > now()));
 """
 
+# EXPIRE, never delete: since core 132 every license carries license_events history (NO ACTION FK, append-only),
+# so a DELETE is refused (23503) and only `license_events_erase_subject` may remove history. An expired license
+# (`fim` in the past) is exactly as ineligible to `current_org_id_for` as an absent one.
 _PLAIN_HOME_UNLICENSED_SQL = """
-  DELETE FROM public.licenses WHERE org_id = v_plain_home AND product_id = v_pid;
+  UPDATE public.licenses SET fim = now() - interval '1 day'
+   WHERE org_id = v_plain_home AND product_id = v_pid
+     AND status = 'active' AND (fim IS NULL OR fim > now());
 """
 
 _BLOCK_SQL = """

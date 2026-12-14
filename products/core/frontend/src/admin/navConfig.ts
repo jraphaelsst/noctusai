@@ -8,7 +8,7 @@
  */
 import {
   Activity, BarChart3, Bell, Brain, Building2, Coins, CreditCard, FileText, Filter, Gauge, Globe,
-  KeyRound, Landmark, LayoutDashboard, MessageSquare, Package, PackageOpen, Palette, Plug,
+  KeyRound, Landmark, LifeBuoy, LayoutDashboard, MessageSquare, Package, PackageOpen, Palette, Plug,
   Search, Settings, ShieldCheck, Users, Wallet, Webhook, ClipboardList, Zap, GitBranch,
   Share2, Briefcase, Sparkles, FileCheck,
 } from 'lucide-react';
@@ -23,6 +23,7 @@ const PLATFORM_GROUPS: NavGroup[] = [
     icon: Users,
     items: [
       { name: 'Funil', href: '/admin/funil', icon: Filter },
+      { name: 'Chamados', href: '/admin/chamados', icon: LifeBuoy },
       NAV_LEADS,
       { name: 'Organizações', href: '/admin/orgs', icon: Building2 },
       { name: 'Usuários', href: '/admin/users', icon: Users },

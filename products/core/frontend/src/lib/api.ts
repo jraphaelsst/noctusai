@@ -19,6 +19,10 @@ const API_URL =
   import.meta.env.VITE_CORE_API_URL ||
   (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:8000');
 
+/** Base URL + bearer for callers that need a raw `fetch` (SSE streaming: the help-chat bubble) -- the same two the `api` client uses. */
+export const coreApiBaseUrl = (): string => API_URL;
+export const coreAuthToken = async (): Promise<string | null> => getToken();
+
 function getToken(): string | null {
   return localStorage.getItem('noctus_token');
 }

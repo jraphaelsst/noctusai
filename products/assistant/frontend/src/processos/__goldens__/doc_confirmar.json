@@ -20,8 +20,13 @@
         "tamanho_bytes": 33,
         "estado": "confirmado",
         "enviado_por": "00000000-0000-4000-8000-000000000003",
+        "responsavel_coleta_tipo": null,
+        "responsavel_coleta_corretor_id": null,
+        "recebido_de_corretor_id": null,
+        "canal": null,
         "criado_em": "2026-12-01T12:00:00+00:00",
-        "confirmado_em": null
+        "confirmado_em": null,
+        "extracao": null
       }
     }
   }
