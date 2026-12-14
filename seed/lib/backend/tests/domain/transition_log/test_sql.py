@@ -80,3 +80,19 @@ def test_every_rendered_guard_has_a_probe():
         "uq_participant_events_entity_seq", "participant_events_seq_positive", "participant_events_creation_first",
         "participant_events_event_type_shape", "participant_events_data_object", "participant_events_actor_kind",
     }
+
+
+def test_the_probe_setup_actor_kind_is_one_every_render_accepts():
+    """The probes' setup rows must pass the actor_kind CHECK of ANY config -- including one whose own kinds
+    omit 'system' (core's suporte_chamado). `synthetic` is the only kind every render always allows."""
+    import re
+
+    from noctusai_lib.domain.transition_log.guards import probe_insert
+
+    cfg = TransitionLogConfig(schema="tlx", aggregate="chamado", state_table="chamados", state_column="status",
+                              actor_kinds=("membro", "sistema"))
+    used = re.search(r"'([a-z_]+)'\)$", probe_insert(cfg)).group(1)
+    assert used in cfg.all_actor_kinds
+    check = re.search(r"CONSTRAINT chamado_events_actor_kind CHECK \(actor_kind IN \(([^)]*)\)\)",
+                      transition_log_migration(cfg)).group(1)
+    assert f"'{used}'" in check
