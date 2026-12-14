@@ -196,7 +196,7 @@ export function HistoricoLead({ caso, aoAnotar }: { caso: CasoLead; aoAnotar: ((
           {caso.historico.map((h, k) => (
             <li key={`${h.quando}-${k}`} className={cx("border-b border-border py-3 last:border-0")}>
               <b className="block font-semibold [overflow-wrap:anywhere]">{h.texto}</b>
-              <div className="text-sm text-muted-foreground">{fDataHora(h.quando)}, {h.autor}</div>
+              <div className="text-sm text-muted-foreground">{fDataHora(h.quando)}{h.registrado_em ? ` · registrado em ${fData(h.registrado_em)}` : ""}, {h.autor}</div>
             </li>
           ))}
         </ul>

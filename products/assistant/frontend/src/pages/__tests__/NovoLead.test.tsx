@@ -138,3 +138,41 @@ describe("Novo lead", () => {
     expect(screen.queryByRole("button", { name: "Novo lead" })).toBeNull();
   });
 });
+
+describe("Novo lead: 'Chegou em' (a lead typed in late keeps its real arrival)", () => {
+  it("comes filled with now and is NOT sent when untouched (the server's now is the arrival)", async () => {
+    const chamadas = novoApi();
+    const gav = await abrir();
+    expect((within(gav).getByLabelText("Chegou em") as HTMLInputElement).value).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
+    expect((within(gav).getByLabelText("Hora") as HTMLInputElement).value).toMatch(/^\d{2}:\d{2}$/);
+    await preencher(gav);
+    fireEvent.click(within(gav).getByRole("button", { name: "Salvar lead" }));
+    await waitFor(() => expect(chamadas).toHaveLength(1));
+    expect(chamadas[0]!.corpo).not.toHaveProperty("chegou_em");
+  });
+
+  it("a past day and hour are sent as the instant with the org's offset", async () => {
+    const chamadas = novoApi();
+    const gav = await abrir();
+    await preencher(gav);
+    fireEvent.change(within(gav).getByLabelText("Chegou em"), { target: { value: "28/11/2026" } });
+    fireEvent.change(within(gav).getByLabelText("Hora"), { target: { value: "14:20" } });
+    fireEvent.click(within(gav).getByRole("button", { name: "Salvar lead" }));
+    await waitFor(() => expect(chamadas).toHaveLength(1));
+    expect(chamadas[0]!.corpo.chegou_em).toBe("2026-11-28T14:20:00-03:00");
+  });
+
+  it("a moment in the future is refused next to the field and nothing is sent", async () => {
+    const chamadas = novoApi();
+    const gav = await abrir();
+    await preencher(gav);
+    const amanha = new Date(Date.now() + 2 * 86400000);
+    const br = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric" }).format(amanha);
+    const dia = within(gav).getByLabelText("Chegou em");
+    fireEvent.change(dia, { target: { value: br } });
+    fireEvent.blur(dia);
+    fireEvent.click(within(gav).getByRole("button", { name: "Salvar lead" }));
+    expect((await within(gav).findAllByText(/não pode ser depois de/)).length).toBeGreaterThan(0);
+    expect(chamadas).toHaveLength(0);
+  });
+});
