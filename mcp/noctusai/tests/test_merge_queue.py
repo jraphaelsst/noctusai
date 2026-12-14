@@ -187,9 +187,52 @@ def test_bisection_halves_then_resets():
     assert mq.next_batch_limit(1, 1, green=True) == mq.DEFAULT_BATCH
 
 
-def test_post_land_workflows_are_path_scoped():
-    assert mq.post_land_workflows(["products/agents/backend/x.py"]) == ["agents-secc-ci.yml"]
-    assert mq.post_land_workflows(["products/social-wiring/x.py"]) == []
+def test_post_land_workflows_are_derived_from_the_repo_workflows():
+    # The REAL .github/workflows/: the list is read from each workflow's own on.push filter, never hand-copied.
+    assert "agents-secc-ci.yml" in mq.post_land_workflows(["products/agents/backend/x.py"])
+    # 2026-12-13: campo-de-provas went dark because queue landings (GITHUB_TOKEN pushes) start no push runs.
+    assert "campo-de-provas.yml" in mq.post_land_workflows(["products/social-wiring/x.py"])
+    assert "campo-de-provas.yml" in mq.post_land_workflows(["tests/campo_de_provas/e2e/journeys/a.spec.ts"])
+    assert "seed-typecheck.yml" in mq.post_land_workflows(["seed/lib/frontend/src/x.ts"])
+    assert mq.post_land_workflows(["KNOWLEDGE-BASE/INDEX.md"]) == []
+    # test.yml fires on every dev push but is judged INSIDE the queue: never re-dispatched.
+    assert all(mq.CI_WORKFLOW not in mq.post_land_workflows([p]) for p in ("seed/x.py", "products/core/x.py", "a.md"))
+
+
+_WF = """name: x
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths:
+      - 'products/sw/**'
+      - 'top/*.txt'
+      - '!products/sw/docs/**'
+"""
+
+
+def test_plan_post_land_follows_github_filter_semantics():
+    texts = {"w.yml": _WF}
+    assert mq.plan_post_land(texts, ["products/sw/backend/a.py"])["dispatch"] == ["w.yml"]
+    assert mq.plan_post_land(texts, ["top/a.txt"])["dispatch"] == ["w.yml"]
+    assert mq.plan_post_land(texts, ["top/sub/a.txt"])["dispatch"] == []  # `*` never crosses `/`
+    assert mq.plan_post_land(texts, ["products/sw/docs/a.md"])["dispatch"] == []  # `!` later in the list wins
+    assert mq.plan_post_land(texts, ["products/sw/a.py"], dev="main")["dispatch"] == []  # branch filter
+
+
+def test_plan_post_land_reports_what_it_cannot_dispatch():
+    texts = {
+        "nodispatch.yml": "on:\n  push:\n    branches: [dev]\n",
+        mq.CI_WORKFLOW: "on:\n  workflow_dispatch:\n  push:\n    branches: [dev]\n    paths-ignore: ['ledger/**']\n",
+        "bad.yml": "on: [push\n",
+        "other.yml": "on:\n  push:\n    branches: [main]\n  workflow_dispatch:\n",
+    }
+    plan = mq.plan_post_land(texts, ["a.py"])
+    assert plan["dispatch"] == []
+    assert plan["undispatchable"] == ["nodispatch.yml"]
+    assert [j["workflow"] for j in plan["judged_in_queue"]] == [mq.CI_WORKFLOW]
+    assert [u["workflow"] for u in plan["unreadable"]] == ["bad.yml"]
+    assert mq.plan_post_land(texts, ["ledger/x"])["judged_in_queue"] == []  # paths-ignore honoured
 
 
 # ── the drain, against a real git remote ───────────────────────────────────
@@ -1263,3 +1306,67 @@ def test_run_precheck_conflict_with_dev_is_unmeasured_not_red(world):
     r = PrecheckRunner({})
     out = mq.run_precheck("o/r", sha, ref, run=r, workdir=world["runner"], log=lambda m: None)
     assert out["state"] == "error" and "does not merge" in out["description"] and r.runs == []
+
+
+# ── post-land dispatch: what a normal dev push would have started, run by the queue ─────────────────────────
+
+_GROUND = """on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths: ['products/sw/**']
+"""
+
+
+class _UrlCI(FakeCI):
+    """gh >= 2.8x prints the created run's URL on `workflow run`."""
+
+    def _call(self, cmd, cwd=None):
+        rc, out, err = super()._call(cmd, cwd)
+        if cmd[1:3] == ["workflow", "run"] and cmd[3] == "ground.yml":
+            out = "https://github.com/o/r/actions/runs/987654\n"
+        return rc, out, err
+
+
+def _with_ground(world):
+    commit(world["work"], ".github/workflows/ground.yml", _GROUND, "ground", 1500)
+    sh(world["work"], "git", "push", "-q", "origin", "dev")
+
+
+def _drain_logged(world, ci):
+    lines = []
+    q = mq.Queue("o/r", run=ci, run_id="7", poll_s=0, sleep=lambda s: None, workdir=world["runner"],
+                 log=lines.append, regen=lambda wt: (True, ""))
+    return q.drain(), lines
+
+
+def test_landing_on_the_grounds_paths_dispatches_it_on_dev_and_names_the_run(world):
+    _with_ground(world)
+    enqueue(world, "a", [("products/sw/backend/a.py", "a\n")], 2000)
+    ci = _UrlCI(world["origin"])
+    res, lines = _drain_logged(world, ci)
+    assert [x["slug"] for x in res.landed] == ["a"]
+    assert ("ground.yml", "dev") in ci.dispatched
+    assert [d for d in ci.dispatched if d[0] == mq.CI_WORKFLOW] == [d for d in ci.dispatched if d[1] != "dev"]
+    rnd = [r for r in res.rounds if r.get("landed")][0]
+    assert rnd["post_land"]["runs"] == [{"workflow": "ground.yml", "run_id": "987654",
+                                         "url": "https://github.com/o/r/actions/runs/987654"}]
+    assert any("dispatched ground.yml on dev" in m and "actions/runs/987654" in m for m in lines)
+
+
+def test_without_a_printed_url_the_run_is_found_by_the_landed_sha(world):
+    _with_ground(world)
+    enqueue(world, "a", [("products/sw/backend/a.py", "a\n")], 2000)
+    ci = FakeCI(world["origin"])
+    res, lines = _drain_logged(world, ci)
+    run = [r for r in res.rounds if r.get("landed")][0]["post_land"]["runs"][0]
+    assert run["workflow"] == "ground.yml" and run["run_id"] and run["url"].endswith(run["run_id"])
+
+
+def test_landing_off_the_grounds_paths_dispatches_nothing(world):
+    _with_ground(world)
+    enqueue(world, "a", [("docs/a.md", "a\n")], 2000)
+    ci = FakeCI(world["origin"])
+    res, _ = _drain_logged(world, ci)
+    assert [x["slug"] for x in res.landed] == ["a"]
+    assert all(d[0] == mq.CI_WORKFLOW for d in ci.dispatched)

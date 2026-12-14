@@ -215,11 +215,24 @@ That is correct but wastes about 25 minutes of CI.
 `release stage=bless` looks CI runs up by commit sha (`gh run list --commit`),
 so it finds the candidate's dispatch run on the exact sha `dev` fast-forwarded
 to. A ledger-replayed landing has no run of its own; R1 walks back to its
-qualifying ancestor, which is normal steady state. Path-scoped workflows that
-fire on a push to `dev` are dispatched by the queue after landing when the
-landed diff touches their paths (`POST_LAND_DISPATCH`, today
-`agents-secc-ci.yml`), because a `GITHUB_TOKEN` push deliberately triggers no
-workflows.
+qualifying ancestor, which is normal steady state.
+
+**Post-land dispatch — derived, not listed (2026-12-14).** A queue landing is a
+`GITHUB_TOKEN` push, which GitHub deliberately never turns into `on: push`
+runs. So after every landing the drain reads the LANDED tree's own
+`.github/workflows/*.yml`, keeps each workflow whose `on.push.branches` names
+`dev` and whose `paths` / `paths-ignore` (GitHub glob semantics: `*` never
+crosses `/`, `!` later wins) match the landed diff, and runs
+`gh workflow run <wf> --ref dev` for it (`plan_post_land` +
+`Queue.post_land_dispatch`). Each dispatch logs one line naming the run URL and
+rides on the round as `post_land.runs`. Excluded with a reason:
+`test.yml` (`POST_LAND_JUDGED_IN_QUEUE` — it already judged the composed
+candidate). A matching workflow without `workflow_dispatch` is logged
+`NOT RUN`, never dropped. Today this dispatches `campo-de-provas.yml`,
+`seed-typecheck.yml` and `agents-secc-ci.yml`. Before 2026-12-14 the list was
+a hand-kept copy naming only `agents-secc-ci.yml`, and `campo-de-provas.yml`
+stopped running on dev at 2026-12-13T00:06Z: it went red for a day and nobody
+saw it.
 
 ## 6a · Job timeouts — a hung job without one blocks the whole queue
 

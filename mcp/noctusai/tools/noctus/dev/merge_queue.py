@@ -43,7 +43,8 @@ Shape
   description names the dev sha; failure = ejected + why). `task_branch
   action='landed'` reads it and runs the post-landing tail.
 
-Stdlib only: this module runs on a bare CI runner with git + gh.
+Stdlib only: this module runs on a bare CI runner with git + gh. One exception: the post-land dispatch
+plan (`plan_post_land`) imports PyYAML lazily - only the drain calls it, and the drain job installs the toolkit deps.
 Invariant: `dev` only moves to a sha whose `Tests & Build` run is green (or a
 ledger-only rebase of one). That is what makes "dev is green" true by
 construction instead of by discipline.
@@ -82,13 +83,17 @@ CI_WORKFLOW = "test.yml"
 DEFAULT_BATCH = 4
 LEDGER_ONLY_RE = re.compile(r"^project-history/.*\.ndjson$")
 MIGRATION_RE = re.compile(r"^(?P<dir>(?:products/[^/]+|seed)/.*?migrations)/(?P<num>\d+)[_-][^/]*\.sql$")
-# Path-scoped workflows that normally fire on a push to dev. A queue landing is a
-# GITHUB_TOKEN push, which GitHub deliberately does not turn into workflow runs,
-# so the queue dispatches them itself when the landed diff touches their paths.
-POST_LAND_DISPATCH: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("agents-secc-ci.yml", ("products/agents/", "seed/docker/",
-                            "scripts/infra/build-base-images.sh", ".github/workflows/agents-secc-ci.yml")),
-)
+# POST-LAND DISPATCH (derived, 2026-12-14). A queue landing is a GITHUB_TOKEN push, which GitHub deliberately never
+# turns into `on: push` runs, so every path-scoped workflow that fires on a push to dev would silently never run on
+# what lands (campo-de-provas.yml was dark from 2026-12-13T00:06Z until this). The queue dispatches them itself:
+# the list is DERIVED from the landed tree's own `.github/workflows/*.yml` (`on.push.branches` names dev +
+# `on.push.paths`/`paths-ignore` match the landed diff) - never a hand-kept copy of their path filters. A workflow
+# judged INSIDE the queue is excluded here, with its reason; one that cannot be dispatched (no workflow_dispatch) is
+# reported loudly, never dropped. KB § PATTERNS/devops/merge-queue.md § 6.
+POST_LAND_JUDGED_IN_QUEUE: dict[str, str] = {
+    CI_WORKFLOW: "judged inside the queue on the composed candidate (a dev run would double-run it)",
+}
+RUN_URL_RE = re.compile(r"https://github\.com/[^\s]+/actions/runs/(\d+)")
 # A queue ref is `mq/<slug>--<sha7>`; the slug is everything before the last `--`.
 WORKFLOW_PREFIX = ".github/workflows/"
 EXTRAHEADER_KEY = "http.https://github.com/.extraheader"  # actions/checkout's persisted github.token header
@@ -262,9 +267,92 @@ def next_batch_limit(current: int, batch_size: int, green: bool, default: int = 
     return max(1, (batch_size + 1) // 2) if batch_size > 1 else 1
 
 
-def post_land_workflows(paths: list[str]) -> list[str]:
-    return [wf for wf, prefixes in POST_LAND_DISPATCH
-            if any(p.startswith(prefixes) for p in paths)]
+def _gh_glob_re(pattern: str) -> re.Pattern[str]:
+    """GitHub Actions filter glob -> regex: `**` crosses `/`, `*` and `?` never do (workflow-syntax filter cheat sheet)."""
+    out, i = [], 0
+    while i < len(pattern):
+        c = pattern[i]
+        if pattern.startswith("**/", i):
+            out.append("(?:.*/)?")
+            i += 3
+            continue
+        if pattern.startswith("**", i):
+            out.append(".*")
+            i += 2
+            continue
+        out.append("[^/]*" if c == "*" else "[^/]" if c == "?" else re.escape(c))
+        i += 1
+    return re.compile("".join(out) + r"\Z")
+
+
+def _filter_hits(patterns: list[str], path: str) -> bool:
+    """Ordered include/`!`-exclude list, last match wins (GitHub's semantics)."""
+    hit = False
+    for pat in patterns:
+        neg = pat.startswith("!")
+        if _gh_glob_re(pat[1:] if neg else pat).match(path):
+            hit = not neg
+    return hit
+
+
+def _as_list(v: Any) -> list[str]:
+    return [str(x) for x in v] if isinstance(v, list) else [str(v)] if isinstance(v, str) else []
+
+
+def plan_post_land(workflow_texts: dict[str, str], changed: list[str], dev: str = "dev") -> dict[str, list[Any]]:
+    """Which workflows a NORMAL push of `changed` to `dev` would have started. Pure: workflow file name -> YAML text.
+
+    Returns {dispatch: [file], judged_in_queue: [{workflow, why}], undispatchable: [file], unreadable: [{workflow, why}]}.
+    PyYAML is imported here only: the drain job installs the toolkit requirements; the rest of the module stays stdlib.
+    """
+    import yaml  # noqa: PLC0415 - see docstring
+
+    plan: dict[str, list[Any]] = {"dispatch": [], "judged_in_queue": [], "undispatchable": [], "unreadable": []}
+    for name in sorted(workflow_texts):
+        try:
+            doc = yaml.safe_load(workflow_texts[name]) or {}
+        except yaml.YAMLError as exc:
+            plan["unreadable"].append({"workflow": name, "why": str(exc).splitlines()[0][:160]})
+            continue
+        on = doc.get("on", doc.get(True)) if isinstance(doc, dict) else None  # YAML 1.1 reads a bare `on` as True
+        if isinstance(on, str):
+            on = {on: None}
+        elif isinstance(on, list):
+            on = {k: None for k in on}
+        if not isinstance(on, dict) or "push" not in on:
+            continue
+        push = on["push"] or {}
+        if not isinstance(push, dict) or not _filter_hits(_as_list(push.get("branches", ["**"])), dev):
+            continue
+        if "branches-ignore" in push and _filter_hits(_as_list(push["branches-ignore"]), dev):
+            continue
+        if "paths" in push:
+            fires = any(_filter_hits(_as_list(push["paths"]), p) for p in changed)
+        elif "paths-ignore" in push:
+            fires = any(not _filter_hits(_as_list(push["paths-ignore"]), p) for p in changed)
+        else:
+            fires = bool(changed)
+        if not fires:
+            continue
+        if name in POST_LAND_JUDGED_IN_QUEUE:
+            plan["judged_in_queue"].append({"workflow": name, "why": POST_LAND_JUDGED_IN_QUEUE[name]})
+        elif "workflow_dispatch" not in on:
+            plan["undispatchable"].append(name)
+        else:
+            plan["dispatch"].append(name)
+    return plan
+
+
+def post_land_workflows(paths: list[str], workflows_dir: str | None = None, dev: str = "dev") -> list[str]:
+    """The dispatch list for `paths`, read from a checkout's `.github/workflows/` (default: this repo's)."""
+    wdir = workflows_dir or os.path.join(os.path.dirname(os.path.abspath(__file__)), *([os.pardir] * 5),
+                                         ".github", "workflows")
+    texts = {}
+    for f in sorted(os.listdir(wdir)):
+        if f.endswith((".yml", ".yaml")):
+            with open(os.path.join(wdir, f), encoding="utf-8") as fh:
+                texts[f] = fh.read()
+    return plan_post_land(texts, paths, dev)["dispatch"]
 
 
 def touches_workflows(paths: list[str]) -> bool:
@@ -682,6 +770,57 @@ class Queue:
     def tree_paths(self, sha: str) -> list[str]:
         return self.git("ls-tree", "-r", "--name-only", sha).splitlines()
 
+    def landed_workflow_texts(self, sha: str) -> dict[str, str]:
+        """The workflow files AS LANDED (what GitHub will run on dev), read from the sha, not the drain's checkout."""
+        names = [p for p in self.git("ls-tree", "--name-only", sha, WORKFLOW_PREFIX, check=False).splitlines()
+                 if p.endswith((".yml", ".yaml"))]
+        return {os.path.basename(p): self.git("show", f"{sha}:{p}") for p in names}
+
+    def post_land_dispatch(self, base: str, landed_sha: str, rnd: dict[str, Any]) -> None:
+        """Dispatch on dev every workflow a normal push of base..landed_sha would have started, and NAME each run.
+
+        Telemetry rides on the round (`rnd['post_land']`) and on one log line per workflow; a failure to plan or to
+        dispatch is logged and recorded, never raised (the landing already happened and must not be undone)."""
+        changed = self.changed_paths(base, landed_sha)
+        try:
+            plan = plan_post_land(self.landed_workflow_texts(landed_sha), changed, self.dev)
+        except Exception as exc:  # noqa: BLE001 - surfaced in the log + round, never swallowed
+            rnd["post_land"] = {"error": self._redact(str(exc))[:300]}
+            self.log(f"  post-land: COULD NOT PLAN dispatches for {landed_sha[:12]}: {rnd['post_land']['error']}")
+            return
+        for j in plan["judged_in_queue"]:
+            self.log(f"  post-land: {j['workflow']} not dispatched - {j['why']}")
+        for wf in plan["undispatchable"]:
+            self.log(f"  post-land: {wf} fires on a dev push of this diff but has no workflow_dispatch - NOT RUN")
+        for u in plan["unreadable"]:
+            self.log(f"  post-land: {u['workflow']} unreadable ({u['why']}) - NOT RUN")
+        runs = []
+        for wf in plan["dispatch"]:
+            rc, out, err = self.run(["gh", "workflow", "run", wf, "--ref", self.dev, "-R", self.repo], cwd=self.workdir)
+            if rc != 0:
+                runs.append({"workflow": wf, "error": self._redact(err.strip())[:300]})
+                self.log(f"  post-land: dispatch of {wf} on {self.dev} FAILED ({rc}): {runs[-1]['error']}")
+                continue
+            m = RUN_URL_RE.search(f"{out}\n{err}")
+            run = {"workflow": wf, "run_id": m.group(1) if m else None, "url": m.group(0) if m else None}
+            if not m:  # a gh that prints no URL: one lookup by the landed sha
+                self.sleep(5)
+                found = self.gh("run", "list", "-R", self.repo, "--workflow", wf, "--branch", self.dev,
+                                "--event", "workflow_dispatch", "--limit", "5", "--json", "databaseId,headSha",
+                                check=False)
+                try:
+                    hits = [r for r in json.loads(found or "[]") if r.get("headSha") == landed_sha]
+                except json.JSONDecodeError:
+                    hits = []
+                if hits:
+                    run["run_id"] = str(hits[0]["databaseId"])
+                    run["url"] = f"https://github.com/{self.repo}/actions/runs/{run['run_id']}"
+            runs.append(run)
+            self.log(f"  post-land: dispatched {wf} on {self.dev}@{landed_sha[:12]} -> "
+                     f"{run['url'] or 'run id not yet visible (dispatch accepted)'}")
+        rnd["post_land"] = {**plan, "runs": runs}
+        rnd["dispatched"] = [r["workflow"] for r in runs if "error" not in r]
+
     # github plumbing ---------------------------------------------------------
     def gh(self, *args: str, check: bool = True) -> str:
         rc, out, err = self.run(["gh", *args], cwd=self.workdir)
@@ -1007,9 +1146,7 @@ class Queue:
                         for e in applied:
                             self._finish_land(e, landed_sha)
                             res.landed.append({"slug": e.slug, "dev": landed_sha})
-                        for wf in post_land_workflows(self.changed_paths(base, landed_sha)):
-                            self.gh("workflow", "run", wf, "--ref", self.dev, "-R", self.repo, check=False)
-                            rnd.setdefault("dispatched", []).append(wf)
+                        self.post_land_dispatch(base, landed_sha, rnd)
                     cleared = {e.ref for e in applied}
                     suspects = [r for r in suspects if r not in cleared]
                     # The culprit is in what is left: test the rest of the suspects (alone), else reset.
@@ -1115,9 +1252,7 @@ class Queue:
                             for e in applied:
                                 self._finish_land(e, landed_sha)
                                 res.landed.append({"slug": e.slug, "dev": landed_sha})
-                            for wf in post_land_workflows(self.changed_paths(tip, landed_sha)):
-                                self.gh("workflow", "run", wf, "--ref", self.dev, "-R", self.repo, check=False)
-                                rnd.setdefault("dispatched", []).append(wf)
+                            self.post_land_dispatch(tip, landed_sha, rnd)
                             tip = landed_sha
                         else:
                             for e in applied:
