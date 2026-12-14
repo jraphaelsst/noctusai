@@ -131,6 +131,11 @@
     "412_aviso_implantacao.sql": "24109b7a5ac35485fec9cfde287b2e4df3eb2b0d21dc8d4170fa1292016f69e6",
     "413_processo_permissoes_eventos.sql": "b7f277401bf821562616678f114fc2012a111de1a7386487145391dce2fe5159",
     "414_processo_sem_imovel.sql": "749c7598a7224bf7fe14c545d716179fe82d8213471dcb2522e22396d2132ba9",
+    "415_permuta_embedding_texto_sha.sql": "a54efa330e776ad73a97027a5bdb5218a9b1df846e90ee89a6cc6d6f3ad9d4ed",
+    "416_permuta_qualificacao.sql": "cabcf0239f803b2fd251651aaac3c3f061ba184a977887d5f743f687b5e63abc",
+    "417_julia_regua_ancora.sql": "e48b5a3252766c3cd7753e7fe20d92197771d959b87fbf03b05168b9e2670ffe",
+    "418_permuta_criterios.sql": "1a9e76e7f71805785d45c53f547152b78f9e82be53ec66ecf3f4f9ce2b5d47eb",
+    "419_permuta_regioes_one.sql": "510624c98af462cf61a9af053ed1cceb7f510be1c5a32d8f190f782f289b3990",
     "423_pre_venda_documentos.sql": "6600e3633a015877816024561062be74bd332e5166cfd567a8cfebdf049b11e7",
     "426_processo_extracao_documentos.sql": "d41cfc4b10452ba6466aa40d8dc81526fa047abf408757ad96332083c4fe965e"
   }
