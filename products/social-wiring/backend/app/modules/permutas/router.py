@@ -15,11 +15,13 @@ MODULES level for `clientes_router`.
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from noctusai_lib.api.integration_errors import integration_error
 from noctusai_lib.integrations.llm.exceptions import LLMNotConfigured
 from noctusai_lib.integrations.prompt_registry.types import RegistroIAIndisponivel
 
@@ -42,6 +44,8 @@ from app.modules.permutas.schemas import (
     EtapaPatchBody,
     GerarMatchesBody,
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/permutas", tags=["permutas"])
 
@@ -132,12 +136,15 @@ async def extrair_criterios_route(
             dry_run=body.dry_run, limite=body.limite,
         )
     except LLMNotConfigured as exc:
+        # Fixed text + stable code: the exception's own text stays in the server log.
+        logger.warning("permutas.criterios: chave de IA ausente org=%s (%s)", org_id, type(exc).__name__)
         raise HTTPException(
             status_code=422,
-            detail=f"{exc} Configure a chave em Configurações → Chaves de API.",
+            detail={"detail": "Chave de IA não configurada. Configure a chave em Configurações → Chaves de API.",
+                    "code": "llm_not_configured"},
         ) from exc
     except RegistroIAIndisponivel as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise integration_error("service_unavailable", exc=exc, op="permutas.criterios") from exc
 
 
 @router.post("/embeddings")

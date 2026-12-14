@@ -25,6 +25,7 @@ ALTER TABLE social_wiring.permuta_ativos
     ADD COLUMN IF NOT EXISTS condominio_fechado BOOLEAN,
     ADD COLUMN IF NOT EXISTS aceita_planta BOOLEAN,
     ADD COLUMN IF NOT EXISTS outros_bens TEXT,
+    ADD COLUMN IF NOT EXISTS outras_exigencias TEXT,
     ADD COLUMN IF NOT EXISTS criterios_origem JSONB NOT NULL DEFAULT '{}'::jsonb,
     ADD COLUMN IF NOT EXISTS criterios_confianca JSONB NOT NULL DEFAULT '{}'::jsonb,
     ADD COLUMN IF NOT EXISTS criterios_ia JSONB,
@@ -34,6 +35,8 @@ ALTER TABLE social_wiring.permuta_ativos
     ADD COLUMN IF NOT EXISTS criterios_extraidos_em TIMESTAMPTZ,
     ADD COLUMN IF NOT EXISTS criterios_a_qualificar BOOLEAN NOT NULL DEFAULT false;
 
+COMMENT ON COLUMN social_wiring.permuta_ativos.outras_exigencias IS
+    'Limits on the property the owner accepts that have no column of their own (area, land size, "com renda"...). Free text for the broker; the scorer does not read it.';
 COMMENT ON COLUMN social_wiring.permuta_ativos.criterios_origem IS
     'Per-field provenance of the structured criteria: {campo: "corretor"|"ia"}. A missing entry on a filled field = human. The extractor never overwrites a corretor field.';
 COMMENT ON COLUMN social_wiring.permuta_ativos.criterios_confianca IS

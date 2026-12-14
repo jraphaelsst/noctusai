@@ -56,7 +56,12 @@ class _Client:
 
 
 class _Extrator:
-    """Counts the paid calls; replies per sentence like a correct reading would."""
+    """Counts the paid calls; replies per sentence like a correct reading would.
+
+    A reply with no `evidencia` quotes the whole sentence for every field it fills
+    (a correct reading always has a quote); the quote rule itself is tested on
+    :func:`crit.aplicar` below with real partial quotes.
+    """
 
     def __init__(self, respostas: dict[str, object]):
         self.respostas, self.chamadas = respostas, []
@@ -64,6 +69,8 @@ class _Extrator:
     async def __call__(self, texto: str, contexto: str) -> str:
         self.chamadas.append(texto)
         r = self.respostas.get(texto, {"confianca": {}})
+        if isinstance(r, dict) and "evidencia" not in r:
+            r = {**r, "evidencia": {k: texto for k in r.get("confianca", {}) if k in crit.COLUNA}}
         return r if isinstance(r, str) else json.dumps(r)
 
 
@@ -80,7 +87,7 @@ def _ativo(id_: str, obs: str | None, **over) -> dict:
         "tipos_aceitos": [], "regiao_preferida": [], "percentual_max": None, "faixa_preco_max": None,
         "aceita_completar_diferenca": None, "quartos_min": None, "vagas_min": None,
         "condominio_fechado": None, "aceita_planta": None, "outros_bens": None,
-        "criterios_origem": {}, "criterios_confianca": {}, "criterios_ia": None,
+        "outras_exigencias": None, "criterios_origem": {}, "criterios_confianca": {}, "criterios_ia": None,
         "criterios_texto_sha": None, "criterios_aplicado_sha": None, "criterios_escopo": None,
         "criterios_extraidos_em": None, "criterios_a_qualificar": False,
     }
@@ -442,3 +449,117 @@ async def test_extrair_antes_de_gerar_reporta_a_falha_sem_derrubar():
 
     r = await crit.extrair_antes_de_gerar(_Quebrado(), ORG)
     assert "erro" in r and "RuntimeError" in r["erro"]
+
+
+# ── Schema v2: no quote, no value; booleans only when explicit ──────────────
+# Invented sentences (never an owner's real text).
+
+
+def _ler(resposta: dict) -> crit.CriteriosExtraidos:
+    return crit.parse_extracao(json.dumps(resposta))
+
+
+def test_v2_parse_aceita_evidencia_texto_ou_lista_e_outras_exigencias():
+    r = _ler({
+        "regioes": ["cotia", "Vila Exemplo"], "outras_exigencias": "terreno de 800m2",
+        "confianca": {"regioes": 0.9, "outras_exigencias": 0.9},
+        "evidencia": {"regioes": ["Cotia", "Vila Exemplo"], "outras_exigencias": "terreno de 800m2"},
+    })
+    assert r.evidencia["regioes"] == ["Cotia", "Vila Exemplo"] and r.outras_exigencias == "terreno de 800m2"
+
+
+@pytest.mark.parametrize("resposta", [
+    {"percentual_max": 30, "confianca": {"percentual_max": 0.9}, "evidencia": {"campo_inventado": "x"}},
+    {"percentual_max": 30, "confianca": {"campo_inventado": 0.9}},
+    {"percentual_max": 30, "confianca": {"percentual_max": 0.9}, "evidencia": {"percentual_max": 30}},
+])
+def test_v2_parse_recusa_evidencia_ou_confianca_fora_do_schema(resposta):
+    with pytest.raises(crit.ExtracaoInvalida):
+        _ler(resposta)
+
+
+def test_campo_cuja_citacao_nao_esta_no_texto_e_descartado():
+    texto = "Aceito apartamento de menor valor, até 40% do valor."
+    leitura = _ler({
+        "tipos_aceitos": ["apartamento"], "percentual_max": 40, "aceita_pagar_diferenca": False,
+        "confianca": {"tipos_aceitos": 0.95, "percentual_max": 0.95, "aceita_pagar_diferenca": 0.95},
+        "evidencia": {"tipos_aceitos": "apartamento", "percentual_max": "até 40% do valor",
+                      "aceita_pagar_diferenca": "não pago a diferença"},
+    })
+    r = crit.aplicar(_ativo("a1", texto), leitura, texto=texto)
+    assert r["aplicados"] == ["tipos_aceitos", "percentual_max"]
+    assert r["ignorados_sem_evidencia"] == ["aceita_pagar_diferenca"]
+    assert "aceita_completar_diferenca" not in r["payload"]
+    assert r["a_qualificar"] is False, "uma invenção não é dúvida do corretor"
+
+
+def test_campo_sem_citacao_nenhuma_e_descartado():
+    texto = "Aceito casa em Cotia"
+    leitura = _ler({"tipos_aceitos": ["casa"], "regioes": ["cotia"],
+                    "confianca": {"tipos_aceitos": 0.95, "regioes": 0.95}, "evidencia": {"tipos_aceitos": "casa"}})
+    r = crit.aplicar(_ativo("a1", texto), leitura, texto=texto)
+    assert r["aplicados"] == ["tipos_aceitos"] and r["ignorados_sem_evidencia"] == ["regioes"]
+
+
+def test_lista_de_citacoes_exige_todas_no_texto():
+    texto = "Apto em Cotia ou Barueri"
+    leitura = _ler({"regioes": ["cotia", "alphaville"], "confianca": {"regioes": 0.95},
+                    "evidencia": {"regioes": ["Cotia", "Alphaville"]}})
+    r = crit.aplicar(_ativo("a1", texto), leitura, texto=texto)
+    assert r["ignorados_sem_evidencia"] == ["regioes"]
+
+
+def test_citacao_compara_sem_caixa_acento_nem_espacos():
+    texto = "ACEITO  Imóvel na\nPlanta em Jandira"
+    leitura = _ler({"aceita_planta": True, "confianca": {"aceita_planta": 0.95},
+                    "evidencia": {"aceita_planta": "imovel na planta"}})
+    r = crit.aplicar(_ativo("a1", texto), leitura, texto=texto)
+    assert r["aplicados"] == ["aceita_planta"] and r["payload"]["aceita_planta"] is True
+
+
+def test_citacao_de_campo_ia_antigo_que_nao_vale_mais_limpa_o_valor():
+    texto = "Aceito apto"
+    ativo = _ativo("a1", texto, aceita_planta=True, criterios_origem={"aceita_planta": "ia"},
+                   criterios_confianca={"aceita_planta": 0.95})
+    leitura = _ler({"aceita_planta": True, "confianca": {"aceita_planta": 0.95},
+                    "evidencia": {"aceita_planta": "na planta"}})
+    r = crit.aplicar(ativo, leitura, texto=texto)
+    assert r["limpos"] == ["aceita_planta"] and r["payload"]["aceita_planta"] is None
+
+
+@pytest.mark.parametrize("campo, coluna, valor", [
+    ("aceita_pagar_diferenca", "aceita_completar_diferenca", True),
+    ("condominio_fechado", "condominio_fechado", True),
+    ("aceita_planta", "aceita_planta", False),
+])
+def test_booleano_abaixo_de_0_9_nao_e_aplicado(campo, coluna, valor):
+    texto = "frase inventada de teste"
+    leitura = _ler({campo: valor, "confianca": {campo: 0.85}, "evidencia": {campo: "frase inventada"}})
+    r = crit.aplicar(_ativo("a1", texto), leitura, texto=texto)
+    assert r["ignorados_baixa_confianca"] == [campo] and coluna not in r["payload"]
+    assert r["a_qualificar"] is True
+    leitura9 = _ler({campo: valor, "confianca": {campo: 0.9}, "evidencia": {campo: "frase inventada"}})
+    r9 = crit.aplicar(_ativo("a1", texto), leitura9, texto=texto)
+    assert r9["aplicados"] == [campo] and r9["payload"][coluna] is valor
+
+
+def test_campo_nao_booleano_segue_o_limiar_geral():
+    texto = "uns 3 quartos"
+    leitura = _ler({"quartos_min": 3, "confianca": {"quartos_min": 0.75}, "evidencia": {"quartos_min": "3 quartos"}})
+    r = crit.aplicar(_ativo("a1", texto), leitura, texto=texto)
+    assert r["aplicados"] == ["quartos_min"]
+
+
+@pytest.mark.asyncio
+async def test_outras_exigencias_vira_coluna_com_origem_ia():
+    frase = "Casa com terreno de no mínimo 1000m2"
+    c = _Client(permuta_ativos=[_ativo("a1", frase)])
+    ex = _Extrator({frase: {
+        "tipos_aceitos": ["casa"], "outras_exigencias": "terreno de no mínimo 1000m2",
+        "confianca": {"tipos_aceitos": 0.95, "outras_exigencias": 0.9},
+        "evidencia": {"tipos_aceitos": "Casa", "outras_exigencias": "terreno de no mínimo 1000m2"},
+    }})
+    await _rodar(c, ex)
+    linha = c.t["permuta_ativos"][0]
+    assert linha["outras_exigencias"] == "terreno de no mínimo 1000m2"
+    assert linha["criterios_origem"]["outras_exigencias"] == "ia"

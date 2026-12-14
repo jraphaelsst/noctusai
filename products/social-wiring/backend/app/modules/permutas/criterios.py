@@ -20,6 +20,11 @@ THE TWO HARD RULES
    ('corretor') and is left alone. A field below `CONFIANCA_MINIMA` is NOT applied
    and flags the ativo `criterios_a_qualificar`. A field the AI wrote earlier and
    a re-read no longer finds is cleared (a result of old text is not kept).
+3. 🔴 NO QUOTE, NO VALUE (schema v2, after the 2026-12-14 dry run on real texts,
+   where the model filled fields the text never said at 0.85-0.95 confidence).
+   Every filled field carries an `evidencia` quote; :func:`aplicar` drops a field
+   whose quote is not in the owner's text (case, accents and spacing folded).
+   Booleans need :data:`CONFIANCA_MINIMA_BOOLEANO`: they were the invented ones.
 
 The model's output is DATA: strict parse, schema `extra=forbid`, nothing the
 server knows (ids, org) comes from it. The prompt is the registry row
@@ -32,14 +37,15 @@ import json
 import logging
 import re
 from datetime import datetime, timezone
-from typing import Any, Awaitable, Callable, Optional
+from typing import Any, Awaitable, Callable, Optional, Union
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from noctusai_lib.integrations.llm import attribution
 from noctusai_lib.integrations.prompt_registry import chamar_ia, prompt_e_modelo
 from noctusai_lib.integrations.prompt_registry.protocol import PromptRegistry
+from noctusai_lib.primitives.accents import fold_accents
 from noctusai_lib.primitives.input_fingerprint import Item, plan_work
 
 logger = logging.getLogger(__name__)
@@ -49,11 +55,15 @@ ATIVOS = "permuta_ativos"
 CHAVE_PROMPT = "permutas.extrair_criterios"
 
 #: Bump when the extracted shape or its application changes meaning.
-SCHEMA_VERSAO = "v1"
+SCHEMA_VERSAO = "v2"
 
 #: Below this a field is read but NOT applied (owner decision 2026-12-11), and the
 #: ativo is flagged "a qualificar".
 CONFIANCA_MINIMA = 0.7
+
+#: A yes/no field is applied only when said explicitly (dry run 2026-12-14: every
+#: invented field was a boolean).
+CONFIANCA_MINIMA_BOOLEANO = 0.9
 
 #: Cap on the paid calls of one run (a first run over the whole base must be a
 #: decision, not an accident). Never silently truncates: the rest is reported.
@@ -71,8 +81,17 @@ COLUNA: dict[str, str] = {
     "condominio_fechado": "condominio_fechado",
     "aceita_planta": "aceita_planta",
     "outros_bens": "outros_bens",
+    # Limits on the received property that have no column of their own (area, land
+    # size, "com renda"...): free text for the broker, never read by the scorer.
+    "outras_exigencias": "outras_exigencias",
 }
 _LISTAS = frozenset({"tipos_aceitos", "regioes"})
+_BOOLEANOS = frozenset({"aceita_pagar_diferenca", "condominio_fechado", "aceita_planta"})
+
+# NOC-REMEDIATE[permuta-criterios-alternativas]: one flat criteria set per ativo. A text with
+# alternatives ("casa em condominio na Raposo OU apto em Sao Paulo") is flattened, so a
+# condition of one alternative reads as applying to all. Needs a list of criteria sets
+# (one scorer interest each) -- a schema + scorer change, not a prompt one. -- 2026-12-14
 
 COLUNAS_LIDAS = (
     "id,org_id,status,observacoes,"
@@ -99,7 +118,18 @@ class CriteriosExtraidos(BaseModel):
     condominio_fechado: Optional[bool] = None
     aceita_planta: Optional[bool] = None
     outros_bens: Optional[str] = Field(default=None, max_length=500)
+    outras_exigencias: Optional[str] = Field(default=None, max_length=500)
     confianca: dict[str, float] = Field(default_factory=dict)
+    #: field -> the literal quote(s) of the owner's text that say the value.
+    evidencia: dict[str, Union[str, list[str]]] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _chaves_conhecidas(self) -> "CriteriosExtraidos":
+        for nome, mapa in (("confianca", self.confianca), ("evidencia", self.evidencia)):
+            estranhas = set(mapa) - set(COLUNA)
+            if estranhas:
+                raise ValueError(f"{nome} com chave desconhecida: {sorted(estranhas)}")
+        return self
 
 
 class ExtracaoInvalida(ValueError):
@@ -125,6 +155,20 @@ def _vazio(valor: Any) -> bool:
     return valor is None or valor == [] or valor == ""
 
 
+def _normalizar(texto: str) -> str:
+    """Case, accents and spacing folded: the quote check must not fail on how the model typed it."""
+    return " ".join(fold_accents(texto).casefold().split())
+
+
+def tem_evidencia(extraido: CriteriosExtraidos, campo: str, texto: str) -> bool:
+    """True when every quote the model gave for ``campo`` is in ``texto`` (and there is at least one)."""
+    bruto = extraido.evidencia.get(campo)
+    trechos = [bruto] if isinstance(bruto, str) else list(bruto or [])
+    alvo = _normalizar(texto)
+    trechos = [_normalizar(t) for t in trechos]
+    return bool(trechos) and all(t and t in alvo for t in trechos)
+
+
 def texto_do_dono(ativo: dict, interesses: list[dict]) -> str:
     """The owner's words for one ativo: the intent's prose, then each interest's.
 
@@ -140,13 +184,18 @@ def texto_do_dono(ativo: dict, interesses: list[dict]) -> str:
     return "\n---\n".join(partes)
 
 
-def aplicar(ativo: dict, extraido: CriteriosExtraidos, *, minimo: float = CONFIANCA_MINIMA) -> dict:
-    """Pure: what to write to the ativo for this extraction.
+def aplicar(
+    ativo: dict, extraido: CriteriosExtraidos, *, texto: str,
+    minimo: float = CONFIANCA_MINIMA, minimo_booleano: float = CONFIANCA_MINIMA_BOOLEANO,
+) -> dict:
+    """Pure: what to write to the ativo for this extraction of ``texto``.
 
     Returns ``{"payload", "aplicados", "ignorados_baixa_confianca",
-    "protegidos_corretor", "limpos", "a_qualificar"}``. ``payload`` holds only
-    column changes + the origem/confianca/qualificar bookkeeping; nothing for a
-    field a human owns.
+    "ignorados_sem_evidencia", "protegidos_corretor", "limpos", "a_qualificar"}``.
+    ``payload`` holds only column changes + the origem/confianca/qualificar
+    bookkeeping; nothing for a field a human owns. A field whose quote is not in
+    ``texto`` is treated as not read (an invention is not a doubt: it does not flag
+    the ativo "a qualificar").
     """
     origem = dict(ativo.get("criterios_origem") or {})
     confianca = dict(ativo.get("criterios_confianca") or {})
@@ -155,12 +204,16 @@ def aplicar(ativo: dict, extraido: CriteriosExtraidos, *, minimo: float = CONFIA
     baixa: list[str] = []
     protegidos: list[str] = []
     limpos: list[str] = []
+    sem_evidencia: list[str] = []
 
     dados = extraido.model_dump(mode="json")
     for campo, coluna in COLUNA.items():
         valor = dados.get(campo)
         atual = ativo.get(coluna)
         humano = not _vazio(atual) and origem.get(coluna) != "ia"
+        if not _vazio(valor) and not tem_evidencia(extraido, campo, texto):
+            sem_evidencia.append(campo)
+            valor = None
         if _vazio(valor):
             # The AI's earlier value for text that no longer says it: not kept.
             if origem.get(coluna) == "ia" and not _vazio(atual):
@@ -173,7 +226,7 @@ def aplicar(ativo: dict, extraido: CriteriosExtraidos, *, minimo: float = CONFIA
             protegidos.append(campo)
             continue
         c = float(extraido.confianca.get(campo, 0.0))
-        if c < minimo:
+        if c < (minimo_booleano if campo in _BOOLEANOS else minimo):
             baixa.append(campo)
             continue
         payload[coluna] = valor
@@ -188,6 +241,7 @@ def aplicar(ativo: dict, extraido: CriteriosExtraidos, *, minimo: float = CONFIA
         "payload": payload,
         "aplicados": aplicados,
         "ignorados_baixa_confianca": baixa,
+        "ignorados_sem_evidencia": sem_evidencia,
         "protegidos_corretor": protegidos,
         "limpos": limpos,
         "a_qualificar": bool(baixa),
@@ -316,13 +370,14 @@ async def extrair_criterios(
         if ia is None or not textos[aid]:
             continue
         leitura = CriteriosExtraidos.model_validate(ia["extraido"])
-        previsao = aplicar(linha, leitura)
+        previsao = aplicar(linha, leitura, texto=textos[aid])
         item = {
             "ativo_id": aid,
             "texto": textos[aid],
             "extraido": ia["extraido"],
             "aplicaria" if dry_run else "aplicados": previsao["aplicados"],
             "ignorados_baixa_confianca": previsao["ignorados_baixa_confianca"],
+            "ignorados_sem_evidencia": previsao["ignorados_sem_evidencia"],
             "protegidos_corretor": previsao["protegidos_corretor"],
             "a_qualificar": previsao["a_qualificar"],
             "pago_agora": aid in {str(t.chave) for t in plano.todo[:limite]},
@@ -346,7 +401,7 @@ async def extrair_criterios(
             client.schema(SCHEMA).table(ATIVOS)
             .update({
                 "criterios_ia": None, "criterios_texto_sha": None, "criterios_aplicado_sha": None,
-                "criterios_escopo": None, **aplicar(por_id[str(aid)], CriteriosExtraidos())["payload"],
+                "criterios_escopo": None, **aplicar(por_id[str(aid)], CriteriosExtraidos(), texto="")["payload"],
             })
             .eq("org_id", org).eq("id", str(aid)).execute()
         )
@@ -390,6 +445,7 @@ async def extrair_antes_de_gerar(client: Any, org_id: UUID, *, ativo_id: Optiona
 
 __all__ = [
     "CONFIANCA_MINIMA",
+    "CONFIANCA_MINIMA_BOOLEANO",
     "CHAVE_PROMPT",
     "CriteriosExtraidos",
     "ExtracaoInvalida",
@@ -397,5 +453,6 @@ __all__ = [
     "extrair_antes_de_gerar",
     "extrair_criterios",
     "parse_extracao",
+    "tem_evidencia",
     "texto_do_dono",
 ]
