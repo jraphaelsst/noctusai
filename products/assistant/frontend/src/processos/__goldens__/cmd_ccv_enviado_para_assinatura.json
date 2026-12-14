@@ -302,8 +302,32 @@
               "trilha": null,
               "itens": [
                 {
-                  "chave": "cpf_comprador",
-                  "rotulo": "CPF do comprador",
+                  "chave": "ficha_banco_comprador",
+                  "rotulo": "Formulário do banco do comprador",
+                  "parte": "comprador",
+                  "tipo": "pessoal",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": null,
+                  "etapa": "nova"
+                },
+                {
+                  "chave": "comprovante_renda_comprador",
+                  "rotulo": "Comprovante de renda do comprador",
+                  "parte": "comprador",
+                  "tipo": "pessoal",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": null,
+                  "etapa": "nova"
+                },
+                {
+                  "chave": "extrato_fgts_comprador",
+                  "rotulo": "Extrato do FGTS do comprador",
                   "parte": "comprador",
                   "tipo": "pessoal",
                   "situacao": "falta",
@@ -326,9 +350,21 @@
                   "etapa": "nova"
                 },
                 {
-                  "chave": "ficha_banco_comprador",
-                  "rotulo": "Formulário do banco do comprador",
-                  "parte": "comprador",
+                  "chave": "matricula",
+                  "rotulo": "Matrícula do imóvel",
+                  "parte": "imovel",
+                  "tipo": "certidao",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": null,
+                  "etapa": "nova"
+                },
+                {
+                  "chave": "iptu",
+                  "rotulo": "IPTU do imóvel",
+                  "parte": "imovel",
                   "tipo": "pessoal",
                   "situacao": "falta",
                   "documento_ids": [],
@@ -338,7 +374,7 @@
                   "etapa": "nova"
                 }
               ],
-              "faltando": 3
+              "faltando": 6
             },
             {
               "etapa": "em_negociacao",
@@ -440,33 +476,9 @@
                   "dado": false,
                   "trilha": null,
                   "etapa": "em_negociacao"
-                },
-                {
-                  "chave": "matricula",
-                  "rotulo": "Matrícula do imóvel",
-                  "parte": "imovel",
-                  "tipo": "certidao",
-                  "situacao": "falta",
-                  "documento_ids": [],
-                  "opcional": false,
-                  "dado": false,
-                  "trilha": null,
-                  "etapa": "em_negociacao"
-                },
-                {
-                  "chave": "iptu",
-                  "rotulo": "IPTU do imóvel",
-                  "parte": "imovel",
-                  "tipo": "pessoal",
-                  "situacao": "falta",
-                  "documento_ids": [],
-                  "opcional": false,
-                  "dado": false,
-                  "trilha": null,
-                  "etapa": "em_negociacao"
                 }
               ],
-              "faltando": 8
+              "faltando": 6
             },
             {
               "etapa": "documentos",

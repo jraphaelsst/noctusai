@@ -37,7 +37,8 @@ Still deferred: the `CallerKind` `service` principal in `AuthContext` (the FK is
 
 - The org comes from the delivery token (`ctx.org_id`); the body forbids extra fields, so a body `org_id` is 422.
 - No token: strict 401. Wrong scope (`platform:grant-receive`), wrong token issuer, other path issuer, or a user session: 403.
-- The sink gets `GrantReceived(org_id, issuer, credential, agent_id, metadata, delivery_token_id)`; the credential is a secret (encrypt at rest, never log).
+- The sink gets `GrantReceived(org_id, issuer, credential, agent_id, metadata, delivery_token_id, agent_key)`; the credential is a secret (encrypt at rest, never log).
+- **Per-agent grants (2026-12-11).** A receiver whose sink keeps one row PER AGENT is built with `require_agent_key=True` (assistant). The agent is named by the `?agent_key=` query param on PUT and DELETE (`GrantReceived.agent_key` / `GrantRevoked.agent_key`; query, not a body field, so an older receiver that forbids extras still takes the same sender). Transition rule, nothing guessed: on PUT a sender that only sets `metadata.agent_key` is read from there (query and metadata must agree, else 422 `agent_key_mismatch`); no key at all = 422 `agent_key_required`; a malformed one 422 `agent_key_invalid`. The delivery token is bound to its agent by the scope `platform:grant-agent:<agent_key>` (`grant_agent_scope`): another agent's token = 403 `agent_not_allowed`, an unbound token in that mode = 403 `agent_scope_missing`. `require_agent_key=False` (social-wiring's single-row sink) keeps the old behaviour (`agent_key=None` when unnamed), but still enforces the binding when a key is named. Deploy order: `agents` first (it sends the scope + query), then the receiver. Sender: `GrantPayload.agent_key`, `GrantDelivery.revoke(..., agent_key=)`.
 
 ## Orchestration (control-plane side, per contract D2/D4)
 

@@ -1108,7 +1108,7 @@
     "pre-push"
    ],
    "standard": "Backstop for the task_branch integrate slice-score gate: landed engineer slices (branch-tree pointer) with no slice-scores.ndjson row. Blocks only on this session's own pointers. KB § CONTEXT/PATTERNS/common/dispatch-token-log.md.",
-   "mechanism": "write-path: task_branch integrate refuses slice_unscored",
+   "mechanism": "write-path: slice_score_gate.auto_score_now writes a provisional measured row at handback (SubagentStop hook), filing (release_steward request) and enqueue (task_branch)",
    "owner": "tooling-engineer",
    "placement": "blocking",
    "firings": {
@@ -1116,7 +1116,9 @@
     "sessions": 0
    },
    "class": "never-fires",
-   "telemetry": "cli exit wrapper -> guard-events.ndjson"
+   "telemetry": "cli exit wrapper -> guard-events.ndjson",
+   "new": false,
+   "declared": "2026-12-12"
   },
   "keeper:check-every-test-file-is-gated": {
    "severity": "high",

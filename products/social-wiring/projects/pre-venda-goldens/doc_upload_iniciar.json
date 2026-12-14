@@ -1,0 +1,31 @@
+{
+  "request": {
+    "body": {
+      "canal": "whatsapp",
+      "categoria": "identidade_comprador",
+      "mime": "application/pdf",
+      "nome": "rg.pdf",
+      "recebido_de_corretor_id": "00000000-0000-4000-8000-000000000002",
+      "responsavel_coleta_corretor_id": "00000000-0000-4000-8000-000000000002",
+      "responsavel_coleta_tipo": "corretor",
+      "tamanho_bytes": 4
+    },
+    "method": "POST",
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/documentos/uploads"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "documento_id": "00000000-0000-4000-8000-000000000003",
+        "estado": "pendente",
+        "upload": {
+          "content_type": "application/pdf",
+          "expires_at": "2026-12-01T12:00:00+00:00",
+          "method": "PUT",
+          "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/documentos/00000000-0000-4000-8000-000000000003/conteudo"
+        }
+      }
+    },
+    "status": 201
+  }
+}

@@ -469,10 +469,13 @@ def _gh_runs(runner, *args: str) -> tuple[list[dict[str, Any]] | None, str]:
 
 
 def _full_green_verdict(git, runner, sha: str, workflow: str = _CI_WORKFLOW,
-                        dev_branch: str = "dev", ci: dict[str, Any] | None = None) -> dict[str, Any]:
+                        dev_branch: str = "dev", ci: dict[str, Any] | None = None,
+                        sched_cache: dict[str, Any] | None = None) -> dict[str, Any]:
     """`{covered, how, ...}`: is there a GREEN `scope=full` run for `sha`? Fail-closed (REFUSE-NOT-NULL):
     an unreadable `gh` is `covered: False`, never a pass. `ci` = the `_qualifying_ci_verdict` result for
-    the same sha: when it carries `exact_full_green` the exact-sha lookup costs ZERO extra calls."""
+    the same sha: when it carries `exact_full_green` the exact-sha lookup costs ZERO extra calls.
+    `sched_cache` (a caller-owned dict) holds the scheduled-runs list across calls, so a walk over
+    N candidates lists the scheduled full runs ONCE, not N times."""
     if ci is not None and "exact_full_green" in ci:
         if ci["exact_full_green"] is not None:
             return {"covered": True, "how": "exact_sha", "full_sha": sha, "url": ci["exact_full_green"]}
@@ -483,8 +486,13 @@ def _full_green_verdict(git, runner, sha: str, workflow: str = _CI_WORKFLOW,
         hit = next((r for r in full_runs(runs)), None)
         if hit:
             return {"covered": True, "how": "exact_sha", "full_sha": sha, "url": hit.get("url")}
-    sched, err = _gh_runs(runner, "--workflow", workflow, "--event", "schedule", "--branch", dev_branch,
-                          "--status", "success", "--limit", "5")
+    if sched_cache is not None and "sched" in sched_cache:
+        sched, err = sched_cache["sched"]
+    else:
+        sched, err = _gh_runs(runner, "--workflow", workflow, "--event", "schedule", "--branch", dev_branch,
+                              "--status", "success", "--limit", "5")
+        if sched_cache is not None:
+            sched_cache["sched"] = (sched, err)
     if sched is None:
         return {"covered": False, "verdict": "unavailable", "detail": err}
     for r in full_runs(sched):
@@ -503,7 +511,8 @@ def _full_green_refusal(sha: str, fg: dict[str, Any]) -> str:
 
 
 def _newest_qualifying_green_descendant(git, runner, main: str, dev: str,
-                                        workflow: str = _CI_WORKFLOW) -> dict[str, Any]:
+                                        workflow: str = _CI_WORKFLOW,
+                                        require_full_green: bool = False) -> dict[str, Any]:
     """Walk `main..dev`, newest-first, for the newest commit that is BOTH a
     descendant of `main` (a plain FF still lands it) and carries a
     QUALIFYING green `workflow` run. Returns `{"found": True, "sha": ...,
@@ -528,20 +537,50 @@ def _newest_qualifying_green_descendant(git, runner, main: str, dev: str,
     common case costs exactly one `gh` call, per `_qualifying_ci_verdict`'s
     own docstring), so this is a latency optimization for the UNCOMMON
     long-unverified-tail case, not a correctness gap — never silently
-    dropped, named here for whoever picks it up."""
+    dropped, named here for whoever picks it up.
+
+    `require_full_green` (2026-12-12, bless ff): a qualifying candidate must
+    ALSO be covered by a green `scope=full` run (`_full_green_verdict`). An
+    uncovered one joins `skipped_tail` (reason "no scope=full green covers it
+    yet") and the walk goes on to the older candidates — the queue keeps
+    landing scoped greens past the last full run, so stopping at the newest
+    qualifying commit froze bless. The scheduled-runs list is read once for
+    the whole walk; the exact-sha full check rides on the qualifying probe's
+    own list call. An UNREADABLE full probe stops the walk (fail-closed:
+    `found` False, `full_green` = the unavailable verdict). `newest_qualifying`
+    = `{"sha", "ci", "full_green"}` of the newest qualifying-but-uncovered
+    candidate, for the caller's refusal."""
     rc, out, _e = git("rev-list", f"{main}..{dev}")
     candidates = [ln.strip() for ln in out.splitlines() if ln.strip()] if rc == 0 else []
     skipped: list[dict[str, Any]] = []
+    sched_cache: dict[str, Any] = {}
+    newest_qualifying: dict[str, Any] | None = None
     for c in candidates:
         if not _is_ancestor(git, main, c):
             skipped.append({"sha": c, "qualifies": False, "verdict": "not_a_descendant_of_main"})
             continue
         v = _qualifying_ci_verdict(git, runner, c, workflow)
-        if v["qualifies"]:
+        if not v["qualifies"]:
+            skipped.append({"sha": c, **v})
+            continue
+        if not require_full_green:
             return {"found": True, "sha": c, "ci": v, "checked": len(skipped),
                     "skipped_tail": skipped}
-        skipped.append({"sha": c, **v})
-    return {"found": False, "checked": len(candidates), "skipped_tail": skipped}
+        fg = _full_green_verdict(git, runner, c, workflow, ci=v, sched_cache=sched_cache)
+        if fg["covered"]:
+            return {"found": True, "sha": c, "ci": v, "full_green": fg, "checked": len(skipped),
+                    "skipped_tail": skipped, "newest_qualifying": newest_qualifying}
+        if newest_qualifying is None:
+            newest_qualifying = {"sha": c, "ci": v, "full_green": fg}
+        if fg.get("verdict") == "unavailable":
+            skipped.append({"sha": c, **v, "full_green": fg,
+                            "reason": "full-green probe unreadable — walk stopped (fail-closed)"})
+            return {"found": False, "checked": len(skipped), "skipped_tail": skipped,
+                    "full_green": fg, "newest_qualifying": newest_qualifying}
+        skipped.append({"sha": c, **v, "full_green": fg,
+                        "reason": "qualifying green, but no scope=full green covers it yet"})
+    return {"found": False, "checked": len(candidates), "skipped_tail": skipped,
+            "newest_qualifying": newest_qualifying}
 
 
 # ── ship-consent riders (2026-09-22) ─────────────────────────────────────────
@@ -833,7 +872,7 @@ def release(
         # walk result so `status` never misleads a caller into thinking
         # bless is stuck when it isn't (or vice versa).
         qualifying = (
-            _newest_qualifying_green_descendant(git, runner, main, dev)
+            _newest_qualifying_green_descendant(git, runner, main, dev, require_full_green=True)
             if bless_ff else {"found": False, "checked": 0, "skipped_tail": []}
         )
         promote_ff = bool(prod) and _is_ancestor(git, prod, main)
@@ -845,8 +884,9 @@ def release(
                 # `ci`: the EXACT-TIP verdict only — reference/legacy shape,
                 # never the actual bless decision (see qualifying_* below).
                 "ci": dev_ci,
-                # The REAL bless target (R1): the newest commit main..dev
-                # that carries a qualifying green, or null if bless would
+                # The REAL bless target (R1 + 2026-12-12): the newest commit main..dev
+                # that carries a qualifying green AND is covered by a scope=full
+                # green (same walk bless runs), or null if bless would
                 # currently refuse outright (checked=0 when !bless_ff, since
                 # the walk never runs without a clean FF to begin with).
                 "qualifying_target": qualifying["sha"][:9] if qualifying.get("found") else None,
@@ -960,7 +1000,10 @@ def release(
         # R1 (2026-09-24): bless the newest QUALIFYING green descendant of
         # main, not necessarily the exact dev tip — see
         # `_newest_qualifying_green_descendant`'s docstring for why.
-        search = _newest_qualifying_green_descendant(git, runner, main, dev)
+        # 2026-12-12: the full-green gate is applied INSIDE the walk — the target is the newest
+        # commit that is qualifying-green AND full-green covered; newer scoped-only greens stay on
+        # dev as skipped_tail (the queue landing scoped greens must never freeze bless).
+        search = _newest_qualifying_green_descendant(git, runner, main, dev, require_full_green=True)
         docs_only = _is_docs_only(_changed_paths(git, main, dev))
         if search["found"]:
             target_sha = search["sha"]
@@ -974,6 +1017,15 @@ def release(
             ci = {"verdict": "docs_exception"}
             ci_exception = ("docs-only diff (no executable path changed) — "
                             "noc-ship step 0b's sole sanctioned CI exception")
+        elif search.get("newest_qualifying") is not None:
+            # Qualifying greens exist but no scope=full run covers any of them (or the full probe is
+            # unreadable — fail-closed). Refuse on the newest one, the old single-target shape.
+            nq = search["newest_qualifying"]
+            fg = search.get("full_green") or nq["full_green"]
+            return {**base, "status": "blocked", "exit_code": 1, "ci": nq["ci"], "blessed_sha": None,
+                    "candidate_sha": nq["sha"], "full_green": fg,
+                    "checked": search["checked"], "skipped_tail": search["skipped_tail"],
+                    "reason": _full_green_refusal(nq["sha"], fg)}
         else:
             # `ci`: the NEWEST checked candidate's own verdict (mirrors the
             # pre-R1 exact-tip shape closely — `out["ci"]["verdict"]` still
@@ -994,13 +1046,8 @@ def release(
                     )}
         # Full-green gate (2026-11-17): scoped verdicts no longer prove the whole suite. The docs-only
         # exception ships nothing executable, so it needs no full run either.
-        full_green: dict[str, Any] | None = None
-        if ci_exception is None:
-            full_green = _full_green_verdict(git, runner, target_sha, ci=ci)
-            if not full_green["covered"]:
-                return {**base, "status": "blocked", "exit_code": 1, "ci": ci, "blessed_sha": None,
-                        "candidate_sha": target_sha, "full_green": full_green,
-                        "reason": _full_green_refusal(target_sha, full_green)}
+        # The walk above already required it for the target (`search["full_green"]`).
+        full_green: dict[str, Any] | None = None if ci_exception else search["full_green"]
         # skipped_tail: the newer, not-(yet)-verified commits left behind on
         # dev by this bless — with their project attribution, reusing the
         # SAME rider manifest already built above (never a second read).
@@ -1049,6 +1096,9 @@ def release(
             "projects": sorted({p for e in skipped_entries
                                if (p := proj_by_sha.get(e["sha"]))}),
             "migrations": skipped_migrations,
+            # why each newer commit was left behind (e.g. "no scope=full green covers it yet")
+            "reasons": {e["sha"][:9]: (e.get("reason") or e.get("verdict") or "not qualifying")
+                        for e in skipped_entries},
         }
         incoming = _commits(git, main, target_sha)
         # N4 (compliance review, 2026-09-24): the ACTIONABLE `sha=` value in
@@ -1183,7 +1233,9 @@ def register(server) -> None:
             "tip: a qualifying green is a run whose heavy jobs demonstrably ran, "
             "not one that merely skipped everything and read 'success'; see "
             "skipped_tail in the result for any newer, not-yet-verified commits "
-            "left on dev). sha= is NOT accepted here — REFUSED loudly, not "
+            "left on dev; the target must ALSO be covered by a green scope=full "
+            "run, so newer scoped-only greens stay in skipped_tail instead of "
+            "freezing bless, 2026-12-12). sha= is NOT accepted here — REFUSED loudly, not "
             "silently ignored: bless is a whole-repo-state concept, no "
             "caller-pinned partial slice; "
             "stage='promote' snapshots the current prod onto prod-backup then "

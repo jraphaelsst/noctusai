@@ -150,6 +150,7 @@ async def chat_completion_stream(
     response_format: Optional[dict] = None,
     outcome: Optional[StreamOutcome] = None,
     purpose: Optional[str] = None,
+    platform_key: bool = False,
     **kwargs: Any,
 ) -> AsyncIterator[str]:
     """Stream a chat completion as an async iterator of text deltas.
@@ -175,7 +176,9 @@ async def chat_completion_stream(
     config = get_llm_config()
     effective_provider = provider or config.default_provider
     effective_model = model or resolve_model(effective_provider, purpose) or config.default_chat_model
-    api_key = resolve_api_key(effective_provider, org_id)
+    # `platform_key`: the provider key comes from the platform tiers only (org_id=None skips the org override); the
+    # call below is still billed to `org_id` (budget guard + ledger row).
+    api_key = resolve_api_key(effective_provider, None if platform_key else org_id)
     # Drop cache-only kwargs some callers pass — they're inert here.
     kwargs.pop("cache", None)
     kwargs.pop("cache_namespace", None)

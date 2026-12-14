@@ -10,8 +10,10 @@ import { UploadErro, useUploadDocumento } from "@noctusai/lib";
 import { getProcessosApi } from "../api";
 import { falhaDoUsuario } from "../errors";
 import { fData, fDataHora, fTamanho } from "../format";
-import { useAnexarDocumento, useDocumentos, useHistorico, useMinuta, useParticipantes } from "../hooks";
-import type { Documento } from "../types";
+import { useAnexarDocumento, useDocumentos, useFicha, useGerarMinuta, useHistorico, useMinuta, useParticipantes } from "../hooks";
+import { newKey } from "../api";
+import { toProcessoError } from "../errors";
+import type { Documento, FaltaMinuta } from "../types";
 import { ACEITOS, ACCEPT_ATTR, EnviarContrato, MAX_BYTES, MENSAGEM_TIPO } from "./EnviarContrato";
 import { SEED_GRANDE } from "./ComposicaoForm";
 import { Alerta, Btn, Chip, Estados, Meta, Vazio } from "./ui";
@@ -57,6 +59,59 @@ export function ListaArquivos({ itens, processoId }: { itens: Documento[]; proce
   );
 }
 
+/** A version without a file says where its text came from. */
+export const ORIGEM_VERSAO: Record<string, string> = { gerada: "Gerada pela plataforma", redigida: "Texto ajustado pela equipe", arquivo: "Arquivo enviado" };
+
+/**
+ * 'Gerar minuta' (2026-12-11): the platform writes the next contract version from the case's confirmed data. When data is missing
+ * the server answers the list of what is missing (in words, nothing is generated) and the screen shows it as is.
+ */
+export function GerarMinuta({ processoId, onFeito }: { processoId: string; onFeito?: (mensagem: string) => void }) {
+  const ficha = useFicha(processoId);
+  const gerar = useGerarMinuta(processoId);
+  const [faltando, setFaltando] = useState<FaltaMinuta[] | null>(null);
+  const [bloqueios, setBloqueios] = useState<string[]>([]);
+  const [erro, setErro] = useState<string | null>(null);
+  async function clicar() {
+    setFaltando(null);
+    setBloqueios([]);
+    setErro(null);
+    const versao = ficha.data?.versao;
+    if (versao === undefined) return;
+    try {
+      const r = await gerar.mutateAsync({ expectedVersion: versao, key: newKey() });
+      const n = (r as { versao_n?: number }).versao_n;
+      const msg = n ? `Pronto: a versão ${n} do contrato foi gerada.` : "Pronto: a nova versão do contrato foi gerada.";
+      toast.success(msg);
+      onFeito?.(msg);
+    } catch (e) {
+      const err = toProcessoError(e);
+      if (err.code === "dados_faltando") {
+        setFaltando(Array.isArray(err.extra.faltando) ? (err.extra.faltando as FaltaMinuta[]) : []);
+        const b = [...(Array.isArray(err.extra.bloqueios) ? err.extra.bloqueios : []), ...(Array.isArray(err.extra.confirmacoes_pendentes) ? err.extra.confirmacoes_pendentes : [])];
+        setBloqueios(b.map((x) => (x as { mensagem?: string }).mensagem ?? "").filter(Boolean));
+      } else {
+        setErro(falhaDoUsuario(e)?.mensagem ?? "Não foi possível gerar o contrato.");
+      }
+    }
+  }
+  return (
+    <div className="space-y-2">
+      <Btn type="button" busy={gerar.isPending} disabled={ficha.data?.versao === undefined} onClick={() => void clicar()}>Gerar minuta</Btn>
+      {faltando ? (
+        <div role="alert" className="space-y-1" data-testid="minuta-faltando">
+          <p className="text-base font-medium">Para gerar a minuta, ainda falta:</p>
+          <ul className="list-disc pl-5">
+            {faltando.map((f) => <li key={`${f.campo}-${f.parte_id ?? ""}`}>{f.rotulo}</li>)}
+            {bloqueios.map((b) => <li key={b}>{b}</li>)}
+          </ul>
+        </div>
+      ) : null}
+      {erro ? <Alerta>{erro}</Alerta> : null}
+    </div>
+  );
+}
+
 /** The contract takes a new file only while it is being written or was sent back (the server answers 409 `minuta_travada` otherwise). */
 const ACEITA_VERSAO = new Set(["em_redacao", "devolvido_para_ajuste"]);
 
@@ -99,12 +154,17 @@ export function Arquivos({ processoId, etapaAtual, comContrato, onFeito }: { pro
                 <ul className="divide-y divide-border" data-testid="versoes-contrato">
                   {m.versoes.map((v) => (
                     <li key={v.versao_n} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
-                      <span><strong className="font-medium">Versão {v.versao_n}</strong>{m.vigente?.versao_n === v.versao_n ? <> <Chip tone="ok">Valendo</Chip></> : null}<Meta>{v.nome} · {fDataHora(v.criada_em)}</Meta></span>
-                      <VerArquivo processoId={processoId} documentoId={v.documento_id} nome={v.nome} />
+                      <span><strong className="font-medium">Versão {v.versao_n}</strong>{m.vigente?.versao_n === v.versao_n ? <> <Chip tone="ok">Valendo</Chip></> : null}<Meta>{v.nome ?? ORIGEM_VERSAO[v.origem ?? ""] ?? "Texto do contrato"} · {fDataHora(v.criada_em)}</Meta></span>
+                      {v.documento_id ? <VerArquivo processoId={processoId} documentoId={v.documento_id} nome={v.nome ?? `Versão ${v.versao_n}`} /> : null}
                     </li>
                   ))}
                 </ul>
-                {ACEITA_VERSAO.has(m.estado) ? <EnviarContrato processoId={processoId} rotulo={m.versoes.length ? "Enviar nova versão do contrato" : "Enviar contrato"} variante="outline" onFeito={onFeito} /> : null}
+                {ACEITA_VERSAO.has(m.estado) ? (
+                  <div className="flex flex-wrap items-start gap-3">
+                    <GerarMinuta processoId={processoId} onFeito={onFeito} />
+                    <EnviarContrato processoId={processoId} rotulo={m.versoes.length ? "Enviar nova versão do contrato" : "Enviar contrato"} variante="outline" onFeito={onFeito} />
+                  </div>
+                ) : null}
               </>
             )}
           </Estados>

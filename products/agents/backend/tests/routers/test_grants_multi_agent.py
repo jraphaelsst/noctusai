@@ -160,17 +160,17 @@ class TestServiceMultiAgent:
         assert puts[2].payload.agent_id == str(triagem.id)
         assert len({c.payload.credential for c in puts}) == 3
 
-    def test_revoking_a_process_agent_leaves_julia_alone_and_sends_no_agentless_delete(self, multi):
+    def test_revoking_a_process_agent_leaves_julia_alone_and_names_the_agent_in_the_delete(self, multi):
         julia = multi.service.create(agent_key="julia", product="social-wiring", org_id=ORG, actor=None)
         proc = multi.service.create(agent_key="triagem", product="social-wiring", org_id=ORG, actor=None)
         multi.service.revoke(proc.id, actor=None)
         assert multi.secret("social_wiring_tools_token:triagem") is None
         assert multi.secret(JULIA_TOOLS_TOKEN_KEY)
         assert multi.grants.get(julia.id).status == "ativo"
-        # a DELETE names no agent: it would drop Julia's single row on SW -> none is sent for a non-legacy entry
-        assert [c.method for c in multi.delivery.calls] == ["PUT", "PUT"]
+        # the DELETE NAMES the agent (receiver keeps one row per agent): it drops triagem's row and never Julia's
+        assert [(c.method, c.agent_key) for c in multi.delivery.calls] == [("PUT", "julia"), ("PUT", "triagem"), ("DELETE", "triagem")]
         multi.service.revoke(julia.id, actor=None)
-        assert [c.method for c in multi.delivery.calls] == ["PUT", "PUT", "DELETE"]
+        assert [(c.method, c.agent_key) for c in multi.delivery.calls][-1] == ("DELETE", "julia")
 
     def test_a_legacy_receiver_refuses_a_second_agent_and_mints_nothing(self, legacy):
         for key in ("diretor-de-criacao", "triagem"):
@@ -187,3 +187,19 @@ class TestServiceMultiAgent:
         with pytest.raises(GrantError) as exc:
             multi.service.create(agent_key="nao-existe", product="social-wiring", org_id=ORG, actor=None)
         assert exc.value.code == "agent_not_grantable"
+
+
+class TestAgentBoundDeliveryTokens:
+    """Every delivery token (grant AND revoke notice) is bound to the agent it delivers for; the strict allow-list knows
+    one such scope per registry entry, so a mint can never carry another agent's scope."""
+
+    def test_the_allow_list_has_one_agent_scope_per_entry(self):
+        from noctusai_lib.api.auth.session import grant_agent_scope
+
+        for (_slug, agent_key) in reg.GRANT_ENTRIES:
+            assert grant_agent_scope(agent_key) in reg.GRANT_TOKEN_SCOPES
+        assert grant_agent_scope("bia") not in reg.GRANT_TOKEN_SCOPES  # no entry, no scope: bia is added with its entry
+
+    def test_the_assistant_receiver_is_per_agent(self):
+        assistant = reg.get_grant_entry("assistant", "assistente-pessoal")
+        assert assistant.product.receiver_multi_agent and assistant.receiver_ready and assistant.notifies_revoke
