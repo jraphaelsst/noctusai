@@ -85,7 +85,8 @@ describe("a staff person moves a card", () => {
     expect(chamadas).toHaveLength(1);
     expect(chamadas[0]).toMatchObject({ id: ID, evento: "etapa_movida_manualmente", body: { etapa: "contrato" } });
     expect(chamadas[0]!.body).not.toHaveProperty("motivo");
-    expect(chamadas[0]!.body.expected_version, "the ficha is not in the cache: the row's version is sent").toBe(6);   // the golden row of Casa 2
+    const versaoDaLinha = (golden("lista_staff").response.body as { data: { processo_id: string; versao: number }[] }).data.find((l) => l.processo_id === ID)!.versao;
+    expect(chamadas[0]!.body.expected_version, "the ficha is not in the cache: the row's version is sent").toBe(versaoDaLinha);   // the golden row of Casa 2
     expect(contagem("documentos")).toBe(antesDocumentos - 1);
     expect(contagem("contrato")).toBe(1);
     expect(within(quadro).queryByRole("form")).toBeNull();
