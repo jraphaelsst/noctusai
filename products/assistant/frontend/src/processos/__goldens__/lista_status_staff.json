@@ -129,7 +129,7 @@
         {
           "visao": "completa",
           "processo_id": "00000000-0000-4000-8000-000000000006",
-          "versao": 7,
+          "versao": 10,
           "fase": "em_andamento",
           "modalidade": "financiado",
           "status": {
@@ -251,7 +251,7 @@
         {
           "visao": "completa",
           "processo_id": "00000000-0000-4000-8000-000000000008",
-          "versao": 6,
+          "versao": 8,
           "fase": "cancelado",
           "modalidade": "financiado",
           "status": {
@@ -423,7 +423,7 @@
         {
           "visao": "completa",
           "processo_id": "00000000-0000-4000-8000-000000000010",
-          "versao": 45,
+          "versao": 46,
           "fase": "encerrado",
           "modalidade": "financiado",
           "status": {

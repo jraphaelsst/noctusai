@@ -3,6 +3,7 @@
     "method": "POST",
     "path": "/api/processos",
     "body": {
+      "caso_id": "00000000-0000-4000-8000-000000000001",
       "imovel_codigo": "AP001",
       "comprador_nome": "Maria Compradora",
       "forma": "financiado",

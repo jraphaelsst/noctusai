@@ -80,6 +80,8 @@ class EscreventeIn(StrictHttpModel):
 
 
 class PropostaRegistradaIn(StrictHttpModel):
+    #: the lead's case the proposal comes from (owner 2026-12-11): REQUIRED; absent -> 422 `lead_obrigatorio` (checked by the service, not as a generic missing field)
+    caso_id: Optional[UUID] = None
     imovel_codigo: Optional[StrictStr] = Field(default=None, min_length=1, max_length=60)    # absent / null = a sale with no property in the system yet (partnership)
     comprador_nome: StrictStr = Field(min_length=1, max_length=120)
     forma: StrictStr
@@ -197,7 +199,7 @@ MODELOS: dict[str, type[Base]] = {
     "proposta_aceita": AceitaIn, "proposta_recusada": MotivoIn, "proposta_desistida": MotivoIn, "processo_encerrado": EncerradoIn,
     "processo_cancelado": MotivoIn, "processo_reaberto": ReabertoIn, "processo_arquivado": ReabertoIn, "processo_desarquivado": ReabertoIn, "comentario_adicionado": ComentarioIn, "acesso_concedido": AcessoIn,
     "acesso_revogado": AcessoIn, "proxima_acao_definida": ProximaAcaoIn, "escrevente_definido": EscreventeDefinidoIn, "imovel_vinculado": ImovelVinculadoIn, "proxima_acao_removida": ProximaAcaoRemovidaIn,
-    "campos_da_trilha_atualizados": CamposIn, "subetapa_corrigida": CorrecaoIn,
+    "campos_da_trilha_atualizados": CamposIn, "subetapa_corrigida": CorrecaoIn, "anuncio_retirado": Base, "anuncio_reativado": Base,
 }
 
 #: Commutative commands: `expected_version` is optional (contract § 1, `ev=opt`).
