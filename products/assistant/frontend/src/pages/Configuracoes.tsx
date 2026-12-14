@@ -1,13 +1,13 @@
 /**
  * `/configuracoes/*` -- settings, one tab per sub-route (the seed `SectionTabsPage`). Grows by adding an entry to
  * `SECTIONS`: a new tab is one object (`key` = the URL segment), nothing else changes. Conta (read-only
- * identity of the signed-in user / org, from the SSO context), Google, and -- for the owner only -- Leads and Processos (module settings).
+ * identity of the signed-in user / org, from the SSO context), Google, and -- for the owner only -- Leads, Relatórios, Canais e atendentes and Processos (module settings).
  */
 import { lazy, Suspense } from "react";
 import { SectionTabsPage, WorkSkeleton, type SectionTab } from "@noctusai/lib/components";
 import { useEffectiveSSOContext } from "@noctusai/lib/design-system";
 import { useAuthStore } from "@noctusai/seed/infra";
-import { Link2, UserCircle, Users, Workflow } from "lucide-react";
+import { BarChart3, Link2, Tags, UserCircle, Users, Workflow } from "lucide-react";
 
 import { useEuLead } from "@/leads/hooks";
 import GoogleTab from "@/pages/GoogleTab";
@@ -35,6 +35,8 @@ function Conta() {
 }
 
 const LeadsConfig = lazy(() => import("@/configuracoes/LeadsConfig"));
+const RelatoriosLeadsConfig = lazy(() => import("@/configuracoes/RelatoriosLeadsConfig"));
+const CadastrosLeadsConfig = lazy(() => import("@/configuracoes/CadastrosLeadsConfig"));
 const ProcessosConfig = lazy(() => import("@/configuracoes/ProcessosConfig"));
 const carregando = <WorkSkeleton rows={4} />;
 
@@ -50,6 +52,14 @@ export default function Configuracoes() {
     {
       key: "leads", label: "Leads", icon: <Users className="h-4 w-4" />, visible: !!euLead.data?.papeis.includes("dono"),
       render: () => <Suspense fallback={carregando}><LeadsConfig /></Suspense>,
+    },
+    {
+      key: "relatorios", label: "Relatórios", icon: <BarChart3 className="h-4 w-4" />, visible: !!euLead.data?.papeis.includes("dono"),
+      render: () => <Suspense fallback={carregando}><RelatoriosLeadsConfig /></Suspense>,
+    },
+    {
+      key: "cadastros", label: "Canais e atendentes", icon: <Tags className="h-4 w-4" />, visible: !!euLead.data?.papeis.includes("dono"),
+      render: () => <Suspense fallback={carregando}><CadastrosLeadsConfig /></Suspense>,
     },
     {
       key: "processos", label: "Processos", icon: <Workflow className="h-4 w-4" />, visible: euProcessos.data?.papel === "dono",

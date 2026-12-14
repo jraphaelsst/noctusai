@@ -149,7 +149,6 @@ async def ler_configuracao(
     return {"data": data, "entrega": await run_in_threadpool(entrega.estado_dos_canais, _org(caller), deps)}
 
 
-# NOC-REMEDIATE[config-sem-tela]: the screen is the next commit of this same branch; tracked: feat/leads-relatorios-telas -- 2026-12-14
 @router.put("/relatorios/configuracao")
 @access_tier("service")
 async def gravar_configuracao(

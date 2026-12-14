@@ -392,7 +392,7 @@ describe("the list", () => {
     setPreVendaApi(adaptador().api);
     montarLeads("/leads/todos");
     const abas = await screen.findAllByRole("tab");
-    expect(abas.map((a) => a.textContent?.replace(/\d+ para fazer/, ""))).toEqual(["Minhas tarefas", "Todos", "Painel", "Encerrados"]);
+    expect(abas.map((a) => a.textContent?.replace(/\d+ para fazer/, ""))).toEqual(["Minhas tarefas", "Todos", "Painel", "Encerrados", "Planilha", "Relatórios"]);
     expect(abas.find((a) => a.getAttribute("aria-selected") === "true")).toHaveTextContent("Todos");
     abas[0]!.focus();
     expect(abas[0]).toHaveFocus();
