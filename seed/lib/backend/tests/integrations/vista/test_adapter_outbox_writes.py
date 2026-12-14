@@ -18,7 +18,7 @@ KEY = "0123456789abcdef0123456789ab644c"
 UPD = dict(motivo="cliente pediu", autor="Julia", canal="WhatsApp")
 
 
-@pytest.mark.parametrize("name", ["enviar_lead", "cadastrar_fotos_imovel", "atualizar_cliente", "buscar_clientes"])
+@pytest.mark.parametrize("name", ["enviar_lead", "cadastrar_fotos_imovel", "atualizar_cliente", "buscar_clientes", "get_cliente"])
 def test_fake_and_real_share_the_signature(name):
     assert list(inspect.signature(getattr(FakeVistaAdapter, name)).parameters) == \
         list(inspect.signature(getattr(VistaRESTAdapter, name)).parameters)
@@ -139,3 +139,38 @@ async def test_fake_models_the_same_writes():
         await fake.atualizar_cliente("999", {"Profissao": "x"}, **UPD)
     with pytest.raises(VistaNotFound):
         await fake.cadastrar_fotos_imovel("CA9", {"f1": "https://i/1.jpg"}, **UPD)
+
+
+# -- compare before writing (2026-12-14, social-wiring vista_saida) -----------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_real_get_cliente_reads_only_the_asked_fields_keyed_or_flat():
+    seen: list = []
+    a = _real(lambda r: httpx.Response(200, json={"501": {"Codigo": "501", "Profissao": "médica"}}), seen)
+    assert await a.get_cliente("501", fields=["Profissao"]) == {"Codigo": "501", "Profissao": "médica"}
+    [req] = seen
+    assert req.method == "GET" and req.url.path == "/clientes/detalhes" and req.url.params["cliente"] == "501"
+    assert json.loads(req.url.params["pesquisa"])["fields"] == ["Codigo", "Profissao"]
+
+
+@pytest.mark.asyncio
+async def test_an_empty_client_body_is_not_found_never_a_client_with_blank_fields():
+    with pytest.raises(VistaNotFound):
+        await _real(lambda r: httpx.Response(200, json={}), []).get_cliente("501", fields=["Profissao"])
+    with pytest.raises(VistaNotFound):
+        await FakeVistaAdapter().get_cliente("501", fields=["Profissao"])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("corpo", [{}, [], {"Codigo": "501"}])
+async def test_real_atualizar_cliente_never_writes_over_a_note_it_could_not_read(corpo):
+    """The PUT carries the WHOLE `Observacoes`: an answer without the record, or without that field, would replace the team's log by one line."""
+    seen: list = []
+
+    def answer(req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=corpo if req.method == "GET" else {"status": 200})
+
+    with pytest.raises(VistaUpstreamError):
+        await _real(answer, seen).atualizar_cliente("501", {"Profissao": "médica"}, **UPD)
+    assert {r.method for r in seen} == {"GET"}

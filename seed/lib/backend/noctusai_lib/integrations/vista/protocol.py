@@ -203,6 +203,12 @@ class VistaCRMAdapter(Protocol):
         `Observacoes` (read right before the PUT; a failed read writes nothing). Returns the note line."""
         ...
 
+    async def get_cliente(self, codigo: str, *, fields: list[str]) -> dict[str, Any]:
+        """The CURRENT value of `fields` of ONE client (`GET /clientes/detalhes?cliente=`), raw, plus `Codigo`. For a caller that must
+        compare before it writes (an outbound change is not sent over a value somebody changed in Vista). LGPD: ask only for the
+        fields being compared. Raises `VistaNotFound` when the client does not exist; a read is always safe to retry."""
+        ...
+
     async def buscar_clientes(
         self, *, email: Optional[str] = None, fone: Optional[str] = None, limite: int = 5
     ) -> list[dict[str, Any]]:

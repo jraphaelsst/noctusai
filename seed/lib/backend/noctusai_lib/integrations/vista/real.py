@@ -58,6 +58,7 @@ from noctusai_lib.integrations.vista.client import (
     VistaUpstreamError,
     extract_items,
     redact_api_key,
+    unwrap_keyed_record,
     validate_fotos_payload,
 )
 from noctusai_lib.integrations.vista.escritas import (
@@ -682,6 +683,15 @@ class VistaRESTAdapter:
     ) -> str:
         return await self._client().atualizar_cliente(
             codigo, campos, motivo=motivo, autor=autor, canal=canal, fonte=fonte, conversa_url=conversa_url, rotulos=rotulos)
+
+    async def get_cliente(self, codigo: str, *, fields: list[str]) -> dict[str, Any]:
+        """See the Protocol. The record may come keyed by its code or flat (`unwrap_keyed_record`); an empty body is `VistaNotFound`,
+        never "every field is blank" -- a caller would read that as "Vista has nothing here" and write over it."""
+        lido = await self._client().detalhes_cliente(codigo, fields=list(dict.fromkeys(["Codigo", *fields])))
+        registro = unwrap_keyed_record(lido.data, codigo)
+        if not registro:
+            raise VistaNotFound(404, f"cliente {codigo!r} does not exist", "/clientes/detalhes")
+        return dict(registro)
 
     async def buscar_clientes(
         self, *, email: Optional[str] = None, fone: Optional[str] = None, limite: int = 5

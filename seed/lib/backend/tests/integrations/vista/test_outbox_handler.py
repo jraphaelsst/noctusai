@@ -12,7 +12,7 @@ from noctusai_lib.integrations import rate_limit
 from noctusai_lib.integrations.vista import VistaNotFound, VistaPermissionDenied
 from noctusai_lib.integrations.vista.client import VistaRateLimited, VistaTimeout, VistaUpstreamError
 from noctusai_lib.integrations.vista.fake_adapter import FakeVistaAdapter
-from noctusai_lib.integrations.vista.outbox_handler import OPERACOES, VistaDeliveryHandler, vista_outbox_handler
+from noctusai_lib.integrations.vista.outbox_handler import OPERACOES, VistaDeliveryHandler, classificar_leitura, vista_outbox_handler
 
 ORG = "5b0e8f7a-1c2d-4e3f-9a8b-7c6d5e4f3a2b"
 
@@ -205,3 +205,19 @@ async def test_end_to_end_through_the_outbox(fake):
     codigo = svc.obter(ORG, cli.id).resposta["cliente_codigo"]
     assert codigo  # the consumer writes vista_cliente_links from this
     assert (await svc.drenar()).reservadas == 0
+
+
+@pytest.mark.asyncio
+async def test_a_consumer_may_refuse_to_re_send_a_lead_whose_outcome_is_unknown(fake):
+    h = vista_outbox_handler(lambda org: _Explode(fake, VistaTimeout("/lead")), retry_seguro=())
+    lead = {"nome": "Bia", "email": "b@x.com", "mensagem": "m", "veiculo": "v"}
+    assert (await h.entregar(msg("cliente.criar_via_lead", lead))).resultado == "incerto"
+    lento = vista_outbox_handler(lambda org: _Explode(fake, VistaRateLimited("slow", "/lead", retry_after=9)), retry_seguro=())
+    r = await lento.entregar(msg("cliente.criar_via_lead", lead))
+    assert r.resultado == "transitorio" and r.retry_after_s == 9  # refused before processing: safe to send again
+
+
+def test_a_failed_read_is_retryable_and_a_missing_client_is_not():
+    assert classificar_leitura(VistaTimeout("/clientes/detalhes")).resultado == "transitorio"
+    assert classificar_leitura(VistaUpstreamError(502, "x", "/clientes/detalhes")).resultado == "transitorio"
+    assert classificar_leitura(VistaNotFound(404, "x", "/clientes/detalhes")).resultado == "definitivo"

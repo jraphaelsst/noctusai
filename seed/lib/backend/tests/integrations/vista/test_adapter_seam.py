@@ -53,7 +53,7 @@ def test_protocol_declares_the_expected_surface():
         "enviar_lead",
         "cadastrar_fotos_imovel",
         "atualizar_cliente",
-        "buscar_clientes",
+        "buscar_clientes", "get_cliente",
     }
 
 

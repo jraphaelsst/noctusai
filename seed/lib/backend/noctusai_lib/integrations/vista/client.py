@@ -944,7 +944,7 @@ class VistaClient:
         exigir_motivo(motivo, autor)
         obs = campo_obs(finalidade)
         lido = await self.detalhes_imovel(codigo, fields=["Codigo", obs, *campos.keys()])
-        atual = unwrap_keyed_record(lido.data, codigo) or {}
+        atual = _registro_com_nota(lido.data, codigo, obs, "/imoveis/detalhes")
         a_enviar, linha = compor_campos(
             campos, atual, finalidade=finalidade, fonte=fonte, canal=canal, motivo=motivo, autor=autor, conversa_url=conversa_url, rotulos=rotulos)
         await self._put_detalhes("/imoveis/detalhes", {"imovel": codigo}, a_enviar)
@@ -971,7 +971,7 @@ class VistaClient:
         exigir_motivo(motivo, autor)
         obs = campo_obs(finalidade)
         lido = await self.detalhes_imovel(codigo, fields=["Codigo", obs])
-        atual = unwrap_keyed_record(lido.data, codigo) or {}
+        atual = _registro_com_nota(lido.data, codigo, obs, "/imoveis/detalhes")
         texto, linha = compor_nota(atual.get(obs), descricao, fonte=fonte, canal=canal, motivo=motivo, autor=autor, conversa_url=conversa_url)
         await self._put_detalhes("/imoveis/detalhes", {"imovel": codigo}, {obs: texto})
         return linha
@@ -988,7 +988,7 @@ class VistaClient:
         validate_cliente_update_payload(codigo, campos)
         exigir_motivo(motivo, autor)
         lido = await self.detalhes_cliente(codigo, fields=["Codigo", OBS_CLIENTE, *campos.keys()])
-        atual = unwrap_keyed_record(lido.data, codigo) or {}
+        atual = _registro_com_nota(lido.data, codigo, OBS_CLIENTE, "/clientes/detalhes")
         a_enviar, linha = compor_campos_em(
             OBS_CLIENTE, campos, atual, fonte=fonte, canal=canal, motivo=motivo, autor=autor, conversa_url=conversa_url, rotulos=rotulos)
         await self._put_detalhes("/clientes/detalhes", {"cliente": codigo}, a_enviar)
@@ -1283,6 +1283,15 @@ def extract_corretores_items(payload: Any) -> tuple[list[dict], dict]:
         pagination = {ours: meta[theirs] for theirs, ours in mapping.items() if theirs in meta}
         return items, pagination
     return extract_items(payload)
+
+
+def _registro_com_nota(payload: Any, codigo: str, campo_nota: str, endpoint: str) -> dict:
+    """The record read right before a PUT that rewrites its WHOLE note field. An answer without the record, or without that field, is a
+    read that did not happen: composing on top of it would replace the team's dated log by our one line. Refused, nothing is written."""
+    registro = unwrap_keyed_record(payload, codigo)
+    if not registro or campo_nota not in registro:
+        raise VistaNotFound(404, f"the read before the write did not return {campo_nota} of {codigo!r}: nothing was written", endpoint)
+    return registro
 
 
 def unwrap_keyed_record(payload: Any, codigo: str) -> Optional[dict]:
