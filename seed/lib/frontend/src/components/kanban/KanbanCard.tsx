@@ -67,6 +67,10 @@ export function KanbanCard({ id, children, className, onActivate, draggable = tr
     // Lets the board tell a card drag from a column drag by `data.type`.
     data: { type: 'card' },
     disabled: !draggable,
+    // No automatic layout-shift animation: a card re-homed or re-ordered by the server (a move, a refetch) must land where the layout puts it.
+    // dnd-kit's derived layout transform can stay stale on a card whose siblings changed height, leaving it painted over its neighbours (a
+    // tap on it then hits the wrong card). The drag itself (siblings making room) is the sortable strategy's transform, not this.
+    animateLayoutChanges: () => false,
   });
 
   const pressOrigin = React.useRef<{ x: number; y: number } | null>(null);

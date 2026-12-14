@@ -99,6 +99,9 @@ The engineer DoD (`common/engineer-operating-discipline.md` §8) and the dispatc
 
 ## 8 · Open items
 
-- `NOC-REMEDIATE[pipeline-board-organ]`: `WorkBoard` is a read-only `KanbanBoard` wrapper; unify with
-  `PipelineBoard` when the funnel organ takes a read-only mode.
+- `NOC-REMEDIATE[pipeline-board-organ]`: `WorkBoard` is a `KanbanBoard` wrapper over list rows (read-only, or movable through pass-through
+  `onMove` / `isCardDraggable` / `cardFooter`); the moving pieces are the pipeline organ's: `MotivoMoveDialog` (with `requiredMessage`) for the
+  reason of a back-move, `MoveToMenu` (in `cardFooter`) as the keyboard alternative to the drag; the product owns its policy and write
+  (sales: `politicaDoQuadro` + `etapa_movida_manualmente`); unify with `PipelineBoard` when the funnel organ takes a list-backed mode.
+  The sales board uses it first, the leads board is next.
 - Use of the kit is not gated by a repo keeper yet (a regex on class names would be noisy; a structural keeper is step 3 of the screen standard, §7 row 1); the test locks the kit itself.

@@ -45,6 +45,7 @@
             "rotulo": "Expirada"
           }
         },
+        "etapa_manual": null,
         "regua": [],
         "trilhas": {},
         "documentos_por_etapa": [
@@ -682,6 +683,7 @@
           "desarquivar": false,
           "ver_financeiro": true,
           "definir_responsavel_prazo": true,
+          "mover_etapa": false,
           "definir_escrevente": false,
           "vincular_imovel": false
         },

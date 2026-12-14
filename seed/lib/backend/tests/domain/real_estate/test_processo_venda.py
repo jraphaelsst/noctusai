@@ -367,6 +367,22 @@ def test_rev10_registry_via_and_digital_banks_are_pack_data():
     assert "registro_via" in {c.nome for c in pv.trilha("financiamento").campos}
 
 
+def test_manual_card_move_is_a_declared_event_and_never_a_machine_edge():
+    assert pv.ETAPA_MOVIDA_EVENT == "etapa_movida_manualmente"
+    assert pv.ETAPA_MOVIDA_EVENT in pv.todos_os_eventos()
+    assert not any(e.event == pv.ETAPA_MOVIDA_EVENT for m in ALL for e in m.edges)     # it moves the card, never a track
+
+
+def test_manual_card_move_direction_follows_the_boards_columns_not_the_work_order():
+    assert [t.chave for t in pv.TRILHAS] == ["documentos", "contrato", "sinal", "financiamento", "escritura", "registro", "encerramento"]
+    assert pv.sentido_da_etapa("documentos", "contrato") == "frente"
+    assert pv.sentido_da_etapa("contrato", "documentos") == "tras"
+    assert pv.sentido_da_etapa("sinal", "sinal") == "mesma"
+    assert pv.sentido_da_etapa("contrato", "sinal") == "frente"       # `ordem` puts the down payment first; the board puts it after the contract
+    with pytest.raises(KeyError):
+        pv.sentido_da_etapa("documentos", "concluida")
+
+
 # ---- the property's ad (owner 2026-12-12, phase 1: a notice to do it by hand)
 
 def test_aceitar_pede_para_tirar_do_anuncio():

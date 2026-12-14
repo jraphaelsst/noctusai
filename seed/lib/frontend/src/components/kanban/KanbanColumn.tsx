@@ -53,6 +53,8 @@ export interface KanbanColumnProps<TCard, TStageId extends string = string> {
   cardClassName?: string;
   /** `false` = non-draggable cards (see `KanbanCard`). Default `true`. */
   draggable?: boolean;
+  /** Per-card refinement of `draggable`: a card for which this answers `false` is not offered the drag (it still opens). */
+  isCardDraggable?: (card: TCard) => boolean;
   /** Present only when the board's columns are drag-reorderable. */
   sortable?: KanbanColumnSortableBinding;
 }
@@ -79,6 +81,7 @@ export function KanbanColumn<TCard, TStageId extends string = string>({
   className,
   cardClassName,
   draggable = true,
+  isCardDraggable,
   sortable,
 }: KanbanColumnProps<TCard, TStageId>) {
   const { stage, cards } = column;
@@ -128,7 +131,7 @@ export function KanbanColumn<TCard, TStageId extends string = string>({
               key={getCardId(card)}
               id={getCardId(card)}
               className={cardClassName}
-              draggable={draggable}
+              draggable={draggable && (isCardDraggable ? isCardDraggable(card) : true)}
               statusSlot={statusSlot?.(card, { isDragging: false })}
               onActivate={onCardActivate ? () => onCardActivate(card) : undefined}
             >

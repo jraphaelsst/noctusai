@@ -156,7 +156,7 @@ EVENTOS: dict[str, str] = {
     "documento_extracao_solicitada": "Leitura do documento pedida", "documento_extracao_concluida": "Documento lido",
     "documento_extracao_falhou": "Não foi possível ler o documento", "dados_da_parte_confirmados": "Dados da parte confirmados",
     "acesso_concedido": "Acesso concedido", "acesso_revogado": "Acesso retirado", "apontamento_registrado": "Apontamento registrado",
-    "apontamento_decidido": "Apontamento decidido", "subetapa_corrigida": "Etapa corrigida à mão", "financeiro_atualizado": "Financeiro atualizado",
+    "apontamento_decidido": "Apontamento decidido", "subetapa_corrigida": "Etapa corrigida à mão", "etapa_movida_manualmente": "Cartão movido para outra etapa", "financeiro_atualizado": "Financeiro atualizado",
     "minuta_pdf_acessado": "Arquivo do contrato aberto",
 }
 

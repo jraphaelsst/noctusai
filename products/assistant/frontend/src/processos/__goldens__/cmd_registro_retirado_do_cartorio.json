@@ -94,6 +94,7 @@
               "rotulo": "Retirado do cartório"
             }
           },
+          "etapa_manual": null,
           "regua": [
             {
               "trilha": "documentos",
@@ -998,6 +999,7 @@
             "desarquivar": false,
             "ver_financeiro": true,
             "definir_responsavel_prazo": true,
+            "mover_etapa": true,
             "definir_escrevente": false,
             "vincular_imovel": false
           },

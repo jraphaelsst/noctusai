@@ -268,6 +268,7 @@ def _percorrer() -> Colecao:
     j2 = registrar("AP002", "a_vista")
     cmd(j2, "proposta_aceita")
     estado(j2)
+    cmd_direto(j2, "etapa_movida_manualmente", {"etapa": "escritura"}, JOSI)      # a card dragged forward on the board: it moves only the shown stage
     cmd_direto(j2, "anuncio_retirado", {})          # the owner took the property off the ads by hand ("Feito")
     cmd(j2, "processo_cancelado")
     cmd_direto(j2, "anuncio_reativado", {})         # the deal fell: back on the ads

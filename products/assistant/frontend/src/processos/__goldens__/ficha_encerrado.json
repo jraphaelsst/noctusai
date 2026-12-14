@@ -91,6 +91,7 @@
             "rotulo": "Encerrado"
           }
         },
+        "etapa_manual": null,
         "regua": [
           {
             "trilha": "documentos",
@@ -994,6 +995,7 @@
           "desarquivar": false,
           "ver_financeiro": true,
           "definir_responsavel_prazo": false,
+          "mover_etapa": false,
           "definir_escrevente": false,
           "vincular_imovel": false
         },
