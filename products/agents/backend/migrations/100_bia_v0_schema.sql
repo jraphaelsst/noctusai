@@ -1253,6 +1253,16 @@ BEGIN
     END LOOP;
 END $fn$;
 
+-- The three pre-existing tables this file extends with private (per-user) content are closed here too, not only by
+-- 036: this file must not depend on another file having run to keep Bia's rows away from the browser roles.
+REVOKE ALL ON agents.conversations FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON agents.messages FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON agents.approvals FROM PUBLIC, anon, authenticated;
+-- their 006 org-wide browser read policies (dropped by 036 too; idempotent here)
+DROP POLICY IF EXISTS "conversations_select_own_org" ON agents.conversations;
+DROP POLICY IF EXISTS "messages_select_own_org" ON agents.messages;
+DROP POLICY IF EXISTS "approvals_select_own_org" ON agents.approvals;
+
 -- Closing guard (same shape as 036): a half-applied file is a loud failure, never a silent opening.
 DO $guard$
 DECLARE
