@@ -7,7 +7,6 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
 import { Plus, Search } from "lucide-react";
 import { useBreadcrumbTrail } from "@noctusai/lib/design-system";
 import { DateField, MaskedInput, isValidDocumento, toE164 } from "@noctusai/lib/inputs";
@@ -17,7 +16,7 @@ import { brl, fData, hojeIso, nomeDoBanco } from "@/processos/format";
 import { useCatalogo, useEquipe, useEu, useImoveis, useKeyFor, useRegistrarProposta } from "@/processos/hooks";
 import type { Imovel } from "@/processos/types";
 import type { EstadoProposta } from "@/pages/leads/LeadFicha";
-import { leadKeys } from "@/leads/hooks";
+import { useCasoMudouNoServidor } from "@/leads/hooks";
 import { CadastrarImovel } from "@/processos/components/CadastrarImovel";
 import { ConfirmarValor, valorForaDaTabela } from "@/processos/components/ConfirmarValor";
 import { ImovelItem } from "@/processos/components/VincularImovel";
@@ -70,13 +69,13 @@ export default function RegistrarProposta() {
   const staff = eu.data ? eu.data.papel !== "corretor" : false;
   const catalogo = useCatalogo();
   const registrar = useRegistrarProposta();
-  const qc = useQueryClient();
   const equipe = useEquipe(staff);
   const keyFor = useKeyFor();
   // Coming from a lead ("Fazer proposta"): the form starts filled from what the lead knows; the create command carries the lead and the server
   // links both in the same write (a proposal without its lead is refused).
   const lead = (useLocation().state as Partial<EstadoProposta> | null)?.lead ?? null;
   const sugerida = lead?.sugerida ?? null;
+  const leadMudou = useCasoMudouNoServidor(lead?.id ?? "");
   const preenchido = useRef(false);
 
   const [passo, setPasso] = useState<Passo>(1);
@@ -226,7 +225,10 @@ export default function RegistrarProposta() {
     registrar.mutate({ body, key: keyFor(body) }, {
       onSuccess: (r) => {
         if (!lead) return navigate(`/processos/${r.processo_id}`, { state: { mensagem: "Proposta registrada." } });
-        void qc.invalidateQueries({ queryKey: leadKeys.caso(lead.id) });     // the lead now lists this proposal (written by the server, same command)
+        // The server moved the lead in the same write: its case and its card in every list take the new state now. This is a READ of the
+        // case, not a submit: the proposal is already saved; if it fails, its settle still refreshes the lists and the lead screen reads its own case.
+        // noc-allow: silent-refusal — a re-read after the saved create, not a form submit; its failure falls back to the settle refetch + the lead screen's own read
+        leadMudou.mutate();
         navigate(`/leads/${lead.id}`, { state: { mensagem: "Proposta registrada e ligada ao lead." } });
       },
       onError: (err) => {
