@@ -53,7 +53,7 @@ cd mcp/noctusai && .venv/bin/python cli.py --merge-queue watch --merge-queue-int
 Rule: `KB § PATTERNS/devops/release-steward.md` § 7a (guardian spec, council 09340534 dispositions A, B, K).
 1. Diagnose (steps 1-2 above). Withdraw the `mq/*` ref, write `ejected{reason, conflict, url}` to the outbox, requeue the other riders.
 2. Notify the branch steward's ROLE. Needs information? Ask ONE batched question via `noc-questionnaire` PEER MODE: `needs_info`, TTL ~25 min. [Interim: `SendMessage` to the role's current session + the inbox notes field, labelled interim.]
-3. The branch steward fixes it on its own branch and re-files `request`. You never patch the branch, never open a rescue branch, never dispatch an engineer for it.
+3. The branch steward fixes it on its own branch and re-files `request`. You never patch the branch, never open a rescue branch, never dispatch an engineer for it. **The fix is ADDITIVE by default: one more commit on the same branch, never a squash, a force-push or a `-v2` branch.** The range keepers judge a queue entry as one delivery (e.g. a help-chat guide ejection is fixed by one commit updating the named guide; filing item 8 `guide_cochange` names it before the queue). If a re-cut is ever unavoidable, re-file with `request supersedes=<old slug>` (closes the old one as withdrawn, no separate ack); a manual `ack outcome=withdrawn` takes `notes=` or `reason=`.
 4. After 2 ejections, park the delivery as `blocked_on_steward`. Orphan (steward gone or silent past the TTL): keep it parked, alert the owner; the OWNER names a new branch steward, who adopts the branch. You never adopt it.
 
 ## 4 · On every landing

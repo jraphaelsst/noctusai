@@ -13608,6 +13608,35 @@ def _guide_eval_path(node: ast.AST, file_path: Path, assigns: dict[str, ast.AST]
     return None
 
 
+def _help_chat_consumers(content: str, path: Path) -> list[tuple[Path | None, int]]:
+    """Every ``create_help_chat_router(..., knowledge_path=X)`` call in one file:
+    ``(statically evaluated path | None, line)``. ``path`` anchors ``Path(__file__)``."""
+    if "create_help_chat_router" not in content:
+        return []
+    try:
+        tree = ast.parse(content)
+    except SyntaxError as exc:
+        logger.debug("compliance: cannot parse %s (%s)", path, exc)
+        return []
+    assigns = {
+        t.id: n.value
+        for n in tree.body if isinstance(n, ast.Assign)
+        for t in n.targets if isinstance(t, ast.Name)
+    }
+    found: list[tuple[Path | None, int]] = []
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and (
+            (isinstance(node.func, ast.Name) and node.func.id == "create_help_chat_router")
+            or (isinstance(node.func, ast.Attribute) and node.func.attr == "create_help_chat_router")
+        )):
+            continue
+        kp = next((k.value for k in node.keywords if k.arg == "knowledge_path"), None)
+        if kp is None and len(node.args) >= 2:
+            kp = node.args[1]
+        found.append((_guide_eval_path(kp, path, assigns) if kp is not None else None, node.lineno))
+    return found
+
+
 def derive_help_chat_guides(root: Path) -> tuple[dict[str, list[str]], list[dict]]:
     """Derive ``{product_slug: [guide repo-relative paths]}`` from the code.
 
@@ -13630,28 +13659,7 @@ def derive_help_chat_guides(root: Path) -> tuple[dict[str, list[str]], list[dict
             except (OSError, UnicodeDecodeError) as exc:
                 logger.debug("compliance: cannot read %s (%s)", path, exc)
                 continue
-            if "create_help_chat_router" not in content:
-                continue
-            try:
-                tree = ast.parse(content)
-            except SyntaxError as exc:
-                logger.debug("compliance: cannot parse %s (%s)", path, exc)
-                continue
-            assigns = {
-                t.id: n.value
-                for n in tree.body if isinstance(n, ast.Assign)
-                for t in n.targets if isinstance(t, ast.Name)
-            }
-            for node in ast.walk(tree):
-                if not (isinstance(node, ast.Call) and (
-                    (isinstance(node.func, ast.Name) and node.func.id == "create_help_chat_router")
-                    or (isinstance(node.func, ast.Attribute) and node.func.attr == "create_help_chat_router")
-                )):
-                    continue
-                kp = next((k.value for k in node.keywords if k.arg == "knowledge_path"), None)
-                if kp is None and len(node.args) >= 2:
-                    kp = node.args[1]
-                resolved = _guide_eval_path(kp, path, assigns) if kp is not None else None
+            for resolved, line in _help_chat_consumers(content, path):
                 rel = None
                 if resolved is not None:
                     try:
@@ -13660,13 +13668,51 @@ def derive_help_chat_guides(root: Path) -> tuple[dict[str, list[str]], list[dict
                     except ValueError:
                         rel = None
                 if rel is None:
-                    unresolved.append({
-                        "product": pdir.name,
-                        "file": str(path.relative_to(root)),
-                        "line": node.lineno,
-                    })
+                    unresolved.append({"product": pdir.name, "file": str(path.relative_to(root)), "line": line})
                 else:
                     guides.setdefault(pdir.name, []).append(rel)
+    return guides, unresolved
+
+
+def derive_help_chat_guides_at(root: Path, treeish: str,
+                               git: Callable[..., tuple[int, str, str]] | None = None,
+                               ) -> tuple[dict[str, list[str]], list[dict]]:
+    """``derive_help_chat_guides`` over a git TREE (a commit, or the composed tree of a
+    delivery merged onto dev), never the work tree: the same derivation the CI
+    range leg makes from its checkout, read with ``git grep`` / ``git cat-file``
+    only. ``git(*args) -> (rc, stdout, stderr)`` defaults to ``git`` in ``root``.
+    Raises ``RuntimeError`` when the tree cannot be read (callers fail closed)."""
+    if git is None:
+        def git(*args: str) -> tuple[int, str, str]:
+            r = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True,
+                               timeout=120, check=False)
+            return r.returncode, r.stdout or "", r.stderr or ""
+    rc, scope, _e = git("cat-file", "-p", f"{treeish}:deploy/fleet/active-scope.txt")
+    active = None
+    if rc == 0:
+        active = {ln.strip() for ln in scope.splitlines() if ln.strip() and not ln.lstrip().startswith("#")}
+    rc, out, err = git("grep", "-l", "create_help_chat_router", treeish, "--", "products/*/backend/*.py")
+    if rc not in (0, 1):   # 1 = no match
+        raise RuntimeError(f"git grep on {treeish[:12]} failed: {err.strip()[:160]}")
+    guides: dict[str, list[str]] = {}
+    unresolved: list[dict] = []
+    for line in sorted(out.splitlines()):
+        rel_file = line.split(":", 1)[1] if ":" in line else line
+        parts = rel_file.split("/")
+        if len(parts) < 4 or parts[0] != "products" or parts[2] != "backend":
+            continue
+        slug = parts[1]
+        if (active is not None and slug not in active) or any(p in _GUIDE_SCAN_EXCLUDED_PARTS for p in parts):
+            continue
+        rc, content, err = git("cat-file", "-p", f"{treeish}:{rel_file}")
+        if rc != 0:
+            raise RuntimeError(f"cannot read {rel_file} at {treeish[:12]}: {err.strip()[:160]}")
+        for resolved, lineno in _help_chat_consumers(content, Path(rel_file)):
+            rel = os.path.normpath(str(resolved)) if resolved is not None and not resolved.is_absolute() else None
+            if rel is None or rel.startswith(".."):
+                unresolved.append({"product": slug, "file": rel_file, "line": lineno})
+            else:
+                guides.setdefault(slug, []).append(rel)
     return guides, unresolved
 
 
@@ -13683,6 +13729,7 @@ def check_product_guide_cochange(
     staged: list[str] | None = None,
     commit_message: str | None = None,
     guide_existed: Callable[[str], bool] | None = None,
+    derived: tuple[dict[str, list[str]], list[dict]] | None = None,
 ) -> list[dict]:
     """A commit that changes product behaviour must stage the product's guide.
 
@@ -13696,7 +13743,10 @@ def check_product_guide_cochange(
     ``guide_existed`` (the CI range leg) restricts the requirement to guides
     that already existed when the commit was made: a commit cannot be asked to
     update a guide that did not exist yet, so a guide added later never turns
-    every earlier commit red retroactively.
+    every earlier commit red retroactively. ``derived`` = a precomputed
+    ``derive_help_chat_guides*`` result (the range / delivery legs derive once,
+    from the tree they judge). Each high issue carries ``missing`` (every guide
+    not staged) and ``changed`` (the product's behaviour files in the diff).
     Per ``KB § PATTERNS/common/live-state-alignment.md``.
     """
     issues: list[dict] = []
@@ -13731,7 +13781,7 @@ def check_product_guide_cochange(
     if not seed_hit and not product_hit:
         return issues
 
-    guides, unresolved = derive_help_chat_guides(root)
+    guides, unresolved = derived if derived is not None else derive_help_chat_guides(root)
     if guide_existed is not None:
         guides = {s: kept for s, gs in guides.items() if (kept := [g for g in gs if guide_existed(g)])}
     staged_set = set(staged)
@@ -13762,6 +13812,8 @@ def check_product_guide_cochange(
                 f"Per `KB § PATTERNS/common/live-state-alignment.md`."
             ),
             "severity": "high",
+            "missing": missing,
+            "changed": sorted(p for p in staged if (p in seed_hit) or _guide_cochange_is_behaviour(p, slug)),
         })
     for row in unresolved:
         if row["product"] in targets or (seed_hit and row["product"]):
@@ -14005,31 +14057,95 @@ def check_lgpd_entry_removal_range(
 _GUIDE_COCHANGE_ACCEPTED_HISTORICAL: dict[str, str] = {}
 
 
+GuideCommit = tuple[str, list[str], str]   # (sha, files changed, message)
+
+
+def judge_guide_cochange_delivery(
+    commits: list[GuideCommit],
+    *,
+    existed: Callable[[str, str], bool],
+    derived: tuple[dict[str, list[str]], list[dict]],
+    repo_root: Path | None = None,
+) -> list[dict]:
+    """Judge ONE delivery (a queue entry / a pushed range) for guide co-change.
+
+    Each commit's requirement is computed exactly as the commit-msg hook computes
+    it (own diff, own ``Guide-Unaffected:`` trailer, only guides that existed in
+    its parent: ``existed(sha, guide)``), and is SATISFIED when the same commit or
+    a LATER commit of the same delivery updates that guide (a guide edit that comes
+    before the behaviour change cannot describe it). So a delivery that falls behind its guide
+    (a rebase onto a dev that gained the guide, 2026-12-14) is fixed by ONE more
+    commit on the same branch: never a squash, a force-push or a -v2 branch.
+    Returns one high issue per product still owing its guide (``missing`` guides,
+    ``commits`` and ``changed`` behaviour files named) plus deduped warnings."""
+    root = repo_root or REPO_ROOT
+    # touched_from[i] = every file changed by commit i or any later commit of the delivery
+    touched_from: list[set[str]] = [set() for _ in range(len(commits) + 1)]
+    for i in range(len(commits) - 1, -1, -1):
+        touched_from[i] = touched_from[i + 1] | set(commits[i][1])
+    owing: dict[str, dict[str, Any]] = {}
+    warnings: dict[str, dict] = {}
+    for idx, (sha, files, msg) in enumerate(commits):
+        touched = touched_from[idx]
+        for issue in check_product_guide_cochange(
+                repo_root=root, staged=files, commit_message=msg,
+                guide_existed=lambda g, _sha=sha: existed(_sha, g), derived=derived):
+            if issue.get("severity") != "high":
+                warnings.setdefault(issue["file"], issue)
+                continue
+            remaining = [g for g in issue.get("missing", [issue["file"]]) if g not in touched]
+            if not remaining:
+                continue
+            row = owing.setdefault(issue["product"], {"missing": [], "commits": [], "changed": []})
+            row["missing"] += [g for g in remaining if g not in row["missing"]]
+            row["commits"].append(sha)
+            row["changed"] += [c for c in issue.get("changed", []) if c not in row["changed"]]
+    out: list[dict] = []
+    for slug, row in sorted(owing.items()):
+        guides = ", ".join(f"`{g}`" for g in row["missing"])
+        shas = ", ".join(c[:9] for c in row["commits"])
+        changed = ", ".join(row["changed"][:6]) + (" ..." if len(row["changed"]) > 6 else "")
+        out.append({
+            "product": slug, "file": row["missing"][0], "severity": "high",
+            "missing": row["missing"], "commits": row["commits"], "changed": row["changed"],
+            "issue": (
+                f"`products/{slug}` behaviour changed (commit(s) {shas}: {changed}) and no commit of this "
+                f"delivery updates its help-chat knowledge guide {guides}. The guide is the assistant's ENTIRE "
+                f"knowledge. Fix: add ONE commit on the same branch that updates {guides} to describe the "
+                f"user-visible change in those files (no squash, no force-push, no -v2 branch), push, re-request. "
+                f"A genuine no-behaviour commit may instead carry `Guide-Unaffected: <reason>`. "
+                f"Per `KB § PATTERNS/common/live-state-alignment.md`."
+            ),
+        })
+    return out + list(warnings.values())
+
+
 def check_product_guide_cochange_range(
     rev_range: str,
     repo_root: Path | None = None,
     max_commits: int = 500,
     accepted: dict[str, str] | None = None,
 ) -> list[dict]:
-    """CI leg of ``check_product_guide_cochange``: every NON-merge commit in
-    ``<base>..<tip>`` is judged on its OWN diff and its OWN message (the
-    ``Guide-Unaffected:`` trailer), exactly as the commit-msg hook would have
-    judged it. Closes the gap where a hook-less clone (no install-hooks) could
-    push a behaviour change without its guide. Merges are skipped: integration
-    is rebase + fast-forward, and a merge's combined diff is not one author's
-    change. The guide set is derived from the range TIP's tree (the working
-    checkout CI runs in). An unreadable range fails closed."""
+    """CI leg of ``check_product_guide_cochange``: the NON-merge commits of
+    ``<base>..<tip>`` are judged as ONE delivery (``judge_guide_cochange_delivery``):
+    each commit's requirement is the hook's (own diff, own trailer, guides that
+    existed in its parent), satisfied by a guide update in that or a later commit. The
+    commit-msg hook stays per commit, so new commits still co-change at commit time.
+    Closes the gap where a hook-less clone could push a behaviour change without its
+    guide. Merges are skipped (a merge's combined diff is not one author's change).
+    The guide set is derived from the range TIP's tree. An unreadable range fails closed."""
     root = repo_root or REPO_ROOT
     if ".." not in rev_range or "..." in rev_range:
         return [{"product": "<guide>", "file": rev_range, "severity": "high",
                  "issue": f"check_product_guide_cochange_range needs a `<base>..<tip>` range, got {rev_range!r}."}]
-    listed = _lgpd_git(root, "rev-list", "--no-merges", f"--max-count={max_commits}", rev_range)
+    listed = _lgpd_git(root, "rev-list", "--reverse", "--no-merges", f"--max-count={max_commits}", rev_range)
     if listed is None or listed.returncode != 0:
         return [{"product": "<guide>", "file": rev_range, "severity": "high",
                  "issue": f"cannot resolve range {rev_range!r} "
                           f"({(listed.stderr if listed else 'git unavailable').strip()}); fail-closed."}]
     accepted = _GUIDE_COCHANGE_ACCEPTED_HISTORICAL if accepted is None else accepted
     issues: list[dict] = []
+    commits: list[GuideCommit] = []
     for sha in listed.stdout.split():
         if sha in accepted:
             continue
@@ -14040,17 +14156,16 @@ def check_product_guide_cochange_range(
             issues.append({"product": "<guide>", "file": sha[:9], "severity": "high",
                            "issue": f"cannot read commit {sha[:9]}; fail-closed."})
             continue
-        files = [f for f in files_r.stdout.splitlines() if f.strip()]
+        commits.append((sha, [f for f in files_r.stdout.splitlines() if f.strip()], msg_r.stdout))
 
-        def _existed_in_parent(guide: str, _sha: str = sha) -> bool:
-            # A root commit has no parent, so no guide existed before it.
-            r = _lgpd_git(root, "cat-file", "-e", f"{_sha}^:{guide}")
-            return r is not None and r.returncode == 0
+    def _existed_in_parent(sha: str, guide: str) -> bool:
+        # A root commit has no parent, so no guide existed before it.
+        r = _lgpd_git(root, "cat-file", "-e", f"{sha}^:{guide}")
+        return r is not None and r.returncode == 0
 
-        for issue in check_product_guide_cochange(repo_root=root, staged=files,
-                                                  commit_message=msg_r.stdout,
-                                                  guide_existed=_existed_in_parent):
-            issues.append({**issue, "issue": f"Commit {sha[:9]}: {issue['issue']}"})
+    if commits:
+        issues += judge_guide_cochange_delivery(commits, existed=_existed_in_parent,
+                                                derived=derive_help_chat_guides(root), repo_root=root)
     return issues
 
 

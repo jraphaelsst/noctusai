@@ -616,7 +616,7 @@ _STEWARD_VALUE_FLAGS: tuple[tuple[str, str], ...] = (
     ("inline_note", "steward-inline-note"), ("role", "steward-role"), ("op", "steward-role-op"),
     ("question", "steward-question"), ("addressed_to", "steward-addressed-to"),
     ("deadline_min", "steward-deadline-min"), ("ref", "steward-ref"), ("verdict_ref", "steward-verdict-ref"),
-    ("since", "steward-since"),
+    ("since", "steward-since"), ("supersedes", "steward-supersedes"),
 )
 
 
