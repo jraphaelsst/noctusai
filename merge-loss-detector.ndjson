@@ -218,3 +218,4 @@
 {"ts": "2026-12-14T12:35:31.612884+00:00", "merge_sha": "MERGE_HEAD", "files": [], "dropped_count": 0, "mode": "shadow", "verdict": "clean"}
 {"ts": "2026-12-14T12:38:36.424392+00:00", "merge_sha": "MERGE_HEAD", "files": [], "dropped_count": 0, "mode": "shadow", "verdict": "clean"}
 {"ts": "2026-12-14T12:56:10.283331+00:00", "merge_sha": "MERGE_HEAD", "files": ["KNOWLEDGE-BASE/CONTEXT/02-LANDSCAPE.md", "mcp/noctusai/tools/noctus/dev/verify_db_guards.py", "products/social-wiring/MASTER-PROMPT.md", "products/social-wiring/README.md"], "dropped_count": 0, "mode": "shadow", "verdict": "clean"}
+{"ts": "2026-12-14T12:59:29.348311+00:00", "merge_sha": "MERGE_HEAD", "files": ["mcp/noctusai/tools/noctus/dev/release_steward.py"], "dropped_count": 7, "mode": "shadow", "verdict": "dropped", "dropped_paths": ["mcp/noctusai/tools/noctus/dev/release_steward.py"]}
