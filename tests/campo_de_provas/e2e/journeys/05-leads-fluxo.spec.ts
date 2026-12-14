@@ -90,7 +90,9 @@ test("do lead novo ate a proposta, pelas telas, com o banco e o historico confer
   await dono.ctx.close();
 });
 
-test("ligacao da proposta falha na rede e e tentada de novo: uma unica venda, o lead ligado uma vez", async ({ browser }, info) => {
+test("a resposta do registro da proposta se perde na rede e e tentada de novo: uma unica venda, o lead ligado uma vez", async ({ browser }, info) => {
+  // The link is IN the create (one write, `proposta_registrada.caso_id`, processos-lead-e-aviso-anuncio): the fault is now the create's own
+  // answer lost on the way back. The server wrote the sale; the screen saw a failure; the person clicks again with the SAME key.
   test.setTimeout(480_000);
   const org = world.orgs.a;
   await configurar(ligado());
@@ -102,9 +104,13 @@ test("ligacao da proposta falha na rede e e tentada de novo: uma unica venda, o 
   const antes = (await db(`processo_indice?org_id=eq.${org}&imovel_codigo=eq.CP0006&select=processo_id`)).length;
 
   const dono = await comoPessoa(browser, info, "dono");
-  let derrubadas = 0;
-  // browser-side fault: the FIRST link request never reaches the server (the sale itself is created before it)
-  await dono.page.route("**/api/pre-venda/**/comandos/registrar_proposta", (route) => { if (derrubadas++ === 0) return route.abort("failed"); return route.continue(); });
+  let perdidas = 0;
+  // browser-side fault: the FIRST create reaches the server (and is written) but its answer never reaches the screen
+  await dono.page.route("**/api/processos/", async (route) => {
+    if (route.request().method() !== "POST" || perdidas++ > 0) return route.continue();
+    await route.fetch();
+    return route.abort("failed");
+  });
   await dono.page.goto(`/leads/${casoId}`);
   await dono.page.getByRole("button", { name: "Quer fazer proposta" }).click();
   await dono.page.getByRole("button", { name: "À vista" }).click();
@@ -115,13 +121,16 @@ test("ligacao da proposta falha na rede e e tentada de novo: uma unica venda, o 
   await dono.page.getByRole("button", { name: "Continuar" }).click();
   await dono.page.getByText(world.people.corretor.nome, { exact: true }).click();
   await dono.page.getByRole("button", { name: "Registrar proposta" }).click();
-  await expect(dono.page.getByTestId("ligando-lead")).toContainText("não consegui ligar", { timeout: 30_000 });
-  expect((await caso(casoId)).situacao, "o lead ainda nao esta ligado").toBe("visitou");
-  expect((await db(`processo_indice?org_id=eq.${org}&imovel_codigo=eq.CP0006&select=processo_id`)).length, "a venda ja existe, uma vez").toBe(antes + 1);
-
-  await dono.page.getByRole("button", { name: "Tentar de novo" }).click();
-  await dono.page.waitForURL(new RegExp(`/leads/${casoId}`), { timeout: 30_000 });
+  await expect.poll(() => perdidas, { timeout: 30_000 }).toBe(1);
+  // the screen did not see the answer, but the sale exists, once, already linked to its lead
+  await expect.poll(async () => (await db(`processo_indice?org_id=eq.${org}&imovel_codigo=eq.CP0006&select=processo_id`)).length, { timeout: 20_000 })
+    .toBe(antes + 1);
   await expect.poll(async () => (await caso(casoId)).situacao, { timeout: 20_000 }).toBe("proposta");
+  await dono.page.waitForTimeout(1500);
+  if (/\/processos\/novo/.test(dono.page.url())) await dono.page.getByRole("button", { name: "Registrar proposta" }).click();   // the person tries again (same key)
+  await dono.page.waitForURL(new RegExp(`/leads/${casoId}`), { timeout: 30_000 });
   expect((await db(`processo_indice?org_id=eq.${org}&imovel_codigo=eq.CP0006&select=processo_id`)).length, "nenhuma segunda venda").toBe(antes + 1);
+  const ligacoes = (await eventosDo(casoId)).filter((e) => e.event_type === "proposta_vinculada");
+  expect(ligacoes.length, "o lead ligado uma vez").toBe(1);
   await dono.ctx.close();
 });

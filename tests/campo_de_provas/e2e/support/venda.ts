@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { leadParaProposta } from "./leads";
 import { BFF, db, tokenOf, world } from "./world";
 
 // The sale in Processos driven the way the screens drive it: read the ficha's `passos_possiveis` (what THIS caller may do now), build the
@@ -71,10 +72,12 @@ export function corpoDo(item: any, versao: number, forma: string, fixos: Record<
   return corpo;
 }
 
+/** A proposal made from a lead ("Fazer proposta"), the only way one is born: the lead first (`leadParaProposta`), then the create naming it. */
 export async function registrar(role: string, o: { codigo: string; forma?: "financiado" | "a_vista"; comprador?: string; corretor?: string; valor?: number; banco?: string }): Promise<string> {
   const forma = o.forma ?? "a_vista";
+  const casoId = await leadParaProposta({ nome: o.comprador ?? "Comprador Campo", credito: forma === "financiado" });
   const r = await como(role, "POST", `${PR}/`, {
-    imovel_codigo: o.codigo, comprador_nome: o.comprador ?? "Comprador Campo", forma, validade: dia(10), condicoes: "Condicoes invent",
+    caso_id: casoId, imovel_codigo: o.codigo, comprador_nome: o.comprador ?? "Comprador Campo", forma, validade: dia(10), condicoes: "Condicoes invent",
     composicao: forma === "financiado" ? composicaoFinanciada(o.valor, o.banco) : composicaoAVista(o.valor),
     ...(o.corretor ? { corretor_user_id: world.people[o.corretor].id } : {}),
   });
