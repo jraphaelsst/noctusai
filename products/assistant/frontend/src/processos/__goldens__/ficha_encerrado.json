@@ -9,7 +9,7 @@
     "body": {
       "data": {
         "processo_id": "00000000-0000-4000-8000-000000000001",
-        "versao": 58,
+        "versao": 59,
         "versao_minuta": null,
         "fase": "encerrado",
         "estado": "encerrado",
@@ -979,6 +979,12 @@
         "concorrentes": [],
         "participantes_total": 1,
         "nao_vistos": 6,
+        "anuncio": {
+          "acao": "retirar",
+          "texto": "Tirar o imóvel AP001 do anúncio (Vista: site e portais).",
+          "comando": "anuncio_retirado",
+          "fora": false
+        },
         "pode": {
           "aprovar_minuta": true,
           "exportar_pasta": true,
@@ -1008,6 +1014,15 @@
                 "obrigatorio": true
               }
             ],
+            "bloqueado": null,
+            "confirmar": null
+          },
+          {
+            "comando": "anuncio_retirado",
+            "trilha": null,
+            "rotulo": "Feito: tirei o imóvel do anúncio",
+            "tipo": "secundario",
+            "pede": [],
             "bloqueado": null,
             "confirmar": null
           }

@@ -41,8 +41,10 @@ def fim(j: Jornada, *, versoes: Optional[int] = None, valor: Optional[int] = Non
     """Every step to closed, then the asserted end state."""
     j.ate_encerrar()
     f = j.ficha()
-    assert f["estado"] == "encerrado" and f["fase"] == "encerrado" and len(f["passos_possiveis"]) == 1      # only "reabrir" (dono)
-    assert f["passos_possiveis"][0]["comando"] == "processo_reaberto" and f["agora"]["frase"] == "Venda concluída."
+    # only "reabrir" (dono) -- plus the property's ad "Feito", still owed: nobody marked the property off the ads in this walk (2026-12-12)
+    assert f["estado"] == "encerrado" and f["fase"] == "encerrado"
+    assert [i["comando"] for i in f["passos_possiveis"]] == ["processo_reaberto", "anuncio_retirado"] and f["anuncio"]["acao"] == "retirar"
+    assert f["agora"]["frase"] == "Venda concluída."
     assert j.m.get(f"/{j.pid}/historico").json()["total"] >= historico_min
     if versoes is not None:
         assert len(j.m.get(f"/{j.pid}/minuta").json()["data"]["versoes"]) == versoes

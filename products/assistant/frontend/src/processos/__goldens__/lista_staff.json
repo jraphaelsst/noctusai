@@ -11,7 +11,7 @@
         {
           "visao": "completa",
           "processo_id": "00000000-0000-4000-8000-000000000001",
-          "versao": 6,
+          "versao": 10,
           "fase": "em_andamento",
           "modalidade": "a_vista",
           "status": {
@@ -67,7 +67,6 @@
               "rotulo": "A solicitar"
             }
           },
-          "movida_a_mao": false,
           "regua": [
             {
               "trilha": "documentos",
@@ -107,7 +106,7 @@
           },
           "proxima_acao": null,
           "prazo_situacao": "sem_prazo",
-          "nao_vistos": 3,
+          "nao_vistos": 2,
           "ultima_atividade_em": "2026-12-01T12:00:00+00:00",
           "flags": [],
           "agora": {
@@ -123,7 +122,7 @@
         {
           "visao": "completa",
           "processo_id": "00000000-0000-4000-8000-000000000004",
-          "versao": 3,
+          "versao": 4,
           "fase": "em_andamento",
           "modalidade": "financiado",
           "status": {
@@ -184,7 +183,6 @@
               "rotulo": "Aguardando pagamento"
             }
           },
-          "movida_a_mao": false,
           "regua": [
             {
               "trilha": "documentos",
@@ -255,7 +253,7 @@
           "decisao": 0
         },
         "responsaveis_validos": true,
-        "nao_vistos_total": 5,
+        "nao_vistos_total": 4,
         "proximo_cursor": null,
         "financeiro": {
           "comissao_total_centavos": 0,

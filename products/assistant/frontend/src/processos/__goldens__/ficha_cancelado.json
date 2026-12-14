@@ -9,7 +9,7 @@
     "body": {
       "data": {
         "processo_id": "00000000-0000-4000-8000-000000000001",
-        "versao": 5,
+        "versao": 7,
         "versao_minuta": null,
         "fase": "cancelado",
         "estado": "cancelado",
@@ -93,7 +93,6 @@
             "rotulo": "Cancelado"
           }
         },
-        "etapa_manual": null,
         "regua": [
           {
             "trilha": "documentos",
@@ -774,7 +773,13 @@
         },
         "concorrentes": [],
         "participantes_total": 1,
-        "nao_vistos": 3,
+        "nao_vistos": 2,
+        "anuncio": {
+          "acao": "reativar",
+          "texto": "Negociação caiu — reativar o imóvel AP002 no anúncio?",
+          "comando": "anuncio_reativado",
+          "fora": true
+        },
         "pode": {
           "aprovar_minuta": true,
           "exportar_pasta": false,
@@ -785,7 +790,6 @@
           "desarquivar": false,
           "ver_financeiro": true,
           "definir_responsavel_prazo": false,
-          "mover_etapa": false,
           "definir_escrevente": false,
           "vincular_imovel": false
         },
@@ -804,6 +808,15 @@
                 "obrigatorio": true
               }
             ],
+            "bloqueado": null,
+            "confirmar": null
+          },
+          {
+            "comando": "anuncio_reativado",
+            "trilha": null,
+            "rotulo": "Feito: reativei o imóvel no anúncio",
+            "tipo": "secundario",
+            "pede": [],
             "bloqueado": null,
             "confirmar": null
           }

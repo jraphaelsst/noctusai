@@ -505,9 +505,49 @@ def trilhas_para(modalidade: str) -> tuple[TrilhaDef, ...]:
 
 
 def todos_os_eventos() -> frozenset[str]:
-    """Every event name the pack can produce (edges + the data/cross-cutting events + the manual correction)."""
+    """Every event name the pack can produce (edges + the data/cross-cutting events + the manual correction + the property's ad)."""
     names = {e.event for m in (PROCESSO, *(t.machine for t in TRILHAS)) for e in m.edges}
-    return frozenset(names | set(EVENTOS_DE_DADOS) | set(EVENTOS_TRANSVERSAIS) | {CORRECAO_EVENT})
+    return frozenset(names | set(EVENTOS_DE_DADOS) | set(EVENTOS_TRANSVERSAIS) | {CORRECAO_EVENT} | set(EVENTOS_DO_ANUNCIO))
+
+
+# --------------------------------------------------------------------------- the property's ad (owner 2026-12-12, phase 1)
+#
+# While a sale HOLDS its property (an accepted proposal, until the deal falls), the property must be off the agency's ads (site and portals);
+# when the deal falls it goes back. Phase 1 is by hand: the consumer raises a notice ("tirar" / "reativar") and a person answers "Feito", which
+# is an event (who and when ride on its metadata). `pendente` = the action still owed (`retirar` | `reativar` | None); `fora` = the ad was
+# taken off (as far as the recorded "Feito"s say). Phase 2 (the consumer writes the ad state to its CRM itself) is marked at the consumer's seam.
+# A change of `pendente` is RECORDED (`anuncio_pendencia_definida {acao}`), in the same append as the event that caused it: the fold reads the
+# owed action from the log, never re-derives it, so a sale recorded before this rule existed owes nothing retroactively.
+
+ANUNCIO_PENDENCIA_DEFINIDA = "anuncio_pendencia_definida"
+ANUNCIO_RETIRADO = "anuncio_retirado"
+ANUNCIO_REATIVADO = "anuncio_reativado"
+EVENTOS_DO_ANUNCIO: tuple[str, ...] = (ANUNCIO_PENDENCIA_DEFINIDA, ANUNCIO_RETIRADO, ANUNCIO_REATIVADO)
+ACOES_DO_ANUNCIO: tuple[str, ...] = ("retirar", "reativar")
+
+
+def anuncio_apos(pendente: Optional[str], fora: bool, *, segurava: bool, segura: bool) -> tuple[Optional[str], bool]:
+    """The ad's `(pendente, fora)` after an event, from whether the sale held its property before (`segurava`) and after (`segura`).
+    Taking the property: take the ad off -- unless a put-back is still owed (then it never went back: nothing to do). Releasing it: put the ad
+    back -- unless the take-down was never done (then it never left: nothing to do). No change of holding, no change of the ad."""
+    if segura and not segurava:
+        if pendente == "reativar":
+            return None, fora
+        return (None, fora) if fora else ("retirar", fora)
+    if segurava and not segura:
+        if pendente == "retirar":
+            return None, fora
+        return ("reativar", fora) if fora else (None, fora)
+    return pendente, fora
+
+
+def anuncio_feito(pendente: Optional[str]) -> tuple[str, bool]:
+    """The "Feito" of the action owed: `(event name, fora after it)`. Nothing owed is a caller error (the consumer answers it with a 409)."""
+    if pendente == "retirar":
+        return ANUNCIO_RETIRADO, True
+    if pendente == "reativar":
+        return ANUNCIO_REATIVADO, False
+    raise ValueError(f"no ad action is owed (pendente={pendente!r})")
 
 
 def etapa_principal(estados: Mapping[str, str], prazos: Optional[Mapping[str, Optional[date]]] = None, *,
@@ -544,7 +584,7 @@ def estado_importado_valido(chave: str, subetapa: str) -> bool:
 
 
 __all__ = [
-    "ABERTURA_DAS_TRILHAS", "CAMPO_TIPOS", "CORRECAO_EVENT", "ETAPA_MOVIDA_EVENT", "CampoDef", "EVENTOS_DE_DADOS", "EVENTOS_TRANSVERSAIS",
+    "ABERTURA_DAS_TRILHAS", "ACOES_DO_ANUNCIO", "ANUNCIO_PENDENCIA_DEFINIDA", "ANUNCIO_REATIVADO", "ANUNCIO_RETIRADO", "EVENTOS_DO_ANUNCIO", "anuncio_apos", "anuncio_feito", "CAMPO_TIPOS", "CORRECAO_EVENT", "ETAPA_MOVIDA_EVENT", "CampoDef", "EVENTOS_DE_DADOS", "EVENTOS_TRANSVERSAIS",
     "GRANT_APROVAR_MINUTA", "GRANT_AVALIAR_PROPOSTA", "MINUTA_STREAM_TYPE", "MODALIDADES", "MODALIDADES_ESCRITURA",
     "MODALIDADES_FINANCIAMENTO", "ITBI_EVENTOS", "REGISTRO_VIAS", "BANCOS_COM_REGISTRO_DIGITAL", "GUARDAS_DE_APLICABILIDADE", "BANCOS", "BANCO_ALIAS", "REGRAS_ITBI", "PROCESSO", "PROPOSTA_CAMPOS", "PROCESSO_VENDA_STREAM_TYPE", "TRILHAS", "TrilhaDef", "concorrentes_a_preterir", "correcao_valida",
     "estado_importado_valido", "etapa_principal", "sentido_da_etapa", "validar_entradas", "todos_os_eventos", "MARCOS_DA_ENTRADA", "MARCOS_DE_EVENTO", "MARCOS_SO_SEM_FINANCIAMENTO", "MARCOS_SO_COM_FINANCIAMENTO", "FINANCIAMENTO_MARCO", "marco_aplicavel", "problema_de_marco", "SINAL_VENCIMENTOS", "prazo_legal_itbi", "trilha", "trilhas_para", "validar_campo",

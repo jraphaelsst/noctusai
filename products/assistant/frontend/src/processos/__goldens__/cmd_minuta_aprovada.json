@@ -3,7 +3,7 @@
     "method": "POST",
     "path": "/api/processos/00000000-0000-4000-8000-000000000001/comandos/minuta_aprovada",
     "body": {
-      "expected_version": 27,
+      "expected_version": 28,
       "trilha": "contrato",
       "versao_n": 1
     }
@@ -13,10 +13,10 @@
     "body": {
       "data": {
         "processo_id": "00000000-0000-4000-8000-000000000001",
-        "versao": 28,
+        "versao": 29,
         "eventos": [
           {
-            "seq": 28,
+            "seq": 29,
             "nome": "minuta_aprovada",
             "em": "2026-12-01T12:00:00+00:00"
           }
@@ -24,7 +24,7 @@
         "visao": "ficha",
         "ficha": {
           "processo_id": "00000000-0000-4000-8000-000000000001",
-          "versao": 28,
+          "versao": 29,
           "versao_minuta": null,
           "fase": "em_andamento",
           "estado": "em_andamento",
@@ -997,6 +997,12 @@
           "concorrentes": [],
           "participantes_total": 1,
           "nao_vistos": 6,
+          "anuncio": {
+            "acao": "retirar",
+            "texto": "Tirar o imóvel AP001 do anúncio (Vista: site e portais).",
+            "comando": "anuncio_retirado",
+            "fora": false
+          },
           "pode": {
             "aprovar_minuta": true,
             "exportar_pasta": false,
@@ -1106,6 +1112,15 @@
               ],
               "bloqueado": null,
               "confirmar": "Cancelar a venda? O imóvel volta a ficar livre para novas propostas."
+            },
+            {
+              "comando": "anuncio_retirado",
+              "trilha": null,
+              "rotulo": "Feito: tirei o imóvel do anúncio",
+              "tipo": "secundario",
+              "pede": [],
+              "bloqueado": null,
+              "confirmar": null
             }
           ],
           "agora": {

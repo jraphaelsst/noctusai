@@ -17,6 +17,7 @@
 - **Edição de fotos** (`/edicao-fotos/...`): envio de lotes de fotos, guias de estilo, revisão e aprovação das imagens editadas.
 - **Atendimento por blocos** e **Supervisão**: respostas guiadas e acompanhamento das conversas.
 - **Conversas por linha de WhatsApp**: uma caixa de entrada por setor (jurídico, administrativo, marketing).
+- **Reengajamento da Julia** (`/julia/reengajamento`): réguas de follow-up para leads que pararam de responder. Cada tentativa tem uma espera em minutos, horas, dias ou "dia útil seguinte às…" (um horário do próximo dia útil), contada a partir da tentativa anterior ou da primeira mensagem, e o texto que a Julia envia.
 - **Guia de documentos**: quais documentos cada tipo de negócio exige.
 - **Meus chamados** (`/chamados`): os chamados que você abriu para a equipe NoctusAI. Administradores da organização veem também os dos colegas, só para consulta.
 

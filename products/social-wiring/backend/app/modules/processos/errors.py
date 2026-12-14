@@ -49,6 +49,9 @@ MENSAGENS: dict[str, str] = {
     "tipo_arquivo_nao_aceito": "Este tipo de arquivo não é aceito.",
     "nao_implementado": "Recurso ainda não disponível.",
     "servico_indisponivel": "Serviço indisponível. Tente novamente.",
+    "lead_obrigatorio": "Toda proposta nasce de um lead. Abra o lead do cliente e use \"Fazer proposta\".",
+    "lead_invalido": "Não encontrei esse lead.",
+    "anuncio_sem_pendencia": "Não há nada a fazer no anúncio deste imóvel agora.",
 }
 
 

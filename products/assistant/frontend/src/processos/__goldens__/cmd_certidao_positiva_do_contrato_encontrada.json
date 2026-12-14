@@ -3,7 +3,7 @@
     "method": "POST",
     "path": "/api/processos/00000000-0000-4000-8000-000000000001/comandos/certidao_positiva_do_contrato_encontrada",
     "body": {
-      "expected_version": 6,
+      "expected_version": 7,
       "trilha": "contrato"
     }
   },
@@ -12,10 +12,10 @@
     "body": {
       "data": {
         "processo_id": "00000000-0000-4000-8000-000000000001",
-        "versao": 7,
+        "versao": 8,
         "eventos": [
           {
-            "seq": 7,
+            "seq": 8,
             "nome": "certidao_positiva_do_contrato_encontrada",
             "em": "2026-12-01T12:00:00+00:00"
           }
@@ -23,7 +23,7 @@
         "visao": "ficha",
         "ficha": {
           "processo_id": "00000000-0000-4000-8000-000000000001",
-          "versao": 7,
+          "versao": 8,
           "versao_minuta": null,
           "fase": "em_andamento",
           "estado": "em_andamento",
@@ -894,6 +894,12 @@
           "concorrentes": [],
           "participantes_total": 1,
           "nao_vistos": 2,
+          "anuncio": {
+            "acao": "retirar",
+            "texto": "Tirar o imóvel AP012 do anúncio (Vista: site e portais).",
+            "comando": "anuncio_retirado",
+            "fora": false
+          },
           "pode": {
             "aprovar_minuta": true,
             "exportar_pasta": false,
@@ -1033,6 +1039,15 @@
               ],
               "bloqueado": null,
               "confirmar": "Cancelar a venda? O imóvel volta a ficar livre para novas propostas."
+            },
+            {
+              "comando": "anuncio_retirado",
+              "trilha": null,
+              "rotulo": "Feito: tirei o imóvel do anúncio",
+              "tipo": "secundario",
+              "pede": [],
+              "bloqueado": null,
+              "confirmar": null
             }
           ],
           "agora": {

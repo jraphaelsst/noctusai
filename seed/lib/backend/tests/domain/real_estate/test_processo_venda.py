@@ -381,3 +381,41 @@ def test_manual_card_move_direction_follows_the_boards_columns_not_the_work_orde
     assert pv.sentido_da_etapa("contrato", "sinal") == "frente"       # `ordem` puts the down payment first; the board puts it after the contract
     with pytest.raises(KeyError):
         pv.sentido_da_etapa("documentos", "concluida")
+
+
+# ---- the property's ad (owner 2026-12-12, phase 1: a notice to do it by hand)
+
+def test_aceitar_pede_para_tirar_do_anuncio():
+    assert pv.anuncio_apos(None, False, segurava=False, segura=True) == ("retirar", False)
+
+
+def test_negociacao_que_cai_depois_de_tirado_pede_para_reativar():
+    assert pv.anuncio_apos(None, True, segurava=True, segura=False) == ("reativar", True)
+
+
+def test_negociacao_que_cai_antes_de_tirar_nao_pede_nada():
+    """The take-down was never done: the ad never left, so there is nothing to put back (and the take-down is no longer due)."""
+    assert pv.anuncio_apos("retirar", False, segurava=True, segura=False) == (None, False)
+
+
+def test_reabrir_com_reativacao_pendente_so_cancela_a_pendencia():
+    """The ad is still off (nobody put it back): reopening the sale needs no new take-down."""
+    assert pv.anuncio_apos("reativar", True, segurava=False, segura=True) == (None, True)
+
+
+def test_reabrir_depois_de_reativado_pede_para_tirar_de_novo():
+    assert pv.anuncio_apos(None, False, segurava=False, segura=True) == ("retirar", False)
+
+
+def test_sem_mudanca_de_posse_nada_muda():
+    for pendente, fora in ((None, False), ("retirar", False), ("reativar", True), (None, True)):
+        assert pv.anuncio_apos(pendente, fora, segurava=True, segura=True) == (pendente, fora)
+        assert pv.anuncio_apos(pendente, fora, segurava=False, segura=False) == (pendente, fora)
+
+
+def test_feito_fecha_a_pendencia_e_registra_onde_o_anuncio_esta():
+    assert pv.anuncio_feito("retirar") == (pv.ANUNCIO_RETIRADO, True)
+    assert pv.anuncio_feito("reativar") == (pv.ANUNCIO_REATIVADO, False)
+    assert set(pv.EVENTOS_DO_ANUNCIO) <= pv.todos_os_eventos()
+    with pytest.raises(ValueError):
+        pv.anuncio_feito(None)

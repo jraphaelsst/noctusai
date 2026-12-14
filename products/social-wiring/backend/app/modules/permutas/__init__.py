@@ -66,7 +66,9 @@ def register() -> Any:
     from app.modules.permutas.scheduler import configure as _configure_scheduler
 
     _configure_scheduler()
-    return ModuleRegistration(routers=[router], standard_routers=())
+    from app.modules.permutas.qualificacao.router import router as qualificacao_router
+
+    return ModuleRegistration(routers=[router, qualificacao_router], standard_routers=())
 
 
 __all__ = ["register"]
