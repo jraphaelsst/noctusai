@@ -38,6 +38,7 @@ def register() -> Any:
         sources,
         vista_clientes,
     )
+    from app.modules.leads.relatorios import cadastros_router as relatorios_cadastros_router
     from app.modules.leads.relatorios import router as relatorios_router
     from app.modules.leads.relatorios import scheduler as relatorios_scheduler
     from app.main import ModuleRegistration
@@ -55,6 +56,7 @@ def register() -> Any:
         # suite).
         routers=[
             relatorios_router.router,
+            relatorios_cadastros_router.router,
             ad_lead_intake.router,
             vista_clientes.router,
             analytics.router,

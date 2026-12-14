@@ -1,0 +1,17 @@
+{
+  "request": {
+    "body": {
+      "codigo_imovel": "ZZ999"
+    },
+    "method": "PATCH",
+    "path": "/api/assistant/leads/00000000-0000-4000-8000-000000000101"
+  },
+  "response": {
+    "body": {
+      "campo": "codigo_imovel",
+      "code": "imovel_nao_encontrado",
+      "detail": "Imóvel ZZ999 não está cadastrado. Selecione um imóvel do catálogo."
+    },
+    "status": 422
+  }
+}

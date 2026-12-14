@@ -1,0 +1,17 @@
+{
+  "request": {
+    "body": {
+      "nome": "ana teste"
+    },
+    "method": "POST",
+    "path": "/api/assistant/leads/atendentes"
+  },
+  "response": {
+    "body": {
+      "campo": "nome",
+      "code": "ja_existe",
+      "detail": "Já existe um atendente com este nome."
+    },
+    "status": 409
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/leads/relatorios/configuracao"
+  },
+  "response": {
+    "body": {
+      "code": "papel_insuficiente",
+      "detail": "Você não tem permissão para esta ação."
+    },
+    "status": 403
+  }
+}

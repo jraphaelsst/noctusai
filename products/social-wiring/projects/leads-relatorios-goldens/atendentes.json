@@ -1,0 +1,32 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/leads/atendentes"
+  },
+  "response": {
+    "body": {
+      "data": [
+        {
+          "apelidos": [],
+          "ativo": true,
+          "id": "00000000-0000-4000-8000-000000000021",
+          "nome": "Ana Teste"
+        },
+        {
+          "apelidos": [],
+          "ativo": true,
+          "id": "00000000-0000-4000-8000-000000000022",
+          "nome": "Bia Teste"
+        }
+      ],
+      "nao_reconhecidos": [
+        {
+          "leads": 2,
+          "texto": "BEATRIZ"
+        }
+      ]
+    },
+    "status": 200
+  }
+}

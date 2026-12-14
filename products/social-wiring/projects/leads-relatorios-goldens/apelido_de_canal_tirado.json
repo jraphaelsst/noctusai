@@ -1,0 +1,18 @@
+{
+  "request": {
+    "body": null,
+    "method": "DELETE",
+    "path": "/api/assistant/leads/canais/apelidos/00000000-0000-4000-8000-000000000041"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "apelidos": [],
+        "ativo": true,
+        "id": "00000000-0000-4000-8000-000000000013",
+        "nome": "Portal Exemplo"
+      }
+    },
+    "status": 200
+  }
+}
