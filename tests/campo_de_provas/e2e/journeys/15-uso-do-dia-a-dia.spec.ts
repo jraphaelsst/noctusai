@@ -17,8 +17,7 @@ const idsDaLista = async (page: Page) => [...new Set(await linhasDaLista(page).e
 test("a lista de corretores da proposta: so a equipe da propria organizacao", async ({ browser }, info) => {
   const { page, ctx } = await comoPessoa(browser, info, "dono");
   try {
-    await page.goto("/processos/novo");
-    await expect(page.getByRole("heading", { name: "Nova proposta" })).toBeVisible();
+    await abrirPropostaDoLead(page, await leadParaProposta({ nome: "Lista De Corretores Campo" }), false);    // the form only opens from a lead
     await page.locator("#np-imovel-busca").fill(livre(info, 4));
     await page.getByRole("button", { name: new RegExp(livre(info, 4)) }).click();
     await page.locator("#np-comprador").fill("Lista De Corretores Campo");
