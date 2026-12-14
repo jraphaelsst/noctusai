@@ -99,7 +99,7 @@ def _mundo_com_outra_org(mundo):
 def test_f2_grant_held_in_org_x_does_not_approve_in_org_y(mundo):
     _mundo_com_outra_org(mundo)
     ky = dict(token="tok_outra_org", org=OUTRA_ORG)
-    r = mundo.post("", proposta(), JOSI, **ky)
+    r = mundo.post("", proposta(caso_id=mundo.caso(org=OUTRA_ORG)), JOSI, **ky)        # the proposal comes from a lead of org Y
     assert r.status_code == 201, r.text
     pid = r.json()["data"]["processo_id"]
     for ev, corpo in (("proposta_avaliacao_iniciada", {}), ("proposta_avaliada", {}),

@@ -254,9 +254,21 @@ def _lista(p: Processo, caller: Caller, regras_itbi: Mapping[str, int], ocupante
     return itens
 
 
+#: The "Feito" of each ad action owed (phase 1: done by hand in Vista, site and portals).
+_COMANDO_DO_ANUNCIO = {"retirar": pack.ANUNCIO_RETIRADO, "reativar": pack.ANUNCIO_REATIVADO}
+
+
+def _do_anuncio(p: Processo, caller: Caller) -> list[dict[str, Any]]:
+    if not p.existe or p.arquivado or not p.anuncio_pendente or not _pode(_COMANDO_DO_ANUNCIO[p.anuncio_pendente], caller, p):
+        return []
+    return [_item(_COMANDO_DO_ANUNCIO[p.anuncio_pendente], None, "secundario", [], None, p=p)]
+
+
 def passos_possiveis(p: Processo, caller: Caller, *, regras_itbi: Mapping[str, int], ocupante: Optional[Ocupante] = None) -> list[dict[str, Any]]:
-    """`_lista` with the rule "at most ONE `principal`": the first one stays (the thing to do now), any other becomes `secundario`."""
-    itens, visto = _lista(p, caller, regras_itbi, ocupante), False
+    """`_lista` with the rule "at most ONE `principal`": the first one stays (the thing to do now), any other becomes `secundario`.
+    The property's ad action owed (take it off / put it back on the ads) is offered to the staff in any state, after the sale's own steps
+    (the notice and the ficha's `anuncio` carry it to the screen; it never takes the place of the next step of the sale)."""
+    itens, visto = _lista(p, caller, regras_itbi, ocupante) + _do_anuncio(p, caller), False
     for it in itens:
         if it["tipo"] == "principal":
             if visto:
@@ -268,7 +280,7 @@ def passos_possiveis(p: Processo, caller: Caller, *, regras_itbi: Mapping[str, i
 def comandos_oferecidos() -> frozenset[str]:
     """EVERY command `passos_possiveis` can ever list, derived from the pack (the golden suite asserts a `cmd_<x>` golden for each)."""
     eventos = {e.event for t in pack.TRILHAS for e in t.machine.edges} - {pack.ABERTURA_DAS_TRILHAS} - _NAO_OFERECER
-    return frozenset(eventos | set(_ORDEM_PROPOSTA) | _PERIGOSOS | {"processo_encerrado", "processo_reaberto"})
+    return frozenset(eventos | set(_ORDEM_PROPOSTA) | _PERIGOSOS | {"processo_encerrado", "processo_reaberto", pack.ANUNCIO_RETIRADO, pack.ANUNCIO_REATIVADO})
 
 
 # --------------------------------------------------------------------------- agora

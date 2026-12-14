@@ -18,7 +18,9 @@ from .jornada import Jornada
 # the events rev10 added AFTER what used to be the last state of a track: an old stream never had them
 NOVOS_DEPOIS_DO_FIM_ANTIGO = {"certificado_de_assinatura_enviado", "registro_retirado_do_cartorio", "compradores_avisados_do_registro",
                               "escritura_devolvida_pelo_cartorio", "compradores_avisados_da_escritura", "notas_fiscais_concluidas",
-                              "contrato_devolvido_ao_banco"}
+                              "contrato_devolvido_ao_banco",
+                              # 2026-12-12 the property's ad: an old closed sale never recorded one, so it owes nothing
+                              "anuncio_pendencia_definida", "anuncio_retirado", "anuncio_reativado"}
 
 
 def _como_antes_do_rev10(mundo, pid: str) -> int:

@@ -9,6 +9,8 @@ O Assistant acompanha uma linha de WhatsApp pessoal: mostra as conversas, classi
 ## Navegação (menu lateral)
 
 - **Processos de venda → Processos** (`/processos`): a lista de processos; abrir um processo mostra a ficha por abas. "Registrar proposta" cria um novo processo por etapas.
+- **Toda proposta vem de um lead.** Para registrar uma proposta é preciso escolher o lead de onde ela veio; o lead precisa estar aberto e, se a venda não for à vista, com o crédito aprovado. Sem isso a proposta não é registrada.
+- **Aviso do anúncio do imóvel.** Quando uma proposta é aceita, a ficha pede "Tirar o imóvel <código> do anúncio (Vista: site e portais)"; depois de tirar o anúncio à mão, toque em "Feito: tirei o imóvel do anúncio". Se a venda cair depois disso, a ficha pergunta se é para reativar o imóvel no anúncio, com o botão "Feito: reativei o imóvel no anúncio". O aviso vai para os donos da imobiliária, nunca para o corretor ou o cliente. Vale só para propostas aceitas a partir de 14/12/2026; o Assistant ainda não altera o anúncio no Vista sozinho.
 - **Leads** (`/leads`, só para a equipe do módulo): lista e ficha de cada lead.
 - **Principal → Painel** (`/painel`), **Conversas** (`/conversas`), **Conexão** (`/conexao`), **Avaliação** (`/avaliacao`), **Equipe** (`/equipe`) e **Configurações** (`/configuracoes/conta`).
 - **Conexão**: pareia o WhatsApp lendo o QR code. Se a conexão cair, volte a esta tela e leia o QR de novo.

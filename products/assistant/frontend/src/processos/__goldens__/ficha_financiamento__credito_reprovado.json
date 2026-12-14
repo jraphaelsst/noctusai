@@ -9,7 +9,7 @@
     "body": {
       "data": {
         "processo_id": "00000000-0000-4000-8000-000000000001",
-        "versao": 14,
+        "versao": 15,
         "versao_minuta": null,
         "fase": "em_andamento",
         "estado": "em_andamento",
@@ -881,6 +881,12 @@
         "concorrentes": [],
         "participantes_total": 1,
         "nao_vistos": 2,
+        "anuncio": {
+          "acao": "retirar",
+          "texto": "Tirar o imóvel AP012 do anúncio (Vista: site e portais).",
+          "comando": "anuncio_retirado",
+          "fora": false
+        },
         "pode": {
           "aprovar_minuta": true,
           "exportar_pasta": false,
@@ -1027,6 +1033,15 @@
             ],
             "bloqueado": null,
             "confirmar": "Cancelar a venda? O imóvel volta a ficar livre para novas propostas."
+          },
+          {
+            "comando": "anuncio_retirado",
+            "trilha": null,
+            "rotulo": "Feito: tirei o imóvel do anúncio",
+            "tipo": "secundario",
+            "pede": [],
+            "bloqueado": null,
+            "confirmar": null
           }
         ],
         "agora": {

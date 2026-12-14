@@ -92,6 +92,21 @@ function Aviso({ texto, aoSumir }: { texto: string; aoSumir: () => void }) {
   );
 }
 
+/**
+ * The property's ad (owner 2026-12-12): while a sale holds the property, it must be off the ads; when the deal falls it goes back. The server
+ * says what is owed (`anuncio`) and offers its "Feito" step; this note only puts both together where the team sees them first.
+ */
+function AvisoDoAnuncio({ caso, passos, ctx }: { caso: Caso; passos: Passo[]; ctx: PassoCtx }) {
+  const feito = caso.anuncio ? passos.find((p) => p.comando === caso.anuncio!.comando) : undefined;
+  if (!caso.anuncio || !feito) return null;
+  return (
+    <div role="note" data-testid="aviso-anuncio" className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950">
+      <p className="font-semibold">{caso.anuncio.texto}</p>
+      <PassoBotao passo={{ ...feito, rotulo: "Feito" }} prefixo={`anuncio-${feito.comando}`} {...propsDoPasso(caso, ctx)} />
+    </div>
+  );
+}
+
 export function Cabecalho({ caso, principal, menu, ctx, aviso, aoSumirAviso }: {
   caso: Caso;
   principal: Passo | null;
@@ -112,6 +127,7 @@ export function Cabecalho({ caso, principal, menu, ctx, aviso, aoSumirAviso }: {
           <MaisAcoes passos={principal ? [principal, ...menu] : menu} caso={caso} ctx={ctx} voltarPara={`/processos/${volta}`} />
         </div>
       </div>
+      <AvisoDoAnuncio caso={caso} passos={principal ? [principal, ...menu] : menu} ctx={ctx} />
       {aviso ? <Aviso texto={aviso} aoSumir={aoSumirAviso} /> : null}
       <Trilha caso={caso} />
     </header>
