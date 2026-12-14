@@ -46,11 +46,19 @@ EXEMPT_PREFIXES: dict[str, str] = {
     "mcp/openai_mcp/tools/": "pass-through tools: the prompt is the caller's input",
     "mcp/noctusai/tools/llm/": "pass-through tools: the prompt is the caller's input",
 }
-EXEMPT_FILES: dict[str, str] = {
-    "products/agents/backend/app/runtime/llm_runtime.py": "agents runtime running the DB-compiled spec",
-    "products/agents/backend/app/runtime/eval_driver_live.py": "agents runtime running the DB-compiled spec",
-    "products/agents/backend/app/studio/geracao.py": "agents runtime running the DB-compiled spec",
-}
+#: The agents product's runtimes: each sends ONLY the agent's DB-compiled spec (``prompt_append``) and its
+#: content rows (``ConteudoBundle.texto``), so every prompt already comes from the database.
+_DB_COMPILED_SPEC = "agents runtime running the DB-compiled spec"
+DB_COMPILED_SPEC_RUNTIMES: tuple[str, ...] = (
+    "products/agents/backend/app/runtime/llm_runtime.py",
+    "products/agents/backend/app/runtime/eval_driver_live.py",
+    "products/agents/backend/app/studio/geracao.py",
+    # Bia (internal assistant): the turn sends prep.spec.prompt_append + its `bia.*` content rows
+    # (turno.py; ferramentas.py `bia.triagem_sistema`); modelo.py is only its seam adapter.
+    # Owner-approved 2026-12-14.
+    "products/agents/backend/app/assistente_interno/modelo.py",
+)
+EXEMPT_FILES: dict[str, str] = {p: _DB_COMPILED_SPEC for p in DB_COMPILED_SPEC_RUNTIMES}
 
 SCAN_ROOTS = ("products", "seed/lib/backend", "seed/framework/backend", "mcp")
 _SKIP_PARTS = frozenset({

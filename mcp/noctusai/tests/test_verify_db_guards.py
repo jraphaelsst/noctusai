@@ -43,6 +43,7 @@ from tools.noctus.dev.verify_db_guards import (  # noqa: E402
     _AGENTS_GERACAO_PROBES,
     _AGENTS_ONBOARDING_PROBES,
     _AGENTS_ISOLATION_PROBES,
+    _AGENTS_BIA_PROBES,
     _AGENTS_JULIA_V2_PROBES,
     _AGENTS_RETOMADA_PROBES,
     DEFAULT_REGISTRY,
@@ -669,6 +670,7 @@ class TestAgentsStudioProbes:
             and p not in _AGENTS_RETOMADA_PROBES  # 080 follow-up cap: same replay file
             and p not in _AGENTS_CATALOGO_PROBES  # 081 offer catalogue: same replay file
             and p not in _AGENTS_ISOLATION_PROBES
+            and p not in _AGENTS_BIA_PROBES  # 100 Bia v0: proven on the real chain in test_agents_bia_schema_on_replay.py
         ]
 
     def test_every_studio_guard_has_a_probe(self):

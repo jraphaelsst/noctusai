@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { Venda, dia } from "./venda";
+import { leadParaProposta, propostasDoLead } from "./leads";
 import { world } from "./world";
 
 // A sale done the way a person does it: every step is a BUTTON the ficha shows (the labels come from the server's passos_possiveis), its
@@ -136,10 +137,37 @@ export async function contratoPelaTela(page: Page, venda: Venda, nome: string, q
   venda.arquivos.push({ documento_id: "", bytes: conteudo });
 }
 
-/** The proposal registered through the wizard (journey 01's screens): lands on the case. Same steps as journey 14's own copy. */
-export async function propostaPelaTela(page: Page, o: { codigo: string; comprador: string; corretor: string; financiado: boolean }): Promise<Venda> {
-  await page.goto("/processos/novo");
+/**
+ * "Nova proposta" opened the only way the product allows (a proposal is born from a lead, owner 2026-12-11): the lead's page, its
+ * proposal button. Cash: "Quer fazer proposta" -> "À vista". Financed: the credit is already approved on the lead, so the page offers
+ * "Fazer a proposta" straight away. The lead (at "Já visitou", no property named on the visit, so the form asks for it) is ARRANGED through
+ * the lead module's door (`leadParaProposta`): the input of this screen, not what it proves.
+ */
+export async function abrirPropostaDoLead(page: Page, casoId: string, financiado: boolean): Promise<void> {
+  await page.goto(`/leads/${casoId}`);
+  if (financiado) {
+    await page.getByRole("button", { name: "Fazer a proposta" }).first().click({ timeout: 30_000 });
+  } else {
+    await page.getByRole("button", { name: "Quer fazer proposta" }).click({ timeout: 30_000 });
+    await page.getByRole("button", { name: "À vista" }).click();
+  }
+  await page.waitForURL(/\/processos\/novo/);
   await expect(page.getByRole("heading", { name: "Nova proposta" })).toBeVisible();
+}
+
+/** After "Registrar proposta" from a lead the screen goes back to the lead; the new sale is the one the lead's case now lists. */
+export async function propostaRegistradaNoLead(page: Page, casoId: string): Promise<string> {
+  await page.waitForURL(new RegExp(`/leads/${casoId}`), { timeout: 30_000 });
+  await expect(page.getByText("Proposta registrada e ligada ao lead.").first()).toBeVisible({ timeout: 20_000 });
+  let pids: string[] = [];
+  await expect.poll(async () => (pids = await propostasDoLead(casoId)).length, { timeout: 20_000 }).toBe(1);
+  return pids[0];
+}
+
+/** The proposal registered through the wizard (journey 01's screens), from its lead: returns the case. */
+export async function propostaPelaTela(page: Page, o: { codigo: string; comprador: string; corretor: string; financiado: boolean }): Promise<Venda> {
+  const casoId = await leadParaProposta({ nome: o.comprador, credito: o.financiado });
+  await abrirPropostaDoLead(page, casoId, o.financiado);
   // a property outside the first 20 is found by TYPING its code, once: the page keeps what is typed while the role and nav settle.
   await page.locator("#np-imovel-busca").fill(o.codigo);
   await page.getByRole("button", { name: new RegExp(o.codigo) }).click();
@@ -156,11 +184,12 @@ export async function propostaPelaTela(page: Page, o: { codigo: string; comprado
   }
   await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page.getByTestId("conferir")).toContainText(o.comprador);
+  await expect(page.getByTestId("conferir")).toContainText(o.financiado ? "Valor do financiamento" : "Saldo na escritura");
   await page.getByText(world.people[o.corretor].nome, { exact: true }).click();
   await page.getByRole("button", { name: "Registrar proposta" }).click();
   await page.waitForTimeout(500);
   await confirmarValorSeAparecer(page);
-  await page.waitForURL(/\/processos\/[0-9a-f-]{36}/);
-  const pid = page.url().match(/processos\/([0-9a-f-]{36})/)![1];
+  const pid = await propostaRegistradaNoLead(page, casoId);
+  await page.goto(`/processos/${pid}`);      // where the person goes next: the new sale (the screen itself returned to the lead)
   return new Venda(pid, o.financiado ? "financiado" : "a_vista");
 }

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { Venda, eventosDoProcesso } from "../support/venda";
-import { confirmarValorSeAparecer } from "../support/telas";
+import { leadParaProposta } from "../support/leads";
+import { abrirPropostaDoLead, confirmarValorSeAparecer, propostaRegistradaNoLead } from "../support/telas";
 import { entrar, world } from "../support/world";
 
 // Nova proposta, Pagamento step: Sinal, Entrada and "FGTS?" are on the screen without opening anything; the financing value is calculated;
@@ -10,8 +11,8 @@ test("sinal + entrada + FGTS 'Sim' sem valor: Conferir mostra cada linha e a ven
   await entrar(page, "dono");
   const comprador = `Valores Campo ${info.project.name} ${Date.now() % 100000}`;
 
-  await page.goto("/processos/novo");
-  await expect(page.getByRole("heading", { name: "Nova proposta" })).toBeVisible();
+  const casoId = await leadParaProposta({ nome: comprador, credito: true });     // a proposal is born from a lead; financed: credit approved on it
+  await abrirPropostaDoLead(page, casoId, true);
   await page.locator("#np-imovel-busca").fill("CP0004");
   await page.getByRole("button", { name: /CP0004/ }).click();
   await page.locator("#np-comprador").fill(comprador);
@@ -47,8 +48,7 @@ test("sinal + entrada + FGTS 'Sim' sem valor: Conferir mostra cada linha e a ven
   await page.getByRole("button", { name: "Registrar proposta" }).click();
   await page.waitForTimeout(500);
   await confirmarValorSeAparecer(page);
-  await page.waitForURL(/\/processos\/[0-9a-f-]{36}/);
-  const pid = page.url().match(/processos\/([0-9a-f-]{36})/)![1];
+  const pid = await propostaRegistradaNoLead(page, casoId);
 
   // what was stored: the flag and the amounts, in the event history (the balance is the calculated one)
   const registrada = (await eventosDoProcesso(pid)).find((e: any) => e.event_type === "proposta_registrada");
@@ -65,6 +65,7 @@ test("sinal + entrada + FGTS 'Sim' sem valor: Conferir mostra cada linha e a ven
   expect(ultima.usa_fgts).toBe(true);
 
   // and the sale page shows the rows
+  await page.goto(`/processos/${pid}`);
   const detalhes = page.locator("#det-h").locator("xpath=ancestor::*[self::section or self::div][1]");
   await expect(page.getByText("Sim, valor a definir")).toBeVisible();
   await expect(detalhes).toContainText("800.000,00");

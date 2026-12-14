@@ -352,16 +352,25 @@ class TestProvenanceStopsCrossSpaceMixing:
 
     @pytest.mark.asyncio
     async def test_same_provider_still_skips_the_already_done(self):
-        """The re-embed must be caused by the SWITCH, not by every run."""
+        """The re-embed must be caused by the SWITCH, not by every run.
+
+        Done = same provider AND same text fingerprint, so the row is first
+        embedded for real (stored fingerprints) and the second run is the one
+        asserted. Full fingerprint coverage: test_embedding_fingerprint.py."""
+        ativos = [self._ativo()]
         gravacoes: list[dict] = []
-        ja_gemini = self._ativo(
-            embedding=[0.0] * 1536,
-            embedding_interesses=[0.0] * 1536,
-            embedding_provider="gemini",
-            embedding_modelo="gemini-embedding-001",
-        )
+        # The harness drops writes; apply the first run's payload as the DB would.
+        primeira: list[dict] = []
         cliente = self._cliente_gravando(
-            [ja_gemini], [TestTheSwitchReachesTheProviderCall.INTERESSE], gravacoes
+            ativos, [TestTheSwitchReachesTheProviderCall.INTERESSE], primeira
+        )
+        await emb.embutir_ativos(
+            cliente, self.ORG, provider_resolver=lambda _o: "gemini",
+            embedder=self._embedder,
+        )
+        ativos[0].update(primeira[0])
+        cliente = self._cliente_gravando(
+            ativos, [TestTheSwitchReachesTheProviderCall.INTERESSE], gravacoes
         )
 
         r = await emb.embutir_ativos(

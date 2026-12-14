@@ -15,24 +15,37 @@ MODULES level for `clientes_router`.
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from noctusai_lib.api.integration_errors import integration_error
 from noctusai_lib.integrations.llm.exceptions import LLMNotConfigured
+from noctusai_lib.integrations.prompt_registry.types import RegistroIAIndisponivel
 
-from app.dependencies import coerce_org_uuid, get_current_user_org, get_user_client
+from app.dependencies import (
+    coerce_org_uuid,
+    get_current_user_org,
+    get_scoped_admin_client,
+    get_user_client,
+    require_org_admin_or_platform_service,
+)
+from app.modules.permutas import criterios
 from app.modules.permutas import embeddings as emb
 from app.modules.permutas import service as svc
 from app.modules.permutas.vista_sync import sincronizar_vista
 from app.modules.permutas.schemas import (
     AtivoCreateBody,
     AtivoPatchBody,
+    CriteriosExtrairBody,
     EmbutirBody,
     EtapaPatchBody,
     GerarMatchesBody,
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/permutas", tags=["permutas"])
 
@@ -94,13 +107,44 @@ async def gerar_route(
     if body.score_minimo is not None:
         kwargs["score_minimo"] = body.score_minimo
     # A full run first brings the registry in step with Vista, so "Gerar" never scores a stale registry.
-    # The Supabase client is blocking, so the sync parts run off the event loop; the provider call is async.
+    # The Supabase client is blocking, so the sync parts run off the event loop; the provider calls are async.
     sincronizacao = None if body.ativo_id else await asyncio.to_thread(sincronizar_vista, client, org_id)
+    # Then the owners' free text is read -- ONLY rows whose text (or the reader) changed (fingerprint); a
+    # missing key is reported in `criterios.erro`, never blocks the scan.
+    leitura = await criterios.extrair_antes_de_gerar(client, org_id, ativo_id=body.ativo_id)
     # Pending vectors are embedded before scoring so the semantic layer is current. A provider failure does
     # not stop matching — it is returned in `vetores` (disponivel=False + motivo) for the page to show.
     vetores = None if body.ativo_id else await emb.embutir_pendentes(client, org_id)
     resultado = await asyncio.to_thread(lambda: svc.gerar_matches(client, org_id, **kwargs))
-    return {**resultado, "sincronizacao_vista": sincronizacao, "vetores": vetores}
+    return {**resultado, "sincronizacao_vista": sincronizacao, "criterios": leitura, "vetores": vetores}
+
+
+@router.post("/criterios/extrair")
+async def extrair_criterios_route(
+    body: CriteriosExtrairBody,
+    org_id: UUID = Depends(require_org_admin_or_platform_service),
+) -> dict:
+    """Read the owners' free text into structured criteria. Admin tier (org admin or the platform service key).
+
+    `dry_run=true` returns the readings without applying them (review ~20 before the first real run). Rows whose
+    text did not change cost nothing: the response says `extraidos` (paid calls) vs `reaproveitados`.
+    """
+    client = get_scoped_admin_client("social_wiring")
+    try:
+        return await criterios.extrair_criterios(
+            client, org_id, ativo_ids=body.ativo_ids, forcar=body.forcar,
+            dry_run=body.dry_run, limite=body.limite,
+        )
+    except LLMNotConfigured as exc:
+        # Fixed text + stable code: the exception's own text stays in the server log.
+        logger.warning("permutas.criterios: chave de IA ausente org=%s (%s)", org_id, type(exc).__name__)
+        raise HTTPException(
+            status_code=422,
+            detail={"detail": "Chave de IA não configurada. Configure a chave em Configurações → Chaves de API.",
+                    "code": "llm_not_configured"},
+        ) from exc
+    except RegistroIAIndisponivel as exc:
+        raise integration_error("service_unavailable", exc=exc, op="permutas.criterios") from exc
 
 
 @router.post("/embeddings")

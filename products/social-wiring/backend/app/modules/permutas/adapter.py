@@ -45,6 +45,8 @@ import logging
 import re
 from typing import Any, Iterable, Optional
 
+from noctusai_lib.domain.real_estate.permuta import PERCENTUAL_NEGOCIAVEL, resolver_lugares
+
 logger = logging.getLogger(__name__)
 
 SCHEMA = "social_wiring"
@@ -66,6 +68,7 @@ ATIVO_FIELDS = (
     "faixa_preco_min,faixa_preco_max,regiao_preferida,"
     "aceita_completar_diferenca,limite_complemento,percentual_min,percentual_max,"
     "observacoes,interesses_descricao,status,origem,origem_id,"
+    "tipos_aceitos,quartos_min,vagas_min,condominio_fechado,"
     "embedding,embedding_interesses"
 )
 
@@ -103,10 +106,48 @@ def interesse_para_scorer(row: dict) -> dict:
         "zona": row.get("zona"),
         "valor_min": _f(row.get("valor_minimo")),
         "valor_max": _f(row.get("valor_maximo")),
+        # "até X% do valor em permuta" -- read by the scorer's `acima_do_pedido`.
+        "percentual_max": _f(row.get("percentual_max")),
         "marca": row.get("marca"),
         "modelo": row.get("modelo"),
         "observacoes": row.get("observacoes"),
     }
+
+
+def listar_regioes(client: Any, org_id: str) -> list[dict]:
+    """The org's place gazetteer (`permuta_regioes`), or [] when it has none.
+
+    Org-scoped DATA: the seed scorer holds no region list. A missing table (the
+    migration not applied yet) reads as "no gazetteer" -- places then resolve as
+    plain names, never as a crash in the matching run.
+    """
+    try:
+        return (
+            client.schema(SCHEMA).table("permuta_regioes")
+            .select("chave,nome,aliases,cidades,km_min,km_max")
+            .eq("org_id", org_id).execute()
+        ).data or []
+    except Exception as exc:  # noqa: BLE001 -- logged; matching proceeds without the gazetteer
+        logger.warning("permutas: gazetteer indisponivel (%s) -- lugares lidos como nomes simples", type(exc).__name__)
+        return []
+
+
+def _interesse_estruturado(ativo: dict) -> list[dict]:
+    """The ativo's own structured wants as scorer interests (no `permuta_interesses` rows).
+
+    From `tipos_aceitos` + `faixa_preco_*` -- written by a broker or read from the
+    owner's text (origem in `criterios_origem`). One interest per accepted type,
+    so "apartamento ou casa" accepts either; a ceiling alone is one open-type interest.
+    """
+    tipos = [t for t in (ativo.get("tipos_aceitos") or []) if t]
+    vmin, vmax = _f(ativo.get("faixa_preco_min")), _f(ativo.get("faixa_preco_max"))
+    if not tipos and not (vmin or vmax):
+        return []
+    return [
+        {"tipo": "imovel", "tipo_imovel": t, "valor_min": vmin, "valor_max": vmax,
+         "percentual_max": _f(ativo.get("percentual_max")), "observacoes": None}
+        for t in (tipos or [None])
+    ]
 
 
 def ativo_para_scorer(
@@ -114,6 +155,8 @@ def ativo_para_scorer(
     *,
     imovel: Optional[dict] = None,
     interesses: Iterable[dict] = (),
+    regioes: Iterable[dict] = (),
+    percentual_modo: Optional[str] = None,
 ) -> Optional[dict]:
     """Build the scorer's dict for one ativo.
 
@@ -129,6 +172,8 @@ def ativo_para_scorer(
     """
     natureza = ativo.get("natureza")
     lista_interesses = [interesse_para_scorer(i) for i in interesses]
+    if not lista_interesses:
+        lista_interesses = _interesse_estruturado(ativo)
 
     base = {
         "id": ativo["id"],
@@ -149,6 +194,19 @@ def ativo_para_scorer(
         # The intent's own prose. The swap scorer reads it next to each
         # interest's `observacoes` when looking for a named place.
         "observacoes": ativo.get("observacoes"),
+        # The owner's stated places, resolved against the org gazetteer. [] =
+        # unknown (soft); non-empty = a listing outside them is rejected.
+        "lugares_aceitos": resolver_lugares(ativo.get("regiao_preferida") or [], regioes),
+        # Share of the owner's value accepted as a property (>=100 = no limit)
+        # and what to do with an offer above it: 'negociavel' | 'rejeitar'.
+        "percentual_max": _f(ativo.get("percentual_max")),
+        "percentual_modo": percentual_modo or PERCENTUAL_NEGOCIAVEL,
+        "limite_complemento": _f(ativo.get("limite_complemento")),
+        "criterios": {
+            "quartos_min": ativo.get("quartos_min"),
+            "vagas_min": ativo.get("vagas_min"),
+            "condominio_fechado": ativo.get("condominio_fechado"),
+        },
     }
 
     if natureza == "imovel":
@@ -282,6 +340,7 @@ def listar_ativos_para_scorer(
     natureza: Optional[list[str]] = None,
     apenas_ativos: bool = True,
     indisponiveis: Optional[dict[str, str]] = None,
+    percentual_modo: Optional[str] = None,
 ) -> tuple[list[dict], list[str]]:
     """Every matchable ativo for an org, already in the scorer's shape.
 
@@ -334,6 +393,7 @@ def listar_ativos_para_scorer(
         ).data or []
         imoveis_por_codigo = {i["codigo"]: i for i in imoveis}
     registros = registros_por_codigo(client, org_id, imoveis_por_codigo)
+    regioes = listar_regioes(client, org_id)
 
     saida: list[dict] = []
     nao_resolvidos: list[str] = []
@@ -349,6 +409,8 @@ def listar_ativos_para_scorer(
             ativo,
             imovel=imoveis_por_codigo.get(codigo) if codigo else None,
             interesses=por_ativo.get(ativo["id"], []),
+            regioes=regioes,
+            percentual_modo=percentual_modo,
         )
         if projetado is None:
             nao_resolvidos.append(codigo or ativo["id"])
@@ -489,6 +551,7 @@ __all__ = [
     "como_oferta",
     "interesse_para_scorer",
     "listar_ativos_para_scorer",
+    "listar_regioes",
     "motivo_indisponivel",
     "registros_por_codigo",
     "texto_interesses_para_embedding",
