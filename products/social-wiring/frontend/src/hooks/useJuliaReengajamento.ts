@@ -10,7 +10,9 @@ import { api } from "@/lib/api";
 import { listOps, useCacheWriteMutation } from "@noctusai/lib/cache-writes";
 import { mensagemErroJulia } from "@/hooks/useJuliaAgente";
 
-export type EsperaUnidade = "minutos" | "horas" | "dias";
+export type EsperaUnidade = "minutos" | "horas" | "dias" | "dia_util_seguinte";
+/** What the wait counts from: the FIRST message of the cycle or the previous attempt. */
+export type EsperaAncora = "primeiro_envio" | "tentativa_anterior";
 
 export interface ReengajamentoConfig {
   minutos_ativo: boolean;
@@ -62,6 +64,9 @@ export interface ReguaTentativa {
   ordem: number;
   espera_valor: number;
   espera_unidade: EsperaUnidade;
+  ancora?: EsperaAncora;
+  /** "HH:MM" — only for `dia_util_seguinte`. */
+  horario?: string | null;
   texto: string | null;
   template_id: string | null;
   ativa: boolean;
@@ -86,6 +91,8 @@ export interface ReguaInput {
 export interface TentativaInput {
   espera_valor: number;
   espera_unidade: EsperaUnidade;
+  ancora?: EsperaAncora;
+  horario?: string | null;
   texto?: string | null;
   template_id?: string | null;
   ativa?: boolean;
