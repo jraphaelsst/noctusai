@@ -867,14 +867,22 @@ def carregar(
     client: Any,
     org_id: UUID,
     cliente_id: UUID,
-    contrato_id: UUID,
+    contrato_id: Optional[UUID],
     *,
     usuario_id: Optional[Any],
+    atendimento_id: Optional[UUID] = None,
 ) -> tuple[DadosContrato, UUID]:
     """Returns (dados, atendimento_id). 404 (NotFoundError) for a deleted or
-    foreign contract, before anything else is read."""
-    atendimento_id = UUID(str(svc.resolve_atendimento_id(client, org_id, cliente_id)))
-    contrato = contratos_svc.exigir_contrato(client, org_id, atendimento_id, contrato_id)
+    foreign contract, before anything else is read.
+
+    `atendimento_id` names the deal when the caller already knows it (a sale linked to its atendimento): it is
+    validated as this cliente's, and every read below uses IT, never "the single open one". `contrato_id=None` =
+    the deal has no contract on the card yet: what hangs off the contract row (matrícula quote, witnesses, the
+    chosen signing company) stays empty, so the readiness names it."""
+    atendimento_id = UUID(str(svc.resolve_atendimento_id(client, org_id, cliente_id, atendimento_id)))
+    contrato: dict = (
+        contratos_svc.exigir_contrato(client, org_id, atendimento_id, contrato_id) if contrato_id else {}
+    )
 
     # The titular IS a comprador (compradores_service's module docstring) and
     # has no atendimento_partes row, hence no parte_id.
@@ -894,12 +902,14 @@ def carregar(
 
     partes_pj = _partes_juridicas(client, org_id, atendimento_id)
 
-    negociacao = negociacao_service.obter(client, org_id, cliente_id)
-    estruturada = estruturada_svc.obter_estruturada(client, org_id, cliente_id)
-    financiamento = financiamento_service.obter(client, org_id, cliente_id)
+    negociacao = negociacao_service.obter(client, org_id, cliente_id, atendimento_id=atendimento_id)
+    estruturada = estruturada_svc.obter_estruturada(client, org_id, cliente_id, atendimento_id=atendimento_id)
+    financiamento = financiamento_service.obter(client, org_id, cliente_id, atendimento_id=atendimento_id)
     codigo = negociacao.get("imovel_codigo")
     imovel = _imovel(client, org_id, codigo, usuario_id) if codigo else None
-    selecao = estrutura_service.obter_selecao(client, org_id, contrato_id, usuario_id=usuario_id)
+    selecao = (
+        estrutura_service.obter_selecao(client, org_id, contrato_id, usuario_id=usuario_id) if contrato_id else {}
+    )
     descricao_manual = _descricao_imovel_manual(client, org_id, codigo)
     # [Owner directive, 2026-09-23] The DA ELEIÇÃO DO FORO comarca, read off
     # THIS matrícula's own FULL transcription — independent of which acts
@@ -915,7 +925,9 @@ def carregar(
         else None
     )
     imobiliaria = _imobiliaria(client, org_id, contrato.get("imobiliaria_id"))
-    testemunhas = _testemunhas_selecionadas(client, org_id, atendimento_id, contrato_id)
+    testemunhas = (
+        _testemunhas_selecionadas(client, org_id, atendimento_id, contrato_id) if contrato_id else []
+    )
 
     parcelas = [
         Parcela(
@@ -987,7 +999,7 @@ def carregar(
     clientes_com_crednet = _clientes_com_crednet(client, org_id, certificando_ids)
 
     dados = DadosContrato(
-        contrato_id=str(contrato_id),
+        contrato_id=str(contrato_id) if contrato_id else "",
         cliente_id=str(cliente_id),
         # [S2b] Fills `DadosContrato.atendimento_id` — `validacao_extracao
         # .coletar`'s key for the deal-scoped D2 reads (negociação,
@@ -996,7 +1008,7 @@ def carregar(
         partes_pj=partes_pj,
         clientes_com_crednet=clientes_com_crednet,
         participacoes_nao_confirmadas=participacoes_nao_confirmadas,
-        modelo=contrato["modelo"],
+        modelo=contrato.get("modelo") or "",
         vendedores=vendedores,
         compradores=compradores,
         imovel=imovel,

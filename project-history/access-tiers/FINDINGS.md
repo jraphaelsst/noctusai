@@ -2,7 +2,7 @@
 
 > GENERATED next to `findings.ndjson` by `noctus.dev.findings_ledger` (`cli.py --findings-ledger-reconcile access-tier`). Never edit by hand. Read your scope's open rows before you touch it. KB § PATTERNS/common/living-findings-ledgers.md.
 
-**977 open / in-progress**, 364 fixed, 2 accepted (1343 total).
+**978 open / in-progress**, 364 fixed, 2 accepted (1344 total).
 
 | scope | open | critical | high | medium | in-progress | fixed |
 |---|---:|---:|---:|---:|---:|---:|
@@ -22,7 +22,7 @@
 | personal-finance | 41 | 0 | 0 | 41 | 0 | 0 |
 | pilates | 1 | 0 | 0 | 1 | 0 | 0 |
 | seed | 5 | 0 | 0 | 5 | 0 | 25 |
-| social-wiring | 233 | 0 | 1 | 232 | 0 | 115 |
+| social-wiring | 234 | 0 | 1 | 233 | 0 | 115 |
 | store | 14 | 0 | 0 | 14 | 0 | 0 |
 | therapy-platform | 162 | 0 | 0 | 162 | 0 | 0 |
 
@@ -110,6 +110,7 @@
 | AT-2df307df | seed | `GET /api/team/accept/validate` | none | unclear | medium | open | access-tiers-gate (initial scan) 2026-11-05 |
 | AT-4d4cca79 | seed | `GET {}/{provider}/callback` | none | unclear | medium | open | access-tiers-gate (initial scan) 2026-11-05 |
 | AT-b2345dca | seed | `POST /api/auth/login` | none | unclear | medium | open | access-tiers-gate (initial scan) 2026-11-05 |
+| AT-4dec665a | social-wiring | `products/social-wiring/backend/app/routers/imovel_divergencias_router.py (1 routes)` | platform | platform-in-public-schema | medium | open | keeper 2026-12-14 |
 | AT-971a905f | social-wiring | `schema imobi_scheduling: browser-role SELECT on 16 tables` | none | browser-grant-schema | medium | open | prod-scan 2026-11-05 (owner/coordinator) 2026-11-05 |
 | AT-8f3316f0 | social-wiring | `schema media_scheduling: browser-role SELECT on 14` | none | browser-grant-schema | medium | open | prod-scan 2026-11-05 (owner/coordinator) 2026-11-05 |
 | AT-d56ff6ea | store | `GET /api/admin/pedidos` | org | unclear | medium | open | access-tiers-gate (initial scan) 2026-11-05 |

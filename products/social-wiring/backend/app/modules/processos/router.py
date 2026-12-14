@@ -455,6 +455,14 @@ async def post_minuta_versao(pid: str, request: Request, caller: Caller = Depend
     return await _responder(svc, res)
 
 
+@router.get("/{pid}/atendimentos")
+@access_tier("service")
+async def get_atendimentos(pid: str, q: Optional[str] = Query(default=None, max_length=120), caller: Caller = Depends(LER),
+                           svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
+    """The card_hub atendimento this sale is linked to, and the ones the team may pick (staff only)."""
+    return {"data": await run_in_threadpool(svc.atendimentos_da_venda, caller, pid, q)}
+
+
 @router.get("/{pid}/minuta/prontidao")
 @access_tier("service")
 async def get_minuta_prontidao(pid: str, caller: Caller = Depends(LER), g: GeradorMinuta = Depends(get_gerador_minuta)) -> dict[str, Any]:

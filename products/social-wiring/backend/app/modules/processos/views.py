@@ -28,6 +28,7 @@ EVENTOS_INTERNOS: frozenset[str] = frozenset({
     "documento_extracao_solicitada", "documento_extracao_concluida", "documento_extracao_falhou", "dados_da_parte_confirmados",
     "financeiro_atualizado", "apontamento_registrado", "apontamento_decidido", "minuta_pdf_acessado", "processo_reaberto",
     "processo_arquivado", "processo_desarquivado", "escrevente_definido", "etapa_movida_manualmente", "imovel_vinculado",
+    "atendimento_vinculado", "vinculo_do_atendimento_corrigido",
     "anuncio_retirado", "anuncio_reativado", "anuncio_pendencia_definida",
 })
 

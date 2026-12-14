@@ -13,7 +13,7 @@ import hashlib
 import json
 import logging
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Optional
 from zoneinfo import ZoneInfo
@@ -32,10 +32,12 @@ from .errors import DomainError, conflict, forbidden, invalid, lista_422
 from .identidade import Identidade, resolver_papel
 from .repo import ProcessoRepo
 from .vinculo_lead import VinculoDoLead
+from .atendimentos import Atendimento, Atendimentos, escolher_automatico
 from . import schemas
 
 logger = logging.getLogger(__name__)
 
+MAX_CANDIDATOS = 30    # atendimentos a screen lists at once; `total` says how many there are
 STREAM = pack.PROCESSO_VENDA_STREAM_TYPE
 TZ = ZoneInfo("America/Sao_Paulo")
 MAX_FOLD = 200   # the list reads (and folds) at most this many cases per request, in ceil(200/repo.LOTE) = 2 batch trips -- never one trip per case
@@ -73,8 +75,9 @@ def _erros_422(exc: ValidationError) -> Exception:
 
 class ProcessoServico:
     def __init__(self, *, store: Any, cursor: Any, repo: ProcessoRepo, identidade: Identidade, avisos: AvisoService, lead: VinculoDoLead,
-                 regras_itbi: Optional[dict[str, int]] = None, clock: Optional[Callable[[], datetime]] = None) -> None:
+                 atendimentos: Optional[Atendimentos] = None, regras_itbi: Optional[dict[str, int]] = None, clock: Optional[Callable[[], datetime]] = None) -> None:
         self.store, self.cursor, self.repo, self.identidade, self.avisos, self.lead = store, cursor, repo, identidade, avisos, lead
+        self.atendimentos = atendimentos             # the card hub side of a sale (None = not wired: no sale is linked by itself)
         self.teto_metricas = metricas.TETO_CASOS     # cases one `GET /metricas` may read (a DI value: tests lower it)
         self.regras_itbi = dict(regras_itbi if regras_itbi is not None else pack.REGRAS_ITBI)
         self.clock = clock or (lambda: datetime.now(timezone.utc))
@@ -316,11 +319,72 @@ class ProcessoServico:
         self.lead.exige(caller.org_id, caso_id, pid, body.get("forma"), agora, chave)       # the lead's own rule, BEFORE the processo exists
         ctx = self._ctx(caller, chave, codigo_imovel=body.get("imovel_codigo"))
         dec = domain.decidir_criacao(body, caller, ctx, pid)
+        dec.eventos += self._vinculo_automatico(Processo(id=pid, org_id=caller.org_id, imovel_codigo=dec.eventos[0][1].get("imovel_codigo"), caso_id=caso_id),
+                                                refeito=self._ja_gravado(caller.org_id, pid))
         res = self._aplicar(caller, Processo(id=pid, org_id=caller.org_id), dec, chave, ctx, esperado=0, status=201)
         # the link itself is IN the first event (same append); the lead's timeline mirrors it, idempotently, before the key is stored
         self.lead.espelhar(caller.org_id, caso_id, pid, body.get("forma"), agora, chave, str(uuid.uuid5(uuid.UUID(chave), "ev0")), caller.user_id)
         self._guardar(caller, chave, h, res)
         return res
+
+    def _ja_gravado(self, org_id: str, pid: str) -> Optional[Processo]:
+        """The sale as a previous attempt of the SAME create left it (its answer was lost), or None."""
+        eventos = self.store.load(org_id, STREAM, pid).events if self.atendimentos is not None else []
+        return domain.fold(org_id, pid, eventos) if eventos else None
+
+    def _vinculo_automatico(self, p: Processo, *, refeito: Optional[Processo] = None) -> list[tuple[str, dict[str, Any]]]:
+        """The link to the card_hub atendimento, recorded in the SAME append as the command that made it possible: only when exactly one open
+        atendimento of the sale's lead is about its property, and only while nobody decided a link yet. A card hub that does not answer never
+        stops a sale: it stays unlinked (the screen says so and the team picks), with the failure in the log. `refeito`: a repeated create must
+        repeat the events it wrote the first time, whatever the card hub says now."""
+        if refeito is not None:
+            v = refeito.atendimento
+            return [domain.evento_do_vinculo(domain.ATENDIMENTO_VINCULADO, v["atendimento_id"], v["contrato_id"], v["como"], None)] if v else []
+        if self.atendimentos is None or p.atendimento_decidido or not p.caso_id or not p.imovel_codigo:
+            return []
+        try:
+            achado = escolher_automatico(self._atendimentos_do_lead(p), p.imovel_codigo)
+        except Exception:  # noqa: BLE001 -- another module's reads: logged loudly, the sale goes on unlinked and visibly so
+            logger.exception("processos: atendimento of processo %s not looked up (org %s)", p.id, p.org_id)
+            return []
+        return [domain.evento_do_vinculo(domain.ATENDIMENTO_VINCULADO, achado.id, None, "automatico", None)] if achado else []
+
+    def _atendimentos_do_lead(self, p: Processo) -> list[Atendimento]:
+        if self.atendimentos is None or not p.caso_id:
+            return []
+        caso = self.lead.carregar(p.org_id, p.caso_id)
+        return self.atendimentos.do_lead(p.org_id, [caso.cliente_id] if caso.cliente_id else [], list(caso.lead_ids))
+
+    def atendimentos_da_venda(self, caller: Caller, pid: str, q: Optional[str] = None) -> dict[str, Any]:
+        """The link in force and what the team may pick: the atendimentos of the sale's lead and those about its property (an older sale without a
+        lead is found by the property). `q` (a person's name, 3 letters or more) looks in the whole org instead, for an atendimento that has neither
+        the lead nor the property. Staff only."""
+        p = self._staff(caller, pid)
+        v, achados, nome = p.atendimento, {}, dobrar(q).strip()
+        if self.atendimentos is not None:
+            for a in (self.atendimentos.do_imovel(caller.org_id, p.imovel_codigo) if p.imovel_codigo else []):
+                achados[a.id] = a
+            for a in (self.atendimentos.por_nome(caller.org_id, nome) if len(nome) >= 3 else []):
+                achados[a.id] = a
+            for a in self._atendimentos_do_lead(p):                     # the lead's answer wins: it also says "came from the lead"
+                achados[a.id] = a
+            if v is not None and v["atendimento_id"] not in achados and (atual := self.atendimentos.por_id(caller.org_id, v["atendimento_id"])):
+                achados[atual.id] = atual
+        atual_id = v["atendimento_id"] if v else None
+        lista = sorted((a for a in achados.values() if not nome or nome in dobrar(a.cliente_nome)),
+                       key=lambda a: (a.id != atual_id, a.e_de_outro_imovel(p.imovel_codigo), a.arquivado, not a.pelo_lead))
+        vinculo = None
+        if v is not None:
+            a = achados.get(atual_id)
+            quem = self._nomes(caller.org_id, {v["por"]}).get(v["por"]) if v["por"] else None
+            vinculo = {"atendimento_id": atual_id, "contrato_id": v["contrato_id"], "como": v["como"], "em": v["em"], "por": (quem or {}).get("nome"),
+                       "cliente_nome": a.cliente_nome if a else None}
+        return {"vinculo": vinculo, "total": len(lista), "candidatos": [{
+            "atendimento_id": a.id, "cliente_nome": a.cliente_nome, "imovel_codigo": a.imovel_negociado, "imoveis": list(a.imoveis), "criado_em": a.criado_em,
+            "arquivado": a.arquivado, "do_lead": a.pelo_lead, "do_imovel": a.e_do_imovel(p.imovel_codigo),
+            "pode_escolher": a.substituida_por is None and not a.e_de_outro_imovel(p.imovel_codigo),
+            "contratos": [{"contrato_id": c.id, "titulo": c.titulo, "criado_em": c.criado_em} for c in a.contratos],
+        } for a in lista[:MAX_CANDIDATOS]]}
 
     def _replay_de(self, anterior: Optional[dict[str, Any]], h: str) -> Optional[Resultado]:
         if anterior is None:
@@ -361,7 +425,11 @@ class ProcessoServico:
         if body.get("responsavel_user_id") is not None:
             body["responsavel_user_id"] = str(body["responsavel_user_id"])
         ctx = self._ctx(caller, chave, p=p, codigo_imovel=body.get("imovel_codigo") if evento == "imovel_vinculado" else None)
+        if evento in domain.EVENTOS_DO_ATENDIMENTO and body.get("atendimento_id") is not None and self.atendimentos is not None:
+            ctx.atendimento = self.atendimentos.por_id(caller.org_id, str(body["atendimento_id"]))
         dec = domain.decidir(evento, body, p, caller, ctx)
+        if evento in ("imovel_vinculado", "proposta_aceita"):           # the property arrived, or time passed: one atendimento may fit now
+            dec.eventos += self._vinculo_automatico(replace(p, imovel_codigo=dec.eventos[0][1].get("imovel_codigo") or p.imovel_codigo))
         if evento == "minuta_aprovada":                       # AFTER the role/grant check (403 first); then the version it points at
             from .minuta import MinutaServico
 

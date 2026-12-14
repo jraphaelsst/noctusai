@@ -165,6 +165,13 @@ class ImovelVinculadoIn(Base):
     imovel_codigo: StrictStr = Field(min_length=1, max_length=60)
 
 
+class AtendimentoVinculadoIn(Base):
+    """`atendimento_vinculado` / `vinculo_do_atendimento_corrigido`: the card_hub atendimento of this sale and, when it has several contracts, which
+    one. A null `atendimento_id` on the correction takes the link off."""
+    atendimento_id: Optional[UUID] = None
+    contrato_id: Optional[UUID] = None
+
+
 class ProximaAcaoRemovidaIn(Base):
     trilha: StrictStr
 
@@ -204,7 +211,8 @@ MODELOS: dict[str, type[Base]] = {
     "contraproposta_do_comprador_registrada": ContrapropostaIn, "proposta_expirada": ExpiradaIn, "proposta_renovada": RenovadaIn,
     "proposta_aceita": AceitaIn, "proposta_recusada": MotivoIn, "proposta_desistida": MotivoIn, "processo_encerrado": EncerradoIn,
     "processo_cancelado": MotivoIn, "processo_reaberto": ReabertoIn, "processo_arquivado": ReabertoIn, "processo_desarquivado": ReabertoIn, "comentario_adicionado": ComentarioIn, "acesso_concedido": AcessoIn,
-    "acesso_revogado": AcessoIn, "proxima_acao_definida": ProximaAcaoIn, "escrevente_definido": EscreventeDefinidoIn, "imovel_vinculado": ImovelVinculadoIn, "proxima_acao_removida": ProximaAcaoRemovidaIn,
+    "acesso_revogado": AcessoIn, "proxima_acao_definida": ProximaAcaoIn, "escrevente_definido": EscreventeDefinidoIn, "imovel_vinculado": ImovelVinculadoIn, "atendimento_vinculado": AtendimentoVinculadoIn,
+    "vinculo_do_atendimento_corrigido": AtendimentoVinculadoIn, "proxima_acao_removida": ProximaAcaoRemovidaIn,
     "campos_da_trilha_atualizados": CamposIn, "subetapa_corrigida": CorrecaoIn, "etapa_movida_manualmente": EtapaMovidaIn,
     "anuncio_retirado": Base, "anuncio_reativado": Base,
 }

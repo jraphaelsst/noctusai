@@ -25,7 +25,7 @@ from noctusai_lib.api.auth.session import AuthContext
 from noctusai_lib.domain.document_extraction import (
     InMemoryAlertStore, InMemoryConfigStore, InMemoryEventLog, InMemorySpendReader, OrcamentoExtracao, RecordingNotifier,
 )
-from noctusai_lib.domain.event_store import FakeEventStore
+from noctusai_lib.domain.event_store import ANY_VERSION, FakeEventStore, NewEvent
 from noctusai_lib.domain.read_cursor import FakeReadCursorStore
 from noctusai_lib.integrations.docx_render import FakeDocxRenderAdapter
 from noctusai_lib.integrations.documents import FakeIdentityExtractor
@@ -48,6 +48,7 @@ class AvisosContados(AvisoService):
         return super().preparar(*a, **k)
 
 from app.modules.pre_venda.fontes import FakeFontes
+from app.modules.processos.atendimentos import FakeAtendimentos
 from app.modules.processos.identidade import FakeIdentidade
 from app.modules.processos.imoveis_manuais import FakeCadastroImovel
 from app.modules.processos.minuta_gerada import GeradorMinuta
@@ -139,7 +140,9 @@ class Mundo:
         self.cursor = FakeReadCursorStore(self.es)
         self.lead = VinculoDoLead(self.es, lambda org: 1)
         self.caso(CASO)
+        self.atendimentos = FakeAtendimentos()          # the card hub: empty unless a test adds an atendimento
         self.servico = ProcessoServico(store=self.es, cursor=self.cursor, repo=self.repo, identidade=self.identidade, avisos=self.avisos, lead=self.lead,
+                                       atendimentos=self.atendimentos,
                                        regras_itbi={"sao_paulo": 15} if regras_itbi is None else regras_itbi, clock=clock)
         self.storage = FakeStorageBackend()
         self.aal2_ok: set[str] = set()
@@ -264,6 +267,20 @@ class Mundo:
         if contrato_aberto:
             self.abrir_contrato(pid)
         return pid
+
+    def documentar(self, pid: str, *, menos: tuple[str, ...] = (), etapas: tuple[str, ...] = ("nova", "em_negociacao", "documentos", "contrato")) -> None:
+        """Every required document of these stages IN the system (a confirmed upload each; data rows marked), as the upload route records them."""
+        from app.modules.processos.documentos_etapas import checklist
+
+        eventos = []
+        for e in checklist(self.servico.carregar(ORG, pid)):
+            for i in e["itens"]:
+                if e["etapa"] in etapas and not i["opcional"] and i["chave"] not in menos:
+                    eventos.append(NewEvent("documento_marcado", {"categoria": i["chave"], "parte": i["parte"], "situacao": "recebido"}, metadata={"actor_id": GILSON})
+                                   if i["dado"] else
+                                   NewEvent("documento_anexado", {"documento_id": str(uuid.uuid4()), "parte": i["parte"], "tipo": i["tipo"], "categoria": i["chave"]},
+                                            metadata={"actor_id": GILSON}))
+        assert self.es.append(ORG, "processo_venda", pid, eventos, expected_version=ANY_VERSION).status == "ok"
 
     def abrir_contrato(self, pid: str) -> None:
         """rev10: the contract opens on the certidoes; the text is written once they are issued and approved."""

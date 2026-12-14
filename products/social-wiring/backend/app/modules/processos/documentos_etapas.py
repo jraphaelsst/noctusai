@@ -11,7 +11,9 @@ A lead upload carried into the sale keeps its `categoria`, so the sale checklist
 - `nao_se_aplica` -- a person marked it not applicable (`documento_marcado`), e.g. no prenuptial agreement, no company party;
 - `falta`         -- anything else.
 
-A missing document WARNS and never blocks a step: nothing here is a guard of the pack. The per-stage `faltando` count and the labels of what
+A missing document WARNS and never blocks a step: nothing here is a guard of the pack. ONE exception (owner decision 2026-12-14): "Gerar
+minuta" only runs with the documents of every stage up to `contrato` in the system (`faltando_para_gerar`), read from this same checklist; there
+a file row needs a real file, so a manual "recebido" without one shows as received here and still stops the generation. The per-stage `faltando` count and the labels of what
 is missing ride on the ficha, and on every step of the stage as `documentos_faltando` (the screen shows them before the step is confirmed).
 The event `documento_marcado` carries ids/enums only (`categoria`, `parte`, `situacao`): no free text (LGPD).
 """
@@ -222,6 +224,39 @@ def categorias_do_lead() -> dict[str, dict[str, Any]]:
 def faltando_da_trilha(p: Processo, trilha: str) -> list[str]:
     """Labels of what is missing for the stage whose track is `trilha` (empty when nothing is). Advisory: it never blocks."""
     return [i["rotulo"] for e in checklist(p) if e["trilha"] == trilha for i in e["itens"] if i["situacao"] == "falta" and not i["opcional"]]
+
+
+#: Why a row still stops "Gerar minuta".
+SEM_ARQUIVO, MARCADO_SEM_ARQUIVO, SEM_INFORMACAO = "sem_arquivo", "marcado_sem_arquivo", "sem_informacao"
+
+
+def _ate_contrato() -> frozenset[str]:
+    """The stages whose documents the contract needs: everything up to and including `contrato`, in the order of ETAPAS."""
+    ordem = [e for e, _, _ in ETAPAS]
+    return frozenset(ordem[: ordem.index("contrato") + 1])
+
+
+def faltando_para_gerar(p: Processo) -> list[dict[str, Any]]:
+    """The checklist rows that stop "Gerar minuta", in the order of the screen: required, fitting this sale, not marked "não se aplica", and
+    without a file IN the system (a file deleted on request no longer counts). A data row is satisfied by what the checklist shows."""
+    removidos = {d.get("documento_id") for t, d in map(_td, p.eventos) if t == "documento_removido_a_pedido"}
+    valem = _ate_contrato()
+    out: list[dict[str, Any]] = []
+    for e in checklist(p):
+        if e["etapa"] not in valem:
+            continue
+        for i in e["itens"]:
+            if i["opcional"] or i["situacao"] == "nao_se_aplica":
+                continue
+            if i["dado"]:
+                motivo = None if i["situacao"] == "recebido" else SEM_INFORMACAO
+            elif [d for d in i["documento_ids"] if d not in removidos]:
+                motivo = None
+            else:
+                motivo = MARCADO_SEM_ARQUIVO if i["situacao"] == "recebido" and not i["documento_ids"] else SEM_ARQUIVO
+            if motivo:
+                out.append({"chave": i["chave"], "rotulo": i["rotulo"], "parte": i["parte"], "etapa": e["etapa"], "etapa_rotulo": e["rotulo"], "motivo": motivo})
+    return out
 
 
 def marcar_valido(categoria: str, parte: str, situacao: str, validas: Iterable[str] = ()) -> bool:

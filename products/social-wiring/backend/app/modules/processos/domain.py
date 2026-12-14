@@ -22,6 +22,7 @@ from noctusai_lib.domain.record_access import Participant, fold_participants
 from noctusai_lib.domain.state_machine import Code
 
 from . import catalog
+from .atendimentos import Atendimento
 from .errors import DomainError, conflict, forbidden, invalid
 
 PAPEL_PARTICIPANTE = "corretor"
@@ -69,6 +70,11 @@ class Caller:
         return out
 
 
+#: The link of the sale to its card_hub atendimento: the first one, and each correction (a null `atendimento_id` = the team took it off).
+ATENDIMENTO_VINCULADO, ATENDIMENTO_CORRIGIDO = "atendimento_vinculado", "vinculo_do_atendimento_corrigido"
+EVENTOS_DO_ATENDIMENTO = (ATENDIMENTO_VINCULADO, ATENDIMENTO_CORRIGIDO)
+
+
 @dataclass
 class Ctx:
     """What `decide` needs besides the state: the clock, who owns the org, the imovel, ITBI rules, a deterministic id source."""
@@ -82,6 +88,7 @@ class Ctx:
     regras_itbi: Mapping[str, int] = field(default_factory=dict)
     corretores_da_org: frozenset[str] = frozenset()   # user ids with the corretor role (grant validation)
     outro_aceito_no_imovel: bool = False
+    atendimento: Optional[Atendimento] = None         # the card_hub atendimento the command names, read IN the caller's org (None = not found there)
     _n: int = 0
 
     def novo_id(self, nome: str) -> str:
@@ -174,6 +181,8 @@ class Processo:
     arquivado: bool = False                       # migration 409: out of every list/metric, property freed; the state above is untouched
     ocupa_imovel: bool = False                    # holds its property (accepted / reopened, until cancelled / refused / withdrawn / retired): what unarchiving restores
     caso_id: Optional[str] = None                 # the lead's case the proposal came from (`proposta_registrada.caso_id`)
+    atendimento: Optional[dict[str, Any]] = None  # the card_hub atendimento in force: {atendimento_id, contrato_id, como, em, por} (`atendimento_vinculado` / its correction)
+    atendimento_decidido: bool = False            # a link was recorded at least once: from then on only the team changes it (never again by itself)
     anuncio_pendente: Optional[str] = None        # the property's ad action still owed (`retirar` | `reativar` | None): the last `anuncio_pendencia_definida`
     anuncio_fora: bool = False                    # the ad was taken off (a recorded "Feito" of `retirar`, not yet put back)
     anuncio_desde: Optional[int] = None           # the event (version) that recorded the action still owed
@@ -241,6 +250,11 @@ def _apply_evento(p: Processo, e: StoredEvent) -> None:
         return
     if t == "imovel_vinculado":
         p.imovel_codigo = d["imovel_codigo"]
+        return
+    if t in EVENTOS_DO_ATENDIMENTO:
+        p.atendimento_decidido = True
+        p.atendimento = {"atendimento_id": d["atendimento_id"], "contrato_id": d.get("contrato_id"), "como": d["como"], "em": e.occurred_at,
+                         "por": ator} if d.get("atendimento_id") else None
         return
     if t == pack.ANUNCIO_PENDENCIA_DEFINIDA:              # the ad action owed changed (recorded with the event that changed it)
         p.anuncio_pendente, p.anuncio_desde = d.get("acao"), (e.version if d.get("acao") else None)
@@ -889,6 +903,36 @@ def _h_imovel_vinculado(evento: str, body: Mapping[str, Any], p: Processo, calle
     return d
 
 
+def evento_do_vinculo(nome: str, atendimento_id: Optional[str], contrato_id: Optional[str], como: str, anterior: Optional[str]) -> tuple[str, dict[str, Any]]:
+    """The one shape of the link's fact: ids and an enum, never a person's data."""
+    return nome, {"atendimento_id": atendimento_id, "contrato_id": contrato_id, "como": como, "anterior_atendimento_id": anterior}
+
+
+def _h_atendimento(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    """The team says which card_hub atendimento holds this sale's negotiation, corrects it, or (correction with no id) takes the link off."""
+    atual = p.atendimento
+    if evento == ATENDIMENTO_VINCULADO and atual is not None:
+        raise conflict("atendimento_ja_vinculado")
+    if evento == ATENDIMENTO_CORRIGIDO and atual is None:
+        raise conflict("atendimento_sem_vinculo")
+    anterior = atual["atendimento_id"] if atual else None
+    if evento == ATENDIMENTO_CORRIGIDO and body.get("atendimento_id") is None:
+        return Decisao(eventos=[evento_do_vinculo(evento, None, None, "escolha_da_equipe", anterior)])
+    a = ctx.atendimento
+    if a is None:                                        # unknown and "of another org" are the same answer
+        raise invalid("atendimento_nao_encontrado")
+    if a.substituida_por is not None:
+        raise invalid("atendimento_unificado")
+    if a.e_de_outro_imovel(p.imovel_codigo):
+        raise invalid("atendimento_de_outro_imovel")
+    contrato = str(body["contrato_id"]) if body.get("contrato_id") else None
+    if contrato is not None and contrato not in {c.id for c in a.contratos}:
+        raise invalid("contrato_fora_do_atendimento")
+    if atual and (anterior, atual["contrato_id"]) == (a.id, contrato):
+        raise conflict("atendimento_ja_vinculado")
+    return Decisao(eventos=[evento_do_vinculo(evento, a.id, contrato, "escolha_da_equipe", anterior)])
+
+
 def _mais_dias(d: date, n: int) -> date:
     from datetime import timedelta
 
@@ -1227,6 +1271,7 @@ _HANDLERS = {
     "processo_arquivado": _h_arquivado, "processo_desarquivado": _h_desarquivado,
     "comentario_adicionado": _h_comentario, "acesso_concedido": _h_acesso, "acesso_revogado": _h_acesso,
     "proxima_acao_definida": _h_proxima_acao, "proxima_acao_removida": _h_proxima_acao, "escrevente_definido": _h_escrevente, "imovel_vinculado": _h_imovel_vinculado,
+    ATENDIMENTO_VINCULADO: _h_atendimento, ATENDIMENTO_CORRIGIDO: _h_atendimento,
     "campos_da_trilha_atualizados": _h_campos, pack.CORRECAO_EVENT: _h_correcao,
     pack.ANUNCIO_RETIRADO: _h_anuncio, pack.ANUNCIO_REATIVADO: _h_anuncio,
 }
