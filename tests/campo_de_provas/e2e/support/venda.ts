@@ -146,6 +146,8 @@ export class Venda {
   async umPasso(role = "dono", sobre?: (cmd: string) => void): Promise<string | null> {
     const itens = await this.passos(role);
     for (const it of itens) if (it.comando === "notas_fiscais_concluidas" && !it.bloqueado) { await this.ok("notas_fiscais_concluidas", role, { trilha: "encerramento" }); sobre?.("notas_fiscais_concluidas"); return "notas_fiscais_concluidas"; }   // the sale may close without it; the full walk says the invoices are done
+    // the property's ad notice ("tirar do anúncio" once the sale holds it, "reativar" when the deal falls): the person answers "Feito"
+    for (const it of itens) if ((it.comando === "anuncio_retirado" || it.comando === "anuncio_reativado") && !it.bloqueado) { await this.ok(it.comando, role); sobre?.(it.comando); return it.comando; }
     for (const it of itens) if (it.comando === "processo_encerrado" && !it.bloqueado) { await this.ok("processo_encerrado", role); sobre?.("processo_encerrado"); return "processo_encerrado"; }
     for (const it of itens) {
       if (it.trilha && (FELIZ[it.trilha] ?? []).includes(it.comando)) {

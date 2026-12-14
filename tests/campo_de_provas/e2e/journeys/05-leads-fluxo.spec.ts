@@ -115,6 +115,9 @@ test("a resposta do registro da proposta se perde na rede e e tentada de novo: u
   await dono.page.getByRole("button", { name: "Quer fazer proposta" }).click();
   await dono.page.getByRole("button", { name: "À vista" }).click();
   await dono.page.waitForURL(/\/processos\/novo/);
+  // a lead put at "Já visitou" by `conferir` names no visited property: the form asks for it (sugeridaDaProposta "perguntar")
+  await dono.page.locator("#np-imovel-busca").fill("CP0006");
+  await dono.page.getByRole("button", { name: /CP0006/ }).click();
   for (let i = 0; i < 5 && !(await dono.page.locator("#np-pag-valor").isVisible()); i++) await dono.page.getByRole("button", { name: "Continuar" }).click();
   await dono.page.locator("#np-pag-valor").fill("25000000");
   await dono.page.getByText("À vista", { exact: true }).click();
