@@ -301,6 +301,13 @@ describe('<KanbanBoard draggable={false}/> — read-only boards', () => {
     expect(screen.getByText('Ana')).toBeInTheDocument();
   });
 
+  it('isCardDraggable (declared extension) makes only the cards it accepts draggable', () => {
+    const { container } = render(<KanbanBoard<Cliente, Etapa> {...boardProps} isCardDraggable={(c) => c.id === 'c1'} />);
+    expect(container.querySelector('[data-kanban-card-id="c1"]')).toHaveAttribute('aria-roledescription', 'sortable');
+    const other = container.querySelector('[data-kanban-card-id]:not([data-kanban-card-id="c1"])')!;
+    expect(other).not.toHaveAttribute('aria-roledescription');
+  });
+
   it('draggable={false} still opens a card: click and Enter/Space, as a button', () => {
     const opened: string[] = [];
     render(<KanbanBoard<Cliente, Etapa> {...boardProps} draggable={false} onCardActivate={(c) => opened.push(c.id)} />);

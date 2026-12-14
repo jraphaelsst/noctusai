@@ -1,44 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 import { Venda, codigo, eventosDoProcesso, indice } from "../support/venda";
-import { carregada, confirmarValorSeAparecer, contratoPelaTela, passoPelaTela, visiveis } from "../support/telas";
-import { world } from "../support/world";
+import { carregada, contratoPelaTela, passoPelaTela, propostaPelaTela, visiveis } from "../support/telas";
 import { comoPessoa } from "../support/pessoas";
 
 // The whole job the way a person does it, DESKTOP only: nothing here posts to the API. A step that cannot be completed by clicking is a product
 // bug (the failure names the screen and the buttons it showed). The API is only read: which step is next, and that the click moved the case.
+// The one input arranged through a door is the client's lead each proposal is born from (`leadParaProposta`); the proposal itself is clicked.
 
 test.describe.configure({ mode: "serial" });
 
 const FELIZ_FIM = ["processo_encerrado"];
-
-/** Register the proposal through the wizard (journey 01's screens) and return the case. */
-async function propostaPelaTela(page: Page, o: { codigo: string; comprador: string; corretor: string; financiado: boolean }): Promise<Venda> {
-  await page.goto("/processos/novo");
-  await expect(page.getByRole("heading", { name: "Nova proposta" })).toBeVisible();
-  await page.locator("#np-imovel-busca").fill(o.codigo);
-  await page.getByRole("button", { name: new RegExp(o.codigo) }).click();
-  await page.locator("#np-comprador").fill(o.comprador);
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.locator("#np-pag-valor").fill("100000000");
-  if (o.financiado) {
-    await page.getByText("Financiado", { exact: true }).click();
-    await page.getByText("Caixa", { exact: true }).click();
-    await page.getByText("Sim, no aplicativo do banco", { exact: true }).click();   // rev10: credit already approved
-    await expect(page.getByText("Escolha o banco.")).toHaveCount(0);
-  } else {
-    await page.getByText("À vista", { exact: true }).click();
-  }
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await expect(page.getByTestId("conferir")).toContainText(o.comprador);
-  await expect(page.getByTestId("conferir")).toContainText(o.financiado ? "Valor do financiamento" : "Saldo na escritura");
-  await page.getByText(world.people[o.corretor].nome, { exact: true }).click();
-  await page.getByRole("button", { name: "Registrar proposta" }).click();
-  await page.waitForTimeout(500);
-  await confirmarValorSeAparecer(page);
-  await page.waitForURL(/\/processos\/[0-9a-f-]{36}/);
-  const pid = page.url().match(/processos\/([0-9a-f-]{36})/)![1];
-  return new Venda(pid, o.financiado ? "financiado" : "a_vista");
-}
 
 /** Walk the sale to closed by clicking, the next step each time. `aprovador` holds the approval step (no code is asked: the screen fails the journey if a prompt appears). */
 async function ate_encerrar(donoPg: Page, aprovadorPg: Page, v: Venda, devolverUmaVez: boolean): Promise<string[]> {

@@ -101,6 +101,7 @@ class AvisoPedido:
     destinatarios: tuple[str, ...]
     codigo_imovel: Optional[str] = None
     etapa: Optional[str] = None
+    inclui_ator: bool = False       # the actor gets it too (an action owed, e.g. taking the property off the ads, is not news of his own act)
 
 
 @dataclass
@@ -172,8 +173,13 @@ class Processo:
     encerramento: Optional[dict[str, Any]] = None
     arquivado: bool = False                       # migration 409: out of every list/metric, property freed; the state above is untouched
     ocupa_imovel: bool = False                    # holds its property (accepted / reopened, until cancelled / refused / withdrawn / retired): what unarchiving restores
+    caso_id: Optional[str] = None                 # the lead's case the proposal came from (`proposta_registrada.caso_id`)
+    anuncio_pendente: Optional[str] = None        # the property's ad action still owed (`retirar` | `reativar` | None): the last `anuncio_pendencia_definida`
+    anuncio_fora: bool = False                    # the ad was taken off (a recorded "Feito" of `retirar`, not yet put back)
+    anuncio_desde: Optional[int] = None           # the event (version) that recorded the action still owed
     escrevente: Optional[dict[str, Any]] = None   # {codigo, nome_texto_id}: the clerk of a CASH sale (`proposta_registrada` / `escrevente_definido`); dropped when the form turns financed
     arquivamento: Optional[dict[str, Any]] = None  # {motivo_texto_id, em, por} of the archiving in force
+    etapa_manual: Optional[dict[str, Any]] = None  # the board position a person chose (see `etapa_exibida`): {para, de, derivada, motivo_texto_id, em, por}
     participantes: dict[str, Participant] = field(default_factory=dict)
     eventos: list[EventoVisto] = field(default_factory=list)
     minuta_versoes: list[dict[str, Any]] = field(default_factory=list)   # [{n, em, por}] -- the versions live in the stream
@@ -206,6 +212,20 @@ class Processo:
 
 
 def _apply(p: Processo, e: StoredEvent) -> None:
+    if e.event_type == pack.ETAPA_MOVIDA_EVENT:
+        p.versao, p.atualizado_em = e.version, e.occurred_at
+        p.eventos.append(EventoVisto(e.version, e.event_type, e.occurred_at, (e.metadata or {}).get("actor_id"), (e.metadata or {}).get("actor_kind", "user"), dict(e.data)))
+        d = e.data
+        p.etapa_manual = {"para": d["para_etapa"], "de": d["de_etapa"], "derivada": etapa_principal(p)["trilha"], "motivo_texto_id": d.get("motivo_texto_id"),
+                          "em": e.occurred_at, "por": d.get("por") or (e.metadata or {}).get("actor_id")}
+        return
+    _apply_evento(p, e)
+    m = p.etapa_manual
+    if m is not None and (p.estado != "em_andamento" or etapa_principal(p)["trilha"] != m["derivada"]):
+        p.etapa_manual = None           # the sale moved by its own (the real stage changed) or ended: the card goes back to where the work is
+
+
+def _apply_evento(p: Processo, e: StoredEvent) -> None:
     t, d = e.event_type, e.data
     p.versao = e.version
     p.atualizado_em = e.occurred_at
@@ -217,9 +237,16 @@ def _apply(p: Processo, e: StoredEvent) -> None:
         p.rodadas = [Rodada(1, "comprador", d["composicao"], d.get("validade"), e.occurred_at, ator, banco_texto_id=d.get("banco_texto_id"))]
         p.proxima_acao_proposta = d.get("proxima_acao")
         p.escrevente = d.get("escrevente") or None
+        p.caso_id = d.get("caso_id")                         # None only for a processo registered before the lead became required
         return
     if t == "imovel_vinculado":
         p.imovel_codigo = d["imovel_codigo"]
+        return
+    if t == pack.ANUNCIO_PENDENCIA_DEFINIDA:              # the ad action owed changed (recorded with the event that changed it)
+        p.anuncio_pendente, p.anuncio_desde = d.get("acao"), (e.version if d.get("acao") else None)
+        return
+    if t in (pack.ANUNCIO_RETIRADO, pack.ANUNCIO_REATIVADO):   # the "Feito" of the ad notice: who/when ride on the event's own metadata
+        p.anuncio_pendente, p.anuncio_fora, p.anuncio_desde = None, t == pack.ANUNCIO_RETIRADO, None
         return
     if t == "escrevente_definido":
         p.escrevente = {"codigo": d["codigo"], "nome_texto_id": d.get("nome_texto_id")} if d.get("codigo") else None
@@ -482,6 +509,21 @@ def etapa_principal(p: Processo) -> dict[str, Any]:
     return {"trilha": chave, "rotulo": catalog.rotulo_trilha(chave), "subetapa": {"codigo": est, "rotulo": catalog.humanizar(est)}}
 
 
+def etapa_exibida(p: Processo) -> dict[str, Any]:
+    """The stage the BOARD, the list, the chip and the metrics show. It is the derived one (`etapa_principal`, the real work) unless a person moved
+    the card by hand (`etapa_movida_manualmente`) and the move still holds. THE RULE: a manual position holds while the sale is running and its
+    REAL stage is the one it was when the card was moved; it is released (the card goes back to where the work is) the moment the real stage
+    changes by itself, the sale ends, or the card is moved again (which replaces it). Deadlines, comments, documents and the sub-steps inside the
+    real stage never release it. It overrides ONLY what is shown: tracks, rulers, tasks, notices, responsibles and deadlines keep reading the
+    real stage (`etapa_principal`), so a skipped stage's tasks stay pending and nothing is marked done."""
+    real = etapa_principal(p)
+    m = p.etapa_manual
+    if m is None or p.estado != "em_andamento" or m["para"] not in p.trilhas:
+        return real
+    est = p.trilhas[m["para"]].estado
+    return {"trilha": m["para"], "rotulo": catalog.rotulo_trilha(m["para"]), "subetapa": {"codigo": est, "rotulo": catalog.humanizar(est)}, "manual": True}
+
+
 def sinal_so_na_assinatura(p: Processo) -> bool:
     """True while the accepted terms put the down payment due AT the signing and the purchase contract is not signed yet."""
     sinal = ((p.composicao_final or {}).get("sinal") or {})
@@ -680,7 +722,7 @@ def _check_estado(p: Processo, evento: str) -> None:
         raise conflict("processo_arquivado")
     if evento in ("processo_arquivado", "processo_desarquivado"):      # from ANY state, open or ended
         return
-    if p.terminal and evento not in ("comentario_adicionado", "processo_reaberto"):
+    if p.terminal and evento not in ("comentario_adicionado", "processo_reaberto", *pack.EVENTOS_DO_ANUNCIO):
         raise conflict("processo_encerrado" if p.estado == "encerrado" else "processo_cancelado")
 
 
@@ -708,11 +750,59 @@ def decidir(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, c
     _check_estado(p, evento)
     handler = _HANDLERS.get(evento)
     if handler is not None:
-        return handler(evento, body, p, caller, ctx)
+        return _com_aviso_do_anuncio(p, handler(evento, body, p, caller, ctx), ctx)
     trilha = _trilha_do_evento(evento, body.get("trilha"), p)
     if trilha is None:
         raise DomainError(404, "comando_desconhecido")
-    return _decidir_edge_da_trilha(evento, trilha, body, p, caller, ctx)
+    return _com_aviso_do_anuncio(p, _decidir_edge_da_trilha(evento, trilha, body, p, caller, ctx), ctx)
+
+
+# ---- the property's ad (owner 2026-12-12, phase 1: a notice, done by hand)
+
+#: The "Feito" command of each action owed.
+COMANDO_DO_ANUNCIO: dict[str, str] = {"retirar": pack.ANUNCIO_RETIRADO, "reativar": pack.ANUNCIO_REATIVADO}
+
+
+def _simular_eventos(p: Processo, eventos: list[tuple[str, dict[str, Any]]]) -> Processo:
+    """`p` after the decided events, folded by the SAME step as the log (a copy; nothing is written)."""
+    import copy
+
+    q = copy.deepcopy(p)
+    for i, (t, d) in enumerate(eventos, start=1):
+        _apply(q, StoredEvent(0, "", q.org_id, pack.PROCESSO_VENDA_STREAM_TYPE, q.id, p.versao + i, t, 1, dict(d), {}, "", "", 0))
+    return q
+
+
+def segura_o_imovel(p: Processo) -> bool:
+    """The sale holds a KNOWN property (accepted / reopened, not released): that property must be off the ads. Archiving does not count -- it
+    tells nobody (an archived accepted case keeps whatever its ad was)."""
+    return p.ocupa_imovel and bool(p.imovel_codigo)
+
+
+def _com_aviso_do_anuncio(p: Processo, dec: Decisao, ctx: Ctx) -> Decisao:
+    """Policy: when a decision changes the ad action owed (`pack.anuncio_apos`: accepted -> take the property off the ads; the deal fell -> put
+    it back), the change is RECORDED in the same append (`anuncio_pendencia_definida`) and, when an action is now owed, the owners are told
+    (during implantação, the holders of `processos.avisos_implantacao`, by the notice service). Never the corretor, never a client."""
+    if not dec.eventos or any(t in pack.EVENTOS_DO_ANUNCIO for t, _ in dec.eventos):
+        return dec
+    q = _simular_eventos(p, dec.eventos)
+    pendente, _ = pack.anuncio_apos(p.anuncio_pendente, p.anuncio_fora, segurava=segura_o_imovel(p), segura=segura_o_imovel(q))
+    if pendente == p.anuncio_pendente:
+        return dec
+    dec.eventos.append((pack.ANUNCIO_PENDENCIA_DEFINIDA, {"acao": pendente, "imovel_codigo": q.imovel_codigo or p.imovel_codigo}))
+    if pendente:
+        dec.avisos.append(AvisoPedido(f"anuncio_{pendente}", tuple(ctx.donos), q.imovel_codigo, inclui_ator=True))
+    return dec
+
+
+def _h_anuncio(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    """"Feito" on the ad notice: records who/when (the event's metadata) and what was done; only the action actually owed (else 409)."""
+    if p.anuncio_pendente is None or COMANDO_DO_ANUNCIO[p.anuncio_pendente] != evento:
+        raise conflict("anuncio_sem_pendencia")
+    nome, _ = pack.anuncio_feito(p.anuncio_pendente)
+    # NOC-REMEDIATE[vista-anuncio-escrita]: phase 2 (here the command would also write the ad state to Vista, site and portals, through the
+    # product's Vista API); phase 1 only records that a person did it by hand, until the owner validates the mechanism — 2026-12-12
+    return Decisao(eventos=[(nome, {"imovel_codigo": p.imovel_codigo, "acao": p.anuncio_pendente})])
 
 
 def eventos_conhecidos() -> frozenset[str]:
@@ -755,6 +845,7 @@ def decidir_criacao(body: Mapping[str, Any], caller: Caller, ctx: Ctx, processo_
         "validade": body.get("validade"), "composicao": _sem_texto_livre(comp), "comprador_texto_id": comprador,
         "condicoes_texto_id": condicoes, "banco_texto_id": banco_txt, "origem": "corretor" if not caller.is_staff else "equipe", "escrevente": escrevente,
         "proxima_acao": _meta_proxima(dono, "avaliar_proposta", _mais_dias(ctx.hoje, 1)),
+        "caso_id": body["caso_id"],                         # the lead the proposal comes from: IN the first event (one append, one transaction)
     }))
     d.eventos.append(("acesso_concedido", {"user_id": corretor, "papel": PAPEL_PARTICIPANTE}))
     d.avisos.append(AvisoPedido("proposta_registrada", tuple(ctx.donos), codigo_imovel))
@@ -1098,7 +1189,35 @@ def _h_correcao(evento: str, body: Mapping[str, Any], p: Processo, caller: Calle
     return d
 
 
+def _h_etapa_movida(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    """Drag of a card on the board: moves ONLY the shown stage (`etapa_exibida`). Staff only (`exige_papel`). A running sale only; the target is a
+    stage the sale HAS (a cash sale has no financing); a stage with a command of its own (closing needs the invoice, cancelling needs its reason)
+    is refused and names that command; going back (to the left of the shown stage) requires a reason, going forward does not."""
+    if p.estado != "em_andamento":
+        raise conflict("transicao_invalida", de=p.estado, para=None)
+    destino = str(body["etapa"])
+    if destino in catalog.ETAPAS_COM_COMANDO_PROPRIO:
+        comando = catalog.ETAPAS_COM_COMANDO_PROPRIO[destino]
+        raise invalid("etapa_so_por_comando", catalog.MENSAGEM_ETAPA_COM_COMANDO[comando], chave="etapa", comando=comando)
+    if destino not in p.trilhas:
+        raise invalid("etapa_indisponivel", chave="etapa")
+    atual = etapa_exibida(p)["trilha"]
+    sentido = pack.sentido_da_etapa(atual, destino)
+    if sentido == "mesma":
+        raise invalid("etapa_ja_atual", chave="etapa")
+    motivo = str(body.get("motivo") or "").strip()
+    if sentido == "tras" and not motivo:
+        raise invalid("motivo_obrigatorio")
+    d = Decisao()
+    data: dict[str, Any] = {"de_etapa": atual, "para_etapa": destino, "por": caller.user_id}
+    if motivo:
+        data["motivo_texto_id"] = _texto(ctx, d, "motivo", "motivo", motivo)
+    d.eventos.append((evento, data))
+    return d
+
+
 _HANDLERS = {
+    pack.ETAPA_MOVIDA_EVENT: _h_etapa_movida,
     "proposta_avaliacao_iniciada": _h_edge_processo, "proposta_avaliada": _h_edge_processo,
     "proposta_devolvida_ao_corretor": _h_edge_processo, "proposta_reenviada": _h_edge_processo,
     "contraproposta_do_vendedor_registrada": _h_contraproposta, "contraproposta_do_comprador_registrada": _h_contraproposta,
@@ -1109,6 +1228,7 @@ _HANDLERS = {
     "comentario_adicionado": _h_comentario, "acesso_concedido": _h_acesso, "acesso_revogado": _h_acesso,
     "proxima_acao_definida": _h_proxima_acao, "proxima_acao_removida": _h_proxima_acao, "escrevente_definido": _h_escrevente, "imovel_vinculado": _h_imovel_vinculado,
     "campos_da_trilha_atualizados": _h_campos, pack.CORRECAO_EVENT: _h_correcao,
+    pack.ANUNCIO_RETIRADO: _h_anuncio, pack.ANUNCIO_REATIVADO: _h_anuncio,
 }
 
 # --------------------------------------------------------------------------- table-driven track edges

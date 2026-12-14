@@ -169,6 +169,8 @@ class TestInteressesViramAListaDoScorer:
                 "zona": None,
                 "valor_min": None,
                 "valor_max": None,
+                # percentual mode: "até X% do valor em permuta" reaches the scorer.
+                "percentual_max": None,
                 "marca": None,
                 "modelo": None,
                 "observacoes": None,

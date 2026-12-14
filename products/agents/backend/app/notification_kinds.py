@@ -12,6 +12,8 @@ PRODUCT = "agents"
 
 KIND_EVAL_LOOP_PARADA = "eval_loop_parada"
 KIND_EVAL_LOOP_CHECKPOINT = "eval_loop_checkpoint"
+KIND_BIA_ORCAMENTO_AVISO = "bia_orcamento_aviso"
+KIND_BIA_ORCAMENTO_ESTOURADO = "bia_orcamento_estourado"
 
 KINDS: tuple[NotificationKind, ...] = (
     NotificationKind(
@@ -29,6 +31,24 @@ KINDS: tuple[NotificationKind, ...] = (
         titulo="Checkpoint de loop de avaliação",
         descricao="Resumo de andamento de um loop de avaliação ainda ativo: rodada atual, notas, gasto e rodadas sem melhora.",
         gatilho="Um loop de avaliação ativo conclui uma rodada que atinge um checkpoint (rodadas 5, 10 e 15, dentro do planejado).",
+        canais=("email", "in_app"),
+        audiencia=AUDIENCIA_INTERNO,
+    ),
+    NotificationKind(
+        kind=KIND_BIA_ORCAMENTO_AVISO,
+        titulo="Bia perto do limite mensal de custo",
+        descricao="Aviso de que o gasto da Bia (assistente interno do Assistant) no mês chegou a 80% do limite mensal dela, "
+                  "com o valor gasto e o limite. É separado do orçamento da Julia.",
+        gatilho="O gasto acumulado da Bia no mês (fuso de São Paulo) atinge 80% do limite mensal; avisa uma vez por mês.",
+        canais=("email", "in_app"),
+        audiencia=AUDIENCIA_INTERNO,
+    ),
+    NotificationKind(
+        kind=KIND_BIA_ORCAMENTO_ESTOURADO,
+        titulo="Bia parada: limite mensal de custo atingido",
+        descricao="Aviso de que a Bia parou de responder neste mês porque o gasto chegou a 100% do limite mensal dela.",
+        gatilho="O gasto acumulado da Bia no mês atinge 100% do limite mensal; avisa uma vez por mês e a Bia só volta no mês "
+                "seguinte ou com o limite aumentado.",
         canais=("email", "in_app"),
         audiencia=AUDIENCIA_INTERNO,
     ),

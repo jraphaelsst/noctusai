@@ -81,7 +81,7 @@ def test_enqueue_refuses_on_the_deadline_and_pushes_nothing():
 
 def test_enqueue_before_the_deadline_only_warns():
     res, _fake_git = _enqueue(WARN_DAY)
-    assert res.get("refused") is None
+    assert res.get("refused") != "refusal_recurrence"   # the andon only warns (a later item may still refuse)
     assert res["recurrence_andon"]["mode"] == "warn"
 
 

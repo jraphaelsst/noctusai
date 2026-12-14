@@ -57,6 +57,7 @@
             "rotulo": "Outra proposta aceita"
           }
         },
+        "etapa_manual": null,
         "regua": [],
         "trilhas": {},
         "documentos_por_etapa": [
@@ -609,6 +610,7 @@
         "concorrentes": [],
         "participantes_total": 1,
         "nao_vistos": 3,
+        "anuncio": null,
         "pode": {
           "aprovar_minuta": true,
           "exportar_pasta": false,
@@ -619,6 +621,7 @@
           "desarquivar": false,
           "ver_financeiro": true,
           "definir_responsavel_prazo": false,
+          "mover_etapa": false,
           "definir_escrevente": false,
           "vincular_imovel": false
         },

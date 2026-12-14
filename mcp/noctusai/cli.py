@@ -666,7 +666,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--redis-acl-services", metavar="SVC,SVC", default=None, help="With --redis-acl=render --redis-acl-write: the services to CUT OVER (written to the host-local compose.redis-auth.prod.yml). Re-render without a service to roll it back; an empty value removes the override.")
     parser.add_argument("--merge-queue-interval", type=float, default=60, help="With --merge-queue=watch: poll interval in seconds.")
     parser.add_argument("--merge-queue-idle-exit", action="store_true", help="With --merge-queue=watch: print MQ-IDLE and exit 0 once the queue is empty AND no handed run is pending (run it under scripts/bg_run.py --done-when; no 30-min Monitor cap to re-arm).")
-    parser.add_argument("--steward-feed", metavar="ACTION", choices=["register", "pending"], help="The release steward's handed-run registry (one append per handoff; the --merge-queue watch polls every registered run, enqueues on green, records landings). register needs --feed-slug --feed-run --feed-sha [--feed-after SLUG]; pending lists what the watch still waits on. KB § PATTERNS/devops/release-steward.md § 7b.")
+    parser.add_argument("--steward-feed", metavar="ACTION", choices=["register", "pending", "autodrain"], help="The release steward's handed-run registry (one append per handoff; the --merge-queue watch polls every registered run, enqueues on green, records landings). register needs --feed-slug --feed-run --feed-sha [--feed-after SLUG]; pending lists what the watch still waits on; autodrain runs ONE inbox auto-drain pass (lease holder only: enqueue every request filed deliverable, ack it; plan only without --feed-confirm) - the watch spawns it every minute. KB § PATTERNS/devops/release-steward.md § 7b, § 7f.")
+    parser.add_argument("--feed-confirm", action="store_true", help="With --steward-feed autodrain: actually enqueue + ack (steward lease required). Without it: the read-only plan.")
     parser.add_argument("--feed-slug", default=None, help="With --steward-feed register: the feat/<slug> handed off.")
     parser.add_argument("--feed-run", default=None, help="With --steward-feed register: the gh run id of the test.yml run.")
     parser.add_argument("--feed-sha", default=None, help="With --steward-feed register: the full sha that run tested.")
@@ -704,6 +705,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--steward-notes", default=None, help="With --release-steward request/ack/handoff/release: free-text notes.")
     parser.add_argument("--steward-inline-reason", default=None, choices=["orchestrator_owned", "single_coherent_voice", "shared_state", "owner_directed"], help="With --release-steward request: why an over-cutoff (>=100 LoC or >=3 files) inline delivery was not dispatched. Needs --steward-inline-note. Shadow period: omitting it is a warning naming the specialists to dispatch. KB § PATTERNS/architect/parallelization-first-orchestration.md (Enforcement).")
     parser.add_argument("--steward-inline-note", default=None, help="With --steward-inline-reason: >=10 chars saying why.")
+    parser.add_argument("--steward-supersedes", default=None, help="With --release-steward request: the OLDER slug this filing replaces; once accepted, the older request is closed as withdrawn ('superseded by <slug>'), no separate withdraw.")
     parser.add_argument("--bp-inline-reason", default=None, choices=["orchestrator_owned", "single_coherent_voice", "shared_state", "owner_directed"], dest="bp_inline_reason", help="With --branch-pointer-update: closed-set reason an over-cutoff inline delivery was not dispatched (needs --bp-inline-note).")
     parser.add_argument("--bp-inline-note", default=None, dest="bp_inline_note", help="With --bp-inline-reason: >=10 chars saying why.")
     parser.add_argument("--check-orchestrator-inline-over-cutoff", action="store_true", help="Keeper (WARN-first shadow, never blocks): branch-tree pointers of inline agents (self-branch|tech-lead|orchestrator) landed on/after 2026-11-07 whose delivery is >=100 LoC or >=3 files with no recorded inline_reason. Names the specialists to dispatch. --inline-cutoff-log files one auto-improvement drift row per branch; --inline-cutoff-replay-days N is the false-alarm research mode. KB § PATTERNS/architect/parallelization-first-orchestration.md (Enforcement).")
@@ -4882,6 +4884,12 @@ def main():
                 sys.exit(1)
             _r = _reg.register(args.feed_slug, args.feed_run, args.feed_sha, args.feed_after)
             print(f"REGISTERED {_r['slug']} run={_r['run']} sha={_r['sha'][:9]}" + (f" after={_r['after']}" if _r.get("after") else ""))
+        elif args.steward_feed == "autodrain":
+            from tools.noctus.dev import steward_autodrain as _sad
+            _ad = _sad.real_autodrain(str(Path.cwd()))
+            _r = _ad() if args.feed_confirm else _ad.plan()
+            print(json.dumps(_r, indent=2, default=str))
+            sys.exit(0 if _r.get("ok") else 1)
         else:
             for _p in _reg.pending():
                 print(f"PENDING {_p['slug']} run={_p['run']} sha={_p['sha'][:9]}" + (f" after={_p['after']}" if _p.get("after") else ""))
@@ -4925,7 +4933,8 @@ def main():
             question=args.steward_question, addressed_to=args.steward_addressed_to,
             deadline_min=args.steward_deadline_min, ref=args.steward_ref,
             verdict_ref=args.steward_verdict_ref, run_scoped=args.steward_run_scoped, since=args.steward_since,
-            score=_task_branch_score_arg(getattr(args, "steward_score", None), "--steward-score"))
+            score=_task_branch_score_arg(getattr(args, "steward_score", None), "--steward-score"),
+            supersedes=args.steward_supersedes)
         print(json.dumps(r, indent=2, default=str))
         sys.exit(_rs.cli_exit_code(r))
 

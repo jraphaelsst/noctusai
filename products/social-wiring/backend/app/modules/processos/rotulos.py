@@ -107,6 +107,8 @@ EVENTOS: dict[str, str] = {
     "proposta_aceita": "Aceitar a proposta", "proposta_desistida": "Comprador desistiu", "processo_encerrado": "Encerrar a venda",
     "processo_cancelado": "Cancelar a venda", "processo_reaberto": "Reabrir a venda",
     "processo_arquivado": "Arquivar a venda", "processo_desarquivado": "Desarquivar a venda",
+    "anuncio_retirado": "Feito: tirei o imóvel do anúncio", "anuncio_reativado": "Feito: reativei o imóvel no anúncio",
+    "anuncio_pendencia_definida": "Ajuste no anúncio do imóvel",
     # documentos
     "documentos_solicitados": "Documentos foram pedidos", "documentos_recebidos_parcialmente": "Chegou parte dos documentos",
     "documentos_completos": "Documentos completos", "certidoes_emitidas": "Certidões emitidas", "documentos_conferidos": "Documentos conferidos",
@@ -154,7 +156,7 @@ EVENTOS: dict[str, str] = {
     "documento_extracao_solicitada": "Leitura do documento pedida", "documento_extracao_concluida": "Documento lido",
     "documento_extracao_falhou": "Não foi possível ler o documento", "dados_da_parte_confirmados": "Dados da parte confirmados",
     "acesso_concedido": "Acesso concedido", "acesso_revogado": "Acesso retirado", "apontamento_registrado": "Apontamento registrado",
-    "apontamento_decidido": "Apontamento decidido", "subetapa_corrigida": "Etapa corrigida à mão", "financeiro_atualizado": "Financeiro atualizado",
+    "apontamento_decidido": "Apontamento decidido", "subetapa_corrigida": "Etapa corrigida à mão", "etapa_movida_manualmente": "Cartão movido para outra etapa", "financeiro_atualizado": "Financeiro atualizado",
     "minuta_pdf_acessado": "Arquivo do contrato aberto",
 }
 
@@ -169,6 +171,7 @@ TITULOS_DO_HISTORICO: dict[str, str] = {
     "proposta_renovada": "Proposta renovada", "proposta_recusada": "Proposta recusada", "proposta_aceita": "Proposta aceita",
     "processo_encerrado": "Venda encerrada", "processo_cancelado": "Venda cancelada", "processo_reaberto": "Venda reaberta",
     "processo_arquivado": "Venda arquivada", "processo_desarquivado": "Venda desarquivada",
+    "anuncio_retirado": "Imóvel retirado do anúncio", "anuncio_reativado": "Imóvel reativado no anúncio",
     "minuta_enviada_para_aprovacao": "Contrato enviado para aprovação", "minuta_devolvida": "Contrato devolvido para ajuste",
     "minuta_aprovada": "Contrato aprovado", "financiamento_concluido": "Financiamento concluído",
     "registro_retirado_do_cartorio": "Registro retirado do cartório", "partes_de_acordo": "As partes ficaram de acordo",

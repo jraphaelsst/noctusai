@@ -48,7 +48,12 @@ EVENTOS_DE_DADOS: tuple[str, ...] = (
 #: Process-level events that are not state edges (they never move the process machine).
 EVENTOS_TRANSVERSAIS: tuple[str, ...] = (
     "acesso_concedido", "acesso_revogado", "escrevente_definido", "documento_vinculado", "contrato_versao_gerada", "apontamento_registrado", "apontamento_decidido",
+    "etapa_movida_manualmente",
 )
+#: A person dragged the sale's card to another stage of the board. It moves ONLY the card (the stage the board shows): no track, no sub-stage, no
+#: task and no notice changes, so it is not an edge of any machine. Payload: `de_etapa`, `para_etapa` (track keys), `motivo_texto_id` (required
+#: when going back), `por`. The consumer decides how long the shown stage holds (see `sentido_da_etapa` for the direction).
+ETAPA_MOVIDA_EVENT = "etapa_movida_manualmente"
 
 MODALIDADES: tuple[str, ...] = ("a_vista", "financiado", "fgts", "permuta", "parcelado")
 #: ADDITION (pack data, operator to validate): which modalities open the financing track vs the deed track.
@@ -500,9 +505,49 @@ def trilhas_para(modalidade: str) -> tuple[TrilhaDef, ...]:
 
 
 def todos_os_eventos() -> frozenset[str]:
-    """Every event name the pack can produce (edges + the data/cross-cutting events + the manual correction)."""
+    """Every event name the pack can produce (edges + the data/cross-cutting events + the manual correction + the property's ad)."""
     names = {e.event for m in (PROCESSO, *(t.machine for t in TRILHAS)) for e in m.edges}
-    return frozenset(names | set(EVENTOS_DE_DADOS) | set(EVENTOS_TRANSVERSAIS) | {CORRECAO_EVENT})
+    return frozenset(names | set(EVENTOS_DE_DADOS) | set(EVENTOS_TRANSVERSAIS) | {CORRECAO_EVENT} | set(EVENTOS_DO_ANUNCIO))
+
+
+# --------------------------------------------------------------------------- the property's ad (owner 2026-12-12, phase 1)
+#
+# While a sale HOLDS its property (an accepted proposal, until the deal falls), the property must be off the agency's ads (site and portals);
+# when the deal falls it goes back. Phase 1 is by hand: the consumer raises a notice ("tirar" / "reativar") and a person answers "Feito", which
+# is an event (who and when ride on its metadata). `pendente` = the action still owed (`retirar` | `reativar` | None); `fora` = the ad was
+# taken off (as far as the recorded "Feito"s say). Phase 2 (the consumer writes the ad state to its CRM itself) is marked at the consumer's seam.
+# A change of `pendente` is RECORDED (`anuncio_pendencia_definida {acao}`), in the same append as the event that caused it: the fold reads the
+# owed action from the log, never re-derives it, so a sale recorded before this rule existed owes nothing retroactively.
+
+ANUNCIO_PENDENCIA_DEFINIDA = "anuncio_pendencia_definida"
+ANUNCIO_RETIRADO = "anuncio_retirado"
+ANUNCIO_REATIVADO = "anuncio_reativado"
+EVENTOS_DO_ANUNCIO: tuple[str, ...] = (ANUNCIO_PENDENCIA_DEFINIDA, ANUNCIO_RETIRADO, ANUNCIO_REATIVADO)
+ACOES_DO_ANUNCIO: tuple[str, ...] = ("retirar", "reativar")
+
+
+def anuncio_apos(pendente: Optional[str], fora: bool, *, segurava: bool, segura: bool) -> tuple[Optional[str], bool]:
+    """The ad's `(pendente, fora)` after an event, from whether the sale held its property before (`segurava`) and after (`segura`).
+    Taking the property: take the ad off -- unless a put-back is still owed (then it never went back: nothing to do). Releasing it: put the ad
+    back -- unless the take-down was never done (then it never left: nothing to do). No change of holding, no change of the ad."""
+    if segura and not segurava:
+        if pendente == "reativar":
+            return None, fora
+        return (None, fora) if fora else ("retirar", fora)
+    if segurava and not segura:
+        if pendente == "retirar":
+            return None, fora
+        return ("reativar", fora) if fora else (None, fora)
+    return pendente, fora
+
+
+def anuncio_feito(pendente: Optional[str]) -> tuple[str, bool]:
+    """The "Feito" of the action owed: `(event name, fora after it)`. Nothing owed is a caller error (the consumer answers it with a 409)."""
+    if pendente == "retirar":
+        return ANUNCIO_RETIRADO, True
+    if pendente == "reativar":
+        return ANUNCIO_REATIVADO, False
+    raise ValueError(f"no ad action is owed (pendente={pendente!r})")
 
 
 def etapa_principal(estados: Mapping[str, str], prazos: Optional[Mapping[str, Optional[date]]] = None, *,
@@ -519,6 +564,15 @@ def etapa_principal(estados: Mapping[str, str], prazos: Optional[Mapping[str, Op
     return min(abertas, key=lambda t: (t.ordem, prazos.get(t.chave) is None, prazos.get(t.chave) or date.max, t.chave)).chave
 
 
+def sentido_da_etapa(de: str, para: str) -> str:
+    """Direction of a manual card move between two track keys, in the BOARD's order (the declaration order of `TRILHAS`, which is the order of
+    its columns, left to right; NOT `ordem`, which is the order the work is chased in and puts the down payment first): `frente`, `tras` or
+    `mesma`. A key the pack does not declare is a programming error (KeyError)."""
+    posicao = {t.chave: i for i, t in enumerate(TRILHAS)}
+    a, b = posicao[de], posicao[para]
+    return "mesma" if a == b else ("frente" if b > a else "tras")
+
+
 def correcao_valida(chave: str, para_subetapa: str, tem_motivo: bool) -> bool:
     """`subetapa_corrigida{motivo}`: permissive inside the track (any of ITS sub-stages), but never without a reason."""
     return bool(tem_motivo) and para_subetapa in trilha(chave).machine.states
@@ -530,8 +584,8 @@ def estado_importado_valido(chave: str, subetapa: str) -> bool:
 
 
 __all__ = [
-    "ABERTURA_DAS_TRILHAS", "CAMPO_TIPOS", "CORRECAO_EVENT", "CampoDef", "EVENTOS_DE_DADOS", "EVENTOS_TRANSVERSAIS",
+    "ABERTURA_DAS_TRILHAS", "ACOES_DO_ANUNCIO", "ANUNCIO_PENDENCIA_DEFINIDA", "ANUNCIO_REATIVADO", "ANUNCIO_RETIRADO", "EVENTOS_DO_ANUNCIO", "anuncio_apos", "anuncio_feito", "CAMPO_TIPOS", "CORRECAO_EVENT", "ETAPA_MOVIDA_EVENT", "CampoDef", "EVENTOS_DE_DADOS", "EVENTOS_TRANSVERSAIS",
     "GRANT_APROVAR_MINUTA", "GRANT_AVALIAR_PROPOSTA", "MINUTA_STREAM_TYPE", "MODALIDADES", "MODALIDADES_ESCRITURA",
     "MODALIDADES_FINANCIAMENTO", "ITBI_EVENTOS", "REGISTRO_VIAS", "BANCOS_COM_REGISTRO_DIGITAL", "GUARDAS_DE_APLICABILIDADE", "BANCOS", "BANCO_ALIAS", "REGRAS_ITBI", "PROCESSO", "PROPOSTA_CAMPOS", "PROCESSO_VENDA_STREAM_TYPE", "TRILHAS", "TrilhaDef", "concorrentes_a_preterir", "correcao_valida",
-    "estado_importado_valido", "etapa_principal", "validar_entradas", "todos_os_eventos", "MARCOS_DA_ENTRADA", "MARCOS_DE_EVENTO", "MARCOS_SO_SEM_FINANCIAMENTO", "MARCOS_SO_COM_FINANCIAMENTO", "FINANCIAMENTO_MARCO", "marco_aplicavel", "problema_de_marco", "SINAL_VENCIMENTOS", "prazo_legal_itbi", "trilha", "trilhas_para", "validar_campo",
+    "estado_importado_valido", "etapa_principal", "sentido_da_etapa", "validar_entradas", "todos_os_eventos", "MARCOS_DA_ENTRADA", "MARCOS_DE_EVENTO", "MARCOS_SO_SEM_FINANCIAMENTO", "MARCOS_SO_COM_FINANCIAMENTO", "FINANCIAMENTO_MARCO", "marco_aplicavel", "problema_de_marco", "SINAL_VENCIMENTOS", "prazo_legal_itbi", "trilha", "trilhas_para", "validar_campo",
 ]

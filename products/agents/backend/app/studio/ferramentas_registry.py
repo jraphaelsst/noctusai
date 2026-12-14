@@ -16,6 +16,9 @@ __all__ = [
     "FERRAMENTAS_DE_EXTRACAO",
     "GRUPOS_FERRAMENTAS",
     "ONBOARDING_FERRAMENTAS",
+    "BIA_FERRAMENTAS",
+    "BIA_FERRAMENTAS_AGENTS",
+    "BIA_FERRAMENTAS_LEITURA",
     "GrupoFerramentas",
     "ferramenta_conhecida",
     "ferramenta_da_conversa",
@@ -66,6 +69,18 @@ ONBOARDING_FERRAMENTAS: tuple[str, ...] = (
     "progresso_onboarding", "registrar_resposta", "importar_configuracao", "revisar_e_aplicar",
 )
 
+#: Bia v0 (the Assistant's internal agent; ``app.assistente_interno``): the ``processos`` READ group is a callback to the assistant
+#: BFF under the per-turn capability (never social-wiring), a CLOSED catalogue (CONTRACT §4.3); the other three live in
+#: agents (§4.4): two deferred-approval proposals and one notice to the owner. The names are the contract's own, so they
+#: do not follow the ``<grupo>_<nome>`` pattern of the in-app MCP groups above, and they are NEVER Julia's tools
+#: (guarded by a test: none of them is in ``app.channels.tool_registry.TOOLS``).
+BIA_FERRAMENTAS_LEITURA: tuple[str, ...] = (
+    "processos_listar", "processo_ver", "processo_status", "processo_historico", "processo_comentarios",
+    "processo_propostas", "processo_participantes", "processo_metricas",
+)
+BIA_FERRAMENTAS_AGENTS: tuple[str, ...] = ("propor_nota", "propor_lembrete", "sinalizar_melhoria")
+BIA_FERRAMENTAS: frozenset[str] = frozenset((*BIA_FERRAMENTAS_LEITURA, *BIA_FERRAMENTAS_AGENTS))
+
 GRUPOS_FERRAMENTAS: dict[str, GrupoFerramentas] = {
     "academia": GrupoFerramentas("academia", gate.LEITURA, gate.ESCRITA),
     "onboarding": GrupoFerramentas("onboarding", tuple(f"mcp__onboarding__{n}" for n in ONBOARDING_FERRAMENTAS), ()),
@@ -102,7 +117,7 @@ FERRAMENTAS_CONHECIDAS: frozenset[str] = frozenset({
     # Diretor de Criacao read tools (``app.criacao.ferramentas``; agents -> SW ``/api/criacao/ferramentas``)
     "contexto_marca", "cerebros", "estruturas_buscar", "estrutura_detalhe", "pesquisas", "virais", "desempenho",
     "voz_amostras", "treinamentos",
-}) | frozenset().union(*(g.ferramentas for g in GRUPOS_FERRAMENTAS.values()))
+}) | frozenset().union(*(g.ferramentas for g in GRUPOS_FERRAMENTAS.values())) | BIA_FERRAMENTAS
 
 
 #: Tools of the two structured-extraction calls (``app.channels.extracao``: the episode summary and the transport

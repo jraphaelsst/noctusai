@@ -37,6 +37,7 @@
               "rotulo": "Recebida"
             }
           },
+          "movida_a_mao": false,
           "regua": [],
           "com_quem": {
             "user_id": "00000000-0000-4000-8000-000000000003",
@@ -96,6 +97,7 @@
               "rotulo": "Recebida"
             }
           },
+          "movida_a_mao": false,
           "regua": [],
           "com_quem": {
             "user_id": "00000000-0000-4000-8000-000000000003",
@@ -129,7 +131,7 @@
         {
           "visao": "completa",
           "processo_id": "00000000-0000-4000-8000-000000000006",
-          "versao": 7,
+          "versao": 10,
           "fase": "em_andamento",
           "modalidade": "financiado",
           "status": {
@@ -190,6 +192,7 @@
               "rotulo": "Aguardando pagamento"
             }
           },
+          "movida_a_mao": false,
           "regua": [
             {
               "trilha": "documentos",
@@ -251,7 +254,7 @@
         {
           "visao": "completa",
           "processo_id": "00000000-0000-4000-8000-000000000008",
-          "versao": 6,
+          "versao": 8,
           "fase": "cancelado",
           "modalidade": "financiado",
           "status": {
@@ -312,6 +315,7 @@
               "rotulo": "Cancelado"
             }
           },
+          "movida_a_mao": false,
           "regua": [
             {
               "trilha": "documentos",
@@ -399,6 +403,7 @@
               "rotulo": "Recusada"
             }
           },
+          "movida_a_mao": false,
           "regua": [],
           "com_quem": {
             "user_id": "00000000-0000-4000-8000-000000000003",
@@ -423,7 +428,7 @@
         {
           "visao": "completa",
           "processo_id": "00000000-0000-4000-8000-000000000010",
-          "versao": 45,
+          "versao": 46,
           "fase": "encerrado",
           "modalidade": "financiado",
           "status": {
@@ -484,6 +489,7 @@
               "rotulo": "Encerrado"
             }
           },
+          "movida_a_mao": false,
           "regua": [
             {
               "trilha": "documentos",

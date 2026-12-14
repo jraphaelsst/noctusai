@@ -5,11 +5,11 @@ Every configuration key is optional: `{}` is a valid configuration and gives a u
 from __future__ import annotations
 
 import re
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Any, Literal, Optional
 from uuid import UUID
 
-from pydantic import Field, StrictBool, StrictInt, StrictStr, field_validator
+from pydantic import AwareDatetime, Field, StrictBool, StrictInt, StrictStr, field_validator
 
 from noctusai_lib.primitives.phone import normalize_phone
 
@@ -96,7 +96,10 @@ class DesignarIn(Base):
 
 
 class MarcarVisitaIn(Base):
+    #: the day of the visit: a future day books it; a PAST day back-fills a visit that was booked and not recorded in time (bounded in `decidir`)
     data: date
+    #: the hour of the visit when known (America/Sao_Paulo wall time): "A visita aconteceu" takes it as the real moment once it has passed
+    hora: Optional[time] = None
     #: the property the visit is about (optional: older visits and a lead that has not chosen one carry none)
     imovel_codigo: Optional[StrictStr] = Field(default=None, max_length=60)
 
@@ -108,6 +111,9 @@ class MarcarVisitaIn(Base):
 
 class VisitaResultadoIn(Base):
     aconteceu: StrictBool
+    #: the REAL moment the visit happened (with its offset; only with `aconteceu=true`). Omitted = the booked moment once it has passed, else now.
+    #: Never in the future; it becomes the event's `occurred_at` (its `recorded_at` stays the server's now).
+    realizada_em: Optional[AwareDatetime] = None
 
 
 class ContinuarConversaIn(Base):
@@ -159,6 +165,9 @@ class LeadNovoIn(StrictHttpModel):
     origem: StrictStr = Field(pattern=SLUG)
     imovel_codigo: Optional[StrictStr] = Field(default=None, max_length=60)
     corretor_id: Optional[UUID] = None
+    #: when the lead REALLY arrived (with its offset), for a lead typed in late. Omitted = now. Never in the future; it becomes the case's
+    #: `entrou_em`, the event's `occurred_at` and the lead's `data_entrada` (its day in America/Sao_Paulo).
+    chegou_em: Optional[AwareDatetime] = None
 
     @field_validator("nome")
     @classmethod

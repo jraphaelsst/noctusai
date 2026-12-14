@@ -37,6 +37,7 @@
               "rotulo": "Recebida"
             }
           },
+          "movida_a_mao": false,
           "regua": [],
           "com_quem": {
             "user_id": "00000000-0000-4000-8000-000000000003",
@@ -96,6 +97,7 @@
               "rotulo": "Recebida"
             }
           },
+          "movida_a_mao": false,
           "regua": [],
           "com_quem": {
             "user_id": "00000000-0000-4000-8000-000000000003",
@@ -129,7 +131,7 @@
         {
           "visao": "completa",
           "processo_id": "00000000-0000-4000-8000-000000000006",
-          "versao": 45,
+          "versao": 46,
           "fase": "encerrado",
           "modalidade": "financiado",
           "status": {
@@ -190,6 +192,7 @@
               "rotulo": "Encerrado"
             }
           },
+          "movida_a_mao": false,
           "regua": [
             {
               "trilha": "documentos",

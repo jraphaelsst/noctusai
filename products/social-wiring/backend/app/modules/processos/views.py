@@ -18,7 +18,7 @@ from noctusai_lib.domain.state_machine import Code
 
 from . import catalog, documentos_etapas, rotulos
 from .domain import (
-    Caller, Processo, Rodada, etapa_principal, fatos, prazo_situacao, proxima_acao_mais_urgente, responsavel_atual,
+    Caller, Processo, Rodada, etapa_exibida, etapa_principal, fatos, prazo_situacao, proxima_acao_mais_urgente, responsavel_atual,
 )
 
 #: Events that never appear on the corretor's side (unread count + timeline) -- everything else is a public step of the process.
@@ -27,7 +27,8 @@ EVENTOS_INTERNOS: frozenset[str] = frozenset({
     "acesso_concedido", "acesso_revogado", "documento_anexado", "documento_marcado", "documento_vinculado", "documento_removido_a_pedido",
     "documento_extracao_solicitada", "documento_extracao_concluida", "documento_extracao_falhou", "dados_da_parte_confirmados",
     "financeiro_atualizado", "apontamento_registrado", "apontamento_decidido", "minuta_pdf_acessado", "processo_reaberto",
-    "processo_arquivado", "processo_desarquivado", "escrevente_definido", "imovel_vinculado",
+    "processo_arquivado", "processo_desarquivado", "escrevente_definido", "etapa_movida_manualmente", "imovel_vinculado",
+    "anuncio_retirado", "anuncio_reativado", "anuncio_pendencia_definida",
 })
 
 
@@ -120,8 +121,19 @@ def regua(p: Processo) -> list[dict[str, Any]]:
 
 
 def status_do(p: Processo) -> Optional[dict[str, str]]:
-    """rev8: the row's status. A running sale takes the code of its main stage (documentos ... encerramento)."""
-    return catalog.status_do(p.estado, etapa_principal(p)["trilha"] if p.estado == "em_andamento" else None)
+    """rev8: the row's status. A running sale takes the code of the stage it SHOWS (`etapa_exibida`: its main stage, unless a person moved the card)."""
+    return catalog.status_do(p.estado, etapa_exibida(p)["trilha"] if p.estado == "em_andamento" else None)
+
+
+def etapa_manual(p: Processo, nomes: Mapping[str, Mapping[str, Any]], textos: Mapping[str, str]) -> Optional[dict[str, Any]]:
+    """STAFF ONLY. The manual position in force: where the card was put, where it came from, where the work really is, who and why. None when none."""
+    m = p.etapa_manual
+    if m is None or etapa_exibida(p).get("manual") is not True:
+        return None
+    real = etapa_principal(p)
+    return {"etapa": m["para"], "rotulo": catalog.rotulo_trilha(m["para"]), "de": {"codigo": m["de"], "rotulo": catalog.rotulo_trilha(m["de"])},
+            "derivada": {"trilha": real["trilha"], "rotulo": real["rotulo"]}, "motivo": textos.get(m.get("motivo_texto_id") or "") or None,
+            "por": _pessoa(nomes, m.get("por")), "em": m["em"]}
 
 
 def progresso(p: Processo, *, leigo: bool = False) -> Optional[dict[str, Any]]:
@@ -174,6 +186,19 @@ def _desfecho(p: Processo, nomes: Mapping[str, Mapping[str, Any]], textos: Mappi
             "em": fim.get("em"), "por": _pessoa(nomes, fim.get("por")) if fim.get("por") else None}
 
 
+#: The notice of the property's ad still owed, as the staff screen shows it (the WhatsApp notice says the same, plus the link).
+_AVISO_DO_ANUNCIO = {"retirar": "Tirar o imóvel {codigo} do anúncio (Vista: site e portais).",
+                     "reativar": "Negociação caiu — reativar o imóvel {codigo} no anúncio?"}
+
+
+def anuncio(p: Processo) -> Optional[dict[str, Any]]:
+    """Staff only: the ad action owed (`retirar` | `reativar`), its sentence and the "Feito" command; null when nothing is owed."""
+    if not p.anuncio_pendente:
+        return None
+    return {"acao": p.anuncio_pendente, "texto": _AVISO_DO_ANUNCIO[p.anuncio_pendente].format(codigo=p.imovel_codigo or "-"),
+            "comando": {"retirar": pack.ANUNCIO_RETIRADO, "reativar": pack.ANUNCIO_REATIVADO}[p.anuncio_pendente], "fora": p.anuncio_fora}
+
+
 def ficha(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mapping[str, Any]], textos: Mapping[str, str],
           imovel: Optional[Mapping[str, Any]], concorrentes: list[dict[str, Any]], nao_vistos: int, nao_vistos_participantes: int = 0) -> dict[str, Any]:
     ep = etapa_principal(p)
@@ -200,16 +225,17 @@ def ficha(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mappin
         "comprador": {"nome": textos.get(p.comprador_texto_id or "")}, "vendedor": None,
         "corretor": _pessoa(nomes, p.corretor_user_id), "valor_proposto_centavos": p.valor_proposto_centavos,
         "escrevente": escrevente_visto(p, textos),
-        "etapa_principal": ep, "regua": regua(p), "trilhas": trilhas, "documentos_por_etapa": documentos_etapas.checklist(p),
+        "etapa_principal": ep, "etapa_manual": etapa_manual(p, nomes, textos), "regua": regua(p), "trilhas": trilhas, "documentos_por_etapa": documentos_etapas.checklist(p),
         "proposta": {"rodada_atual": ult.n if ult else None, "ultima": _rodada(ult, nomes, textos) if ult else None,
                      "rodadas": [_rodada(r, nomes, textos) for r in p.rodadas],
                      "composicao_aceita": (_com_banco_texto(p.composicao_final, p.banco_texto_id_final, textos) if p.composicao_final else None), "forma": p.forma, "validade": ult.validade if ult else None,
                      "proxima_acao": _proxima(p.proxima_acao_proposta, nomes, textos, hoje) if p.fase == "proposta" else None},
         "concorrentes": concorrentes, "participantes_total": sum(1 for x in p.participantes.values() if x.active), "nao_vistos": nao_vistos,
+        "anuncio": anuncio(p),
         "pode": {"aprovar_minuta": caller.pode_aprovar_minuta, "exportar_pasta": caller.is_staff and p.fase == "encerrado",
                  "conceder_acesso": caller.is_staff, "encerrar": caller.is_staff and p.fase == "em_andamento",
                  "reabrir": caller.is_dono and p.terminal and not p.arquivado, "arquivar": caller.is_dono and not p.arquivado, "desarquivar": caller.is_dono and p.arquivado, "ver_financeiro": caller.is_dono,
-                 "definir_responsavel_prazo": caller.is_staff and not p.terminal,
+                 "definir_responsavel_prazo": caller.is_staff and not p.terminal, "mover_etapa": caller.is_staff and p.estado == "em_andamento" and not p.arquivado,
                  "definir_escrevente": (caller.is_staff or p.eh_participante(caller.user_id)) and not p.terminal and not p.arquivado and (p.modalidade or p.forma) == "a_vista",
                  "vincular_imovel": (caller.is_staff or p.eh_participante(caller.user_id)) and not p.terminal and not p.arquivado and not p.imovel_codigo},
     }
@@ -343,7 +369,7 @@ def item_staff(p: Processo, *, hoje: date, nomes: Mapping[str, Mapping[str, Any]
         "status": status_do(p), "progresso": progresso(p), "valor_proposto_centavos": p.valor_proposto_centavos,
         "imovel": {"codigo": p.imovel_codigo, "titulo": _titulo_do_imovel(p, imovel)},
         "comprador_nome": textos.get(p.comprador_texto_id or ""), "corretor": _pessoa(nomes, p.corretor_user_id),
-        "etapa_principal": etapa_principal(p), "regua": regua(p),
+        "etapa_principal": etapa_principal(p), "movida_a_mao": etapa_exibida(p).get("manual") is True, "regua": regua(p),
         "com_quem": ({"user_id": com_quem, "nome": _nome(nomes, com_quem), "papel": (nomes.get(str(com_quem)) or {}).get("papel")} if com_quem else None),
         "proxima_acao": proxima, "prazo_situacao": pior, "nao_vistos": nao_vistos, "ultima_atividade_em": p.atualizado_em, "flags": flags,
     }
@@ -351,7 +377,7 @@ def item_staff(p: Processo, *, hoje: date, nomes: Mapping[str, Mapping[str, Any]
 
 def item_corretor(p: Processo, *, imovel: Optional[Mapping[str, Any]], nao_vistos: int) -> dict[str, Any]:
     """The corretor's list row: an ALLOW-LIST (no comprador, no responsible, no internal next action)."""
-    ep = etapa_principal(p)
+    ep = etapa_exibida(p)
     return {
         "visao": "status", "processo_id": p.id, "fase": p.fase, "imovel": {"codigo": p.imovel_codigo, "titulo": _titulo_do_imovel(p, imovel)},
         "status": status_do(p), "progresso": progresso(p, leigo=True), "valor_proposto_centavos": p.valor_proposto_centavos,
@@ -380,7 +406,8 @@ def historico(p: Processo, *, nomes: Mapping[str, Mapping[str, Any]], textos: Ma
                                 else {"user_id": e.ator_id, "nome": _nome(nomes, e.ator_id), "papel": (nomes.get(str(e.ator_id)) or {}).get("papel")})
         titulo = "Financeiro atualizado" if e.tipo == "financeiro_atualizado" else _titulo(e)
         out.append({"seq": e.seq, "quando": e.em, "ator": ator, "evento": e.tipo, "trilha": t, "titulo": titulo,
-                    "antes": rotulos.rotulo_estado(d["de"]) if d.get("de") else None, "depois": rotulos.rotulo_estado(d["para"]) if d.get("para") else None,
+                    "antes": catalog.rotulo_trilha(d["de_etapa"]) if d.get("de_etapa") else (rotulos.rotulo_estado(d["de"]) if d.get("de") else None),
+                    "depois": catalog.rotulo_trilha(d["para_etapa"]) if d.get("para_etapa") else (rotulos.rotulo_estado(d["para"]) if d.get("para") else None),
                     "motivo": textos.get(d.get("motivo_texto_id") or "") or None, "correlation_id": None})
     return out
 

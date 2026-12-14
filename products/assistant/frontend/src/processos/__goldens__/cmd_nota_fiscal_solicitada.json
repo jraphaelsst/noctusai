@@ -3,7 +3,7 @@
     "method": "POST",
     "path": "/api/processos/00000000-0000-4000-8000-000000000001/comandos/nota_fiscal_solicitada",
     "body": {
-      "expected_version": 55,
+      "expected_version": 56,
       "trilha": "encerramento"
     }
   },
@@ -12,10 +12,10 @@
     "body": {
       "data": {
         "processo_id": "00000000-0000-4000-8000-000000000001",
-        "versao": 56,
+        "versao": 57,
         "eventos": [
           {
-            "seq": 56,
+            "seq": 57,
             "nome": "nota_fiscal_solicitada",
             "em": "2026-12-01T12:00:00+00:00"
           }
@@ -23,7 +23,7 @@
         "visao": "ficha",
         "ficha": {
           "processo_id": "00000000-0000-4000-8000-000000000001",
-          "versao": 56,
+          "versao": 57,
           "versao_minuta": null,
           "fase": "em_andamento",
           "estado": "em_andamento",
@@ -94,6 +94,7 @@
               "rotulo": "Nota fiscal a emitir"
             }
           },
+          "etapa_manual": null,
           "regua": [
             {
               "trilha": "documentos",
@@ -978,6 +979,12 @@
           "concorrentes": [],
           "participantes_total": 1,
           "nao_vistos": 6,
+          "anuncio": {
+            "acao": "retirar",
+            "texto": "Tirar o imóvel AP001 do anúncio (Vista: site e portais).",
+            "comando": "anuncio_retirado",
+            "fora": false
+          },
           "pode": {
             "aprovar_minuta": true,
             "exportar_pasta": false,
@@ -988,6 +995,7 @@
             "desarquivar": false,
             "ver_financeiro": true,
             "definir_responsavel_prazo": true,
+            "mover_etapa": true,
             "definir_escrevente": false,
             "vincular_imovel": false
           },
@@ -1041,6 +1049,15 @@
               ],
               "bloqueado": null,
               "confirmar": "Cancelar a venda? O imóvel volta a ficar livre para novas propostas."
+            },
+            {
+              "comando": "anuncio_retirado",
+              "trilha": null,
+              "rotulo": "Feito: tirei o imóvel do anúncio",
+              "tipo": "secundario",
+              "pede": [],
+              "bloqueado": null,
+              "confirmar": null
             }
           ],
           "agora": {

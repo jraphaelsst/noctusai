@@ -1,7 +1,7 @@
 {
   "request": {
     "body": {
-      "data": "2026-12-17",
+      "data": "2025-11-13",
       "expected_version": 2
     },
     "method": "POST",
@@ -12,11 +12,11 @@
       "campos": [
         {
           "chave": "data",
-          "mensagem": "A data da visita não pode ser anterior a hoje."
+          "mensagem": "A data da visita não pode ser de mais de um ano atrás."
         }
       ],
       "code": "campo_invalido",
-      "detail": "A data da visita não pode ser anterior a hoje."
+      "detail": "A data da visita não pode ser de mais de um ano atrás."
     },
     "status": 422
   }

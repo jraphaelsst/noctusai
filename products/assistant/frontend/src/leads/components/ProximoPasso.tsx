@@ -59,7 +59,8 @@ export function perguntaDe(c: CasoLead, forcar: boolean): Pergunta {
   }
   if (c.situacao === "visita_marcada")
     return { ...base, titulo: "A visita aconteceu?", respostas: [
-      { chave: "sim", tipo: "direto", comando: "visita_resultado", payload: { aconteceu: true }, rotulo: "Sim, aconteceu", principal: true, aviso: "Anotado: a visita aconteceu." },
+      // "Sim" asks WHEN (the booked moment, or now, editable): a visit recorded late keeps its real day and hour.
+      { chave: "sim", tipo: "gaveta", comando: "visita_resultado", rotulo: "Sim, aconteceu", principal: true },
       { chave: "nao", tipo: "direto", comando: "visita_resultado", payload: { aconteceu: false }, rotulo: "Não aconteceu", aviso: "Anotado: a visita não aconteceu." },
     ] };
   if (c.situacao === "sem_resposta")

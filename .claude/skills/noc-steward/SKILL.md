@@ -15,7 +15,7 @@ The steward is the ONE session that enqueues, runs `landed`, withdraws, blesses,
 ## 1 · Take the role
 
 1. `ListAgents` + `noctus.dev.release_steward action=status`. Stale or no holder ⇒ `claim`, announce to every peer (`SendMessage`).
-2. `release_steward action=inbox`: drain it in ONE batched enqueue pass (`task_branch action=enqueue slug=… confirm=True`; the enqueue acks its own request). The hook enforces the drain: while `stale_unenqueued` (top-level in `inbox`/`status`, any request waiting > 60 min) is non-empty, the Stop hook will not let you end the turn; clear each row with its `fix` (enqueue, or `ask`/`decision` with a reason). KB § PATTERNS/devops/release-steward.md § 7e.
+2. Start the watch (§ 2): it drains the inbox itself every minute (`AUTO-DRAIN*` lines; `KB § PATTERNS/devops/release-steward.md` § 7f); the enqueue acks its own request. **Fallback** (watch down, or an `AUTO-DRAIN-SKIP … uncertain`): `release_steward action=inbox`, ONE batched enqueue pass (`task_branch action=enqueue slug=… confirm=True`). An `AUTO-DRAIN-REFUSED … (steward)` line is yours to fix; `(requester notified)` is the branch steward's. The hook enforces the drain either way: while `stale_unenqueued` (top-level in `inbox`/`status`, any request waiting > 60 min) is non-empty, the Stop hook will not let you end the turn; clear each row with its `fix` (enqueue, or `ask`/`decision` with a reason). KB § PATTERNS/devops/release-steward.md § 7e.
 3. Write the shift into a memory file `project_ci_steward_<date>_<name>.md`: the plan, the holds, the consents (verbatim, with where they were typed), and a log line per event. It is what survives a compaction.
 
 ## 2 · Watch — one feed, every terminal state
@@ -24,7 +24,7 @@ ONE command, under `bg_run.py --done-when` so it ends itself (it exits 0 on `MQ-
 
 ```
 cd mcp/noctusai && .venv/bin/python cli.py --merge-queue watch --merge-queue-interval 60 --merge-queue-idle-exit 2>&1 \
-  | grep -E --line-buffered "^RUN |^ENQ |^LANDED-|^MQ-LEFT|^MQ-BATCH|^MQ-SUPERSEDED|^MQ-IDLE|^MQ-WATCH-ERROR|^HEARTBEAT-FAILED|Traceback"
+  | grep -E --line-buffered "^RUN |^ENQ |^AUTO-DRAIN|^AUTO-CUT|^LANDED-|^MQ-LEFT|^MQ-BATCH|^MQ-SUPERSEDED|^MQ-IDLE|^MQ-WATCH-ERROR|^HEARTBEAT-FAILED|Traceback"
 ```
 
 **A filed request waits for no CI run: enqueue it at once** (owner, 2026-12-08: the queue's run is the one CI before `dev`). Register a run only when a peer hands you one in flight.
@@ -53,7 +53,7 @@ cd mcp/noctusai && .venv/bin/python cli.py --merge-queue watch --merge-queue-int
 Rule: `KB § PATTERNS/devops/release-steward.md` § 7a (guardian spec, council 09340534 dispositions A, B, K).
 1. Diagnose (steps 1-2 above). Withdraw the `mq/*` ref, write `ejected{reason, conflict, url}` to the outbox, requeue the other riders.
 2. Notify the branch steward's ROLE. Needs information? Ask ONE batched question via `noc-questionnaire` PEER MODE: `needs_info`, TTL ~25 min. [Interim: `SendMessage` to the role's current session + the inbox notes field, labelled interim.]
-3. The branch steward fixes it on its own branch and re-files `request`. You never patch the branch, never open a rescue branch, never dispatch an engineer for it.
+3. The branch steward fixes it on its own branch and re-files `request`. You never patch the branch, never open a rescue branch, never dispatch an engineer for it. **The fix is ADDITIVE by default: one more commit on the same branch, never a squash, a force-push or a `-v2` branch.** The range keepers judge a queue entry as one delivery (e.g. a help-chat guide ejection is fixed by one commit updating the named guide; filing item 8 `guide_cochange` names it before the queue). If a re-cut is ever unavoidable, re-file with `request supersedes=<old slug>` (closes the old one as withdrawn, no separate ack); a manual `ack outcome=withdrawn` takes `notes=` or `reason=`.
 4. After 2 ejections, park the delivery as `blocked_on_steward`. Orphan (steward gone or silent past the TTL): keep it parked, alert the owner; the OWNER names a new branch steward, who adopts the branch. You never adopt it.
 
 ## 4 · On every landing

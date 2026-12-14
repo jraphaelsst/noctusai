@@ -49,7 +49,7 @@ template + model per request (`prompt_e_modelo`); the suporte bubble uses `supor
 | the `noctusai_lib.integrations.llm` package (pure provider modules only; the `image_edit` adapter renders its own `EDIT_PROMPT` in code and is flagged) | the seam's own provider modules |
 | the `noctusai_lib.integrations.prompt_registry` package | the sanctioned path itself |
 | `mcp/openai_mcp/tools/`, `mcp/noctusai/tools/llm/` | pass-through tools: the prompt is the caller's input |
-| `products/agents/backend/app/runtime/llm_runtime.py`, `runtime/eval_driver_live.py`, `studio/geracao.py` | the runtime that runs Julia's DB-compiled spec |
+| `products/agents/backend/app/runtime/llm_runtime.py`, `runtime/eval_driver_live.py`, `studio/geracao.py`, `assistente_interno/modelo.py` (`DB_COMPILED_SPEC_RUNTIMES`) | the agents runtimes that send only an agent's DB-compiled spec and its content rows (Julia; Bia's turn sends `prompt_append` + `bia.*` rows; Bia added with owner approval 2026-12-14) |
 | tests | fixtures, not production prompts |
 | `transcribe_audio`, embeddings | no prompt |
 

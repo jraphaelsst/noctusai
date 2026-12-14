@@ -750,6 +750,7 @@ class StewardStore:
                     "notes": ev.get("notes"), "verdict_ref": ev.get("verdict_ref"), "requester": ev.get("requester") or {},
                     "requested_at": ev["ts"], "status": "queued_for_steward", "kind": "request",
                     "revision": (cur or {}).get("revision", 0) + 1, "dev_sha": None, "ack_note": None,
+                    **({"supersedes": ev["supersedes"]} if ev.get("supersedes") else {}),
                     "requeued": bool(cur and cur["status"] != "queued_for_steward"),
                     # when it FIRST entered the queue: a re-filing while still waiting must not reset the stale clock
                     "queued_since": (cur.get("queued_since") or cur["requested_at"])
@@ -787,8 +788,14 @@ class StewardStore:
                 notes: str | None = None, inline_reason: str | None = None,
                 inline_note: str | None = None, branches: list[str] | None = None,
                 verdict_ref: str | None = None, run_scoped: bool = False,
-                score: dict[str, Any] | None = None) -> dict[str, Any]:
+                score: dict[str, Any] | None = None, supersedes: str | None = None) -> dict[str, Any]:
         """NON-BLOCKING: file a delivery for the steward and return at once.
+
+        SUPERSEDE (2026-12-14): `supersedes=<older slug>` = this filing replaces an older delivery (a re-filed -v2,
+        a split re-cut). Once THIS filing is accepted, the older request is closed as `withdrawn` with the note
+        `superseded by <slug>` (and its requester notified) - no separate withdraw/ack, no error. Same authority as
+        `withdraw` (the older request's requester or the steward); a refusal is reported under `superseded`, never
+        fails the filing. `supersedes=<this slug>` is a no-op: a re-request of the same slug IS its new revision.
 
         DELIVERY CONTRACT: the filing first runs the read-only `deliverable(branch)` preflight; a branch that
         fails is NOT filed as pending - it is recorded as `needs_resync` (visible in `mine`) and the refusal
@@ -892,9 +899,10 @@ class StewardStore:
                 "head_sha": head_sha, "products": products or [], "migrations": bool(migrations),
                 "notes": notes, "verdict_ref": verdict_ref, "verdict_kind": verdict_kind(verdict_ref),
                 "requester": {"session_id": session_id, "name": name or _short(session_id)},
-                "branches": branches,
+                "branches": branches, **({"supersedes": supersedes.strip()} if (supersedes or "").strip() else {}),
             })
             after = self.requests()[slug]
+        superseded = self._supersede(session_id, slug, supersedes) if (supersedes or "").strip() else None
         holder = self.public_holder()
         out: dict[str, Any] = {
             "ok": True, "status": "queued_for_steward", "request": after,
@@ -903,6 +911,7 @@ class StewardStore:
             "scoped": ({"ok": scoped_run.get("ok"), "detail": scoped_run.get("detail"), "verdict_ref": scoped_run.get("verdict_ref")}
                        if scoped_run is not None else None),
             "updated_head": bool(before) and before.get("head_sha") != after.get("head_sha"),
+            **({"superseded": superseded} if superseded is not None else {}),
             "steward": holder if holder and holder["state"] == "live" else None,
             "next": "KEEP BUILDING the remaining work; do not wait. release_steward action=mine shows the outcome.",
         }
@@ -1462,7 +1471,8 @@ class StewardStore:
             return _err(f"outcome={outcome} needs prod_sha=<the prod revision> (the notice tells the requester which sha is live; "
                         "read it from noctus.dev.deploy_verify, never leave it empty)")
         if outcome in ("withdrawn", "needs_resync") and not (note or "").strip():
-            return _err(f"outcome={outcome} needs notes=<the reason>")
+            return _err(f"outcome={outcome} needs notes=<the reason> (MCP notes= or reason=; CLI --steward-notes or "
+                        "--steward-reason)")
         with self._locked("release-steward"):
             _cur, err = self._require_holder(session_id, "ack")
         if err:
@@ -1517,6 +1527,30 @@ class StewardStore:
             return {"ok": res["ok"], "status": "notices_audit_clean" if res["ok"] else "notices_audit_overdue", **res,
                     "telemetry": q.latency_report()}
         return _err("op must be list|sent|audit")
+
+    def _supersede(self, session_id: str | None, slug: str, old: str | None) -> dict[str, Any]:
+        """Close `old` because the accepted filing `slug` replaces it (see `request`). Never raises, never fails the filing."""
+        old = (old or "").strip()
+        if old == slug:
+            return {"slug": old, "status": "revision",
+                    "note": "a re-request of the same slug IS its new revision (latest head wins); nothing else to close"}
+        cur = self.requests().get(old)
+        if cur is None:
+            return {"slug": old, "status": "not_found", "note": f"no request for {old!r} in the outbox: nothing to close"}
+        if cur["status"] in _CLOSED:
+            return {"slug": old, "status": f"already_{cur['status']}", "note": "already closed: left as it is"}
+        with self._locked("release-steward"):
+            _l, not_steward = self._require_holder(session_id, "supersede")
+        if not session_id or ((cur.get("requester") or {}).get("session_id") != session_id and not_steward):
+            return {"slug": old, "status": "refused_not_requester",
+                    "note": f"only {old!r}'s requester or the steward may supersede it; ask them to withdraw it"}
+        after = _sibling("release_notices").record_outcome(
+            self, old, "withdrawn", note=f"superseded by {slug}", acked_by=session_id,
+            only_if=lambda c: c["status"] not in _CLOSED)
+        if after is None:
+            return {"slug": old, "status": "unchanged", "note": "closed concurrently"}
+        self.audit("supersede", slug=old, by=session_id, was=cur["status"], superseded_by=slug)
+        return {"slug": old, "status": "superseded", "was": cur["status"], "superseded_by": slug}
 
     def withdraw(self, session_id: str | None, slug: str, note: str | None = None) -> dict[str, Any]:
         """The requesting session (or the steward) takes a request back; it leaves pending/drain."""
@@ -1736,6 +1770,8 @@ _CLI_GATES: dict[str, tuple[set[str] | None, str, str]] = {
     "--migrate-product": (None, "--migrate-product-confirm", "migrate_product"),
     # F11b P1-3: the breaker's CLI is a bare switch; the action lives in its own flag (see _CLI_GATE_VALUE_FLAG)
     "--supabase-breaker": ({"rearm", "trip"}, "--supabase-breaker-confirm", "supabase_breaker"),
+    # the inbox auto-drain pass enqueues + acks (steward_autodrain.py re-checks the lease itself)
+    "--steward-feed": ({"autodrain"}, "--feed-confirm", "steward_feed_autodrain"),
 }
 #: gates whose gated VALUE is carried by a separate flag instead of the gate flag itself
 _CLI_GATE_VALUE_FLAG = {"--supabase-breaker": "--supabase-breaker-action"}
@@ -2034,14 +2070,18 @@ def tool_refusal(tool_name: str, args: dict[str, Any], *, store: StewardStore | 
 # the remote-tracking refs of `origin/<dev>`, and `merge-tree` writes loose
 # objects to the object database - never a work tree, an index, HEAD or a branch.
 
-DELIVERABLE_ITEMS = ("head_pushed_clean", "merge_buildable", "migrations_free", "derived_current", "scoped_green")
+DELIVERABLE_ITEMS = ("head_pushed_clean", "merge_buildable", "migrations_free", "derived_current", "scoped_green",
+                     "guide_cochange")
+#: item number of `guide_cochange` (6-7 are the FILING_ITEMS, added later at filing time)
+GUIDE_ITEM_N = 8
 #: Requester-satisfiable checks task_branch enqueue ALSO runs (its backstop), evaluated at FILING time so the requester
 #: hears them while it still owns the branch, never the steward later (shift-left, 2026-12-11): 6 = the slice-score
 #: gate (`slice_score_gate`, the SAME resolver enqueue uses), 7 = the AC <-> test trace (`spec_trace.trace`).
 FILING_ITEMS = ("slice_scored", "ac_test_trace")
 BRANCH_PREFIXES = ("feat/", "fix/", "docs/", "chore/", "refactor/", "test/", "perf/", "ci/", "build/", "style/")
 _READONLY_GIT = frozenset({"rev-parse", "ls-remote", "merge-base", "merge-tree", "rev-list", "diff", "log",
-                           "ls-tree", "status", "worktree", "fetch", "cat-file", "show", "for-each-ref", "check-attr"})
+                           "ls-tree", "status", "worktree", "fetch", "cat-file", "show", "for-each-ref", "check-attr",
+                           "grep"})
 GitFn = Callable[..., "tuple[int, str, str]"]
 
 #: Derived artifacts a delivery must carry up to date AT its head. Each is regenerated in `--check`
@@ -3470,7 +3510,7 @@ def deliverable(branch: str, *, git: GitFn | None = None, cwd: str | Path | None
                 verdict_store: str | Path | None = None,
                 cli_help_check: Callable[[str], dict[str, Any]] | None = None,
                 ci_client: Any = None, stage: str = "filing") -> dict[str, Any]:
-    """The delivery contract: five read-only checks, `verdict` deliverable | needs_resync.
+    """The delivery contract: six read-only checks, `verdict` deliverable | needs_resync.
     (Items 6-7 - `FILING_ITEMS` - are added by the steward store at filing time: `filing_checks`.)
     `stage` tags the refusal telemetry: 'filing' (request / deliverable) or 'enqueue' (task_branch's backstop).
 
@@ -3485,6 +3525,11 @@ def deliverable(branch: str, *, git: GitFn | None = None, cwd: str | Path | None
                           keeper set + the real-tree keeper tests, env-scrubbed, both DERIVED from the head's
                           CI definition) OR the request's `verdict_ref` records exactly that run
                           (`validate_verdict_ref`: a `ci-parity:<id>` that resolves to a verdict record for this exact head).
+    8 guide_cochange    - the help-chat guide co-change keeper on the COMPOSED range (the branch's commits as the queue
+                          will replay them onto origin/<dev>: a guide is owed when it exists in dev or the commit's
+                          parent), judged as ONE delivery (`compliance.judge_guide_cochange_delivery`, the SAME logic the
+                          CI range leg runs). A miss names the guide(s) and the behaviour files; the fix is ONE more
+                          commit updating the guide on the same branch (2026-12-14, the followup-cadencia ejection).
 
     Never raises (a probe that cannot run fails its item as UNMEASURED) and never writes a work tree."""
     git = _ReadOnlyGit(git or _subprocess_git(cwd))
@@ -3670,6 +3715,16 @@ def deliverable(branch: str, *, git: GitFn | None = None, cwd: str | Path | None
     except Exception as exc:  # noqa: BLE001
         items.append(_unmeasured(5, DELIVERABLE_ITEMS[4], exc))
 
+    # -- 8. help-chat guides co-change, on the COMPOSED range -------------------------------
+    try:
+        if not (head and dev and composed_tree):
+            items.append(_item(GUIDE_ITEM_N, DELIVERABLE_ITEMS[5], False,
+                               "not measurable: no composed tree (see merge_buildable)"))
+        else:
+            items.append(guide_cochange_item(git, dev, head, composed_tree, branch=branch, stage=stage))
+    except Exception as exc:  # noqa: BLE001
+        items.append(_unmeasured(GUIDE_ITEM_N, DELIVERABLE_ITEMS[5], exc))
+
     failing = [i["name"] for i in items if not i["ok"]]
     if failing:
         _record_failing_items(branch, items, stage=stage)
@@ -3677,6 +3732,67 @@ def deliverable(branch: str, *, git: GitFn | None = None, cwd: str | Path | None
     return {**out, "ok": not failing,
             "verdict": "deliverable" if not failing else "pending_ci" if pending_only else "needs_resync",
             "items": items, "failing": failing, "kb": KB_POINTER}
+
+
+def guide_cochange_commits(git: GitFn, base: str, head: str) -> list[tuple[str, list[str], str]]:
+    """`(sha, files, message)` for every non-merge commit of `base..head`, oldest first (read-only git)."""
+    rc, o, e = git("rev-list", "--reverse", "--no-merges", f"{base}..{head}")
+    if rc != 0:
+        raise RuntimeError(f"git rev-list {base[:9]}..{head[:9]} failed: {e.strip()[:120]}")
+    commits = []
+    for sha in o.split():
+        rc_f, files, e_f = git("diff", "--no-renames", "--name-only", "--diff-filter=ACMRD", f"{sha}^", sha)
+        rc_m, msg, e_m = git("log", "-1", "--format=%B", sha)
+        if rc_f != 0 or rc_m != 0:
+            raise RuntimeError(f"cannot read commit {sha[:9]}: {(e_f or e_m).strip()[:120]}")
+        commits.append((sha, [f for f in files.splitlines() if f.strip()], msg))
+    return commits
+
+
+def _guide_event(outcome: str, branch: str, stage: str, reason: str = "") -> None:
+    """Telemetry for item 8: class `guide-cochange-at-<stage>` (filing | enqueue), so the trend shows guide misses
+    caught at filing instead of ejected by the queue. Never raises; never changes the verdict."""
+    ga = _refusal_telemetry()
+    rec = getattr(ga, "record_event", None)
+    if rec is None:
+        return
+    st = stage or "filing"
+    with contextlib.suppress(Exception):
+        rec("guide-cochange", outcome, kind="deliverable", target=branch[:200], reason=reason[:300],
+            source="deliverable", class_key=f"guide-cochange-at-{st}" if outcome == "deny" else "")
+
+
+def guide_cochange_item(git: GitFn, dev: str, head: str, composed_tree: str, *, branch: str = "",
+                        stage: str = "filing") -> dict[str, Any]:
+    """Item 8 `guide_cochange`: the branch's commits judged as the queue will judge them AFTER composing them onto
+    `dev` - a commit owes a guide that exists in dev or in its own parent, guides derived from the composed tree -
+    as ONE delivery (`compliance.judge_guide_cochange_delivery`, never a copy of the keeper). Raises when unmeasurable
+    (the caller turns that into an UNMEASURED item)."""
+    from tools.noctus.dev import compliance
+    name = DELIVERABLE_ITEMS[5]
+    rc, mb, _e = git("merge-base", dev, head)
+    base = mb.strip() if rc == 0 and mb.strip() else dev
+    commits = guide_cochange_commits(git, base, head)
+    if not commits:
+        return _item(GUIDE_ITEM_N, name, True, "the branch adds no non-merge commit")
+    derived = compliance.derive_help_chat_guides_at(Path("."), composed_tree, git=git)
+
+    def existed(sha: str, guide: str) -> bool:
+        return git("cat-file", "-e", f"{dev}:{guide}")[0] == 0 or git("cat-file", "-e", f"{sha}^:{guide}")[0] == 0
+
+    issues = compliance.judge_guide_cochange_delivery(commits, existed=existed, derived=derived)
+    owing = [i for i in issues if i.get("severity") == "high"]
+    if owing:
+        detail = " | ".join(i["issue"] for i in owing)
+        _guide_event("deny", branch, stage, detail)
+        return _item(GUIDE_ITEM_N, name, False, detail,
+                     guides=[g for i in owing for g in i.get("missing", [])],
+                     changed=[c for i in owing for c in i.get("changed", [])][:20])
+    _guide_event("pass", branch, stage)
+    warn = [i for i in issues if i.get("severity") != "high"]
+    return _item(GUIDE_ITEM_N, name, True,
+                 f"{len(commits)} commit(s) judged on the composed range: no help-chat guide owed"
+                 + (f"; {len(warn)} warning(s): " + "; ".join(i["issue"][:120] for i in warn[:2]) if warn else ""))
 
 
 def ac_trace_item(git: GitFn, head: str | None, *, remote: str = "origin", dev_branch: str = "dev",
@@ -3834,7 +3950,7 @@ def _run_action(action: str, session_id: str | None, *, store: StewardStore,
                              migrations=bool(kw.get("migrations")), notes=kw.get("notes"),
                              inline_reason=kw.get("inline_reason"), inline_note=kw.get("inline_note"), branches=kw.get("branches"),
                              verdict_ref=kw.get("verdict_ref"), run_scoped=bool(kw.get("run_scoped")),
-                             score=kw.get("score"))
+                             score=kw.get("score"), supersedes=kw.get("supersedes"))
     if action == "deliverable":
         return store.check_deliverable(kw.get("slug"), kw.get("branch"), kw.get("head_sha"), kw.get("verdict_ref"),
                                     run_scoped=bool(kw.get("run_scoped")))
@@ -3855,7 +3971,8 @@ def _run_action(action: str, session_id: str | None, *, store: StewardStore,
     if action == "reconcile":
         return store.reconcile(session_id, confirm=bool(kw.get("confirm")))
     if action == "withdraw":
-        return store.withdraw(session_id, kw.get("slug") or "", kw.get("notes"))
+        # notes OR reason: the reason is the note (2026-12-14: `--steward-reason` on a withdraw was an error)
+        return store.withdraw(session_id, kw.get("slug") or "", kw.get("notes") or kw.get("reason"))
     if action == "ask":
         return store.ask(session_id, kw.get("slug") or "", kw.get("question") or "", kw.get("addressed_to"),
                          kw.get("deadline_min"))
@@ -3864,8 +3981,10 @@ def _run_action(action: str, session_id: str | None, *, store: StewardStore,
     if action == "decision":
         return store.decide(session_id, kw.get("slug") or "", kw.get("notes") or "")
     if action == "ack":
-        return store.ack(session_id, kw.get("slug") or "", kw.get("outcome") or "", kw.get("dev_sha"), kw.get("notes"),
-                         prod_sha=kw.get("prod_sha"))
+        # notes OR reason (2026-12-14: `ack --steward-outcome withdrawn --steward-reason "..."` on an ejected request
+        # returned status=error "needs notes" - the reason was given, under the other name)
+        return store.ack(session_id, kw.get("slug") or "", kw.get("outcome") or "", kw.get("dev_sha"),
+                         kw.get("notes") or kw.get("reason"), prod_sha=kw.get("prod_sha"))
     return _err(f"unknown action {action!r} ({'|'.join(ACTIONS)})")
 
 
@@ -3889,7 +4008,7 @@ def steward_call(action: str = "status", name: str | None = None, reason: str | 
                  question: str | None = None, addressed_to: str | None = None,
                  deadline_min: float | None = None, ref: str | None = None,
                  verdict_ref: str | None = None, run_scoped: bool = False, since: str | None = None, prod_sha: str | None = None,
-                 score: dict | None = None) -> dict:
+                 score: dict | None = None, supersedes: str | None = None) -> dict:
     """The MCP tool's body: this server's session + its Claude process (the parent) as the caller."""
     return run_action(
         action, os.environ.get(SESSION_ENV), claude_pid=os.getppid(),
@@ -3900,7 +4019,7 @@ def steward_call(action: str = "status", name: str | None = None, reason: str | 
         inline_reason=inline_reason, inline_note=inline_note, branches=branches,
         role=role, op=op, confirm=confirm, question=question, addressed_to=addressed_to,
         deadline_min=deadline_min, ref=ref, verdict_ref=verdict_ref, run_scoped=run_scoped, since=since, prod_sha=prod_sha,
-        score=score)
+        score=score, supersedes=supersedes)
 
 
 _GATED_STEWARD_CALL: Callable[..., dict] | None = None
@@ -3931,7 +4050,8 @@ def register(server) -> None:
             "action=status (who is steward, am I, my requests) | claim name= reason= [ttl_s=] (refused while a live "
             "other holder exists; stale after ttl or dead process; then ANNOUNCE via ListAgents+SendMessage) | "
             "heartbeat | handoff to_session_id=|to_name= | release | request slug= [branch= head_sha= products=[] "
-            "migrations= notes= verdict_ref= inline_reason= inline_note= score={model, q:{Q1..Q7}, ...}] (OPEN to every session, NON-BLOCKING, returns at once; "
+            "migrations= notes= verdict_ref= inline_reason= inline_note= score={model, q:{Q1..Q7}, ...} supersedes=<older slug>] (OPEN to every session, NON-BLOCKING, returns at once; "
+            "supersedes= closes the older request as withdrawn 'superseded by <slug>' once this filing is accepted; "
             "an unscored engineer slice gets its slice-scores row written IN this call - JUDGED from score= (the dispatch_log_completion payload) or, "
             "without it, PROVISIONAL from measured data (transcript tokens/tool uses/wall time, rework commits, changed files, red-evidence; "
             "Q1..Q7 null, source=auto-at-filing; a later judged row supersedes it): nothing to remember; "
@@ -3939,7 +4059,7 @@ def register(server) -> None:
             "inline_reason=orchestrator_owned|single_coherent_voice|shared_state|owner_directed + inline_note, else a "
             "warning names the specialists to dispatch) | mine (my requests' outcomes) | inbox [include_done] (pending, grouped by "
             "requester, with the batched drain list) | ack slug= outcome=enqueued|landed|ejected|deployed|deploy_failed|withdrawn|needs_resync [dev_sha= prod_sha= (REQUIRED for deployed|deploy_failed) "
-            "notes= (required for withdrawn|needs_resync)] (steward) | deliverable slug=|branch= [head_sha= verdict_ref= run_scoped=true] (READ-ONLY, open to all: the DELIVERY CONTRACT - head pushed + tree clean, merge-buildable (contains origin/dev OR merge-tree clean), migration numbers free, derived files current at the head, no RED verdict filed, 6 slice_scored (an engineer slice has its slice-scores row: matched by request slug, branch slug or a -vN re-push name - the SAME resolver enqueue uses; deliverable is read-only and reports would_auto_score, request writes the provisional row; only a failed write refuses), 7 ac_test_trace (the enqueue's AC<->test trace, at filing) (a filing starts NO test run: the merge queue's GitHub run is the one CI before dev; optional run_scoped=true = the local CI-parity run, `ci-parity:<id>`); verdict deliverable|needs_resync, failing items named; `request` runs it at filing and the guardian re-runs it before enqueue, which is then a pure push) | withdraw slug= [notes=] (the requester or steward takes a request back) | ask slug= question= [addressed_to=<role> deadline_min=30] (steward: kind=needs_info, one bounded question; unanswered past the deadline = escalate_to_owner in inbox) | position slug= notes= [ref=<ni-id>] (answer / stance) | decision slug= notes= (steward's final call) | role role=<role> [name= op=set|clear to_session_id=] (durable ROLE->session map: dev-steward "
+            "notes= or reason= (required for withdrawn|needs_resync)] (steward) | deliverable slug=|branch= [head_sha= verdict_ref= run_scoped=true] (READ-ONLY, open to all: the DELIVERY CONTRACT - head pushed + tree clean, merge-buildable (contains origin/dev OR merge-tree clean), migration numbers free, derived files current at the head, no RED verdict filed, 6 slice_scored (an engineer slice has its slice-scores row: matched by request slug, branch slug or a -vN re-push name - the SAME resolver enqueue uses; deliverable is read-only and reports would_auto_score, request writes the provisional row; only a failed write refuses), 7 ac_test_trace (the enqueue's AC<->test trace, at filing), 8 guide_cochange (the help-chat guide keeper on the COMPOSED range, the one the queue judges: names the guide(s) to update; fix = one more commit, never a rewrite) (a filing starts NO test run: the merge queue's GitHub run is the one CI before dev; optional run_scoped=true = the local CI-parity run, `ci-parity:<id>`); verdict deliverable|needs_resync, failing items named; `request` runs it at filing and the guardian re-runs it before enqueue, which is then a pure push; the lease holder's merge-queue watch auto-drains the inbox every minute (steward_autodrain), the manual drain is the fallback) | withdraw slug= [notes=] (the requester or steward takes a request back) | ask slug= question= [addressed_to=<role> deadline_min=30] (steward: kind=needs_info, one bounded question; unanswered past the deadline = escalate_to_owner in inbox) | position slug= notes= [ref=<ni-id>] (answer / stance) | decision slug= notes= (steward's final call) | role role=<role> [name= op=set|clear to_session_id=] (durable ROLE->session map: dev-steward "
             "is derived from the lease, also branch-steward:<branch>, agents, products/sw, ...; any session sets its own, "
             "steward sets others') | verdicts [since=<ISO>] (READ-ONLY: joins item-5 verdict records to drain outcomes by head sha / verdict_ref - false-green rate (green then ejected), the zero-suite split, rejection rate per requester) | notices [op=list|sent|audit slug= outcome= deadline_min=] (every outcome - landed, deployed, deploy_failed, ejected - queues ONE notice for its requester; the steward's Stop hook refuses to end a turn while one is unsent, the requester's own hook shows it on its next prompt; op=sent slug=<slug|*> after you SendMessage it; op=audit = the backstop: landed with products, prod already holds it, no deployed row) | roles (the map, stale/dead sessions flagged) | reconcile [confirm=True] (steward: ack "
             "every inbox request already in origin/dev - `git cherry` - as landed; inbox/status list them as already_landed, "
@@ -3962,14 +4082,14 @@ def register(server) -> None:
                          question: str | None = None, addressed_to: str | None = None,
                          deadline_min: float | None = None, ref: str | None = None,
                          verdict_ref: str | None = None, run_scoped: bool = False, since: str | None = None, prod_sha: str | None = None,
-                         score: dict | None = None) -> dict:
+                         score: dict | None = None, supersedes: str | None = None) -> dict:
         return gated_steward_call()(
             action=action, name=name, reason=reason, ttl_s=ttl_s, to_session_id=to_session_id, to_name=to_name,
             slug=slug, branch=branch, head_sha=head_sha, products=products, migrations=migrations, notes=notes,
             outcome=outcome, dev_sha=dev_sha, include_done=include_done, inline_reason=inline_reason,
             inline_note=inline_note, branches=branches, role=role, op=op, confirm=confirm, question=question,
             addressed_to=addressed_to, deadline_min=deadline_min, ref=ref, verdict_ref=verdict_ref,
-            run_scoped=run_scoped, since=since, prod_sha=prod_sha, score=score)
+            run_scoped=run_scoped, since=since, prod_sha=prod_sha, score=score, supersedes=supersedes)
 
 
 __all__ = ["deliverable", "export_derived_check", "export_ci_parity_check", "ci_blocking_flags", "ci_keeper_test_ids",

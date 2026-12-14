@@ -54,11 +54,25 @@ HARD GATES (a pair failing any one does not exist):
     TYPE that does not match, or a VALUE beyond the ±20% tolerance;
   * two properties in different states.
 
-PLACE IS SOFT, ON PURPOSE. Location wants are written as prose ("de
-preferência na Granja Viana", "Km 21 ao Km 30") and the structured `zona`
-is 80% the macro-region "Oeste", which every listing in this market sits in.
-A place match earns points; a miss costs only the points. Gating on prose we
-read with string matching would turn a parser limitation into a lost deal.
+PLACE IS SOFT WHEN READ FROM PROSE, A HARD GATE WHEN STRUCTURED. Location
+wants are written as prose ("de preferência na Granja Viana", "Km 21 ao Km
+30") and the structured `zona` is 80% the macro-region "Oeste", which every
+listing in this market sits in. A place match found by string-matching prose
+earns points; a miss costs only the points — gating on it would turn a parser
+limitation into a lost deal.
+
+When the owner's stated places are KNOWN (`lugares_aceitos`: a resolved,
+structured list — see :func:`resolver_lugares`, filled by the consumer from an
+org-scoped gazetteer or from a human-confirmed field), a listing OUTSIDE them is
+rejected (owner decision 2026-12-11). Unknown place keeps the soft behaviour.
+
+PERCENTUAL. "Até X% do valor em permuta" is the share of the owner's price they
+accept as a PROPERTY (the rest is cash). An offered property above it is not
+rejected by default: it keeps the pair but earns no value credit, labelled
+"negociável — acima do pedido". `percentual_modo='rejeitar'` on the receiving
+ativo turns that into a rejection. `aceita_completar_diferenca=False` /
+`limite_complemento` (what the receiver would have to top up) are read the same
+way. X >= 100 means "no restriction" (legacy rows carry 100).
 
 When all four vectors exist and both directions clear the semantic
 threshold, the composite is ``0.6 × regras + 0.4 × semântica`` — the same
@@ -75,6 +89,7 @@ from noctusai_lib.domain.real_estate.matching import (
     calcular_qualidade_anuncio,
     falta_vetor_bilateral,
 )
+from noctusai_lib.domain.real_estate.imovel import normalize_place_name
 from noctusai_lib.primitives.accents import fold_accents
 
 __all__ = [
@@ -85,6 +100,10 @@ __all__ = [
     "emitir_permuta",
     "emitir_permutas",
     "lugar_atende",
+    "lugar_nos_lugares",
+    "resolver_lugares",
+    "acima_do_pedido",
+    "caracteristicas_faltando",
     "pontuar_permuta",
     "tipo_atende",
     "valor_atende",
@@ -125,6 +144,17 @@ NEUTRO_LUGAR = 4
 
 #: Inside the band only after the tolerance: half credit.
 VALOR_TOLERADO = PESO_VALOR // 2
+
+#: A property above what the owner asked in permuta (percentual / complemento)
+#: earns the value credit of an unstated criterion, not the full one.
+VALOR_ACIMA_DO_PEDIDO = NEUTRO_VALOR
+
+#: Per mandatory feature (quartos_min, vagas_min, condominio_fechado) the offer
+#: provably lacks. Soft on purpose: the criterion may have been read by an LLM.
+PENALIDADE_CARACTERISTICA = 4
+
+PERCENTUAL_NEGOCIAVEL = "negociavel"
+PERCENTUAL_REJEITAR = "rejeitar"
 
 #: With no stated ceiling, a trade UP beyond this multiple of the owner's own
 #: value earns no value credit. Without it, "aceita permuta" with no number
@@ -315,7 +345,138 @@ def lugar_atende(interesse: dict, oferta: dict, texto_extra: str = "") -> Option
     return False if termos else None
 
 
+def resolver_lugares(entradas: Iterable[Any], regioes: Iterable[dict] = ()) -> list[dict]:
+    """Turn an owner's stated places into the structured list the gate reads.
+
+    `entradas` are strings (a gazetteer key such as "granja_viana", or raw text
+    such as "Alphaville"); `regioes` is the consumer's org-scoped gazetteer, rows
+    shaped ``{"chave", "nome", "aliases": [...], "cidades": [...], "km_min",
+    "km_max"}``. An entry that names a gazetteer region (by key, name or alias)
+    becomes that region's names + km range. An entry that does not becomes a plain
+    name — unless it is a macro-region ("Oeste") or a generic word, which
+    identifies nothing and is dropped. Returns ``[]`` when nothing usable is left:
+    an unknown place must stay unknown, never become an empty (reject-everything)
+    list. The seed holds no region data; every row comes from the caller.
+    """
+    por_chave: dict[str, dict] = {}
+    for r in regioes or ():
+        for k in (r.get("chave"), r.get("nome"), *(r.get("aliases") or [])):
+            if _norm(k):
+                por_chave.setdefault(_norm(k), r)
+    saida: list[dict] = []
+    vistos: set[str] = set()
+    for bruto in entradas or ():
+        nome = _norm(normalize_place_name(bruto) if isinstance(bruto, str) else bruto)
+        if not nome or nome in _MACROZONAS or nome in _PALAVRAS_GENERICAS:
+            continue
+        r = por_chave.get(nome)
+        if r is not None:
+            chave = str(r.get("chave") or nome)
+            if chave in vistos:
+                continue
+            vistos.add(chave)
+            nomes = {_norm(x) for x in (r.get("nome"), *(r.get("aliases") or []), *(r.get("cidades") or []))}
+            saida.append({
+                "chave": chave,
+                "nomes": sorted(n for n in nomes if len(n) >= 3 and n not in _PALAVRAS_GENERICAS),
+                "km_min": r.get("km_min"),
+                "km_max": r.get("km_max"),
+            })
+        elif nome not in vistos:
+            vistos.add(nome)
+            saida.append({"chave": nome, "nomes": [nome], "km_min": None, "km_max": None})
+    return saida
+
+
+def lugar_nos_lugares(lugares: Iterable[dict], oferta: dict) -> Optional[bool]:
+    """Is `oferta` inside any of the owner's STRUCTURED places?
+
+    ``True``/``False`` only when both are known; ``None`` when the owner has no
+    structured places or the offer carries no location at all ("cannot tell" is
+    never a "no"). A place matches by name (bairro / condomínio / cidade, whole
+    phrase) or by the offer's Raposo-style km marker inside the place's km range.
+    """
+    lugares = [l for l in (lugares or []) if l]
+    if not lugares:
+        return None
+    local = " | ".join(
+        _norm(oferta.get(k)) for k in ("bairro", "condominio_nome", "cidade")
+    ).strip(" |")
+    km = _km_da_oferta(oferta)
+    if not local.replace("|", "").strip() and km is None:
+        return None
+    for lugar in lugares:
+        if any(_menciona(local, n) for n in (lugar.get("nomes") or ())):
+            return True
+        a, b = lugar.get("km_min"), lugar.get("km_max")
+        if km is not None and a is not None and b is not None and min(a, b) <= km <= max(a, b):
+            return True
+    return False
+
+
+def acima_do_pedido(quem_recebe: dict, interesse: Optional[dict], oferta: dict) -> Optional[dict]:
+    """Does `oferta` exceed what the receiving owner asked to take in permuta?
+
+    ``None`` when within the ask (or when there is nothing to compare). Otherwise
+    ``{"motivo": "percentual"|"complemento", "pedido": ..., "valor": ...}``.
+    percentual_max < 100 caps the offered value at that share of the owner's own
+    value; the top-up the owner would pay (offer − own value) is capped by
+    `limite_complemento` and, when `aceita_completar_diferenca` is False, by the
+    value tolerance.
+    """
+    proprio, oferecido = _num(quem_recebe.get("valor")), _num(oferta.get("valor"))
+    if proprio <= 0 or oferecido <= 0:
+        return None
+    pmax = _num((interesse or {}).get("percentual_max")) or _num(quem_recebe.get("percentual_max"))
+    if 0 < pmax < 100 and oferecido > proprio * pmax / 100:
+        return {"motivo": "percentual", "pedido": pmax, "valor": round(oferecido / proprio * 100)}
+    diferenca = oferecido - proprio
+    if diferenca > 0:
+        limite = _num(quem_recebe.get("limite_complemento"))
+        if limite > 0 and diferenca > limite:
+            return {"motivo": "complemento", "pedido": limite, "valor": diferenca}
+        if quem_recebe.get("aceita_completar_diferenca") is False and diferenca > proprio * TOLERANCIA_VALOR:
+            return {"motivo": "complemento", "pedido": 0, "valor": diferenca}
+    return None
+
+
+def caracteristicas_faltando(quem_recebe: dict, oferta: dict) -> list[str]:
+    """Mandatory features (`criterios`) the offer provably lacks. Unknown is not lacking."""
+    c = quem_recebe.get("criterios") or {}
+    faltam: list[str] = []
+    for chave, campo in (("quartos_min", "quartos"), ("vagas_min", "vagas")):
+        minimo, tem = _num(c.get(chave)), oferta.get(campo)
+        if minimo > 0 and tem is not None and _num(tem) < minimo:
+            faltam.append(chave)
+    if c.get("condominio_fechado"):
+        tipo = _norm(oferta.get("tipo_imovel"))
+        if oferta.get("condominio_nome"):
+            fechado: Optional[bool] = True
+        elif tipo:
+            fechado = "condominio" in tipo
+        else:
+            fechado = None
+        if fechado is False:
+            faltam.append("condominio_fechado")
+    return faltam
+
+
 # ── One direction ───────────────────────────────────────────────────────────
+
+
+def _lado_vazio(**over: Any) -> dict:
+    base = {
+        "aceita": False, "aberto": False, "pontos": 0,
+        "tipo": None, "valor": None, "lugar": None, "teto": None,
+        "subida_sem_teto": False, "acima_do_pedido": None,
+        "caracteristicas_faltando": [], "fora_do_lugar": False,
+    }
+    base.update(over)
+    return base
+
+
+def _rejeita_acima(quem_recebe: dict) -> bool:
+    return quem_recebe.get("percentual_modo") == PERCENTUAL_REJEITAR
 
 
 def avaliar_recebimento(quem_recebe: dict, oferta: dict) -> dict:
@@ -326,15 +487,28 @@ def avaliar_recebimento(quem_recebe: dict, oferta: dict) -> dict:
     that does not match, or a value beyond the tolerance. An owner with no
     property interest at all is open ("aberto") and accepts at neutral credit.
 
+    Beyond the interests: a STRUCTURED place list (`lugares_aceitos`) the offer
+    is outside of rejects it; an offer above the owner's percentual /
+    complemento ask is "negociável" (value credit drops) or rejected per
+    `percentual_modo`; mandatory features the offer lacks cost points.
+
     Returns ``{"aceita", "aberto", "pontos", "tipo", "valor", "lugar",
-    "teto", "subida_sem_teto"}`` — the per-criterion verdicts are kept so the justification can
+    "teto", "subida_sem_teto", "acima_do_pedido", "caracteristicas_faltando",
+    "fora_do_lugar"}`` — the per-criterion verdicts are kept so the justification can
     say WHY, which is the part a broker reads before calling anyone.
     """
+    # Hard gate: the owner's places are known and the offer is not in them.
+    lugar_estruturado = lugar_nos_lugares(quem_recebe.get("lugares_aceitos"), oferta)
+    if lugar_estruturado is False:
+        return _lado_vazio(fora_do_lugar=True, lugar=False)
+
     interesses = [
         i for i in (quem_recebe.get("interesses") or [])
         if (i.get("tipo") or "imovel") == "imovel"
     ]
     texto_extra = quem_recebe.get("observacoes") or ""
+    faltam = caracteristicas_faltando(quem_recebe, oferta)
+    penalidade = PENALIDADE_CARACTERISTICA * len(faltam)
 
     if not interesses:
         # Someone who stated only a VEHICLE interest has said what they want,
@@ -347,13 +521,20 @@ def avaliar_recebimento(quem_recebe: dict, oferta: dict) -> dict:
             and _num(oferta.get("valor"))
             > _num(quem_recebe.get("valor")) * SUBIDA_MAXIMA_SEM_TETO
         )
-        return {
-            "aceita": not so_veiculo,
-            "aberto": True,
-            "pontos": 0 if so_veiculo else NEUTRO_TIPO + NEUTRO_LUGAR + (0 if subida else NEUTRO_VALOR),
-            "tipo": None, "valor": None, "lugar": None, "teto": None,
-            "subida_sem_teto": subida,
-        }
+        acima = acima_do_pedido(quem_recebe, None, oferta)
+        if so_veiculo or (acima and _rejeita_acima(quem_recebe)):
+            return _lado_vazio(acima_do_pedido=acima)
+        valor_pts = 0 if (subida or acima) else NEUTRO_VALOR
+        lugar_pts = PESO_LUGAR if lugar_estruturado else NEUTRO_LUGAR
+        return _lado_vazio(
+            aceita=True,
+            aberto=not lugar_estruturado,
+            pontos=max(0, NEUTRO_TIPO + lugar_pts + valor_pts - penalidade),
+            lugar=lugar_estruturado,
+            subida_sem_teto=subida,
+            acima_do_pedido=acima,
+            caracteristicas_faltando=faltam,
+        )
 
     proprio = _num(quem_recebe.get("valor"))
     oferecido = _num(oferta.get("valor"))
@@ -363,42 +544,47 @@ def avaliar_recebimento(quem_recebe: dict, oferta: dict) -> dict:
         valor = valor_atende(interesse, oferta.get("valor"))
         if tipo is False or valor == 0:
             continue
+        acima = acima_do_pedido(quem_recebe, interesse, oferta)
+        if acima and _rejeita_acima(quem_recebe):
+            continue
         lugar = lugar_atende(interesse, oferta, texto_extra)
+        if lugar_estruturado:
+            lugar = True
         subida = (
             _num(interesse.get("valor_max")) <= 0
             and proprio > 0
             and oferecido > proprio * SUBIDA_MAXIMA_SEM_TETO
         )
 
-        pontos = (
-            (PESO_TIPO if tipo else NEUTRO_TIPO)
-            + (
-                0 if subida  # see SUBIDA_MAXIMA_SEM_TETO
-                else PESO_VALOR if valor == 2
-                else VALOR_TOLERADO if valor == 1
-                else NEUTRO_VALOR
-            )
-            + (PESO_LUGAR if lugar else 0 if lugar is False else NEUTRO_LUGAR)
+        valor_pts = (
+            0 if subida  # see SUBIDA_MAXIMA_SEM_TETO
+            else PESO_VALOR if valor == 2
+            else VALOR_TOLERADO if valor == 1
+            else NEUTRO_VALOR
         )
+        if acima:
+            valor_pts = min(valor_pts, VALOR_ACIMA_DO_PEDIDO)  # see acima_do_pedido
+        pontos = max(0, (
+            (PESO_TIPO if tipo else NEUTRO_TIPO)
+            + valor_pts
+            + (PESO_LUGAR if lugar else 0 if lugar is False else NEUTRO_LUGAR)
+            - penalidade
+        ))
         if melhor is None or pontos > melhor["pontos"]:
-            melhor = {
-                "aceita": True,
-                "aberto": tipo is None and valor is None and lugar is None,
-                "pontos": pontos,
-                "tipo": tipo,
-                "valor": valor,
-                "lugar": lugar,
-                "teto": _num(interesse.get("valor_max")) or None,
-                "subida_sem_teto": subida,
-            }
+            melhor = _lado_vazio(
+                aceita=True,
+                aberto=tipo is None and valor is None and lugar is None,
+                pontos=pontos,
+                tipo=tipo,
+                valor=valor,
+                lugar=lugar,
+                teto=_num(interesse.get("valor_max")) or None,
+                subida_sem_teto=subida,
+                acima_do_pedido=acima,
+                caracteristicas_faltando=faltam,
+            )
 
-    if melhor is None:
-        return {
-            "aceita": False, "aberto": False, "pontos": 0,
-            "tipo": None, "valor": None, "lugar": None, "teto": None,
-            "subida_sem_teto": False,
-        }
-    return melhor
+    return melhor if melhor is not None else _lado_vazio()
 
 
 # ── The pair ────────────────────────────────────────────────────────────────
@@ -426,6 +612,15 @@ def _brl(valor: float) -> str:
 
 def _explicar(rotulo: str, lado: dict, oferta: dict) -> str:
     subida = " (sobe de patamar sem teto declarado)" if lado["subida_sem_teto"] else ""
+    acima = lado.get("acima_do_pedido")
+    if acima:
+        subida += (
+            f" (negociável — acima do pedido: quer até {acima['pedido']:.0f}% do valor em permuta)"
+            if acima["motivo"] == "percentual"
+            else " (negociável — acima do pedido: diferença a completar passa do aceito)"
+        )
+    if lado.get("caracteristicas_faltando"):
+        subida += " (falta: " + ", ".join(lado["caracteristicas_faltando"]) + ")"
     if lado["aberto"]:
         return f"{rotulo}: aberto a propostas{subida}"
     partes = []
@@ -485,7 +680,10 @@ def pontuar_permuta(a: dict, b: dict) -> Optional[dict]:
     def _lado(r: dict) -> dict:
         return {
             k: r[k]
-            for k in ("aberto", "pontos", "tipo", "valor", "lugar", "teto", "subida_sem_teto")
+            for k in (
+                "aberto", "pontos", "tipo", "valor", "lugar", "teto", "subida_sem_teto",
+                "acima_do_pedido", "caracteristicas_faltando",
+            )
         }
 
     return {

@@ -365,3 +365,57 @@ def test_rev10_certidoes_moved_to_the_contract_and_the_old_documents_path_is_hid
 def test_rev10_registry_via_and_digital_banks_are_pack_data():
     assert pv.REGISTRO_VIAS == ("fisico", "digital") and pv.BANCOS_COM_REGISTRO_DIGITAL == {"caixa", "itau"}
     assert "registro_via" in {c.nome for c in pv.trilha("financiamento").campos}
+
+
+def test_manual_card_move_is_a_declared_event_and_never_a_machine_edge():
+    assert pv.ETAPA_MOVIDA_EVENT == "etapa_movida_manualmente"
+    assert pv.ETAPA_MOVIDA_EVENT in pv.todos_os_eventos()
+    assert not any(e.event == pv.ETAPA_MOVIDA_EVENT for m in ALL for e in m.edges)     # it moves the card, never a track
+
+
+def test_manual_card_move_direction_follows_the_boards_columns_not_the_work_order():
+    assert [t.chave for t in pv.TRILHAS] == ["documentos", "contrato", "sinal", "financiamento", "escritura", "registro", "encerramento"]
+    assert pv.sentido_da_etapa("documentos", "contrato") == "frente"
+    assert pv.sentido_da_etapa("contrato", "documentos") == "tras"
+    assert pv.sentido_da_etapa("sinal", "sinal") == "mesma"
+    assert pv.sentido_da_etapa("contrato", "sinal") == "frente"       # `ordem` puts the down payment first; the board puts it after the contract
+    with pytest.raises(KeyError):
+        pv.sentido_da_etapa("documentos", "concluida")
+
+
+# ---- the property's ad (owner 2026-12-12, phase 1: a notice to do it by hand)
+
+def test_aceitar_pede_para_tirar_do_anuncio():
+    assert pv.anuncio_apos(None, False, segurava=False, segura=True) == ("retirar", False)
+
+
+def test_negociacao_que_cai_depois_de_tirado_pede_para_reativar():
+    assert pv.anuncio_apos(None, True, segurava=True, segura=False) == ("reativar", True)
+
+
+def test_negociacao_que_cai_antes_de_tirar_nao_pede_nada():
+    """The take-down was never done: the ad never left, so there is nothing to put back (and the take-down is no longer due)."""
+    assert pv.anuncio_apos("retirar", False, segurava=True, segura=False) == (None, False)
+
+
+def test_reabrir_com_reativacao_pendente_so_cancela_a_pendencia():
+    """The ad is still off (nobody put it back): reopening the sale needs no new take-down."""
+    assert pv.anuncio_apos("reativar", True, segurava=False, segura=True) == (None, True)
+
+
+def test_reabrir_depois_de_reativado_pede_para_tirar_de_novo():
+    assert pv.anuncio_apos(None, False, segurava=False, segura=True) == ("retirar", False)
+
+
+def test_sem_mudanca_de_posse_nada_muda():
+    for pendente, fora in ((None, False), ("retirar", False), ("reativar", True), (None, True)):
+        assert pv.anuncio_apos(pendente, fora, segurava=True, segura=True) == (pendente, fora)
+        assert pv.anuncio_apos(pendente, fora, segurava=False, segura=False) == (pendente, fora)
+
+
+def test_feito_fecha_a_pendencia_e_registra_onde_o_anuncio_esta():
+    assert pv.anuncio_feito("retirar") == (pv.ANUNCIO_RETIRADO, True)
+    assert pv.anuncio_feito("reativar") == (pv.ANUNCIO_REATIVADO, False)
+    assert set(pv.EVENTOS_DO_ANUNCIO) <= pv.todos_os_eventos()
+    with pytest.raises(ValueError):
+        pv.anuncio_feito(None)

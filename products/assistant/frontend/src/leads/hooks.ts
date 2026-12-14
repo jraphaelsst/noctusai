@@ -66,6 +66,16 @@ export const versaoDoCaso = (qc: QueryClient, id: string): number | undefined =>
 
 interface ComandoVars { comando: string; payload: Record<string, unknown>; key: string }
 
+/** Where a new state of the case goes: the case itself and every cached list row (the board draws from the same rows). The counts settle in the background. */
+const alvosDoCaso = (id: string) => [
+  { queryKey: leadKeys.caso(id), commit: (old: CasoLead | undefined, r: CasoLead) => r ?? old },
+  {
+    queryKey: leadKeys.lists(), match: "prefix" as const,
+    commit: (old: ListaLeads | undefined, r: CasoLead, _vars: unknown, _ctx: unknown, key?: readonly unknown[]) => aplicarNaListaLeads(old, key?.[2] as ParamsLista | undefined, r),
+  },
+];
+const ASSENTA = [leadKeys.lists(), leadKeys.numeros()];
+
 export function useComandoLead(id: string) {
   const qc = useQueryClient();
   return useCacheWriteMutation<CasoLead, ComandoVars>({
@@ -74,14 +84,22 @@ export function useComandoLead(id: string) {
       const versao = versaoDoCaso(qc, id) ?? (await qc.fetchQuery({ queryKey: leadKeys.caso(id), queryFn: () => getPreVendaApi().caso(id) })).versao;
       return getPreVendaApi().comando(id, comando, { expected_version: versao, ...payload }, key);
     },
-    targets: [
-      { queryKey: leadKeys.caso(id), commit: (old: CasoLead | undefined, r: CasoLead) => r ?? old },
-      {
-        queryKey: leadKeys.lists(), match: "prefix" as const,
-        commit: (old: ListaLeads | undefined, r: CasoLead, _vars: unknown, _ctx: unknown, key?: readonly unknown[]) => aplicarNaListaLeads(old, key?.[2] as ParamsLista | undefined, r),
-      },
-    ],
-    invalidate: [leadKeys.lists(), leadKeys.numeros()],
+    targets: alvosDoCaso(id),
+    invalidate: ASSENTA,
+  });
+}
+
+/**
+ * A command of ANOTHER module changed this lead in the same server write (the proposal created from a lead links it and moves it to
+ * "Proposta"), and its answer is about that other module only. Once it returns, the case is read ONCE (the server folds the lead's own stream,
+ * so the read already carries the change) and that answer goes where a lead command's answer goes: the case and every cached list row, at once,
+ * without waiting for a list read.
+ */
+export function useCasoMudouNoServidor(id: string) {
+  return useCacheWriteMutation<CasoLead, void>({
+    mutationFn: () => getPreVendaApi().caso(id),
+    targets: alvosDoCaso(id),
+    invalidate: ASSENTA,
   });
 }
 

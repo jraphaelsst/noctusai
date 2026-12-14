@@ -262,6 +262,8 @@ export interface ProcessoFicha {
   versao_minuta: number | null;
   /** The owner's archiving (server): the case is in no list and read-only; only `desarquivar` is accepted. */
   arquivado?: boolean;
+  /** Staff: the property's ad action still owed (take it off / put it back on the ads, by hand in Vista); null when nothing is owed. */
+  anuncio?: AnuncioPendente | null;
   fase: Fase;
   /** The state inside the phase: `cancelado` / `recusada` / `desistida` / `preterida` all sit in `fase: "cancelado"` (why it ended). */
   estado?: string;
@@ -290,7 +292,9 @@ export interface ProcessoFicha {
   concorrentes: { processo_id: string; lado_atual: string; valor_proposto_centavos: number }[];
   participantes_total: number;
   nao_vistos: number;
-  pode: { aprovar_minuta: boolean; exportar_pasta: boolean; conceder_acesso: boolean; encerrar: boolean; definir_escrevente?: boolean; vincular_imovel?: boolean; arquivar?: boolean; desarquivar?: boolean };
+  pode: { aprovar_minuta: boolean; exportar_pasta: boolean; conceder_acesso: boolean; encerrar: boolean; mover_etapa?: boolean; definir_escrevente?: boolean; vincular_imovel?: boolean; arquivar?: boolean; desarquivar?: boolean };
+  /** Staff only: the card was put here by hand (the board shows `status`; the real work is at `derivada`). null when nobody moved it. */
+  etapa_manual?: { etapa: string; rotulo: string; de: { codigo: string; rotulo: string }; derivada: { trilha: string; rotulo: string }; motivo: string | null; por: PessoaRef; em: string } | null;
   agora: Agora | null;
   passos_possiveis: Passo[];
 }
@@ -521,4 +525,12 @@ export interface Metricas {
   perdas: { codigo: string; rotulo: string; quantidade: number }[];
   parados: { processo_id: string; imovel_titulo: string; comprador_nome: string | null; status: StatusRef; dias_sem_movimento: number }[];
   meta?: { casos_analisados: number; teto: number; truncado: boolean; gerado_em: string };
+}
+
+/** The property's ad action owed (owner 2026-12-12, phase 1): the sentence to show and the "Feito" command that records who/when. */
+export interface AnuncioPendente {
+  acao: "retirar" | "reativar";
+  texto: string;
+  comando: string;
+  fora: boolean;
 }

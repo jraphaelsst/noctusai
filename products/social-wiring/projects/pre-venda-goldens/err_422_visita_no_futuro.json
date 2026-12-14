@@ -1,0 +1,24 @@
+{
+  "request": {
+    "body": {
+      "aconteceu": true,
+      "expected_version": 3,
+      "realizada_em": "2026-12-01T12:00:00+00:00"
+    },
+    "method": "POST",
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/comandos/visita_resultado"
+  },
+  "response": {
+    "body": {
+      "campos": [
+        {
+          "chave": "realizada_em",
+          "mensagem": "A visita não pode ter acontecido no futuro. Confira o dia e a hora."
+        }
+      ],
+      "code": "campo_invalido",
+      "detail": "A visita não pode ter acontecido no futuro. Confira o dia e a hora."
+    },
+    "status": 422
+  }
+}

@@ -303,3 +303,206 @@ def test_par_que_estoura_o_teto_dos_dois_lados_nao_existe():
     b = _ativo("b", bairro="São Paulo 2", valor=14_000_000,
                interesses=[_quer(tipo_imovel="Casa em condomínio", valor_max=2_000_000)])
     assert pontuar_permuta(a, b) is None
+
+
+# ── Criteria read from the owner's text (2026-12-11) ────────────────────────
+#
+# Place is a hard gate WHEN STRUCTURED; the percentual is the share of the
+# owner's value taken as a property; mandatory features cost points.
+
+from noctusai_lib.domain.real_estate.permuta import (  # noqa: E402
+    PENALIDADE_CARACTERISTICA,
+    VALOR_ACIMA_DO_PEDIDO,
+    acima_do_pedido,
+    caracteristicas_faltando,
+    lugar_nos_lugares,
+    resolver_lugares,
+)
+
+# The gazetteer is the CALLER's data; this is only a test double of one org's rows.
+_REGIOES = [
+    {"chave": "granja_viana", "nome": "Granja Viana", "aliases": ["granja viana"], "cidades": [],
+     "km_min": None, "km_max": None},
+    {"chave": "raposo", "nome": "Raposo Tavares km 18 a 30", "aliases": ["raposo tavares"], "cidades": [],
+     "km_min": 18, "km_max": 30},
+    {"chave": "barueri", "nome": "Barueri", "aliases": ["barueri"], "cidades": ["barueri"],
+     "km_min": None, "km_max": None},
+]
+
+_NEUTRO_TIPO = 5
+_NEUTRO_LUGAR = 4
+
+
+class TestResolverLugares:
+    def test_chave_nome_e_alias_resolvem_para_a_mesma_regiao(self):
+        for entrada in ("granja_viana", "Granja Viana", "granja viana"):
+            [lugar] = resolver_lugares([entrada], _REGIOES)
+            assert lugar["chave"] == "granja_viana"
+
+    def test_faixa_de_km_vem_da_regiao(self):
+        [lugar] = resolver_lugares(["raposo"], _REGIOES)
+        assert (lugar["km_min"], lugar["km_max"]) == (18, 30)
+
+    def test_texto_cru_vira_nome_simples(self):
+        [lugar] = resolver_lugares(["Alphaville"], _REGIOES)
+        assert lugar["nomes"] == ["alphaville"] and lugar["km_min"] is None
+
+    def test_macrozona_e_palavra_generica_nao_identificam_lugar(self):
+        """An unknown place must stay unknown: [] never means 'reject everything'."""
+        assert resolver_lugares(["Oeste", "jardim"], _REGIOES) == []
+
+    def test_sem_entrada_e_vazio(self):
+        assert resolver_lugares([], _REGIOES) == resolver_lugares(None, _REGIOES) == []
+
+
+class TestLugarNosLugares:
+    def _lugares(self, *entradas):
+        return resolver_lugares(list(entradas), _REGIOES)
+
+    def test_bairro_da_oferta_dentro_da_regiao(self):
+        oferta = {"bairro": "Granja Viana II - Gleba 1 e 2 - Km 26", "cidade": "Cotia"}
+        assert lugar_nos_lugares(self._lugares("granja_viana"), oferta) is True
+
+    def test_km_da_oferta_dentro_da_faixa_da_rodovia(self):
+        oferta = {"bairro": "Vila da Mata - Km 23", "cidade": "Carapicuíba"}
+        assert lugar_nos_lugares(self._lugares("raposo"), oferta) is True
+
+    def test_km_fora_da_faixa_e_fora_do_lugar(self):
+        oferta = {"bairro": "Vila da Mata - Km 40", "cidade": "Cotia"}
+        assert lugar_nos_lugares(self._lugares("raposo"), oferta) is False
+
+    def test_cidade_da_regiao(self):
+        assert lugar_nos_lugares(self._lugares("barueri"), {"cidade": "Barueri", "bairro": "Tamboré"}) is True
+
+    def test_oferta_sem_localizacao_nao_e_um_nao(self):
+        assert lugar_nos_lugares(self._lugares("barueri"), {"valor": 1}) is None
+
+    def test_sem_lugares_estruturados_e_desconhecido(self):
+        assert lugar_nos_lugares([], {"cidade": "Barueri"}) is None
+
+
+class TestLugarEstruturadoEPortaDura:
+    def _dono(self, **over):
+        return _ativo("a", lugares_aceitos=resolver_lugares(["granja_viana"], _REGIOES), **over)
+
+    def test_oferta_fora_do_lugar_estruturado_e_rejeitada(self):
+        fora = _ativo("b", bairro="Tamboré", cidade="Barueri", interesses=[])
+        assert avaliar_recebimento(self._dono(), fora)["aceita"] is False
+        assert avaliar_recebimento(self._dono(), fora)["fora_do_lugar"] is True
+        assert pontuar_permuta(self._dono(), fora) is None
+
+    def test_oferta_dentro_e_aceita_com_credito_de_lugar_cheio(self):
+        dentro = _ativo("b", bairro="Granja Viana - Km 21", cidade="Cotia")
+        r = avaliar_recebimento(self._dono(), dentro)
+        assert r["aceita"] and r["lugar"] is True and not r["fora_do_lugar"]
+
+    def test_mesmo_texto_so_em_prosa_continua_macio(self):
+        """Prose names a place we cannot confirm: costs points, never the pair."""
+        dono = _ativo("a", observacoes="de preferência na Granja Viana")
+        fora = _ativo("b", bairro="Tamboré", cidade="Barueri")
+        assert avaliar_recebimento(dono, fora)["aceita"] is True
+
+    def test_oferta_sem_localizacao_nao_e_rejeitada(self):
+        sem_local = _ativo("b", bairro=None, cidade=None)
+        assert avaliar_recebimento(self._dono(), sem_local)["aceita"] is True
+
+
+class TestPercentual:
+    def _dono(self, **over):
+        return _ativo("a", valor=1_000_000, percentual_max=30, interesses=[], **over)
+
+    def test_dentro_do_percentual_nao_marca(self):
+        assert acima_do_pedido(self._dono(), None, {"valor": 300_000}) is None
+
+    def test_acima_do_percentual_marca(self):
+        marca = acima_do_pedido(self._dono(), None, {"valor": 500_000})
+        assert marca and marca["motivo"] == "percentual" and marca["pedido"] == 30
+
+    def test_100_ou_mais_e_sem_restricao(self):
+        dono = _ativo("a", valor=1_000_000, percentual_max=100)
+        assert acima_do_pedido(dono, None, {"valor": 3_000_000}) is None
+
+    def test_percentual_do_interesse_vale_sobre_o_do_ativo(self):
+        interesse = _quer(percentual_max=60)
+        assert acima_do_pedido(self._dono(), interesse, {"valor": 500_000}) is None
+
+    def test_negociavel_mantem_o_par_com_menos_pontos(self):
+        dentro = _ativo("b", valor=300_000)
+        acima = _ativo("b", valor=500_000)
+        base = avaliar_recebimento(self._dono(percentual_modo="negociavel"), dentro)
+        r = avaliar_recebimento(self._dono(percentual_modo="negociavel"), acima)
+        assert r["aceita"] is True
+        assert r["acima_do_pedido"]["motivo"] == "percentual"
+        assert r["pontos"] < base["pontos"]
+
+    def test_negociavel_com_interesse_limita_o_credito_de_valor(self):
+        dono = _ativo("a", valor=1_000_000, percentual_max=30,
+                      interesses=[_quer(valor_max=900_000)])
+        r = avaliar_recebimento(dono, _ativo("b", valor=500_000))
+        assert r["aceita"] and r["acima_do_pedido"]
+        assert r["pontos"] == _NEUTRO_TIPO + VALOR_ACIMA_DO_PEDIDO + _NEUTRO_LUGAR
+
+    def test_rejeitar_derruba_o_par(self):
+        acima = _ativo("b", valor=500_000)
+        dono = self._dono(percentual_modo="rejeitar")
+        assert avaliar_recebimento(dono, acima)["aceita"] is False
+        dono_com_interesse = _ativo("a", valor=1_000_000, percentual_max=30, percentual_modo="rejeitar",
+                                    interesses=[_quer(valor_max=900_000)])
+        assert avaliar_recebimento(dono_com_interesse, acima)["aceita"] is False
+
+    def test_justificativa_diz_negociavel_acima_do_pedido(self):
+        a = self._dono(percentual_modo="negociavel")
+        b = _ativo("b", valor=500_000, interesses=[])
+        r = pontuar_permuta(a, b)
+        assert r is not None and "negociável — acima do pedido" in r["justificativa"]
+        assert r["detalhes"]["origem_recebe"]["acima_do_pedido"]["motivo"] == "percentual"
+
+
+class TestComplemento:
+    def test_limite_de_complemento_estourado_marca(self):
+        dono = _ativo("a", valor=1_000_000, limite_complemento=100_000)
+        assert acima_do_pedido(dono, None, {"valor": 1_300_000})["motivo"] == "complemento"
+        assert acima_do_pedido(dono, None, {"valor": 1_050_000}) is None
+
+    def test_nao_aceita_completar_so_dentro_da_tolerancia(self):
+        dono = _ativo("a", valor=1_000_000, aceita_completar_diferenca=False)
+        assert acima_do_pedido(dono, None, {"valor": 1_100_000}) is None
+        assert acima_do_pedido(dono, None, {"valor": 1_500_000})["motivo"] == "complemento"
+
+    def test_aceita_completar_ou_desconhecido_nao_marca(self):
+        for dono in (_ativo("a", valor=1_000_000, aceita_completar_diferenca=True),
+                     _ativo("a", valor=1_000_000)):
+            assert acima_do_pedido(dono, None, {"valor": 1_500_000}) is None
+
+
+class TestCaracteristicasObrigatorias:
+    def test_falta_quartos_e_vagas(self):
+        dono = _ativo("a", criterios={"quartos_min": 4, "vagas_min": 3})
+        assert caracteristicas_faltando(dono, {"quartos": 3, "vagas": 3}) == ["quartos_min"]
+        assert caracteristicas_faltando(dono, {"quartos": 4, "vagas": 2}) == ["vagas_min"]
+
+    def test_desconhecido_nao_e_falta(self):
+        dono = _ativo("a", criterios={"quartos_min": 4})
+        assert caracteristicas_faltando(dono, {"quartos": None}) == []
+
+    def test_condominio_fechado(self):
+        dono = _ativo("a", criterios={"condominio_fechado": True})
+        assert caracteristicas_faltando(dono, {"tipo_imovel": "Casa", "condominio_nome": None}) == ["condominio_fechado"]
+        assert caracteristicas_faltando(dono, {"tipo_imovel": "Casa em Condomínio"}) == []
+        assert caracteristicas_faltando(dono, {"condominio_nome": "Aldeia"}) == []
+
+    def test_cada_falta_custa_pontos_mas_nao_o_par(self):
+        sem = avaliar_recebimento(_ativo("a", interesses=[]), _ativo("b", quartos=2))
+        com = avaliar_recebimento(_ativo("a", interesses=[], criterios={"quartos_min": 4}), _ativo("b", quartos=2))
+        assert com["aceita"] and com["pontos"] == sem["pontos"] - PENALIDADE_CARACTERISTICA
+        assert com["caracteristicas_faltando"] == ["quartos_min"]
+
+
+def test_sem_criterios_novos_o_comportamento_antigo_e_o_mesmo():
+    """The new keys are all optional: a pair scored without them is unchanged."""
+    a = _ativo("a", interesses=[_quer(tipo_imovel="Casa em condomínio", valor_max=1_200_000)])
+    b = _ativo("b", interesses=[])
+    r = pontuar_permuta(a, b)
+    assert r is not None
+    assert r["detalhes"]["origem_recebe"]["acima_do_pedido"] is None
+    assert r["detalhes"]["origem_recebe"]["caracteristicas_faltando"] == []

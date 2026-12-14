@@ -155,6 +155,15 @@ _KNOWN_UNENFORCEABLE_CROSS_COLUMN_CHECKS: dict[str, str] = {
     "social-wiring/imovel_registry/imovel_registry_vinculo_nao_a_si_mesmo": (
         "vincular() links a manual row to a Vista row only (imovel_nao_manual refusal); DB guard probed"
     ),
+    # Reviewed 2026-12-14 (agents migration 100, Bia v0). The deferred-card bound `expira_em <= created_at + INTERVAL
+    # '15 minutes'` is interval arithmetic, which sql_check cannot parse. No Python path writes agents.approvals rows
+    # with modo='diferida': every card is created, consumed and expired by the SECURITY DEFINER functions
+    # `bia_aprovacao_*` (now() + 15 minutes set server-side). tests/test_agents_bia_schema_on_replay.py pins the
+    # refusal on PGlite (validity over 15 minutes, incomplete card); the DB refusal is proven by the
+    # `verify_db_guards` probe `agents.bia.approval_deferred_validity_max_15_minutes`.
+    "agents/approvals/approvals_diferida_check": (
+        "interval arithmetic; written only by bia_aprovacao_* SQL functions, pinned on PGlite, DB guard probed"
+    ),
     # Reviewed 2026-10-21 (agents migration 044, Julia guardrails B4). Ranges + an inequality inside one JSONB
     # column (`parametros`), regex-typed, so not a conditional-presence shape and not compilable by sql_check.
     # Refused above the DB by `studio_ui_router._validar_limiares_escala` (422, tested in

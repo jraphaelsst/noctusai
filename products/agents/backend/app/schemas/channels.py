@@ -31,6 +31,10 @@ from app.studio.normalizador_texto import limpar
 logger = logging.getLogger(__name__)
 
 __all__ = [
+    "BiaContextoApp",
+    "BiaRetrato",
+    "BiaTelaRef",
+    "BiaTurnoRequest",
     "ChannelUsoOut",
     "BATCH_MAX_CHARS",
     "BATCH_MAX_MESSAGES",
@@ -695,3 +699,62 @@ class ChannelDecisaoResponse(BaseModel):
     #: option answered (no rule written, or the model could not decide).
     regra: Literal["versao", "padrao_da_versao"]
     usage: ChannelResumoUsageOut
+
+
+# ── Bia v0 (the Assistant's internal agent): ``POST /api/channels/bia/turnos`` (CONTRACT §5.1) ───────────────────────
+# A NEW route and a NEW body: the ``app``-channel turn of the Diretor de Criacao (``ChannelTurnRequest``) is untouched, and
+# ``contexto_app`` is additive and belongs to this channel only (``contexto`` stays Julia's, closed).
+
+
+class BiaTelaRef(StrictHttpModel):
+    tipo: Annotated[str, Field(min_length=1, max_length=40)]
+    id: UUID | None = None
+
+
+class BiaParticipanteRetrato(StrictHttpModel):
+    papel: Annotated[str, Field(min_length=1, max_length=40)]
+    primeiro_nome: Annotated[str, Field(max_length=30)] | None = None
+
+
+class BiaRetrato(StrictHttpModel):
+    """The CLOSED snapshot of the screen (CONTRACT §11.2): a field not listed here is a 422, never forwarded to the model."""
+
+    numero: Annotated[str, Field(max_length=40)] | None = None
+    etapa: Annotated[str, Field(max_length=60)] | None = None
+    situacao: Annotated[str, Field(max_length=40)] | None = None
+    atualizado_em: datetime | None = None
+    n_pendencias: Annotated[int, Field(ge=0, le=10_000)] | None = None
+    participantes: Annotated[list[BiaParticipanteRetrato], Field(max_length=20)] = Field(default_factory=list)
+
+
+class BiaContextoApp(StrictHttpModel):
+    estado: Literal["anexado", "solto", "recusado", "sem_contexto"]
+    tela: BiaTelaRef | None = None
+    rotulo: Annotated[str, Field(max_length=200)] | None = None
+    retrato: BiaRetrato | None = None
+    tela_anterior: BiaTelaRef | None = None
+
+
+class BiaTurnoRequest(StrictHttpModel):
+    org_id: UUID
+    usuario_id: UUID
+    papel_usuario: Literal["dono", "equipe"]
+    conversa_id: UUID
+    turn_id: UUID
+    mensagem_usuario_id: UUID
+    texto: Annotated[str, Field(min_length=1, max_length=4000)]
+    contexto_app: BiaContextoApp
+    capability: Annotated[str, Field(min_length=20, max_length=4000)]
+    ferramentas_url: Annotated[str, Field(min_length=8, max_length=500)]
+
+    @field_validator("texto")
+    @classmethod
+    def _texto_nao_vazio(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("texto vazio")
+        return v
+
+    def __repr__(self) -> str:  # the capability never reaches a log line through a repr
+        return f"BiaTurnoRequest(org_id={self.org_id}, conversa_id={self.conversa_id}, turn_id={self.turn_id})"
+
+    __str__ = __repr__

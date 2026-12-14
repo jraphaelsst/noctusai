@@ -18,6 +18,11 @@
                 "tipo": "data"
               },
               {
+                "chave": "hora",
+                "obrigatorio": false,
+                "tipo": "hora"
+              },
+              {
                 "chave": "imovel_codigo",
                 "obrigatorio": false,
                 "tipo": "texto"
@@ -184,26 +189,31 @@
           {
             "autor": "Gerente Teste",
             "quando": "2026-12-01T12:00:00+00:00",
+            "registrado_em": null,
             "texto": "Crédito aprovado no app do banco do cliente, em 18/12"
           },
           {
             "autor": "Gerente Teste",
             "quando": "2026-12-01T12:00:00+00:00",
+            "registrado_em": null,
             "texto": "A visita aconteceu"
           },
           {
             "autor": "Gerente Teste",
             "quando": "2026-12-01T12:00:00+00:00",
+            "registrado_em": null,
             "texto": "Visita marcada para 18/12"
           },
           {
             "autor": "Coord Teste",
             "quando": "2026-12-01T12:00:00+00:00",
+            "registrado_em": null,
             "texto": "Corretor escolhido: Corretor A"
           },
           {
             "autor": "Sistema",
             "quando": "2026-12-01T12:00:00+00:00",
+            "registrado_em": null,
             "texto": "Lead recebido"
           }
         ],
@@ -245,6 +255,7 @@
         "terminal": false,
         "versao": 5,
         "visita_em": null,
+        "visita_hora": null,
         "visita_imovel": null,
         "visitados": [],
         "visitas": 1,

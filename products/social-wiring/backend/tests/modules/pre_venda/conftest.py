@@ -83,7 +83,7 @@ class Mundo:
     def __init__(self, es: Optional[FakeEventStore] = None) -> None:
         self.chave_privada = Ed25519PrivateKey.generate()
         self.relogio = Relogio()
-        self.es = es or FakeEventStore()
+        self.es = es or FakeEventStore(clock=self.relogio)          # recorded_at on the world's clock (occurred_at may be earlier)
         registrar_projecoes_fake(self.es)
         self.repo = FakePreVendaRepo(self.es)
         self.fontes = FakeFontes()

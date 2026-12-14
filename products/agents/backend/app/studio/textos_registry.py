@@ -361,3 +361,18 @@ def chaves_exigidas(
 def placeholders_de(texto: str) -> set[str]:
     """The runtime ``{nome}`` placeholders a text uses (org-spec ``{{org.x}}`` excluded)."""
     return set(_PLACEHOLDER.findall(_ORG_PLACEHOLDER.sub("", texto or "")))
+
+
+# Bia v0 (``app.assistente_interno``): the three texts its turn needs beyond the compiled prompt. Required only by an agent
+# whose effective tool set carries a Bia tool, so no other channel agent owes them. Every word is a row: the rule that
+# makes outside text data (never an order), the label of the screen-context block, and the system text of the cheap
+# injection triage. A missing row stops the turn (``conteudo_incompleto``), never a default string in code.
+_BIA = frozenset({
+    "processos_listar", "processo_ver", "processo_status", "processo_historico", "processo_comentarios",
+    "processo_propostas", "processo_participantes", "processo_metricas", "propor_nota", "propor_lembrete",
+    "sinalizar_melhoria",
+})
+TEXTOS.update({
+    chave: _canal("bia", ferramentas=_BIA)
+    for chave in ("bia.regra_dados_externos", "bia.cabecalho_contexto", "bia.triagem_sistema")
+})

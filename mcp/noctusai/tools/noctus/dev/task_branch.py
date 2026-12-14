@@ -2669,6 +2669,26 @@ def _slice_score_gate(git, *, slug: str, branch: str, branch_prefix: str, dev: s
              "score_error": "; ".join(done["errors"])}, None, None)
 
 
+#: Every class `_enqueue` can refuse with (its `refused=` key) -> where the REQUESTER hears it first. `filing:<item>` =
+#: the same check runs at filing as delivery-contract item <item> (`release_steward.FILING_ITEMS`, or the five
+#: `DELIVERABLE_ITEMS` for `deliverable`), so a request filed `deliverable` cannot be refused for it later;
+#: `exempt: <why>` = not knowable at filing. tests/test_steward_auto_drain.py derives the class set from `_enqueue`
+#: (AST) and fails on a class missing here, so a new enqueue refusal must name its filing twin or its reason.
+FILING = "filing"
+ENQUEUE_REFUSALS: dict[str, str] = {
+    "deliverable": f"{FILING}:deliverable",
+    "slice_unscored": f"{FILING}:slice_scored",
+    "slice_scores_unreadable": f"{FILING}:slice_scored",
+    "ac_test_trace": f"{FILING}:ac_test_trace",
+    "pending_ci": "exempt: the filed gh-run verdict is still running; the filing reports pending_ci too, the queue waits",
+    "refusal_recurrence": "exempt: the fleet-wide recurrence andon is about the steward's machine, not this delivery",
+    "request_head_unresolved": "exempt: the filed head no longer resolves locally (a fetch race), retried next pass",
+    "refs_unresolved": "exempt: origin/dev or the branch did not resolve at enqueue time (a fetch race), retried",
+    "attestation_unwritable": "exempt: the enqueuing clone's git dir refused the attestation write (local machine)",
+    "push_rejected": "exempt: the queue push itself was rejected by the remote or the pre-push hook at push time",
+}
+
+
 def _write_enqueue_attestation(runner, *, head: str, slug: str, branch: str, contract: dict[str, Any],
                                ref: str, ok: bool | None = None, only_if_exists: bool = False) -> dict[str, Any]:
     """Record the deliverable() verdict at `<git-common-dir>/noc-enqueue/<full sha>.json`, scoped to the ONE queue ref
@@ -2918,11 +2938,11 @@ def _enqueue(git, runner, *, base: dict[str, Any], slug: str, branch: str, confi
     if request_head:   # the filed evidence wins over the (shared, possibly stale) local ref
         head = _resolve(git, f"{request_head}^{{commit}}")
         if not head:
-            return {**base, "status": "error", "exit_code": 1,
+            return {**base, "status": "error", "exit_code": 1, "refused": "request_head_unresolved",
                     "error": (f"the steward request's head_sha {request_head[:12]} does not resolve here "
                               f"(fetch it); refusing to judge {branch}'s local ref instead.")}
     if not dev or not head:
-        return {**base, "status": "error", "exit_code": 1,
+        return {**base, "status": "error", "exit_code": 1, "refused": "refs_unresolved",
                 "error": f"cannot resolve {remote}/{dev_branch} or {branch}."}
     if local_head and local_head != head:
         base = {**base, "stale_local_ref": {"local": local_head, "judged": head}}
@@ -2964,13 +2984,13 @@ def _enqueue(git, runner, *, base: dict[str, Any], slug: str, branch: str, confi
     _spec_trace.record(plan["ac_test_trace"], source="enqueue")
     qref = f"{MQ_PREFIX}{slug}--{head[:7]}"
     if contract.get("verdict") == "pending_ci":  # item 5 = a GitHub test.yml run still going: stay queued, retry next round
-        return {**plan, "status": "pending_ci", "exit_code": 1, "failing": contract["failing"],
+        return {**plan, "status": "pending_ci", "exit_code": 1, "refused": "pending_ci", "failing": contract["failing"],
                 "message": (f"{branch}: item 5 waits on its GitHub CI run - NOT pushed, NOT a resync. "
                             f"{_steward.deliverable_refusal(contract)}. Leave it queued; the next drain round re-checks.")}
     if not contract["ok"]:
         _write_enqueue_attestation(runner, head=head, slug=slug, branch=branch, contract=contract,
                                    ref=f"refs/heads/{qref}", ok=False, only_if_exists=True)
-        return {**plan, "status": "needs_resync", "exit_code": 1, "failing": contract["failing"],
+        return {**plan, "status": "needs_resync", "exit_code": 1, "refused": "deliverable", "failing": contract["failing"],
                 "message": (f"{branch} does not meet the delivery contract - NOT pushed, nothing in its worktree touched. "
                             f"{_steward.deliverable_refusal(contract)}. The branch steward fixes the item(s) on the branch, "
                             "pushes, re-requests; the guardian never edits, rebases or renumbers a delivery.")}
@@ -2985,14 +3005,14 @@ def _enqueue(git, runner, *, base: dict[str, Any], slug: str, branch: str, confi
     attestation = _write_enqueue_attestation(runner, head=head, slug=slug, branch=branch, contract=contract,
                                              ref=f"refs/heads/{qref}")
     if attestation.get("error"):
-        return {**plan, "status": "error", "exit_code": 1, "queue_ref": qref,
+        return {**plan, "status": "error", "exit_code": 1, "queue_ref": qref, "refused": "attestation_unwritable",
                 "error": f"cannot write the enqueue attestation the pre-push queue path requires: {attestation['error']}"}
     rc, out, err = git("push", remote, f"{head}:refs/heads/{qref}")
     if rc != 0:
         _write_enqueue_attestation(runner, head=head, slug=slug, branch=branch, contract=contract,
                                    ref=f"refs/heads/{qref}", ok=False, only_if_exists=True)
         tail = "\n".join((err or out or "").strip().splitlines()[-25:])
-        return {**plan, "status": "blocked", "exit_code": 1, "queue_ref": qref, "hook_output": tail,
+        return {**plan, "status": "blocked", "exit_code": 1, "queue_ref": qref, "refused": "push_rejected", "hook_output": tail,
                 "message": f"enqueue push of {branch} to {qref} was rejected; fix what it names, re-enqueue.\n{tail}"}
     return {**plan, "status": "queued", "exit_code": 0, "queue_ref": qref, "enqueued_sha": head,
             "message": (f"queued {branch} as {qref} ({head[:9]}) by a pure push. The CI merge queue tests it on top of "

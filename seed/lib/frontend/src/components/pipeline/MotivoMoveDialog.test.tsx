@@ -115,3 +115,18 @@ describe('MotivoMoveDialog', () => {
     expect(screen.getByRole('button', { name: 'Voltar' })).toBeInTheDocument();
   });
 });
+
+describe('MotivoMoveDialog requiredMessage (declared extension)', () => {
+  it('keeps confirm enabled, answers an empty reason with the sentence, and confirms once typed', () => {
+    const onConfirm = vi.fn();
+    render(<MotivoMoveDialog open required requiredMessage="Escreva o motivo." title="Voltar?" onConfirm={onConfirm} onCancel={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Escreva o motivo.');
+    expect(onConfirm).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Motivo'), { target: { value: 'porque sim' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    expect(onConfirm).toHaveBeenCalledWith('porque sim');
+    expect(screen.getByRole('form', { name: 'Voltar?' })).toBeInTheDocument();
+  });
+});

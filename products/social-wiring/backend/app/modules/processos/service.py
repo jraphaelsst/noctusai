@@ -31,6 +31,7 @@ from .domain import AvisoPedido, Caller, Ctx, Decisao, Processo
 from .errors import DomainError, conflict, forbidden, invalid, lista_422
 from .identidade import Identidade, resolver_papel
 from .repo import ProcessoRepo
+from .vinculo_lead import VinculoDoLead
 from . import schemas
 
 logger = logging.getLogger(__name__)
@@ -71,9 +72,9 @@ def _erros_422(exc: ValidationError) -> Exception:
 
 
 class ProcessoServico:
-    def __init__(self, *, store: Any, cursor: Any, repo: ProcessoRepo, identidade: Identidade, avisos: AvisoService,
+    def __init__(self, *, store: Any, cursor: Any, repo: ProcessoRepo, identidade: Identidade, avisos: AvisoService, lead: VinculoDoLead,
                  regras_itbi: Optional[dict[str, int]] = None, clock: Optional[Callable[[], datetime]] = None) -> None:
-        self.store, self.cursor, self.repo, self.identidade, self.avisos = store, cursor, repo, identidade, avisos
+        self.store, self.cursor, self.repo, self.identidade, self.avisos, self.lead = store, cursor, repo, identidade, avisos, lead
         self.teto_metricas = metricas.TETO_CASOS     # cases one `GET /metricas` may read (a DI value: tests lower it)
         self.regras_itbi = dict(regras_itbi if regras_itbi is not None else pack.REGRAS_ITBI)
         self.clock = clock or (lambda: datetime.now(timezone.utc))
@@ -307,10 +308,17 @@ class ProcessoServico:
         body["comprador_documento"] = schemas.validar_documento(body.get("comprador_documento"))
         if body.get("corretor_user_id") is not None:
             body["corretor_user_id"] = str(body["corretor_user_id"])
+        if body.get("caso_id") is None:                     # every proposal comes from a lead: never a processo without one (owner 2026-12-11)
+            raise invalid("lead_obrigatorio")
+        body["caso_id"] = caso_id = str(body["caso_id"])
         pid = str(uuid.uuid5(uuid.UUID(chave), "processo"))
+        agora = self.clock()
+        self.lead.exige(caller.org_id, caso_id, pid, body.get("forma"), agora, chave)       # the lead's own rule, BEFORE the processo exists
         ctx = self._ctx(caller, chave, codigo_imovel=body.get("imovel_codigo"))
         dec = domain.decidir_criacao(body, caller, ctx, pid)
         res = self._aplicar(caller, Processo(id=pid, org_id=caller.org_id), dec, chave, ctx, esperado=0, status=201)
+        # the link itself is IN the first event (same append); the lead's timeline mirrors it, idempotently, before the key is stored
+        self.lead.espelhar(caller.org_id, caso_id, pid, body.get("forma"), agora, chave, str(uuid.uuid5(uuid.UUID(chave), "ev0")), caller.user_id)
         self._guardar(caller, chave, h, res)
         return res
 
@@ -647,7 +655,7 @@ class ProcessoServico:
         elif filtro == "nao_vistos":
             escolhidos = [p for p in procs if naovistos.get(p.id)]
         if etapa and etapa != "encerrado":
-            escolhidos = [p for p in escolhidos if domain.etapa_principal(p)["trilha"] == etapa]
+            escolhidos = [p for p in escolhidos if domain.etapa_exibida(p)["trilha"] == etapa]
         if corretor:
             escolhidos = [p for p in escolhidos if p.corretor_user_id == corretor]
         if q:

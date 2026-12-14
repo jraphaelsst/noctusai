@@ -42,10 +42,16 @@ MENSAGENS: dict[str, str] = {
     "tipo_aviso_invalido": "Tipo de aviso inválido.",
     "participante_invalido": "Esta pessoa não pode ser adicionada ao processo.",
     "motivo_obrigatorio": "Informe o motivo.",
+    "etapa_indisponivel": "Esta venda não tem essa etapa.",
+    "etapa_ja_atual": "O cartão já está nessa etapa.",
+    "etapa_so_por_comando": "Essa etapa só se muda pelo botão próprio da venda.",
     "prazo_no_passado": "O prazo não pode ficar no passado.",
     "tipo_arquivo_nao_aceito": "Este tipo de arquivo não é aceito.",
     "nao_implementado": "Recurso ainda não disponível.",
     "servico_indisponivel": "Serviço indisponível. Tente novamente.",
+    "lead_obrigatorio": "Toda proposta nasce de um lead. Abra o lead do cliente e use \"Fazer proposta\".",
+    "lead_invalido": "Não encontrei esse lead.",
+    "anuncio_sem_pendencia": "Não há nada a fazer no anúncio deste imóvel agora.",
 }
 
 

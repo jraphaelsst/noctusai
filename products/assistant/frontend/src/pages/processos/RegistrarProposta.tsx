@@ -15,8 +15,8 @@ import { falhaDoUsuario, type Falha } from "@/processos/errors";
 import { brl, fData, hojeIso, nomeDoBanco } from "@/processos/format";
 import { useCatalogo, useEquipe, useEu, useImoveis, useKeyFor, useRegistrarProposta } from "@/processos/hooks";
 import type { Imovel } from "@/processos/types";
-import { useRodarLead } from "@/leads/hooks";
 import type { EstadoProposta } from "@/pages/leads/LeadFicha";
+import { useCasoMudouNoServidor } from "@/leads/hooks";
 import { CadastrarImovel } from "@/processos/components/CadastrarImovel";
 import { ConfirmarValor, valorForaDaTabela } from "@/processos/components/ConfirmarValor";
 import { ImovelItem } from "@/processos/components/VincularImovel";
@@ -71,11 +71,11 @@ export default function RegistrarProposta() {
   const registrar = useRegistrarProposta();
   const equipe = useEquipe(staff);
   const keyFor = useKeyFor();
-  // Coming from a lead ("Virou proposta"): the form starts filled from what the lead knows; the lead is linked only once the process exists.
+  // Coming from a lead ("Fazer proposta"): the form starts filled from what the lead knows; the create command carries the lead and the server
+  // links both in the same write (a proposal without its lead is refused).
   const lead = (useLocation().state as Partial<EstadoProposta> | null)?.lead ?? null;
   const sugerida = lead?.sugerida ?? null;
-  const ligar = useRodarLead(lead?.id ?? "");
-  const [criado, setCriado] = useState<string | null>(null);
+  const leadMudou = useCasoMudouNoServidor(lead?.id ?? "");
   const preenchido = useRef(false);
 
   const [passo, setPasso] = useState<Passo>(1);
@@ -128,14 +128,6 @@ export default function RegistrarProposta() {
     setImovel(achado);
     setPasso(2);
   }, [sugerida, imovel, imoveis.data]);
-
-  /** Links the new process to the lead. A failure keeps the process (already created) and offers only this step again. */
-  function vincular(processoId: string) {
-    if (!lead) return;
-    ligar.run("registrar_proposta", { processo_id: processoId, ...(lead.forma ? { forma_pagamento: lead.forma } : {}) }, {
-      onSuccess: () => navigate(`/leads/${lead.id}`, { state: { mensagem: "Proposta registrada e ligada ao lead." } }),
-    });
-  }
 
   // A new step starts with its heading focused (screen readers say where they are) and the page at the top.
   useEffect(() => {
@@ -218,6 +210,7 @@ export default function RegistrarProposta() {
     }
     setPerguntarValor(false);
     const body: Record<string, unknown> = {
+      ...(lead?.id ? { caso_id: lead.id } : {}),
       ...(imovel ? { imovel_codigo: imovel.codigo } : {}),
       comprador_nome: comprador.trim(),
       forma: comp.via === "financiamento_bancario" ? "financiado" : "a_vista",
@@ -232,8 +225,11 @@ export default function RegistrarProposta() {
     registrar.mutate({ body, key: keyFor(body) }, {
       onSuccess: (r) => {
         if (!lead) return navigate(`/processos/${r.processo_id}`, { state: { mensagem: "Proposta registrada." } });
-        setCriado(r.processo_id);
-        vincular(r.processo_id);
+        // The server moved the lead in the same write: its case and its card in every list take the new state now. This is a READ of the
+        // case, not a submit: the proposal is already saved; if it fails, its settle still refreshes the lists and the lead screen reads its own case.
+        // noc-allow: silent-refusal — a re-read after the saved create, not a form submit; its failure falls back to the settle refetch + the lead screen's own read
+        leadMudou.mutate();
+        navigate(`/leads/${lead.id}`, { state: { mensagem: "Proposta registrada e ligada ao lead." } });
       },
       onError: (err) => {
         const f = falhaDoUsuario(err);
@@ -254,24 +250,6 @@ export default function RegistrarProposta() {
 
   const rotuloPasso = PASSOS.find(([n]) => n === passo)![1];
   const linhasValores = catalogo.data ? linhasDoPagamento(toComposicao(comp), catalogo.data) : [];
-
-  // The process exists: never show the form again (a second submit would create a second proposal); only the link to the lead is retried.
-  if (criado && lead) {
-    return (
-      <div className={cx("ws", PAGE, "!mx-0 !max-w-[560px] !space-y-5")} data-testid="ligando-lead">
-        <h1 className="text-[26px] font-bold leading-[1.1] sm:text-[30px]">Proposta registrada</h1>
-        {ligar.falha ? (
-          <>
-            <Alerta>A proposta foi registrada, mas não consegui ligar ao lead de {lead.nome}. {ligar.falha.mensagem}</Alerta>
-            <div className="flex flex-wrap gap-2">
-              <Btn type="button" variant="primary" busy={ligar.isPending} onClick={() => vincular(criado)}>Tentar de novo</Btn>
-              <Link to={`/processos/${criado}`} className="inline-flex min-h-[46px] items-center rounded-[11px] border border-border bg-background px-[18px] font-semibold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary/55">Ver a proposta</Link>
-            </div>
-          </>
-        ) : <Meta role="status">Ligando ao lead de {lead.nome}…</Meta>}
-      </div>
-    );
-  }
 
   return (
     <div className={cx("ws", PAGE, "!mx-0 !max-w-[560px] !space-y-5")}>

@@ -55,7 +55,8 @@ export interface CampoAcao {
 export interface Acao { comando: string; rotulo: string; campos: CampoAcao[]; principal?: boolean }
 
 export interface Encerramento { tipo: string; motivo_chave: string | null; motivo: string | null; motivo_texto: string | null }
-export interface LinhaHistorico { quando: string; autor: string; texto: string }
+/** `quando` = when it HAPPENED; `registrado_em` = when it was RECORDED, only when different (a back-filled visit / lead), else null. */
+export interface LinhaHistorico { quando: string; registrado_em?: string | null; autor: string; texto: string }
 export interface PropostaSugerida {
   cliente_id: string;
   imovel_codigo: string | null;
@@ -88,6 +89,8 @@ export interface CasoLead {
   atrasado_dias: number;
   visitas: number;
   visita_em: string | null;
+  /** The booked hour of that visit ("HH:MM", org calendar) when it was said. */
+  visita_hora?: string | null;
   /** The property of the booked visit (none named = null), and the properties whose visit HAPPENED: each one can become a proposal. */
   visita_imovel?: Imovel | null;
   visitados?: Imovel[];

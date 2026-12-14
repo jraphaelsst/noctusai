@@ -272,13 +272,10 @@ def atualizar_ativo(
     if updates:
         if user_id:
             updates["updated_por"] = str(user_id)
-        # Any edit can change what this ativo IS or WANTS, so the vectors are
-        # now stale. Clearing them is the honest move: a stale vector scores
-        # confidently against the wrong text, and `falta_vetor_bilateral`
-        # then reports the pair as semantically covered when it is not.
-        updates["embedding"] = None
-        updates["embedding_interesses"] = None
-        updates["embedding_atualizado_em"] = None
+        # Vectors are NOT cleared here. Whether they are still valid is decided
+        # by the text fingerprint at embed time (`embeddings.embutir_ativos`):
+        # clearing on any edit billed a re-embed for a phone change, while
+        # catalog / interest edits (which DO change the text) cleared nothing.
         (
             _t(client, ATIVOS)
             .update(updates)
@@ -311,8 +308,13 @@ def gerar_matches(
     *,
     ativo_id: Optional[UUID] = None,
     score_minimo: float = SCORE_MINIMO_PERMUTA,
+    percentual_modo: Optional[str] = None,
 ) -> dict:
     """Run the engine and persist what it finds.
+
+    `percentual_modo` ('negociavel' | 'rejeitar') is the org setting
+    `permuta_percentual_modo`; None reads it. An unreadable setting falls back to
+    'negociavel' LOUDLY (logged + returned as `percentual_modo`), never silently.
 
     With no `ativo_id` this is a full scan. With one, it is that ativo against
     everything it could pair with.
@@ -322,8 +324,9 @@ def gerar_matches(
     rather than logged.
     """
     indisponiveis: dict[str, str] = {}
+    modo = percentual_modo or _modo_percentual(org_id)
     todos, nao_resolvidos = adapter.listar_ativos_para_scorer(
-        client, str(org_id), indisponiveis=indisponiveis
+        client, str(org_id), indisponiveis=indisponiveis, percentual_modo=modo
     )
 
     imoveis = [a for a in todos if a["natureza"] == "imovel"]
@@ -451,7 +454,22 @@ def gerar_matches(
         # Listings still in the catalog but out of the market for a swap (delisted in Vista, rental only, owner
         # does not accept a swap), {código: motivo}. Left out of matching; shown so a missing match is explained.
         "imoveis_indisponiveis": indisponiveis,
+        # How an offer above the owner's percentual was treated this run.
+        "percentual_modo": modo,
     }
+
+
+def _modo_percentual(org_id: UUID) -> str:
+    from app.services.api_keys_store import resolve_permuta_percentual_modo
+
+    try:
+        return resolve_permuta_percentual_modo(str(org_id))
+    except Exception as exc:  # noqa: BLE001 -- the run must not die on a setting; it says so
+        logger.warning(
+            "permutas: configuração permuta_percentual_modo ilegível (%s) -- usando 'negociavel'",
+            type(exc).__name__,
+        )
+        return "negociavel"
 
 
 def _pares_decididos(client: Any, org_id: UUID) -> set[frozenset]:
