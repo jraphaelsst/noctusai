@@ -20,6 +20,10 @@ THE THREE PIECES
                    the 271 legacy refs are already in the catalog with far
                    richer data than the legacy app ever held.
     embeddings.py  writes BOTH vectors per ativo — the profile and the wants.
+    criterios.py   reads the owner's free text into structured columns (origem
+                   'ia' per field, a broker's value never overwritten); the
+                   adapter projects them (place gate via the org gazetteer
+                   `permuta_regioes`, percentual, mandatory features).
     service.py     the queries, the protected upsert, the funnel.
 
 🔴 WHY THE SEMANTIC HALF IS THE POINT, NOT A GARNISH
@@ -51,6 +55,8 @@ Routes
     DELETE /api/permutas/{id}             remove
     POST   /api/permutas/gerar            run the engine (a full run syncs Vista first)
     POST   /api/permutas/embeddings       vectorise profiles + wants
+    POST   /api/permutas/criterios/extrair read the owners' free text into structured criteria (admin;
+                                          dry_run reports without applying; paid once per distinct text)
     GET    /api/permutas/matches          scored pairs, best first
     PATCH  /api/permutas/matches/{id}     move through the funnel
 """

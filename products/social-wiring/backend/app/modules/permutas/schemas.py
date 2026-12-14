@@ -104,6 +104,19 @@ class GerarMatchesBody(StrictHttpModel):
     score_minimo: Optional[float] = Field(default=None, ge=0, le=100)
 
 
+class CriteriosExtrairBody(StrictHttpModel):
+    """Read the owner's free text into structured criteria (paid once per distinct text)."""
+
+    ativo_ids: Optional[list[UUID]] = None
+    #: Redo even rows whose stored reading is current (the only way to pay twice).
+    forcar: bool = False
+    #: Return the readings without applying them to the columns (the raw reading
+    #: is still stored, so applying it later costs nothing).
+    dry_run: bool = False
+    #: Cap on paid calls in this run; the rest is reported as `adiados`.
+    limite: int = Field(default=200, ge=1, le=2000)
+
+
 class EmbutirBody(StrictHttpModel):
     """Generate the two vectors for the org's ativos."""
 
@@ -124,6 +137,7 @@ class EtapaPatchBody(StrictHttpModel):
 __all__ = [
     "AtivoCreateBody",
     "AtivoPatchBody",
+    "CriteriosExtrairBody",
     "EmbutirBody",
     "EtapaPatchBody",
     "GerarMatchesBody",

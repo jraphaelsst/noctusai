@@ -83,10 +83,12 @@ __all__ = [
     "ApiKeyOption",
     "CHAT_PROVIDER_KEY",
     "EMBEDDING_PROVIDER_KEY",
+    "PERMUTA_PERCENTUAL_MODO_KEY",
     "RELEITURA_HABILITADA_KEY",
     "VISION_PROVIDER_KEY",
     "resolve_chat_provider",
     "resolve_embedding_provider",
+    "resolve_permuta_percentual_modo",
     "resolve_releitura_habilitada",
     "resolve_vision_provider",
     "MANAGED_API_KEYS",
@@ -386,6 +388,34 @@ API_KEY_SPECS: tuple[ApiKeySpec, ...] = (
         ),
         default="on",
     ),
+    #: A FIFTH SWITCH -- HOW, not WHO or WHETHER (owner decision 2026-12-11). An
+    #: owner who writes "aceito até 30% do valor em permuta" gets an OFFER above
+    #: that share either marked "negociável — acima do pedido" (default: kept,
+    #: lower score) or rejected outright.
+    ApiKeySpec(
+        name="permuta_percentual_modo",
+        label="Permutas: oferta acima do percentual pedido",
+        description=(
+            "O que fazer quando o imóvel oferecido vale mais do que o percentual "
+            "do valor que o dono disse aceitar em permuta. Negociável (padrão): "
+            "mantém a sugestão, com nota menor, marcada como 'negociável — acima "
+            "do pedido'. Rejeitar: a sugestão não aparece."
+        ),
+        is_secret=False,
+        testable=False,
+        input_type="select",
+        options=(
+            ApiKeyOption(
+                value="negociavel", label="Negociável",
+                description="Mantém a sugestão, com nota menor e o aviso 'acima do pedido'.",
+            ),
+            ApiKeyOption(
+                value="rejeitar", label="Rejeitar",
+                description="Não sugere imóvel acima do percentual que o dono pediu.",
+            ),
+        ),
+        default="negociavel",
+    ),
     ApiKeySpec(
         name="apify_api_token",
         label="Apify API Token",
@@ -662,6 +692,7 @@ VISION_PROVIDER_KEY = "llm_vision_provider"
 EMBEDDING_PROVIDER_KEY = "llm_embedding_provider"
 CHAT_PROVIDER_KEY = "llm_chat_provider"
 RELEITURA_HABILITADA_KEY = "releitura_identidade_habilitada"
+PERMUTA_PERCENTUAL_MODO_KEY = "permuta_percentual_modo"
 
 
 def _resolve_provider_choice(
@@ -792,6 +823,19 @@ def resolve_releitura_habilitada(
             RELEITURA_HABILITADA_KEY, org_id, store=store, resolver=resolver
         )
         == "on"
+    )
+
+
+def resolve_permuta_percentual_modo(
+    org_id: Optional[str],
+    *,
+    store: Any = _UNSET,
+    resolver: Callable[[str, Optional[str]], Optional[str]] = resolve_credential,
+) -> str:
+    """'negociavel' (default) | 'rejeitar' -- what the permuta scorer does with an offer
+    above the owner's stated percentual. Fifth caller of `_resolve_provider_choice`."""
+    return _resolve_provider_choice(
+        PERMUTA_PERCENTUAL_MODO_KEY, org_id, store=store, resolver=resolver
     )
 
 

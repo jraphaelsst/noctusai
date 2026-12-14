@@ -103,7 +103,7 @@ class TestTheSwitchIsWiredEndToEnd:
         is non-empty, so an API key that grew options would silently lose
         its write-only input.
 
-        Four switches now, all deliberate and all non-secret: the vision
+        Five switches now, all deliberate and all non-secret: the vision
         one (which vendor transcribes scanned pages), the chat one (which
         vendor writes the certidão analysis), the embedding one (which
         vendor generates the permutas semantic vectors), and the re-read
@@ -126,6 +126,7 @@ class TestTheSwitchIsWiredEndToEnd:
             "llm_chat_provider",
             "llm_embedding_provider",
             "llm_vision_provider",
+            "permuta_percentual_modo",
             "releitura_identidade_habilitada",
         ]
 
