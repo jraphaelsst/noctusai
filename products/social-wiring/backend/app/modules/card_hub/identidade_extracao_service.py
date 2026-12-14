@@ -6455,9 +6455,9 @@ def _candidatos_varredura(client: Any, limite: int) -> list[dict]:
     base = lambda: (  # noqa: E731
         _t(client, DOCUMENTOS_TABLE).select(_COLUNAS_VARREDURA).is_("deleted_at", "null")
     )
-    # Rows parked on the org's spent extraction budget are NOT selected here: they would sit in these `limite` slots
+    # Rows parked on the org's extraction budget are NOT selected here: they would sit in these `limite` slots
     # cycle after cycle and crowd out documents that can actually be retried. They have their own class below
-    # (`_candidatos_aguardando_orcamento`), released only for orgs whose budget allows. (`or` because `neq` alone
+    # (`_candidatos_aguardando_orcamento`), released for every org whose spend can be read. (`or` because `neq` alone
     # would also drop the rows whose `extracao_erro` is NULL.)
     parados = (
         base()
@@ -6505,8 +6505,8 @@ def _candidatos_varredura(client: Any, limite: int) -> list[dict]:
 
 
 def _candidatos_aguardando_orcamento(client: Any, limite: int) -> list[dict]:
-    """Documents parked as `pendente` + `orcamento_esgotado` and idle past `STALE_APOS` -- candidates only once their
-    org's budget allows another paid read (the caller drops the rest)."""
+    """Documents parked as `pendente` + `orcamento_esgotado` and idle past `STALE_APOS` -- candidates whatever
+    their org has spent; the caller drops only those whose org's spend cannot be read right now."""
     return (
         _t(client, DOCUMENTOS_TABLE).select(_COLUNAS_VARREDURA).is_("deleted_at", "null")
         .eq("extracao_status", "pendente")
@@ -6562,8 +6562,8 @@ async def varrer_extracoes_pendentes(
 
         async def candidatos(self, lim: int) -> list[dict]:
             normais = _candidatos_varredura(client, lim)
-            # Parked rows join the candidates only for orgs whose budget allows another paid read; for an org still
-            # over budget they stay out of the way (they never take one of the `lim` slots).
+            # Parked rows join the candidates unless their org's spend cannot be read right now; those stay out of the
+            # way (they never take one of the `lim` slots).
             liberadas: dict[str, bool] = {}
             parados: list[dict] = []
             for row in _candidatos_aguardando_orcamento(client, lim):
