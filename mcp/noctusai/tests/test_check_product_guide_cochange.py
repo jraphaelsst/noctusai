@@ -149,14 +149,28 @@ class TestProductGuideCochangeRange:
                 "refactor: rename\n\nGuide-Unaffected: internal rename, no behaviour change")
         assert check_product_guide_cochange_range(f"{base}..HEAD", repo_root=root) == []
 
-    def test_each_commit_is_judged_alone_not_the_squashed_range(self, tmp_path):
-        # The guide landing in a LATER commit does not excuse the earlier one —
-        # the commit-msg hook would have refused that earlier commit too.
+    def test_a_later_guide_commit_in_the_same_delivery_satisfies_the_earlier_one(self, tmp_path):
+        # 2026-12-14 (owner order): the range is ONE delivery. A behaviour commit whose guide is
+        # updated by a later commit of the same range is satisfied, so falling behind the guide is
+        # fixed by ONE more commit - never a squash, a force-push or a -v2 branch. The per-commit
+        # rule stays at the commit-msg hook (new commits still co-change at commit time).
         root, base = _repo(tmp_path)
-        bad = _commit(root, {"products/igig/frontend/src/pages/A.tsx": "x\n"}, "feat: ui")
+        _commit(root, {"products/igig/frontend/src/pages/A.tsx": "x\n"}, "feat: ui")
         _commit(root, {GUIDE: "# guia v2\n"}, "docs: guide")
+        assert check_product_guide_cochange_range(f"{base}..HEAD", repo_root=root) == []
+
+    def test_behaviour_with_no_guide_commit_anywhere_still_fails_naming_files(self, tmp_path):
+        # The true positive survives the delivery semantics: nothing in the range touches the guide.
+        root, base = _repo(tmp_path)
+        a = _commit(root, {"products/igig/frontend/src/pages/A.tsx": "x\n"}, "feat: ui")
+        b = _commit(root, {"products/igig/backend/app/services/x.py": "y = 2\n"}, "feat: api")
+        _commit(root, {"products/igig/backend/tests/test_x.py": "t = 1\n"}, "test: x")
         out = check_product_guide_cochange_range(f"{base}..HEAD", repo_root=root)
-        assert [bad[:9] in i["issue"] for i in out] == [True]
+        assert len(out) == 1 and out[0]["severity"] == "high"
+        assert out[0]["missing"] == [GUIDE] and out[0]["commits"] == [a, b]
+        assert out[0]["changed"] == ["products/igig/frontend/src/pages/A.tsx",
+                                     "products/igig/backend/app/services/x.py"]
+        assert "ONE commit" in out[0]["issue"] and "force-push" in out[0]["issue"]
 
     def test_accepted_historical_commit_is_skipped(self, tmp_path):
         root, base = _repo(tmp_path)

@@ -705,6 +705,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--steward-notes", default=None, help="With --release-steward request/ack/handoff/release: free-text notes.")
     parser.add_argument("--steward-inline-reason", default=None, choices=["orchestrator_owned", "single_coherent_voice", "shared_state", "owner_directed"], help="With --release-steward request: why an over-cutoff (>=100 LoC or >=3 files) inline delivery was not dispatched. Needs --steward-inline-note. Shadow period: omitting it is a warning naming the specialists to dispatch. KB § PATTERNS/architect/parallelization-first-orchestration.md (Enforcement).")
     parser.add_argument("--steward-inline-note", default=None, help="With --steward-inline-reason: >=10 chars saying why.")
+    parser.add_argument("--steward-supersedes", default=None, help="With --release-steward request: the OLDER slug this filing replaces; once accepted, the older request is closed as withdrawn ('superseded by <slug>'), no separate withdraw.")
     parser.add_argument("--bp-inline-reason", default=None, choices=["orchestrator_owned", "single_coherent_voice", "shared_state", "owner_directed"], dest="bp_inline_reason", help="With --branch-pointer-update: closed-set reason an over-cutoff inline delivery was not dispatched (needs --bp-inline-note).")
     parser.add_argument("--bp-inline-note", default=None, dest="bp_inline_note", help="With --bp-inline-reason: >=10 chars saying why.")
     parser.add_argument("--check-orchestrator-inline-over-cutoff", action="store_true", help="Keeper (WARN-first shadow, never blocks): branch-tree pointers of inline agents (self-branch|tech-lead|orchestrator) landed on/after 2026-11-07 whose delivery is >=100 LoC or >=3 files with no recorded inline_reason. Names the specialists to dispatch. --inline-cutoff-log files one auto-improvement drift row per branch; --inline-cutoff-replay-days N is the false-alarm research mode. KB § PATTERNS/architect/parallelization-first-orchestration.md (Enforcement).")
@@ -4932,7 +4933,8 @@ def main():
             question=args.steward_question, addressed_to=args.steward_addressed_to,
             deadline_min=args.steward_deadline_min, ref=args.steward_ref,
             verdict_ref=args.steward_verdict_ref, run_scoped=args.steward_run_scoped, since=args.steward_since,
-            score=_task_branch_score_arg(getattr(args, "steward_score", None), "--steward-score"))
+            score=_task_branch_score_arg(getattr(args, "steward_score", None), "--steward-score"),
+            supersedes=args.steward_supersedes)
         print(json.dumps(r, indent=2, default=str))
         sys.exit(_rs.cli_exit_code(r))
 
