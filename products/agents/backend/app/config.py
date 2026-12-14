@@ -214,6 +214,11 @@ class SeedSettings(ProductSettings):
     # The synchronous hop's budget: the transport waits at most 60 s, so the
     # turn stops here first (and answers 502 `llm_upstream`, no reply).
     channel_turn_timeout_seconds: int = 55
+    # Bia v0 (the Assistant's internal agent): its own monthly cost cap, separate from Julia's budget (US$; the 80%
+    # warning goes once a month to the owner, 100% stops it with 429 `limite_mensal_bia`), and the hosts the assistant BFF
+    # may name as the read-tool callback (comma list; empty = every callback refused, fail closed).
+    bia_teto_mensal_usd: float = 20.0
+    bia_ferramentas_hosts: str = ""
     # LGPD retention (M5): a channel conversation idle for this long is purged
     # by the daily cron.
     channel_retention_days: int = 180

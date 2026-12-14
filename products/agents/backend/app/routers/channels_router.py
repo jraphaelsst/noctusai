@@ -53,7 +53,7 @@ from app.channels.aviso_equipe import avisar_equipe
 from app.channels.controles import MAX_RETOMADAS_PADRAO, ControleIndisponivel, LeadIdentidade, aplicar_controles
 from app.channels.retention import ChannelRetention
 from app.config import settings
-from app.criacao.canais import CANAL_APP, agente_aceita_canal_app
+from app.criacao.canais import CANAL_APP, agente_aceita_canal_app, executor_canal_app
 from app.dependencies import (
     get_channel_inbound_store_dep,
     get_channel_llm_runtime_dep,
@@ -293,10 +293,13 @@ async def run_channel_turn(
     agent = _resolve_channel_agent(studio_store, ctx, payload.agent_key)
     # The app channel is a declared capability (``app.criacao.canais``), never a blanket one: an agent that does not declare
     # it cannot be reached on it, and a declaring agent is not reachable through Julia's lead pipeline.
-    if (payload.channel == CANAL_APP) != agente_aceita_canal_app(agent.key):
+    declarado = executor_canal_app(agent.key)
+    if (declarado is not None and declarado.modo == "sse") or (payload.channel == CANAL_APP) != agente_aceita_canal_app(agent.key):
+        # (a streamed agent has its OWN route and never runs through this one, on any channel)
         raise _err(403, "canal_nao_permitido", "Este agente não atende neste canal.")
     if payload.channel == CANAL_APP:
-        from app.criacao.canal_app import executar_turno_app  # lazy: canal_app reads this module's helpers
+        # the executor the agent DECLARED (``app.criacao.canais.EXECUTORES_CANAL_APP``), lazy: it reads this module's helpers
+        executar_turno_app = executor_canal_app(agent.key).carregar()  # type: ignore[union-attr] -- accepted above
 
         return await executar_turno_app(
             payload=payload, org_id=org_id, agent=agent,
