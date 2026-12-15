@@ -1,0 +1,34 @@
+# Escola de investimentos + carteiras para alunos — visão e fases
+
+> Projeto pessoal do dono (não é a NoctusAI como controladora; a separação societária é pendência do advogado + contador, `01-veiculo-regulatorio.md` §5). Aberto em 2026-12-15.
+
+## O que o dono quer (palavras dele, resumidas)
+
+- **Fim:** um negócio de investimentos atrelado a uma escola. Os clientes são **só alunos** (formados podem continuar), **selecionados pelo dono**; ninguém "analfabeto de investimentos" na carteira.
+- **Várias estratégias** para o cliente escolher: renda/dividendos (mais volátil, paga mais), proteção de patrimônio (estável, talvez dolarizada), outras depois.
+- **Primeiro, o dinheiro dele no jogo:** nada é vendido sem ter sido testado e validado com o próprio dinheiro.
+- **Carteira 1 (agora):** só **fundos imobiliários**, objetivo **renda mensal isenta de IR** para pessoa física. Ações de empresas vêm depois (pagam em geral trimestralmente).
+- **Análise 360°:** métricas, imóveis (onde estão), locatários (quem, recorrência, solidez, risco de saída), vacância, e **as pessoas** por trás (gestão, equipe "da caneta", trajetória, mentalidade).
+- **Um agente** que consolida todo esse conhecimento e conversa com o dono sobre a carteira, ajudando a decidir (`04-agente-analista.md`).
+
+## Fases (posição do `legal-advisor`, 2026-12-15 — detalhe em `01-veiculo-regulatorio.md`)
+
+| Fase | O quê | Registro CVM |
+|---|---|---|
+| **1 · Dinheiro próprio** | carteira de FIIs do dono, numa corretora existente; extratos desde o dia 1; **sem divulgar rentabilidade** para vender curso antes do advogado | não precisa |
+| **2 · Escola** | ensinar o **método** (critérios, métricas, riscos, exemplos históricos) — nunca "compre X agora" / "copie a minha carteira" | não precisa, se ficar do lado educacional; dono já tira a certificação da fase 3 |
+| **3 · Clientes (alunos)** | 1º gestor (Res. CVM 21, carteira administrada por estratégia) · 2º consultor (Res. CVM 19) · 3º analista (Res. CVM 20, carteira-modelo por assinatura) | sim |
+
+**Corretora (CTVM/DTVM) não é o veículo:** autorização BCB + CVM, capital mínimo estimado na casa de R$ 8–17 mi, prazo > 1 ano, e corretora intermedeia ordens de terceiros — não faz curadoria de alunos.
+
+## Documentos deste plano
+
+| Arquivo | Conteúdo | Estado |
+|---|---|---|
+| `00-visao.md` | este | ✅ |
+| `01-veiculo-regulatorio.md` | veículo, linha escola × recomendação, "só alunos", certificações, pendências OAB | ✅ (pesquisa 2026-12-15) |
+| `02-metodo-de-analise-fii.md` | o que é bom investimento por estratégia; métricas de FII; isenção; renda mensal; gestão e pessoas | ⏳ pesquisa em curso |
+| `03-fontes-de-dados.md` | fontes oficiais (CVM, B3, Fundos.NET, BCB) e a arquitetura da nossa base | ⏳ pesquisa em curso |
+| `04-agente-analista.md` | desenho do agente que conversa sobre a carteira | ✅ v0 |
+
+**Dados pessoais do dono** (posições, valores, extratos, renda-alvo) **nunca entram no repositório**: ficam em `~/.noctusai/private/investimentos/`.
