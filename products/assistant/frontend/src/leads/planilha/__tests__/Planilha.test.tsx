@@ -117,7 +117,10 @@ describe("correcting a line", () => {
     ator.click(d.getByRole("button", { name: "Salvar" }));
     expect(await screen.findByTestId("aviso")).toHaveTextContent("Lead corrigido.");
     expect(gravados).toEqual([{ metodo: "editar", args: [r.id, pedido] }]);
-    expect(endereco()).not.toContain("linha=");
+    // the router commits the closed row inside a transition (react-router's
+    // MemoryRouter wraps navigation in startTransition), so the urgent "Lead
+    // corrigido." render can land first; the address is awaited, not read.
+    await waitFor(() => expect(endereco()).not.toContain("linha="));
   });
 
   it("a refusal is written on the field it names, the drawer stays and what was typed too", async () => {
