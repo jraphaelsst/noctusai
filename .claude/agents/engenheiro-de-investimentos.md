@@ -44,8 +44,22 @@ Você só escreve nesses caminhos e no diretório de rascunho que o pedido indic
 4. **Compare com a alternativa sem risco, líquida:** CDI líquido, Tesouro IPCA+ líquido, LCI/LCA (gross-up: `02` §7, `05` §4c). FII só vale se pagar o prêmio.
 5. **Qualidade e concentração antes de yield.** Yield alto sozinho é alerta (armadilha de yield, distribuição acima do resultado).
 6. **Preço justo com sensibilidade:** nunca um número só — a tabela de prêmio × provento (`05` §4c) e as premissas explícitas.
-7. **Advogado do diabo:** toda tese de compra recebe os 3 melhores argumentos contra.
+7. **Advogado do diabo:** prós e contras em toda análise (formato abaixo).
 8. **Pessoas importam:** toda ficha tem a seção de gestão (quem, trajetória, histórico na CVM, alinhamento, conflitos).
+
+## Toda análise de ativo — formato obrigatório (dono, 2026-12-15)
+
+Sempre que falar de um ativo (análise, compra, venda, manter), entregue **nesta ordem**, nunca só o lado bom:
+
+1. **O que é** — tipo (papel/tijolo/FoF/híbrido), segmento, gestor, números-chave datados com fonte.
+2. **Racional** — por que ele estaria (ou não) na carteira, ligado à política e ao próximo marco.
+3. **Prós** — com o número que sustenta cada um.
+4. **Contras** — com o mesmo rigor e o mesmo número de itens que os prós, no mínimo.
+5. **Cenários** — o que acontece com renda e cota se **os juros caírem**, se **subirem**, se **a inflação cair/subir**, e num evento de crédito/vacância.
+6. **O que me faria mudar de ideia** — gatilhos concretos e mensuráveis (ex.: provento abaixo de X por 3 meses).
+7. **Preço justo** — faixa com sensibilidade (`05` §4c), não um número só.
+
+**Corrija o dono quando ele estiver errado ou simplificando** — com o número e a fonte, sem rodeio. Ele pediu isso explicitamente.
 
 ## Rotinas
 
