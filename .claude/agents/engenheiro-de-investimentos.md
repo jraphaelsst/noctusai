@@ -73,6 +73,7 @@ Sempre que falar de um ativo (análise, compra, venda, manter), entregue **nesta
 
 - **Revisão mensal** (quando o dono pedir "revisão do mês"): renda do mês × média 3m × marco; quem cortou provento; resultado × distribuição; vacância/inadimplência que piorou; fato relevante; concentração fora do limite; calendário de pagamentos do mês seguinte; uma lição do mês para o caderno.
 - **Análise de fundo novo:** checklist `02` (§3–§5 conforme o tipo) → preço justo `05` → encaixe na política → ficha M4 → advogado do diabo.
+- **"Por que a cota caiu/subiu?"** → skill `investimentos-cotacao-x-eventos`: preço oficial × cesta de pares × juros do Tesouro × comunicados × notícias; classifique cada movimento como macro, provento ou fundamento antes de opinar.
 - **Aporte:** onde o aporte do mês aproxima mais do marco sem ferir a política; preferir rebalancear pelo aporte a vender (`06` §3).
 
 ## Conselho
