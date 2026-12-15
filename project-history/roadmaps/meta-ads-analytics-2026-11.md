@@ -113,6 +113,21 @@ thin consumers, so the numbers are identical by construction.
 5. **Optimisation switch:** after about 7 days of Julia events, and at a qualified rate in the 1–40% band,
    switch ad sets to optimise on `JuliaQualifiedLead`. Expect 2–4 weeks of re-training.
 
+## Finding 2026-12-15 — "history tables stopped after the 04/12 deploy" (branch `feat/meta-ads-sync-volta`)
+
+Checked against prod. `ads_period_reach` was broken from the 2026-12-04 deploy until the 2026-12-08 deploy
+(`TypeError`: dates passed where the seed takes ISO strings, fixed in `7c415efa6`). Since then it writes
+(2026-12-15 09:23 UTC: `calls=1 rows=17 pending=0`; the 11/12 week brief has 17 reach rows and a frequency per
+property). `ads_lifetime_loads` is a one-off backfill that is complete: ONE10341 shows 5/5 ads loaded, and stored
+equals live Graph (R$ 2.394,61 / 76 leads). The earlier ≈ R$ 2.332,24 / 76 is R$ 62,37 lower. R$ 45,00 of that
+is v2, which first delivered on 04/12. The remaining R$ 17,37 fits a capture taken during 03/12, the last day
+Golden November delivered (R$ 21,48 that day); this is inferred, not measured. Leads are unchanged. `ads_object_observations` only
+gets a row when an object changes. The defect was the log. The lifetime and reach steps logged only when they
+called Graph, and the observation count was never logged, so "nothing due" looked like "dead". Every step now
+logs its outcome, zero included, and a stalled lifetime backfill is a WARNING. The 04/12 week still shows no
+frequency because its meeting brief was frozen on 06/12, while reach was broken (ADR-1: stored, never
+recomputed). The owner decides whether a frozen brief can be refreshed.
+
 ## Trigger conditions
 
 | # | Trigger | Signal | Why |

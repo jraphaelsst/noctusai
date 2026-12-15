@@ -14,6 +14,7 @@
 - **Campanhas** (`/campanhas`) e **E-mail marketing** (`/email-marketing`): disparos e acompanhamento.
 - **Funil** (`/funil`) e **Processos de venda** (`/processos-venda`): o andamento comercial até o contrato.
 - **Portal ROI** (`/portal-roi`): resultados por imóvel e por anúncio.
+- **Anúncios Meta (semana por imóvel)**: os dados do Meta Ads são atualizados duas vezes por dia (06:10 e 18:10). A frequência da semana vem do alcance único da semana, que é buscado uma vez por dia. O histórico completo de cada anúncio é carregado uma vez só. Quando uma reunião da semana é aberta, os números dela ficam congelados como estavam naquele momento: se faltava algum dado, como a frequência, ele continua faltando naquela reunião, mesmo depois de carregado.
 - **Edição de fotos** (`/edicao-fotos/...`): envio de lotes de fotos, guias de estilo, revisão e aprovação das imagens editadas.
 - **Atendimento por blocos** e **Supervisão**: respostas guiadas e acompanhamento das conversas.
 - **Conversas por linha de WhatsApp**: uma caixa de entrada por setor (jurídico, administrativo, marketing).

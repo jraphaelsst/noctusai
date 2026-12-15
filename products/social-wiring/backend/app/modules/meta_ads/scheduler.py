@@ -152,7 +152,7 @@ def _sync_job_sync(
         return
     try:
         svc.sync_accounts(org_id=org_id, adapter=adapter)
-        svc.sync_hierarchy(org_id=org_id, adapter=adapter, ad_account_id=ad_account_id)
+        hierarchy = svc.sync_hierarchy(org_id=org_id, adapter=adapter, ad_account_id=ad_account_id)
         snapshot_count = svc.snapshot_campaign_insights(
             org_id=org_id, adapter=adapter, ad_account_id=ad_account_id,
             since=yesterday, until=today,
@@ -161,9 +161,13 @@ def _sync_job_sync(
             org_id=org_id, adapter=adapter, ad_account_id=ad_account_id,
             since=activities_since, until=activities_until,
         )
+        # The hierarchy counts are logged too (2026-12-15): `observations` is the number of
+        # `ads_object_observations` rows appended (0 = no structure change), which was never visible before.
         logger.info(
-            "meta_ads scheduler: org=%s console done — snapshots=%d activities=%d",
-            org_id, snapshot_count, activity_count,
+            "meta_ads scheduler: org=%s console done — campaigns=%s adsets=%s ads=%s observations=%s "
+            "snapshots=%d activities=%d",
+            org_id, hierarchy.get("campaigns"), hierarchy.get("adsets"), hierarchy.get("ads"),
+            hierarchy.get("observations"), snapshot_count, activity_count,
         )
     except MetaGraphError as exc:
         logger.warning(
@@ -246,13 +250,18 @@ def _sync_job_sync(
     # the next run resumes. Its OWN step: a failure never suppresses the steps above.
     try:
         lt = svc.backfill_lifetime(org_id=org_id, adapter=adapter, ad_account_id=ad_account_id)
-        if lt["calls"] or lt["stopped"]:
-            logger.info(
-                "meta_ads scheduler: org=%s lifetime backfill — asked=%s with_rows=%s daily_rows=%s calls=%s "
-                "pending=%s stopped=%s retry_at=%s",
-                org_id, lt["ads_asked"], lt["ads_with_rows"], lt["daily_rows"], lt["calls"],
-                lt["ads_pending"], lt["stopped"], lt["retry_at"],
-            )
+        # ALWAYS logged (2026-12-15): this line used to be written only when calls>0, so a complete backfill
+        # (the normal steady state) and a step that never ran were the same silence. Ads still pending with no
+        # call made is a stall, so it is a WARNING.
+        stalled = bool(lt["ads_pending"]) and not lt["calls"]
+        logger.log(
+            logging.WARNING if stalled else logging.INFO,
+            "meta_ads scheduler: org=%s lifetime backfill%s — asked=%s with_rows=%s daily_rows=%s calls=%s "
+            "pending=%s complete=%s stopped=%s retry_at=%s",
+            org_id, " STALLED (ads pending, no call made)" if stalled else "",
+            lt["ads_asked"], lt["ads_with_rows"], lt["daily_rows"], lt["calls"],
+            lt["ads_pending"], lt["complete"], lt["stopped"], lt["retry_at"],
+        )
     except MetaGraphError as exc:
         logger.warning("meta_ads scheduler: lifetime backfill FAILED for org=%s: %s", org_id, exc)
     except Exception as exc:
@@ -265,11 +274,14 @@ def _sync_job_sync(
     # step. A seed adapter without `ad_period_reach` raises (logged below with the traceback), never a silent skip.
     try:
         pr = svc.sync_period_reach(org_id=org_id, adapter=adapter, ad_account_id=ad_account_id)
-        if pr["calls"] or pr["stopped"]:
-            logger.info(
-                "meta_ads scheduler: org=%s period reach — calls=%s rows=%s pending=%s stopped=%s retry_at=%s",
-                org_id, pr["calls"], pr["rows"], pr["pending"], pr["stopped"], pr["retry_at"],
-            )
+        # ALWAYS logged (2026-12-15), same reason as the lifetime step: the second run of a day fetches nothing
+        # (the partial week is refreshed once per local day) and must still say so.
+        logger.info(
+            "meta_ads scheduler: org=%s period reach%s — calls=%s rows=%s pending=%s stopped=%s retry_at=%s",
+            org_id, " up to date (partial week already refreshed today, closed weeks stored)"
+            if not pr["calls"] and not pr["pending"] and not pr["stopped"] else "",
+            pr["calls"], pr["rows"], pr["pending"], pr["stopped"], pr["retry_at"],
+        )
     except MetaGraphError as exc:
         logger.warning("meta_ads scheduler: period reach FAILED for org=%s: %s", org_id, exc)
     except Exception as exc:
