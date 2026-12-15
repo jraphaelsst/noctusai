@@ -42,6 +42,8 @@
 
 **Modo de trabalho (dono, 2026-12-15):** **carteira primeiro; o curso é construído em paralelo** — cada conversa sobre a carteira alimenta na hora a aula do módulo correspondente em `project-history/investimentos/caderno/` (M7 e M8 já abertos).
 
+**Aulas escritas no caderno (`project-history/investimentos/caderno/`, 15/12/2026):** M3 · M6 · M7 · M8 (em construção).
+
 **Onde estamos:** o que estudamos hoje com o MXRF11 já é material de **M6–M8** e da tese (**M10**) — o dono pulou para a prática por causa da carteira. Os módulos anteriores (M0–M5) precisam ser cobertos para a escola e para o engenheiro ter a base completa.
 
 ## 3 · M8 — "o que é um ativo sólido" (material de partida)
@@ -73,7 +75,7 @@ Edital ANBIMA dez/2026 (T1): https://www.anbima.com.br/data/files/98/96/A6/10/9C
 5. **Três dimensões da OCDE:** conhecimento, comportamento e confiança — não só conteúdo.
 6. **Atacar as crenças erradas de frente**, com refutação e caso real: "DY alto = bom" · "FII é renda fixa" · "Tesouro não perde" (marcação a mercado) · [análise, falta fonte própria] "P/VP < 1 = barato" · "muitos ativos = diversificado" · "rendimento isento = sem imposto nenhum" · "rentabilidade passada garante a futura" · "poupança é o porto seguro".
 
-7. **Só se cobra o que foi ensinado** (decisão do dono, 2026-12-15; regra geral em `escola/METODOLOGIA.md` §2). Toda pergunta de checagem, exercício ou prova leva o ponteiro da seção que a ensina (`→ §2`, `→ M7 §0`), inclusive o **como fazer** (achar o documento, fazer a conta). As colunas "Exercício" e "Checagem" da tabela acima são planos: cada uma só vale depois que o conteúdo correspondente estiver escrito no caderno.
+7. **Só se cobra o que foi ensinado** (decisão do dono, 2026-12-15; regra geral em `escola/METODOLOGIA.md` §2). Toda pergunta de checagem, exercício ou prova leva o ponteiro da seção que a ensina (`→ §2`, `→ M6 §6`), inclusive o **como fazer** (achar o documento, fazer a conta). As colunas "Exercício" e "Checagem" da tabela acima são planos: cada uma só vale depois que o conteúdo correspondente estiver escrito no caderno.
 
 ## 6 · Linha regulatória da escola
 
