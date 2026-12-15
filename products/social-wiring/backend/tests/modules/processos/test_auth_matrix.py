@@ -25,7 +25,8 @@ ROTAS = [
     ("GET", f"/{PID}/minuta", None, "staff"), ("GET", f"/{PID}/minuta/versoes", None, "staff"), ("GET", f"/{PID}/minuta/versoes/1", None, "staff"),
     ("GET", f"/{PID}/minuta/comparar?de=1&para=2", None, "staff"), ("POST", f"/{PID}/minuta/comandos/minuta_redigida", {}, "staff"),
     ("GET", f"/{PID}/documentos", None, "staff"), ("POST", f"/{PID}/documentos/uploads", {}, "staff"),
-    ("GET", f"/{PID}/documentos/coleta", None, "staff"),
+    ("GET", f"/{PID}/documentos/coleta", None, "staff"), ("GET", f"/{PID}/atendimentos", None, "staff"),
+    ("GET", f"/{PID}/documentos-do-atendimento", None, "staff"), ("GET", f"/{PID}/minuta/prontidao", None, "staff"),
     ("POST", f"/{PID}/documentos/{PID}/confirmar", {}, "staff"), ("POST", f"/{PID}/documentos/{PID}/acesso", {}, "staff"),
 ]
 

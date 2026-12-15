@@ -97,6 +97,7 @@ class Jornada:
     # -- the contract is FILES
 
     def enviar_arquivo_do_contrato(self, user: str = GILSON, nome: str = "contrato.pdf", cap: Any = None) -> dict[str, Any]:
+        self.m.documentar(self.pid)                      # a contract only enters the system with the documents of the sale in it (2026-12-14)
         dados = b"%PDF-1.4 contrato " + nome.encode()
         r = self.m.post(f"/{self.pid}/documentos/uploads", {"parte": "venda", "tipo": "contrato", "nome": nome, "mime": "application/pdf",
                                                             "tamanho_bytes": len(dados), "trilha": "contrato"}, user)

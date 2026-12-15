@@ -3,6 +3,7 @@ through verbatim, and SW's own 401 never reaching the browser as a 401."""
 from __future__ import annotations
 
 import json
+from urllib.parse import parse_qs
 
 import httpx
 import hashlib
@@ -305,6 +306,7 @@ EXTRACAO_E_MINUTA = [
     ("get", f"/api/processos/{PID}/partes/dados"), ("post", f"/api/processos/{PID}/partes/comprador/dados"),
     ("post", f"/api/processos/{PID}/partes/vendedor/dados"), ("get", f"/api/processos/{PID}/minuta/prontidao"),
     ("post", f"/api/processos/{PID}/minuta/gerar"), ("post", f"/api/processos/{PID}/documentos/marcas"), ("get", f"/api/processos/{PID}/documentos/coleta"),
+    ("get", f"/api/processos/{PID}/atendimentos"), ("get", f"/api/processos/{PID}/documentos-do-atendimento"),
 ]
 
 
@@ -323,6 +325,13 @@ def test_extraction_and_minuta_routes_are_strictly_401_without_a_session(client,
     assert fake_sw.calls == []
 
 
-@pytest.mark.parametrize("rota", [f"/api/processos/{PID}/partes/terceiro/dados", f"/api/processos/{PID}/documentos/{DOC}/extracao/x"])
+def test_the_search_of_an_atendimento_reaches_sw(client, fake_sw):
+    """The team picks the sale's atendimento by the client's name (2026-12-14): `q` travels as typed; what it may see is SW's answer."""
+    assert client.get(f"/api/processos/{PID}/atendimentos", params={"q": "josé d"}).status_code == 200
+    (call,) = fake_sw.calls
+    assert call.path == f"{PID}/atendimentos" and parse_qs(call.query) == {"q": ["josé d"]}
+
+
+@pytest.mark.parametrize("rota", [f"/api/processos/{PID}/partes/terceiro/dados", f"/api/processos/{PID}/atendimentos/x", f"/api/processos/{PID}/documentos/{DOC}/extracao/x"])
 def test_party_and_extraction_grammar_stays_closed(client, fake_sw, rota):
     assert client.post(rota, json={}).status_code == 404 and fake_sw.calls == []

@@ -1,6 +1,6 @@
 /**
  * Data read off the documents (2026-12-11): the screen shows what the platform read, the team confirms or corrects it, and
- * "Gerar minuta" shows, in words, what is still missing. Every answer comes from the SW goldens (no hand-written response).
+ * "Gerar minuta" shows, in words, what the server still refuses. Every answer comes from the SW goldens (no hand-written response).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
@@ -44,7 +44,8 @@ describe("Dados lidos dos documentos", () => {
 
 describe("Gerar minuta", () => {
   it("mostra a lista do que falta, em palavras, e não cria versão", async () => {
-    const { api, chamadas } = adaptador({ ficha: "ficha_contrato__em_redacao" });
+    // the readiness is complete; the click is the one that meets the refusal (somebody changed the sale in between)
+    const { api, chamadas } = adaptador({ ficha: "ficha_contrato__em_redacao", over: { prontidaoMinuta: async () => dados("minuta_prontidao_pronta") } as never });
     setProcessosApi(api);
     montarNo(<Arquivos processoId={PID} etapaAtual="contrato" comContrato />);
     const btn = await screen.findByRole("button", { name: "Gerar minuta" });

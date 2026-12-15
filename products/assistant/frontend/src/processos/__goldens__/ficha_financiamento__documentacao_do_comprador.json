@@ -9,7 +9,7 @@
     "body": {
       "data": {
         "processo_id": "00000000-0000-4000-8000-000000000001",
-        "versao": 16,
+        "versao": 42,
         "versao_minuta": null,
         "fase": "em_andamento",
         "estado": "em_andamento",
@@ -285,8 +285,10 @@
                 "rotulo": "Formulário do banco do comprador",
                 "parte": "comprador",
                 "tipo": "pessoal",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000003"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": null,
@@ -297,8 +299,10 @@
                 "rotulo": "Comprovante de renda do comprador",
                 "parte": "comprador",
                 "tipo": "pessoal",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000004"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": null,
@@ -309,8 +313,10 @@
                 "rotulo": "Extrato do FGTS do comprador",
                 "parte": "comprador",
                 "tipo": "pessoal",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000005"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": null,
@@ -321,7 +327,7 @@
                 "rotulo": "E-mail do comprador",
                 "parte": "comprador",
                 "tipo": "pessoal",
-                "situacao": "falta",
+                "situacao": "recebido",
                 "documento_ids": [],
                 "opcional": false,
                 "dado": true,
@@ -333,8 +339,10 @@
                 "rotulo": "Matrícula do imóvel",
                 "parte": "imovel",
                 "tipo": "certidao",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000006"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": null,
@@ -345,15 +353,17 @@
                 "rotulo": "IPTU do imóvel",
                 "parte": "imovel",
                 "tipo": "pessoal",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000007"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": null,
                 "etapa": "nova"
               }
             ],
-            "faltando": 6
+            "faltando": 0
           },
           {
             "etapa": "em_negociacao",
@@ -365,8 +375,10 @@
                 "rotulo": "Documento de identidade (RG e CPF, CNH ou CIN) do comprador",
                 "parte": "comprador",
                 "tipo": "pessoal",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000008"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": null,
@@ -377,8 +389,10 @@
                 "rotulo": "Documento de identidade (RG e CPF, CNH ou CIN) do vendedor",
                 "parte": "vendedor",
                 "tipo": "pessoal",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000009"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": null,
@@ -389,8 +403,10 @@
                 "rotulo": "Certidão de nascimento ou de casamento do comprador",
                 "parte": "comprador",
                 "tipo": "pessoal",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000010"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": null,
@@ -401,8 +417,10 @@
                 "rotulo": "Certidão de nascimento ou de casamento do vendedor",
                 "parte": "vendedor",
                 "tipo": "pessoal",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000011"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": null,
@@ -437,8 +455,10 @@
                 "rotulo": "Comprovante de endereço do comprador",
                 "parte": "comprador",
                 "tipo": "pessoal",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000012"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": null,
@@ -449,15 +469,17 @@
                 "rotulo": "Comprovante de endereço do vendedor",
                 "parte": "vendedor",
                 "tipo": "pessoal",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000013"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": null,
                 "etapa": "em_negociacao"
               }
             ],
-            "faltando": 6
+            "faltando": 0
           },
           {
             "etapa": "documentos",
@@ -476,8 +498,10 @@
                 "rotulo": "Serasa Crednet (vendedor)",
                 "parte": "vendedor",
                 "tipo": "certidao",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000014"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
@@ -488,8 +512,10 @@
                 "rotulo": "Receita Federal",
                 "parte": "vendedor",
                 "tipo": "certidao",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000015"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
@@ -500,8 +526,10 @@
                 "rotulo": "Justiça Federal – 1ª instância",
                 "parte": "vendedor",
                 "tipo": "certidao",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000016"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
@@ -512,8 +540,10 @@
                 "rotulo": "Justiça Federal – 2ª instância",
                 "parte": "vendedor",
                 "tipo": "certidao",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000017"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
@@ -524,8 +554,10 @@
                 "rotulo": "Ação trabalhista digital",
                 "parte": "vendedor",
                 "tipo": "certidao",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000018"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
@@ -536,8 +568,10 @@
                 "rotulo": "Ação trabalhista física",
                 "parte": "vendedor",
                 "tipo": "certidao",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000019"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
@@ -548,8 +582,10 @@
                 "rotulo": "Débito trabalhista (CNDT)",
                 "parte": "vendedor",
                 "tipo": "certidao",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000020"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
@@ -560,8 +596,10 @@
                 "rotulo": "TJSP – e-SAJ",
                 "parte": "vendedor",
                 "tipo": "certidao",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000021"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
@@ -572,8 +610,10 @@
                 "rotulo": "TJSP – e-Proc",
                 "parte": "vendedor",
                 "tipo": "certidao",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000022"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
@@ -584,8 +624,10 @@
                 "rotulo": "CENPROT",
                 "parte": "vendedor",
                 "tipo": "certidao",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000023"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
@@ -596,8 +638,10 @@
                 "rotulo": "Certidão Única de Débitos (SP)",
                 "parte": "vendedor",
                 "tipo": "certidao",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000024"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
@@ -608,8 +652,10 @@
                 "rotulo": "Regularidade do FGTS (empresas)",
                 "parte": "vendedor",
                 "tipo": "certidao",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000025"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
@@ -620,8 +666,10 @@
                 "rotulo": "CND de IPTU",
                 "parte": "imovel",
                 "tipo": "certidao",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000026"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
@@ -632,8 +680,10 @@
                 "rotulo": "CND de condomínio",
                 "parte": "imovel",
                 "tipo": "certidao",
-                "situacao": "falta",
-                "documento_ids": [],
+                "situacao": "recebido",
+                "documento_ids": [
+                  "00000000-0000-4000-8000-000000000027"
+                ],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
@@ -664,7 +714,7 @@
                 "etapa": "contrato"
               }
             ],
-            "faltando": 14
+            "faltando": 0
           },
           {
             "etapa": "sinal",
@@ -939,24 +989,7 @@
             "tipo": "secundario",
             "pede": [],
             "bloqueado": null,
-            "confirmar": null,
-            "documentos_faltando": [
-              "Serasa Crednet (vendedor)",
-              "Receita Federal",
-              "Justiça Federal – 1ª instância",
-              "Justiça Federal – 2ª instância",
-              "Ação trabalhista digital",
-              "Ação trabalhista física",
-              "Débito trabalhista (CNDT)",
-              "TJSP – e-SAJ",
-              "TJSP – e-Proc",
-              "CENPROT",
-              "Certidão Única de Débitos (SP)",
-              "Regularidade do FGTS (empresas)",
-              "CND de IPTU",
-              "CND de condomínio"
-            ],
-            "aviso_documentos": "Ainda faltam documentos desta etapa: Serasa Crednet (vendedor); Receita Federal; Justiça Federal – 1ª instância; Justiça Federal – 2ª instância e mais 10. Você pode continuar assim mesmo."
+            "confirmar": null
           },
           {
             "comando": "simulacao_realizada",
@@ -1039,7 +1072,7 @@
         "agora": {
           "frase": "Esperando o pagamento do sinal.",
           "com_quem": {
-            "user_id": "00000000-0000-4000-8000-000000000003",
+            "user_id": "00000000-0000-4000-8000-000000000028",
             "nome": "Marina"
           },
           "prazo": null

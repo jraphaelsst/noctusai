@@ -2,7 +2,7 @@
  * Pieces shared by the tabs of a case: the words of the closed enumerations, files (open one, the list, "Enviar arquivo"), the
  * contract versions, who follows the case and the history. Labels and states come from the server.
  */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { toast } from "sonner";
 import { UploadErro, useUploadDocumento } from "@noctusai/lib";
@@ -10,10 +10,12 @@ import { UploadErro, useUploadDocumento } from "@noctusai/lib";
 import { getProcessosApi } from "../api";
 import { falhaDoUsuario } from "../errors";
 import { fData, fDataHora, fTamanho } from "../format";
-import { useAnexarDocumento, useDocumentos, useFicha, useGerarMinuta, useHistorico, useMinuta, useParticipantes } from "../hooks";
+import { useAnexarDocumento, useDocumentos, useFicha, useGerarMinuta, useHistorico, useMinuta, useParticipantes, useProntidaoMinuta } from "../hooks";
 import { newKey } from "../api";
 import { toProcessoError } from "../errors";
-import type { Documento, FaltaMinuta } from "../types";
+import type { Documento, ProntidaoMinuta } from "../types";
+import { AtendimentoDaVenda } from "./caso/AtendimentoDaVenda";
+import { DadosFaltando, Diferencas, DocumentosFaltando } from "./caso/PreparoDaMinuta";
 import { ACEITOS, ACCEPT_ATTR, EnviarContrato, MAX_BYTES, MENSAGEM_TIPO } from "./EnviarContrato";
 import { SEED_GRANDE } from "./ComposicaoForm";
 import { Alerta, Btn, Chip, Estados, Meta, Vazio } from "./ui";
@@ -63,18 +65,20 @@ export function ListaArquivos({ itens, processoId }: { itens: Documento[]; proce
 export const ORIGEM_VERSAO: Record<string, string> = { gerada: "Gerada pela plataforma", redigida: "Texto ajustado pela equipe", arquivo: "Arquivo enviado" };
 
 /**
- * 'Gerar minuta' (2026-12-11): the platform writes the next contract version from the case's confirmed data. When data is missing
- * the server answers the list of what is missing (in words, nothing is generated) and the screen shows it as is.
+ * 'Gerar minuta' (2026-12-11): the platform writes the next contract version from the sale's data and its linked atendimento. What is still
+ * missing is the server's readiness, shown before the click; while a DOCUMENT is missing the button waits (owner decision 2026-12-14). A
+ * refusal of the click itself shows ITS lists until the next read of the readiness.
  */
 export function GerarMinuta({ processoId, onFeito }: { processoId: string; onFeito?: (mensagem: string) => void }) {
   const ficha = useFicha(processoId);
   const gerar = useGerarMinuta(processoId);
-  const [faltando, setFaltando] = useState<FaltaMinuta[] | null>(null);
-  const [bloqueios, setBloqueios] = useState<string[]>([]);
+  const prontidao = useProntidaoMinuta(processoId);
+  const [recusa, setRecusa] = useState<Partial<ProntidaoMinuta> | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  // a newer read replaces what the last click was told (by its time: an equal answer keeps the same object)
+  useEffect(() => { setRecusa(null); }, [prontidao.dataUpdatedAt]);
   async function clicar() {
-    setFaltando(null);
-    setBloqueios([]);
+    setRecusa(null);
     setErro(null);
     const versao = ficha.data?.versao;
     if (versao === undefined) return;
@@ -86,28 +90,26 @@ export function GerarMinuta({ processoId, onFeito }: { processoId: string; onFei
       onFeito?.(msg);
     } catch (e) {
       const err = toProcessoError(e);
-      if (err.code === "dados_faltando") {
-        setFaltando(Array.isArray(err.extra.faltando) ? (err.extra.faltando as FaltaMinuta[]) : []);
-        const b = [...(Array.isArray(err.extra.bloqueios) ? err.extra.bloqueios : []), ...(Array.isArray(err.extra.confirmacoes_pendentes) ? err.extra.confirmacoes_pendentes : [])];
-        setBloqueios(b.map((x) => (x as { mensagem?: string }).mensagem ?? "").filter(Boolean));
+      if (err.code === "dados_faltando" || err.code === "documentos_faltando") {
+        setRecusa(err.extra as Partial<ProntidaoMinuta>);
       } else {
         setErro(falhaDoUsuario(e)?.mensagem ?? "Não foi possível gerar o contrato.");
       }
     }
   }
+  const p = { ...(prontidao.data ?? {}), ...(recusa ?? {}) } as Partial<ProntidaoMinuta>;
+  const documentos = p.documentos_faltando ?? [];
   return (
-    <div className="space-y-2">
-      <Btn type="button" busy={gerar.isPending} disabled={ficha.data?.versao === undefined} onClick={() => void clicar()}>Gerar minuta</Btn>
-      {faltando ? (
-        <div role="alert" className="space-y-1" data-testid="minuta-faltando">
-          <p className="text-base font-medium">Para gerar a minuta, ainda falta:</p>
-          <ul className="list-disc pl-5">
-            {faltando.map((f) => <li key={`${f.campo}-${f.parte_id ?? ""}`}>{f.rotulo}</li>)}
-            {bloqueios.map((b) => <li key={b}>{b}</li>)}
-          </ul>
-        </div>
-      ) : null}
+    <div className="space-y-4">
+      <Btn type="button" busy={gerar.isPending} disabled={ficha.data?.versao === undefined || prontidao.showSkeleton || documentos.length > 0} onClick={() => void clicar()}>Gerar minuta</Btn>
       {erro ? <Alerta>{erro}</Alerta> : null}
+      <div aria-live="polite" className="space-y-4">
+        {prontidao.isError && !prontidao.data ? <Alerta>Não consegui ver o que ainda falta para o contrato. Recarregue a página.</Alerta> : null}
+        {p.pronto && !recusa ? <p className="text-base font-medium" data-testid="minuta-pronta">Tudo pronto para gerar o contrato.</p> : null}
+        <DocumentosFaltando itens={documentos} />
+        <DadosFaltando p={{ faltando: p.faltando ?? [], bloqueios: p.bloqueios ?? [], confirmacoes_pendentes: p.confirmacoes_pendentes ?? [] }} />
+        <Diferencas itens={p.diferencas ?? []} aConferir={p.a_conferir ?? []} />
+      </div>
     </div>
   );
 }
@@ -160,7 +162,8 @@ export function Arquivos({ processoId, etapaAtual, comContrato, onFeito }: { pro
                   ))}
                 </ul>
                 {ACEITA_VERSAO.has(m.estado) ? (
-                  <div className="flex flex-wrap items-start gap-3">
+                  <div className="space-y-4">
+                    <AtendimentoDaVenda processoId={processoId} />
                     <GerarMinuta processoId={processoId} onFeito={onFeito} />
                     <EnviarContrato processoId={processoId} rotulo={m.versoes.length ? "Enviar nova versão do contrato" : "Enviar contrato"} variante="outline" onFeito={onFeito} />
                   </div>

@@ -11,8 +11,9 @@ generation time, from the card_hub atendimento the sale is LINKED to (`atendimen
 only fills what the sale lacks and every disagreement is returned (`minuta_atendimento.combinar`). Without a link, or with gaps on the
 card too, `avaliar` names what is missing and nothing is generated. Never a half contract.
 
-The DOCUMENTS are the other half (same decision): the contract is generated only with every required document of the checklist, up to
-the `contrato` stage, in the system (`documentos_etapas.faltando_para_gerar`). A link never bypasses it.
+The DOCUMENTS are the other half (same decision): a contract only exists with every required document of the checklist, up to the `contrato`
+stage, in the system (`documentos_etapas.faltando_para_gerar`): uploaded on the sale, or held by the linked card for the people and the property
+of THIS sale (`documentos_card`). `documentos_faltando` is the same gate for a contract uploaded or written by hand (`minuta.MinutaServico`).
 
 A generated version is an ordinary version: its clauses go to `processo_minuta_versoes`, the fact is
 `contrato_versao_gerada{versao_n, origem: "gerada"}`; it stays editable (`minuta_redigida`) and is approved as today.
@@ -31,7 +32,8 @@ from pydantic import ValidationError
 
 from noctusai_lib.domain.event_store import NewEvent
 
-from . import documentos_etapas, minuta_atendimento, rotulos, schemas
+from . import documentos_card, documentos_etapas, minuta_atendimento, rotulos, schemas
+from .atendimentos import Conferencia
 from .domain import Caller, Processo
 from .errors import DomainError, conflict, forbidden, invalid, lista_422
 from .extracao import dados_confirmados
@@ -154,6 +156,19 @@ def _item(f: dict[str, Any]) -> dict[str, Any]:
 
 
 @dataclass
+class _DoCard:
+    """The card hub side of one evaluation. `card`/`atendimento` are None when there is nothing usable on it (then `bloqueios` says why)."""
+
+    dados: Any
+    resumo: Optional[dict[str, Any]] = None
+    bloqueios: list[dict[str, Any]] = field(default_factory=list)
+    diferencas: list[dict[str, Any]] = field(default_factory=list)
+    atendimento: Any = None
+    card: Any = None
+    lados: tuple[str, ...] = ()
+
+
+@dataclass
 class Leitura:
     """One evaluation: the contract's data, the generator's verdict, and what the card hub side and the checklist add to it."""
 
@@ -200,47 +215,78 @@ class GeradorMinuta:
             raise forbidden("sem_acesso")
         return self.base.exige_acesso(caller, pid)
 
-    def _do_atendimento(self, caller: Caller, p: Processo, dados: Any) -> tuple[Any, dict[str, Any]]:
-        """`dados` completed by the linked atendimento, and the `Leitura` fields it adds. Whatever makes the card unusable stops the generation
-        by name and leaves the sale's own data as it was."""
+    def _do_atendimento(self, caller: Caller, p: Processo, dados: Any) -> _DoCard:
+        """`dados` completed by the linked atendimento. Whatever makes the card unusable stops the contract by name and leaves the sale's own
+        data as it was."""
         vinculo, hub = p.atendimento, self.base.atendimentos
         if vinculo is None or hub is None:
-            return dados, {}
+            return _DoCard(dados)
         a = hub.por_id(caller.org_id, vinculo["atendimento_id"])
         if a is None:
-            return dados, {"bloqueios": [_parar("ATENDIMENTO_NAO_ENCONTRADO")]}
+            return _DoCard(dados, bloqueios=[_parar("ATENDIMENTO_NAO_ENCONTRADO")])
         resumo = {"atendimento_id": a.id, "cliente_nome": a.cliente_nome, "contrato_id": None}
-        if a.substituida_por is not None:
-            return dados, {"atendimento": resumo, "bloqueios": [_parar("ATENDIMENTO_UNIFICADO")]}
-        if a.e_de_outro_imovel(p.imovel_codigo):
-            return dados, {"atendimento": resumo, "bloqueios": [minuta_atendimento.bloqueio("ATENDIMENTO_DE_OUTRO_IMOVEL")]}
         vivos = [c.id for c in a.contratos]
-        if vinculo["contrato_id"] is not None and vinculo["contrato_id"] not in vivos:
-            return dados, {"atendimento": resumo, "bloqueios": [_parar("CONTRATO_ESCOLHIDO_SAIU")]}
-        if vinculo["contrato_id"] is None and len(vivos) > 1:
-            return dados, {"atendimento": resumo, "bloqueios": [_parar("CONTRATO_A_ESCOLHER")]}
-        contrato = vinculo["contrato_id"] or next(iter(vivos), None)
-        resumo["contrato_id"] = contrato
+        parada = (_parar("ATENDIMENTO_UNIFICADO") if a.substituida_por is not None
+                  else minuta_atendimento.bloqueio("ATENDIMENTO_DE_OUTRO_IMOVEL") if a.e_de_outro_imovel(p.imovel_codigo)
+                  else _parar("CONTRATO_ESCOLHIDO_SAIU") if vinculo["contrato_id"] is not None and vinculo["contrato_id"] not in vivos
+                  else _parar("CONTRATO_A_ESCOLHER") if vinculo["contrato_id"] is None and len(vivos) > 1 else None)
+        if parada is not None:
+            return _DoCard(dados, resumo, [parada])
+        resumo["contrato_id"] = contrato = vinculo["contrato_id"] or next(iter(vivos), None)
         card = hub.dados(caller.org_id, a, contrato, caller.user_id)
-        conferencia = hub.conferir(caller.org_id, card, caller.user_id, self.politica)
         c = minuta_atendimento.combinar(dados, card, p.imovel_codigo)
-        conflitos = [minuta_atendimento.bloqueio("LEITURA_EM_CONFLITO", f"O atendimento tem leituras que não batem entre si: {r}. Resolva no atendimento.")
-                     for r in conferencia.conflitos]
-        return c.dados, {"atendimento": resumo, "diferencas": c.diferencas, "bloqueios": [*c.bloqueios, *conflitos], "a_conferir": list(conferencia.a_conferir)}
+        return _DoCard(c.dados, resumo, c.bloqueios, c.diferencas, a, card, c.lados)
+
+    def _linhas_no_card(self, caller: Caller, p: Processo, c: _DoCard, switches: dict[str, Any]) -> dict[str, documentos_card.NoCard]:
+        """The checklist rows the linked card answers, for the people of the sides that agree and for this property. No link, no row."""
+        from app.modules.card_hub.contrato_gerador.derivacao import signatarios_certificandos
+
+        if c.atendimento is None or not c.lados:
+            return {}
+        pessoas = [x for ps in documentos_card.pessoas_da_venda(c.dados, c.lados).values() for x in ps]
+        certificandos = signatarios_certificandos(c.dados, switches, self.politica)
+        guardados = self.base.atendimentos.arquivos(
+            caller.org_id, c.atendimento, [x.cliente_id for x in pessoas], p.imovel_codigo,
+            [k.resultado_id for x in pessoas for k in x.certidoes if k.resultado_id])
+        return documentos_card.linhas_no_card(c.dados, c.lados, certificandos, guardados)
+
+    def _ler(self, caller: Caller, p: Processo) -> tuple[_DoCard, dict[str, Any], date]:
+        """The contract's data of the sale and its card, the clauses they switch on, and today."""
+        from app.modules.card_hub.contrato_gerador.derivacao import derivar_switches
+
+        conf = dados_confirmados(self.base.repo.listar_confirmacoes(caller.org_id, p.id))
+        c = self._do_atendimento(caller, p, self.montar(p, conf, self.carregar_imovel(caller.org_id, p.imovel_codigo, caller.user_id)))
+        hoje = self.hoje()
+        return c, derivar_switches(c.dados, self.politica, hoje), hoje
 
     def _avaliar(self, caller: Caller, p: Processo) -> Leitura:
-        from app.modules.card_hub.contrato_gerador.derivacao import avaliar, derivar_switches
+        from app.modules.card_hub.contrato_gerador.derivacao import avaliar
 
         if not p.composicao_final:
             raise conflict("proposta_nao_aceita")
-        conf = dados_confirmados(self.base.repo.listar_confirmacoes(caller.org_id, p.id))
-        dados = self.montar(p, conf, self.carregar_imovel(caller.org_id, p.imovel_codigo, caller.user_id))
-        dados, extra = self._do_atendimento(caller, p, dados)
-        referencia = self.hoje()
-        assinatura = dados.assinatura_data or referencia
-        switches = derivar_switches(dados, self.politica, referencia)
-        return Leitura(dados, avaliar(dados, switches, self.politica, assinatura, referencia), switches, assinatura, referencia,
-                       documentos_etapas.faltando_para_gerar(p), **extra)
+        c, switches, hoje = self._ler(caller, p)
+        conferencia = self.base.atendimentos.conferir(caller.org_id, c.card, caller.user_id, self.politica) if c.card is not None else Conferencia()
+        conflitos = [minuta_atendimento.bloqueio("LEITURA_EM_CONFLITO", f"O atendimento tem leituras que não batem entre si: {r}. Resolva no atendimento.")
+                     for r in conferencia.conflitos]
+        assinatura = c.dados.assinatura_data or hoje
+        return Leitura(c.dados, avaliar(c.dados, switches, self.politica, assinatura, hoje), switches, assinatura, hoje,
+                       documentos_etapas.faltando_para_gerar(p, self._linhas_no_card(caller, p, c, switches)),
+                       bloqueios=[*c.bloqueios, *conflitos], diferencas=c.diferencas, a_conferir=list(conferencia.a_conferir), atendimento=c.resumo)
+
+    def documentos_faltando(self, caller: Caller, p: Processo) -> list[dict[str, Any]]:
+        """The document gate alone, for a contract made outside the generator. The card is only asked when the sale's own files are not enough."""
+        if not documentos_etapas.faltando_para_gerar(p):
+            return []
+        c, switches, _ = self._ler(caller, p)
+        return documentos_etapas.faltando_para_gerar(p, self._linhas_no_card(caller, p, c, switches))
+
+    def documentos_do_atendimento(self, caller: Caller, pid: str) -> dict[str, Any]:
+        """Which checklist rows the linked card already answers: the screen shows them as held there and asks for none of them again."""
+        p = self._staff(caller, pid)
+        if p.atendimento is None:
+            return {"atendimento": None, "linhas": []}
+        c, switches, _ = self._ler(caller, p)
+        return {"atendimento": c.resumo, "linhas": documentos_card.resumo(self._linhas_no_card(caller, p, c, switches))}
 
     def prontidao(self, caller: Caller, pid: str) -> dict[str, Any]:
         """What the generator still needs, in pt-BR (nothing is generated by asking)."""

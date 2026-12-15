@@ -448,10 +448,11 @@ async def get_minuta_versao(pid: str, n: int, caller: Caller = Depends(LER), m: 
 @router.post("/{pid}/minuta/versoes")
 @access_tier("service")
 async def post_minuta_versao(pid: str, request: Request, caller: Caller = Depends(ESCREVER), m: MinutaServico = Depends(get_minuta),
-                             svc: ProcessoServico = Depends(get_servico)) -> JSONResponse:
+                             g: GeradorMinuta = Depends(get_gerador_minuta), svc: ProcessoServico = Depends(get_servico)) -> JSONResponse:
     chave = _chave(request, caller)
     corpo = await _corpo(request)
-    res = await run_in_threadpool(m.criar_versao, caller, pid, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id))
+    res = await run_in_threadpool(m.criar_versao, caller, pid, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id),
+                                  documentos_faltando=g.documentos_faltando)
     return await _responder(svc, res)
 
 
@@ -461,6 +462,13 @@ async def get_atendimentos(pid: str, q: Optional[str] = Query(default=None, max_
                            svc: ProcessoServico = Depends(get_servico)) -> dict[str, Any]:
     """The card_hub atendimento this sale is linked to, and the ones the team may pick (staff only)."""
     return {"data": await run_in_threadpool(svc.atendimentos_da_venda, caller, pid, q)}
+
+
+@router.get("/{pid}/documentos-do-atendimento")
+@access_tier("service")
+async def get_documentos_do_atendimento(pid: str, caller: Caller = Depends(LER), g: GeradorMinuta = Depends(get_gerador_minuta)) -> dict[str, Any]:
+    """The checklist rows the linked atendimento already answers (staff only). Apart from the case read, which must stay fast."""
+    return {"data": await run_in_threadpool(g.documentos_do_atendimento, caller, pid)}
 
 
 @router.get("/{pid}/minuta/prontidao")
@@ -482,10 +490,11 @@ async def post_minuta_gerar(pid: str, request: Request, caller: Caller = Depends
 @router.post("/{pid}/minuta/comandos/minuta_redigida")
 @access_tier("service")
 async def post_minuta_redigida(pid: str, request: Request, caller: Caller = Depends(ESCREVER), m: MinutaServico = Depends(get_minuta),
-                               svc: ProcessoServico = Depends(get_servico)) -> JSONResponse:
+                               g: GeradorMinuta = Depends(get_gerador_minuta), svc: ProcessoServico = Depends(get_servico)) -> JSONResponse:
     chave = _chave(request, caller)
     corpo = await _corpo(request)
-    res = await run_in_threadpool(m.redigir, caller, pid, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id))
+    res = await run_in_threadpool(m.redigir, caller, pid, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id),
+                                  documentos_faltando=g.documentos_faltando)
     return await _responder(svc, res)
 
 

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field, replace
-from typing import Any, Iterable, Optional, Protocol, Sequence
+from typing import Any, Iterable, Mapping, Optional, Protocol, Sequence
 from uuid import UUID
 
 from noctusai_lib.primitives.accents import fold_accents
@@ -85,6 +85,16 @@ class Conferencia:
     a_conferir: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True)
+class Arquivos:
+    """The files a card holds, ids only. `certidoes` maps a certidão result to its own file (a result typed without a file is not here)."""
+
+    clientes: Mapping[str, Mapping[str, tuple[str, ...]]] = field(default_factory=dict)      # cliente_id -> card type -> document ids
+    atendimento: Mapping[str, tuple[str, ...]] = field(default_factory=dict)                 # card type -> document ids
+    imovel: Mapping[str, tuple[str, ...]] = field(default_factory=dict)                      # card type -> document ids
+    certidoes: frozenset[str] = frozenset()                                                  # certidão result ids that have a file
+
+
 class Atendimentos(Protocol):
     def do_lead(self, org_id: str, cliente_ids: Sequence[str], lead_ids: Sequence[str]) -> list[Atendimento]:
         """The atendimentos of the lead's person and of its lead rows; a merged one is answered by the one that absorbed it."""
@@ -104,6 +114,9 @@ class Atendimentos(Protocol):
     def conferir(self, org_id: str, dados: Any, usuario_id: Optional[str], politica: Any) -> Conferencia:
         """What the card itself would ask before generating from `dados`."""
 
+    def arquivos(self, org_id: str, atendimento: Atendimento, cliente_ids: Sequence[str], codigo: Optional[str], certidao_ids: Sequence[str]) -> Arquivos:
+        """The files the card holds for exactly these people, this property and these certidão results. Ids only; nobody else is read."""
+
 
 def escolher_automatico(candidatos: Iterable[Atendimento], codigo: Optional[str]) -> Optional[Atendimento]:
     """The ONE open atendimento of the lead about the sale's property. None when there is none or more than one: the team then chooses."""
@@ -119,6 +132,8 @@ class FakeAtendimentos:
     leads: dict[tuple[str, str], tuple[str, ...]] = field(default_factory=dict)
     contratos_dados: dict[tuple[str, Optional[str]], Any] = field(default_factory=dict)
     conferencia: Conferencia = field(default_factory=Conferencia)
+    guardados: dict[str, Arquivos] = field(default_factory=dict)          # atendimento id -> every file its card holds, whoever it belongs to
+    clientes_lidos: list[tuple[str, ...]] = field(default_factory=list)
     falha: Optional[Exception] = None
     lidos: list[tuple[str, Optional[str]]] = field(default_factory=list)
 
@@ -159,6 +174,14 @@ class FakeAtendimentos:
 
     def conferir(self, org_id, dados, usuario_id, politica):
         return self.conferencia
+
+    def arquivos(self, org_id, atendimento, cliente_ids, codigo, certidao_ids):
+        self.clientes_lidos.append(tuple(cliente_ids))
+        if (org_id, atendimento.id) not in self.linhas or atendimento.id not in self.guardados:
+            return Arquivos()
+        tudo = self.guardados[atendimento.id]
+        return replace(tudo, clientes={c: t for c, t in tudo.clientes.items() if c in set(cliente_ids)}, imovel=tudo.imovel if codigo else {},
+                       certidoes=tudo.certidoes & set(certidao_ids))
 
 
 class SupabaseAtendimentos:
@@ -279,5 +302,33 @@ class SupabaseAtendimentos:
             return Conferencia(conflitos=rotulos([*(d.get("conflitos") or []), *(d.get("pendentes") or [])]))
         return Conferencia(a_conferir=rotulos(i for i in pendentes if i.get("secao") != "corroborado"))
 
+    def arquivos(self, org_id, atendimento, cliente_ids, codigo, certidao_ids):
+        from app.modules.card_hub.contrato_gerador.derivacao import TIPO_VISUALIZACAO
+        from app.modules.card_hub.financiamento_service import STORE as DO_ATENDIMENTO
+        from app.modules.certidoes.service import is_storage_key
+        from app.modules.imovel_hub import documentos_service as do_imovel
+        from app.services import table_reads
 
-__all__ = ["Atendimento", "Atendimentos", "Conferencia", "ContratoDoCard", "FakeAtendimentos", "SupabaseAtendimentos", "canonico", "escolher_automatico"]
+        org, clientes = UUID(org_id), {}
+        for r in table_reads.in_batched_rows(self.c, "cliente_documentos", org, "cliente_id", sorted(set(cliente_ids))) if cliente_ids else []:
+            if not r.get("deleted_at"):
+                clientes.setdefault(str(r["cliente_id"]), []).append(r)
+        # a closed matrícula, or one only for viewing, is not the certidão the contract is made from (the generator's own rule)
+        imovel = [r for r in (do_imovel._linhas_do_imovel(self.c, org, codigo) if codigo else [])
+                  if not (r["tipo_documento"] == "matricula" and (r.get("matricula_encerrada") or r.get("tipo_documento_matricula") == TIPO_VISUALIZACAO))]
+        resultados = table_reads.in_batched_rows(self.c, "certidao_resultados", org, "id", sorted(set(certidao_ids))) if certidao_ids else []
+        return Arquivos(
+            clientes={c: _por_tipo(linhas) for c, linhas in clientes.items()},
+            atendimento=_por_tipo(DO_ATENDIMENTO.listar_linhas(self.c, org, atendimento.id)),
+            imovel=_por_tipo(imovel),
+            certidoes=frozenset(str(r["id"]) for r in resultados if is_storage_key(r.get("arquivo_url"))))    # a link at the issuer is not a file here
+
+
+def _por_tipo(linhas: Iterable[dict[str, Any]]) -> dict[str, tuple[str, ...]]:
+    out: dict[str, tuple[str, ...]] = {}
+    for r in linhas:
+        out[r["tipo_documento"]] = (*out.get(r["tipo_documento"], ()), str(r["id"]))
+    return out
+
+
+__all__ = ["Arquivos", "Atendimento", "Atendimentos", "Conferencia", "ContratoDoCard", "FakeAtendimentos", "SupabaseAtendimentos", "canonico", "escolher_automatico"]

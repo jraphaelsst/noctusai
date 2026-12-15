@@ -43,7 +43,7 @@ def test_one_missing_document_stops_the_generation_and_nothing_is_written(mundo)
     d = prontidao(mundo, pid)
     assert not d["pronto"] and d["faltando"] == []
     assert d["documentos_faltando"] == [{"chave": "matricula", "rotulo": "Matrícula do imóvel", "parte": "imovel", "etapa": "nova", "etapa_rotulo": "Nova",
-                                         "motivo": "sem_arquivo"}]
+                                         "motivo": "sem_arquivo", "falta_de": []}]
     antes = mundo.servico.carregar(ORG, pid).versao
     r = gerar(mundo, pid)
     assert r.status_code == 422 and r.json()["code"] == "documentos_faltando"
@@ -118,7 +118,6 @@ def test_missing_documents_and_missing_data_are_two_lists(mundo):
 
 
 def test_a_missing_document_still_only_warns_on_the_other_steps(mundo):
-    pid = mundo.processo_em_andamento(contrato_aberto=True)
-    ok = mundo.post(f"/{pid}/minuta/comandos/minuta_redigida", {"clausulas": [{"numero": "1", "texto": "Texto."}],
-                                                                "expected_version": mundo.servico.carregar(ORG, pid).versao})
-    assert ok.status_code == 200, ok.text
+    pid = mundo.processo_em_andamento()
+    assert "iptu" in {i["chave"] for e in checklist(mundo.servico.carregar(ORG, pid)) for i in e["itens"] if i["situacao"] == "falta"}
+    mundo.abrir_contrato(pid)                                                       # both steps of the contract track are accepted

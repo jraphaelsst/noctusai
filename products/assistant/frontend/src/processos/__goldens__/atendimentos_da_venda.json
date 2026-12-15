@@ -1,0 +1,65 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/atendimentos",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "vinculo": {
+          "atendimento_id": "00000000-0000-4000-8000-000000000002",
+          "contrato_id": null,
+          "como": "automatico",
+          "em": "2026-12-01T12:00:00+00:00",
+          "por": "Corretor A",
+          "cliente_nome": "Beltrana Exemplo"
+        },
+        "total": 2,
+        "candidatos": [
+          {
+            "atendimento_id": "00000000-0000-4000-8000-000000000002",
+            "cliente_nome": "Beltrana Exemplo",
+            "imovel_codigo": null,
+            "imoveis": [
+              "AP001"
+            ],
+            "criado_em": "2026-12-01T12:00:01+00:00",
+            "arquivado": false,
+            "do_lead": true,
+            "do_imovel": true,
+            "pode_escolher": true,
+            "contratos": [
+              {
+                "contrato_id": "00000000-0000-4000-8000-000000000003",
+                "titulo": "Contrato",
+                "criado_em": null
+              }
+            ]
+          },
+          {
+            "atendimento_id": "00000000-0000-4000-8000-000000000004",
+            "cliente_nome": "Beltrana Exemplo",
+            "imovel_codigo": "AP002",
+            "imoveis": [
+              "AP002"
+            ],
+            "criado_em": "2026-12-01T12:00:01+00:00",
+            "arquivado": false,
+            "do_lead": true,
+            "do_imovel": false,
+            "pode_escolher": false,
+            "contratos": [
+              {
+                "contrato_id": "00000000-0000-4000-8000-000000000003",
+                "titulo": "Contrato",
+                "criado_em": null
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

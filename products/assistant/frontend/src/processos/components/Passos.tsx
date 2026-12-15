@@ -11,8 +11,8 @@ import { DateField, MoneyInput } from "@noctusai/lib/inputs";
 
 import { falhaDoUsuario } from "../errors";
 import { reais } from "../format";
-import { useMinuta, useRodar } from "../hooks";
-import type { Catalogo, Composicao, Passo, Pede } from "../types";
+import { useDocumentosDoAtendimento, useMinuta, useRodar } from "../hooks";
+import type { Catalogo, Composicao, DocumentosDoAtendimento, Passo, Pede } from "../types";
 import {
   ComposicaoForm, MSG_DATA_INVALIDA, resumoCondicoes, composicaoVazia, deComposicao, temErros, toComposicao, validarComposicao, SEED_GRANDE,
   type ComposicaoState, type DatasInvalidasRef, type ErrosComposicao,
@@ -41,6 +41,17 @@ export function montarCorpo(passo: Passo, valores: Valores): Record<string, unkn
   }
   if (Object.keys(data).length) body.data = data;
   return body;
+}
+
+/** The server's document warning without what the linked atendimento already holds; null when nothing is left to warn about. */
+export function avisoSemOsDoCard(passo: Passo, doCard: DocumentosDoAtendimento | undefined): string | null {
+  if (!passo.aviso_documentos) return null;
+  const la = new Set((doCard?.linhas ?? []).filter((l) => l.completo).map((l) => l.rotulo));
+  const todos = passo.documentos_faltando ?? [];
+  const faltam = todos.filter((r) => !la.has(r));
+  if (faltam.length === todos.length) return passo.aviso_documentos;
+  if (!faltam.length) return null;
+  return `Ainda faltam documentos desta etapa: ${faltam.slice(0, 4).join("; ")}${faltam.length > 4 ? ` e mais ${faltam.length - 4}` : ""}. Você pode continuar assim mesmo.`;
 }
 
 /** Steps that need a contract file to exist (the server blocks them with "Envie primeiro o arquivo do contrato."). */
@@ -219,7 +230,10 @@ export function PassoBotao({ passo, processoId, prefixo, destaque, item, catalog
   // kept ONLY when there are others. Any other step keeps the server's sentence.
   const fraseAceite = aceitando && contexto?.imovel && contexto.valor != null
     ? `${contexto.imovel} por ${reais(contexto.valor)}.${(contexto.outras ?? 0) > 0 ? " As outras propostas deste imóvel serão dispensadas." : ""}` : null;
-  const frase = (aceitando && fraseAceite) || passo.confirmar || passo.aviso_documentos || (perigo ? "Tem certeza? Esta ação não tem volta fácil." : null);
+  // A document the linked atendimento already holds is not missing: the warning names only the others (and goes away when none is left).
+  const doCard = useDocumentosDoAtendimento(processoId, !!passo.aviso_documentos);
+  const avisoDocumentos = avisoSemOsDoCard(passo, doCard.data);
+  const frase = (aceitando && fraseAceite) || passo.confirmar || avisoDocumentos || (perigo ? "Tem certeza? Esta ação não tem volta fácil." : null);
   const precisaAbrir = perguntas.length > 0 || !!frase;
   const bloqueado = passo.bloqueado;
   // Blocked only because the contract FILE is missing => the button itself becomes "Enviar contrato" (pick, send, register: one action).
@@ -305,7 +319,7 @@ export function PassoBotao({ passo, processoId, prefixo, destaque, item, catalog
   const sujo = Object.values(valores).some((v) => !vazio(v));
   const formId = `${base}-form`;
   const comGaveta = perguntas.length > 0 || aceitando;
-  const rotuloEnviar = aceitando ? "Sim, aceitar" : contra ? "Registrar" : (passo.confirmar || passo.aviso_documentos) ? "Sim, confirmar" : perigo ? `Sim, ${passo.rotulo.toLowerCase()}` : "Confirmar";
+  const rotuloEnviar = aceitando ? "Sim, aceitar" : contra ? "Registrar" : (passo.confirmar || avisoDocumentos) ? "Sim, confirmar" : perigo ? `Sim, ${passo.rotulo.toLowerCase()}` : "Confirmar";
   const tituloGaveta = aceitando ? "Aceitar a proposta?" : contra ? "Contraproposta" : passo.rotulo;
   const fechar = () => { setAberto(false); setErros({}); setPerguntarValor(false); rodar.limpar(); };
 

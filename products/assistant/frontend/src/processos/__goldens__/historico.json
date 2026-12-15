@@ -9,7 +9,7 @@
     "body": {
       "data": [
         {
-          "seq": 59,
+          "seq": 85,
           "quando": "2026-12-01T12:00:00+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -25,7 +25,7 @@
           "correlation_id": null
         },
         {
-          "seq": 58,
+          "seq": 84,
           "quando": "2026-12-01T12:00:01+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -41,7 +41,7 @@
           "correlation_id": null
         },
         {
-          "seq": 57,
+          "seq": 83,
           "quando": "2026-12-01T12:00:02+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -57,7 +57,7 @@
           "correlation_id": null
         },
         {
-          "seq": 56,
+          "seq": 82,
           "quando": "2026-12-01T12:00:03+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -73,7 +73,7 @@
           "correlation_id": null
         },
         {
-          "seq": 55,
+          "seq": 81,
           "quando": "2026-12-01T12:00:04+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -89,7 +89,7 @@
           "correlation_id": null
         },
         {
-          "seq": 54,
+          "seq": 80,
           "quando": "2026-12-01T12:00:05+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -105,7 +105,7 @@
           "correlation_id": null
         },
         {
-          "seq": 53,
+          "seq": 79,
           "quando": "2026-12-01T12:00:06+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -121,7 +121,7 @@
           "correlation_id": null
         },
         {
-          "seq": 52,
+          "seq": 78,
           "quando": "2026-12-01T12:00:07+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -137,7 +137,7 @@
           "correlation_id": null
         },
         {
-          "seq": 51,
+          "seq": 77,
           "quando": "2026-12-01T12:00:08+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -153,7 +153,7 @@
           "correlation_id": null
         },
         {
-          "seq": 50,
+          "seq": 76,
           "quando": "2026-12-01T12:00:09+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -169,7 +169,7 @@
           "correlation_id": null
         },
         {
-          "seq": 49,
+          "seq": 75,
           "quando": "2026-12-01T12:00:10+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -185,7 +185,7 @@
           "correlation_id": null
         },
         {
-          "seq": 48,
+          "seq": 74,
           "quando": "2026-12-01T12:00:11+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -201,7 +201,7 @@
           "correlation_id": null
         },
         {
-          "seq": 47,
+          "seq": 73,
           "quando": "2026-12-01T12:00:12+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -217,7 +217,7 @@
           "correlation_id": null
         },
         {
-          "seq": 46,
+          "seq": 72,
           "quando": "2026-12-01T12:00:13+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -233,7 +233,7 @@
           "correlation_id": null
         },
         {
-          "seq": 45,
+          "seq": 71,
           "quando": "2026-12-01T12:00:14+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -249,7 +249,7 @@
           "correlation_id": null
         },
         {
-          "seq": 44,
+          "seq": 70,
           "quando": "2026-12-01T12:00:15+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -265,7 +265,7 @@
           "correlation_id": null
         },
         {
-          "seq": 43,
+          "seq": 69,
           "quando": "2026-12-01T12:00:16+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -281,7 +281,7 @@
           "correlation_id": null
         },
         {
-          "seq": 42,
+          "seq": 68,
           "quando": "2026-12-01T12:00:17+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -297,7 +297,7 @@
           "correlation_id": null
         },
         {
-          "seq": 41,
+          "seq": 67,
           "quando": "2026-12-01T12:00:18+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -313,7 +313,7 @@
           "correlation_id": null
         },
         {
-          "seq": 40,
+          "seq": 66,
           "quando": "2026-12-01T12:00:19+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -329,7 +329,7 @@
           "correlation_id": null
         },
         {
-          "seq": 39,
+          "seq": 65,
           "quando": "2026-12-01T12:00:20+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -345,7 +345,7 @@
           "correlation_id": null
         },
         {
-          "seq": 38,
+          "seq": 64,
           "quando": "2026-12-01T12:00:21+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -361,7 +361,7 @@
           "correlation_id": null
         },
         {
-          "seq": 37,
+          "seq": 63,
           "quando": "2026-12-01T12:00:22+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -377,7 +377,7 @@
           "correlation_id": null
         },
         {
-          "seq": 36,
+          "seq": 62,
           "quando": "2026-12-01T12:00:23+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -393,7 +393,7 @@
           "correlation_id": null
         },
         {
-          "seq": 35,
+          "seq": 61,
           "quando": "2026-12-01T12:00:24+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -409,7 +409,7 @@
           "correlation_id": null
         },
         {
-          "seq": 34,
+          "seq": 60,
           "quando": "2026-12-01T12:00:25+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -425,7 +425,7 @@
           "correlation_id": null
         },
         {
-          "seq": 33,
+          "seq": 59,
           "quando": "2026-12-01T12:00:26+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -441,7 +441,7 @@
           "correlation_id": null
         },
         {
-          "seq": 32,
+          "seq": 58,
           "quando": "2026-12-01T12:00:27+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -457,7 +457,7 @@
           "correlation_id": null
         },
         {
-          "seq": 31,
+          "seq": 57,
           "quando": "2026-12-01T12:00:28+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -473,7 +473,7 @@
           "correlation_id": null
         },
         {
-          "seq": 30,
+          "seq": 56,
           "quando": "2026-12-01T12:00:29+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -489,7 +489,7 @@
           "correlation_id": null
         },
         {
-          "seq": 29,
+          "seq": 55,
           "quando": "2026-12-01T12:00:30+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -505,7 +505,7 @@
           "correlation_id": null
         },
         {
-          "seq": 28,
+          "seq": 54,
           "quando": "2026-12-01T12:00:31+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -521,7 +521,7 @@
           "correlation_id": null
         },
         {
-          "seq": 27,
+          "seq": 53,
           "quando": "2026-12-01T12:00:32+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -537,7 +537,7 @@
           "correlation_id": null
         },
         {
-          "seq": 26,
+          "seq": 52,
           "quando": "2026-12-01T12:00:33+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -553,7 +553,7 @@
           "correlation_id": null
         },
         {
-          "seq": 25,
+          "seq": 51,
           "quando": "2026-12-01T12:00:34+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -569,7 +569,7 @@
           "correlation_id": null
         },
         {
-          "seq": 24,
+          "seq": 50,
           "quando": "2026-12-01T12:00:35+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -585,7 +585,7 @@
           "correlation_id": null
         },
         {
-          "seq": 23,
+          "seq": 49,
           "quando": "2026-12-01T12:00:36+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -601,7 +601,7 @@
           "correlation_id": null
         },
         {
-          "seq": 22,
+          "seq": 48,
           "quando": "2026-12-01T12:00:37+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -617,7 +617,7 @@
           "correlation_id": null
         },
         {
-          "seq": 21,
+          "seq": 47,
           "quando": "2026-12-01T12:00:38+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
@@ -633,8 +633,424 @@
           "correlation_id": null
         },
         {
-          "seq": 20,
+          "seq": 46,
           "quando": "2026-12-01T12:00:39+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 45,
+          "quando": "2026-12-01T12:00:40+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 44,
+          "quando": "2026-12-01T12:00:41+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 43,
+          "quando": "2026-12-01T12:00:42+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 42,
+          "quando": "2026-12-01T12:00:43+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 41,
+          "quando": "2026-12-01T12:00:44+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 40,
+          "quando": "2026-12-01T12:00:45+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 39,
+          "quando": "2026-12-01T12:00:46+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 38,
+          "quando": "2026-12-01T12:00:47+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 37,
+          "quando": "2026-12-01T12:00:48+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 36,
+          "quando": "2026-12-01T12:00:49+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 35,
+          "quando": "2026-12-01T12:00:50+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 34,
+          "quando": "2026-12-01T12:00:51+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 33,
+          "quando": "2026-12-01T12:00:52+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 32,
+          "quando": "2026-12-01T12:00:53+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 31,
+          "quando": "2026-12-01T12:00:54+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 30,
+          "quando": "2026-12-01T12:00:55+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 29,
+          "quando": "2026-12-01T12:00:56+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 28,
+          "quando": "2026-12-01T12:00:57+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 27,
+          "quando": "2026-12-01T12:00:58+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 26,
+          "quando": "2026-12-01T12:00:59+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 25,
+          "quando": "2026-12-01T12:01:00+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 24,
+          "quando": "2026-12-01T12:01:01+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_marcado",
+          "trilha": null,
+          "titulo": "Documento marcado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 23,
+          "quando": "2026-12-01T12:01:02+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 22,
+          "quando": "2026-12-01T12:01:03+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 21,
+          "quando": "2026-12-01T12:01:04+00:00",
+          "ator": {
+            "user_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Gilson",
+            "papel": "dono"
+          },
+          "evento": "documento_anexado",
+          "trilha": null,
+          "titulo": "Arquivo enviado",
+          "antes": null,
+          "depois": null,
+          "motivo": null,
+          "correlation_id": null
+        },
+        {
+          "seq": 20,
+          "quando": "2026-12-01T12:01:05+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -650,7 +1066,7 @@
         },
         {
           "seq": 19,
-          "quando": "2026-12-01T12:00:40+00:00",
+          "quando": "2026-12-01T12:01:06+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -666,7 +1082,7 @@
         },
         {
           "seq": 18,
-          "quando": "2026-12-01T12:00:41+00:00",
+          "quando": "2026-12-01T12:01:07+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -682,7 +1098,7 @@
         },
         {
           "seq": 17,
-          "quando": "2026-12-01T12:00:42+00:00",
+          "quando": "2026-12-01T12:01:08+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -698,7 +1114,7 @@
         },
         {
           "seq": 16,
-          "quando": "2026-12-01T12:00:43+00:00",
+          "quando": "2026-12-01T12:01:09+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000003",
             "nome": "Josi",
@@ -714,7 +1130,7 @@
         },
         {
           "seq": 15,
-          "quando": "2026-12-01T12:00:44+00:00",
+          "quando": "2026-12-01T12:01:10+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000003",
             "nome": "Josi",
@@ -730,7 +1146,7 @@
         },
         {
           "seq": 14,
-          "quando": "2026-12-01T12:00:45+00:00",
+          "quando": "2026-12-01T12:01:11+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -746,7 +1162,7 @@
         },
         {
           "seq": 13,
-          "quando": "2026-12-01T12:00:46+00:00",
+          "quando": "2026-12-01T12:01:12+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -762,7 +1178,7 @@
         },
         {
           "seq": 12,
-          "quando": "2026-12-01T12:00:47+00:00",
+          "quando": "2026-12-01T12:01:13+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -778,7 +1194,7 @@
         },
         {
           "seq": 11,
-          "quando": "2026-12-01T12:00:48+00:00",
+          "quando": "2026-12-01T12:01:14+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -794,7 +1210,7 @@
         },
         {
           "seq": 10,
-          "quando": "2026-12-01T12:00:49+00:00",
+          "quando": "2026-12-01T12:01:15+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -810,7 +1226,7 @@
         },
         {
           "seq": 9,
-          "quando": "2026-12-01T12:00:50+00:00",
+          "quando": "2026-12-01T12:01:16+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000004",
             "nome": "Corretor A",
@@ -826,7 +1242,7 @@
         },
         {
           "seq": 8,
-          "quando": "2026-12-01T12:00:51+00:00",
+          "quando": "2026-12-01T12:01:17+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -842,7 +1258,7 @@
         },
         {
           "seq": 7,
-          "quando": "2026-12-01T12:00:52+00:00",
+          "quando": "2026-12-01T12:01:18+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -858,7 +1274,7 @@
         },
         {
           "seq": 6,
-          "quando": "2026-12-01T12:00:53+00:00",
+          "quando": "2026-12-01T12:01:19+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -874,7 +1290,7 @@
         },
         {
           "seq": 5,
-          "quando": "2026-12-01T12:00:54+00:00",
+          "quando": "2026-12-01T12:01:20+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000004",
             "nome": "Corretor A",
@@ -890,7 +1306,7 @@
         },
         {
           "seq": 4,
-          "quando": "2026-12-01T12:00:55+00:00",
+          "quando": "2026-12-01T12:01:21+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -906,7 +1322,7 @@
         },
         {
           "seq": 3,
-          "quando": "2026-12-01T12:00:56+00:00",
+          "quando": "2026-12-01T12:01:22+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000002",
             "nome": "Gilson",
@@ -922,7 +1338,7 @@
         },
         {
           "seq": 2,
-          "quando": "2026-12-01T12:00:57+00:00",
+          "quando": "2026-12-01T12:01:23+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000004",
             "nome": "Corretor A",
@@ -938,7 +1354,7 @@
         },
         {
           "seq": 1,
-          "quando": "2026-12-01T12:00:58+00:00",
+          "quando": "2026-12-01T12:01:24+00:00",
           "ator": {
             "user_id": "00000000-0000-4000-8000-000000000004",
             "nome": "Corretor A",
@@ -953,7 +1369,7 @@
           "correlation_id": null
         }
       ],
-      "total": 59
+      "total": 85
     }
   }
 }

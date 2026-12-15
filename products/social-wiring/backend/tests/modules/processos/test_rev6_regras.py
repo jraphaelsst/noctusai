@@ -168,6 +168,7 @@ def test_contract_versions_come_from_confirmed_files_newest_first_and_the_approv
 def test_contract_version_rules(mundo):
     pid = mundo.processo_em_andamento(contrato_aberto=True)
     j = Jornada(mundo, pid)
+    mundo.documentar(pid)
     v = mundo.servico.carregar(ORG, pid).versao
     corpo = {"documento_id": "9" * 8 + "-1111-4111-8111-" + "2" * 12, "expected_version": v}
     assert mundo.post(f"/{pid}/minuta/versoes", corpo).json()["code"] == "documento_nao_encontrado"
@@ -189,6 +190,7 @@ def test_contract_version_rules(mundo):
 
 def test_contract_version_is_idempotent_by_key(mundo):
     pid = mundo.processo_em_andamento(contrato_aberto=True)
+    mundo.documentar(pid)
     dados = b"%PDF-1.4 x"
     doc = mundo.post(f"/{pid}/documentos/uploads", {"parte": "venda", "tipo": "contrato", "nome": "c.pdf", "mime": "application/pdf", "tamanho_bytes": len(dados)}).json()["data"]["documento_id"]
     mundo.chamar("PUT", f"/{pid}/documentos/{doc}/conteudo", GILSON, raw=dados, headers={"Content-Type": "application/pdf"})

@@ -1,0 +1,55 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/minuta/prontidao",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "pronto": false,
+        "documentos_faltando": [
+          {
+            "chave": "iptu",
+            "rotulo": "IPTU do imóvel",
+            "parte": "imovel",
+            "etapa": "nova",
+            "etapa_rotulo": "Nova",
+            "motivo": "sem_arquivo",
+            "falta_de": []
+          },
+          {
+            "chave": "cnd_condominio",
+            "rotulo": "CND de condomínio",
+            "parte": "imovel",
+            "etapa": "contrato",
+            "etapa_rotulo": "Contrato",
+            "motivo": "sem_arquivo",
+            "falta_de": []
+          }
+        ],
+        "faltando": [],
+        "bloqueios": [],
+        "confirmacoes_pendentes": [],
+        "diferencas": [
+          {
+            "parte": "vendedor",
+            "campo": "profissao",
+            "rotulo": "Profissão",
+            "venda": "Engenheiro",
+            "atendimento": "Analista"
+          }
+        ],
+        "a_conferir": [
+          "Vendedor — RG"
+        ],
+        "atendimento": {
+          "atendimento_id": "00000000-0000-4000-8000-000000000002",
+          "cliente_nome": "Beltrana Exemplo",
+          "contrato_id": "00000000-0000-4000-8000-000000000003"
+        }
+      }
+    }
+  }
+}

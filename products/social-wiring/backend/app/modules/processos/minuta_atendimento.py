@@ -46,6 +46,8 @@ class Combinado:
     #: `[{parte, campo, rotulo, venda, atendimento}]`: both values as a person reads them; the sale's is the one used
     diferencas: list[dict[str, Any]] = field(default_factory=list)
     bloqueios: list[dict[str, Any]] = field(default_factory=list)
+    #: the sides (`vendedor`, `comprador`) whose people are the card's: only theirs may lend a document
+    lados: tuple[str, ...] = ()
 
 
 def bloqueio(codigo: str, mensagem: Optional[str] = None, **kw: str) -> dict[str, Any]:
@@ -264,7 +266,7 @@ def combinar(venda: Any, card: Any, codigo: Optional[str]) -> Combinado:
         return Combinado(venda, [], [bloqueio("ATENDIMENTO_DE_OUTRO_IMOVEL")])
     from app.modules.card_hub.documento_checklist_service import _ESTADOS_QUE_EXIGEM_CONJUGE
 
-    difs, bloqueios = _Diferencas(), []
+    difs, bloqueios, lados = _Diferencas(), [], []
     partes: dict[str, list[Any]] = {}
     trocadas: dict[str, Any] = {}                          # cliente_id -> the merged person, for the companies that point at their owners
     for lado, campo in LADOS:
@@ -273,6 +275,7 @@ def combinar(venda: Any, card: Any, codigo: Optional[str]) -> Combinado:
         if not do_card and not tem_empresa:
             partes[campo] = confirmadas
             continue
+        antes = len(bloqueios)
         for confirmada in confirmadas:
             achada = _a_mesma(confirmada, do_card)
             if achada is None:
@@ -285,6 +288,8 @@ def combinar(venda: Any, card: Any, codigo: Optional[str]) -> Combinado:
             trocadas[achada.cliente_id] = unida
             do_card = [unida if p is achada else p for p in do_card]
         partes[campo] = do_card
+        if len(bloqueios) == antes:
+            lados.append(lado)
     difs.ver("venda", "valor", "Valor da venda", venda.valor_negociado, card.valor_negociado, igual=venda.valor_negociado == card.valor_negociado)
     parcelas = _parcelas(venda.parcelas, card.parcelas, difs)
     fin_v, fin_c = venda.financiamento, card.financiamento
@@ -295,7 +300,7 @@ def combinar(venda: Any, card: Any, codigo: Optional[str]) -> Combinado:
         card, **partes, contrato_id=venda.contrato_id, imovel=card.imovel or venda.imovel, valor_negociado=venda.valor_negociado, parcelas=parcelas,
         financiamento=financiamento, permuta_imoveis=[] if not any(p.tipo == "permuta" for p in parcelas) else card.permuta_imoveis,
         empresas=[replace(e, owners=[trocadas.get(o.cliente_id, o) for o in e.owners]) for e in card.empresas], origem=venda.origem)
-    return Combinado(dados, list(difs), bloqueios)
+    return Combinado(dados, list(difs), bloqueios, tuple(lados))
 
 
 __all__ = ["Combinado", "bloqueio", "combinar", "em_dias"]

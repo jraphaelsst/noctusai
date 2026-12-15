@@ -268,19 +268,20 @@ class Mundo:
             self.abrir_contrato(pid)
         return pid
 
-    def documentar(self, pid: str, *, menos: tuple[str, ...] = (), etapas: tuple[str, ...] = ("nova", "em_negociacao", "documentos", "contrato")) -> None:
-        """Every required document of these stages IN the system (a confirmed upload each; data rows marked), as the upload route records them."""
+    def documentar(self, pid: str, *, org: str = ORG, menos: tuple[str, ...] = (), etapas: tuple[str, ...] = ("nova", "em_negociacao", "documentos", "contrato")) -> None:
+        """Every required document of these stages IN the system (a confirmed upload each; data rows marked), as the upload route records them.
+        A row that is already answered is left as it is, so calling it twice adds nothing."""
         from app.modules.processos.documentos_etapas import checklist
 
         eventos = []
-        for e in checklist(self.servico.carregar(ORG, pid)):
+        for e in checklist(self.servico.carregar(org, pid)):
             for i in e["itens"]:
-                if e["etapa"] in etapas and not i["opcional"] and i["chave"] not in menos:
+                if e["etapa"] in etapas and not i["opcional"] and i["chave"] not in menos and not i["documento_ids"] and i["situacao"] != "nao_se_aplica":
                     eventos.append(NewEvent("documento_marcado", {"categoria": i["chave"], "parte": i["parte"], "situacao": "recebido"}, metadata={"actor_id": GILSON})
                                    if i["dado"] else
                                    NewEvent("documento_anexado", {"documento_id": str(uuid.uuid4()), "parte": i["parte"], "tipo": i["tipo"], "categoria": i["chave"]},
                                             metadata={"actor_id": GILSON}))
-        assert self.es.append(ORG, "processo_venda", pid, eventos, expected_version=ANY_VERSION).status == "ok"
+        assert not eventos or self.es.append(org, "processo_venda", pid, eventos, expected_version=ANY_VERSION).status == "ok"
 
     def abrir_contrato(self, pid: str) -> None:
         """rev10: the contract opens on the certidoes; the text is written once they are issued and approved."""
