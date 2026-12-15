@@ -6,16 +6,22 @@ verify with `listarcampos`/`detalhes` before relying on it). Its shape: HEADER l
 owner contact), then a dated log, NEWEST FIRST, one line each: `DD/MM/YY <fonte> informa <o que>. (<autor>)`. Variants exist
 (`DD/MM/YYYY - texto (CY)`, `DD/MM/YY: texto`), so a dated line is detected by a leading `\\d{2}/\\d{2}/\\d{2,4}`.
 
-OUR line (one line, no phone, no e-mail):
-    DD/MM/YY <fonte> informa via <canal>: <campo> <antes> → <depois>. <motivo>. Conversa: <url> (<autor>)
+OUR line (one line, no phone, no e-mail, Latin-1 only -- `texto_seguro_vista`):
+    DD/MM/YY <fonte> informa via <canal>: <campo> <antes> -> <depois>. <motivo>. Conversa: <url> (<autor>)
 is inserted just BEFORE the first dated line; with none, appended after the header with one blank line between; an empty field
 becomes just the line. Header text is never modified. Pure functions, shared by `VistaClient` and `FakeVistaClient`.
+
+ENCODING (production 2026-12, ONE8048): Vista stores this field as Latin-1 -- our `—` and `→` came back as `?`, while Portuguese
+letters survive (they are Latin-1; Vista's own replies carry `Permissão` / `Você`). So every line goes through
+`texto_seguro_vista`: the usual typographic symbols become their ASCII form, Latin-1 stays, anything else is dropped.
 """
 from __future__ import annotations
 
 import re
 from datetime import date
 from typing import Any, Mapping, Optional
+
+from noctusai_lib.primitives.accents import fold_accents_ascii
 
 OBS_VENDA = "ObsVenda"
 OBS_LOCACAO = "ObsLocacao"
@@ -24,6 +30,28 @@ OBS_CLIENTE = "Observacoes"
 _DATADA = re.compile(r"^\s*\d{2}/\d{2}/\d{2,4}")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 _TEL = re.compile(r"\+?\d[\d\s().-]{8,}\d")
+#: Typographic symbols Latin-1 lacks -> their ASCII form (Vista would store them as `?`).
+_ASCII = {
+    "\u2192": "->", "\u2190": "<-", "\u2194": "<->", "\u21d2": "=>", "\u2014": "-", "\u2013": "-", "\u2212": "-",
+    "\u201c": '"', "\u201d": '"', "\u201e": '"', "\u2018": "'", "\u2019": "'", "\u201a": "'", "\u2026": "...",
+    "\u2022": "-", "\u00a0": " ", "\u2009": " ", "\u202f": " ",
+}
+
+
+def texto_seguro_vista(texto: Any) -> str:
+    """`texto` as Vista's Latin-1 note field keeps it: known symbols -> ASCII (`→` -> `->`, `—` -> `-`), Latin-1 characters
+    (accented Portuguese letters included) unchanged, anything else reduced to its ASCII base letter or dropped (an emoji)."""
+    saida: list[str] = []
+    for ch in str(texto if texto is not None else ""):
+        if ch in _ASCII:
+            saida.append(_ASCII[ch])
+            continue
+        try:
+            ch.encode("latin-1")
+            saida.append(ch)
+        except UnicodeEncodeError:
+            saida.append(fold_accents_ascii(ch))
+    return "".join(saida)
 
 
 def campo_obs(finalidade: str) -> str:
@@ -37,8 +65,8 @@ def campo_obs(finalidade: str) -> str:
 
 
 def _limpo(texto: Any) -> str:
-    """One line, no phone, no e-mail."""
-    return " ".join(_TEL.sub("[telefone]", _EMAIL.sub("[e-mail]", str(texto if texto is not None else ""))).split())
+    """One line, no phone, no e-mail, Latin-1 only."""
+    return " ".join(_TEL.sub("[telefone]", _EMAIL.sub("[e-mail]", texto_seguro_vista(texto))).split())
 
 
 def exigir_motivo(motivo: Optional[str], autor: Optional[str]) -> tuple[str, str]:
@@ -55,7 +83,7 @@ def montar_linha(
     conversa_url: Optional[str] = None, hoje: Optional[date] = None,
 ) -> str:
     """The one-line note for a single field change."""
-    return _linha_multipla([f"{_limpo(campo)} {_limpo(antes) or '—'} → {_limpo(depois) or '—'}"], fonte, canal, motivo, autor, conversa_url, hoje)
+    return _linha_multipla([f"{_limpo(campo)} {_limpo(antes) or '-'} -> {_limpo(depois) or '-'}"], fonte, canal, motivo, autor, conversa_url, hoje)
 
 
 def inserir_linha(atual: Optional[str], linha: str) -> str:
@@ -85,7 +113,7 @@ def compor_campos_em(
 ) -> tuple[dict[str, Any], str]:
     """`compor_campos` for an explicit note field (`ObsVenda` / `ObsLocacao` / clientes `Observacoes`)."""
     exigir_motivo(motivo, autor)
-    partes = [f"{(rotulos or {}).get(k, k)} {_limpo(atual.get(k)) or '—'} → {_limpo(v) or '—'}" for k, v in campos.items()]
+    partes = [f"{(rotulos or {}).get(k, k)} {_limpo(atual.get(k)) or '-'} -> {_limpo(v) or '-'}" for k, v in campos.items()]
     linha = _linha_multipla(partes, fonte, canal, motivo, autor, conversa_url, hoje)
     return {**campos, campo_nota: inserir_linha(atual.get(campo_nota), linha)}, linha
 
@@ -107,4 +135,4 @@ def _linha_multipla(partes: list[str], fonte: str, canal: str, motivo: str, auto
     corpo = f"{d} {_limpo(fonte) or 'NoctusAI'} informa via {_limpo(canal) or 'NoctusAI'}: {'; '.join(partes)}. {m}."
     if conversa_url:
         corpo += f" Conversa: {_limpo(conversa_url)}"
-    return f"{corpo} ({a})"
+    return " ".join(texto_seguro_vista(f"{corpo} ({a})").split())
