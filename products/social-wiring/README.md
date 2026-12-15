@@ -141,13 +141,34 @@ card's "Último envio" (`useVideosProntosUltima`).
 
 **"Vídeos Prontos" group (Julia, 2026-11-27, migration 372)**: the editor posts, in the org's WhatsApp group, a
 property code (`ONE10898`, optionally `(EXCLUSIVIDADE)`) and the Drive folder link, in either order or in one
-message. `app/services/julia_videos_prontos_service.py` pairs them per sender (one open `aguardando` slot), waits
-`JULIA_YOUTUBE_UPLOAD_WAIT_SECONDS` (8 s; every message restarts the window) and hands the folder to the SAME
+message. `app/services/julia_videos_prontos_service.py` stores every relevant message as a dated row
+(`julia_videos_prontos_mensagens`, migration 431: once per WhatsApp message id, `enviada_em` = the message's own time),
+waits until the sender's burst is quiet for `JULIA_YOUTUBE_UPLOAD_WAIT_SECONDS` (30 s; every message restarts the
+window), pairs the waiting messages in MESSAGE-TIME order (a code and a folder pair only when adjacent and close in
+time -- a webhook replay after a line outage arrives scrambled; 2026-12-15 mixed ONE11066 with ONE11120's folder),
+checks BEFORE any upload that every video file name in the folder carries the code (else `falhou` motivo
+`codigo_divergente`, nothing uploaded, owner told expected vs found) and hands the folder to the SAME
 `UploadService.queue_drive_folder_upload` + `run_upload_job` (its own worker, `julia_videos_prontos_worker`).
 Outcomes `concluido` / `parcial` / `falhou` / `no_videos_found` / `incompleto` (transition log
 `julia_video_pronto_events`); ONE automatic retry of the failed videos only after
 `JULIA_YOUTUBE_RETRY_DELAY_SECONDS` (120 s); manual retry `POST /api/julia/videos-prontos/{id}/retry`, list
 `GET /api/julia/videos-prontos`. The first published 16:9 video fills the property's YouTube field; Shorts never do.
+**Line outage -> repaired and read back** (2026-12-15): `app/services/julia_linha_vigia.py` -- WAHA's
+`session.status` webhook ENQUEUES `julia_linha.religar` (dead line = FAILED, or STOPPED after WORKING; one job per
+connection + outage) and a cron backstop (`0,30 * * * *` America/Sao_Paulo) queues one per WAHA line: `start_session`,
+then `restart_session` (never logout / QR; a line policy with `auto_repair: false` is respected and recorded), at most
+3 attempts per outage; still down or asking for a QR -> owner notice `julia_linha_nao_religou` (once per outage +
+6 h reminder). Back to WORKING -> the group catch-up `POST /api/julia/videos-prontos/recuperar-grupo` (org admin;
+also on demand) reads the group's last 50 messages, non-own, last 7 days, oldest first, through the same intake
+(idempotent) -> `{lidas, novas, ignoradas, ja_vistas}`. Events `linha_religamento_tentado` / `linha_religada` /
+`linha_religamento_falhou` / `linha_requer_qr` / `video_pronto_grupo_recuperado`.
+**Correcting a mix-up**: `POST /api/julia/videos-prontos/{id}/corrigir` (org admin, body `{recuperar: true}`) deletes
+the submission's published videos from YouTube (`videos.delete` needs the `youtube` or `youtube.force-ssl` grant; with
+only `youtube.upload` they are set private and reported `apagado=false, motivo=escopo`), stops counting its uploads as
+published (so the right re-post is never `ja_publicado`), undoes the property field through
+`imovel_video_youtube_service.remover` (restores the video it replaced, or clears it, in SW AND Vista; its Vista outcome
+goes into the result and the owner notice), marks it `corrigida` and re-reads the group. The field write of a normal
+submission passes `kind="youtube"`: a Short can never land in the field.
 The owner is notified of every outcome (`video_pronto_*` kinds); the group hears only about problems, never a
 success. Uploads are `public` by default (`julia_videos_prontos_config.privacy_status`).
 **The switch** (2026-11-28): Julia > Configurações carries the "Vídeos Prontos (YouTube)" card

@@ -132,6 +132,55 @@ class TestDriveFileIds:
         assert db.rows[0]["source_file_id"] == "ID_H" and db.rows[0]["file_size_bytes"] == 10
 
 
+# ─── the folder is for ANOTHER property (2026-12-15: ONE11120's files published as ONE11066) ─────────────
+class TestCodigoDivergente:
+    def test_conferir_codigo_exige_o_codigo_em_todo_video(self):
+        ok = ["YT ONE11066.mp4", "REELS_one11066 v2.MOV", "capa.jpg"]
+        assert gdrive_service.conferir_codigo(ok, "ONE11066") == []
+        assert gdrive_service.conferir_codigo(["YT ONE11120.mp4", "REELS ONE11120.mp4"], "ONE11066") == ["ONE11120"]
+        assert gdrive_service.conferir_codigo(["MVI1234.MOV"], "ONE11066") == ["MVI1234"]
+        assert gdrive_service.conferir_codigo(["video final.mp4"], "ONE11066") == [gdrive_service.SEM_CODIGO]
+        assert gdrive_service.conferir_codigo(ok, "ONE11066", nome_pasta="ONE11120 - Rua X") == ["ONE11120"]
+        assert gdrive_service.conferir_codigo(ok, "ONE11066", nome_pasta="Vídeos ONE11066") == []
+
+    def test_listar_pasta_nao_baixa_e_traz_o_nome(self, monkeypatch, tmp_path):
+        _install_gdown(monkeypatch, [("ID_H", "YT ONE11120.mp4", b"x")])
+        lista = gdrive_service.listar_pasta(FOLDER, tmp_path)
+        assert lista == gdrive_service.ListagemPasta(nome="drive-folder-root", arquivos=["YT ONE11120.mp4"])
+        assert not any(p.is_file() for p in tmp_path.rglob("*"))
+
+    def test_recusa_pela_listagem_antes_de_baixar(self, monkeypatch, tmp_path):
+        _install_gdown(monkeypatch, [("ID_H", "YT ONE11120.mp4", b"x"), ("ID_S", "REELS ONE11120.mp4", b"y")])
+        with pytest.raises(gdrive_service.DriveFolderCodeMismatch) as exc:
+            gdrive_service.iter_drive_folder_videos(folder_url=FOLDER, target_dir=tmp_path,
+                                                    expected_product_code="ONE11066")
+        assert exc.value.codigos == ["ONE11120"]
+        assert not any(p.is_file() for p in tmp_path.rglob("*"))  # nothing was downloaded
+
+    def test_listagem_ilegivel_recusa_depois_de_baixar_e_apaga(self, monkeypatch, tmp_path):
+        _install_gdown(monkeypatch, [("ID_H", "YT ONE11120.mp4", b"x")], listing_fails=True)
+        with pytest.raises(gdrive_service.DriveFolderCodeMismatch):
+            gdrive_service.iter_drive_folder_videos(folder_url=FOLDER, target_dir=tmp_path,
+                                                    expected_product_code="ONE11066")
+        assert not any(p.suffix == ".mp4" for p in tmp_path.rglob("*"))
+
+    def test_fanout_nao_enfileira_nada(self, monkeypatch, tmp_path):
+        _install_gdown(monkeypatch, [("ID_H", "YT ONE11120.mp4", b"x")])
+        svc, db = _service(tmp_path)
+        with pytest.raises(UploadServiceError) as exc:
+            svc.queue_drive_folder_upload(org_id=ORG, created_by=None, metadata=_metadata("ONE11066"),
+                                          drive_folder_url=FOLDER, expected_product_code="ONE11066")
+        assert isinstance(exc.value.__cause__, gdrive_service.DriveFolderCodeMismatch)
+        assert db.rows == []
+
+    def test_mesmo_codigo_passa(self, monkeypatch, tmp_path):
+        _install_gdown(monkeypatch, [("ID_H", "YT ONE11066.mp4", b"x")])
+        svc, db = _service(tmp_path)
+        lote = svc.queue_drive_folder_upload(org_id=ORG, created_by=None, metadata=_metadata("ONE11066"),
+                                             drive_folder_url=FOLDER, expected_product_code="ONE11066")
+        assert len(lote.children) == 1
+
+
 # ─── skip_published_for_product ─────────────────────────────────────────────
 class TestSkipPublished:
     def _publicado(self, db: _FakeDb, file_id: str, size: int, *, status: str = "published", code: str = "ONE10898"):

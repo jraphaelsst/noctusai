@@ -199,6 +199,25 @@ KINDS: tuple[NotificationKind, ...] = (
         audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
+        kind="video_pronto_corrigido",
+        titulo="Vídeos do grupo: submissão corrigida",
+        descricao="Código do imóvel, quais vídeos foram apagados do YouTube (ou só ficaram privados, e por quê -- por "
+                  "exemplo a conexão do YouTube sem permissão para apagar) e o que aconteceu com o campo de vídeo do "
+                  "imóvel (voltou ao vídeo anterior ou foi limpo).",
+        gatilho="Uma submissão do grupo Vídeos Prontos com vídeos de outro imóvel foi corrigida (POST .../corrigir).",
+        audiencia=AUDIENCIA_CLIENTE,
+    ),
+    NotificationKind(
+        kind="julia_linha_nao_religou",
+        titulo="WhatsApp da linha: não religou sozinho",
+        descricao="A linha de WhatsApp caiu e a tentativa automática de religar (iniciar e reiniciar a sessão, nunca "
+                  "desconectar) não funcionou; diz se é preciso escanear o QR code no celular. Chega por e-mail mesmo "
+                  "com o WhatsApp fora.",
+        gatilho="Depois de tentar religar a linha sozinha, ela continua fora (ou pede QR). Um aviso por queda, com "
+                "lembrete a cada 6 h.",
+        audiencia=AUDIENCIA_CLIENTE,
+    ),
+    NotificationKind(
         kind="orcamento_extracao",
         titulo="Leitura de documentos: orçamento mensal",
         descricao="Quanto do orçamento mensal de leitura de documentos já foi usado (valores em reais e o percentual) e, "

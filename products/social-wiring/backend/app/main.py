@@ -274,6 +274,12 @@ def _register_media_wiring() -> ModuleRegistration:
 
     conversation_retention_scheduler.configure()
 
+    # The WhatsApp line watchdog's backstop (every :00/:30): a dead WAHA line is restarted (never logged out) and the
+    # Vídeos Prontos group read back; the primary trigger is the session.status webhook (julia_linha_vigia).
+    from app.services import julia_linha_vigia
+
+    julia_linha_vigia.configure()
+
     # ONE combined router (`/api/auth` + `/api/settings/api-tokens`) —
     # see the module docstring above for why this calls the factory
     # directly instead of opting into `standard_routers=["auth"]`.

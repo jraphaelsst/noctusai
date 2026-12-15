@@ -65,6 +65,16 @@ class UnsupportedVideoFormat(GoogleDriveError):
     """File extension isn't on the YouTube-accepted list."""
 
 
+class DriveFolderCodeMismatch(GoogleDriveError):
+    """The folder's video file names do not carry the property code the folder was posted for (e.g. "YT ONE11120.mp4"
+    posted as ONE11066, or a video naming no code) -- nothing is uploaded. `codigos` = what was found (`conferir_codigo`)."""
+
+    def __init__(self, esperado: str, codigos: list[str]) -> None:
+        super().__init__(f"folder files carry {', '.join(codigos)}, expected {esperado}")
+        self.esperado = esperado
+        self.codigos = codigos
+
+
 class DriveFolderEmpty(GoogleDriveError):
     """The folder was reachable but yielded no accepted video: gdown listed nothing (an empty folder looks the same
     as one that is not shared publicly) or nothing it listed is an accepted video. Typed so a caller can tell
@@ -774,6 +784,74 @@ class DriveFolderVideoRef:
     drive_file_id: str | None = None
 
 
+SEM_CODIGO = "(sem código)"
+_CODIGO_TOKEN = re.compile(r"[A-Z]{2,4}\d{3,6}")
+
+
+def codigos_no_nome(nome: str) -> list[str]:
+    """The property codes written in a file / folder name: tokens split on any separator ("YT ONE11066.mp4",
+    "REELS_one11066 v2.mov", "ONE11066-final.mp4"), upper-cased."""
+    return [t.upper() for t in re.split(r"[^A-Za-z0-9]+", str(nome or "")) if _CODIGO_TOKEN.fullmatch(t.upper())]
+
+
+def conferir_codigo(nomes: Iterable[str], esperado: str, *, nome_pasta: str | None = None) -> list[str]:
+    """The pre-upload conferência (owner 2026-12-15): EVERY video file name must carry `esperado`, and the folder NAME,
+    when it carries a code, must carry it too. Returns what was FOUND instead (sorted foreign codes, `SEM_CODIGO` for a
+    video naming no code) -- empty = the folder is this property's. Non-video files are not judged; a folder with no
+    video at all is not judged here (the fan-out reports it empty)."""
+    esperado = (esperado or "").strip().upper()
+    achados: set[str] = set()
+    if nome_pasta:
+        codigos = codigos_no_nome(nome_pasta)
+        if codigos and esperado not in codigos:
+            achados.update(codigos)
+    for nome in nomes:
+        base = Path(str(nome)).name
+        if Path(base).suffix.lower() not in ACCEPTED_VIDEO_EXTENSIONS:
+            continue
+        codigos = codigos_no_nome(Path(base).stem)
+        if esperado in codigos:
+            continue
+        achados.update(codigos or [SEM_CODIGO])
+    return sorted(achados)
+
+
+@dataclass(frozen=True)
+class ListagemPasta:
+    """A Drive folder listed WITHOUT downloading: its name (None when the listing did not tell) and file names."""
+
+    nome: str | None
+    arquivos: list[str]
+
+
+def listar_pasta(folder_url: str, target_dir: Path) -> ListagemPasta:
+    """List a Drive folder (gdown `skip_download=True`: nothing is fetched). Raises `GoogleDriveError` when unreadable."""
+    folder_id = parse_folder_id(folder_url)
+    try:
+        import gdown
+    except ImportError as exc:
+        raise GoogleDriveError("gdown isn't installed. `pip install gdown` and retry.") from exc
+    target_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        itens = gdown.download_folder(id=folder_id, output=str(target_dir), quiet=True, skip_download=True) or []
+    except Exception as exc:
+        raise GoogleDriveError(f"folder listing failed for folder_id={folder_id}: {type(exc).__name__}") from exc
+    nome, arquivos = None, []
+    raiz = target_dir.resolve()
+    for item in itens:
+        local = getattr(item, "local_path", None)
+        if not local:
+            continue
+        try:
+            partes = Path(local).resolve().relative_to(raiz).parts
+        except ValueError:
+            partes = Path(local).parts
+        if len(partes) >= 2 and nome is None:
+            nome = partes[0]
+        arquivos.append(partes[-1])
+    return ListagemPasta(nome=nome, arquivos=arquivos)
+
+
 def _list_folder_file_ids(gdown: Any, *, folder_id: str, output: str) -> dict[str, str]:
     """``{normalised local path: Drive file id}`` for every file of the folder, from gdown's listing
     (``skip_download=True``: the same walk ``download_folder`` downloads from, nothing fetched). gdown's download
@@ -803,6 +881,7 @@ def iter_drive_folder_videos(
     target_dir: Path,
     recurse_one_level: bool = True,
     max_bytes: int = DEFAULT_MAX_BYTES,
+    expected_product_code: str | None = None,
 ) -> list[DriveFolderVideoRef]:
     """Download a Drive folder + enumerate every video file inside.
 
@@ -822,6 +901,10 @@ def iter_drive_folder_videos(
            sibling rule, mirrors :func:`list_youtube_candidates`);
          - keep the rest with a ``parent_subfolder`` annotation for
            display.
+
+    ``expected_product_code`` (the property the folder was posted for): a video file NAME not carrying it
+    (:func:`conferir_codigo`) refuses the folder with :class:`DriveFolderCodeMismatch` -- checked on the
+    listing BEFORE anything is downloaded, and again on the downloaded names (an unreadable listing).
 
     Raises:
         :class:`InvalidDriveURL` — folder URL doesn't parse.
@@ -843,6 +926,10 @@ def iter_drive_folder_videos(
         ) from exc
 
     file_ids = _list_folder_file_ids(gdown, folder_id=folder_id, output=str(target_dir))
+    if expected_product_code and file_ids:
+        divergentes = conferir_codigo(file_ids.keys(), expected_product_code)
+        if divergentes:
+            raise DriveFolderCodeMismatch(expected_product_code.upper(), divergentes)
     try:
         downloaded_paths = gdown.download_folder(
             id=folder_id,
@@ -924,6 +1011,13 @@ def iter_drive_folder_videos(
                 drive_file_id=file_ids.get(os.path.normpath(path_str)),
             )
         )
+
+    if expected_product_code:
+        divergentes = conferir_codigo([r.file_name for r in refs], expected_product_code)
+        if divergentes:
+            for r in refs:
+                cleanup(r.local_path)
+            raise DriveFolderCodeMismatch(expected_product_code.upper(), divergentes)
 
     if not refs:
         raise DriveFolderEmpty(

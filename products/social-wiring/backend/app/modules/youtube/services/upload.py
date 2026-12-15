@@ -364,8 +364,15 @@ class UploadService:
         metadata: UploadMetadata,
         drive_folder_url: str,
         skip_published_for_product: bool = False,
+        expected_product_code: str | None = None,
     ) -> BatchQueued:
         """Download a Drive folder + queue one row per video found.
+
+        ``expected_product_code`` (opt-in): the property the folder was posted
+        for. A video file NAME carrying another code of the same prefix
+        ("YT ONE11120.mp4" posted as ONE11066) refuses the whole folder --
+        nothing is queued (``UploadServiceError`` from
+        ``gdrive_service.DriveFolderCodeMismatch``).
 
         Every queued row records the video's Drive file id in
         ``upload_jobs.source_file_id`` (when gdown's listing gave it) -- the
@@ -424,6 +431,7 @@ class UploadService:
             refs = gdrive_service.iter_drive_folder_videos(
                 folder_url=drive_folder_url,
                 target_dir=target_dir,
+                expected_product_code=expected_product_code,
             )
         except gdrive_service.GoogleDriveError as exc:
             raise UploadServiceError(
