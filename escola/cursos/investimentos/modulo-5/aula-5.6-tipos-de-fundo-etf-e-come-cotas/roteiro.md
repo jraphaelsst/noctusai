@@ -12,7 +12,7 @@
 | Caso real | O calendário do come-cotas em 2026, pela Lei 14.754: sexta-feira, 29 de maio (o último dia útil de maio, porque o dia 31 caiu num domingo), e segunda-feira, 30 de novembro. Desde 2024 a regra vale também para fundos fechados, salvo as exceções da lei. E o retrato dos tipos no cadastro da CVM em 15/12/2026: 13.579 classes multimercado, 7.515 de renda fixa, 4.101 de ações, 65 cambiais e 254 fundos de índice ativos. |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho |
-| Mudanças | v1 (2026-12-15): primeira versão, escrita do zero (a GRADE marca "a escrever"). A tributação do FII não entra (é a 6.9); a venda de cota de ETF na bolsa e o ETF de renda fixa ficam só mencionados (módulo 13). Formato novo do roteiro (dono, 2026-12-15). Decisões aplicadas por recomendação (dono avalia): D6, D7. |
+| Mudanças | v1 (2026-12-15): primeira versão, escrita do zero (a GRADE marca "a escrever"). A tributação do FII não entra (é a 6.9); a venda de cota de ETF na bolsa e o ETF de renda fixa ficam só mencionados (venda de ETF de ações: aulas 11.7 e 11.8; ETF de renda fixa: [não verificado]). v1.1 (2026-12-15): a menção apontava para o módulo 13, que trata de câmbio e derivativos; corrigida para as aulas 11.7 e 11.8. Formato novo do roteiro (dono, 2026-12-15). Decisões aplicadas por recomendação (dono avalia): D6, D7. |
 | Produção | não produzida (fase de conteúdo, sem mídia) |
 
 ---

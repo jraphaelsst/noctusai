@@ -57,7 +57,7 @@ entrega · versão. A definição de cada um está no glossário da aula que o a
 - 2026-12-15 (**decisão do dono**, formato novo): ordem do roteiro 1 Abertura · 2 conceito · 3 exemplo real · 4 O que você abre mão · 5 Da prática · 6 Aprofundando (A1–A5) · 7 Com a IA (IA1, IA2) · 8 Fechamento. O Aprofundando não usa nada que só o "Com a IA" apresenta; os ponteiros §n dos bancos seguem essa numeração.
 - 2026-12-15: trazido do caderno, como manda a GRADE: M6 §0 (condomínio, cota, administrador, gestor, custodiante, assembleia, regulamento) → 5.1, 5.2 e 5.5 (assembleia e regulamento, versão completa); M6 §0.1 (taxas) → 5.3; M6 §6, parte geral (Fundos.NET sem login, filtro por tipo, prazos, crença "site de ranking basta") → 5.7 (prazos também na 5.5). Banco do caderno: Q4 → 5.1 P4; Q31 → 5.3 P1; Q28 → 5.3 P3; Q29 → 5.3 P9; Q24 → 5.3 P11; Q30 → 5.7 P13 (adaptada). Q22, Q23 e Q25 são específicas de FII e ficam para a 6.12.
 - 2026-12-15: as aulas 5.4 e 5.6 foram escritas do zero, como a GRADE marca ("a escrever"), a partir da Res. CVM 175 e das leis tributárias.
-- 2026-12-15: a tributação do FII não entra (é a 6.9); a venda de cota de ETF na bolsa e o ETF de renda fixa ficam só mencionados, sem regra narrada (módulo 13); estratégia de escolha de fundos fica para o módulo 17 (só mencionada).
+- 2026-12-15: a tributação do FII não entra (é a 6.9); a venda de cota de ETF na bolsa e o ETF de renda fixa ficam só mencionados, sem regra narrada (venda de ETF de ações: aulas 11.7 e 11.8); estratégia de escolha de fundos fica para o módulo 17 (só mencionada).
 - 2026-12-15: nenhum ponteiro `→` para aulas posteriores; aulas futuras aparecem só como menção sem cobrança. Conferido com o verificador de ponteiros (0 problemas no módulo 5).
 - 2026-12-15: a 5.2 não tem pergunta do tipo "calcular" no banco (a aula não tem conta); o tipo está coberto nas demais aulas do módulo.
 
@@ -69,7 +69,7 @@ entrega · versão. A definição de cada um está no glossário da aula que o a
 | Datas do come-cotas em 2026 (29/05 e 30/11) | 5.6 §3 | dia da semana calculado; feriados não conferidos (nenhum nacional nessas datas, mas reconferir no calendário) |
 | "Antes de 2024, muitos fundos fechados escapavam do come-cotas" | 5.6 §3 | [análise] a partir do § 8º do art. 17 da Lei 14.754; o texto anterior não foi relido |
 | Planalto marca "Vide MP 1.303/2025 … vigência encerrada" ao lado de artigos da Lei 14.754 | 5.6 | reler a lei antes de gravar; se houver nova regra de tributação de fundos, a 5.6 muda |
-| Regra de tributação da venda de cota de ETF na bolsa | 5.6 A2 | [não verificado], não narrada (módulo 13) |
+| Regra de tributação da venda de cota de ETF na bolsa | 5.6 A2 | não narrada aqui; ETF de ações verificado nas aulas 11.7 e 11.8 |
 | Nomes das opções de "Espécie" e "Situação" no Fundos.NET; caminho de menus da consulta de fundos da CVM | 5.7 A2, A3 | [não verificado]: conferir na tela na semana da gravação. Os nomes de "Categoria" e "Tipo" foram confirmados na lista do MXRF11 (Fundos.NET, lido 2026-12-15) e já estão na 5.7 v1.1 |
 | Números do MXRF11 (PL, cotas, VP, taxa, cotistas, datas de entrega, cotação de 30/10/2026) | 5.1–5.5, 5.7 | dados abertos da CVM e COTAHIST lidos em 15/12/2026; atualizar se a gravação for muito depois |
 | Contagens do cadastro de classes da CVM | 5.4, 5.6 | arquivo de 15/12/2026; mudam todo dia |
@@ -83,5 +83,5 @@ entrega · versão. A definição de cada um está no glossário da aula que o a
 
 - O caminho exato de menus da consulta de fundos no site da CVM não foi confirmado; a 5.7 ensina a ideia (consulta por nome ou CNPJ, por tipo de documento, dados abertos) e manda conferir na tela.
 - A forma de cobrança do come-cotas por cancelamento de cotas não tem texto oficial lido (só a retenção na fonte da lei).
-- A tributação da venda de cota de ETF na bolsa não foi verificada e fica para o módulo 13.
+- A tributação da venda de cota de ETF na bolsa não foi verificada e fica para as aulas 11.7 e 11.8 (ETF de ações).
 - Nenhum caso público de fundo aberto que fechou para resgates foi narrado (5.4 usa a regra dos arts. 41 e 44, sem caso).
