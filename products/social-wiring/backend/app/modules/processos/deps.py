@@ -30,6 +30,7 @@ from app.relogio import relogio_do_ambiente
 from app.dependencies import get_admin_client, get_auth_context, get_core_client, get_scoped_admin_client, get_settings
 
 from .assertion import AssertionVerifier, parse_keys
+from .atendimentos import SupabaseAtendimentos
 from .avisos import AvisoService, DryRunStaffLineSender, JuliaStaffLineSender
 from .domain import Caller
 from .errors import DomainError
@@ -72,6 +73,7 @@ def _servico_real() -> ProcessoServico:
     return ProcessoServico(store=store, cursor=make_read_cursor_store("supabase", client=client),
                            repo=repo, identidade=identidade, avisos=AvisoService(repo, identidade, sender),
                            lead=VinculoDoLead(store, lambda org: int((pre_venda.ler_config(org) or {}).get("versao") or 0)),
+                           atendimentos=SupabaseAtendimentos(client),
                            clock=relogio_do_ambiente())
 
 

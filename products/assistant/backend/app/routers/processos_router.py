@@ -34,7 +34,7 @@ _ALLOWED = re.compile(
     "^(?:"
     r"catalogo|eu|metricas|imoveis|imoveis/manuais|parceiras|equipe|configuracao|avisos/preferencias|avisos/resumo-diario|financeiro/aliquota"
     f"|{_UUID}"
-    f"|{_UUID}/(?:status|historico|comentarios|visto|financeiro|financeiro/historico|propostas|participantes|minuta|documentos|pasta/exportar)"
+    f"|{_UUID}/(?:status|historico|comentarios|visto|financeiro|financeiro/historico|propostas|participantes|minuta|documentos|atendimentos|documentos-do-atendimento|pasta/exportar)"
     f"|{_UUID}/propostas/\\d{{1,4}}"
     f"|{_UUID}/comandos/{_WORD}"
     f"|{_UUID}/minuta/(?:versoes|apontamentos|comparar|prontidao|gerar)"

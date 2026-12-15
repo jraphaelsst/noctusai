@@ -215,6 +215,7 @@ def test_the_accepted_composition_becomes_the_generators_parcelas_and_the_confir
 
 def test_gerar_minuta_with_missing_data_answers_the_named_pt_br_list_and_creates_nothing(mundo):
     pid = mundo.processo_em_andamento(contrato_aberto=True)
+    mundo.documentar(pid)                                                        # only the DATA is missing here
     pronto = mundo.get(f"/{pid}/minuta/prontidao").json()["data"]
     assert pronto["pronto"] is False
     campos = {f["campo"] for f in pronto["faltando"]}
@@ -231,6 +232,7 @@ def test_gerar_minuta_when_ready_stores_the_next_version_origem_gerada_editable_
     pid = mundo.processo_em_andamento(contrato_aberto=True)
     mundo.gerador = GeradorMinuta(mundo.servico, carregar_imovel=lambda *a: None, adapter=get_docx_render_adapter(real=True),
                                   politica=fx.politica_variante(1), hoje=lambda: fx.REFERENCIA, montar=lambda p, conf, imovel: fx.variante(1))
+    mundo.documentar(pid)                                                        # the generation also needs the documents (2026-12-14)
     v = mundo.servico.carregar(ORG, pid).versao
     r = mundo.post(f"/{pid}/minuta/gerar", {"expected_version": v})
     assert r.status_code == 201, r.text

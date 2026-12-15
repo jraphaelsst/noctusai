@@ -6,8 +6,14 @@ The generator's pure pieces are reused unchanged: `derivar_switches` -> `avaliar
 - the money = the accepted composição (sinal -> `sinal`, entradas -> `intermediaria`, financed saldo -> `financiamento` with the
   FGTS, saldo by deed -> `saldo`);
 - the property = its Vista code (the card's imóvel loader, a DI seam).
-Matrícula selection, deal terms, intermediation, the signing company and witnesses have no home in a processo yet: `avaliar`
-names them as missing and nothing is generated (NOTES-extracao-minuta.md § 5, an owner question). Never a half contract.
+Matrícula selection, deal terms, intermediation, the signing company and witnesses have no home in a processo: they are read, at
+generation time, from the card_hub atendimento the sale is LINKED to (`atendimento_vinculado`; owner decision 2026-12-14). The card
+only fills what the sale lacks and every disagreement is returned (`minuta_atendimento.combinar`). Without a link, or with gaps on the
+card too, `avaliar` names what is missing and nothing is generated. Never a half contract.
+
+The DOCUMENTS are the other half (same decision): a contract only exists with every required document of the checklist, up to the `contrato`
+stage, in the system (`documentos_etapas.faltando_para_gerar`): uploaded on the sale, or held by the linked card for the people and the property
+of THIS sale (`documentos_card`). `documentos_faltando` is the same gate for a contract uploaded or written by hand (`minuta.MinutaServico`).
 
 A generated version is an ordinary version: its clauses go to `processo_minuta_versoes`, the fact is
 `contrato_versao_gerada{versao_n, origem: "gerada"}`; it stays editable (`minuta_redigida`) and is approved as today.
@@ -17,6 +23,7 @@ from __future__ import annotations
 import json
 import logging
 import uuid
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from typing import Any, Callable, Optional
@@ -25,7 +32,8 @@ from pydantic import ValidationError
 
 from noctusai_lib.domain.event_store import NewEvent
 
-from . import rotulos, schemas
+from . import documentos_card, documentos_etapas, minuta_atendimento, rotulos, schemas
+from .atendimentos import Conferencia
 from .domain import Caller, Processo
 from .errors import DomainError, conflict, forbidden, invalid, lista_422
 from .extracao import dados_confirmados
@@ -93,7 +101,8 @@ def parcelas(p: Processo) -> list[Any]:
     sinal = comp.get("sinal") or {}
     add("sinal", sinal.get("valor_centavos"), evento=_rotulo(sinal.get("vencimento")), vencimento=sinal.get("data"))
     for e in comp.get("entradas") or []:
-        add("intermediaria", e.get("valor_centavos"), evento=_rotulo(e.get("marco")), vencimento=e.get("data"))
+        quando = minuta_atendimento.em_dias(e["dias"], e.get("apos")) if e.get("marco") == "dias_corridos" and e.get("dias") else _rotulo(e.get("marco"))
+        add("intermediaria", e.get("valor_centavos"), evento=quando, vencimento=e.get("data"))
     saldo = comp.get("saldo") or {}
     if saldo.get("via") == "financiamento_bancario":
         fgts = comp.get("fgts_centavos") or 0
@@ -130,8 +139,60 @@ def imovel_por_codigo(client_factory: Callable[[], Any]) -> Callable[[str, Optio
     return carregar
 
 
+_PARADAS = {
+    "ATENDIMENTO_NAO_ENCONTRADO": "O atendimento ligado a esta venda não existe mais. Escolha outro.",
+    "ATENDIMENTO_UNIFICADO": "O atendimento ligado a esta venda foi unido a outro. Escolha o que ficou.",
+    "CONTRATO_A_ESCOLHER": "O atendimento tem mais de um contrato. Escolha de qual deles a minuta sai.",
+    "CONTRATO_ESCOLHIDO_SAIU": "O contrato escolhido não está mais no atendimento. Escolha de novo.",
+}
+
+
+def _parar(codigo: str) -> dict[str, Any]:
+    return minuta_atendimento.bloqueio(codigo, _PARADAS[codigo])
+
+
 def _item(f: dict[str, Any]) -> dict[str, Any]:
     return {"campo": f.get("campo"), "rotulo": f.get("rotulo"), "onde": f.get("onde"), "parte_id": f.get("parte_id")}
+
+
+@dataclass
+class _DoCard:
+    """The card hub side of one evaluation. `card`/`atendimento` are None when there is nothing usable on it (then `bloqueios` says why)."""
+
+    dados: Any
+    resumo: Optional[dict[str, Any]] = None
+    bloqueios: list[dict[str, Any]] = field(default_factory=list)
+    diferencas: list[dict[str, Any]] = field(default_factory=list)
+    atendimento: Any = None
+    card: Any = None
+    lados: tuple[str, ...] = ()
+
+
+@dataclass
+class Leitura:
+    """One evaluation: the contract's data, the generator's verdict, and what the card hub side and the checklist add to it."""
+
+    dados: Any
+    av: Any
+    switches: dict[str, Any]
+    assinatura: date
+    referencia: date
+    documentos: list[dict[str, Any]]
+    bloqueios: list[dict[str, Any]] = field(default_factory=list)
+    diferencas: list[dict[str, Any]] = field(default_factory=list)
+    a_conferir: list[str] = field(default_factory=list)
+    atendimento: Optional[dict[str, Any]] = None
+
+    @property
+    def pronto(self) -> bool:
+        return bool(self.av.pronto and not self.documentos and not self.bloqueios)
+
+    def publico(self) -> dict[str, Any]:
+        """What is missing, in the two lists the screen shows apart (documents, data), plus what stops it and what the two sides disagree on."""
+        return {"documentos_faltando": self.documentos, "faltando": [_item(f) for f in self.av.faltando],
+                "bloqueios": [{"codigo": b.get("codigo"), "mensagem": b.get("mensagem")} for b in (*self.bloqueios, *self.av.bloqueios)],
+                "confirmacoes_pendentes": [{"codigo": c.get("codigo"), "mensagem": c.get("mensagem")} for c in self.av.pendentes_confirmacao],
+                "diferencas": self.diferencas, "a_conferir": self.a_conferir}
 
 
 class GeradorMinuta:
@@ -154,25 +215,83 @@ class GeradorMinuta:
             raise forbidden("sem_acesso")
         return self.base.exige_acesso(caller, pid)
 
-    def _avaliar(self, caller: Caller, p: Processo) -> tuple[Any, Any, dict, date, date]:
-        from app.modules.card_hub.contrato_gerador.derivacao import avaliar, derivar_switches
+    def _do_atendimento(self, caller: Caller, p: Processo, dados: Any) -> _DoCard:
+        """`dados` completed by the linked atendimento. Whatever makes the card unusable stops the contract by name and leaves the sale's own
+        data as it was."""
+        vinculo, hub = p.atendimento, self.base.atendimentos
+        if vinculo is None or hub is None:
+            return _DoCard(dados)
+        a = hub.por_id(caller.org_id, vinculo["atendimento_id"])
+        if a is None:
+            return _DoCard(dados, bloqueios=[_parar("ATENDIMENTO_NAO_ENCONTRADO")])
+        resumo = {"atendimento_id": a.id, "cliente_nome": a.cliente_nome, "contrato_id": None}
+        vivos = [c.id for c in a.contratos]
+        parada = (_parar("ATENDIMENTO_UNIFICADO") if a.substituida_por is not None
+                  else minuta_atendimento.bloqueio("ATENDIMENTO_DE_OUTRO_IMOVEL") if a.e_de_outro_imovel(p.imovel_codigo)
+                  else _parar("CONTRATO_ESCOLHIDO_SAIU") if vinculo["contrato_id"] is not None and vinculo["contrato_id"] not in vivos
+                  else _parar("CONTRATO_A_ESCOLHER") if vinculo["contrato_id"] is None and len(vivos) > 1 else None)
+        if parada is not None:
+            return _DoCard(dados, resumo, [parada])
+        resumo["contrato_id"] = contrato = vinculo["contrato_id"] or next(iter(vivos), None)
+        card = hub.dados(caller.org_id, a, contrato, caller.user_id)
+        c = minuta_atendimento.combinar(dados, card, p.imovel_codigo)
+        return _DoCard(c.dados, resumo, c.bloqueios, c.diferencas, a, card, c.lados)
+
+    def _linhas_no_card(self, caller: Caller, p: Processo, c: _DoCard, switches: dict[str, Any]) -> dict[str, documentos_card.NoCard]:
+        """The checklist rows the linked card answers, for the people of the sides that agree and for this property. No link, no row."""
+        from app.modules.card_hub.contrato_gerador.derivacao import signatarios_certificandos
+
+        if c.atendimento is None or not c.lados:
+            return {}
+        pessoas = [x for ps in documentos_card.pessoas_da_venda(c.dados, c.lados).values() for x in ps]
+        certificandos = signatarios_certificandos(c.dados, switches, self.politica)
+        guardados = self.base.atendimentos.arquivos(
+            caller.org_id, c.atendimento, [x.cliente_id for x in pessoas], p.imovel_codigo,
+            [k.resultado_id for x in pessoas for k in x.certidoes if k.resultado_id])
+        return documentos_card.linhas_no_card(c.dados, c.lados, certificandos, guardados)
+
+    def _ler(self, caller: Caller, p: Processo) -> tuple[_DoCard, dict[str, Any], date]:
+        """The contract's data of the sale and its card, the clauses they switch on, and today."""
+        from app.modules.card_hub.contrato_gerador.derivacao import derivar_switches
+
+        conf = dados_confirmados(self.base.repo.listar_confirmacoes(caller.org_id, p.id))
+        c = self._do_atendimento(caller, p, self.montar(p, conf, self.carregar_imovel(caller.org_id, p.imovel_codigo, caller.user_id)))
+        hoje = self.hoje()
+        return c, derivar_switches(c.dados, self.politica, hoje), hoje
+
+    def _avaliar(self, caller: Caller, p: Processo) -> Leitura:
+        from app.modules.card_hub.contrato_gerador.derivacao import avaliar
 
         if not p.composicao_final:
             raise conflict("proposta_nao_aceita")
-        conf = dados_confirmados(self.base.repo.listar_confirmacoes(caller.org_id, p.id))
-        dados = self.montar(p, conf, self.carregar_imovel(caller.org_id, p.imovel_codigo, caller.user_id))
-        referencia = self.hoje()
-        assinatura = dados.assinatura_data or referencia
-        switches = derivar_switches(dados, self.politica, referencia)
-        return dados, avaliar(dados, switches, self.politica, assinatura, referencia), switches, assinatura, referencia
+        c, switches, hoje = self._ler(caller, p)
+        conferencia = self.base.atendimentos.conferir(caller.org_id, c.card, caller.user_id, self.politica) if c.card is not None else Conferencia()
+        conflitos = [minuta_atendimento.bloqueio("LEITURA_EM_CONFLITO", f"O atendimento tem leituras que não batem entre si: {r}. Resolva no atendimento.")
+                     for r in conferencia.conflitos]
+        assinatura = c.dados.assinatura_data or hoje
+        return Leitura(c.dados, avaliar(c.dados, switches, self.politica, assinatura, hoje), switches, assinatura, hoje,
+                       documentos_etapas.faltando_para_gerar(p, self._linhas_no_card(caller, p, c, switches)),
+                       bloqueios=[*c.bloqueios, *conflitos], diferencas=c.diferencas, a_conferir=list(conferencia.a_conferir), atendimento=c.resumo)
+
+    def documentos_faltando(self, caller: Caller, p: Processo) -> list[dict[str, Any]]:
+        """The document gate alone, for a contract made outside the generator. The card is only asked when the sale's own files are not enough."""
+        if not documentos_etapas.faltando_para_gerar(p):
+            return []
+        c, switches, _ = self._ler(caller, p)
+        return documentos_etapas.faltando_para_gerar(p, self._linhas_no_card(caller, p, c, switches))
+
+    def documentos_do_atendimento(self, caller: Caller, pid: str) -> dict[str, Any]:
+        """Which checklist rows the linked card already answers: the screen shows them as held there and asks for none of them again."""
+        p = self._staff(caller, pid)
+        if p.atendimento is None:
+            return {"atendimento": None, "linhas": []}
+        c, switches, _ = self._ler(caller, p)
+        return {"atendimento": c.resumo, "linhas": documentos_card.resumo(self._linhas_no_card(caller, p, c, switches))}
 
     def prontidao(self, caller: Caller, pid: str) -> dict[str, Any]:
         """What the generator still needs, in pt-BR (nothing is generated by asking)."""
-        p = self._staff(caller, pid)
-        _, av, *_ = self._avaliar(caller, p)
-        return {"pronto": av.pronto, "faltando": [_item(f) for f in av.faltando],
-                "bloqueios": [{"codigo": b.get("codigo"), "mensagem": b.get("mensagem")} for b in av.bloqueios],
-                "confirmacoes_pendentes": [{"codigo": c.get("codigo"), "mensagem": c.get("mensagem")} for c in av.pendentes_confirmacao]}
+        leitura = self._avaliar(caller, self._staff(caller, pid))
+        return {"pronto": leitura.pronto, **leitura.publico(), "atendimento": leitura.atendimento}
 
     def gerar(self, caller: Caller, pid: str, corpo: dict[str, Any], chave: str, h: str) -> Resultado:
         from app.modules.card_hub.contrato_gerador.documento import renderizar
@@ -194,13 +313,13 @@ class GeradorMinuta:
             raise conflict("transicao_invalida", de=p.estado, para=None)
         if trilha.estado not in ESTADOS_EDITAVEIS:
             raise conflict("minuta_travada")
-        dados, av, switches, assinatura, referencia = self._avaliar(caller, p)
-        if not av.pronto:
-            raise DomainError(422, "dados_faltando", "Faltam dados para gerar o contrato.",
-                              faltando=[_item(f) for f in av.faltando],
-                              bloqueios=[{"codigo": b.get("codigo"), "mensagem": b.get("mensagem")} for b in av.bloqueios],
-                              confirmacoes_pendentes=[{"codigo": c.get("codigo"), "mensagem": c.get("mensagem")} for c in av.pendentes_confirmacao])
-        renderizado = renderizar(self.adapter, dados, switches, self.politica, assinatura, referencia)
+        leitura = self._avaliar(caller, p)
+        if not leitura.pronto:
+            codigo, frase = (("documentos_faltando", "Faltam documentos para gerar o contrato.") if leitura.documentos
+                             else ("dados_faltando", "Faltam dados para gerar o contrato."))
+            raise DomainError(422, codigo, frase, **leitura.publico())
+        av = leitura.av
+        renderizado = renderizar(self.adapter, leitura.dados, leitura.switches, self.politica, leitura.assinatura, leitura.referencia)
         achados = lint(renderizado.paragrafos, referencias=renderizado.referencias, clausulas=renderizado.clausulas)
         if achados:
             logger.error("processos: generated minuta failed the review org=%s processo=%s findings=%d", caller.org_id, p.id, len(achados))

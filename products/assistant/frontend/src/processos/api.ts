@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import type {
   Catalogo, ColetaDocumentos, ComandoResposta, Comentario, Aliquota, DadosDasPartes, Documento, Eu, ExtracaoDocumento, Financeiro, HistoricoItem, Imovel, Lista,
   ListaParams, Membro, Metricas, Minuta, OrigemDocumento, Parceira, PeriodoPainel, Participante, ProcessoFicha, ProcessoStatus, ProntidaoMinuta, UploadInit,
+  AtendimentosDaVenda, DocumentosDoAtendimento,
 } from "./types";
 
 export interface VistoResposta {
@@ -79,6 +80,9 @@ export interface ProcessosApi {
   /** The team vouches for a party's fields: kept as read, corrected or typed. A correction never erases the reading. */
   confirmarDadosParte(id: string, parte: "comprador" | "vendedor", body: ConfirmarDadosBody, key: string): Promise<{ confirmacao_id: string }>;
   prontidaoMinuta(id: string): Promise<ProntidaoMinuta>;
+  /** The linked atendimento and the ones the team may pick; `q` (3+ letters) searches the whole org by the client's name. */
+  atendimentosDaVenda(id: string, q: string): Promise<AtendimentosDaVenda>;
+  documentosDoAtendimento(id: string): Promise<DocumentosDoAtendimento>;
   /** Generates the next contract version from the case's confirmed data; 422 `dados_faltando` lists what is missing. */
   gerarMinuta(id: string, body: { expected_version: number }, key: string): Promise<ComandoResposta>;
 }
@@ -147,6 +151,8 @@ export class HttpProcessosApi implements ProcessosApi {
   confirmarDadosParte = async (id: string, parte: "comprador" | "vendedor", body: ConfirmarDadosBody, key: string) =>
     (await api.post<{ data: { confirmacao_id: string } }>(`${BASE}/${id}/partes/${parte}/dados`, body, idem(key))).data;
   prontidaoMinuta = (id: string) => this.data<ProntidaoMinuta>(`/${id}/minuta/prontidao`);
+  atendimentosDaVenda = (id: string, q: string) => this.data<AtendimentosDaVenda>(`/${id}/atendimentos`, clean({ q }));
+  documentosDoAtendimento = (id: string) => this.data<DocumentosDoAtendimento>(`/${id}/documentos-do-atendimento`);
   gerarMinuta = async (id: string, body: { expected_version: number }, key: string) =>
     (await api.post<{ data: ComandoResposta }>(`${BASE}/${id}/minuta/gerar`, body, idem(key))).data;
 }

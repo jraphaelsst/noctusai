@@ -420,7 +420,7 @@ export interface ExtracaoDocumento {
   documento_id: string;
   parte?: "comprador" | "vendedor";
   categoria?: string;
-  /** `adiada` = the org's monthly document-reading budget is spent: nothing was read; read again later. */
+  /** `adiada` = the reading was parked (the month's spend could not be read, or an older one): nothing was read; the team asks for it again. */
   situacao: "nao_extraivel" | "nao_solicitada" | "em_andamento" | "concluida" | "falhou" | "adiada";
   extracao_id?: string | null;
   modelo?: string | null;
@@ -437,6 +437,47 @@ export interface ProntidaoMinuta {
   faltando: FaltaMinuta[];
   bloqueios: { codigo: string | null; mensagem: string | null }[];
   confirmacoes_pendentes: { codigo: string | null; mensagem: string | null }[];
+  /** Documents (up to the contract stage) that are in neither the sale nor the linked atendimento. While there is one, no contract is made. */
+  documentos_faltando: DocumentoFaltando[];
+  /** Where the sale and the linked atendimento disagree: both values; the sale's is the one printed. */
+  diferencas: DiferencaMinuta[];
+  /** Read by the machine on the atendimento and not yet looked at by a person (labels only). */
+  a_conferir: string[];
+  atendimento: AtendimentoLido | null;
+}
+export interface DocumentoFaltando {
+  chave: string;
+  rotulo: string;
+  parte: ItemDocumento["parte"];
+  etapa: string;
+  etapa_rotulo: string;
+  motivo: "sem_arquivo" | "marcado_sem_arquivo" | "sem_informacao";
+  /** The atendimento holds it for some of the people only: who still lacks it. */
+  falta_de: string[];
+}
+export interface DiferencaMinuta { parte: "comprador" | "vendedor" | "venda"; campo: string; rotulo: string; venda: string | null; atendimento: string | null }
+export interface AtendimentoLido { atendimento_id: string; cliente_nome: string | null; contrato_id: string | null }
+/** The checklist rows the linked atendimento answers: shown as held there, never asked again. */
+export interface DocumentosDoAtendimento {
+  atendimento: AtendimentoLido | null;
+  linhas: { chave: string; rotulo: string; parte: ItemDocumento["parte"]; completo: boolean; documento_ids: string[]; falta_de: string[] }[];
+}
+export interface AtendimentoCandidato {
+  atendimento_id: string;
+  cliente_nome: string | null;
+  imovel_codigo: string | null;
+  imoveis: string[];
+  criado_em: string | null;
+  arquivado: boolean;
+  do_lead: boolean;
+  do_imovel: boolean;
+  pode_escolher: boolean;
+  contratos: { contrato_id: string; titulo: string | null; criado_em: string | null }[];
+}
+export interface AtendimentosDaVenda {
+  vinculo: { atendimento_id: string; contrato_id: string | null; como: "automatico" | "escolha_da_equipe"; em: string | null; por: string | null; cliente_nome: string | null } | null;
+  total: number;
+  candidatos: AtendimentoCandidato[];
 }
 export interface Minuta {
   estado: string;

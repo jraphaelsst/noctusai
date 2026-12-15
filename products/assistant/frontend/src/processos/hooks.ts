@@ -41,6 +41,8 @@ export const processoKeys = {
   dadosPartes: (id: string) => [...processoKeys.detail(id), "partes-dados"] as const,
   coleta: (id: string) => [...processoKeys.detail(id), "documentos-coleta"] as const,
   prontidaoMinuta: (id: string) => [...processoKeys.detail(id), "minuta-prontidao"] as const,
+  atendimentos: (id: string) => [...processoKeys.detail(id), "atendimentos"] as const,
+  documentosDoAtendimento: (id: string) => [...processoKeys.detail(id), "documentos-do-atendimento"] as const,
   financeiro: (id: string) => [...processoKeys.detail(id), "financeiro"] as const,
   aliquota: () => [...processoKeys.all, "aliquota"] as const,
   metricas: (periodo: string) => [...processoKeys.all, "metricas", periodo] as const,
@@ -98,6 +100,10 @@ export const useColetaDocumentos = (id: string, enabled = true) =>
 export const useDadosDasPartes = (id: string, enabled = true) => useRead(processoKeys.dadosPartes(id), () => getProcessosApi().dadosDasPartes(id), { enabled });
 export const useProntidaoMinuta = (id: string, enabled = true) =>
   useRead(processoKeys.prontidaoMinuta(id), () => getProcessosApi().prontidaoMinuta(id), { enabled });
+export const useAtendimentosDaVenda = (id: string, q = "", enabled = true) =>
+  useRead([...processoKeys.atendimentos(id), q], () => getProcessosApi().atendimentosDaVenda(id, q), { enabled, keepPrevious: true });
+export const useDocumentosDoAtendimento = (id: string, enabled = true) =>
+  useRead(processoKeys.documentosDoAtendimento(id), () => getProcessosApi().documentosDoAtendimento(id), { enabled });
 export const useFinanceiro = (id: string, enabled: boolean) => useRead(processoKeys.financeiro(id), () => getProcessosApi().financeiro(id), { enabled });
 export const useMetricas = (periodo: PeriodoPainel, enabled = true) =>
   useRead<Metricas>(processoKeys.metricas(periodo), () => getProcessosApi().metricas(periodo), { enabled, staleTime: 60_000, keepPrevious: true });
@@ -121,8 +127,10 @@ function respostaTargets(id: string, qc: QueryClient) {
     },
   ];
 }
+/** What the contract still needs, as the server sees it: moved by a document, a mark, the link to the atendimento and any step. */
+const preparo = (id: string) => [processoKeys.prontidaoMinuta(id), processoKeys.atendimentos(id), processoKeys.documentosDoAtendimento(id)];
 /** Derived views a command can change (history, counters): refreshed in the background, never awaited. */
-const derivados = (id: string) => [processoKeys.historico(id), processoKeys.comentarios(id), processoKeys.documentos(id), processoKeys.participantes(id), processoKeys.minuta(id)];
+const derivados = (id: string) => [processoKeys.historico(id), processoKeys.comentarios(id), processoKeys.documentos(id), processoKeys.participantes(id), processoKeys.minuta(id), ...preparo(id)];
 
 export interface ComandoVars {
   evento: string;
@@ -306,7 +314,7 @@ export function useMarcarDocumento(id: string) {
   return useCacheWriteMutation<MarcaDocumentoBody, MarcaDocumentoBody>({
     mutationFn: (body) => getProcessosApi().marcarDocumento(id, body, newKey()),
     targets: [],
-    invalidate: [processoKeys.ficha(id), processoKeys.historico(id)],
+    invalidate: [processoKeys.ficha(id), processoKeys.historico(id), processoKeys.prontidaoMinuta(id)],
   });
 }
 
@@ -319,7 +327,7 @@ export function useAnexarDocumento(id: string) {
       return api.uploadConfirmar(id, init.documento_id, newKey());
     },
     targets: [{ queryKey: processoKeys.documentos(id), commit: (old: Documento[] | undefined, r) => (old ? listOps.replace(old, r.documento_id, r, "prepend", "documento_id") : old) }],
-    invalidate: [processoKeys.historico(id), processoKeys.ficha(id), processoKeys.lists()],
+    invalidate: [processoKeys.historico(id), processoKeys.ficha(id), processoKeys.prontidaoMinuta(id), processoKeys.lists()],
   });
 }
 
@@ -409,7 +417,7 @@ export function useLerDeNovo(id: string) {
   });
 }
 
-/** 'Gerar minuta': a new contract version on success; a 422 `dados_faltando` carries the list the screen shows. */
+/** 'Gerar minuta': a new contract version on success; a 422 `documentos_faltando` / `dados_faltando` carries the lists the screen shows. */
 export function useGerarMinuta(id: string) {
   return useCacheWriteMutation<ComandoResposta, { expectedVersion: number; key: string }>({
     mutationFn: ({ expectedVersion, key }) => getProcessosApi().gerarMinuta(id, { expected_version: expectedVersion }, key),

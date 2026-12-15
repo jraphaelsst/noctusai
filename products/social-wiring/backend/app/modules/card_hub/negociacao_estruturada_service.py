@@ -2034,11 +2034,13 @@ def _termos_opcoes(client: Any, org_id: UUID) -> dict:
     }
 
 
-def obter_estruturada(client: Any, org_id: UUID, cliente_id: UUID) -> dict:
+def obter_estruturada(
+    client: Any, org_id: UUID, cliente_id: UUID, *, atendimento_id: Optional[UUID] = None
+) -> dict:
     """Parcelas + favorecidos + intermediários + termos + the computed saldo
-    and completeness block, for one atendimento."""
-    atendimento_id = UUID(str(svc.resolve_atendimento_id(client, org_id, cliente_id)))
-    negociacao = negociacao_service.obter(client, org_id, cliente_id)
+    and completeness block, for one atendimento (named, or the single open one)."""
+    atendimento_id = UUID(str(svc.resolve_atendimento_id(client, org_id, cliente_id, atendimento_id)))
+    negociacao = negociacao_service.obter(client, org_id, cliente_id, atendimento_id=atendimento_id)
 
     parcelas_rows = _listar_parcelas_rows(client, org_id, atendimento_id)
     favorecidos_rows = _listar_favorecidos_rows(client, org_id, atendimento_id)

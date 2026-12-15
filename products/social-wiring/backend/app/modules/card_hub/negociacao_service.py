@@ -399,9 +399,12 @@ def _saida(
     return out
 
 
-def obter(client: Any, org_id: UUID, cliente_id: UUID) -> dict:
-    """The terms of this card's atendimento, plus the computed split."""
-    atendimento_id = svc.resolve_atendimento_id(client, org_id, cliente_id)
+def obter(
+    client: Any, org_id: UUID, cliente_id: UUID, *, atendimento_id: Optional[UUID] = None
+) -> dict:
+    """The terms of this card's atendimento, plus the computed split. A caller that already knows WHICH
+    atendimento it wants names it (`atendimento_id`, validated as this cliente's)."""
+    atendimento_id = svc.resolve_atendimento_id(client, org_id, cliente_id, atendimento_id)
     row = _linha(client, org_id, UUID(str(atendimento_id)))
     defaults = resolver_defaults(client, org_id)
     membros = _membros(client, org_id, cliente_id)

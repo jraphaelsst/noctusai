@@ -125,6 +125,37 @@ def _extracao_e_minuta(c: Colecao) -> None:
     c.cap("err_dados_faltando", m.post(f"/{pid}/minuta/gerar", {"expected_version": m.servico.carregar(ORG, pid).versao}, GILSON))
 
 
+def _atendimento_da_venda(c: Colecao) -> None:
+    """2026-12-14: the sale linked to its card_hub atendimento: what the card answers, what still stops the contract, the difference shown, the
+    candidates, and the team taking the link off and making it again."""
+    from app.modules.processos.atendimentos import Arquivos, Conferencia
+    from tests.modules.card_hub import contrato_gerador_fixtures as gerador
+
+    from .test_vinculo_atendimento import atendimento, confirmar, venda
+
+    m = Mundo(clock=lambda: CLOCK)
+    pid = venda(m, documentos=False, leads=())
+    ligado = m.servico.carregar(ORG, pid).atendimento["atendimento_id"]
+    m.documentar(pid, menos=("identidade_vendedor", "matricula", "iptu", "cnd_condominio"))
+    m.atendimentos.guardados[ligado] = Arquivos(clientes={gerador.vendedor().cliente_id: {"cnh": ("d0d0d0d0-0000-4000-8000-000000000001",)}},
+                                                imovel={"matricula": ("d0d0d0d0-0000-4000-8000-000000000002",)})
+    m.atendimentos.conferencia = Conferencia(a_conferir=("Vendedor — RG",))
+    confirmar(m, pid, "vendedor", {"cpf": gerador.vendedor().cpf, "profissao": "Engenheiro"})
+    atendimento(m, imoveis=("AP002",), imovel_negociado="AP002")
+    c.cap("atendimentos_da_venda", m.get(f"/{pid}/atendimentos", GILSON))
+    c.cap("documentos_do_atendimento", m.get(f"/{pid}/documentos-do-atendimento", GILSON))
+    c.cap("ficha_com_atendimento", m.get(f"/{pid}", GILSON))
+    c.cap("minuta_prontidao_com_atendimento", m.get(f"/{pid}/minuta/prontidao", GILSON))
+    versao = lambda: m.servico.carregar(ORG, pid).versao                                                   # noqa: E731
+    c.cap("err_documentos_faltando", m.post(f"/{pid}/minuta/gerar", {"expected_version": versao()}, GILSON))
+    m.documentar(pid)
+    c.cap("minuta_prontidao_pronta", m.get(f"/{pid}/minuta/prontidao", GILSON))
+    c.cap("cmd_vinculo_do_atendimento_corrigido", m.comando(pid, "vinculo_do_atendimento_corrigido", {"atendimento_id": None}, GILSON))
+    c.cap("atendimentos_sem_vinculo", m.get(f"/{pid}/atendimentos", GILSON))
+    c.cap("documentos_do_atendimento_sem_vinculo", m.get(f"/{pid}/documentos-do-atendimento", GILSON))
+    c.cap("cmd_atendimento_vinculado", m.comando(pid, "atendimento_vinculado", {"atendimento_id": ligado, "contrato_id": None}, GILSON))
+
+
 def _percorrer() -> Colecao:
     c = Colecao()
     relogio = [CLOCK]
@@ -288,6 +319,7 @@ def _percorrer() -> Colecao:
     c.cap("lista_todos_com_encerrados", m.get("?situacao=todos", GILSON))        # rev7 L7: open and closed together
     _rev8(c)
     _extracao_e_minuta(c)
+    _atendimento_da_venda(c)
 
     # ---- P8: the WHOLE cash sale (the escritura track, every state and command), straight to closed
     j8 = registrar("AP011", "a_vista")

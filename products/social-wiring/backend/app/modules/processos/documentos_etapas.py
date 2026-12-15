@@ -11,13 +11,16 @@ A lead upload carried into the sale keeps its `categoria`, so the sale checklist
 - `nao_se_aplica` -- a person marked it not applicable (`documento_marcado`), e.g. no prenuptial agreement, no company party;
 - `falta`         -- anything else.
 
-A missing document WARNS and never blocks a step: nothing here is a guard of the pack. The per-stage `faltando` count and the labels of what
+A missing document WARNS and never blocks a step: nothing here is a guard of the pack. ONE exception (owner decision 2026-12-14): the FIRST
+text of a contract -- generated, uploaded or written from nothing -- only exists with the documents of every stage up to `contrato` in the system
+(`faltando_para_gerar`), read from this same checklist. There a file row needs a real file: a manual "recebido" without one shows as received here
+and still stops the contract. A file held by the LINKED card counts as much as one uploaded on the sale (`DO_CARD`). The per-stage `faltando` count and the labels of what
 is missing ride on the ficha, and on every step of the stage as `documentos_faltando` (the screen shows them before the step is confirmed).
 The event `documento_marcado` carries ids/enums only (`categoria`, `parte`, `situacao`): no free text (LGPD).
 """
 from __future__ import annotations
 
-from typing import Any, Iterable, Optional
+from typing import Any, Iterable, Mapping, Optional
 
 from app.modules.certidoes import registry
 
@@ -129,6 +132,30 @@ def catalogo() -> dict[str, list[dict[str, Any]]]:
     return {**e, "nova": nova}
 
 
+#: Where the linked card keeps each row: `{checklist key: (parte, ((store, card types), ...))}`, any of the types answers it. Stores: `cliente` (the
+#: file belongs to one person), `certidao` (the file of a certidão result, by person), `imovel` and `atendimento` (the file belongs to the deal).
+#: ONE table, and it is closed: a card type that is not named here answers nothing. Read by `documentos_card`; the keys are the catalog's.
+DO_CARD: dict[str, tuple[str, tuple[tuple[str, tuple[str, ...]], ...]]] = {
+    **{f"identidade_{p}": (p, (("cliente", ("rg", "cnh", "cin")),)) for p, _ in PESSOAS},
+    **{f"certidao_estado_civil_{p}": (p, (("cliente", ("certidao_casamento", "certidao_nascimento")),)) for p, _ in PESSOAS},
+    **{f"pacto_antenupcial_{p}": (p, (("cliente", ("pacto_antenupcial",)),)) for p, _ in PESSOAS},
+    **{f"comprovante_endereco_{p}": (p, (("cliente", ("comprovante_endereco",)),)) for p, _ in PESSOAS},
+    "ficha_banco_comprador": ("comprador", (("cliente", ("ficha_cadastral",)),)),
+    "extrato_fgts_comprador": ("comprador", (("atendimento", ("extratos_fgts",)),)),
+    "matricula": ("imovel", (("imovel", ("matricula",)),)),
+    "iptu": ("imovel", (("imovel", ("guia_iptu",)),)),
+    "cnd_iptu": ("imovel", (("imovel", ("cnd_iptu",)),)),
+    "cnd_condominio": ("imovel", (("imovel", ("cnd_condominio",)),)),
+    "serasa_crednet": ("vendedor", (("cliente", ("serasa_crednet",)), ("certidao", ("serasa",)))),
+    **{i["chave"]: (i["parte"], (("certidao", (i["chave"].removeprefix("certidao_"),)),)) for i in _certidoes()},
+    "contrato_banco": ("venda", (("atendimento", ("contrato_financiamento",)),)),
+    "guia_itbi": ("venda", (("atendimento", ("guia_itbi",)),)),
+    "comprovante_itbi": ("venda", (("atendimento", ("comprovante_itbi",)),)),
+}
+#: Card types that are one fact of a couple: the file of either spouse answers for both, when both sign.
+DO_CASAL = frozenset({"certidao_casamento", "pacto_antenupcial", "comprovante_endereco"})
+
+
 def todas_as_chaves() -> frozenset[str]:
     """Every row key of the catalog plus the older keys an equivalent row still accepts (`cpf_comprador`, `serasa`, ...)."""
     base = {i["chave"] for itens in catalogo().values() for i in itens}
@@ -222,6 +249,41 @@ def categorias_do_lead() -> dict[str, dict[str, Any]]:
 def faltando_da_trilha(p: Processo, trilha: str) -> list[str]:
     """Labels of what is missing for the stage whose track is `trilha` (empty when nothing is). Advisory: it never blocks."""
     return [i["rotulo"] for e in checklist(p) if e["trilha"] == trilha for i in e["itens"] if i["situacao"] == "falta" and not i["opcional"]]
+
+
+#: Why a row still stops the contract.
+SEM_ARQUIVO, MARCADO_SEM_ARQUIVO, SEM_INFORMACAO = "sem_arquivo", "marcado_sem_arquivo", "sem_informacao"
+
+
+def _ate_contrato() -> frozenset[str]:
+    """The stages whose documents the contract needs: everything up to and including `contrato`, in the order of ETAPAS."""
+    ordem = [e for e, _, _ in ETAPAS]
+    return frozenset(ordem[: ordem.index("contrato") + 1])
+
+
+def faltando_para_gerar(p: Processo, no_card: Optional[Mapping[str, Any]] = None) -> list[dict[str, Any]]:
+    """The checklist rows that stop the contract, in the order of the screen: required, fitting this sale, not marked "não se aplica", and
+    without a file IN the system (a file deleted on request no longer counts). A data row is satisfied by what the checklist shows.
+    `no_card`: the rows the linked card answers (`documentos_card.linhas_no_card`); one it answers in part says who still lacks the document."""
+    removidos = {d.get("documento_id") for t, d in map(_td, p.eventos) if t == "documento_removido_a_pedido"}
+    valem = _ate_contrato()
+    out: list[dict[str, Any]] = []
+    for e in checklist(p):
+        if e["etapa"] not in valem:
+            continue
+        for i in e["itens"]:
+            if i["opcional"] or i["situacao"] == "nao_se_aplica":
+                continue
+            if i["dado"]:
+                motivo = None if i["situacao"] == "recebido" else SEM_INFORMACAO
+            elif [d for d in i["documento_ids"] if d not in removidos] or ((card := (no_card or {}).get(i["chave"])) and card.completo):
+                motivo = None
+            else:
+                motivo = MARCADO_SEM_ARQUIVO if i["situacao"] == "recebido" and not i["documento_ids"] else SEM_ARQUIVO
+            if motivo:
+                out.append({"chave": i["chave"], "rotulo": i["rotulo"], "parte": i["parte"], "etapa": e["etapa"], "etapa_rotulo": e["rotulo"], "motivo": motivo,
+                            "falta_de": list(card.falta_de) if not i["dado"] and card else []})
+    return out
 
 
 def marcar_valido(categoria: str, parte: str, situacao: str, validas: Iterable[str] = ()) -> bool:

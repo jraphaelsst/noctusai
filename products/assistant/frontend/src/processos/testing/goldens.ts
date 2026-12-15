@@ -87,6 +87,8 @@ export function adaptador(o: Opcoes = {}) {
       return lido("partes_dados_confirmar");
     },
     prontidaoMinuta: async () => lido("minuta_prontidao"),
+    atendimentosDaVenda: async () => lido("atendimentos_sem_vinculo"),
+    documentosDoAtendimento: async () => lido("documentos_do_atendimento_sem_vinculo"),
     gerarMinuta: async (id: string, body: Record<string, unknown>, key: string) => {
       chamadas.push({ tipo: "gerar", id, body, key });
       const g = golden("err_dados_faltando");

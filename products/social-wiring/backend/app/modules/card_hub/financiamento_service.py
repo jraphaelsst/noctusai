@@ -327,8 +327,10 @@ def _tem_parcela_financiamento(client: Any, org_id: UUID, atendimento_id: UUID) 
     return bool(rows)
 
 
-def obter(client: Any, org_id: UUID, cliente_id: UUID) -> dict:
-    atendimento_id = UUID(str(svc.resolve_atendimento_id(client, org_id, cliente_id)))
+def obter(
+    client: Any, org_id: UUID, cliente_id: UUID, *, atendimento_id: Optional[UUID] = None
+) -> dict:
+    atendimento_id = UUID(str(svc.resolve_atendimento_id(client, org_id, cliente_id, atendimento_id)))
     row = _linha(client, org_id, atendimento_id)
     linhas = STORE.listar_linhas(client, org_id, atendimento_id)
     resolved = table_reads.resolve_actors(
