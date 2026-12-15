@@ -34,6 +34,8 @@
 | `06-tributacao-pf.md` | venda de cotas (DARF, preço médio, prejuízo), giro × sonegação, declaração anual, PF × holding, escola × gestora | ✅ (pesquisa 2026-12-15) |
 | `07-tese-de-investimento.md` | o que é tese × política × estratégia × recomendação; pré-mortem, critérios de saída, diário; revisão; tese da carteira; Res. CVM 20; **modelo de uma página** | ✅ (pesquisa 2026-12-15) |
 | `08-trilha-do-curso.md` | currículos oficiais comparados; **mapa M0–M17** (proposta a aprovar); M8 ativo sólido; certificações por etapa; princípios de ensino | ⏳ aguarda aprovação do dono |
+| `09-analise-fundamentalista.md` | ementas de análise fundamentalista e a trilha de fundamentos | ⏳ pesquisa em curso |
+| `10-benchmarks-premio-papel.md` | retrato de 15/12/2026: 16 FIIs de papel, prêmio sobre o CDI líquido, série 2023–2026, faixas por perfil | ✅ (retrato datado) |
 
 **Dados pessoais do dono** (posições, valores, extratos, renda-alvo) **nunca entram no repositório**: ficam em `~/.noctusai/private/investimentos/`.
 
