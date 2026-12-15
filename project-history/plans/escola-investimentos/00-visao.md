@@ -27,7 +27,7 @@
 |---|---|---|
 | `00-visao.md` | este | ✅ |
 | `01-veiculo-regulatorio.md` | veículo, linha escola × recomendação, "só alunos", certificações, pendências OAB | ✅ (pesquisa 2026-12-15) |
-| `02-metodo-de-analise-fii.md` | o que é bom investimento por estratégia; métricas de FII; isenção; renda mensal; gestão e pessoas | ⏳ pesquisa em curso |
+| `02-metodo-de-analise-fii.md` | o que é bom investimento por estratégia; métricas de FII; isenção; renda mensal; gestão e pessoas; caso MXRF11 | ✅ (pesquisa 2026-12-15) |
 | `03-fontes-de-dados.md` | fontes oficiais (CVM, B3, Fundos.NET, BCB) e a arquitetura da nossa base | ⏳ pesquisa em curso |
 | `04-agente-analista.md` | desenho do agente que conversa sobre a carteira | ✅ v0 |
 
