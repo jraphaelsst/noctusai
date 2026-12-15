@@ -38,6 +38,8 @@
 | **M16** | Comportamento e vieses | reconhecer ancoragem, aversão à perda, excesso de confiança, manada nas próprias decisões | M9 (reforço em todos) | **diário de decisões de 30 dias** | 5 vinhetas | CFA L1 |
 | **M17** | Regulação, ética e golpes | analista × consultor × assessor; reconhecer golpe; onde denunciar | M4 (introduzido cedo) | checar registro de um "influencer" na CVM | caso de golpe | CPA 1.4; C-Pro I 1.6 |
 
+**Decisão do dono (2026-12-15):** o curso tem uma **trilha de Análise Fundamentalista** própria (números e fundamentos — inclui hoje M7, M8, M11, M13) e, separado, um **módulo de Análise Técnica** (gráficos). **Prioridade agora: fundamentos.** A técnica fica para depois (ponteiro: certificação CNPI-T da APIMEC). Ementas de referência de análise fundamentalista em pesquisa → vira `09-analise-fundamentalista.md` e reordena este mapa.
+
 **Onde estamos:** o que estudamos hoje com o MXRF11 já é material de **M6–M8** e da tese (**M10**) — o dono pulou para a prática por causa da carteira. Os módulos anteriores (M0–M5) precisam ser cobertos para a escola e para o engenheiro ter a base completa.
 
 ## 3 · M8 — "o que é um ativo sólido" (material de partida)
