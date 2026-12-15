@@ -37,6 +37,17 @@ M6 segue o "mensurável por design" da casa: toda decisão é um evento datado c
 5. **Concentração e qualidade antes de yield:** yield alto sozinho é sinal de alerta, não de compra.
 6. **Pessoas importam:** toda ficha tem a seção de gestão (quem, trajetória, histórico na CVM, alinhamento, conflitos).
 
+## 4b · Conselho: contador e jurídico
+
+O agente da carteira **não responde sozinho** imposto nem lei. Ele encaminha para os dois assessores que a casa já tem (ambos só leitura, com pesquisa em fonte primária):
+
+| Assessor | Agente | Quando entra | Quem assina de verdade |
+|---|---|---|---|
+| **Contador** | `accountant` | toda venda com ganho/prejuízo (DARF, preço médio, compensação), declaração anual, PF × holding, efeito de lei nova (ex.: PL 6.155/2026), estrutura fiscal da escola e da gestora | contador humano com CRC — lista "pendências que exigem CRC por lei" |
+| **Jurídico** | `legal-advisor` | linha escola × recomendação, divulgação de rentabilidade, veículo da fase 3, contratos, LGPD das fichas de pessoas | advogado com OAB — `01-veiculo-regulatorio.md` §5 |
+
+A estrutura fiscal deste projeto é diferente da das empresas atuais do dono: a carteira é de **pessoa física** (a isenção de provento de FII é só para PF), e a escola e a futura gestora são atividades distintas, a separar com o contador.
+
 ## 5 · Limites (absolutos)
 
 - **Nunca executa ordens** nem acessa a conta na corretora.
