@@ -92,6 +92,15 @@ KINDS: tuple[NotificationKind, ...] = (
         audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
+        kind="video_youtube_vista_falhou",
+        titulo="Vídeo do imóvel não chegou ao Vista",
+        descricao="O link do vídeo do YouTube de um imóvel ficou salvo no NoctusAI, mas o Vista recusou a alteração; mostra o "
+                  "código do imóvel e o motivo dado pelo Vista (ex.: imóvel não publicado, duplicidade de cadastro).",
+        gatilho="O envio do vídeo do YouTube ao Vista falha de forma definitiva: o Vista recusou (4xx), o imóvel não está "
+                "publicado, ou o Vista seguiu indisponível depois de todas as novas tentativas automáticas.",
+        audiencia=AUDIENCIA_CLIENTE,
+    ),
+    NotificationKind(
         kind="imoveis_vista_listar_vazio",
         titulo="Vista não está listando imóveis",
         descricao="O Vista parou de responder à listagem; a atualização segue imóvel a imóvel e imóveis novos só "
@@ -193,7 +202,7 @@ KINDS: tuple[NotificationKind, ...] = (
         kind="orcamento_extracao",
         titulo="Leitura de documentos: orçamento mensal",
         descricao="Quanto do orçamento mensal de leitura de documentos já foi usado (valores em reais e o percentual) e, "
-                  "ao chegar em 100%, o aviso de que as leituras pagas foram pausadas até o próximo mês ou até o limite subir.",
+                  "a partir de 100%, o aviso de que o limite passou e a leitura continua normalmente.",
         gatilho="O gasto do mês com a leitura de documentos cruza 80%, 90%, 95% e 100% do limite da organização (um aviso "
                 "por limiar por mês, só para o dono).",
         audiencia=AUDIENCIA_CLIENTE,

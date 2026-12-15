@@ -291,6 +291,8 @@ test("lead: do novo a proposta, depois encerrado e reaberto: o cartao anda a cad
       await ger.page.getByRole("button", { name: "Já tenho notícia" }).click();
       await expect(ger.page.getByText("A visita aconteceu?").first()).toBeVisible({ timeout: 20_000 });
       await ger.page.getByRole("button", { name: "Sim, aconteceu" }).click();
+      // "Quando foi a visita?" opens with the moment already filled (booked for tomorrow, so now): a person just confirms it
+      await ger.page.getByRole("dialog").getByRole("button", { name: "Salvar" }).click();
     }, "visitou");
 
     // 4. visitou -> proposta (the owner registers the proposal in Processos, which links back)

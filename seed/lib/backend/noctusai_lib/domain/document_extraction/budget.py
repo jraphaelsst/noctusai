@@ -1,4 +1,7 @@
-"""The per-org MONTHLY extraction budget -- a cap on what reading documents with a model may cost one organization.
+"""The per-org MONTHLY extraction budget -- the amount past which the owner is told what reading documents is costing.
+
+IT NOTIFIES, IT DOES NOT STOP (owner decision 2026-12-14; before that, 100 % paused the paid reads). Reaching or passing the
+limit never refuses a read: the owner gets a notice and every document keeps being read.
 
 ONE METER, NOT A SECOND ONE. Spend is read from the central ledger `public.ai_usage` (the same rows the org-wide LLM budget
 `integrations.llm.budget` and the spend guard read), filtered to this organ's `feature` (`FEATURE_EXTRACAO`), month to date
@@ -6,18 +9,17 @@ in UTC. This module owns only what the ledger cannot say: the LIMIT (a per-org r
 thresholds and the once-per-threshold-per-month owner notice.
 
 BEHAVIOUR
-- Every extraction run asks `verificar(org_id)` first. Under the limit: nothing changes.
+- Every extraction run asks `verificar(org_id)` first. It answers `permitido=True` at any spend.
 - Notices to the owner (never to a customer) at 80 / 90 / 95 / 100 % of the limit, ONCE per threshold per month: a claim row
   (`org_id, mes, limiar` primary key) is inserted BEFORE sending, so two concurrent runs cannot both announce. A notice that
   could not be delivered releases its claim, so the next run retries it. When spend jumps over several thresholds at once,
   ONE message goes out (the highest) and the lower ones are marked, so they do not fire later.
-- At 100 % `verificar` returns `permitido=False`: the runner wraps the run in `sem_leitura_paga()` (free PDF text layer
-  only; no vision / LLM call). The upload still succeeds, the document stays `pendente` with the reason
-  `orcamento_esgotado`, and the sweep re-runs it when the next month's meter starts, or when the owner raises the limit
-  (`definir` invalidates the cache, so the raise takes effect on the next run).
+- `definir` invalidates the cache, so a new limit takes effect on the next run.
 - FAIL-CLOSED ON AN UNKNOWN METER, LOUDLY: when the limit or the spend cannot be read, the last verdict of that org is reused
   while it is fresh (`lkg_max_age_s`); with none, paid reads are refused (`orcamento_indisponivel`) and an ERROR is
-  logged. Refusing is safe here because a deferred document is only delayed, never lost.
+  logged. This is the ONLY case with `permitido=False`: the runner wraps the run in `sem_leitura_paga()` (free PDF text layer
+  only), the document stays `pendente` with the stored reason `orcamento_esgotado` (the enum value is historical: rows and
+  event CHECKs use it), and the sweep re-runs it once the meter can be read. Delayed, never lost.
 
 Seams (Protocol / Fake / Real / factory): `ConfigStore`, `SpendReader`, `AlertStore`, `BudgetNotifier`.
 """
@@ -62,10 +64,9 @@ FEATURE_EXTRACAO = "documento_extracao"
 #: Owner decision (2026-12): one Consultoria starts with R$ 200 a month.
 ORCAMENTO_PADRAO_BRL = 200.0
 ORCAMENTO_MAXIMO_BRL = 1_000_000.0
-#: Percent of the limit at which the owner is told (once each per month). 100 also stops the paid reads.
+#: Percent of the limit at which the owner is told (once each per month). None of them stops a read.
 LIMIARES = (80, 90, 95, 100)
 
-_MOTIVO_ESGOTADO = "orcamento_esgotado"
 _MOTIVO_INDISPONIVEL = "orcamento_indisponivel"
 
 
@@ -78,7 +79,7 @@ class VereditoOrcamento:
     uso: float
     #: Highest threshold reached (80/90/95/100), None below 80 %.
     limiar: Optional[int] = None
-    #: None when allowed; `orcamento_esgotado` / `orcamento_indisponivel` when not.
+    #: None when allowed; `orcamento_indisponivel` (the meter cannot be read) when not. Spending past the limit is allowed.
     motivo: Optional[str] = None
 
 
@@ -253,18 +254,20 @@ class LedgerSpendReader:
         return total
 
 
+def _reais(valor: float) -> str:
+    """1250.5 -> "1.250,50"."""
+    return f"{valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
 def mensagem_alerta(limiar: int, gasto_brl: float, orcamento_brl: float) -> str:
     """The owner-facing text (pt-BR). Figures and a threshold only -- no document, person or organisation data."""
-    base = (
-        f"Leitura de documentos: {limiar}% do orçamento mensal usado "
-        f"(R$ {gasto_brl:,.2f} de R$ {orcamento_brl:,.2f})."
-    ).replace(",", "X").replace(".", ",").replace("X", ".")
+    valores = f"(R$ {_reais(gasto_brl)} de R$ {_reais(orcamento_brl)})"
     if limiar >= 100:
         return (
-            base + " As leituras pagas foram pausadas: os documentos novos ficam pendentes e voltam a ser lidos no próximo mês "
-            "ou quando o limite for aumentado. A leitura gratuita do texto do PDF continua."
+            f"Leitura de documentos: o gasto do mês passou de 100% do limite {valores}. A leitura dos documentos continua "
+            "normalmente. Este aviso é enviado uma vez por mês."
         )
-    return base + " Ao chegar em 100% as leituras pagas são pausadas até o próximo mês ou até o limite ser aumentado."
+    return f"Leitura de documentos: {limiar}% do limite do mês usado {valores}."
 
 
 class OwnerLineNotifier:
@@ -341,11 +344,7 @@ class OrcamentoExtracao:
     def _veredito(orcamento: float, gasto: float) -> VereditoOrcamento:
         uso = (gasto / orcamento) if orcamento > 0 else float("inf")
         limiar = max((l for l in LIMIARES if uso * 100 >= l), default=None)
-        esgotado = limiar == 100
-        return VereditoOrcamento(
-            permitido=not esgotado, orcamento_brl=orcamento, gasto_brl=gasto, uso=uso, limiar=limiar,
-            motivo=_MOTIVO_ESGOTADO if esgotado else None,
-        )
+        return VereditoOrcamento(permitido=True, orcamento_brl=orcamento, gasto_brl=gasto, uso=uso, limiar=limiar)
 
     def _avisar_sync(self, org_id: str, mes: date, v: VereditoOrcamento) -> None:
         if v.limiar is None:

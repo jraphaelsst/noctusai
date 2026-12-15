@@ -54,6 +54,9 @@ def test_protocol_declares_the_expected_surface():
         "cadastrar_fotos_imovel",
         "atualizar_cliente",
         "buscar_clientes", "get_cliente",
+        # 2026-12-15: the featured YouTube video, root field + `Video` relation (imovel-video-vista-substitui-e-mostra)
+        "substituir_video_destaque",
+        "remover_video_destaque",
     }
 
 

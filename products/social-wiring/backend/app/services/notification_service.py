@@ -646,6 +646,24 @@ class NotificationService:
             message={"subject": f"Sincronização de imóveis: {status}", "html": html, "text": texto},
         )
 
+    async def notify_video_youtube_vista_falhou(self, *, org_id: UUID, codigo: str, youtube_url: str, detalhe: str) -> DispatchOutcome:
+        """Owner warning: an imóvel's YouTube link is saved in Social Wiring but Vista refused it for good
+        (`imovel_video_youtube_service`). `detalhe` is already sanitized (no key). Org-wide roster."""
+        recipients = self._fetch_recipients_scoped(org_id=org_id, marca_id=None)
+        if not recipients:
+            logger.warning("notify_video_youtube_vista_falhou: %s (org=%s) refused by Vista but NO active notification "
+                           "recipient is configured — nobody was warned.", codigo, org_id)
+            return await self._no_recipient(kind="video_youtube_vista_falhou", org_id=org_id)
+        texto = (f"O vídeo do YouTube do imóvel {codigo} ficou salvo no NoctusAI, mas não chegou ao Vista."
+                 f"\nVídeo: {youtube_url}\nMotivo: {detalhe}"
+                 "\nCorrija no Vista e use \"Reenviar ao Vista\" na página do imóvel.")
+        html = "<div style='font-family:sans-serif;max-width:560px'>" + "".join(
+            f"<p style='margin:0 0 8px'>{_html.escape(l)}</p>" for l in texto.split("\n")) + "</div>"
+        return await self._dispatch(
+            kind="video_youtube_vista_falhou", org_id=org_id, recipients=recipients,
+            message={"subject": f"Vídeo do imóvel {codigo} não chegou ao Vista", "html": html, "text": texto},
+        )
+
     #: The Vídeos Prontos outcomes (`notification_kinds` declares each one; `julia_videos_prontos_service` sends them).
     VIDEO_PRONTO_KINDS: frozenset[str] = frozenset({
         "video_pronto_concluido", "video_pronto_parcial", "video_pronto_falhou", "video_pronto_sem_videos",

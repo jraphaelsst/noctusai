@@ -56,6 +56,7 @@ import ImovelDocumentosCard from "@/components/imovel/ImovelDocumentosCard";
 import { ImovelHistoricoCard } from "@/components/imovel/ImovelHistoricoCard";
 import { ImovelNotasCard } from "@/components/imovel/ImovelNotasCard";
 import { ImovelPostInstagramCard } from "@/components/imovel/ImovelPostInstagramCard";
+import { ImovelVideoYoutubeCard } from "@/components/imovel/ImovelVideoYoutubeCard";
 import { VistaSyncProvider } from "@/components/imovel/VistaSyncContext";
 import { ImovelInteressadosCard } from "@/components/imovel/ImovelInteressadosCard";
 import { ImovelProprietariosCard } from "@/components/imovel/ImovelProprietariosCard";
@@ -393,6 +394,9 @@ export default function ImovelDetalhes() {
             tour360={imovel.tour_360}
             videoDestaque={imovel.video_destaque}
           />
+
+          {/* The horizontal YouTube video: ours + mirrored into Vista (VideoDestaque + Video relation). */}
+          {codigo && <ImovelVideoYoutubeCard codigo={codigo} />}
         </div>
 
         {/* ── Sidebar ── */}

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import date
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from noctusai_lib.integrations.vista import FakeVistaAdapter
@@ -124,33 +124,29 @@ def test_a_capture_that_fails_never_breaks_the_lead_and_is_logged_without_the_pe
 # ─── the doors ───────────────────────────────────────────────────────────
 
 
-def test_the_web_door_captures_the_lead(monkeypatch):
+def test_the_web_door_captures_the_lead():
+    """The real door, end to end on the mock: the capture carries the lead and the client the door really attached it to."""
     from app.modules.leads.schemas import LeadCreate
     from app.modules.leads.services import lead_entrada
-    from app.services import clientes_service
 
     cena = Cena(modo="simulacao")
-    cena.db.set_table_data("imoveis", [{"id": ANA, "org_id": ORG, "codigo": "ONE100"}])
-    monkeypatch.setattr(lead_entrada.atendimento_imoveis_service, "resolver_codigo_para_lead", lambda *a: "ONE100")
-    monkeypatch.setattr(lead_entrada, "vincular_imovel_do_lead", lambda *a: {})
-    monkeypatch.setattr(clientes_service, "attach_lead_now", lambda *a: ANA)
+    cena.db.set_table_data("imovel_registry", [{"id": str(uuid4()), "org_id": ORG, "codigo_canonical": "ONE100"}])
     row, _ = lead_entrada.criar_lead_manual(cena.db, UUID(ORG), LeadCreate(
-        data_entrada=date(2026, 12, 14), codigo_imovel="ONE100", origem_id=UUID(INDICACAO), cliente_nome="Caio Lima", contato="11 98888-0002"))
+        data_entrada=date(2026, 12, 14), codigo_imovel="ONE100", origem_id=UUID(INDICACAO), cliente_nome="Ana Souza", contato="11 99999-0001"))
     [m] = cena.linhas("vista_saida_mudancas")
-    assert (m["tipo"], m["lead_id"], m["cliente_id"]) == ("lead", str(row["id"]), ANA)
+    assert (m["tipo"], m["lead_id"]) == ("lead", str(row["id"]))
+    assert cena.linhas("clientes", id=m["cliente_id"]), "the capture names the client attached to the lead"
 
 
-def test_the_assistant_door_captures_a_new_lead_and_not_a_replay(monkeypatch):
-    from app.modules.imovel_hub import atendimento_imoveis_service
+def test_the_assistant_door_captures_a_new_lead_and_not_a_replay():
+    """The real door twice with the same lead id: the second call is a replay and captures nothing more."""
     from app.modules.pre_venda.fontes import SupabaseFontes
-    from app.services import clientes_service
 
     cena = Cena(modo="simulacao")
-    monkeypatch.setattr(atendimento_imoveis_service, "vincular_lead_seguro", lambda *a, **k: None)
-    monkeypatch.setattr(clientes_service, "attach_lead_now", lambda *a: ANA)
-    dados = {"data_entrada": "2026-12-14", "origem_id": INDICACAO, "origem_slug": "indicacao", "nome": "Caio Lima", "telefone": "11 98888-0002"}
+    dados = {"data_entrada": "2026-12-14", "origem_id": INDICACAO, "origem_slug": "indicacao", "nome": "Ana Souza", "telefone": "11 99999-0001"}
     for _ in range(2):
         SupabaseFontes(cena.db).criar_lead(ORG, BIA, dados)
     [m] = cena.linhas("vista_saida_mudancas")
-    assert (m["lead_id"], m["cliente_id"]) == (BIA, ANA)
+    assert m["lead_id"] == BIA
+    assert cena.linhas("clientes", id=m["cliente_id"]), "the capture names the client attached to the lead"
     assert DONO  # no user id travels with the capture: the note in Vista is signed by social-wiring

@@ -5,9 +5,9 @@ from datetime import date
 
 import pytest
 
-from noctusai_lib.integrations.vista.observacoes import campo_obs, compor_campos, inserir_linha, montar_linha
+from noctusai_lib.integrations.vista.observacoes import campo_obs, compor_campos, compor_nota, inserir_linha, montar_linha, texto_seguro_vista
 
-L = "04/11/26 Proprietário informa via WhatsApp: valor de venda 900 → 850. confirmou. (NoctusAI)"
+L = "04/11/26 Proprietário informa via WhatsApp: valor de venda 900 -> 850. confirmou. (NoctusAI)"
 HOJE = date(2026, 11, 4)
 
 
@@ -40,7 +40,7 @@ def test_the_line_is_one_line_with_no_phone_or_email_and_follows_the_pattern():
     linha = montar_linha(fonte="Proprietário", canal="WhatsApp", campo="valor de venda", antes="900000", depois="850000",
                          motivo="falou com fulano@x.com no 11 98888-7777\nde novo", autor="NoctusAI", conversa_url="https://sw.test/c?x=1", hoje=HOJE)
     assert "\n" not in linha and "@" not in linha and "98888" not in linha
-    assert linha == ("04/11/26 Proprietário informa via WhatsApp: valor de venda 900000 → 850000. "
+    assert linha == ("04/11/26 Proprietário informa via WhatsApp: valor de venda 900000 -> 850000. "
                      "falou com [e-mail] no [telefone] de novo. Conversa: https://sw.test/c?x=1 (NoctusAI)")
 
 
@@ -56,5 +56,20 @@ def test_finalidade_picks_the_field_and_compor_uses_the_current_values():
         campo_obs("troca")
     campos, linha = compor_campos({"ValorLocacao": "3000"}, {"ValorLocacao": "2500", "ObsLocacao": "Cab\n01/01/26 a. (b)"}, finalidade="locacao",
                                   fonte="Prop", canal="WA", motivo="m", autor="N", hoje=HOJE)
-    assert campos["ValorLocacao"] == "3000" and campos["ObsLocacao"].split("\n") == ["Cab", linha, "01/01/26 a. (b)"] and "ValorLocacao 2500 → 3000" in linha
+    assert campos["ValorLocacao"] == "3000" and campos["ObsLocacao"].split("\n") == ["Cab", linha, "01/01/26 a. (b)"] and "ValorLocacao 2500 -> 3000" in linha
     assert "ObsVenda" not in campos
+
+
+def test_the_line_is_safe_for_vistas_latin1_store_symbols_become_ascii_letters_stay():
+    """Production 2026-12: Vista stored our `—` and `→` as `?` (its note field is Latin-1). Portuguese letters are Latin-1 and
+    round-trip (Vista's own replies carry `Permissão` / `Você`), so only what Latin-1 lacks is transliterated."""
+    linha = montar_linha(fonte="Proprietário", canal="WhatsApp", campo="valor", antes=None, depois="850 — “ok” …",
+                         motivo="ação → feita 🎉", autor="NoctusAI", hoje=HOJE)
+    assert linha == '04/11/26 Proprietário informa via WhatsApp: valor - -> 850 - "ok" .... ação -> feita. (NoctusAI)'
+    linha.encode("latin-1")  # nothing Vista would turn into `?`
+    _texto, nota = compor_nota(None, "vídeo antigo A → B", fonte="Julia", canal="YouTube", motivo="m", autor="N", hoje=HOJE)
+    assert "→" not in nota and "vídeo antigo A -> B" in nota
+
+
+def test_texto_seguro_vista_keeps_latin1_and_drops_what_has_no_ascii_form():
+    assert texto_seguro_vista("Cabeçalho çãé — → ‘x’ 🎉") == "Cabeçalho çãé - -> 'x' "

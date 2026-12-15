@@ -1,7 +1,7 @@
 """The budget's effects on the extraction flow: the shared job runner records a budget stop as `pendente` +
 `orcamento_esgotado` (never `erro`, the consumed attempt given back, one event row), a normal run leaves dated event
-rows with cost and duration, and the recovery sweep leaves parked documents alone while the org is over budget and re-runs
-them once the budget allows. Synthetic ids and values only."""
+rows with cost and duration, and the recovery sweep reads the documents parked by the old pause again whatever the org has
+spent (it leaves them alone only while the spend cannot be read). Synthetic ids and values only."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -17,6 +17,7 @@ from noctusai_lib.domain.document_extraction import (
     OrcamentoExtracao,
     RecordingNotifier,
 )
+from noctusai_lib.integrations.documents.leitura_paga import leitura_paga_permitida
 from noctusai_lib.integrations.storage import FakeStorageBackend
 from noctusai_lib.testing.mocks import MockSupabaseClient
 
@@ -35,8 +36,9 @@ def _old(minutes: int) -> str:
     return (datetime.now(timezone.utc) - timedelta(minutes=minutes)).isoformat()
 
 
-def _orcamento(org: str, gasto: float) -> OrcamentoExtracao:
+def _orcamento(org: str, gasto: float, falha: Exception | None = None) -> OrcamentoExtracao:
     spend = InMemorySpendReader()
+    spend.fail_with = falha
     spend.gasto[org] = gasto
     return OrcamentoExtracao(
         config=InMemoryConfigStore(), spend=spend, alerts=InMemoryAlertStore(), notifier=RecordingNotifier(),
@@ -161,7 +163,7 @@ def leitor_espiao():
     chamadas: list = []
 
     async def leitor(client, storage, org_id, cliente_id, documento_id, **kw):
-        chamadas.append(str(documento_id))
+        chamadas.append((str(documento_id), leitura_paga_permitida()))
         return {"status": "ok"}
 
     registry.registrar("rg", leitor)
@@ -170,9 +172,9 @@ def leitor_espiao():
 
 
 @pytest.mark.asyncio
-async def test_the_sweep_leaves_a_parked_document_alone_while_the_org_is_over_budget(scoped, leitor_espiao):
+async def test_the_sweep_leaves_a_parked_document_alone_while_the_spend_cannot_be_read(scoped, leitor_espiao):
     did = await _estacionar(scoped)
-    orc_wiring.configurar(_orcamento(ORG_ID, 200.0))
+    orc_wiring.configurar(_orcamento(ORG_ID, 0.0, RuntimeError("ledger down")))
     result = await svc.varrer_extracoes_pendentes(scoped, FakeStorageBackend())
     assert result["retomados"] == 0 and leitor_espiao == []
     linha = [r for r in scoped.table("cliente_documentos").select("*").execute().data if r["id"] == did][0]
@@ -180,9 +182,10 @@ async def test_the_sweep_leaves_a_parked_document_alone_while_the_org_is_over_bu
 
 
 @pytest.mark.asyncio
-async def test_the_sweep_reruns_the_parked_document_once_the_budget_allows(scoped, leitor_espiao):
+@pytest.mark.parametrize("gasto", [10.0, 200.0, 950.0])
+async def test_the_sweep_reads_a_parked_document_again_with_paid_reading_on_even_past_the_limit(scoped, leitor_espiao, gasto):
     did = await _estacionar(scoped)
-    orc_wiring.configurar(_orcamento(ORG_ID, 10.0))  # next month's meter, or a raised limit
+    orc_wiring.configurar(_orcamento(ORG_ID, gasto))
     result = await svc.varrer_extracoes_pendentes(scoped, FakeStorageBackend())
-    assert result["retomados"] == 1 and leitor_espiao == [did]
+    assert result["retomados"] == 1 and leitor_espiao == [(did, True)]
 

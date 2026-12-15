@@ -603,6 +603,10 @@ def test_fake_client_and_real_client_signatures_agree() -> None:
         "atualizar_imovel",
         "enviar_lead",
         "probe_write_permission",
+        "substituir_video_destaque",
+        "remover_video_destaque",
+        "cadastrar_video_imovel",
+        "ocultar_video_imovel",
     ):
         real = getattr(VistaClient, name, None)
         fake = getattr(FakeVistaClient, name, None)
