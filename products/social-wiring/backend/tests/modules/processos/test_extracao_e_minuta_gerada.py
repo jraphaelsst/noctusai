@@ -108,9 +108,19 @@ def test_every_reading_runs_through_the_document_extraction_organ_and_logs_its_t
     assert mundo.gasto.reads >= 1                                                    # the org's budget was asked before the read
 
 
-def test_a_spent_extraction_budget_defers_the_reading_without_a_paid_read_and_nothing_is_lost(mundo):
+def test_past_the_monthly_limit_the_document_is_still_read(mundo):
     pid = mundo.processo_em_andamento()
     mundo.gasto.gasto[ORG] = 10_000.0                                                # far past the org's monthly limit
+    mundo.extrator = _LeitorQueRespeitaOOrcamento()
+    doc, r = anexar(mundo, pid)
+    assert r.status_code == 200
+    assert [x["situacao"] for x in mundo.repo.listar_extracoes(ORG, pid, doc)] == ["concluida"]
+    assert eventos(mundo, pid, "documento_extracao_adiada") == []
+
+
+def test_an_unreadable_spend_defers_the_reading_without_a_paid_read_and_nothing_is_lost(mundo):
+    pid = mundo.processo_em_andamento()
+    mundo.gasto.fail_with = RuntimeError("ledger down")                              # the spend cannot be read: fail closed
     mundo.extrator = _LeitorQueRespeitaOOrcamento()
     doc, r = anexar(mundo, pid)
     assert r.status_code == 200                                                      # the upload itself is never refused
@@ -123,8 +133,7 @@ def test_a_spent_extraction_budget_defers_the_reading_without_a_paid_read_and_no
     assert mundo.eventos_extracao.events[-1].para_estado is Estado.PENDENTE
     tela = mundo.get(f"/{pid}/documentos/{doc}/extracao").json()["data"]
     assert tela["situacao"] == "adiada" and tela["motivo_falha"] == "orcamento_esgotado"
-    mundo.gasto.gasto[ORG] = 0.0                                                     # the limit raised / a new month
-    mundo.orcamento.invalidar(ORG)                                                   # the owner raised it: the cached verdict drops
+    mundo.gasto.fail_with = None                                                     # the spend can be read again
     assert mundo.post(f"/{pid}/documentos/{doc}/extracao", {}).status_code == 202
     assert [x["situacao"] for x in mundo.repo.listar_extracoes(ORG, pid, doc)] == ["adiada", "concluida"]
 

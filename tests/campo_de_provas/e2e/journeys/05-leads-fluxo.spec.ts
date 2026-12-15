@@ -60,7 +60,16 @@ test("do lead novo ate a proposta, pelas telas, com o banco e o historico confer
   await ger.page.getByRole("button", { name: "Já tenho notícia" }).click();
   await expect(ger.page.getByText("A visita aconteceu?").first()).toBeVisible({ timeout: 20_000 });
   await ger.page.getByRole("button", { name: "Sim, aconteceu" }).click();
+  // "Quando foi a visita?": the visit was booked for tomorrow with no hour, so the drawer offers now; the manager is registering it
+  // late and types the hour it really happened (midnight today: always already past). That typed moment is what the history keeps.
+  const gaveta = ger.page.getByRole("dialog");
+  await expect(gaveta.getByLabel("Quando foi a visita?")).toBeVisible({ timeout: 20_000 });
+  await gaveta.getByLabel("Hora", { exact: true }).fill("00:00");
+  await gaveta.getByRole("button", { name: "Salvar" }).click();
   await expect.poll(async () => (await caso(casoId)).situacao, { timeout: 20_000 }).toBe("visitou");
+  const [feita] = await db(`es_events?stream_id=eq.${casoId}&event_type=eq.visita_feita&select=occurred_at`);
+  expect(new Date(feita.occurred_at).getTime(), "o historico guarda a hora em que a visita aconteceu, a digitada").toBe(
+    new Date(`${hojeSP()}T00:00:00-03:00`).getTime());
   expect((await caso(casoId)).visitas).toBe(1);
   await ger.ctx.close();
 

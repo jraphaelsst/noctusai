@@ -46,7 +46,8 @@ class Resultado(str, Enum):
     SEM_DADOS = "sem_dados"
     #: The read or the apply failed; `motivo` carries the code.
     ERRO = "erro"
-    #: The org's monthly extraction budget is spent: no paid read ran; the document waits (`pendente`).
+    #: No paid read ran and the document waits (`pendente`): today only because the org's spend could not be read; before
+    #: 2026-12-14 also because the monthly limit was reached (the value is kept for those rows and the event CHECK).
     ORCAMENTO_ESGOTADO = "orcamento_esgotado"
     #: A run started (non-terminal transition).
     INICIADA = "iniciada"
