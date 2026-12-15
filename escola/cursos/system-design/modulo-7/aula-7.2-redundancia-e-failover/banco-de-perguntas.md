@@ -19,7 +19,7 @@
 - Limite de uso por cópia para perder uma: (N − 1) ÷ N → §2, A1
 - Carga das que sobram: uso × N ÷ (N − 1) → §2, A1
 - Tempo de failover = detectar + decidir/promover + o cliente achar o novo caminho (TTL) → §3, A2
-- Ariane 5: a reserva caiu ~72 ms antes da principal → §4
+- Ariane 5: a reserva caiu um ciclo de dados (de 72 ms) antes da principal; as conclusões do relatório dizem ~0,05 s → §4
 
 ### Como fazer
 - Marcar pontos únicos de falha num desenho → §1, §7 (exercício)
@@ -128,7 +128,7 @@ A ferramenta de failover deixa de ouvir o banco principal por 20 s e promove a r
 
 **P13 · O6 · explicar · → §4**
 A regra do Ariane 5 era "deu exceção, desligue a unidade e passe para a reserva". Explique por que ela fazia sentido para um tipo de defeito e foi desastrosa para outro.
-- *Gabarito:* para defeito de hardware (aleatório, independente), desligar a unidade com problema deixa a reserva sã assumir. O defeito era de software, presente nas duas: a reserva caiu pelo mesmo motivo, 72 ms antes. A regra só garantiu que as duas desligassem.
+- *Gabarito:* para defeito de hardware (aleatório, independente), desligar a unidade com problema deixa a reserva sã assumir. O defeito era de software, presente nas duas: a reserva caiu pelo mesmo motivo, uma fração de segundo antes (um ciclo de dados). A regra só garantiu que as duas desligassem.
 - *Erro típico:* "a regra era ruim em qualquer caso". Ela é boa para defeitos independentes; o erro foi supor que todo defeito seria de hardware.
 
 ### Conferência nos dois sentidos
@@ -140,3 +140,4 @@ A regra do Ariane 5 era "deu exceção, desligue a unidade e passe para a reserv
 ## Revisão
 - 2026-12-15 (revisão 2): mapa em 7 camadas; objetivos O1–O7; "Para aprofundar" novo com A1 (a conta da folga para qualquer N), A2 (quanto tempo leva um failover), A3 (replicação síncrona × assíncrona, e réplica × backup), A4 (zona × região), A5 (ler o TTL com `dig`), A6 (a checagem de saúde certa, com limites para tirar e devolver) e A7 (como tirar o principal antigo de cena). Narração sem mudança (912 palavras). Teste da aula mantido, com ponteiros. Lacunas que ficaram: tempos reais de promoção por ferramenta (dependem do produto, não citados) e consenso para decidir o failover (módulo 12).
 - 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§6), com A1–A7 narrados em TELA/NARRAÇÃO (1110 palavras, ≈ 6 min 20 s); sem teto de tempo; narração total 2022 palavras (~11,6 min). Ponteiros `→ An` mantidos.
+- 2026-12-15 — checagem de fatos: 2 confirmados (mesmo software nas duas unidades; tratamento de exceção pensado para defeito aleatório de hardware), 1 corrigido ("72 ms antes" → "um ciclo de dados antes, uma fração de segundo": 72 ms é o período do ciclo, e o próprio relatório fala em ~0,05 s), 0 sem fonte

@@ -17,7 +17,7 @@
 ### Números e contas
 - Escala de hardware: com 10.000 discos, algum queima praticamente todo dia; a conta `defeitos por dia ≈ N ÷ MTTF em dias` → §3, A1
 - Patriot: erro de truncamento de 0,1 s em ponto fixo de 24 bits, ~0,34 s em 100 h, janela deslocada ~687 m, 28 mortos → §3, A2
-- Ariane 5: 37 s de voo, inteiro de 16 bits, 7 conversões arriscadas, 4 protegidas → §1, §2, §6
+- Ariane 5: ~37 s depois da ignição (≈ 30 s depois da decolagem), inteiro de 16 bits, 7 conversões arriscadas, 4 protegidas → §1, §2, §6
 - Therac-25: 6 acidentes conhecidos, 3 mortes; edição rápida da prescrição (~8 s) → §3, §6
 
 ### Como fazer
@@ -148,3 +148,4 @@ Aponte o defeito, o erro e a falha, e o primeiro ponto em que a cadeia poderia t
 ## Revisão
 - 2026-12-15 (revisão 2): mapa em 7 camadas; objetivos O1–O7; "Para aprofundar" novo com A1 (a conta dos discos com MTTF), A2 (a conta do Patriot e o reinício periódico), A3 (como achar o tratamento que engole o erro: o passo 5 do exercício pedia isso sem ensinar o como) e A4 (onde cortar a cadeia, com o caso da função do Ariane que nem era necessária depois da decolagem). Narração sem mudança (900 palavras). Teste da aula mantido, com ponteiros. Lacunas que ficaram: a taxa de defeito de disco medida em campo (diferente do MTTF de fábrica) não é tratada; o "log com contexto" fica para a 7.6.
 - 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§5), com A1–A4 narrados em TELA/NARRAÇÃO (775 palavras, ≈ 4 min 25 s); sem teto de tempo; narração total 1675 palavras (~9,6 min). Ponteiros `→ An` mantidos.
+- 2026-12-15 — checagem de fatos: 9 confirmados (Patriot: data, 28 mortos, 100 h, 24 bits, 0,34 s, 687 m, 8 h, correção no dia seguinte; Ariane: 7 conversões/4 protegidas, ~40 s de alinhamento), 1 corrigido ("37 segundos depois [de subir]" → "37 segundos depois da ignição": a decolagem foi ~7 s depois de H0), 0 sem fonte; Therac-25 não reaberto nesta rodada

@@ -50,7 +50,7 @@
 - Buscador grande com índice dividido entre milhares de máquinas, em memória → §4
 - Ariane 5, voo 501 (1996): valor ligado à velocidade horizontal (BH) convertido de 64 bits para inteiro de 16 bits com sinal, estouro, navegação desligada (relatório da comissão de inquérito, Lions, 1996) → §5
 - Therac-25 (anos 1980): contador de 1 byte que virava zero a cada 256 passagens e pulava a checagem (Leveson e Turner, 1993) → §5
-- YouTube (2014): contador de visualizações perto do teto de 32 bits, passado para 64 bits → §5
+- YouTube (2014): contador de visualizações passou do teto de 32 bits (2.147.483.647); o YouTube já o tinha passado para 64 bits meses antes → §5
 
 ### Ligações
 - Vem de: peças Cache e Banco de dados e o teste do derivado ("se apagar, dá para reconstruir?") → aula 0.2 §4
@@ -177,3 +177,4 @@ Teste da aula (no roteiro): Teste 1 ≈ P5 (decidir), Teste 2 ≈ P4 (interpreta
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa do assunto, 7 objetivos e 14 perguntas. Lacunas viraram leitura: A1 (medir sem o cache do sistema; ler tamanho ÷ tempo), A2 (2ⁿ, tabela de limites, tempo até estourar, `smallint`/`integer`/`bigint`, `serial` × `bigserial`, onde conferir o tipo), A3 (0,1 + 0,2 e dinheiro em centavos ou `numeric`), A4 (memória × armazenamento). **Erro de precisão corrigido no exercício:** o script gerava o arquivo e o lia em seguida; o arquivo recém-gravado já estava no cache do sistema, então a "primeira leitura" também media a memória. O exercício agora esvazia o cache antes (A1). Narração sem mudança (1.035 palavras, perto do teto). Teste com ponteiros.
 - **Lacunas que ficaram:** comandos de esvaziar o cache conferidos para macOS e Linux; para Windows a aula só indica reiniciar. O tipo `numeric` e o desenho de dinheiro no banco ficam para o módulo de dados (sem número de aula citado aqui, para não apontar para frente).
 - 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 1.035 → 1.922 palavras (~5,9 → ~11,0 min).
+- 2026-12-15 — checagem de fatos: 2 confirmados, 1 corrigidos, 0 sem fonte (mantidos marcados). Corrigido: o YouTube já tinha trocado o contador para 64 bits meses antes; a narração dizia que "teve de passar". Fontes com URL na ficha do roteiro.

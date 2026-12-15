@@ -8,7 +8,7 @@
 | Duração-alvo | ~11,9 min de narração (≈ 2082 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe quem pode chamar a sua API e de onde: entende que o CORS é uma regra do navegador para ler respostas de outra origem (não uma proteção da API), configura a lista de origens permitidas e trata tudo que vem do cliente como não confiável. Sabe que a mesma origem não impede o pedido de sair (CSRF, `SameSite`) e que dado de fora nunca vira código (consulta parametrizada). |
 | Pré-requisito | Aula 1.6 (HTTP: métodos e cabeçalhos) · Aulas 4.1 a 4.3 |
-| Fontes (internas, não narradas) | S3 L03 52:00 · S3 insights I1-37, I1-111 (CORS como pergunta clássica), I2-69 (segurança como requisito) · WHATWG Fetch Standard (seção CORS: requisição simples, preflight, credenciais) · RFC 6454 (conceito de origem) · MDN "Cross-Origin Resource Sharing (CORS)" e "Same-origin policy" · OWASP API Security Top 10 2023 · sem material do especialista (E1) neste tema: o "Da prática" é experiência nossa · WHATWG Fetch Standard e MDN (pedidos simples saem sem pré-voo; origem refletida com credenciais) · RFC 6265bis e MDN (`SameSite`) · OWASP (CSRF Prevention e SQL Injection Prevention Cheat Sheets) |
+| Fontes (internas, não narradas) | S3 L03 52:00 · S3 insights I1-37, I1-111 (CORS como pergunta clássica), I2-69 (segurança como requisito) · WHATWG Fetch Standard (seção CORS: requisição simples, preflight, credenciais) · RFC 6454 (conceito de origem) · MDN "Cross-Origin Resource Sharing (CORS)" e "Same-origin policy" · OWASP API Security Top 10 2023 · sem material do especialista (E1) neste tema: o "Da prática" é experiência nossa · WHATWG Fetch Standard e MDN (pedidos simples saem sem pré-voo; origem refletida com credenciais) · RFC 6265bis e MDN (`SameSite`) · OWASP (CSRF Prevention e SQL Injection Prevention Cheat Sheets) · checagem de fatos 2026-12-15: MDN, `Access-Control-Max-Age`: Firefox limita a 24 h (86.400 s), Chromium a 2 h (7.200 s) desde a v76, padrão 5 s, fonte da página da MDN em https://github.com/mdn/content/blob/main/files/en-us/web/http/reference/headers/access-control-max-age/index.md (lido 2026-12-15) |
 | Aplicação de referência | o front-end do clone chamando a API em outro domínio, real (clone) (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (14 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
@@ -138,15 +138,14 @@ E lembre: o curl não é navegador. Ele mostra os cabeçalhos, mas não bloqueia
 
 #### A3 — Quanto custa o pré-voo
 
-**TELA:** uma linha do tempo com 10 pedidos `DELETE` seguidos para o mesmo endereço, cada um precedido por um pré-voo: "10 × 80 ms = 800 ms só de pré-voo" (valor de exemplo). Depois, com `Access-Control-Max-Age`: um único pré-voo no começo, "1 × 80 ms". Uma nota: "cada navegador tem um teto para esse prazo (em geral de minutos a horas) [não verificado]". Por fim, front e API na mesma origem (seção 6): "0 pré-voo".
+**TELA:** uma linha do tempo com 10 pedidos `DELETE` seguidos para o mesmo endereço, cada um precedido por um pré-voo: "10 × 80 ms = 800 ms só de pré-voo" (valor de exemplo). Depois, com `Access-Control-Max-Age`: um único pré-voo no começo, "1 × 80 ms". Uma nota: "cada navegador tem um teto para esse prazo: Chrome 2 h, Firefox 24 h (MDN, dez. 2026); sem o cabeçalho, 5 s". Por fim, front e API na mesma origem (seção 6): "0 pré-voo".
 
 **NARRAÇÃO:**
 Cada pré-voo é uma ida e volta a mais antes do pedido de verdade. Com oitenta milissegundos de ida e volta, e uma tela que faz dez DELETEs seguidos para o mesmo endereço, sem guardar a resposta do pré-voo: oitocentos milissegundos só de pré-voo.
 Com o "max age", o navegador guarda a resposta do pré-voo daquele endereço e daquele método, e não pergunta de novo até o prazo vencer. Um pré-voo, oitenta milissegundos.
-Os navegadores limitam esse prazo, cada um com o seu teto, em geral de minutos a horas.
+Os navegadores limitam esse prazo, cada um com o seu teto. Em dezembro de dois mil e vinte e seis, segundo a documentação da MDN, o Chrome guarda por no máximo duas horas, e o Firefox, vinte e quatro. Sem o cabeçalho, só cinco segundos.
 E servir o front e a API na mesma origem, como na seção seis, zera esse custo.
 
-> Nota interna: os tetos de `Access-Control-Max-Age` de cada navegador não foram verificados nesta revisão [não verificado].
 
 #### A4 — Origem × site, e os três valores do `SameSite`
 

@@ -44,7 +44,7 @@
 - "Preciso de milhões de usuários para aprender isso" → o próprio projeto, com carga artificial, é laboratório (§6)
 
 ### Casos reais
-- Netflix, Chaos Monkey (migração para a nuvem, por volta de 2010; Simian Army, 2011) → §1
+- Netflix, Chaos Monkey (migração para a nuvem de ago/2008 a jan/2016; Chaos Monkey público em dez/2010; Simian Army, 2011) → §1
 - Falha cinza: Huang et al., "Gray Failure" (HotOS 2017) → §2 (narrado sem a citação)
 
 ### Ligações
@@ -146,3 +146,4 @@ A IA gerou um script de caos com o alvo "qualquer servidor com o rótulo app=api
 
 - 2026-12-15 (revisão 2): mapa em 7 camadas, objetivos O1–O7 e banco de 14 perguntas. Lacunas viraram leitura: A1 (como injetar queda e lentidão: `docker stop`, Toxiproxy, `tc netem`, e o comando de desfazer; o exercício pedia "atrasar a dependência em 2 s" sem ensinar como), A2 (réplica não é backup; degraus de RPO; PITR), A3 (grupo de controle e parada automática), A4 (ficha do experimento, ligada à lista da 7.1 §4). Narração sem mudança (814 palavras). Lacunas que ficaram: ferramentas gerenciadas de caos (AWS FIS, Gremlin, Chaos Mesh) não são ensinadas nem cobradas; cálculo estatístico de significância do experimento fica de fora.
 - 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§5), com A1–A4 narrados em TELA/NARRAÇÃO (645 palavras, ≈ 3 min 40 s); sem teto de tempo; narração total 1459 palavras (~8,3 min). Ponteiros `→ An` mantidos.
+- 2026-12-15 — checagem de fatos: 1 confirmado (Chaos Monkey desliga instâncias de produção ao acaso), 1 corrigido ("por volta de 2010" → migração que começou em 2008), 1 sem fonte primária aberta ("em horário comercial": tirado da narração e do glossário; registrado como [não verificado] na ficha)

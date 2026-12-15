@@ -20,7 +20,7 @@
 - tempo de chamadas em série soma; em paralelo ≈ a mais lenta → A2
 - disponibilidade em série: produto (0,999¹⁰ ≈ 99,0%) → §6, A2, aula 7.3 §5
 - converter disponibilidade em tempo fora do ar por mês → A2, aula 7.3 §2
-- Prime Video: custo do componente mais de 90% menor → §4
+- Prime Video: custo do componente ~90% menor, segundo a equipe → §4
 
 ### 3. Como fazer
 - desenhar módulos pelo nome do negócio e escrever a porta pública → exercício, §2
@@ -123,7 +123,7 @@ O módulo de busca vai virar serviço. Descreva o "como", aproveitando o que o m
 
 **P11 · O5 · refutar · → §4**
 "A Amazon provou com o Prime Video que microsserviços não prestam: voltaram ao monólito." Responda.
-- *Gabarito:* foi **um componente**, o que monitora a qualidade do vídeo, dividido em pedaços pequenos demais num caminho de dados muito pesado. Juntá-lo num processo cortou o custo dele em mais de 90%. A lição é sobre granularidade errada, não sobre microsserviços em geral.
+- *Gabarito:* foi **um componente**, o que monitora a qualidade do vídeo, dividido em pedaços pequenos demais num caminho de dados muito pesado. Juntá-lo num processo cortou o custo dele em uns 90%, segundo a equipe. A lição é sobre granularidade errada, não sobre microsserviços em geral.
 - *Erro típico:* generalizar de um componente para a empresa inteira.
 
 **P12 · O5 · diferenciar · → §4, §3**
@@ -152,3 +152,4 @@ A verificação de fronteiras falhou com: `modulos/pedidos/servico.py: importa m
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; objetivos O1–O6; "Para aprofundar" A1–A3 criado (verificação de fronteiras: import-linter, ESLint `no-restricted-imports`, dependency-cruiser, ArchUnit, Packwerk e um teste com `ast`, mais a fronteira dos dados por esquema; o preço da rede em conta, com minutos por mês; escalar por papel em quatro passos). Teste da aula: ponteiros; pergunta 3 (memória do Prime Video) trocada por uma de decidir (P8 adaptada). Glossário: verificação de fronteiras, escalar por papel. Narração sem mudança (929 palavras). Conteúdo existente conferido (Fowler 2015, Prime Video 2023 com custo −90%, 0,999¹⁰ ≈ 99,0%, ~10× mais falha): sem erro.
 - **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.
+- 2026-12-15 — checagem de fatos: 3 confirmados (Packwerk 2020; Netflix 2008–2016; Prime Video ~90% por cobertura secundária), 1 corrigido ("mais de 90%" → "uns 90%, segundo a equipe": o original saiu do ar e a fonte lida diz 90%), 0 sem fonte

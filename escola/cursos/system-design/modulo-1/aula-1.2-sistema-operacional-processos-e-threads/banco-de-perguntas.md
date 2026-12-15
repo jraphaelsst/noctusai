@@ -173,3 +173,4 @@ Teste da aula (no roteiro): Teste 1 ≈ P3 (decidir), Teste 2 ≈ P8 (decidir), 
 - **Precisão:** a frase "um container não é uma máquina virtual" (§2) está certa para Linux; no Mac/Windows do aluno existe uma máquina virtual no caminho — agora explicado em A3, sem mexer na narração.
 - **Lacunas que ficaram:** a regra de folga de 2× é prática, marcada como valor de exemplo (ajustar medindo). O valor 256 do `ulimit -n` no macOS é o comum, mas varia com a versão e a configuração.
 - 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 962 → 1.776 palavras (~5,5 → ~10,1 min).
+- 2026-12-15 — checagem de fatos: 3 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados). Fontes com URL na ficha do roteiro.

@@ -154,6 +154,7 @@ Leia esta conversa e aponte os dois erros da IA e o que você faria.
   (calendário de revisão e o que fazer quando erra), A3 (roteiro para quando travar, marcado
   como recomendação do curso), A4 (como conferir na documentação oficial). Teste mantido, com
   ponteiros. Nenhum erro de precisão encontrado no conteúdo existente.
-- Pendente: os percentuais do A1 foram citados de memória do artigo de Roediger e Karpicke
-  (2006) e estão marcados [não verificado]; conferir no artigo antes da gravação.
+- ~~Pendente~~ (resolvido em 2026-12-15, checagem de fatos): os percentuais do A1 (81/75, 54/68,
+  42/56) conferem com o Experimento 1 do artigo de Roediger e Karpicke (2006); fonte na ficha.
 - 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 939 → 1.655 palavras (~5,4 → ~9,5 min). O A3 dizia "(seção 8)" para o Com a IA, que é o §9: na narração virou "no Com a IA".
+- 2026-12-15 — checagem de fatos: 2 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados). Nota interna retirada. Fontes com URL na ficha do roteiro.

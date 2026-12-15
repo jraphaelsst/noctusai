@@ -116,7 +116,7 @@ Três máquinas de consenso: líder em São Paulo; seguidor A em São Paulo (ida
 - *Erro típico:* somar as duas idas e voltas (2 + 180) para a escrita normal. O líder espera só a maioria, não todos.
 
 **P10 · O5 · calcular · → §2, A3**
-As máquinas de um grupo estão em regiões diferentes, com ida e volta de 80 ms. Usando a recomendação de espera de cerca de 10 vezes a ida e volta, que espera da eleição você configura, e por quanto tempo, aproximadamente, o grupo fica sem confirmar escritas quando o líder cai?
+As máquinas de um grupo estão em regiões diferentes, com ida e volta de 80 ms. Usando a recomendação do etcd, espera de pelo menos 10 vezes a ida e volta, que espera da eleição você configura, e por quanto tempo, aproximadamente, o grupo fica sem confirmar escritas quando o líder cai?
 - *Gabarito:* espera ≥ 10 × 80 ms = **800 ms** (o padrão do etcd, 1.000 ms, já cobre). Sem líder: cerca de uma espera (até alguém desconfiar) mais uma rodada de votos (~80 ms): algo como **0,9 a 1,1 s** sem escritas confirmadas.
 - *Erro típico:* configurar 100 ms "para recuperar mais rápido". Atrasos comuns da rede passariam a disparar eleições à toa.
 
@@ -155,5 +155,6 @@ O worker antigo, que pegou a trava na revisão 2208, acorda de uma pausa e execu
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa feito; narração sem mudança (880 palavras). Lacunas fechadas na leitura: A1 (tabela maioria/tolerância e a interseção de maiorias, que o §3 cita mas não mostra), A2 (a conta da latência pela posição das máquinas e o disco), A3 (a régua da eleição em números, com os padrões do etcd e o tempo sem líder), A4 (ReadIndex e *lease*, citados na narração sem explicação, e a escolha `--consistency`), A5 (como ler `etcdctl endpoint status`), A6 (revisão como token de cerca em SQL). Glossário + 2 termos. Teste da aula: pergunta 3 passou a cobrar também as leituras do lado minoritário; ponteiros adicionados. Nenhum erro de precisão encontrado no conteúdo existente.
-- **Lacunas que ficaram:** A3 marca [não verificado] o fator "≈ 10 vezes a ida e volta" da documentação de ajuste do etcd (P10 usa esse fator como dado do enunciado). As colunas de `endpoint status` foram descritas como do etcd 3.5; conferir na versão usada antes de gravar a tela.
+- **Lacunas que ficaram:** nenhuma de fato: o fator "pelo menos 10 vezes a ida e volta", os padrões de 100 ms e 1.000 ms e as colunas de `endpoint status` do etcd 3.5 foram conferidos em 2026-12-15 (fontes na ficha; no 3.6 a tabela ganha colunas, as da tela continuam lá).
 - **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§6, ≈ 5 min 50 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.
+- 2026-12-15 — checagem de fatos: 4 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados) — fator de 10 × a ida e volta (marca tirada de A3; "cerca de" virou "pelo menos" na narração e na P10), padrões 100 ms / 1.000 ms, colunas do `endpoint status` 3.5, intervalo 150–300 ms do Raft

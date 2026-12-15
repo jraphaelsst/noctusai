@@ -74,7 +74,7 @@ Explique o que "serverless" quer dizer de verdade e como a cobrança muda em rel
 
 **P2 · O2 · decidir · → §3, §4, A5**
 Para cada trabalho, função, worker de fila ou dentro da API: (a) gerar o PDF de um recibo (2 s) quando um pagamento é confirmado, 2 mil por dia; (b) transcodificar vídeos de 40 minutos; (c) validar o CPF no formulário enquanto o usuário digita.
-- *Gabarito:* (a) função: curto, por evento, volume baixo. (b) worker de fila em contêiner: passa do tempo máximo e é pesado. (c) dentro da API (ou no próprio navegador): é síncrono, o usuário espera, e não justifica um salto extra nem início a frio.
+- *Gabarito:* (a) função: curto, por evento, volume baixo. (b) worker de fila em contêiner: pode passar do tempo máximo (30 min no Lambda, em dez. 2026) e é pesado. (c) dentro da API (ou no próprio navegador): é síncrono, o usuário espera, e não justifica um salto extra nem início a frio.
 - *Erro típico:* (b) em função "porque escala". O tempo máximo e o custo de GB-s tiram a função desse papel.
 
 **P3 · O3 · calcular · → A1**
@@ -158,6 +158,7 @@ Diferencie uma função disparada por mensagem na fila de um worker em contêine
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 15 perguntas. "Para aprofundar" novo: A1 (GB-segundo e ponto de empate, conferindo os números da §5), A2 (ler a linha `REPORT`; `Init Duration`), A3 (cliente fora do *handler*, concorrência reservada, intermediário), A4 (filtro de prefixo, nome determinístico, tentativas assíncronas e destino de falha), A5 (trabalho longo). Glossário: GB-segundo, concorrência reservada, linha `REPORT`. Teste com ponteiros. Narração inalterada. Contas da §5 conferidas (US$ 1,87 por milhão; empate ≈ 16 milhões/mês ≈ 6/s): corretas.
-- **Marcado [não verificado]:** os preços de exemplo de A1 (tabela pública do Lambda até 2025).
+- **Conferido em 2026-12-15 (era [não verificado]):** os preços de exemplo de A1 batem com a página de preços do AWS Lambda (fonte na ficha).
 - **Lacunas que ficaram:** orquestradores de etapas (Step Functions e equivalentes) não são ensinados nem cobrados.
 - **2026-12-15 (decisão do dono):** "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2… (os ponteiros `→ An` continuam valendo); sem teto de tempo. Narração: 1589 palavras, 764 delas na seção nova.
+- **2026-12-15 — checagem de fatos:** 4 confirmados (US$ 0,20/milhão, US$ 0,0000166667/GB-s, memória até 10.240 MB, concorrência padrão 1.000), 1 corrigido (tempo máximo do Lambda: 15 → 30 min, na narração, na TELA, na ficha e no gabarito da P1), 0 sem fonte.

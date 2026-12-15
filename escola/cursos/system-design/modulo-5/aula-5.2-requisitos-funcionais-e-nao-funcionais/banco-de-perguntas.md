@@ -50,7 +50,7 @@
 
 ### 6. Casos reais
 - venda de ingressos de grande show: requisitos nas duas colunas → §3 (valores de exemplo)
-- pré-venda de novembro de 2022 do Ticketmaster: ~3,5 bilhões de pedidos, ~4× o pico anterior (números do comunicado da empresa) → A4 [não verificado de forma independente]
+- pré-venda de novembro de 2022 do Ticketmaster: ~3,5 bilhões de pedidos, ~4× o pico anterior (comunicado da empresa, 19/11/2022: "3.5 billion total system requests – 4x our previous peak") → A4
 - app de corridas: "achar motorista em poucos segundos" obriga a guardar posição de um jeito especial → §3
 - disponibilidade em cláusula de contrato → §6
 
@@ -163,3 +163,4 @@ Um gerente diz: "nosso site de ingressos caiu na abertura porque faltou alguma f
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa do assunto em 7 camadas; objetivos O1–O7; banco de 15 perguntas com os 7 tipos. "Para aprofundar": A1 (achar p50/p95 numa lista; o que média e p95 escondem; quando usar p99), A2 (tabela dos noves por dia e mês; fração do orçamento), A3 (modelo de 5 partes; servidor × cliente; o que conta como fora do ar), A4 (caso real de novembro de 2022). Glossário: p99, janela de medida. **Erro de precisão corrigido:** a resposta 2 do teste dizia que "90 respostas rápidas e 10 de cinco segundos ainda podem dar uma média aceitável"; isso dá média de ~590 ms, acima da meta de 300 ms. Trocado por 97 de 100 ms + 3 de 5 s (média ~250 ms). Narração sem mudança (847 palavras). Pendente: conferir os números do comunicado da A4 na fonte original.
 - **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.
+- 2026-12-15 — checagem de fatos: 1 confirmado (Ticketmaster: 3,5 bilhões de requisições, 4× o pico, comunicado de 19/11/2022; "pedidos" virou "requisições ao sistema", como no comunicado), 0 corrigidos, 0 sem fonte

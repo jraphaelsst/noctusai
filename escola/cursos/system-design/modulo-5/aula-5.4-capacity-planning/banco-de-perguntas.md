@@ -64,7 +64,7 @@
 
 ### Lacunas que ficaram
 - Nenhum caso real datado de queda por amplificação ou retentativas: fica para a 6.9 e a 7.4, que tratam o tema.
-- A saída do k6 é mostrada em formato simplificado; nomes das métricas (`http_reqs`, `http_req_duration`, `http_req_failed`) e a opção `--summary-trend-stats` conforme a documentação do k6 que o autor conhece; conferir na versão em uso antes de gravar.
+- A saída do k6 é mostrada em formato simplificado; nomes das métricas (`http_reqs`, `http_req_duration`, `http_req_failed`) e a opção `--summary-trend-stats` conferidos na documentação atual do k6 (2026-12-15): `--summary-trend-stats` tem padrão `avg,min,med,max,p(90),p(95)` (sem p99); o resumo atual sai agrupado por seções (HTTP, EXECUTION, NETWORK), e o formato `legacy` saiu na v2.0.0; a TELA segue "simplificada".
 
 ## Objetivos
 
@@ -180,3 +180,4 @@ Explique por que o tempo de resposta não cresce "em linha reta" com a utilizaç
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa do assunto em 7 camadas; objetivos O1–O6; banco de 16 perguntas com os 7 tipos. "Para aprofundar": A1 (teste de carga com k6 em degraus; ler vazão, p99 e erro; processador com `top`/`docker stats`; achar a vazão no teto numa tabela), A2 (lei de Little no serviço, no pool do banco — ligada à aula 1.2 §5 — e na sala de espera), A3 (tabela por serviço; vazão útil; amplificação; retentativas *t*^*c*). O exercício (passo 3) pedia um teste de carga sem ensinar a rodar e ler: agora aponta para A1. Glossário: usuário virtual, vazão útil. Narração 805 → 811 palavras (só a frase das tentativas no §7). Contas existentes conferidas (Little, 3³ = 27, 2.000 ÷ 4 = 500/min, modelo M/M/1): nenhum erro de precisão. Pendente: conferir o formato da saída do k6 na versão em uso. Ajuste pedido pelo orquestrador (alinhamento com a 6.9): §7 e A3 dizem o que é camada (quem chama e tenta; o fundo não conta) e que "até 3 tentativas" inclui a primeira; P10 e P13 reescritas (P13 agora cobra 4³ = 64).
 - **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.
+- 2026-12-15 — checagem de fatos: 3 confirmados (k6: p99 fora do resumo padrão, nomes das três métricas, `stages`), 0 corrigidos, 0 sem fonte; nota sobre o formato novo do resumo (seções; `legacy` removido na v2.0.0)

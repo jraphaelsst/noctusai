@@ -172,3 +172,4 @@ Para cada situação, diga qual das três perguntas ela testa e o nome da qualid
   aula 6.6. A narração mudou de novo: a re-produção da 0.1, que já estava pendente, deve usar
   este texto.
 - 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 1.033 → 1.541 palavras (~5,9 → ~8,8 min).
+- 2026-12-15 — checagem de fatos: 1 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados). Fontes com URL na ficha do roteiro.

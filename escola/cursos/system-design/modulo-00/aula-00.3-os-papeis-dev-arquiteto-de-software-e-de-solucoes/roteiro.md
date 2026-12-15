@@ -8,7 +8,7 @@
 | Duração-alvo | ~10,5 min de narração (≈ 1.840 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe o que cada papel decide (dev, arquiteto de software, arquiteto de soluções), separa design de baixo nível de design de alto nível e requisitos funcionais de não funcionais, e sabe questionar um conselho de especialista perguntando em que contexto ele vale. |
 | Pré-requisito | Aulas 00.1 e 00.2 |
-| Fontes (internas, não narradas) | E1, vídeo `E1:V31` [01:30–09:30] (software × soluções; requisitos funcionais × não funcionais; o caso da venda de ingressos; o arquiteto híbrido) · E1, vídeo `E1:V48` [00:30–02:31] (o que o arquiteto faz), [07:31–08:30] (diagramas de alto e baixo nível), [09:00–11:01] (comunicação; a porcentagem citada ali é tratada como mito) · E1, vídeo `E1:V23` [13:31–14:30] (exposição prolongada a problema), [22:00–23:00] (mesma matéria em profundidades diferentes) · E1, vídeo `E1:V10` [10:31–11:32] (vagas sênior por indicação) · S3 L05 (G23) · S3 insights I2-01 a I2-07, I1-92 · mapa de necessidades v2 (⚠ da 00.3; decisão #41) |
+| Fontes (internas, não narradas) | E1, vídeo `E1:V31` [01:30–09:30] (software × soluções; requisitos funcionais × não funcionais; o caso da venda de ingressos; o arquiteto híbrido) · E1, vídeo `E1:V48` [00:30–02:31] (o que o arquiteto faz), [07:31–08:30] (diagramas de alto e baixo nível), [09:00–11:01] (comunicação; a porcentagem citada ali é tratada como mito) · E1, vídeo `E1:V23` [13:31–14:30] (exposição prolongada a problema), [22:00–23:00] (mesma matéria em profundidades diferentes) · E1, vídeo `E1:V10` [10:31–11:32] (vagas sênior por indicação) · S3 L05 (G23) · S3 insights I2-01 a I2-07, I1-92 · mapa de necessidades v2 (⚠ da 00.3; decisão #41) · checagem de fatos 2026-12-15: Ticketmaster, 19/11/2022: "3.5 billion total system requests – 4x our previous peak", ataques de robôs, https://business.ticketmaster.com/press-release/taylor-swift-the-eras-tour-onsale-explained/ (lido 2026-12-15) · cancelamento da venda geral de 18/11/2022, anunciado em 17/11 ("extraordinarily high demands on ticketing systems and insufficient remaining ticket inventory"), https://www.cbsnews.com/news/ticketmaster-cancels-taylor-swift-eras-tour-ticket-sales (lido 2026-12-15) · ISO/IEC 25010:2023: entra *safety* (9 características), usabilidade → capacidade de interação, portabilidade → flexibilidade, https://quality.arc42.org/articles/iso-25010-update-2023 (lido 2026-12-15; iso.org bloqueou a leitura) · 85/15 "extrapolado" de Mann (1918), *A Study of Engineering Education*, segundo a própria Carnegie Foundation, https://carnegiefoundation.org/faqs/recently-read-somewhere-carnegie-foundation-report-said-85-persons-job-success-product-interpersonal-skills-15-success-result-technical-knowle (lido 2026-12-15) |
 | Aplicação de referência | o checkout de um e-commerce e a venda de ingressos de um show grande (real, desenhados com peças genéricas) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. São as perguntas P1, P6 e P7 do banco (`banco-de-perguntas.md`, 10 perguntas com gabarito), cada uma com o ponteiro da seção que a responde |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
@@ -121,13 +121,11 @@ A fila de espera virtual funciona assim. Na abertura da venda, quem chega entra 
 A conta do tempo, com valores de exemplo: trezentas mil pessoas na fila, com entrada de duas mil por minuto. O último entra depois de trezentos mil dividido por dois mil: cento e cinquenta minutos, duas horas e meia.
 A fila não faz o pico sumir. Ela transforma o pico em espera organizada.
 
-**TELA:** dois limites, cada um com um ✗ pequeno: "mais gente do que ingressos → a maioria espera e não compra" · "robôs também entram na fila". Depois, uma linha do tempo: "nov. 2022 · pré-venda da turnê Eras (Taylor Swift), EUA · Ticketmaster com fila virtual · falhas · bilhões de requisições, várias vezes o maior pico anterior, parte de robôs · venda geral cancelada". Uma etiqueta pequena no canto: "produtos prontos de sala de espera existem".
-
-> Nota interna (não narrada): [não verificado: os números exatos do comunicado (cerca de 3,5 bilhões de requisições, 4 vezes o pico anterior) foram citados de memória.]
+**TELA:** dois limites, cada um com um ✗ pequeno: "mais gente do que ingressos → a maioria espera e não compra" · "robôs também entram na fila". Depois, uma linha do tempo: "nov. 2022 · pré-venda da turnê Eras (Taylor Swift), EUA · Ticketmaster com fila virtual · falhas · 3,5 bilhões de requisições, 4× o maior pico anterior, parte de robôs · venda geral do dia seguinte cancelada". Uma etiqueta pequena no canto: "produtos prontos de sala de espera existem".
 
 **NARRAÇÃO:**
 O que ela não resolve? Duas coisas. Se há muito mais gente do que ingressos, a maioria vai esperar e não comprar. E robôs também entram na fila.
-Um caso real: em novembro de dois mil e vinte e dois, na pré-venda da turnê Eras, de Taylor Swift, nos Estados Unidos, a Ticketmaster usava fila virtual, e mesmo assim o site teve falhas. A empresa disse publicamente que recebeu bilhões de requisições, várias vezes o seu maior pico anterior, parte delas de robôs, e cancelou a venda geral marcada para os dias seguintes.
+Um caso real: em novembro de dois mil e vinte e dois, na pré-venda da turnê Eras, de Taylor Swift, nos Estados Unidos, a Ticketmaster usava fila virtual, e mesmo assim o site teve falhas. A empresa disse publicamente que recebeu três vírgula cinco bilhões de requisições, quatro vezes o seu maior pico anterior, muitas delas de robôs. E cancelou a venda geral marcada para o dia seguinte, por falta de ingressos para tanta procura.
 E uma boa notícia: existem produtos prontos de sala de espera. Você não precisa construir uma do zero.
 
 #### A4 — Os atributos de qualidade mais comuns
@@ -149,10 +147,10 @@ Agora, uma lista para conferir se você esqueceu algum atributo de qualidade. Ca
 **Manutenibilidade**: quanto custa mudar? Uma regra de frete nova vai ao ar em até um dia.
 E **custo**: quanto custa por mês? Infraestrutura até dois mil reais por mês.
 
-**TELA:** um selo: "ISO/IEC 25010". Duas etiquetas: "2011 · 8 características (ex.: eficiência de desempenho, confiabilidade, segurança, manutenibilidade)" · "2023 · alguns nomes mudaram". Por cima, em tinta: "não precisa decorar".
+**TELA:** um selo: "ISO/IEC 25010". Duas etiquetas: "2011 · 8 características (ex.: eficiência de desempenho, confiabilidade, segurança, manutenibilidade)" · "2023 · 9 características: entra *safety* (proteção contra danos); usabilidade vira capacidade de interação; portabilidade vira flexibilidade". Por cima, em tinta: "não precisa decorar".
 
 **NARRAÇÃO:**
-Existe uma norma internacional que cataloga esses atributos, a ISO IEC vinte e cinco mil e dez. A versão de dois mil e onze lista oito características de qualidade, entre elas eficiência de desempenho, confiabilidade, segurança e manutenibilidade. A revisão de dois mil e vinte e três mudou alguns nomes.
+Existe uma norma internacional que cataloga esses atributos, a ISO IEC vinte e cinco mil e dez. A versão de dois mil e onze lista oito características de qualidade, entre elas eficiência de desempenho, confiabilidade, segurança e manutenibilidade. A revisão de dois mil e vinte e três acrescentou uma nona, a proteção contra danos a pessoas e ao ambiente, e mudou alguns nomes.
 Você não precisa decorar a norma. Use a tabela como lista de conferência.
 
 #### A5 — Comprar ou construir: o primeiro olhar

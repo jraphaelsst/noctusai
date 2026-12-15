@@ -56,7 +56,7 @@ Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a li
 
 ### Lacunas que ficaram
 - O corte de seguidores que o Twitter usava na saída híbrida não está na fonte da aula; o A3 ensina a tirá-lo da conta e marca o número real como [não verificado].
-- A afirmação do §4 ("costumam pular os inativos") vem de apresentações públicas da engenharia do Twitter (2013), citadas na ficha sem o link exato; manter, mas conferir a referência antes da produção.
+- A afirmação do §4 ("costumam pular os inativos") conferida no resumo do High Scalability (08/07/2013) da palestra "Timelines at Scale" do Twitter: ativo = entrou nos últimos 30 dias; quem não é ativo não recebe a postagem no cache (https://highscalability.com/the-architecture-twitter-uses-to-deal-with-150m-active-users/). O mesmo texto não dá um corte numérico de seguidores.
 
 ## Objetivos
 
@@ -159,5 +159,6 @@ Um colega diz: "medi no banco: a tabela da vitrine tem só 5 leituras por escrit
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; objetivos O1–O7; banco de 14 perguntas. "Para aprofundar" novo: A1 (como medir a proporção no PostgreSQL, no MySQL e na API, com os três cuidados), A2 (as três contas do fan-out), A3 (onde pôr o corte e como a leitura junta os dois lados), A4 (pré-calcular × cache). O exercício 3 pedia a consulta às estatísticas sem que a aula ensinasse onde olhar nem como ler: agora aponta o A1. Teste: duas perguntas de memória trocadas por interpretar e decidir. Narração sem mudança (762 palavras). Números do Twitter conferidos com a ficha (DDIA cap. 1): nenhum erro de precisão encontrado.
-- Lacunas que ficaram: o corte real do Twitter [não verificado]; referência exata da fonte de 2013 sobre inativos.
+- Lacunas que ficaram: o corte real do Twitter [não verificado: o resumo da palestra de 2013 fala de contas grandes como exemplo, sem número de corte].
 - **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.
+- 2026-12-15 — checagem de fatos: 1 confirmado (inativos fora do cache: ativo = últimos 30 dias, resumo de 2013), 0 corrigidos, 1 sem fonte (o corte de seguidores do Twitter, mantido marcado e já dito como não publicado na narração)

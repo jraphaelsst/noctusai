@@ -8,7 +8,7 @@
 | Duração-alvo | ~9,2 min de narração (≈ 1.609 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação; antes da seção "Aprofundando": 883 palavras |
 | Objetivo | Ao final, o aluno lê a latência em percentis (p50, p95, p99), mede do lado do cliente, entende por que a cauda se multiplica quando uma tela depende de muitos serviços e nunca tira média de percentis; desconfia do gerador de carga que espera cada resposta (omissão coordenada) e escreve a meta como contagem de pedidos bons, que se soma entre servidores. |
 | Pré-requisito | Aula 6.1 (throughput e latência) |
-| Fontes (internas, não narradas) | O especialista não cobre o tema: aula com fonte substituta (mapa §1). DDIA cap. 1 ("Describing performance": percentis, cauda, amplificação da cauda, médias de percentis) · Google SRE book (cap. 6, monitoramento: percentis e histogramas) · Dean e Barroso, "The Tail at Scale" (CACM, 2013) · S2 K5. O "Da prática" é experiência nossa, marcado assim na narração. · Gil Tene, "How NOT to Measure Latency" (omissão coordenada; geradores de ritmo fixo, como wrk2) · Google SRE workbook, cap. 2 (SLI como razão de eventos bons ÷ válidos) |
+| Fontes (internas, não narradas) | O especialista não cobre o tema: aula com fonte substituta (mapa §1). DDIA cap. 1 ("Describing performance": percentis, cauda, amplificação da cauda, médias de percentis) · Google SRE book (cap. 6, monitoramento: percentis e histogramas) · Dean e Barroso, "The Tail at Scale" (CACM, 2013) · S2 K5. O "Da prática" é experiência nossa, marcado assim na narração. · Gil Tene, "How NOT to Measure Latency" (omissão coordenada; geradores de ritmo fixo, como wrk2) · Google SRE workbook, cap. 2 (SLI como razão de eventos bons ÷ válidos) · **Checagem de fatos 2026-12-15:** k6, executor `constant-arrival-rate` (`rate`, `timeUnit`, `preAllocatedVUs`): https://grafana.com/docs/k6/latest/using-k6/scenarios/executors/constant-arrival-rate/ (lido 2026-12-15); iterações não enviadas contadas em `dropped_iterations`: https://grafana.com/docs/k6/latest/using-k6/scenarios/concepts/dropped-iterations/ (lido 2026-12-15) |
 | Aplicação de referência | o tempo de abertura do app do iFood, real; o aluno mede o p95 no clone (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; correspondem a P1, P8 e P6 do banco `banco-de-perguntas.md` (15 perguntas com gabarito e ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
@@ -120,7 +120,7 @@ wrk2: wrk2 -R 100 ...
 No modo comum, o gerador tem um número fixo de usuários virtuais. Cada um espera a resposta para mandar o próximo pedido. Isso se chama **modelo fechado**.
 No **ritmo fixo**, também chamado de **modelo aberto**, você diz quantos pedidos por segundo quer. O gerador manda nesse ritmo, responda o servidor ou não.
 No k6, isso é o executor `constant-arrival-rate`. Você dá a taxa, a unidade de tempo e um estoque de usuários virtuais para ele usar. No wrk2, é a opção `-R`, de pedidos por segundo.
-Fique de olho num sinal. O k6 avisa quando faltam usuários virtuais para manter a taxa: são pedidos que nem saíram.
+Fique de olho num sinal. Quando faltam usuários virtuais livres para manter a taxa, o k6 conta os pedidos que nem saíram, na métrica `dropped_iterations`.
 Se esse aviso aparecer, ou o servidor já estava saturado, ou o estoque de usuários virtuais era pequeno demais.
 
 #### A3 — A conta da cauda que se multiplica

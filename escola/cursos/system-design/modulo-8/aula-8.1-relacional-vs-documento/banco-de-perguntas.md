@@ -19,7 +19,7 @@
 ### Números e contas
 - 1 leitura (documento) × várias tabelas juntadas (relacional) para a mesma tela → §2
 - Milhares de perfis apontando para uma empresa: milhares de cópias para corrigir se copiar → §2
-- JSONB acima de ~2 kB vai comprimido para fora da linha (TOAST); mudar um campo regrava o valor inteiro → §4, A1
+- linha acima de ~2 kB: o JSONB grande é comprimido e, se preciso, vai para fora da linha (TOAST); mudar um campo regrava o valor inteiro → §4, A1
 - Dinheiro em JSON lido como ponto flutuante perde centavos (10,1 não é exato em binário) → §7
 
 ### Como fazer
@@ -148,3 +148,4 @@ Um documento de pedido guarda: `{"cliente": {"nome": "...", "email": "..."}, "it
 ## Revisão
 - 2026-12-15 (revisão 2): mapa do assunto em 7 camadas; objetivos O1–O7; "Para aprofundar" com A1 (JSONB na prática: `@>`, `->`/`->>`, índice de expressão, leitura do `EXPLAIN`, TOAST), A2 (cópia de propósito × por engano) e A3 (regra dentro do JSONB); glossário ganhou `@>`, `->`/`->>`, índice de expressão, desnormalizar, TOAST; teste da aula com ponteiros; exercício passo 4 aponta para A1 (antes pedia conferir o índice sem ensinar a ler o `EXPLAIN`). Narração sem mudança (845 palavras). Nenhum erro de precisão encontrado no conteúdo existente. Lacuna que fica: muitos-para-muitos e as junções limitadas dos bancos de documento não são ensinadas; não são cobradas.
 - 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§6), com A1–A3 narrados em TELA/NARRAÇÃO (531 palavras, ≈ 3 min); sem teto de tempo; narração total 1376 palavras (~7,9 min). Ponteiros `→ An` mantidos.
+- 2026-12-15 — checagem de fatos: 1 confirmado (~2 kB), 1 corrigido (o limite é da linha, não do valor; o valor é comprimido antes de ir para fora da linha), 0 sem fonte

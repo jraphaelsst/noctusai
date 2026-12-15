@@ -176,3 +176,4 @@ Você vai fazer o exercício 1 da aula num projeto da empresa. Que sinais procur
 - Lacunas que ficaram: tráfego de fundo e a confiança de uma estimativa (aula 5.5); a porta com
   suíte única no Fake e no real (aula 10.5).
 - 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 776 → 1.499 palavras (~4,4 → ~8,6 min).
+- 2026-12-15 — checagem de fatos: 2 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados). Fontes com URL na ficha do roteiro.

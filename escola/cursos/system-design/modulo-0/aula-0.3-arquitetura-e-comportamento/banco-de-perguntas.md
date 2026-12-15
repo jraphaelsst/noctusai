@@ -178,3 +178,4 @@ Explique, com o caso do S3 em 2017, como um defeito num serviço virou falha par
 - Lacunas que ficaram: novas tentativas com espera e disjuntor (aula 7.4); a conta completa de
   concorrência (aula 5.4) e de conexões (aula 1.2).
 - 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 808 → 1.653 palavras (~4,6 → ~9,4 min).
+- 2026-12-15 — checagem de fatos: 1 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados). Fontes com URL na ficha do roteiro.

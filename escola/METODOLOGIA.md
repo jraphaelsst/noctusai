@@ -195,3 +195,18 @@ nossos; não reproduzimos tutorial de terceiros nem usamos marca ou layout do or
 Nesta etapa **só se mapeia** qual app serve para qual conteúdo, num arquivo
 `cursos/<curso>/APLICACOES-DE-REFERENCIA.md`. Estudar o funcionamento interno do app e
 construir o clone vêm depois, quando a aula prática for escrita.
+
+## 8 · Casos reais e nomes de ferramentas (decisão do dono, 2026-12-15)
+
+- **Casos reais entram quando são públicos**: incidente, decisão ou número divulgado pela
+  própria empresa, por órgão público ou por imprensa, com data e fonte. **Não entram** dados
+  sensíveis (dado pessoal de cliente ou de vítima, saúde, finanças de pessoa física) nem
+  pessoas privadas: o caso fala da empresa ou do sistema, nunca do funcionário, do invasor
+  ou da vítima pelo nome. **Figura pública pode ser nomeada** (ex.: fundadores e executivos
+  conhecidos), sempre pelo que fez em público.
+- **Ferramentas e produtos podem ser citados pelo nome** (k6, PostgreSQL, Debezium,
+  Pydantic…), como exemplo e não como única opção, com a versão anotada quando a saída ou o
+  comando dependem dela.
+- Fato de caso real sem fonte aberta fica marcado **[não verificado]** até ser conferido;
+  antes de qualquer produção, todos são checados (skill `noc-research`: página aberta, URL
+  completa, data).

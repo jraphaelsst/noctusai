@@ -47,8 +47,8 @@ Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a li
 ### 6. Casos reais
 - plataforma de vídeo servindo pedaços do armazenamento × CDN na frente (E1) → §6
 - banco distribuído operado pelo time × gerenciado (E1) → §6
-- Dropbox sai da AWS para infraestrutura própria (2015–2016; economia relatada no prospecto de 2018, valor [não verificado]) → A3
-- desconto anunciado pela AWS ("até 72%" em 3 anos), com data a conferir → A2
+- Dropbox sai da AWS para infraestrutura própria (2015–2016; prospecto de 2018: custo de infraestrutura −US$ 39,5 mi em 2016 e −US$ 35,1 mi em 2017, ≈ US$ 75 mi em dois anos) → A3
+- desconto anunciado pela AWS ("até 72%" sobre o sob demanda, compromisso de 1 ou 3 anos; página lida em 2026-12-15) → A2
 
 ### 7. Ligações
 - vem de: requisito não funcional com número (aula 5.2); instâncias, teto e folga (aula 5.4 §4); volume e banda do guardanapo (aula 5.5); espaço do pré-cálculo (aula 5.6)
@@ -56,8 +56,7 @@ Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a li
 - confunde-se com: preço da unidade × custo total (A3); custo por mês × custo por unidade (§2)
 
 ### Lacunas que ficaram
-- Nenhum preço real de provedor é ensinado (muda; a aula ensina a pedir com fonte e data). O "até 72%" da AWS vem da página pública de Savings Plans; conferir a data antes da produção.
-- Valor da economia do Dropbox no S-1 de 2018 [não verificado].
+- Nenhum preço real de provedor é ensinado (muda; a aula ensina a pedir com fonte e data). O "até 72%" da AWS vem da página pública de Savings Plans, lida em 2026-12-15 (o número é dela, não ensinado como preço).
 - O efeito da CDN sobre o preço por byte depende da tabela do provedor; A4 diz para comparar, sem número.
 
 ## Objetivos
@@ -155,7 +154,7 @@ Para caber no teto de custo, alguém propõe cortar a instância de folga do che
 
 - **Todo objetivo tem pergunta:** O1: P1, P2, P14 · O2: P3 · O3: P4, P5 · O4: P6 · O5: P7, P8 · O6: P9, P10, P13 · O7: P11, P12.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** o "como fazer" de P9 e P10 está no A1 (relatório por serviço e por hora, etiquetas, alerta); a conta de P4 no A2; a de P7 no A3; a de P13 no A4. P14 usa a instância de folga da aula 5.4 §4 (anterior), retomada no §4 desta aula.
-- **Todo item do mapa tem seção:** sim; os valores não verificados (Dropbox) ficam em "Lacunas que ficaram" e não são cobrados.
+- **Todo item do mapa tem seção:** sim; o valor do Dropbox foi conferido no S-1 em 2026-12-15 e não é cobrado em pergunta.
 - **Ponteiros para outras aulas:** só aula 5.4 (anterior).
 - **Contagem por tipo:** explicar 1 (P1) · calcular 5 (P2, P3, P4, P7, P13) · achar 1 (P9) · diferenciar 1 (P8) · decidir 3 (P5, P6, P14) · refutar 2 (P11, P12) · interpretar 1 (P10). **Total: 14.**
 - **Teste da aula no roteiro:** mantidas as 3 perguntas (custo por unidade, carga estável, o que não encolhe), com ponteiros (§2, A1 · §3, A2 · §6, §7, A1).
@@ -164,5 +163,6 @@ Para caber no teto de custo, alguém propõe cortar a instância de folga do che
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; objetivos O1–O7; banco de 14 perguntas. "Para aprofundar" novo: A1 (custo por unidade; relatório de custos por serviço e por hora, etiquetas, alerta de orçamento), A2 (quando o compromisso vence a elasticidade: u > 1 − d; mistura base + morro), A3 (custo total de gerenciado × operado e de nuvem × servidor próprio; caso Dropbox; aprisionamento), A4 (CDN e taxa de acerto). Glossário: aprisionamento ao fornecedor, custo total, taxa de acerto, alerta de orçamento. Narração sem mudança (751 palavras). Contas do §3 conferidas (5.110 e 1.820 instância-hora, ≈ 36%): nenhum erro de precisão no conteúdo existente.
-- Lacunas que ficaram: ver acima (preços reais, valor do Dropbox, preço por byte da CDN).
+- Lacunas que ficaram: ver acima (preços reais, preço por byte da CDN).
 - **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.
+- 2026-12-15 — checagem de fatos: 3 confirmados (Dropbox 2015–2016; Dropbox ≈ US$ 75 mi em dois anos no S-1, agora narrado; AWS "até 72%"), 1 corrigido ("em planos de 3 anos" → "com compromisso de 1 ou 3 anos", com mês da leitura, porque a página não liga o 72% a um prazo), 0 sem fonte

@@ -97,7 +97,7 @@ De qual destes a criptografia em repouso protege: (a) um disco descartado sem ap
 
 **P6 · O3 · refutar · → A4**
 "Nossos dados estão cifrados em repouso; mesmo que entrem no servidor, não leem nada." Responda com um caso real.
-- *Gabarito:* Capital One, 2019: pelo WAF mal configurado, a invasora obteve as credenciais temporárias do papel do servidor, que podia ler muitos baldes; os dados estavam cifrados em repouso e foram lidos mesmo assim, porque a credencial lia como o sistema. Protegem o servidor rodando: menor privilégio, credencial curta, acesso por linha, cifra de campo.
+- *Gabarito:* Capital One, 2019: pelo WAF mal configurado, quem invadiu obteve as credenciais temporárias do papel do servidor, que podia ler muitos baldes; os dados estavam cifrados em repouso e foram lidos mesmo assim, porque a credencial lia como o sistema. Protegem o servidor rodando: menor privilégio, credencial curta, acesso por linha, cifra de campo.
 - *Erro típico:* responder só com teoria. O caso mostra as duas falhas juntas.
 
 **P7 · O4 · interpretar · → A2**
@@ -159,6 +159,7 @@ O WAF passou a bloquear clientes legítimos de uma empresa parceira que mandam p
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O7 e 16 perguntas. "Para aprofundar" novo: A1 (conferir a exposição: regra de entrada, `0.0.0.0/0`, acesso público, teste de fora), A2 (ler uma permissão; papel e credenciais temporárias), A3 (cofres; segredo vazado se troca), A4 (caso Capital One, 2019), A5 (amplificação e o ataque ao GitHub, 2018), A6 (inventário por categoria e a conta do prazo de exclusão). Glossário: `0.0.0.0/0`, papel, amplificação, trocar o segredo. Teste com ponteiros. Narração inalterada. Nenhum erro de precisão no conteúdo narrado (GitHub 2018, ~1,3 Tbps, conferido).
-- **Marcado como "segundo a empresa/fonte":** os números do caso Capital One e o fator de ~51 mil da Cloudflare (2018).
+- **Conferido em 2026-12-15:** os números do caso Capital One (comunicado da empresa, 29/7/2019) e o fator de ~51 mil (Cloudflare, 27/2/2018: 51.200×; o relatório do GitHub cita "até 51.000"). Seguem atribuídos às fontes na narração.
 - **Lacunas que ficaram:** segurança de contêineres e da cadeia de suprimentos (imagens, dependências) não é ensinada nem cobrada aqui.
 - **2026-12-15 (decisão do dono):** "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2… (os ponteiros `→ An` continuam valendo); sem teto de tempo. Narração: 1936 palavras, 967 delas na seção nova.
+- **2026-12-15 — checagem de fatos:** 7 confirmados (Capital One: julho de 2019, ~100 mi EUA, ~6 mi Canadá, dados cifrados e decifrados pelo acesso; GitHub: 28/2/2018, 1,35 Tbps, minutos fora; Cloudflare ~51 mil×), 1 ajustado ("os dados estavam cifrados em repouso" → "cifrados; a empresa disse que o acesso também permitiu decifrá-los", como no comunicado), 0 sem fonte. O caminho WAF → credencial do papel vem de fonte secundária (Krebs), sem documento oficial lido. Regra §8: "uma invasora" → "alguém de fora" (roteiro) e "a invasora" → "quem invadiu" (P5).

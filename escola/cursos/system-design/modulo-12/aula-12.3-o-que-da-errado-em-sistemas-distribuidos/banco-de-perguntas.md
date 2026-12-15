@@ -162,3 +162,4 @@ Por que a aula diz que esse tipo de erro "não aparece lendo o código"?
 - **Precisão acrescentada:** o "cursor que só cresce" da narração é correto, mas um cursor ingênuo por sequência perde a transação que confirma atrasada (A3); a armadilha é a mesma da outbox (12.7), que a A3 cita sem apontar.
 - **Lacunas que ficaram:** o valor típico de erro do NTP não foi dado (depende da rede; sem fonte firme aqui). Toxiproxy é citado como exemplo de ferramenta, não ensinado.
 - **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§6, ≈ 6 min 45 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.
+- 2026-12-15 — checagem de fatos: 1 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados) — layout do Snowflake

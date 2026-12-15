@@ -232,7 +232,7 @@ O básico de quatro delas vem abaixo. A aula de tijolo aprofunda.
 | Permutas | INCC+/IPCA+ 13,81%, duration de 3,14 anos | pagam mais, com risco de obra e de venda |
 | VP/cota | R$ 9,16 (média de 12 meses: R$ 9,35) | caiu com a marcação (§6.2) |
 
-- **Spread de 213 bps sobre o quê?** O relatório diz só "Spread de Crédito… considerando o MtM dos CRIs". Não diz contra qual referência. Não pode ser sobre o IPCA puro, porque a taxa da carteira IPCA+ é 8,53%. O mais provável é a diferença sobre um título público de prazo parecido [não verificado: pergunte ao RI do fundo ou procure a nota metodológica].
+- **Spread de 213 bps sobre o quê?** O relatório diz só "Spread de Crédito (Book de CRIs + Permutas) 213 bps", com a nota "*Considerando o MtM dos CRIs" (PDF relido em 2026-12-15). Não diz contra qual referência. Não pode ser sobre o IPCA puro, porque a taxa da carteira IPCA+ é 8,53%. O mais provável é a diferença sobre um título público de prazo parecido [não verificado: pergunte ao RI do fundo ou procure a nota metodológica].
 - **LTV 60%:** a garantia vale 100, a dívida vale 60. Se o devedor não pagar, o fundo executa a garantia; ela pode perder até 40% de valor antes de faltar dinheiro.
 
 Fonte de toda a tabela: relatório gerencial MXRF11 out/2026, Fundos.NET id 1399950 (https://fnet.bmfbovespa.com.br/fnet/publico/exibirDocumento?id=1399950&cvm=true, lido em 15/12/2026).
@@ -362,7 +362,7 @@ Pontos de pausa durante a aula:
 ---
 
 ## Anexo A · Mapa do assunto (para quem escreve o curso)
-Feito pela skill `escola-conteudo-e-perguntas`, comparado com a linha M7 de `08-trilha-do-curso.md`. "Sai sabendo": DY, P/VP, vacância física × financeira, alavancagem, recorrente × não recorrente, ler relatório gerencial. Cobre C-Pro I 2.6.9–2.6.22: o texto oficial desses itens **não foi lido** nesta revisão [não verificado]. A comparação com a ementa ficou pendente; ela deve ser feita antes de usar a aula como preparação para a certificação.
+Feito pela skill `escola-conteudo-e-perguntas`, comparado com a linha M7 de `08-trilha-do-curso.md`. "Sai sabendo": DY, P/VP, vacância física × financeira, alavancagem, recorrente × não recorrente, ler relatório gerencial. Comparado com a C-Pro I 2.6.9–2.6.22 (ANBIMA, Programa detalhado C-Pro I, v1.2, vigência 01/01/2026, p. 22–23, https://www.anbima.com.br/data/files/9B/82/78/94/12793910A5947839EA2BA2A8/Programa-Detalhado-C-Pro-I.pdf, lido 2026-12-15). O programa traz **só os títulos** dos itens, sem conteúdo; a comparação é título a título: 2.6.9 tributação de FII (PF e PJ) → M6 §4 (PJ não é ensinada) · 2.6.9.1 principais indicadores → M7 §1–§6 · 2.6.10 objetivos e perfil de risco do investidor → **não coberto** em M6–M8 · 2.6.11 liquidez diária → M6 §7, M8 §6 · 2.6.12 governança, transparência e gestão → M8 §5 · 2.6.13 P/VP → M7 §3 · 2.6.14 vacância, inquilinos e contratos → M7 §5.1–§5.2, M6 §2.2, M8 §3.1 · 2.6.15 qualidade e localização → M8 §3.1 · 2.6.16 tamanho do patrimônio → M8 §6 · 2.6.17 diversificação → M6 §2.3, M8 §2 · 2.6.18 indexadores e benchmarks → M7 §4, §6.1 · 2.6.19 valorização incluindo proventos → só o retorno total do IFIX (M6 §5.1) · 2.6.20 high yield, high grade e middle risk → M7 §6, M8 §3.2 · 2.6.21 alavancagem → M7 §5.4 · 2.6.22 taxas → M6 §0.1.
 
 **1. Conceitos**
 - DY → §1
@@ -453,7 +453,7 @@ Feito pela skill `escola-conteudo-e-perguntas`, comparado com a linha M7 de `08-
 
 **Lacunas que esta revisão fechou:** recorrente × não recorrente (§1.1) · DY simples × composto (§4.1) · preço justo (§4.2) · vacância e inadimplência com números (§5.1, §5.2) · cap rate e m² (§5.3) · alavancagem (§5.4) · números do MXRF11 com fonte (§6.1) · aquisição × marcação e duration (§6.2) · leitura do relatório (§8).
 
-**O que ainda fica para outras aulas:** WALT, contrato típico × atípico e revisional (aula de tijolo) · custo de reposição por m² [não verificado] · texto da ementa C-Pro I 2.6.9–2.6.22 [não verificado].
+**O que ainda fica para outras aulas:** WALT, contrato típico × atípico e revisional (aula de tijolo) · custo de reposição por m² [não verificado] · C-Pro I 2.6.10 (objetivos e perfil de risco), 2.6.19 (valorização incluindo proventos, para um fundo) e a tributação de PJ de 2.6.9 (lacunas achadas na comparação acima).
 
 ## Anexo B · Banco de perguntas (com gabarito)
 Tipos: explicar · calcular · achar · diferenciar · decidir · refutar · interpretar. Os números das perguntas são **diferentes** dos exemplos da aula. Formato: **objetivo · tipo · ponteiro**.
@@ -656,3 +656,4 @@ Na tabela do §7, de 03 a 04/11 o MXRF11 caiu 5,5% e os pares 2,3%; de 26 a 30/1
 ## Revisões
 - Revisão 15/12/2026 (1ª): régua tempo × reserva × distribuição (§2.2), caso KNIP11 × XPML11, caso da cota do MXRF11 (§7).
 - Revisão 15/12/2026 (2ª): mapa do assunto em 7 camadas (Anexo A); objetivos O1–O12; novas seções §1.1 (recorrente × não recorrente, RMG, DY de tela × recorrente, caso do ganho de capital do MXRF11 em out/2026), §4.1 (DY simples × composto; o +2,6 do §4 é composto, ~+1,8 simples), §4.2 (preço justo de papel), §5.1–§5.4 (vacâncias, inadimplência, cap rate e m², alavancagem), §6.1 (MXRF11 em números, conferido no relatório id 1399950), §6.2 (aquisição × marcação, duration, sensibilidade) e §8 (relatório seção por seção). Corrigido o spread do §6: os 213 bps são "spread de crédito" de CRIs + permutas pela marcação, com referência não informada. Teste da aula, exercício "DY recorrente × de tela" e checagem com pausas. Banco com 27 perguntas. Duas decisões novas em aberto para o dono. Nenhuma seção renumerada.
+- 2026-12-15 — checagem de fatos: 1 confirmado (nota do spread de 213 bps relida no PDF id 1399950: a referência continua não informada, marca mantida), 1 corrigido (ementa C-Pro I 2.6.9–2.6.22: de "não lida" para comparação item a item, com três lacunas), 3 sem fonte (mantidos marcados: referência do spread; hipótese do PL 6.155 na queda de dezembro; custo de reposição por m², deixado para a aula de tijolo). Fonte nova: ANBIMA, Programa detalhado C-Pro I v1.2, https://www.anbima.com.br/data/files/9B/82/78/94/12793910A5947839EA2BA2A8/Programa-Detalhado-C-Pro-I.pdf (lido 2026-12-15).

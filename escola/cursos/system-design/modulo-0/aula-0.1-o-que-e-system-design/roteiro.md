@@ -8,7 +8,7 @@
 | Duração-alvo | ~8,8 min de narração (≈ 1.541 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe o que é system design, o que não é, e quais são as 3 perguntas que um arquiteto faz sobre qualquer sistema. |
 | Pré-requisito | nenhum |
-| Fontes (internas, não narradas) | DDIA cap. 1 (pp. 1–4, 20) · vídeo S2 (K1, K4, K8) · S3 L05 (encerramento do arquiteto de soluções) · S3 insight I2-38 · E1, vídeo `E1:V36` [01:34–12:54] (por que a disciplina existe) · relatório da conferência de engenharia de software da OTAN (Garmisch, 1968) |
+| Fontes (internas, não narradas) | DDIA cap. 1 (pp. 1–4, 20) · vídeo S2 (K1, K4, K8) · S3 L05 (encerramento do arquiteto de soluções) · S3 insight I2-38 · E1, vídeo `E1:V36` [01:34–12:54] (por que a disciplina existe) · relatório da conferência de engenharia de software da OTAN (Garmisch, 1968) · checagem de fatos 2026-12-15: conferência da OTAN em Garmisch, 7–11/10/1968, com o debate sobre a "software crisis" (relatório Naur e Randell), http://homepages.cs.ncl.ac.uk/brian.randell/NATO/nato1968.PDF (lido 2026-12-15) |
 | Aplicação de referência | iFood (app de delivery), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. São as perguntas P1, P8 e P6 do banco (`banco-de-perguntas.md`, 13 perguntas com gabarito), cada uma com o ponteiro da seção que a responde |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |

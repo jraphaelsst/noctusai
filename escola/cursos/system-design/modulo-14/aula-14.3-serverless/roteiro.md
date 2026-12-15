@@ -8,11 +8,11 @@
 | Duração-alvo | ~9,1 min de narração (≈ 1.589 palavras a ~175 palavras/min, das quais 764 na seção "Aprofundando"), sem teto de tempo, mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe quando funções sob demanda são a peça certa: trabalho curto disparado por evento, carga esporádica ou imprevisível, cola entre serviços; conhece os limites (tempo máximo, início a frio, sem estado, conexões com o banco) e sabe que a função consumidora precisa ser idempotente. |
 | Pré-requisito | Aulas 14.1 e 14.2 · Aula 6.8 (fila e worker) · Aula 7.5 (idempotência) |
-| Fontes (internas, não narradas) | E1, vídeo `E1:V20` [39:02–40:01] (a função como retorno do conversor de vídeo, que atualiza o status no banco), [47:01–47:30] (função "fácil, barata e rápida" que escala muito) · S3 L05 (lacuna G21) · docs da AWS Lambda (cotas: tempo máximo de 15 min, memória até 10.240 MB, concorrência padrão por região; modelo de preço por requisição e por duração; invocação assíncrona com novas tentativas; aviso de invocação recursiva com gatilho do S3) · docs do Amazon S3 (notificações de evento podem chegar mais de uma vez) · caso Prime Video, ver aula 9.4 · página de preços do AWS Lambda (por requisição e por GB-segundo; reconferir antes da produção) · docs do Lambda (destinos e fila de mensagens mortas para invocações assíncronas) |
+| Fontes (internas, não narradas) | E1, vídeo `E1:V20` [39:02–40:01] (a função como retorno do conversor de vídeo, que atualiza o status no banco), [47:01–47:30] (função "fácil, barata e rápida" que escala muito) · S3 L05 (lacuna G21) · docs da AWS Lambda (cotas: tempo máximo de 30 min em dez. 2026 — antes eram 15 —, memória até 10.240 MB, concorrência padrão por região; modelo de preço por requisição e por duração; invocação assíncrona com novas tentativas; aviso de invocação recursiva com gatilho do S3) · docs do Amazon S3 (notificações de evento podem chegar mais de uma vez) · caso Prime Video, ver aula 9.4 · página de preços do AWS Lambda (por requisição e por GB-segundo; reconferir antes da produção) · docs do Lambda (destinos e fila de mensagens mortas para invocações assíncronas) · checagem de fatos 2026-12-15: tempo máximo do Lambda **corrigido de 15 para 30 min**: "up to a maximum value of 1,800 seconds (30 minutes)", https://docs.aws.amazon.com/lambda/latest/dg/configuration-timeout.html e https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html (também: memória 128 a 10.240 MB; concorrência padrão 1.000 por região) · preços: https://aws.amazon.com/lambda/pricing/; todos lido 2026-12-15 |
 | Aplicação de referência | gerar miniatura quando uma foto é enviada, simulado · retorno do conversor de vídeo, real (caso da plataforma de vídeo) (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (15 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): fila de eventos que falharam; conta do ponto de empate função × contêiner; bloco novo "Com a IA"; teste 1 vira cenário com números · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A5 (conta do GB-segundo e do ponto de empate, ler a linha `REPORT` e o `Init Duration`, três defesas de conexão com o banco, filtro de prefixo, nome determinístico e tentativas assíncronas, trabalho longo); preços de exemplo marcados como não verificados em 2026-12; ponteiros no teste; narração inalterada · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): fila de eventos que falharam; conta do ponto de empate função × contêiner; bloco novo "Com a IA"; teste 1 vira cenário com números · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A5 (conta do GB-segundo e do ponto de empate, ler a linha `REPORT` e o `Init Duration`, três defesas de conexão com o banco, filtro de prefixo, nome determinístico e tentativas assíncronas, trabalho longo); preços de exemplo marcados como não verificados em 2026-12; ponteiros no teste; narração inalterada · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · checagem de fatos, 2026-12-15: preços conferidos; tempo máximo do Lambda corrigido de 15 para 30 min (narração §4 e A5, TELA, ficha) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -55,11 +55,11 @@ E o evento que falha em todas as tentativas precisa de um destino: uma fila de e
 
 ### 4. Os limites (≈ 50 s)
 
-**TELA:** quatro cartões com um ícone cada: um relógio "tempo máximo: 15 min (AWS Lambda)", um floco de gelo "início a frio", uma memória vazia "sem estado entre chamadas", e um **Banco de dados** cercado por dezenas de linhas de conexão, na cor de alerta, "conexões demais".
+**TELA:** quatro cartões com um ícone cada: um relógio "tempo máximo: 30 min (AWS Lambda, dez. 2026)", um floco de gelo "início a frio", uma memória vazia "sem estado entre chamadas", e um **Banco de dados** cercado por dezenas de linhas de conexão, na cor de alerta, "conexões demais".
 
 **NARRAÇÃO:**
 A função tem limites que definem onde ela não serve.
-Ela tem **tempo máximo**: na AWS, quinze minutos. Trabalho longo, como converter um vídeo inteiro, vai para outra peça.
+Ela tem **tempo máximo**: na AWS, em dezembro de dois mil e vinte e seis, trinta minutos, segundo a documentação. Trabalho longo, como converter um vídeo inteiro, vai para outra peça.
 Ela tem **início a frio**: quando não há um ambiente pronto, a primeira chamada espera ele ligar. Pode ser uma fração de segundo ou alguns segundos.
 Ela **não guarda estado** entre chamadas. O que precisa durar vai para o banco, o cache ou o armazenamento.
 E cada cópia abre a sua conexão com o banco. Mil cópias podem esgotar as conexões de um Postgres. Para isso existem os intermediários de conexão, que reaproveitam poucas conexões para muitas funções.
@@ -78,7 +78,7 @@ Além do custo, você abre mão de controle: os gatilhos e o formato dos eventos
 
 **TELA:** a função da seção 2 volta, gerando miniaturas a partir de fotos enviadas. Cinco etiquetas se acendem: "A1 a conta", "A2 início a frio no log", "A3 conexões com o banco", "A4 laço e repetição", "A5 trabalho longo". Aviso no rodapé durante a seção: "preços de exemplo · confira a tabela atual".
 
-> Nota interna: os preços são de exemplo, na ordem de grandeza da tabela pública do AWS Lambda conhecida até 2025, sem a camada gratuita; não verificados em 2026-12 [não verificado].
+> Nota interna: preços conferidos em 2026-12-15 na página de preços do AWS Lambda (x86): US$ 0,20 por milhão de chamadas e US$ 0,0000166667 por GB-segundo; a conta ignora a camada gratuita (1 milhão de chamadas e 400 mil GB-s por mês). Reconferir antes da gravação.
 
 **NARRAÇÃO:**
 Até aqui, o básico: a função liga quando chega um evento, cobra pelo uso, e tem início a frio e limite de tempo. Agora, a conta completa, onde ver o que acontece, e as configurações que evitam os estragos. Os preços desta parte são de exemplo; confira sempre a tabela atual.
@@ -142,10 +142,10 @@ Depois disso, o evento vai para o destino de falha que você configurou: uma fil
 
 #### A5 — Trabalho longo: dividir ou trocar de peça
 
-**TELA:** um trabalho maior que o teto "15 min (Lambda)". Saída 1, "dividir": uma função quebra um PDF em páginas, cada página vira uma mensagem numa fila, e várias chamadas processam uma página cada. Saída 2, "trocar de peça": um worker em contêiner consumindo uma fila (aula 6.8), sem teto por tarefa, convertendo "vídeo de 1 h"; no fim, ele dispara uma função pequena com o aviso "terminou" (seção 3).
+**TELA:** um trabalho maior que o teto "30 min (Lambda, dez. 2026)". Saída 1, "dividir": uma função quebra um PDF em páginas, cada página vira uma mensagem numa fila, e várias chamadas processam uma página cada. Saída 2, "trocar de peça": um worker em contêiner consumindo uma fila (aula 6.8), sem teto por tarefa, convertendo "vídeo de 1 h"; no fim, ele dispara uma função pequena com o aviso "terminou" (seção 3).
 
 **NARRAÇÃO:**
-E se o trabalho passa do tempo máximo, que no Lambda é de quinze minutos? Duas saídas.
+E se o trabalho passa do tempo máximo, que no Lambda é de trinta minutos? Duas saídas.
 **Dividir.** A primeira função quebra o trabalho em pedaços e põe cada pedaço numa fila. Outras chamadas processam um pedaço cada. É bom quando os pedaços são independentes, como as páginas de um PDF.
 **Trocar de peça.** Um worker em contêiner, consumindo uma fila, como na aula seis ponto oito. Sem limite de tempo por tarefa.
 Converter um vídeo inteiro de uma hora costuma ficar na segunda saída. A função entra só no aviso de "terminou", como na seção três.

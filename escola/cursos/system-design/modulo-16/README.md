@@ -51,6 +51,7 @@ pré-mortem. A definição de cada um está no glossário da aula que o apresent
 
 - 2026-12-15: **revisão 2, destrinchar antes de perguntar** (skill `escola-conteudo-e-perguntas`): cada aula ganhou `banco-de-perguntas.md` (mapa do assunto em 7 camadas, objetivos, banco com gabarito, erro típico e ponteiro): 16.1 com 15 perguntas e A1–A5 (voo 501 pelo relatório, onde o ADR mora e como substituir, da premissa ao gatilho, perguntas fixas no ADR-007, resumo de três linhas com fonte); 16.2 com 16 perguntas que cobram o curso inteiro, cada uma apontando a aula de origem (5.x, 6.x, 7.x, 12.x, 13.x, 15.1), e A1–A5 (conta da clínica, origem de cada fio, "não entrou, e por quê", pré-mortem, seis perguntas por fluxo). Precisão: o voo 501 se desfaz cerca de 40 s após a decolagem (37 s é o início do desvio), corrigido na narração da 16.1 (987 → 985 palavras). Objetivos das aulas sem mudança.
 - 2026-12-15 (decisão do dono): o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada **"Aprofundando"** em cada aula (partes A1, A2… com TELA e NARRAÇÃO, antes de "Da prática"); não existe mais teto de 6 min por aula; nada de produção de mídia nesta fase (só esqueleto e conteúdo). Durações novas na tabela e na ficha.
+- 2026-12-15: **checagem de fatos com fonte**: a pesquisa de 1989 citada por Klein (+30% na capacidade de apontar as causas) conferida no texto do artigo e acrescentada à narração do A4 da 16.2, atribuída a Klein. URL na ficha.
 
 ## Peças novas propostas
 

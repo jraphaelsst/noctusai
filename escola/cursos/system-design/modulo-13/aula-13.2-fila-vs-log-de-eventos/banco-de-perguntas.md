@@ -154,5 +154,6 @@ O consumidor gerado pela IA faz: (1) recebe a mensagem; (2) confirma; (3) grava 
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 15 perguntas. "Para aprofundar" novo: A1 (esvaziar a fila com chegada), A2 (LAG no Kafka e mensagens não confirmadas no RabbitMQ), A3 (custo da retenção), A4 (replay e efeitos externos), A5 (mensagem envenenada), A6 (mudar partições; quantas partições), A7 (caso The New York Times, 2017). Glossário: LAG e mensagem envenenada. Teste com ponteiros. Narração inalterada (857 palavras). Nenhum erro de precisão encontrado.
-- **Lacunas que ficaram:** detalhes de configuração do caso NYT marcados "[não verificado]"; a semântica "exatamente uma vez" do Kafka (transações) não é ensinada e não é cobrada.
+- **Lacunas que ficaram:** caso NYT conferido em 2026-12-15 (fonte na ficha); a semântica "exatamente uma vez" do Kafka (transações) não é ensinada e não é cobrada.
 - **2026-12-15 (decisão do dono):** "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2… (os ponteiros `→ An` continuam valendo); sem teto de tempo. Narração: 1742 palavras, 885 delas na seção nova.
+- **2026-12-15 — checagem de fatos:** 3 confirmados (2017, conteúdo desde 1851 retido sem prazo, consumidor novo lendo desde o início; e a configuração de uma partição, só na nota interna), 0 corrigidos, 0 sem fonte.

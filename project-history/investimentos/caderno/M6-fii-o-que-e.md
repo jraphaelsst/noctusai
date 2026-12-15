@@ -53,7 +53,7 @@ M3 (a régua: CDI líquido, Tesouro, marcação a mercado). O que esta aula usa 
 | Quem decide | gestor e assembleia; você vota na proporção das suas cotas | você |
 | Para sair | vende a cota na bolsa, se houver comprador (§7) | anúncio, negociação, escritura e cartório: semanas a meses [análise] |
 | Preço | muda todo dia na bolsa (§5) | só se descobre quando vende (ou por avaliação) |
-| Imposto sobre a renda | provento isento para a pessoa física, nas condições do §4 | aluguel recebido entra no imposto de renda da pessoa física [não verificado nesta revisão; confirme com contador] |
+| Imposto sobre a renda | provento isento para a pessoa física, nas condições do §4 | aluguel recebido é rendimento **tributável** da pessoa física (Decreto 9.580/2018, art. 41); para o cálculo e a declaração, confirme com contador |
 | Imposto na venda | 20% sobre qualquer lucro (§4) | regras de ganho de capital de imóvel; há isenção se o dinheiro for para outro imóvel **residencial** em 180 dias (Lei 11.196 art. 39, `06` §2) |
 | Usar o imóvel | não | sim |
 
@@ -81,7 +81,7 @@ Os segmentos vêm da classificação de mercado (`02` §4; ANBIMA: mandato × se
 |---|---|---|---|
 | **Logística** | galpões de armazenagem e distribuição | empresas de comércio eletrônico, varejo e indústria | demanda de comércio e indústria; quantos galpões novos estão sendo construídos na região; saúde financeira dos inquilinos |
 | **Lajes corporativas** | andares de prédios de escritório | empresas que alugam escritório | vacância da região (escritório vazio demora a alugar); preço do aluguel por m² no bairro |
-| **Shoppings** | participações em shopping centers | lojistas | movimento e vendas das lojas; consumo das famílias [no Brasil, parte do aluguel de shopping costuma variar com as vendas: não verificado nesta revisão] |
+| **Shoppings** | participações em shopping centers | lojistas | movimento e vendas das lojas; consumo das famílias (o contrato do lojista costuma juntar um **aluguel mínimo** com um **percentual sobre as vendas**; ex.: informe trimestral do Malls Brasil Plural FII, 1º tri/2020, item 1.1.2.1.4) |
 | **Renda urbana** | imóveis de rua: supermercados, agências, escolas, lojas | varejistas, bancos, escolas | prazo e tipo dos contratos (§2.2); crédito do inquilino |
 | **Hospitais / saúde** | hospitais, clínicas, laboratórios | operadores de saúde | poucos inquilinos e contratos longos: risco concentrado (§2.3) |
 | **Agro** | terras, armazéns e imóveis rurais | produtores e empresas do agro | preço das safras e saúde do setor; parte desse mercado usa outro tipo de fundo, o **Fiagro** (não é o foco desta aula) |
@@ -128,8 +128,8 @@ Fonte: Lei do Inquilinato, Lei 8.245/1991, https://www.planalto.gov.br/ccivil_03
 
 ### 3.2 Emissão de cotas e direito de preferência
 - **Emissão** é o fundo **criar cotas novas** e vendê-las para levantar dinheiro, em geral para comprar mais imóveis ou CRIs.
-- **Quem decide:** o administrador, se o regulamento deixar e dentro dos limites dele (o chamado capital autorizado); senão, a **assembleia** (Res. CVM 175, Anexo III, art. 29, VI, link no §0.1).
-- **Direito de preferência:** em geral, quem já é cotista tem prioridade para comprar as cotas novas, na proporção do que já tem. As regras (prazo, preço, se dá para vender esse direito) estão no **regulamento** e no comunicado da oferta, no Fundos.NET [regra geral não verificada nesta revisão: confira o documento de cada oferta].
+- **Quem decide:** o administrador, se o regulamento deixar e dentro dos limites dele (o chamado capital autorizado); senão, a **assembleia** (Res. CVM 175, Anexo III, art. 29, VI; parte geral, art. 48, § 2º, VII e art. 70, III; link no §0.1).
+- **Direito de preferência:** é a prioridade de quem já é cotista para comprar as cotas novas, na proporção do que já tem. **A norma não garante esse direito:** o regulamento (se a emissão for decisão do administrador) ou a assembleia que aprova a emissão é que define se ele existe (Res. CVM 175, parte geral, art. 48, § 2º, VII e art. 70, III). Quando existe, a B3 marca uma **data de corte**: só tem o direito quem é cotista nessa data, e o direito pode ser exercido ou **cedido** (B3, Ofício DIE 482/2021). Prazo, preço e se dá para vender o direito na bolsa estão no comunicado de cada oferta, no Fundos.NET.
 - **Diluição:** se você **não** compra a sua parte, sua fatia diminui. Ex.: você tem 1.000 de 100.000 cotas (1%). O fundo emite 25.000 novas e você não compra nenhuma → 1.000 ÷ 125.000 = **0,8%**.
 - **Julgamento** [análise]:
   - emissão boa: o dinheiro novo compra ativos que rendem **pelo menos** o que o fundo já rende;
@@ -205,12 +205,12 @@ Fonte: Lei do Inquilinato, Lei 8.245/1991, https://www.planalto.gov.br/ccivil_03
 - **Home broker:** a tela (no site ou no app da corretora) onde você digita o código (ex.: MXRF11), a quantidade e o preço.
 - **Livro de ofertas:** a lista de quem quer comprar e a que preço, e de quem quer vender e a que preço.
 - **Spread de compra e venda:** a diferença entre o **menor preço de quem vende** e o **maior preço de quem compra**. Ex.: alguém vende a R$ 20,10 e alguém compra a R$ 20,00 → spread de R$ 0,10, 0,5% do preço. Se você comprar e vender na hora, perde mais ou menos esse spread.
-- **Liquidez:** quanto dinheiro troca de mão naquela cota por dia. Muita liquidez = spread pequeno e fácil sair. Pouca liquidez = spread grande e você pode ter de baixar o preço para vender. Uma convenção de mercado fala em ~R$ 1 milhão por dia, mas **não é regra** [não verificado] (`02` §3).
+- **Liquidez:** quanto dinheiro troca de mão naquela cota por dia. Muita liquidez = spread pequeno e fácil sair. Pouca liquidez = spread grande e você pode ter de baixar o preço para vender. Não existe número oficial: nenhuma norma da CVM ou da B3 fixa uma liquidez mínima. O "~R$ 1 milhão por dia" que circula no mercado é só um costume, sem fonte primária (`02` §3).
 - **Dois tipos de ordem** (a M4 aprofunda):
   - **a mercado:** compra pelo melhor preço que estiver no livro naquela hora. Rápida, mas em fundo de pouca liquidez pode sair cara;
   - **limitada:** você diz o preço máximo que aceita pagar. Pode não ser executada, mas você não paga mais do que quer.
 - **Custos:** corretagem (muitas corretoras cobram zero) e taxas da B3; os dois entram no preço médio (§4).
-- **Quantidade mínima:** em geral se compra a partir de 1 cota; confira no home broker [não verificado nesta revisão].
+- **Quantidade mínima:** o lote-padrão das cotas de FII na bolsa costuma ser de **1 cota**, cotada em R$ por cota (ex.: B3 ao listar o SIGR11, 26/10/2022); confira no home broker do fundo que você quer.
 - 🔴 **Crença errada:** "se está na bolsa, dá para vender na hora pelo preço da tela". Só se houver comprador naquele preço. Em fundo de pouca liquidez, o preço da tela é o do último negócio, não o que você vai conseguir.
 
 ## 8. Fechamento
@@ -338,7 +338,7 @@ Explique com suas palavras por que você não pode pedir seu dinheiro de volta a
 
 **Q2** · O1 · diferenciar · → §1.1
 Qual a diferença entre ter R$ 300 mil num FII de tijolo e ter um apartamento de R$ 300 mil alugado? Dê duas diferenças de imposto e duas de controle.
-*Gabarito:* imposto: provento isento para PF nas condições do §4 × aluguel tributado [não verificado]; venda: 20% sobre qualquer lucro × regras de imóvel com isenção de reinvestimento residencial em 180 dias. Controle: no FII, gestor e assembleia decidem e você não usa o imóvel; no apartamento, você decide e cuida de tudo. Também: FII espalha por vários imóveis e se vende na bolsa.
+*Gabarito:* imposto: provento isento para PF nas condições do §4 × aluguel tributável (Decreto 9.580/2018, art. 41); venda: 20% sobre qualquer lucro × regras de imóvel com isenção de reinvestimento residencial em 180 dias. Controle: no FII, gestor e assembleia decidem e você não usa o imóvel; no apartamento, você decide e cuida de tudo. Também: FII espalha por vários imóveis e se vende na bolsa.
 *Erro típico:* "é igual, só muda o tamanho". Ignora direito real, imposto e liquidez.
 
 **Q3** · O1 · refutar · → §1.1
@@ -405,7 +405,7 @@ O aviso do mês diz: rendimento R$ 0,06 por cota e amortização R$ 0,45 por cot
 
 **Q14** · O4 · decidir · → §3.2 · *teste da aula*
 Você tem 2.000 de 400.000 cotas. O fundo anuncia emissão de 100.000 cotas novas, com direito de preferência, a um preço **abaixo** do valor patrimonial por cota. Você não tem dinheiro agora. O que acontece com a sua fatia e por que o preço abaixo do VP importa?
-*Gabarito:* sem exercer, a fatia cai de 0,5% para 2.000 ÷ 500.000 = 0,4% (diluição). Vender cotas abaixo do VP passa valor de quem já estava para quem entra, e mais cotas dividem a mesma reserva. Opções: exercer (precisa de dinheiro no prazo), ou, se o regulamento permitir, ceder o direito [verificar no documento da oferta].
+*Gabarito:* sem exercer, a fatia cai de 0,5% para 2.000 ÷ 500.000 = 0,4% (diluição). Vender cotas abaixo do VP passa valor de quem já estava para quem entra, e mais cotas dividem a mesma reserva. Opções: exercer (precisa de dinheiro no prazo), ou, se a oferta permitir, ceder (vender) o direito (B3, Ofício DIE 482/2021; regras no documento da oferta).
 *Erro típico:* "não muda nada, continuo com as mesmas 2.000 cotas". O número de cotas é o mesmo, mas a fatia e o valor por cota mudam.
 
 **Q15** · O5 · calcular · → §4
@@ -504,14 +504,16 @@ Diferencie o que move a renda de um fundo de lajes corporativas e de um fundo de
 *Erro típico:* "todo tijolo é igual, é aluguel". O que move cada aluguel é diferente.
 
 ### Conferência nos dois sentidos (15/12/2026)
-- **Toda pergunta aponta uma seção que ensina aquilo:** Q1–Q33 conferidas; o "como fazer" de Q22–Q25 está no §6 (documento e campo) e no §3.1 (aviso); as contas de Q4, Q11, Q13, Q14, Q15, Q16, Q26, Q28 têm fórmula e exemplo com **outros números** no §0, §0.1, §3, §3.1, §3.2, §4, §7. Q2 usa um fato marcado [não verificado] (imposto do aluguel direto); o gabarito mantém a marca.
+- **Toda pergunta aponta uma seção que ensina aquilo:** Q1–Q33 conferidas; o "como fazer" de Q22–Q25 está no §6 (documento e campo) e no §3.1 (aviso); as contas de Q4, Q11, Q13, Q14, Q15, Q16, Q26, Q28 têm fórmula e exemplo com **outros números** no §0, §0.1, §3, §3.1, §3.2, §4, §7. Q2 usa o imposto do aluguel direto, conferido em 2026-12-15 (Decreto 9.580/2018, art. 41).
 - **Todo objetivo tem pergunta:** O1 (Q1, Q2, Q3, Q31) · O2 (Q5, Q6, Q7, Q25, Q29) · O3 (Q8, Q9, Q10, Q32, Q33) · O4 (Q4, Q11, Q12, Q13, Q14) · O5 (Q15, Q16, Q17, Q18) · O6 (Q19, Q20, Q21) · O7 (Q22, Q23, Q24, Q30) · O8 (Q26, Q27, Q28).
 - **Todo item do mapa tem seção:** sim; os itens deixados para M4, M7, M8 e M9 estão listados no mapa.
-- **Reler como aluno:** Q14 pede uma opção ("ceder o direito") que a aula marca como não verificada; a resposta completa não depende dela.
+- **Reler como aluno:** Q14 pede uma opção ("ceder o direito") que o §3.2 ensina (B3, Ofício DIE 482/2021); a resposta completa não depende dela.
 
 ## Decisões do dono que esta aula registrou
 - Carteira na **pessoa física** (isenção do provento); nada em holding (`06-tributacao-pf.md`).
 - Primeira carteira **só de FIIs**, com foco em renda mensal; o MXRF11 (papel) é o primeiro fundo.
 
 ---
-Revisão 15/12/2026: mapa do assunto em 7 camadas (contra a trilha e a C-Pro I 2.6); conteúdo novo em §0.1 (taxas), §1.1 (tijolo × imóvel direto, Lei 8.668 art. 13), §2.1 (segmentos), §2.2 (típico × atípico, Lei 8.245), §2.3 (concentração), §3.1 (amortização), §3.2 (emissão e preferência, Res. CVM 175 Anexo III art. 29), §5.1 (IFIX), §7 (comprar a primeira cota), §8 (fechamento no formato da escola); contas com exemplo em §0, §3, §4; objetivos O1–O8; banco de 33 perguntas com gabarito; exercício e checagens apontando o banco. Numeração §0–§6 mantida.
+Revisão 15/12/2026: mapa do assunto em 7 camadas (contra a trilha e a C-Pro I 2.6); conteúdo novo em §0.1 (taxas), §1.1 (tijolo × imóvel direto, Lei 8.668 art. 13), §2.1 (segmentos), §2.2 (típico × atípico, Lei 8.245), §2.3 (concentração), §3.1 (amortização), §3.2 (emissão e preferência, Res. CVM 175 Anexo III art. 29 e parte geral arts. 48 e 70), §5.1 (IFIX), §7 (comprar a primeira cota), §8 (fechamento no formato da escola); contas com exemplo em §0, §3, §4; objetivos O1–O8; banco de 33 perguntas com gabarito; exercício e checagens apontando o banco. Numeração §0–§6 mantida.
+2026-12-15 — checagem de fatos: 2 confirmados (aluguel direto tributável; aluguel de shopping com parte sobre vendas), 3 corrigidos (preferência: de "em geral, quem já é cotista tem prioridade" para "a norma não garante; regulamento ou assembleia define", com cessão pela B3; lote mínimo: de "não verificado" para lote-padrão de 1 cota; liquidez de R$ 1 mi/dia: de "convenção" para "costume sem fonte, nenhuma norma"), 0 sem fonte (mantidos marcados).
+Fontes da checagem (lidas 2026-12-15): Decreto 9.580/2018 (RIR), art. 41: https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/decreto/d9580.htm · Res. CVM 175 consolidada, parte geral arts. 48 § 2º VII e 70 III: https://conteudo.cvm.gov.br/cvm_institucional/export/sites/cvm/legislacao/resolucoes/anexos/100/resol175consolid.pdf · Res. CVM 175, Anexo III, art. 29: https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/100/resol175consolid_Anexo03.pdf · B3, Ofício DIE 482/2021 (direito de preferência, data de corte, exercício ou cessão): https://www.b3.com.br/data/files/88/C1/E7/5E/3D81C710107B2DB7AC094EA8/482.2021-DIE%20-%20Ref.%20Direito%20de%20Preferencia%20na%20Subscricao%20de%20Cotas%20de%20Fundos%20de%20Investimento%20Admitidas%20a%20Negociacao.pdf · B3, notícia SIGR11 (lote-padrão de 1 cota): https://www.b3.com.br/pt_br/noticias/cotas-do-fii-sig-cap-comecam-a-ser-negociadas-na-b3.htm · Malls Brasil Plural FII, informe trimestral 1T2020 (aluguel mínimo + percentual sobre vendas): https://fnet.bmfbovespa.com.br/fnet/publico/exibirDocumento?cvm=true&id=96605

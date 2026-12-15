@@ -77,9 +77,9 @@ Seu sistema usa (a) o módulo Estoque, do mesmo time, bem desenhado; (b) a API d
 - *Erro típico:* pôr camada anticorrupção em tudo "por segurança". A camada custa código e testes; vale onde o modelo de fora toca o core.
 
 **P4 · O4 · interpretar · → A1, §5**
-A camada recebeu estes três avisos do Mercado Pago: `status: "approved"`, `status: "in_process"`, `status: "partially_refunded"` (suponha que este último não está na sua tabela). O que a camada entrega ao core em cada caso?
+A camada recebeu estes três avisos do Mercado Pago: `status: "approved"`, `status: "in_process"`, `status: "partially_captured"` (status inventado, o mesmo da tela do §5; suponha que não está na sua tabela). O que a camada entrega ao core em cada caso?
 - *Gabarito:* "aprovado"; "em análise"; e, para o desconhecido, "em análise" com alarme para alguém olhar — nunca sucesso nem estorno presumido.
-- *Erro típico:* mapear o desconhecido para "estornado" porque o nome "parece" estorno. Estado que a tabela não conhece não se adivinha; vai para análise.
+- *Erro típico:* mapear o desconhecido para "aprovado" porque o nome "parece" captura. Estado que a tabela não conhece não se adivinha; vai para análise.
 
 **P5 · O4 · calcular · → A1**
 O Mercado Pago informa `transaction_amount: 4.35`. Um colega converte com `int(4.35 * 100)` e grava. Quanto fica gravado, e qual é a conversão certa? E no Stripe, o que quer dizer `amount: 435`?
@@ -145,4 +145,5 @@ O gateway mandou o mesmo aviso "pagamento aprovado" duas vezes, com o mesmo iden
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 13 perguntas. A aula ganhou as partes A1 (tabela de tradução com estados públicos do Stripe e do Mercado Pago; valor inteiro × decimal; a armadilha de truncar 19.99 × 100), A2 (montante × jusante; núcleo compartilhado; relações organizadas como em Khononov), A3 (achar e medir o vazamento com busca) e A4 (webhooks: assinatura, repetidos, tradução, tipo desconhecido). Teste com ponteiros.
 - **2026-12-15 (Aprofundando narrado, decisão do dono):** a antiga leitura "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (TELA + NARRAÇÃO, partes A1, A2… com os mesmos números); sem teto de tempo. Os ponteiros `→ An` continuam válidos; nenhuma pergunta mudou.
 - **Erro de precisão corrigido:** a narração de §3 dizia que "um gateway como o Stripe ou o Mercado Pago" usa "valores em centavos"; o Mercado Pago usa reais com casas decimais (`transaction_amount`). A frase virou "valores num formato próprio" (853 → 854 palavras) e A1 explica a diferença. A tela de §5 marca "partially_captured" como status inventado para o exemplo.
-- **Lacunas que ficaram:** a tabela de A1 segue a documentação pública como a conheço, sem conferência da versão atual nesta revisão; recomenda-se conferir antes da gravação.
+- **Lacunas que ficaram:** nenhuma; a tabela de A1 foi conferida na documentação do Stripe e do Mercado Pago em 2026-12-15 (fontes na ficha). A documentação muda: reconferir perto da gravação.
+- 2026-12-15 — checagem de fatos: 3 confirmados, 1 corrigidos, 0 sem fonte (mantidos marcados) — tabela de estados Stripe × Mercado Pago, valor inteiro × decimal, conta do ponto flutuante; corrigida a P4: o aviso `status: "partially_refunded"` não existe no Mercado Pago (é `status_detail` de approved) e virou o status inventado `partially_captured` do §5, com o erro típico ajustado

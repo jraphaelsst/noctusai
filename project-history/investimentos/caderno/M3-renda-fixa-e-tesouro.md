@@ -97,7 +97,7 @@ Cada título tem um nome comercial (o do site) e um nome técnico (o do mercado,
 
 Fontes: B3, "Informações técnicas" do Tesouro Direto (https://www.b3.com.br/pt_br/produtos-e-servicos/tesouro-direto/informacoes-tecnicas.htm, lido em 15/12/2026); Tesouro Nacional, *Dívida Pública: a experiência brasileira*, parte 3, cap. 2 (https://cdn.tesouro.gov.br/sistemas-internos/apex/producao/sistemas/thot/arquivos/publicacoes/28684_893377/anexos/4710_989001/18-Parte%203_2.pdf, lido em 15/12/2026).
 
-- **PU (preço unitário)** é o preço de **um** título inteiro naquele dia. Dá para comprar frações de título [regra de fração e valor mínimo: não verificado; confira no site do Tesouro Direto], mas a taxa e o PU publicados são sempre de um título inteiro.
+- **PU (preço unitário)** é o preço de **um** título inteiro naquele dia. Dá para comprar frações de título: a compra é sempre em múltiplos de **0,01 título** (1% de um título), e desde 18/11/2024 não há mais valor mínimo em reais (antes era R$ 30) — B3, Ofício Circular 133/2024-PRE. Ex.: com o PU a R$ 800, a menor compra é 0,01 × 800 = R$ 8. Mas a taxa e o PU publicados são sempre de um título inteiro.
 - **O Prefixado (LTN) paga R$ 1.000 no vencimento**, "independentemente da data de emissão ou de resgate" (Tesouro Nacional, cap. citado). O PU de hoje é esse R$ 1.000 trazido a valor presente pela taxa:
 
   > **PU ≈ 1.000 ÷ (1 + taxa)^anos até o vencimento**
@@ -494,6 +494,7 @@ Prefixado 12,5% × IPCA + 6,5%, mesmo vencimento, aposta de inflação de 4%.
 
 ## Revisão
 - **Revisão 15/12/2026:** aula reescrita pela skill `escola-conteudo-e-perguntas`. Numeração §0–§6 mantida; acrescentadas §1.1, §2.1, §3.1–§3.5, §4.1–§4.2, §5.1–§5.4, §6.1–§6.2 e as seções novas §7 (CDB, LCI, LCA, FGC, risco de crédito, liquidez) e §8 (fechamento), mais Objetivos, Glossário, Teste da aula, Mapa do assunto, Banco de perguntas (26) e Conferência. Novos casos da planilha oficial (semestral × Principal em 26/10; custo de desfazer em 14/12; inflação implícita 2029) e o caso Banco Master. Checagem 3 aponta agora o método do §5.4; exercício reescrito para o planejado na trilha (taxa real da NTN-B do dia como custo de oportunidade).
+- 2026-12-15 — checagem de fatos: 0 confirmados, 1 corrigido (fração do Tesouro: de "não verificado" para 0,01 título sem mínimo em reais, OC B3 133/2024), 0 sem fonte (mantidos marcados).
 
 ## Fontes desta aula
 - Tesouro Transparente, `PrecoTaxaTesouroDireto.csv` (datas-base 23/10, 26/10 e 14/12/2026), baixado em 15/12/2026 — link no §6.1.
@@ -504,4 +505,5 @@ Prefixado 12,5% × IPCA + 6,5%, mesmo vencimento, aposta de inflação de 4%.
 - FGC, comunicado ao mercado de 17/01/2026 (caso Master) e página da garantia: links no §7.3 e §3.
 - Agência Brasil, 18/11/2025: link no §7.3.
 - ANBIMA, programas detalhados CPA e C-Pro I v1.2 (vigência 01/01/2026): links no Mapa do assunto.
+- B3, Ofício Circular 133/2024-PRE, de 08/10/2024 (fração mínima de 0,01 título; fim do mínimo de R$ 30 a partir de 18/11/2024): https://b3.com.br/data/files/B4/B3/4B/C0/E3D629106EEC8429AC094EA8/OC%20133-2024%20PRE%20Novidades%20no%20Tesouro%20Direto%20alteracoes%20nos%20limites%20de%20investimento%20e%20Gift%20Card%20B3%20(PT).pdf (lido 2026-12-15). Atenção: a página "Informações técnicas" da B3 ainda diz "aplicações iniciais a partir de R$30" (lida 2026-12-15); vale o ofício, mais novo.
 - Selic, CDI, IPCA: BCB/SGS (ver `02-metodo-de-analise-fii.md` §0).

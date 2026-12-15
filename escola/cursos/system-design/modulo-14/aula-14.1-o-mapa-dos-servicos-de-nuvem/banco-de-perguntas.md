@@ -153,6 +153,7 @@ O worker que converte vídeos roda 10 minutos a cada upload e os uploads chegam 
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 15 perguntas. "Para aprofundar" novo: A1 (as contas: hora → mês, saída, NAT, entre zonas), A2 (calculadoras oficiais; alerta de orçamento nos três provedores; o alerta avisa e não desliga), A3 (desconto por compromisso só para a base), A4 (caso 37signals, 2022–2023), A5 (nomes que mudam; Pub/Sub × Cloud Tasks). Glossário: calculadora de preços, desconto por compromisso. Teste com ponteiros. Narração inalterada. Nenhum erro de precisão no conteúdo narrado; a tabela da §3 ganhou, em A5, a nuance de que o Pub/Sub é tópico com assinaturas.
-- **Marcado [não verificado]:** os preços de exemplo de A1 (ordem de grandeza da AWS us-east-1 até 2025) e os valores do caso 37signals (segundo a própria empresa).
+- **Conferido em 2026-12-15 (era [não verificado]):** os preços de exemplo de A1 batem com a lista da AWS us-east-1 de dezembro de 2026; os valores do caso 37signals estão no texto do CTO (números da própria empresa). Fontes na ficha.
 - **Lacunas que ficaram:** custo de suporte pago e de licenças não é ensinado nem cobrado.
 - **2026-12-15 (decisão do dono):** "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2… (os ponteiros `→ An` continuam valendo); sem teto de tempo. Narração: 1629 palavras, 791 delas na seção nova.
+- **2026-12-15 — checagem de fatos:** 8 confirmados (US$ 0,09/GB de saída, US$ 0,01/GB entre zonas, US$ 0,034/h do nó de cache, NAT US$ 0,045/h e /GB, 37signals US$ 3,2 mi em 2022 e ~US$ 7 mi em 5 anos, Cloud Run functions em 2024, aposentadoria do Azure Cache for Redis), 0 corrigidos, 0 sem fonte.

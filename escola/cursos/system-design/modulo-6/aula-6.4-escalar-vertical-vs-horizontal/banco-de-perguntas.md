@@ -52,7 +52,7 @@
 
 **6. Casos reais**
 - Instagram nos primeiros anos (blog de engenharia, 2011–2012): app em muitas máquinas iguais; Postgres por último, réplicas antes de particionar → §4
-- pré-venda da turnê *Eras*, Ticketmaster, nov/2022: fila + cadastro prévio e mesmo assim falhas; comunicado da empresa: ~3,5 bilhões de requisições, 4× o pico anterior [não verificado] → A3
+- pré-venda da turnê *Eras*, Ticketmaster, nov/2022: fila + cadastro prévio e mesmo assim falhas; comunicado da empresa: ~3,5 bilhões de requisições, 4× o pico anterior (comunicado de 19/11/2022, conferido) → A3
 
 **7. Ligações**
 - vem de: 6.3 (o gargalo, o halo que desce, núcleo a 100% escondido na média); 5.4 (quantas instâncias o pico pede); 0.5 (KISS); 3.1 (onde mora o estado); 6.1 (Lei de Little, usada na A3)
@@ -164,3 +164,4 @@ Qual a diferença entre partição e *sharding*, e por que a aula põe a partiç
 
 - 2026-12-15 (revisão 2, destrinchar antes de perguntar): narração sem mudança (951 palavras antes e depois). Criado o "Para aprofundar" com A1 (processos × núcleos: `nproc`, `top` + 1, `--workers`, PM2), A2 (comparar preço na nuvem, que o exercício já pedia), A3 (a conta da sala de espera, com o caso da pré-venda da Ticketmaster, nov/2022) e A4 (réplica não aumenta escrita; atraso de replicação). Glossário com processo, vCPU, ritmo de liberação e atraso de replicação. Teste da aula com ponteiros. Nenhum erro de precisão encontrado no conteúdo existente. Lacunas que ficaram: o número do comunicado da Ticketmaster (3,5 bilhões de requisições, 4× o pico anterior) é de memória do autor, sem a página aberta nesta revisão: conferir antes de gravar (destino: revisão do dono da 6.4); a data exata das réplicas e do particionamento do Instagram não é citada, de propósito.
 - 2026-12-15 ("Aprofundando"): "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (sem teto de tempo, decisão do dono); os itens A1… viraram partes `#### An` com TELA e NARRAÇÃO, sem perder conteúdo; os ponteiros `→ An` continuam valendo. Narração da aula: 1.891 palavras (Aprofundando: 940).
+- 2026-12-15 — checagem de fatos: 1 confirmado (Ticketmaster, 3,5 bilhões de requisições, 4× o pico; nota interna removida), 0 corrigidos, 0 sem fonte

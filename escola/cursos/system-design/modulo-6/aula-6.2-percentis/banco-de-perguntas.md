@@ -109,7 +109,7 @@ Seu teste de carga usa 50 usuários virtuais, e cada um só manda o próximo ped
 
 **P9 · O6 · achar · → A2**
 Você quer rodar o teste do exercício a 200 pedidos por segundo fixos. No k6, que executor você usa, e que aviso indica que o teste não conseguiu manter a taxa?
-- *Gabarito:* o executor `constant-arrival-rate` (com a taxa, a unidade de tempo e um estoque de usuários virtuais). Se o k6 avisar que faltaram usuários virtuais para manter a taxa (pedidos que não saíram), o servidor já estava saturado ou o estoque era pequeno; o resultado não é de 200/s.
+- *Gabarito:* o executor `constant-arrival-rate` (com a taxa, a unidade de tempo e um estoque de usuários virtuais). Se o resumo mostrar `dropped_iterations` (pedidos que não saíram por falta de usuário virtual livre), o servidor já estava saturado ou o estoque era pequeno; o resultado não é de 200/s.
 - *Erro típico:* pôr "200 usuários virtuais" achando que isso dá 200 pedidos por segundo. Usuário virtual no modelo fechado não é taxa: a taxa depende da latência.
 
 **P10 · O3 · calcular · → A3**
@@ -153,3 +153,4 @@ A IA montou o painel de latência com esta conta: "para cada servidor, calcular 
 
 - 2026-12-15 (revisão 2, destrinchar antes de perguntar): "Para aprofundar" com A1 (percentil com a mão, lista e histograma), A2 (ritmo fixo no k6 e no wrk2), A3 (a conta 1 − (1 − p)ⁿ e a suposição de independência), A4 (meta como contagem, passo a passo); glossário +1 (modelo fechado); exercício aponta para A1 e A2; teste com ponteiros. Precisão: TELA do §4 dizia "três cartões" para quatro (corrigido). Narração sem mudança (883 palavras). Lacuna que fica: caso real datado com número público de cauda (a aula usa cena ilustrativa); aceita, a aula não cobra número de caso real.
 - 2026-12-15 ("Aprofundando"): "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (sem teto de tempo, decisão do dono); os itens A1… viraram partes `#### An` com TELA e NARRAÇÃO, sem perder conteúdo; os ponteiros `→ An` continuam valendo. Narração da aula: 1.609 palavras (Aprofundando: 726).
+- 2026-12-15 — checagem de fatos: 1 confirmado (opções do `constant-arrival-rate`), 1 corrigido ("o k6 avisa" → a métrica documentada `dropped_iterations`; o aviso em texto não aparece na documentação lida), 0 sem fonte

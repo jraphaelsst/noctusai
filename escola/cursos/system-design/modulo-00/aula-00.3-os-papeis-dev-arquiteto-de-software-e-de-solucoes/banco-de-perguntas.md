@@ -155,7 +155,8 @@ Você escreveu três requisitos não funcionais para a loja: um de tempo de resp
   em minutos (A2), a conta e os limites da fila virtual com o caso de 2022 (A3), a lista de
   atributos de qualidade (A4) e o comprar × construir, citado na narração sem explicação (A5).
   Teste mantido, com ponteiros. Nenhum erro de precisão encontrado no conteúdo existente.
-- Pendente: os números do comunicado da Ticketmaster (A3) estão marcados [não verificado].
+- ~~Pendente: os números do comunicado da Ticketmaster (A3) estão marcados [não verificado].~~ Conferido em 2026-12-15 (3,5 bilhões de requisições, 4× o pico anterior; venda geral de 18/11/2022 cancelada); fonte na ficha.
   Percentil, noves e SLO são aprofundados nas aulas 5.2, 6.2 e 7.3; o A1 e o A2 são a primeira
   versão, curta.
 - 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 905 → 1.840 palavras (~5,2 → ~10,5 min).
+- 2026-12-15 — checagem de fatos: 2 confirmados, 2 corrigidos, 0 sem fonte (mantidos marcados). Corrigidos: a venda cancelada era a do dia seguinte (não "dos dias seguintes"); a ISO/IEC 25010:2023 também acrescentou uma 9ª característica (*safety*), não só mudou nomes. Fontes com URL na ficha do roteiro.

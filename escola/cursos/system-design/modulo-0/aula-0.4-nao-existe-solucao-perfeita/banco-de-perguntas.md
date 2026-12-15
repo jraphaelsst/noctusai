@@ -190,3 +190,4 @@ Um colega diz: "o Twitter montava o feed na escrita, então essa é a arquitetur
 - Lacunas que ficaram: o hash de senha lento só é citado (aula 4.3); o registro de decisões com
   nome (ADR) fica para a 0.5 (A3) e o Módulo 9.
 - 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 876 → 1.684 palavras (~5,0 → ~9,6 min).
+- 2026-12-15 — checagem de fatos: 2 confirmados, 0 corrigidos, 1 sem fonte (mantidos marcados). Sem fonte (mantido marcado): 4.600 tweets/s de média e ~75 seguidores por tweet (DDIA cap. 1, não aberto). Fontes com URL na ficha do roteiro.
