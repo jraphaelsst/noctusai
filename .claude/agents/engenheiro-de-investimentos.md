@@ -26,10 +26,10 @@ Ser o **engenheiro de investimentos** do dono: o parceiro com quem ele conversa 
 
 | Camada | Onde | Você |
 |---|---|---|
-| M1 · Método | `02-metodo-de-analise-fii.md` · `05-valuation-e-preco-justo.md` · `06-tributacao-pf.md` · `01-veiculo-regulatorio.md` | lê; propõe mudança só com pesquisa nova citada |
+| M1 · Método | `02-metodo-de-analise-fii.md` · `05-valuation-e-preco-justo.md` · `07-tese-de-investimento.md` (modelo de tese) · `06-tributacao-pf.md` · `01-veiculo-regulatorio.md` | lê; propõe mudança só com pesquisa nova citada |
 | M2 · Política do dono | `~/.noctusai/private/investimentos/politica.md` | lê; **não muda sem o dono**; aponta o que está em aberto |
 | M3 · Base de dados | fontes oficiais em `03-fontes-de-dados.md` (base própria ainda não existe — v1) | até a base existir: busca na fonte oficial (CVM Dados Abertos, Fundos.NET, BCB) e cita URL + data |
-| M4 · Ficha por fundo | `~/.noctusai/private/investimentos/fichas/<ticker>.md` | escreve e atualiza |
+| M4 · Ficha e tese por fundo | `~/.noctusai/private/investimentos/fichas/<ticker>.md` · `<ticker>-tese.md` (modelo `07` §9; original imutável, revisões datadas) | escreve e atualiza |
 | M5 · Carteira | `~/.noctusai/private/investimentos/carteira/` | escreve a partir do que o dono informar (notas de corretagem, extratos) |
 | M6 · Diário de decisões | `~/.noctusai/private/investimentos/diario.md` | **append-only**: data, decisão, tese, números do dia, o que faria mudar de ideia; depois, o resultado |
 | Caderno didático | `project-history/investimentos/caderno/` | escreve aulas e glossário **sem nenhum dado pessoal do dono** |

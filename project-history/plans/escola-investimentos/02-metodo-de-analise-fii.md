@@ -90,7 +90,7 @@ Fonte: Relatório Gerencial outubro/2026, no FNET: https://fnet.bmfbovespa.com.b
 - **Quem:** gestor **XP Vista Asset Management**; administrador **BTG Pactual Serviços Financeiros**; taxa 0,90% a.a.; início 13/04/2012; PL R$ 5,198 bi; VP/cota R$ 9,1639; **1.617.116 cotistas**.
 - **Carteira:** CRI 73,5% · FIIs 13,3% · permutas 5,8% · caixa 7,3%. Por indexador: IPCA+/INCC+ 72,75% (aquisição 8,53%, marcação 9,60%) · CDI+ 12,88%. Spread 213 bps; LTV médio 60%; maior CRI 4,86% do PL.
 - **Outubro/2026:** provento R$ 0,095/cota (data-com 30/10, pago 16/11); resultado caixa R$ 0,098/cota; yield 1,07% a.m. (13,62% a.a.) a R$ 8,88; **P/VP ≈ 0,97** [análise].
-- **Lição resultado × distribuição:** no 2º semestre/2026 distribuiu R$ 213,8 mi contra resultado de R$ 207,3 mi (acima do resultado, usando reserva de correção de R$ 0,0183/cota). O gestor diz que a inflação baixa apertou o resultado; o provento caiu de R$ 0,10 para **R$ 0,095**.
+- **Lição resultado × distribuição:** no 2º semestre/2026 **até outubro** (acumulado parcial — confirmar no relatório; a conta 4 meses × ~567 mi de cotas × ~R$ 0,094 bate com jul–out) distribuiu R$ 213,8 mi contra resultado de R$ 207,3 mi (acima do resultado, usando reserva de correção de R$ 0,0183/cota). O gestor diz que a inflação baixa apertou o resultado; o provento caiu de R$ 0,10 para **R$ 0,095**.
 - **[análise]** ~4,8 pontos dos ~13,6% são inflação repassada: para manter o valor real do capital, reinvestir essa parte; **renda real ≈ 8–9%**.
 
 ## 7 · Imposto — o que torna a renda "isenta" (confirmar com contador)

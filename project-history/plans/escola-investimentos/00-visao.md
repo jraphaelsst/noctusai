@@ -32,6 +32,7 @@
 | `04-agente-analista.md` | desenho do **engenheiro de investimentos** (`.claude/agents/engenheiro-de-investimentos.md`) | ✅ v0 |
 | `05-valuation-e-preco-justo.md` | valor presente, FCD, modelos de dividendos, Bazin/Graham e limites, valuation de FII tijolo e papel, preço justo por yield exigido (exemplo MXRF11) | ✅ (pesquisa 2026-12-15) |
 | `06-tributacao-pf.md` | venda de cotas (DARF, preço médio, prejuízo), giro × sonegação, declaração anual, PF × holding, escola × gestora | ✅ (pesquisa 2026-12-15) |
+| `07-tese-de-investimento.md` | o que é tese × política × estratégia × recomendação; pré-mortem, critérios de saída, diário; revisão; tese da carteira; Res. CVM 20; **modelo de uma página** | ✅ (pesquisa 2026-12-15) |
 
 **Dados pessoais do dono** (posições, valores, extratos, renda-alvo) **nunca entram no repositório**: ficam em `~/.noctusai/private/investimentos/`.
 
