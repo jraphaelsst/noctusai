@@ -31,6 +31,6 @@
 | `03-fontes-de-dados.md` | fontes oficiais (CVM, B3, Fundos.NET, BCB) e a arquitetura da nossa base | ✅ (pesquisa 2026-12-15) |
 | `04-agente-analista.md` | desenho do agente que conversa sobre a carteira | ✅ v0 |
 | `05-valuation-e-preco-justo.md` | valor presente, FCD, modelos de dividendos, Bazin/Graham e limites, valuation de FII tijolo e papel, preço justo por yield exigido | ⏳ pesquisa em curso |
-| `06-tributacao-pf.md` | venda de cotas (DARF, preço médio, prejuízo), giro × sonegação, declaração anual, PF × holding | ⏳ pesquisa do contador em curso |
+| `06-tributacao-pf.md` | venda de cotas (DARF, preço médio, prejuízo), giro × sonegação, declaração anual, PF × holding, escola × gestora | ✅ (pesquisa 2026-12-15) |
 
 **Dados pessoais do dono** (posições, valores, extratos, renda-alvo) **nunca entram no repositório**: ficam em `~/.noctusai/private/investimentos/`.
