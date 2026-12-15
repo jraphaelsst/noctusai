@@ -272,10 +272,10 @@ async def executar_com_blob(
 
     erro_codigo = config.leitura_erro(leitura)
     if erro_codigo == ERRO_ORCAMENTO_ESGOTADO:
-        # The org's monthly extraction budget is spent: NO paid read ran (seed `leitura_paga`). Not a failure of the
+        # The budget refused the paid read (the org's spend could not be read; seed `leitura_paga`). Not a failure of the
         # document -- it goes back to `pendente`, with the reason on the row, and the attempt it just consumed is given
-        # back (a budget pause must never walk a document toward the sweep's attempt cap). The sweep re-runs it when
-        # the budget allows (next month, or a raised limit).
+        # back (a budget refusal must never walk a document toward the sweep's attempt cap). The sweep re-runs it once
+        # the spend can be read again.
         tentativas = max(int(doc.get("extracao_tentativas") or 1) - 1, 0)
         marcar(
             client, config.table, documento_id,

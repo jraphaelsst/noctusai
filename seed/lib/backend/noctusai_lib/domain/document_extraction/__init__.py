@@ -12,7 +12,7 @@ copying the first one's plumbing:
 - `events`    the append-only extraction event log (ids + enums + cost + duration; never document text);
 - `budget`    the per-org monthly extraction budget (limit, thresholds, once-per-month owner notices; spend read from
               `public.ai_usage`);
-- `runner`    one run under the budget (pauses paid reads when spent);
+- `runner`    one run under the budget (refuses paid reads only when the spend cannot be read);
 - `sql`       the migration (3 tables, tier:org).
 
 What stays in the product: the apply step (field provenance, conflict review), the storage layout, the Fonte rows, the
