@@ -77,7 +77,16 @@ Existe uma exceção: começar com serviços pode estar certo quando a carga gra
 No monólito modular, a fronteira existe por disciplina, e todos publicam juntos. Nos microsserviços, você ganha independência e paga com rede, rastreamento e consistência entre bancos.
 Veja o preço da rede em números típicos. Dentro do programa, chamar outro módulo custa menos de um microssegundo e quase nunca falha. Pela rede, cada chamada custa por volta de um milissegundo, e pode falhar. E a conta das dependências em série, da aula sete ponto três, vale aqui: se uma página depende de dez serviços em sequência, cada um no ar noventa e nove vírgula nove por cento do tempo, a página fica no ar uns noventa e nove por cento. A falha que era rara virou dez vezes mais frequente.
 
-### 7. Aprofundando (≈ 4 min 15 s)
+### 7. Da prática (≈ 50 s)
+
+**TELA:** uma estrutura de pastas "modulos/catalogo", "modulos/pedidos". Uma seta de importação atravessa da pasta de pedidos direto para dentro de catálogo e é barrada por um portão automático, com ✗ na cor de alerta: "importação fora da porta pública".
+
+**NARRAÇÃO:**
+Quem trabalha com isso recomenda o caminho do monólito modular: módulos bem definidos, cada um com o seu esquema no banco, e microsserviços só quando houver necessidade.
+O que somamos: pasta não impede importação. Num monólito modular de verdade, uma verificação automática barra qualquer importação que fure a porta pública de um módulo. Sem isso, a fronteira apodrece em silêncio.
+E outra diferença: há quem diga que, para particionar o banco de um sistema grande, é preciso quebrá-lo em microsserviços antes. Não é obrigatório. Num monólito modular, dá para particionar por módulo, ou pelo cliente, num app que atende várias empresas.
+
+### 8. Aprofundando (≈ 4 min 15 s)
 
 **TELA:** as três formas do §2 encolhem para o canto. Entra o título "Aprofundando" e três rótulos: A1, A2, A3.
 
@@ -160,15 +169,6 @@ Três: **o balanceador separa pelo caminho**. Além de escolher entre cópias ig
 Quatro: **cada grupo cresce sozinho**. Na Black Friday, o grupo de pagamentos vai de três para doze máquinas; o do site, de quatro para seis.
 O que continua junto? Todos publicam a mesma versão, ao mesmo tempo. E um defeito no código comum atinge os dois grupos.
 Se esses dois pontos virarem problema medido, por exemplo, o time de pagamentos precisa publicar no seu ritmo, ou uma falha do site não pode tocar os pagamentos, aí é sinal para extrair um serviço, do jeito que você viu na aula.
-
-### 8. Da prática (≈ 50 s)
-
-**TELA:** uma estrutura de pastas "modulos/catalogo", "modulos/pedidos". Uma seta de importação atravessa da pasta de pedidos direto para dentro de catálogo e é barrada por um portão automático, com ✗ na cor de alerta: "importação fora da porta pública".
-
-**NARRAÇÃO:**
-Quem trabalha com isso recomenda o caminho do monólito modular: módulos bem definidos, cada um com o seu esquema no banco, e microsserviços só quando houver necessidade.
-O que somamos: pasta não impede importação. Num monólito modular de verdade, uma verificação automática barra qualquer importação que fure a porta pública de um módulo. Sem isso, a fronteira apodrece em silêncio.
-E outra diferença: há quem diga que, para particionar o banco de um sistema grande, é preciso quebrá-lo em microsserviços antes. Não é obrigatório. Num monólito modular, dá para particionar por módulo, ou pelo cliente, num app que atende várias empresas.
 
 ### 9. Com a IA (≈ 35 s)
 

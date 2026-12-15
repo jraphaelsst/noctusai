@@ -76,7 +76,16 @@ Ela tem conserto, com um índice feito para texto, que o curso mostra no módulo
 Folga custa dinheiro: trabalhar a cinquenta por cento é pagar por metade da máquina parada na maior parte do tempo.
 Trabalhar perto do limite é barato até o primeiro pico, quando a fila cresce e a cauda explode. Quanto de folga manter é uma decisão de negócio, feita com os números do módulo cinco.
 
-### 6. Aprofundando (≈ 4 min 5 s)
+### 6. Da prática (≈ 45 s)
+
+**TELA:** a peça **Banco de dados** no centro. Em volta dela, quatro etiquetas acendem: "atomicidade", "isolamento", "índices", "travas". Duas setas chegam ao mesmo tempo, "leitura cara" e "escrita", e disputam os mesmos recursos: "memória", "CPU", "conexões", "disco".
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: quando o sistema cresce, **olhe para o banco primeiro**. Ele é o elo mais caro da cadeia. Cada operação paga atomicidade, isolamento, índices e travas, e o número de conexões é limitado.
+E uma leitura cara não atrapalha só a si mesma. Ela disputa memória, processador, conexões e disco com as escritas, e o carrinho de compras fica lento por causa de uma tela de vitrine.
+Mas olhar primeiro não é concluir antes. Às vezes o gargalo está no app. Meça cada recurso e só então mexa.
+
+### 7. Aprofundando (≈ 4 min 5 s)
 
 **TELA:** o título "Aprofundando" entra, com três cartões numerados: "A1 · onde olhar cada recurso", "A2 · espera × tempo de resposta", "A3 · quantas conexões o banco precisa".
 
@@ -144,15 +153,6 @@ Se a conta der muito mais conexões do que o banco tem de núcleos, o problema c
 Para o tamanho total, existe um ponto de partida, sugerido no wiki do PostgreSQL: o número de núcleos do banco vezes dois, mais o número de discos. É um ponto de partida para medir, não uma lei.
 Com vários servidores do app, some os grupos. Quatro servidores com vinte e cinco conexões cada dão cem. Esse já é o limite padrão do PostgreSQL.
 Quando os servidores são muitos, entra um **intermediário de conexões**, como o PgBouncer. Ele fica entre os servidores e o banco. Cada servidor fala com o intermediário, e ele empresta uma das poucas conexões reais só durante cada transação.
-
-### 7. Da prática (≈ 45 s)
-
-**TELA:** a peça **Banco de dados** no centro. Em volta dela, quatro etiquetas acendem: "atomicidade", "isolamento", "índices", "travas". Duas setas chegam ao mesmo tempo, "leitura cara" e "escrita", e disputam os mesmos recursos: "memória", "CPU", "conexões", "disco".
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: quando o sistema cresce, **olhe para o banco primeiro**. Ele é o elo mais caro da cadeia. Cada operação paga atomicidade, isolamento, índices e travas, e o número de conexões é limitado.
-E uma leitura cara não atrapalha só a si mesma. Ela disputa memória, processador, conexões e disco com as escritas, e o carrinho de compras fica lento por causa de uma tela de vitrine.
-Mas olhar primeiro não é concluir antes. Às vezes o gargalo está no app. Meça cada recurso e só então mexa.
 
 ### 8. Com a IA (≈ 35 s)
 

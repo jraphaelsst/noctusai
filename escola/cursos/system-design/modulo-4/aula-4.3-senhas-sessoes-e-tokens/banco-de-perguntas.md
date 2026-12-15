@@ -20,7 +20,7 @@ Comparado com a linha 4.3 da `GRADE.md` ("guardar senha do jeito certo e escolhe
 - fixação de sessão; apagar sessões ao sair ou trocar a senha → §5
 - token de renovação → §5, A5
 - OAuth 2.0 × OpenID Connect; provedor de identidade → §6, A7
-- enumeração de contas → §8
+- enumeração de contas → §7
 
 **2. Números e contas**
 - tempo = palpites ÷ velocidade; sem sal vale para o banco inteiro; com sal, por usuário → A1
@@ -40,8 +40,8 @@ Comparado com a linha 4.3 da `GRADE.md` ("guardar senha do jeito certo e escolhe
 - calibrar os parâmetros medindo na própria máquina → §6
 
 **4. Julgamento**
-- não construir autenticação sozinho; biblioteca madura ou provedor → §8
-- sessão em cookie como ponto de partida (opinião marcada); token quando muitos serviços conferem sem lugar central → §8
+- não construir autenticação sozinho; biblioteca madura ou provedor → §7
+- sessão em cookie como ponto de partida (opinião marcada); token quando muitos serviços conferem sem lugar central → §7
 - sessão × token pelo custo de revogar → §5, A5
 - preço da escada: CPU e memória por login → §6
 - pepper é opcional → §4
@@ -55,7 +55,7 @@ Comparado com a linha 4.3 da `GRADE.md` ("guardar senha do jeito certo e escolhe
 - "concatenar o pepper é igual a HMAC" → passa dos 72 bytes do bcrypt (§4)
 - "o JWT não é segredo, pode ir na URL" → o token é credencial de portador; a URL vaza em log, histórico e Referer (§5)
 - "token é sempre melhor que sessão" → token só corta acesso quando vence (§5, A5)
-- "mensagens de erro específicas ajudam o usuário" → também ajudam a descobrir quais e-mails têm conta (§8)
+- "mensagens de erro específicas ajudam o usuário" → também ajudam a descobrir quais e-mails têm conta (§7)
 - "OAuth é login" → OAuth 2.0 é autorização delegada; quem diz quem entrou é o OpenID Connect (A7)
 
 **6. Casos reais**
@@ -136,7 +136,7 @@ Qual a diferença entre sessão e token assinado na hora de cortar o acesso de u
 - *Gabarito:* sessão: apaga a linha no servidor e o próximo pedido já falha. Token: o que já foi emitido vale até vencer; com tokens de acesso de 10 minutos, ele pode agir até ~10h10, e o servidor cancela o token de renovação para ele não pegar outro. Corte imediato com token só com uma lista de cancelados consultada a cada pedido.
 - *Erro típico:* "apaga o usuário do banco e pronto". O token não consulta o banco.
 
-**B10 · O4 · decidir · → §8, §5**
+**B10 · O4 · decidir · → §7, §5**
 Um app web de agendamento de uma clínica, com um servidor só e um front no navegador. Sessão em cookie ou JWT? Justifique pelo que ganha e o que paga.
 - *Gabarito:* sessão em cookie (`Secure`, `HttpOnly`): ganha corte de acesso imediato e simplicidade; paga uma consulta por pedido, irrelevante com um servidor. O token compensa quando muitos serviços precisam conferir a identidade sem um lugar central, o que não é o caso.
 - *Erro típico:* "JWT porque é o moderno". A escolha é pelo custo de revogar e pela arquitetura.
@@ -146,7 +146,7 @@ Seu app mantém o mesmo número de sessão de antes do login (o visitante já re
 - *Gabarito:* fixação de sessão: alguém planta um número conhecido no navegador da vítima antes do login e, depois que ela entra, usa o mesmo número. Gerar um número novo a cada login. Ao trocar a senha (ou sair), apagar as sessões dela, para cortar quem eventualmente tinha acesso.
 - *Erro típico:* "o número é aleatório, então não tem problema". O problema não é adivinhar; é o atacante já conhecer o número.
 
-**B12 · O5 · refutar · → §8**
+**B12 · O5 · refutar · → §7**
 O time de produto pede: "No login, mostre 'Este e-mail não está cadastrado' para ajudar o cliente". Responda com o risco e a alternativa.
 - *Gabarito:* mensagens diferentes para e-mail inexistente e senha errada deixam qualquer um descobrir quais e-mails têm conta (enumeração de contas), o que alimenta golpes e ataques de senha. Use uma mensagem só, "e-mail ou senha incorretos", e o mesmo cuidado no "esqueci minha senha".
 - *Erro típico:* achar que é só questão de texto. É vazamento de informação.

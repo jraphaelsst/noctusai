@@ -78,7 +78,17 @@ Suba só com o número medido na mão.
 Do degrau dois em diante, você mantém dois modelos do mesmo dado. Do degrau três em diante, eles discordam por um tempo.
 Por isso vale a regra da primeira aula do módulo: **decisões leem o modelo de escrita.** A página pode mostrar "resta uma unidade" atrasada. O botão de comprar confere o estoque na fonte, dentro da transação.
 
-### 7. Aprofundando (≈ 4 min 20 s)
+### 7. Da prática (≈ 50 s)
+
+**TELA:** o desenho do último degrau, completo: uma peça **Servidor (API)** na frente, com o rótulo "roteador", mandando "GET" para um "serviço de leitura" e "POST · PATCH · DELETE" para um "serviço de escrita"; cada um com o seu banco; o CDC no meio. O banco de leitura é apagado e trocado por outro, sem que a raia de escrita se mexa; etiqueta "aqui está o valor" no banco de escrita. Depois, a escada inteira aparece com esse desenho no topo, aceso, e os degraus 1 e 2 com a etiqueta "onde a maioria dos sistemas resolve".
+
+**NARRAÇÃO:**
+Quem ensina CQRS para entrevistas de empresas grandes faz questão de avisar: réplica de leitura não é CQRS. É a porta de entrada, porque separa só o acesso aos dados, não o modelo.
+O desenho que costuma aparecer nessas aulas tem dois serviços, um portão que manda leituras para um e escritas para o outro, dois bancos e o CDC no meio. O banco de leitura pode ser apagado e trocado; o valor está no de escrita.
+Esse desenho é bom. Ele é o último degrau. Para a maioria dos sistemas, o primeiro ou o segundo resolvem, sem consistência eventual e sem peça nova para operar.
+E um aviso para a próxima aula: CQRS costuma aparecer junto com event sourcing, mas um não exige o outro.
+
+### 8. Aprofundando (≈ 4 min 20 s)
 
 **TELA:** a escada da seção 3 volta, com os três degraus: "modelos separados no código" → "tabelas ou visões de leitura" → "loja de leitura por CDC". Cinco etiquetas se acendem ao lado: "A1 os números", "A2 o degrau dois em SQL", "A3 uma escrita vira muitas", "A4 o cursor", "A5 quem acabou de escrever".
 
@@ -170,16 +180,6 @@ No degrau três, a pessoa que acabou de fazer uma pergunta na página pode recar
 É o mesmo problema da réplica atrasada. E tem a mesma solução: **ler as próprias escritas**, da aula onze ponto dois.
 Para quem acabou de escrever, a tela lê do modelo de escrita por alguns segundos, ou espera a leitura alcançar a posição da escrita. Os outros visitantes continuam lendo da loja de leitura.
 E para saber quanto ela atrasa, meça a idade da cópia, como na aula treze ponto um.
-
-### 8. Da prática (≈ 50 s)
-
-**TELA:** o desenho do último degrau, completo: uma peça **Servidor (API)** na frente, com o rótulo "roteador", mandando "GET" para um "serviço de leitura" e "POST · PATCH · DELETE" para um "serviço de escrita"; cada um com o seu banco; o CDC no meio. O banco de leitura é apagado e trocado por outro, sem que a raia de escrita se mexa; etiqueta "aqui está o valor" no banco de escrita. Depois, a escada inteira aparece com esse desenho no topo, aceso, e os degraus 1 e 2 com a etiqueta "onde a maioria dos sistemas resolve".
-
-**NARRAÇÃO:**
-Quem ensina CQRS para entrevistas de empresas grandes faz questão de avisar: réplica de leitura não é CQRS. É a porta de entrada, porque separa só o acesso aos dados, não o modelo.
-O desenho que costuma aparecer nessas aulas tem dois serviços, um portão que manda leituras para um e escritas para o outro, dois bancos e o CDC no meio. O banco de leitura pode ser apagado e trocado; o valor está no de escrita.
-Esse desenho é bom. Ele é o último degrau. Para a maioria dos sistemas, o primeiro ou o segundo resolvem, sem consistência eventual e sem peça nova para operar.
-E um aviso para a próxima aula: CQRS costuma aparecer junto com event sourcing, mas um não exige o outro.
 
 ### 9. Com a IA (≈ 30 s)
 

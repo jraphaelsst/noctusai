@@ -84,7 +84,16 @@ Construir à mão um subdomínio genérico, como o seu próprio sistema de login
 E comprar o core pronto entrega a sua vantagem para um fornecedor, que vende a mesma coisa para o seu concorrente.
 Por isso a classificação é uma hipótese. Você escreve, discute com quem conhece o negócio e revisa.
 
-### 7. Aprofundando (≈ 5 min 15 s)
+### 7. Da prática (≈ 50 s)
+
+**TELA:** um e-commerce desenhado com três caixas: "produtos", "pedidos", "clientes". Depois, "estoque" aparece grudado em "produtos" e "promoções" estica uma linha até "produtos" e outra até "pedidos". As caixas ficam com o halo de alerta e o rótulo "recortar tudo de novo".
+
+**NARRAÇÃO:**
+Do canal do especialista (E1) vêm dois conselhos que se completam.
+O primeiro: no começo de um projeto, o domínio ainda está sendo descoberto. Ele conta o caso de um e-commerce que nasceu dividido em produtos, pedidos e clientes. Com o tempo, o estoque se mostrou colado ao produto, e as promoções mexiam em produto e em pedido ao mesmo tempo. Se cada parte já fosse um serviço com banco próprio, era recortar tudo de novo. Por isso o recorte começa como módulos de um monólito, e só endurece quando o domínio fica claro.
+O segundo: a empresa não existe para ter software, existe para vender e não perder clientes. Se o cancelamento de clientes, o **churn**, sobe, o arquiteto precisa entender o negócio antes de propor tecnologia. **Ninguém acorda querendo microsserviços.**
+
+### 8. Aprofundando (≈ 5 min 15 s)
 
 **TELA:** as três ilhas encolhem para o canto. No centro, o título **Aprofundando** e quatro marcadores: "A1 · classificar tudo", "A2 · a conta", "A3 · conciliação", "A4 · três palavras".
 
@@ -175,15 +184,6 @@ Para fechar, três palavras que o iniciante mistura.
 **Contexto delimitado** é uma fronteira que você desenha no software, onde cada palavra tem um sentido só. É o assunto da próxima aula. Um subdomínio pode virar um contexto, ou mais de um.
 **Serviço** é uma unidade de publicação: um programa que roda e é publicado separado. É uma decisão de time e de carga, como você viu na aula nove ponto quatro.
 Por isso, "um microsserviço por subdomínio" pula duas decisões. O recorte começa como módulo de um monólito modular, e só vira serviço quando um time ou um número pede.
-
-### 8. Da prática (≈ 50 s)
-
-**TELA:** um e-commerce desenhado com três caixas: "produtos", "pedidos", "clientes". Depois, "estoque" aparece grudado em "produtos" e "promoções" estica uma linha até "produtos" e outra até "pedidos". As caixas ficam com o halo de alerta e o rótulo "recortar tudo de novo".
-
-**NARRAÇÃO:**
-Do canal do especialista (E1) vêm dois conselhos que se completam.
-O primeiro: no começo de um projeto, o domínio ainda está sendo descoberto. Ele conta o caso de um e-commerce que nasceu dividido em produtos, pedidos e clientes. Com o tempo, o estoque se mostrou colado ao produto, e as promoções mexiam em produto e em pedido ao mesmo tempo. Se cada parte já fosse um serviço com banco próprio, era recortar tudo de novo. Por isso o recorte começa como módulos de um monólito, e só endurece quando o domínio fica claro.
-O segundo: a empresa não existe para ter software, existe para vender e não perder clientes. Se o cancelamento de clientes, o **churn**, sobe, o arquiteto precisa entender o negócio antes de propor tecnologia. **Ninguém acorda querendo microsserviços.**
 
 ### 9. Com a IA (≈ 30 s)
 

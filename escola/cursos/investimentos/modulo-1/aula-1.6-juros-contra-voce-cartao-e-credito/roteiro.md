@@ -60,7 +60,14 @@ O que esses números dizem? Que, no prazo que importa, os primeiros meses, o rot
 Pagar a fatura com a reserva tem um custo: você fica sem colchão até reconstruí-la. Se vier outro imprevisto nesse meio-tempo, pode faltar.
 Mas a reserva existe exatamente para não cair no crédito caro. Usar a reserva para não entrar no rotativo é usá-la para o que ela foi feita. O que não pode é esquecer de repor, como a aula de reserva ensinou: o próximo dinheiro que sobrar volta para ela.
 
-### 5. Aprofundando (≈ 7 min 15 s)
+### 5. Da prática (≈ 15 s)
+
+**TELA:** um cartão "[análise]": "cartão sempre na data e no total; se um mês apertar, a reserva paga e o mês seguinte repõe".
+
+**NARRAÇÃO:**
+Um conselho, raciocínio nosso: trate o total da fatura como uma conta fixa, que se paga inteira e em dia. Se um mês apertar, a reserva paga, e os próximos meses repõem. Quem nunca entra no rotativo nunca precisa fazer as contas desta aula com o próprio dinheiro.
+
+### 6. Aprofundando (≈ 7 min 15 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Cinco cartões: "A1 · como a fatura vira dívida", "A2 · as contas do rotativo e do parcelamento", "A3 · o teto legal, em detalhe", "A4 · à vista ou parcelado sem juros?", "A5 · a ordem da decisão, e as crenças erradas".
 
@@ -129,13 +136,6 @@ E quatro crenças erradas.
 "Com o teto, o rotativo ficou barato." O teto limita o total, não a taxa. A dívida ainda pode dobrar em menos de cinco meses.
 "Parcelado sem juros é sempre melhor." Só quando não há desconto à vista, ou quando a taxa implícita é menor do que o seu dinheiro rende. Faça a conta.
 "Não posso usar a reserva para pagar a fatura." Pode, e muitas vezes deve: ela existe para que um aperto não vire dívida cara.
-
-### 6. Da prática (≈ 15 s)
-
-**TELA:** um cartão "[análise]": "cartão sempre na data e no total; se um mês apertar, a reserva paga e o mês seguinte repõe".
-
-**NARRAÇÃO:**
-Um conselho, raciocínio nosso: trate o total da fatura como uma conta fixa, que se paga inteira e em dia. Se um mês apertar, a reserva paga, e os próximos meses repõem. Quem nunca entra no rotativo nunca precisa fazer as contas desta aula com o próprio dinheiro.
 
 ### 7. Com a IA (≈ 25 s)
 

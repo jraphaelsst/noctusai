@@ -80,7 +80,22 @@ Mas lembre da aula dois ponto um: a API é um contrato. Cada filtro e cada orden
 Paginar passa trabalho para o cliente: vários pedidos, guardar o cursor, tratar o fim da lista.
 E até o total tem preço. Contar milhões de linhas a cada pedido é caro, por isso muitos sites mostram "mais de mil resultados" em vez do número exato.
 
-### 7. Aprofundando (≈ 4 min 20 s)
+### 7. Da prática (≈ 1 min 15 s)
+
+**TELA:** um endpoint "listar pedidos" funciona com dez linhas em teste. Corta para produção: a mesma chamada encontra um milhão de linhas e o servidor fica vermelho. Depois, o mesmo endpoint com o selo "limite" desde o primeiro dia.
+
+**NARRAÇÃO:**
+Quem já operou sistemas conhece esta história: o endpoint que lista tudo funciona no teste, com dez registros, e derruba o servidor em produção, quando alguém pede a lista completa.
+O conselho: ponha o limite e a paginação desde o primeiro dia, mesmo com a lista pequena. Agora custa quase nada. Depois, é uma mudança no contrato, e todo cliente que esperava a lista inteira quebra.
+
+**TELA:** dois relógios lado a lado: "computador do usuário · 14:32:45" e "servidor · 14:33:10" (valores de exemplo), com os ponteiros discordando. Três cartões de mudança caem entre os horários e um deles some por uma fresta. Depois, o mesmo quadro vira uma fileira de slots numerados, "mudança 1041, 1042, 1043", e um ponteiro do Cliente marca "cursor: 1042". Uma mudança "apagado" ocupa o seu slot como as outras.
+
+**NARRAÇÃO:**
+Um segundo caso, de quem desenha sincronização de arquivos, mostra de onde o cursor deve vir. Um app de computador pergunta de tempos em tempos: o que mudou desde tal horário? E manda o horário do último arquivo que ele tem.
+Parece um cursor, mas falha de três jeitos. O relógio do computador pode estar adiantado ou atrasado em relação ao servidor. Duas mudanças podem ter o mesmo horário, e uma fica para trás. E uma gravação que começou antes, mas só foi confirmada depois, recebe um horário que o cliente já passou: ninguém nunca a vê.
+A correção: o servidor numera cada mudança, na ordem em que é confirmada, inclusive as exclusões, e devolve esse número como cursor. O cliente só repete o que recebeu. **O cursor é emitido pelo servidor, nunca tirado do relógio de quem pede.**
+
+### 8. Aprofundando (≈ 4 min 20 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Três cartões: "A1 · as duas paginações escritas para o banco", "A2 · a resposta paginada no contrato", "A3 · páginas numeradas numa lista enorme".
 
@@ -175,21 +190,6 @@ Quatro: total aproximado. Contar milhões de linhas a cada pedido também custa.
 **NARRAÇÃO:**
 E a regra de decisão da aula continua valendo: **a tela decide**. Se a tela salta páginas, deslocamento, com essas defesas. Se ela só rola para frente, cursor.
 
-### 8. Da prática (≈ 1 min 15 s)
-
-**TELA:** um endpoint "listar pedidos" funciona com dez linhas em teste. Corta para produção: a mesma chamada encontra um milhão de linhas e o servidor fica vermelho. Depois, o mesmo endpoint com o selo "limite" desde o primeiro dia.
-
-**NARRAÇÃO:**
-Quem já operou sistemas conhece esta história: o endpoint que lista tudo funciona no teste, com dez registros, e derruba o servidor em produção, quando alguém pede a lista completa.
-O conselho: ponha o limite e a paginação desde o primeiro dia, mesmo com a lista pequena. Agora custa quase nada. Depois, é uma mudança no contrato, e todo cliente que esperava a lista inteira quebra.
-
-**TELA:** dois relógios lado a lado: "computador do usuário · 14:32:45" e "servidor · 14:33:10" (valores de exemplo), com os ponteiros discordando. Três cartões de mudança caem entre os horários e um deles some por uma fresta. Depois, o mesmo quadro vira uma fileira de slots numerados, "mudança 1041, 1042, 1043", e um ponteiro do Cliente marca "cursor: 1042". Uma mudança "apagado" ocupa o seu slot como as outras.
-
-**NARRAÇÃO:**
-Um segundo caso, de quem desenha sincronização de arquivos, mostra de onde o cursor deve vir. Um app de computador pergunta de tempos em tempos: o que mudou desde tal horário? E manda o horário do último arquivo que ele tem.
-Parece um cursor, mas falha de três jeitos. O relógio do computador pode estar adiantado ou atrasado em relação ao servidor. Duas mudanças podem ter o mesmo horário, e uma fica para trás. E uma gravação que começou antes, mas só foi confirmada depois, recebe um horário que o cliente já passou: ninguém nunca a vê.
-A correção: o servidor numera cada mudança, na ordem em que é confirmada, inclusive as exclusões, e devolve esse número como cursor. O cliente só repete o que recebeu. **O cursor é emitido pelo servidor, nunca tirado do relógio de quem pede.**
-
 ### 9. Com a IA (≈ 35 s)
 
 **TELA:** um cartão "peça à IA": "quais destes endpoints devolvem listas sem limite?". Ao lado, um cartão "confira" com três itens que se acendem um de cada vez: "ordem só por data, sem desempate ✗", "limite pedido pelo cliente aceito sem teto (`?limite=100000`) ✗" e "número automático da tabela usado como cursor de mudanças ⚠".
@@ -217,13 +217,13 @@ Na próxima aula: como mudar uma API sem quebrar quem já usa.
 
 1. A lista de pedidos do painel de uma loja usa `?pagina=N&tamanho=20` e fica lenta só para quem vai muito fundo. O painel precisa mostrar "página 3 de 40" e permitir saltar. Você troca para cursor? O que mais pode fazer? (→ §3, §4, A3)
 2. Um feed ordena por "data de publicação" e usa como cursor só essa data. Às vezes um post some da rolagem. Por quê, e qual é a correção? (→ §4, A1)
-3. Um cliente pede `GET /produtos?limite=50000` e a API devolve os 50 mil. O que estava faltando no servidor, e por que esse erro só aparece meses depois do lançamento? (→ §2, §8, A2)
+3. Um cliente pede `GET /produtos?limite=50000` e a API devolve os 50 mil. O que estava faltando no servidor, e por que esse erro só aparece meses depois do lançamento? (→ §2, §7, A2)
 
 <details><summary>Respostas</summary>
 
 1. Não necessariamente: o painel precisa saltar páginas, e isso é o ponto forte do deslocamento. Dá para manter o deslocamento com um limite de profundidade (por exemplo, só as primeiras 50 páginas), mais filtros para a pessoa chegar perto do que quer (data, status) e índices na ordem usada. Cursor é para quem só rola para frente (§3, §4; as defesas do deslocamento em A3).
 2. Dois posts com a mesma data: o cursor "depois desta data" pula o segundo. A ordem precisa ser única: data e identificador juntos, com o identificador como desempate, e o cursor guarda os dois (§4; o pedido ao banco em A1).
-3. Faltava o tamanho máximo de página imposto pelo servidor, mesmo que o cliente peça mais. Com poucos produtos no lançamento, a lista inteira cabia; conforme a coleção cresce, a mesma chamada passa a ler, montar e enviar dezenas de milhares de itens (§2, §8; o teto no contrato em A2).
+3. Faltava o tamanho máximo de página imposto pelo servidor, mesmo que o cliente peça mais. Com poucos produtos no lançamento, a lista inteira cabia; conforme a coleção cresce, a mesma chamada passa a ler, montar e enviar dezenas de milhares de itens (§2, §7; o teto no contrato em A2).
 </details>
 
 ---

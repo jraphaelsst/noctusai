@@ -78,7 +78,16 @@ A validação da tela ajuda quem usa, mas não conta: quem chama a API direto pu
 O custo: uma lista de origens para manter, com o endereço de produção, o de testes, o do seu computador. E, nos pedidos com pré-voo, uma ida e volta a mais, que o navegador pode guardar por um tempo.
 Existe outro caminho: servir o front e a API **na mesma origem**, com a API num caminho como barra api. Aí o CORS nem entra em jogo. Em troca, os dois passam a depender da mesma porta de entrada.
 
-### 7. Aprofundando (≈ 6 min 55 s)
+### 7. Da prática (≈ 30 s)
+
+**TELA:** um bloco de configuração genérico com "Access-Control-Allow-Origin: *" e o rótulo "copiado da internet", marcado na cor de alerta. Ele é substituído por uma lista curta de origens explícitas, com ✓.
+
+**NARRAÇÃO:**
+Da nossa experiência: o CORS é uma das perguntas mais comuns em entrevista, justamente porque muita gente usa sem entender.
+O erro clássico é ver o aviso vermelho e colar da internet a configuração que libera **qualquer origem**. O aviso some e o problema fica.
+E se a API usa cookie de login, o próprio padrão proíbe combinar "qualquer origem" com credenciais. É um sinal de que a lista precisa ser explícita.
+
+### 8. Aprofundando (≈ 6 min 55 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Seis cartões em duas fileiras. CORS: "A1 · pedido simples × pré-voo", "A2 · os cabeçalhos do CORS", "A3 · quanto custa o pré-voo", "A4 · origem × site e o `SameSite`". Fronteira: "A5 · injeção de SQL, passo a passo", "A6 · validar na fronteira".
 
@@ -210,15 +219,6 @@ Por fim, validar na fronteira. Validação é conferir, no servidor, que o dado 
 E **campos que não deviam vir**. Um corpo com "preço: um", ou "dono: noventa e nove", é recusado ou ignorado. O preço vem do banco, e o dono vem do token, como na aula 4.1.
 A validação da tela continua útil, porque avisa a pessoa na hora. A do servidor é a que conta.
 
-### 8. Da prática (≈ 30 s)
-
-**TELA:** um bloco de configuração genérico com "Access-Control-Allow-Origin: *" e o rótulo "copiado da internet", marcado na cor de alerta. Ele é substituído por uma lista curta de origens explícitas, com ✓.
-
-**NARRAÇÃO:**
-Da nossa experiência: o CORS é uma das perguntas mais comuns em entrevista, justamente porque muita gente usa sem entender.
-O erro clássico é ver o aviso vermelho e colar da internet a configuração que libera **qualquer origem**. O aviso some e o problema fica.
-E se a API usa cookie de login, o próprio padrão proíbe combinar "qualquer origem" com credenciais. É um sinal de que a lista precisa ser explícita.
-
 ### 9. Com a IA (≈ 30 s)
 
 **TELA:** um cartão "sugestão da IA" com um trecho de configuração genérico: a resposta copia de volta a origem que chegou no pedido, `Access-Control-Allow-Origin: <a origem do pedido>`, junto com `Access-Control-Allow-Credentials: true`, com ✗ e o rótulo "qualquer site, com o login do usuário". Ao lado, um cartão "confira" com a lista fixa de origens, com ✓, e a etiqueta "a origem `null` não entra".
@@ -243,13 +243,13 @@ Com isso, fecha o nível de fundamentos. O próximo passo é a prova do nível: 
 
 1. "https://app.clone.exemplo" e "https://api.clone.exemplo" são a mesma origem? Por quê? `→ §2`
 2. Você configurou o CORS da sua API para aceitar só o seu front-end, e o login é por cookie. Um site malicioso consegue fazer o navegador de um cliente logado **mudar** o e-mail da conta? O que protege a API nesse caso? `→ §4, §5, A1, A4`
-3. Por que liberar "qualquer origem" para tirar o erro de CORS é uma má ideia? `→ §8, §9`
+3. Por que liberar "qualquer origem" para tirar o erro de CORS é uma má ideia? `→ §7, §9`
 
 <details><summary>Respostas</summary>
 
 1. Não. A origem é esquema, domínio e porta; os domínios são diferentes (app e api), então são origens diferentes (§2). São, porém, o mesmo site (A4).
 2. Pode conseguir: o CORS impede a leitura da resposta, mas um formulário de outro site pode sair com o cookie anexado (CSRF). Protegem: o cookie com `SameSite`, nenhuma mudança de estado em GET e, onde for preciso, um código anti-CSRF. E, pelo terminal, ninguém é barrado pelo CORS: a API se protege sozinha, com autenticação, autorização e validação na fronteira de confiança (§4, §5, A1, A4).
-3. Porque o aviso some sem que você saiba quem passou a poder ler as respostas no navegador. E, com login por cookie, o padrão nem aceita "qualquer origem" junto com credenciais (§8, §9).
+3. Porque o aviso some sem que você saiba quem passou a poder ler as respostas no navegador. E, com login por cookie, o padrão nem aceita "qualquer origem" junto com credenciais (§7, §9).
 </details>
 
 ---

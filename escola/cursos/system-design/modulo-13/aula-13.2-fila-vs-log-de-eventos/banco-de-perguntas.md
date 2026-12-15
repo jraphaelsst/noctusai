@@ -10,9 +10,9 @@
 - replay → §3, A4
 - partição, grupo de consumidores, chave de partição → §3
 - retenção → §3, A3
-- pelo menos uma vez e consumidor idempotente → §2, §6 (vem da 6.8 §4 e 7.5)
-- tópico na frente de várias filas (topologia) → §6
-- publicar e esquecer (Pub/Sub simples) → §6
+- pelo menos uma vez e consumidor idempotente → §2, §5 (vem da 6.8 §4 e 7.5)
+- tópico na frente de várias filas (topologia) → §5
+- publicar e esquecer (Pub/Sub simples) → §5
 - fila FIFO por grupo de mensagens → §4
 - mensagem envenenada e fila de mensagens mortas → A5
 - LAG do grupo → A2
@@ -27,28 +27,28 @@
 - ver o LAG por partição (`kafka-consumer-groups.sh --describe`) → A2
 - ver mensagens prontas × não confirmadas (`rabbitmqctl list_queues`) → A2
 - reprocessar: grupo novo com `earliest` ou `--reset-offsets --to-earliest` → A4
-- tornar o consumidor idempotente (guardar o id do evento) → §2, §6
+- tornar o consumidor idempotente (guardar o id do evento) → §2, §5
 - escolher a chave de partição pela entidade cuja ordem importa → §3
 
 **4. Julgamento**
 - fila quando é para esquecer depois de processar; log quando é preciso lembrar e reler → §4
-- começar pela fila; log quando precisar de histórico e replay (opinião) → §6
-- publicar e esquecer só quando cada mensagem é o estado completo → §6
+- começar pela fila; log quando precisar de histórico e replay (opinião) → §5
+- publicar e esquecer só quando cada mensagem é o estado completo → §5
 - replay seguro só para quem recalcula; efeitos externos repetem → A4
 - número de partições com folga desde o início → A6
 
 **5. Crenças erradas (e o que as refuta)**
-- "o grupo de consumidores evita duplicata" → refuta: caiu antes do commit, o mesmo gol é entregue de novo (§6)
-- "esse serviço de fila não serve para eventos" → refuta: é topologia; tópico na frente de várias filas (§6)
+- "o grupo de consumidores evita duplicata" → refuta: caiu antes do commit, o mesmo gol é entregue de novo (§5)
+- "esse serviço de fila não serve para eventos" → refuta: é topologia; tópico na frente de várias filas (§5)
 - "o log guarda para sempre" → refuta: retenção por tempo ou tamanho (§3)
-- "Pub/Sub é uma fila" → refuta: assinante desligado perde a mensagem (§6)
+- "Pub/Sub é uma fila" → refuta: assinante desligado perde a mensagem (§5)
 - "vários workers mantêm a ordem" → refuta: só fila FIFO por grupo ou partição por chave (§3, §4)
 - "mais consumidores sempre aceleram" → refuta: no grupo clássico, além do número de partições ficam parados (§3)
 - "replay é sempre inofensivo" → refuta: consumidor que manda e-mail manda de novo (A4)
 
 **6. Casos reais**
 - e-mails de confirmação de uma loja (fila) → §2
-- placar ao vivo: lances em log, gol em dobro evitado pelo consumidor → §3, §6
+- placar ao vivo: lances em log, gol em dobro evitado pelo consumidor → §3, §5
 - The New York Times (2017): conteúdo desde 1851 num log sem expiração → A7
 
 **7. Ligações**
@@ -75,12 +75,12 @@ Explique por que, depois de lida e confirmada, uma mensagem some da fila mas um 
 - *Gabarito:* a fila existe para repartir trabalho: confirmada, a mensagem já cumpriu o papel e sai. O log existe para guardar a linha do tempo: cada leitor tem o próprio ponteiro, e o evento serve a vários leitores e a quem chegar depois (replay).
 - *Erro típico:* "o log é uma fila que esqueceu de apagar". São propósitos diferentes, não um defeito.
 
-**P2 · O2 · decidir · → §4, §6**
+**P2 · O2 · decidir · → §4, §5**
 Um sistema de clínica precisa: (a) gerar o PDF da receita depois da consulta; (b) guardar todas as mudanças de status de cada exame para auditoria e para um painel que será criado no ano que vem. Fila ou log para cada um?
 - *Gabarito:* (a) fila: é trabalho a fazer uma vez e esquecer. (b) log, com retenção suficiente: há vários leitores, inclusive um futuro que vai precisar de replay.
 - *Erro típico:* fila para (b) "porque é mais simples". A fila apaga o que o painel futuro precisaria reler.
 
-**P3 · O2 · decidir · → §6**
+**P3 · O2 · decidir · → §5**
 Um app mostra a cotação de uma moeda atualizada a cada segundo; cada mensagem traz o valor completo. Outro app envia avisos de "seu pedido saiu para entrega". Publicar e esquecer serve para qual?
 - *Gabarito:* para a cotação: cada mensagem é o estado completo, e quem perdeu uma recebe a próxima em um segundo. Para o aviso de entrega, não: quem estava desligado perde o aviso para sempre.
 - *Erro típico:* "serve para os dois, é mais leve". Ignora que o Pub/Sub simples não guarda nada para quem está desconectado.
@@ -120,7 +120,7 @@ Saída do `--describe`: partição 0, LAG 12; partição 1, LAG 9; partição 2,
 - *Gabarito:* quase nada espera; quase tudo foi entregue e não foi confirmado. Os workers estão lentos ou travados no meio do trabalho (por exemplo, esperando um serviço externo), segurando muitas mensagens cada.
 - *Erro típico:* "a fila está vazia, tudo certo". Ler só `messages_ready` esconde o trabalho preso.
 
-**P11 · O6 · refutar · → §6**
+**P11 · O6 · refutar · → §5**
 Um colega diz: "não precisamos de checagem de duplicata, o grupo de consumidores do Kafka garante que cada evento é processado uma vez". Responda.
 - *Gabarito:* o grupo distribui o trabalho, não deduplica. Se o consumidor aplica o evento e cai antes de confirmar o offset, o próximo recebe o mesmo evento. Quem evita o efeito em dobro é o consumidor, guardando o id do evento aplicado.
 - *Erro típico:* aceitar porque "cada partição tem um só consumidor". Um só de cada vez, mas o substituto relê o que não foi confirmado.
@@ -135,7 +135,7 @@ Você corrigiu um bug e quer reprocessar 3 meses de eventos de pedido. Do mesmo 
 - *Gabarito:* o replay só alcança o que a retenção guarda; com retenção padrão de dias, o "começo" sumiu. Reter tudo é decisão explícita, com custo de disco (A3).
 - *Erro típico:* tratar log como sinônimo de "para sempre".
 
-**P14 · O2 · diferenciar · → §4, §6**
+**P14 · O2 · diferenciar · → §4, §5**
 Qual a diferença entre ter uma fila só com 5 workers e ter um tópico com 5 filas penduradas, uma por serviço?
 - *Gabarito:* na fila única, cada mensagem vai para um dos 5 workers: divide trabalho. No tópico com 5 filas, cada mensagem é copiada para as 5 filas e cada serviço recebe a sua: avisa vários interessados.
 - *Erro típico:* "é a mesma coisa, 5 consumidores nos dois". Um reparte, o outro copia.

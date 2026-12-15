@@ -66,7 +66,14 @@ Isso dá uma pista importante: quem quer mudar o orçamento costuma ganhar mais 
 O orçamento custa tempo: alguns minutos por semana para registrar e uma hora no fim do mês para fechar.
 E ele pede uma escolha entre precisão e constância. Quem tenta anotar cada centavo costuma desistir em um mês. Um orçamento aproximado, mantido todo mês, vale mais do que um perfeito que dura três semanas.
 
-### 5. Aprofundando (≈ 5 min 15 s)
+### 5. Da prática (≈ 20 s)
+
+**TELA:** um cartão "[análise]" com um calendário: no "dia 5" (dia do salário), uma seta automática leva "R$ 210" para uma conta chamada "guardar".
+
+**NARRAÇÃO:**
+Um conselho, e é raciocínio nosso: pague-se primeiro. No dia em que o salário cai, programe uma transferência automática da sobra planejada para uma conta separada. O que fica na conta do dia a dia é o que você pode gastar. Quem espera o fim do mês para ver o que sobrou, em geral descobre que não sobrou nada.
+
+### 6. Aprofundando (≈ 5 min 15 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Cinco cartões: "A1 · montar a planilha, passo a passo", "A2 · o cartão de crédito e as parcelas", "A3 · as contas do orçamento", "A4 · métodos prontos: 50/30/20", "A5 · renda variável e previsto × realizado".
 
@@ -126,13 +133,6 @@ Há outros métodos. O dos **envelopes**, em que cada categoria tem um limite e,
 Quem é autônomo, comissionado ou tem renda que muda todo mês precisa de um cuidado a mais.
 Uma forma prudente, e isto é raciocínio nosso, é planejar o mês pela **renda dos meses fracos**, por exemplo a média dos três piores meses do último ano, e não pela média geral. Nos meses bons, o excesso vai para uma conta separada, de onde você tira o seu próprio "salário" nos meses fracos. Assim a casa vive com um valor estável, mesmo com a renda subindo e descendo.
 E para todo mundo vale o último passo: comparar o **previsto** com o **realizado**. No começo do mês, você escreve quanto espera gastar em cada categoria. No fim, anota quanto gastou de fato. A coluna da diferença mostra onde o plano errou. Se o mercado sempre estoura, o problema talvez seja o plano, não o mercado. Ajuste o previsto do mês seguinte com o que você aprendeu.
-
-### 6. Da prática (≈ 20 s)
-
-**TELA:** um cartão "[análise]" com um calendário: no "dia 5" (dia do salário), uma seta automática leva "R$ 210" para uma conta chamada "guardar".
-
-**NARRAÇÃO:**
-Um conselho, e é raciocínio nosso: pague-se primeiro. No dia em que o salário cai, programe uma transferência automática da sobra planejada para uma conta separada. O que fica na conta do dia a dia é o que você pode gastar. Quem espera o fim do mês para ver o que sobrou, em geral descobre que não sobrou nada.
 
 ### 7. Com a IA (≈ 25 s)
 

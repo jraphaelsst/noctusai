@@ -71,7 +71,18 @@ O esquema é rígido de propósito. Para acrescentar um campo, você muda a tabe
 Juntar muitas tabelas a cada leitura também tem custo. Se a sua tela sempre lê um bloco inteiro de dados que quase não se liga a nada, um modelo de **documento** pode servir melhor. Esse é o assunto do módulo oito.
 E quando uma máquina só não aguenta mais, espalhar um banco relacional por várias dá mais trabalho do que em alguns outros tipos de banco. Mas, para a grande maioria dos sistemas, esse dia demora muito a chegar.
 
-### 5. Aprofundando (≈ 5 min 45 s)
+### 5. Da prática: o tipo da coluna do dinheiro (≈ 1 min 25 s)
+
+**TELA:** uma conta aparece: "0,1 + 0,2 = 0,30000000000000004", com o último 4 em amarelo. Ao lado, a fração 1/3 virando "0,3333…" sem fim, com o rótulo "assim como 1/3 não cabe em decimal, 0,1 não cabe em binário". Depois, duas saídas lado a lado: "centavos inteiros: R$ 10,99 → 1099"; e "decimal: 1099 com escala 2", com as partes anotadas em cores ("número inteiro" · "casas depois da vírgula"). Embaixo, dois cartões do mesmo tamanho: "ponto flutuante: 8 bytes, rápido" e "inteiro: 8 bytes". Por fim, uma lista de três itens que se marcam um a um: "criar a partir de texto", "regra de arredondamento", "moeda junto do valor"; e um ✗ sobre a etiqueta "tipo money".
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: o tipo da coluna também protege o dado. E o caso clássico é dinheiro.
+Some zero vírgula um com zero vírgula dois num número de **ponto flutuante**, o tipo que as linguagens usam para números quebrados. Não dá zero vírgula três exato: lá na décima sétima casa aparece um quatro. Não é defeito da linguagem. Zero vírgula um não cabe exato em binário, assim como um terço não cabe exato em decimal. Num sistema que soma milhões de pagamentos, esses restos viram diferença no caixa.
+Tem duas saídas. A primeira: guardar **centavos em inteiro**. Dez reais e noventa e nove viram mil e noventa e nove. A segunda: o tipo **decimal**, que no PostgreSQL se chama numeric. Ele guarda um número inteiro e quantas casas ficam depois da vírgula, em base dez. Por isso é exato.
+E o preço? Não é espaço: um inteiro e um ponto flutuante comuns ocupam os mesmos oito bytes. O ponto flutuante ganha em velocidade, porque o processador faz a conta direto. O decimal é mais lento. Para dinheiro, exatidão vence.
+Três cuidados que costumam faltar. Crie o decimal a partir de texto, nunca de um ponto flutuante, que já chega errado. Defina a regra de arredondamento, porque cem reais divididos por três não fecham. E guarde a moeda junto do valor. Evite o tipo money do PostgreSQL, que depende da configuração do servidor; e, na API, mande o valor como texto ou em centavos.
+
+### 6. Aprofundando (≈ 5 min 45 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Dois cartões: "A1 · o SQL da aula, por partes, rodando no SQLite" e "A2 · dinheiro: as contas".
 
@@ -195,17 +206,6 @@ Cortes pequenos, milhares de vezes por dia, sempre para baixo. Em novembro de 19
 Por quase dois anos, o índice mostrou um número errado. E a causa era só a falta de uma regra de arredondamento.
 
 
-### 6. Da prática: o tipo da coluna do dinheiro (≈ 1 min 25 s)
-
-**TELA:** uma conta aparece: "0,1 + 0,2 = 0,30000000000000004", com o último 4 em amarelo. Ao lado, a fração 1/3 virando "0,3333…" sem fim, com o rótulo "assim como 1/3 não cabe em decimal, 0,1 não cabe em binário". Depois, duas saídas lado a lado: "centavos inteiros: R$ 10,99 → 1099"; e "decimal: 1099 com escala 2", com as partes anotadas em cores ("número inteiro" · "casas depois da vírgula"). Embaixo, dois cartões do mesmo tamanho: "ponto flutuante: 8 bytes, rápido" e "inteiro: 8 bytes". Por fim, uma lista de três itens que se marcam um a um: "criar a partir de texto", "regra de arredondamento", "moeda junto do valor"; e um ✗ sobre a etiqueta "tipo money".
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: o tipo da coluna também protege o dado. E o caso clássico é dinheiro.
-Some zero vírgula um com zero vírgula dois num número de **ponto flutuante**, o tipo que as linguagens usam para números quebrados. Não dá zero vírgula três exato: lá na décima sétima casa aparece um quatro. Não é defeito da linguagem. Zero vírgula um não cabe exato em binário, assim como um terço não cabe exato em decimal. Num sistema que soma milhões de pagamentos, esses restos viram diferença no caixa.
-Tem duas saídas. A primeira: guardar **centavos em inteiro**. Dez reais e noventa e nove viram mil e noventa e nove. A segunda: o tipo **decimal**, que no PostgreSQL se chama numeric. Ele guarda um número inteiro e quantas casas ficam depois da vírgula, em base dez. Por isso é exato.
-E o preço? Não é espaço: um inteiro e um ponto flutuante comuns ocupam os mesmos oito bytes. O ponto flutuante ganha em velocidade, porque o processador faz a conta direto. O decimal é mais lento. Para dinheiro, exatidão vence.
-Três cuidados que costumam faltar. Crie o decimal a partir de texto, nunca de um ponto flutuante, que já chega errado. Defina a regra de arredondamento, porque cem reais divididos por três não fecham. E guarde a moeda junto do valor. Evite o tipo money do PostgreSQL, que depende da configuração do servidor; e, na API, mande o valor como texto ou em centavos.
-
 ### 7. Com a IA (≈ 30 s)
 
 **TELA:** um cartão "peça à IA" com o pedido "transforme este modelo em tabelas, com chaves e restrições". Ao lado, um cartão "confira" com três itens que se acendem um de cada vez: "total REAL ou FLOAT? ✗", "telefone ou CPF como número? ✗", "a regra só no código, sem `UNIQUE`, `CHECK` ou chave estrangeira? ✗".
@@ -232,13 +232,13 @@ Na próxima aula: o que fazer quando duas operações precisam dar certo juntas,
 
 1. Um colega quer guardar o nome do restaurante dentro de cada pedido "para economizar um JOIN". O restaurante muda de nome. O que acontece na tela "meus pedidos"? Existe algum caso em que guardar a cópia é a escolha certa? *(→ §2; aula 3.1 §3)*
 2. A base mostra o mesmo cliente duas vezes: uma com o telefone "11987654321", outra com "+55 (11) 98765-4321" (valores de exemplo). Qual é a causa, e onde se corrige? *(→ §3)*
-3. Um relatório soma um milhão de pagamentos de R$ 0,10 guardados em ponto flutuante, e o total não bate com o extrato do banco. Por quê? Qual tipo de coluna você usaria, e que três cuidados vêm junto? *(→ §6)*
+3. Um relatório soma um milhão de pagamentos de R$ 0,10 guardados em ponto flutuante, e o total não bate com o extrato do banco. Por quê? Qual tipo de coluna você usaria, e que três cuidados vêm junto? *(→ §5)*
 
 <details><summary>Respostas</summary>
 
 1. Os pedidos antigos continuam com o nome velho, e alguém precisa caçar todas as cópias. Com a chave estrangeira, o nome mora num lugar só e muda numa linha. A exceção é quando o pedido precisa registrar o nome **daquele momento**, como o preço na aula 3.1: aí a cópia é um fato do passado, guardada de propósito. (§2; aula 3.1 §3)
 2. O telefone entra sem forma canônica: cada tela grava do seu jeito. Corrige-se guardando como texto numa forma só (com o código do país) e convertendo num lugar só, na entrada; uma restrição `UNIQUE` sobre a forma canônica impede o duplicado. (§3)
-3. Porque 0,1 não cabe exato em binário e os restos se acumulam nas somas. Saídas: centavos em inteiro (R$ 10,99 → 1099) ou tipo decimal (`numeric` no PostgreSQL). Cuidados: criar o decimal a partir de texto, definir a regra de arredondamento e guardar a moeda junto. (§6)
+3. Porque 0,1 não cabe exato em binário e os restos se acumulam nas somas. Saídas: centavos em inteiro (R$ 10,99 → 1099) ou tipo decimal (`numeric` no PostgreSQL). Cuidados: criar o decimal a partir de texto, definir a regra de arredondamento e guardar a moeda junto. (§5)
 </details>
 
 > Mais perguntas, com gabarito comentado, no banco da aula: `banco-de-perguntas.md`.

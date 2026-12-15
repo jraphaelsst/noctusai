@@ -17,7 +17,7 @@ Fowler (2015).
 - a regra da separação: algo que você não controla **e** duas implementações hoje (a falsa conta) → §3
 - medir antes de escolher → §4
 - registro de decisão (ADR) → §5, A3
-- monólito modular antes de microsserviços → §7
+- monólito modular antes de microsserviços → §6
 - os quatro custos de construir antes (construir, atraso, carregar, consertar) → A4
 
 **2. Números e contas**
@@ -37,7 +37,7 @@ Fowler (2015).
 - quando separar uma peça (IO externo + 2 implementações hoje) e quando é aposta → §3
 - o peso pode estar onde você não esperava (bytes, não gravações) → §4
 - refazer uma parte um dia é aceitável se a decisão foi consciente → §5
-- sistema único bem dividido primeiro; mover fronteira num monólito é mover código, em microsserviços é migrar dados → §7
+- sistema único bem dividido primeiro; mover fronteira num monólito é mover código, em microsserviços é migrar dados → §6
 - mesmo quem adivinha certo paga construir, atraso e carregar → A4
 
 **5. Crenças erradas** (com o caso que a refuta)
@@ -46,7 +46,7 @@ Fowler (2015).
 - "3 milhões por dia é enorme, precisa de banco distribuído" → ≈ 35 gravações/s (§4)
 - "a conta das gravações é a única que importa" → o peso estava nos 3 TB por dia (§4)
 - "simples é falta de engenharia" → a régua tem dois erros nas pontas (§2)
-- "começar com microsserviços evita refazer depois" → as primeiras fronteiras quase sempre estão erradas (§7)
+- "começar com microsserviços evita refazer depois" → as primeiras fronteiras quase sempre estão erradas (§6)
 - "a IA escreve as camadas de graça, então não custa" → custo de carregar (§8, A4)
 
 **6. Casos reais**
@@ -131,7 +131,7 @@ Você decidiu não pôr cache no catálogo da loja por enquanto: o catálogo abr
 - *Gabarito:* "Sem cache no catálogo. Por quê: abre em 180 ms no pico de 120 acessos por minuto; o banco aguenta com folga. Rever quando: o catálogo passar de 500 ms no pico, ou os acessos passarem de 1.000 por minuto." (Os números do sinal são escolha do aluno; o que se cobra é ter o que, o porquê com número e um sinal concreto.)
 - *Erro típico:* "rever quando crescer". Sem um sinal medível, ninguém sabe quando a hora chegou.
 
-**P10 · O6 · decidir · → §7**
+**P10 · O6 · decidir · → §6**
 Três pessoas vão começar um produto novo e ainda não sabem se alguém vai usá-lo. Uma propõe começar com cinco microsserviços "para não ter de separar depois". O que você propõe, e por quê?
 - *Gabarito:* um sistema único, bem dividido em módulos (monólito modular). No começo, a prioridade é descobrir se o produto serve; cada hora em infraestrutura distribuída sai do produto. E as primeiras fronteiras quase sempre estão erradas: num sistema único, corrigir é mover código; em microsserviços, é migrar dados entre sistemas.
 - *Erro típico:* "microsserviços agora, porque depois é mais caro separar". O mais caro é separar errado cedo.

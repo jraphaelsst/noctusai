@@ -80,7 +80,16 @@ E como contar os cliques? Não some um na linha do link a cada clique: quando um
 **NARRAÇÃO:**
 O contador entrega códigos curtos e paga em previsibilidade. O aleatório entrega segurança e paga com sete caracteres desde o primeiro link. O trezentos e dois entrega controle e paga em carga.
 
-### 7. Aprofundando (≈ 7 min 55 s)
+### 7. Da prática (≈ 40 s)
+
+**TELA:** o quadro "arquitetura atual" completo: **Cliente** → **Balanceador** → **Servidor (API)** ×3 → **Cache** → **Banco de dados** com partições P0, P1, P2. Ao lado, uma peça "contador" com o rótulo "sequência durável".
+
+**NARRAÇÃO:**
+Quem treina esse caso para entrevista repete um alerta: a maioria tropeça na geração do código, não no desenho. E a tabela de potências de sessenta e dois é o que mostra raciocínio.
+O caminho que se vê com mais frequência é contador em memória com ofuscação. Aqui você aprendeu os dois caminhos, com o defeito de cada um e a regra para escolher.
+Antes de responder, pergunte ao entrevistador: os links podem ser privados? A resposta muda a sua escolha.
+
+### 8. Aprofundando (≈ 7 min 55 s)
 
 **TELA:** o quadro "arquitetura atual" do encurtador, em tamanho menor, com seis lupas pequenas espalhadas: sobre o código `2tx` (A1), sobre o sorteio (A2, A3), sobre o contador (A4), sobre a seta de redirecionamento (A5) e sobre o guardanapo das contas (A6).
 
@@ -196,15 +205,6 @@ Por último, três contas que a aula não precisou fazer em voz alta. Os valores
 A banda. Uma resposta trezentos e dois tem uns quinhentos bytes, só cabeçalhos. Onze mil e seiscentas respostas por segundo vezes quinhentos bytes dá uns cinco vírgula oito megabytes por segundo. Vezes oito, uns quarenta e seis megabits. É pouco. No encurtador, a banda não machuca, e por isso ela nem apareceu na narração principal.
 A memória do cache. Se um por cento dos trezentos e sessenta e cinco bilhões de links recebe quase todos os cliques, são três bilhões e seiscentos e cinquenta milhões de links, vezes cem bytes: uns trezentos e sessenta e cinco gigabytes. Cabe em poucas máquinas de cache. E o cache aprende sozinho quais são esses links, porque ele guarda o que foi pedido.
 Os cliques. Um link viral com cinco mil cliques por segundo faria cinco mil atualizações por segundo na **mesma linha**, cada uma esperando a trava da anterior. Com o evento na fila e um worker que soma por minuto, essa linha recebe **uma** atualização por minuto, somando trezentos mil de uma vez. E o evento bruto fica guardado para os relatórios.
-
-### 8. Da prática (≈ 40 s)
-
-**TELA:** o quadro "arquitetura atual" completo: **Cliente** → **Balanceador** → **Servidor (API)** ×3 → **Cache** → **Banco de dados** com partições P0, P1, P2. Ao lado, uma peça "contador" com o rótulo "sequência durável".
-
-**NARRAÇÃO:**
-Quem treina esse caso para entrevista repete um alerta: a maioria tropeça na geração do código, não no desenho. E a tabela de potências de sessenta e dois é o que mostra raciocínio.
-O caminho que se vê com mais frequência é contador em memória com ofuscação. Aqui você aprendeu os dois caminhos, com o defeito de cada um e a regra para escolher.
-Antes de responder, pergunte ao entrevistador: os links podem ser privados? A resposta muda a sua escolha.
 
 ### 9. Com a IA (≈ 35 s)
 

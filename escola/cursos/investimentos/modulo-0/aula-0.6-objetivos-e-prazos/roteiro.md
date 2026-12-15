@@ -68,7 +68,14 @@ Para a meta curta, você abre mão de rendimento, porque precisa de um investime
 Para a meta longa, você abre mão de dinheiro livre a qualquer hora, e aceita ver o valor subir e descer no caminho, em troca de mais rendimento ao final.
 E ter metas com data também obriga a escolher entre elas. A sobra do mês é uma só. Quando ela não cabe em tudo, alguma meta vai mais devagar.
 
-### 5. Aprofundando (≈ 5 min 50 s)
+### 5. Da prática (≈ 15 s)
+
+**TELA:** um cartão "[análise]" com três potes com nome: "reserva", "viagem 2027", "apartamento 2031".
+
+**NARRAÇÃO:**
+Um conselho, raciocínio nosso: dê um nome ao dinheiro de cada meta. Muitos bancos e corretoras permitem separar aplicações por objetivo. Dinheiro com nome e data é muito mais difícil de gastar por impulso, e você vê, meta por meta, se está no caminho.
+
+### 6. Aprofundando (≈ 5 min 50 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Cinco cartões: "A1 · escrever e ordenar as metas", "A2 · as contas da meta", "A3 · que tipo de investimento para cada prazo", "A4 · o prazo encurta", "A5 · prazo, perfil e crenças erradas".
 
@@ -129,13 +136,6 @@ E três crenças erradas.
 "No longo prazo, tudo sobe." Não é verdade para qualquer investimento. Alguns perdem valor de vez, e o longo prazo só ajuda quem escolheu bem e aguenta esperar. O prazo longo permite oscilar; não garante ganho.
 "Investimento seguro nunca perde." O título do governo é seguro quanto a pagar, mas o preço de venda oscila, como a eleição mostrou. Seguro para quem leva até o vencimento não é o mesmo que seguro para quem precisa vender amanhã.
 "Prazo é só quando eu quero sacar." Prazo é quando você **precisa** do dinheiro. Se uma emergência pode obrigar você a sacar antes, o prazo real é mais curto do que o planejado. É por isso que a reserva vem primeiro: ela protege o prazo das outras metas.
-
-### 6. Da prática (≈ 15 s)
-
-**TELA:** um cartão "[análise]" com três potes com nome: "reserva", "viagem 2027", "apartamento 2031".
-
-**NARRAÇÃO:**
-Um conselho, raciocínio nosso: dê um nome ao dinheiro de cada meta. Muitos bancos e corretoras permitem separar aplicações por objetivo. Dinheiro com nome e data é muito mais difícil de gastar por impulso, e você vê, meta por meta, se está no caminho.
 
 ### 7. Com a IA (≈ 24 s)
 

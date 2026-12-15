@@ -81,7 +81,17 @@ E a decisão mais cara de todas, reescrever um sistema do zero, merece um ADR ma
 O custo: escrever um bom ADR leva meia hora, e o hábito exige disciplina. Registro que ninguém lê também é desperdício.
 Por isso, o ADR é curto, fica junto do código e só existe para decisões difíceis de desfazer. Escolher o nome de uma variável não precisa de ADR. Escolher o banco de dados precisa.
 
-### 7. Aprofundando (≈ 7 min 40 s)
+### 7. Da prática (≈ 55 s)
+
+**TELA:** uma sala de reunião vista de cima, com um tile "diretoria". Primeiro, um balão com uma longa explicação técnica; a diretoria fica cinza. Depois, um cartão curto com três linhas (valores de exemplo): "custo: R$ 1.800 por mês", "risco evitado: 12 horas de incidente no último trimestre (registro de incidentes)", "destrava: lançar a busca por especialidade". Cada linha ganha uma seta fina para a sua fonte: "fatura", "painel", "registro de incidentes". A diretoria acende.
+
+**NARRAÇÃO:**
+Quem forma arquitetos lembra sempre que o arquiteto precisa convencer: a liderança, o produto, quem aprova o orçamento. A recomendação costuma ser investir em comunicação e persuasão.
+O conselho é bom. Acrescentamos uma coisa, que é opinião nossa: **o que sobrevive a uma reunião difícil é o número**. Comece o ADR com um resumo de três linhas para quem decide: quanto custa por mês; que risco evita, com a evidência medida, como as horas de incidente do último trimestre; e o que a decisão destrava.
+Cada número vem de um dado medido: a fatura, o painel, o registro de incidentes. Se ainda não existe a medida, o resumo diz isso, e o primeiro pedido passa a ser medir.
+Retórica convence quem já concorda. Um número bem medido convence quem não concorda.
+
+### 8. Aprofundando (≈ 7 min 40 s)
 
 **TELA:** o ADR-007 do §3 encolhe para o canto. Entra o título "Aprofundando" e cinco rótulos: A1, A2, A3, A4, A5.
 
@@ -191,16 +201,6 @@ Por último, o resumo de três linhas para quem decide. Cada linha leva um núme
 **O que destrava**: a funcionalidade ou a meta que depende da decisão, com o seu número quando houver. Por exemplo: lançar a busca por especialidade, pedida por trinta por cento das clínicas na pesquisa de outubro.
 Quando a medida não existe, o resumo diz isso: "risco: não medido". E o pedido muda: primeiro, duas semanas de medição.
 Um número sem fonte, por mais plausível que pareça, sai do resumo.
-
-### 8. Da prática (≈ 55 s)
-
-**TELA:** uma sala de reunião vista de cima, com um tile "diretoria". Primeiro, um balão com uma longa explicação técnica; a diretoria fica cinza. Depois, um cartão curto com três linhas (valores de exemplo): "custo: R$ 1.800 por mês", "risco evitado: 12 horas de incidente no último trimestre (registro de incidentes)", "destrava: lançar a busca por especialidade". Cada linha ganha uma seta fina para a sua fonte: "fatura", "painel", "registro de incidentes". A diretoria acende.
-
-**NARRAÇÃO:**
-Quem forma arquitetos lembra sempre que o arquiteto precisa convencer: a liderança, o produto, quem aprova o orçamento. A recomendação costuma ser investir em comunicação e persuasão.
-O conselho é bom. Acrescentamos uma coisa, que é opinião nossa: **o que sobrevive a uma reunião difícil é o número**. Comece o ADR com um resumo de três linhas para quem decide: quanto custa por mês; que risco evita, com a evidência medida, como as horas de incidente do último trimestre; e o que a decisão destrava.
-Cada número vem de um dado medido: a fatura, o painel, o registro de incidentes. Se ainda não existe a medida, o resumo diz isso, e o primeiro pedido passa a ser medir.
-Retórica convence quem já concorda. Um número bem medido convence quem não concorda.
 
 ### 9. Com a IA (≈ 30 s)
 

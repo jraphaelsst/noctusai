@@ -75,7 +75,16 @@ O roteiro custa tempo. Em quarenta e cinco minutos, você não aprofunda tudo. V
 Uma divisão que costuma funcionar: uns cinco minutos para o que o problema testa e as perguntas, cinco para a estimativa, cinco para entidades e API, quinze para os fluxos e o desenho ingênuo, dez para aprofundar e cinco para os trade-offs.
 E o roteiro é um andaime, não uma prisão. Num caso como o placar, dá para pular a estimativa formal e fazer as contas ao longo do desenho. O que não dá é pular o raciocínio.
 
-### 6. Aprofundando (≈ 4 min 35 s)
+### 6. Da prática (≈ 40 s)
+
+**TELA:** três desenhos de casos diferentes (vídeo, arquivos, encurtador) com o mesmo trilho no topo de cada um, idêntico. Depois, o desenho do Drive com um balanceador e réplicas riscados, e a etiqueta "não era isso que o problema testava". Por fim, um balão de fala do candidato: "quer que eu aprofunde o envio ou a sincronização?".
+
+**NARRAÇÃO:**
+Quem resolve esses casos em vídeo e em entrevista usa o mesmo roteiro em todos: requisitos, estimativa, entidades, API, fluxos e, por último, escala.
+E o conselho mais valioso é sobre o faro. No caso do Drive, o desafio não era escalar: era enviar arquivos grandes e sincronizar pastas. Quem gasta o tempo colocando balanceador e réplicas em tudo esquece o que importa.
+Outro hábito de quem passa: pensar em voz alta e combinar o caminho. Uma pergunta como "quer que eu aprofunde o envio ou a sincronização?" transforma a entrevista numa conversa e evita gastar dez minutos no ponto que o entrevistador não queria.
+
+### 7. Aprofundando (≈ 4 min 35 s)
 
 **TELA:** o trilho de etapas no topo, com as estações 2 ("estimar o que machuca") e 7 ("trade-offs") acesas ao mesmo tempo. Embaixo, a etiqueta "Aprofundando: as contas, os números de bolso, as perguntas e a frase de trade-off".
 
@@ -155,15 +164,6 @@ Por último, a frase de trade-off. Para tirar nota máxima na linha de trade-off
 Um exemplo: escolho um banco relacional comum porque a conta deu duzentas escritas por segundo no pico. Pago o limite de escrita de uma máquina. Particiono se as escritas passarem de alguns milhares por segundo.
 Sem o primeiro número, a escolha é gosto. Sem o último, ela não tem limite conhecido. Com os dois, o entrevistador vê que você sabe exatamente onde a sua decisão deixa de valer.
 
-### 7. Da prática (≈ 40 s)
-
-**TELA:** três desenhos de casos diferentes (vídeo, arquivos, encurtador) com o mesmo trilho no topo de cada um, idêntico. Depois, o desenho do Drive com um balanceador e réplicas riscados, e a etiqueta "não era isso que o problema testava". Por fim, um balão de fala do candidato: "quer que eu aprofunde o envio ou a sincronização?".
-
-**NARRAÇÃO:**
-Quem resolve esses casos em vídeo e em entrevista usa o mesmo roteiro em todos: requisitos, estimativa, entidades, API, fluxos e, por último, escala.
-E o conselho mais valioso é sobre o faro. No caso do Drive, o desafio não era escalar: era enviar arquivos grandes e sincronizar pastas. Quem gasta o tempo colocando balanceador e réplicas em tudo esquece o que importa.
-Outro hábito de quem passa: pensar em voz alta e combinar o caminho. Uma pergunta como "quer que eu aprofunde o envio ou a sincronização?" transforma a entrevista numa conversa e evita gastar dez minutos no ponto que o entrevistador não queria.
-
 ### 8. Com a IA (≈ 35 s)
 
 **TELA:** uma janela de chat genérica, sem marca. A IA responde a "projete o Drive" com um quadro cheio de peças famosas: "fila · banco distribuído · microsserviços · orquestrador de contêineres", e um carimbo ✗ "nenhum número" (P14). Ao lado, a checklist do aluno, que acende item por item: "o que testa?" · "qual número justifica?" · "por dia ou por segundo?" · "GB ou Gb?".
@@ -186,13 +186,13 @@ Na próxima aula, esse roteiro encara o primeiro caso: o encurtador de URL.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Num "projete o Google Drive", um colega gasta vinte minutos com balanceadores e réplicas e não chega ao envio de arquivos grandes. Que estação ele pulou, e o que ela teria mudado? (→ §2, §7)
+1. Num "projete o Google Drive", um colega gasta vinte minutos com balanceadores e réplicas e não chega ao envio de arquivos grandes. Que estação ele pulou, e o que ela teria mudado? (→ §2, §6)
 2. Num app de vídeos, um colega guarda os bytes de cada vídeo numa coluna do banco, ao lado do título. Que separação ele deixou de fazer, e o que dá errado? (→ §2)
 3. A sua conta deu 35 escritas por segundo e você escolheu um banco relacional comum. Como você fecha esse trade-off para tirar 3 na rubrica? (→ §4, A4, Rubrica linha 9)
 
 <details><summary>Respostas</summary>
 
-1. "O que este problema testa?" (§2; o caso do Drive no §7). O Drive testa funcionalidade (enviar arquivos grandes e sincronizar), não escala; sabendo disso, o tempo iria para o envio em partes e a sincronização.
+1. "O que este problema testa?" (§2; o caso do Drive no §6). O Drive testa funcionalidade (enviar arquivos grandes e sincronizar), não escala; sabendo disso, o tempo iria para o envio em partes e a sincronização.
 2. Metadado × bytes (§2). O metadado (título, dono, tamanho) é pequeno e consultável e mora no banco; os bytes são grandes e moram no armazenamento de arquivos. No banco, eles incham backup e réplicas e fazem cada leitura carregar gigabytes.
 3. Com a frase de três partes (§4, A4): dizendo o que ganha (simplicidade, transações, consultas ricas), o que paga (a escrita fica limitada a uma máquina) e o número que faria mudar: se as escritas passarem de alguns milhares por segundo, particionar. Escolher o banco distribuído antes dessa conta seria escolher pelo nome.
 </details>

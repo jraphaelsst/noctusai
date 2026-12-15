@@ -68,7 +68,15 @@ E um detalhe de precisão. Síncrona garante que o dado **existe** em duas máqu
 Agora pense em dois dados. Uma transferência num banco não pode sumir depois de confirmada: vale pagar a espera e manter uma réplica síncrona, de preferência em outra zona. Uma curtida pode se perder na rara queda da primária sem que ninguém sofra: assíncrona, e a escrita fica rápida.
 Alguns bancos até deixam escolher **por transação**. Assim a mesma base trata a transferência de um jeito e a curtida de outro. O que você abre mão é sempre um dos lados: ou latência em toda escrita, ou a última janela de dados numa falha.
 
-### 6. Aprofundando (≈ 4 min 35 s)
+### 6. Da prática (≈ 40 s)
+
+**TELA:** três portas, cada uma com um ✗: "síncrona e a rede caiu: fora do ar" · "síncrona para muitas: lento" · "assíncrona: dado atrasado". Uma quarta porta se abre com o rótulo "escolher por dado".
+
+**NARRAÇÃO:**
+Quem trabalha com isso costuma mostrar as três portas fechadas: síncrona com a rede caída deixa o sistema fora do ar, síncrona para muitas réplicas deixa tudo lento, assíncrona volta ao dado atrasado. **Não existe a configuração perfeita.**
+A saída não é achar a porta mágica. É decidir **por dado**: quanto custa perder esta escrita, e quanto custa esperar por ela? Responda com números, e a configuração sai sozinha.
+
+### 7. Aprofundando (≈ 4 min 35 s)
 
 **TELA:** a carta registrada e a carta simples da abertura recuam. Na frente, o título **Aprofundando** e quatro marcadores: "A1 · configurar no PostgreSQL", "A2 · o semissíncrono do MySQL", "A3 · contas de latência e de perda", "A4 · a troca de primária que dá errado".
 
@@ -171,14 +179,6 @@ Um caso real ajuda a ver o tamanho disso. O livro *Designing Data-Intensive Appl
 Uma réplica MySQL atrasada foi promovida. O contador automático de identificadores dela voltou a entregar números que a primária antiga já tinha usado.
 Esses números também eram usados num outro sistema, um cache Redis. Resultado: dados de uns usuários apareceram para outros.
 A lição: identificador gerado por contador e troca de primária assíncrona combinam mal. É um motivo a mais para a aula onze ponto cinco discutir identificadores que não dependem do contador do banco.
-
-### 7. Da prática (≈ 40 s)
-
-**TELA:** três portas, cada uma com um ✗: "síncrona e a rede caiu: fora do ar" · "síncrona para muitas: lento" · "assíncrona: dado atrasado". Uma quarta porta se abre com o rótulo "escolher por dado".
-
-**NARRAÇÃO:**
-Quem trabalha com isso costuma mostrar as três portas fechadas: síncrona com a rede caída deixa o sistema fora do ar, síncrona para muitas réplicas deixa tudo lento, assíncrona volta ao dado atrasado. **Não existe a configuração perfeita.**
-A saída não é achar a porta mágica. É decidir **por dado**: quanto custa perder esta escrita, e quanto custa esperar por ela? Responda com números, e a configuração sai sozinha.
 
 ### 8. Com a IA (≈ 30 s)
 

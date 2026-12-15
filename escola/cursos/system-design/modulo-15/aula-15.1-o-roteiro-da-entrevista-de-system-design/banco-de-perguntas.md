@@ -6,7 +6,7 @@
 
 **Conceitos**
 - as oito estações do roteiro, na ordem, e o que cada uma entrega → §2, §3, §4
-- "o que este problema testa?" (funcionalidade, contenção, leitura pesada, tempo real) → §2, §7
+- "o que este problema testa?" (funcionalidade, contenção, leitura pesada, tempo real) → §2, §6
 - entidade; metadado × blob (bytes) → §2
 - desenho ingênuo → lista numerada de problemas → uma correção por vez → §3
 - banco escolhido **depois** do padrão de acesso → §4
@@ -27,7 +27,7 @@
 - conferir um número de bolso: `pgbench` (ler `tps = …`, sabendo que a transação padrão tem 5 comandos) e `redis-benchmark -t set,get -n 100000 -q` (ler `requests per second`) → A2
 - teste da pergunta: "se a resposta for A ou B, o desenho muda?"; e, quando o entrevistador diz "você decide", assumir um número e escrevê-lo → A3
 - escrever a frase de trade-off em três partes → A4
-- combinar o aprofundamento em voz alta ("quer que eu aprofunde X ou Y?") → §7
+- combinar o aprofundamento em voz alta ("quer que eu aprofunde X ou Y?") → §6
 - dar nota a si mesmo com a rubrica → Rubrica
 
 **Julgamento**
@@ -38,7 +38,7 @@
 - qual conta pesa depende do caso (às vezes a banda, não a vazão) → A1
 
 **Crenças erradas (e o caso que refuta)**
-- "sênior desenha logo a arquitetura final, cheia de peças" → caso do Drive: 35 escritas/s, banco relacional comum resolve; balanceadores e réplicas "não eram o que o problema testava" → §4, §7
+- "sênior desenha logo a arquitetura final, cheia de peças" → caso do Drive: 35 escritas/s, banco relacional comum resolve; balanceadores e réplicas "não eram o que o problema testava" → §4, §6
 - "o banco se escolhe primeiro" → mesmo caso: a conta é que desclassificou o banco distribuído → §4
 - "estimativa boa calcula tudo, com precisão" → só o que machuca, em ordem de grandeza → §2; aula 5.5 §5
 - "guardar o vídeo no banco, junto com o título, simplifica" → metadado × bytes: backup e réplicas incham → §2, Teste
@@ -46,7 +46,7 @@
 - "o roteiro é rígido" → placar: estimativa feita ao longo do desenho → §5
 
 **Casos reais**
-- o caso do Drive no material de casos do curso (E1): 3 milhões de envios/dia ≈ 35 escritas/s → §4, §7
+- o caso do Drive no material de casos do curso (E1): 3 milhões de envios/dia ≈ 35 escritas/s → §4, §6
 - três "faros": Drive (funcionalidade), ingressos (contenção), encurtador (identificadores e leitura pesada) → §2
 - placar ao vivo de uma Copa como desenho ingênuo + três problemas → §3
 
@@ -71,7 +71,7 @@ Ao final, o aluno consegue…
 
 Tipos: explicar · calcular · achar · diferenciar · decidir · refutar · interpretar.
 
-**B1 · O1 · explicar · → §2, §7**
+**B1 · O1 · explicar · → §2, §6**
 Explique por que a estação "o que este problema testa?" vem antes das perguntas e da estimativa, e não depois do desenho.
 - *Gabarito:* ela decide **onde** gastar o tempo e quais perguntas e contas importam. No Drive, saber que o desafio é enviar arquivos grandes e sincronizar manda o tempo para o envio e a sincronização; descoberto depois do desenho, o tempo já foi gasto em balanceador e réplicas.
 - *Erro típico:* "é só para quebrar o gelo". Trata a estação como cortesia, quando ela é a que distribui os 45 minutos.
@@ -111,7 +111,7 @@ Num "projete um app de podcasts", quais destas perguntas mudam o desenho, e por 
 - *Gabarito:* o volume é minúsculo (alguns milhares de reservas por dia, bem menos de 1 escrita/s), então escala não é o desafio. O que ele testa é **contenção leve**: duas pessoas reservando a mesma sala no mesmo horário (o banco como barreira). Gasto quase nada em escala, digo isso em voz alta com o número, e aprofundo a regra de conflito.
 - *Erro típico:* desenhar balanceador, réplicas e cache por reflexo. É o mesmo erro do caso do Drive.
 
-**B9 · O4 · decidir · → §5, §7**
+**B9 · O4 · decidir · → §5, §6**
 Você está no minuto 28, terminou o desenho ingênuo e as correções, e o entrevistador ficou em silêncio. O que você faz agora?
 - *Gabarito:* proponho o aprofundamento em voz alta, escolhendo o ponto que o problema testa e oferecendo a outra opção: "quer que eu aprofunde X ou Y?". Pela divisão típica, ainda tenho ~10 min para aprofundar e ~5 para trade-offs; deixo o resto no raso e digo que deixei.
 - *Erro típico:* começar a aprofundar tudo ao mesmo tempo, ou ficar esperando. O silêncio é a deixa para combinar o caminho.
@@ -126,7 +126,7 @@ Desenho ingênuo de um ranking de jogo online: cada abertura da tela de ranking 
 - *Gabarito:* 1. a mesma ordenação cara recalculada a cada abertura; 2. milhões de telas abrindo ao mesmo tempo no fim de uma partida; 3. um servidor só. Corrijo o 1 primeiro: o top 100 pronto vai para o **cache** (atualizado de tempos em tempos), e o problema 1 sai da lista; o gargalo pula para a próxima peça.
 - *Erro típico:* corrigir três coisas de uma vez ("cache, réplicas e balanceador"), sem dizer qual problema cada uma resolve. Na rubrica, isso não passa de 2 na linha 7.
 
-**B12 · O6 · refutar · → §4, §7**
+**B12 · O6 · refutar · → §4, §6**
 Um colega diz: "em entrevista de sênior, o certo é já começar com banco distribuído, fila e microsserviços; quem desenha simples parece júnior". Responda com o caso da aula.
 - *Gabarito:* no caso do Drive, a conta deu ≈ 35 escritas/s e a conclusão foi que um banco relacional comum resolve; o desafio real era enviar arquivos grandes e sincronizar. Quem gastou o tempo em balanceador e réplicas errou o que o problema testava. Sênior é quem justifica cada peça com um número.
 - *Erro típico:* responder "depende" sem número. A refutação precisa do caso e da conta.
@@ -155,4 +155,4 @@ Você quer saber se o Postgres de homologação aguenta a ordem de grandeza da s
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar).** Narração sem mudança (1.013 palavras). Criado o "Para aprofundar" com A1 (cadeia vazão → armazenamento → banda, com bits × bytes), A2 (de onde vêm os números de bolso e como conferir com `pgbench` e `redis-benchmark`), A3 (teste da pergunta que muda o desenho; "você decide" → assumir e escrever o número), A4 (frase de trade-off em três partes). Glossário: QPS, banda, tráfego de fundo. Teste da aula mantido, agora com ponteiros. Nenhum erro de precisão encontrado no conteúdo existente.
 - **Lacunas que ficaram:** o caso do Drive vem do material E1 (interno), não de fonte pública datada; os números de bolso são ordens de grandeza típicas nossas (o A2 diz como medir). O limiar da prova (18/27) segue como proposta para o dono avaliar.
-- **2026-12-15 (decisão do dono: tudo dentro da aula).** O "Para aprofundar" (leitura fora do vídeo) virou a seção narrada §6 "Aprofundando", com as mesmas partes A1… (TELA + NARRAÇÃO, nada de conteúdo perdido); os ponteiros `→ An` continuam valendo e agora apontam para partes narradas. Sem teto de tempo: narração total 1.811 palavras (≈ 10,3 min), dos quais 797 na seção "Aprofundando".
+- **2026-12-15 (decisão do dono: tudo dentro da aula).** O "Para aprofundar" (leitura fora do vídeo) virou a seção narrada §7 "Aprofundando", com as mesmas partes A1… (TELA + NARRAÇÃO, nada de conteúdo perdido); os ponteiros `→ An` continuam valendo e agora apontam para partes narradas. Sem teto de tempo: narração total 1.811 palavras (≈ 10,3 min), dos quais 797 na seção "Aprofundando".

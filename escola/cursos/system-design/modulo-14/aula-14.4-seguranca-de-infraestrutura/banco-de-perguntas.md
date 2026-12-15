@@ -14,8 +14,8 @@
 - sala de espera virtual: lotes, posição sorteada → §3
 - criptografia em repouso: o que protege e o que não protege → §4
 - camadas para o servidor rodando: credencial por serviço, vida curta, acesso por linha, cifra de campo → §4, A2
-- proliferação de cópias derivadas; minimização (LGPD art. 6º, III) → §6
-- inventário de cópias por categoria de dado; eventos e logs com identificador; backup vence e reaplica exclusões → §6, A6
+- proliferação de cópias derivadas; minimização (LGPD art. 6º, III) → §5
+- inventário de cópias por categoria de dado; eventos e logs com identificador; backup vence e reaplica exclusões → §5, A6
 - papel (*role*) e credenciais temporárias → A2
 - amplificação → A5
 
@@ -31,7 +31,7 @@
 - montar o inventário por categoria com prazo e caminho de exclusão → A6, exercício
 
 **4. Julgamento**
-- defesa em camadas: rede, borda, disco, servidor rodando, dados → §2–§6
+- defesa em camadas: rede, borda, disco, servidor rodando, dados → §2–§5
 - o custo: depurar mais trabalhoso, regras para manter, falso positivo do WAF, mitigação paga → §7
 - prazo de guarda legal é do jurídico → A6
 
@@ -39,7 +39,7 @@
 - "senha forte e HTTPS bastam" → refuta: robô acha a porta aberta e testa senhas (§1)
 - "criptografia em repouso protege de invasor" → refuta: servidor ligado lê tudo; Capital One 2019 (§4, A4)
 - "dá para aguentar DDoS com mais servidores" → refuta: 1,35 Tbps no GitHub; só a borda absorve (§3, A5)
-- "apaguei a linha, apaguei o cliente" → refuta: backup, logs, cache, índice, exportação (§6)
+- "apaguei a linha, apaguei o cliente" → refuta: backup, logs, cache, índice, exportação (§5)
 - "segredo apagado do arquivo está resolvido" → refuta: continua no histórico do git (A3)
 - "regra aberta só para testar não faz mal" → refuta: fica (§8)
 - "'senha incorreta' no teste de fora quer dizer que está protegido" → refuta: a porta está aberta (A1)
@@ -48,7 +48,7 @@
 - GitHub, 28/02/2018, DDoS de ~1,35 Tbps por amplificação → §3, A5
 - Capital One, 2019: WAF mal configurado + papel com permissão larga → A4
 - venda de ingressos de show grande: sala de espera → §3
-- conta excluída que continua nas cópias (exemplo genérico) → §6
+- conta excluída que continua nas cópias (exemplo genérico) → §5
 
 **7. Ligações**
 - vem de: 4.2 (o que o TLS não protege), 4.4 (fronteira de confiança), 6.5 (balanceador), 6.7 (CDN), 13.1 (marca de exclusão; restaurar backup reaplica exclusões), 13.5 (evento com ids, não dados pessoais), 14.1 (responsabilidade compartilhada)
@@ -130,12 +130,12 @@ Cópias da categoria "documento" (CPF): banco (apaga na hora), cache (2 h), logs
 - *Gabarito:* no maior prazo das cópias que não se apagam na hora: 12 meses, por causa da planilha. Mudar: a planilha leva identificador em vez do CPF (ou ganha caminho de exclusão), e os logs param de gravar o CPF; aí o prazo vira 35 dias (backup).
 - *Erro típico:* responder 35 dias (o backup). Esquece a exportação, que é a mais longa.
 
-**P13 · O6 · decidir · → §6**
+**P13 · O6 · decidir · → §5**
 O evento `cliente_cadastrado` leva nome, e-mail e CPF e é consumido por 4 serviços. O que você muda, e por quê?
 - *Gabarito:* o evento leva o id do cliente; quem precisar de dados pessoais consulta a fonte. Cada cópia em payload de evento é mais um lugar para vazar e para apagar (aula 13.5 §3).
 - *Erro típico:* cifrar o evento e manter os dados. Diminui o risco, mas mantém as cópias e o problema de exclusão.
 
-**P14 · O6 · diferenciar · → §6**
+**P14 · O6 · diferenciar · → §5**
 Diferencie minimização de inventário de cópias. Por que a aula pede os dois?
 - *Gabarito:* minimização é não coletar o que não precisa (o dado nem nasce); inventário é saber onde vai parar o que você coleta, por quanto tempo e como se apaga. Um reduz o volume do problema; o outro controla o que sobra.
 - *Erro típico:* "com inventário não preciso minimizar". Inventário de dado desnecessário é trabalho e risco à toa.

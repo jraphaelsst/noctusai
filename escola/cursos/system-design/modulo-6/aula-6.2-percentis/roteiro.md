@@ -75,7 +75,17 @@ Quarta regra: **o gerador de carga também mente**. Muitos testes de carga manda
 Guardar cada tempo de resposta custa armazenamento. Por isso as ferramentas guardam histogramas, que aproximam os percentis com um erro pequeno.
 E cada percentil mais alto custa mais esforço para melhorar, porque o extremo da cauda depende de coisas fora do seu controle, como a rede do celular. Escolha o percentil de que o seu produto precisa, não o mais impressionante.
 
-### 6. Aprofundando (≈ 4 min 10 s)
+### 6. Da prática (≈ 55 s)
+
+**TELA:** um cartão de meta se escreve sozinho: "p95 da abertura < 1 s · medido no app · janela de 28 dias" (valores de exemplo). Ao lado, um painel que só mostra "média" ganha um balão: "e o histograma?". Depois, o cartão se reescreve como contagem: "aberturas em menos de 1 s ÷ todas as aberturas ≥ 95%", e dois servidores com "9.600 de 10.000" e "28.500 de 30.000" se somam em "38.100 de 40.000 = 95,25%" (valores de exemplo).
+
+**NARRAÇÃO:**
+Este conselho vem da nossa experiência. Escreva a meta de desempenho com três coisas: o percentil, o lugar onde se mede e a janela de tempo.
+"O app abre rápido" não é meta. "Noventa e cinco por cento das aberturas em menos de um segundo, medido no celular, nos últimos vinte e oito dias" é.
+E, quando um painel mostrar só a média, desconfie. Peça o histograma.
+Um detalhe que facilita a vida: escreva a meta como contagem. Em vez de "o pê noventa e cinco fica abaixo de um segundo", conte quantos pedidos terminaram em menos de um segundo e divida pelo total. Contagens se somam entre servidores e entre dias, coisa que percentil não faz. É o formato que a aula de metas de confiabilidade vai usar.
+
+### 7. Aprofundando (≈ 4 min 10 s)
 
 **TELA:** o título "Aprofundando" entra, com quatro cartões numerados: "A1 · percentil com a mão", "A2 · teste em ritmo fixo", "A3 · a conta da cauda", "A4 · meta como contagem".
 
@@ -147,16 +157,6 @@ Juntos: sessenta e cinco mil e seiscentos de setenta mil. Noventa e três vírgu
 A média das duas porcentagens daria noventa e três e meio, um número que não corresponde a nada.
 E "válido" exclui o que não deve contar contra você, como pedidos malformados. Essa regra tem de estar escrita.
 A aula de metas de confiabilidade, no próximo módulo, aprofunda esse formato.
-
-### 7. Da prática (≈ 55 s)
-
-**TELA:** um cartão de meta se escreve sozinho: "p95 da abertura < 1 s · medido no app · janela de 28 dias" (valores de exemplo). Ao lado, um painel que só mostra "média" ganha um balão: "e o histograma?". Depois, o cartão se reescreve como contagem: "aberturas em menos de 1 s ÷ todas as aberturas ≥ 95%", e dois servidores com "9.600 de 10.000" e "28.500 de 30.000" se somam em "38.100 de 40.000 = 95,25%" (valores de exemplo).
-
-**NARRAÇÃO:**
-Este conselho vem da nossa experiência. Escreva a meta de desempenho com três coisas: o percentil, o lugar onde se mede e a janela de tempo.
-"O app abre rápido" não é meta. "Noventa e cinco por cento das aberturas em menos de um segundo, medido no celular, nos últimos vinte e oito dias" é.
-E, quando um painel mostrar só a média, desconfie. Peça o histograma.
-Um detalhe que facilita a vida: escreva a meta como contagem. Em vez de "o pê noventa e cinco fica abaixo de um segundo", conte quantos pedidos terminaram em menos de um segundo e divida pelo total. Contagens se somam entre servidores e entre dias, coisa que percentil não faz. É o formato que a aula de metas de confiabilidade vai usar.
 
 ### 8. Com a IA (≈ 35 s)
 

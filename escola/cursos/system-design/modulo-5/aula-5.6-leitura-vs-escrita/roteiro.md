@@ -73,7 +73,19 @@ Trabalhar na escrita custa espaço, porque a mesma postagem existe em milhões d
 E existe um desperdício escondido: entregar na caixa de quem nunca abre. Se boa parte dos seguidores não entra há um mês, o trabalho feito para eles foi pago e ninguém leu. Por isso, sistemas assim costumam pular os inativos e montar a caixa deles na hora, se um dia voltarem.
 Trabalhar na leitura é mais simples, mas cada leitura fica cara. Não existe o lado grátis.
 
-### 5. Aprofundando (≈ 4 min 35 s)
+### 5. Da prática: meça a proporção (≈ 1 min 10 s)
+
+**TELA:** três cartões de proporção: "encurtador de URL: 10 leituras : 1 escrita", "venda de ingressos: 100 : 1", "posição dos motoristas: muita escrita" (o exemplo da aula 5.1). Depois, uma tabela de um mesmo sistema, linha por linha: "produtos: 200 : 1" e "registro de eventos: 0 : 1" (valores de exemplo). Depois, uma janela de conversa genérica: "Escreva uma consulta que conte leituras e escritas por tabela no meu banco, na última semana."
+
+**NARRAÇÃO:**
+Um conselho de quem projeta esses sistemas: **não presuma a proporção, meça**.
+A maioria dos sistemas usados por pessoas lê muito mais do que escreve. Num encurtador, são umas dez leituras para cada link criado. Num site de ingressos, umas cem: as pessoas olham tudo e compram pouco. Ainda assim, até gente experiente às vezes diz o contrário, de memória.
+E existem os sistemas que escrevem mais: sensores, registros de eventos, a posição dos motoristas da aula cinco ponto um.
+E meça por parte, não só pelo sistema inteiro. Um sistema que lê muito pode ter uma tabela que só recebe escritas, como um registro de eventos, e ela pede o desenho oposto.
+O seu banco provavelmente já guarda estatísticas de leitura e escrita por tabela. Peça à IA que você usa para escrever a consulta, e confira se o número faz sentido.
+Essa ideia de pré-calcular para a leitura vira uma escada inteira no módulo treze, com o nome de CQRS.
+
+### 6. Aprofundando (≈ 4 min 35 s)
 
 **TELA:** o carteiro e o correio do §2 encolhem para o canto. Entra o título "Aprofundando" e quatro rótulos: A1, A2, A3, A4.
 
@@ -150,18 +162,6 @@ O cache, que é o assunto do módulo 6, guarda o resultado **depois** de uma lei
 Pré-calcular monta o resultado **na hora da escrita**, antes de alguém pedir. Nenhuma leitura paga o preço; cada escrita paga.
 As duas produzem dado derivado: se a caixa ou o cache se perder, dá para refazer a partir das postagens originais, como você viu na aula 0.2. Por isso a fonte da verdade continua sendo a postagem, nunca a caixa.
 
-### 6. Da prática: meça a proporção (≈ 1 min 10 s)
-
-**TELA:** três cartões de proporção: "encurtador de URL: 10 leituras : 1 escrita", "venda de ingressos: 100 : 1", "posição dos motoristas: muita escrita" (o exemplo da aula 5.1). Depois, uma tabela de um mesmo sistema, linha por linha: "produtos: 200 : 1" e "registro de eventos: 0 : 1" (valores de exemplo). Depois, uma janela de conversa genérica: "Escreva uma consulta que conte leituras e escritas por tabela no meu banco, na última semana."
-
-**NARRAÇÃO:**
-Um conselho de quem projeta esses sistemas: **não presuma a proporção, meça**.
-A maioria dos sistemas usados por pessoas lê muito mais do que escreve. Num encurtador, são umas dez leituras para cada link criado. Num site de ingressos, umas cem: as pessoas olham tudo e compram pouco. Ainda assim, até gente experiente às vezes diz o contrário, de memória.
-E existem os sistemas que escrevem mais: sensores, registros de eventos, a posição dos motoristas da aula cinco ponto um.
-E meça por parte, não só pelo sistema inteiro. Um sistema que lê muito pode ter uma tabela que só recebe escritas, como um registro de eventos, e ela pede o desenho oposto.
-O seu banco provavelmente já guarda estatísticas de leitura e escrita por tabela. Peça à IA que você usa para escrever a consulta, e confira se o número faz sentido.
-Essa ideia de pré-calcular para a leitura vira uma escada inteira no módulo treze, com o nome de CQRS.
-
 ### 7. Com a IA (≈ 35 s)
 
 **TELA:** um cartão "peça à IA": "calcule as entregas por segundo com a média de seguidores e com o caso extremo". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "pré-calcular tudo na escrita, sem olhar o caso extremo? ✗" e "'sistemas são de leitura pesada' sem nenhuma medição? ✗".
@@ -185,13 +185,13 @@ Na próxima aula: o requisito que quase sempre fica de fora da lista. O custo.
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
 1. Um app de grupos de estudo entrega cada mensagem na caixa de cada membro do grupo. A média é de 20 membros, mas o maior grupo tem 50.000. Onde está o fan-out, e o que você faria com o grupo gigante? *(→ §2, §3)*
-2. A consulta às estatísticas do seu banco devolve, para a última semana: `produtos`: 2.000.000 leituras e 10.000 linhas escritas; `carrinho`: 300.000 leituras e 250.000 linhas escritas; `eventos_de_clique`: 0 leituras e 4.000.000 linhas escritas. Em qual tabela vale pré-calcular na escrita, e em qual o desenho deve manter a escrita barata? *(→ §6, A1)*
+2. A consulta às estatísticas do seu banco devolve, para a última semana: `produtos`: 2.000.000 leituras e 10.000 linhas escritas; `carrinho`: 300.000 leituras e 250.000 linhas escritas; `eventos_de_clique`: 0 leituras e 4.000.000 linhas escritas. Em qual tabela vale pré-calcular na escrita, e em qual o desenho deve manter a escrita barata? *(→ §5, A1)*
 3. Um app de notícias entrega cada manchete na caixa de 2 milhões de assinantes. Você mede que 70% deles não abrem o app há mais de 30 dias. O que você muda, e quanto trabalho de entrega isso corta? *(→ §4, A2)*
 
 <details><summary>Respostas</summary>
 
 1. O fan-out é a mensagem que vira uma entrega por membro (uma escrita, muitas operações). Para quase todos os grupos, entregar na escrita é barato (20 entregas). O grupo de 50.000 é o usuário-estrela: cada mensagem dele vira 50.000 entregas. Solução híbrida: esse grupo fica fora da entrega e é lido na hora em que alguém abre a conversa (§2, §3).
-2. `produtos` lê 200 vezes mais do que escreve: vale pré-calcular na escrita (o que a vitrine mostra, pronto). `eventos_de_clique` só recebe escritas: mantenha a escrita barata (só acrescentar) e não pré-calcule nada para ela. `carrinho` fica perto de 1:1: comece pelo simples, trabalhar na leitura, e meça. Lembre que leituras servidas por um cache não chegam ao banco (§6, A1).
+2. `produtos` lê 200 vezes mais do que escreve: vale pré-calcular na escrita (o que a vitrine mostra, pronto). `eventos_de_clique` só recebe escritas: mantenha a escrita barata (só acrescentar) e não pré-calcule nada para ela. `carrinho` fica perto de 1:1: comece pelo simples, trabalhar na leitura, e meça. Lembre que leituras servidas por um cache não chegam ao banco (§5, A1).
 3. Pare de entregar para os inativos e monte a caixa deles na hora, se voltarem. Os 2 milhões de entregas por manchete caem para 600 mil, um corte de 70% do trabalho da entrega, que era pago sem ninguém ler (§4, A2).
 </details>
 

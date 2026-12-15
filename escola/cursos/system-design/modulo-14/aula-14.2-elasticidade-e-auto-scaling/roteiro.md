@@ -68,7 +68,17 @@ Primeiro, ela move o gargalo. Sete servidores abrem sete vezes mais conexões no
 Segundo, sem um máximo, um robô ou um bug que gera tráfego falso vira conta. O máximo protege o seu bolso, e um alarme ao chegar nele chama uma pessoa.
 Terceiro, encolher também é perigoso: um servidor desligado no meio de um pedido derruba esse pedido. Os servidores precisam terminar o que estão fazendo antes de sair. E encolha mais devagar do que cresce, com uma janela de espera; senão, a cada oscilação da métrica, o grupo liga e desliga máquinas à toa.
 
-### 5. Aprofundando (≈ 4 min 20 s)
+### 5. Da prática (≈ 1 min 35 s)
+
+**TELA:** à esquerda, a sanfona com "mínimo 2, máximo 7" e um sino de alarme no máximo. À direita, uma arquitetura com cinco serviços em cadeia; só o primeiro recebe o pico, mas todos os cinco ganham cópias, na cor de alerta. No fim, uma conta em duas barras: "7 servidores o mês todo: 7 × 730 h = 5.110 h" e "2 fixos + 5 por 30 h de pico: 1.460 + 150 = 1.610 h", com o rótulo "menos de um terço" (valores de exemplo; capacidade por servidor medida em teste de carga: 150 pedidos/s com CPU em 50%).
+
+**NARRAÇÃO:**
+A sanfona com números redondos (valores de exemplo): dois servidores no dia a dia, até sete no pico, e um alarme quando bate no sete, para alguém intervir. E não esqueça o motivo econômico: você para de pagar por cinco máquinas ligadas sem tráfego.
+Faça essa conta com números medidos. Se o teste de carga mostra que um servidor atende cento e cinquenta pedidos por segundo com a CPU em cinquenta por cento, e o dia normal tem trezentos, o mínimo é dois. Um pico de mil pedidos por segundo pede sete. Sete servidores ligados o mês inteiro são umas cinco mil e cem horas de máquina. Dois fixos, mais cinco durante umas trinta horas de pico no mês, dão cerca de mil e seiscentas. Menos de um terço da conta, com a mesma capacidade no pico.
+Em outro vídeo, ele vai além e diz que na Black Friday o auto-scaling nunca responde a tempo, e que escalar na horizontal só adia o problema. O atraso é real, e foi o que vimos. Mas a conclusão precisa de um ajuste: escalar na horizontal continua sendo a base. O que falta é combinar com pré-escala, margem e fila.
+E o caso dele tem uma segunda lição: um único serviço recebia o pico, mas, como todos estavam presos numa cadeia de chamadas síncronas, foi preciso escalar todos. **Quando um pico obriga a escalar tudo, o problema é o acoplamento, não a capacidade.**
+
+### 6. Aprofundando (≈ 4 min 20 s)
 
 **TELA:** o grupo de servidores da seção 2 volta, com o mínimo, o máximo e a métrica-alvo. Cinco etiquetas se acendem: "A1 quantos servidores", "A2 o banco aguenta?", "A3 pré-escala", "A4 encerramento gracioso", "A5 o gráfico da sanfona".
 
@@ -147,16 +157,6 @@ Por fim, como ler o painel do grupo. Três linhas contam a história: a métrica
 A distância, no tempo, entre a métrica passar do alvo e "em serviço" subir, é o atraso real da sua escala: perceber, ligar, aquecer.
 Meça isso num teste, antes do evento. Se o atraso é de seis minutos, e um degrau leva o tráfego ao triplo em trinta segundos, o auto-scaling sozinho não serve. A pré-escala é obrigatória.
 E se "desejado" encosta no máximo e fica lá, o grupo está no teto. É a hora de o alarme chamar alguém.
-
-### 6. Da prática (≈ 1 min 35 s)
-
-**TELA:** à esquerda, a sanfona com "mínimo 2, máximo 7" e um sino de alarme no máximo. À direita, uma arquitetura com cinco serviços em cadeia; só o primeiro recebe o pico, mas todos os cinco ganham cópias, na cor de alerta. No fim, uma conta em duas barras: "7 servidores o mês todo: 7 × 730 h = 5.110 h" e "2 fixos + 5 por 30 h de pico: 1.460 + 150 = 1.610 h", com o rótulo "menos de um terço" (valores de exemplo; capacidade por servidor medida em teste de carga: 150 pedidos/s com CPU em 50%).
-
-**NARRAÇÃO:**
-A sanfona com números redondos (valores de exemplo): dois servidores no dia a dia, até sete no pico, e um alarme quando bate no sete, para alguém intervir. E não esqueça o motivo econômico: você para de pagar por cinco máquinas ligadas sem tráfego.
-Faça essa conta com números medidos. Se o teste de carga mostra que um servidor atende cento e cinquenta pedidos por segundo com a CPU em cinquenta por cento, e o dia normal tem trezentos, o mínimo é dois. Um pico de mil pedidos por segundo pede sete. Sete servidores ligados o mês inteiro são umas cinco mil e cem horas de máquina. Dois fixos, mais cinco durante umas trinta horas de pico no mês, dão cerca de mil e seiscentas. Menos de um terço da conta, com a mesma capacidade no pico.
-Em outro vídeo, ele vai além e diz que na Black Friday o auto-scaling nunca responde a tempo, e que escalar na horizontal só adia o problema. O atraso é real, e foi o que vimos. Mas a conclusão precisa de um ajuste: escalar na horizontal continua sendo a base. O que falta é combinar com pré-escala, margem e fila.
-E o caso dele tem uma segunda lição: um único serviço recebia o pico, mas, como todos estavam presos numa cadeia de chamadas síncronas, foi preciso escalar todos. **Quando um pico obriga a escalar tudo, o problema é o acoplamento, não a capacidade.**
 
 ### 7. Com a IA (≈ 30 s)
 

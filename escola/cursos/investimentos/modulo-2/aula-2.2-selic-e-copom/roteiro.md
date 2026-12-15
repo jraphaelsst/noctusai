@@ -58,7 +58,14 @@ Repare em duas coisas. A Selic muda muito em poucos anos: o que você ganha na r
 Juros altos têm preço. Eles seguram a inflação, e quem tem dinheiro aplicado em renda fixa ganha mais. Mas o crédito fica caro para todo mundo, empresas investem menos e a economia desacelera. A própria ata do Copom de dezembro de 2026 diz isso: os juros altos mantêm caro o crédito para pessoas e empresas, e esfriar a demanda é parte do remédio.
 Para você, investidor, a troca é outra: a Selic de hoje não é promessa. Ela pode cair. E quem conta com um rendimento alto para sempre, sem olhar o prazo, descobre isso quando reaplica o dinheiro a uma taxa menor.
 
-### 5. Aprofundando (≈ 7 min)
+### 5. Da prática (≈ 15 s)
+
+**TELA:** um cartão "[análise]": "no dia da reunião, leia o comunicado; na terça seguinte, a ata; anote a decisão e o sinal; não compre nem venda pela manchete".
+
+**NARRAÇÃO:**
+Um conselho, raciocínio nosso: acompanhe o Copom como um hábito de oito vezes por ano. Leia o comunicado no dia, a ata quando sair, e anote a decisão e o sinal. E não compre nem venda nada no calor da manchete: o preço já mudou antes de você ler.
+
+### 6. Aprofundando (≈ 7 min)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Cinco cartões: "A1 · como o Copom funciona", "A2 · meta, Selic efetiva e Selic real", "A3 · como os juros chegam até você, e quando", "A4 · ler uma ata do Copom", "A5 · onde achar, e as crenças erradas".
 
@@ -123,13 +130,6 @@ As crenças erradas.
 "O meu CDB rende a Selic." Ele rende um percentual do CDI, que anda colado na Selic efetiva, não na meta. É a próxima aula.
 "A ata diz o que o Copom vai fazer." Ela diz como o Copom pensa. Decisão futura depende dos dados futuros.
 "Selic alta é sempre bom para quem investe." É bom para a renda fixa pós-fixada. Mas, quando os juros sobem, os preços de muitos ativos que pagam renda caem, e isso é o assunto da aula quatro.
-
-### 6. Da prática (≈ 15 s)
-
-**TELA:** um cartão "[análise]": "no dia da reunião, leia o comunicado; na terça seguinte, a ata; anote a decisão e o sinal; não compre nem venda pela manchete".
-
-**NARRAÇÃO:**
-Um conselho, raciocínio nosso: acompanhe o Copom como um hábito de oito vezes por ano. Leia o comunicado no dia, a ata quando sair, e anote a decisão e o sinal. E não compre nem venda nada no calor da manchete: o preço já mudou antes de você ler.
 
 ### 7. Com a IA (≈ 25 s)
 

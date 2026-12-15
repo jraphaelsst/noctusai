@@ -84,7 +84,15 @@ O original. Sempre.
 Essa é a regra que você leva desta aula: **para cada informação, saiba qual é a fonte da verdade.** O resto são cópias que podem atrasar, e o seu sistema precisa saber quanto atraso é aceitável.
 Num contador de curtidas, alguns segundos de atraso não fazem mal a ninguém. No saldo de uma conta bancária, a conversa é outra. A gente volta nisso mais para frente no curso.
 
-### 6. Aprofundando (≈ 2 min 34 s)
+### 6. Da prática (≈ 20 s)
+
+**TELA:** um diagrama de tabelas ligado por linhas se transforma num fluxo de eventos de negócio: "pedido criado", "pagamento aprovado".
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: a grande virada de quem vira arquiteto é parar de pensar em tabelas e telas e passar a pensar no negócio, ou seja, no que acontece com o dado.
+"Um pedido foi criado." "Um pagamento foi aprovado." Esses fatos são o coração do sistema. As tabelas são só onde eles ficam guardados.
+
+### 7. Aprofundando (≈ 2 min 34 s)
 
 **TELA:** o post com o halo "fonte da verdade" volta ao centro, com os derivados em volta: miniaturas, feed, contador, recomendação. Uma etiqueta em tinta: "Aprofundando".
 
@@ -136,14 +144,6 @@ Dois: o que nunca é editado, só acrescentado? Linhas do extrato, pedidos, aval
 Três: se dois números discordarem, qual se usa para resolver a disputa? No banco, o extrato.
 Quatro: a partir de quê os outros números são recalculados? O saldo, a partir das linhas. A nota de um restaurante, a partir das avaliações.
 O que responde a essas perguntas é o original. O resto é cópia ou cálculo.
-
-### 7. Da prática (≈ 20 s)
-
-**TELA:** um diagrama de tabelas ligado por linhas se transforma num fluxo de eventos de negócio: "pedido criado", "pagamento aprovado".
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: a grande virada de quem vira arquiteto é parar de pensar em tabelas e telas e passar a pensar no negócio, ou seja, no que acontece com o dado.
-"Um pedido foi criado." "Um pagamento foi aprovado." Esses fatos são o coração do sistema. As tabelas são só onde eles ficam guardados.
 
 ### 8. Com a IA (≈ 30 s)
 

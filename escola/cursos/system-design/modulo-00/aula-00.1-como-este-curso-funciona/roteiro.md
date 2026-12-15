@@ -85,7 +85,16 @@ A divisão é simples. A IA ajuda a escrever. **Você pergunta, decide e revisa.
 O custo deste formato: o projeto-espinha pede tempo fora do vídeo. Um exercício leva de dez minutos a uma hora, e ninguém escolhe o sistema por você.
 O ganho é que, no fim, você não tem só um monte de aulas assistidas. Tem um sistema que você projetou e consegue defender, decisão por decisão.
 
-### 7. Aprofundando (≈ 4 min 29 s)
+### 7. Da prática (≈ 35 s)
+
+**TELA:** dois cartões lado a lado com o mesmo pedido para a IA: "implemente com as melhores práticas". No primeiro, o código aparece direto. No segundo, antes do código, surgem perguntas em tinta: "melhor para quê? latência? custo? consistência?" e "e se chegarem dois pedidos ao mesmo tempo?". O segundo cartão ganha o ✓.
+
+**NARRAÇÃO:**
+Uma observação de quem trabalha com arquitetura há anos: a IA deixou o **fazer** muito mais barato. Escrever código ficou rápido. O que ganhou valor foi o **julgar**: qual solução escolher e qual dor aceitar.
+Pedir "use as melhores práticas" não diz nada. Melhores para quê? Para responder rápido, para custar pouco, para nunca mostrar um dado errado? Cada uma melhora uma coisa e piora outra.
+Duas pessoas com a mesma IA chegam a resultados muito diferentes. A diferença está nas perguntas que elas fazem antes de aceitar a resposta. É isso que este curso treina.
+
+### 8. Aprofundando (≈ 4 min 29 s)
 
 **TELA:** a faixa de blocos da seção 3 volta; o bloco "aprofundando" acende.
 
@@ -156,15 +165,6 @@ Pequeno demais: uma calculadora que não guarda nada. Ela falha na pergunta dois
 Grande demais: o clone completo de um marketplace, com vendedores, vídeo e logística, desde o primeiro dia. Falha na pergunta um.
 No meio: a agenda de um salão, com clientes, profissionais e um lembrete antes do horário.
 A ambição pode ser grande. O projeto começa pequeno e cresce um módulo por vez.
-
-### 8. Da prática (≈ 35 s)
-
-**TELA:** dois cartões lado a lado com o mesmo pedido para a IA: "implemente com as melhores práticas". No primeiro, o código aparece direto. No segundo, antes do código, surgem perguntas em tinta: "melhor para quê? latência? custo? consistência?" e "e se chegarem dois pedidos ao mesmo tempo?". O segundo cartão ganha o ✓.
-
-**NARRAÇÃO:**
-Uma observação de quem trabalha com arquitetura há anos: a IA deixou o **fazer** muito mais barato. Escrever código ficou rápido. O que ganhou valor foi o **julgar**: qual solução escolher e qual dor aceitar.
-Pedir "use as melhores práticas" não diz nada. Melhores para quê? Para responder rápido, para custar pouco, para nunca mostrar um dado errado? Cada uma melhora uma coisa e piora outra.
-Duas pessoas com a mesma IA chegam a resultados muito diferentes. A diferença está nas perguntas que elas fazem antes de aceitar a resposta. É isso que este curso treina.
 
 ### 9. Com a IA (≈ 30 s)
 

@@ -29,10 +29,10 @@ Comparado com a linha da GRADE ("escolher entre segurança e velocidade") e com 
 - pedir à IA a configuração com o link da documentação da versão → §8
 
 **4. Julgamento**
-- custo de perder × custo de esperar, por dado → §5, §7
+- custo de perder × custo de esperar, por dado → §5, §6
 - síncrona para todas é espantalho → §4
 - síncrona longe custa latência em toda escrita → §2
-- não existe configuração perfeita → §7
+- não existe configuração perfeita → §6
 
 **5. Crenças erradas (e o que as refuta)**
 - "síncrona para todas as réplicas = tudo consistente" → refuta: espera a mais lenta; qualquer queda trava (§4)
@@ -79,7 +79,7 @@ No PostgreSQL, qual a diferença entre `synchronous_commit = on` e `remote_apply
 - *Gabarito:* `on` (padrão) confirma quando a réplica síncrona gravou a mudança no disco; `remote_apply` espera a réplica aplicar, e só então quem lê dela vê o dado. Vale quando uma leitura logo em seguida precisa ver a escrita naquela réplica síncrona; custa mais latência em toda escrita.
 - *Erro típico:* achar que `on` já faz a réplica mostrar o dado. Gravado no disco ainda não é aplicado.
 
-**P4 · O3 · decidir · → §5, §7**
+**P4 · O3 · decidir · → §5, §6**
 Escolha síncrona ou assíncrona e justifique pelo custo de perder × custo de esperar: (a) emissão de nota fiscal; (b) "visto por último" num chat; (c) registro de consentimento de uso de dados; (d) contagem de visualizações de um vídeo.
 - *Gabarito:* (a) síncrona: perder uma nota emitida tem custo fiscal; (b) assíncrona: perder alguns segundos não faz mal; (c) síncrona: a prova do consentimento não pode sumir; (d) assíncrona: dá para recontar e perder algumas é aceitável.
 - *Erro típico:* escolher pelo volume ("tem muita escrita, então assíncrona"). O critério é o custo de perder aquela escrita.
@@ -136,7 +136,7 @@ Por que o custo da réplica síncrona é quase invisível numa zona vizinha e en
 
 ### Conferência nos dois sentidos (2026-12-15)
 
-- Toda pergunta aponta seção existente desta aula (§2–§7, A1–A4); nenhuma aponta aula posterior. P13 cita a 11.5 só como "onde se aprofunda"; a resposta se apoia em §3 e A4.
+- Toda pergunta aponta seção existente desta aula (§2–§6, A1–A4); nenhuma aponta aula posterior. P13 cita a 11.5 só como "onde se aprofunda"; a resposta se apoia em §3 e A4.
 - Objetivos cobertos: O1 (P1, P13), O2 (P2, P3, P14), O3 (P4, P5), O4 (P6, P7), O5 (P8, P9, P10), O6 (P11, P12).
 - Tipos: explicar (P1, P14), calcular (P6, P7), achar (P8), diferenciar (P2, P3), decidir (P4, P5, P10), refutar (P11, P12), interpretar (P9, P13).
 - Exercício: o passo 2 (conta de guardanapo) agora tem a fórmula ensinada em A3; o passo 3 tem o "como" do PostgreSQL em A1.

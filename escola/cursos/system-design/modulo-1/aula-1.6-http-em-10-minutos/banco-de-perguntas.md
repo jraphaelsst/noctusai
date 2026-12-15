@@ -28,7 +28,7 @@
 
 ### Julgamento
 - 4xx: corrigir o pedido, não repetir igual; exceção 429 → §3, A5
-- 5xx: pode tentar de novo, com calma; num POST, o "não sei" → §3, A5; aula 1.4 §6
+- 5xx: pode tentar de novo, com calma; num POST, o "não sei" → §3, A5; aula 1.4 §5
 - 301 × 302 no encurtador: controle (contar, expirar, derrubar) vence → §4
 - arquivo grande não atravessa o seu servidor (413/408/504) → §4
 - 403 × 404 para objeto de outra pessoa: as duas defensáveis, coerência obrigatória → A3
@@ -36,7 +36,7 @@
 - credencial no cabeçalho, nunca no endereço → §9
 
 ### Crenças erradas
-- "GET busca e POST envia, é só isso" — refutada por: GET não muda nada, pode repetir e ir para cache; POST repetido pode duplicar → §8
+- "GET busca e POST envia, é só isso" — refutada por: GET não muda nada, pode repetir e ir para cache; POST repetido pode duplicar → §7
 - "idempotente = a mesma resposta" — refutada por: o segundo DELETE recebe "não existe", e o estado é o mesmo → §2
 - "erro é erro, tente de novo" — refutada por: 4xx repetido falha igual; só o 429 pede espera → §3, A5
 - "301 é melhor porque é mais rápido" — refutada por: o encurtador perde a contagem e o controle → §4
@@ -53,8 +53,8 @@
 
 ### Ligações
 - vem da 1.5: o HTTP roda por cima de TCP/TLS (ou QUIC) → aula 1.5 §4
-- vem da 1.4: quem pediu vem da credencial; os três resultados (certo, erro, não sei) → aula 1.4 §3, §6
-- vem da 1.1: cache = cópia que pode ficar velha → aula 1.1 §4, §8
+- vem da 1.4: quem pediu vem da credencial; os três resultados (certo, erro, não sei) → aula 1.4 §3, §5
+- vem da 1.1: cache = cópia que pode ficar velha → aula 1.1 §4, §7
 - vai para a 1.7 (custo de cada ida e volta), o módulo 2 (desenho de API REST) e a 7.5 (repetição segura de POST) — citados, nunca cobrados aqui
 - confunde-se com: 401 × 403; `no-cache` × `no-store`; 304 × "veio do cache"
 
@@ -63,9 +63,9 @@
 Ao final, o aluno consegue:
 
 - **O1** encontrar, numa requisição e numa resposta reais (texto ou aba Rede), método, caminho, cabeçalhos, corpo e status (→ §2, §3, A1, A2).
-- **O2** explicar os métodos principais e as propriedades seguro e idempotente (→ §2, §8).
+- **O2** explicar os métodos principais e as propriedades seguro e idempotente (→ §2, §7).
 - **O3** diferenciar as famílias de status e 401 × 403 × 404 (→ §3, A3).
-- **O4** decidir se um pedido que falhou deve ser repetido, e como (→ §3, A5; aula 1.4 §6).
+- **O4** decidir se um pedido que falhou deve ser repetido, e como (→ §3, A5; aula 1.4 §5).
 - **O5** decidir entre 301 e 302 e explicar o que 101, 413, 408 e 504 dizem sobre o desenho (→ §4).
 - **O6** explicar e calcular o efeito do cache HTTP (validade, revalidação com 304) e escolher o cabeçalho certo para dado pessoal (→ §5, §6, A4).
 - **O7** explicar o que "sem estado" ganha e o que cobra (→ §6).
@@ -100,7 +100,7 @@ Explique por que `DELETE /comentarios/77` é idempotente, mesmo que a primeira c
 - *Gabarito:* idempotência é sobre o **estado** do servidor: depois de uma ou de duas chamadas, o comentário 77 não existe. A resposta pode mudar; o estado final, não.
 - *Erro típico:* "não é idempotente porque as respostas são diferentes". Confunde resposta com estado.
 
-**P4 · O2 · diferenciar · → §2, §8**
+**P4 · O2 · diferenciar · → §2, §7**
 Diferencie GET e POST nas três perguntas do quadro (muda o servidor? pode repetir? pode ir para o cache?) e dê um exemplo de cada num app de delivery.
 - *Gabarito:* GET: não muda nada, pode repetir, pode ir para o cache. Ex.: `GET /restaurantes?bairro=centro`. POST: muda o estado, repetir pode duplicar, em geral não vai para cache. Ex.: `POST /pedidos`.
 - *Erro típico:* "GET busca e POST envia". Correto e insuficiente: não diz o que pode ser repetido nem guardado.
@@ -115,7 +115,7 @@ A pessoa A, logada, chama `GET /faturas/3301`, que é da pessoa B. Sua colega qu
 - *Gabarito:* 403 é a resposta literal ("existe, não é seu"); 404 esconde de quem está fuçando que a fatura 3301 existe. As duas são defensáveis; escolham uma e usem em todas as rotas parecidas. O que não pode: devolver a fatura (200), ou responder diferente em rotas parecidas, o que vira pista para quem testa números em sequência.
 - *Erro típico:* responder 401. A pessoa está identificada; o problema é a permissão sobre aquele objeto.
 
-**P7 · O4 · decidir · → §3, A5; aula 1.4 §6**
+**P7 · O4 · decidir · → §3, A5; aula 1.4 §5**
 Seu app recebeu, em momentos diferentes: (a) `429` com `Retry-After: 20` num GET; (b) `400` num POST; (c) tempo esgotado, sem resposta, num `POST /transferencias`; (d) `503` num GET. O que o app faz em cada caso?
 - *Gabarito:* (a) espera 20 s e repete. (b) não repete igual: o pedido está errado; corrige ou mostra o erro. (c) cuidado: é o "não sei"; a transferência pode ter sido feita, e repetir pode duplicar. Consulte o estado antes ou use um mecanismo de repetição segura (aula própria no módulo 7). (d) pode repetir, com espera crescente (1 s, 2 s, 4 s…) e um limite de tentativas.
 - *Erro típico:* repetir tudo na hora, em laço. O 400 falha igual para sempre, e mil clientes repetindo juntos derrubam o servidor que estava voltando.
@@ -193,7 +193,7 @@ Teste da aula (no roteiro): a pergunta 1 é a forma da P5/P6, a 2 a da P7, a 3 a
 
 ## Conferência nos dois sentidos
 
-- A resposta da pergunta 1 do teste citava o 404 que esconde a existência, que a aula não ensinava: foi para A3. A pergunta 2 citava a repetição de POST sem a regra geral: foi para A5, com ponte para o "não sei" da aula 1.4 §6. O exercício pedia para ler a aba Rede e o `Cache-Control` sem ensinar onde: foi para A1 e A4.
+- A resposta da pergunta 1 do teste citava o 404 que esconde a existência, que a aula não ensinava: foi para A3. A pergunta 2 citava a repetição de POST sem a regra geral: foi para A5, com ponte para o "não sei" da aula 1.4 §5. O exercício pedia para ler a aba Rede e o `Cache-Control` sem ensinar onde: foi para A1 e A4.
 - P8 (espera crescente) e P12 (`no-cache` × `no-store`) dependem de A5 e A4, escritos nesta revisão. P15 "token no endereço mesmo com HTTPS" usa §9 ("endereços ficam gravados em históricos e registros") e a aula 1.5 (TLS protege o caminho).
 - Todo objetivo tem pergunta; todo item do mapa tem seção. Nenhum ponteiro para aula posterior; 7.5 e o módulo 2 só aparecem como "próximo passo".
 

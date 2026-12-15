@@ -13,7 +13,7 @@
 - Ordem única: desempate pelo identificador → §4, A1
 - Cursor fechado (opaco) → §4, A2
 - Filtro e ordenação no servidor; cada filtro publicado é promessa de desempenho → §5
-- Cursor emitido pelo servidor na ordem de confirmação, nunca o relógio do cliente → §8
+- Cursor emitido pelo servidor na ordem de confirmação, nunca o relógio do cliente → §7
 
 ### Números e contas
 - Custo do deslocamento: (p − 1) × t linhas descartadas + t entregues → §3, A1
@@ -30,14 +30,14 @@
 ### Julgamento
 - A tela decide: saltar páginas → deslocamento; só rolar para frente → cursor → §4, §10
 - Não publicar filtro/ordem que o banco não atende rápido → §5
-- Limite e paginação desde o primeiro dia (depois é mudança de contrato) → §8
+- Limite e paginação desde o primeiro dia (depois é mudança de contrato) → §7
 - Número automático da tabela não serve de cursor de mudanças (confirma fora de ordem) → §9
 
 ### Crenças erradas
-- "A lista é pequena, não precisa de limite" — refutada por: o endpoint que funciona com dez registros e derruba produção com um milhão → §2, §8
+- "A lista é pequena, não precisa de limite" — refutada por: o endpoint que funciona com dez registros e derruba produção com um milhão → §2, §7
 - "Cursor só por data basta" — refutada por: dois posts com a mesma hora, um some → §4
 - "O limite que o cliente pede é o limite" — refutada por: `?limite=100000` → §9, A2
-- "O horário do último arquivo é um bom cursor de sincronização" — refutada por: relógios divergem, empates, gravação confirmada tarde fica invisível → §8
+- "O horário do último arquivo é um bom cursor de sincronização" — refutada por: relógios divergem, empates, gravação confirmada tarde fica invisível → §7
 - "Cursor é sempre melhor que deslocamento" — refutada por: o painel que precisa de "página 3 de 40" → §3, A3
 - "Cursor em base64 é seguro/secreto" — refutada por: qualquer um decodifica → A2
 - "Filtrar no celular poupa o servidor" — refutada por: é a lista sem limite com outro nome → §5
@@ -45,7 +45,7 @@
 ### Casos reais
 - Mercado Livre (páginas numeradas, filtro, ordenação), Instagram (feed infinito) → §1, §3, §4
 - Stripe (`limit` 1–100, `starting_after`, `has_more`) e GitHub (`per_page` até 100, cabeçalho `Link`; busca limitada aos primeiros 1.000 resultados) → A2, A3
-- Sincronização de arquivos por horário do cliente (simulado, corrigido) → §8
+- Sincronização de arquivos por horário do cliente (simulado, corrigido) → §7
 
 ### Ligações
 - Vem de: aula 2.1 (o contrato), aula 1.7 (cada pedido é uma ida e volta), aula 1.1 (memória do celular)
@@ -55,10 +55,10 @@
 ## Objetivos
 
 Ao final, o aluno consegue:
-- **O1** explicar por que toda lista tem limite e por que o problema aparece meses depois (§2, §8);
+- **O1** explicar por que toda lista tem limite e por que o problema aparece meses depois (§2, §7);
 - **O2** calcular o custo do deslocamento e o tamanho de uma resposta sem limite (§2, §3, A1);
 - **O3** diferenciar deslocamento e cursor e decidir pelo tipo de tela, inclusive defender o deslocamento fundo (§3, §4, A3);
-- **O4** desenhar um cursor correto: ordem única, fechado, emitido pelo servidor (§4, §8, A2);
+- **O4** desenhar um cursor correto: ordem única, fechado, emitido pelo servidor (§4, §7, A2);
 - **O5** interpretar um pedido ao banco e uma resposta paginada (A1, A2);
 - **O6** criticar filtros, ordenações e tetos de uma API, inclusive código gerado por IA (§5, §9, A2).
 
@@ -81,7 +81,7 @@ Um endpoint sem limite devolve 80.000 produtos, cada um com cerca de 1,5 KB em J
 - *Gabarito:* 80.000 × 1,5 KB = 120.000 KB ≈ **120 MB** por chamada. Com teto de 50: 50 × 1,5 KB = **75 KB**.
 - *Erro típico:* responder em itens ("80 mil não é tanto"). O custo que derruba é em bytes e memória, multiplicado por cada pessoa que chama.
 
-**P4 · O1 · refutar · → §2, §8**
+**P4 · O1 · refutar · → §2, §7**
 "Hoje a loja tem 300 pedidos; ponho paginação quando crescer." Refute.
 - *Gabarito:* paginar depois é mudar o contrato: todo cliente que espera a lista inteira quebra. Agora custa quase nada; depois custa uma quebra. E o dia em que a lista fica grande demais costuma ser descoberto em produção, quando o endpoint derruba o servidor.
 - *Erro típico:* concordar porque "YAGNI". Não construir o que não precisa (aula 0.5) vale para funcionalidade, não para um limite que protege o servidor e é barato no início.
@@ -101,7 +101,7 @@ Uma lista de pedidos é ordenada por `valor` (do maior para o menor) e o cursor 
 - *Gabarito:* "os depois de R$ 99,90" pula todos os outros pedidos de R$ 99,90 que ainda não foram entregues (ou repete, dependendo da comparação). A ordem precisa ser única: `valor` e `id`, com o `id` desempatando; o cursor guarda os dois, e o pedido ao banco compara o par.
 - *Erro típico:* trocar a ordem para `id` só. Resolve o empate mas perde a ordem que a tela pediu.
 
-**P8 · O4 · refutar · → §8**
+**P8 · O4 · refutar · → §7**
 Num app de anotações que sincroniza com o celular, um colega propõe: "o celular manda a hora da última anotação que ele tem, e o servidor devolve tudo o que mudou depois." Aponte os três problemas e a correção.
 - *Gabarito:* (1) o relógio do celular pode estar adiantado ou atrasado em relação ao servidor; (2) duas mudanças com o mesmo horário: uma fica para trás; (3) uma gravação que começou antes e foi confirmada depois recebe um horário que o celular já passou e nunca é vista. Correção: o servidor numera cada mudança na ordem de confirmação, inclusive exclusões, e devolve esse número como cursor; o celular só repete o que recebeu.
 - *Erro típico:* "basta sincronizar o relógio do celular". Resolve só o primeiro problema.
@@ -162,7 +162,7 @@ Um feed de notícias usa cursor. O produto pede: "mostre quantas notícias há n
 | refutar | P4, P8 |
 | interpretar | P10, P11 |
 
-Teste da aula (no roteiro): T1 ≈ P6 (§3, §4, A3); T2 ≈ P7 (§4, A1); T3 ≈ P1/P12 (§2, §8, A2).
+Teste da aula (no roteiro): T1 ≈ P6 (§3, §4, A3); T2 ≈ P7 (§4, A1); T3 ≈ P1/P12 (§2, §7, A2).
 
 ## Conferência nos dois sentidos
 

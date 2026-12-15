@@ -27,21 +27,21 @@
 - Gerar a chave (UUID v4) no app, no primeiro toque, e guardá-la antes de enviar → A1
 - `UNIQUE (loja_id, chave)` + `INSERT … ON CONFLICT DO NOTHING RETURNING` e a decisão a partir da linha existente (409 · 422 · resposta salva) → A2
 - Escrita condicional e a leitura de `UPDATE 1` / `UPDATE 0` (linhas afetadas) → §4, A2
-- Teste que dispara dois pedidos iguais em paralelo, com gateway falso que conta, repetido várias vezes → §7, A4
+- Teste que dispara dois pedidos iguais em paralelo, com gateway falso que conta, repetido várias vezes → §6, A4
 
 ### Julgamento
 - Quando usar tabela de processados × escrita condicional × livro de lançamentos → §4, A3
 - O que acontece com a chave reusada com outro conteúdo (recusar, não devolver a resposta guardada) → §3
 - O custo (tabela, escrita a mais, limpeza, app guardando a chave) vale perto de uma cobrança dupla → §5
-- Desabilitar o botão ajuda o usuário, não protege → §7
+- Desabilitar o botão ajuda o usuário, não protege → §6
 
 ### Crenças erradas (com o caso que a refuta)
-- "Um `if já vi a chave` resolve" → dois pedidos no mesmo milissegundo passam juntos (§3, §7)
+- "Um `if já vi a chave` resolve" → dois pedidos no mesmo milissegundo passam juntos (§3, §6)
 - "Mensagem duplicada é defeito do provedor" → pelo menos uma vez é o contrato da fila e do webhook (§4)
-- "Desabilitar o botão protege" → o app pode repetir sozinho depois do timeout; a proteção mora no servidor (§1, §7)
+- "Desabilitar o botão protege" → o app pode repetir sozinho depois do timeout; a proteção mora no servidor (§1, §6)
 - "Se a operação deu o mesmo efeito, a resposta tem de ser a mesma" → DELETE repetido responde 404 (§2)
-- "Chamar o gateway dentro da transação deixa tudo atômico" → a transação só cobre o banco (§3; aula 3.3 §7)
-- "Passou no teste sequencial, está protegido" → sequencial nunca acha a corrida (§7, A4)
+- "Chamar o gateway dentro da transação deixa tudo atômico" → a transação só cobre o banco (§3; aula 3.3 §6)
+- "Passou no teste sequencial, está protegido" → sequencial nunca acha a corrida (§6, A4)
 - "A chave pode ser a hora ou o id do usuário" → colisão no mesmo milissegundo; todo pagamento do usuário com a mesma chave (A1)
 
 ### Casos reais
@@ -50,7 +50,7 @@
 - Webhook do Pix com identificador único de cada transação (`endToEndId`) → §4
 
 ### Ligações
-- Vem de: aula 7.4 §3 (retry e a "quinta regra"), aula 6.8 §4 (consumidor idempotente, apresentado), aula 3.3 §7 (a transação acaba no banco), aula 2.2 §3–§4 (métodos e status 409/422) → §1, §2, §3
+- Vem de: aula 7.4 §3 (retry e a "quinta regra"), aula 6.8 §4 (consumidor idempotente, apresentado), aula 3.3 §6 (a transação acaba no banco), aula 2.2 §3–§4 (métodos e status 409/422) → §1, §2, §3
 - Vai para: outbox e saga (módulo 12), log de eventos (módulo 13), checkout (15.5) — só citados, não cobrados
 - Confunde-se com: "seguro" (GET) × "idempotente" (PUT, DELETE); deduplicar no cliente × no servidor
 
@@ -82,7 +82,7 @@ Qual a diferença entre "consultar se a chave existe e, se não existir, gravar"
 - *Gabarito:* a consulta e a gravação são dois passos: dois pedidos simultâneos consultam, os dois veem "não existe" e os dois gravam e cobram. A restrição de unicidade é conferida pelo próprio banco na gravação: só um consegue gravar; o outro recebe conflito (ou `RETURNING` vazio, com `ON CONFLICT DO NOTHING`).
 - *Erro típico:* "o código é rápido, a chance de dois chegarem juntos é desprezível". Retry com timeout e duplo toque produzem exatamente pedidos simultâneos.
 
-**P4 · O3 · decidir · → §3; aula 3.3 §7**
+**P4 · O3 · decidir · → §3; aula 3.3 §6**
 Um colega escreve: abre a transação, grava a chave, chama o gateway, grava a resposta, faz o commit. Que problemas isso tem, e qual é a ordem certa?
 - *Gabarito:* o gateway fica fora da moldura da transação: se o commit falhar depois da cobrança, o banco desfaz a chave e a cobrança fica sem registro; e a transação fica aberta (e a linha travada) enquanto espera o gateway. Ordem certa: (1) grava "em andamento" numa transação própria e confirma; (2) chama o gateway com a mesma chave; (3) guarda a resposta na linha.
 - *Erro típico:* "está tudo dentro da transação, então é atômico". A transação só cobre o banco.
@@ -107,7 +107,7 @@ Um colega diz: "o provedor mandou o mesmo webhook duas vezes; vou abrir um chama
 - *Gabarito:* webhooks e filas entregam pelo menos uma vez; a repetição é o contrato, não defeito. Se o consumidor processou e caiu antes de confirmar, ou a confirmação se perdeu, o provedor reenvia. A defesa é o consumidor idempotente.
 - *Erro típico:* "dá para pedir ao provedor entrega exatamente uma vez". Exatamente uma vez no efeito se obtém do lado de quem consome.
 
-**P9 · O7 · refutar · → §1, §7**
+**P9 · O7 · refutar · → §1, §6**
 "Já desabilitei o botão depois do primeiro toque; não preciso de chave de idempotência." Refute com um caso.
 - *Gabarito:* o próprio app repete o pedido depois de um timeout (retry da aula 7.4), sem toque nenhum; e um cliente pode reabrir a tela ou chamar a API direto. A proteção mora no servidor e no banco; o botão só melhora a experiência.
 - *Erro típico:* "sem dois toques, não há duplicata". A duplicata vem do retry, não só do dedo.
@@ -127,7 +127,7 @@ Um consumidor roda `UPDATE pedidos SET situacao = 'pago' WHERE id = 77 AND situa
 - *Gabarito:* `UPDATE 1`: a linha estava aguardando e virou paga (primeira aplicação). `UPDATE 0`: nenhuma linha atendeu à condição; a mensagem já tinha sido aplicada (ou o pedido está noutra situação). O consumidor confirma a mensagem e não faz mais nada.
 - *Erro típico:* tratar `UPDATE 0` como erro e devolver a mensagem para a fila, que a reentrega para sempre.
 
-**P13 · O6 · interpretar · → A4, §7**
+**P13 · O6 · interpretar · → A4, §6**
 O time tem dois testes. "Pedido, espera a resposta, pedido igual": passa sempre. "Dois pedidos iguais disparados juntos, 50 vezes": em 3 das 50 o gateway falso registra duas cobranças. O que esses resultados dizem sobre o código?
 - *Gabarito:* a nova tentativa sequencial está protegida, mas há uma corrida: em pedidos simultâneos, os dois passam pela guarda. Provavelmente a guarda é uma consulta no código (ou num cache), sem unicidade no banco. As 3 falhas em 50 mostram por que o teste de corrida precisa repetir.
 - *Erro típico:* "47 de 50 passaram, é instabilidade do teste". Qualquer cobrança dupla é defeito.
@@ -150,12 +150,12 @@ A IA entregou: "se a chave está no cache, devolve a resposta; senão, cobra e g
 ### Conferência nos dois sentidos
 
 - **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3 · O3: P4, P5, P6, P15 · O4: P7, P8 · O5: P10, P11 · O6: P12, P13, P14 · O7: P9, P16.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** o `INSERT … ON CONFLICT`, o `UPDATE 0/1` e o mapeamento 409/422 estão em A2; o teste em paralelo, em A4; o prazo da chave presa e a guarda, em A5; o livro de lançamentos, em A3. Ponteiros para aulas anteriores: 2.2 §3–§4, 3.3 §7, 6.8 §4, 7.4 §2–§3.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** o `INSERT … ON CONFLICT`, o `UPDATE 0/1` e o mapeamento 409/422 estão em A2; o teste em paralelo, em A4; o prazo da chave presa e a guarda, em A5; o livro de lançamentos, em A3. Ponteiros para aulas anteriores: 2.2 §3–§4, 3.3 §6, 6.8 §4, 7.4 §2–§3.
 - **Todo item do mapa tem seção:** sim; módulos 12, 13 e 15 só são citados como "para onde vai", sem pergunta.
 - **Contagem por tipo:** explicar 1 (P1) · calcular 1 (P10) · achar 2 (P14, P15) · diferenciar 2 (P2, P3) · decidir 5 (P4, P5, P6, P7, P11) · refutar 3 (P8, P9, P16) · interpretar 2 (P12, P13). **Total: 16.**
 
 ## Revisão
 
 - 2026-12-15 (revisão 2): mapa em 7 camadas, objetivos O1–O7 e banco de 16 perguntas. Lacunas viraram leitura: A1 (gerar e guardar a chave; conta de disco), A2 (`UNIQUE (loja_id, chave)`, `ON CONFLICT DO NOTHING RETURNING`, 409/422/resposta salva, leitura de `UPDATE 0/1`), A3 (livro de lançamentos, que a resposta 3(b) do teste já cobrava sem ensinar), A4 (como escrever o teste em paralelo, que o exercício pedia), A5 (prazo da chave presa e limpeza). Narração sem mudança (943 palavras). Ficha corrigida: o fio "quem consome é idempotente" foi aberto na 6.8 §4; esta aula o aprofunda. Lacunas que ficaram: prazo concreto da chave presa (depende do gateway; não demos número), grupo de consumidores não deduplica (está só na ficha, não narrado nem cobrado), comportamento exato do gateway Stripe com chave em processamento (cobrado só como desenho, não como fato do produto).
-- 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§6), com A1–A5 narrados em TELA/NARRAÇÃO (834 palavras, ≈ 4 min 45 s); sem teto de tempo; narração total 1777 palavras (~10,2 min). Ponteiros `→ An` mantidos.
+- 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§7), com A1–A5 narrados em TELA/NARRAÇÃO (834 palavras, ≈ 4 min 45 s); sem teto de tempo; narração total 1777 palavras (~10,2 min). Ponteiros `→ An` mantidos.
 - 2026-12-15 — checagem de fatos: 2 confirmados (`Idempotency-Key`; chave guardada por pelo menos 24 h, na API v1 da Stripe), 0 corrigidos, 0 sem fonte

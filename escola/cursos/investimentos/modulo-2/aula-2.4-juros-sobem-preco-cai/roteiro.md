@@ -58,7 +58,14 @@ Repare: ninguém deixou de pagar nada. O governo continuou devendo exatamente o 
 Travar uma taxa tem um preço: o valor do seu título passa a balançar com os juros do país. Se você precisar vender num dia ruim, realiza a perda.
 Se não precisar vender, a história muda: quem leva um título do Tesouro até o vencimento recebe o valor combinado, e a taxa que travou se cumpre, por mais que o preço tenha balançado no caminho. Por isso, o prazo em que você vai precisar do dinheiro decide se essa oscilação é um problema. O módulo três ensina isso com detalhe.
 
-### 5. Aprofundando (≈ 6 min 15 s)
+### 5. Da prática (≈ 15 s)
+
+**TELA:** um cartão "[análise]": "antes de travar uma taxa, pergunte: se eu precisar vender no pior dia, aguento o preço?".
+
+**NARRAÇÃO:**
+Um conselho, raciocínio nosso: antes de travar uma taxa por muitos anos, imagine o pior dia para vender, com os juros três pontos acima. Se esse dia derrubaria um plano seu, o prazo do título está maior que o prazo do seu dinheiro.
+
+### 6. Aprofundando (≈ 6 min 15 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Cinco cartões: "A1 · a conta, passo a passo", "A2 · o prazo aumenta o balanço", "A3 · por que o pós-fixado quase não balança", "A4 · além da renda fixa", "A5 · as crenças erradas".
 
@@ -116,13 +123,6 @@ Quatro crenças erradas.
 "Renda fixa tem preço fixo." O nome engana. Fixa é a regra da renda, não o preço do título.
 "O preço caiu, então o emissor está mal." Nem sempre. No caso da eleição, o devedor era o mesmo governo de três dias antes. O preço caiu porque a taxa exigida subiu. Às vezes a taxa sobe porque o risco do emissor piorou, e esse é outro assunto, o risco de crédito.
 "Juros subindo é sempre bom para mim." É bom para o que você ainda vai aplicar e para o pós-fixado. É ruim para o preço do que você já tem travado. Quem tem as duas coisas sente os dois efeitos.
-
-### 6. Da prática (≈ 15 s)
-
-**TELA:** um cartão "[análise]": "antes de travar uma taxa, pergunte: se eu precisar vender no pior dia, aguento o preço?".
-
-**NARRAÇÃO:**
-Um conselho, raciocínio nosso: antes de travar uma taxa por muitos anos, imagine o pior dia para vender, com os juros três pontos acima. Se esse dia derrubaria um plano seu, o prazo do título está maior que o prazo do seu dinheiro.
 
 ### 7. Com a IA (≈ 25 s)
 

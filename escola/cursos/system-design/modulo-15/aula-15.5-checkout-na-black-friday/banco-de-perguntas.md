@@ -42,13 +42,13 @@
 - "a fila garante que não vende a mais" → com o estoque no worker, mil pedidos aceitos para cem unidades → §3, Teste 2
 - "ler o estoque e depois diminuir, dentro de uma transação, é seguro" → no isolamento padrão a corrida passa → A1, §9; aula 12.1 §4
 - "uma chave nova a cada tentativa é mais seguro" → anula a deduplicação → §4, §9
-- "desabilitar o botão resolve o clique duplo" → a proteção mora no servidor → §4; aula 7.5 §7
+- "desabilitar o botão resolve o clique duplo" → a proteção mora no servidor → §4; aula 7.5 §6
 - "nota fiscal falhou, cancela a venda" → depois do pivô, reexecuta → §5, Teste 3
 - "float de 64 bits basta para preço" → `0.1 + 0.2 = 0.30000000000000004` → A5
-- "escalar na horizontal só adia o problema" → o problema é o atraso e a amplificação; pré-escala e fila resolvem → §8
+- "escalar na horizontal só adia o problema" → o problema é o atraso e a amplificação; pré-escala e fila resolvem → §7
 
 **Casos reais**
-- grandes marketplaces (Mercado Livre, Amazon) aceitam o pedido e confirmam o pagamento depois: comportamento observável pelo cliente → §8
+- grandes marketplaces (Mercado Livre, Amazon) aceitam o pedido e confirmam o pagamento depois: comportamento observável pelo cliente → §7
 - APIs de pagamento (Stripe) deduplicam pela chave de idempotência → §4; aula 7.5 §3
 - Postgres trava a linha num `UPDATE` concorrente (documentação) → §3, A4
 
@@ -73,7 +73,7 @@ Ao final, o aluno consegue…
 
 Tipos: explicar · calcular · achar · diferenciar · decidir · refutar · interpretar.
 
-**B1 · O1 · explicar · → §2, §3, §8; aula 5.4 §4**
+**B1 · O1 · explicar · → §2, §3, §7; aula 5.4 §4**
 Explique por que, num checkout todo síncrono, um pico no serviço de pedidos obriga a escalar também estoque, pagamento e nota fiscal, e o que a fila muda nisso.
 - *Gabarito:* cada pedido chama os outros serviços na hora (amplificação): o pico de fora vira pico em todos eles ao mesmo tempo. Com a fila, a requisição só reserva e grava o pendente; pagamento, nota e aviso andam no ritmo dos workers, e os serviços de trás deixam de receber o pico.
 - *Erro típico:* "porque o balanceador distribui para todos". O balanceador distribui entre cópias do mesmo serviço; quem espalha o pico é a cadeia síncrona.
@@ -130,7 +130,7 @@ Um colega diz: "a fila processa um pedido por vez, então ela garante que não v
 - *Gabarito:* a fila alivia a carga, não garante correção. Ela tem vários workers em paralelo, entrega repetido, e o pedido já foi **aceito** antes de entrar nela: com o estoque conferido só no worker, a loja aceita mil pedidos de um produto com cem e depois precisa cancelar novecentos. A correção mora no banco: escrita condicional dentro da requisição.
 - *Erro típico:* responder "basta usar um worker só". Mata a vazão e continua aceitando pedidos sem estoque, porque a aceitação aconteceu antes.
 
-**B11 · O8 · refutar · → §4; aula 7.5 §7**
+**B11 · O8 · refutar · → §4; aula 7.5 §6**
 "Desabilitamos o botão 'Pagar' depois do primeiro toque, então cobrança dupla não acontece mais." O que você responde?
 - *Gabarito:* ajuda o usuário, mas não protege: o app pode reenviar sozinho depois de um timeout, a rede pode repetir, a pessoa pode recarregar a página ou usar duas abas. A proteção mora no servidor (chave de idempotência única no banco) e no worker (consumidor idempotente), com a chave seguindo até o provedor.
 - *Erro típico:* aceitar porque "no teste manual funcionou". O teste que acha a corrida dispara dois pedidos ao mesmo tempo.
@@ -180,4 +180,4 @@ Com 1 unidade e dois pedidos ao mesmo tempo, o que acontece no isolamento padrã
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar).** Erro de precisão corrigido: a amplificação dizia "dez mil chamadas por segundo" para 2.000 pedidos × 4 chamadas; agora "oito mil chamadas internas por segundo" (narração e tela). Narração 856 → 857 palavras. Criado o "Para aprofundar": A1 (a escrita condicional em SQL, `UPDATE 1/0`, resposta da API e `CHECK`), A2 (conta de instâncias com teto, +1, amplificação e pré-escala), A3 (acúmulo e esvaziamento da fila; o sinal para escalar workers), A4 (teto de uma linha ≈ 1 ÷ t; estoque dividido e o custo no fim), A5 (devolução condicional da reserva, a corrida prazo × pagamento, dinheiro em `numeric`/centavos). Glossário: amplificação, linhas alteradas, estoque dividido. Teste mantido, com ponteiros.
 - **Lacunas que ficaram:** o código de status para "esgotou" (`409`) é escolha nossa de desenho, não norma; o "~4 minutos" do auto-scaling é valor de exemplo; recusar o excedente com `Retry-After` só é ensinado na 15.8, então nenhuma pergunta deste banco cobra o detalhe do cabeçalho.
-- **2026-12-15 (decisão do dono: tudo dentro da aula).** O "Para aprofundar" (leitura fora do vídeo) virou a seção narrada §7 "Aprofundando", com as mesmas partes A1… (TELA + NARRAÇÃO, nada de conteúdo perdido); os ponteiros `→ An` continuam valendo e agora apontam para partes narradas. Sem teto de tempo: narração total 1.791 palavras (≈ 10,2 min), dos quais 933 na seção "Aprofundando".
+- **2026-12-15 (decisão do dono: tudo dentro da aula).** O "Para aprofundar" (leitura fora do vídeo) virou a seção narrada §8 "Aprofundando", com as mesmas partes A1… (TELA + NARRAÇÃO, nada de conteúdo perdido); os ponteiros `→ An` continuam valendo e agora apontam para partes narradas. Sem teto de tempo: narração total 1.791 palavras (≈ 10,2 min), dos quais 933 na seção "Aprofundando".

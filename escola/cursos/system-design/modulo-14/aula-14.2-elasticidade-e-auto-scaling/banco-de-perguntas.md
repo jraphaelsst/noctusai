@@ -14,12 +14,12 @@
 - custos: move o gargalo, máximo protege o bolso, encolher com cuidado → §4
 - encerramento gracioso → §4, A4
 - escala preditiva → A3
-- pico que obriga a escalar tudo = acoplamento → §6
+- pico que obriga a escalar tudo = acoplamento → §5
 
 **2. Números e contas**
-- servidores = carga ÷ capacidade por servidor (para cima) → §6, A1
+- servidores = carga ÷ capacidade por servidor (para cima) → §5, A1
 - conta proporcional da métrica-alvo (atual × métrica ÷ alvo) → A1
-- horas de máquina: fixo × 730 + extras × horas de pico → §6
+- horas de máquina: fixo × 730 + extras × horas de pico → §5
 - conexões no máximo = servidores × processos × grupo → A2
 
 **3. Como fazer**
@@ -39,15 +39,15 @@
 **5. Crenças erradas (e o que as refuta)**
 - "CPU é sempre a métrica" → refuta: worker esperando o banco com CPU em 15% e fila crescendo (§2)
 - "auto-scaling resolve a Black Friday" → refuta: atraso de minutos num degrau de segundos (§3)
-- "escalar na horizontal só adia" → refuta: é a base; falta combinar com pré-escala, margem e fila (§6)
+- "escalar na horizontal só adia" → refuta: é a base; falta combinar com pré-escala, margem e fila (§5)
 - "mais servidores sempre ajudam" → refuta: sete servidores abrem sete vezes mais conexões no mesmo banco (§4, A2)
 - "sem máximo é mais seguro para o cliente" → refuta: robô ou bug vira conta (§4)
 - "pré-escala é só subir; depois volta sozinho" → refuta: sem a ação de volta, paga-se o pico até alguém notar (A3)
 
 **6. Casos reais**
 - Black Friday: degrau às 20h → §3
-- sanfona 2–7 e a conta de horas de máquina (menos de um terço) → §6
-- cadeia síncrona que obrigou a escalar todos os serviços → §6
+- sanfona 2–7 e a conta de horas de máquina (menos de um terço) → §5
+- cadeia síncrona que obrigou a escalar todos os serviços → §5
 
 **7. Ligações**
 - vem de: 5.4 (teste de carga), 5.7 (pré-escala para pico conhecido; atraso), 6.1 (grupo de conexões), 6.3 (`max_connections`), 6.4 e 6.5 (horizontal, sem estado), 6.8 (fila como amortecedor; profundidade como sinal), 13.2 (mensagem volta à fila), 13.3 (UTC), 14.1 (730 h)
@@ -83,7 +83,7 @@ Um servidor aguenta 180 pedidos/s com o p95 dentro do combinado e a CPU no alvo.
 - *Gabarito:* 500 ÷ 180 = 2,8 → 3; 2.000 ÷ 180 = 11,1 → 12. Mínimo 3, máximo 12 (se o banco aguentar, A2).
 - *Erro típico:* arredondar para baixo (2 e 11). O servidor que falta é justamente o que deixa o p95 estourar.
 
-**P4 · O2 · calcular · → §6**
+**P4 · O2 · calcular · → §5**
 Mínimo 3 o mês inteiro, mais 9 servidores durante 40 horas de pico no mês. Quantas horas de máquina, e quanto isso é do que custaria deixar 12 ligados o mês todo?
 - *Gabarito:* 3 × 730 = 2.190 + 9 × 40 = 360 → 2.550 h. Fixo: 12 × 730 = 8.760 h. 2.550 ÷ 8.760 ≈ 29%.
 - *Erro típico:* esquecer o mínimo e somar só o pico.
@@ -128,12 +128,12 @@ No gráfico do grupo: às 14:00 a métrica passa do alvo; às 14:01 "desejado" s
 - *Gabarito:* o atraso real da escala é de ~7 minutos (1 para perceber, 6 para ligar e aquecer). Num degrau de 20 s, o auto-scaling chega muito atrasado: para esses eventos, pré-escala obrigatória.
 - *Erro típico:* olhar só "desejado" e concluir que a escala reagiu em 1 minuto. O que atende é "em serviço".
 
-**P13 · O6 · refutar · → §6**
+**P13 · O6 · refutar · → §5**
 "Na Black Friday o auto-scaling nunca responde a tempo, então escalar na horizontal só adia o problema." Responda.
 - *Gabarito:* o atraso é real, mas escalar na horizontal continua sendo a base da capacidade. O que falta é combinar: pré-escala para pico conhecido, margem no mínimo e fila para o que pode esperar.
 - *Erro típico:* aceitar e trocar por servidores maiores. Escalar na vertical tem teto e não resolve o degrau melhor.
 
-**P14 · O6 · decidir · → §6**
+**P14 · O6 · decidir · → §5**
 Só o serviço de busca recebe o pico, mas o time precisou escalar os cinco serviços da cadeia. O que isso revela e qual é a direção da correção?
 - *Gabarito:* acoplamento: os serviços estão presos numa cadeia síncrona, e o pico de um vira pico de todos. A correção é desacoplar (respostas que não precisam esperar, eventos, fila), não comprar capacidade para todos (aula 13.5).
 - *Erro típico:* "aumentar o máximo de todos". Trata o sintoma e multiplica a conta.
@@ -145,14 +145,14 @@ Configuração gerada pela IA: `min 2, max 50, alvo CPU 50%` para uma API que es
 
 ### Conferência nos dois sentidos (2026-12-15)
 - **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4, P5 · O3: P6, P7 · O4: P8, P9 · O5: P10, P11, P12 · O6: P13, P14, P15.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** contas em §6 e A1; conexões em A2 (limite do banco na 6.3, tamanho do grupo na 6.1); ação agendada e UTC em A3 (fuso na 13.3 A2); `SIGTERM` e espera do balanceador em A4; gráfico em A5; acoplamento na §6 (desacoplar com eventos é da 13.5, anterior).
+- **Toda pergunta aponta seção que existe e ensina aquilo:** contas em §5 e A1; conexões em A2 (limite do banco na 6.3, tamanho do grupo na 6.1); ação agendada e UTC em A3 (fuso na 13.3 A2); `SIGTERM` e espera do balanceador em A4; gráfico em A5; acoplamento na §5 (desacoplar com eventos é da 13.5, anterior).
 - **Exercício:** o passo 4 aponta para A2 e para a 6.3.
 - **Todo item do mapa tem seção:** sim.
 - **Contagem por tipo:** explicar 1 (P1) · calcular 4 (P3, P4, P5, P8) · achar 1 (P10) · diferenciar 1 (P7) · decidir 4 (P2, P6, P11, P14) · refutar 1 (P13) · interpretar 3 (P9, P12, P15). **Total: 15.**
 
 ## Revisão
 
-- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 15 perguntas. "Para aprofundar" novo: A1 (número de servidores e conta proporcional da métrica-alvo), A2 (o máximo que o banco aguenta em conexões), A3 (ação agendada em UTC, a ação de volta, escala preditiva), A4 (encerramento gracioso: espera do balanceador, `SIGTERM`/`SIGKILL`), A5 (ler o gráfico desejado × em serviço). Glossário: ação agendada e `SIGTERM`. Teste com ponteiros. **Erro de precisão corrigido** na §6: "você para de pagar por dez máquinas ligadas sem tráfego" virou "cinco" (o exemplo da aula é mínimo 2, máximo 7: são cinco as máquinas que ficariam paradas); narração continua com 845 palavras.
+- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 15 perguntas. "Para aprofundar" novo: A1 (número de servidores e conta proporcional da métrica-alvo), A2 (o máximo que o banco aguenta em conexões), A3 (ação agendada em UTC, a ação de volta, escala preditiva), A4 (encerramento gracioso: espera do balanceador, `SIGTERM`/`SIGKILL`), A5 (ler o gráfico desejado × em serviço). Glossário: ação agendada e `SIGTERM`. Teste com ponteiros. **Erro de precisão corrigido** na §5: "você para de pagar por dez máquinas ligadas sem tráfego" virou "cinco" (o exemplo da aula é mínimo 2, máximo 7: são cinco as máquinas que ficariam paradas); narração continua com 845 palavras.
 - **Lacunas que ficaram:** auto-scaling de contêineres no Kubernetes (HPA) não é ensinado nem cobrado; os valores padrão citados em A4 (300 s, 30 s) foram conferidos em 2026-12-15 nas documentações da AWS e do Kubernetes (fontes na ficha).
 - **2026-12-15 (decisão do dono):** "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2… (os ponteiros `→ An` continuam valendo); sem teto de tempo. Narração: 1597 palavras, 752 delas na seção nova.
 - **2026-12-15 — checagem de fatos:** 3 confirmados (300 s na AWS; 30 s no Kubernetes; 30 s no ECS), 0 corrigidos, 0 sem fonte.

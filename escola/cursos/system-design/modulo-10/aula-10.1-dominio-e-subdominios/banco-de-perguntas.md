@@ -12,7 +12,7 @@ Comparado com a linha da GRADE ("achar o que é o coração do negócio") e com 
 - DDD; a versão de Khononov → §2
 - construir / comprar ou integrar / fazer simples → §3
 - conciliação (comprar ≠ esquecer) → §3, A3
-- churn → §8
+- churn → §7
 
 **2. Números e contas**
 - custo de construir × comprar em pessoa-mês e reais, em N anos → A2
@@ -29,19 +29,19 @@ Comparado com a linha da GRADE ("achar o que é o coração do negócio") e com 
 - a classificação decide o estilo do código (modelo rico × cadastro direto × tradutor) → §5
 - classificação é hipótese e muda com a estratégia → §4, §6
 - errar nos dois sentidos (genérico à mão; core comprado) → §6
-- recorte começa como módulo e endurece quando o domínio fica claro → §8, A4
+- recorte começa como módulo e endurece quando o domínio fica claro → §7, A4
 
 **5. Crenças erradas (e o que as refuta)**
 - "crítico é core" → refuta: pagamento num app de delivery é crítico e genérico (§3)
 - "comprou, esqueceu" → refuta: a borda pede tradução e conciliação diária (§3, A3)
-- "um microsserviço por subdomínio" → refuta: o e-commerce que precisou recortar tudo de novo (§8); subdomínio é problema, serviço é publicação (A4)
+- "um microsserviço por subdomínio" → refuta: o e-commerce que precisou recortar tudo de novo (§7); subdomínio é problema, serviço é publicação (A4)
 - "a classificação é definitiva" → refuta: pagamento é genérico para a loja e core para quem vende pagamento (§4)
 - "core é onde tem mais código" → refuta: biblioteca de login tem milhares de linhas e é genérica (A1)
 - "suporte e genérico são a mesma coisa" → refuta: o genérico existe pronto; o suporte é específico e simples (A1)
 
 **6. Casos reais**
 - iFood: pedido e entrega (core), pagamento/login/nota (genérico), cadastro de restaurante (suporte) — ilustração do comportamento público, não do desenho interno → §3
-- e-commerce recortado cedo demais (produtos/pedidos/clientes; estoque e promoções) — conselho de E1 → §8
+- e-commerce recortado cedo demais (produtos/pedidos/clientes; estoque e promoções) — conselho de E1 → §7
 
 **7. Ligações**
 - vem de: 0.3 (gastar esforço onde o erro custa caro), 0.5 (YAGNI), 9.4 (monólito modular, extrair quando um número ou time pede)
@@ -120,7 +120,7 @@ Um marketplace começa a oferecer crédito aos lojistas, e a análise de risco p
 - *Gabarito:* ela muda de ilha: o que era genérico (comprar um score pronto) vira core, porque a empresa agora ganha ou perde a disputa ali. A classificação acompanha a estratégia.
 - *Erro típico:* "a classificação foi feita no início, não muda". É uma hipótese que se revisa.
 
-**P11 · O6 · refutar · → §8, A4**
+**P11 · O6 · refutar · → §7, A4**
 Num projeto novo, um colega propõe: "já que classificamos seis subdomínios, criamos seis microsserviços, cada um com o seu banco". Responda com o caso da aula.
 - *Gabarito:* subdomínio é uma classificação do problema; serviço é uma unidade de publicação. No começo o domínio ainda está sendo descoberto: no caso do e-commerce, o estoque se mostrou colado ao produto e as promoções cruzavam produto e pedido; com serviços e bancos separados, foi recortar tudo de novo. Comece com módulos e endureça quando o domínio ficar claro.
 - *Erro típico:* "microsserviço é mais moderno". Moda não é critério; o custo de mover uma fronteira entre serviços é um projeto inteiro.

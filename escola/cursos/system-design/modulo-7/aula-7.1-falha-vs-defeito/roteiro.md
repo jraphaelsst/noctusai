@@ -64,7 +64,18 @@ O tratamento: interfaces que tornam o certo fácil, ambientes de teste parecidos
 Tolerar defeitos custa: máquinas a mais, testes mais longos, mais tempo de projeto. Ninguém tolera tudo.
 Então a troca é escolher **quais** defeitos você vai tolerar, e escrever quais você decidiu não tolerar, com o motivo.
 
-### 5. Aprofundando (≈ 4 min 25 s)
+### 5. Da prática (≈ 1 min 5 s)
+
+**TELA:** uma ficha de código com sete variáveis listadas; quatro ganham um escudo, três ficam sem nada. Ao lado, um balão vazio com o rótulo "por quê?". Depois, um carimbo "já voou dezenas de vezes" sobre uma caixa de código, e uma seta para um foguete maior. Por fim, duas setas, "tarefa do teclado" e "tarefa do feixe", chegam ao mesmo cartão "prescrição"; com um relógio "8 s (valor do relatório)", a ordem das setas se inverte e o cartão fica na cor de alerta. Embaixo, dois testes lado a lado: "um depois do outro: passa" e "os dois ao mesmo tempo: falha".
+
+**NARRAÇÃO:**
+Quem estudou esses casos a fundo costuma tirar três lições deles.
+A primeira: no Ariane, a investigação achou sete conversões arriscadas. Quatro foram protegidas, três não, e não havia uma linha no código explicando por quê. Uma decisão sem justificativa escrita vira armadilha para quem vem depois.
+A segunda: "esse código já funcionou" não é argumento. O código que funcionou num sistema carrega as premissas daquele sistema. Mudou a faixa de valores, mudou o risco.
+A terceira vem do Therac. O defeito mais grave dele não era a mensagem críptica: era uma **condição de corrida**, duas partes do programa mexendo no mesmo dado ao mesmo tempo, com um resultado que depende de quem chega primeiro. Ela só aparecia quando um operador experiente editava a prescrição em poucos segundos. Nos testes, feitos no ritmo de quem está aprendendo, nunca apareceu. A lição prática: teste de concorrência dispara as operações **ao mesmo tempo**, nunca uma depois da outra. O módulo doze volta a esse caso.
+E um cuidado nosso: esses casos circulam com números errados, até em bons vídeos. Os números desta aula vêm das investigações oficiais, porque é nelas que o detalhe está certo.
+
+### 6. Aprofundando (≈ 4 min 25 s)
 
 **TELA:** o título "Aprofundando" sobre um fundo neutro, com quatro etiquetas em fila: "A1 a conta dos discos", "A2 a conta do Patriot", "A3 o tratamento que engole o erro", "A4 onde cortar a cadeia".
 
@@ -120,17 +131,6 @@ Terceiro, **fazer a falha ser honesta e pequena**: falhar só a parte afetada, c
 Quarto, **recuperar**: reiniciar o processo, trocar pela cópia, voltar à versão anterior.
 No Ariane cinco, havia chance nos quatro. E o relatório oficial mostra um detalhe que dói. A função onde o número estourou, o alinhamento das unidades de navegação, não tinha utilidade depois da decolagem. Ela continuava rodando por uns quarenta segundos, por herança do Ariane quatro. Um defeito numa parte dispensável derrubou o todo, porque a regra era: deu exceção, desligue a unidade inteira.
 
-### 6. Da prática (≈ 1 min 5 s)
-
-**TELA:** uma ficha de código com sete variáveis listadas; quatro ganham um escudo, três ficam sem nada. Ao lado, um balão vazio com o rótulo "por quê?". Depois, um carimbo "já voou dezenas de vezes" sobre uma caixa de código, e uma seta para um foguete maior. Por fim, duas setas, "tarefa do teclado" e "tarefa do feixe", chegam ao mesmo cartão "prescrição"; com um relógio "8 s (valor do relatório)", a ordem das setas se inverte e o cartão fica na cor de alerta. Embaixo, dois testes lado a lado: "um depois do outro: passa" e "os dois ao mesmo tempo: falha".
-
-**NARRAÇÃO:**
-Quem estudou esses casos a fundo costuma tirar três lições deles.
-A primeira: no Ariane, a investigação achou sete conversões arriscadas. Quatro foram protegidas, três não, e não havia uma linha no código explicando por quê. Uma decisão sem justificativa escrita vira armadilha para quem vem depois.
-A segunda: "esse código já funcionou" não é argumento. O código que funcionou num sistema carrega as premissas daquele sistema. Mudou a faixa de valores, mudou o risco.
-A terceira vem do Therac. O defeito mais grave dele não era a mensagem críptica: era uma **condição de corrida**, duas partes do programa mexendo no mesmo dado ao mesmo tempo, com um resultado que depende de quem chega primeiro. Ela só aparecia quando um operador experiente editava a prescrição em poucos segundos. Nos testes, feitos no ritmo de quem está aprendendo, nunca apareceu. A lição prática: teste de concorrência dispara as operações **ao mesmo tempo**, nunca uma depois da outra. O módulo doze volta a esse caso.
-E um cuidado nosso: esses casos circulam com números errados, até em bons vídeos. Os números desta aula vêm das investigações oficiais, porque é nelas que o detalhe está certo.
-
 ### 7. Com a IA (≈ 30 s)
 
 **TELA:** uma conversa genérica com uma IA. O pedido: "liste os modos de falha desta função e diga o que acontece em cada um". A resposta traz um trecho "except: devolve 0"; o "0" ganha um halo na cor de alerta e uma seta o leva até a caixa "relatório", com o rótulo "parece dado de verdade". Ao lado, um carimbo "você julga".
@@ -155,13 +155,13 @@ Na próxima aula: redundância, e o dia em que ela falha junto.
 
 1. A função que lê o saldo de um cliente dá timeout no banco. O código captura a exceção e devolve saldo zero, e a tela mostra "R$ 0,00". Qual é o defeito, qual é o erro e qual é a falha? Onde a cadeia deveria ter sido cortada? *(→ §2, §7)*
 2. Você tem três servidores idênticos e um deles começa a responder errado por causa de um bug que depende da data. Os outros dois salvam o sistema? Compare com um disco que queima num deles. *(→ §3)*
-3. Um teste clica "confirmar" duas vezes, uma depois da outra, e passa. Em produção, dois cliques quase simultâneos criam dois registros. Que tipo de defeito é esse, e como o teste deveria ter sido escrito? *(→ §6)*
+3. Um teste clica "confirmar" duas vezes, uma depois da outra, e passa. Em produção, dois cliques quase simultâneos criam dois registros. Que tipo de defeito é esse, e como o teste deveria ter sido escrito? *(→ §5)*
 
 <details><summary>Respostas</summary>
 
 1. Defeito: o tratamento que transforma "não sei o saldo" em "saldo zero" (e, por trás, a causa do timeout). Erro: o valor zero, falso, dentro do sistema. Falha: o cliente vê um saldo errado, o que é pior do que ver "não foi possível carregar". A cadeia deveria ter sido cortada no tratamento: mostrar a falha como falha, sem inventar dado. É o mesmo desenho do Ariane, em que o diagnóstico foi lido como dado de voo (§2, §7).
 2. Não com segurança: o bug é de software, sistemático, e está nas três cópias; quando a data chegar para um, chega para todos. O disco queimado é defeito de hardware, em geral independente, e aí as outras duas cópias assumem (§3).
-3. Software: uma condição de corrida, que só aparece quando as duas operações se cruzam no tempo. O teste deveria disparar as duas ao mesmo tempo (em paralelo) e conferir que existe um registro só, como no caso do Therac-25 (§6).
+3. Software: uma condição de corrida, que só aparece quando as duas operações se cruzam no tempo. O teste deveria disparar as duas ao mesmo tempo (em paralelo) e conferir que existe um registro só, como no caso do Therac-25 (§5).
 </details>
 
 ---

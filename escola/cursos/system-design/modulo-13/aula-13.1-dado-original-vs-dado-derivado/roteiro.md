@@ -63,7 +63,17 @@ Esse atraso é aceitável para mostrar. Não é aceitável para decidir.
 Daí a regra: **decisões leem a fonte da verdade; telas podem ler cópias.** O botão que estorna um pagamento consulta o banco. A lista de pedidos pode vir do cache.
 E meça esse atraso. Cada cópia deveria mostrar a própria idade: há quantos segundos ela reflete a fonte. Uma cópia que parou de atualizar não dá erro; ela só fica velha, em silêncio.
 
-### 5. Aprofundando (≈ 5 min 20 s)
+### 5. Da prática (≈ 1 min 5 s)
+
+**TELA:** duas raias, "escrita" e "leitura". Na escrita, o Banco de dados em tinta com uma etiqueta "aqui está o valor". Na leitura, uma peça tracejada é apagada e trocada por outra peça tracejada, sem que nada mude na raia de cima. Depois, um cartão "cliente: Ana" é apagado do Banco de dados e some, mas três peças tracejadas ao redor continuam com "Ana": "backup da semana passada", "índice de busca" e "log". Um selo pequeno: "pedido de exclusão (LGPD)". Por fim, no fluxo do CDC passa um ponto com a etiqueta "excluído: cliente 77" (a marca de exclusão); ao chegar, o cartão "Ana" some do índice de busca. O backup ganha um relógio "sai em 30 dias" (valor de exemplo).
+
+**NARRAÇÃO:**
+Quem trabalha com sistemas grandes costuma resumir assim: o valor está no banco onde se escreve. O banco de leitura você pode apagar, trocar de tecnologia, reconstruir. Se o de escrita se perder, não tem de onde refazer.
+E tem o outro lado, que pouca gente lembra. Você apaga o cadastro de um cliente no banco principal. Só que ele continua no backup da semana passada, no índice de busca que ninguém reconstruiu e nas linhas de log que gravaram o e-mail dele. O original sumiu; as cópias derivadas ficaram.
+A lição vale para qualquer sistema: **apagar a fonte não apaga as cópias.** Quando um cliente pede para excluir os dados dele, como a LGPD garante, você precisa saber onde estão todas as projeções.
+Duas defesas resolvem quase tudo. Primeira: a exclusão também viaja como mudança, uma **marca de exclusão**. Uma cópia que só recebe linhas novas nunca fica sabendo que algo foi apagado. Segunda: o backup sai pelo prazo de retenção, e quem restaurar um backup antigo precisa reaplicar as exclusões feitas depois dele.
+
+### 6. Aprofundando (≈ 5 min 20 s)
 
 **TELA:** o quadro da loja volta: a fonte em tinta no centro, as quatro cópias tracejadas em volta. Seis etiquetas pequenas se acendem uma a uma em volta do quadro: "A1 idade", "A2 reconstruir", "A3 slot", "A4 arquivo enviado", "A5 GitLab", "A6 exclusão".
 
@@ -140,16 +150,6 @@ Na prática, ninguém edita um backup linha a linha. O que se faz são três coi
 Se você restaurar sem reaplicar, o cliente excluído volta à vida.
 E uma divisão de papéis: quanto tempo guardar, e o que a lei obriga a guardar, é decisão do jurídico, não do desenvolvedor. O seu trabalho é fazer a exclusão chegar a todas as cópias.
 
-### 6. Da prática (≈ 1 min 5 s)
-
-**TELA:** duas raias, "escrita" e "leitura". Na escrita, o Banco de dados em tinta com uma etiqueta "aqui está o valor". Na leitura, uma peça tracejada é apagada e trocada por outra peça tracejada, sem que nada mude na raia de cima. Depois, um cartão "cliente: Ana" é apagado do Banco de dados e some, mas três peças tracejadas ao redor continuam com "Ana": "backup da semana passada", "índice de busca" e "log". Um selo pequeno: "pedido de exclusão (LGPD)". Por fim, no fluxo do CDC passa um ponto com a etiqueta "excluído: cliente 77" (a marca de exclusão); ao chegar, o cartão "Ana" some do índice de busca. O backup ganha um relógio "sai em 30 dias" (valor de exemplo).
-
-**NARRAÇÃO:**
-Quem trabalha com sistemas grandes costuma resumir assim: o valor está no banco onde se escreve. O banco de leitura você pode apagar, trocar de tecnologia, reconstruir. Se o de escrita se perder, não tem de onde refazer.
-E tem o outro lado, que pouca gente lembra. Você apaga o cadastro de um cliente no banco principal. Só que ele continua no backup da semana passada, no índice de busca que ninguém reconstruiu e nas linhas de log que gravaram o e-mail dele. O original sumiu; as cópias derivadas ficaram.
-A lição vale para qualquer sistema: **apagar a fonte não apaga as cópias.** Quando um cliente pede para excluir os dados dele, como a LGPD garante, você precisa saber onde estão todas as projeções.
-Duas defesas resolvem quase tudo. Primeira: a exclusão também viaja como mudança, uma **marca de exclusão**. Uma cópia que só recebe linhas novas nunca fica sabendo que algo foi apagado. Segunda: o backup sai pelo prazo de retenção, e quem restaurar um backup antigo precisa reaplicar as exclusões feitas depois dele.
-
 ### 7. Com a IA (≈ 30 s)
 
 **TELA:** um cartão "peça à IA" com dois pedidos: "liste todas as cópias derivadas deste dado e diga de onde cada uma se reconstrói" e "escreva o consumidor que mantém o índice de busca em dia". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "corrige o valor direto na cópia (cache, relatório)? ✗" e "o consumidor ignora as exclusões? ✗".
@@ -175,13 +175,13 @@ Na próxima aula: a mesma peça, a fila, usada para dois propósitos bem diferen
 
 1. Um colega propõe parar de fazer backup do índice de busca para economizar disco, e também da tabela de pedidos, "porque o índice já tem tudo". O que você aceita e o que você recusa, e com que teste? (→ §2, §3)
 2. O time de dados quer saber quantos pedidos foram cancelados **por fraude**. Alimentar o relatório com o CDC da tabela de pedidos basta? Por quê? (→ §2)
-3. Um cliente pediu a exclusão da conta. Uma semana depois, ele ainda aparece na busca da loja. O que provavelmente falhou, e qual é a correção? (→ §6, A6)
+3. Um cliente pediu a exclusão da conta. Uma semana depois, ele ainda aparece na busca da loja. O que provavelmente falhou, e qual é a correção? (→ §5, A6)
 
 <details><summary>Respostas</summary>
 
 1. Aceita para o índice e recusa para os pedidos. O teste é "se eu apagar, consigo reconstruir a partir de outro lugar?": o índice se reconstrói lendo o banco (é derivado); os pedidos não têm de onde ser refeitos (são a fonte) e precisam de backup (§2, §3; e o backup precisa ser restaurado em teste, A5).
 2. Só se o motivo estiver numa coluna. O CDC diz o que mudou na linha ("pago → cancelado"), não por quê. Se o motivo só existe no código que cancelou, esse código precisa gravar um evento com a intenção ("cancelado por fraude") (§2).
-3. A exclusão não chegou à cópia: o consumidor que alimenta a busca só trata linhas novas e alteradas. A correção é a exclusão viajar como mudança (marca de exclusão) e o consumidor apagar o item; e conferir as outras cópias da lista (logs, backups pelo prazo de retenção) (§6; a restauração de backup reaplica a lista de exclusões, A6).
+3. A exclusão não chegou à cópia: o consumidor que alimenta a busca só trata linhas novas e alteradas. A correção é a exclusão viajar como mudança (marca de exclusão) e o consumidor apagar o item; e conferir as outras cópias da lista (logs, backups pelo prazo de retenção) (§5; a restauração de backup reaplica a lista de exclusões, A6).
 </details>
 
 ---

@@ -23,7 +23,7 @@ Comparado com a linha da GRADE ("usar a mesma palavra com sentidos diferentes co
 - entrevista de três perguntas por área; tabela de campos × quem lê/escreve → A1
 - tirar um JOIN entre módulos: porta pública, dados na passagem, cópia local → A2
 - provar a fronteira: ferramenta de importações (`import-linter`, `dependency-cruiser`, Packwerk); usuário de banco com permissão só no próprio esquema → A2
-- renomear métodos genéricos com nomes do negócio; glossário por contexto → §8, A3
+- renomear métodos genéricos com nomes do negócio; glossário por contexto → §7, A3
 
 **4. Julgamento**
 - contexto é fronteira de modelo, não obrigatoriamente serviço; serviço quando time/carga pedem → §4
@@ -34,7 +34,7 @@ Comparado com a linha da GRADE ("usar a mesma palavra com sentidos diferentes co
 - "contexto = microsserviço" → refuta: três módulos num deploy, esquemas no mesmo banco, já dão quase todo o benefício (§4)
 - "três modelos de pedido é duplicação que o DRY condena" → refuta: DRY condena a mesma regra duas vezes; aqui são três regras que dividem um nome (§6)
 - "linguagem ubíqua = a mesma língua na empresa inteira" / modelo canônico → refuta: a linguagem é de um contexto (A3)
-- "um método genérico `definirPreço` serve para tudo" → refuta: desconto e reajuste são ações diferentes do negócio (§8)
+- "um método genérico `definirPreço` serve para tudo" → refuta: desconto e reajuste são ações diferentes do negócio (§7)
 - "separar sempre é melhor" → refuta: se a palavra quer dizer o mesmo, separar só cria tradução (§6)
 
 **6. Casos reais**
@@ -119,7 +119,7 @@ Um gerente propõe um comitê para definir, para toda a empresa, "o que é um cl
 - *Gabarito:* a linguagem ubíqua é de **um** contexto, não da empresa. Um "cliente" oficial para todos vira o modelo inchado de novo, com aprovação. Cada contexto define o seu cliente; entre contextos, a fronteira traduz.
 - *Erro típico:* aceitar porque "ubíqua" parece querer dizer "em todo lugar da empresa". É em todo lugar **dentro** do contexto.
 
-**P11 · O5 · interpretar · → §8, A3**
+**P11 · O5 · interpretar · → §7, A3**
 No código de um app de assinaturas aparece `assinatura.setStatus("cancelada")` chamado em três lugares: quando o cliente pede cancelamento, quando o pagamento falha três vezes, e quando o suporte encerra por fraude. O que está errado, e como ficaria?
 - *Gabarito:* um método genérico esconde três ações diferentes do negócio, com regras diferentes (reembolso, aviso, bloqueio). Ficaria: `cancelarAPedidoDoCliente()`, `suspenderPorFaltaDePagamento()`, `encerrarPorFraude()`, cada um com as próprias regras.
 - *Erro típico:* "basta passar o motivo como parâmetro em `setStatus`". O motivo como texto não leva as regras junto; as ações continuam misturadas.
@@ -139,7 +139,7 @@ A IA analisou o código e sugere: "as classes `Comanda`, `Corrida` e `PedidoDoCl
 - Toda pergunta aponta seção existente desta aula (§2–§9, A1–A3); nenhuma aponta aula posterior. A2 cita a 10.3 só como "a próxima aula mostra"; nenhuma pergunta depende disso.
 - Objetivos cobertos: O1 (P1, P10), O2 (P2, P3, P4), O3 (P5, P6, P12), O4 (P7, P8, P9), O5 (P11, P13).
 - Tipos: explicar (P1), calcular (P3), achar (P2, P9), diferenciar (P5), decidir (P7, P8, P12), refutar (P6, P10, P13), interpretar (P4, P11).
-- Exercício: os passos 2 e 3 usam A1 (tabela de campos); o passo 4 usa §8 e A3.
+- Exercício: os passos 2 e 3 usam A1 (tabela de campos); o passo 4 usa §7 e A3.
 
 ## Revisão
 

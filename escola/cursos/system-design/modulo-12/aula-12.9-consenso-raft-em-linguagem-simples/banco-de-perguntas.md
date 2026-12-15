@@ -14,14 +14,14 @@ Comparado com a linha da GRADE ("entender como máquinas concordam sobre um valo
 - regra de voto (log pelo menos tão atualizado) → §3, A1
 - partição: a minoria para; líder antigo volta e vira seguidor → §4
 - leituras velhas; ReadIndex e *lease*; linearizável × serializável no etcd → §4, A4
-- revisão do etcd como token de cerca → §7, A6 · aula 12.3 §4
+- revisão do etcd como token de cerca → §6, A6 · aula 12.3 §4
 
 **2. Números e contas**
 - maioria = metade arredondada para baixo + 1; tolera N − maioria; ímpar → §4, A1
 - duas maiorias se cruzam (3 + 3 > 5) → A1
 - espera da eleição: ida e volta ≪ espera ≪ tempo entre falhas; 150–300 ms (artigo); 100/1.000 ms (etcd) → §2, A3
 - tempo sem líder ≈ espera + rodada de votos → A3
-- custo da escrita: ida e volta até a maioria + disco; mesma região × continentes (~100 ms ou mais) → §5, §7, A2
+- custo da escrita: ida e volta até a maioria + disco; mesma região × continentes (~100 ms ou mais) → §5, §6, A2
 
 **3. Como fazer**
 - ler o estado de um grupo com `etcdctl endpoint status` (líder, mandato, índice) → A5
@@ -30,9 +30,9 @@ Comparado com a linha da GRADE ("entender como máquinas concordam sobre um valo
 - perguntar à IA quantas falhas o desenho tolera e o que acontece na partição → §8
 
 **4. Julgamento**
-- não implemente consenso; use um serviço pronto (etcd) → §7
-- consenso para pouco dado e muito importante; 3 ou 5 máquinas, perto → §7
-- espalhar por continentes só se a perda de uma região justificar a latência → §7, A2
+- não implemente consenso; use um serviço pronto (etcd) → §6
+- consenso para pouco dado e muito importante; 3 ou 5 máquinas, perto → §6
+- espalhar por continentes só se a perda de uma região justificar a latência → §6, A2
 - leitura de decisão passa pela maioria; exibição pode ser serializável → A4 · aula 12.4
 
 **5. Crenças erradas (e o que as refuta)**
@@ -41,17 +41,17 @@ Comparado com a linha da GRADE ("entender como máquinas concordam sobre um valo
 - "o líder isolado continua confirmando escritas" → sem maioria, nada é confirmado → §4
 - "o lado minoritário nunca responde nada velho" → leituras podem ser velhas sem ReadIndex/*lease* → §4, A4
 - "uma máquina lenta atrasa todas as escritas" → a maioria basta → §3
-- "espalhar pelo mundo é sempre mais seguro" → cada escrita paga a viagem → §7, A2
+- "espalhar pelo mundo é sempre mais seguro" → cada escrita paga a viagem → §6, A2
 - "uma chave com prazo no cache é uma eleição de líder" → sem token de cerca, dois donos → §8 · aula 12.3 §4
 - "o Raft é o algoritmo mais usado" → é um dos mais usados (ficha: Paxos, ZAB) → §1
 - "espera de eleição curta = recuperação rápida, sem custo" → eleições à toa → §2, A3
 
 **6. Casos reais**
-- etcd guardando o estado de um cluster Kubernetes → §7
+- etcd guardando o estado de um cluster Kubernetes → §6
 - valores do artigo do Raft (150–300 ms) e padrões do etcd (100 ms / 1.000 ms) → §2, A3
 
 **7. Ligações**
-- vem de: 7.2 (failover e cérebro dividido), 12.3 (pausas, relógios, token de cerca), 12.5 (CAP: o Raft escolhe C), 11.4 (quórum, R + W > RF), 12.1 (escrita condicional), 12.4 (decisão × exibição) → §1, §4, §7, A1, A4, A6
+- vem de: 7.2 (failover e cérebro dividido), 12.3 (pausas, relógios, token de cerca), 12.5 (CAP: o Raft escolhe C), 11.4 (quórum, R + W > RF), 12.1 (escrita condicional), 12.4 (decisão × exibição) → §1, §4, §6, A1, A4, A6
 - vai para: módulo 13 (dados derivados) → §9; exercício do projeto-espinha do módulo
 - confunde-se com: quórum sem líder da 11.4 (lá, sem eleição nem log ordenado) → A1; trava com prazo no cache → §8
 
@@ -137,7 +137,7 @@ Você suspeita que um dos 3 membros do etcd está ficando para trás. Que comand
 - *Gabarito:* `etcdctl endpoint status --cluster -w table` e compare o `RAFT INDEX` (posição no log) entre os membros: um membro um pouco atrás está alcançando; um que fica cada vez mais para trás está lento ou isolado. `etcdctl endpoint health --cluster` confirma se cada um responde.
 - *Erro típico:* olhar só `IS LEADER`. Um seguidor atrasado continua `false` como os outros.
 
-**P13 · O7 · decidir · → §7**
+**P13 · O7 · decidir · → §6**
 Uma startup com uma loja online, um banco gerenciado com réplica e 3 servidores de API quer "colocar um Raft próprio para escolher quem roda o job de cobrança noturno". O que você recomenda?
 - *Gabarito:* não implementar consenso: é fácil errar em casos raros. Para escolher quem roda o job, uma trava num serviço pronto (ou uma trava no próprio banco) com token de cerca resolve; o banco gerenciado já cuida da eleição da réplica. Consenso próprio só se a carga medida pedir, e mesmo assim por um serviço como o etcd.
 - *Erro típico:* "o Raft é simples, a aula mostrou em 5 minutos". Entender a ideia não é o mesmo que acertar os casos raros em produção.
@@ -156,5 +156,5 @@ O worker antigo, que pegou a trava na revisão 2208, acorda de uma pausa e execu
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa feito; narração sem mudança (880 palavras). Lacunas fechadas na leitura: A1 (tabela maioria/tolerância e a interseção de maiorias, que o §3 cita mas não mostra), A2 (a conta da latência pela posição das máquinas e o disco), A3 (a régua da eleição em números, com os padrões do etcd e o tempo sem líder), A4 (ReadIndex e *lease*, citados na narração sem explicação, e a escolha `--consistency`), A5 (como ler `etcdctl endpoint status`), A6 (revisão como token de cerca em SQL). Glossário + 2 termos. Teste da aula: pergunta 3 passou a cobrar também as leituras do lado minoritário; ponteiros adicionados. Nenhum erro de precisão encontrado no conteúdo existente.
 - **Lacunas que ficaram:** nenhuma de fato: o fator "pelo menos 10 vezes a ida e volta", os padrões de 100 ms e 1.000 ms e as colunas de `endpoint status` do etcd 3.5 foram conferidos em 2026-12-15 (fontes na ficha; no 3.6 a tabela ganha colunas, as da tela continuam lá).
-- **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§6, ≈ 5 min 50 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.
+- **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§7, ≈ 5 min 50 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.
 - 2026-12-15 — checagem de fatos: 4 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados) — fator de 10 × a ida e volta (marca tirada de A3; "cerca de" virou "pelo menos" na narração e na P10), padrões 100 ms / 1.000 ms, colunas do `endpoint status` 3.5, intervalo 150–300 ms do Raft

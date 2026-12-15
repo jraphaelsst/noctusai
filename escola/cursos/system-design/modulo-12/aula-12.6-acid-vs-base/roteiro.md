@@ -77,7 +77,16 @@ Agora a parte que leva às próximas aulas. Num sistema único, o checkout intei
 A troca: o ACID dá garantias fortes, mas presas a um banco e com custo de coordenação. O BASE dá escala e disponibilidade, e manda a complexidade para o seu código.
 E um aviso: "este banco tem ACID" diz pouco sozinho. Pergunte qual nível de isolamento é o padrão e o que acontece com uma escrita confirmada se a máquina cair um segundo depois.
 
-### 6. Aprofundando (≈ 4 min 10 s)
+### 6. Da prática (≈ 40 s)
+
+**TELA:** à esquerda, um servidor único com três gavetas (pedidos, estoque, pagamento) e uma moldura de transação em volta. À direita, a mesma loja em três caixas separadas, sem moldura comum (padrão P4). Um rótulo sobre a seta entre as duas: "o que você perde ao dividir".
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: num sistema único, o checkout inteiro é uma transação só. Criar o pedido, baixar o estoque e registrar o pagamento acontecem juntos, ou nada acontece. É simples e é muito valioso.
+Quando a empresa divide isso em serviços, perde essa garantia de graça e passa a precisar de padrões inteiros para compensar.
+Na nossa opinião, isso é um bom motivo para manter juntos, no mesmo banco, os dados que **precisam mudar juntos**, enquanto der.
+
+### 7. Aprofundando (≈ 4 min 10 s)
 
 **TELA:** o título "Aprofundando" e os cinco rótulos que vêm a seguir: A1 perguntas ao seu banco · A2 quanto o D pode perder · A3 o contador que converge com repetição · A4 a chamada externa e o rollback · A5 não é "relacional × NoSQL".
 
@@ -137,15 +146,6 @@ Duas consequências práticas. Chamada externa não fica dentro da transação, 
 Por último, de onde vêm esses nomes. O nome BASE aparece em mil novecentos e noventa e sete, num artigo de Fox, Brewer e colegas sobre serviços de rede rodando em várias máquinas. Ele foi popularizado em dois mil e oito por Pritchett, como "uma alternativa ao ACID".
 Desde então, a fronteira ficou menos nítida. Vários bancos não relacionais passaram a oferecer transações ACID: o MongoDB, para vários documentos, desde a versão quatro, de dois mil e dezoito, e o DynamoDB também desde dois mil e dezoito. E um Postgres com réplicas assíncronas entrega leituras eventuais nas réplicas.
 Por isso a pergunta da aula é por **operação**: de que promessas esta operação precisa, e qual configuração as entrega?
-
-### 7. Da prática (≈ 40 s)
-
-**TELA:** à esquerda, um servidor único com três gavetas (pedidos, estoque, pagamento) e uma moldura de transação em volta. À direita, a mesma loja em três caixas separadas, sem moldura comum (padrão P4). Um rótulo sobre a seta entre as duas: "o que você perde ao dividir".
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: num sistema único, o checkout inteiro é uma transação só. Criar o pedido, baixar o estoque e registrar o pagamento acontecem juntos, ou nada acontece. É simples e é muito valioso.
-Quando a empresa divide isso em serviços, perde essa garantia de graça e passa a precisar de padrões inteiros para compensar.
-Na nossa opinião, isso é um bom motivo para manter juntos, no mesmo banco, os dados que **precisam mudar juntos**, enquanto der.
 
 ### 8. Com a IA (≈ 35 s)
 

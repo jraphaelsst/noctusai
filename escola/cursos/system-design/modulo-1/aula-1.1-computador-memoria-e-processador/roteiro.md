@@ -86,7 +86,17 @@ Isso não é coisa de foguete antigo. Um inteiro de trinta e dois bits, com sina
 O preço da memória: por gigabyte, ela é muito mais cara que o disco, e cabe bem menos numa máquina. E ela some quando a máquina desliga ou quando o programa cai.
 Por isso, todo dado que não pode se perder precisa chegar ao disco. Quando um banco confirma que salvou o seu pedido, ele esperou o registro dessa mudança chegar ao disco. Essa espera é um dos motivos de gravar custar mais do que ler.
 
-### 7. Aprofundando (≈ 5 min 04 s)
+### 7. Da prática (≈ 35 s)
+
+**TELA:** a peça **Cache** aparece entre um Servidor (API) e a peça **Banco de dados**. Embaixo do Cache, o rótulo "memória"; embaixo do Banco de dados, "disco". Uma seta tracejada vai do Banco de dados para o Cache com o rótulo "cópia". Entre o Servidor (API) e o Cache, uma linha de Rede com a etiqueta "~0,1–0,5 ms pela rede"; entre o Servidor (API) e o Banco de dados, "~1–5 ms, consulta com índice". Nota: "ordens de grandeza".
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: quem entende a diferença entre memória e disco não decora padrões, deduz.
+O cache deixa de ser truque e vira consequência: guardar em memória o que é muito lido faz sentido.
+Mas faça a conta inteira. O cache costuma ficar em outra máquina, e buscar nele pela rede leva de um décimo a meio milissegundo, não cem nanossegundos. Ainda é umas dez vezes melhor que uma consulta ao banco, e alivia o banco.
+E o cache é uma cópia, que pode sumir a qualquer momento. A versão que vale continua no disco, no banco de dados.
+
+### 8. Aprofundando (≈ 5 min 04 s)
 
 **TELA:** as três partes da seção 2 voltam pequenas no canto: processador, memória, disco. Uma etiqueta em tinta: "Aprofundando".
 
@@ -169,16 +179,6 @@ Por último, uma confusão do dia a dia. "Memória do celular" quer dizer, quase
 A memória desta aula, a RAM, é outra peça, bem menor: num celular comum, de quatro a dezesseis gigas, em ordem de grandeza. Por isso as fotos continuam lá quando o celular desliga, e os apps abertos precisam recarregar depois de reiniciar.
 Quando ler "memória" num texto técnico, confira de qual se trata: a volátil, a RAM, ou o armazenamento persistente.
 
-### 8. Da prática (≈ 35 s)
-
-**TELA:** a peça **Cache** aparece entre um Servidor (API) e a peça **Banco de dados**. Embaixo do Cache, o rótulo "memória"; embaixo do Banco de dados, "disco". Uma seta tracejada vai do Banco de dados para o Cache com o rótulo "cópia". Entre o Servidor (API) e o Cache, uma linha de Rede com a etiqueta "~0,1–0,5 ms pela rede"; entre o Servidor (API) e o Banco de dados, "~1–5 ms, consulta com índice". Nota: "ordens de grandeza".
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: quem entende a diferença entre memória e disco não decora padrões, deduz.
-O cache deixa de ser truque e vira consequência: guardar em memória o que é muito lido faz sentido.
-Mas faça a conta inteira. O cache costuma ficar em outra máquina, e buscar nele pela rede leva de um décimo a meio milissegundo, não cem nanossegundos. Ainda é umas dez vezes melhor que uma consulta ao banco, e alivia o banco.
-E o cache é uma cópia, que pode sumir a qualquer momento. A versão que vale continua no disco, no banco de dados.
-
 ### 9. Com a IA (≈ 30 s)
 
 **TELA:** um cartão "peça à IA" com dois pedidos: "estime em ordem de grandeza: memória, cache pela rede, banco, disco" e "que tipo de número uso para este campo?". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "cache pela rede em nanossegundos? ✗ (é ~0,1–0,5 ms)" e "contador ou identificador com 32 bits, valor de dinheiro em ponto flutuante? ✗".
@@ -205,13 +205,13 @@ Na próxima aula: quem reparte o processador e a memória entre os programas, o 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
 1. Uma loja guarda o carrinho de cada cliente só na memória do servidor, sem gravar em lugar nenhum. O servidor reinicia no meio de uma promoção. O que os clientes perdem, e o que muda se o carrinho for gravado no banco de dados? (→ §2, §6)
-2. Num plano, alguém escreveu: "o cache responde em 100 nanossegundos, então cada página pode fazer 500 leituras nele sem custo". O que está errado nessa conta? (→ §8)
+2. Num plano, alguém escreveu: "o cache responde em 100 nanossegundos, então cada página pode fazer 500 leituras nele sem custo". O que está errado nessa conta? (→ §7)
 3. A tabela de pedidos usa um identificador inteiro de 32 bits com sinal e recebe 5 milhões de pedidos por dia (valores de exemplo). Em quanto tempo, em ordem de grandeza, o identificador estoura, e qual é a correção? (→ §5, A2)
 
 <details><summary>Respostas</summary>
 
 1. Perdem o carrinho: a memória é volátil e foi esvaziada no reinício. Gravado no banco, o carrinho está no disco, que é persistente; o servidor volta e o carrinho continua lá. A memória pode guardar uma cópia para responder rápido, mas a versão que vale fica no disco. (§2, §6)
-2. O cache costuma estar em outra máquina: cada leitura é uma viagem pela rede, de 0,1 a 0,5 ms, não 100 ns. Quinhentas leituras em sequência somam de 50 a 250 ms, o que é muito tempo para uma página. Leia em lote ou guarde menos coisas separadas. (§8)
+2. O cache costuma estar em outra máquina: cada leitura é uma viagem pela rede, de 0,1 a 0,5 ms, não 100 ns. Quinhentas leituras em sequência somam de 50 a 250 ms, o que é muito tempo para uma página. Leia em lote ou guarde menos coisas separadas. (§7)
 3. O teto é cerca de 2,1 bilhões; 2,1 bilhões ÷ 5 milhões por dia ≈ 430 dias, pouco mais de um ano. A correção é usar um inteiro de 64 bits (no PostgreSQL, `bigint`) desde a criação da tabela, porque trocar depois, com a tabela cheia, é uma migração cara. (§5; a conta e os nomes dos tipos: A2)
 </details>
 

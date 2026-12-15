@@ -78,7 +78,17 @@ E conte como erro também a resposta que chegou tarde demais. Se o celular desis
 Muitas vezes, um número se compra com o outro. Juntar operações em lotes aumenta a vazão: gravar cem linhas de uma vez custa menos que gravar uma linha cem vezes. Mas cada item espera o lote encher, e a latência dele sobe.
 Um relatório aceita essa troca. A tela de pagamento, não. A pergunta é: qual dos dois números o seu usuário sente?
 
-### 6. Aprofundando (≈ 3 min 55 s)
+### 6. Da prática (≈ 40 s)
+
+**TELA:** a peça **Servidor (API)** coloca mensagens numa peça **Fila**. Da fila saem três workers (a variante do Servidor com engrenagem), com os rótulos "estoque: 3/s", "notificação: 1/s" e "nota fiscal: 2/s" (valores de exemplo). Na frente do worker de 1/s, as mensagens se acumulam e ganham o halo de alerta.
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: **uma cadeia aguenta o que aguenta o seu elo mais lento.**
+Imagine um pedido que dispara três tarefas: baixar o estoque, avisar o cliente e emitir a nota fiscal. Se o aviso dá conta de uma tarefa por segundo, não adianta o resto dar conta de dez.
+Quando essas tarefas passam por uma fila, cada uma trabalha no próprio ritmo, e as mensagens se acumulam exatamente na frente da mais lenta. É ali que se melhora, e não no sistema inteiro.
+Esse acúmulo volta nas aulas de gargalo e de trabalho assíncrono.
+
+### 7. Aprofundando (≈ 3 min 55 s)
 
 **TELA:** o título "Aprofundando" entra, com três cartões numerados: "A1 · ler a saída de um teste de carga", "A2 · a Lei de Little sem tropeço", "A3 · quanto custa um lote".
 
@@ -155,16 +165,6 @@ Um lote fecha quando enche **ou** quando passa um tempo máximo, o que vier prim
 Se o lote espera no máximo cinquenta milissegundos, cada item espera, no máximo, cinquenta milissegundos a mais. Em média, menos que isso.
 Agora imagine um lote que só fecha quando chegam cem itens, e chegam vinte itens por segundo. O primeiro item espera uns cinco segundos. Aceitável para um relatório. Inaceitável para a tela de pagamento.
 Por isso, todo lote sério tem as duas condições: tamanho **e** tempo máximo.
-
-### 7. Da prática (≈ 40 s)
-
-**TELA:** a peça **Servidor (API)** coloca mensagens numa peça **Fila**. Da fila saem três workers (a variante do Servidor com engrenagem), com os rótulos "estoque: 3/s", "notificação: 1/s" e "nota fiscal: 2/s" (valores de exemplo). Na frente do worker de 1/s, as mensagens se acumulam e ganham o halo de alerta.
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: **uma cadeia aguenta o que aguenta o seu elo mais lento.**
-Imagine um pedido que dispara três tarefas: baixar o estoque, avisar o cliente e emitir a nota fiscal. Se o aviso dá conta de uma tarefa por segundo, não adianta o resto dar conta de dez.
-Quando essas tarefas passam por uma fila, cada uma trabalha no próprio ritmo, e as mensagens se acumulam exatamente na frente da mais lenta. É ali que se melhora, e não no sistema inteiro.
-Esse acúmulo volta nas aulas de gargalo e de trabalho assíncrono.
 
 ### 8. Com a IA (≈ 35 s)
 

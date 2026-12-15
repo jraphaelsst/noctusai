@@ -82,7 +82,16 @@ Terceiro: o **identificador do fornecedor** vira a chave primária da sua tabela
 A camada custa código: cada estado e cada erro precisam de uma tradução, e essa tradução precisa de testes.
 Por isso ela não vai em toda fronteira. Use quando o modelo do outro é estranho ao seu, instável, ou fica fora do seu controle, e mesmo assim toca o seu core. Entre dois módulos seus, bem desenhados, ser conformista costuma bastar.
 
-### 7. Aprofundando (≈ 5 min)
+### 7. Da prática (≈ 45 s)
+
+**TELA:** um trecho genérico de código: a classe "ProcessadorDePedidos" chamando "cobranças.criar(...)" de uma biblioteca externa. Um cartão de atualização da biblioteca troca "cobranças.criar" por "cobrança.criar". A linha fica na cor de alerta. Depois, a chamada passa por uma classe nossa, "PagamentoGateway", e só ela fica em alerta.
+
+**NARRAÇÃO:**
+Esse problema aparece muito em código real. A classe que processa pedidos, que é a regra de negócio, chama direto a biblioteca do gateway. Ela sabe qual método chamar, que parâmetros montar, que campos ler na resposta.
+Aí ele aponta o risco: essa classe externa não está no seu controle. Basta atualizar a dependência e o fornecedor renomear um método para o seu código de negócio quebrar.
+A saída dele é embrulhar a biblioteca numa classe sua, que fala a língua do seu sistema. Esse embrulho é a semente da camada anticorrupção. Quando ele passa a traduzir também os estados e os erros, ele vira a camada inteira.
+
+### 8. Aprofundando (≈ 5 min)
 
 **TELA:** o mapa de contextos da aula recua. Na frente, o título **Aprofundando** e quatro marcadores: "A1 · a tabela de tradução real", "A2 · acima e abaixo", "A3 · achar o vazamento", "A4 · os avisos do gateway".
 
@@ -170,15 +179,6 @@ Um: confira a assinatura. O fornecedor assina cada aviso; no Stripe, vem num cab
 Dois: ignore repetidos. O mesmo aviso pode chegar duas vezes. Guarde o identificador do aviso e não processe de novo. É a idempotência da aula sete ponto cinco.
 Três: traduza antes de entregar. O core recebe "Pagamento aprovado", não o JSON do fornecedor.
 Quatro: tipo de aviso desconhecido é registrado, com alarme. Nunca é tratado como sucesso. É o mesmo furo do estado desconhecido da tabela.
-
-### 8. Da prática (≈ 45 s)
-
-**TELA:** um trecho genérico de código: a classe "ProcessadorDePedidos" chamando "cobranças.criar(...)" de uma biblioteca externa. Um cartão de atualização da biblioteca troca "cobranças.criar" por "cobrança.criar". A linha fica na cor de alerta. Depois, a chamada passa por uma classe nossa, "PagamentoGateway", e só ela fica em alerta.
-
-**NARRAÇÃO:**
-Esse problema aparece muito em código real. A classe que processa pedidos, que é a regra de negócio, chama direto a biblioteca do gateway. Ela sabe qual método chamar, que parâmetros montar, que campos ler na resposta.
-Aí ele aponta o risco: essa classe externa não está no seu controle. Basta atualizar a dependência e o fornecedor renomear um método para o seu código de negócio quebrar.
-A saída dele é embrulhar a biblioteca numa classe sua, que fala a língua do seu sistema. Esse embrulho é a semente da camada anticorrupção. Quando ele passa a traduzir também os estados e os erros, ele vira a camada inteira.
 
 ### 9. Com a IA (≈ 30 s)
 

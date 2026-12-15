@@ -75,7 +75,16 @@ Agora, o cenário que um sênior levanta: o servidor onde o destinatário estava
 Guardar tudo custa armazenamento, e a pergunta "por quanto tempo?" precisa de resposta no começo.
 E grupos grandes trazem de volta o problema da celebridade: uma mensagem num grupo de cem mil pessoas é um fan-out de cem mil entregas.
 
-### 6. Aprofundando (≈ 5 min 10 s)
+### 6. Da prática (≈ 40 s)
+
+**TELA:** linha do tempo de uma plataforma de chat: "milhões de mensagens" → "bilhões" → "trilhões", com o banco sendo trocado em dois pontos. Embaixo, a chave da partição: "canal + janela de tempo".
+
+**NARRAÇÃO:**
+A equipe do Discord publicou como guarda as mensagens. A chave junta o canal com uma janela de tempo, para que nenhuma partição cresça sem limite. Os identificadores são ordenados pelo tempo. E, conforme o volume foi de bilhões para trilhões, eles trocaram de banco mais de uma vez.
+A lição: o desenho de dados, conversa mais número, sobreviveu às trocas. O banco mudou.
+E da nossa experiência: um atendimento por chat com POST para enviar e SSE para receber atende muito bem, com bem menos infraestrutura que WebSocket.
+
+### 7. Aprofundando (≈ 5 min 10 s)
 
 **TELA:** o desenho do chat da §4, menor, com cinco lupas: sobre os slots numerados (A1), sobre o **Banco de dados** (A2), sobre o celular que volta do túnel (A3), sobre o **Pub/Sub** entre o servidor e o nó de conexão (A4) e sobre o grupo de 100 mil pessoas (A5).
 
@@ -168,15 +177,6 @@ Por isso, a presença costuma ser dividida em partes, renovada com menos frequê
 Por último, os grupos. Num grupo de N pessoas, uma mensagem vira **N menos uma entregas**, e até N menos uma confirmações de entregue.
 Por isso, o "lida" não se guarda por mensagem. Ele se guarda como um **cursor de leitura**, um número por pessoa: "a Ana leu até a quarenta e sete". Uma confirmação só cobre todas as mensagens até ali.
 E um grupo muito grande volta a ser o problema da celebridade, do feed. A entrega se faz por um worker, fora da requisição de envio. E o "lida por todos" pode ser calculado só quando alguém abre a tela de informações daquela mensagem.
-
-### 7. Da prática (≈ 40 s)
-
-**TELA:** linha do tempo de uma plataforma de chat: "milhões de mensagens" → "bilhões" → "trilhões", com o banco sendo trocado em dois pontos. Embaixo, a chave da partição: "canal + janela de tempo".
-
-**NARRAÇÃO:**
-A equipe do Discord publicou como guarda as mensagens. A chave junta o canal com uma janela de tempo, para que nenhuma partição cresça sem limite. Os identificadores são ordenados pelo tempo. E, conforme o volume foi de bilhões para trilhões, eles trocaram de banco mais de uma vez.
-A lição: o desenho de dados, conversa mais número, sobreviveu às trocas. O banco mudou.
-E da nossa experiência: um atendimento por chat com POST para enviar e SSE para receber atende muito bem, com bem menos infraestrutura que WebSocket.
 
 ### 8. Com a IA (≈ 35 s)
 

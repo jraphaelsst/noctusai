@@ -65,7 +65,14 @@ Os dois são do governo, os dois são seguros quanto a pagar. A diferença é qu
 A reserva tem um custo. Ela fica num lugar seguro e líquido, que rende menos do que investimentos de mais risco poderiam render ao longo dos anos. Esse rendimento a menos é o preço do **seguro**. É isso que a reserva é: um seguro que você paga a si mesmo.
 E ela leva tempo para montar. Enquanto você monta, sobra menos para outras coisas. Esse é o outro custo, e ele é real.
 
-### 5. Aprofundando (≈ 7 min)
+### 5. Da prática (≈ 14 s)
+
+**TELA:** um cartão "[análise]" com a frase: "a reserva não é investimento; é o que deixa você investir com calma".
+
+**NARRAÇÃO:**
+Um conselho, raciocínio nosso: não julgue a reserva pelo rendimento. Ela não é investimento. É o que deixa você investir com calma. Quem não tem reserva vende o investimento de longo prazo no pior dia, porque precisa do dinheiro. Quem tem, espera.
+
+### 6. Aprofundando (≈ 7 min)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Cinco cartões: "A1 · calcular o tamanho", "A2 · onde guardar", "A3 · as contas do rendimento e do prazo", "A4 · usar e repor", "A5 · as crenças erradas".
 
@@ -130,13 +137,6 @@ Quatro crenças erradas, com a resposta de cada uma.
 "O limite do cartão e do cheque especial é a minha reserva." Limite é dívida, e das mais caras do país. Na próxima aula você vai ver quanto ela custa.
 "Com FGC, o risco é zero." O caso Master mostrou: o FGC cobre até o limite, mas o dinheiro pode ficar parado por semanas. E acima de duzentos e cinquenta mil reais por instituição, não há garantia.
 "A poupança é o lugar mais seguro, e pronto." Ela é segura e líquida, mas, com os juros de hoje, rende bem menos que um CDB de cem por cento do CDI, mesmo depois do imposto: uns oito vírgula quatro por cento com a TR de dezembro de 2026, contra onze vírgula vinte e seis em um ano. E perde o rendimento do mês se você tira antes do aniversário. É uma opção aceitável, não a melhor. Essa comparação é análise nossa sobre os números de hoje: se a Selic cair muito, ela muda.
-
-### 6. Da prática (≈ 14 s)
-
-**TELA:** um cartão "[análise]" com a frase: "a reserva não é investimento; é o que deixa você investir com calma".
-
-**NARRAÇÃO:**
-Um conselho, raciocínio nosso: não julgue a reserva pelo rendimento. Ela não é investimento. É o que deixa você investir com calma. Quem não tem reserva vende o investimento de longo prazo no pior dia, porque precisa do dinheiro. Quem tem, espera.
 
 ### 7. Com a IA (≈ 29 s)
 

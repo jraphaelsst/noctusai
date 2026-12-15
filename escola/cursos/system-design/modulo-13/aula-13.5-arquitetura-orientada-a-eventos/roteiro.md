@@ -75,7 +75,16 @@ Suba só até onde a sua carga e a sua organização pedem. A maioria dos sistem
 Eventos tiram o acoplamento no tempo, mas trazem problemas novos. O mesmo evento pode chegar duas vezes, então quem consome é idempotente, com restrição de unicidade no id do evento. Eventos podem chegar fora de ordem. Um evento malformado trava o consumidor e precisa ir para uma **fila de mensagens mortas**. O formato do evento muda, e os consumidores antigos precisam continuar lendo. Seguir um pedido de ponta a ponta fica mais difícil, não mais fácil.
 E o estado atrasa: se o estoque só baixa depois do pagamento, sem uma reserva antes, dá para vender o que acabou.
 
-### 6. Aprofundando (≈ 5 min 45 s)
+### 6. Da prática (≈ 1 min 10 s)
+
+**TELA:** Black Friday, "100.000 pedidos" (valores de exemplo). Na versão síncrona, cada pedido vira cinco setas e o contador sobe para "500.000 chamadas internas"; o halo de alerta salta para todas as peças. Na versão com eventos, as mensagens se acumulam na peça Fila e cada consumidor tira no próprio ritmo: "3/s", "1/s", "2/s". A fila de "notificação" cresce mais que as outras e ganha o halo: é ali o gargalo. Depois, uma etiqueta "pico conhecido: escalar antes". Por fim, um mapa da coreografia em três colunas, "evento → quem reage → o que emite": "pedido pago → nota fiscal → nota emitida", "nota emitida → expedição → pedido enviado"; um mesmo id de correlação, "pedido 1042", aparece em cada linha.
+
+**NARRAÇÃO:**
+Quem projeta sistemas grandes conta o problema assim: na Black Friday, cem mil pedidos de uma vez viram meio milhão de chamadas internas, porque cada pedido chama cinco serviços. Com eventos, o broker vira amortecedor: as mensagens se acumulam e cada serviço consome no ritmo que aguenta. E olhar qual fila está crescendo mostra onde está o gargalo.
+Duas correções nessa história. Escalar na horizontal não é inútil: o auto-scaling chega atrasado, mas um pico conhecido, como a Black Friday, você escala antes. E arquitetura orientada a eventos não é sinônimo de microsserviços com um broker no centro. Um monólito modular que grava eventos na mesma transação já tem a maior parte do ganho.
+E um conselho para quando a cadeia cresce. Com quatro ou cinco reações encadeadas, ninguém mais enxerga o fluxo inteiro. Mantenha um **mapa da coreografia**: cada evento, quem reage e o que emite. E ponha em cada evento um id de correlação, para seguir um pedido de ponta a ponta. Escrever a cadeia no passado ajuda: cada fato revela a próxima pergunta.
+
+### 7. Aprofundando (≈ 5 min 45 s)
 
 **TELA:** o marketplace da seção 1 volta: o pedido, o evento "pedido pago" e as três reações (estoque, notificação, nota fiscal). Sete etiquetas se acendem: "A1 a conta", "A2 depois do commit", "A3 magro ou gordo", "A4 fora de ordem", "A5 versão", "A6 CloudEvents", "A7 correlação". No canto, um lembrete: "SQL da outbox e do consumidor: aula 12.7, A1 e A2".
 
@@ -161,15 +170,6 @@ E não confunda: a versão do formato, da seção três, é a do **seu** conteú
 O id de correlação nasce na **primeira** requisição do fluxo: o clique em "pagar". É gravado no primeiro evento e **copiado** para todo evento emitido em reação a ele. Cada serviço também o escreve nas próprias linhas de log.
 Para seguir o pedido mil e quarenta e dois de ponta a ponta, você filtra os logs e as tabelas de eventos por esse id. A aula sete ponto seis mostrou como ele viaja dentro da mensagem.
 Sem ele, a única pista é o horário. E relógios de máquinas diferentes não concordam.
-
-### 7. Da prática (≈ 1 min 10 s)
-
-**TELA:** Black Friday, "100.000 pedidos" (valores de exemplo). Na versão síncrona, cada pedido vira cinco setas e o contador sobe para "500.000 chamadas internas"; o halo de alerta salta para todas as peças. Na versão com eventos, as mensagens se acumulam na peça Fila e cada consumidor tira no próprio ritmo: "3/s", "1/s", "2/s". A fila de "notificação" cresce mais que as outras e ganha o halo: é ali o gargalo. Depois, uma etiqueta "pico conhecido: escalar antes". Por fim, um mapa da coreografia em três colunas, "evento → quem reage → o que emite": "pedido pago → nota fiscal → nota emitida", "nota emitida → expedição → pedido enviado"; um mesmo id de correlação, "pedido 1042", aparece em cada linha.
-
-**NARRAÇÃO:**
-Quem projeta sistemas grandes conta o problema assim: na Black Friday, cem mil pedidos de uma vez viram meio milhão de chamadas internas, porque cada pedido chama cinco serviços. Com eventos, o broker vira amortecedor: as mensagens se acumulam e cada serviço consome no ritmo que aguenta. E olhar qual fila está crescendo mostra onde está o gargalo.
-Duas correções nessa história. Escalar na horizontal não é inútil: o auto-scaling chega atrasado, mas um pico conhecido, como a Black Friday, você escala antes. E arquitetura orientada a eventos não é sinônimo de microsserviços com um broker no centro. Um monólito modular que grava eventos na mesma transação já tem a maior parte do ganho.
-E um conselho para quando a cadeia cresce. Com quatro ou cinco reações encadeadas, ninguém mais enxerga o fluxo inteiro. Mantenha um **mapa da coreografia**: cada evento, quem reage e o que emite. E ponha em cada evento um id de correlação, para seguir um pedido de ponta a ponta. Escrever a cadeia no passado ajuda: cada fato revela a próxima pergunta.
 
 ### 8. Com a IA (≈ 30 s)
 

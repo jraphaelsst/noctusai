@@ -12,7 +12,7 @@
 - o quê (CDC) × por quê (evento gravado pelo código) → §2
 - leitura de decisão × leitura de exibição → §4
 - idade da cópia → §4, A1
-- marca de exclusão (*tombstone*) e retenção do backup → §6, A6
+- marca de exclusão (*tombstone*) e retenção do backup → §5, A6
 - slot de replicação → A3
 
 **2. Números e contas**
@@ -24,7 +24,7 @@
 - medir a idade (campo com a hora da fonte; `pg_last_xact_replay_timestamp()` numa réplica; batida periódica) → A1
 - ver se um consumidor de CDC parou (`pg_replication_slots`: `active`, WAL retido) → A3
 - inventariar as cópias de um dado e dizer de onde cada uma se reconstrói → §2, exercício
-- fazer a exclusão viajar até as cópias; reaplicar exclusões depois de restaurar backup → §6, A6
+- fazer a exclusão viajar até as cópias; reaplicar exclusões depois de restaurar backup → §5, A6
 
 **4. Julgamento**
 - decisão lê a fonte; tela pode ler cópia → §4
@@ -36,7 +36,7 @@
 - "o índice/cache tem tudo, então serve de backup" → refuta: o índice não guarda tudo nem o estado exato, e quem se reconstrói a partir da fonte não pode ser a fonte (§2, §3)
 - "o CDC me dá o motivo da mudança" → refuta: ele entrega "pago → cancelado", nunca "por fraude" (§2)
 - "cópia parada dá erro" → refuta: ela só fica velha em silêncio (§4, A1)
-- "apaguei no banco, apaguei de tudo" → refuta: backup, índice e log continuam com o dado (§6)
+- "apaguei no banco, apaguei de tudo" → refuta: backup, índice e log continuam com o dado (§5)
 - "fonte é o banco; o resto é cópia" → refuta: arquivo enviado pelo cliente que só existe no armazenamento é fonte (A4)
 - "tenho backup, logo estou protegido" → refuta: GitLab 2017, nenhum mecanismo funcionava de forma confiável (A5)
 - "slot de CDC não custa nada" → refuta: consumidor parado faz o WAL encher o disco do banco principal (A3)
@@ -110,12 +110,12 @@ Saída de `pg_replication_slots`: `slot busca_cdc | active f | retido 180 GB`; `
 - *Gabarito:* `busca_cdc` está sem consumidor e prende 180 GB de WAL, e no ritmo atual o disco acaba em cerca de 13 h. Primeiro religar o consumidor da busca (ou, se não houver como, remover o slot e reconstruir a busca do zero). O `relatorio_cdc` está saudável. Depois, alarme de slot inativo e um teto `max_slot_wal_keep_size`.
 - *Erro típico:* aumentar o disco e seguir em frente. Adia o problema e esconde que a busca parou de ser atualizada.
 
-**P10 · O5 · decidir · → §6**
+**P10 · O5 · decidir · → §5**
 O consumidor que alimenta a busca trata só inserções e atualizações. Um produto foi apagado no banco há uma semana e continua na busca. Qual a correção de fundo?
 - *Gabarito:* a exclusão precisa viajar como mudança (marca de exclusão) e o consumidor precisa tratá-la, apagando o item da busca. Apagar o item à mão resolve só este caso.
 - *Erro típico:* apagar à mão na busca. Corrige a cópia e não a regra: a próxima exclusão repete o erro.
 
-**P11 · O5 · decidir · → A6, §6**
+**P11 · O5 · decidir · → A6, §5**
 Um banco foi restaurado a partir do backup de 10 dias atrás depois de uma falha. Nesse intervalo, 40 clientes pediram exclusão da conta. O que precisa acontecer antes de liberar o sistema?
 - *Gabarito:* reaplicar a lista de exclusões feitas depois do backup (guardada fora dele). Senão os 40 clientes voltam a existir na fonte e, a partir dela, em todas as cópias.
 - *Erro típico:* "o backup é anterior, então está tudo certo". O backup é anterior justamente às exclusões.

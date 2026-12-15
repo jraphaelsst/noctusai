@@ -12,7 +12,7 @@
 - Container = processo isolado, não máquina virtual (e o Docker no Mac/Windows roda numa máquina virtual Linux) → §2, A3
 - Conexão de rede = arquivo aberto (descritor) → §3
 - Pool de conexões; intermediário de conexões (PgBouncer) → §4, §5
-- Instância única criada na partida × objeto global com estado por requisição → §8
+- Instância única criada na partida × objeto global com estado por requisição → §7
 
 ### Números e contas
 - Teto de arquivos abertos: comum 1.024 no Linux (256 no macOS) → §3, A2
@@ -29,7 +29,7 @@
 
 ### Julgamento
 - Processo (isolamento) × thread (leveza): o que cai junto com o quê → §6
-- Uma conexão por processo, não por cliente; pool pequeno → §8
+- Uma conexão por processo, não por cliente; pool pequeno → §7
 - Pool cheio = fila e depois erro; pool grande demais também atrapalha (processos disputando núcleos) → A1
 - Intermediário de conexões quando a soma das cópias aperta → §5
 - Nunca segurar a transação aberta enquanto espera um serviço externo → §9, A2
@@ -39,13 +39,13 @@
 - "Processador em 30% = servidor folgado" — refutada por: o erro "conexões demais" da abertura → §1, §3
 - "Escalar o servidor sempre ajuda" — refutada por: 6 cópias × 20 = 120 > 100 → §5
 - "Pool maior é sempre mais rápido" — refutada por: cada conexão do PostgreSQL é um processo disputando os núcleos → A1
-- "Uma conexão por requisição é mais seguro" — refutada por: 100 usuários = 100 conexões, o cache cai antes do servidor → §8
+- "Uma conexão por requisição é mais seguro" — refutada por: 100 usuários = 100 conexões, o cache cai antes do servidor → §7
 - "Container é uma máquina virtual leve" — refutada por: é um processo isolado do mesmo sistema → §2, A3
-- "Instância única (singleton) é sempre errado" — refutada por: a instância criada na partida sem estado por requisição é certa; o problema é o objeto global que todos alteram → §8
+- "Instância única (singleton) é sempre errado" — refutada por: a instância criada na partida sem estado por requisição é certa; o problema é o objeto global que todos alteram → §7
 
 ### Casos reais
 - PostgreSQL: um processo por conexão, padrão de 100 conexões (documentação oficial) → §3
-- Redis: feito para muitos pedidos dividirem a mesma conexão → §8
+- Redis: feito para muitos pedidos dividirem a mesma conexão → §7
 - PgBouncer como intermediário de conexões do PostgreSQL → §5
 
 ### Ligações
@@ -117,12 +117,12 @@ Você consulta `pg_stat_activity` no pico e vê: 92 conexões, das quais 9 `acti
 - *Gabarito:* o banco está quase no teto, mas só 9 conexões trabalham. As 60 `idle in transaction` estão com transação aberta e ninguém usando: sintoma de código que abre a transação e fica esperando algo fora do banco (um serviço externo, como pagamento) antes de fechar. Procure transações que envolvem chamadas externas.
 - *Erro típico:* "o banco está sobrecarregado, precisa de mais conexões". Ele está ocioso; as conexões estão presas.
 
-**P11 · O6 · decidir · → §8**
+**P11 · O6 · decidir · → §7**
 Um painel de tempo real abre uma conexão nova com o cache para cada usuário que entra na página. Em dia de pico, o cache cai. Qual a correção, e por que ela não é "aumentar o cache"?
 - *Gabarito:* inverter a conta: uma conexão por processo (aberta na partida) ou um pool pequeno, com todos os pedidos passando por ela. O cache aguenta muitos pedidos numa conexão; o que o derruba é o número de conexões, que crescia com os usuários.
 - *Erro típico:* "cache maior". O problema é a quantidade de conexões, não a memória do cache.
 
-**P12 · O6 · refutar · → §8**
+**P12 · O6 · refutar · → §7**
 Um colega diz: "instância única é um anti-padrão, então vamos abrir uma conexão nova em cada requisição, que é mais seguro". Responda.
 - *Gabarito:* a instância única criada na partida e entregue a quem precisa é certa enquanto não guarda nada de uma requisição específica. O problema é o objeto global que qualquer parte do código acessa e altera. Conexão por requisição é o erro do cache que cai no pico.
 - *Erro típico:* concordar porque "singleton é ruim". O nome confunde duas coisas diferentes.

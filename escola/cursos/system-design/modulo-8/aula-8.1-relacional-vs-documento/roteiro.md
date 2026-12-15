@@ -72,7 +72,15 @@ Mas há uma linha que não se cruza. Tudo o que você filtra com frequência, li
 A troca: o documento lê a árvore inteira de uma vez e aceita formas variadas, mas sofre quando o dado começa a se ligar, porque a junção vai parar no seu código, ou vira cópia.
 O relacional liga bem e protege a forma do dado, mas mudar essa forma pede migração.
 
-### 6. Aprofundando (≈ 3 min)
+### 6. Da prática (≈ 55 s)
+
+**TELA:** o cartão "frequência de acesso" com um ✗ na cor de alerta. Ao lado, dois cartões com ✓: "esquema que varia de verdade" e "leitura no formato da árvore". Embaixo, uma tabela "operações" com a coluna "tipo" (depósito, saque, Pix) e a coluna "dados" em JSONB.
+
+**NARRAÇÃO:**
+Quem trabalha com isso costuma indicar banco de documento para o catálogo com atributos variados, e o motivo é bom. Mas às vezes vem junto outro motivo, "o dado é acessado com muita frequência", e esse não serve. Frequência se resolve com índice e cache, em qualquer modelo. Os motivos de verdade são dois: o esquema varia de verdade, e a leitura acontece no formato da árvore.
+Outro caso da prática: uma conta com depósitos, saques e Pix, cada operação com dados diferentes. Uma tabela por tipo vira um emaranhado. Uma tabela só, com uma coluna de tipo e os detalhes no JSONB, resolve sem trocar de banco. Com um cuidado: o valor, a data e a conta ficam em colunas normais, com o valor num tipo decimal exato. Dinheiro nunca vai solto no JSON, onde muita biblioteca lê o número como ponto flutuante e arredonda centavos.
+
+### 7. Aprofundando (≈ 3 min)
 
 **TELA:** o título "Aprofundando", com três etiquetas: "A1 o JSONB na prática", "A2 cópia de propósito × por engano", "A3 esquema na leitura ≠ sem regra".
 
@@ -134,14 +142,6 @@ No PostgreSQL, um "check" pode olhar dentro do JSONB. O da tela confere que a me
 Bancos de documento, como o MongoDB, também têm validação de esquema opcional na coleção.
 Então a escolha não é "regra ou liberdade". É **onde** a regra mora, e em quem você confia para cumpri-la. Regra só no código funciona enquanto todo código que grava lembrar dela.
 
-### 7. Da prática (≈ 55 s)
-
-**TELA:** o cartão "frequência de acesso" com um ✗ na cor de alerta. Ao lado, dois cartões com ✓: "esquema que varia de verdade" e "leitura no formato da árvore". Embaixo, uma tabela "operações" com a coluna "tipo" (depósito, saque, Pix) e a coluna "dados" em JSONB.
-
-**NARRAÇÃO:**
-Quem trabalha com isso costuma indicar banco de documento para o catálogo com atributos variados, e o motivo é bom. Mas às vezes vem junto outro motivo, "o dado é acessado com muita frequência", e esse não serve. Frequência se resolve com índice e cache, em qualquer modelo. Os motivos de verdade são dois: o esquema varia de verdade, e a leitura acontece no formato da árvore.
-Outro caso da prática: uma conta com depósitos, saques e Pix, cada operação com dados diferentes. Uma tabela por tipo vira um emaranhado. Uma tabela só, com uma coluna de tipo e os detalhes no JSONB, resolve sem trocar de banco. Com um cuidado: o valor, a data e a conta ficam em colunas normais, com o valor num tipo decimal exato. Dinheiro nunca vai solto no JSON, onde muita biblioteca lê o número como ponto flutuante e arredonda centavos.
-
 ### 8. Com a IA (≈ 30 s)
 
 **TELA:** uma conversa genérica com uma IA. O pedido: "crie a tabela de produtos com atributos variáveis e a busca por memória". A resposta mostra a consulta "atributos → 'memoria' = '16'" e um "índice GIN" embaixo; um balão sai do índice: "não fui usado". Ao lado, a palavra "EXPLAIN" acende e mostra "varredura da tabela inteira".
@@ -163,14 +163,14 @@ Na próxima aula: os outros tipos de banco, e a escada da busca.
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
 1. Num perfil profissional, "cargos" e "empresa" são relações de tipos diferentes. Qual é um-para-muitos e qual é muitos-para-um? Qual das duas complica a vida do documento? *(→ §2)*
-2. Na tabela de operações da conta, o time guardou tudo no JSONB, inclusive o valor e a data: `{"tipo": "pix", "valor": 10.1, "data": "..."}`. Cite dois problemas desse desenho e o que vai para coluna própria. E por que "não tem esquema" não descreve bem esse JSONB? *(→ §3, §4, §7)*
-3. Um colega quer trocar o banco relacional por um de documento "porque o catálogo é muito acessado". O que você responde? *(→ §7)*
+2. Na tabela de operações da conta, o time guardou tudo no JSONB, inclusive o valor e a data: `{"tipo": "pix", "valor": 10.1, "data": "..."}`. Cite dois problemas desse desenho e o que vai para coluna própria. E por que "não tem esquema" não descreve bem esse JSONB? *(→ §3, §4, §6)*
+3. Um colega quer trocar o banco relacional por um de documento "porque o catálogo é muito acessado". O que você responde? *(→ §6)*
 
 <details><summary>Respostas</summary>
 
 1. Os cargos de um perfil são um-para-muitos (pertencem só àquele perfil). A empresa é muitos-para-um (milhares de perfis apontam para ela). A muitos-para-um complica o documento: ou a junção vai para o código, ou o nome vira cópia em milhares de lugares (§2).
-2. (a) O banco não confere tipo nem regra dentro do JSONB: um valor negativo ou em texto entra sem aviso. (b) O valor no JSON pode ser lido como ponto flutuante e perder centavos; e somar ou filtrar por data e valor fica mais lento e sem índice simples. Valor (decimal exato), data e conta vão para colunas próprias; só o detalhe que varia por tipo fica no JSONB. O esquema continua existindo, só que na leitura: quem garante a forma passa a ser o código que lê, não o banco (§3, §4, §7; para pôr regra no JSONB, A3).
-3. Frequência de acesso se resolve com índice e cache. Os motivos para documento são esquema que varia de verdade e leitura no formato da árvore. E, se for só o catálogo variado, o JSONB resolve dentro do relacional (§7, §4).
+2. (a) O banco não confere tipo nem regra dentro do JSONB: um valor negativo ou em texto entra sem aviso. (b) O valor no JSON pode ser lido como ponto flutuante e perder centavos; e somar ou filtrar por data e valor fica mais lento e sem índice simples. Valor (decimal exato), data e conta vão para colunas próprias; só o detalhe que varia por tipo fica no JSONB. O esquema continua existindo, só que na leitura: quem garante a forma passa a ser o código que lê, não o banco (§3, §4, §6; para pôr regra no JSONB, A3).
+3. Frequência de acesso se resolve com índice e cache. Os motivos para documento são esquema que varia de verdade e leitura no formato da árvore. E, se for só o catálogo variado, o JSONB resolve dentro do relacional (§6, §4).
 </details>
 
 ---

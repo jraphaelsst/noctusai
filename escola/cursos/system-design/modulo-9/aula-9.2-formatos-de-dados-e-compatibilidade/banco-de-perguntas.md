@@ -34,7 +34,7 @@
 - compatibilidade custa (código com dois formatos, migração em etapas, números que não voltam) × atualizar tudo junto, que não existe → §5
 - obrigatoriedade só depois do preenchimento → A2
 - alerta antes do teto, validação na entrada → A3
-- reaproveitar componente: testar com a faixa do lugar novo → §7
+- reaproveitar componente: testar com a faixa do lugar novo → §6
 
 ### 5. Crenças erradas (com o que as refuta)
 - "o código não mudou, então nada quebra" → Ariane 5: o dado mudou (§1, §4)
@@ -46,7 +46,7 @@
 - "dá para renomear a coluna junto com o código novo" → publicação gradual: metade procura o nome antigo (§3, §8)
 
 ### 6. Casos reais
-- voo 501 do Ariane 5, 4/6/1996 (relatório Lions, 1996) → §1, §4, §7
+- voo 501 do Ariane 5, 4/6/1996 (relatório Lions, 1996) → §1, §4, §6
 - app antigo no celular falando com a API nova → §2
 
 ### 7. Ligações
@@ -130,7 +130,7 @@ Explique, na versão precisa, a cadeia que levou o Ariane 5 a se destruir.
 - *Gabarito:* uma rotina convertia um valor ligado à velocidade horizontal (64 bits, ponto flutuante) para inteiro de 16 bits com sinal (até 32.767); no Ariane 5 o valor crescia ~5× mais rápido e estourou; a exceção desligou a unidade de navegação; a reserva, com o mesmo software, já tinha caído igual; o computador de bordo leu o diagnóstico como dado de voo e mandou os bocais ao desvio máximo.
 - *Erro típico:* "o estouro derrubou o foguete". O estouro foi o começo; a falha veio do tratamento da exceção e da leitura do diagnóstico como dado.
 
-**P13 · O6 · refutar · → §1, §7**
+**P13 · O6 · refutar · → §1, §6**
 "O Ariane 5 caiu por causa de um bug introduzido no código novo." Responda.
 - *Gabarito:* o código do sistema de navegação não mudou: veio do Ariane 4, onde funcionou em dezenas de voos. O que mudou foi o dado que entrava nele. E os testes com a trajetória do Ariane 5 ficaram de fora, porque o software "já funcionava".
 - *Erro típico:* procurar o erro numa linha nova. A lição é a faixa de entrada do lugar novo.

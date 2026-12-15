@@ -14,13 +14,13 @@ Comparado com a linha 16.1 da `GRADE.md` ("contexto, opções passadas pelas per
 - perguntas fixas do arquiteto → §4, A4
 - efeito Lindy como desempate → §4
 - triângulo de ferro; dívida registrada × apodrecimento → §5; aula 9.3 §2
-- resumo de três linhas para quem decide → §8, A5
+- resumo de três linhas para quem decide → §7, A5
 - falha de modo comum (a reserva com o mesmo programa) → §1, A1; aula 7.2 §4
 
 **2. Números e contas**
 - o gatilho é um número com limite e janela ("p95 > 300 ms por 7 dias seguidos") → §3, A3
 - aviso antes do limite (ex.: 80%) para número que só cresce → A3
-- custo por mês (fatura; anual ÷ 12) e horas de incidente somadas no trimestre → §8, A5
+- custo por mês (fatura; anual ÷ 12) e horas de incidente somadas no trimestre → §7, A5
 - Ariane 5: ≈ 37 s o desvio, ≈ 39–40 s a quebra; 7 conversões, 4 protegidas, 3 não; 16 bits com sinal até 32.767; reserva parou 72 ms antes; função de alinhamento ativa ≈ 50 s após o início do modo de voo → §1, A1; aula 1.1 §5
 - custo do hábito: meia hora por ADR → §6
 
@@ -29,7 +29,7 @@ Comparado com a linha 16.1 da `GRADE.md` ("contexto, opções passadas pelas per
 - onde guardar, como numerar, como substituir sem editar, como achar a decisão vigente → A2
 - transformar premissa em gatilho vigiável (cinco passos) → A3
 - passar as opções pelas cinco perguntas (tabela) → §4, A4
-- montar o resumo de três linhas com fonte; o que fazer sem medida → §8, A5
+- montar o resumo de três linhas com fonte; o que fazer sem medida → §7, A5
 - usar a IA: rascunho com os seus números e ataque à premissa; conferir fonte e gatilho → §9
 
 **4. Julgamento**
@@ -37,7 +37,7 @@ Comparado com a linha 16.1 da `GRADE.md` ("contexto, opções passadas pelas per
 - reescrever do zero é a decisão que mais pede ADR → §5
 - ceder qualidade pode ser certo, se registrado → §5
 - Lindy só desempata; nunca é o primeiro critério → §4, A4
-- retórica convence quem concorda; número medido convence quem discorda → §8
+- retórica convence quem concorda; número medido convence quem discorda → §7
 - gatilho de revisão ≠ alarme de incidente → A3; aula 7.3 §4
 
 **5. Crenças erradas** (crença — caso que refuta)
@@ -55,7 +55,7 @@ Comparado com a linha 16.1 da `GRADE.md` ("contexto, opções passadas pelas per
 - Michael Nygard, "Documenting Architecture Decisions" (2011) → A2
 
 **7. Ligações**
-- vem de: 00.1 §8 ("melhor para quê?"); 0.4 §2 (trade-off); 0.5 §2 (YAGNI, para a peça que não entrou); 1.1 §5 (16 bits); 6.2 §3 (p95); 7.2 §4 (modo comum); 7.3 §4 (alarme); 8.2 §3 (escada da busca); 8.5 §2 (escolher banco, exercício); 9.3 §2–§3 (dívida, as três variáveis); 15.1 §4 (o número que faria mudar de ideia)
+- vem de: 00.1 §7 ("melhor para quê?"); 0.4 §2 (trade-off); 0.5 §2 (YAGNI, para a peça que não entrou); 1.1 §5 (16 bits); 6.2 §3 (p95); 7.2 §4 (modo comum); 7.3 §4 (alarme); 8.2 §3 (escada da busca); 8.5 §2 (escolher banco, exercício); 9.3 §2–§3 (dívida, as três variáveis); 15.1 §4 (o número que faria mudar de ideia)
 - vai para: 16.2 (o projeto final usa os ADRs e o resumo de três linhas)
 - confunde-se com: documento de design (16.2, o todo; o ADR é uma decisão) · alarme de incidente (A3) · registro de mudanças (*changelog*: o que mudou, não por quê)
 
@@ -112,14 +112,14 @@ O ADR da escolha do banco termina com "revisar se o sistema crescer muito". O qu
 **P7 · O4 · decidir · → §4, A4**
 Para enviar lembretes, duas bibliotecas de fila passaram igual pelas cinco perguntas fixas: as duas resolvem o requisito, medem a profundidade da fila, reentregam em caso de falha, são fáceis de trocar e custam o mesmo por mês. Uma está em produção, no mundo, há 12 anos; a outra foi lançada há 1 ano e é 15% mais rápida num teste de desempenho, numa carga que você nunca vai ter. Qual escolhe, e como registra no ADR?
 - *Gabarito:* a de 12 anos, pelo desempate do efeito Lindy (opinião do curso): mais gente que conhece, mais falhas já descobertas. O ganho de 15% não pesa porque não muda nenhum requisito. No ADR, a opção nova aparece nas opções, com "empate nas perguntas fixas; desempate: tempo em produção" e um gatilho para olhar de novo (ex.: se a carga chegar a um nível em que os 15% importem).
-- *Erro típico:* escolher a mais rápida "porque é melhor". Melhor para quê? (aula 00.1 §8). Um número de desempenho que não toca nenhum requisito não decide.
+- *Erro típico:* escolher a mais rápida "porque é melhor". Melhor para quê? (aula 00.1 §7). Um número de desempenho que não toca nenhum requisito não decide.
 
 **P8 · O4 · refutar · → §4**
 Um colega diz: "pelo efeito Lindy, devemos sempre escolher a tecnologia mais antiga". Responda com um exemplo.
 - *Gabarito:* Lindy é desempate, nunca o primeiro critério. A opção passa antes pelas cinco perguntas, e a mais antiga pode perder numa delas. Exemplo da aula: o `LIKE '%…%'` é a opção mais antiga e mais simples da escada de busca, mas falha em "medido como?", porque varre a tabela inteira a cada busca (A4; aula 8.2 §3).
 - *Erro típico:* concordar porque "o que dura, dura". O efeito diz algo sobre a sobrevivência da tecnologia, não sobre ela servir ao seu problema.
 
-**P9 · O4 · explicar · → §4; aula 00.1 §8**
+**P9 · O4 · explicar · → §4; aula 00.1 §7**
 Por que o curso pede que **toda** opção passe pelas mesmas cinco perguntas, e não só a que você já prefere?
 - *Gabarito:* perguntas fixas evitam que a opção da moda ganhe por entusiasmo: todas são comparadas nos mesmos eixos (o que melhora, como medir, como falha, como desfazer, quanto custa). A primeira, "melhor para quê?", obriga a dizer qual qualidade você está comprando, porque cada escolha melhora uma coisa e piora outra (aula 0.4 §2).
 - *Erro típico:* "para documentar a escolha". O ADR documenta, mas as perguntas servem antes, para **decidir**; respondidas só para a opção preferida, viram justificativa.
@@ -134,12 +134,12 @@ Quais destas decisões merecem um ADR? (a) o nome de uma função; (b) trocar o 
 - *Gabarito:* (b), (c) e (e): são difíceis de desfazer e mexem em custo, falha e operação. A (e) é a que mais pede ADR: reescrever sem plano troca um problema por outro. (a) e (d) se desfazem em minutos; ADR para elas é registro que ninguém lê, o que também é desperdício.
 - *Erro típico:* "tudo merece ADR, para ficar documentado". O hábito custa meia hora por decisão; registro demais vira ruído e as decisões importantes se perdem no meio.
 
-**P12 · O6 · calcular · → §8, A5**
+**P12 · O6 · calcular · → §7, A5**
 Você vai propor uma réplica de leitura. A fatura mostra que ela custaria R$ 6.600 por ano de máquina e R$ 1.200 por ano de armazenamento. O registro de incidentes do último trimestre tem três casos de "painel do dono derrubou o banco": 1 h 20, 2 h 10 e 3 h 30. Escreva as duas primeiras linhas do resumo para quem decide.
 - *Gabarito:* custo: (6.600 + 1.200) ÷ 12 = **R$ 650 por mês** (fonte: fatura). Risco evitado: 1 h 20 + 2 h 10 + 3 h 30 = **7 horas** de banco fora no último trimestre, em três incidentes (fonte: registro de incidentes). Cada número leva a sua fonte.
 - *Erro típico:* escrever o custo anual (R$ 7.800) como se fosse mensal, ou somar as horas errado tratando minutos como fração decimal (1,20 + 2,10 + 3,30 = 6,6 h). Horas e minutos somam em base 60.
 
-**P13 · O6 · interpretar · → §8, §9, A5**
+**P13 · O6 · interpretar · → §7, §9, A5**
 A IA rascunhou este resumo: "Custo: baixo. Risco evitado: reduz incidentes em cerca de 40%. Destrava: escalabilidade futura." O que está errado em cada linha, e como você corrige?
 - *Gabarito:* "baixo" não é número: custo é R$ por mês, tirado da fatura. "Cerca de 40%" não tem fonte; parece plausível, mas veio de lugar nenhum: troque pelas horas de incidente medidas no registro, ou escreva "não medido" e peça medição. "Escalabilidade futura" não diz o que destrava: nomeie a funcionalidade ou a meta. Sem medida, o primeiro pedido é medir.
 - *Erro típico:* corrigir só o estilo e manter o 40%. O erro mais grave é justamente o número sem fonte, porque é ele que convence quem decide.
@@ -157,7 +157,7 @@ Você entrou num time e quer saber qual é a decisão que vale hoje sobre autent
 ### Conferência nos dois sentidos
 - Objetivo → perguntas: O1: P1, P2 · O2: P3 · O3: P4, P5, P6 · O4: P7, P8, P9 · O5: P10, P11 · O6: P12, P13 · O7: P14, P15.
 - Tipo → perguntas: explicar P1, P9 · calcular P4, P12 · achar P15 · diferenciar P3, P10 · decidir P6, P7, P11, P14 · refutar P2, P8 · interpretar P5, P13 · **Total: 15**.
-- Ponteiros externos (todos para aulas anteriores, seções abertas e conferidas): 00.1 §8 ("melhor para quê?"), 0.4 §2 (toda escolha é troca), 7.2 §2 e §4 (redundância; modo comum com o Ariane), 8.2 §3 (o `LIKE` varre a tabela), 9.3 §2 (dívida intencional × apodrecimento). Nos A-itens: 1.1 §5, 6.2 §3, 7.2 §4, 7.3 §4, 8.2 §3.
+- Ponteiros externos (todos para aulas anteriores, seções abertas e conferidas): 00.1 §7 ("melhor para quê?"), 0.4 §2 (toda escolha é troca), 7.2 §2 e §4 (redundância; modo comum com o Ariane), 8.2 §3 (o `LIKE` varre a tabela), 9.3 §2 (dívida intencional × apodrecimento). Nos A-itens: 1.1 §5, 6.2 §3, 7.2 §4, 7.3 §4, 8.2 §3.
 - Releitura como aluno: P4 usa logaritmo, que a aula não ensina; o aluno pode resolver por tentativa (1,06 elevado a 20 e a 21) com a calculadora ou a IA, e o gabarito aceita "entre 20 e 21 meses". P12 exige somar horas e minutos, conta de escola.
 - Teste da aula = P1, P5, P6.
 

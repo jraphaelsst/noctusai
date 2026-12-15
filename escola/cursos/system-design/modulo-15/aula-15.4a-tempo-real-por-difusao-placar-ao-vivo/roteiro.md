@@ -73,7 +73,16 @@ Por fim, autenticação: **nunca coloque o token na URL**. URL vaza em log e em 
 Conexão aberta não é de graça. Você paga em memória e em operação: cada deploy derruba milhares de conexões, que voltam juntas. Espalhe a reconexão no tempo, ou o reconectar vira o próximo pico.
 E quem reconecta lê o placar primeiro. Se milhões fazem isso juntos, são milhões de leituras da mesma chave. Como o estado completo é igual para todos, ele pode sair de uma URL comum, guardada por um segundo na CDN.
 
-### 6. Aprofundando (≈ 5 min 35 s)
+### 6. Da prática (≈ 50 s)
+
+**TELA:** um mapa simples de entregador se movendo, com uma seta só para baixo, e a etiqueta "servidor → cliente". Depois, um processo de servidor com mil conexões de clientes e uma única linha saindo para o Pub/Sub. Por fim, um log de acesso rolando: a mesma rota `/stream` aparece dezenas de vezes seguidas com `200` e duração de poucos segundos (halo de alerta, etiqueta "virou polling sem querer"), ao lado da linha certa: uma requisição só, aberta há 40 minutos.
+
+**NARRAÇÃO:**
+Quem constrói isso na prática insiste: a maioria das necessidades de tempo real é de mão única. Placar, posição do entregador, status de pedido. SSE resolve, com menos infraestrutura que WebSocket.
+E um cuidado de implementação: cada processo abre **uma** conexão com o Pub/Sub e reparte as mensagens entre os seus clientes. Uma conexão por cliente esgota o Pub/Sub antes do servidor.
+E um sintoma para procurar no log: a rota do stream aparecendo dezenas de vezes seguidas, cada uma durando poucos segundos. É SSE que **virou polling sem querer**: um proxy corta a conexão, o navegador reconecta, e a tela parece funcionar. Uma aba aberta deveria ser uma requisição só, longa.
+
+### 7. Aprofundando (≈ 5 min 35 s)
 
 **TELA:** a escada da §2, menor, com cinco lupas: sobre a resposta do SSE (A1), sobre a seta de reconexão (A2), sobre o guardanapo das contas (A3), sobre o degrau do WebSocket (A4) e sobre o **Balanceador** entre o nó e o celular (A5).
 
@@ -176,15 +185,6 @@ O primeiro é o **buffer**. O proxy junta a resposta antes de repassar, e os eve
 O segundo é o **tempo de silêncio**. Uma conexão sem nenhum byte por um tempo é cortada. No nginx, o tempo padrão de leitura é de sessenta segundos. O balanceador de aplicação da AWS também corta, por padrão, depois de sessenta segundos ocioso.
 Um comentário de ping a cada quinze segundos fica bem abaixo disso.
 E o sintoma no log de acesso: requisições do stream terminando todas com a **mesma duração**, por exemplo sessenta segundos. Duração redonda e repetida é o tempo limite de alguém no caminho.
-
-### 7. Da prática (≈ 50 s)
-
-**TELA:** um mapa simples de entregador se movendo, com uma seta só para baixo, e a etiqueta "servidor → cliente". Depois, um processo de servidor com mil conexões de clientes e uma única linha saindo para o Pub/Sub. Por fim, um log de acesso rolando: a mesma rota `/stream` aparece dezenas de vezes seguidas com `200` e duração de poucos segundos (halo de alerta, etiqueta "virou polling sem querer"), ao lado da linha certa: uma requisição só, aberta há 40 minutos.
-
-**NARRAÇÃO:**
-Quem constrói isso na prática insiste: a maioria das necessidades de tempo real é de mão única. Placar, posição do entregador, status de pedido. SSE resolve, com menos infraestrutura que WebSocket.
-E um cuidado de implementação: cada processo abre **uma** conexão com o Pub/Sub e reparte as mensagens entre os seus clientes. Uma conexão por cliente esgota o Pub/Sub antes do servidor.
-E um sintoma para procurar no log: a rota do stream aparecendo dezenas de vezes seguidas, cada uma durando poucos segundos. É SSE que **virou polling sem querer**: um proxy corta a conexão, o navegador reconecta, e a tela parece funcionar. Uma aba aberta deveria ser uma requisição só, longa.
 
 ### 8. Com a IA (≈ 35 s)
 

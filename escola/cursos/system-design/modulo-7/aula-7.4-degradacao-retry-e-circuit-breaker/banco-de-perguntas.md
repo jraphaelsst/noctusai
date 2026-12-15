@@ -13,7 +13,7 @@
 - Erro passageiro × erro permanente → §3, A2
 - Circuit breaker: fechado, aberto, meio aberto → §4, A4
 - Degradação graciosa e plano B (*fallback*) → §5
-- Chamada síncrona × fila → §5, §8
+- Chamada síncrona × fila → §5, §7
 
 ### Números e contas
 - Timeout ≈ p99 da dependência + folga → §2, A1
@@ -32,9 +32,9 @@
 ### Julgamento
 - Retry numa camada só → §3
 - Só repetir o que pode ser repetido sem efeito duplicado → §3, A2
-- Precisa de resposta agora → chamada com timeout e disjuntor; pode esperar → fila → §8
+- Precisa de resposta agora → chamada com timeout e disjuntor; pode esperar → fila → §7
 - O plano B é decisão de produto: o que mostro no lugar? → §5
-- Plano B que nunca roda apodrece → §8
+- Plano B que nunca roda apodrece → §7
 - Quando o plano B não pode ser "dado velho" (preço) → teste da aula
 
 ### Crenças erradas (com o caso que refuta)
@@ -64,7 +64,7 @@ Ao final, o aluno consegue:
 - **O3** diferenciar os erros que valem retry dos que não valem (A2)
 - **O4** explicar e calcular o retry certo: poucas tentativas, backoff, jitter, uma camada (§3, A5)
 - **O5** interpretar e ajustar os estados de um disjuntor (§4, A4)
-- **O6** decidir o plano B de cada dependência, e o que vai para uma fila (§5, §8)
+- **O6** decidir o plano B de cada dependência, e o que vai para uma fila (§5, §7)
 - **O7** criticar "timeout longo é seguro" e "retry sempre ajuda" (§2, §3)
 - **O8** encontrar e medir o retry embutido de uma biblioteca ou proxy (§9, A6)
 
@@ -112,7 +112,7 @@ Um colega configurou o disjuntor para abrir "se 50% das chamadas falharem", sem 
 - *Gabarito:* exigir um volume mínimo na janela antes de avaliar a taxa (por exemplo, pelo menos 20 chamadas): 1 de 2 é ruído, não sinal. E conferir o que conta como falha: tempo esgotado e 5xx contam; um 4xx do cliente não deveria contar.
 - *Erro típico:* subir o limite para 90%. Continua abrindo com 1 de 1 de madrugada, e passa a demorar demais para abrir de dia.
 
-**P9 · O6 · decidir · → §5, §8**
+**P9 · O6 · decidir · → §5, §7**
 Num app de delivery, a tela de finalizar pedido usa: (a) cálculo do frete; (b) validação do cupom; (c) pedido de avaliação do restaurante anterior; (d) envio do pedido ao restaurante. Para cada um, diga se fica no caminho da resposta ou vai para uma fila, e o plano B se cair.
 - *Gabarito:* (a) no caminho (o total depende dele), com timeout e disjuntor; plano B: frete fixo por faixa de distância, se o negócio aceitar, ou avisar que não dá para calcular agora. (b) no caminho; plano B: seguir sem o desconto e avisar ("cupom não pôde ser validado agora"), nunca aplicar um desconto sem validar. (c) fora do caminho; plano B: simplesmente não mostrar. (d) pode ir para uma fila: o pedido é confirmado e um worker entrega ao restaurante, com quem consome aguentando a mesma mensagem duas vezes.
 - *Erro típico:* pôr tudo no caminho com retry. A avaliação não tem nada a ver com finalizar o pedido e, se cair, derruba a finalização.
@@ -145,5 +145,5 @@ Timeout, anteparo e disjuntor protegem contra dependências ruins. Qual a difere
 
 ## Revisão
 - 2026-12-15 (revisão 2): mapa em 7 camadas; objetivos O1–O8; "Para aprofundar" novo com A1 (escolher o timeout e somar o pior caso), A2 (quais erros repetir), A3 (dimensionar o anteparo), A4 (ajustar o disjuntor), A5 (a fórmula do backoff com jitter e o orçamento de retries) e A6 (achar e medir o retry embutido: o passo 4 do exercício pedia isso sem ensinar o como). Narração sem mudança (927 palavras). Teste da aula mantido, com ponteiros. Lacunas que ficaram: o retry seguro de escrita depende da 7.5 (a aula só diz "não repita"); ferramentas específicas de disjuntor por linguagem não são citadas.
-- 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§7), com A1–A6 narrados em TELA/NARRAÇÃO (931 palavras, ≈ 5 min 20 s); sem teto de tempo; narração total 1858 palavras (~10,6 min). Ponteiros `→ An` mantidos.
+- 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§8), com A1–A6 narrados em TELA/NARRAÇÃO (931 palavras, ≈ 5 min 20 s); sem teto de tempo; narração total 1858 palavras (~10,6 min). Ponteiros `→ An` mantidos.
 - 2026-12-15 — checagem de fatos: 1 confirmado (orçamento de retries de 10% e três tentativas por pedido), 1 corrigido na ficha (capítulo: 21, não 22), 0 sem fonte

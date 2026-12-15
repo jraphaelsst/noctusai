@@ -20,7 +20,7 @@ Release It! (timeouts, degradação).
 - os três planos B: degradar, esperar, parar → A2
 - cada passo move o gargalo: máquina maior, balanceador, cópias de leitura e cache, fila → §4
 - escalar na vertical × na horizontal → A3
-- onde gastar esforço: dinheiro, pagamento, integração crítica → §5, §7
+- onde gastar esforço: dinheiro, pagamento, integração crítica → §5, §6
 
 **2. Números e contas**
 - "dez vezes mais usuários"; "mil × um milhão" → §2
@@ -40,7 +40,7 @@ Release It! (timeouts, degradação).
 - a máquina maior é simples e dura mais do que parece, mas tem teto e é ponto único → §4
 - cópias de leitura aliviam leituras, não gravações, e podem atrasar → §4
 - só dar o próximo passo quando medir que precisa → §4
-- preparar para tudo custa caro; gastar onde o erro custa caro → §5, §7
+- preparar para tudo custa caro; gastar onde o erro custa caro → §5, §6
 - qual plano B para cada dependência → A2
 
 **5. Crenças erradas** (com o caso que a refuta)
@@ -141,7 +141,7 @@ Seu servidor Linux ficou lento. Que comando mostra quanto processador cada proce
 - *Gabarito:* o comando `top`, coluna `%CPU`. 100% é um núcleo inteiro: numa máquina de 8 núcleos, o total vai até 800%, e esse processo está usando um oitavo da máquina. Se ele só consegue usar um núcleo, porém, ele mesmo pode ser o gargalo.
 - *Erro típico:* ler 100% como "a máquina inteira está no limite".
 
-**P11 · O7 · decidir · → §5; §7** *(teste da aula, pergunta 3)*
+**P11 · O7 · decidir · → §5; §6** *(teste da aula, pergunta 3)*
 Você tem uma semana de trabalho de arquitetura para um app de delivery e precisa dividir entre a tela "sobre nós", a busca e o pagamento. Onde vai a maior parte, e por quê?
 - *Gabarito:* no pagamento: envolve dinheiro, integração com terceiros e consequências sérias se der errado. A tela "sobre nós" quase não precisa de nada.
 - *Erro típico:* dividir por igual "para não deixar nada de fora". Saber onde não gastar esforço também é arquitetura.

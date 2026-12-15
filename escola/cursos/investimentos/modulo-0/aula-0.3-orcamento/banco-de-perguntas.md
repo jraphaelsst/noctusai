@@ -29,7 +29,7 @@
 - registrar o cartão no mês da fatura; lista de parcelas futuras → A2
 - previsto, realizado e diferença → A5
 - planejar renda variável pela média dos meses fracos + conta separada [análise] → A5
-- transferência automática da sobra no dia do salário [análise] → §6
+- transferência automática da sobra no dia do salário [análise] → §5
 
 **4. Julgamento**
 - constância vale mais que precisão → §4
@@ -140,14 +140,14 @@ Uma IA montou sua planilha assim: renda R$ 5.000 (o seu salário bruto), e a TV 
 - *Gabarito:* (1) renda bruta no lugar da líquida; (2) parcelado somado inteiro no mês da compra, quando cada mês recebe R$ 300; (3) faltam os eventuais (total do ano ÷ 12).
 - *Erro típico:* aceitar a planilha porque "as fórmulas estão certas". O erro está nos dados e na estrutura, não na soma.
 
-**P15 · O2 · decidir · → §6, A3**
+**P15 · O2 · decidir · → §5, A3**
 Sua sobra planejada é de R$ 400, mas no fim de todo mês sobram uns R$ 50. O que a aula sugere mudar?
 - *Gabarito:* pagar-se primeiro: transferir os R$ 400 automaticamente no dia do salário para uma conta separada, e viver com o que fica (sugestão marcada como análise na aula). Acompanhar a taxa de poupança mês a mês.
 - *Erro típico:* "tentar gastar menos" sem mudar o momento da poupança.
 
 ### Conferência nos dois sentidos (2026-12-15)
 - **Todo objetivo tem pergunta:** O1: P1, P13 · O2: P2, P3, P15 · O3: P4, P5, P12 · O4: P6 · O5: P7, P8 · O6: P9, P10 · O7: P11 · O8: P14.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** grupos e sobra em §2; Bia com eventuais e POF em §3; constância em §4; planilha, aba de eventuais e grupo × pote em A1; cartão no mês da fatura, parcelas futuras e "sem juros" em A2; as três contas em A3; 50/30/20, envelopes e base zero em A4; renda variável e previsto × realizado em A5; pague-se primeiro em §6; erros da IA em §7.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** grupos e sobra em §2; Bia com eventuais e POF em §3; constância em §4; planilha, aba de eventuais e grupo × pote em A1; cartão no mês da fatura, parcelas futuras e "sem juros" em A2; as três contas em A3; 50/30/20, envelopes e base zero em A4; renda variável e previsto × realizado em A5; pague-se primeiro em §5; erros da IA em §7.
 - **Todo item do mapa tem seção:** sim; fica a conferência dos números da POF.
 - **Contagem por tipo:** explicar 1 · calcular 3 · achar 1 · diferenciar 2 · decidir 3 · refutar 2 · interpretar 3. **Total: 15.**
 

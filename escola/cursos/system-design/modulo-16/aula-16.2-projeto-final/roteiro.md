@@ -84,7 +84,16 @@ E escreva também o que **não** entrou: sharding, um broker de eventos, WebSock
 A entrega tem quatro partes: um documento de design de duas páginas, o desenho em camadas, de três a cinco ADRs e uma apresentação de dez minutos, como numa entrevista.
 O custo é real: são várias horas de trabalho, e você expõe o seu raciocínio para alguém discordar. É exatamente esse o ponto.
 
-### 7. Aprofundando (≈ 6 min 50 s)
+### 7. Da prática (≈ 1 min)
+
+**TELA:** dois desenhos lado a lado: à esquerda, o desenho do Módulo 1, com três peças e o rótulo "módulo 1"; à direita, o redesenho final, com o rótulo "módulo 16". Depois, um repositório genérico cheio de pastas se apaga, e o documento de design com os ADRs fica aceso. Por fim, um cartão "daqui a 6 meses, o sistema falhou. Por quê?" com três linhas que se preenchem; cada linha ganha uma seta para o desenho ("correção") ou para a coluna "não entrou" ("gatilho").
+
+**NARRAÇÃO:**
+Um conselho de quem fez carreira assim: o projeto que cresce com você é a melhor medida da sua evolução. Coloque o desenho do Módulo um ao lado do de hoje. A diferença é o que você aprendeu.
+E uma posição nossa: hoje, qualquer pessoa gera um repositório inteiro com IA. Código, sozinho, prova pouco. Publique o **raciocínio**: as perguntas, os números, os ADRs, o que ficou de fora. É isso que alguém que contrata quer ver.
+Antes de apresentar, faça um exercício que times experientes usam: o **pré-mortem**. Imagine que, daqui a seis meses, o sistema falhou. Escreva as três causas mais prováveis. Cada uma vira uma correção no desenho ou um gatilho na lista do que não entrou.
+
+### 8. Aprofundando (≈ 6 min 50 s)
 
 **TELA:** o roteiro do projeto do §2 encolhe para o canto. Entra o título "Aprofundando" e cinco rótulos: A1, A2, A3, A4, A5.
 
@@ -127,7 +136,7 @@ Conclusão: o volume não é o problema. Procure em outro lugar o que este siste
 | cada cópia sabe a sua fonte e a sua idade | aula 13.1 §2 e §4 (e o A1 dela) | cache, busca, tabela de leitura: a fonte de cada uma e o atraso medido |
 | evento com nome de intenção por mudança de estado | aula 13.5 §2; aula 13.1 §2 | a lista de eventos no passado ("agendamento confirmado", "sinal cobrado"), um por transição |
 | o sistema mede o que faz | aula 7.6 §2; aula 6.2 §3 | latência em p95/p99, tráfego, erros e saturação de cada fluxo |
-| custo por mês, por peça | aula 5.7 §2 | a soma vai para a primeira linha do resumo de três linhas (aula 16.1 §8) |
+| custo por mês, por peça | aula 5.7 §2 | a soma vai para a primeira linha do resumo de três linhas (aula 16.1 §7) |
 
 **NARRAÇÃO:**
 Cada linha do checklist foi ensinada numa aula. Se uma linha não fechar no seu projeto, volte a ela. A tabela na tela traz a aula exata de cada fio; aqui, o que conferir no seu desenho.
@@ -196,15 +205,6 @@ Quatro: algo é lido muito mais do que escrito, ou a mesma conta é refeita semp
 Cinco: se uma peça cair, tudo cai? Redundância, com servidor sem estado atrás de um balanceador.
 Seis: algum número cresce sem limite, como dados, arquivos ou conexões? Faça a conta de crescimento, e decida se entra uma peça ou um gatilho.
 Se nenhuma pergunta der "sim" para um fluxo, ele fica ingênuo. E está certo assim.
-
-### 8. Da prática (≈ 1 min)
-
-**TELA:** dois desenhos lado a lado: à esquerda, o desenho do Módulo 1, com três peças e o rótulo "módulo 1"; à direita, o redesenho final, com o rótulo "módulo 16". Depois, um repositório genérico cheio de pastas se apaga, e o documento de design com os ADRs fica aceso. Por fim, um cartão "daqui a 6 meses, o sistema falhou. Por quê?" com três linhas que se preenchem; cada linha ganha uma seta para o desenho ("correção") ou para a coluna "não entrou" ("gatilho").
-
-**NARRAÇÃO:**
-Um conselho de quem fez carreira assim: o projeto que cresce com você é a melhor medida da sua evolução. Coloque o desenho do Módulo um ao lado do de hoje. A diferença é o que você aprendeu.
-E uma posição nossa: hoje, qualquer pessoa gera um repositório inteiro com IA. Código, sozinho, prova pouco. Publique o **raciocínio**: as perguntas, os números, os ADRs, o que ficou de fora. É isso que alguém que contrata quer ver.
-Antes de apresentar, faça um exercício que times experientes usam: o **pré-mortem**. Imagine que, daqui a seis meses, o sistema falhou. Escreva as três causas mais prováveis. Cada uma vira uma correção no desenho ou um gatilho na lista do que não entrou.
 
 ### 9. Com a IA (≈ 30 s)
 

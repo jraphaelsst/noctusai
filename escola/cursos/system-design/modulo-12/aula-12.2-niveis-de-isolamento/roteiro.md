@@ -76,7 +76,15 @@ A troca: subir de nível compra correção e cobra em transações canceladas. C
 E o laço tem regras. Ele refaz a transação **inteira**, desde a primeira leitura, porque a decisão foi tomada sobre dados que mudaram. Tenta poucas vezes, com uma espera curta e sorteada entre as tentativas. E só reage ao erro de serialização ou de impasse, que o banco sinaliza com um código próprio, não a qualquer erro.
 Um cuidado extra: nada que saia do banco, como um e-mail ou uma chamada a outro serviço, pode acontecer dentro de uma transação que pode ser refeita. Senão o e-mail sai duas vezes. Esse problema volta inteiro na aula sete deste módulo.
 
-### 6. Aprofundando (≈ 4 min 50 s)
+### 6. Da prática (≈ 40 s)
+
+**TELA:** uma etiqueta "nome do nível" com um ponto de interrogação, e embaixo dois bancos genéricos com a mesma etiqueta e comportamentos diferentes. Depois, uma lista curta: "1. padrão + escrita atômica ou restrição · 2. subir o nível só na transação que precisa · 3. testar com duas sessões".
+
+**NARRAÇÃO:**
+Aqui o conselho é nosso, vindo da literatura e de quem opera banco. Primeiro: **o nome do nível não garante o comportamento**. O mesmo nome significa coisas diferentes em bancos diferentes. Leia a documentação do seu banco e teste.
+Segundo, na nossa opinião: fique no padrão e feche os pontos críticos com escrita atômica ou restrição, como na aula anterior. Suba o nível só na transação que tem uma regra sobre o conjunto, como o plantão, e já com o laço de nova tentativa.
+
+### 7. Aprofundando (≈ 4 min 50 s)
 
 **TELA:** o título "Aprofundando" e os cinco rótulos que vêm a seguir: A1 descobrir e escolher o nível · A2 o mesmo nome, comportamentos diferentes · A3 o plantão em dois terminais · A4 a regra que conta linhas que não existem · A5 o laço de nova tentativa.
 
@@ -165,14 +173,6 @@ Se o erro for de serialização, o quarenta mil e um, ou de impasse, que no Post
 Por que poucas tentativas bastam? Se a chance de conflito numa tentativa é **p**, e as tentativas são mais ou menos independentes, a chance de **todas as N** falharem é mais ou menos p multiplicado por ele mesmo N vezes. Com dez por cento e três tentativas: zero vírgula um, vezes zero vírgula um, vezes zero vírgula um. Uma em mil.
 Mas, se o conflito passa de uns trinta por cento das tentativas, o problema não é o número de tentativas. A disputa está alta demais, e vale trocar por uma escrita atômica ou por uma linha de contador.
 E a espera é **sorteada** por um motivo: para que as duas transações que brigaram não voltem no mesmo instante e briguem de novo.
-
-### 7. Da prática (≈ 40 s)
-
-**TELA:** uma etiqueta "nome do nível" com um ponto de interrogação, e embaixo dois bancos genéricos com a mesma etiqueta e comportamentos diferentes. Depois, uma lista curta: "1. padrão + escrita atômica ou restrição · 2. subir o nível só na transação que precisa · 3. testar com duas sessões".
-
-**NARRAÇÃO:**
-Aqui o conselho é nosso, vindo da literatura e de quem opera banco. Primeiro: **o nome do nível não garante o comportamento**. O mesmo nome significa coisas diferentes em bancos diferentes. Leia a documentação do seu banco e teste.
-Segundo, na nossa opinião: fique no padrão e feche os pontos críticos com escrita atômica ou restrição, como na aula anterior. Suba o nível só na transação que tem uma regra sobre o conjunto, como o plantão, e já com o laço de nova tentativa.
 
 ### 8. Com a IA (≈ 35 s)
 

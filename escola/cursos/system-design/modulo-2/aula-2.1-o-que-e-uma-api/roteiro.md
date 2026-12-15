@@ -73,7 +73,18 @@ O preço do contrato é perder liberdade justamente na fronteira. Depois que alg
 Por isso, desenhar uma API pede cuidado antes de publicar: o nome dos campos, o formato dos valores, os erros possíveis. Errar dentro do servidor custa uma correção. Errar no contrato custa a confiança de quem depende de você.
 Ajuda escrever o contrato num formato que máquinas leem, como o **OpenAPI**: um arquivo que descreve cada pedido, cada campo e cada erro. Dele saem a documentação, clientes prontos e testes que avisam quando uma mudança quebra o combinado.
 
-### 6. Aprofundando (≈ 4 min)
+### 6. Da prática (≈ 1 min)
+
+**TELA:** a peça **Servidor (API)** "pedidos" no centro, ligada por três setas a três outras peças Servidor (API): "estoque", "nota fiscal", "entrega". Um rótulo pequeno: "pedidos conhece 3 contratos". Depois, o endereço da "nota fiscal" muda de rótulo (`/notas` → `/documentos-fiscais`, valores de exemplo). Três chamadores dela, "pedidos", "devoluções" e "relatórios", ganham ao mesmo tempo o halo de alerta. Por fim, as setas que sobram se afinam: cada uma vira uma etiqueta "dependência".
+
+**NARRAÇÃO:**
+Um caso que aparece muito quando o sistema é dividido em vários serviços. Imagine o serviço de pedidos de um marketplace. Para fechar uma compra, ele chama o estoque, a nota fiscal e a entrega. Ou seja: ele conhece três contratos de cor.
+Um dia, o time da nota fiscal muda um endereço. O pedido quebra. E não só ele: todo serviço que chamava a nota fiscal quebra junto. Você mexe num lugar e precisa consertar vários.
+O mesmo vale para um coordenador central de fluxo, que você vai ver no nível três, na aula de saga: cada contrato que ele chama e que muda obriga a mudar o coordenador também.
+A lição não é "nunca chame outro serviço". É esta: **cada contrato que você conhece é uma dependência**. Conheça só os que precisa, e trate os seus como promessa.
+E uma observação conhecida entre quem mantém APIs: com usuários suficientes, alguém vai depender de tudo o que a sua API faz, até do que você nunca prometeu, como a ordem da lista. É por isso que os serviços de pagamento do começo da aula mudam tão devagar.
+
+### 7. Aprofundando (≈ 4 min)
 
 **TELA:** um rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Três cartões numerados aparecem em fila: "A1 · ler a documentação", "A2 · o contrato em OpenAPI", "A3 · um formato padrão para erros".
 
@@ -174,17 +185,6 @@ A resposta de erro vem com o tipo de conteúdo "application problem mais json" e
 E "instance" diz a que pedido o erro se refere.
 A API pode acrescentar campos próprios, como um "código: cartão recusado". Usar o padrão não é obrigatório. O obrigatório é que exista um código fixo, e que ele esteja no contrato.
 
-### 7. Da prática (≈ 1 min)
-
-**TELA:** a peça **Servidor (API)** "pedidos" no centro, ligada por três setas a três outras peças Servidor (API): "estoque", "nota fiscal", "entrega". Um rótulo pequeno: "pedidos conhece 3 contratos". Depois, o endereço da "nota fiscal" muda de rótulo (`/notas` → `/documentos-fiscais`, valores de exemplo). Três chamadores dela, "pedidos", "devoluções" e "relatórios", ganham ao mesmo tempo o halo de alerta. Por fim, as setas que sobram se afinam: cada uma vira uma etiqueta "dependência".
-
-**NARRAÇÃO:**
-Um caso que aparece muito quando o sistema é dividido em vários serviços. Imagine o serviço de pedidos de um marketplace. Para fechar uma compra, ele chama o estoque, a nota fiscal e a entrega. Ou seja: ele conhece três contratos de cor.
-Um dia, o time da nota fiscal muda um endereço. O pedido quebra. E não só ele: todo serviço que chamava a nota fiscal quebra junto. Você mexe num lugar e precisa consertar vários.
-O mesmo vale para um coordenador central de fluxo, que você vai ver no nível três, na aula de saga: cada contrato que ele chama e que muda obriga a mudar o coordenador também.
-A lição não é "nunca chame outro serviço". É esta: **cada contrato que você conhece é uma dependência**. Conheça só os que precisa, e trate os seus como promessa.
-E uma observação conhecida entre quem mantém APIs: com usuários suficientes, alguém vai depender de tudo o que a sua API faz, até do que você nunca prometeu, como a ordem da lista. É por isso que os serviços de pagamento do começo da aula mudam tão devagar.
-
 ### 8. Com a IA (≈ 30 s)
 
 **TELA:** um cartão "peça à IA" com a ordem certa: "1. o contrato (OpenAPI) · 2. você revisa · 3. o código". Ao lado, um cartão "confira" com três itens que se acendem um de cada vez: "a tabela do banco virou a resposta da API ✗", "dinheiro como número com vírgula, sem unidade ✗" e "erro só com texto, sem código fixo ✗".
@@ -211,13 +211,13 @@ Na próxima aula: o estilo de API mais usado na web, o REST, na prática.
 
 1. O app de uma loja mostra "Seu cartão foi recusado" comparando o texto exato do erro que o serviço de pagamento devolveu. Um dia o serviço traduz as mensagens para o inglês. O que acontece, e como o app deveria ter feito? (→ §4, A3)
 2. Para ganhar tempo, a API do seu sistema devolve a linha da tabela `pedidos` como está, com todas as colunas. Seis meses depois, você precisa dividir essa tabela em duas. Qual é o problema? (→ §3, §8)
-3. Um serviço muda a ordem em que devolve uma lista, sem mudar nenhum campo, e um cliente quebra. A ordem estava no contrato? O que essa história ensina a quem mantém e a quem usa uma API? (→ §7)
+3. Um serviço muda a ordem em que devolve uma lista, sem mudar nenhum campo, e um cliente quebra. A ordem estava no contrato? O que essa história ensina a quem mantém e a quem usa uma API? (→ §6)
 
 <details><summary>Respostas</summary>
 
 1. O app deixa de reconhecer o erro e mostra a mensagem errada (ou nenhuma). Ele deveria decidir pelo código fixo do erro (como `cartao_recusado`), que é parte do contrato; o texto é para gente ler e pode mudar (§4; formato padrão em A3).
 2. A tabela virou contrato: cada coluna é um campo que algum cliente pode estar lendo. Dividir a tabela agora quebra os clientes, ou obriga a montar a resposta antiga por cima das tabelas novas. A resposta deveria ter sido desenhada como contrato, com só os campos que o cliente precisa (§3, §8).
-3. Não estava, mas alguém passou a depender dela. Quem mantém: com usuários suficientes, todo comportamento visível vira dependência; diga explicitamente o que é garantido (e, se a ordem importa, garanta-a). Quem usa: dependa só do que está escrito (§7).
+3. Não estava, mas alguém passou a depender dela. Quem mantém: com usuários suficientes, todo comportamento visível vira dependência; diga explicitamente o que é garantido (e, se a ordem importa, garanta-a). Quem usa: dependa só do que está escrito (§6).
 </details>
 
 ---

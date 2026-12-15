@@ -74,7 +74,17 @@ Um cuidado com os nomes. Há quem diga que o arquiteto de software faz o baixo n
 O custo: se especializar cedo num só lado é mais rápido, mas tem um preço. Onde cortar o sistema e como fazê-lo aguentar o pico dependem um do outro. Quem só sabe um lado desenha coisas que o outro lado não consegue rodar.
 Por isso o curso ensina os dois, nessa ordem: primeiro o alto nível, depois as fronteiras do domínio, no Nível três.
 
-### 6. Aprofundando (≈ 5 min 21 s)
+### 6. Da prática (≈ 45 s)
+
+**TELA:** um cartão com uma frase de efeito em tinta: "85% do sucesso vem das habilidades com pessoas". Uma lupa passa por cima e revela a etiqueta "origem: levantamento de opiniões, 1918; nada foi medido". O número se apaga; a frase "comunicação importa" continua. Depois, três perguntas aparecem embaixo do cartão: "em que contexto?", "a que carga, medida?", "qual o custo?".
+
+**NARRAÇÃO:**
+Um conselho que quem forma arquitetos repete muito, e com razão: **comunicação importa**. O arquiteto precisa explicar escolhas difíceis de um jeito simples, para o time e para quem decide o orçamento.
+Às vezes, esse conselho vem junto com um número: oitenta e cinco por cento do sucesso viria das habilidades com pessoas. Esse número não se sustenta. Ele vem de um relatório antigo que reunia opiniões, sem medição.
+E isso é uma lição sobre como estudar com qualquer especialista, inclusive os deste curso: a experiência dele é a primeira fonte, mas não é inquestionável. O conselho pode estar certo e o número, não.
+Diante de qualquer recomendação, pergunte: em que contexto isso vale? A que carga, medida, isso responde? Qual é o custo? Quando o curso discordar do especialista, ele vai dizer onde e por quê.
+
+### 7. Aprofundando (≈ 5 min 21 s)
 
 **TELA:** as duas colunas da seção 2 voltam pequenas; a coluna "requisitos não funcionais: como se comporta" se destaca. Uma etiqueta em tinta: "Aprofundando".
 
@@ -164,16 +174,6 @@ Construa o que é o coração do negócio: o que faz o cliente escolher você.
 Os dois têm preço. Comprar é pagar por uso, depender do fornecedor, porque se ele cai ou fica lento você sente, e aceitar os limites dele. A aula zero ponto três volta nisso. Construir custa tempo agora e manutenção para sempre.
 O Módulo dez aprofunda como achar o coração do negócio, e o Módulo catorze, os custos de nuvem.
 
-### 7. Da prática (≈ 45 s)
-
-**TELA:** um cartão com uma frase de efeito em tinta: "85% do sucesso vem das habilidades com pessoas". Uma lupa passa por cima e revela a etiqueta "origem: levantamento de opiniões, 1918; nada foi medido". O número se apaga; a frase "comunicação importa" continua. Depois, três perguntas aparecem embaixo do cartão: "em que contexto?", "a que carga, medida?", "qual o custo?".
-
-**NARRAÇÃO:**
-Um conselho que quem forma arquitetos repete muito, e com razão: **comunicação importa**. O arquiteto precisa explicar escolhas difíceis de um jeito simples, para o time e para quem decide o orçamento.
-Às vezes, esse conselho vem junto com um número: oitenta e cinco por cento do sucesso viria das habilidades com pessoas. Esse número não se sustenta. Ele vem de um relatório antigo que reunia opiniões, sem medição.
-E isso é uma lição sobre como estudar com qualquer especialista, inclusive os deste curso: a experiência dele é a primeira fonte, mas não é inquestionável. O conselho pode estar certo e o número, não.
-Diante de qualquer recomendação, pergunte: em que contexto isso vale? A que carga, medida, isso responde? Qual é o custo? Quando o curso discordar do especialista, ele vai dizer onde e por quê.
-
 ### 8. Nota lateral: certificação (≈ 15 s)
 
 **TELA:** um cartão menor, à margem, com o rótulo "nota lateral". Dentro: "certificação de entrada em nuvem: sinal barato no currículo · não substitui os fundamentos · nuvem no Módulo 14".
@@ -205,13 +205,13 @@ No próximo módulo, começa o Nível um: como pensar em sistemas.
 
 1. A ficha da loja tem três linhas: "login com Google", "usar Redis" e "a vitrine abre em até 1 s no celular". Classifique cada uma. *(→ §2; §9)*
 2. Abriu a venda de um show e um milhão de pessoas chegaram ao mesmo tempo. Cite uma resposta de arquitetura que não seja "pôr mais servidores", e diga que papel costuma decidi-la. *(→ §2; §3; A3)*
-3. Alguém recomenda uma arquitetura dizendo que "é o que as grandes empresas usam". Qual pergunta da aula você faria primeiro? *(→ §7)*
+3. Alguém recomenda uma arquitetura dizendo que "é o que as grandes empresas usam". Qual pergunta da aula você faria primeiro? *(→ §6)*
 
 <details><summary>Respostas</summary>
 
 1. "Login com Google" é funcional (o que o sistema faz). "A vitrine abre em até 1 s no celular" é não funcional, e já tem número. "Usar Redis" não é requisito: é uma solução, e precisa dizer qual comportamento ela garante. (§2; §9)
 2. Uma fila de espera virtual, que deixa entrar poucas pessoas por vez e protege o pagamento. Costuma ser decisão do arquiteto de soluções (como o sistema inteiro aguenta o pico); na prática, a mesma pessoa pode ter os dois papéis. (§2; §3; A3)
-3. Em que contexto isso vale, a que carga, medida, isso responde (ou qual é o custo). Uma empresa grande resolve problemas de uma carga que talvez você não tenha. (§7)
+3. Em que contexto isso vale, a que carga, medida, isso responde (ou qual é o custo). Uma empresa grande resolve problemas de uma carga que talvez você não tenha. (§6)
 </details>
 
 ---

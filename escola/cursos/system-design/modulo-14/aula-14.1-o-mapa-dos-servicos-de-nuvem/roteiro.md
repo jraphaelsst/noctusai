@@ -83,7 +83,15 @@ Daí sai um hábito de arquiteto: **toda proposta diz quanto custa por mês**. U
 O custo é a **dependência do fornecedor**. Quanto mais você usa recursos exclusivos de um provedor, mais caro fica sair dele.
 Uma defesa barata é preferir padrões abertos quando eles resolvem: Postgres, Redis, a interface de armazenamento de objetos que vários provedores imitam. A porta da aula dez ponto cinco entra só onde a troca é provável.
 
-### 6. Aprofundando (≈ 4 min 30 s)
+### 6. Da prática (≈ 50 s)
+
+**TELA:** um tile genérico de pessoa diante de uma conta de nuvem de brinquedo. Peças vão sendo criadas: banco, fila, cache, armazenamento. No canto, um cartão "alerta de orçamento: R$ 50 (valor de exemplo)" acende quando a barra de gasto passa da metade.
+
+**NARRAÇÃO:**
+Um conselho para quem quer arquitetar na nuvem: escolha um provedor, a AWS é o que tem mais vagas hoje (opinião de mercado), e crie de verdade as peças num projeto seu. Suba um banco, brinque com uma fila, ponha um cache na frente de um código lento, guarde arquivos num balde. Quem nunca provisionou arquiteta com base no que ouviu falar, e isso é perigoso. A camada gratuita ajuda, mas as regras dela mudam: confira a atual.
+Ele também gosta de dizer que o armazenamento de arquivos escala até o limite do seu cartão de crédito. A frase é boa e tem uma lição escondida: escala, e a conta escala junto. **Antes de criar o primeiro recurso, crie um alerta de orçamento.**
+
+### 7. Aprofundando (≈ 4 min 30 s)
 
 **TELA:** o desenho do clone traduzido em serviços, como na seção 3. Cinco etiquetas se acendem: "A1 as contas", "A2 calculadora e alerta", "A3 desconto por compromisso", "A4 caso 37signals", "A5 nomes que mudam". Um aviso fixo no rodapé durante toda a seção: "preços = valores de exemplo · o real se confere na página oficial do provedor, na região que você vai usar".
 
@@ -153,14 +161,6 @@ Os nomes da tabela da seção três mudam com o tempo. O Google renomeou o Cloud
 Por isso o curso ensina a categoria primeiro. A categoria fica; o nome muda.
 Ao ler uma estimativa, sua ou da IA, confira na documentação oficial se o serviço citado ainda existe com aquele nome, e se o preço é da região certa.
 E um detalhe da tabela. No Google Cloud, o Pub/Sub é um serviço de tópicos e assinaturas, como na aula treze ponto dois. Ele funciona como fila quando os consumidores de uma assinatura repartem as mensagens. E, para tarefas agendadas com controle de ritmo, existe também o Cloud Tasks.
-
-### 7. Da prática (≈ 50 s)
-
-**TELA:** um tile genérico de pessoa diante de uma conta de nuvem de brinquedo. Peças vão sendo criadas: banco, fila, cache, armazenamento. No canto, um cartão "alerta de orçamento: R$ 50 (valor de exemplo)" acende quando a barra de gasto passa da metade.
-
-**NARRAÇÃO:**
-Um conselho para quem quer arquitetar na nuvem: escolha um provedor, a AWS é o que tem mais vagas hoje (opinião de mercado), e crie de verdade as peças num projeto seu. Suba um banco, brinque com uma fila, ponha um cache na frente de um código lento, guarde arquivos num balde. Quem nunca provisionou arquiteta com base no que ouviu falar, e isso é perigoso. A camada gratuita ajuda, mas as regras dela mudam: confira a atual.
-Ele também gosta de dizer que o armazenamento de arquivos escala até o limite do seu cartão de crédito. A frase é boa e tem uma lição escondida: escala, e a conta escala junto. **Antes de criar o primeiro recurso, crie um alerta de orçamento.**
 
 ### 8. Com a IA (≈ 35 s)
 

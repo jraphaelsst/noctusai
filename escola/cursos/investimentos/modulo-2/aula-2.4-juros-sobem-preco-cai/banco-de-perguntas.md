@@ -4,7 +4,7 @@
 
 ## Mapa do assunto
 
-Comparado com a linha 2.4 da GRADE ("explicar por que o preço de um ativo que paga renda fixa cai quando os juros sobem"; cobre CPA 1, C-Pro I 1.7; "base de 3.6 e 7.6"), com `08` §2 (M2: "juros × preço de ativos") e com o caderno M3 §5 (o fenômeno e o caso da eleição; a marcação e a duration ficam para 3.6 e 3.7).
+Comparado com a linha 2.4 da GRADE ("explicar por que o preço de um ativo que paga renda fixa cai quando os juros sobem"; cobre CPA 1, C-Pro I 1.7; "base de 3.6 e 7.6"), com `08` §2 (M2: "juros × preço de ativos") e com o caderno M3 §6 (o fenômeno e o caso da eleição; a marcação e a duration ficam para 3.6 e 3.7).
 
 **1. Conceitos**
 - renda fixada; o preço se ajusta até render o mesmo que a alternativa → §2
@@ -26,7 +26,7 @@ Comparado com a linha 2.4 da GRADE ("explicar por que o preço de um ativo que p
 - ler preço e taxa de resgate de um dia para o outro (tabela do caso) → §3
 
 **4. Julgamento**
-- o prazo do título × o prazo do seu dinheiro [análise] → §4, §6
+- o prazo do título × o prazo do seu dinheiro [análise] → §4, §5
 - queda de preço ≠ piora do emissor (às vezes é) → A5
 - assimetria de subida e queda → A1
 
@@ -94,7 +94,7 @@ Você comprou um prefixado que vence em 3 anos, exatamente quando vai precisar d
 - *Gabarito:* se ficar até o vencimento, recebe o valor combinado e a taxa da compra se cumpre; a queda só seria realizada se vendesse antes.
 - *Erro típico:* vender "para não perder mais".
 
-**P8 · O5 · decidir · → §4, §6**
+**P8 · O5 · decidir · → §4, §5**
 Você pode precisar do dinheiro a qualquer momento nos próximos 2 anos. Um prefixado de 10 anos paga uma taxa atraente. Que pergunta fazer antes?
 - *Gabarito:* "se eu precisar vender no pior dia, com juros bem maiores, aguento a queda?" — o prazo do título é maior que o do dinheiro; a oscilação pode virar perda.
 - *Erro típico:* olhar só a taxa.
@@ -136,10 +136,10 @@ A IA diz: "a taxa de um título de 6 anos subiu de 11% para 13%, então o preço
 
 ### Conferência nos dois sentidos (2026-12-15)
 - **Todo objetivo tem pergunta:** O1: P1, P14 · O2: P2, P3 · O3: P4, P5 · O4: P6 · O5: P7, P8 · O6: P9, P10 · O7: P11, P12, P13 · O8: P15.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** lógica da alternativa em §2; VP e perpetuidade em A1 (VP da aula 1.5 A1); prazo em A2; pós-fixado em A3; FII/imóvel/ação em A4 (marcado [análise]); crenças em A5; caso em §3; venda × vencimento em §4; conselho em §6; erros da IA em §7.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** lógica da alternativa em §2; VP e perpetuidade em A1 (VP da aula 1.5 A1); prazo em A2; pós-fixado em A3; FII/imóvel/ação em A4 (marcado [análise]); crenças em A5; caso em §3; venda × vencimento em §4; conselho em §5; erros da IA em §7.
 - **Todo item do mapa tem seção:** sim.
 - **Contagem por tipo:** explicar 3 · calcular 3 · achar 0 · diferenciar 1 · decidir 3 · refutar 3 · interpretar 2. **Total: 15.** Sem pergunta de "achar": a fonte da taxa do dia é ensinada na aula 3.8; aqui o "como fazer" é a conta na planilha (exercício).
 
 ## Revisão
 
-- **2026-12-15 (v1):** primeira versão. Mapa em 7 camadas; objetivos O1–O8; banco de 15 perguntas. Usa o caso da eleição do caderno M3 §5 (Tesouro Transparente, lido para o caderno em 15/12/2026); contas de preço [conta nossa]; extensão a FII/ação [análise]. Nenhum fato novo de fonte externa.
+- **2026-12-15 (v1):** primeira versão. Mapa em 7 camadas; objetivos O1–O8; banco de 15 perguntas. Usa o caso da eleição do caderno M3 §6 (Tesouro Transparente, lido para o caderno em 15/12/2026); contas de preço [conta nossa]; extensão a FII/ação [análise]. Nenhum fato novo de fonte externa.

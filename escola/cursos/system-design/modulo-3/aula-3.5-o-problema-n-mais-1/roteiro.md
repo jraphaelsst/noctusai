@@ -85,7 +85,17 @@ Outro cuidado: a correção só vale com a lista **limitada**. Um JOIN sem limit
 E quando a contagem fica cara, porque o post tem milhões de curtidas, muitos sistemas guardam o total numa coluna, atualizada na mesma transação de cada curtida. É o dado derivado guardado da aula 3.1: mais rápido para ler, uma escrita a mais para manter.
 A regra, então, não é "sempre uma consulta só". É: **o número de consultas não pode crescer com o tamanho da lista.**
 
-### 5. Aprofundando (≈ 5 min 10 s)
+### 5. Da prática (≈ 1 min 5 s)
+
+**TELA:** um log de consultas rolando: a mesma linha `SELECT * FROM usuarios WHERE id = ?` repetida dezenas de vezes, só com o identificador mudando. Um marcador amarelo destaca a repetição. Depois, um teste aparece com o rótulo "esta tela faz no máximo 2 consultas" e um sinal verde. Por fim, a mesma assinatura em outro andar: a peça Cliente faz "GET /usuarios/7", "GET /usuarios/9", "GET /usuarios/12"… para a peça Servidor (API), uma por post; as chamadas se recolhem numa só, "GET /usuarios?ids=7,9,12".
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: o N mais um é um dos erros que mais derrubam candidatos em entrevista técnica, e um dos que mais aparecem em sistemas reais. É fácil de cometer porque, com poucos dados, ninguém percebe. Ele aparece em produção, quando a lista cresce.
+Para pegar o problema cedo, **ligue o log de consultas** no ambiente de desenvolvimento e olhe quantas consultas cada tela faz. A assinatura é inconfundível: a mesma consulta repetida várias vezes, mudando só o identificador.
+Melhor ainda: escreva um teste que falha se a tela passar de um número fixo de consultas. Assim, o problema não volta escondido na próxima mudança.
+E saiba que o N mais um não é só coisa de banco. O mesmo desenho aparece quando o app pede a lista à API e depois chama a API de novo para cada autor, ou quando um serviço busca no cache item por item. A correção é a mesma: pedir em lote. Uma rota que aceita vários identificadores de uma vez evita dezenas de idas e voltas pela internet, que custam muito mais do que dois milissegundos.
+
+### 6. Aprofundando (≈ 5 min 10 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Quatro cartões: "A1 · ligar o log de consultas", "A2 · o teste que conta consultas", "A3 · o nome da correção no seu ORM", "A4 · as contas do N+1 e da correção".
 
@@ -190,16 +200,6 @@ Com busca em lote: uma consulta para a lista, mais uma por relação. Três cons
 **A lista limitada.** A página pede só o que a tela mostra: o "limit vinte" que você viu. Como paginar uma lista longa sem ficar lento no fim, por deslocamento ou por cursor, está na aula 2.3.
 **O contador guardado.** Quando contar custa caro a cada leitura, a conta de guardar ou recalcular é a da aula 3.1. Guarde o total se ele é lido muito mais vezes do que muda. E mude o total na mesma transação da curtida, como na aula 3.3.
 
-### 6. Da prática (≈ 1 min 5 s)
-
-**TELA:** um log de consultas rolando: a mesma linha `SELECT * FROM usuarios WHERE id = ?` repetida dezenas de vezes, só com o identificador mudando. Um marcador amarelo destaca a repetição. Depois, um teste aparece com o rótulo "esta tela faz no máximo 2 consultas" e um sinal verde. Por fim, a mesma assinatura em outro andar: a peça Cliente faz "GET /usuarios/7", "GET /usuarios/9", "GET /usuarios/12"… para a peça Servidor (API), uma por post; as chamadas se recolhem numa só, "GET /usuarios?ids=7,9,12".
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: o N mais um é um dos erros que mais derrubam candidatos em entrevista técnica, e um dos que mais aparecem em sistemas reais. É fácil de cometer porque, com poucos dados, ninguém percebe. Ele aparece em produção, quando a lista cresce.
-Para pegar o problema cedo, **ligue o log de consultas** no ambiente de desenvolvimento e olhe quantas consultas cada tela faz. A assinatura é inconfundível: a mesma consulta repetida várias vezes, mudando só o identificador.
-Melhor ainda: escreva um teste que falha se a tela passar de um número fixo de consultas. Assim, o problema não volta escondido na próxima mudança.
-E saiba que o N mais um não é só coisa de banco. O mesmo desenho aparece quando o app pede a lista à API e depois chama a API de novo para cada autor, ou quando um serviço busca no cache item por item. A correção é a mesma: pedir em lote. Uma rota que aceita vários identificadores de uma vez evita dezenas de idas e voltas pela internet, que custam muito mais do que dois milissegundos.
-
 ### 7. Com a IA (≈ 30 s)
 
 **TELA:** um cartão "peça à IA" com o pedido "monte a tela do feed e me diga quantas consultas ela faz". Ao lado, um cartão "confira" com dois itens que ganham ✗ um de cada vez: "`post.autor.nome` dentro de um laço, num modelo de página ou num serializador" e "o N+1 'resolvido' com cache". Embaixo, o log de consultas com o contador "2".
@@ -223,15 +223,15 @@ Com isso, fechamos o módulo de dados. O próximo é segurança básica, que tod
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Você abre a tela "meus pedidos", que mostra 50 pedidos, e o log de consultas mostra `SELECT * FROM pedidos ... LIMIT 50` uma vez e, logo depois, `SELECT nome FROM restaurantes WHERE id = ?` cinquenta vezes, mudando só o número. O que está acontecendo, quantas consultas a tela faz, e como você corrige? *(→ §2, §3, §6)*
-2. O app de celular pede à API os 30 posts do feed e depois faz uma chamada `GET /usuarios/{id}` para cada autor. Isso é N+1? O que muda no custo, e como você corrige? *(→ §6)*
-3. Por que o problema N+1 quase nunca aparece no computador de quem programa, e sim em produção? *(→ §6)*
+1. Você abre a tela "meus pedidos", que mostra 50 pedidos, e o log de consultas mostra `SELECT * FROM pedidos ... LIMIT 50` uma vez e, logo depois, `SELECT nome FROM restaurantes WHERE id = ?` cinquenta vezes, mudando só o número. O que está acontecendo, quantas consultas a tela faz, e como você corrige? *(→ §2, §3, §5)*
+2. O app de celular pede à API os 30 posts do feed e depois faz uma chamada `GET /usuarios/{id}` para cada autor. Isso é N+1? O que muda no custo, e como você corrige? *(→ §5)*
+3. Por que o problema N+1 quase nunca aparece no computador de quem programa, e sim em produção? *(→ §5)*
 
 <details><summary>Respostas</summary>
 
-1. É o problema N+1: 1 consulta para a lista e mais 50, uma por pedido, 51 no total (a assinatura no log é a mesma consulta repetida, mudando só o identificador). Corrige-se trazendo o nome do restaurante num JOIN com os pedidos (1 consulta) ou buscando todos os restaurantes da página de uma vez, com `WHERE id IN (…)` (2 consultas). (§2, §3, §6)
-2. É: 1 chamada para a lista e mais 30, uma por autor. E pior que no banco, porque cada ida e volta passa pela internet do celular, que leva dezenas ou centenas de milissegundos. Corrige-se do mesmo jeito: a API já devolve o autor junto com cada post, ou oferece uma rota em lote, como `GET /usuarios?ids=…`. O número de chamadas para de crescer com a lista. (§6)
-3. Porque, com poucos dados, poucas consultas a mais não fazem diferença perceptível. Em produção a lista cresce, e o número de idas e voltas cresce junto. (§6)
+1. É o problema N+1: 1 consulta para a lista e mais 50, uma por pedido, 51 no total (a assinatura no log é a mesma consulta repetida, mudando só o identificador). Corrige-se trazendo o nome do restaurante num JOIN com os pedidos (1 consulta) ou buscando todos os restaurantes da página de uma vez, com `WHERE id IN (…)` (2 consultas). (§2, §3, §5)
+2. É: 1 chamada para a lista e mais 30, uma por autor. E pior que no banco, porque cada ida e volta passa pela internet do celular, que leva dezenas ou centenas de milissegundos. Corrige-se do mesmo jeito: a API já devolve o autor junto com cada post, ou oferece uma rota em lote, como `GET /usuarios?ids=…`. O número de chamadas para de crescer com a lista. (§5)
+3. Porque, com poucos dados, poucas consultas a mais não fazem diferença perceptível. Em produção a lista cresce, e o número de idas e voltas cresce junto. (§5)
 </details>
 
 > Mais perguntas, com gabarito comentado, no banco da aula: `banco-de-perguntas.md`.

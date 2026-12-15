@@ -67,7 +67,17 @@ Tratar custo como requisito também tem preço. Alguém precisa medir e acompanh
 O serviço gerenciado mais barato hoje pode prender você a um fornecedor amanhã.
 E economizar demais derruba outro requisito: cortar a instância de folga da aula cinco ponto quatro reduz a conta e também a disponibilidade.
 
-### 5. Aprofundando (≈ 5 min 15 s)
+### 5. Da prática (≈ 1 min)
+
+**TELA:** uma plataforma de vídeo: o **Cliente** busca pedaços de vídeo direto na peça **Armazenamento de arquivos**; um contador "pedidos e bytes cobrados" corre rápido. Uma **CDN** (contorno tracejado) entra no meio; a maioria dos pedidos para nela e o contador desacelera. Depois, a frase escrita à mão: "elástico ≠ tudo encolhe", com três itens que não encolhem: "dado guardado", "bytes que saem", "mínimo do banco gerenciado".
+
+**NARRAÇÃO:**
+Um conselho de quem já assinou essas faturas: entre todos os requisitos não funcionais, **custo é o que mais se esquece e o que mais derruba projetos**. Um desenho que a empresa não consegue pagar não resolve problema nenhum.
+Um exemplo da plataforma de vídeo. Servir cada pedaço de vídeo direto do armazenamento de arquivos, bilhões de vezes, sai caro: paga-se por pedido e por byte que sai. Uma **CDN** na frente guarda cópias perto de quem assiste. A maior parte dos pedidos para nela, e a conta cai.
+No mesmo caso, operar um banco distribuído nas próprias máquinas, espalhado pelo mundo, exige um time inteiro só para isso. A versão gerenciada custa mais por unidade, e mesmo assim costuma sair mais barata no total.
+E uma correção a uma frase comum: nuvem é "pague só pelo que usa". Isso vale para a parte que encolhe. Dado guardado, bytes que saem e o mínimo de um banco gerenciado continuam na fatura de madrugada. E capacidade de pico esquecida ligada depois do evento é dinheiro jogado fora.
+
+### 6. Aprofundando (≈ 5 min 15 s)
 
 **TELA:** as duas curvas do §3 encolhem para o canto. Entra o título "Aprofundando" e quatro rótulos: A1, A2, A3, A4.
 
@@ -134,16 +144,6 @@ Um exemplo: dois bilhões de pedidos de pedaços de vídeo por mês. Sem CDN, os
 A CDN também cobra pelo que entrega. A economia vem dos pedidos e bytes que deixam de sair da origem, e de preços de entrega que, em grande volume, costumam ser negociados ou escalonados. Compare as tabelas do seu provedor, com data. E ela ainda deixa o vídeo mais perto de quem assiste.
 Para saber a taxa de acerto real, o painel do provedor de CDN mostra a proporção de acertos e de idas à origem. Conteúdo que muda o tempo todo, ou que cada pessoa vê diferente, tem taxa de acerto baixa, e aí a CDN ajuda pouco. A aula 6.7 aprofunda o que vai para a borda.
 
-### 6. Da prática (≈ 1 min)
-
-**TELA:** uma plataforma de vídeo: o **Cliente** busca pedaços de vídeo direto na peça **Armazenamento de arquivos**; um contador "pedidos e bytes cobrados" corre rápido. Uma **CDN** (contorno tracejado) entra no meio; a maioria dos pedidos para nela e o contador desacelera. Depois, a frase escrita à mão: "elástico ≠ tudo encolhe", com três itens que não encolhem: "dado guardado", "bytes que saem", "mínimo do banco gerenciado".
-
-**NARRAÇÃO:**
-Um conselho de quem já assinou essas faturas: entre todos os requisitos não funcionais, **custo é o que mais se esquece e o que mais derruba projetos**. Um desenho que a empresa não consegue pagar não resolve problema nenhum.
-Um exemplo da plataforma de vídeo. Servir cada pedaço de vídeo direto do armazenamento de arquivos, bilhões de vezes, sai caro: paga-se por pedido e por byte que sai. Uma **CDN** na frente guarda cópias perto de quem assiste. A maior parte dos pedidos para nela, e a conta cai.
-No mesmo caso, operar um banco distribuído nas próprias máquinas, espalhado pelo mundo, exige um time inteiro só para isso. A versão gerenciada custa mais por unidade, e mesmo assim costuma sair mais barata no total.
-E uma correção a uma frase comum: nuvem é "pague só pelo que usa". Isso vale para a parte que encolhe. Dado guardado, bytes que saem e o mínimo de um banco gerenciado continuam na fatura de madrugada. E capacidade de pico esquecida ligada depois do evento é dinheiro jogado fora.
-
 ### 7. Com a IA (≈ 35 s)
 
 **TELA:** um cartão "peça à IA": "monte a estimativa de custo mensal linha por linha: máquinas, banco, armazenamento, tráfego de saída, registros e monitoramento, com a fonte e a data de cada preço". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "só a hora de máquina sob demanda? ✗" e "preço sem fonte nem data? ✗".
@@ -168,13 +168,13 @@ Com isso, o módulo fecha: você já decide com números. No próximo módulo, d
 
 1. A fatura mensal subiu 40% em um trimestre, e o número de pedidos dobrou. Isso é um problema? Que número responde? *(→ §2, A1)*
 2. Um sistema tem carga alta e estável o ano inteiro. A elasticidade ajuda muito na conta? Por quê? *(→ §3, A2)*
-3. A sua loja fica sem nenhum pedido de madrugada, mas a fatura diária quase não cai nesse horário. Onde você procura? *(→ §6, §7, A1)*
+3. A sua loja fica sem nenhum pedido de madrugada, mas a fatura diária quase não cai nesse horário. Onde você procura? *(→ §5, §7, A1)*
 
 <details><summary>Respostas</summary>
 
 1. Provavelmente não: o custo por pedido caiu (1,4 ÷ 2 = 0,7 do valor anterior, uns 30% a menos). O custo por unidade mostra se o custo cresce mais rápido que o negócio; o custo por mês sozinho não diz isso (§2, A1).
 2. Pouco: não há o que encolher. Um compromisso de longo prazo com o provedor ou um servidor próprio tende a sair mais barato (§3; a conta do ponto de equilíbrio está no A2).
-3. Nas partes que não encolhem com a carga: dado guardado, tráfego de saída (incluindo cópias de segurança e réplicas), o valor mínimo de serviços gerenciados, como o banco, registros e métricas guardados, e capacidade fixa ou de pico esquecida ligada. Se as máquinas também não descem, confira se a elasticidade está mesmo configurada. Para achar qual serviço pesa, abra o relatório de custos do provedor agrupado por serviço (§6, §7, A1).
+3. Nas partes que não encolhem com a carga: dado guardado, tráfego de saída (incluindo cópias de segurança e réplicas), o valor mínimo de serviços gerenciados, como o banco, registros e métricas guardados, e capacidade fixa ou de pico esquecida ligada. Se as máquinas também não descem, confira se a elasticidade está mesmo configurada. Para achar qual serviço pesa, abra o relatório de custos do provedor agrupado por serviço (§5, §7, A1).
 </details>
 
 ---

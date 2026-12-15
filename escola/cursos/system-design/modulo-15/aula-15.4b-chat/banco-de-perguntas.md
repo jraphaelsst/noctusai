@@ -46,8 +46,8 @@
 
 **Casos reais**
 - WhatsApp: os tiques (central de ajuda pública) → §1, §3
-- Discord: chave canal + janela de tempo, ids ordenados pelo tempo, trocas de banco de bilhões a trilhões (blog de engenharia, 2017 e 2023) → §7, A1
-- POST + SSE no atendimento da nossa plataforma (experiência nossa) → §7
+- Discord: chave canal + janela de tempo, ids ordenados pelo tempo, trocas de banco de bilhões a trilhões (blog de engenharia, 2017 e 2023) → §6, A1
+- POST + SSE no atendimento da nossa plataforma (experiência nossa) → §6
 
 **Ligações**
 - vem de: 15.4a (transportes, Pub/Sub sem retenção), 2.3 (cursor), 7.5 (idempotência), 11.5 (partição, ids sem coordenação), 11.6 (linha quente), 13.2 (fila × log), 15.1 (estimativa), 15.3 (celebridade e fan-out)
@@ -168,5 +168,5 @@ Em que ordem a tela mostra? E se o celular da Bia está com cursor em 70 e o com
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar).** Narração sem mudança (882 palavras). Criado o "Para aprofundar": A1 (como numerar: contador por conversa × id ordenado pelo tempo, Snowflake e UUID v7), A2 (a tabela, a regra de unicidade e o fluxo do envio que não duplica), A3 (a API do reconectar com cursor por aparelho; por que não deslocamento), A4 (presença e roteamento, e a conta do batimento), A5 (grupos: N − 1 entregas e o cursor de leitura). Glossário +3. Teste da aula mantido, com ponteiros; a resposta 2 agora cita a regra de unicidade. As contas do roteiro (≈ 23 mil/s, ~70 mil no pico, 200 GB/dia, ~73 TB/ano, 200 nós) foram refeitas e conferem; nenhum erro de precisão encontrado.
 - **Lacunas que ficaram:** o formato Snowflake do Discord foi conferido em 2026-12-15 (fontes na ficha); os intervalos de batimento e conexões por nó são valores de exemplo. Criptografia de ponta a ponta não é ensinada (fora do escopo).
-- **2026-12-15 (decisão do dono: tudo dentro da aula).** O "Para aprofundar" (leitura fora do vídeo) virou a seção narrada §6 "Aprofundando", com as mesmas partes A1… (TELA + NARRAÇÃO, nada de conteúdo perdido); os ponteiros `→ An` continuam valendo e agora apontam para partes narradas. Sem teto de tempo: narração total 1.793 palavras (≈ 10,2 min), dos quais 910 na seção "Aprofundando".
+- **2026-12-15 (decisão do dono: tudo dentro da aula).** O "Para aprofundar" (leitura fora do vídeo) virou a seção narrada §7 "Aprofundando", com as mesmas partes A1… (TELA + NARRAÇÃO, nada de conteúdo perdido); os ponteiros `→ An` continuam valendo e agora apontam para partes narradas. Sem teto de tempo: narração total 1.793 palavras (≈ 10,2 min), dos quais 910 na seção "Aprofundando".
 - **2026-12-15 — checagem de fatos:** 4 confirmados (Snowflake do Twitter usado pelo Discord, 64 bits com horário, máquina e sequência; chave canal + janela de tempo; troca de banco de bilhões a trilhões), 0 corrigidos, 0 sem fonte.

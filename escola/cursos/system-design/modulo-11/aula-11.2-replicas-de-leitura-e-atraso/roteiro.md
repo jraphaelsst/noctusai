@@ -81,7 +81,16 @@ Terceiro, o atraso precisa ser medido o tempo todo, com alarme. Uma réplica atr
 Um erro que pega muita gente vem do roteamento automático. Você liga uma opção que manda toda leitura para as réplicas. Uma requisição cria um pedido na primária e, na linha seguinte, busca esse mesmo pedido para devolver na resposta. A busca cai na réplica, que ainda não tem o pedido, e a tela mostra "não encontrado" para algo que acabou de ser criado.
 A regra que evita isso: **depois que uma requisição escreve, o resto dela fica na primária.** E qualquer leitura feita dentro de uma transação vai junto com ela, para a primária.
 
-### 7. Aprofundando (≈ 4 min)
+### 7. Da prática (≈ 45 s)
+
+**TELA:** um arquivo de configuração genérico com duas listas, "escrita: 1 endereço" e "leitura: 3 endereços", aparece em dois segundos. Ao lado, uma balança: "configurar: fácil" num prato leve e "decidir que leitura aceita atraso: difícil" num prato pesado. Por fim, um cartão "réplica ≠ CQRS (aula 13.6)".
+
+**NARRAÇÃO:**
+Duas coisas de quem trabalha com isso.
+Separar escrita e leitura é fácil: a maioria dos frameworks aceita uma conexão de escrita e uma lista de conexões de leitura, e pronto. O difícil é o raciocínio que vem depois: qual leitura pode chegar atrasada. É aí que nascem os erros de saldo.
+E não confunda réplica com CQRS. Réplica é o mesmo modelo de dados copiado. CQRS separa modelos diferentes para escrever e para ler, e você vai ver isso no módulo treze. A réplica é só a porta de entrada.
+
+### 8. Aprofundando (≈ 4 min)
 
 **TELA:** a primária e as réplicas da aula recuam. Na frente, o título **Aprofundando** e quatro marcadores: "A1 · medir o atraso", "A2 · ler as próprias escritas pelo log", "A3 · contas de réplica", "A4 · réplica fixa e o que réplica não é".
 
@@ -174,15 +183,6 @@ Se essa réplica sair do rodízio, ele passa para outra. E a conferência pela p
 E uma coisa que a réplica não é: réplica não é backup.
 Um DELETE errado na primária chega às réplicas em milissegundos, como qualquer outra escrita.
 A réplica protege contra a máquina que cai. Contra o erro de quem escreve, só o backup, e a restauração que você cronometrou na aula sete ponto oito.
-
-### 8. Da prática (≈ 45 s)
-
-**TELA:** um arquivo de configuração genérico com duas listas, "escrita: 1 endereço" e "leitura: 3 endereços", aparece em dois segundos. Ao lado, uma balança: "configurar: fácil" num prato leve e "decidir que leitura aceita atraso: difícil" num prato pesado. Por fim, um cartão "réplica ≠ CQRS (aula 13.6)".
-
-**NARRAÇÃO:**
-Duas coisas de quem trabalha com isso.
-Separar escrita e leitura é fácil: a maioria dos frameworks aceita uma conexão de escrita e uma lista de conexões de leitura, e pronto. O difícil é o raciocínio que vem depois: qual leitura pode chegar atrasada. É aí que nascem os erros de saldo.
-E não confunda réplica com CQRS. Réplica é o mesmo modelo de dados copiado. CQRS separa modelos diferentes para escrever e para ler, e você vai ver isso no módulo treze. A réplica é só a porta de entrada.
 
 ### 9. Com a IA (≈ 30 s)
 

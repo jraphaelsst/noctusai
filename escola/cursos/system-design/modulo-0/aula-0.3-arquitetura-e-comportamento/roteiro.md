@@ -76,7 +76,16 @@ Agora o lado honesto: preparar um sistema para tudo custa caro. Tempo, dinheiro,
 Você não precisa que a tela de "sobre nós" aguente um milhão de acessos por segundo.
 Então a pergunta certa não é "como deixo tudo perfeito?". É "**em quais situações, e em quais partes, o comportamento importa mais?**".
 
-### 6. Aprofundando (≈ 4 min 50 s)
+### 6. Da prática (≈ 20 s)
+
+**TELA:** o diagrama do app com quase tudo em cinza. Só o pagamento e a integração com o banco ficam em destaque.
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: as funcionalidades simples ficam com quem programa. O arquiteto entra quando a coisa envolve dinheiro, gateway de pagamento ou integração crítica com outro sistema.
+É ali que um erro custa caro, e é ali que vale gastar tempo pensando em falha, pico e evolução.
+Saber onde **não** gastar esforço também é arquitetura.
+
+### 7. Aprofundando (≈ 4 min 50 s)
 
 **TELA:** os quatro cartões da seção 2 voltam pequenos em volta do sistema: Cresce · Falha · Sofre pressão · Evolui. Uma etiqueta em tinta: "Aprofundando".
 
@@ -155,15 +164,6 @@ Muitos sites e apps que guardavam arquivos no S3 daquela região pararam junto.
 A AWS mudou a ferramenta para tirar servidores mais devagar, e nunca abaixo de um mínimo.
 O que o caso ensina? "Alguém sobe uma configuração errada" acontece nas maiores empresas. E um defeito num serviço de que você depende vira falha para o seu usuário, se o seu sistema não tem plano B para aquela dependência.
 
-### 7. Da prática (≈ 20 s)
-
-**TELA:** o diagrama do app com quase tudo em cinza. Só o pagamento e a integração com o banco ficam em destaque.
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: as funcionalidades simples ficam com quem programa. O arquiteto entra quando a coisa envolve dinheiro, gateway de pagamento ou integração crítica com outro sistema.
-É ali que um erro custa caro, e é ali que vale gastar tempo pensando em falha, pico e evolução.
-Saber onde **não** gastar esforço também é arquitetura.
-
 ### 8. Com a IA (≈ 25 s)
 
 **TELA:** o tile neutro "IA" lista as dependências do app: "frete", "pagamento", "mapa", cada uma com só uma coluna preenchida, "cai". O aluno acrescenta a segunda coluna, "fica lenta", e ela se enche de pontos de interrogação. Ao lado, uma proposta da IA, "microsserviços + mais servidores", ganha a etiqueta "qual gargalo foi medido?".
@@ -188,13 +188,13 @@ Na próxima aula: por que nunca existe a solução perfeita.
 
 1. O serviço de frete não caiu: passou a responder em dez segundos. Por que isso pode ser pior do que cair, e o que o app precisa ter para continuar aceitando pedidos? *(→ §3; A1)*
 2. Você pôs três cópias do servidor atrás de um balanceador, e o site continua lento nos horários de pico. Onde está, provavelmente, o novo gargalo, e por quê? *(→ §4)*
-3. Você tem uma semana de trabalho de arquitetura para um app de delivery e precisa dividir entre a tela "sobre nós", a busca e o pagamento. Onde vai a maior parte, e por quê? *(→ §5; §7)*
+3. Você tem uma semana de trabalho de arquitetura para um app de delivery e precisa dividir entre a tela "sobre nós", a busca e o pagamento. Onde vai a maior parte, e por quê? *(→ §5; §6)*
 
 <details><summary>Respostas</summary>
 
 1. Um serviço lento prende cada pedido que espera por ele, e a espera se acumula até travar o app inteiro. O app precisa de um timeout na chamada e de uma degradação graciosa (por exemplo, seguir com um frete padrão e avisar o cliente). (§3; A1)
 2. No banco de dados: agora ele recebe o tráfego das três cópias do servidor. Cada passo move o gargalo; o próximo passo (cópias de leitura, cache) só vem depois de medir. (§4)
-3. No pagamento: envolve dinheiro, integração com terceiros e consequências sérias se der errado. A tela "sobre nós" quase não precisa de nada. (§5; §7)
+3. No pagamento: envolve dinheiro, integração com terceiros e consequências sérias se der errado. A tela "sobre nós" quase não precisa de nada. (§5; §6)
 </details>
 
 ---

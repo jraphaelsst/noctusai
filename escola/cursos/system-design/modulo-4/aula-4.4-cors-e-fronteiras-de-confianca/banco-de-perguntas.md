@@ -18,7 +18,7 @@ Comparado com a linha 4.4 da `GRADE.md` ("quem pode chamar sua API, e de onde; C
 - fronteira de confiança; autenticar, autorizar, validar → §5
 - validação no servidor × na tela → §5, A6
 - injeção de SQL × consulta parametrizada → §5, A5
-- credenciais; "qualquer origem" não combina com credenciais → §8, A2
+- credenciais; "qualquer origem" não combina com credenciais → §7, A2
 - origem refletida com credenciais; a origem `null` → §9
 
 **2. Números e contas**
@@ -44,7 +44,7 @@ Comparado com a linha 4.4 da `GRADE.md` ("quem pode chamar sua API, e de onde; C
 **5. Crenças erradas (e o que as refuta)**
 - "CORS protege a minha API" → o terminal chama normalmente (§1, §3, §5)
 - "se a página não lê a resposta, o ataque não funciona" → CSRF muda o e-mail sem ler nada (§4)
-- "`Access-Control-Allow-Origin: *` resolve" → o aviso some e o problema fica; com credenciais, o padrão nem aceita (§8)
+- "`Access-Control-Allow-Origin: *` resolve" → o aviso some e o problema fica; com credenciais, o padrão nem aceita (§7)
 - "devolver a origem do pedido é uma lista dinâmica, então é seguro" → qualquer site lê com o login de quem visita (§9)
 - "app.x e api.x são a mesma origem porque o domínio principal é o mesmo" → mudou o domínio, mudou a origem (§2)
 - "SameSite resolve qualquer CSRF, inclusive de subdomínio" → o SameSite olha o site, não a origem (A4)
@@ -52,7 +52,7 @@ Comparado com a linha 4.4 da `GRADE.md` ("quem pode chamar sua API, e de onde; C
 - "escapar as aspas evita injeção" → a defesa é a consulta parametrizada (A5)
 
 **6. Casos reais**
-- WHATWG Fetch Standard: pré-voo, pedidos simples e a proibição de `*` com credenciais → §3, §8, A1, A2
+- WHATWG Fetch Standard: pré-voo, pedidos simples e a proibição de `*` com credenciais → §3, §7, A1, A2
 - RFC 6454 (origem) → §2
 - OWASP: guias de prevenção de CSRF e de injeção de SQL; API Security Top 10 2023 → §4, §5
 - o erro "bloqueado pela política de CORS" do clone (`app.clone.exemplo` → `api.clone.exemplo`), que todo aluno vai ver → §1
@@ -134,7 +134,7 @@ Uma tela faz 15 pedidos `PUT` para o mesmo endereço, com ida e volta de 120 ms 
 - *Gabarito:* sem guardar: 15 × 120 = 1.800 ms. Com `Max-Age`: 1 pré-voo, 120 ms. Na mesma origem: zero, porque não há CORS.
 - *Erro típico:* contar o pré-voo também nos `GET` simples. Pedido simples não tem pré-voo.
 
-**B11 · O4 · decidir · → §6, §8**
+**B11 · O4 · decidir · → §6, §7**
 Seu front roda em `https://app.agenda.exemplo`, testes em `https://teste.agenda.exemplo` e, no seu computador, em `http://localhost:5173`. A API usa cookie de login. Monte a configuração de CORS. E qual seria a alternativa sem CORS, com o seu custo?
 - *Gabarito:* uma lista explícita com as três origens, `Access-Control-Allow-Credentials: true` e a resposta devolvendo a origem do pedido **só se ela estiver na lista** (com `Vary: Origin`). Nada de `*`. Alternativa: servir front e API na mesma origem (`https://agenda.exemplo` e `https://agenda.exemplo/api`): sem CORS e sem pré-voo; em troca, os dois dependem da mesma porta de entrada.
 - *Erro típico:* `Access-Control-Allow-Origin: *` com credenciais. O navegador recusa essa combinação.
@@ -148,12 +148,12 @@ O campo `codigo` vem de um formulário de rastreio. O que aconteceu, o que essa 
 - *Gabarito:* injeção de SQL: alguém digitou `A1' OR '1'='1` e o código colou o texto na consulta. Como `'1'='1'` é sempre verdade, ela devolveu **todos** os pedidos. Correção: consulta parametrizada, `WHERE codigo = %s` (ou `?`, `$1`) com o valor passado separado; o texto vira dado e nunca comando.
 - *Erro típico:* "basta proibir aspas no formulário". A tela é pulada por quem chama a API direto, e escapar à mão não é a defesa.
 
-**B13 · O5 · decidir · → A6, §5, aula 4.1 §7**
+**B13 · O5 · decidir · → A6, §5, aula 4.1 §6**
 A rota `POST /pedidos` recebe `{ "produto": 88, "quantidade": -3, "preco": 1, "status": "pago" }`. O que a validação na fronteira faz com cada campo?
 - *Gabarito:* `produto`: conferir que é inteiro e que existe. `quantidade`: −3 está fora da faixa (ex.: 1 a 99) → recusar. `preco`: não devia vir do cliente; o preço vem do banco → recusar ou ignorar. `status`: também não é do cliente; o pedido nasce "aberto" pela regra do servidor. A resposta de erro diz o que está errado (4xx).
 - *Erro típico:* validar só o formato (são números) e aceitar `preco` e `status` do cliente.
 
-**B14 · O6 · interpretar · → §9, §8**
+**B14 · O6 · interpretar · → §9, §7**
 A IA sugeriu este trecho para "resolver o CORS":
 ```
 origem = request.headers["Origin"]

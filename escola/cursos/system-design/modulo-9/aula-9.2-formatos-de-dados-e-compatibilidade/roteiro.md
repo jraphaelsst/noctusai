@@ -72,7 +72,15 @@ A lição para quem muda sistemas: **o contrato não é só nome e tipo. Inclui 
 Compatibilidade cobra o seu preço: código que lida com dois formatos por um tempo, migrações em várias etapas, campos que nunca mais podem ser reusados.
 A alternativa seria atualizar tudo ao mesmo tempo, todos os celulares, servidores e mensagens. Em sistema real, isso não existe.
 
-### 6. Aprofundando (≈ 5 min 10 s)
+### 6. Da prática (≈ 35 s)
+
+**TELA:** a caixa "sistema de navegação" da abertura, agora com uma etiqueta "testado com os dados de quem?". Ao lado, dois cartões: "dados do Ariane 4 ✓" e "dados do Ariane 5: não incluídos" com ✗.
+
+**NARRAÇÃO:**
+Quem estudou o caso a fundo destaca um detalhe da investigação: para ganhar tempo, os testes com os dados de trajetória do Ariane cinco ficaram de fora, porque o software já tinha funcionado no Ariane quatro.
+É a armadilha de todo reaproveitamento. **Ao reusar um componente num lugar novo, teste com a faixa de entrada do lugar novo**, não com a do antigo.
+
+### 7. Aprofundando (≈ 5 min 10 s)
 
 **TELA:** as regras do §3 encolhem para o canto. Entra o título "Aprofundando" e quatro rótulos: A1, A2, A3, A4.
 
@@ -148,14 +156,6 @@ Quando uma mudança tem um lado que **escreve** o dado novo e um lado que **lê*
 Primeiro, publique quem lê: já preparado para o valor ou o campo novo, e ainda funcionando com o antigo. Depois, publique quem escreve o valor novo.
 Se a ordem for inversa, o dado novo chega a leitores antigos. É o caso do "devolvido" que você viu na aula: se o serviço de pedidos começa a gravar "devolvido" antes de os apps e os consumidores da fila saberem lidar com ele, cada leitor antigo vira um ponto de falha.
 E num app de celular, "quem lê" inclui as versões que o usuário não atualizou. Por isso, o caminho para o valor desconhecido precisa existir desde a primeira versão.
-
-### 7. Da prática (≈ 35 s)
-
-**TELA:** a caixa "sistema de navegação" da abertura, agora com uma etiqueta "testado com os dados de quem?". Ao lado, dois cartões: "dados do Ariane 4 ✓" e "dados do Ariane 5: não incluídos" com ✗.
-
-**NARRAÇÃO:**
-Quem estudou o caso a fundo destaca um detalhe da investigação: para ganhar tempo, os testes com os dados de trajetória do Ariane cinco ficaram de fora, porque o software já tinha funcionado no Ariane quatro.
-É a armadilha de todo reaproveitamento. **Ao reusar um componente num lugar novo, teste com a faixa de entrada do lugar novo**, não com a do antigo.
 
 ### 8. Com a IA (≈ 35 s)
 

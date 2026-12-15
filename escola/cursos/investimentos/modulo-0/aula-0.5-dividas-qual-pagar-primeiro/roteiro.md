@@ -66,7 +66,14 @@ A ordem pelo preço é: cartão, cheque especial, empréstimo pessoal, consignad
 Quitar tem custo. O dinheiro que vai para a dívida não está mais disponível. Se ele saísse da reserva inteira, a próxima emergência voltaria para o cheque especial.
 E a ordem pelo preço pode desanimar: às vezes a dívida mais cara é grande, e você passa meses pagando sem fechar nenhuma conta. Esse incômodo é real, e a seção seguinte mostra como lidar com ele.
 
-### 5. Aprofundando (≈ 6 min 5 s)
+### 5. Da prática (≈ 18 s)
+
+**TELA:** um cartão "[análise]" com um roteiro de ligação: "qual o CET desta proposta? qual o valor total que vou pagar? quanto é para quitar hoje?".
+
+**NARRAÇÃO:**
+Um conselho, raciocínio nosso: ao negociar uma dívida, ignore o valor da parcela e pergunte três coisas. Qual o CET da proposta. Qual o valor total que vou pagar, somando todas as parcelas. E quanto é para quitar hoje. Uma parcela pequena num prazo longo pode custar mais do que a dívida original.
+
+### 6. Aprofundando (≈ 6 min 5 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Cinco cartões: "A1 · listar todas as dívidas", "A2 · as contas dos juros", "A3 · avalanche × bola de neve", "A4 · quitar, investir ou guardar", "A5 · direitos que ajudam".
 
@@ -128,13 +135,6 @@ A segunda: a **portabilidade**. Você pode levar a dívida para outro banco que 
 A terceira: **trocar dívida cara por dívida barata**. Um consignado a menos de dois por cento ao mês para quitar um cheque especial a sete e meio reduz os juros a menos de um terço. Mas só funciona se você não voltar a usar o cheque especial. Se voltar, você fica com as duas.
 E a quarta, para quem já não consegue pagar: a lei do **superendividamento**, de 2021. A pessoa pode pedir uma renegociação de todas as dívidas juntas, num plano de até cinco anos, que preserva o mínimo existencial, aquele piso que vimos na aula de necessidade e desejo. O pedido é feito em órgãos de defesa do consumidor, como o Procon, ou na Justiça.
 Essas regras podem mudar. Antes de usar, confira a versão em vigor.
-
-### 6. Da prática (≈ 18 s)
-
-**TELA:** um cartão "[análise]" com um roteiro de ligação: "qual o CET desta proposta? qual o valor total que vou pagar? quanto é para quitar hoje?".
-
-**NARRAÇÃO:**
-Um conselho, raciocínio nosso: ao negociar uma dívida, ignore o valor da parcela e pergunte três coisas. Qual o CET da proposta. Qual o valor total que vou pagar, somando todas as parcelas. E quanto é para quitar hoje. Uma parcela pequena num prazo longo pode custar mais do que a dívida original.
 
 ### 7. Com a IA (≈ 23 s)
 

@@ -31,7 +31,7 @@ Comparado com a linha 2.2 da GRADE ("explicar como o Copom define a Selic e ler 
 - juro real, não nominal, é o que esfria a economia e dá ganho → A2
 - a ata dá razões, não promessa; leitura do sinal é [análise] → A4
 - Selic de hoje não é promessa: risco de reaplicar a taxa menor → §4
-- não operar pela manchete [análise] → §6
+- não operar pela manchete [análise] → §5
 
 **5. Crenças erradas (e o caso que refuta)**
 - "o presidente da República decide a Selic" → Copom, mandatos (A5; aula 2.1 A2)

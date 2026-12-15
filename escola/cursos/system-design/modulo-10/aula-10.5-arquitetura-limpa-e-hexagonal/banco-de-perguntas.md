@@ -12,7 +12,7 @@ Comparado com a linha da GRADE ("saber por que o núcleo não depende do banco n
 - Fake; fábrica; protocolo/interface; contêiner opcional → §3, A4
 - contrato da porta: pré-condição, pós-condição, invariante; suíte de contrato → §5
 - invariante do negócio; entidade rica × serviços + restrições → §6
-- caso de uso como porta de entrada do núcleo → §9
+- caso de uso como porta de entrada do núcleo → §8
 - inversão × injeção × contêiner; Cockburn (2005), Martin (2017) → A4
 - mock × Fake → §10
 
@@ -23,7 +23,7 @@ Comparado com a linha da GRADE ("saber por que o núcleo não depende do banco n
 **3. Como fazer**
 - escrever porta, Fake, fábrica e suíte parametrizada; real só com a chave de testes; cartão de teste que recusa → A1
 - escolher a ferramenta do banco para o invariante: `CHECK`, `UNIQUE`, chave estrangeira, gatilho → A2
-- mover a ordem do fluxo do controlador para um caso de uso → §9
+- mover a ordem do fluxo do controlador para um caso de uso → §8
 - pedir à IA o Fake e a suíte, e conferir os três erros → §10
 
 **4. Julgamento**
@@ -46,7 +46,7 @@ Comparado com a linha da GRADE ("saber por que o núcleo não depende do banco n
 **6. Casos reais**
 - troca de gateway por aumento de taxa no clone (Stripe, Mercado Pago, Fake) → §1, §3
 - cartões de teste públicos dos fornecedores → A1
-- controlador que conhece a ordem do fluxo (conselho de E1) → §9
+- controlador que conhece a ordem do fluxo (conselho de E1) → §8
 
 **7. Ligações**
 - vem de: 10.4 (a camada anticorrupção encaixada na porta), 0.5 (YAGNI), 3.2 §3 (restrições), 3.3 §4 (escrita condicional), 7.5 (idempotência), 10.1 §5 (o core pede modelo rico)
@@ -128,7 +128,7 @@ def test_finalizar_compra():
 - *Gabarito:* é um mock que só confere que `cobrar` foi chamado uma vez; não testa o resultado nem a regra. A versão com Fake: usar `PagamentosFake`, finalizar a mesma compra duas vezes com a mesma chave e conferir que existe uma cobrança só e que o pedido ficou "pago"; e outro teste com pedido marcado para recusar, conferindo que o pedido não foi confirmado.
 - *Erro típico:* trocar só `assert_called_once` por `assert_called_with(...)`. Continua testando a conversa, não o comportamento.
 
-**P12 · O1 · interpretar · → §9**
+**P12 · O1 · interpretar · → §8**
 Um controlador HTTP faz, em sequência: valida o carrinho, chama `pagamentos.cobrar`, chama `estoque.baixar`, chama `email.enviar` e devolve 200. O que está no lugar errado, e para onde vai?
 - *Gabarito:* a ordem do fluxo (regra do negócio) está no adaptador de entrada. Ela vai para um caso de uso `finalizar_compra`, no núcleo; o controlador só traduz o HTTP e chama o caso de uso em uma linha. Assim, a mesma compra pode ser disparada por outra entrada (linha de comando, teste) sem duplicar o fluxo.
 - *Erro típico:* "está certo, o controlador é quem coordena". Coordenar o fluxo do negócio é papel do caso de uso.

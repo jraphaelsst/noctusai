@@ -59,7 +59,14 @@ Agora compare com dezembro de 2026: um CDI parecido com o de 2015, treze vírgul
 A taxa real tem um preço: ela só é conhecida depois. Quando você aplica, sabe a taxa nominal, ou pelo menos o indexador. A inflação dos próximos doze meses, ninguém sabe. Uma aplicação com rendimento nominal garantido não tem ganho real garantido.
 Existem investimentos que travam a taxa real, pagando a inflação mais uma taxa fixa, como o Tesouro IPCA mais. Mas, como você viu na aula de objetivos, eles têm outros custos: o preço oscila no caminho. O módulo de renda fixa mostra essa troca.
 
-### 5. Aprofundando (≈ 6 min 10 s)
+### 5. Da prática (≈ 15 s)
+
+**TELA:** um cartão "[análise]": "sempre que ouvir 'rendeu X%', pergunte: e a inflação no mesmo período? e depois do imposto?".
+
+**NARRAÇÃO:**
+Um conselho, raciocínio nosso: sempre que alguém disser "esse investimento rendeu tanto por cento", faça duas perguntas. Qual foi a inflação no mesmo período? E quanto sobra depois do imposto? Sem essas duas respostas, o número não diz se a pessoa ficou mais rica.
+
+### 6. Aprofundando (≈ 6 min 10 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Cinco cartões: "A1 · a conta, e o caminho de volta", "A2 · o mesmo período", "A3 · o real que já aconteceu e o esperado", "A4 · o imposto come também a inflação", "A5 · na prática, e as crenças erradas".
 
@@ -117,13 +124,6 @@ E três crenças erradas.
 "Taxa real é a taxa menos a inflação." É uma aproximação que exagera o ganho, e o erro cresce com as taxas. A conta é dividir.
 "Rendeu, então ganhei." Em 2021, o CDI rendeu e a poupança rendeu, e os dois perderam para a inflação. Rendimento positivo não é ganho real.
 "A poupança protege da inflação." Em 2021, a poupança rendeu dois vírgula noventa e nove contra dez vírgula zero seis de inflação: menos seis vírgula quarenta e dois por cento em poder de compra. Ela pode proteger em alguns anos e não em outros; não existe garantia.
-
-### 6. Da prática (≈ 15 s)
-
-**TELA:** um cartão "[análise]": "sempre que ouvir 'rendeu X%', pergunte: e a inflação no mesmo período? e depois do imposto?".
-
-**NARRAÇÃO:**
-Um conselho, raciocínio nosso: sempre que alguém disser "esse investimento rendeu tanto por cento", faça duas perguntas. Qual foi a inflação no mesmo período? E quanto sobra depois do imposto? Sem essas duas respostas, o número não diz se a pessoa ficou mais rica.
 
 ### 7. Com a IA (≈ 25 s)
 

@@ -71,7 +71,18 @@ E uma conta prática: três máquinas toleram uma falha. Cinco toleram duas. Qua
 **NARRAÇÃO:**
 A troca: cada escrita espera a resposta da maioria, então ela custa pelo menos uma ida e volta pela rede. O lado minoritário de uma partição fica sem escrever. E, se as máquinas estiverem longe umas das outras, toda escrita fica lenta.
 
-### 6. Aprofundando (≈ 5 min 50 s)
+### 6. Da prática (≈ 1 min)
+
+**TELA:** um cluster genérico de contêineres; no centro, três nós rotulados "etcd" com a fileira de slots. Setas pequenas: "quem é o líder?", "configuração", "estado do cluster". Ao lado, um cartão riscado: "escrever o seu próprio Raft". Depois, uma trava pega no etcd com a etiqueta "revisão 1043", e a peça **Banco de dados** recusando a escrita com "revisão 1041": "token de cerca (aula 12.3)". Por último, dois mapas: "3 nós na mesma região: escrita em poucos ms" e "3 nós em 3 continentes: cada escrita paga ~100 ms ou mais" (valores típicos).
+
+**NARRAÇÃO:**
+Este conselho é nosso, e a literatura concorda: **não implemente consenso**. É fácil errar em casos raros que só aparecem em produção.
+Use um serviço pronto. O exemplo mais comum é o etcd, que guarda o estado de um cluster Kubernetes com Raft por baixo. Outros bancos usam algo parecido para escolher a réplica principal.
+E use consenso para **pouco dado e muito importante**: quem é o líder, a configuração, uma trava com token de cerca. Não para o grosso dos seus dados. Três ou cinco máquinas, perto umas das outras.
+Dois detalhes práticos. Uma trava pega num serviço desses vem com um número de revisão que só cresce. Use esse número como o token de cerca da aula três, e a trava passa a proteger de verdade.
+E a distância custa. Na mesma região, uma escrita confirmada leva poucos milissegundos. Com as máquinas em continentes diferentes, cada escrita paga a viagem: cem milissegundos ou mais.
+
+### 7. Aprofundando (≈ 5 min 50 s)
 
 **TELA:** o título "Aprofundando" e os seis rótulos que vêm a seguir: A1 a conta da maioria · A2 quanto custa uma escrita · A3 a espera da eleição em números · A4 leituras e o líder antigo · A5 olhar um grupo de verdade · A6 a revisão como token de cerca.
 
@@ -172,17 +183,6 @@ Por último, juntando com a aula doze ponto três. Lá você viu o token de cerc
 Com o etcd, o número vem pronto. A trava devolve a **revisão** em que foi pega, por exemplo, mil e quarenta e três. O recurso protegido guarda a maior revisão que já viu, e só aceita escritas com revisão maior ou igual a ela.
 Um dono antigo, que acorda de uma pausa com a revisão mil e quarenta e um, muda zero linhas. É a escrita condicional da aula doze ponto um, com a revisão como condição.
 
-### 7. Da prática (≈ 1 min)
-
-**TELA:** um cluster genérico de contêineres; no centro, três nós rotulados "etcd" com a fileira de slots. Setas pequenas: "quem é o líder?", "configuração", "estado do cluster". Ao lado, um cartão riscado: "escrever o seu próprio Raft". Depois, uma trava pega no etcd com a etiqueta "revisão 1043", e a peça **Banco de dados** recusando a escrita com "revisão 1041": "token de cerca (aula 12.3)". Por último, dois mapas: "3 nós na mesma região: escrita em poucos ms" e "3 nós em 3 continentes: cada escrita paga ~100 ms ou mais" (valores típicos).
-
-**NARRAÇÃO:**
-Este conselho é nosso, e a literatura concorda: **não implemente consenso**. É fácil errar em casos raros que só aparecem em produção.
-Use um serviço pronto. O exemplo mais comum é o etcd, que guarda o estado de um cluster Kubernetes com Raft por baixo. Outros bancos usam algo parecido para escolher a réplica principal.
-E use consenso para **pouco dado e muito importante**: quem é o líder, a configuração, uma trava com token de cerca. Não para o grosso dos seus dados. Três ou cinco máquinas, perto umas das outras.
-Dois detalhes práticos. Uma trava pega num serviço desses vem com um número de revisão que só cresce. Use esse número como o token de cerca da aula três, e a trava passa a proteger de verdade.
-E a distância custa. Na mesma região, uma escrita confirmada leva poucos milissegundos. Com as máquinas em continentes diferentes, cada escrita paga a viagem: cem milissegundos ou mais.
-
 ### 8. Com a IA (≈ 30 s)
 
 **TELA:** um cartão "peça à IA": "quantas falhas este desenho tolera, e o que acontece numa partição?". Ao lado, um cartão "confira", com dois itens: "eleição de líder com uma chave com prazo no cache, sem token de cerca? ✗" e "grupo com 2 ou 4 máquinas? ✗ (tolera o mesmo que 1 ou 3)".
@@ -206,13 +206,13 @@ Com isso fechamos o módulo. No próximo, o mesmo dado em várias formas: lote, 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
 1. Num grupo de três máquinas, quantos votos um candidato precisa para virar líder? E quantas máquinas podem cair sem parar o grupo? *(→ §2, §4, A1)*
-2. Um colega propõe um grupo de consenso com 4 máquinas, "mais seguro que 3". Outro quer espalhar as 3 máquinas por três continentes, "para sobreviver a qualquer desastre". O que você responde a cada um? *(→ §4, §7, A2)*
+2. Um colega propõe um grupo de consenso com 4 máquinas, "mais seguro que 3". Outro quer espalhar as 3 máquinas por três continentes, "para sobreviver a qualquer desastre". O que você responde a cada um? *(→ §4, §6, A2)*
 3. O líder antigo ficou do lado minoritário de uma partição. O que acontece com as escritas que ele recebe, o que acontece com as leituras, e o que ele faz quando a rede volta? *(→ §4, A4)*
 
 <details><summary>Respostas</summary>
 
 1. Dois votos (a maioria de três). Uma máquina pode cair (§2, §4; a tabela em A1).
-2. Ao primeiro: 4 máquinas toleram só 1 falha, como 3, porque a maioria de 4 é 3; e cada escrita espera mais respostas. Melhor 3 ou 5. Ao segundo: a escrita só é confirmada quando a maioria guardou, então cada escrita pagaria uma viagem entre continentes (100 ms ou mais). Só vale se o negócio precisa mesmo sobreviver à perda de uma região inteira e aceita essa latência (§4, §7; a conta em A2).
+2. Ao primeiro: 4 máquinas toleram só 1 falha, como 3, porque a maioria de 4 é 3; e cada escrita espera mais respostas. Melhor 3 ou 5. Ao segundo: a escrita só é confirmada quando a maioria guardou, então cada escrita pagaria uma viagem entre continentes (100 ms ou mais). Só vale se o negócio precisa mesmo sobreviver à perda de uma região inteira e aceita essa latência (§4, §6; a conta em A2).
 3. Nenhuma é confirmada, porque ele não consegue maioria. Leituras, ele ainda pode responder com dado velho, a menos que confira com a maioria antes (ReadIndex) ou use um prazo de liderança. Quando a rede volta, ele vê um mandato maior, deixa de ser líder e descarta o que não foi confirmado (§4; leituras em A4).
 </details>
 

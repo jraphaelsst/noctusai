@@ -72,7 +72,18 @@ O custo existe, mas é pequeno. A conexão ganha uma ida e volta a mais no come�
 E alguém precisa cuidar dos certificados: eles vencem. Um certificado vencido derruba o acesso de todo mundo de uma vez, e isso já tirou do ar serviços grandes.
 E o prazo está encurtando de propósito. Pelas regras do setor, a validade máxima caiu para duzentos dias em dois mil e vinte e seis e vai chegar a quarenta e sete dias em dois mil e vinte e nove. Renovar na mão deixou de ser opção: a renovação precisa ser automática, e monitorada.
 
-### 6. Aprofundando (≈ 5 min 15 s)
+### 6. Da prática (≈ 50 s)
+
+**TELA:** o diagrama: Cliente → envelope lacrado → uma caixa "entrada da rede" → Servidor (API) → Banco de dados. Depois da caixa "entrada da rede", o envelope vira cartão aberto, e o trecho é marcado com um contorno na cor de alerta.
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: hoje não existe motivo para um sistema na web sem HTTPS. Certificados gratuitos e renovados de forma automática existem há anos.
+E um ponto de arquitetura: pergunte **onde o TLS termina**. Em muitos sistemas, o envelope é aberto na entrada da rede, e dali para dentro o tráfego segue aberto.
+Na nossa opinião, a regra mais segura é cifrar também por dentro, porque a rede interna não é tão confiável quanto parece.
+E lembre que o seu servidor também é cliente. Quando ele chama o gateway de pagamento, outra API ou o banco de dados em outra máquina, esse caminho também precisa de TLS, com o certificado conferido.
+Para sites, há um cabeçalho chamado **HSTS** que avisa ao navegador: "aqui, só HTTPS, sempre". Depois da primeira visita, ninguém consegue rebaixar a conexão para o HTTP puro.
+
+### 7. Aprofundando (≈ 5 min 15 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Seis cartões: "A1 · ler um certificado", "A2 · a cadeia de confiança", "A3 · quanto tempo o HTTPS custa", "A4 · HSTS em detalhe", "A5 · o que quem está no caminho ainda vê", "A6 · renovação automática".
 
@@ -165,17 +176,6 @@ E **hora, duração e tamanho** do tráfego. Dá para saber que alguém usou o a
 Por fim, a renovação. Existe um protocolo aberto para pedir e renovar certificados sem ação humana: o **ACME**. O servidor prova que controla o domínio, recebe o certificado novo e o instala. Autoridades gratuitas que usam esse protocolo existem desde 2015.
 A regra prática: renovar com folga, por exemplo quando restar um terço da validade. E **monitorar** a data de vencimento de cada certificado, com alerta para alguém, porque a renovação automática também pode falhar em silêncio.
 Com validades de quarenta e sete dias, um certificado renovado na mão vence antes de alguém lembrar dele.
-
-### 7. Da prática (≈ 50 s)
-
-**TELA:** o diagrama: Cliente → envelope lacrado → uma caixa "entrada da rede" → Servidor (API) → Banco de dados. Depois da caixa "entrada da rede", o envelope vira cartão aberto, e o trecho é marcado com um contorno na cor de alerta.
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: hoje não existe motivo para um sistema na web sem HTTPS. Certificados gratuitos e renovados de forma automática existem há anos.
-E um ponto de arquitetura: pergunte **onde o TLS termina**. Em muitos sistemas, o envelope é aberto na entrada da rede, e dali para dentro o tráfego segue aberto.
-Na nossa opinião, a regra mais segura é cifrar também por dentro, porque a rede interna não é tão confiável quanto parece.
-E lembre que o seu servidor também é cliente. Quando ele chama o gateway de pagamento, outra API ou o banco de dados em outra máquina, esse caminho também precisa de TLS, com o certificado conferido.
-Para sites, há um cabeçalho chamado **HSTS** que avisa ao navegador: "aqui, só HTTPS, sempre". Depois da primeira visita, ninguém consegue rebaixar a conexão para o HTTP puro.
 
 ### 8. E o dado parado? (≈ 30 s)
 

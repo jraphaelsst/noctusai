@@ -30,7 +30,7 @@
 
 **Julgamento**
 - o motivo de particionar é o armazenamento, não a vazão (que o cache resolve) → §2
-- regra: link privado → aleatório; público e curtíssimo → contador → §4, §8
+- regra: link privado → aleatório; público e curtíssimo → contador → §4, §7
 - 302 quando o produto mede, expira ou derruba links; 301 só quando nada disso importa → §5
 - quando ganhar um caractere (ocupação alta, ou o teste 10×) → §3, A2
 - buraco na sequência é aceitável, repetição não → A4
@@ -45,7 +45,7 @@
 - "`random` comum serve" → previsível → §9, A3
 
 **Casos reais**
-- Bitly como aplicação de referência (encurtador comercial que mede cliques) → §5, §8
+- Bitly como aplicação de referência (encurtador comercial que mede cliques) → §5, §7
 - o caso clássico de entrevista (100 M/dia, 10 anos, 100 B) → §2; aula 5.5 §3
 
 **Ligações**
@@ -97,7 +97,7 @@ Qual a diferença entre gerar o código por contador em base 62 e por sorteio co
 - *Gabarito:* contador: nunca repete e começa curto (1, 2, 3 caracteres), mas é **enumerável** (vendo `2tx`, tenta-se `2ty`) e precisa de um contador durável. Aleatório: não dá para adivinhar o vizinho, mas tem 7 caracteres desde o primeiro link e precisa tratar colisão (barato, com insert condicional).
 - *Erro típico:* "o aleatório é mais lento porque colide". A tentativa média fica perto de 1,1; o custo real é o tamanho fixo.
 
-**B7 · O4 · decidir · → §4, §8; aula 4.1**
+**B7 · O4 · decidir · → §4, §7; aula 4.1**
 Uma clínica quer encurtar links que levam a laudos de exames, enviados por WhatsApp aos pacientes. Contador ou aleatório? E que gerador?
 - *Gabarito:* **aleatório**, com gerador **criptográfico**: são links privados com dado sensível; um contador deixaria qualquer paciente achar o laudo de outro trocando um caractere (o link adivinhável da aula 4.1). Idealmente, o laudo ainda pede autenticação; o código aleatório não substitui o controle de acesso.
 - *Erro típico:* "contador com Hashids, que embaralha". Ofuscação é reversível; não protege.
@@ -163,4 +163,4 @@ Um link de um influenciador vai receber 8.000 cliques por segundo durante uma ho
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar).** Narração sem mudança (953 palavras). Criado o "Para aprofundar" A1–A6: conversão de base 62 ida e volta (o exercício 2 pedia e não havia o passo a passo); colisão com a conta do paradoxo do aniversário (a narração dizia "cedo" sem número) e a fórmula das tentativas; código do caminho aleatório (`secrets`, viés do "byte % 62", `ON CONFLICT … RETURNING` e a restrição de unicidade, que o exercício 3 pedia); contador durável (sequência, buracos × repetição, blocos, o que o failover faz); 301/302/307/308 e como conferir com `curl -I`/`-IL`; contas de banda, cache e cliques. Glossário +3 (sequência, bloco de números, 307 × 308). Teste mantido, com ponteiros.
 - **Precisão:** nenhum erro no conteúdo existente; conferidos 62ⁿ, a conversão de 11.157 → `2tx`, 1 ÷ 0,9 ≈ 1,1 e 62⁸ (ocupação < 2% no 10×).
 - **Lacunas que ficaram:** o tamanho de ~500 bytes de uma resposta 302 e a hipótese "1% dos links concentram os cliques" são valores de exemplo nossos, não medidos.
-- **2026-12-15 (decisão do dono: tudo dentro da aula).** O "Para aprofundar" (leitura fora do vídeo) virou a seção narrada §7 "Aprofundando", com as mesmas partes A1… (TELA + NARRAÇÃO, nada de conteúdo perdido); os ponteiros `→ An` continuam valendo e agora apontam para partes narradas. Sem teto de tempo: narração total 2.336 palavras (≈ 13,3 min), dos quais 1.382 na seção "Aprofundando".
+- **2026-12-15 (decisão do dono: tudo dentro da aula).** O "Para aprofundar" (leitura fora do vídeo) virou a seção narrada §8 "Aprofundando", com as mesmas partes A1… (TELA + NARRAÇÃO, nada de conteúdo perdido); os ponteiros `→ An` continuam valendo e agora apontam para partes narradas. Sem teto de tempo: narração total 2.336 palavras (≈ 13,3 min), dos quais 1.382 na seção "Aprofundando".

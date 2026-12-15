@@ -34,23 +34,23 @@
 - Começar relacional cobre documento, busca e transação; o preço vem quando a escrita não cabe numa máquina → §4
 - Distribuído desde o dia 1 compra escala antes da hora → §4
 - Leitura repetida de itens populares se resolve com cache e réplicas → §3
-- O encurtador pode pedir particionamento pelo volume guardado, não pela vazão → §3, §6
-- Desempate: o mais provado e o que o time já opera (opinião) → §6
-- "Decida por números, seja quem for que fala" → §6
+- O encurtador pode pedir particionamento pelo volume guardado, não pela vazão → §3, §5
+- Desempate: o mais provado e o que o time já opera (opinião) → §5
+- "Decida por números, seja quem for que fala" → §5
 
 ### Crenças erradas (com o caso que refuta)
 - "NoSQL porque escala" → arquivos a 35 escritas/s cabem em qualquer relacional (§3)
 - "Relacional porque os dados se relacionam" → a pergunta é de acesso, consistência e números, não o rótulo (§1, §2)
 - "O banco X é AP/CP" → o mesmo Cassandra muda com R e W (§2, A1)
 - "Ler da maioria sempre dá o dado atual" → só se a escrita também foi para a maioria, R + W > N (A1)
-- "Postgres não serve para distribuído" → Instagram, Notion e Figma rodam Postgres particionado (§6)
+- "Postgres não serve para distribuído" → Instagram, Notion e Figma rodam Postgres particionado (§5)
 - "36 TB de dado = 36 TB de disco" → com índices e cópias, ~150 TB (§3)
 - "Conferir no código se o horário está livre basta" → entre conferir e inserir, outro reserva (A3)
 
 ### Casos reais
 - Armazenamento de arquivos (estilo Google Drive), vídeo (estilo YouTube), encurtador → §3
-- A contradição do especialista: conta certa nos arquivos, Cassandra por padrão no vídeo e no encurtador → §6
-- Instagram, Notion e Figma com Postgres particionado → §6
+- A contradição do especialista: conta certa nos arquivos, Cassandra por padrão no vídeo e no encurtador → §5
+- Instagram, Notion e Figma com Postgres particionado → §5
 
 ### Ligações
 - Vem de: aulas 8.1–8.4 (modelos, busca, disco, OLTP × análise), aula 5.5 (guardanapo), aula 3.2 (restrições), aula 0.5 (registro de decisão; não construir o que não precisa)
@@ -114,12 +114,12 @@ Um serviço de mensagens guarda 2 bilhões de mensagens por dia, ~200 bytes, par
 - *Gabarito:* 2 bi × 200 B = 400 GB por dia ≈ 146 TB por ano de dado; com índices e cópias, várias centenas de TB por ano. Isso não cabe numa máquina por muito tempo: o particionamento é pergunta real desde o primeiro ano. Registro: "escolhemos X porque estes números; mudaremos quando o disco passar de Y". O time já operar PostgreSQL pesa (quarta pergunta): Postgres particionado é um caminho, com o trabalho que o módulo 11 detalha.
 - *Erro típico:* olhar só a vazão (~23.000/s de média) e esquecer que o volume para sempre é o número que decide.
 
-**P10 · O6 · refutar · → §6**
+**P10 · O6 · refutar · → §5**
 Um colega cita um arquiteto famoso: "para vídeo, use Cassandra". Responda com os números da aula.
 - *Gabarito:* 500 milhões de visualizações por dia dão ~5.800 acessos aos metadados por segundo, ~17.000 no pico, e é leitura repetida dos vídeos populares: cache e réplicas resolvem num relacional. O peso está nos arquivos de vídeo. A regra vale para todo mundo, inclusive para quem ensina: decida por números.
 - *Erro típico:* aceitar pela autoridade.
 
-**P11 · O6 · refutar · → §6**
+**P11 · O6 · refutar · → §5**
 Alguém afirma: "Postgres não serve para sistemas distribuídos em escala". Responda com casos.
 - *Gabarito:* Instagram, Notion e Figma rodam Postgres particionado em escala grande. Escalar a escrita além de uma máquina dá trabalho (particionar), mas é feito em produção. A frase é opinião, não fato.
 - *Erro típico:* responder "Postgres escala sozinho". Também é falso: o particionamento é trabalho do time.
@@ -147,5 +147,5 @@ No log do app de clínicas aparece, às 8h00min01, duas vezes no mesmo segundo: 
 
 ## Revisão
 - 2026-12-15 (revisão 2): mapa do assunto em 7 camadas; objetivos O1–O6; "Para aprofundar" A1 (quórum, R + W > N, nível de consistência por consulta, primário × réplica no PostgreSQL), A2 (o guardanapo do banco em quatro linhas e a conferência ÷ 100.000), A3 (`UNIQUE (medico_id, horario)`, o erro 23505 e por que conferir no código não basta); glossário ganhou fator de replicação, R e W, restrição de unicidade. A resposta 1 do teste afirmava "restrição de unicidade numa transação" sem a aula mostrar como: agora ensinado em A3 (com ponteiro para a aula 3.2). A resposta 2 falava em "ler da maioria" sem a regra que a torna verdadeira: agora em A1. Narração sem mudança (816 palavras). Nenhum erro de precisão no conteúdo existente; a frase narrada "lendo da maioria fica mais consistente" é verdadeira como comparação, e A1 diz a condição completa. Lacuna que fica: CAP × PACELC (a origem do PACELC) e a diferença entre a "consistência" do ACID e a consistência entre réplicas são só listadas no mapa como confusão, não ensinadas nem cobradas.
-- 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§5), com A1–A3 narrados em TELA/NARRAÇÃO (615 palavras, ≈ 3 min 30 s); sem teto de tempo; narração total 1431 palavras (~8,2 min). Ponteiros `→ An` mantidos.
+- 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§6), com A1–A3 narrados em TELA/NARRAÇÃO (615 palavras, ≈ 3 min 30 s); sem teto de tempo; narração total 1431 palavras (~8,2 min). Ponteiros `→ An` mantidos.
 - 2026-12-15 — checagem de fatos: 3 confirmados (23505 = unique_violation; Notion e Figma rodam Postgres particionado), 0 corrigidos, 0 sem fonte nova (Instagram segue pela ficha; o blog não abriu nesta rodada)

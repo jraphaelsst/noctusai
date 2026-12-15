@@ -65,7 +65,14 @@ A diferença, de quase sete décimos de ponto, é o juro sobre juro de um único
 Os juros compostos cobram duas coisas. A primeira é tempo. A curva começa quase reta: nos primeiros meses, compostos e simples parecem iguais. A força só aparece depois de anos. Quem resgata cedo, ou mexe no dinheiro o tempo todo, não chega à parte boa.
 A segunda é que a mesma força trabalha contra você numa dívida. Juro sobre juro é o que faz a fatura do cartão dobrar em poucos meses. A última aula deste módulo faz essa conta.
 
-### 5. Aprofundando (≈ 5 min 55 s)
+### 5. Da prática (≈ 15 s)
+
+**TELA:** um cartão "[análise]": "antes de comparar duas ofertas, ponha as duas na mesma unidade e no mesmo prazo, e faça a conta do valor final".
+
+**NARRAÇÃO:**
+Um conselho, raciocínio nosso: nunca compare duas ofertas pelo número que elas anunciam. Ponha as duas na mesma unidade, no mesmo prazo, e calcule quanto cada uma entrega no fim, em reais. O valor final não engana; o número do anúncio, às vezes, sim.
+
+### 6. Aprofundando (≈ 5 min 55 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Cinco cartões: "A1 · a conta passo a passo", "A2 · o tempo e a taxa", "A3 · a regra do 72", "A4 · fazer a conta numa planilha", "A5 · as crenças erradas".
 
@@ -126,13 +133,6 @@ Três crenças erradas.
 "Um por cento ao mês é doze por cento ao ano." Não é. Com juro sobre juro, são doze vírgula sessenta e oito. Multiplicar por doze ignora os juros que rendem juros. A próxima aula ensina a converter qualquer taxa.
 "Juros compostos estão sempre a meu favor." Só quando você é quem recebe. Quando você deve, eles trabalham para o credor, com a mesma força. Foi por isso que, na aula de dívidas, oito por cento ao mês viraram quase cento e cinquenta e dois por cento ao ano.
 "A taxa é parecida, tanto faz." Num ano, dois pontos de diferença parecem pouco. Em vinte anos, viraram quase trinta mil reais de diferença em dez mil aplicados.
-
-### 6. Da prática (≈ 15 s)
-
-**TELA:** um cartão "[análise]": "antes de comparar duas ofertas, ponha as duas na mesma unidade e no mesmo prazo, e faça a conta do valor final".
-
-**NARRAÇÃO:**
-Um conselho, raciocínio nosso: nunca compare duas ofertas pelo número que elas anunciam. Ponha as duas na mesma unidade, no mesmo prazo, e calcule quanto cada uma entrega no fim, em reais. O valor final não engana; o número do anúncio, às vezes, sim.
 
 ### 7. Com a IA (≈ 25 s)
 

@@ -13,44 +13,44 @@
 - Noisy Neighbor → §4
 - Retry Storm; espera crescente com acaso; limite de tentativas → §4
 - tentativa × nova tentativa; orçamento de tentativas → A1
-- tempo-limite; cascata de falhas numa cadeia síncrona → §6, A2
+- tempo-limite; cascata de falhas numa cadeia síncrona → §5, A2
 - a lista como revisão antes de comprar máquina → §7
 
 **2. Números e contas**
 - N+1: 50 pedidos = 51 idas ao banco → §3
-- multiplicação das tentativas: produto das tentativas de cada camada que tenta (3 × 3 × 3 = 27; com 4 tentativas, 64) → §4, A1 (origem: aula 5.4 §7)
+- multiplicação das tentativas: produto das tentativas de cada camada que tenta (3 × 3 × 3 = 27; com 4 tentativas, 64) → §4, A1 (origem: aula 5.4 §6)
 - tempo-limite de baixo menor que o de quem espera; tentativas cabem no prazo de quem espera → A2
 
 **3. Como fazer**
-- achar cada anti-padrão: consultas que mais somam tempo e mais executam (`pg_stat_statements`), log de consultas por requisição, conexões abertas (`pg_stat_activity`, `INFO clients`), métrica por cliente, chamadas recebidas × pedidos → A3 (log de consultas: aula 3.5 §6)
-- escrever o tempo-limite em toda chamada para fora → §6, A2
+- achar cada anti-padrão: consultas que mais somam tempo e mais executam (`pg_stat_statements`), log de consultas por requisição, conexões abertas (`pg_stat_activity`, `INFO clients`), métrica por cliente, chamadas recebidas × pedidos → A3 (log de consultas: aula 3.5 §5)
+- escrever o tempo-limite em toda chamada para fora → §5, A2
 - configurar uma só camada para tentar de novo → §4, A1
 - revisar código com a IA e conferir as consultas no log, não no código → §8
-- orçamento de desempenho (exercício) com meta (aula 6.2 §7), medida (aula 6.1), tabela de utilização, saturação e erros (aula 6.3 §2)
+- orçamento de desempenho (exercício) com meta (aula 6.2 §6), medida (aula 6.1), tabela de utilização, saturação e erros (aula 6.3 §2)
 
 **4. Julgamento**
 - cada correção tem preço: réplica atrasa, cache envelhece, consulta maior, estado compartilhado, limite incomoda, falha demora a aparecer → §7
 - relatório pesado: réplica ou cálculo prévio em lote → §2
 - compartilhar instância é seguro se ela não guarda nada de um pedido → §3
 - só uma camada tenta de novo → §4, A1
-- a fila e o recibo cortam a cascata → §6 (fila: aula 6.8 §2)
+- a fila e o recibo cortam a cascata → §5 (fila: aula 6.8 §2)
 
 **5. Crenças erradas**
 - "está lento, compra máquina maior" — o painel lento tinha um erro conhecido; revisar antes → §7, §1
 - "mais tentativas em toda camada deixa o sistema mais confiável" — 3 camadas × 3 = 27 chamadas no fundo, que já está lento → §4, A1
 - "uma consulta de leitura não atrapalha as compras" — a consulta pesada disputa processador, disco e conexões com o app → §2
-- "biblioteca HTTP já vem com tempo-limite" — a `requests` do Python espera para sempre sem `timeout` → §6, A2
+- "biblioteca HTTP já vem com tempo-limite" — a `requests` do Python espera para sempre sem `timeout` → §5, A2
 - "o código não tem consulta no laço, então não tem N+1" — o ORM busca escondido; conte no log → §8
 - "criar uma conexão nova por pedido é mais seguro, cada um com a sua" — esgota as conexões do cache ou do banco; compartilhar é seguro sem estado de pedido → §3
 - "'tenta de novo 3 vezes' e 'até 3 tentativas' são a mesma coisa" — 4 × 4 × 4 = 64 contra 27 → A1
 
 **6. Casos reais**
 - painel administrativo lento: simulado, um anti-padrão por cena → §1–§4
-- cadeia que cai quando o serviço da SEFAZ que autoriza a NF-e sai do ar: cenário ilustrativo, não incidente datado → §6
+- cadeia que cai quando o serviço da SEFAZ que autoriza a NF-e sai do ar: cenário ilustrativo, não incidente datado → §5
 - comportamento documentado: `requests` sem tempo-limite padrão; orçamento de tentativas de ~10% descrito no livro de SRE do Google → A1, A2
 
 **7. Ligações**
-- vem de: aula 3.5 (N+1 e log de consultas), aula 5.4 §7 (tentativas se multiplicam), aulas 6.1–6.8 (cada correção)
+- vem de: aula 3.5 (N+1 e log de consultas), aula 5.4 §6 (tentativas se multiplicam), aulas 6.1–6.8 (cada correção)
 - vai para: 7.4 (tentativas e disjuntor), módulo 7 (confiabilidade) — só nomear
 - confunde-se com: Busy Database × Noisy Neighbor (um faz trabalho que não é do banco; o outro é um cliente que toma o recurso de todos); No Caching × Chatty I/O (mesma coisa muitas vezes × muitas coisas pequenas); Improper Instantiation × Chatty I/O
 
@@ -93,12 +93,12 @@ A configuração de três camadas (app, A e B, acima de C) diz `tentar_de_novo =
 - *Gabarito:* não. "Tenta de novo até 2 vezes" é a chamada original mais duas: **3 tentativas**. C pode receber até 3 × 3 × 3 = **27**.
 - *Erro típico:* confundir novas tentativas com tentativas. A original também conta.
 
-**P5 · O4 · decidir · → A2, §6**
+**P5 · O4 · decidir · → A2, §5**
 O app desiste da tela de checkout depois de 8 s. A API, para montar essa tela, chama o serviço de frete com tempo-limite de 20 s e até 2 tentativas. O frete fica lento. O que acontece, e que valores você proporia?
 - *Gabarito:* a API continua esperando o frete por até 40 s (mais as esperas) depois de o app já ter desistido, segurando conexão e processo por uma resposta que ninguém vai ler. O tempo-limite de baixo tem de ser menor que o de cima, e as tentativas têm de caber no prazo de quem espera: por exemplo, 3 s por tentativa, 2 tentativas e 1 s de espera = 7 s, dentro dos 8 s do app.
 - *Erro típico:* "aumentar o tempo-limite do app para 40 s". Isso deixa o usuário esperando mais e não resolve o trabalho jogado fora.
 
-**P6 · O3 · achar · → A3; aula 3.5 §6**
+**P6 · O3 · achar · → A3; aula 3.5 §5**
 O painel de pedidos ficou lento. Você suspeita de Chatty I/O ou de Busy Database. Onde você olha para distinguir os dois, e o que cada um mostraria?
 - *Gabarito:* no log de consultas de **uma** requisição do painel: Chatty I/O aparece como dezenas de consultas pequenas, a mesma repetida mudando só o identificador. Na lista das consultas que mais tempo somam (no Postgres, `pg_stat_statements`): Busy Database aparece como poucas consultas enormes, com o processador do banco alto e os servidores do app folgados.
 - *Erro típico:* olhar só o tempo total da tela. Os dois deixam a tela lenta; o que os separa é o **formato** das consultas (muitas pequenas × poucas enormes).
@@ -133,7 +133,7 @@ Um colega diz: "Para o sistema ficar mais confiável, vamos colocar 3 tentativas
 - *Gabarito:* as tentativas se multiplicam: com três camadas tentando 3 vezes cada, o serviço do fundo recebe até 27 chamadas para cada pedido, justamente quando já está lento. Isso transforma lentidão em queda (Retry Storm). Só uma camada tenta, com esperas que crescem com acaso e limite.
 - *Erro típico:* "cada camada só tenta 3 vezes, é pouco". Pouco por camada vira muito na cadeia.
 
-**P13 · O6 · interpretar · → §3, §4, §6, §8, A2**
+**P13 · O6 · interpretar · → §3, §4, §5, §8, A2**
 A IA escreveu esta função para montar o painel. Que anti-padrões você encontra, e o que pede para corrigir?
 
 ```python
@@ -179,7 +179,7 @@ Você acompanha o Redis do sistema durante o dia com `INFO clients`:
 ### Conferência nos dois sentidos
 - Objetivo → perguntas: O1: P1, P2, P14 · O2: P7, P8 · O3: P6, P16 · O4: P3, P4, P5, P12, P15 · O5: P9, P10 · O6: P11, P13.
 - Tipo → perguntas: explicar P1, P2 · calcular P3, P4, P15 · achar P6 · diferenciar P7, P8 · decidir P5, P9, P10, P14 · refutar P11, P12 · interpretar P13, P16 · **Total: 16**.
-- Ponteiros externos: aula 3.5 §6 (log de consultas). A multiplicação das tentativas nasce na aula 5.4 §7, mas as perguntas apontam para o §4 e o A1 desta aula. Nada aponta para a 7.4 (posterior). Seções conferidas.
+- Ponteiros externos: aula 3.5 §5 (log de consultas). A multiplicação das tentativas nasce na aula 5.4 §6, mas as perguntas apontam para o §4 e o A1 desta aula. Nada aponta para a 7.4 (posterior). Seções conferidas.
 - "Como fazer": onde olhar cada anti-padrão → A3; tempo-limite em cadeia → A2; contar tentativas → A1; revisão com a IA → §7.
 - Teste da aula = P14, P15, P10 (P15 reescrita: a versão anterior dizia "tenta de novo até 3 vezes", que são 4 tentativas, e esperava 27).
 - Releitura como aluno: P16 exige saber que `connected_clients` conta conexões (A3) e que conexão por usuário é o Improper Instantiation (§3); P13 exige saber que a `requests` não tem tempo-limite padrão (A2).
@@ -187,6 +187,6 @@ Você acompanha o Redis do sistema durante o dia com `INFO clients`:
 ## Revisão
 
 - 2026-12-15 (revisão 2, destrinchar antes de perguntar): mapa em 7 camadas; objetivos O1–O6; banco de 16 perguntas. **Correções de precisão:** (1) a conta das tentativas (§4 narração e TELA, teste pergunta 2): as três camadas que tentam ficam acima do serviço que recebe as 27, e "até 3 tentativas" é a primeira mais duas; (2) Improper Instantiation: "com cem usuários, cem conexões, até o cache recusar" virou "com cem usuários, cem conexões; no pico, milhares, até o cache recusar novas". Narração 798 → 806 palavras. Roteiro ganhou "Para aprofundar" A1 (tentativa × nova tentativa; produto por camada; orçamento de tentativas), A2 (tempo-limite em cadeia), A3 (como achar cada anti-padrão: sinal e onde olhar), A4 (os outros quatro do catálogo). Glossário ganha tentativa × nova tentativa e orçamento de tentativas.
-- Lacunas que ficaram: o caso da SEFAZ (§6) é cenário ilustrativo, não incidente datado; um incidente público de cascata por tentativas, com data e fonte, não foi pesquisado nesta revisão; destino: aula 7.4, quando ela for revisada. A frase da aula 5.4 §7 ("se cada camada faz até três tentativas, numa cadeia de três camadas…") tem a mesma ambiguidade de quem conta como camada; não foi editada (fora deste bloco).
+- Lacunas que ficaram: o caso da SEFAZ (§5) é cenário ilustrativo, não incidente datado; um incidente público de cascata por tentativas, com data e fonte, não foi pesquisado nesta revisão; destino: aula 7.4, quando ela for revisada. A frase da aula 5.4 §6 ("se cada camada faz até três tentativas, numa cadeia de três camadas…") tem a mesma ambiguidade de quem conta como camada; não foi editada (fora deste bloco).
 - 2026-12-15 ("Aprofundando"): "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (sem teto de tempo, decisão do dono); os itens A1… viraram partes `#### An` com TELA e NARRAÇÃO, sem perder conteúdo; os ponteiros `→ An` continuam valendo. Narração da aula: 1.656 palavras (Aprofundando: 850).
 - 2026-12-15 — checagem de fatos: 1 confirmado (orçamento de ~10% de novas tentativas), 1 corrigido na ficha (o 10% está no cap. 21, "Handling Overload", não no 22), 0 sem fonte

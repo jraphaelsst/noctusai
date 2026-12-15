@@ -12,7 +12,7 @@
 - 429 + `Retry-After` + cabeçalhos de limite → §4, A2
 - contador compartilhado e atômico → §4, A3
 - falhar aberto × falhar fechado, por rota → §4
-- limitador de concorrência e descarte de carga (o limitador decide quem é atendido primeiro) → §7
+- limitador de concorrência e descarte de carga (o limitador decide quem é atendido primeiro) → §6
 - CGNAT, `X-Forwarded-For` e proxy de confiança, conta-alvo no login → §2, A4
 
 **Números e contas**
@@ -46,13 +46,13 @@
 - "limite baixo por IP é seguro" → CGNAT bloqueia um bairro → §2, A4
 - "contar por IP resolve o login" → quem testa senhas espalha IPs, mira as mesmas contas → §2, A4
 - "403 serve para excesso" → 403 é "proibido", 429 é "espere" (o GitHub usa os dois; a aula recomenda 429) → §4
-- "o rate limiter só protege contra ataque" → Stripe: reserva capacidade para o crítico e descarta o resto → §7
+- "o rate limiter só protege contra ataque" → Stripe: reserva capacidade para o crítico e descarta o resto → §6
 - "ao receber 429, tente de novo na hora" → mil clientes juntos viram o próximo pico → §8; aula 7.4 §3
 - "`INCR` e depois `EXPIRE` é atômico" → queda no meio deixa chave sem validade → §4, A3
 
 **Casos reais**
 - API REST do GitHub: limites, `x-ratelimit-*`, 403 ou 429 → §1, §4, A2
-- Stripe, "Scaling your API with rate limiters" (2017): balde de fichas, limitador de concorrência, descarte de carga → §7
+- Stripe, "Scaling your API with rate limiters" (2017): balde de fichas, limitador de concorrência, descarte de carga → §6
 - Cloudflare (2017): janela deslizante aproximada com dois contadores → §3 (fonte na ficha)
 - OWASP: força bruta e *credential stuffing* → A4
 
@@ -106,7 +106,7 @@ Diferencie 429, 403 e 503. Quando sua API usa cada um, e o que o cliente deve fa
 - *Gabarito:* **429** "requisições demais": esse cliente passou do limite; esperar o `Retry-After` e tentar de novo. **403** "proibido": não tem permissão, e repetir não adianta. **503** "indisponível": o servidor está sem condições, para todo mundo; pode vir com `Retry-After` e repetir com calma. Para excesso, a aula recomenda 429, mesmo o GitHub podendo responder 403.
 - *Erro típico:* usar 503 para o cliente que estourou o limite. O 503 diz que o problema é o servidor, e o cliente abusivo não entende que é ele.
 
-**B7 · O3 · diferenciar · → §7, A1**
+**B7 · O3 · diferenciar · → §6, A1**
 Uma API gera relatórios que levam 20 s cada. Um cliente faz 3 por minuto, abaixo do limite de taxa de 10 por minuto, mas abre 3 por minuto durante uma hora e os relatórios se acumulam. Que tipo de limite faltou? E qual a diferença entre balde de fichas e balde furado?
 - *Gabarito:* faltou o **limitador de concorrência**: limitar quantas requisições do cliente rodam ao mesmo tempo (como o Stripe faz), porque o custo está na duração, não na contagem. Balde de fichas aceita rajadas até a capacidade e recusa o excesso; balde furado põe as requisições numa fila e as solta num ritmo constante, fazendo esperar em vez de recusar.
 - *Erro típico:* baixar o limite de taxa para 1 por minuto, punindo os clientes que fazem relatórios curtos.
@@ -161,5 +161,5 @@ Você implementou o limitador com limite de 30 por minuto e quer prová-lo antes
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar).** Narração sem mudança (895 palavras). Criado o "Para aprofundar": A1 (balde de fichas com duas variáveis, fórmula de reposição, cálculo do `Retry-After`, máximo em T segundos; balde furado), A2 (os dois formatos do `Retry-After`; o rascunho IETF; os cabeçalhos `x-ratelimit-*` do GitHub, `/rate_limit`, `curl -i`, epoch com `date +%s`; `retry-after` nos limites secundários), A3 (script Lua `INCR` + `EXPIRE` e a alternativa `MULTI`/`EXEC` com `EXPIRE … NX`), A4 (CGNAT, `X-Forwarded-For` lido da direita, IPv6 por prefixo, conta-alvo sem bloqueio permanente), A5 (medir no log e provar com quatro testes). Glossário: limitador de concorrência, falhar aberto × fechado, `x-ratelimit-*`. Teste da aula mantido, agora com ponteiros.
 - **Precisão corrigida:** o glossário dava `SET NX EX` seguido de `INCR` como alternativa atômica; se a chave expira entre os dois comandos, o `INCR` recria a chave sem validade. Trocado por `INCR` + `EXPIRE … NX` dentro de `MULTI`/`EXEC` (Redis 7+).
 - **Lacunas que ficaram:** o rascunho IETF foi conferido em 2026-12-15 (versão 12, campos `RateLimit` e `RateLimit-Policy`, ainda não é RFC); o prefixo IPv6 ideal segue marcado [não verificado], sem guia oficial achado. Os testes do A5 descrevem o que provar, sem código de uma linguagem específica (o exercício pede que a IA escreva e o aluno explique).
-- **2026-12-15 (decisão do dono: tudo dentro da aula).** O "Para aprofundar" (leitura fora do vídeo) virou a seção narrada §6 "Aprofundando", com as mesmas partes A1… (TELA + NARRAÇÃO, nada de conteúdo perdido); os ponteiros `→ An` continuam valendo e agora apontam para partes narradas. Sem teto de tempo: narração total 2.168 palavras (≈ 12,4 min), dos quais 1.272 na seção "Aprofundando".
+- **2026-12-15 (decisão do dono: tudo dentro da aula).** O "Para aprofundar" (leitura fora do vídeo) virou a seção narrada §7 "Aprofundando", com as mesmas partes A1… (TELA + NARRAÇÃO, nada de conteúdo perdido); os ponteiros `→ An` continuam valendo e agora apontam para partes narradas. Sem teto de tempo: narração total 2.168 palavras (≈ 12,4 min), dos quais 1.272 na seção "Aprofundando".
 - **2026-12-15 — checagem de fatos:** 5 confirmados (GitHub 60/h e 5.000/h, os cinco `x-ratelimit-*`, 403 ou 429, `retry-after` nos limites secundários; o rascunho IETF segue rascunho), 1 corrigido ("os nomes finais ainda não estão fechados" → os campos propostos `RateLimit` e `RateLimit-Policy`, ainda sem RFC), 1 sem fonte (prefixo IPv6 ideal, mantido marcado).

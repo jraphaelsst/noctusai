@@ -75,7 +75,15 @@ Guarde essa frase, porque ela vai voltar em todo o curso: **todo padrão assínc
 **NARRAÇÃO:**
 O preço: uma tabela a mais, uma escrita a mais por pedido, uma rotina para apagar chaves velhas, e um app que precisa guardar a chave entre as tentativas. É pouco perto de explicar uma cobrança dupla a um cliente.
 
-### 6. Aprofundando (≈ 4 min 45 s)
+### 6. Da prática (≈ 50 s)
+
+**TELA:** três desenhos pequenos lado a lado: "publica o evento", "consumidores do placar", "passos da saga". Em cada um, a seta final termina num ponto de interrogação na cor de alerta: "e se chegar duas vezes?". Depois, um botão "pagar" desabilitado, com a etiqueta "ajuda, mas não protege". Por fim, dois testes lado a lado: "pedido, depois pedido igual: passa" e "dois pedidos iguais ao mesmo tempo: uma cobrança só ✓".
+
+**NARRAÇÃO:**
+Quando você estudar padrões assíncronos por aí, em vídeos e até em livros, repare numa coisa. Muitas explicações param em "publica o evento" e não dizem o que acontece quando ele chega duas vezes. Faça essa pergunta sempre. É nela que mora o bug de produção.
+E um conselho prático nosso: desabilitar o botão depois do primeiro toque ajuda o usuário, mas não protege nada. A proteção mora no servidor e no banco. E o teste que prova isso dispara os dois pedidos ao mesmo tempo. Mandar um, esperar a resposta e mandar o outro nunca acha a corrida.
+
+### 7. Aprofundando (≈ 4 min 45 s)
 
 **TELA:** o título "Aprofundando", com cinco etiquetas: "A1 gerar e guardar a chave", "A2 a unicidade em SQL", "A3 a soma vira fato", "A4 o teste da corrida", "A5 a chave presa e a limpeza".
 
@@ -145,14 +153,6 @@ Por fim, dois prazos.
 O primeiro libera uma chave presa em "em andamento", por exemplo quando o servidor caiu no meio. Esse prazo precisa ser **maior** que o tempo máximo que a chamada ao gateway pode levar, o timeout da aula passada, com folga. Se for menor, uma nova tentativa pode chamar o gateway enquanto a primeira chamada ainda está viva. O gateway idempotente segura a cobrança, mas a sua tabela fica com duas tentativas pisando na mesma linha.
 Por isso, a nova tentativa depois do prazo **atualiza a própria linha**, de "em andamento" para "concluída", com a resposta do gateway. Nunca cria outra.
 O segundo prazo é o de guarda. A limpeza é uma rotina periódica que apaga as chaves mais velhas que esse prazo. E ele precisa ser maior que o tempo durante o qual o app pode repetir o pedido. Se o app pode tentar de novo amanhã, guardar a chave só por uma hora reabre a cobrança dupla.
-
-### 7. Da prática (≈ 50 s)
-
-**TELA:** três desenhos pequenos lado a lado: "publica o evento", "consumidores do placar", "passos da saga". Em cada um, a seta final termina num ponto de interrogação na cor de alerta: "e se chegar duas vezes?". Depois, um botão "pagar" desabilitado, com a etiqueta "ajuda, mas não protege". Por fim, dois testes lado a lado: "pedido, depois pedido igual: passa" e "dois pedidos iguais ao mesmo tempo: uma cobrança só ✓".
-
-**NARRAÇÃO:**
-Quando você estudar padrões assíncronos por aí, em vídeos e até em livros, repare numa coisa. Muitas explicações param em "publica o evento" e não dizem o que acontece quando ele chega duas vezes. Faça essa pergunta sempre. É nela que mora o bug de produção.
-E um conselho prático nosso: desabilitar o botão depois do primeiro toque ajuda o usuário, mas não protege nada. A proteção mora no servidor e no banco. E o teste que prova isso dispara os dois pedidos ao mesmo tempo. Mandar um, esperar a resposta e mandar o outro nunca acha a corrida.
 
 ### 8. Com a IA (≈ 30 s)
 

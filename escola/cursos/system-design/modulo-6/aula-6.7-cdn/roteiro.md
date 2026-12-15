@@ -53,7 +53,17 @@ Quem decide isso não é a CDN, é o seu servidor, pelos **cabeçalhos de cache*
 E como trocar um arquivo que está copiado em centenas de bordas? Muitas CDNs hoje apagam uma cópia em todas as bordas em segundos, com a **purga**. Mas a purga não alcança o cache do navegador de cada pessoa, nem outros caches no caminho. Por isso o jeito comum é **mudar o nome do arquivo** a cada versão, com uma marca no nome. A página nova pede o nome novo, e as cópias antigas expiram sozinhas. Um arquivo com marca no nome nunca muda, e pode ser guardado por um ano.
 Só a página que aponta para esses nomes não pode ficar guardada por muito tempo. Ela leva uma marcação que obriga a conferir com a origem a cada visita. Se ela ficar guardada por um ano, o usuário continua pedindo os nomes velhos por um ano.
 
-### 4. Aprofundando (≈ 4 min 40 s)
+### 4. Da prática (≈ 1 min 30 s)
+
+**TELA:** o desenho de um app de vídeo: **Cliente** → peça **Armazenamento de arquivos** com os pedaços do vídeo "1, 2, 3". Uma seta troca o começo do endereço, de "armazenamento.exemplo/…" para "cdn.exemplo/…", e a CDN entra no meio. Depois, uma conta em cartão: "1.700.000 assistindo × 3 Mbps ≈ 5 Tbps" (valores de exemplo, hipótese nossa). Por fim, uma caixa genérica "servidor da empresa de vídeo" desenhada dentro de uma caixa maior "provedor de internet". Depois, duas URLs da mesma foto lado a lado: "foto.jpg?assinatura=a81f…" e "foto.jpg?assinatura=93c2…", cada uma com um "miss" na borda e uma seta até a origem; elas se trocam por "fotos/3f9c….jpg" (o nome é a marca do conteúdo), com "hit".
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: num app de vídeo, servir milhões de visualizações direto do armazenamento é caro e não é o uso para o qual ele foi feito. Coloque uma CDN na frente. Muitas vezes, a mudança no código é só trocar o começo do endereço dos arquivos.
+E faça a conta da banda, porque é ela que obriga. Com valores de exemplo: um milhão e setecentas mil pessoas assistindo ao mesmo tempo, a três megabits por segundo cada, dão uns cinco terabits por segundo. Nenhuma origem entrega isso sozinha. Espalhado por centenas de bordas, vira possível.
+A Netflix leva a ideia ao extremo: coloca os próprios servidores dentro dos provedores de internet e nos pontos de troca de tráfego entre eles, para o vídeo nem sair da rede de quem assiste.
+E uma armadilha comum. Para proteger arquivos, muita gente gera um endereço assinado novo a cada pedido. Só que, para a borda, endereço diferente é arquivo diferente: cada pedido vira um "não tenho", e a CDN só repassa tudo para a origem. Para mídia pública, use um nome que é a marca do próprio conteúdo e nunca muda. Para mídia privada, faça a borda conferir um cookie ou um token assinado, e guarde a cópia sem a assinatura na chave.
+
+### 5. Aprofundando (≈ 4 min 40 s)
 
 **TELA:** o título "Aprofundando" entra, com três cartões numerados: "A1 · ler os cabeçalhos de cache", "A2 · a conta da borda", "A3 · a chave de cache".
 
@@ -144,16 +154,6 @@ Para mídia privada: a permissão vai num **cookie assinado**, ou num token que 
 E o mesmo cuidado vale ao contrário. Se a chave deixar de fora algo que muda a resposta, como o idioma ou o cliente, a borda entrega a resposta de um para outro.
 A chave tem de conter tudo o que muda a resposta. E nada além disso.
 
-### 5. Da prática (≈ 1 min 30 s)
-
-**TELA:** o desenho de um app de vídeo: **Cliente** → peça **Armazenamento de arquivos** com os pedaços do vídeo "1, 2, 3". Uma seta troca o começo do endereço, de "armazenamento.exemplo/…" para "cdn.exemplo/…", e a CDN entra no meio. Depois, uma conta em cartão: "1.700.000 assistindo × 3 Mbps ≈ 5 Tbps" (valores de exemplo, hipótese nossa). Por fim, uma caixa genérica "servidor da empresa de vídeo" desenhada dentro de uma caixa maior "provedor de internet". Depois, duas URLs da mesma foto lado a lado: "foto.jpg?assinatura=a81f…" e "foto.jpg?assinatura=93c2…", cada uma com um "miss" na borda e uma seta até a origem; elas se trocam por "fotos/3f9c….jpg" (o nome é a marca do conteúdo), com "hit".
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: num app de vídeo, servir milhões de visualizações direto do armazenamento é caro e não é o uso para o qual ele foi feito. Coloque uma CDN na frente. Muitas vezes, a mudança no código é só trocar o começo do endereço dos arquivos.
-E faça a conta da banda, porque é ela que obriga. Com valores de exemplo: um milhão e setecentas mil pessoas assistindo ao mesmo tempo, a três megabits por segundo cada, dão uns cinco terabits por segundo. Nenhuma origem entrega isso sozinha. Espalhado por centenas de bordas, vira possível.
-A Netflix leva a ideia ao extremo: coloca os próprios servidores dentro dos provedores de internet e nos pontos de troca de tráfego entre eles, para o vídeo nem sair da rede de quem assiste.
-E uma armadilha comum. Para proteger arquivos, muita gente gera um endereço assinado novo a cada pedido. Só que, para a borda, endereço diferente é arquivo diferente: cada pedido vira um "não tenho", e a CDN só repassa tudo para a origem. Para mídia pública, use um nome que é a marca do próprio conteúdo e nunca muda. Para mídia privada, faça a borda conferir um cookie ou um token assinado, e guarde a cópia sem a assinatura na chave.
-
 ### 6. O que você abre mão (≈ 30 s)
 
 **TELA:** uma balança: "perto do usuário, origem aliviada" × "cópias espalhadas: as que já estão nos navegadores não voltam · custo por gigabyte · dependência do fornecedor · risco de guardar o que é pessoal".
@@ -186,13 +186,13 @@ Na próxima aula: como tirar o trabalho lento de dentro da requisição.
 
 1. Você publicou uma versão nova do front-end, com nomes versionados nos arquivos. Horas depois, parte dos usuários ainda vê a versão antiga. Onde está o erro mais provável, e qual é a correção? (→ §3)
 2. Qual destas respostas pode ir para a borda: o logotipo do site, a página "meus pedidos", o arquivo de estilos? Por quê? (→ §3)
-3. As fotos públicas dos produtos são servidas por endereços assinados, gerados de novo a cada pedido. A CDN está ligada, mas a origem continua recebendo quase todos os pedidos. Por quê, e o que mudar? (→ §5, A3)
+3. As fotos públicas dos produtos são servidas por endereços assinados, gerados de novo a cada pedido. A CDN está ligada, mas a origem continua recebendo quase todos os pedidos. Por quê, e o que mudar? (→ §4, A3)
 
 <details><summary>Respostas</summary>
 
 1. Na página de entrada (`index.html`), guardada com validade longa: ela continua apontando para os nomes velhos. A página que aponta para os arquivos deve ser conferida com a origem a cada visita (`no-cache`); só os arquivos com marca no nome recebem validade longa (ver §3).
 2. O logotipo e o arquivo de estilos, porque são iguais para todo mundo. "Meus pedidos" é pessoal e deve ser marcada como privada (ver §3).
-3. Porque, para a borda, cada endereço diferente é um arquivo diferente: toda foto vira "não tenho" e o pedido vai à origem. Fotos públicas devem ter um endereço fixo, de preferência com a marca do conteúdo no nome; se forem privadas, a borda confere um cookie ou token assinado e guarda a cópia sem a assinatura na chave (ver §5 e A3).
+3. Porque, para a borda, cada endereço diferente é um arquivo diferente: toda foto vira "não tenho" e o pedido vai à origem. Fotos públicas devem ter um endereço fixo, de preferência com a marca do conteúdo no nome; se forem privadas, a borda confere um cookie ou token assinado e guarda a cópia sem a assinatura na chave (ver §4 e A3).
 </details>
 
 ---

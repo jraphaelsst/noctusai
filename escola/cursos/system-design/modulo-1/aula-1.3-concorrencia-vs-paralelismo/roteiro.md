@@ -70,7 +70,17 @@ Concorrência para as milhões de esperas, paralelismo para usar a máquina inte
 O preço da concorrência: quando duas tarefas mexem no mesmo dado em momentos que se misturam, o resultado pode sair errado. Dois compradores leem o mesmo estoque, de um item só, e os dois conseguem comprar. Isso se chama **condição de corrida**, e vai voltar várias vezes neste curso. O erro está em ler, decidir e gravar em três passos separados. Muitas vezes a correção é um passo só: pedir ao banco "diminua um, só se o estoque for maior que zero". A boa notícia: quando a disputa pelo mesmo dado é rara, a proteção quase não custa.
 E o paralelismo tem teto. A parte do trabalho que não dá para dividir continua em sequência. Se dez por cento do trabalho não se divide, nem mil núcleos deixam a tarefa mais de dez vezes mais rápida.
 
-### 6. Aprofundando (≈ 3 min 56 s)
+### 6. Da prática (≈ 50 s)
+
+**TELA:** uma pergunta no centro: "o servidor está esperando ou calculando?". Duas setas: "esperando → concorrência" e "calculando → paralelismo". Depois, o quadro muda para o lado de quem ataca: uma fileira de 16 núcleos, cada um testando uma senha ("tentativa 1", "tentativa 2"…), e em seguida uma placa de vídeo com milhares de núcleos pequenos em grade, todos acesos. Um contador "senhas testadas por segundo" dispara. Nota: "conta ilustrativa, valores de exemplo".
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: antes de sair adicionando threads, pergunte se o servidor está esperando ou calculando. Esperando, a resposta é concorrência. Calculando, é paralelismo. Errar essa leitura gasta máquina sem ganhar velocidade.
+E um caso que mostra o paralelismo do outro lado: quem rouba uma base de senhas. Testar senhas é conta pura, sem nenhuma espera, e cada tentativa é independente das outras. É o trabalho perfeito para dividir.
+Um processador de computador comum tem de oito a dezesseis núcleos. Uma placa de vídeo tem milhares de núcleos pequenos. Cada núcleo a mais é mais tentativas por segundo.
+É por isso que senhas são guardadas com funções lentas de propósito, que também exigem muita memória por tentativa: a memória é o que a placa de vídeo não tem para todos os núcleos ao mesmo tempo. Isso volta na aula de senhas, no módulo quatro.
+
+### 7. Aprofundando (≈ 3 min 56 s)
 
 **TELA:** as duas linhas do tempo da seção 2 voltam pequenas: "concorrência" e "paralelismo". Uma etiqueta em tinta: "Aprofundando".
 
@@ -149,16 +159,6 @@ Ou uma fila de trabalhos. O servidor anota "gerar o PDF do pedido cento e vinte 
 E um cuidado com o Python. No Python padrão, o CPython, uma trava chamada **GIL** deixa só uma thread executar código Python por vez.
 Threads ajudam quando o programa espera, por rede ou disco. Mas não deixam conta pesada mais rápida. Para conta pesada em paralelo, o caminho é usar vários processos, com o módulo multiprocessing.
 Versões recentes do Python oferecem uma variante sem essa trava, ainda opcional.
-
-### 7. Da prática (≈ 50 s)
-
-**TELA:** uma pergunta no centro: "o servidor está esperando ou calculando?". Duas setas: "esperando → concorrência" e "calculando → paralelismo". Depois, o quadro muda para o lado de quem ataca: uma fileira de 16 núcleos, cada um testando uma senha ("tentativa 1", "tentativa 2"…), e em seguida uma placa de vídeo com milhares de núcleos pequenos em grade, todos acesos. Um contador "senhas testadas por segundo" dispara. Nota: "conta ilustrativa, valores de exemplo".
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: antes de sair adicionando threads, pergunte se o servidor está esperando ou calculando. Esperando, a resposta é concorrência. Calculando, é paralelismo. Errar essa leitura gasta máquina sem ganhar velocidade.
-E um caso que mostra o paralelismo do outro lado: quem rouba uma base de senhas. Testar senhas é conta pura, sem nenhuma espera, e cada tentativa é independente das outras. É o trabalho perfeito para dividir.
-Um processador de computador comum tem de oito a dezesseis núcleos. Uma placa de vídeo tem milhares de núcleos pequenos. Cada núcleo a mais é mais tentativas por segundo.
-É por isso que senhas são guardadas com funções lentas de propósito, que também exigem muita memória por tentativa: a memória é o que a placa de vídeo não tem para todos os núcleos ao mesmo tempo. Isso volta na aula de senhas, no módulo quatro.
 
 ### 8. Com a IA (≈ 25 s)
 

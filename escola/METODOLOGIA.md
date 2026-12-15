@@ -69,19 +69,22 @@ Toda aula segue a mesma ordem:
 2. O conceito: **o básico**.
 3. Um exemplo real.
 4. "O que você abre mão" (o custo ou a troca daquela ideia).
-4a. **"Aprofundando"**: tudo o que o mapa do assunto pede além do básico (contas,
-    como fazer, exceções, casos), narrado na aula como as outras seções, em partes
-    rotuladas (A1, A2…) para os ponteiros das perguntas. *(Decisão do dono, 2026-12-15.)*
 5. **"Da prática"**: um conselho de quem já viveu aquilo (§4).
-6. **"Com a IA"** (≈ 30 s): o que pedir à IA sobre o tema e os 1–3 erros típicos de um
-   assistente de IA nesse assunto, que o aluno precisa pegar na revisão (§0: a IA executa,
-   você julga). Num tema de estudo ou de carreira, o bloco é sobre estudar e decidir com IA.
-   *(Piloto, 2026-12-05, aplicada por recomendação; dono avalia.)*
-7. Fechamento com a frase-resumo.
-8. O teste da aula: 3 perguntas opcionais, para autoavaliação. De preferência **cenários de
+6. **"Aprofundando"**: tudo o que o mapa do assunto pede além do básico (contas,
+   como fazer, exceções, casos), narrado na aula como as outras seções, em partes
+   rotuladas (A1, A2…) para os ponteiros das perguntas. Não usa nada que só o "Com a IA"
+   apresenta. *(Decisão do dono, 2026-12-15.)*
+7. **"Com a IA"** (por último, antes do fechamento): **demonstra** a aula com um
+   assistente de IA, em duas partes: **IA1, o básico com a IA** (o que pedir e o que
+   conferir no que ela devolve) e **IA2, aprofundando com a IA** (as partes do
+   Aprofundando aplicadas com a IA, e os erros típicos dela nesse nível, que o aluno
+   precisa pegar na revisão; §0: a IA executa, você julga). Num tema de estudo ou de
+   carreira, a demonstração é estudar e decidir com IA. *(Decisão do dono, 2026-12-15.)*
+8. Fechamento com a frase-resumo.
+9. O teste da aula: 3 perguntas opcionais, para autoavaliação. De preferência **cenários de
    decisão** ("o que você faz quando…"), não perguntas de memória.
-9. Um exercício curto, aplicado a algo real.
-10. Glossário da aula.
+10. Um exercício curto, aplicado a algo real.
+11. Glossário da aula.
 
 O mapa do assunto, os objetivos e o banco de perguntas da aula ficam em
 `banco-de-perguntas.md`, ao lado do roteiro (skill `escola-conteudo-e-perguntas`).

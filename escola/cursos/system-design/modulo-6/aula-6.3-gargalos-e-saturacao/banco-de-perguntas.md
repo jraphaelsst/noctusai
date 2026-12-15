@@ -13,7 +13,7 @@
 - cada correção move o gargalo (o halo que desce) → §4
 - limite de conexões; subir o limite piora; intermediário de conexões → §4, A3
 - consulta inofensiva que vira problema com a carga (`LIKE '%…%'`) → §4
-- o banco como elo mais caro; leitura cara disputa recursos com escrita → §7
+- o banco como elo mais caro; leitura cara disputa recursos com escrita → §6
 - fila de execução, troca com o disco → A1
 
 **2. Números e contas**
@@ -26,11 +26,11 @@
 **3. Como fazer**
 - olhar cada recurso: `top`/`1`, `mpstat`, `vmstat` (`r`, `si`/`so`), `free`, `iostat -x` (`%util`, `aqu-sz`), `docker stats`, `pg_stat_activity`, `max_connections` → A1
 - montar a tabela recurso × (utilização, saturação, erros) → §2, exercício
-- medir a consulta suspeita com `EXPLAIN ANALYZE` → aula 3.4 §6
+- medir a consulta suspeita com `EXPLAIN ANALYZE` → aula 3.4 §5
 
 **4. Julgamento**
 - quanto de folga manter é decisão de negócio (custo × cauda no pico) → §5
-- olhar o banco primeiro, mas medir antes de concluir → §7
+- olhar o banco primeiro, mas medir antes de concluir → §6
 - receita pronta da IA ("aumente o limite") sem medida é chute → §8
 
 **5. Crenças erradas**
@@ -46,7 +46,7 @@
 - limite padrão do PostgreSQL (100 conexões) e a mensagem `sorry, too many clients already` (documentação do PostgreSQL) → A1
 
 **7. Ligações**
-- vem de: aula 6.1 §3 (Little; teto de vazão do pool), aula 6.2 §3 (a cauda), aula 5.4 §3 (por que não planejar para 100%), aula 3.4 §6 (EXPLAIN ANALYZE)
+- vem de: aula 6.1 §3 (Little; teto de vazão do pool), aula 6.2 §3 (a cauda), aula 5.4 §3 (por que não planejar para 100%), aula 3.4 §5 (EXPLAIN ANALYZE)
 - vai para: 6.4 (máquina maior ou mais máquinas), 6.9 (anti-padrões), módulo de modelos de dados (índice de texto)
 - confunde-se com: utilização × saturação; espera na fila × tempo de resposta (5.4 mostra o segundo); limite do banco × tamanho do grupo no app
 
@@ -143,7 +143,7 @@ Você colou as métricas na IA, e ela respondeu: "aumente o grupo de conexões p
 ### Conferência nos dois sentidos
 - Objetivo → perguntas: O1: P1, P2, P9 · O2: P3, P4, P15 · O3: P5 · O4: P7, P8 · O5: P10, P11, P12 · O6: P6, P13 · O7: P14
 - Tipo → perguntas: explicar P1, P11, P13 · calcular P5, P10 · achar P3 · diferenciar P2 · decidir P6, P12, P14 · refutar P7, P15 · interpretar P4, P8, P9 · **Total: 15**
-- Ponteiros externos: nenhum na coluna de ponteiro; o `EXPLAIN ANALYZE` do exercício aponta para a aula 3.4 §6, que existe e ensina o comando.
+- Ponteiros externos: nenhum na coluna de ponteiro; o `EXPLAIN ANALYZE` do exercício aponta para a aula 3.4 §5, que existe e ensina o comando.
 - Teste da aula = P9, P6, P12.
 - Releitura como aluno: P3, P4, P8 exigem A1; P5 e P14 exigem A2; P10 exige A3.
 

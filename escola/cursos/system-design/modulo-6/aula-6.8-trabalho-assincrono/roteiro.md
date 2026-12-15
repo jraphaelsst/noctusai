@@ -74,7 +74,15 @@ A aula sete ponto cinco aprofunda a idempotência.
 A troca: a requisição fica livre e o pico é amortecido, mas o sistema ganha estados novos, como pendente, pronto e falhou, e o usuário precisa ver cada um. Ganha também peças novas para operar, e mensagens repetidas para tratar. E uma mensagem que falha sempre não pode voltar para sempre: depois de algumas tentativas, ela vai para uma fila de falhas, que alguém olha.
 E não use quando a pessoa precisa da resposta para continuar, como no login. Antes de criar uma fila, confira também se o trabalho é lento mesmo, ou se é só uma consulta sem índice.
 
-### 6. Aprofundando (≈ 5 min 50 s)
+### 6. Da prática (≈ 30 s)
+
+**TELA:** a mesma peça **Fila** aparece duas vezes: à esquerda com o rótulo "aliviar carga: tarefas" e à direita, apagada, com o rótulo "eventos: módulo 13".
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: sempre que uma requisição faz algo demorado que o usuário não precisa esperar, como gerar um relatório, enviar um e-mail ou converter um arquivo, jogue para uma fila.
+E perceba o propósito. Aqui, a fila é usada para aliviar carga. A mesma ferramenta, mais adiante, serve para avisar outros sistemas de que algo aconteceu. É outro uso, com outras regras, e o curso trata dele no módulo de dados derivados.
+
+### 7. Aprofundando (≈ 5 min 50 s)
 
 **TELA:** o título "Aprofundando" entra, com cinco cartões numerados: "A1 · confirmação e prazo de invisibilidade", "A2 · idempotência com efeito fora do banco", "A3 · o recibo por dentro", "A4 · as contas da fila", "A5 · provar a idempotência".
 
@@ -188,14 +196,6 @@ Dois: deixe o worker processar as duas.
 Três: conte o efeito. Quantas linhas foram gravadas. Quantos e-mails o **provedor falso** recebeu: no teste, o envio de e-mail é trocado por um falso, que só conta. E quantas cobranças o gateway de teste registrou.
 Quatro: o teste passa se o efeito aconteceu **uma** vez, e a segunda mensagem foi só confirmada.
 Faça também a versão "cai no meio". Faça o worker gerar um erro depois do efeito e antes da confirmação. Deixe a mensagem voltar. E confira que o efeito não se repetiu.
-
-### 7. Da prática (≈ 30 s)
-
-**TELA:** a mesma peça **Fila** aparece duas vezes: à esquerda com o rótulo "aliviar carga: tarefas" e à direita, apagada, com o rótulo "eventos: módulo 13".
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: sempre que uma requisição faz algo demorado que o usuário não precisa esperar, como gerar um relatório, enviar um e-mail ou converter um arquivo, jogue para uma fila.
-E perceba o propósito. Aqui, a fila é usada para aliviar carga. A mesma ferramenta, mais adiante, serve para avisar outros sistemas de que algo aconteceu. É outro uso, com outras regras, e o curso trata dele no módulo de dados derivados.
 
 ### 8. Com a IA (≈ 35 s)
 

@@ -80,7 +80,17 @@ Mas a conta não termina no checkout. Cada compra chama outros serviços: estoqu
 A folga custa dinheiro: fora do pico, boa parte dessas máquinas fica parada. A aula cinco ponto sete trata disso.
 E a conta só vale para a versão do código que foi testada. Mudou muito o código, refaça o teste de carga.
 
-### 6. Aprofundando (≈ 4 min 30 s)
+### 6. Da prática (≈ 1 min 25 s)
+
+**TELA:** um pedido entra no serviço de pedidos e se divide em cinco setas; o contador passa de "100.000" para "500.000". Depois, uma cadeia: app → serviço A → serviço B → serviço C. As três camadas que chamam e tentam (app, A e B) fazem "até 3 tentativas" cada (a primeira e mais duas); os contadores sobem "A: 3 → B: 9 → C: 27 chamadas por pedido" e C, o serviço do fundo, ganha o halo de alerta (P2). Em seguida, uma sala de espera: pessoas em fila, e uma porta que deixa entrar um lote de cada vez. Conta ao lado: "checkout aguenta 2.000 compras em andamento; cada compra leva 4 min → admitir 500 por minuto" (valores de exemplo).
+
+**NARRAÇÃO:**
+Dois conselhos de quem já viu sistema cair em pico.
+O primeiro: desconfie de requisição que vira várias. Numa Black Friday, cem mil pedidos chegam ao serviço de pedidos; cada um chama outros quatro ou cinco serviços, e de repente são meio milhão de requisições na arquitetura. Aumentar só a porta de entrada empurra a pressão para quem está atrás.
+E a amplificação piora justamente na hora ruim: as **retentativas**. Se três camadas, uma chamando a outra, fazem até três tentativas cada, contando a primeira, o serviço lá no fundo recebe até vinte e sete chamadas para um único pedido. O serviço que já estava sofrendo recebe ainda mais carga. Por isso a conta de capacidade conta as retentativas, e o desenho limita quem tenta de novo: em geral, uma camada só. A aula seis ponto nove volta a esse problema.
+O segundo: quando o pico é maior do que qualquer conta razoável, controle a entrada. Venda de ingressos usa uma **sala de espera**, que deixa entrar lotes de pessoas. A taxa sai da mesma lei de Little: se o checkout aguenta duas mil compras em andamento e cada compra leva quatro minutos, dá para admitir quinhentas pessoas por minuto.
+
+### 7. Aprofundando (≈ 4 min 30 s)
 
 **TELA:** os cinco números do §2 encolhem para o canto. Entra o título "Aprofundando" e três rótulos: A1, A2, A3.
 
@@ -150,7 +160,7 @@ Dois cuidados. Teste numa máquina parecida com a de produção, e nunca no sist
 **TELA:** no topo, a conta: "em andamento = vazão × tempo". Três cartões entram, um por pergunta:
 1. "Quantas requisições ao mesmo tempo no serviço?" → 3.000/s × 0,2 s = 600 → com 9 instâncias, ~67 em cada uma (processos, threads ou conexões, aula 1.2)
 2. "Quantas conexões com o banco?" → requisições/s que vão ao banco × tempo segurando a conexão; e some as cópias: 9 instâncias × pool de 20 = 180 conexões > limite padrão do PostgreSQL, 100 (aula 1.2)
-3. "Quantas pessoas admitir na sala de espera?" → vazão = em andamento ÷ tempo → 2.000 compras em andamento ÷ 4 min = 500 por minuto (§7)
+3. "Quantas pessoas admitir na sala de espera?" → vazão = em andamento ÷ tempo → 2.000 compras em andamento ÷ 4 min = 500 por minuto (§6)
 
 **NARRAÇÃO:**
 A lei de Little diz: o que está em andamento é a vazão vezes o tempo. A mesma conta responde três perguntas diferentes.
@@ -183,16 +193,6 @@ E atenção à palavra "tentativa": ela conta a primeira chamada. "Até três te
 Se várias camadas tentam de novo, as tentativas se multiplicam. O app chama A, que chama B, que chama C. Se o app, A e B fazem até três tentativas cada, C pode receber três vezes três vezes três: vinte e sete chamadas por pedido. Com "tenta de novo até três vezes", seriam sessenta e quatro. Se só uma camada tenta de novo, o pior caso cai para três.
 Na conta de capacidade, reserve folga para as retentativas do serviço que tenta de novo.
 
-### 7. Da prática (≈ 1 min 25 s)
-
-**TELA:** um pedido entra no serviço de pedidos e se divide em cinco setas; o contador passa de "100.000" para "500.000". Depois, uma cadeia: app → serviço A → serviço B → serviço C. As três camadas que chamam e tentam (app, A e B) fazem "até 3 tentativas" cada (a primeira e mais duas); os contadores sobem "A: 3 → B: 9 → C: 27 chamadas por pedido" e C, o serviço do fundo, ganha o halo de alerta (P2). Em seguida, uma sala de espera: pessoas em fila, e uma porta que deixa entrar um lote de cada vez. Conta ao lado: "checkout aguenta 2.000 compras em andamento; cada compra leva 4 min → admitir 500 por minuto" (valores de exemplo).
-
-**NARRAÇÃO:**
-Dois conselhos de quem já viu sistema cair em pico.
-O primeiro: desconfie de requisição que vira várias. Numa Black Friday, cem mil pedidos chegam ao serviço de pedidos; cada um chama outros quatro ou cinco serviços, e de repente são meio milhão de requisições na arquitetura. Aumentar só a porta de entrada empurra a pressão para quem está atrás.
-E a amplificação piora justamente na hora ruim: as **retentativas**. Se três camadas, uma chamando a outra, fazem até três tentativas cada, contando a primeira, o serviço lá no fundo recebe até vinte e sete chamadas para um único pedido. O serviço que já estava sofrendo recebe ainda mais carga. Por isso a conta de capacidade conta as retentativas, e o desenho limita quem tenta de novo: em geral, uma camada só. A aula seis ponto nove volta a esse problema.
-O segundo: quando o pico é maior do que qualquer conta razoável, controle a entrada. Venda de ingressos usa uma **sala de espera**, que deixa entrar lotes de pessoas. A taxa sai da mesma lei de Little: se o checkout aguenta duas mil compras em andamento e cada compra leva quatro minutos, dá para admitir quinhentas pessoas por minuto.
-
 ### 8. Com a IA (≈ 35 s)
 
 **TELA:** um cartão "peça à IA": "monte a tabela de capacidade: vazão no pico, concorrência pela lei de Little, instâncias com teto e folga, e a conta de cada serviço de trás". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "dividiu pela capacidade máxima, sem teto e sem a instância de folga? ✗" e "parou na porta de entrada, sem amplificação nem retentativas no banco? ✗".
@@ -217,13 +217,13 @@ Na próxima aula: como chegar nesses números de pico antes de ter qualquer medi
 
 1. Um serviço recebe 200 requisições por segundo e cada uma leva 0,5 segundo. Quantas estão em andamento ao mesmo tempo? *(→ §2)*
 2. O teste de carga mostra que uma instância chega a 520 requisições por segundo com o processador a 95%, ainda sem erros. Você usa 520 na conta de instâncias? Por quê? *(→ §3, §4)*
-3. O checkout precisa de 9 instâncias no pico. Por que isso não diz quantas instâncias o serviço de estoque precisa? *(→ §4, §7)*
+3. O checkout precisa de 9 instâncias no pico. Por que isso não diz quantas instâncias o serviço de estoque precisa? *(→ §4, §6)*
 
 <details><summary>Respostas</summary>
 
 1. 100 (lei de Little: 200 × 0,5) (§2).
 2. Não. Perto do máximo, qualquer variação faz a fila crescer e o tempo de resposta disparar. Use a vazão medida no teto (por exemplo, com o processador a 60 ou 70% e o p99 dentro da meta), que vai ser bem menor que 520, e deixe a folga para o pico dentro do pico (§3, §4; como achar esse ponto num teste, em A1).
-3. Por causa da amplificação: cada compra gera chamadas para outros serviços, com volume e custo próprios. Cada serviço precisa da sua conta (§4, §7; a tabela por serviço está em A3).
+3. Por causa da amplificação: cada compra gera chamadas para outros serviços, com volume e custo próprios. Cada serviço precisa da sua conta (§4, §6; a tabela por serviço está em A3).
 </details>
 
 ---

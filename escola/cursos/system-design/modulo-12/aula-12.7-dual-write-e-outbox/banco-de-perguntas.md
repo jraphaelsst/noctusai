@@ -14,8 +14,8 @@ Comparado com a linha da GRADE ("gravar no banco e avisar outro sistema sem perd
 - consumidor idempotente com restrição de unicidade na transação do efeito → §4, §8, A2
 - ordem por id ≠ ordem do commit; ordem por entidade → §4, A1
 - `SKIP LOCKED` (vários relays) → §4, A1
-- captura de mudanças (CDC) → §7, A5
-- enfileirar na mesma transação; tabela como fila → §7
+- captura de mudanças (CDC) → §6, A5
+- enfileirar na mesma transação; tabela como fila → §6
 - 2PC, a alternativa rejeitada → §2, glossário
 
 **2. Números e contas**
@@ -28,13 +28,13 @@ Comparado com a linha da GRADE ("gravar no banco e avisar outro sistema sem perd
 - tabela outbox genérica, gravação na mesma transação/conexão, relay com `FOR UPDATE SKIP LOCKED` → A1
 - consumidor com `INSERT … ON CONFLICT DO NOTHING` e confirmação depois do COMMIT → A2
 - consulta de saúde e limpeza em lotes → A3
-- lista de revisão "o segundo lugar" no código → §7
-- cache: apagar depois do commit, prazo de validade como rede → §7, A4
+- lista de revisão "o segundo lugar" no código → §6
+- cache: apagar depois do commit, prazo de validade como rede → §6, A4
 
 **4. Julgamento**
 - custo da outbox: atraso, tabela, relay, duplicatas → §5
-- cache: apagar, não outbox; demais destinos: outbox → §7, A4
-- CDC só em volume alto; tabela como fila quando consumidor está no mesmo sistema (nota nossa) → §7
+- cache: apagar, não outbox; demais destinos: outbox → §6, A4
+- CDC só em volume alto; tabela como fila quando consumidor está no mesmo sistema (nota nossa) → §6
 - efeito fora do banco: chave de idempotência ou duplicata aceita por escrito → A2
 - 2PC rejeitado por acoplar e travar → §2
 
@@ -46,7 +46,7 @@ Comparado com a linha da GRADE ("gravar no banco e avisar outro sistema sem perd
 - "ordenar por id dá a ordem real" → id é dado no INSERT → §4
 - "vários relays com `SKIP LOCKED` mantêm a ordem" → sem divisão por entidade, embaralham → §4
 - "deduplicar = conferir se o id existe e depois gravar" → corrida da 12.1 → §8, A2
-- "é só fila; cache e e-mail são outra coisa" → mesmo problema em todo segundo lugar → §2, §7
+- "é só fila; cache e e-mail são outra coisa" → mesmo problema em todo segundo lugar → §2, §6
 - "atualizar o cache depois do commit é o mesmo que apagar" → atualizações fora de ordem → A4
 
 **6. Casos reais**
@@ -84,7 +84,7 @@ Um colega diz: "é só abrir a transação, gravar no banco, publicar na fila e 
 - *Gabarito:* a fila não faz parte da transação do banco. A publicação acontece na hora: se o commit falhar depois, o rollback desfaz só o banco, e a mensagem já saiu (aviso sobre algo que não existe). O rollback não alcança o que está fora da moldura.
 - *Erro típico:* achar que "dentro do bloco da transação no código" é "dentro da transação". O que conta é o que o banco controla.
 
-**P3 · O2 · achar · → §7**
+**P3 · O2 · achar · → §6**
 Leia o fluxo de um endpoint de troca de endereço: (1) `UPDATE clientes SET endereco = …`; (2) apaga a chave `cliente:77` do cache; (3) atualiza o documento do cliente no índice de busca; (4) manda um WhatsApp "endereço alterado"; (5) responde 200. Quantas escritas duplas existem e qual a saída para cada uma?
 - *Gabarito:* três "segundos lugares": cache (2), busca (3) e WhatsApp (4). Cache: apagar depois do commit, com prazo de validade como rede. Busca e WhatsApp: outbox (o evento "endereço alterado" gravado na mesma transação do `UPDATE`; o relay publica e consumidores atualizam a busca e mandam a mensagem, idempotentes).
 - *Erro típico:* contar só o WhatsApp "porque é o único externo". O índice de busca e o cache também são lugares que não compartilham a transação.
@@ -145,18 +145,18 @@ O que cada linha diz, e qual delas pede ação?
 - *Gabarito:* 10:00: muitos pendentes, mas a mais antiga tem 3 s: um pico de eventos sendo escoado, normal. 10:05: escoou. 10:30: a mais antiga espera há mais de 21 minutos: nada está saindo (relay parado ou intermediário fora). Esta pede ação; o alarme deve olhar a idade.
 - *Erro típico:* alarmar às 10:00 por causa da contagem e achar 10:30 "melhor, porque são menos linhas".
 
-**P13 · O7 · decidir · → §7, A4**
+**P13 · O7 · decidir · → §6, A4**
 Três casos: (a) o preço do produto também mora num cache; (b) a tarefa "gerar o PDF da nota" vai para uma fila de tarefas que mora no **mesmo** Postgres; (c) o pedido criado precisa avisar o time de logística, que tem o próprio sistema e lê de um intermediário de mensagens. Qual a saída para cada um?
 - *Gabarito:* (a) apagar a entrada do cache depois do commit, com prazo de validade como rede (atualizar pode deixar o valor errado se as atualizações chegarem fora de ordem). (b) enfileirar a tarefa na mesma transação do dado, conferindo que a função de enfileirar usa a mesma conexão. (c) outbox: o evento gravado na transação do pedido, relay publica, consumidor da logística idempotente.
 - *Erro típico:* outbox para tudo, inclusive o cache. Funciona, mas é peça a mais onde apagar a entrada resolve; e no caso (b) a fila já está dentro da transação.
 
-**P14 · O7 · decidir · → §2, §5, §7, A5**
+**P14 · O7 · decidir · → §2, §5, §6, A5**
 O time propõe três caminhos para avisar o sistema de estoque: (1) 2PC entre o Postgres e o intermediário; (2) outbox com relay consultando a tabela; (3) captura de mudanças lendo o log do banco. O volume é de cerca de 50 eventos por minuto, e o time é pequeno. O que você escolhe e por quê?
 - *Gabarito:* (2). O 2PC prende banco e intermediário um ao outro e trava os dois enquanto espera, por isso quase ninguém o usa aqui. A captura de mudanças vale em volume alto, mas é mais uma peça para operar; com 50 eventos por minuto, o relay simples dá conta. Em qualquer caminho, o consumidor do estoque é idempotente.
 - *Erro típico:* escolher 2PC "porque garante atomicidade". Garante ao custo de prender e travar os dois lados enquanto espera (§2).
 
 ## Revisão
 
-- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa feito; narração sem mudança (897 palavras). Lacunas fechadas na leitura: A1 (o SQL da outbox, que o exercício pede para desenhar; a regra "pendente mais antigo por entidade", que estava só na ficha), A2 (consumidor com `ON CONFLICT DO NOTHING`; o limite do efeito fora do banco), A3 (números: atraso, tamanho, saúde pela idade da mais antiga), A4 (por que apagar o cache e não atualizar, citado sem explicação no §7), A5 (o que a CDC lê). Glossário + 2 termos. Teste da aula mantido, com ponteiros. Nenhum erro de precisão encontrado no conteúdo existente.
+- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa feito; narração sem mudança (897 palavras). Lacunas fechadas na leitura: A1 (o SQL da outbox, que o exercício pede para desenhar; a regra "pendente mais antigo por entidade", que estava só na ficha), A2 (consumidor com `ON CONFLICT DO NOTHING`; o limite do efeito fora do banco), A3 (números: atraso, tamanho, saúde pela idade da mais antiga), A4 (por que apagar o cache e não atualizar, citado sem explicação no §6), A5 (o que a CDC lê). Glossário + 2 termos. Teste da aula mantido, com ponteiros. Nenhum erro de precisão encontrado no conteúdo existente.
 - **Lacunas que ficaram:** se um intermediário específico suporta 2PC não é ensinado nem cobrado. Debezium aparece só como exemplo de ferramenta, não como recomendação.
-- **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§6, ≈ 5 min 10 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.
+- **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§7, ≈ 5 min 10 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.

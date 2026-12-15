@@ -77,7 +77,17 @@ E mais uma ferramenta: a **feature flag**. Ela separa o **deploy**, que é coloc
 **NARRAÇÃO:**
 O preço: uma esteira para construir e manter, disciplina para deixar duas versões convivendo, migrações em fases, e flags antigas que precisam ser apagadas antes de virarem dívida.
 
-### 7. Aprofundando (≈ 5 min 15 s)
+### 7. Da prática (≈ 55 s)
+
+**TELA:** dois caminhões. Um enorme, "1 entrega por trimestre", com um ✗ na cor de alerta; outro pequeno, fazendo várias viagens, "várias entregas por dia". Embaixo, quatro medidores: "frequência de deploy · tempo até produção · taxa de mudanças com falha · tempo para restaurar". Depois, um arquivo "configuração" entra na mesma esteira das imagens, com o rótulo "também é deploy".
+
+**NARRAÇÃO:**
+Um conselho da nossa experiência, que as pesquisas com milhares de times confirmam: entregas pequenas e frequentes são mais seguras que entregas grandes e raras. Quando algo quebra, a mudança é pequena e você sabe onde olhar.
+Meça quatro coisas: quantas vezes você entrega, quanto tempo uma mudança leva até a produção, que fração das entregas dá problema, e quanto tempo você leva para se recuperar.
+E pratique o rollback. Se voltar atrás exige uma reunião, ele não é rápido.
+Mais um, também nosso: mudança de configuração é deploy. Uma variável trocada direto no painel, em todos os servidores ao mesmo tempo, pula o canário e o rollback. Passe a configuração pela mesma esteira.
+
+### 8. Aprofundando (≈ 5 min 15 s)
 
 **TELA:** o título "Aprofundando", com seis etiquetas: "A1 entrar pronto, sair limpo", "A2 a conta do canário", "A3 expandir e contrair", "A4 flag por porcentagem", "A5 as quatro métricas", "A6 o digest e os segredos".
 
@@ -123,7 +133,7 @@ Até o passo quatro, voltar para a versão anterior é seguro, porque as duas co
 
 #### A4 — Feature flag por porcentagem
 
-**TELA:** um id de usuário entra numa máquina "hash" e sai um número fixo de 0 a 99. Uma régua com o limite em 5: quem cai abaixo vê o checkout novo. O mesmo usuário clica várias vezes e vê sempre o mesmo lado: "grudento". O limite sobe para 20: os que já viam continuam vendo, e entram mais. Três etiquetas presas na flag: "dono + data para apagar", "o código velho sai junto", "mudar o valor passa por registro e revisão (muda produção sem deploy — §8)".
+**TELA:** um id de usuário entra numa máquina "hash" e sai um número fixo de 0 a 99. Uma régua com o limite em 5: quem cai abaixo vê o checkout novo. O mesmo usuário clica várias vezes e vê sempre o mesmo lado: "grudento". O limite sobe para 20: os que já viam continuam vendo, e entram mais. Três etiquetas presas na flag: "dono + data para apagar", "o código velho sai junto", "mudar o valor passa por registro e revisão (muda produção sem deploy — §7)".
 
 **NARRAÇÃO:**
 "Ligar para cinco por cento" precisa ser **grudento**: o mesmo usuário vê sempre o mesmo lado. Senão, o checkout muda de cara a cada clique.
@@ -151,16 +161,6 @@ Toda imagem tem um **digest**: a impressão digital do conteúdo, que começa co
 O pipeline certo constrói a imagem uma vez, etiqueta com o commit e **promove o mesmo digest** de ambiente em ambiente.
 Para conferir, compare o digest da imagem que roda no teste com o da que roda em produção. O registro de imagens e o comando docker inspect mostram. Se diferem, o que você testou não é o que está no ar.
 E os **segredos**, como senhas de banco e chaves de API, nunca ficam dentro da imagem nem no arquivo do pipeline, que vão para o repositório. Eles ficam no cofre de segredos do serviço de CI ou da nuvem, e entram como variáveis na hora de rodar.
-
-### 8. Da prática (≈ 55 s)
-
-**TELA:** dois caminhões. Um enorme, "1 entrega por trimestre", com um ✗ na cor de alerta; outro pequeno, fazendo várias viagens, "várias entregas por dia". Embaixo, quatro medidores: "frequência de deploy · tempo até produção · taxa de mudanças com falha · tempo para restaurar". Depois, um arquivo "configuração" entra na mesma esteira das imagens, com o rótulo "também é deploy".
-
-**NARRAÇÃO:**
-Um conselho da nossa experiência, que as pesquisas com milhares de times confirmam: entregas pequenas e frequentes são mais seguras que entregas grandes e raras. Quando algo quebra, a mudança é pequena e você sabe onde olhar.
-Meça quatro coisas: quantas vezes você entrega, quanto tempo uma mudança leva até a produção, que fração das entregas dá problema, e quanto tempo você leva para se recuperar.
-E pratique o rollback. Se voltar atrás exige uma reunião, ele não é rápido.
-Mais um, também nosso: mudança de configuração é deploy. Uma variável trocada direto no painel, em todos os servidores ao mesmo tempo, pula o canário e o rollback. Passe a configuração pela mesma esteira.
 
 ### 9. Com a IA (≈ 30 s)
 

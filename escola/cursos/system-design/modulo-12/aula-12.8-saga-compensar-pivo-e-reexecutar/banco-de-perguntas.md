@@ -38,7 +38,7 @@ Comparado com a linha da GRADE ("coordenar uma operação que atravessa serviço
 - erro permanente vai direto para a fila manual; transitório gasta tentativas → A2
 
 **5. Crenças erradas (e o que as refuta)**
-- "se algo falhar, desfaz tudo" → depois do pivô não se desfaz → §3, §7
+- "se algo falhar, desfaz tudo" → depois do pivô não se desfaz → §3, §6
 - "compensar é apagar a linha" → é operação nova (estorno) → §2, §8
 - "nota fiscal falhou → cancela a venda" → reexecuta, fila manual → §3, §8
 - "orquestração é síncrona" → dois eixos → §4
@@ -51,7 +51,7 @@ Comparado com a linha da GRADE ("coordenar uma operação que atravessa serviço
 **6. Casos reais**
 - checkout de e-commerce (genérico): pedido → estoque → pagamento → nota → aviso → §1, §3
 - NF-e autorizada pela SEFAZ do estado (Portal da NF-e) → §3
-- pergunta de entrevista "e se a nota falhar?" → §7
+- pergunta de entrevista "e se a nota falhar?" → §6
 - Temporal e AWS Step Functions como exemplos de orquestrador durável → A4
 
 **7. Ligações**
@@ -142,7 +142,7 @@ O que cada linha diz, e qual exige cuidado especial antes de agir?
 - *Gabarito:* 901: presa em "cobrar" há 48 minutos: o processo provavelmente caiu depois de chamar o pagamento; a rotina deve retomar repetindo a cobrança **com a mesma chave de idempotência** (ou consultar o provedor), nunca cobrar com chave nova. 902: depois do pivô, em tentativas; segue no laço. 903: compensação feita (pagamento recusado antes); nada a fazer. 904: esgotou as tentativas, está na fila manual desde 11:30: precisa de uma pessoa. A 901 exige o cuidado especial.
 - *Erro típico:* marcar a 901 como "falhou" e compensar (liberar o estoque) sem saber se a cobrança passou. Pode ter cobrado e liberado o item.
 
-**P13 · O7 · refutar · → §3, §7**
+**P13 · O7 · refutar · → §3, §6**
 Em entrevista, o candidato diz: "se qualquer passo do checkout falhar, a saga desfaz todos os anteriores". O que falta nessa resposta?
 - *Gabarito:* falta o pivô. Antes do pagamento aprovado, os passos falhos levam a compensações. Depois dele, não se desfaz: os passos (nota, aviso) são reexecutados até dar certo ou ir para a fila manual. Depois que o dinheiro entrou, a pergunta muda de "como desfazer" para "como garantir que o resto aconteça".
 - *Erro típico:* acrescentar só "e as compensações são idempotentes". Certo, mas não responde à falha depois do pivô.
@@ -165,5 +165,5 @@ Um arquiteto propõe usar transação distribuída em duas fases (2PC) entre os 
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa feito; narração sem mudança (936 palavras pela contagem das linhas NARRAÇÃO; a ficha diz ≈ 942, diferença de método de contagem). Lacunas fechadas na leitura: A1 (a tabela de passos e a rotina das sagas presas: o "grave o estado" e o "rotina resolve depois" do §4 não tinham o como fazer; compensação que falha), A2 (a conta das tentativas até a fila manual), A3 (alinhar prazos e medir a cauda; prepara a frase de decisão do exercício da 12.9), A4 (quando orquestração e quando coreografia: o §4 definia, mas não dava o julgamento; exemplos de orquestrador durável), A5 (estados do meio como máquina de estados). Glossário + 2 termos. Teste da aula mantido, com ponteiros. Nenhum erro de precisão encontrado no conteúdo existente.
 - **Lacunas que ficaram:** A3: o campo de expiração e a regra geral foram conferidos no manual do Banco Central (fonte na ficha); segue [não verificado] o comportamento de cada provedor específico diante de um pagamento que chegue depois da expiração. A4 é opinião (marcada). O exemplo "boleto leva até 3 dias" em P9 é dado do enunciado, não fato ensinado.
-- **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§6, ≈ 4 min 35 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.
+- **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§7, ≈ 4 min 35 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.
 - 2026-12-15 — checagem de fatos: 1 confirmados, 0 corrigidos, 1 sem fonte (mantidos marcados) — expiração da cobrança Pix (padrão 24 h; resposta a critério do PSP recebedor); o comportamento por provedor segue marcado

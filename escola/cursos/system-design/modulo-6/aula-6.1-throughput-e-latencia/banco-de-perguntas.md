@@ -13,7 +13,7 @@
 - grupo de conexões (*pool*) como limite de simultâneos → §3, A2
 - taxa de erro; vazão útil; resposta tarde demais conta como erro → §4
 - processamento em lote: vazão comprada com latência → §5, A3
-- elo mais lento de uma cadeia (fila na frente do mais lento) → §7
+- elo mais lento de uma cadeia (fila na frente do mais lento) → §6
 - teste de carga, usuário virtual → A1 (teste de carga visto na aula 5.4 §4)
 
 **2. Números e contas**
@@ -30,7 +30,7 @@
 
 **4. Julgamento**
 - qual número o usuário sente decide se o lote vale (relatório × pagamento) → §5, A3
-- melhorar no elo mais lento, não no sistema inteiro → §7
+- melhorar no elo mais lento, não no sistema inteiro → §6
 - Little só para médias e sistema estável; não fala da cauda → §3, A2
 
 **5. Crenças erradas**

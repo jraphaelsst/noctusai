@@ -107,7 +107,17 @@ Por três perguntas, que você vai carregar pelo curso inteiro.
 **O que acontece quando ele muda?** Daqui a dois anos, outras pessoas vão mexer nele. Vai ser fácil ou vai ser um pesadelo? Isso se chama **manutenibilidade**.
 Cada uma dessas palavras vai ganhar aulas próprias. Por enquanto, guarde as perguntas.
 
-### 8. Aprofundando (≈ 2 min 54 s)
+### 8. Da prática (≈ 20 s)
+
+**TELA:** tiles genéricos de "empresa grande", sem logo, com diagramas enormes atrás; um aviso aparece por cima: "o problema deles ≠ o seu".
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: não copie a arquitetura das grandes empresas.
+O desenho delas parece complicado porque resolve problemas que talvez você nunca tenha: milhões de acessos por segundo, times espalhados pelo mundo.
+Começar com as peças delas sem ter os problemas delas é pagar o preço sem levar o benefício.
+Comece pelas três perguntas, aplicadas ao seu problema, não ao delas.
+
+### 9. Aprofundando (≈ 2 min 54 s)
 
 **TELA:** a caixa de ferramentas da seção 4 volta, fechada. Uma etiqueta em tinta: "Aprofundando".
 
@@ -161,16 +171,6 @@ O custo: todo lugar do código que grava aquele dado precisa lembrar de apagar a
 **NARRAÇÃO:**
 Por isso é comum usar os dois juntos: apagar na mudança e, como rede de segurança, uma validade. Se alguém esquecer de apagar, a cópia velha vence sozinha.
 E, seja qual for o jeito, a regra da aula continua: cobrar lê o banco. O cache volta com calma no módulo seis.
-
-### 9. Da prática (≈ 20 s)
-
-**TELA:** tiles genéricos de "empresa grande", sem logo, com diagramas enormes atrás; um aviso aparece por cima: "o problema deles ≠ o seu".
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: não copie a arquitetura das grandes empresas.
-O desenho delas parece complicado porque resolve problemas que talvez você nunca tenha: milhões de acessos por segundo, times espalhados pelo mundo.
-Começar com as peças delas sem ter os problemas delas é pagar o preço sem levar o benefício.
-Comece pelas três perguntas, aplicadas ao seu problema, não ao delas.
 
 ### 10. Com a IA (≈ 25 s)
 

@@ -69,7 +69,18 @@ O preço: cada ação vira uma viagem pela rede, que custa tempo e pode falhar n
 Existe outro modelo, o **ponto a ponto**, em que os aparelhos conversam direto entre si. Ele aparece em chamadas de vídeo, por exemplo. Mesmo ali, quase sempre há um servidor apresentando uma ponta à outra.
 Boa parte deste curso é sobre diminuir esses dois custos.
 
-### 5. Aprofundando (≈ 3 min 17 s)
+### 5. Da prática (≈ 50 s)
+
+**TELA:** uma linha de código, "curtir(foto)", que parece uma chamada qualquer. A câmera se afasta e mostra uma seta longa saindo dela, cruzando a Rede até o Servidor (API), com três avisos ao longo do caminho: "pode demorar", "pode não responder", "pode chegar duas vezes". Depois, três cartões de resultado lado a lado: "deu certo", "deu erro" e, aceso, "não sei: a resposta não chegou". Por fim, duas gravações comparadas: "curtidas = curtidas + 1" (duas chegadas, duas curtidas, marca de falha) × "pessoa 7 curtiu a foto 42" (duas chegadas, uma linha só, ✓).
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: frameworks escondem a rede. No código, curtir uma foto parece chamar uma função qualquer. Não é.
+Uma função local responde em nanossegundos e não falha no meio do caminho. Uma chamada pela rede demora milissegundos, pode ficar sem resposta e pode até chegar duas vezes.
+Quem programa como se a rede fosse uma função comum escreve sistemas que quebram de jeitos estranhos. Desenhe o caminho, sempre.
+E repare que uma chamada pela rede tem três resultados, não dois: deu certo, deu erro e "não sei". Se a resposta não chegou, a curtida pode ter sido gravada e só a resposta se perdeu.
+Por isso, desenhe a ação para aguentar repetição. "Esta pessoa curtiu esta foto" pode chegar duas vezes e continua uma curtida só. "Some um ao contador" chegando duas vezes vira duas.
+
+### 6. Aprofundando (≈ 3 min 17 s)
 
 **TELA:** os cinco passos do caminho da curtida voltam pequenos, numerados de 1 a 5. Uma etiqueta em tinta: "Aprofundando".
 
@@ -130,17 +141,6 @@ Pagar, transferir, fechar pedido: não. A tela espera a resposta, porque um "deu
 O WhatsApp mostra esse meio-termo de forma visível. A mensagem aparece na hora com um reloginho, porque ainda não chegou ao servidor. Ganha um tique quando o servidor recebe, e dois quando chega ao outro celular.
 A tela se adianta, mas não mente sobre o estado.
 
-### 6. Da prática (≈ 50 s)
-
-**TELA:** uma linha de código, "curtir(foto)", que parece uma chamada qualquer. A câmera se afasta e mostra uma seta longa saindo dela, cruzando a Rede até o Servidor (API), com três avisos ao longo do caminho: "pode demorar", "pode não responder", "pode chegar duas vezes". Depois, três cartões de resultado lado a lado: "deu certo", "deu erro" e, aceso, "não sei: a resposta não chegou". Por fim, duas gravações comparadas: "curtidas = curtidas + 1" (duas chegadas, duas curtidas, marca de falha) × "pessoa 7 curtiu a foto 42" (duas chegadas, uma linha só, ✓).
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: frameworks escondem a rede. No código, curtir uma foto parece chamar uma função qualquer. Não é.
-Uma função local responde em nanossegundos e não falha no meio do caminho. Uma chamada pela rede demora milissegundos, pode ficar sem resposta e pode até chegar duas vezes.
-Quem programa como se a rede fosse uma função comum escreve sistemas que quebram de jeitos estranhos. Desenhe o caminho, sempre.
-E repare que uma chamada pela rede tem três resultados, não dois: deu certo, deu erro e "não sei". Se a resposta não chegou, a curtida pode ter sido gravada e só a resposta se perdeu.
-Por isso, desenhe a ação para aguentar repetição. "Esta pessoa curtiu esta foto" pode chegar duas vezes e continua uma curtida só. "Some um ao contador" chegando duas vezes vira duas.
-
 ### 7. Com a IA (≈ 30 s)
 
 **TELA:** um cartão "peça à IA": "desenhe o caminho desta ação e marque onde cada passo pode falhar". Ao lado, um cartão "confira" com três itens que se acendem um de cada vez: "dono do pedido lido do corpo ✗ (vem da credencial)", "atualização otimista num pagamento ✗" e "repetir a chamada sem saber se a primeira foi gravada ✗".
@@ -167,13 +167,13 @@ Na próxima aula: o que acontece dentro dessa seta que a gente chama de "rede".
 
 1. Um serviço de pedidos atende o app e, para fechar cada pedido, chama o serviço de frete e o banco de dados. Que papel ele faz em cada uma dessas conversas? (→ §2)
 2. Uma pessoa lê o código do app e descobre que a requisição de "curtir" leva o campo `"usuario": 7`. Ela troca para 9 e envia. O que um servidor bem feito faz, e por quê? (→ §3)
-3. Você toca em "curtir" sem sinal bom, a tela fica vermelha e, depois de 10 segundos, o app mostra "falha de conexão". A curtida foi gravada? O que o app deve fazer agora? (→ §6, A2)
+3. Você toca em "curtir" sem sinal bom, a tela fica vermelha e, depois de 10 segundos, o app mostra "falha de conexão". A curtida foi gravada? O que o app deve fazer agora? (→ §5, A2)
 
 <details><summary>Respostas</summary>
 
 1. Servidor para o app (atende o pedido) e cliente do serviço de frete e do banco (pede a eles). Cliente e servidor são papéis, não tipos de máquina. (§2)
 2. Ignora o campo do corpo e usa a identidade que vem da credencial verificada; se o corpo diz 9 e a credencial diz 7, a curtida é da pessoa 7 (ou o pedido é recusado). O corpo é escrito pelo cliente, e qualquer um monta uma requisição. (§3)
-3. Não dá para saber: o pedido pode ter sido gravado e só a resposta se perdeu. Como "curtir" foi desenhado para aguentar repetição ("esta pessoa curtiu esta foto"), o app pode simplesmente tentar de novo, ou perguntar ao servidor o estado atual. Desfazer a tela sem perguntar pode mostrar errado. (§6; definir × somar e o que fazer com o "não sei": A2)
+3. Não dá para saber: o pedido pode ter sido gravado e só a resposta se perdeu. Como "curtir" foi desenhado para aguentar repetição ("esta pessoa curtiu esta foto"), o app pode simplesmente tentar de novo, ou perguntar ao servidor o estado atual. Desfazer a tela sem perguntar pode mostrar errado. (§5; definir × somar e o que fazer com o "não sei": A2)
 </details>
 
 ---

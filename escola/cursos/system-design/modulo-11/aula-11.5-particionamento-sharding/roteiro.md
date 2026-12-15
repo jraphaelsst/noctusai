@@ -85,7 +85,16 @@ O **UUID versão sete**, padronizado em 2024: começa pelo horário, em milisseg
 E o **identificador de sessenta e quatro bits com o pedaço dentro**, como o do Instagram: horário, número do pedaço e uma sequência local. É menor e diz onde a linha mora.
 Um bônus de gerar na aplicação: você sabe o identificador antes de gravar, e uma nova tentativa reenvia o mesmo, sem criar um pedido duplicado.
 
-### 7. Aprofundando (≈ 5 min 15 s)
+### 7. Da prática (≈ 45 s)
+
+**TELA:** um log de eventos como uma fileira de slots numerados (a variante log/tópico da Fila), dividido em duas partições. Eventos da partida A, com a mesma cor, caem sempre na partição 0, em ordem; os da partida B, na partição 1. Cada partição tem um consumidor (worker). Ao lado, a escada do 11.1 com o degrau "partição" aceso.
+
+**NARRAÇÃO:**
+Um conselho de quem já fatiou bancos: a chave vem da entidade mais importante do sistema, e tudo o que se relaciona com ela vai junto.
+E repare que a mesma conta aparece fora do banco. Um log de eventos, como o Kafka, faz o hash do identificador da partida e pega o resto pelo número de partições. Assim todos os eventos de uma partida caem na mesma partição, em ordem. Por isso, aumentar o número de partições depois é delicado: uma partida pode mudar de partição no meio do jogo, e a ordem se perde.
+Uma divergência honesta: muita gente trata hash como o padrão e faixa como raridade. Faixa é comum, principalmente por tempo. Escolha pela consulta que mais importa.
+
+### 8. Aprofundando (≈ 5 min 15 s)
 
 **TELA:** a tabela partida da abertura recua. Na frente, o título **Aprofundando** e quatro marcadores: "A1 · o roteador em três linhas", "A2 · buscar por outro campo", "A3 · particionar sem escrever o roteador", "A4 · identificadores com números".
 
@@ -111,7 +120,7 @@ Primeiro, o roteador em código. O exemplo é em Python; outras linguagens têm 
 Leia a linha do meio por partes. O MD5 transforma o texto num número de cento e vinte e oito bits, sempre o mesmo para a mesma entrada. O hexdigest devolve esse número escrito em hexadecimal. O int, com dezesseis, converte para inteiro. E a última linha pega o resto da divisão pelo número de partições.
 Para "cliente quarenta e dois" e quatro partições, o resultado é sempre zero. Hoje, amanhã e em qualquer máquina.
 
-**TELA:** dois terminais, cada um rodando `hash("cliente-42") % 4`, com resultados diferentes, na cor de alerta. Etiqueta: "semente sorteada a cada início (Python 3.3+, `PYTHONHASHSEED`) · §9". Ao lado, `hash(42)` → 42 nos dois, com a nota "inteiros pequenos enganam". Embaixo: "MD5: ✗ segurança (senhas, assinaturas) · ✓ espalhar chaves" · "MurmurHash: mais rápido · padrão do Kafka para mensagem com chave (§8)".
+**TELA:** dois terminais, cada um rodando `hash("cliente-42") % 4`, com resultados diferentes, na cor de alerta. Etiqueta: "semente sorteada a cada início (Python 3.3+, `PYTHONHASHSEED`) · §9". Ao lado, `hash(42)` → 42 nos dois, com a nota "inteiros pequenos enganam". Embaixo: "MD5: ✗ segurança (senhas, assinaturas) · ✓ espalhar chaves" · "MurmurHash: mais rápido · padrão do Kafka para mensagem com chave (§7)".
 
 **NARRAÇÃO:**
 E por que não usar o hash que já vem no Python? Desde a versão três ponto três, o Python sorteia uma **semente** para o hash de textos a cada vez que o programa inicia. É para dificultar um tipo de ataque. Resultado: o mesmo texto dá números diferentes em execuções diferentes, o erro da seção nove.
@@ -190,15 +199,6 @@ O Twitter publicou um esquema parecido em 2010, o Snowflake, com o número da m�
 **NARRAÇÃO:**
 E quarto, a janela de tempo do Discord, do post público de 2017. A chave era o canal mais uma janela de dez dias.
 A conta da janela é inteira: os dias desde uma data de referência, divididos por dez, sem as casas decimais. O dia vinte e três cai na janela dois. O dia trinta, na janela três.
-
-### 8. Da prática (≈ 45 s)
-
-**TELA:** um log de eventos como uma fileira de slots numerados (a variante log/tópico da Fila), dividido em duas partições. Eventos da partida A, com a mesma cor, caem sempre na partição 0, em ordem; os da partida B, na partição 1. Cada partição tem um consumidor (worker). Ao lado, a escada do 11.1 com o degrau "partição" aceso.
-
-**NARRAÇÃO:**
-Um conselho de quem já fatiou bancos: a chave vem da entidade mais importante do sistema, e tudo o que se relaciona com ela vai junto.
-E repare que a mesma conta aparece fora do banco. Um log de eventos, como o Kafka, faz o hash do identificador da partida e pega o resto pelo número de partições. Assim todos os eventos de uma partida caem na mesma partição, em ordem. Por isso, aumentar o número de partições depois é delicado: uma partida pode mudar de partição no meio do jogo, e a ordem se perde.
-Uma divergência honesta: muita gente trata hash como o padrão e faixa como raridade. Faixa é comum, principalmente por tempo. Escolha pela consulta que mais importa.
 
 ### 9. Com a IA (≈ 30 s)
 

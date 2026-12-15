@@ -27,7 +27,7 @@
 - escrever suposição com etiqueta "suposição: … (confirmar)" → §5
 - registrar pergunta · resposta · origem · impacto, com dono da suposição → A1
 - escrever a linha "fica de fora", com motivo → §4, A1
-- treinar com a IA no papel de cliente que só responde ao que é perguntado → §7, exercício
+- treinar com a IA no papel de cliente que só responde ao que é perguntado → §6, exercício
 - pedir à IA a prancheta marcando as respostas que mudam o desenho, e conferir a saída → §8
 
 ### 4. Julgamento
@@ -35,10 +35,10 @@
 - custo de perguntar é tempo; risco de nunca sair das perguntas → §5
 - quando parar: as respostas que faltam não mudariam o desenho → A2
 - ordem: pergunta zero → núcleo → perguntas que mudam o desenho → A2, A3
-- descobrir o foco antes de gastar tempo (escala ou funcionalidade?) → §7
+- descobrir o foco antes de gastar tempo (escala ou funcionalidade?) → §6
 
 ### 5. Crenças erradas (com o caso que refuta)
-- "quem começa desenhando está mais adiantado" → §1, §7 (armazenamento de arquivos: réplicas e balanceadores não eram o problema)
+- "quem começa desenhando está mais adiantado" → §1, §6 (armazenamento de arquivos: réplicas e balanceadores não eram o problema)
 - "sistema grande é o sistema pequeno, maior" → §2
 - "a maior carga do app de corridas é o pedido de corrida" → §3 (posição dos motoristas)
 - "em entrevista, pergunte tudo de novo" → §4 (o enunciado já traz os números)
@@ -47,7 +47,7 @@
 
 ### 6. Casos reais
 - app de corridas (como o Uber): posição a cada poucos segundos como maior carga → §3 (valores de exemplo, não números da empresa)
-- desafio de armazenamento de arquivos (como o Google Drive): o foco é a funcionalidade (upload grande, retomar) → §7
+- desafio de armazenamento de arquivos (como o Google Drive): o foco é a funcionalidade (upload grande, retomar) → §6
 - venda de ingressos: não vender o mesmo assento duas vezes → §2
 
 ### 7. Ligações
@@ -98,7 +98,7 @@ No mesmo app da P4, o produto quer mostrar o entregador "mais suave" no mapa, co
 **P6 · O4 · diferenciar · → §4**
 Qual a diferença entre o que você faz com as perguntas numa entrevista de system design e com um cliente real? Dê um exemplo de cada.
 - *Gabarito:* na entrevista os números costumam vir no enunciado: pergunte só o que falta e diga as suposições em voz alta ("vou supor 5 anos de retenção"). Com cliente real quase nada vem pronto: esclareça tudo e escreva, porque as respostas viram os requisitos ("o dono disse: no almoço não pode cair").
-- *Erro típico:* "na entrevista não se pergunta nada, para não parecer inseguro". O §4 e o §7 dizem o contrário: pergunte o que falta.
+- *Erro típico:* "na entrevista não se pergunta nada, para não parecer inseguro". O §4 e o §6 dizem o contrário: pergunte o que falta.
 
 **P7 · O4 · decidir · → A2**
 Entrevista de 45 minutos. Você está há 15 minutos perguntando e ainda não desenhou nada; faltam respostas sobre relatórios e sobre o idioma da interface. O que você faz?
@@ -120,7 +120,7 @@ Qual a diferença entre uma suposição explícita e uma suposição escondida? 
 - *Gabarito:* a explícita está escrita, com a etiqueta "suposição", e pode ser corrigida quando a resposta chegar. A escondida foi usada no desenho sem ninguém saber; quando está errada, ninguém sabe o que revisar, e o erro aparece como defeito.
 - *Erro típico:* "a explícita está certa e a escondida está errada". As duas podem estar erradas; a diferença é se dá para achar e corrigir.
 
-**P11 · O1 · refutar · → §7**
+**P11 · O1 · refutar · → §6**
 Um colega diz: "em entrevista de armazenamento de arquivos, mostre que sabe escalar: desenhe réplicas, balanceador e banco dividido logo de cara". Responda com o caso da aula.
 - *Gabarito:* nesse desafio o difícil é a funcionalidade: subir um arquivo enorme e retomar quando a conexão cai. Quem gasta o tempo em réplicas e balanceadores perde o que a entrevista testava. A pergunta zero vem antes.
 - *Erro típico:* concordar, porque "escala sempre impressiona". A escala só importa se for o que o problema testa.

@@ -39,12 +39,12 @@
 - o banco sobe a própria escada, do mais barato ao mais caro → §4
 - recurso finito: controle quem entra, não escale → §5
 - escalar automático não segura pico súbito; pico conhecido pede subir antes → §6
-- distribuir o código (microsserviços) é outra decisão → §8
+- distribuir o código (microsserviços) é outra decisão → §7
 
 **5. Crenças erradas**
 - "máquina maior sempre aumenta a vazão" — 16 núcleos com 1 processo: vazão igual → §2; A1
 - "máquina grande é cara demais" — preço por vCPU quase linear na família → §2; A2
-- "para escalar, quebre em microsserviços" — o monólito escala nas duas direções → §8
+- "para escalar, quebre em microsserviços" — o monólito escala nas duas direções → §7
 - "mais servidores resolvem a venda de ingressos" — os lugares não crescem → §5
 - "réplica aumenta a capacidade de escrita" — toda escrita vai ao principal e a cada réplica → §4; A4
 - "escalar automático cobre a abertura das vendas" — reage com minutos de atraso → §6
@@ -113,7 +113,7 @@ Por que é fácil fazer cópias do servidor do app e difícil fazer cópias do b
 - *Gabarito:* o servidor do app não guarda nada importante: qualquer cópia atende qualquer pedido, e se uma morre outra assume. O banco **é** o estado: copiar exige levar cada escrita a todas as cópias (e a réplica fica um pouco atrás); dividir exige que cada consulta saiba em que parte o dado está, e uma operação que atravessa partes perde a transação simples.
 - *Erro típico:* "porque o banco é um programa mais pesado". O problema não é o peso do programa, é o dado que precisa ficar igual em todo lugar.
 
-**P8 · O4 · decidir · → §4; aula 3.4 §6**
+**P8 · O4 · decidir · → §4; aula 3.4 §5**
 O banco está a 85% de processador no pico. A consulta mais frequente é "pedidos de um cliente", e o plano dela mostra leitura da tabela inteira. Um colega propõe fazer *sharding* por cliente. Qual degrau da escada você sobe primeiro, e por quê?
 - *Gabarito:* "índices e consultas": criar o índice que falta (e conferir com o plano, como na aula 3.4) custa trabalho, não muda a arquitetura e pode derrubar a carga. A escada vai do mais barato ao mais caro: máquina maior, índices e consultas, cache, réplicas, partição na mesma máquina e só no fim *sharding*, que obriga toda consulta a saber onde está o dado.
 - *Erro típico:* aceitar o *sharding* porque "resolve de vez". Ele traz o custo mais alto da escada para um problema que um índice resolve.
@@ -138,7 +138,7 @@ Na abertura da venda, você vê nos registros que 2% das contas mandam um pedido
 - *Gabarito:* um **limite de pedidos por pessoa** (por conta ou por origem), que recusa com aviso quem passa do limite. Sem ele, quem aperta atualizar sem parar consome a capacidade e passa na frente de quem espera a vez; o controle de admissão só é justo com o limite junto.
 - *Erro típico:* "mais servidores para aguentar os cliques". É o mesmo erro do recurso finito: escala a multidão, não o recurso.
 
-**P13 · O7 · refutar · → §8**
+**P13 · O7 · refutar · → §7**
 Um colega diz: "para aguentar o pico do ano que vem, precisamos quebrar o sistema em microsserviços". Responda.
 - *Gabarito:* escalar não pede microsserviços. Um monólito escala nas duas direções: máquina maior primeiro e, depois, várias cópias do mesmo monólito atrás de um balanceador. Distribuir o código é outra decisão, com outros motivos (equipes, ritmo de entrega), tratada no módulo de evolução.
 - *Erro típico:* concordar porque "empresa grande usa microsserviços". Confunde escalar a carga com dividir o código.
@@ -156,7 +156,7 @@ Qual a diferença entre partição e *sharding*, e por que a aula põe a partiç
 ### Conferência nos dois sentidos
 - Objetivo → perguntas: O1: P1 · O2: P3, P4 · O3: P5, P6 · O4: P7, P8, P15 · O5: P10, P11, P12 · O6: P2, P6 · O7: P9, P13, P14.
 - Tipo → perguntas: explicar P1, P7 · calcular P2, P6, P11 · achar P3 · diferenciar P10, P15 · decidir P5, P8, P12 · refutar P9, P13, P14 · interpretar P4. Total: 15.
-- Ponteiros externos: aula 6.3 §2 (média da máquina × núcleo a 100%; conferida), aula 5.4 §4 (conta de instâncias + 1; conferida), aula 3.4 §6 (medir com EXPLAIN; conferida), aula 6.1 §3 (Lei de Little ao contrário; conferida). Todos anteriores à 6.4.
+- Ponteiros externos: aula 6.3 §2 (média da máquina × núcleo a 100%; conferida), aula 5.4 §4 (conta de instâncias + 1; conferida), aula 3.4 §5 (medir com EXPLAIN; conferida), aula 6.1 §3 (Lei de Little ao contrário; conferida). Todos anteriores à 6.4.
 - Teste da aula: mantidas as 3 perguntas do roteiro, agora com ponteiro (→ §2 + A1; → §5; → §4); equivalem a P3, P12/P10 e P7.
 - Item do mapa sem seção: nenhum. Releitura como aluno: P3 e P4 dependem de A1 (comandos ensinados ali); P11 depende de A3 (a conta está ensinada, com números diferentes).
 

@@ -22,20 +22,20 @@ Comparado com a linha da GRADE ("saber o momento em que uma máquina não basta 
 - meses até encher; tempo de restaurar = tamanho ÷ velocidade; escritas/s no pico = por dia ÷ 86.400 × fator de pico → A2; aula 0.5 §4
 
 **3. Como fazer**
-- achar as piores consultas (`pg_stat_statements`) e conferir o plano (`EXPLAIN ANALYZE`) → A1; aula 3.4 §6
+- achar as piores consultas (`pg_stat_statements`) e conferir o plano (`EXPLAIN ANALYZE`) → A1; aula 3.4 §5
 - medir escritas por segundo e tamanho no PostgreSQL → A1
 - criar a partição por mês, soltar um mês antigo, conferir com `EXPLAIN` → A3
 - pedir à IA o próximo degrau com o número que o justifica → §8
 
 **4. Julgamento**
-- só subir quando o degrau de baixo acabou → §2, §7
+- só subir quando o degrau de baixo acabou → §2, §6
 - qual sinal pede qual ferramenta → §3
 - distribuir é a última ferramenta → §5
-- réplica é escala horizontal só para leitura → §7
+- réplica é escala horizontal só para leitura → §6
 
 **5. Crenças erradas (e o que as refuta)**
 - "réplica resolve limite de escrita" → refuta: cada réplica aplica todas as escritas (§3)
-- "réplica não é escalar na horizontal" → refuta: é, só para leitura (§7)
+- "réplica não é escalar na horizontal" → refuta: é, só para leitura (§6)
 - "sharding é a solução padrão de escala" → refuta: é o degrau mais caro; números que cabem numa máquina com o índice certo (§2, §8)
 - "tabela grande exige sharding" → refuta: partição na mesma máquina resolve a tabela que só cresce (§2, §3)
 - "particionar não muda nada no esquema" → refuta: a chave primária precisa incluir a coluna da partição; consulta sem filtro olha todas (A3)
@@ -99,7 +99,7 @@ Um sistema de pedidos grava 4,3 milhões de linhas por dia. Com um fator de pico
 
 **P8 · O5 · achar · → A1**
 O time diz que "o banco está lento". Onde, no PostgreSQL, você olha primeiro para saber se o problema é de consulta (degrau 2) antes de pensar em máquina maior ou réplica?
-- *Gabarito:* na extensão `pg_stat_statements`, ordenando por `total_exec_time`: as dez consultas que mais pesam. Para cada uma, `EXPLAIN ANALYZE` (aula 3.4 §6) mostra varredura completa ou índice faltando.
+- *Gabarito:* na extensão `pg_stat_statements`, ordenando por `total_exec_time`: as dez consultas que mais pesam. Para cada uma, `EXPLAIN ANALYZE` (aula 3.4 §5) mostra varredura completa ou índice faltando.
 - *Erro típico:* olhar só a CPU da máquina. CPU alta não diz qual consulta a consome.
 
 **P9 · O5 · interpretar · → A1**
@@ -117,7 +117,7 @@ Depois de particionar `pedidos` por mês, a consulta "pedidos do cliente 42" con
 - *Gabarito:* a consulta não filtra pela coluna da partição (`criado_em`), então não há poda: olha todas. Saídas: acrescentar o período ao filtro quando o caso de uso permite ("últimos 90 dias"), e um índice por `cliente_id` em cada partição.
 - *Erro típico:* "a partição não funciona". Ela funciona para quem filtra pela coluna da partição.
 
-**P12 · O2 · refutar · → §7**
+**P12 · O2 · refutar · → §6**
 Um colega diz: "réplica de leitura não é escalar na horizontal; horizontal é só sharding". Responda.
 - *Gabarito:* réplica é escala horizontal, só que para a leitura: mais máquinas dividindo as leituras. Ela não divide a escrita nem o espaço, e é por isso que a partição existe.
 - *Erro típico:* concordar porque "a réplica tem os mesmos dados". Ter os mesmos dados não impede de dividir o trabalho de leitura.

@@ -74,7 +74,18 @@ Por isso o servidor confere, em todo pedido: quem está pedindo, qual recurso, q
 O custo: checar permissão a cada pedido é trabalho a mais. Às vezes é uma consulta a mais no banco de dados, às vezes uma regra a mais para manter.
 E quanto mais fina a regra, por arquivo, por pasta, por pessoa, mais difícil fica de testar e de explicar. Esse custo se paga; o contrário é vazar o dado de alguém.
 
-### 6. Aprofundando (≈ 4 min 40 s)
+### 6. Da prática (≈ 1 min 15 s)
+
+**TELA:** um cartão de pedido "POST /arquivos" com o corpo `{ "pasta": 7, "nome": "contrato.pdf", "dono": 99 }` (valores de exemplo). O campo "dono" ganha um ✗ na cor de alerta e sai do corpo; ele reaparece dentro de um cartão com selo, o token, com o rótulo "assinado pelo servidor". Depois, uma segunda checagem acende no Servidor (API): "a pasta 7 é de quem pede?". Por fim, o endereço "/pedidos/1001" muda para "/pedidos/1002" e a tela mostra o pedido de outra pessoa, com o aviso "dado de outro cliente".
+
+**NARRAÇÃO:**
+Um caso que aparece muito quando se desenha um serviço de arquivos. A rota que cria um arquivo recebe a pasta, o nome e o tamanho. E o dono? **Nunca no corpo do pedido.** O corpo quem escreve é o cliente, e o cliente pode mentir. O id de quem pede vem do token que o servidor verificou.
+Só que isso resolve metade. O token diz **quem** pede. Ele não diz se aquela pasta é dessa pessoa. E um cuidado: o token comum, o JWT, é **assinado, não cifrado**. A assinatura impede que alguém o altere, mas qualquer um lê o que está dentro.
+A outra metade é a conferência de dono, que a aula dois ponto dois já anunciou. Sem ela, o sistema confere o login, devolve o pedido mil e um, você troca o número para mil e dois, e ele devolve o pedido de outra pessoa.
+Esse erro tem nome: **autorização quebrada no nível do objeto**. É o primeiro da lista de riscos de APIs da OWASP, uma organização aberta de segurança. A pergunta que o evita: **este recurso pertence a quem está pedindo?**
+E quando a resposta é não, muita API responde quatrocentos e quatro, "não encontrado", em vez de quatrocentos e três. Para quem não tem acesso, o recurso não existe. Assim, quem testa números não descobre nem quais pedidos existem.
+
+### 7. Aprofundando (≈ 4 min 40 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Quatro cartões: "A1 · quanto é 'longo': a conta do link público", "A2 · testar a conferência de dono com duas contas", "A3 · 401, 403 ou 404: como escolher", "A4 · papéis e listas de acesso".
 
@@ -159,17 +170,6 @@ Por fim, dois nomes. No Drive, "editor", "comentarista" e "leitor" são **papéi
 A **lista de acesso** de cada arquivo diz qual papel cada pessoa tem **naquele** arquivo.
 Muitos sistemas usam só papéis globais, como "administrador" e "cliente". Isso responde "o que este tipo de pessoa pode fazer". Mas não responde "este pedido é dela?". Por isso, mesmo com papéis, a conferência de dono continua, em todo pedido.
 
-### 7. Da prática (≈ 1 min 15 s)
-
-**TELA:** um cartão de pedido "POST /arquivos" com o corpo `{ "pasta": 7, "nome": "contrato.pdf", "dono": 99 }` (valores de exemplo). O campo "dono" ganha um ✗ na cor de alerta e sai do corpo; ele reaparece dentro de um cartão com selo, o token, com o rótulo "assinado pelo servidor". Depois, uma segunda checagem acende no Servidor (API): "a pasta 7 é de quem pede?". Por fim, o endereço "/pedidos/1001" muda para "/pedidos/1002" e a tela mostra o pedido de outra pessoa, com o aviso "dado de outro cliente".
-
-**NARRAÇÃO:**
-Um caso que aparece muito quando se desenha um serviço de arquivos. A rota que cria um arquivo recebe a pasta, o nome e o tamanho. E o dono? **Nunca no corpo do pedido.** O corpo quem escreve é o cliente, e o cliente pode mentir. O id de quem pede vem do token que o servidor verificou.
-Só que isso resolve metade. O token diz **quem** pede. Ele não diz se aquela pasta é dessa pessoa. E um cuidado: o token comum, o JWT, é **assinado, não cifrado**. A assinatura impede que alguém o altere, mas qualquer um lê o que está dentro.
-A outra metade é a conferência de dono, que a aula dois ponto dois já anunciou. Sem ela, o sistema confere o login, devolve o pedido mil e um, você troca o número para mil e dois, e ele devolve o pedido de outra pessoa.
-Esse erro tem nome: **autorização quebrada no nível do objeto**. É o primeiro da lista de riscos de APIs da OWASP, uma organização aberta de segurança. A pergunta que o evita: **este recurso pertence a quem está pedindo?**
-E quando a resposta é não, muita API responde quatrocentos e quatro, "não encontrado", em vez de quatrocentos e três. Para quem não tem acesso, o recurso não existe. Assim, quem testa números não descobre nem quais pedidos existem.
-
 ### 8. Com a IA (≈ 30 s)
 
 **TELA:** um cartão "peça à IA" com o pedido "escreva a rota que devolve um pedido pelo número, e o teste dela". Ao lado, um cartão "confira" com três itens que ganham ✗ um de cada vez: "`dono` lido do corpo ou do endereço", "busca só pelo número do pedido, sem o dono" e um teste com `assert status in (401, 404)`. No fim, aparecem os testes certos, no mesmo endereço: "sem login → 401", "A pede o seu pedido → 200" e "B pede o pedido de A → 404", cada um com ✓.
@@ -196,13 +196,13 @@ Na próxima aula: o que protege os dados no caminho entre o seu celular e o serv
 
 1. Carla está logada no Drive, mas não consegue editar um documento. O problema é de autenticação ou de autorização? Qual código HTTP combina com isso? `→ §2, §3, A3`
 2. Um app de fotos gera links públicos como `/fotos/1001`, `/fotos/1002`. O time propõe trocar por um código "embaralhado" do mesmo número. Isso resolve? O que você faria? `→ §3, A1`
-3. Uma rota recebe `{ "dono": 99 }` no corpo do pedido para criar um arquivo. O que está errado? E, com o id tirado do token, o que ainda falta checar? `→ §7, A2`
+3. Uma rota recebe `{ "dono": 99 }` no corpo do pedido para criar um arquivo. O que está errado? E, com o id tirado do token, o que ainda falta checar? `→ §6, A2`
 
 <details><summary>Respostas</summary>
 
 1. De autorização: o sistema sabe quem ela é, mas ela não tem permissão para editar. O código é 403: ela vê o documento, então o 403 não revela nada novo (§2, §3, A3).
 2. Não. O link público é a própria chave; se dá para adivinhar ou desembaralhar, qualquer um percorre todas as fotos. Use um código aleatório e longo, gerado para cada link, e só para o que o dono decidiu abrir. Nas rotas que exigem login, o servidor continua conferindo o dono em todo pedido; o código difícil de adivinhar não substitui essa checagem (§3, A1).
-3. O dono não pode vir do corpo, que o cliente escreve como quiser; vem do token verificado pelo servidor. E ainda falta conferir que a pasta (o recurso) pertence a quem pede, ou que essa pessoa tem permissão sobre ela (§7, A2).
+3. O dono não pode vir do corpo, que o cliente escreve como quiser; vem do token verificado pelo servidor. E ainda falta conferir que a pasta (o recurso) pertence a quem pede, ou que essa pessoa tem permissão sobre ela (§6, A2).
 </details>
 
 ---

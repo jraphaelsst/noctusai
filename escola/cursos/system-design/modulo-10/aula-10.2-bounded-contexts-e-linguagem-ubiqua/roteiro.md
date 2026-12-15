@@ -81,7 +81,16 @@ O custo: parece duplicação. Três modelos de pedido em vez de um. E toda vez q
 Só que não é a duplicação que o princípio de não se repetir condena. Ele condena a mesma regra escrita duas vezes. Aqui são três regras diferentes que só dividem um nome.
 Esse custo vale quando os sentidos realmente divergem. Se duas áreas usam a palavra do mesmo jeito, separar só cria tradução sem ganho. A fronteira se justifica pela palavra que muda, não pelo gosto de ter caixas.
 
-### 7. Aprofundando (≈ 3 min 55 s)
+### 7. Da prática (≈ 50 s)
+
+**TELA:** um trecho de código genérico com o método "definirPreço(valor)" chamado em dois lugares: "dar desconto" e "reajuste de inflação". Os dois viram métodos com nomes próprios: "aplicarDesconto(percentual)" e "reajustarPreço(novoValor)", com ✓.
+
+**NARRAÇÃO:**
+No canal do especialista (E1), o contexto delimitado aparece como a área do negócio com responsabilidade bem definida, com modelo, regras e linguagem próprios. E ele insiste num ponto: primeiro esses contextos ficam claros dentro do código. Só depois se pensa em separar serviços.
+Ele mostra também como a linguagem ubíqua chega até o nome do método. Um produto tem um método genérico para mudar o preço. Esse mesmo método serve para dar desconto e para reajustar pela inflação. Só que, para o negócio, são duas ações diferentes, com regras diferentes. O código fica certo quando os nomes são os do negócio: aplicar desconto, reajustar preço.
+**Se o código não fala a língua de quem usa, a fronteira ainda não foi encontrada.**
+
+### 8. Aprofundando (≈ 3 min 55 s)
 
 **TELA:** os três contextos da aula (Pedidos, Cozinha, Entrega) encolhem para o canto. No centro, o título **Aprofundando** e três marcadores: "A1 · achar a palavra que muda", "A2 · tirar a ligação escondida", "A3 · a linguagem é do contexto".
 
@@ -151,15 +160,6 @@ Dois erros saem dessa confusão.
 O primeiro é o modelo canônico da empresa. Um comitê define o que é um cliente para todas as áreas. O resultado é o mesmo modelo inchado da seção dois, agora com aprovação oficial. O certo é cada contexto definir o seu cliente. Entre contextos, quem traduz é a fronteira, e a aula dez ponto quatro aprofunda isso.
 O segundo é o método genérico. Nomes como "definir preço", "set status" ou "update" escondem ações diferentes do negócio, como você viu na seção oito. O teste é simples: alguém do negócio diria esta frase? "Aplicar desconto de dez por cento", sim. "Definir preço" não diz por quê.
 Um hábito resolve os dois: escreva um pequeno glossário por contexto, de cinco a dez termos, uma linha cada. E use esse glossário para dar nome ao código.
-
-### 8. Da prática (≈ 50 s)
-
-**TELA:** um trecho de código genérico com o método "definirPreço(valor)" chamado em dois lugares: "dar desconto" e "reajuste de inflação". Os dois viram métodos com nomes próprios: "aplicarDesconto(percentual)" e "reajustarPreço(novoValor)", com ✓.
-
-**NARRAÇÃO:**
-No canal do especialista (E1), o contexto delimitado aparece como a área do negócio com responsabilidade bem definida, com modelo, regras e linguagem próprios. E ele insiste num ponto: primeiro esses contextos ficam claros dentro do código. Só depois se pensa em separar serviços.
-Ele mostra também como a linguagem ubíqua chega até o nome do método. Um produto tem um método genérico para mudar o preço. Esse mesmo método serve para dar desconto e para reajustar pela inflação. Só que, para o negócio, são duas ações diferentes, com regras diferentes. O código fica certo quando os nomes são os do negócio: aplicar desconto, reajustar preço.
-**Se o código não fala a língua de quem usa, a fronteira ainda não foi encontrada.**
 
 ### 9. Com a IA (≈ 30 s)
 

@@ -27,7 +27,7 @@ Comparado com a linha da GRADE ("ligar contextos sem contaminar um com o modelo 
 
 **4. Julgamento**
 - quando pôr a camada (modelo estranho, instável, fora do controle, tocando o core) e quando ser conformista → §6
-- o embrulho como semente da camada → §8
+- o embrulho como semente da camada → §7
 - núcleo compartilhado só em pedaço pequeno e estável → A2
 
 **5. Crenças erradas (e o que as refuta)**
@@ -40,7 +40,7 @@ Comparado com a linha da GRADE ("ligar contextos sem contaminar um com o modelo 
 
 **6. Casos reais**
 - estados públicos do Stripe (*PaymentIntent*) e do Mercado Pago → §3, A1
-- a classe de pedidos que chama a biblioteca direto e quebra na atualização (conselho de E1) → §8
+- a classe de pedidos que chama a biblioteca direto e quebra na atualização (conselho de E1) → §7
 
 **7. Ligações**
 - vem de: 10.2 e 10.3 (contextos), 2.1 (API como contrato), 3.2 (dinheiro em inteiro), 7.5 (idempotência), 10.1 (genérico comprado, conciliação)

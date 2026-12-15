@@ -13,7 +13,7 @@
 - "exatamente uma vez" e a letra miúda → §5
 - atraso do consumidor → §5, A5
 - último valor × janela de tempo → §4
-- fluxo mantém pronto o que a decisão síncrona consulta → §7
+- fluxo mantém pronto o que a decisão síncrona consulta → §6
 
 **2. Números e contas**
 - atraso de cada evento = chegada − evento; p99 como tolerância inicial → §3, A1
@@ -31,22 +31,22 @@
 **4. Julgamento**
 - fluxo quando a resposta perde valor com o atraso; lote quando não → §1, §4 da 13.3
 - esperar mais = conta mais certa; esperar menos = resposta mais rápida → §3
-- consumidor simples basta muitas vezes; ferramenta dedicada para janelas pela hora do evento, junções, muito estado → §7
+- consumidor simples basta muitas vezes; ferramenta dedicada para janelas pela hora do evento, junções, muito estado → §6
 - recusar eventos "do futuro" (relógio do aparelho errado) → A1
 - marca d'água parada quando o fluxo para → A2
 
 **5. Crenças erradas (e o que as refuta)**
-- "o fluxo aprova a compra" → refuta: a aprovação é síncrona; o fluxo mantém as contagens prontas (§7)
+- "o fluxo aprova a compra" → refuta: a aprovação é síncrona; o fluxo mantém as contagens prontas (§6)
 - "exatamente uma vez dispensa idempotência" → refuta: e-mail e cobrança para fora se repetem (§5)
 - "a hora certa é a do servidor" → refuta: o evento do túnel aconteceu 14:03 e chegou 14:09 (§3)
 - "atraso se mede em número de mensagens" → refuta: o que perde valor é o tempo (§5, A5)
-- "fluxo exige Flink/Kafka Streams" → refuta: o placar é um grupo de consumidores e um cache (§7)
+- "fluxo exige Flink/Kafka Streams" → refuta: o placar é um grupo de consumidores e um cache (§6)
 - "estado em memória basta" → refuta: some na reinicialização (§8, A4)
 
 **6. Casos reais**
-- antifraude de cartão: compra em outro país dois minutos depois → §1, §7
+- antifraude de cartão: compra em outro país dois minutos depois → §1, §6
 - posição do entregador: último valor × parados há 10 min → §4
-- placar ao vivo da 13.2 como fluxo simples → §7
+- placar ao vivo da 13.2 como fluxo simples → §6
 - modelo de janelas e marcas d'água: Akidau et al., *The Dataflow Model*, VLDB 2015 (fonte interna; não narrado)
 
 **7. Ligações**
@@ -118,7 +118,7 @@ O grupo do antifraude tem LAG de 36 mil eventos e processa 600 eventos por segun
 - *Gabarito:* 36.000 ÷ 600 = 60 s. Passa de 30 s: alarme.
 - *Erro típico:* alarmar por "mais de 10 mil mensagens". Número de mensagens não diz quanto a resposta está velha.
 
-**P11 · O5 · decidir · → §7**
+**P11 · O5 · decidir · → §6**
 Um time quer pôr o antifraude para aprovar cada compra dentro do processador de fluxo, lendo do log. Qual o problema e qual o desenho certo?
 - *Gabarito:* a aprovação é uma chamada síncrona de milissegundos, e o fluxo pode estar segundos atrasado. O fluxo mantém prontas as contagens por cartão; a aprovação, síncrona, as consulta.
 - *Erro típico:* "fluxo é rápido, então serve para aprovar". Rápido não é síncrono: a compra não pode esperar a fila.

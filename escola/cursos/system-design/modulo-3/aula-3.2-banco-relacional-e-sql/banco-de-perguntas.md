@@ -13,14 +13,14 @@
 - tipo da coluna como regra; identificador como texto em forma canônica → §3
 - migração → §4
 - modelo de documento (alternativa) → §4
-- ponto flutuante, centavos em inteiro, decimal (`numeric`) → §6
+- ponto flutuante, centavos em inteiro, decimal (`numeric`) → §5
 - normalização (nome da ideia "cada dado num lugar só") → A1
 - `GROUP BY`, `COUNT`, `ORDER BY`, `LIMIT` → A1
 
 **2. Números e contas**
-- 0,1 + 0,2 = 0,30000000000000004 → §6
-- R$ 10,99 → 1099 centavos; decimal = 1099 com escala 2 → §6, A2
-- float64 e int64: 8 bytes cada → §6
+- 0,1 + 0,2 = 0,30000000000000004 → §5
+- R$ 10,99 → 1099 centavos; decimal = 1099 com escala 2 → §5, A2
+- float64 e int64: 8 bytes cada → §5
 - teto do inteiro de 32 bits em centavos (R$ 21.474.836,47) → A2; aula 1.1 §5
 - `numeric(12,2)`: maior valor → A2
 - divisão em parcelas sem perder centavo → A2
@@ -32,7 +32,7 @@
 - consulta com JOIN (1:N e N:N) e com `GROUP BY` → §3, A1
 - normalizar telefone/CPF/CEP na entrada, num lugar só → §3
 - revisar o esquema da IA (três erros) → §7
-- criar decimal a partir de texto → §6, A2
+- criar decimal a partir de texto → §5, A2
 
 **4. Julgamento**
 - quando tabelas e relações são a escolha certa → §3
@@ -40,13 +40,13 @@
 - quando um documento serve melhor → §4
 - regra no banco × regra no código → §3, §7
 - cópia de propósito (fato do passado) × cópia por preguiça → aula 3.1 §3, A1
-- centavos × decimal; definir a regra de arredondamento → §6, A2
+- centavos × decimal; definir a regra de arredondamento → §5, A2
 
 **5. Crenças erradas (e o caso que refuta)**
 - "CPF é número" → CPF que começa com zero perde o zero (§3)
-- "float tem precisão de sobra para dinheiro" → 0,1 + 0,2; um milhão de somas (§6, teste 3)
-- "decimal é texto" → é inteiro + escala (§6, A2)
-- "float economiza espaço" → os dois ocupam 8 bytes (§6)
+- "float tem precisão de sobra para dinheiro" → 0,1 + 0,2; um milhão de somas (§5, teste 3)
+- "decimal é texto" → é inteiro + escala (§5, A2)
+- "float economiza espaço" → os dois ocupam 8 bytes (§5)
 - "validar no código basta" → outro código escreve no banco sem passar por ele (§3, §7)
 - "copiar o nome economiza JOIN sem custo" → o restaurante muda de nome (§1, §2)
 - "o banco sempre recusa o tipo errado" → SQLite sem `STRICT` aceita (A1)
@@ -70,7 +70,7 @@ Ao final, o aluno consegue…
 - **O3** escrever e ler SQL simples: `CREATE TABLE` com restrições, JOIN e `GROUP BY` (§3, A1)
 - **O4** decidir onde uma regra mora e ler a mensagem do banco quando ela é violada (§3, §7, A1)
 - **O5** escolher o tipo e a forma canônica de um identificador (§3)
-- **O6** calcular com dinheiro sem erro: centavos, limites, divisão e arredondamento (§6, A2)
+- **O6** calcular com dinheiro sem erro: centavos, limites, divisão e arredondamento (§5, A2)
 - **O7** decidir entre relacional, cópia de propósito e documento (§3, §4; aula 3.1 §3)
 - **O8** criticar um esquema gerado pela IA (§7)
 
@@ -116,7 +116,7 @@ Um colega diz: "CPF é número, então coluna `BIGINT`, que ainda ocupa menos es
 - *Gabarito:* CPF é identificador, não quantidade: ninguém soma CPFs. Como número, o CPF que começa com zero perde o zero, e a forma escrita se perde. Espaço não é o critério; o critério é preservar o identificador numa forma canônica, como texto.
 - *Erro típico:* aceitar o argumento do espaço. Economizar bytes não compensa um dado errado.
 
-**P9 · O6 · calcular · → §6**
+**P9 · O6 · calcular · → §5**
 Um produto custa R$ 1.234,56. Como ele fica guardado em centavos em inteiro? E num decimal de escala 2, quais são as duas partes?
 - *Gabarito:* 123456 centavos. No decimal: o inteiro 123456 e a escala 2 (duas casas depois da vírgula).
 - *Erro típico:* "o decimal guarda o texto '1234,56'". Ele guarda um inteiro e uma escala, em base dez.
@@ -131,12 +131,12 @@ Um pedido de R$ 250,00 vai ser pago em 3 parcelas. Calcule as parcelas em centav
 - *Gabarito:* 25.000 ÷ 3 = 8.333, resto 1. Parcelas: 8.333 + 8.333 + 8.334 = 25.000 (o centavo do resto vai para uma delas, por uma regra escrita, por exemplo a última).
 - *Erro típico:* três parcelas de R$ 83,33 = R$ 249,99. Some um centavo, e o caixa não fecha.
 
-**P12 · O6 · refutar · → §6, A2**
+**P12 · O6 · refutar · → §5, A2**
 Dois colegas defendem o ponto flutuante para dinheiro. Um diz: "o decimal é exato porque guarda o número como texto". O outro: "o float ocupa menos espaço". Responda aos dois.
 - *Gabarito:* o decimal guarda um inteiro e uma escala em base dez; por isso é exato, não por ser texto. E o float de 64 bits ocupa os mesmos 8 bytes de um inteiro de 64 bits; o ganho do float é velocidade, e para dinheiro a exatidão vence.
 - *Erro típico:* concordar com um dos dois. As duas premissas são falsas.
 
-**P13 · O6 · interpretar · → A2, §6**
+**P13 · O6 · interpretar · → A2, §5**
 No terminal do Python:
 ```
 >>> Decimal(0.1)
@@ -158,7 +158,7 @@ Diferencie quando tabelas e relações são a escolha certa e quando um modelo d
 - *Gabarito:* tabelas: dados ligados entre si, regras garantidas pelo banco e perguntas ainda desconhecidas (pedidos, clientes e restaurantes; "os 10 restaurantes do bairro" amanhã). Documento: a tela lê sempre um bloco inteiro que quase não se liga a nada (por exemplo, as configurações de aparência de um usuário, lidas e gravadas sempre juntas). O módulo 8 aprofunda.
 - *Erro típico:* "documento é mais moderno, então é melhor". A escolha segue o formato dos dados e das perguntas.
 
-**P16 · O8 · interpretar · → §7, §3, §6**
+**P16 · O8 · interpretar · → §7, §3, §5**
 A IA entregou:
 ```sql
 CREATE TABLE pedidos (

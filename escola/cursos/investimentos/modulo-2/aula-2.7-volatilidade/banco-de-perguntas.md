@@ -28,7 +28,7 @@ Comparado com a linha 2.7 da GRADE ("calcular e interpretar o desvio padrão de 
 **4. Julgamento**
 - volatilidade alta não é ruim em si: depende do prazo → A5
 - volatilidade baixa não é seguro (crédito, inflação) → §4, A4
-- teste de estresse: média − 2 dp no mês em que precisar [análise] → §6
+- teste de estresse: média − 2 dp no mês em que precisar [análise] → §5
 
 **5. Crenças erradas (e o caso que refuta)**
 - "volátil = ruim" → bolsa 2018 rendeu mais (A5)
@@ -97,7 +97,7 @@ Em 2018, o Ibovespa teve desvio mensal de 6,48 pontos e rendeu ≈ 15%; o CDI, 0
 - *Gabarito:* o ativo que mais balançou rendeu mais naquele ano: retorno maior veio com volatilidade muito maior. Não é regra para todo ano.
 - *Erro típico:* "a bolsa é sempre melhor" ou "a bolsa é sempre pior".
 
-**P9 · O4 · decidir · → §3, §6**
+**P9 · O4 · decidir · → §3, §5**
 Você vai precisar de um dinheiro em 6 meses. Um investimento tem média de 1,2% e desvio de 7 pontos ao mês; outro, média de 0,9% e desvio de 0,05. Qual combina com o prazo? Por quê?
 - *Gabarito:* o segundo: com 6 meses, uma queda de dois desvios (−12,8% num mês) do primeiro poderia acontecer justo antes da data.
 - *Erro típico:* escolher pela média.
@@ -134,7 +134,7 @@ Uma IA diz: "desvio mensal de 3 pontos = volatilidade anual de 36%". Corrija.
 
 ### Conferência nos dois sentidos (2026-12-15)
 - **Todo objetivo tem pergunta:** O1: P1 · O2: P2, P3, P4, P14 · O3: P5, P6, P7 · O4: P8, P9 · O5: P10, P11 · O6: P12, P13 · O7: P15.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** conceito em §2; cinco passos e n − 1 em A1; fórmulas em A2 (compor da aula 1.1 A1); faixa típica e √12 (nos dois sentidos) em A3; caso 2018 em §3; limites em §4 e A4; crenças em A5; teste de estresse em §6; IA em §7.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** conceito em §2; cinco passos e n − 1 em A1; fórmulas em A2 (compor da aula 1.1 A1); faixa típica e √12 (nos dois sentidos) em A3; caso 2018 em §3; limites em §4 e A4; crenças em A5; teste de estresse em §5; IA em §7.
 - **Todo item do mapa tem seção:** sim.
 - **Contagem por tipo:** explicar 3 · calcular 4 · achar 1 · diferenciar 1 · decidir 1 · refutar 3 · interpretar 2. **Total: 15.**
 

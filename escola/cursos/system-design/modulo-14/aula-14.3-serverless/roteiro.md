@@ -74,7 +74,15 @@ Faça a conta com o seu caso. Com preços típicos, uma função com meio gigaby
 Foi o que aconteceu com um componente de monitoramento do Prime Video, que vimos na aula nove ponto quatro: um caminho de dados de alto volume, picado em funções, ficou caro, e voltou a ser um processo só.
 Além do custo, você abre mão de controle: os gatilhos e o formato dos eventos são do provedor, e depurar um fluxo espalhado em várias funções é mais difícil.
 
-### 6. Aprofundando (≈ 4 min 20 s)
+### 6. Da prática (≈ 40 s)
+
+**TELA:** o desenho da plataforma de vídeo com o conversor externo, a função pequena e o banco. A função ganha um ✓ e o rótulo "cola entre serviços". Ao lado, um cartão: "escala muito ≠ barato em qualquer volume".
+
+**NARRAÇÃO:**
+No desenho de uma plataforma de vídeo, a função cabe exatamente nesse papel de cola: o conversor termina, a função atualiza o banco, e pronto. Poucas linhas de código, nada para manter ligado.
+Ele também resume a função como fácil, barata e capaz de escalar para números enormes. As duas primeiras são verdade em volume baixo e irregular, e a escala tem teto: o provedor limita quantas cópias rodam ao mesmo tempo por conta. **Escalar muito não quer dizer sair barato em qualquer volume.**
+
+### 7. Aprofundando (≈ 4 min 20 s)
 
 **TELA:** a função da seção 2 volta, gerando miniaturas a partir de fotos enviadas. Cinco etiquetas se acendem: "A1 a conta", "A2 início a frio no log", "A3 conexões com o banco", "A4 laço e repetição", "A5 trabalho longo". Aviso no rodapé durante a seção: "preços de exemplo · confira a tabela atual".
 
@@ -149,14 +157,6 @@ E se o trabalho passa do tempo máximo, que no Lambda é de trinta minutos? Duas
 **Dividir.** A primeira função quebra o trabalho em pedaços e põe cada pedaço numa fila. Outras chamadas processam um pedaço cada. É bom quando os pedaços são independentes, como as páginas de um PDF.
 **Trocar de peça.** Um worker em contêiner, consumindo uma fila, como na aula seis ponto oito. Sem limite de tempo por tarefa.
 Converter um vídeo inteiro de uma hora costuma ficar na segunda saída. A função entra só no aviso de "terminou", como na seção três.
-
-### 7. Da prática (≈ 40 s)
-
-**TELA:** o desenho da plataforma de vídeo com o conversor externo, a função pequena e o banco. A função ganha um ✓ e o rótulo "cola entre serviços". Ao lado, um cartão: "escala muito ≠ barato em qualquer volume".
-
-**NARRAÇÃO:**
-No desenho de uma plataforma de vídeo, a função cabe exatamente nesse papel de cola: o conversor termina, a função atualiza o banco, e pronto. Poucas linhas de código, nada para manter ligado.
-Ele também resume a função como fácil, barata e capaz de escalar para números enormes. As duas primeiras são verdade em volume baixo e irregular, e a escala tem teto: o provedor limita quantas cópias rodam ao mesmo tempo por conta. **Escalar muito não quer dizer sair barato em qualquer volume.**
 
 ### 8. Com a IA (≈ 30 s)
 

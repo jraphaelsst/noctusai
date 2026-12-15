@@ -33,19 +33,19 @@ Comparado com a linha da GRADE ("reconhecer quando cada modelo aparece") e com a
 - só use multi-líder se precisa → §2
 - nível por operação (histórico de chat ONE, resto QUORUM) → §4
 - saldo e estoque: líder com transação ou escrita condicional → §5
-- fator 3 (não 10) como referência → §7
+- fator 3 (não 10) como referência → §6
 
 **5. Crenças erradas (e o que as refuta)**
 - "QUORUM = comporta-se como uma máquina só" → refuta: o último vence pelo relógio; escrita falha que ficou num nó (§5, A3)
 - "ler, somar e gravar o saldo com QUORUM é seguro" → refuta: duas somas simultâneas, uma some (§8, A3)
 - "DynamoDB é sem líder como o artigo do Dynamo" → refuta: líder por partição (§3)
-- "ajustar consistência é raro" → refuta: DynamoDB, MongoDB, Cosmos DB também deixam (§7, A4)
+- "ajustar consistência é raro" → refuta: DynamoDB, MongoDB, Cosmos DB também deixam (§6, A4)
 - "o último vence é justo porque fica com o mais recente" → refuta: o "mais recente" é o do relógio, que pode estar errado (A3)
 - "RF = 4 aguenta mais quedas que RF = 3" → refuta: em QUORUM, os dois aguentam 1 (A1)
 
 **6. Casos reais**
 - editor de documentos sem rede (modelo mental) → §2
-- Discord: mensagens por anos num banco sem líder, depois outro da mesma família (2023), pelo blog público → §7
+- Discord: mensagens por anos num banco sem líder, depois outro da mesma família (2023), pelo blog público → §6
 
 **7. Ligações**
 - vem de: 11.2 (réplicas, leitura de decisão), 11.3 (síncrona, quórum de réplicas), 3.3 §3 (os dois Pix ao mesmo tempo), 7.2 (falhas)

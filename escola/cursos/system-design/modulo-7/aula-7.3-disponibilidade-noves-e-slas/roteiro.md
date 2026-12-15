@@ -76,7 +76,17 @@ Por isso, um serviço não promete mais do que as dependências em série deixam
 **NARRAÇÃO:**
 Cada nove custa caro, e cem por cento é o alvo errado. O usuário não percebe a diferença entre quatro e cinco noves, porque o próprio celular e a rede dele falham mais que isso. Escolha o número que o negócio precisa, não o maior que cabe na apresentação.
 
-### 7. Aprofundando (≈ 5 min)
+### 7. Da prática (≈ 55 s)
+
+**TELA:** uma página de status genérica, com cinco serviços em linhas e uma régua de 90 dias de quadradinhos; quase todos verdes, dois amarelos e um vermelho. Um balão sobre o vermelho: "lento também conta". Depois, uma folha "política do orçamento", assinada por duas mãos ("engenharia" e "produto"), com uma linha acesa: "orçamento zerado → só correções até ele voltar".
+
+**NARRAÇÃO:**
+Quem já assinou um contrato desses aprende rápido duas coisas.
+A primeira: o número da cláusula vira o centro do trabalho de arquitetura. Escalar, replicar, automatizar o deploy, tudo passa a ser justificado por ele.
+A segunda: tudo o que deixa o usuário sem resposta conta contra você. Servidor fora, lentidão crítica, tempo esgotado, banco com erro, DNS errado. E deploy também: um sistema que para por meia hora a cada entrega gasta o orçamento do mês inteiro em uma tarde.
+E uma opinião nossa: o SLO só muda decisões se o que acontece quando o orçamento acaba foi combinado antes, por escrito, entre engenharia e produto. Sem esse acordo, o número vira enfeite de painel.
+
+### 8. Aprofundando (≈ 5 min)
 
 **TELA:** o título "Aprofundando", com quatro etiquetas: "A1 por tempo ou por pedidos", "A2 a velocidade de gasto", "A3 o SLI a partir dos logs", "A4 série e paralelo".
 
@@ -150,16 +160,6 @@ Por fim, a conta das dependências.
 Mas essa conta supõe que as cópias caem de forma **independente**. Com o modo comum da aula sete ponto dois, ela é otimista demais.
 E só entra na conta em série a dependência sem a qual o serviço **não responde**. Se o serviço sabe funcionar sem ela, de outro jeito, ela sai da multiplicação. Como fazer isso é o assunto da próxima aula.
 
-### 8. Da prática (≈ 55 s)
-
-**TELA:** uma página de status genérica, com cinco serviços em linhas e uma régua de 90 dias de quadradinhos; quase todos verdes, dois amarelos e um vermelho. Um balão sobre o vermelho: "lento também conta". Depois, uma folha "política do orçamento", assinada por duas mãos ("engenharia" e "produto"), com uma linha acesa: "orçamento zerado → só correções até ele voltar".
-
-**NARRAÇÃO:**
-Quem já assinou um contrato desses aprende rápido duas coisas.
-A primeira: o número da cláusula vira o centro do trabalho de arquitetura. Escalar, replicar, automatizar o deploy, tudo passa a ser justificado por ele.
-A segunda: tudo o que deixa o usuário sem resposta conta contra você. Servidor fora, lentidão crítica, tempo esgotado, banco com erro, DNS errado. E deploy também: um sistema que para por meia hora a cada entrega gasta o orçamento do mês inteiro em uma tarde.
-E uma opinião nossa: o SLO só muda decisões se o que acontece quando o orçamento acaba foi combinado antes, por escrito, entre engenharia e produto. Sem esse acordo, o número vira enfeite de painel.
-
 ### 9. Com a IA (≈ 30 s)
 
 **TELA:** uma conversa genérica com uma IA. O pedido: "escreva a consulta do SLI de criar pedido a partir dos logs". A resposta mostra "média da latência < 300 ms"; a palavra "média" ganha um ✗ na cor de alerta e é trocada por "fração de pedidos bons". Uma segunda linha, "medido no servidor", ganha a etiqueta "e quem nem chegou?".
@@ -182,13 +182,13 @@ Na próxima aula: como perder uma parte do sistema sem perder o todo.
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
 1. Um fornecedor oferece 99,95% de disponibilidade mensal. O seu deploy de hoje para o sistema por 15 minutos, uma vez por semana. Esse ritmo de deploy cabe no orçamento? Mostre a conta (mês de 30 dias). *(→ §2, §3)*
-2. O seu SLO é 99,9% em 30 dias. Na primeira semana, uma queda gastou 35 dos ~43 minutos do mês. O time quer subir uma migração grande amanhã. O que o orçamento de erro diz, e o que precisava estar combinado antes? *(→ §3, §8)*
+2. O seu SLO é 99,9% em 30 dias. Na primeira semana, uma queda gastou 35 dos ~43 minutos do mês. O time quer subir uma migração grande amanhã. O que o orçamento de erro diz, e o que precisava estar combinado antes? *(→ §3, §7)*
 3. Seu serviço depende, ao mesmo tempo, de duas peças com 99,9% cada. O time propõe prometer 99,9% no contrato e medir só nos logs do próprio servidor. Aponte os problemas. *(→ §3, §4, §5)*
 
 <details><summary>Respostas</summary>
 
 1. Não cabe. 0,05% de 30 dias = 0,0005 × 43.200 min ≈ 21,6 min por mês. Quatro deploys de 15 min somam 60 min: quase três vezes o orçamento, antes de qualquer queda de verdade. O caminho é o deploy sem parada (aula 7.7), não aceitar um número menor (§2, §3).
-2. Sobram ~8 min no mês: a mudança arriscada espera, ou sai de um jeito que gaste quase nada (entregar aos poucos, com volta rápida, é assunto da aula 7.7). Quem decide é a política do orçamento, combinada antes, por escrito, entre engenharia e produto; sem ela, a discussão acontece no pior momento (§3, §8).
+2. Sobram ~8 min no mês: a mudança arriscada espera, ou sai de um jeito que gaste quase nada (entregar aos poucos, com volta rápida, é assunto da aula 7.7). Quem decide é a política do orçamento, combinada antes, por escrito, entre engenharia e produto; sem ela, a discussão acontece no pior momento (§3, §7).
 3. Primeiro: com as duas em série, o máximo é 0,999 × 0,999 ≈ 99,8%, abaixo do prometido; só promete mais quem funciona sem uma delas (degradação) ou tem cópias independentes. Segundo: medir só no servidor não vê o pedido que falhou antes de chegar (DNS, rede, balanceador); falta uma sonda externa ou a medida do balanceador. Terceiro: o SLA do contrato deveria ficar abaixo do SLO interno, não igual a ele (§5, §4, §3).
 </details>
 

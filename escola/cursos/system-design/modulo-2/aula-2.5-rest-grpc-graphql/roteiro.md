@@ -78,7 +78,15 @@ E misturar é normal. Muitos sistemas usam REST ou GraphQL na borda, de frente p
 **NARRAÇÃO:**
 Cada estilo além do REST traz ferramentas novas, coisas novas para aprender e mais um jeito de monitorar e investigar erros. Dois estilos no mesmo sistema são dois conjuntos de tudo isso. O ganho precisa pagar essa conta.
 
-### 7. Aprofundando (≈ 4 min 50 s)
+### 7. Da prática (≈ 45 s)
+
+**TELA:** um painel com uma medição: "tela de perfil: 12 pedidos, 1,4 s no 4G" (valores de exemplo). Só depois da medição aparece a seta "considerar GraphQL".
+
+**NARRAÇÃO:**
+Um conselho da nossa experiência: gRPC e GraphQL não são a primeira coisa a aprender, mas quem já tem experiência precisa saber quando eles cabem. É pergunta comum em entrevistas para vagas mais experientes.
+E uma opinião nossa, no espírito deste curso: comece com um REST bem feito. Troque quando um problema medido aparecer: a tela que faz pedidos demais no celular, a chamada interna que é lenta demais. "É o que as empresas grandes usam" não é um problema medido.
+
+### 8. Aprofundando (≈ 4 min 50 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Quatro cartões: "A1 · o mesmo pedido nos três estilos", "A2 · o problema N+1", "A3 · como limitar uma consulta GraphQL", "A4 · medir antes de trocar de estilo".
 
@@ -191,14 +199,6 @@ Três: **quanto tempo** até a tela ficar pronta. De preferência com a rede lim
 **NARRAÇÃO:**
 Com isso, a decisão vira conta. Doze pedidos em sequência, a cem milissegundos cada, são um segundo e dois décimos só de viagens. Um endpoint sob medida para a tela faz uma viagem.
 E se, depois do degrau do REST, o número ficou bom, não há problema medido para trocar de estilo.
-
-### 8. Da prática (≈ 45 s)
-
-**TELA:** um painel com uma medição: "tela de perfil: 12 pedidos, 1,4 s no 4G" (valores de exemplo). Só depois da medição aparece a seta "considerar GraphQL".
-
-**NARRAÇÃO:**
-Um conselho da nossa experiência: gRPC e GraphQL não são a primeira coisa a aprender, mas quem já tem experiência precisa saber quando eles cabem. É pergunta comum em entrevistas para vagas mais experientes.
-E uma opinião nossa, no espírito deste curso: comece com um REST bem feito. Troque quando um problema medido aparecer: a tela que faz pedidos demais no celular, a chamada interna que é lenta demais. "É o que as empresas grandes usam" não é um problema medido.
 
 ### 9. Com a IA (≈ 30 s)
 

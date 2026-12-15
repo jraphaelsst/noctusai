@@ -20,7 +20,7 @@
 - 1 leitura (documento) × várias tabelas juntadas (relacional) para a mesma tela → §2
 - Milhares de perfis apontando para uma empresa: milhares de cópias para corrigir se copiar → §2
 - linha acima de ~2 kB: o JSONB grande é comprimido e, se preciso, vai para fora da linha (TOAST); mudar um campo regrava o valor inteiro → §4, A1
-- Dinheiro em JSON lido como ponto flutuante perde centavos (10,1 não é exato em binário) → §7
+- Dinheiro em JSON lido como ponto flutuante perde centavos (10,1 não é exato em binário) → §6
 
 ### Como fazer
 - Separar coluna de verdade × JSONB pela régua "filtra, liga, soma ou garante" → §4
@@ -30,26 +30,26 @@
 - Pôr regra dentro do JSONB com `CHECK` → A3
 
 ### Julgamento
-- Documento vence: esquema que varia de verdade + leitura no formato da árvore → §2, §7
+- Documento vence: esquema que varia de verdade + leitura no formato da árvore → §2, §6
 - Relacional vence: dado que se liga a outros (muitos-para-um) → §2, §5
-- JSONB como meio-termo na maioria dos casos de atributos variados → §4, §7
+- JSONB como meio-termo na maioria dos casos de atributos variados → §4, §6
 - Campo que muda muito não mora dentro do documento → §4, A1
 - Cópia certa quando é foto de um momento (preço no pedido) → A2
-- Uma tabela com coluna "tipo" + detalhes no JSONB, em vez de uma tabela por tipo → §7
+- Uma tabela com coluna "tipo" + detalhes no JSONB, em vez de uma tabela por tipo → §6
 - Índice pequeno numa tabela pequena: o banco pode preferir varrer; teste com volume → A1
 
 ### Crenças erradas (com o caso que refuta)
 - "Banco de documento não tem esquema" → o esquema vai para o código que lê (§3); e dá para validar na entrada (A3)
-- "Dado muito acessado pede banco de documento" → frequência se resolve com índice e cache em qualquer modelo (§7)
+- "Dado muito acessado pede banco de documento" → frequência se resolve com índice e cache em qualquer modelo (§6)
 - "Atributos variados exigem trocar de banco" → catálogo notebook × camiseta resolvido com JSONB (§4)
 - "Criei um índice GIN, então toda consulta no JSONB fica rápida" → `->>` com igualdade não usa o GIN comum (§8, A1)
-- "Dinheiro pode ir no JSON como número" → ponto flutuante arredonda centavos (§7)
+- "Dinheiro pode ir no JSON como número" → ponto flutuante arredonda centavos (§6)
 - "Toda cópia de dado é erro" → preço no pedido é cópia certa (A2)
 
 ### Casos reais
 - Perfil do LinkedIn como documento (exemplo do DDIA cap. 2) → §1, §2
 - Catálogo de loja com atributos variados (notebook × camiseta) → §4
-- Conta com depósito, saque e Pix numa tabela só, detalhes no JSONB → §7
+- Conta com depósito, saque e Pix numa tabela só, detalhes no JSONB → §6
 
 ### Ligações
 - Vem de: aula 3.2 (relacional e SQL), aula 3.4 (índices) → ficha técnica; §2, §4
@@ -104,22 +104,22 @@ Qual a diferença entre copiar o nome da empresa em cada perfil e copiar o preç
 - *Gabarito:* a empresa deve ser a mesma em todo lugar: se mudar de nome, todas as cópias deveriam mudar, então copiar é erro (aponte para ela). O preço do pedido é foto do momento da compra: se o catálogo mudar amanhã, o pedido de ontem não pode mudar. A pergunta: "se o original mudar, a cópia deve mudar junto?"
 - *Erro típico:* "toda cópia é desnormalização e deve ser evitada". Algumas cópias são o dado certo.
 
-**P8 · O3 · decidir · → §2, §4, §7**
+**P8 · O3 · decidir · → §2, §4, §6**
 Você vai guardar receitas culinárias: cada receita tem título, autor (que tem perfil próprio com seguidores), uma lista de ingredientes com quantidade e uma lista de passos. A tela sempre mostra a receita inteira. O que vai em documento/JSONB e o que fica em tabela própria?
 - *Gabarito:* ingredientes e passos pertencem só à receita e são lidos inteiros com ela: cabem na árvore (documento ou JSONB). O autor é muitos-para-um (muitas receitas, um autor com perfil próprio): fica em tabela própria, e a receita aponta para ele. Se a aplicação filtrar receitas por ingrediente com frequência, vale índice GIN no JSONB com `@>`, ou ingrediente em tabela própria.
 - *Erro típico:* copiar o nome e a foto do autor dentro de cada receita. Quando o autor mudar a foto, milhares de receitas ficam velhas.
 
-**P9 · O3 · decidir · → §7**
+**P9 · O3 · decidir · → §6**
 Uma plataforma de eventos tem inscrições de três tipos (presencial, online, grupo), cada uma com campos diferentes. Um colega propõe três tabelas, uma por tipo. Qual a alternativa, e o que fica fora do JSONB?
 - *Gabarito:* uma tabela `inscricoes` com coluna `tipo` e os detalhes que variam num JSONB. Ficam em coluna própria o que se filtra, liga, soma ou garante: o evento (chave estrangeira), a pessoa, a data da inscrição, o valor pago (decimal exato) e o status.
 - *Erro típico:* pôr tudo no JSONB, inclusive valor e data. Perde a regra do banco e o índice simples.
 
-**P10 · O6 · refutar · → §7**
+**P10 · O6 · refutar · → §6**
 Um colega diz: "o feed de notícias é muito acessado, então vamos tirar do Postgres e pôr num banco de documento". Responda.
 - *Gabarito:* frequência de acesso se resolve com índice e cache, em qualquer modelo. Os motivos de verdade para documento são esquema que varia de verdade e leitura no formato da árvore. Se nenhum dos dois vale, trocar de banco não resolve a carga.
 - *Erro típico:* "documento é mais rápido". Rápido para ler a árvore inteira de uma vez, não para qualquer leitura.
 
-**P11 · O6 · refutar · → §7**
+**P11 · O6 · refutar · → §6**
 Alguém defende guardar `{"valor": 19.9}` num JSON porque "o número vai certinho". Em que caso isso quebra?
 - *Gabarito:* muita biblioteca lê número JSON como ponto flutuante binário, que não representa 19,9 exatamente. Somando milhares de valores, os centavos escorregam. Dinheiro vai em coluna com tipo decimal exato (como `numeric`), ou em centavos inteiros.
 - *Erro típico:* "o banco guarda certo, então está certo". O erro aparece em quem lê e soma, fora do banco.
@@ -147,5 +147,5 @@ Um documento de pedido guarda: `{"cliente": {"nome": "...", "email": "..."}, "it
 
 ## Revisão
 - 2026-12-15 (revisão 2): mapa do assunto em 7 camadas; objetivos O1–O7; "Para aprofundar" com A1 (JSONB na prática: `@>`, `->`/`->>`, índice de expressão, leitura do `EXPLAIN`, TOAST), A2 (cópia de propósito × por engano) e A3 (regra dentro do JSONB); glossário ganhou `@>`, `->`/`->>`, índice de expressão, desnormalizar, TOAST; teste da aula com ponteiros; exercício passo 4 aponta para A1 (antes pedia conferir o índice sem ensinar a ler o `EXPLAIN`). Narração sem mudança (845 palavras). Nenhum erro de precisão encontrado no conteúdo existente. Lacuna que fica: muitos-para-muitos e as junções limitadas dos bancos de documento não são ensinadas; não são cobradas.
-- 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§6), com A1–A3 narrados em TELA/NARRAÇÃO (531 palavras, ≈ 3 min); sem teto de tempo; narração total 1376 palavras (~7,9 min). Ponteiros `→ An` mantidos.
+- 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§7), com A1–A3 narrados em TELA/NARRAÇÃO (531 palavras, ≈ 3 min); sem teto de tempo; narração total 1376 palavras (~7,9 min). Ponteiros `→ An` mantidos.
 - 2026-12-15 — checagem de fatos: 1 confirmado (~2 kB), 1 corrigido (o limite é da linha, não do valor; o valor é comprimido antes de ir para fora da linha), 0 sem fonte

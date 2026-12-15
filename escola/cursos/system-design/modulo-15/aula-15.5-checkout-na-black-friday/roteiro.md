@@ -80,7 +80,17 @@ O **pagamento aprovado é o pivô**. Depois dele, ninguém cancela a venda porqu
 O cliente não vê "compra aprovada" na hora: vê "recebemos, estamos confirmando". É consistência eventual, e a tela precisa dizer isso com clareza.
 E estoque reservado para pagamento que falhou precisa voltar à prateleira. A reserva tem prazo: se o pagamento não confirmar em, digamos, quinze minutos, um job devolve a unidade. A compensação é código que você escreve, testa e monitora.
 
-### 7. Aprofundando (≈ 5 min 20 s)
+### 7. Da prática (≈ 40 s)
+
+**TELA:** a cadeia síncrona do começo: um pedido acendendo quatro serviços em sequência, cada um somando tempo. Depois, a mesma cadeia cortada pela fila, com a resposta voltando ao cliente depois do primeiro passo.
+
+**NARRAÇÃO:**
+Quem viveu e-commerce grande conta duas coisas.
+A primeira: grandes marketplaces não seguram você na tela enquanto cobram o cartão. Eles aceitam o pedido e confirmam depois. Você já viu isso como cliente.
+A segunda: o pivô. Depois do pagamento aprovado, não se desfaz a venda; se insiste.
+Onde a gente é mais preciso: escalar na horizontal não "só adia o problema". O problema é o atraso do auto-scaling e a multiplicação das chamadas síncronas. Pré-escalar resolve o primeiro; a fila resolve o segundo.
+
+### 8. Aprofundando (≈ 5 min 20 s)
 
 **TELA:** o quadro "arquitetura atual" da §3, menor, com cinco lupas: sobre a escrita condicional no **Banco de dados** (A1), sobre as instâncias atrás do **Balanceador** (A2), sobre a **Fila** (A3), sobre a linha "estoque do item 7" (A4) e sobre o anel de contagem regressiva da reserva (A5).
 
@@ -157,16 +167,6 @@ Sem essa condição, o job pode devolver o estoque de um pedido que acabou de se
 E o caso contrário: o pagamento confirma depois de o prazo vencer. É uma corrida. A confirmação da venda é "vendido, **se** a reserva ainda for deste pedido". Se der zero linhas, o sistema tenta outra unidade, ou estorna automaticamente.
 E o dinheiro: nunca em ponto flutuante. Em binário, zero vírgula um não tem representação exata. Numa linguagem como JavaScript ou Python, zero vírgula um mais zero vírgula dois dá zero vírgula três, seguido de um monte de zeros e um quatro no final.
 Guarde valores como decimal, que no Postgres é o tipo numeric, ou como inteiro em centavos: dezenove reais e noventa vira mil novecentos e noventa.
-
-### 8. Da prática (≈ 40 s)
-
-**TELA:** a cadeia síncrona do começo: um pedido acendendo quatro serviços em sequência, cada um somando tempo. Depois, a mesma cadeia cortada pela fila, com a resposta voltando ao cliente depois do primeiro passo.
-
-**NARRAÇÃO:**
-Quem viveu e-commerce grande conta duas coisas.
-A primeira: grandes marketplaces não seguram você na tela enquanto cobram o cartão. Eles aceitam o pedido e confirmam depois. Você já viu isso como cliente.
-A segunda: o pivô. Depois do pagamento aprovado, não se desfaz a venda; se insiste.
-Onde a gente é mais preciso: escalar na horizontal não "só adia o problema". O problema é o atraso do auto-scaling e a multiplicação das chamadas síncronas. Pré-escalar resolve o primeiro; a fila resolve o segundo.
 
 ### 9. Com a IA (≈ 35 s)
 

@@ -33,7 +33,7 @@ A aula 5.2 aprofunda requisitos; aqui fica a primeira versão, com número.
 - calcular o p95 de uma lista de tempos → A1
 - converter disponibilidade em minutos → A2
 - conferir a lista de atributos de qualidade para achar o que faltou → A4
-- questionar um conselho: contexto, carga medida, custo → §7
+- questionar um conselho: contexto, carga medida, custo → §6
 
 **4. Julgamento**
 - quando a resposta ao pico é mais servidor e quando é controlar a entrada (fila virtual) → §2, A3
@@ -47,7 +47,7 @@ A aula 5.2 aprofunda requisitos; aqui fica a primeira versão, com número.
 - "o sistema deve ser rápido é um requisito" → sem número não dá para testar (§2)
 - "usar Kafka/uma fila é um requisito" → é solução; o requisito é o comportamento (§9)
 - "pico se resolve com mais servidor" → a fila virtual controla a entrada (§2, A3); e nem ela basta quando a demanda passa da oferta (caso de 2022, A3)
-- "85% do sucesso vem das habilidades com pessoas" → número de um levantamento de opiniões de 1918, sem medição (§7)
+- "85% do sucesso vem das habilidades com pessoas" → número de um levantamento de opiniões de 1918, sem medição (§6)
 - "baixo nível = arquiteto de software, sempre" → é convenção; em entrevista, baixo nível costuma ser modelar classes (§4)
 - "a média do tempo de resposta basta" → a média esconde quem esperou muito (A1)
 
@@ -55,7 +55,7 @@ A aula 5.2 aprofunda requisitos; aqui fica a primeira versão, com número.
 - a venda de ingressos de um show grande (desenhada com peças genéricas) → §1, §2
 - a pré-venda da turnê Eras na Ticketmaster, novembro de 2022 → A3
 - o checkout de um e-commerce de perto e de longe → §4
-- a origem do "85%" (levantamento de 1918) → §7
+- a origem do "85%" (levantamento de 1918) → §6
 
 **7. Ligações**
 - vem de: 00.1 (a regra da peça com número), 00.2 (questionar a fonte; conferir a IA)
@@ -109,12 +109,12 @@ Abriu a venda de um show e um milhão de pessoas chegaram ao mesmo tempo. Cite u
 - *Gabarito:* uma fila de espera virtual, que deixa entrar poucas pessoas por vez e protege o pagamento. Costuma ser decisão do arquiteto de soluções; na prática, a mesma pessoa pode ter os dois papéis.
 - *Erro típico:* "mais servidores, automaticamente". Às vezes ajuda, mas não muda o fato de que o pagamento tem um limite.
 
-**P7 · O6 · decidir · → §7** *(teste da aula, pergunta 3)*
+**P7 · O6 · decidir · → §6** *(teste da aula, pergunta 3)*
 Alguém recomenda uma arquitetura dizendo que "é o que as grandes empresas usam". Qual pergunta da aula você faria primeiro?
 - *Gabarito:* em que contexto isso vale, e a que carga, medida, isso responde (ou qual é o custo). Uma empresa grande resolve problemas de uma carga que talvez você não tenha.
 - *Erro típico:* "se funciona para eles, funciona para mim". A carga e o custo deles não são os seus.
 
-**P8 · O6 · refutar · → §7**
+**P8 · O6 · refutar · → §6**
 Um colega diz: "não preciso estudar arquitetura a fundo; está provado que 85% do sucesso vem das habilidades com pessoas". Responda.
 - *Gabarito:* o conselho "comunicação importa" é bom: o arquiteto precisa explicar escolhas difíceis de um jeito simples. Mas o número não se sustenta: vem de um levantamento de opiniões de 1918, sem medição. Um conselho pode estar certo e o número, não; e comunicar bem uma escolha errada continua sendo uma escolha errada.
 - *Erro típico:* jogar fora o conselho junto com o número ("então comunicação não importa").

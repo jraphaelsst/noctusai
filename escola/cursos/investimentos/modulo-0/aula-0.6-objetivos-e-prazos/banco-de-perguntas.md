@@ -24,7 +24,7 @@
 **3. Como fazer**
 - escrever metas com valor em reais de hoje e data (mês e ano); classificar; priorizar → A1
 - achar o IPCA de 12 meses na série 13522 do SGS (caminho da aula 0.1 A2) → A2
-- separar aplicações por objetivo [análise] → §6
+- separar aplicações por objetivo [análise] → §5
 
 **4. Julgamento**
 - mesmo título, certo para um prazo e errado para outro → §3

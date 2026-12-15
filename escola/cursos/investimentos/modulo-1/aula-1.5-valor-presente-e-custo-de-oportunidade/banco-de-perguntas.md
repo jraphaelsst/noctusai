@@ -4,7 +4,7 @@
 
 ## Mapa do assunto
 
-Comparado com a linha 1.5 da GRADE ("trazer um valor futuro a valor presente com uma taxa de desconto e explicar a taxa como 'o que eu ganharia na alternativa'"; cobre CFA IF, Damodaran), com `05` §1 e §6 item 1, com `08` §2 (M1: "VP × VF") e com o caderno M3 §1.1 (conceito vem para esta aula; a régua fica em 3.10).
+Comparado com a linha 1.5 da GRADE ("trazer um valor futuro a valor presente com uma taxa de desconto e explicar a taxa como 'o que eu ganharia na alternativa'"; cobre CFA IF, Damodaran), com `05` §1 e §5 item 1, com `08` §2 (M1: "VP × VF") e com o caderno M3 §1.1 (conceito vem para esta aula; a régua fica em 3.10).
 
 **1. Conceitos**
 - capitalizar × descontar → §2
@@ -30,7 +30,7 @@ Comparado com a linha 1.5 da GRADE ("trazer um valor futuro a valor presente com
 - três perguntas para escolher a taxa → A2
 - funções VP, PGTO (e VF) e o sinal de menos → A5
 - Calculadora do Cidadão → "Aplicação com depósitos regulares" (depósito no início do mês) → A4
-- escrever a alternativa antes da conta [análise] → §6
+- escrever a alternativa antes da conta [análise] → §5
 
 **4. Julgamento**
 - o valor presente é tão bom quanto a taxa → §4
@@ -45,7 +45,7 @@ Comparado com a linha 1.5 da GRADE ("trazer um valor futuro a valor presente com
 - "posso descontar valor real com o CDI" → R$ 550,76 sem sentido (A3)
 
 **6. Casos reais**
-- Tesouro Prefixado 2031, 23 e 26/10/2026 (Tesouro Transparente, caderno M3 §5) → §3
+- Tesouro Prefixado 2031, 23 e 26/10/2026 (Tesouro Transparente, caderno M3 §6) → §3
 - Tesouro IPCA+ 2035 a IPCA + 7,49% (dez/2026, caderno M3 §3) → A3
 
 **7. Ligações**
@@ -150,4 +150,4 @@ Uma IA respondeu: "R$ 20.000 em 3 anos, com um CDB de 12% bruto, valem hoje 20.0
 
 ## Revisão
 
-- **2026-12-15 (v1):** primeira versão. Mapa em 7 camadas; objetivos O1–O8; banco de 15 perguntas. Traz do caderno M3 o §1.1 (custo de oportunidade como taxa de desconto, R$ 696,88, regra de ouro) e usa os PUs do caso de 23→26/10/2026 (caderno M3 §5). Fato novo conferido: Calculadora do Cidadão, "Aplicação com depósitos regulares" (BCB, lido 2026-12-15).
+- **2026-12-15 (v1):** primeira versão. Mapa em 7 camadas; objetivos O1–O8; banco de 15 perguntas. Traz do caderno M3 o §1.1 (custo de oportunidade como taxa de desconto, R$ 696,88, regra de ouro) e usa os PUs do caso de 23→26/10/2026 (caderno M3 §6). Fato novo conferido: Calculadora do Cidadão, "Aplicação com depósitos regulares" (BCB, lido 2026-12-15).

@@ -11,8 +11,8 @@
 - curva utilização × tempo de resposta; teto de utilização → §3
 - teste de carga; medir no teto, com p99 e erro → §4, A1
 - instância de folga (+1) → §4
-- amplificação; retentativa → §4, §7, A3
-- sala de espera (controle de admissão) → §7, A2
+- amplificação; retentativa → §4, §6, A3
+- sala de espera (controle de admissão) → §6, A2
 - usuário virtual (VU); vazão útil → A1, A3
 
 ### 2. Números e contas
@@ -23,8 +23,8 @@
 - modelo simples de fila: 50% → 2×, 90% → 10× o tempo de serviço (intuição) → §3
 - instâncias = arredonda para cima (pico ÷ capacidade no teto) + 1 → §4, A3
 - amplificação: compras × chamadas por compra (3.000 × 5 = 15.000) → §4, A3
-- retentativas: tentativas elevado a camadas acima do fundo (3³ = 27); tentativa × nova tentativa ("tenta de novo 3 vezes" = 4 tentativas → 4³ = 64) → §7, A3
-- taxa de admissão = em andamento ÷ tempo (2.000 ÷ 4 min = 500/min) → §7, A2
+- retentativas: tentativas elevado a camadas acima do fundo (3³ = 27); tentativa × nova tentativa ("tenta de novo 3 vezes" = 4 tentativas → 4³ = 64) → §6, A3
+- taxa de admissão = em andamento ÷ tempo (2.000 ÷ 4 min = 500/min) → §6, A2
 - conexões no banco = instâncias × pool (somar as cópias) → A2, aula 1.2 §5
 
 ### 3. Como fazer
@@ -38,24 +38,24 @@
 - não planejar para 100%: teto de 60–70% para o pico dentro do pico → §3
 - a capacidade vale para a versão testada; código mudou, refaça o teste → §5, A1
 - folga custa dinheiro fora do pico → §5
-- aumentar só a porta de entrada empurra a pressão para trás → §7
-- retentativa numa camada só → §7, A3
-- quando o pico passa de qualquer conta razoável: controlar a entrada (sala de espera) → §7
+- aumentar só a porta de entrada empurra a pressão para trás → §6
+- retentativa numa camada só → §6, A3
+- quando o pico passa de qualquer conta razoável: controlar a entrada (sala de espera) → §6
 - testar em ambiente parecido, não em produção sem combinar → A1
 
 ### 5. Crenças erradas (com o caso que refuta)
 - "sobe 10 instâncias" sem conta → §1
 - "divida pelo máximo que a máquina aguenta" → §3, A1 (no degrau de 100 VUs a vazão quase não sobe e o p99 dispara)
 - "1.000/s com metade falhando é capacidade de 1.000" → §2
-- "aumentar a porta de entrada resolve o pico" → §7 (100 mil viram meio milhão atrás)
-- "retentativa sempre ajuda" → §7 (27 chamadas sobre quem já sofre)
+- "aumentar a porta de entrada resolve o pico" → §6 (100 mil viram meio milhão atrás)
+- "retentativa sempre ajuda" → §6 (27 chamadas sobre quem já sofre)
 - "o checkout precisa de 9, então todo serviço precisa de 9" → §4, A3
 - "mais instâncias na frente é sempre seguro" → A2 (9 × 20 = 180 conexões contra limite de 100 no banco)
 
 ### 6. Casos reais
 - checkout de Black Friday (valores de exemplo) → §4
-- serviço de pedidos que chama 4 ou 5 serviços (100 mil → meio milhão) → §7
-- sala de espera de venda de ingressos (prática do setor; taxa calculada por nós) → §7
+- serviço de pedidos que chama 4 ou 5 serviços (100 mil → meio milhão) → §6
+- sala de espera de venda de ingressos (prática do setor; taxa calculada por nós) → §6
 
 ### 7. Ligações
 - vem de: aula 1.2 §5 (a conta do pool é a lei de Little), aula 5.2 (p99), aula 5.3 (o parâmetro que manda)
@@ -93,7 +93,7 @@ Uma API recebe 9.000 requisições por minuto; cada uma leva 0,4 s. Quantas em a
 - *Gabarito:* 9.000 ÷ 60 = 150/s; 150 × 0,4 = **60 em andamento**.
 - *Erro típico:* multiplicar 9.000 × 0,4 = 3.600, sem passar o minuto para segundo. As unidades de vazão e tempo precisam bater.
 
-**P4 · O2 · calcular · → §7, A2**
+**P4 · O2 · calcular · → §6, A2**
 Uma loja vai abrir a venda de um tênis raro com sala de espera. O checkout aguenta 1.200 compras em andamento, e uma compra leva, em média, 3 minutos. Quantas pessoas por minuto a sala deve admitir?
 - *Gabarito:* vazão = em andamento ÷ tempo = 1.200 ÷ 3 = **400 por minuto**.
 - *Erro típico:* multiplicar (1.200 × 3 = 3.600 por minuto). Na sala de espera, a conta de Little é usada ao contrário.
@@ -132,22 +132,22 @@ Pico de 2.000 pedidos/s. Cada pedido chama: estoque 2 vezes, pagamento 1 vez, no
 - *Gabarito:* estoque 4.000/s; pagamento 2.000/s; notificação 6.000/s; total **12.000 chamadas internas/s**.
 - *Erro típico:* dar a todos os serviços a vazão de entrada (2.000/s). Cada serviço recebe pedidos × chamadas por pedido.
 
-**P10 · O5 · calcular · → §7, A3**
+**P10 · O5 · calcular · → §6, A3**
 Uma cadeia tem 4 camadas acima do serviço do fundo, e cada uma faz até 2 tentativas (a primeira e mais uma). No pior caso, quantas chamadas chegam ao serviço do fundo por um único pedido? E se só a primeira camada tentar de novo?
 - *Gabarito:* 2 × 2 × 2 × 2 = **16**. Com retentativa só numa camada: **2**.
 - *Erro típico:* somar (2 + 2 + 2 + 2 = 8). As tentativas se multiplicam, porque cada tentativa de cima dispara todas as de baixo. Outro erro: contar o serviço do fundo como camada (2⁵ = 32); ele só recebe, não tenta.
 
-**P11 · O6 · decidir · → §7, A2**
+**P11 · O6 · decidir · → §6, A2**
 O plano para o pico é subir o checkout de 9 para 18 instâncias. Cada instância tem pool de 10 conexões com o banco, que aceita no máximo 150 conexões. O que acontece, e o que você propõe?
 - *Gabarito:* 18 × 10 = 180 conexões > 150: o banco recusa conexões no pico (a conta do pool da aula 1.2 §5, somando as cópias). Proponha: diminuir o pool por instância (refazendo a conta de Little do pool), um intermediário de conexões, ou não dobrar a porta sem dobrar o que está atrás.
 - *Erro típico:* "mais instâncias, mais capacidade". Empurra a pressão para o banco.
 
-**P12 · O6 · decidir · → §7**
+**P12 · O6 · decidir · → §6**
 A venda de ingressos de um show espera 2 milhões de pessoas no primeiro minuto. A conta diz que seriam necessárias 400 instâncias e um banco que não existe. O que você faz?
 - *Gabarito:* controla a entrada: sala de espera que admite lotes na taxa que o checkout aguenta (lei de Little). O pico passou de qualquer conta razoável; o sistema serve o recurso escasso em fila, em vez de tentar atender todos de uma vez.
 - *Erro típico:* tentar subir as 400 instâncias. O banco atrás e os assentos limitados continuam sendo o limite.
 
-**P13 · O6 · refutar · → §7, A3**
+**P13 · O6 · refutar · → §6, A3**
 Um colega diz: "se o pagamento falhar, cada camada tenta de novo três vezes; assim a compra quase nunca se perde". Responda.
 - *Gabarito:* "tenta de novo três vezes" = 4 tentativas (a primeira e mais três). Com três camadas fazendo isso acima do pagamento, ele pode receber até 4 × 4 × 4 = **64** chamadas por compra, justamente quando já está sofrendo; a retentativa vira carga e piora a queda. A regra é tentar de novo numa camada só, e contar essas tentativas na capacidade.
 - *Erro típico (no cálculo):* responder 27, tratando "tenta de novo 3 vezes" como "até 3 tentativas" (A3).
@@ -178,6 +178,6 @@ Explique por que o tempo de resposta não cresce "em linha reta" com a utilizaç
 
 ## Revisão
 
-- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa do assunto em 7 camadas; objetivos O1–O6; banco de 16 perguntas com os 7 tipos. "Para aprofundar": A1 (teste de carga com k6 em degraus; ler vazão, p99 e erro; processador com `top`/`docker stats`; achar a vazão no teto numa tabela), A2 (lei de Little no serviço, no pool do banco — ligada à aula 1.2 §5 — e na sala de espera), A3 (tabela por serviço; vazão útil; amplificação; retentativas *t*^*c*). O exercício (passo 3) pedia um teste de carga sem ensinar a rodar e ler: agora aponta para A1. Glossário: usuário virtual, vazão útil. Narração 805 → 811 palavras (só a frase das tentativas no §7). Contas existentes conferidas (Little, 3³ = 27, 2.000 ÷ 4 = 500/min, modelo M/M/1): nenhum erro de precisão. Pendente: conferir o formato da saída do k6 na versão em uso. Ajuste pedido pelo orquestrador (alinhamento com a 6.9): §7 e A3 dizem o que é camada (quem chama e tenta; o fundo não conta) e que "até 3 tentativas" inclui a primeira; P10 e P13 reescritas (P13 agora cobra 4³ = 64).
+- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa do assunto em 7 camadas; objetivos O1–O6; banco de 16 perguntas com os 7 tipos. "Para aprofundar": A1 (teste de carga com k6 em degraus; ler vazão, p99 e erro; processador com `top`/`docker stats`; achar a vazão no teto numa tabela), A2 (lei de Little no serviço, no pool do banco — ligada à aula 1.2 §5 — e na sala de espera), A3 (tabela por serviço; vazão útil; amplificação; retentativas *t*^*c*). O exercício (passo 3) pedia um teste de carga sem ensinar a rodar e ler: agora aponta para A1. Glossário: usuário virtual, vazão útil. Narração 805 → 811 palavras (só a frase das tentativas no §6). Contas existentes conferidas (Little, 3³ = 27, 2.000 ÷ 4 = 500/min, modelo M/M/1): nenhum erro de precisão. Pendente: conferir o formato da saída do k6 na versão em uso. Ajuste pedido pelo orquestrador (alinhamento com a 6.9): §6 e A3 dizem o que é camada (quem chama e tenta; o fundo não conta) e que "até 3 tentativas" inclui a primeira; P10 e P13 reescritas (P13 agora cobra 4³ = 64).
 - **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.
 - 2026-12-15 — checagem de fatos: 3 confirmados (k6: p99 fora do resumo padrão, nomes das três métricas, `stages`), 0 corrigidos, 0 sem fonte; nota sobre o formato novo do resumo (seções; `legacy` removido na v2.0.0)

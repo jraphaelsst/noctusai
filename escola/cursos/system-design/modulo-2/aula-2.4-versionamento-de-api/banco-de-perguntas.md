@@ -15,8 +15,8 @@
 - Descontinuação: anunciar → medir → avisar → data → desligar; `Deprecation` e `Sunset` → §3, A3
 - Versões por data do Stripe; código na versão mais nova + transformações para trás → §4
 - Cada versão viva custa → §5
-- Versão desde o primeiro dia; disciplina dentro da versão (promessa do Go 1) → §7
-- Versão mínima do app (último recurso) → §7
+- Versão desde o primeiro dia; disciplina dentro da versão (promessa do Go 1) → §6
+- Versão mínima do app (último recurso) → §6
 
 ### Números e contas
 - Versões vivas acumuladas: uma por mês = 12 por ano, cada uma com testes, documentação, correções → §5
@@ -34,26 +34,26 @@
 - Versão no endereço (visível) × no cabeçalho (endereço limpo, aparece menos) → §3
 - Quando a quebra é inevitável → versão nova; senão, aditiva → §2, §3, §5
 - Desligar com cliente que não responde: insistir em outros canais, prazo novo firme uma vez → §3, A3
-- Versão mínima do app só como último recurso → §7
+- Versão mínima do app só como último recurso → §6
 
 ### Crenças erradas
 - "Renomear para ficar mais claro é melhoria inofensiva" — refutada por: o campo "nome" → "nome_completo" e o nome sumindo nos apps antigos → §1, §8
 - "Se o nome do campo não mudou, nada quebrou" — refutada por: reais → centavos → §2
 - "Acrescentar um valor ao status é sempre compatível" — refutada por: o app que só conhecia "aprovado" e "recusado" → §2
-- "Ter /v1 no endereço já protege" — refutada por: o número sozinho não protege, a disciplina sim → §7
+- "Ter /v1 no endereço já protege" — refutada por: o número sozinho não protege, a disciplina sim → §6
 - "Uma versão nova por mês e nunca quebramos ninguém" — refutada por: o custo de cada versão viva → §5
 - "O servidor sabe quais campos da resposta os clientes leem" — refutada por: ele só vê quem chama → A2
 - "Tornar um campo opcional é sempre seguro" — refutada por: na resposta, o campo que pode faltar quebra quem contava com ele → A1
 
 ### Casos reais
 - Stripe: versões por data, conta fixada na primeira chamada, cabeçalho `Stripe-Version`, transformações para trás (artigo de engenharia de 2017) → §4, A3
-- Promessa de compatibilidade do Go 1 (linha 1.x; não existe Go 2) → §7
+- Promessa de compatibilidade do Go 1 (linha 1.x; não existe Go 2) → §6
 - RFC 9745 (`Deprecation`) e RFC 8594 (`Sunset`) → A3
 
 ### Ligações
 - Vem de: aula 2.1 (o contrato; lei de Hyrum), aula 2.3 (paginar depois é quebra), aula 1.6 (cabeçalhos)
 - Vai para: 2.5 (estilos), módulo 9 (evolução: mudar sem quebrar), módulo 3 (migração de esquema com expandir e contrair)
-- Confunde-se com: compatibilidade para trás × para frente; versão da API × versão do app → §2, §7
+- Confunde-se com: compatibilidade para trás × para frente; versão da API × versão do app → §2, §6
 
 ## Objetivos
 
@@ -63,7 +63,7 @@ Ao final, o aluno consegue:
 - **O3** aplicar "aditiva primeiro" com expandir e contrair, dizendo o que dá para medir antes de remover (§2, A2);
 - **O4** decidir quando publicar uma versão nova e conduzir a descontinuação (medir, avisar, desligar) (§3, §5, A3);
 - **O5** interpretar registros de uso e cabeçalhos de descontinuação (A3);
-- **O6** criticar propostas de versionamento e mudanças feitas por IA (§5, §7, §8).
+- **O6** criticar propostas de versionamento e mudanças feitas por IA (§5, §6, §8).
 
 ## Banco de perguntas
 
@@ -124,7 +124,7 @@ Seu chefe pergunta: "quem ainda chama a v1, e quanto?". Onde você procura a res
 - *Gabarito:* nos registros de pedidos do servidor (ou do balanceador/gateway), filtrando pela versão (`/v1/` no endereço ou o cabeçalho de versão) e agrupando por quem chamou. Para isso, cada pedido precisa registrar a versão e a identidade do chamador (chave do parceiro ou versão do app enviada num cabeçalho).
 - *Erro típico:* "desligar por uma hora e ver quem reclama". Isso é medir quebrando alguém.
 
-**P12 · O6 · refutar · → §7**
+**P12 · O6 · refutar · → §6**
 "Nossa API tem `/v1` no endereço, então estamos protegidos contra quebrar clientes." Responda.
 - *Gabarito:* o número sozinho não protege; o que protege é a disciplina de não mudar nada incompatível dentro da versão. Uma `/v1` que renomeia um campo quebra tanto quanto uma API sem número. É o que a promessa do Go 1 mostra: a garantia vem da regra cumprida, não do rótulo.
 - *Erro típico:* concordar e achar que "a versão resolve". Ela só dá o caminho para quando a quebra for inevitável.
@@ -139,7 +139,7 @@ A IA refatorou o serviço e, entre as mudanças, renomeou `qtd` para `quantidade
 - *Gabarito:* comparar o contrato antigo com o novo e classificar cada mudança: as duas são incompatíveis (renomear, e mudar o significado mantendo o nome). Desfazer no contrato e, se o novo formato for desejado, fazê-lo de forma aditiva: acrescentar `quantidade` e `desconto_centavos`, manter os antigos, migrar e medir.
 - *Erro típico:* aceitar porque "os testes passaram". Os testes do próprio serviço foram atualizados junto; quem quebra são os clientes.
 
-**P15 · O4 · decidir · → §7**
+**P15 · O4 · decidir · → §6**
 Um app de banco tem 8% dos usuários numa versão de 3 anos atrás, que não suporta o formato de resposta novo. Você exige uma versão mínima?
 - *Gabarito:* é o último recurso, porque obriga a pessoa a atualizar antes de continuar. Antes, tentar manter a compatibilidade para essa versão (aditiva) e medir. Se a quebra for inevitável (ou houver motivo de segurança), exigir a versão mínima com aviso antecipado e mensagem clara.
 - *Erro típico:* exigir de imediato "porque é só atualizar". Para 8% dos usuários, é o app parar de funcionar de um dia para o outro.

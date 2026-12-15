@@ -58,7 +58,14 @@ Repare no desenho. O regulador fiscaliza e pode agir, mas não paga o seu preju�
 A regulação dá segurança de **regra**, não de **resultado**. Um banco autorizado pode quebrar. Um fundo registrado na CVM pode cair. A própria regra da CVM obriga o material de um fundo que mostra rentabilidade passada a avisar, com destaque, que ela não garante o futuro, e que o fundo não é garantido nem pelo gestor, nem por seguro, nem pelo FGC.
 Ou seja: estar dentro do sistema regulado é condição para confiar, mas não substitui olhar o risco. As próximas sete aulas deste módulo são sobre esse risco.
 
-### 5. Aprofundando (≈ 7 min)
+### 5. Da prática (≈ 15 s)
+
+**TELA:** um cartão "[análise]": "antes de aplicar, três perguntas: quem é o devedor? quem fiscaliza? quem garante, e até quanto?".
+
+**NARRAÇÃO:**
+Um conselho, raciocínio nosso: antes de qualquer aplicação, responda três perguntas. Quem me deve este dinheiro? Quem fiscaliza essa instituição? E quem garante, se der errado, e até quanto? Se você não souber responder, ainda não sabe o que está comprando.
+
+### 6. Aprofundando (≈ 7 min)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Cinco cartões: "A1 · o CMN", "A2 · o Banco Central", "A3 · a CVM", "A4 · os operadores, a B3 e a ANBIMA", "A5 · como conferir quem é quem, e as crenças erradas".
 
@@ -123,13 +130,6 @@ E as crenças erradas.
 "Se o CDB aparece no aplicativo do meu banco grande, o devedor é o banco grande." Nem sempre. Bancos e corretoras vendem CDBs de outros bancos. O devedor é o **emissor**, cujo nome aparece na tela da oferta. É por isso que, num caso como o do Master, a pergunta certa é "de quem é o CDB", e não "em que aplicativo eu comprei".
 "A ANBIMA é do governo." Não, é uma associação privada do mercado. As regras dela valem para quem aderiu.
 "Se é regulado, não tem risco." Regulado quer dizer que há regra e fiscal. O risco continua lá.
-
-### 6. Da prática (≈ 15 s)
-
-**TELA:** um cartão "[análise]": "antes de aplicar, três perguntas: quem é o devedor? quem fiscaliza? quem garante, e até quanto?".
-
-**NARRAÇÃO:**
-Um conselho, raciocínio nosso: antes de qualquer aplicação, responda três perguntas. Quem me deve este dinheiro? Quem fiscaliza essa instituição? E quem garante, se der errado, e até quanto? Se você não souber responder, ainda não sabe o que está comprando.
 
 ### 7. Com a IA (≈ 25 s)
 

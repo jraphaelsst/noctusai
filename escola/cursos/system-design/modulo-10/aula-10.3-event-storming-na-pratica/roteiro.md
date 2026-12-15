@@ -71,7 +71,16 @@ E o resultado é uma hipótese, não uma planta final. A parede mostra o que o g
 Para um sistema simples, com meia dúzia de telas de cadastro, o workshop é exagero. Ele paga quando o processo é longo, envolve várias áreas e ninguém sozinho conhece tudo.
 E quando ele paga, uma dica de condução: deixe quem vive o negócio escrever os eventos. Quem programa pergunta, ordena e anota as dúvidas.
 
-### 6. Aprofundando (≈ 4 min 30 s)
+### 6. Da prática (≈ 1 min)
+
+**TELA:** à esquerda, uma fila com eventos soltos caindo dentro dela sem ordem, na cor de alerta: "salvou", "atualizou", "mudou status". À direita, a parede ordenada com eventos de domínio. Depois, uma parede antiga com um cartão "Concurso" isolado num contexto próprio; o cartão desliza para dentro do contexto "Apostas", com o rótulo "revisão".
+
+**NARRAÇÃO:**
+Um alerta que vale ouro: sair disparando eventos numa fila, sem modelar, é pedir dor de cabeça. Evento bom é evento do domínio, com nome do negócio, como pagamento aprovado. Evento ruim é "registro atualizado". É para isso que existem o design orientado a domínio e o Event Storming: modelar antes de publicar.
+Uma precisão nossa: o Event Storming não serve só para quem vai usar mensageria. Ele é uma ferramenta de descoberta. No curso, eventos são gravados na mesma transação do dado, e um intermediário de mensagens só entra quando o evento precisa atravessar processos ou times. Isso fica para o módulo treze.
+E uma história do mesmo autor: relendo a parede de um sistema de apostas, ele percebeu que "concurso" não era um contexto próprio. Fazia parte das apostas. **O primeiro recorte quase sempre erra. Revisar faz parte do método.**
+
+### 7. Aprofundando (≈ 4 min 30 s)
 
 **TELA:** a parede do delivery recua para o fundo. Na frente, o título **Aprofundando** e quatro marcadores: "A1 · conduzir o workshop", "A2 · as cores e um cartão a mais", "A3 · da parede à tabela e à métrica", "A4 · evento de domínio × técnico".
 
@@ -177,15 +186,6 @@ Primeiro: alguém do negócio diria esta frase? "O pedido foi atualizado", ningu
 Segundo: qual mudança, e por quê? "Status alterado" esconde várias transições. Cada uma vira um evento: "Pedido aceito", "Pedido recusado pelo restaurante", "Pedido cancelado pelo cliente".
 Terceiro: dá para medir? O evento de domínio responde uma pergunta do negócio, como as contas da parte anterior. "Pedido atualizado" não responde nenhuma.
 
-### 7. Da prática (≈ 1 min)
-
-**TELA:** à esquerda, uma fila com eventos soltos caindo dentro dela sem ordem, na cor de alerta: "salvou", "atualizou", "mudou status". À direita, a parede ordenada com eventos de domínio. Depois, uma parede antiga com um cartão "Concurso" isolado num contexto próprio; o cartão desliza para dentro do contexto "Apostas", com o rótulo "revisão".
-
-**NARRAÇÃO:**
-Um alerta que vale ouro: sair disparando eventos numa fila, sem modelar, é pedir dor de cabeça. Evento bom é evento do domínio, com nome do negócio, como pagamento aprovado. Evento ruim é "registro atualizado". É para isso que existem o design orientado a domínio e o Event Storming: modelar antes de publicar.
-Uma precisão nossa: o Event Storming não serve só para quem vai usar mensageria. Ele é uma ferramenta de descoberta. No curso, eventos são gravados na mesma transação do dado, e um intermediário de mensagens só entra quando o evento precisa atravessar processos ou times. Isso fica para o módulo treze.
-E uma história do mesmo autor: relendo a parede de um sistema de apostas, ele percebeu que "concurso" não era um contexto próprio. Fazia parte das apostas. **O primeiro recorte quase sempre erra. Revisar faz parte do método.**
-
 ### 8. Com a IA (≈ 30 s)
 
 **TELA:** uma janela de conversa genérica devolve uma lista de eventos: "PedidoCriado", "PedidoAtualizado", "StatusAlterado", "PedidoEntregue". Os dois do meio ficam na cor de alerta. Um cartão de conferência aparece ao lado: "alguém do negócio diria esta frase?" e "e se não acontecer?". A lista ganha "Pagamento recusado" e "Nenhum entregador encontrado".
@@ -210,13 +210,13 @@ Na próxima aula: como esses contextos se relacionam, e como impedir que o model
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. A parede do seu time tem "Pedido salvo", "Status alterado" e "Pedido entregue". Quais você reescreve, e como? (→ §7, A4)
+1. A parede do seu time tem "Pedido salvo", "Status alterado" e "Pedido entregue". Quais você reescreve, e como? (→ §6, A4)
 2. "Sempre que o pedido ficar pronto, procure um entregador." Isso é um comando ou uma política? Quem dispara, e o que acontece se nenhum entregador for encontrado? (→ §2, §3, §4)
 3. A parede do checkout tem sete eventos, todos do caminho feliz. Que três eventos você pediria ao grupo, e por que eles valem mais do que mais um evento feliz? (→ §4)
 
 <details><summary>Respostas</summary>
 
-1. "Pedido salvo" e "Status alterado" têm cara de banco de dados e não dizem o que aconteceu no negócio (§7). Viram fatos com nome: "Pedido feito", "Pedido aceito pelo restaurante", "Pedido pronto" (cada transição de status vira um evento, A4). "Pedido entregue" já é um bom evento.
+1. "Pedido salvo" e "Status alterado" têm cara de banco de dados e não dizem o que aconteceu no negócio (§6). Viram fatos com nome: "Pedido feito", "Pedido aceito pelo restaurante", "Pedido pronto" (cada transição de status vira um evento, A4). "Pedido entregue" já é um bom evento.
 2. É uma política: uma regra automática que reage ao evento "Pedido pronto" e dispara o comando "procurar entregador". Ninguém clica (§2, §3). Se nenhum entregador for encontrado, aparece um evento novo ("Nenhum entregador encontrado") e um ponto de dúvida: quanto tempo esperar, e quem avisa o cliente (§4).
 3. Por exemplo: "Pagamento recusado", "Pedido cancelado pelo cliente" e "Estoque insuficiente". Os eventos de falha mostram as regras que ninguém escreveu (estorno, prazo, aviso), e é nelas que os sistemas quebram em produção (§4).
 </details>

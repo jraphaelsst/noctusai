@@ -63,7 +63,18 @@ Repare: nos três, quem decidiu foi um número, não o nome do banco.
 Começar com um banco relacional, como o PostgreSQL, cobre documento, busca de texto e transação num lugar só. O preço aparece quando a escrita não cabe numa máquina: aí particionar dá trabalho, e esse é assunto do módulo onze.
 Começar com um banco distribuído compra essa escala antes da hora, e você paga com junções perdidas, modelagem amarrada às consultas e mais operação.
 
-### 5. Aprofundando (≈ 3 min 30 s)
+### 5. Da prática (≈ 1 min 5 s)
+
+**TELA:** os guardanapos "Armazenamento de arquivos" e "Vídeo" lado a lado. No primeiro, o carimbo "Postgres: 35/s não pede banco distribuído". No segundo, o carimbo "Cassandra por padrão", que ganha um ✗ na cor de alerta e é trocado por "5.800/s: cache + réplicas". Embaixo, a regra: "decida por números, seja quem for que fala". Por fim, duas caixas que passam nos mesmos números, "banco A: 25 anos em produção" e "banco B: 2 anos" (valores de exemplo), e uma balança que pende para o A com a etiqueta "desempate: o mais provado e o que o time já opera".
+
+**NARRAÇÃO:**
+Um arquiteto que ensina system design deu, sem querer, a melhor lição desta aula. No caso do armazenamento de arquivos, ele fez a conta, achou trinta e cinco escritas por segundo e disse: escolher um banco altamente distribuído aqui pode até reprovar você na entrevista.
+Já nos casos do vídeo e do encurtador, ele escolheu o Cassandra quase por padrão. Pela regra dele mesmo, o vídeo não pede: os números cabem em relacional com cache. O encurtador pode pedir, mas pelo volume guardado, não pela vazão.
+**A regra vale para todo mundo, inclusive para quem ensina: decida por números.**
+E uma opinião dele que vale contrapor: "o Postgres não serve para sistemas distribuídos". Instagram, Notion e Figma rodam Postgres particionado em escala grande.
+E um desempate, opinião nossa: quando dois bancos passam nos mesmos números, escolha o mais velho e mais provado, e o que o time já sabe operar. A tecnologia que sobreviveu vinte anos tende a sobreviver mais vinte, e os defeitos dela já estão documentados.
+
+### 6. Aprofundando (≈ 3 min 30 s)
 
 **TELA:** o título "Aprofundando", com três etiquetas: "A1 o quórum na conta", "A2 o guardanapo do banco", "A3 um horário, uma reserva".
 
@@ -118,17 +129,6 @@ Na tabela de reservas da tela, a última linha diz: o par médico e horário nã
 Se duas pessoas tentam o mesmo horário ao mesmo tempo, as duas inserções chegam ao banco. A primeira a confirmar ganha. A outra recebe um erro de chave duplicada, com o código vinte e três mil quinhentos e cinco. E o app trata esse erro como "este horário acabou de ser ocupado, escolha outro".
 Conferir antes no código, "o horário está livre?", e depois inserir não basta. Entre a conferência e a inserção, outra pessoa pode reservar.
 É essa garantia, que precisa ler o dado atual, que a segunda pergunta da árvore manda proteger.
-
-### 6. Da prática (≈ 1 min 5 s)
-
-**TELA:** os guardanapos "Armazenamento de arquivos" e "Vídeo" lado a lado. No primeiro, o carimbo "Postgres: 35/s não pede banco distribuído". No segundo, o carimbo "Cassandra por padrão", que ganha um ✗ na cor de alerta e é trocado por "5.800/s: cache + réplicas". Embaixo, a regra: "decida por números, seja quem for que fala". Por fim, duas caixas que passam nos mesmos números, "banco A: 25 anos em produção" e "banco B: 2 anos" (valores de exemplo), e uma balança que pende para o A com a etiqueta "desempate: o mais provado e o que o time já opera".
-
-**NARRAÇÃO:**
-Um arquiteto que ensina system design deu, sem querer, a melhor lição desta aula. No caso do armazenamento de arquivos, ele fez a conta, achou trinta e cinco escritas por segundo e disse: escolher um banco altamente distribuído aqui pode até reprovar você na entrevista.
-Já nos casos do vídeo e do encurtador, ele escolheu o Cassandra quase por padrão. Pela regra dele mesmo, o vídeo não pede: os números cabem em relacional com cache. O encurtador pode pedir, mas pelo volume guardado, não pela vazão.
-**A regra vale para todo mundo, inclusive para quem ensina: decida por números.**
-E uma opinião dele que vale contrapor: "o Postgres não serve para sistemas distribuídos". Instagram, Notion e Figma rodam Postgres particionado em escala grande.
-E um desempate, opinião nossa: quando dois bancos passam nos mesmos números, escolha o mais velho e mais provado, e o que o time já sabe operar. A tecnologia que sobreviveu vinte anos tende a sobreviver mais vinte, e os defeitos dela já estão documentados.
 
 ### 7. Com a IA (≈ 30 s)
 

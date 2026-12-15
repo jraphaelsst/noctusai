@@ -63,7 +63,17 @@ Cuidado para não confundir lote com trabalho assíncrono. Se um usuário pede u
 Lote é outra coisa: um job agendado que passa por **todos** os dados de um período, sem ninguém esperando na frente.
 O preço do lote é o atraso. O resultado só reflete o que existia quando ele rodou. A venda de hoje só entra no relatório de amanhã. E ele refaz trabalho: a cada rodada, lê tudo de novo, mesmo o que não mudou desde a última vez. Se a resposta perde valor com esse atraso, lote é a ferramenta errada. E isso é assunto da próxima aula.
 
-### 5. Aprofundando (≈ 4 min 10 s)
+### 5. Da prática (≈ 1 min 5 s)
+
+**TELA:** o fechamento mensal de uma loja pequena (simulada). Uma consulta agendada lê a variante réplica da peça Banco de dados (cilindro tracejado), e não o banco principal. Ela grava numa tabela nova "vendas_2026_11_nova". Só no fim, num único passo, a tabela troca de nome para "vendas_2026_11" e a versão antiga sai. Um botão "rodar de novo o mês 11" refaz só aquele mês. Por fim, um relógio duplo sobre uma venda de "31/10 · 22:30 em São Paulo"; ao lado, "01/11 · 01:30 em UTC"; a venda pula do cartão "outubro" para "novembro", com o halo de alerta.
+
+**NARRAÇÃO:**
+Um conselho da nossa prática: o primeiro job de lote de quase todo sistema é um relatório, e ele não precisa de cluster nenhum. Começa como uma consulta agendada no próprio banco, de madrugada, gravando numa tabela de resumo.
+Três cuidados fazem diferença. Rode contra uma réplica, ou fora do horário de pico, para não disputar recursos com quem está comprando. Grave numa tabela nova e troque o nome no final, em vez de atualizar a tabela antiga linha por linha: assim, um job que cai no meio não deixa meio relatório. E divida por período, para poder refazer só um mês.
+E defina o fuso do corte. Uma venda às dez e meia da noite de trinta e um de outubro, em São Paulo, já é primeiro de novembro no horário universal, o UTC, em que muitos bancos guardam as datas. Agrupe pela data em UTC, e três horas de vendas mudam de mês.
+Cluster e ferramenta de lote entram quando o volume, medido, não cabe mais numa máquina.
+
+### 6. Aprofundando (≈ 4 min 10 s)
 
 **TELA:** o fechamento do mês da seção 6 volta ao quadro: entrada limitada → mapear → agrupar → reduzir → tabela de saída. Cinco etiquetas se acendem: "A1 fechamento em SQL", "A2 fuso", "A3 tempo e chave quente", "A4 dividir a chave", "A5 medir antes de trocar".
 
@@ -143,16 +153,6 @@ A regra da seção seis era: cluster quando o volume, medido, não cabe numa má
 Quanto tempo a consulta agendada leva hoje. Quanto a entrada cresce por mês. E qual é a janela disponível, por exemplo, das duas às seis da manhã.
 Se o job leva quarenta minutos e a entrada cresce cinco por cento ao mês, ele ainda cabe na janela de quatro horas por bastante tempo.
 E antes de trocar de ferramenta, olhe onde o tempo vai. No Postgres, o "explain analyze" na consulta do fechamento mostra isso; você aprendeu a ler o plano na aula três ponto quatro. Muitas vezes um índice, ou uma tabela de resumo diária, resolve antes de qualquer cluster.
-
-### 6. Da prática (≈ 1 min 5 s)
-
-**TELA:** o fechamento mensal de uma loja pequena (simulada). Uma consulta agendada lê a variante réplica da peça Banco de dados (cilindro tracejado), e não o banco principal. Ela grava numa tabela nova "vendas_2026_11_nova". Só no fim, num único passo, a tabela troca de nome para "vendas_2026_11" e a versão antiga sai. Um botão "rodar de novo o mês 11" refaz só aquele mês. Por fim, um relógio duplo sobre uma venda de "31/10 · 22:30 em São Paulo"; ao lado, "01/11 · 01:30 em UTC"; a venda pula do cartão "outubro" para "novembro", com o halo de alerta.
-
-**NARRAÇÃO:**
-Um conselho da nossa prática: o primeiro job de lote de quase todo sistema é um relatório, e ele não precisa de cluster nenhum. Começa como uma consulta agendada no próprio banco, de madrugada, gravando numa tabela de resumo.
-Três cuidados fazem diferença. Rode contra uma réplica, ou fora do horário de pico, para não disputar recursos com quem está comprando. Grave numa tabela nova e troque o nome no final, em vez de atualizar a tabela antiga linha por linha: assim, um job que cai no meio não deixa meio relatório. E divida por período, para poder refazer só um mês.
-E defina o fuso do corte. Uma venda às dez e meia da noite de trinta e um de outubro, em São Paulo, já é primeiro de novembro no horário universal, o UTC, em que muitos bancos guardam as datas. Agrupe pela data em UTC, e três horas de vendas mudam de mês.
-Cluster e ferramenta de lote entram quando o volume, medido, não cabe mais numa máquina.
 
 ### 7. Com a IA (≈ 30 s)
 

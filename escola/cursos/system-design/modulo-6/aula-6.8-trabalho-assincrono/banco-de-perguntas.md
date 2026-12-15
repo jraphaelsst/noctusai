@@ -18,7 +18,7 @@
 - consumidor idempotente; registro do identificador → §4
 - idempotência com efeito fora do banco; chave de idempotência → A2
 - fila de falhas → §5
-- fila para aliviar carga × fila para eventos (Módulo 13) → §7
+- fila para aliviar carga × fila para eventos (Módulo 13) → §6
 
 **2. Números e contas**
 - conexões presas = pedidos por segundo × segundos de espera (Lei de Little) → §1 (Little: aula 6.1 §3)

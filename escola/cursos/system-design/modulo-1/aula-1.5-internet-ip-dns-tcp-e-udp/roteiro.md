@@ -71,7 +71,17 @@ E ele resolve um problema do TCP: lá, um pacote perdido faz tudo o que vem atr�
 O TCP garante entrega e ordem, e cobra por isso: o aperto de mão antes de começar e a espera quando um pacote se perde, porque tudo o que vem depois aguarda o reenvio.
 O UDP não espera, e por isso não garante nada. Qualquer garantia, a aplicação precisa construir por conta própria.
 
-### 6. Aprofundando (≈ 6 min 40 s)
+### 6. Da prática (≈ 1 min)
+
+**TELA:** uma lista de verificação com o título "digitei e apertei Enter": endereço → DNS → IP → porta → TCP → TLS → HTTP → resposta. Cada item ganha um ✓; depois, um item fica vermelho e a pergunta "onde parou?" aparece. Em seguida, um bolo de camadas, de baixo para cima: "IP" · "TCP / UDP" · "TLS" · "HTTP". Só duas fatias acendem: "TCP / UDP" com a etiqueta "camada 4: vê endereço e porta" e "HTTP" com a etiqueta "camada 7: lê o pedido". A peça **Balanceador** aparece ao lado, primeiro encostada na fatia 4, depois na fatia 7, abrindo o cadeado do TLS para chegar ao HTTP.
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: saiba explicar, passo a passo, o que acontece depois do Enter. É uma pergunta clássica de entrevista, e com razão: ela mostra se as peças da base se encaixam na sua cabeça.
+E quando um site "não abre", essa lista vira diagnóstico. O nome foi resolvido? A conexão abriu? O servidor respondeu? Cada etapa falha de um jeito diferente, e saber qual falhou já é metade da solução.
+As camadas também explicam uma peça que você vai encontrar no módulo seis: o **balanceador**, que reparte os pedidos entre vários servidores. Um balanceador de **camada quatro** olha só endereço e porta e repassa a conexão inteira, sem abrir o conteúdo. É simples e rápido. Um de **camada sete** lê o pedido HTTP e pode decidir pelo caminho: o que é vídeo vai para um lado, o que é login vai para outro.
+Repare onde o TLS fica: acima do TCP, abaixo do HTTP. Para ler o pedido, o balanceador de camada sete precisa decifrar a conexão primeiro.
+
+### 7. Aprofundando (≈ 6 min 40 s)
 
 **TELA:** a linha do tempo da seção 4 volta pequena: "DNS → TCP → TLS → HTTP". Uma etiqueta em tinta: "Aprofundando".
 
@@ -189,16 +199,6 @@ E o HTTP, uma ida e volta para o pedido e o começo da resposta.
 Somando, com o DNS em cache e o TLS um ponto três: três idas e voltas. Com o QUIC, do HTTP três, a conexão e a criptografia vêm num aperto de mão só: duas.
 E numa conexão que já está aberta, cada pedido novo custa uma. É por isso que o navegador reaproveita conexões.
 
-### 7. Da prática (≈ 1 min)
-
-**TELA:** uma lista de verificação com o título "digitei e apertei Enter": endereço → DNS → IP → porta → TCP → TLS → HTTP → resposta. Cada item ganha um ✓; depois, um item fica vermelho e a pergunta "onde parou?" aparece. Em seguida, um bolo de camadas, de baixo para cima: "IP" · "TCP / UDP" · "TLS" · "HTTP". Só duas fatias acendem: "TCP / UDP" com a etiqueta "camada 4: vê endereço e porta" e "HTTP" com a etiqueta "camada 7: lê o pedido". A peça **Balanceador** aparece ao lado, primeiro encostada na fatia 4, depois na fatia 7, abrindo o cadeado do TLS para chegar ao HTTP.
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: saiba explicar, passo a passo, o que acontece depois do Enter. É uma pergunta clássica de entrevista, e com razão: ela mostra se as peças da base se encaixam na sua cabeça.
-E quando um site "não abre", essa lista vira diagnóstico. O nome foi resolvido? A conexão abriu? O servidor respondeu? Cada etapa falha de um jeito diferente, e saber qual falhou já é metade da solução.
-As camadas também explicam uma peça que você vai encontrar no módulo seis: o **balanceador**, que reparte os pedidos entre vários servidores. Um balanceador de **camada quatro** olha só endereço e porta e repassa a conexão inteira, sem abrir o conteúdo. É simples e rápido. Um de **camada sete** lê o pedido HTTP e pode decidir pelo caminho: o que é vídeo vai para um lado, o que é login vai para outro.
-Repare onde o TLS fica: acima do TCP, abaixo do HTTP. Para ler o pedido, o balanceador de camada sete precisa decifrar a conexão primeiro.
-
 ### 8. Com a IA (≈ 35 s)
 
 **TELA:** um cartão "peça à IA": "marque nesta saída do `curl -v` onde está cada etapa, e onde ela parou". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "erro de certificado resolvido desligando a verificação ✗" e "troca de servidor só pelo DNS, sem olhar a validade ✗".
@@ -226,13 +226,13 @@ Na próxima aula: a língua que o navegador e o servidor falam por cima disso tu
 
 1. Você vai trocar o servidor do seu site na sexta-feira, e o DNS do domínio diz "guarde por 24 horas". O que acontece se você só trocar o endereço na sexta, e o que deveria ter feito antes? (→ §2, A5)
 2. Um app de corridas manda a posição do motorista a cada segundo. Perder uma posição de vez em quando não faz mal, porque a próxima chega logo. TCP ou UDP faria sentido aqui, e o que você ganha? (→ §3, §5)
-3. O site "não abre". `nslookup` devolve um IP, mas o `curl -v` para em `Trying 198.51.100.7:443...`, nunca chega ao TLS e, depois de um tempo, desiste com `timed out`. Em que etapa está o problema, e quais etapas você já pode descartar? (→ §7, A3, A4)
+3. O site "não abre". `nslookup` devolve um IP, mas o `curl -v` para em `Trying 198.51.100.7:443...`, nunca chega ao TLS e, depois de um tempo, desiste com `timed out`. Em que etapa está o problema, e quais etapas você já pode descartar? (→ §6, A3, A4)
 
 <details><summary>Respostas</summary>
 
 1. Parte dos usuários continua indo ao servidor antigo por até 24 horas, porque os resolvedores guardaram a resposta. Um ou dois dias antes, baixe a validade para alguns minutos; troque; mantenha o servidor antigo de pé até o tráfego dele zerar; depois suba a validade de novo. A antecedência mínima é uma validade antiga, 24 horas (§2, A5).
 2. Faz sentido algo sobre UDP: uma posição atrasada já não serve, e esperar o reenvio do TCP atrasaria as próximas. Ganha-se fluidez; paga-se com perdas que a aplicação aceita (ou trata). Na prática, muitos apps usam o HTTP comum e funcionam bem: decida pela medida, não pela teoria (§3, §5).
-3. Na conexão TCP: o DNS funcionou (há IP) e o TLS nem começou. Ficam como suspeitos o servidor fora do ar, a porta fechada ou um bloqueio de rede (firewall) no caminho. Como desistiu por tempo, e não com `Connection refused`, o mais provável é que nada tenha respondido: máquina fora do ar ou bloqueio descartando os pacotes (§7, A3, A4).
+3. Na conexão TCP: o DNS funcionou (há IP) e o TLS nem começou. Ficam como suspeitos o servidor fora do ar, a porta fechada ou um bloqueio de rede (firewall) no caminho. Como desistiu por tempo, e não com `Connection refused`, o mais provável é que nada tenha respondido: máquina fora do ar ou bloqueio descartando os pacotes (§6, A3, A4).
 </details>
 
 ---

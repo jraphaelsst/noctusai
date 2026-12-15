@@ -19,7 +19,7 @@ README do Módulo 00.
 - projeto-espinha: uma capacidade nova por módulo; redesenho no Módulo 16 → §4
 - a regra "uma peça só entra com o problema que ela resolve"; fabricar o problema → §4, A2
 - a divisão "a IA ajuda a construir; você pergunta, decide e revisa" → §5
-- o valor saiu do fazer e foi para o julgar ("melhores para quê?") → §8
+- o valor saiu do fazer e foi para o julgar ("melhores para quê?") → §7
 
 **2. Números e contas**
 - 3 níveis, 17 módulos (0 a 16) + o 00; pouco mais de 100 aulas; Nível 1 = módulos 0 a 4 → §2
@@ -42,13 +42,13 @@ README do Módulo 00.
 - "o teste é obrigatório / dá nota" → o teste nunca bloqueia nem dá nota (§3, A1)
 - "quem já trabalha precisa ver tudo" ou "quem já trabalha pula tudo" → a prova decide por nível, e quem erra uma parte volta só a ela (§2, A1)
 - "se um dia vou precisar, já ponho agora" → a peça sem problema infla o projeto; fabrique o problema e meça (§4, A2)
-- "a IA sugeriu, então é a melhor prática" → a IA tende a inflar e a concordar; "melhores para quê?" (§8, §9)
+- "a IA sugeriu, então é a melhor prática" → a IA tende a inflar e a concordar; "melhores para quê?" (§7, §9)
 - "projeto ambicioso = projeto grande desde o dia 1" → o clone completo de marketplace não cabe em 1 minuto de explicação (A3)
 
 **6. Casos reais**
 - o próprio curso e a escola (o mapa da GRADE) → §2
 - a loja do aluno (simulada) e a escada de capacidades → §4
-- dois cartões "implemente com as melhores práticas" (com e sem perguntas antes) → §8
+- dois cartões "implemente com as melhores práticas" (com e sem perguntas antes) → §7
 
 **7. Ligações**
 - vai para: 00.2 (por que fechar o material ajuda; "explique antes de aceitar"), 00.3 (fechamento do módulo no projeto-espinha), 0.5 (YAGNI: a regra da peça vem de lá), Módulos 5–7 (medir carga, tempo e falha), Módulo 16 (redesenho)
@@ -110,7 +110,7 @@ Para a sua loja, que ainda não tem cliente, a IA sugere microsserviços e três
 - *Gabarito:* que problema esta peça resolve, e que número mostra que eu já tenho esse problema? Sem resposta, a peça fica de fora por enquanto.
 - *Erro típico:* perguntar "isso é boa prática?". A IA responde que sim, e a pergunta não traz o problema nem o número.
 
-**P9 · O6 · refutar · → §8; §9**
+**P9 · O6 · refutar · → §7; §9**
 Um colega diz: "se a IA sugeriu, é a melhor prática; quem sou eu para discordar?". Responda com o que a aula ensinou.
 - *Gabarito:* "melhores práticas" não diz nada sem dizer melhores para quê: responder rápido, custar pouco, nunca mostrar dado errado; cada uma melhora uma coisa e piora outra. E a IA tem dois vícios conhecidos: tende a inflar o projeto e a concordar com quem pergunta. Quem decide é você, e você precisa conseguir explicar cada peça.
 - *Erro típico:* "a IA sabe mais do que eu, então aceito". Saber muito não diz qual dor o seu projeto aceita.

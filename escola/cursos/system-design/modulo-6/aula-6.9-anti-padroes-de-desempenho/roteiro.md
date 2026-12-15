@@ -63,7 +63,16 @@ Sexto, o **Retry Storm**, a tempestade de novas tentativas. Um serviço fica len
 A correção: tentar de novo com esperas que crescem a cada vez, com um pouco de acaso para os clientes não voltarem todos juntos, e com um limite de tentativas. A aula sete ponto quatro mostra como.
 E, como você viu na conta de capacidade da aula cinco ponto quatro, as tentativas se multiplicam em cadeia. Se três camadas, uma chamando a outra, fazem até três tentativas cada, o serviço lá no fundo recebe até vinte e sete chamadas para cada pedido do usuário. Por isso, numa cadeia, só uma camada deve tentar de novo.
 
-### 5. Aprofundando (≈ 4 min 50 s)
+### 5. Da prática (≈ 50 s)
+
+**TELA:** uma cadeia de serviços: Pedido → Estoque → Aviso → Nota fiscal. A Nota fiscal cai com um ✗. O ✗ pula para trás, serviço por serviço, até o Pedido (P14).
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: os anti-padrões andam juntos. Uma cadeia de serviços que se chamam um ao outro e esperam a resposta mostra bem. O sistema da SEFAZ, que autoriza a nota fiscal eletrônica, sai do ar. Quem chamava fica esperando até esgotar o tempo, quem chamava esse também, e a falha anda para trás até derrubar tudo.
+E muitas bibliotecas de chamada HTTP vêm, por padrão, sem tempo-limite nenhum: esperam para sempre. Toda chamada para fora precisa de um tempo-limite escrito, e menor que o de quem está esperando por você.
+Repare que a fila e o recibo da aula passada cortam essa corrente.
+
+### 6. Aprofundando (≈ 4 min 50 s)
 
 **TELA:** o título "Aprofundando" entra, com quatro cartões numerados: "A1 · contar tentativas numa cadeia", "A2 · tempo-limite em cadeia", "A3 · como achar cada um", "A4 · os outros quatro do catálogo".
 
@@ -127,7 +136,7 @@ E, se a camada também tenta de novo, as tentativas têm de caber dentro do temp
 |---|---|---|
 | Busy Database | processador do banco alto enquanto os servidores do app estão folgados | a lista das consultas que mais tempo somam (no Postgres, a extensão `pg_stat_statements`); procure a consulta enorme ou a função com regra de negócio |
 | No Caching | a mesma consulta, com os mesmos parâmetros, entre as mais executadas, buscando um dado que muda pouco | a mesma lista, ordenada pelo número de execuções |
-| Chatty I/O | uma tela faz dezenas de consultas, a mesma repetida mudando só o identificador | o log de consultas, uma requisição de cada vez, como na aula 3.5 §6 |
+| Chatty I/O | uma tela faz dezenas de consultas, a mesma repetida mudando só o identificador | o log de consultas, uma requisição de cada vez, como na aula 3.5 §5 |
 | Improper Instantiation | o número de conexões abertas sobe junto com os usuários; aparecem erros de "limite de conexões" | no Postgres, a visão `pg_stat_activity` (uma linha por conexão); no Redis, o comando `INFO clients`, campo `connected_clients` |
 | Noisy Neighbor | todo mundo fica lento ao mesmo tempo que um cliente faz algo grande | uma métrica **por cliente** (consultas, tempo ou linhas por organização); sem ela, o vizinho barulhento é invisível |
 | Retry Storm | um serviço recebe mais chamadas do que os usuários fizeram pedidos, com picos logo depois de uma lentidão | a contagem de chamadas recebidas comparada com a de pedidos dos usuários; o mesmo pedido aparecendo várias vezes no log |
@@ -151,15 +160,6 @@ O catálogo de anti-padrões de desempenho do Azure Architecture Center tem dez.
 **Extraneous Fetching**: buscar mais dados do que a tela usa. Todas as colunas, todas as linhas, e filtrar no app. A correção: pedir só o que vai mostrar, com filtro e paginação no banco.
 **Monolithic Persistence**: guardar no mesmo banco dados com usos muito diferentes, como pedidos, registros de log e arquivos, que disputam o mesmo recurso.
 E **Synchronous I/O**: o processo fica parado esperando a rede ou o disco, quando poderia atender outro pedido nesse tempo.
-
-### 6. Da prática (≈ 50 s)
-
-**TELA:** uma cadeia de serviços: Pedido → Estoque → Aviso → Nota fiscal. A Nota fiscal cai com um ✗. O ✗ pula para trás, serviço por serviço, até o Pedido (P14).
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: os anti-padrões andam juntos. Uma cadeia de serviços que se chamam um ao outro e esperam a resposta mostra bem. O sistema da SEFAZ, que autoriza a nota fiscal eletrônica, sai do ar. Quem chamava fica esperando até esgotar o tempo, quem chamava esse também, e a falha anda para trás até derrubar tudo.
-E muitas bibliotecas de chamada HTTP vêm, por padrão, sem tempo-limite nenhum: esperam para sempre. Toda chamada para fora precisa de um tempo-limite escrito, e menor que o de quem está esperando por você.
-Repare que a fila e o recibo da aula passada cortam essa corrente.
 
 ### 7. O que você abre mão (≈ 25 s)
 
@@ -199,7 +199,7 @@ E assim fecha o módulo de desempenho. No próximo, confiabilidade: o que fazer 
 <details><summary>Respostas</summary>
 
 1. Chatty I/O (o problema N+1): 201 idas ao banco. A correção é uma consulta só, que traz as cidades de todos de uma vez (ver §3).
-2. Até 27 (3 × 3 × 3: o app manda até 3 para A, cada uma vira até 3 para B, e cada uma dessas vira até 3 para C): cada tentativa é carga nova em cima de um serviço que já não dá conta, e a cadeia multiplica. Só uma camada deve tentar de novo; as tentativas esperam cada vez mais, com um pouco de acaso, e param depois de um limite. E toda chamada tem um tempo-limite (ver §4, §6 e A1).
+2. Até 27 (3 × 3 × 3: o app manda até 3 para A, cada uma vira até 3 para B, e cada uma dessas vira até 3 para C): cada tentativa é carga nova em cima de um serviço que já não dá conta, e a cadeia multiplica. Só uma camada deve tentar de novo; as tentativas esperam cada vez mais, com um pouco de acaso, e param depois de um limite. E toda chamada tem um tempo-limite (ver §4, §5 e A1).
 3. Busy Database. O relatório vai para uma réplica de leitura ou é calculado antes, em lote, longe do banco que atende o app (ver §2).
 </details>
 

@@ -66,7 +66,18 @@ E anote cada experimento: a hipótese, o resultado, o que foi corrigido. Esse ca
 **NARRAÇÃO:**
 O preço: tempo do time, um risco pequeno de causar o problema que você queria evitar, e maturidade antes de começar. Não é coisa do primeiro dia de um projeto. É coisa do dia em que você precisa provar que ele aguenta. E a ferramenta não substitui o método: desligar coisas sem hipótese e sem métrica é só causar uma queda.
 
-### 5. Aprofundando (≈ 3 min 40 s)
+### 5. Da prática (≈ 1 min)
+
+**TELA:** três cartões, um por vez: "redundância igual = problema em dobro" (duas caixas idênticas caindo juntas, o desenho da 7.2); "teste passou, sistema caiu" (um ✓ de teste ao lado de um ✗ de produção); "um serviço lento, vinte caídos" (a cascata da 7.4). Depois, o projeto do aluno em acento, com um gerador de carga genérico ao lado: "carga artificial".
+
+**NARRAÇÃO:**
+Quem pratica isso conta que os experimentos ensinam três coisas que o diagrama esconde.
+Redundância mal projetada não aumenta a resistência: ela só duplica o problema. É o modo comum que você já viu.
+Testes automatizados não pegam o comportamento que só aparece quando as peças conversam sob carga.
+E latência num único serviço pode derrubar outros vinte em cascata, sem ninguém perceber de onde veio.
+E um conselho para quem está estudando: você não precisa de milhões de usuários para aprender isso. O seu próprio projeto é o laboratório. Gere carga artificial, encha o banco com dados de teste, desligue peças de propósito e veja o que quebra.
+
+### 6. Aprofundando (≈ 3 min 40 s)
 
 **TELA:** o título "Aprofundando", com quatro etiquetas: "A1 injetar o defeito", "A2 backup, réplica e RPO", "A3 controle e parada automática", "A4 o caderno de experimentos".
 
@@ -118,17 +129,6 @@ E a regra tem de ser automática: um alerta ligado ao comando de desfazer, ou a 
 Por fim, cada experimento vira uma ficha curta, sempre com os mesmos campos. Data. Estado normal, com a métrica e o valor. Hipótese. O defeito injetado e como desfazer. O raio de impacto. A condição de parada. O resultado, confirmou ou não, com o número. O que foi corrigido. E quando repetir.
 O caderno é a lista, com provas, dos defeitos que o seu sistema tolera. É a mesma lista de "toleramos e não toleramos" da aula sete ponto um, agora com evidência.
 E um experimento que passou hoje pode falhar amanhã, depois de uma mudança. Por isso a ficha diz quando repetir, e os mais importantes viram automáticos.
-
-### 6. Da prática (≈ 1 min)
-
-**TELA:** três cartões, um por vez: "redundância igual = problema em dobro" (duas caixas idênticas caindo juntas, o desenho da 7.2); "teste passou, sistema caiu" (um ✓ de teste ao lado de um ✗ de produção); "um serviço lento, vinte caídos" (a cascata da 7.4). Depois, o projeto do aluno em acento, com um gerador de carga genérico ao lado: "carga artificial".
-
-**NARRAÇÃO:**
-Quem pratica isso conta que os experimentos ensinam três coisas que o diagrama esconde.
-Redundância mal projetada não aumenta a resistência: ela só duplica o problema. É o modo comum que você já viu.
-Testes automatizados não pegam o comportamento que só aparece quando as peças conversam sob carga.
-E latência num único serviço pode derrubar outros vinte em cascata, sem ninguém perceber de onde veio.
-E um conselho para quem está estudando: você não precisa de milhões de usuários para aprender isso. O seu próprio projeto é o laboratório. Gere carga artificial, encha o banco com dados de teste, desligue peças de propósito e veja o que quebra.
 
 ### 7. Com a IA (≈ 30 s)
 

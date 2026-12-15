@@ -35,7 +35,7 @@ Comparado com a linha 1.3 da GRADE ("explicar o que é inflação, quem mede o I
 - o índice é uma média; a sua inflação pode ser outra → §4, A3
 - usar o IPCA mesmo assim: oficial, método aberto, régua dos investimentos → §2, §4
 - um mês de deflação não é queda geral dos preços → A3
-- corrigir valores do passado antes de comparar [análise] → §6
+- corrigir valores do passado antes de comparar [análise] → §5
 
 **5. Crenças erradas (e o caso que refuta)**
 - "inflação baixa = preços caindo" → inflação baixa = sobe devagar; deflação é rara (A5)

@@ -12,7 +12,7 @@
 - liquidez (tempo e valor); carência → §2, A2, glossário
 - FGC: limite e demora → §3, A5
 - oscilar × não oscilar (Tesouro Selic × Prefixado) → §3
-- reserva como seguro → §4, §6
+- reserva como seguro → §4, §5
 - onde guardar: conta, poupança, CDB de liquidez diária, Tesouro Selic → A2
 - renda variável (FII) não serve para a reserva → A5
 
@@ -155,5 +155,5 @@ Você deu à IA a sua renda de R$ 7.000 e pediu "minha reserva". Ela respondeu: 
 
 ## Revisão
 
-- **2026-12-15 (v1):** primeira versão. Mapa em 7 camadas; objetivos O1–O8; banco de 15 perguntas. Roteiro com Aprofundando A1 (tamanho), A2 (onde guardar), A3 (rendimento e prazo), A4 (usar e repor), A5 (crenças erradas). Fatos de renda fixa trazidos do caderno M3 (§0, §2, §2.1, §3, §5, §7.2–§7.4), explicados na hora; o módulo 3 aprofunda. [não verificado]: convenção de 3–6 / 6–12 meses em fonte T1; TR de dez/2026; horário de resgate do Tesouro Direto; base da custódia acima de R$ 10 mil.
+- **2026-12-15 (v1):** primeira versão. Mapa em 7 camadas; objetivos O1–O8; banco de 15 perguntas. Roteiro com Aprofundando A1 (tamanho), A2 (onde guardar), A3 (rendimento e prazo), A4 (usar e repor), A5 (crenças erradas). Fatos de renda fixa trazidos do caderno M3 (§0, §2, §2.1, §3, §6, §7.2–§7.4), explicados na hora; o módulo 3 aprofunda. [não verificado]: convenção de 3–6 / 6–12 meses em fonte T1; TR de dez/2026; horário de resgate do Tesouro Direto; base da custódia acima de R$ 10 mil.
 - 2026-12-15 — checagem de fatos: 5 confirmados (poupança pela Lei 8.177/12.703, isenção de IR, custódia 0,20% a.a., horário de resgate D+0 até 13h, Caderno do BCB 2026 2ª ed.), 2 corrigidos/completados (custódia acima de R$ 10 mil incide só sobre o excedente; TR de dez/2026 ~0,17% a.m., que leva a poupança a ~8,4% no ano, antes narrada só como "6,17% + TR"), 1 sem fonte (meses da reserva: regra prática, dito assim na narração).

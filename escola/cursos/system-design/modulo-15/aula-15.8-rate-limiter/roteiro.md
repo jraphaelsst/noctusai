@@ -69,7 +69,16 @@ E a conta do próprio limitador: cinquenta mil requisições por segundo são ci
 Todo limite erra para algum lado: um pouco alto deixa abuso passar, um pouco baixo bloqueia gente legítima. E consultar o contador compartilhado acrescenta uma ida e volta a cada requisição.
 Por isso o limite se **mede**, não se chuta: olhe o uso real antes de fixar o número.
 
-### 6. Aprofundando (≈ 7 min 15 s)
+### 6. Da prática (≈ 40 s)
+
+**TELA:** um painel com quatro camadas empilhadas, cada uma com um nome curto: "taxa por usuário" · "requisições simultâneas" · "reserva para o tráfego crítico" · "descarte do que não é crítico". Sob uma sobrecarga, a camada de baixo acende primeiro.
+
+**NARRAÇÃO:**
+A equipe do Stripe publicou como protege a própria API, e a lição é que um limitador só não basta.
+Eles usam um balde de fichas por usuário e também limitam quantas requisições de cada cliente rodam **ao mesmo tempo**. E, quando a frota inteira está sob pressão, reservam capacidade para o que é crítico, como criar uma cobrança, e descartam primeiro o que pode esperar.
+A ideia que fica: o limitador não protege só contra o abuso. Ele decide **quem é atendido primeiro** quando falta capacidade.
+
+### 7. Aprofundando (≈ 7 min 15 s)
 
 **TELA:** o quadro "arquitetura atual" da §4, menor, com cinco lupas: sobre o balde de fichas (A1), sobre a resposta `429` (A2), sobre o contador no **Cache** (A3), sobre o cabeçalho `X-Forwarded-For` (A4) e sobre um painel de log ao lado do gateway (A5).
 
@@ -178,15 +187,6 @@ E depois de pôr o limite, prove que ele funciona, com três testes.
 O primeiro prova o quatrocentos e vinte e nove. Faça o limite mais cinco chamadas seguidas. Confira que exatamente o limite passou, que as cinco restantes vieram com quatrocentos e vinte e nove, e que cada uma trouxe um Retry-After maior que zero.
 O segundo prova o total entre instâncias. Suba duas instâncias apontando para o mesmo Redis e alterne as chamadas entre elas. O total aceito tem de ser o limite, não o dobro. E mande parte das chamadas **em paralelo**: é assim que um contador que não é atômico aparece.
 O terceiro prova a queda. Derrube o Redis no teste e confira que a rota comum deixa passar e o login recusa, como você decidiu.
-
-### 7. Da prática (≈ 40 s)
-
-**TELA:** um painel com quatro camadas empilhadas, cada uma com um nome curto: "taxa por usuário" · "requisições simultâneas" · "reserva para o tráfego crítico" · "descarte do que não é crítico". Sob uma sobrecarga, a camada de baixo acende primeiro.
-
-**NARRAÇÃO:**
-A equipe do Stripe publicou como protege a própria API, e a lição é que um limitador só não basta.
-Eles usam um balde de fichas por usuário e também limitam quantas requisições de cada cliente rodam **ao mesmo tempo**. E, quando a frota inteira está sob pressão, reservam capacidade para o que é crítico, como criar uma cobrança, e descartam primeiro o que pode esperar.
-A ideia que fica: o limitador não protege só contra o abuso. Ele decide **quem é atendido primeiro** quando falta capacidade.
 
 ### 8. Com a IA (≈ 35 s)
 

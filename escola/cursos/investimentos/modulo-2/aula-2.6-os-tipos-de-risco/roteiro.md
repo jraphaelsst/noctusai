@@ -61,7 +61,14 @@ Concentração: o FGC garante até duzentos e cinquenta mil reais por pessoa em 
 Fugir de todo risco também tem custo. Quem só aceita o risco mínimo aceita rendimento mínimo, e, ao fazer isso, aceita o risco de inflação, como em 2021. Não há opção sem risco nenhum; há escolhas de quais riscos correr.
 E o contrário: buscar rendimento é aceitar algum risco. Se um banco paga cento e trinta e cinco por cento do CDI quando os grandes pagam cem, a diferença é o preço de um risco. Pode valer a pena. Mas você precisa saber qual é.
 
-### 5. Aprofundando (≈ 7 min)
+### 5. Da prática (≈ 15 s)
+
+**TELA:** um cartão "[análise]": "para cada investimento, uma frase por risco: qual é o pior caso de mercado, crédito, liquidez, inflação e concentração?".
+
+**NARRAÇÃO:**
+Um conselho, raciocínio nosso: antes de aplicar, escreva uma frase para cada um dos cinco riscos, com o pior caso. Se alguma frase te tirar o sono, é esse o risco que você ainda não aceitou.
+
+### 6. Aprofundando (≈ 7 min)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Cinco cartões: "A1 · risco de mercado", "A2 · risco de crédito", "A3 · risco de liquidez", "A4 · risco de inflação e de concentração", "A5 · achar os riscos de um investimento, e as crenças erradas".
 
@@ -122,13 +129,6 @@ E as crenças erradas.
 "Se o extrato não mostra número negativo, não perdi." O risco de inflação e o de crédito não aparecem no extrato até o dia em que aparecem.
 "Investimento seguro não tem risco." Tem, só que menor, ou de outro tipo. A poupança tem risco de inflação. O Tesouro tem risco de mercado para quem vende antes.
 
-### 6. Da prática (≈ 15 s)
-
-**TELA:** um cartão "[análise]": "para cada investimento, uma frase por risco: qual é o pior caso de mercado, crédito, liquidez, inflação e concentração?".
-
-**NARRAÇÃO:**
-Um conselho, raciocínio nosso: antes de aplicar, escreva uma frase para cada um dos cinco riscos, com o pior caso. Se alguma frase te tirar o sono, é esse o risco que você ainda não aceitou.
-
 ### 7. Com a IA (≈ 25 s)
 
 **TELA:** um cartão "peça à IA": "liste os riscos de mercado, crédito, liquidez, inflação e concentração deste investimento [campos da oferta], com o pior caso de cada um". Um cartão "confira", com três itens que ganham ✗: "disse 'risco baixo' sem dizer de qual risco", "esqueceu o risco de inflação", "tratou o FGC como fim do risco de crédito".
@@ -170,7 +170,7 @@ Na próxima aula, uma forma de medir o risco de mercado com um número: a volati
 
 ## Exercício (≈ 20 min, fora do vídeo)
 
-1. Pegue as duas ofertas que você analisou no exercício da aula 2.5. Para cada uma, escreva uma frase por risco, com o pior caso (A5, §6).
+1. Pegue as duas ofertas que você analisou no exercício da aula 2.5. Para cada uma, escreva uma frase por risco, com o pior caso (A5, §5).
 2. Diga qual dos cinco riscos é o maior em cada uma, e se a taxa paga um prêmio por ele (§2, §4).
 3. Se você tiver mais de um investimento, veja se há concentração: algum banco ou ativo com uma parte grande do total? (A4) Não anote valores.
 

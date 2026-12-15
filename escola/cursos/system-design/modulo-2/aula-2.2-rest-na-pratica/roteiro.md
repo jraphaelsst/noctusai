@@ -77,7 +77,16 @@ E isso não é detalhe. Com um erro quatro-alguma-coisa, o cliente sabe que prec
 O REST pensa em recursos, e algumas ações não cabem direito nisso, como "repostar" ou "pagar". A saída comum é transformar a ação num recurso: criar um repost, criar um pagamento.
 E uma tela que mistura vários recursos precisa de vários pedidos. O perfil, os posts e a contagem de seguidores podem virar três idas e voltas. Na aula dois ponto cinco você vê as alternativas.
 
-### 6. Aprofundando (≈ 5 min)
+### 6. Da prática (≈ 50 s)
+
+**TELA:** um recurso "curso" com todas as aulas aninhadas dentro, uma resposta enorme. Ao lado, a versão enxuta: o curso com um link "aulas →". Uma balança pequena: "resposta menor" contra "mais uma ida e volta".
+
+**NARRAÇÃO:**
+Uma coisa que quem trabalha com isso nota: a maioria das APIs que se chamam REST segue o estilo só em parte. O REST completo, do Fielding, inclui uma regra que pouca gente aplica: a resposta traz **links** para os próximos passos, e o cliente navega por eles. O nome dessa regra é HATEOAS.
+A ideia prática que vale levar é esta: em vez de aninhar tudo, como um curso com todas as aulas dentro, devolva o curso com um link para as aulas. A resposta fica pequena e o cliente busca só o que precisa. O custo é mais uma ida e volta, então é uma escolha, não uma lei.
+Ah, e diferença entre GET e POST é pergunta clássica de entrevista. Agora você responde com segurança e idempotência.
+
+### 7. Aprofundando (≈ 5 min)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Três cartões: "A1 · do caso de uso à tabela de endpoints", "A2 · PUT, PATCH e POST na prática", "A3 · como o servidor confere o dono".
 
@@ -167,15 +176,6 @@ Três: responda sem revelar. Sem credencial, quatrocentos e um. Com credencial, 
 **NARRAÇÃO:**
 E isso vale para **toda** rota com um identificador: ler, editar, apagar, baixar o anexo. Basta uma esquecida.
 Trocar números sequenciais por códigos aleatórios dificulta adivinhar, mas não protege. Endereços vazam em histórico do navegador, em prints, em registros. A proteção é a regra dois.
-
-### 7. Da prática (≈ 50 s)
-
-**TELA:** um recurso "curso" com todas as aulas aninhadas dentro, uma resposta enorme. Ao lado, a versão enxuta: o curso com um link "aulas →". Uma balança pequena: "resposta menor" contra "mais uma ida e volta".
-
-**NARRAÇÃO:**
-Uma coisa que quem trabalha com isso nota: a maioria das APIs que se chamam REST segue o estilo só em parte. O REST completo, do Fielding, inclui uma regra que pouca gente aplica: a resposta traz **links** para os próximos passos, e o cliente navega por eles. O nome dessa regra é HATEOAS.
-A ideia prática que vale levar é esta: em vez de aninhar tudo, como um curso com todas as aulas dentro, devolva o curso com um link para as aulas. A resposta fica pequena e o cliente busca só o que precisa. O custo é mais uma ida e volta, então é uma escolha, não uma lei.
-Ah, e diferença entre GET e POST é pergunta clássica de entrevista. Agora você responde com segurança e idempotência.
 
 ### 8. Com a IA (≈ 35 s)
 

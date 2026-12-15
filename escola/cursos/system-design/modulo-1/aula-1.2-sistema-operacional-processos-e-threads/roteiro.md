@@ -80,7 +80,16 @@ Processo ou thread? Processos isolam: se um cai, os outros seguem. Mas custam ma
 Threads são leves e dividem a memória. Só que um erro grave numa thread pode derrubar o processo inteiro, e duas threads mexendo no mesmo dado ao mesmo tempo podem estragar esse dado.
 Você troca isolamento por leveza. Não existe a escolha certa para todo caso.
 
-### 7. Aprofundando (≈ 4 min 39 s)
+### 7. Da prática (≈ 45 s)
+
+**TELA:** à esquerda, cem pontos (usuários) chegam ao Servidor (API); de cada um sai uma linha nova até a peça **Cache**, que ganha um halo na cor de alerta: "100 usuários = 100 conexões". À direita, o mesmo desenho, mas o Servidor (API) tem uma única linha grossa até o Cache, rotulada "1 conexão do processo, criada na partida"; os cem pontos entram por ela. Embaixo, dois cartões: "uma instância criada na partida e passada a quem usa ✓" e "acesso global + estado de cada requisição guardado nela ✗". Nota: "valores de exemplo".
+
+**NARRAÇÃO:**
+Um erro clássico de quem trabalha com isso aparece em telas de tempo real. Cada usuário que abre a página faz o servidor abrir uma conexão nova com o cache. Cem usuários, cem conexões. Num dia de pico, o cache cai antes do servidor.
+A correção é inverter a conta: **uma conexão por processo, não uma por cliente**. O processo abre a conexão na partida e todas as requisições passam por ela, ou por um pool pequeno. Ferramentas como o Redis foram feitas para muitos pedidos dividirem a mesma conexão.
+Um cuidado de nome: isso é uma instância única, criada na partida e entregue a quem precisa. Ela é certa enquanto não guarda nada de uma requisição específica. O que dá problema é o objeto global, que qualquer parte do código acessa e altera.
+
+### 8. Aprofundando (≈ 4 min 39 s)
 
 **TELA:** a conta da seção 5 volta pequena no canto: "500 requisições/s × 0,01 s = ~5 conexões ocupadas". Uma etiqueta em tinta: "Aprofundando".
 
@@ -154,15 +163,6 @@ Por último, as portas. Do lado do servidor, o mito não vale. Todas as conexõe
 **NARRAÇÃO:**
 Do lado de quem conecta, existe um limite parecido com o do mito. Cada conexão que sai usa uma **porta de origem**, tirada de uma faixa. No Linux, a faixa padrão vai de trinta e dois mil setecentos e sessenta e oito a sessenta mil novecentos e noventa e nove: umas vinte e oito mil portas.
 Um único servidor que abre conexões para o mesmo destino, o mesmo banco ou a mesma API, não consegue ter mais que isso abertas ao mesmo tempo. É mais um motivo para reaproveitar conexões num pool, em vez de abrir uma nova a cada pedido.
-
-### 8. Da prática (≈ 45 s)
-
-**TELA:** à esquerda, cem pontos (usuários) chegam ao Servidor (API); de cada um sai uma linha nova até a peça **Cache**, que ganha um halo na cor de alerta: "100 usuários = 100 conexões". À direita, o mesmo desenho, mas o Servidor (API) tem uma única linha grossa até o Cache, rotulada "1 conexão do processo, criada na partida"; os cem pontos entram por ela. Embaixo, dois cartões: "uma instância criada na partida e passada a quem usa ✓" e "acesso global + estado de cada requisição guardado nela ✗". Nota: "valores de exemplo".
-
-**NARRAÇÃO:**
-Um erro clássico de quem trabalha com isso aparece em telas de tempo real. Cada usuário que abre a página faz o servidor abrir uma conexão nova com o cache. Cem usuários, cem conexões. Num dia de pico, o cache cai antes do servidor.
-A correção é inverter a conta: **uma conexão por processo, não uma por cliente**. O processo abre a conexão na partida e todas as requisições passam por ela, ou por um pool pequeno. Ferramentas como o Redis foram feitas para muitos pedidos dividirem a mesma conexão.
-Um cuidado de nome: isso é uma instância única, criada na partida e entregue a quem precisa. Ela é certa enquanto não guarda nada de uma requisição específica. O que dá problema é o objeto global, que qualquer parte do código acessa e altera.
 
 ### 9. Com a IA (≈ 30 s)
 

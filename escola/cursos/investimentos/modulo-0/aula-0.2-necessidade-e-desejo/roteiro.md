@@ -67,7 +67,14 @@ A Bia não precisa cortar tudo. Mas agora ela sabe: quase um quarto da renda del
 Separar necessidade de desejo custa tempo e honestidade. É preciso olhar gasto por gasto, e às vezes o número incomoda.
 E há um risco do lado oposto: transformar a classificação numa proibição. Quem decide "nunca mais nenhum desejo" costuma desistir em poucas semanas. A separação serve para escolher, não para se punir.
 
-### 5. Aprofundando (≈ 4 min 15 s)
+### 5. Da prática (≈ 18 s)
+
+**TELA:** um cartão "[análise]" com um calendário e um item de desejo anotado: "esperar 30 dias".
+
+**NARRAÇÃO:**
+Um conselho prático, e ele é raciocínio nosso: para desejos acima de um valor que você escolher, crie uma regra de espera. Anote o desejo e espere trinta dias. Se depois de trinta dias você ainda quiser e couber nas contas, compre sem culpa. Muita coisa que parecia urgente some da lista sozinha.
+
+### 6. Aprofundando (≈ 4 min 15 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Quatro cartões: "A1 · como classificar as suas contas", "A2 · as contas do desejo", "A3 · os casos difíceis", "A4 · o que a lei chama de necessidade".
 
@@ -118,13 +125,6 @@ A lei brasileira tem um número para necessidade, e vale a pena conhecer.
 A lei do superendividamento, de 2021, protege uma parte da renda da pessoa endividada, chamada **mínimo existencial**: o valor que não pode ser tomado pelas dívidas numa renegociação. Um decreto de 2023 fixou esse mínimo em seiscentos reais por mês.
 Agora, o julgamento. Esse número existe para proteger quem está renegociando dívidas, como um piso. Ele não é um orçamento. As necessidades reais de uma casa costumam ser bem maiores, como as da Bia, que passam de dois mil e seiscentos reais. Então nunca use os seiscentos como meta do que você precisa para viver. Use as suas contas classificadas.
 Esse valor pode ser mudado por um novo decreto. Confira o número vigente antes de usar.
-
-### 6. Da prática (≈ 18 s)
-
-**TELA:** um cartão "[análise]" com um calendário e um item de desejo anotado: "esperar 30 dias".
-
-**NARRAÇÃO:**
-Um conselho prático, e ele é raciocínio nosso: para desejos acima de um valor que você escolher, crie uma regra de espera. Anote o desejo e espere trinta dias. Se depois de trinta dias você ainda quiser e couber nas contas, compre sem culpa. Muita coisa que parecia urgente some da lista sozinha.
 
 ### 7. Com a IA (≈ 30 s)
 

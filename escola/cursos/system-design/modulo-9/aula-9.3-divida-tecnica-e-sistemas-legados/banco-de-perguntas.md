@@ -11,14 +11,14 @@
 - os quatro tipos de dívida (deliberada/sem perceber × prudente/imprudente) → A3
 - teste de caracterização, costura, estrangulamento → §4, A2, A4
 - módulo ou biblioteca antes de serviço → §4
-- ponto quente e juros → §7, A1
+- ponto quente e juros → §6, A1
 - execução em paralelo → A4
 
 ### 2. Números e contas
 - Ariane 5: sete conversões em risco, quatro protegidas, três sem justificativa registrada → §3
 - meta de 80% de carga do processador como motivo citado no relatório → A3
 - juros por ano ≈ mudanças por ano × horas extras por mudança → A1
-- ponto quente = frequência de mudança cruzada com tamanho/complexidade → §7, A1
+- ponto quente = frequência de mudança cruzada com tamanho/complexidade → §6, A1
 
 ### 3. Como fazer
 - escrever o registro de dívida: atalho, por quê, quando pagar, gatilho → §2
@@ -28,8 +28,8 @@
 - estrangular em sete passos, com execução em paralelo e desvio gradual → A4
 
 ### 4. Julgamento
-- pague a dívida que cobra juros; "feio, mas parado" espera → §7, A1
-- escada: testes nas áreas sensíveis → estrangulamento → reescrita só com plano → §7
+- pague a dívida que cobra juros; "feio, mas parado" espera → §6, A1
+- escada: testes nas áreas sensíveis → estrangulamento → reescrita só com plano → §6
 - estrangular é lento (dois sistemas por um tempo) × reescrever perde regras não documentadas → §5, A4
 - serviço só se precisar rodar separado (escala, time, isolamento) → §4
 
@@ -38,7 +38,7 @@
 - "legado é lixo a jogar fora" → é o que fatura (§1)
 - "o teste deve dizer o comportamento certo" → caracterização fotografa o atual (§4, §8)
 - "reescrever do zero é mais rápido" → regras não documentadas; caso Netscape (§5, A4)
-- "comece pelo código mais feio" → juros só existem onde o código muda (§7, A1)
+- "comece pelo código mais feio" → juros só existem onde o código muda (§6, A1)
 - "para reaproveitar, crie um serviço" → módulo ou biblioteca primeiro (§4)
 - "uma decisão boa não precisa de registro" → Ariane 5: as três conversões sem justificativa (§3, A3)
 
@@ -55,7 +55,7 @@
 
 ### Lacunas que ficaram
 - Medidas finas de complexidade (complexidade ciclomática etc.) não são ensinadas; A1 usa número de linhas como aproximação.
-- Como convencer a empresa a financiar o pagamento da dívida (o "se a empresa topar" da §7) não é ensinado nesta aula.
+- Como convencer a empresa a financiar o pagamento da dívida (o "se a empresa topar" da §6) não é ensinado nesta aula.
 
 ## Objetivos
 
@@ -119,7 +119,7 @@ Como você descobre, com o histórico de versões, quais arquivos do seu projeto
 - *Gabarito:* `git log --since="1 year ago" --format=format: --name-only`, contando quantas vezes cada arquivo aparece (`sort | uniq -c | sort -rn`). Depois cruzar com o tamanho (`wc -l`).
 - *Erro típico:* olhar só o tamanho dos arquivos. O tamanho sozinho não diz onde a dívida cobra juros.
 
-**P11 · O5 · interpretar · → §7, A1**
+**P11 · O5 · interpretar · → §6, A1**
 Levantamento do último ano: `comissao.py` (48 mudanças, 2.100 linhas), `relatorio_legado.py` (2 mudanças, 4.800 linhas), `checkout.py` (35 mudanças, 300 linhas), `config.py` (60 mudanças, 80 linhas). Por onde começar?
 - *Gabarito:* `comissao.py`: muda muito e é grande, então cobra juros quase toda entrega. `relatorio_legado.py` é o maior, mas parado. `config.py` muda muito mas é pequeno e simples.
 - *Erro típico:* começar pelo maior arquivo, ou pelo que mais muda sem olhar o tamanho.

@@ -70,7 +70,16 @@ Cassandra, ScyllaDB e RocksDB estão nessa família. É ela que está por trás 
 A troca: a árvore B dá leitura previsível e paga na escrita. A LSM escreve muito rápido e paga na leitura e na compactação, que pode causar picos de lentidão justamente quando a carga está alta.
 E não existe regra fixa de que uma é sempre melhor. Depende do seu padrão de acesso, do tamanho do dado e do disco. Testes genéricos enganam. **A escolha se confirma medindo com a sua carga.**
 
-### 6. Aprofundando (≈ 3 min 25 s)
+### 6. Da prática (≈ 55 s)
+
+**TELA:** o caderninho do WAL da seção 3 ganha uma segunda seta, que sai dele em direção à peça **Busca**, passando por um worker. O rótulo: "o mesmo log que protege contra a queda alimenta a cópia". Depois, dois caminhões de entrega para o banco: um faz 50.000 viagens com uma linha cada, e um selo "confirma no disco" a cada viagem; o outro faz 50 viagens com mil linhas cada. Um rótulo: "agrupe antes de trocar de banco".
+
+**NARRAÇÃO:**
+Um detalhe que quem trabalha com isso usa todo dia: o WAL não serve só para sobreviver à queda. Ele é a lista, em ordem, de tudo o que mudou no banco. É esse log que as ferramentas de CDC leem para alimentar um motor de busca, sem abrir transação e sem disputar o banco. O preço: enquanto o leitor atrasa, o banco guarda o log para ele. Um leitor parado pode encher o disco da principal.
+E, pela nossa experiência, para a maioria dos apps um banco relacional bem indexado aguenta. Um banco de família LSM entra quando um número de escrita, medido, pedir.
+Antes disso, olhe como você grava. Cinquenta mil inserções por segundo, cada uma com a própria confirmação, obrigam o banco a esperar o disco cinquenta mil vezes. As mesmas linhas, em lotes de mil, são cinquenta confirmações. É comum o mesmo banco aguentar dez vezes mais só com isso.
+
+### 7. Aprofundando (≈ 3 min 25 s)
 
 **TELA:** o título "Aprofundando", com quatro etiquetas: "A1 qual família é o seu banco", "A2 lotes na prática", "A3 ver as versões velhas", "A4 o filtro de Bloom".
 
@@ -157,15 +166,6 @@ No "talvez", o banco abre o arquivo e confere. Às vezes, a chave não está lá
 O que ele nunca faz é responder "não" para uma chave que está.
 Por isso, a leitura de uma chave que não existe fica barata. E a de uma chave que existe ainda pode precisar olhar mais de um arquivo.
 
-### 7. Da prática (≈ 55 s)
-
-**TELA:** o caderninho do WAL da seção 3 ganha uma segunda seta, que sai dele em direção à peça **Busca**, passando por um worker. O rótulo: "o mesmo log que protege contra a queda alimenta a cópia". Depois, dois caminhões de entrega para o banco: um faz 50.000 viagens com uma linha cada, e um selo "confirma no disco" a cada viagem; o outro faz 50 viagens com mil linhas cada. Um rótulo: "agrupe antes de trocar de banco".
-
-**NARRAÇÃO:**
-Um detalhe que quem trabalha com isso usa todo dia: o WAL não serve só para sobreviver à queda. Ele é a lista, em ordem, de tudo o que mudou no banco. É esse log que as ferramentas de CDC leem para alimentar um motor de busca, sem abrir transação e sem disputar o banco. O preço: enquanto o leitor atrasa, o banco guarda o log para ele. Um leitor parado pode encher o disco da principal.
-E, pela nossa experiência, para a maioria dos apps um banco relacional bem indexado aguenta. Um banco de família LSM entra quando um número de escrita, medido, pedir.
-Antes disso, olhe como você grava. Cinquenta mil inserções por segundo, cada uma com a própria confirmação, obrigam o banco a esperar o disco cinquenta mil vezes. As mesmas linhas, em lotes de mil, são cinquenta confirmações. É comum o mesmo banco aguentar dez vezes mais só com isso.
-
 ### 8. Com a IA (≈ 30 s)
 
 **TELA:** uma conversa genérica com uma IA. O pedido: "escreva a ingestão dos pontos dos sensores". A resposta mostra um laço com "inserir uma linha · confirmar" dentro; o "confirmar" ganha um halo na cor de alerta e sai do laço. Ao lado, uma tabela com sete índices, quatro deles riscados com a etiqueta "ninguém consulta por aqui".
@@ -186,13 +186,13 @@ Na próxima aula: o banco que opera e o banco que responde relatórios.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. A ingestão dos sensores grava cada ponto com um INSERT e uma confirmação própria, e o banco engasga em 8.000 escritas por segundo (valores de exemplo). Um colega quer migrar para um banco LSM. O que você testa antes, e por que isso pode resolver? *(→ §7, A2)*
+1. A ingestão dos sensores grava cada ponto com um INSERT e uma confirmação própria, e o banco engasga em 8.000 escritas por segundo (valores de exemplo). Um colega quer migrar para um banco LSM. O que você testa antes, e por que isso pode resolver? *(→ §6, A2)*
 2. Uma tabela de "visualizações" tem uma linha por produto, atualizada a cada visita, e ocupa dez vezes mais disco do que deveria. O que está acontecendo no PostgreSQL, e que desenho evita isso? *(→ §3, A3)*
 3. Um banco de família LSM está com picos de lentidão de tempos em tempos, mesmo com carga constante. Qual é um suspeito provável? *(→ §4, §5)*
 
 <details><summary>Respostas</summary>
 
-1. Agrupar as escritas em lotes (por exemplo, mil linhas por confirmação, ou o comando de carga em massa do banco) e conferir os índices: cada confirmação espera o WAL chegar ao disco, e cada índice é mais uma árvore para atualizar. Com lotes, o mesmo banco costuma aguentar muito mais. Só se, medido depois disso, a escrita ainda não couber, a família LSM entra na conversa (§7; como fazer os lotes: A2).
+1. Agrupar as escritas em lotes (por exemplo, mil linhas por confirmação, ou o comando de carga em massa do banco) e conferir os índices: cada confirmação espera o WAL chegar ao disco, e cada índice é mais uma árvore para atualizar. Com lotes, o mesmo banco costuma aguentar muito mais. Só se, medido depois disso, a escrita ainda não couber, a família LSM entra na conversa (§6; como fazer os lotes: A2).
 2. Cada atualização cria uma nova versão da linha, e as velhas ficam até o VACUUM recolher; com milhares de atualizações por segundo, a limpeza não acompanha e a tabela incha. Desenho melhor: registrar cada visita como evento (linha nova) e somar depois, ou acumular em memória e gravar o total de tempos em tempos (§3; como ver as versões velhas: A3).
 3. A compactação, que junta arquivos em segundo plano e disputa o disco com as consultas (§4, §5).
 </details>

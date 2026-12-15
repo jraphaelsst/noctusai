@@ -22,7 +22,7 @@ Comparado com a linha 2.6 da GRADE ("diferenciar risco de mercado, crédito, liq
 **3. Como fazer**
 - ler os cinco riscos na tela da oferta → A5
 - achar os fatores de risco no termo de adesão do fundo (documentos: módulo 5) → A5
-- uma frase de pior caso por risco [análise] → §6
+- uma frase de pior caso por risco [análise] → §5
 
 **4. Julgamento**
 - não existe opção sem risco: há escolha de quais correr → §4

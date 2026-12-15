@@ -62,7 +62,23 @@ Repare: uma lista funcional quase idêntica pode virar arquiteturas muito difere
 Cada requisito não funcional tem preço. Mais disponibilidade pede mais cópias. Mais rapidez pede cache e mais máquinas. Garantia forte de dado certo pode custar velocidade.
 Não dá para pedir tudo no máximo. O trabalho é escolher os **dois ou três** que definem o sistema e deixar os outros num nível razoável, por escrito.
 
-### 5. Aprofundando (≈ 4 min 20 s)
+### 5. Da prática: disponibilidade é contrato (≈ 1 min 40 s)
+
+**TELA:** um contrato genérico com uma cláusula destacada: "disponibilidade mínima: 99,5%". Embaixo, a conta escrita à mão:
+- "1 dia = 86.400 s"
+- "0,5% de 86.400 s = 432 s ≈ 7 min 12 s por dia"
+- "≈ 3 h 39 min por mês"
+Ao lado, uma lista do que conta como "fora do ar": servidor caído, lentidão crítica, tempo esgotado, banco falhando, erro de DNS. Por fim, um cartão "relatório: desconto dado por mês?" ligado a uma tabela com linhas datadas, uma por desconto; uma segunda versão, com o preço apenas sobrescrito, recebe ✗.
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: muitas vezes, o requisito não funcional mora num **contrato**. A empresa fecha com um cliente grande, e lá está a cláusula: disponibilidade mínima de noventa e nove vírgula cinco por cento. Ficar abaixo vira multa e prejuízo.
+E fora do ar não é só o servidor desligado. Lentidão crítica, tempo esgotado, banco falhando, erro de DNS: para quem usa, tudo isso é "não funciona". Vale combinar, no próprio contrato, o que conta como fora do ar.
+Agora, faça a conta, porque ela costuma circular errada. Um dia tem oitenta e seis mil e quatrocentos segundos. Meio por cento disso são quatrocentos e trinta e dois segundos: **cerca de sete minutos e doze segundos por dia**, ou umas três horas e trinta e nove minutos por mês. Não são poucos segundos por dia, como às vezes se diz; a conta diária e a mensal precisam bater uma com a outra.
+Esse número guia o desenho. E leia a janela do contrato: se a medida é por dia, uma queda de dez minutos já estoura; se é por mês, a mesma queda gasta uns cinco por cento do orçamento.
+A aula sete ponto três volta a esse contrato e separa o que se mede, a meta interna do time e o que se promete ao cliente.
+Um segundo conselho, sobre os funcionais: relatório também é requisito. Se o negócio vai perguntar quanto desconto deu por mês, cada desconto precisa ficar guardado como um registro com data. Se o sistema só sobrescreve o preço, o relatório é impossível. Se não dá para tirar o relatório, o dado não foi modelado.
+
+### 6. Aprofundando (≈ 4 min 20 s)
 
 **TELA:** entra o título "Aprofundando" e quatro rótulos: A1, A2, A3, A4.
 
@@ -140,22 +156,6 @@ Para fechar, um caso real. Em novembro de dois mil e vinte e dois, a pré-venda 
 Em comunicado público, a empresa disse que recebeu cerca de três bilhões e meio de requisições ao sistema, quatro vezes o maior pico anterior. Esses números são da própria empresa.
 O que o caso ensina, no vocabulário desta aula? As funções existiam: listar, entrar na fila, comprar. O que faltou foi o comportamento no pico: o requisito não funcional "aguentar tantas pessoas ao mesmo tempo na abertura", com o número certo. É o mesmo enredo da abertura desta aula.
 
-### 6. Da prática: disponibilidade é contrato (≈ 1 min 40 s)
-
-**TELA:** um contrato genérico com uma cláusula destacada: "disponibilidade mínima: 99,5%". Embaixo, a conta escrita à mão:
-- "1 dia = 86.400 s"
-- "0,5% de 86.400 s = 432 s ≈ 7 min 12 s por dia"
-- "≈ 3 h 39 min por mês"
-Ao lado, uma lista do que conta como "fora do ar": servidor caído, lentidão crítica, tempo esgotado, banco falhando, erro de DNS. Por fim, um cartão "relatório: desconto dado por mês?" ligado a uma tabela com linhas datadas, uma por desconto; uma segunda versão, com o preço apenas sobrescrito, recebe ✗.
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: muitas vezes, o requisito não funcional mora num **contrato**. A empresa fecha com um cliente grande, e lá está a cláusula: disponibilidade mínima de noventa e nove vírgula cinco por cento. Ficar abaixo vira multa e prejuízo.
-E fora do ar não é só o servidor desligado. Lentidão crítica, tempo esgotado, banco falhando, erro de DNS: para quem usa, tudo isso é "não funciona". Vale combinar, no próprio contrato, o que conta como fora do ar.
-Agora, faça a conta, porque ela costuma circular errada. Um dia tem oitenta e seis mil e quatrocentos segundos. Meio por cento disso são quatrocentos e trinta e dois segundos: **cerca de sete minutos e doze segundos por dia**, ou umas três horas e trinta e nove minutos por mês. Não são poucos segundos por dia, como às vezes se diz; a conta diária e a mensal precisam bater uma com a outra.
-Esse número guia o desenho. E leia a janela do contrato: se a medida é por dia, uma queda de dez minutos já estoura; se é por mês, a mesma queda gasta uns cinco por cento do orçamento.
-A aula sete ponto três volta a esse contrato e separa o que se mede, a meta interna do time e o que se promete ao cliente.
-Um segundo conselho, sobre os funcionais: relatório também é requisito. Se o negócio vai perguntar quanto desconto deu por mês, cada desconto precisa ficar guardado como um registro com data. Se o sistema só sobrescreve o preço, o relatório é impossível. Se não dá para tirar o relatório, o dado não foi modelado.
-
 ### 7. Com a IA (≈ 35 s)
 
 **TELA:** um cartão "peça à IA": "transforme estes requisitos vagos em requisitos com número e jeito de medir". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "'alta disponibilidade, escalável, performático' sem número? ✗" e "'tempo médio de resposta' no lugar de um percentil, ou a conta dos noves errada? ✗".
@@ -180,13 +180,13 @@ Na próxima aula: quando alguém diz "precisa escalar", a pergunta que vem antes
 
 1. "O usuário pode cancelar um pedido" e "o cancelamento responde em menos de um segundo". Qual é funcional e qual é não funcional? *(→ §2)*
 2. Alguém propõe o requisito "tempo médio de resposta abaixo de 300 ms". O que falta nele, e como você o reescreveria? *(→ §2, A3)*
-3. Um contrato pede 99,5% de disponibilidade, medida por mês. Ontem o sistema ficou 20 minutos fora do ar. O contrato foi descumprido? *(→ §6, A2)*
+3. Um contrato pede 99,5% de disponibilidade, medida por mês. Ontem o sistema ficou 20 minutos fora do ar. O contrato foi descumprido? *(→ §5, A2)*
 
 <details><summary>Respostas</summary>
 
 1. Cancelar é funcional (o que o sistema faz). Responder em menos de um segundo é não funcional (como ele se comporta) (§2).
 2. A média esconde quem esperou muito: 97 respostas de 100 ms e 3 de 5 segundos dão média de cerca de 250 ms, dentro da meta, com 3 de cada 100 pessoas esperando 5 s. Melhor um percentil com o lugar e a janela de medida: "p95 abaixo de 300 ms, medido no servidor, por dia". Um bom requisito diz quanto, para quantos e com que medida (§2; modelo em A3; o que o p95 ainda esconde, em A1).
-3. Ainda não. Medida por mês, a folga é de umas 3 horas e 39 minutos (0,5% de ~730 horas); os 20 minutos gastam cerca de 9% dela. Se o contrato medisse por dia (≈ 7 min 12 s), teria sido descumprido. Por isso a janela de medida faz parte do requisito (§6; tabela em A2).
+3. Ainda não. Medida por mês, a folga é de umas 3 horas e 39 minutos (0,5% de ~730 horas); os 20 minutos gastam cerca de 9% dela. Se o contrato medisse por dia (≈ 7 min 12 s), teria sido descumprido. Por isso a janela de medida faz parte do requisito (§5; tabela em A2).
 </details>
 
 ---

@@ -69,7 +69,18 @@ Chegar perto tem preço. Mais lugares com servidor custam mais dinheiro e mais t
 Para vídeo, que quase nunca muda, a troca é ótima. Para o saldo da sua conta, a conversa é outra, e ela volta no nível três do curso.
 E uma armadilha de quem aproxima só metade: levar o servidor para São Paulo e deixar o banco de dados nos Estados Unidos. Agora cada uma das cinquenta consultas da página atravessa o oceano: cinquenta vezes cento e vinte milissegundos, seis segundos. Aproxime o servidor do usuário, mas mantenha juntas as peças que conversam muito entre si.
 
-### 6. Aprofundando (≈ 5 min 03 s)
+### 6. Da prática (≈ 1 min)
+
+**TELA:** um marketplace fechando um pedido. O Servidor (API) chama, uma depois da outra, três caixas: "estoque" (etiqueta "380 ms"), "aviso ao cliente" ("420 ms") e "nota fiscal → SEFAZ" ("2.500 ms"). Um relógio grande soma em cima da cadeia: "0,38 s" → "0,80 s" → **"3,3 s"**, e o Cliente fica com uma ampulheta. Depois, o mesmo desenho reorganizado: estoque e aviso saem lado a lado, ao mesmo tempo; a nota fiscal sai do caminho do usuário e vai para depois da resposta, tracejada. O relógio marca "≈ 0,42 s". Por fim, um mapa simples com a abertura de uma venda de ingressos: pontos perto do servidor chegam primeiro à fila; depois, as posições de quem chegou antes da abertura são embaralhadas. Nota: "valores de exemplo".
+
+**NARRAÇÃO:**
+Dois casos de quem trabalha com isso mostram as duas saídas na prática.
+O primeiro é uma cadeia de chamadas. Um marketplace, ao fechar o pedido, consulta o estoque, que leva uns trezentos e oitenta milissegundos. Depois manda o aviso ao cliente, mais quatrocentos e vinte. Depois emite a nota fiscal, que depende da autorização da SEFAZ: dois segundos e meio. Uma atrás da outra, as esperas somam: mais de três segundos com o usuário parado.
+A saída é **cortar viagens do caminho**. O que é independente sai ao mesmo tempo, e o que é lento e não precisa acontecer antes da resposta vai para depois. A espera cai para menos de meio segundo.
+O segundo caso é a abertura de uma venda de ingressos. Quem mora perto do servidor tem a ida e volta mais curta e chega primeiro à fila. É a física escolhendo quem compra. Por isso, filas virtuais costumam sortear a posição de quem chegou antes da abertura.
+E, nos dois casos, meça do lado de quem usa: o servidor não enxerga a espera do caminho.
+
+### 7. Aprofundando (≈ 5 min 03 s)
 
 **TELA:** o ponto que vai do Cliente ao Servidor (API) e volta, da seção 2, com o rótulo "ida e volta (RTT)". Uma etiqueta em tinta: "Aprofundando".
 
@@ -154,17 +165,6 @@ Mas atenção a duas condições. Só pode sair ao mesmo tempo o que é independ
 Um exemplo. O cadastro leva duzentos milissegundos, e depois dele vem o frete, que depende do cadastro, com trezentos. Em paralelo com os dois, a recomendação de produtos leva trezentos e cinquenta.
 A espera é o maior entre duzentos mais trezentos, quinhentos, e trezentos e cinquenta. Quinhentos milissegundos.
 
-### 7. Da prática (≈ 1 min)
-
-**TELA:** um marketplace fechando um pedido. O Servidor (API) chama, uma depois da outra, três caixas: "estoque" (etiqueta "380 ms"), "aviso ao cliente" ("420 ms") e "nota fiscal → SEFAZ" ("2.500 ms"). Um relógio grande soma em cima da cadeia: "0,38 s" → "0,80 s" → **"3,3 s"**, e o Cliente fica com uma ampulheta. Depois, o mesmo desenho reorganizado: estoque e aviso saem lado a lado, ao mesmo tempo; a nota fiscal sai do caminho do usuário e vai para depois da resposta, tracejada. O relógio marca "≈ 0,42 s". Por fim, um mapa simples com a abertura de uma venda de ingressos: pontos perto do servidor chegam primeiro à fila; depois, as posições de quem chegou antes da abertura são embaralhadas. Nota: "valores de exemplo".
-
-**NARRAÇÃO:**
-Dois casos de quem trabalha com isso mostram as duas saídas na prática.
-O primeiro é uma cadeia de chamadas. Um marketplace, ao fechar o pedido, consulta o estoque, que leva uns trezentos e oitenta milissegundos. Depois manda o aviso ao cliente, mais quatrocentos e vinte. Depois emite a nota fiscal, que depende da autorização da SEFAZ: dois segundos e meio. Uma atrás da outra, as esperas somam: mais de três segundos com o usuário parado.
-A saída é **cortar viagens do caminho**. O que é independente sai ao mesmo tempo, e o que é lento e não precisa acontecer antes da resposta vai para depois. A espera cai para menos de meio segundo.
-O segundo caso é a abertura de uma venda de ingressos. Quem mora perto do servidor tem a ida e volta mais curta e chega primeiro à fila. É a física escolhendo quem compra. Por isso, filas virtuais costumam sortear a posição de quem chegou antes da abertura.
-E, nos dois casos, meça do lado de quem usa: o servidor não enxerga a espera do caminho.
-
 ### 8. Com a IA (≈ 30 s)
 
 **TELA:** um cartão "peça à IA": "monte o orçamento de latência desta página, passo a passo". Ao lado, um cartão "confira" com três itens que se acendem um de cada vez: "esqueceu os apertos de mão da conexão nova ✗", "somou chamadas que saem ao mesmo tempo ✗ (vale a mais lenta)" e "consulta dentro de um laço, uma por item ✗".
@@ -192,13 +192,13 @@ Com isso, você já sabe o que acontece por baixo de um clique. No próximo mód
 
 1. Contratar uma internet com o dobro da banda reduz a latência até um servidor do outro lado do mundo? E reduz o tempo de baixar um arquivo de 2 GB? Por quê? (→ §3, A3)
 2. Para ficar mais rápida no Brasil, uma empresa move só os servidores da API de Virgínia para São Paulo; o banco continua em Virgínia. Cada página faz 20 consultas em sequência. A página ficou mais rápida ou mais lenta? Faça a conta com uma ida e volta de 120 ms entre os dois. (→ §5)
-3. Ao fechar um pedido, o servidor chama, uma depois da outra, o estoque (300 ms), o frete (400 ms) e o e-mail de confirmação (500 ms). Qual é a espera hoje, e quanto ela pode cair? Diga o que você mudaria. (valores de exemplo) (→ §7, A4)
+3. Ao fechar um pedido, o servidor chama, uma depois da outra, o estoque (300 ms), o frete (400 ms) e o e-mail de confirmação (500 ms). Qual é a espera hoje, e quanto ela pode cair? Diga o que você mudaria. (valores de exemplo) (→ §6, A4)
 
 <details><summary>Respostas</summary>
 
 1. A latência, não: ela depende da distância e do caminho, e banda é só quanto passa por segundo. O arquivo grande, sim: ali o que pesa é o volume, e a banda maior encurta a transferência (§3, A3).
 2. Mais lenta. Antes, as 20 consultas eram quase locais (servidor e banco juntos) e só a ida e volta do usuário atravessava o oceano. Agora são 20 × 120 ms = 2,4 s de espera entre servidor e banco. Mantenha juntas as peças que conversam muito (§5).
-3. Hoje: 300 + 400 + 500 = 1,2 s. Estoque e frete são independentes e podem sair ao mesmo tempo (vale o mais lento, 400 ms); o e-mail não precisa acontecer antes da resposta e vai para depois. A espera cai para perto de 0,4 s (§7, A4).
+3. Hoje: 300 + 400 + 500 = 1,2 s. Estoque e frete são independentes e podem sair ao mesmo tempo (vale o mais lento, 400 ms); o e-mail não precisa acontecer antes da resposta e vai para depois. A espera cai para perto de 0,4 s (§6, A4).
 </details>
 
 ---

@@ -87,7 +87,16 @@ O HTTP é **sem estado**: cada requisição chega sozinha, e o servidor não lem
 E o cache cobra o preço de sempre: durante a validade, você pode ver uma versão velha.
 Há um risco pior. Entre o aparelho e o servidor pode haver caches compartilhados, como uma CDN. Se uma resposta com dados de uma pessoa sai marcada como "pode guardar", esse cache pode entregá-la para outra pessoa. Aconteceu com uma grande loja de jogos, a Steam, em dois mil e quinze: usuários viram páginas de conta de outros. Resposta com dado de alguém sai como **privada**, ou com "não guarde".
 
-### 7. Aprofundando (≈ 5 min 07 s)
+### 7. Da prática (≈ 25 s)
+
+**TELA:** um quadro branco com "GET × POST". Embaixo, três perguntas aparecem uma a uma: "muda o servidor?" · "pode repetir?" · "pode guardar em cache?". GET: não · sim · sim. POST: sim · cuidado · em geral, não.
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: "qual a diferença entre GET e POST?" derruba mais gente em entrevista do que parece.
+A resposta boa não é "um busca e o outro envia". É: o GET não deve mudar nada, pode ser repetido e pode ir para o cache. O POST muda o estado, e repetir pode duplicar.
+E use o código de status certo: é ele que diz a quem chama se é para tentar de novo ou corrigir o pedido.
+
+### 8. Aprofundando (≈ 5 min 07 s)
 
 **TELA:** a requisição e a resposta da abertura voltam pequenas, lado a lado. Uma etiqueta em tinta: "Aprofundando".
 
@@ -157,7 +166,7 @@ Para respostas com dado de uma pessoa, use private, para ficar só no aparelho d
 - 429 "requisições demais" · sim, **depois de esperar** (`Retry-After: 30` → 30 s)
 - 503 "indisponível" · pode, com calma; também pode vir com `Retry-After`
 - 500, 502, 504 ou sem resposta, num **GET** · pode: o GET só lê
-- 500, 502, 504 ou sem resposta, num **POST** · cuidado: é o "não sei" (aula 1.4 §6); repetir pode duplicar
+- 500, 502, 504 ou sem resposta, num **POST** · cuidado: é o "não sei" (aula 1.4 §5); repetir pode duplicar
 
 **NARRAÇÃO:**
 Por último: repetir ou não repetir? O status e o método decidem juntos.
@@ -172,15 +181,6 @@ Os mesmos erros num POST: cuidado. É o resultado "não sei" da aula um ponto qu
 **NARRAÇÃO:**
 E "com calma" quer dizer esperar cada vez mais entre as tentativas, por exemplo um segundo, depois dois, depois quatro, e parar depois de algumas. Mil clientes repetindo na hora, todos juntos, derrubam de novo o servidor que estava voltando.
 Como tornar seguro repetir um POST é assunto de uma aula própria, no módulo sete.
-
-### 8. Da prática (≈ 25 s)
-
-**TELA:** um quadro branco com "GET × POST". Embaixo, três perguntas aparecem uma a uma: "muda o servidor?" · "pode repetir?" · "pode guardar em cache?". GET: não · sim · sim. POST: sim · cuidado · em geral, não.
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: "qual a diferença entre GET e POST?" derruba mais gente em entrevista do que parece.
-A resposta boa não é "um busca e o outro envia". É: o GET não deve mudar nada, pode ser repetido e pode ir para o cache. O POST muda o estado, e repetir pode duplicar.
-E use o código de status certo: é ele que diz a quem chama se é para tentar de novo ou corrigir o pedido.
 
 ### 9. Com a IA (≈ 30 s)
 

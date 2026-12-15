@@ -65,7 +65,14 @@ Repare como o mesmo fato soa diferente. "A inflação subiu meio ponto" parece p
 **NARRAÇÃO:**
 A conta certa custa um passo a mais. Multiplicar por doze é rápido e cabe de cabeça; elevar a doze precisa de calculadora ou planilha. Para taxas baixas e prazos curtos, a diferença é pequena, e a aproximação pode servir para uma ideia rápida. Para decidir, e para taxas altas como as de dívida, use sempre a conta equivalente.
 
-### 5. Aprofundando (≈ 5 min 55 s)
+### 5. Da prática (≈ 15 s)
+
+**TELA:** um cartão "[análise]": "ao ler uma notícia de juros, traduza: quanto em pontos? quanto em %? em que período?".
+
+**NARRAÇÃO:**
+Um conselho, raciocínio nosso: toda vez que ler uma notícia sobre juros ou inflação, faça três perguntas. A mudança foi de quantos pontos? Quanto isso é em por cento? E a taxa é ao mês, ao ano ou ao dia? Quem faz essas três perguntas não se deixa levar pela manchete.
+
+### 6. Aprofundando (≈ 5 min 55 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Cinco cartões: "A1 · converter qualquer período", "A2 · o ano de 252 dias úteis", "A3 · taxa nominal × taxa efetiva", "A4 · variação percentual, pontos-base e as quedas", "A5 · na planilha, e as crenças erradas".
 
@@ -127,13 +134,6 @@ E as três crenças erradas desta aula.
 "Taxa mensal vezes doze é a anual." Só nos juros simples. Com juros compostos, eleve a doze.
 "A Selic subiu meio por cento." Quando uma taxa muda, a mudança se diz em pontos: subiu meio ponto, ou cinquenta pontos-base.
 "Subiu dez e caiu dez, fiquei igual." Ficou um por cento abaixo. As variações se multiplicam.
-
-### 6. Da prática (≈ 15 s)
-
-**TELA:** um cartão "[análise]": "ao ler uma notícia de juros, traduza: quanto em pontos? quanto em %? em que período?".
-
-**NARRAÇÃO:**
-Um conselho, raciocínio nosso: toda vez que ler uma notícia sobre juros ou inflação, faça três perguntas. A mudança foi de quantos pontos? Quanto isso é em por cento? E a taxa é ao mês, ao ano ou ao dia? Quem faz essas três perguntas não se deixa levar pela manchete.
 
 ### 7. Com a IA (≈ 25 s)
 

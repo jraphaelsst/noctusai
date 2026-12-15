@@ -14,13 +14,13 @@
 - VACUUM, autovacuum, versão morta → §3, A3
 - Árvore LSM: memória ordenada → arquivos ordenados imutáveis → compactação → §4
 - Filtro de Bloom ("não" certo, "talvez" incerto) → §4, A4
-- WAL como fonte do CDC → §7
-- Confirmação (*commit*) espera o WAL no disco; escrita em lote → §7, A2
+- WAL como fonte do CDC → §6
+- Confirmação (*commit*) espera o WAL no disco; escrita em lote → §6, A2
 
 ### Números e contas
 - 100 bytes mudados → página de 8 KB gravada ≈ 80× → §3
-- 50.000 confirmações × 50 lotes de mil → §7
-- "Dez vezes mais" com lotes (ordem de grandeza, experiência) → §7
+- 50.000 confirmações × 50 lotes de mil → §6
+- "Dez vezes mais" com lotes (ordem de grandeza, experiência) → §6
 - `n_dead_tup` × `n_live_tup` como razão de inchaço → A3
 - `synchronous_commit = off`: perda possível de frações de segundo → A2
 
@@ -34,12 +34,12 @@
 ### Julgamento
 - Árvore B: leitura previsível, paga na escrita; LSM: escrita rápida, paga na leitura e na compactação → §5
 - Não há regra fixa: confirme medindo com a sua carga → §5
-- Relacional bem indexado aguenta a maioria; LSM quando um número medido pedir → §7
-- Agrupar e cortar índices antes de trocar de banco → §7, §8
+- Relacional bem indexado aguenta a maioria; LSM quando um número medido pedir → §6
+- Agrupar e cortar índices antes de trocar de banco → §6, §8
 - `synchronous_commit = off` só para dado que se aceita perder; nunca dinheiro → A2
 
 ### Crenças erradas (com o caso que refuta)
-- "Banco engasgou na escrita, então troque de banco" → lotes fazem 50.000 confirmações virarem 50 (§7)
+- "Banco engasgou na escrita, então troque de banco" → lotes fazem 50.000 confirmações virarem 50 (§6)
 - "Índice só ajuda" → cada índice é mais uma árvore para atualizar em toda escrita (§3, §8)
 - "LSM é sempre melhor para escrever, então sempre melhor" → paga na leitura e nos picos da compactação (§5)
 - "UPDATE no PostgreSQL muda a linha no lugar" → grava versão nova; as velhas esperam o VACUUM (§3)
@@ -50,7 +50,7 @@
 - Métricas de fábrica, 50.000 pontos/s (simulado) → §1
 - Contador de visualizações incha a tabela → §3, teste
 - Cassandra, ScyllaDB, RocksDB na família LSM; InnoDB árvore B+ → §4, A1
-- WAL lido por ferramenta de CDC (gancho do E1) → §7
+- WAL lido por ferramenta de CDC (gancho do E1) → §6
 
 ### Ligações
 - Vem de: aula 3.4 (índices e árvore B), aula 8.2 (wide-column; CDC e slot de replicação → aula 8.2 A4)
@@ -84,7 +84,7 @@ Num banco com páginas de 16 KB, cada atualização muda 64 bytes de uma linha. 
 - *Gabarito:* 16.384 ÷ 64 = 256×. Cada índice afetado é mais uma árvore com páginas para atualizar, então a quantidade de páginas gravadas por atualização sobe (até 4 páginas em vez de 1, nesse caso simplificado).
 - *Erro típico:* fazer 64 ÷ 16.384 e achar "0,004×". A amplificação é o que se grava dividido pelo que se mudou.
 
-**P4 · O2 · calcular · → §7, A2**
+**P4 · O2 · calcular · → §6, A2**
 Uma ingestão faz 12.000 inserções por segundo, cada uma com a própria confirmação. Quantas esperas de disco por segundo isso gera? E em lotes de 500 linhas? E em lotes de 2.000?
 - *Gabarito:* 12.000 esperas/s (uma por confirmação). Com 500 por lote: 12.000 ÷ 500 = 24/s. Com 2.000: 6/s. O passo caro (esperar o WAL chegar ao disco) cai na mesma proporção do tamanho do lote.
 - *Erro típico:* achar que o lote diminui o volume de dados gravados. O volume é o mesmo; o que cai é o número de esperas.
@@ -109,7 +109,7 @@ Qual a diferença entre "árvore LSM" e "banco wide-column"? Um pode existir sem
 - *Gabarito:* a LSM é o jeito de guardar no disco (motor de armazenamento); o wide-column é o modelo de dados (linhas agrupadas por chave de partição). Os bancos wide-column como o Cassandra usam LSM por baixo, mas a LSM também aparece em motores chave-valor como o RocksDB.
 - *Erro típico:* "LSM é um tipo de banco NoSQL". É uma estrutura de disco, não um modelo de dados.
 
-**P9 · O5 · decidir · → §7, §8, A2**
+**P9 · O5 · decidir · → §6, §8, A2**
 Um sistema de telemetria grava 15.000 pontos/s, um `INSERT` + confirmação por ponto, numa tabela com 6 índices, e a CPU do banco está folgada mas a escrita atrasa. O time quer migrar para o Cassandra. Em que ordem você ataca o problema?
 - *Gabarito:* (1) agrupa em lotes (transação de centenas ou milhares de linhas, ou `COPY`), porque o gargalo provável é esperar o disco a cada confirmação; (2) corta índices que ninguém consulta, porque cada um é mais uma árvore por escrita; (3) mede de novo com `\timing` e a carga real. Só se, medido depois disso, a escrita ainda não couber, avalia um banco LSM.
 - *Erro típico:* migrar primeiro. Troca de banco sem saber se o problema era o banco ou o jeito de gravar.
@@ -119,7 +119,7 @@ Um app guarda "curtidas" como um contador numa linha por post, atualizado a cada
 - *Gabarito:* cada atualização cria uma versão nova da linha; 3.000 por segundo deixam uma pilha de versões mortas que o VACUUM não acompanha (a tabela incha), além da disputa pela mesma linha. Desenho: gravar cada curtida como evento (linha nova) e somar depois, ou acumular em memória e gravar o total de tempos em tempos.
 - *Erro típico:* "roda VACUUM com mais frequência". Alivia, mas o desenho continua gerando a pilha.
 
-**P11 · O6 · refutar · → §5, §7**
+**P11 · O6 · refutar · → §5, §6**
 Um colega diz: "LSM escreve mais rápido, então o nosso próximo banco deve ser LSM, para tudo". Responda.
 - *Gabarito:* a LSM escreve rápido e paga na leitura (pode olhar vários arquivos) e nos picos da compactação. Não existe regra fixa: depende do padrão de acesso, do tamanho do dado e do disco. A maioria dos apps é bem atendida por um relacional bem indexado; LSM entra quando um número de escrita, medido com a própria carga, pedir.
 - *Erro típico:* aceitar um teste genérico de outra empresa como prova. Testes genéricos enganam.
@@ -141,7 +141,7 @@ O que estes números dizem sobre cada tabela?
 - *Gabarito:* `contadores` tem 1.200 linhas vivas e 2,4 milhões de versões mortas (2.000 por linha viva), e o autovacuum não passa há 3 dias: é o padrão do contador atualizado sem parar, e a tabela está inchada. `pedidos` tem menos de 1% de mortas e limpeza recente: saudável. Ação na primeira: rever o desenho (eventos ou gravação periódica), não só limpar.
 - *Erro típico:* olhar só o tamanho e achar que `pedidos` é o problema por ser maior.
 
-**P14 · O2 · interpretar · → A2, §7**
+**P14 · O2 · interpretar · → A2, §6**
 No `psql` com `\timing`, a carga de 100.000 linhas mediu: "um INSERT por confirmação: Time: 92.400 ms"; "transação única com os mesmos INSERTs: Time: 6.100 ms"; "`\copy` do CSV: Time: 900 ms". Explique cada salto.
 - *Gabarito:* de 92,4 s para 6,1 s (~15×): saiu de 100.000 esperas pelo WAL no disco para uma só. De 6,1 s para 0,9 s (~7×): o `COPY` ainda evita o trabalho de interpretar 100.000 comandos separados e as idas e voltas de cada um. O dado gravado é o mesmo nos três.
 - *Erro típico:* "o `COPY` grava menos dados". Grava os mesmos; corta esperas e trabalho por comando.
@@ -154,4 +154,4 @@ No `psql` com `\timing`, a carga de 100.000 linhas mediu: "um INSERT por confirm
 
 ## Revisão
 - 2026-12-15 (revisão 2): mapa do assunto em 7 camadas; objetivos O1–O6; "Para aprofundar" A1 (família de cada banco e palavras a procurar na documentação), A2 (lotes na prática: transação, `INSERT` múltiplo, `COPY`/`\copy`, `\timing`, `synchronous_commit = off` e o que se perde), A3 (`pg_stat_user_tables`, autovacuum, VACUUM não encolhe o arquivo), A4 (filtro de Bloom: "não" certo, "talvez" incerto); glossário ganhou confirmação, `COPY`, versão morta, autovacuum. O exercício pedia "descobrir a família na documentação" e "medir o tempo" sem ensinar onde e como: agora aponta para A1 e A2. Narração sem mudança (922 palavras). Nenhum erro de precisão encontrado no conteúdo existente; a conta "~80×" do §3 é simplificação (o PostgreSQL grava a página no checkpoint, não a cada mudança) e fica como ordem de grandeza. Lacuna que fica: HOT updates e `fillfactor` não são ensinados nem cobrados.
-- 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§6), com A1–A4 narrados em TELA/NARRAÇÃO (595 palavras, ≈ 3 min 25 s); sem teto de tempo; narração total 1517 palavras (~8,7 min). Ponteiros `→ An` mantidos.
+- 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§7), com A1–A4 narrados em TELA/NARRAÇÃO (595 palavras, ≈ 3 min 25 s); sem teto de tempo; narração total 1517 palavras (~8,7 min). Ponteiros `→ An` mantidos.

@@ -23,17 +23,17 @@
 - Sequencial ≈ soma; concorrente ≈ a mais lenta → A1
 - Amdahl: teto = 1 ÷ s; ganho com N núcleos = 1 ÷ (s + (1 − s) ÷ N) → §5, A2
 - Conta de 200 ms no laço congela todas as requisições por 200 ms → §3
-- Processador comum 8–16 núcleos; placa de vídeo, milhares → §7
+- Processador comum 8–16 núcleos; placa de vídeo, milhares → §6
 
 ### Como fazer
-- Classificar o trabalho: esperando ou calculando? → §7, Exercício
+- Classificar o trabalho: esperando ou calculando? → §6, Exercício
 - Medir sequencial × concorrente e prever o resultado → A1, Exercício
 - Escrever a gravação condicional e ler `UPDATE 0` / `UPDATE 1` (linhas afetadas) → A3
 - Testar corrida disparando os pedidos ao mesmo tempo → §8, Exercício
 - Tirar conta pesada do laço: `worker_threads`, outro processo, fila de trabalhos → §3, A4
 
 ### Julgamento
-- Espera → concorrência; cálculo → paralelismo; errar a leitura gasta máquina → §7
+- Espera → concorrência; cálculo → paralelismo; errar a leitura gasta máquina → §6
 - Nunca segurar o laço de eventos → §3
 - A proteção contra corrida quase não custa com pouca disputa → §5
 - Antes de comprar núcleos, encolher a parte sequencial → A2
@@ -49,7 +49,7 @@
 
 ### Casos reais
 - WhatsApp (2012): mais de 2 milhões de conexões TCP abertas num servidor, com Erlang (relato público da equipe) → §4
-- Quebra de senhas vazadas com núcleos e placa de vídeo; funções lentas que exigem memória (Argon2id, OWASP) → §7
+- Quebra de senhas vazadas com núcleos e placa de vídeo; funções lentas que exigem memória (Argon2id, OWASP) → §6
 - Node.js: laço de eventos, "não bloqueie o laço" (documentação oficial) → §3
 
 ### Ligações
@@ -81,7 +81,7 @@ No caso do WhatsApp, o que é concorrência e o que é paralelismo?
 - *Gabarito:* concorrência: milhões de conexões abertas, quase todas esperando, atendidas por processos leves do Erlang que se alternam. Paralelismo: a máquina virtual do Erlang espalha esses processos por todos os núcleos.
 - *Erro típico:* "2 milhões de conexões = 2 milhões de coisas em paralelo". A máquina tem poucos núcleos; quase todas as conexões estão paradas.
 
-**P3 · O2 · decidir · → §3, §7**
+**P3 · O2 · decidir · → §3, §6**
 Para cada caso, diga se o gargalo é espera ou cálculo, e o que ajuda: (a) uma API que, a cada pedido, consulta o estoque em outro serviço que demora 150 ms; (b) gerar miniaturas de 50 mil fotos; (c) um servidor de notificações com 200 mil celulares conectados.
 - *Gabarito:* (a) espera → concorrência. (b) cálculo → paralelismo (dividir as fotos entre núcleos). (c) espera (conexões quase sempre paradas) → concorrência com pouco custo por conexão.
 - *Erro típico:* "(a) mais núcleos, porque está lento". Lento por espera não melhora com núcleos.
@@ -136,7 +136,7 @@ Saída do exercício (valores de exemplo): `sequencial: 12,4 s` · `concorrente:
 - *Gabarito:* 12,4 ÷ 20 ≈ 0,62 s por página. No concorrente, as esperas se sobrepuseram e o total ficou perto da página mais lenta (≈ 0,9 s): o tempo foi espera de rede, não cálculo.
 - *Erro típico:* "o concorrente usou 14 núcleos". Baixar páginas é espera; o ganho vem de sobrepor esperas.
 
-**P14 · O7 · explicar · → §7**
+**P14 · O7 · explicar · → §6**
 Por que guardar senhas com uma função que exige muita memória por tentativa atrapalha quem usa uma placa de vídeo para quebrá-las?
 - *Gabarito:* testar senhas é conta independente, perfeita para dividir entre os milhares de núcleos da placa. Se cada tentativa exige muita memória, a placa não tem memória para todos os núcleos tentarem ao mesmo tempo, e o paralelismo do atacante encolhe.
 - *Erro típico:* "porque a função é secreta". A função é pública; o que pesa é o custo por tentativa.

@@ -68,7 +68,17 @@ E ler a fonte ainda não fecha tudo. Se o Pix lê o saldo na fonte, confere no c
 A troca: consistência forte custa espera e concentra carga na fonte da verdade. E, se a fonte ficar inacessível, a leitura forte prefere não responder a responder errado.
 A eventual é rápida e continua de pé, mas pode mostrar o passado. Para uma vitrine, é um ótimo negócio. Para um saldo na hora de pagar, não é.
 
-### 5. Aprofundando (≈ 3 min 20 s)
+### 5. Da prática (≈ 1 min 5 s)
+
+**TELA:** a peça **Cache** com três critérios marcados: "muito lido ✓", "muda pouco ✓", "pode atrasar ✓". Um cartão "saldo" tenta entrar no Cache e é barrado. Depois, uma consulta de banco genérica com um interruptor "leitura forte: sim / não" por operação. Por fim, a Ana edita o perfil e, por "alguns segundos" (anel de contagem regressiva, padrão P21), as leituras dela vão à fonte; as dos outros seguem na réplica tracejada. No último quadro, a peça Cache se apaga e dois rótulos aparecem: "a tela ficou mais lenta ✓ aceitável" e "vendeu sem estoque ✗ o cache estava decidindo".
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: antes de colocar um dado em cache ou numa réplica, faça três perguntas. Ele é muito lido? Muda pouco? **Pode estar atrasado?** Se a terceira resposta for não, como no saldo, ele não vai para a cópia que decide.
+Outro conselho: vários bancos deixam escolher a consistência **por operação**. A mesma tabela pode ter a leitura do saldo forte e a leitura do histórico eventual. Saber pedir isso é uma das ferramentas mais baratas que você tem.
+E um truque simples para a garantia do meio: depois que alguém edita o próprio perfil, durante alguns segundos as leituras **dessa pessoa** vão para a fonte. Os outros continuam lendo a cópia. Ela vê a própria edição, e a fonte quase não sente. A versão mais precisa do truque: guarde o ponto do registro em que a escrita entrou e leia de uma réplica que já chegou até ele.
+Por fim, um teste rápido para qualquer cópia do seu sistema: **se ela sumir agora, o que acontece?** Se a resposta é "a tela fica mais lenta", está certo. Se é "o sistema vende sem estoque" ou "aprova sem saldo", aquela cópia está decidindo. Perder uma cópia pode piorar a experiência, nunca quebrar uma regra do negócio.
+
+### 6. Aprofundando (≈ 3 min 20 s)
 
 **TELA:** o título "Aprofundando" e os quatro rótulos que vêm a seguir: A1 taxa × janela · A2 medir o atraso da réplica · A3 leitura forte numa operação só · A4 a decisão como escrita condicional.
 
@@ -106,7 +116,7 @@ E o atraso precisa de alarme: uma réplica muito atrás sai do rodízio de leitu
 #### A3 — Como pedir leitura forte numa operação só
 
 **TELA:** três cartões, um por banco:
-1. "Postgres com réplicas": duas tomadas, "conexão da principal → decisão" e "conexão de leitura → telas" (aula 11.2 §8).
+1. "Postgres com réplicas": duas tomadas, "conexão da principal → decisão" e "conexão de leitura → telas" (aula 11.2 §7).
 2. "DynamoDB (AWS)": "eventual por padrão" · `ConsistentRead: true` → leitura forte · "custa o dobro da capacidade de leitura".
 3. "Cassandra": um seletor por consulta: `ONE` → `QUORUM` → `ALL` (aula 11.4 §4).
 Embaixo, uma única tabela "conta" com duas setas: "saldo antes do Pix → leitura forte" e "extrato do mês → eventual, mais barato".
@@ -126,16 +136,6 @@ Por isso o saldo e o histórico podem morar na mesma tabela com leituras diferen
 Por último, a decisão escrita direto na fonte. "Debite mil reais, se o saldo for pelo menos mil" vira um comando só: diminua o saldo em mil, **onde** o saldo ainda for maior ou igual a mil.
 "UPDATE um" aprova. "UPDATE zero" recusa por saldo insuficiente, igual ao estoque da aula doze ponto um. E uma restrição "saldo nunca negativo" fica como segunda barreira.
 Repare: esse comando nem precisa de uma leitura antes. A fonte confere e muda de uma vez, e nenhuma cópia participa da decisão.
-
-### 6. Da prática (≈ 1 min 5 s)
-
-**TELA:** a peça **Cache** com três critérios marcados: "muito lido ✓", "muda pouco ✓", "pode atrasar ✓". Um cartão "saldo" tenta entrar no Cache e é barrado. Depois, uma consulta de banco genérica com um interruptor "leitura forte: sim / não" por operação. Por fim, a Ana edita o perfil e, por "alguns segundos" (anel de contagem regressiva, padrão P21), as leituras dela vão à fonte; as dos outros seguem na réplica tracejada. No último quadro, a peça Cache se apaga e dois rótulos aparecem: "a tela ficou mais lenta ✓ aceitável" e "vendeu sem estoque ✗ o cache estava decidindo".
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: antes de colocar um dado em cache ou numa réplica, faça três perguntas. Ele é muito lido? Muda pouco? **Pode estar atrasado?** Se a terceira resposta for não, como no saldo, ele não vai para a cópia que decide.
-Outro conselho: vários bancos deixam escolher a consistência **por operação**. A mesma tabela pode ter a leitura do saldo forte e a leitura do histórico eventual. Saber pedir isso é uma das ferramentas mais baratas que você tem.
-E um truque simples para a garantia do meio: depois que alguém edita o próprio perfil, durante alguns segundos as leituras **dessa pessoa** vão para a fonte. Os outros continuam lendo a cópia. Ela vê a própria edição, e a fonte quase não sente. A versão mais precisa do truque: guarde o ponto do registro em que a escrita entrou e leia de uma réplica que já chegou até ele.
-Por fim, um teste rápido para qualquer cópia do seu sistema: **se ela sumir agora, o que acontece?** Se a resposta é "a tela fica mais lenta", está certo. Se é "o sistema vende sem estoque" ou "aprova sem saldo", aquela cópia está decidindo. Perder uma cópia pode piorar a experiência, nunca quebrar uma regra do negócio.
 
 ### 7. Com a IA (≈ 35 s)
 
@@ -160,15 +160,15 @@ Na próxima aula: o teorema CAP, contado do jeito certo.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Para acelerar o checkout, alguém pôs o estoque num cache de 30 segundos, e o checkout confere o cache antes de vender. O que pode acontecer, e como reorganizar? *(→ §3, §6, A1, A4)*
+1. Para acelerar o checkout, alguém pôs o estoque num cache de 30 segundos, e o checkout confere o cache antes de vender. O que pode acontecer, e como reorganizar? *(→ §3, §5, A1, A4)*
 2. Classifique como "exibição" ou "decisão": (a) o estoque mostrado na página do produto; (b) o estoque conferido ao fechar o pedido; (c) o saldo no topo do app; (d) o saldo antes de aprovar um Pix. *(→ §3)*
-3. Uma pessoa edita o nome no perfil, recarrega e vê o nome antigo. Que garantia do meio resolveria isso? *(→ §2, §6, A2)*
+3. Uma pessoa edita o nome no perfil, recarrega e vê o nome antigo. Que garantia do meio resolveria isso? *(→ §2, §5, A2)*
 
 <details><summary>Respostas</summary>
 
-1. Durante a janela do cache, o checkout pode vender itens que já acabaram: o cache está decidindo. A página do produto pode continuar lendo o cache (exibição); o checkout decide na fonte, de preferência com uma escrita condicional ("baixe 1 se houver pelo menos 1"). Se o cache sumir, a tela fica mais lenta, mas a regra continua de pé (§3, §6; com 30 s de cache, a conta do estrago está em A1; o comando, em A4).
+1. Durante a janela do cache, o checkout pode vender itens que já acabaram: o cache está decidindo. A página do produto pode continuar lendo o cache (exibição); o checkout decide na fonte, de preferência com uma escrita condicional ("baixe 1 se houver pelo menos 1"). Se o cache sumir, a tela fica mais lenta, mas a regra continua de pé (§3, §5; com 30 s de cache, a conta do estrago está em A1; o comando, em A4).
 2. (a) exibição; (b) decisão; (c) exibição; (d) decisão (§3: telas leem cópias, decisões leem a fonte).
-3. "Ler o que eu escrevi" (*read-your-writes*): quem escreveu passa a ler da fonte, ou de uma cópia que já recebeu a sua escrita (§2, §6; como conferir pela posição no log, A2).
+3. "Ler o que eu escrevi" (*read-your-writes*): quem escreveu passa a ler da fonte, ou de uma cópia que já recebeu a sua escrita (§2, §5; como conferir pela posição no log, A2).
 </details>
 
 ---

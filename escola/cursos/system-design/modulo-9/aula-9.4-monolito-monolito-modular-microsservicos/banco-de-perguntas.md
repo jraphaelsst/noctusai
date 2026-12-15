@@ -24,7 +24,7 @@
 
 ### 3. Como fazer
 - desenhar módulos pelo nome do negócio e escrever a porta pública → exercício, §2
-- montar a verificação automática de fronteiras (ferramenta por linguagem ou teste com `ast`) e provar que ela falha → A1, §8
+- montar a verificação automática de fronteiras (ferramenta por linguagem ou teste com `ast`) e provar que ela falha → A1, §7
 - separar os dados por esquema e permissão → A1
 - escalar por papel com o mesmo artefato, uma variável e o balanceador separando pelo caminho → A3
 - extrair pela porta que já existe, com dados próprios e estrangulamento → §5, aula 9.3 §4
@@ -33,7 +33,7 @@
 - monólito modular primeiro: domínio desconhecido, custo desde o dia 1, problema de times → §3
 - sinais para extrair: time no próprio ritmo, carga diferente, banco de outro tipo, isolamento de falha ou segurança → §5
 - exceção: carga grande medida + domínio conhecido + time que opera distribuído, as três juntas → §5
-- particionar não exige microsserviços antes → §8
+- particionar não exige microsserviços antes → §7
 - custo do modular: fronteira por disciplina, um deploy para todos → §6, A3
 
 ### 5. Crenças erradas (com o que as refuta)
@@ -41,8 +41,8 @@
 - "no monólito não dá para escalar só uma parte" → escalar por papel (§3, A3)
 - "a Amazon voltou ao monólito" → Prime Video: um componente com granularidade errada (§4)
 - "microsserviços resolvem desempenho" → resolvem antes de tudo um problema de times; a rede custa tempo e falhas (§3, §6)
-- "pasta separada já é fronteira" → pasta não impede importação (§8, A1)
-- "para particionar o banco, primeiro quebre em microsserviços" → dá para particionar no modular (§8)
+- "pasta separada já é fronteira" → pasta não impede importação (§7, A1)
+- "para particionar o banco, primeiro quebre em microsserviços" → dá para particionar no modular (§7)
 - "uma chamada a mais pela rede não faz diferença" → disponibilidade em série e milissegundos somados (§6, A2)
 
 ### 6. Casos reais
@@ -136,7 +136,7 @@ Seu projeto é em TypeScript (ou Python). Que ferramenta você usaria para barra
 - *Gabarito:* TypeScript: a regra `no-restricted-imports` do ESLint ou o dependency-cruiser; Python: o import-linter (ou um teste curto com `ast`). Prova: quebrar uma fronteira de propósito, ver a verificação falhar, desfazer.
 - *Erro típico:* configurar e confiar sem quebrar de propósito. Uma verificação que nunca falhou pode não estar olhando nada.
 
-**P14 · O6 · interpretar · → §8, A1**
+**P14 · O6 · interpretar · → §7, A1**
 A verificação de fronteiras falhou com: `modulos/pedidos/servico.py: importa modulos.catalogo.repositorio`. O que essa linha diz, e como se corrige?
 - *Gabarito:* o módulo `pedidos` importou algo de dentro de `catalogo` (o repositório, que é interno), furando a porta pública. Corrige-se chamando a função equivalente em `modulos.catalogo.api` (ou acrescentando-a à porta, se não existir). Não se corrige liberando a regra.
 - *Erro típico:* mudar a regra para aceitar a importação "só desta vez". É assim que a fronteira apodrece em silêncio.

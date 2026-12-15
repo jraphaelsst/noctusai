@@ -24,7 +24,7 @@ Comparado com a linha 2.8 da GRADE (FGC e risco soberano; fonte C-M3 §7.2), com
 - pedido de pagamento pelo aplicativo do FGC → A3
 
 **4. Julgamento**
-- FGC como rede, não estratégia; reserva fora da dependência do FGC [análise] → §4, §6
+- FGC como rede, não estratégia; reserva fora da dependência do FGC [análise] → §4, §5
 - tempo e rendimento perdidos mesmo dentro do limite → §3, A3
 - fusão: garantia separada até o vencimento para o emitido antes da publicação → A3
 
@@ -52,7 +52,7 @@ Ao final, o aluno consegue…
 - **O3** calcular a cobertura em casos com conglomerado, conta conjunta e teto (A2)
 - **O4** explicar como o FGC paga e o que se perde no caminho (§3, A3)
 - **O5** explicar por que o Tesouro é o menor risco de crédito e por que não é zero (A4)
-- **O6** decidir onde deixar a reserva considerando o FGC, e refutar as crenças (§4, §6, A5)
+- **O6** decidir onde deixar a reserva considerando o FGC, e refutar as crenças (§4, §5, A5)
 - **O7** criticar a conta de FGC feita por uma IA (§7)
 
 ## Banco de perguntas
@@ -117,7 +117,7 @@ Por que o Tesouro Nacional é tratado como o devedor de menor risco de crédito 
 - *Gabarito:* em 1990, a MP 168, convertida na Lei 8.024/1990, reteve saldos de conta e poupança acima de NCz$ 50 mil por titular em cada instituição, devolvidos em 12 parcelas a partir de 16/09/1991. Risco soberano é o menor, não zero.
 - *Erro típico:* tratar o caso como lenda.
 
-**P13 · O6 · decidir · → §4, §6, A3**
+**P13 · O6 · decidir · → §4, §5, A3**
 Sua reserva de emergência de R$ 45 mil: CDB de liquidez diária a 100% do CDI num banco grande, ou a 118% num banco pequeno, ambos com FGC. Qual faz mais sentido para a reserva?
 - *Gabarito:* para a reserva, o banco grande (ou o Tesouro Selic): ela precisa estar disponível na emergência; num banco que quebra, o FGC leva semanas e o dinheiro para de render. [análise]
 - *Erro típico:* "o de 118%, porque tem FGC igual".
@@ -139,7 +139,7 @@ Uma IA diz: "R$ 300 mil num banco: o FGC cobre tudo, o limite é por produto". O
 
 ### Conferência nos dois sentidos (2026-12-15)
 - **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4 · O3: P5, P6, P7 · O4: P8, P9, P10 · O5: P11, P12 · O6: P13, P14, P15 · O7: P16.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** FGC privado e limite em §2; Master com limite, tempo, rendimento e quem pagou em §3; lista em A1; contas em A2; pagamento, rendimento e fusão em A3; Tesouro e 1990 em A4; passos e crenças em A5; reserva em §4 e §6; IA em §7.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** FGC privado e limite em §2; Master com limite, tempo, rendimento e quem pagou em §3; lista em A1; contas em A2; pagamento, rendimento e fusão em A3; Tesouro e 1990 em A4; passos e crenças em A5; reserva em §4 e §5; IA em §7.
 - **Todo item do mapa tem seção:** sim.
 - **Contagem por tipo:** explicar 4 · calcular 3 · achar 1 · diferenciar 1 · decidir 1 · refutar 4 · interpretar 2. **Total: 16.**
 

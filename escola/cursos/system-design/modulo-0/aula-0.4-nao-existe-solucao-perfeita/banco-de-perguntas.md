@@ -19,8 +19,8 @@ de 2015.
 - ponto flutuante; decimal exato; centavos inteiros → §5, A2
 - hash de senha lento de propósito → §5
 - todo padrão de projeto tem desvantagens → §5
-- triângulo de ferro; a qualidade no centro → §7
-- "melhores para quê?" → §7
+- triângulo de ferro; a qualidade no centro → §6
+- "melhores para quê?" → §6
 
 **2. Números e contas**
 - Twitter 2012: 4.600 tweets/s em média, picos acima de 12.000; 300.000 leituras de feed/s → §3
@@ -40,15 +40,15 @@ de 2015.
 - os números do problema decidem leitura × escrita → §3, A1
 - quanto tempo gastar numa decisão (mão dupla × mão única) → §4, A4
 - decimal exato (mais lento) × centavos inteiros (cuidado com arredondamento); ponto flutuante serve para animação → §5
-- escolher o que cede, em voz alta, em vez de deixar ceder sozinho → §7
+- escolher o que cede, em voz alta, em vez de deixar ceder sozinho → §6
 
 **5. Crenças erradas** (com o caso que a refuta)
 - "existe o melhor banco / a melhor arquitetura" → as respostas se contradizem porque a pergunta está errada (§1, §2)
 - "o jeito 2 do Twitter é o certo para feed" → o Twitter misturou os dois; o mural interno pede o jeito 1 (§3, teste)
 - "float serve para dinheiro se arredondar no fim" → 0,1 + 0,2 ≠ 0,3; o erro acumula (§5, A2)
 - "usar Decimal resolve" → `Decimal(0.1)` copia o erro do float (A2)
-- "dá para travar escopo, prazo e custo" → cede a qualidade (§7)
-- "melhores práticas" sem dizer para quê (§7)
+- "dá para travar escopo, prazo e custo" → cede a qualidade (§6)
+- "melhores práticas" sem dizer para quê (§6)
 - "toda decisão merece a mesma análise" → mão dupla × mão única (§4, A4)
 
 **6. Casos reais**
@@ -133,7 +133,7 @@ Classifique cada escolha como mão dupla ou mão única e diga quanto tempo ela 
 - *Gabarito:* (a) e (d): mão dupla, decida rápido. (b): mão única, faça a conta com calma (trocar exige migrar todos os pedidos). (c): mão única: depois de impresso e enviado, o formato não volta.
 - *Erro típico:* tratar (c) como detalhe. Parece pequeno, mas o que sai para fora do sistema não se desfaz.
 
-**P10 · O5 · decidir · → §7** *(teste da aula, pergunta 3)*
+**P10 · O5 · decidir · → §6** *(teste da aula, pergunta 3)*
 Num projeto, alguém fixou escopo, prazo e custo ao mesmo tempo. O que acaba cedendo, e como isso aparece depois?
 - *Gabarito:* a qualidade, que fica no centro do triângulo de ferro: testes não escritos, refatoração adiada, código sem revisão. Aparece depois como defeito e retrabalho.
 - *Erro típico:* "o time trabalha mais e entrega tudo". Hora extra é custo: se o custo estava travado, o que cede é o que ninguém está olhando.
@@ -158,7 +158,7 @@ Um colega entregou este cartão. O que falta, e como você completaria?
 - *Gabarito:* faltam o custo e o número. Custo: o feed pode mostrar um produto alguns segundos desatualizado, e há o trabalho de manter o cache certo (aula 0.1 §6). Número: por exemplo, "se o feed fosse aberto poucas vezes por hora, ou se o banco respondesse em menos de 50 ms, o cache não pagaria o custo".
 - *Erro típico:* aprovar porque "o ganho é enorme". Com o prato do custo vazio, a análise não acabou.
 
-**P13 · O7 · refutar · → §7; §8**
+**P13 · O7 · refutar · → §6; §8**
 A IA respondeu: "use microsserviços, é a melhor prática de mercado; as vantagens são escalabilidade, independência dos times, tecnologia livre e resiliência". Responda com o que a aula ensinou.
 - *Gabarito:* "melhor prática" para quê? Velocidade, consistência, disponibilidade, custo, facilidade de mudar: melhorar uma quase sempre piora outra. A resposta só trouxe vantagens; faltam os custos (mais coisas para operar, chamadas pela rede, dados espalhados) e o número que justificaria a escolha.
 - *Erro típico:* contestar uma vantagem da lista e aceitar o resto. O problema é a balança sem o prato do custo.
@@ -173,7 +173,7 @@ Um colega diz: "o Twitter montava o feed na escrita, então essa é a arquitetur
 - **Todo objetivo tem pergunta:** O1: P1, P14 · O2: P2, P3, P4 · O3: P9 · O4: P5, P6, P7, P8, P11 · O5: P10 · O6: P12 · O7: P13.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** P2 e P4 usam as duas contas e a regra do A1; P6, P7 e P11 o console, as parcelas e o `\d` do A2; P9 as portas do A4; P12 o cartão do A3 e o custo do cache da aula 0.1 §6 (anterior).
 - **Todo item do mapa tem seção:** sim.
-- **Releitura como aluno:** P13 pede custos de microsserviços que a aula não lista; o gabarito aceita qualquer custo plausível, e a parte cobrada é a balança sem custo e o "melhores para quê?" (§7, §8). Os custos de microsserviços em si não são cobrados aqui.
+- **Releitura como aluno:** P13 pede custos de microsserviços que a aula não lista; o gabarito aceita qualquer custo plausível, e a parte cobrada é a balança sem custo e o "melhores para quê?" (§6, §8). Os custos de microsserviços em si não são cobrados aqui.
 - **Contagem por tipo:** explicar 1 (P1) · calcular 2 (P2, P7) · decidir 5 (P3, P4, P5, P9, P10) · interpretar 2 (P6, P12) · diferenciar 1 (P8) · achar 1 (P11) · refutar 2 (P13, P14). **Total: 14.**
 - **Teste da aula:** P3, P5 e P10.
 

@@ -70,7 +70,16 @@ A defesa: uma sequência durável no banco, blocos de números reservados por se
 **NARRAÇÃO:**
 A troca: projetar para essas falhas custa código, teste e raciocínio. Ignorá-las custa incidentes raros, difíceis de reproduzir e quase sempre caros.
 
-### 6. Aprofundando (≈ 6 min 45 s)
+### 6. Da prática (≈ 50 s)
+
+**TELA:** um bloco de código genérico, limpo, com o selo "parece certo". Ao lado, um gráfico de produção com pontos soltos na cor de alerta: "dado no banco, mensagem não enviada". Depois, três perguntas presas à margem de cada linha do código: "e se morrer aqui?" · "e se a resposta não voltar?" · "e se rodar duas vezes?". Por último, um teste com um raio entre duas linhas: "mata o processo aqui, de propósito".
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: esse tipo de erro **não aparece lendo o código**. O código parece certo, o teste passa, e em produção surgem dados que não batem, de vez em quando, sem padrão.
+Por isso, a revisão faz sempre as mesmas perguntas, linha por linha: **e se o processo morrer aqui? E se a resposta não voltar? E se isto rodar duas vezes?** Quem faz essas perguntas antes de ir para produção economiza noites de investigação depois.
+E não confie só na leitura: provoque a falha no teste. Derrube o processo de propósito entre os dois efeitos, ou faça a dependência demorar mais que o prazo, e veja em que estado o sistema fica.
+
+### 7. Aprofundando (≈ 6 min 45 s)
 
 **TELA:** o título "Aprofundando" e os seis rótulos que vêm a seguir: A1 a conta do lento · A2 os dois relógios · A3 o cursor de sincronização · A4 o token de cerca · A5 IDs que não repetem · A6 provocar a falha no teste.
 
@@ -157,15 +166,6 @@ Por último, como provocar essas falhas de propósito, num teste. Isso se chama 
 Para morrer entre dois efeitos: ponha no código um ponto de falha que só existe no ambiente de teste, ligado, por exemplo, por uma variável de ambiente. Ele encerra o processo logo depois de gravar no banco e antes de avisar o outro sistema. Depois confira o estado. O pedido está no banco e o aviso não saiu? Então o sistema ficou pela metade.
 Para a resposta que não volta ou demora: troque a dependência por uma versão falsa que dorme mais que o prazo, ou ponha entre o app e ela um intermediário que atrasa ou corta as respostas. O Toxiproxy é um exemplo. Confira três coisas: o app desistiu no prazo? Repetiu sem chave de idempotência? Respondeu algo honesto ao usuário?
 E para a pausa de processo: no Linux e no macOS, um comando congela um processo e outro solta. Congele o dono de uma trava por mais tempo que o prazo dela, e veja se o banco recusa a escrita dele quando ele volta. É o token de cerca sendo testado.
-
-### 7. Da prática (≈ 50 s)
-
-**TELA:** um bloco de código genérico, limpo, com o selo "parece certo". Ao lado, um gráfico de produção com pontos soltos na cor de alerta: "dado no banco, mensagem não enviada". Depois, três perguntas presas à margem de cada linha do código: "e se morrer aqui?" · "e se a resposta não voltar?" · "e se rodar duas vezes?". Por último, um teste com um raio entre duas linhas: "mata o processo aqui, de propósito".
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: esse tipo de erro **não aparece lendo o código**. O código parece certo, o teste passa, e em produção surgem dados que não batem, de vez em quando, sem padrão.
-Por isso, a revisão faz sempre as mesmas perguntas, linha por linha: **e se o processo morrer aqui? E se a resposta não voltar? E se isto rodar duas vezes?** Quem faz essas perguntas antes de ir para produção economiza noites de investigação depois.
-E não confie só na leitura: provoque a falha no teste. Derrube o processo de propósito entre os dois efeitos, ou faça a dependência demorar mais que o prazo, e veja em que estado o sistema fica.
 
 ### 8. Com a IA (≈ 35 s)
 

@@ -13,7 +13,7 @@
 - idempotência; repetição do evento e da chamada → §3, A4
 - destino para os eventos que falham → §3, A4
 - limites: tempo máximo, início a frio, sem estado, conexões → §4
-- teto de concorrência por conta → §7
+- teto de concorrência por conta → §6
 - ponto de empate função × contêiner → §5, A1
 
 **2. Números e contas**
@@ -31,20 +31,20 @@
 
 **4. Julgamento**
 - função para volume baixo, irregular ou imprevisível; contêiner para alto e constante → §5
-- função como cola entre serviços → §7
+- função como cola entre serviços → §6
 - trabalho longo vai para outra peça → §4, A5
 - menos memória pode ser mais lento (menos processador) → A2
 
 **5. Crenças erradas (e o que as refuta)**
 - "serverless = sem servidor" → refuta: o servidor é do provedor (§2)
 - "função é sempre mais barata" → refuta: empate em ~6 chamadas/s constantes; Prime Video (§5)
-- "escala infinita" → refuta: o provedor limita as cópias simultâneas (§7)
+- "escala infinita" → refuta: o provedor limita as cópias simultâneas (§6)
 - "evento chega uma vez" → refuta: aviso pode repetir; o provedor reexecuta (§3)
 - "abrir conexão dentro da função é inofensivo" → refuta: mil cópias esgotam o Postgres (§4, A3)
 - "evento que falha some sem problema" → refuta: sem destino, ele é descartado em silêncio (§3, A4)
 
 **6. Casos reais**
-- retorno do conversor de vídeo de uma plataforma de vídeo → §3, §7
+- retorno do conversor de vídeo de uma plataforma de vídeo → §3, §6
 - Prime Video (componente de monitoramento, 2023) → §5; aula 9.4
 - laço de gatilho na mesma pasta (alerta dos provedores) → §3
 
@@ -138,7 +138,7 @@ O que está errado, e como fica?
 - *Gabarito:* paga por chamada; com volume alto e constante, a soma passa o custo de um servidor ligado (empate de ~6 chamadas/s no exemplo da aula). O componente de monitoramento do Prime Video, de alto volume, ficou caro em funções e voltou a ser um processo só.
 - *Erro típico:* tirar a regra oposta ("serverless é caro"). Depende do formato da carga.
 
-**P14 · O6 · refutar · → §7**
+**P14 · O6 · refutar · → §6**
 "Com função, a escala é infinita: mil, um milhão de chamadas simultâneas, tanto faz." Responda.
 - *Gabarito:* o provedor limita quantas cópias rodam ao mesmo tempo por conta (e por região); além disso, o banco atrás não aguenta. Escalar muito não é escalar infinito, nem barato.
 - *Erro típico:* confundir "escala sem eu configurar" com "sem limite".

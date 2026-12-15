@@ -15,15 +15,15 @@
 - `tsvector`, GIN, `ts_rank`, `@@` (filtro × ordem) → §3, A1
 - `pg_trgm` (trigramas) e `unaccent` → §3, A2
 - Motor de busca como projeção; fonte da verdade → §3
-- CDC e consumidor idempotente; slot de replicação → §3, §7, A4
-- Radical × sinônimo × significado → §7
+- CDC e consumidor idempotente; slot de replicação → §3, §6, A4
+- Radical × sinônimo × significado → §6
 
 ### Números e contas
-- LIKE com curinga no começo: custo proporcional ao tamanho da tabela; GIN quase plano → §3, §7
+- LIKE com curinga no começo: custo proporcional ao tamanho da tabela; GIN quase plano → §3, §6
 - Ingressos: milhões de buscas no mesmo minuto → §4
 - Loja média: 5.000 produtos, ~2 buscas/s, segundo degrau resolve → §4, teste
 - Atraso do motor: gravado agora, achado "daqui a alguns instantes" → §5
-- Medir com o volume de daqui a dois anos → §7
+- Medir com o volume de daqui a dois anos → §6
 - Bytes de log segurados por um slot (`pg_wal_lsn_diff`) → A4
 
 ### Como fazer
@@ -31,21 +31,21 @@
 - Conferir com `EXPLAIN ANALYZE`: `Bitmap Index Scan` × `Seq Scan`, `Execution Time` → §8, A1
 - Índice de trigramas e busca por similaridade → A2
 - Pôr o formato no relacional (PK, índice composto, autojunção, `WITH RECURSIVE`) → A3
-- Vigiar o slot do CDC (`pg_replication_slots`) e pôr teto (`max_slot_wal_keep_size`) → §7, A4
+- Vigiar o slot do CDC (`pg_replication_slots`) e pôr teto (`max_slot_wal_keep_size`) → §6, A4
 
 ### Julgamento
-- Subir de degrau quando um número pede, não antes → §7
-- Ingressos: salto direto ao motor, com CDC → §4, §7
+- Subir de degrau quando um número pede, não antes → §6
+- Ingressos: salto direto ao motor, com CDC → §4, §6
 - Grafo e wide-column só quando o relacional não aguenta o formato → A3
 - Cada banco novo é mais uma peça para operar → §5
 - Atraso de projeção: quase sempre aceitável, mas decidir sabendo → §5
 
 ### Crenças erradas (com o caso que refuta)
 - "Wide-column é banco colunar" → Cassandra agrupa por partição; colunar guarda coluna por coluna para relatório (§2)
-- "O LIKE varre o banco inteiro" → varre a tabela; já é ruim o suficiente (§7)
+- "O LIKE varre o banco inteiro" → varre a tabela; já é ruim o suficiente (§6)
 - "O filtro de busca já ordena por relevância" → `@@` só diz sim/não; ordem com `ts_rank` (§3)
-- "Radical acha sinônimo e significado" → três ferramentas diferentes (§7)
-- "Precisa de Elasticsearch para ter busca boa" → loja média resolve no segundo degrau (§4, §7)
+- "Radical acha sinônimo e significado" → três ferramentas diferentes (§6)
+- "Precisa de Elasticsearch para ter busca boa" → loja média resolve no segundo degrau (§4, §6)
 - "O motor de busca vira a fonte da verdade" → é projeção; o banco continua dono (§3)
 - "`unaccent` direto na coluna gerada funciona" → o banco recusa: função não imutável (§8, A1)
 
@@ -78,7 +78,7 @@ Explique, com a imagem do índice do fim do livro, por que a busca de texto do b
 - *Gabarito:* o índice invertido guarda, para cada palavra (reduzida ao radical), a lista das linhas onde ela aparece: o banco vai direto à palavra e pega a lista, como no índice do livro. O LIKE com curinga no começo não sabe onde a palavra começa, então o índice comum não serve e ele lê linha por linha.
 - *Erro típico:* "o LIKE é lento porque compara letra por letra". O problema é ler todas as linhas, não a comparação.
 
-**P2 · O2 · calcular · → §3, §7; aula 5.5**
+**P2 · O2 · calcular · → §3, §6; aula 5.5**
 Um catálogo tem 300.000 produtos, com ~1,5 kB de texto cada (nome + descrição). Cada busca com LIKE `'%x%'` lê o texto inteiro. No pico há 25 buscas por segundo. Quantos dados o banco lê por segundo só para buscas? E se o catálogo dobrar?
 - *Gabarito:* 300.000 × 1,5 kB = 450 MB por busca. × 25 = ~11 GB/s. Dobrando o catálogo, dobra: ~22 GB/s. O custo do LIKE cresce reto com o tamanho da tabela; o do índice invertido quase não cresce.
 - *Erro típico:* calcular só uma busca (450 MB) e achar aceitável. O pico multiplica.
@@ -88,7 +88,7 @@ Qual a diferença entre um banco wide-column, como o Cassandra, e um banco colun
 - *Gabarito:* o wide-column agrupa as linhas por chave de partição, espalha entre máquinas e ordena dentro do grupo: escrita massiva lida sempre pela mesma chave (sensores, mensagens). O colunar guarda cada coluna separada no disco, para relatórios que leem poucas colunas de muitas linhas. Nomes parecidos, problemas opostos.
 - *Erro típico:* "os dois guardam por coluna". O wide-column guarda linhas agrupadas, não colunas.
 
-**P4 · O6 · diferenciar · → §7**
+**P4 · O6 · diferenciar · → §6**
 Um cliente busca "tênis para correr" e o time quer que ache também (a) "tênis de corrida", (b) "calçado esportivo" e (c) "algo para minha maratona". Qual ferramenta resolve cada um?
 - *Gabarito:* (a) radical: "correr" e "corrida" se encontram pela raiz (se o radical do idioma juntar as duas; confira). (b) sinônimo: pede um dicionário de sinônimos configurado. (c) significado: busca semântica, o degrau apagado da escada.
 - *Erro típico:* "a busca de texto em português resolve os três". O radical só junta formas da mesma palavra.
@@ -108,12 +108,12 @@ Num app de academia: (a) o token de sessão; (b) os batimentos cardíacos de cad
 - *Gabarito:* (a) chave-valor; (b) escrita massiva por chave e horário (formato wide-column); (c) caminho (grafo). Com 3.000 alunos, tudo cabe no relacional: tabela com chave primária para a sessão (ou o Redis, se já existir como cache), tabela com índice em `(aluno_id, horario)` para os batimentos, autojunção da tabela de parcerias para (c). Banco novo só quando um número pedir.
 - *Erro típico:* pôr três bancos novos porque "cada formato tem o seu". Cada banco é mais uma peça para operar (§5).
 
-**P8 · O4 · decidir · → §4, §7**
+**P8 · O4 · decidir · → §4, §6**
 Uma livraria online tem 80.000 títulos e ~5 buscas por segundo. Os clientes reclamam que "Saramago" com erro de digitação ("Saramgo") não acha nada. O time propõe Elasticsearch. O que você faz?
 - *Gabarito:* continua no segundo degrau e acrescenta o `pg_trgm` com índice GIN no nome/autor e busca por similaridade, que acha "Saramgo". O volume é pequeno; um motor de busca seria mais um sistema para operar. Antes, mede com dados no tamanho esperado para dois anos.
 - *Erro típico:* "erro de digitação exige motor de busca". O `pg_trgm` resolve erro de digitação dentro do banco (A2).
 
-**P9 · O4 · decidir · → §4, §7, §5**
+**P9 · O4 · decidir · → §4, §6, §5**
 Um marketplace tem 40 milhões de anúncios, 1.500 buscas/s no pico, e quer autocompletar e relevância fina. As buscas já disputam o banco com as vendas. O que você propõe, e o que precisa aceitar?
 - *Gabarito:* subir para o terceiro degrau: motor de busca como projeção, alimentado por CDC, com consumidor idempotente. A fonte da verdade fica no banco. Aceita mais um sistema para operar e um atraso entre gravar e achar.
 - *Erro típico:* mover os anúncios para o motor e tirar do banco. O motor é cópia derivada, não o dono do dado.
@@ -144,7 +144,7 @@ Um `EXPLAIN ANALYZE` da busca mostrou:
 - *Gabarito:* a consulta não usa a coluna `busca`: ela calcula `to_tsvector(...)` na hora, sobre `nome`, então o índice da coluna gerada não serve e o banco varre as 900.000 linhas (413 ms). Reescreva o filtro como `busca @@ q`. O esperado depois é `Bitmap Index Scan on <índice>` e poucos milissegundos.
 - *Erro típico:* "o banco escolheu varrer porque a tabela é pequena". Com 900.000 linhas e 38 resultados, a varredura vem da consulta, não do tamanho.
 
-**P15 · O5 · interpretar · → A4, §7**
+**P15 · O5 · interpretar · → A4, §6**
 Numa consulta à `pg_replication_slots`, o slot `cdc_busca` aparece com `active = false`, e a conta de bytes segurados subiu de 2 GB ontem para 48 GB hoje. O disco tem 60 GB livres. O que estes números dizem e o que você faz agora?
 - *Gabarito:* o leitor do CDC parou (slot inativo) e o banco está guardando o log por ele: +46 GB em um dia; no ritmo atual, o disco enche em cerca de um dia. Agora: religar o leitor (o worker). Se não der a tempo, remover o slot conscientemente, sabendo que o CDC terá de recarregar a busca do zero. Para o futuro: alerta no número de bytes e `max_slot_wal_keep_size` como teto.
 - *Erro típico:* aumentar o disco e esperar. Só adia: o slot parado segura o log para sempre.
@@ -157,4 +157,4 @@ Numa consulta à `pg_replication_slots`, o slot `cdc_busca` aparece com `active 
 
 ## Revisão
 - 2026-12-15 (revisão 2): mapa do assunto em 7 camadas; objetivos O1–O6; "Para aprofundar" A1 (receita da busca em SQL + `EXPLAIN ANALYZE`), A2 (`pg_trgm` e similaridade), A3 (o mesmo formato no relacional, `WITH RECURSIVE`), A4 (CDC por slot de replicação, leitor parado, teto de log); glossário ganhou `@@`, `EXPLAIN ANALYZE`, função imutável, similaridade por trigramas, slot de replicação, `WITH RECURSIVE`. Precisão corrigida na narração: "a busca volta vazia" → "perde resultados" (998 → 998 palavras; a narração está a 52 palavras do teto e não recebe mais nada). O exercício pedia a receita e o `EXPLAIN ANALYZE` sem o SQL ter sido ensinado: agora aponta para A1. A resposta 1 do teste afirmava "relacional com duas junções" sem a aula ensinar: agora ensinado em A3. Lacunas que ficam: sinônimos (dicionário de sinônimos) e busca semântica são só nomeados, não cobrados além da diferença conceitual (P4).
-- 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§6), com A1–A4 narrados em TELA/NARRAÇÃO (850 palavras, ≈ 4 min 50 s); sem teto de tempo; narração total 1848 palavras (~10,6 min). Ponteiros `→ An` mantidos.
+- 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§7), com A1–A4 narrados em TELA/NARRAÇÃO (850 palavras, ≈ 4 min 50 s); sem teto de tempo; narração total 1848 palavras (~10,6 min). Ponteiros `→ An` mantidos.

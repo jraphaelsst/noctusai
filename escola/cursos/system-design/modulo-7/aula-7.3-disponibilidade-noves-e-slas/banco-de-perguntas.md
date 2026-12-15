@@ -12,7 +12,7 @@
 - SLO como cláusula: o que conta como ruim, o que não conta, onde se mede, janela → §4
 - Velocidade de gasto (*burn rate*) e o alarme por ela → §4, A2
 - Dependências em série e cópias em paralelo → §5, A4
-- Política do orçamento de erro → §3, §8
+- Política do orçamento de erro → §3, §7
 
 ### Números e contas
 - Minutos permitidos = (1 − SLO) × minutos da janela; 99,5% = 432 s/dia → §2, A1
@@ -25,18 +25,18 @@
 - Converter noves em minutos e refazer a tabela → §2, A1
 - Calcular o SLI a partir dos logs (bons ÷ válidos) → A3
 - Medir onde o usuário está: balanceador + sonda externa → §4, A3
-- Escrever o SLO como cláusula e a política do orçamento → §4, §8 (exercício)
+- Escrever o SLO como cláusula e a política do orçamento → §4, §7 (exercício)
 
 ### Julgamento
 - 100% é o alvo errado; escolher o número que o negócio precisa → §6
-- O SLO só muda decisão se a política do orçamento foi combinada antes → §8
+- O SLO só muda decisão se a política do orçamento foi combinada antes → §7
 - Orçamento sobrando também é informação (dá para arriscar mais, ou o SLO está frouxo) → A2
 - Disponibilidade por tempo × por pedidos: quando cada uma engana → A1
-- Deploy que para gasta orçamento → §8
+- Deploy que para gasta orçamento → §7
 
 ### Crenças erradas (com o caso que refuta)
 - "99,5% é quase 100%" → refuta: 7 min 12 s por dia, ~3 h 39 min por mês → §1, §2
-- "Fora do ar é só servidor desligado" → refuta: lentidão, timeout, erro de DNS contam para o usuário → §3, §8
+- "Fora do ar é só servidor desligado" → refuta: lentidão, timeout, erro de DNS contam para o usuário → §3, §7
 - "Média de latência abaixo do limite = SLO cumprido" → refuta: a média esconde a cauda (aula 6.2) → §9
 - "Medir nos logs do servidor basta" → refuta: o pedido que nem chegou → §4, §9
 - "Três peças de 99,9% dão 99,9%" → refuta: 0,999³ ≈ 99,7% → §5
@@ -46,10 +46,10 @@
 ### Casos reais
 - A cláusula de 99,5% num contrato (aula 5.2) → §1
 - Google SRE (2016) e SRE Workbook (2018): orçamento de erro, política, alerta por velocidade de gasto → §3, §4, A2
-- Página de status pública de provedores, com régua de 90 dias → §8
+- Página de status pública de provedores, com régua de 90 dias → §7
 
 ### Ligações
-- Vem de: aula 5.2 (disponibilidade é contrato, a conta dos 99,5%) → aula 5.2 §6; aula 6.2 (percentis, a média mente) → aula 6.2 §2, §3; aula 7.2 (modo comum) → aula 7.2 §4
+- Vem de: aula 5.2 (disponibilidade é contrato, a conta dos 99,5%) → aula 5.2 §5; aula 6.2 (percentis, a média mente) → aula 6.2 §2, §3; aula 7.2 (modo comum) → aula 7.2 §4
 - Vai para: 7.4 (funcionar sem uma dependência), 7.6 (medir o SLI), 7.7 (deploy sem parada) — não cobrados aqui
 - Confunde-se com: SLA × SLO (contrato externo × meta interna); disponibilidade × desempenho (a lentidão entra no SLI só se a cláusula disser) → §3, §4
 
@@ -62,7 +62,7 @@ Ao final, o aluno consegue:
 - **O4** calcular a velocidade de gasto e em quanto tempo o orçamento acaba, e explicar por que o alarme olha a velocidade (§4, A2)
 - **O5** calcular a disponibilidade máxima de dependências em série e de cópias em paralelo (§5, A4)
 - **O6** encontrar e calcular o SLI a partir dos logs e interpretar o resultado (A3)
-- **O7** decidir o que fazer com o orçamento de erro (§3, §8, A2)
+- **O7** decidir o que fazer com o orçamento de erro (§3, §7, A2)
 - **O8** criticar 100% como alvo, a média como SLI e a medida só no servidor (§6, §9)
 
 ## Banco de perguntas
@@ -112,7 +112,7 @@ Os logs do balanceador de 30 dias mostram, para "criar pedido": 200.000 pedidos 
 - *Gabarito:* válidos = 200.000 − 6.000 = 194.000. Ruins = 150 + 90 + 10 = 250. SLI = 193.750 ÷ 194.000 ≈ **99,87%**. O orçamento permitia 0,1% × 194.000 = 194 ruins; foram 250 (≈ 129% do orçamento). **Não cumpriu.**
 - *Erro típico:* esquecer os 90 lentos (só contar erros) e achar 99,92%, "cumprido".
 
-**P10 · O7 · decidir · → §3, §8, A2**
+**P10 · O7 · decidir · → §3, §7, A2**
 Faltam 5 dias para fechar a janela de 30 dias, e o time gastou só 10% do orçamento de erro. O que esse número diz, e o que vocês podem fazer com ele?
 - *Gabarito:* há folga: o time pode arriscar mais (entregar com mais frequência, fazer a migração adiada, rodar um experimento de falha). Se isso acontece todo mês, vale perguntar se o SLO está frouxo demais para o que o negócio precisa, ou se o time está sendo cauteloso demais. Orçamento existe para ser gasto com mudanças.
 - *Erro típico:* "ótimo, vamos subir o SLO para 99,99%". Subir o número sem necessidade do negócio multiplica o custo (§6) e corta a velocidade de entrega.
@@ -140,5 +140,5 @@ Explique por que o alarme do SLO olha a velocidade de gasto do orçamento, e nã
 
 ## Revisão
 - 2026-12-15 (revisão 2): mapa em 7 camadas; objetivos O1–O8; "Para aprofundar" novo com A1 (por tempo × por pedidos, e a conta inversa), A2 (a conta da velocidade de gasto, com a tabela de alarmes do SRE Workbook), A3 (calcular o SLI a partir dos logs, com consulta de exemplo, e a sonda externa) e A4 (série e paralelo, com o que entra na conta). Narração sem mudança (862 palavras). Teste da aula mantido, com ponteiros. Lacunas que ficaram: SLO de latência por percentil (só a fração de bons é ensinada) e ferramentas de monitoramento (7.6).
-- 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§7), com A1–A4 narrados em TELA/NARRAÇÃO (876 palavras, ≈ 5 min); sem teto de tempo; narração total 1738 palavras (~9,9 min). Ponteiros `→ An` mantidos.
+- 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§8), com A1–A4 narrados em TELA/NARRAÇÃO (876 palavras, ≈ 5 min); sem teto de tempo; narração total 1738 palavras (~9,9 min). Ponteiros `→ An` mantidos.
 - 2026-12-15 — checagem de fatos: 3 confirmados (as três linhas da tabela 14,4×/6×/1× do SRE Workbook), 0 corrigidos, 0 sem fonte

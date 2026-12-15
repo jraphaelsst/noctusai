@@ -8,15 +8,15 @@
 - estado como resultado dos fatos (o extrato) → §1
 - escada: enum → transições + comparar e trocar → evento por transição → event sourcing → §2
 - no degrau 3 a coluna vale; no degrau 4 os eventos são a fonte → §2
-- stream por entidade; projeção → §2, §6
+- stream por entidade; projeção → §2, §5
 - concorrência otimista com versão esperada → §3, A2
 - snapshot como cache da aplicação → §3, A3
 - evento corretivo; o passado não se reescreve → §3
 - versão do formato: leitor tolerante, conversão na leitura → §4, A5
 - dado pessoal fora dos eventos; *crypto-shredding* é decisão do jurídico → §4
-- log de integração ≠ event store → §6
-- reconciliação da projeção → §6, A6
-- ES e CQRS independentes → aula 13.6 §8
+- log de integração ≠ event store → §5
+- reconciliação da projeção → §5, A6
+- ES e CQRS independentes → aula 13.6 §7
 
 **2. Números e contas**
 - saldo = soma dos lançamentos (0 + 1.000 − 250 − 300 − 150 = 300) → §1
@@ -36,24 +36,24 @@
 **4. Julgamento**
 - ES só onde dinheiro, passado ou contenção pagam → §4
 - a maioria para no degrau 3 → §2, §4
-- subir ao 4 quando o estado precisa nascer dos fatos, não por "junções" → §6
-- decisões leem os eventos com versão esperada, não a projeção → §6
+- subir ao 4 quando o estado precisa nascer dos fatos, não por "junções" → §5
+- decisões leem os eventos com versão esperada, não a projeção → §5
 - snapshots descartados quando a regra muda → A3
 
 **5. Crenças erradas (e o que as refuta)**
 - "ler os eventos antes de decidir já protege" → refuta: sem versão esperada, os dois Pix passam (§3)
 - "snapshot é a verdade / é configuração do banco" → refuta: é cache feito pela aplicação (§3)
 - "replay reescreve o passado" → refuta: evento corretivo ou projeção reconstruída (§3)
-- "qualquer log é um event store" → refuta: precisa ler por stream e gravar com versão esperada (§6)
-- "a tabela de histórico não escala por causa das junções" → refuta: indexada por pedido e data é barata (§6)
+- "qualquer log é um event store" → refuta: precisa ler por stream e gravar com versão esperada (§5)
+- "a tabela de histórico não escala por causa das junções" → refuta: indexada por pedido e data é barata (§5)
 - "para corrigir, UPDATE no evento antigo" → refuta: corrige-se com evento novo (§7)
 - "event sourcing para ter histórico de qualquer cadastro" → refuta: degrau 3 dá a linha do tempo por menos (§4)
 - "versão = max + 1 na hora de gravar" → refuta: o segundo Pix grava sem conflito (A2)
 
 **6. Casos reais**
 - extrato bancário: saldo como reflexo dos lançamentos → §1
-- "Pix infinito" lendo a projeção → §6
-- tarifa considerada indevida um ano depois, devolvida com eventos corretivos → §6
+- "Pix infinito" lendo a projeção → §5
+- tarifa considerada indevida um ano depois, devolvida com eventos corretivos → §5
 - (caso datado público: nenhum nesta revisão; ver Revisão)
 
 **7. Ligações**
@@ -136,7 +136,7 @@ Para cada caso, event sourcing ou degrau três: (a) carteira de créditos que o 
 - *Gabarito:* (a) event sourcing: dinheiro. (b) degrau três: um evento por mudança dá o histórico; não há dinheiro nem disputa. (c) candidato a event sourcing: muita gente mexendo na mesma coisa e a ordem importa (contenção).
 - *Erro típico:* ES em (b) "para ter histórico". O histórico vem do degrau três por muito menos.
 
-**P13 · O6 · refutar · → §6**
+**P13 · O6 · refutar · → §5**
 "Precisamos de event sourcing no pedido porque a tabela de histórico não aguenta as junções." Responda.
 - *Gabarito:* a tabela do degrau três, só de inserções e indexada por pedido e data, é barata. O motivo para o degrau quatro é o estado precisar nascer dos fatos, não desempenho de junção.
 - *Erro típico:* aceitar o argumento de desempenho. Troca um problema de índice por uma mudança de arquitetura.
@@ -146,12 +146,12 @@ Na reconciliação: `nova EXCEPT no_ar` devolve 3 linhas; `no_ar EXCEPT nova` de
 - *Gabarito:* as duas projeções discordam no saldo de 3 contas: é defeito, não detalhe (por exemplo, um evento que o consumidor pulou ou uma regra aplicada diferente). Investigar os eventos dessas 3 contas.
 - *Erro típico:* atribuir ao atraso da projeção. Comparadas até a mesma versão, atraso não explica.
 
-**P15 · O7 · decidir · → §6**
+**P15 · O7 · decidir · → §5**
 A tela de Pix lê o saldo da projeção (que atrasa até 2 s) e, se houver saldo, grava o evento. Onde está o furo?
 - *Gabarito:* a decisão lê uma cópia atrasada: em 2 s o cliente faz vários Pix sobre o mesmo saldo ("Pix infinito"). A decisão lê os eventos da conta e grava com versão esperada; a projeção serve para mostrar.
 - *Erro típico:* "2 s é pouco". É tempo de sobra para repetir o Pix.
 
-**P16 · O1 · refutar · → §6**
+**P16 · O1 · refutar · → §5**
 "Já temos Kafka com os eventos de conta, então já temos um event store." Responda.
 - *Gabarito:* um event store precisa ler os eventos de uma conta específica e gravar com versão esperada. Um log de integração particionado não oferece nenhum dos dois de forma direta: ler uma conta exigiria varrer a partição, e a gravação não confere versão.
 - *Erro típico:* tratar "guarda eventos em ordem" como suficiente.

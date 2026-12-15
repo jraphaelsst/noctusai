@@ -12,7 +12,7 @@ Comparado com a linha da GRADE ("descobrir eventos, comandos e contextos num wor
 - comando, ator, política, sistema externo, ponto de dúvida → §2
 - modelo de leitura (o que o ator olha para decidir) → A2
 - caminho feliz × infeliz → §4
-- evento de domínio × evento técnico → §7, A4
+- evento de domínio × evento técnico → §6, A4
 - eventos-marco → A1
 
 **2. Números e contas**
@@ -31,19 +31,19 @@ Comparado com a linha da GRADE ("descobrir eventos, comandos e contextos num wor
 **4. Julgamento**
 - quando o workshop paga (processo longo, várias áreas) e quando é exagero (cadastro simples) → §5
 - quem escreve os eventos (o negócio) e quem conduz → §5, A1
-- o resultado é hipótese; revisar faz parte → §5, §7
-- broker só quando o evento atravessa processos ou times → §7
+- o resultado é hipótese; revisar faz parte → §5, §6
+- broker só quando o evento atravessa processos ou times → §6
 
 **5. Crenças erradas (e o que as refuta)**
-- "Event Storming é para quem vai usar mensageria" → refuta: é ferramenta de descoberta; o curso grava eventos na mesma transação (§7)
-- "evento é qualquer mudança no banco" → refuta: "registro atualizado" não diz nada ao negócio nem mede nada (§7, A4)
+- "Event Storming é para quem vai usar mensageria" → refuta: é ferramenta de descoberta; o curso grava eventos na mesma transação (§6)
+- "evento é qualquer mudança no banco" → refuta: "registro atualizado" não diz nada ao negócio nem mede nada (§6, A4)
 - "a parede do caminho feliz basta" → refuta: as regras de verdade moram nos desvios (§4)
-- "a parede é a planta final" → refuta: o caso das apostas, "concurso" não era contexto próprio (§7)
+- "a parede é a planta final" → refuta: o caso das apostas, "concurso" não era contexto próprio (§6)
 - "o dev escreve os eventos, o negócio confere" → refuta: quem vive o negócio escreve; quem programa pergunta e ordena (§5)
 
 **6. Casos reais**
 - workshop do delivery (simulado) → §3, §4
-- sistema de apostas e o "concurso" revisto (conselho de E1) → §7
+- sistema de apostas e o "concurso" revisto (conselho de E1) → §6
 
 **7. Ligações**
 - vem de: 10.2 (a palavra que muda marca a fronteira), 3.3 (transação: gravar o evento junto com o dado)
@@ -74,7 +74,7 @@ Numa clínica, classifique cada cartão e corrija o nome se precisar: "Agendar c
 - *Gabarito:* comando (imperativo, certo); evento (passado, certo); ator; política ("sempre que…, então…"); sistema externo. Nenhum precisa de correção.
 - *Erro típico:* chamar a política de comando porque "ela manda enviar". Comando é intenção de um ator; política é reação automática a um evento.
 
-**P3 · O2 · refutar · → §7, A4**
+**P3 · O2 · refutar · → §6, A4**
 Um colega diz: "evento é qualquer mudança no banco, então 'Paciente atualizado' é um bom evento". Responda.
 - *Gabarito:* é um evento técnico: diz o que aconteceu com o registro, não no negócio. "Paciente atualizado" pode ser "Endereço do paciente corrigido", "Convênio do paciente trocado" ou "Paciente marcado como inativo", com regras diferentes. Teste: alguém do negócio diria a frase? Dá para medir algo com ela?
 - *Erro típico:* aceitar porque "é verdade que o paciente foi atualizado". Verdade não basta; o evento precisa dizer o fato do negócio.
@@ -119,7 +119,7 @@ O que é um modelo de leitura, e por que escrever esse cartão revela trabalho q
 - *Gabarito:* é a informação que o ator olha para decidir o comando (o restaurante vê a lista de pedidos esperando e então aceita). Cada modelo de leitura é uma tela, um relatório ou uma consulta que alguém precisa construir.
 - *Erro típico:* confundir com o evento ("lista de pedidos" é um fato?). Não é fato; é o que se olha antes de agir.
 
-**P12 · O6 · refutar · → §7**
+**P12 · O6 · refutar · → §6**
 Um colega diz: "não vamos usar fila de mensagens neste projeto, então Event Storming não serve para nós". Responda.
 - *Gabarito:* Event Storming é uma ferramenta de descoberta do negócio, útil mesmo sem mensageria. No curso, os eventos são gravados na mesma transação do dado; um intermediário de mensagens só entra quando o evento atravessa processos ou times.
 - *Erro típico:* concordar porque "evento" lembra fila. O evento da parede é um fato do negócio, não uma mensagem num broker.

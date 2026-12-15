@@ -75,7 +75,17 @@ E numa arquitetura de eventos, rastrear fica mais difícil, não mais fácil: o 
 **NARRAÇÃO:**
 O preço: guardar logs e traces custa caro em volume, então muita gente guarda só uma amostra dos traces. E cada alerta mal escolhido é ruído que cansa o time.
 
-### 6. Aprofundando (≈ 5 min)
+### 6. Da prática (≈ 55 s)
+
+**TELA:** dois cilindros, **Banco de dados** e **Busca**, lado a lado, cada um com um contador: "pedidos: 10.482" e "pedidos indexados: 10.479 (valores de exemplo)". A diferença "3" acende na cor de alerta. Embaixo, o rótulo "meça o invariante". Depois, um sino de alerta com um cartão preso: "o que fazer: 1. … 2. … 3. …"; um segundo sino, sem cartão, fica cinza com a etiqueta "apague ou escreva o cartão".
+
+**NARRAÇÃO:**
+Quem já investigou produção sabe que os piores problemas são os invisíveis. O código parece certo, os testes passam, e o dado diverge aos poucos: um pedido que existe no banco e não chegou à busca, ou o contrário.
+Para esses, nenhum log grita. A saída é medir o próprio invariante: uma métrica que compara as duas contagens e alerta quando elas se afastam.
+O sistema precisa conferir as próprias promessas.
+E uma regra de plantão que vale adotar: todo alerta que acorda alguém vem com o que fazer, nem que sejam três passos. Se ninguém sabe o que fazer quando ele toca, ou ele está medindo a coisa errada, ou falta escrever o procedimento.
+
+### 7. Aprofundando (≈ 5 min)
 
 **TELA:** o título "Aprofundando", com seis etiquetas: "A1 ler um trace", "A2 o id que viaja", "A3 a conta da cardinalidade", "A4 a conta da fila", "A5 amostragem", "A6 filtrar um log".
 
@@ -151,16 +161,6 @@ Por fim, o log estruturado na prática. Ele costuma ser uma linha em JSON por ev
 Como os campos têm nome, dá para perguntar, em vez de ler. No terminal, a ferramenta jq faz isso. O primeiro comando da tela mostra só os eventos daquele id de rastreio, ou seja, daquele pedido. O segundo pega só os eventos de nível "erro", tira a causa de cada um e conta quantas vezes cada causa aparece.
 As ferramentas de log fazem o mesmo filtro por campo.
 E os **níveis** ajudam a separar. Erro: algo falhou, e alguém pode precisar agir. Aviso: estranho, mas seguiu. Info: os marcos normais. E debug: o detalhe, em geral desligado em produção.
-
-### 7. Da prática (≈ 55 s)
-
-**TELA:** dois cilindros, **Banco de dados** e **Busca**, lado a lado, cada um com um contador: "pedidos: 10.482" e "pedidos indexados: 10.479 (valores de exemplo)". A diferença "3" acende na cor de alerta. Embaixo, o rótulo "meça o invariante". Depois, um sino de alerta com um cartão preso: "o que fazer: 1. … 2. … 3. …"; um segundo sino, sem cartão, fica cinza com a etiqueta "apague ou escreva o cartão".
-
-**NARRAÇÃO:**
-Quem já investigou produção sabe que os piores problemas são os invisíveis. O código parece certo, os testes passam, e o dado diverge aos poucos: um pedido que existe no banco e não chegou à busca, ou o contrário.
-Para esses, nenhum log grita. A saída é medir o próprio invariante: uma métrica que compara as duas contagens e alerta quando elas se afastam.
-O sistema precisa conferir as próprias promessas.
-E uma regra de plantão que vale adotar: todo alerta que acorda alguém vem com o que fazer, nem que sejam três passos. Se ninguém sabe o que fazer quando ele toca, ou ele está medindo a coisa errada, ou falta escrever o procedimento.
 
 ### 8. Com a IA (≈ 30 s)
 

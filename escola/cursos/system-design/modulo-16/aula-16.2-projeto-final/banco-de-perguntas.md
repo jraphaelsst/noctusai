@@ -13,8 +13,8 @@ Comparado com a linha 16.2 da `GRADE.md` ("redesenhar o projeto-espinha com perf
 - os fios do curso (checklist) → §5, A2
 - "não entrou, e por quê" com gatilho → §5, A3
 - a entrega (documento de design, desenho em camadas, ADRs, apresentação) → §6
-- pré-mortem e retrospectiva antecipada → §8, A4
-- publicar o raciocínio, não só o código (posição nossa) → §8
+- pré-mortem e retrospectiva antecipada → §7, A4
+- publicar o raciocínio, não só o código (posição nossa) → §7
 
 **2. Números e contas**
 - por dia → por segundo no horário real; fator de pico; leituras; armazenamento por ano → §3, A1; aula 5.5 §2 e §4
@@ -29,7 +29,7 @@ Comparado com a linha 16.2 da `GRADE.md` ("redesenhar o projeto-espinha com perf
 - achar os problemas do desenho ingênuo (seis perguntas por fluxo) → A5
 - conferir cada fio contra a aula de origem → A2
 - escrever a linha de "não entrou" (peça, o que resolveria, número de hoje, gatilho, primeiro degrau) → A3
-- conduzir o pré-mortem (sozinho ou em grupo) → §8, A4
+- conduzir o pré-mortem (sozinho ou em grupo) → §7, A4
 - montar a entrega (sete itens) → §6 e exercício
 - usar a IA como entrevistador; conferir tamanho e unidades → §9
 
@@ -48,10 +48,10 @@ Comparado com a linha 16.2 da `GRADE.md` ("redesenhar o projeto-espinha com perf
 - "checar se o horário está livre no código resolve a disputa" — dois pedidos passam juntos; a barreira é o banco → §4; aula 12.1 §4
 - "fila resolve, a entrega é única" — a entrega é pelo menos uma vez → §4; aula 7.5 §4
 - "a média do painel basta" — a média esconde a cauda → aula 6.2 §3
-- "repositório cheio de código prova competência" — código gerado por IA prova pouco; publique o raciocínio → §8
+- "repositório cheio de código prova competência" — código gerado por IA prova pouco; publique o raciocínio → §7
 
 **6. Casos reais**
-- Gary Klein, "Performing a Project Premortem", *Harvard Business Review*, 2007 → §8, A4
+- Gary Klein, "Performing a Project Premortem", *Harvard Business Review*, 2007 → §7, A4
 - o projeto-espinha do próprio aluno (real, do aluno) → §1, exercício
 - a agenda de clínicas é exemplo **simulado**, com valores de exemplo → §3
 
@@ -145,7 +145,7 @@ Para preencher o "número de hoje" das linhas de "não entrou" do seu projeto, o
 - *Gabarito:* (a) no painel de métricas, o tráfego da rota no horário de pico (um dos quatro sinais de ouro); (b) na idade da cópia: a hora da última mudança da fonte já aplicada, comparada com agora (aula 13.1 A1); (c) na fatura da nuvem, nas linhas de uma peça parecida, somadas por mês (aula 16.1 A5).
 - *Erro típico:* estimar de cabeça o número de hoje. Na estimativa inicial (§3) isso é o certo; depois que o sistema roda, o número de hoje vem da medida, e é ele que o gatilho compara.
 
-**P14 · O6 · decidir · → §8, A4; aula 7.5 §4; aula 5.5 §4; aula 12.4 §3**
+**P14 · O6 · decidir · → §7, A4; aula 7.5 §4; aula 5.5 §4; aula 12.4 §3**
 No pré-mortem da sua loja ("daqui a 6 meses, o sistema falhou"), saíram três causas: (a) "o e-mail de confirmação saiu duplicado para milhares de clientes"; (b) "na Black Friday o tráfego foi 30 vezes o normal e o checkout caiu"; (c) "a busca mostrou como disponível um produto esgotado, e o cliente pagou". Transforme cada uma numa correção ou num gatilho.
 - *Gabarito:* (a) correção: consumidor idempotente, com o id do pedido gravado na mesma transação do envio, porque a entrega é pelo menos uma vez. (b) refazer a estimativa com um fator de pico da data (30×, não 3×) e, se a conta passar da capacidade, correção (fila amortecendo a parte lenta, capacidade testada antes) ou gatilho com data ("teste de carga a 30× até 1º de novembro"). (c) correção: a busca é cópia e pode atrasar, mas o checkout confere o estoque na fonte, com escrita condicional; e a idade do índice vira métrica com alarme.
 - *Erro típico:* responder "monitorar melhor" para as três. Pré-mortem que não vira peça, restrição, teste ou gatilho com número não muda o desenho.
@@ -164,7 +164,7 @@ A IA escreveu no seu documento: "3 milhões de pedidos por dia exigem um banco d
 - Objetivo → perguntas: O1: P1, P2 · O2: P2, P3, P4 · O3: P5, P6, P7, P8 · O4: P9, P10, P11 · O5: P12, P13 · O6: P14, P15 · O7: P16.
 - Tipo → perguntas: explicar P1, P15 · calcular P2, P3, P4, P11 · achar P13 · diferenciar P9 · decidir P5, P8, P12, P14 · refutar P6, P16 · interpretar P7, P10 · **Total: 16**.
 - Integração do curso (cada uma com ponteiro para a aula de origem): perfil de carga e estimativa (P2, P4, P16 → 5.5, 15.1), Lei de Little (P3 → 6.1 §3), percentis e medição (P10 → 6.2 §3, 7.6 §2), cache (P6 → 6.6 §3), fila e idempotência (P7, P14 → 6.8 §3, 7.5 §4), consistência (P6, P14 → 12.4 §3), disputa (P5 → 12.1 §4), saga (P8 → 12.8 §3), cópia e evento (P9 → 13.1 §2, 13.5 §2), custo (P11 → 5.7 §2).
-- Ponteiros externos: todos para aulas anteriores (a mais recente é 16.1, A5 e §8); cada seção citada foi aberta e ensina aquilo. P10 usa também a regra "conte como erro a resposta que chegou tarde demais", da aula 6.1 §4.
+- Ponteiros externos: todos para aulas anteriores (a mais recente é 16.1, A5 e §7); cada seção citada foi aberta e ensina aquilo. P10 usa também a regra "conte como erro a resposta que chegou tarde demais", da aula 6.1 §4.
 - Releitura como aluno: P3 pede separar "pedidos em andamento" de "teto do grupo de conexões", as duas direções da Lei de Little, ensinadas juntas na aula 6.1 §3. P13 (b) depende do A1 da aula 13.1, que já está escrito.
 - Teste da aula = P2, P8, P12.
 

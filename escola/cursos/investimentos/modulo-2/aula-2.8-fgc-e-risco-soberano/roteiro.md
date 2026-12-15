@@ -58,7 +58,14 @@ O FGC funcionou. Mas funcionar, aqui, quis dizer: até o limite, quase dois mese
 **NARRAÇÃO:**
 O FGC permite aceitar o risco de bancos menores, que pagam mais, com uma proteção. O preço dessa proteção é aceitar que ela tem limite e tem tempo. Para um dinheiro que pode esperar dois meses, isso pode estar bem. Para a reserva de emergência, não: ela existe para estar disponível quando a emergência chegar, e uma emergência não espera o FGC.
 
-### 5. Aprofundando (≈ 7 min 15 s)
+### 5. Da prática (≈ 15 s)
+
+**TELA:** um cartão "[análise]": "use o FGC como rede, não como estratégia: deixe a reserva onde ela não precise da rede".
+
+**NARRAÇÃO:**
+Um conselho, raciocínio nosso: trate o FGC como uma rede de segurança, não como um motivo para correr risco. Deixe a reserva de emergência onde ela não precise da rede, e só aceite depender do FGC com dinheiro que pode esperar.
+
+### 6. Aprofundando (≈ 7 min 15 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Cinco cartões: "A1 · o que o FGC cobre, e o que não cobre", "A2 · as contas do limite", "A3 · como o FGC paga, e o que se perde no caminho", "A4 · o Tesouro e o risco soberano", "A5 · como conferir, e as crenças erradas".
 
@@ -116,13 +123,6 @@ E as crenças erradas.
 "O FGC garante o meu fundo imobiliário." Cotas de fundos não têm FGC. A própria regra da CVM manda o fundo avisar isso.
 "O FGC garante o Tesouro Direto." Não. O Tesouro tem a garantia do próprio governo.
 "O governo nunca falha." É o devedor de menor risco, mas o caso de 1990 mostra que até o soberano pode mudar as regras.
-
-### 6. Da prática (≈ 15 s)
-
-**TELA:** um cartão "[análise]": "use o FGC como rede, não como estratégia: deixe a reserva onde ela não precise da rede".
-
-**NARRAÇÃO:**
-Um conselho, raciocínio nosso: trate o FGC como uma rede de segurança, não como um motivo para correr risco. Deixe a reserva de emergência onde ela não precise da rede, e só aceite depender do FGC com dinheiro que pode esperar.
 
 ### 7. Com a IA (≈ 25 s)
 

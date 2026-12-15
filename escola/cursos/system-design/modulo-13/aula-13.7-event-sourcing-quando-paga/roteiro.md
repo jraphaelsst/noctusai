@@ -64,7 +64,17 @@ Para os dois primeiros custos, existem saídas conhecidas. Formato que muda: cam
 Dado pessoal: o evento leva o id do cliente, e o nome, o CPF e o e-mail ficam numa tabela à parte, que pode ser apagada. Existe também a técnica de cifrar o dado e jogar a chave fora, mas não há consenso de que isso basta para a lei; essa decisão é do jurídico.
 Por isso a regra: **event sourcing só onde paga**. Onde há dinheiro; onde a pergunta "como estava na data tal?" vale muito; ou onde muita gente mexe na mesma coisa e você precisa saber exatamente quem fez o quê, em que ordem. Para o resto, o degrau três já te dá a linha do tempo.
 
-### 5. Aprofundando (≈ 4 min 50 s)
+### 5. Da prática (≈ 1 min 5 s)
+
+**TELA:** da mesma fileira de eventos saem três projeções tracejadas: "tela do internet banking", "time de dados" e a peça Busca. Depois, a cena dos dois Pix volta, agora lendo a projeção, que ainda mostra "1.000": um ✗ na cor de alerta, "Pix infinito"; a seta é refeita indo à fileira de eventos. Por fim, duas etiquetas lado a lado: "log de integração" e "event store", com as perguntas "lê os eventos de uma conta só?" e "grava com versão esperada?"; só o event store responde "sim" às duas. Por fim, uma projeção é refeita do zero ao lado da que está no ar; as duas são comparadas linha a linha, e uma diferença ganha o halo de alerta, "defeito".
+
+**NARRAÇÃO:**
+Quem constrói sistemas bancários mostra o maior ganho assim: os mesmos eventos alimentam a tela do cliente, o time de dados e a busca, cada um com a sua projeção. E se, um ano depois, uma tarifa for considerada indevida, dá para achar cada cobrança e devolver com eventos corretivos.
+O mesmo especialista lembra o perigo: se a decisão de um Pix lê a projeção, que atrasa, o cliente faz Pix enquanto ela não atualiza. A decisão lê os eventos, com versão esperada.
+E duas correções comuns. Um log que integra serviços não é automaticamente um event store: o event store precisa ler os eventos de uma conta específica e gravar com versão esperada. E a tabela do degrau três não deixa de escalar por causa das junções; indexada por pedido e data, ela é barata. Você sobe ao degrau quatro quando o estado precisa **nascer** dos fatos.
+E um hábito que paga sozinho: de tempos em tempos, refaça uma projeção do zero e compare com a que está no ar. Se elas discordam, é defeito, não detalhe.
+
+### 6. Aprofundando (≈ 4 min 50 s)
 
 **TELA:** a escada do histórico da seção 2 volta: "enum" → "transições com comparar e trocar" → "evento por transição" → "event sourcing". Seis etiquetas se acendem: "A1 degraus dois e três em SQL", "A2 versão esperada", "A3 snapshot", "A4 estado em qualquer data", "A5 conversão na leitura", "A6 reconciliar". No canto: "escrita condicional e teste de corrida: aula 12.1, A2 e A4; aula 7.5, A2".
 
@@ -186,16 +196,6 @@ Por fim: como saber se uma projeção está certa? Reconciliando.
 Refaça a projeção numa tabela nova, relendo todos os eventos, ou a partir de um snapshot confiável. E compare com a que está no ar, **nos dois sentidos**. Uma consulta mostra o que falta na do ar. A outra mostra o que sobra nela.
 As duas vazias querem dizer que as projeções concordam. Qualquer linha que apareça é defeito: um evento que o consumidor pulou, uma regra aplicada diferente, uma edição à mão.
 Um cuidado: se a projeção no ar continua recebendo eventos enquanto você compara, compare as duas até a mesma versão, os mesmos eventos.
-
-### 6. Da prática (≈ 1 min 5 s)
-
-**TELA:** da mesma fileira de eventos saem três projeções tracejadas: "tela do internet banking", "time de dados" e a peça Busca. Depois, a cena dos dois Pix volta, agora lendo a projeção, que ainda mostra "1.000": um ✗ na cor de alerta, "Pix infinito"; a seta é refeita indo à fileira de eventos. Por fim, duas etiquetas lado a lado: "log de integração" e "event store", com as perguntas "lê os eventos de uma conta só?" e "grava com versão esperada?"; só o event store responde "sim" às duas. Por fim, uma projeção é refeita do zero ao lado da que está no ar; as duas são comparadas linha a linha, e uma diferença ganha o halo de alerta, "defeito".
-
-**NARRAÇÃO:**
-Quem constrói sistemas bancários mostra o maior ganho assim: os mesmos eventos alimentam a tela do cliente, o time de dados e a busca, cada um com a sua projeção. E se, um ano depois, uma tarifa for considerada indevida, dá para achar cada cobrança e devolver com eventos corretivos.
-O mesmo especialista lembra o perigo: se a decisão de um Pix lê a projeção, que atrasa, o cliente faz Pix enquanto ela não atualiza. A decisão lê os eventos, com versão esperada.
-E duas correções comuns. Um log que integra serviços não é automaticamente um event store: o event store precisa ler os eventos de uma conta específica e gravar com versão esperada. E a tabela do degrau três não deixa de escalar por causa das junções; indexada por pedido e data, ela é barata. Você sobe ao degrau quatro quando o estado precisa **nascer** dos fatos.
-E um hábito que paga sozinho: de tempos em tempos, refaça uma projeção do zero e compare com a que está no ar. Se elas discordam, é defeito, não detalhe.
 
 ### 7. Com a IA (≈ 30 s)
 

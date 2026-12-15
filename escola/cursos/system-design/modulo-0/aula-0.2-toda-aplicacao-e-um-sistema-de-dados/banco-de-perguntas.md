@@ -17,7 +17,7 @@ de registro × dados derivados).
 - dado original (fonte da verdade) × dado derivado → §3
 - o teste do derivado ("se apagar, dá para reconstruir?") → §4
 - a cópia pode atrasar; quanto atraso é aceitável → §5
-- pensar em fatos do negócio ("pedido criado"), não em tabelas → §7
+- pensar em fatos do negócio ("pedido criado"), não em tabelas → §6
 - ordem segura de gravar em dois lugares → §8, A1
 - o original depende do que você guarda → A2
 

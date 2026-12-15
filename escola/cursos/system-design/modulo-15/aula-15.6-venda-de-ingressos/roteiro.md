@@ -72,7 +72,16 @@ E um cuidado de nome: o Sentinel cuida de failover de um primário; o modo Clust
 **NARRAÇÃO:**
 A sala de espera cobra paciência de todo mundo. A trava deixa assentos parados por até sete minutos sem venda. E a corrida, mesmo rara, termina em estorno, que precisa de uma mensagem clara para quem perdeu o assento.
 
-### 6. Aprofundando (≈ 5 min 45 s)
+### 6. Da prática (≈ 40 s)
+
+**TELA:** duas abas do mesmo mapa de assentos. Na primeira, o A12 fica cinza. Na segunda, ele continua verde. A pessoa da segunda aba toca no A12 e recebe "este assento acabou de ser reservado".
+
+**NARRAÇÃO:**
+Quem analisou os grandes sites de ingresso aponta um detalhe revelador: o mapa de assentos **não** se atualiza em tempo real. Você vê o assento livre, toca, e só então descobre que alguém pegou.
+Não é descuido. Empurrar cada mudança para milhões de telas custaria caro, e o banco já garante que ninguém compra o mesmo assento. A tela pode estar um pouco velha. A venda, não.
+A regra que fica: **decisão lê a fonte da verdade; tela lê cópia**.
+
+### 7. Aprofundando (≈ 5 min 45 s)
 
 **TELA:** o desenho da venda de ingressos, menor, com cinco lupas: sobre o portão (A1), sobre a página da fila na **CDN** (A2), sobre a trava no **Cache** (A3), sobre a escrita no **Banco de dados** (A4) e sobre o primário e a réplica do cache (A5).
 
@@ -166,15 +175,6 @@ No **Cluster**, os dados são **divididos** entre vários primários. Cada chave
 Nos dois, a réplica recebe as escritas de forma **assíncrona**. O primário responde OK ao cliente antes de a réplica ter a escrita. Se ele cai nesse intervalo, a réplica promovida não tem a trava recém-criada, e outra pessoa consegue o mesmo assento no cache.
 Existe um comando, o WAIT, que espera as réplicas confirmarem e reduz essa janela. Mas a própria documentação do Redis diz que ele não torna o Redis fortemente consistente.
 Por isso o desenho não tenta deixar o cache perfeito. A garantia é a escrita condicional no banco.
-
-### 7. Da prática (≈ 40 s)
-
-**TELA:** duas abas do mesmo mapa de assentos. Na primeira, o A12 fica cinza. Na segunda, ele continua verde. A pessoa da segunda aba toca no A12 e recebe "este assento acabou de ser reservado".
-
-**NARRAÇÃO:**
-Quem analisou os grandes sites de ingresso aponta um detalhe revelador: o mapa de assentos **não** se atualiza em tempo real. Você vê o assento livre, toca, e só então descobre que alguém pegou.
-Não é descuido. Empurrar cada mudança para milhões de telas custaria caro, e o banco já garante que ninguém compra o mesmo assento. A tela pode estar um pouco velha. A venda, não.
-A regra que fica: **decisão lê a fonte da verdade; tela lê cópia**.
 
 ### 8. Com a IA (≈ 35 s)
 

@@ -30,7 +30,7 @@ Comparado com a linha 2.1 da GRADE ("dizer o papel do CMN, BCB, CVM, B3, ANBIMA,
 **4. Julgamento**
 - "emprestar a banco" → BC; "comprar participação" → CVM → A3
 - regulado ≠ garantido → §4
-- as três perguntas antes de aplicar [análise] → §6
+- as três perguntas antes de aplicar [análise] → §5
 
 **5. Crenças erradas (e o caso que refuta)**
 - "o Banco Central garante meu CDB" → Master: quem pagou foi o FGC (§3, A5)

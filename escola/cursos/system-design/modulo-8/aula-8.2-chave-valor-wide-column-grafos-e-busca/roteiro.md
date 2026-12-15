@@ -70,7 +70,17 @@ Já na loja média, o segundo degrau resolve com sobra.
 Cada tipo novo de banco é mais uma peça para operar, monitorar e manter em sincronia.
 O motor de busca cobra um atraso: o produto gravado agora aparece na busca daqui a alguns instantes. Quase sempre dá para viver com isso. Mas decida sabendo.
 
-### 6. Aprofundando (≈ 4 min 50 s)
+### 6. Da prática (≈ 55 s)
+
+**TELA:** a escada inteira, com uma seta subindo do degrau 1 ao 3 e o rótulo "suba quando um número pedir". Ao lado, três cartões separados: "radical", "sinônimo", "significado". Por fim, um gráfico simples "tempo da busca × tamanho do catálogo" com duas linhas: "LIKE" subindo reta e "busca do banco com GIN" quase plana; uma etiqueta: "meça com o seu volume antes de subir de degrau".
+
+**NARRAÇÃO:**
+Quem trabalha com isso ensina nessa ordem: saia do LIKE para a busca do próprio banco, e só suba para o motor de busca quando os limites aparecerem. No caso dos ingressos, em escala gigante, o salto é direto, e com CDC, que lê o log sem disputar as transações do banco. Só vigie o leitor: se ele parar, o banco guarda o log esperando por ele, e o disco da principal pode encher.
+Dois cuidados de precisão. Radical, sinônimo e significado são três ferramentas diferentes: o radical junta "correndo" e "correr"; sinônimo pede um dicionário configurado; e significado é busca semântica.
+E o LIKE com curinga varre a tabela, não o banco inteiro. É ruim o suficiente.
+E uma opinião nossa: antes de propor um motor de busca, gere dados de teste no tamanho que você espera para daqui a dois anos e meça a busca do banco com eles. Na maioria dos catálogos de loja, ela responde em poucos milissegundos, e um sistema a menos para operar vale muito.
+
+### 7. Aprofundando (≈ 4 min 50 s)
 
 **TELA:** o título "Aprofundando", com quatro etiquetas: "A1 a receita do segundo degrau", "A2 o pg_trgm", "A3 o mesmo formato no relacional", "A4 o CDC na prática".
 
@@ -163,16 +173,6 @@ Primeiro: **a mesma mudança pode chegar duas vezes**, por exemplo se o worker c
 Segundo: **leitor parado enche o disco**. Se o worker para, o slot não anda, e o banco guarda o log desde aquele ponto. A consulta da tela mostra cada slot e quantos bytes de log ele está segurando. Alerte quando esse número crescer.
 E, desde o PostgreSQL treze, existe um teto para isso. Passado o teto, o banco descarta o log e o slot fica inválido. O leitor precisa recomeçar do zero, mas o disco do banco principal fica salvo.
 
-### 7. Da prática (≈ 55 s)
-
-**TELA:** a escada inteira, com uma seta subindo do degrau 1 ao 3 e o rótulo "suba quando um número pedir". Ao lado, três cartões separados: "radical", "sinônimo", "significado". Por fim, um gráfico simples "tempo da busca × tamanho do catálogo" com duas linhas: "LIKE" subindo reta e "busca do banco com GIN" quase plana; uma etiqueta: "meça com o seu volume antes de subir de degrau".
-
-**NARRAÇÃO:**
-Quem trabalha com isso ensina nessa ordem: saia do LIKE para a busca do próprio banco, e só suba para o motor de busca quando os limites aparecerem. No caso dos ingressos, em escala gigante, o salto é direto, e com CDC, que lê o log sem disputar as transações do banco. Só vigie o leitor: se ele parar, o banco guarda o log esperando por ele, e o disco da principal pode encher.
-Dois cuidados de precisão. Radical, sinônimo e significado são três ferramentas diferentes: o radical junta "correndo" e "correr"; sinônimo pede um dicionário configurado; e significado é busca semântica.
-E o LIKE com curinga varre a tabela, não o banco inteiro. É ruim o suficiente.
-E uma opinião nossa: antes de propor um motor de busca, gere dados de teste no tamanho que você espera para daqui a dois anos e meça a busca do banco com eles. Na maioria dos catálogos de loja, ela responde em poucos milissegundos, e um sistema a menos para operar vale muito.
-
 ### 8. Com a IA (≈ 35 s)
 
 **TELA:** uma conversa genérica com uma IA. O pedido: "busca de produtos em português, sem acento, com relevância". A resposta mostra uma coluna gerada com "unaccent" dentro; um ✗ na cor de alerta acende com o erro do banco "a função precisa ser imutável". Uma segunda linha, "to_tsquery(texto do usuário)", ganha a etiqueta "quebra com aspas". Por fim, "EXPLAIN ANALYZE" acende ao lado, com "índice usado? ✓".
@@ -195,13 +195,13 @@ Na próxima aula: como o banco grava no disco, e por que uns escrevem rápido e 
 
 1. Num app de entregas: (a) o carrinho do usuário, lido e gravado pela chave do usuário; (b) "restaurantes que seus amigos pediram na semana"; (c) a posição de cada entregador a cada 5 s, sempre lida por entregador e período. Qual tipo de banco cada um sugere, e qual deles você manteria no relacional mesmo assim, até um número pedir? *(→ §2, A3)*
 2. Na loja, o cliente busca "sao paulo camiseta" e não acha a "Camiseta São Paulo"; quando acha algo, a ordem parece aleatória. A consulta é `LIKE '%sao paulo camiseta%'`. Explique os três problemas e a receita do segundo degrau que resolve cada um. *(→ §3, A1)*
-3. A loja tem 5.000 produtos e cerca de 2 buscas por segundo no pico (valores de exemplo). Um colega propõe um motor de busca. O que você responde, e que números fariam você mudar de ideia? Se um dia ele entrar, onde fica a fonte da verdade e como o motor recebe as mudanças? *(→ §3, §4, §7, A4)*
+3. A loja tem 5.000 produtos e cerca de 2 buscas por segundo no pico (valores de exemplo). Um colega propõe um motor de busca. O que você responde, e que números fariam você mudar de ideia? Se um dia ele entrar, onde fica a fonte da verdade e como o motor recebe as mudanças? *(→ §3, §4, §6, A4)*
 
 <details><summary>Respostas</summary>
 
 1. (a) chave-valor; (b) grafo; (c) wide-column (escrita massiva, lida pela chave do entregador e ordenada por horário). Na escala de um app pequeno ou médio, o (b) costuma ficar no relacional, com duas junções e um índice: o grafo só se paga quando os caminhos ficam longos ou a consulta, frequente demais (§2, A3).
 2. (a) O curinga no começo varre a tabela inteira. (b) Sem acento não acha com acento, e a frase inteira precisa aparecer igual, na mesma ordem. (c) Não há relevância. Receita: coluna tsvector gerada com a configuração portuguese e unaccent (por uma função imutável), índice GIN, a pergunta por websearch_to_tsquery na mesma configuração e ORDER BY ts_rank, com o nome pesando mais que a descrição (§3; o SQL inteiro está em A1).
-3. A busca do próprio banco resolve com sobra; meça com o volume esperado antes de subir. Mudaria com números como: centenas de buscas por segundo disputando o banco das vendas, catálogo de milhões de itens, ou necessidade real de tolerância a erro e autocompletar que o pg_trgm não cobre. Se entrar, a fonte da verdade continua no banco; o motor é uma projeção alimentada por CDC, com um consumidor idempotente (§3, §4, §7, A4).
+3. A busca do próprio banco resolve com sobra; meça com o volume esperado antes de subir. Mudaria com números como: centenas de buscas por segundo disputando o banco das vendas, catálogo de milhões de itens, ou necessidade real de tolerância a erro e autocompletar que o pg_trgm não cobre. Se entrar, a fonte da verdade continua no banco; o motor é uma projeção alimentada por CDC, com um consumidor idempotente (§3, §4, §6, A4).
 </details>
 
 ---

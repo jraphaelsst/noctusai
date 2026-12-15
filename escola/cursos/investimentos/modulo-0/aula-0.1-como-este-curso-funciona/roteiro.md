@@ -71,7 +71,15 @@ Ele pede tempo. Ler um relatório e fazer uma conta é mais lento do que copiar 
 Ele pede que você assuma a decisão. Ninguém vai decidir por você.
 E às vezes ele termina em "não sei". Quando um dado não está disponível, o método manda marcar "não verificado" e esperar, em vez de chutar. No começo isso incomoda. Com o tempo, você percebe que "ainda não sei" é uma das respostas mais valiosas que um investidor pode dar.
 
-### 5. Aprofundando (≈ 6 min 5 s)
+### 5. Da prática (≈ 21 s)
+
+**TELA:** um cartão "[análise]" com uma pergunta em destaque: "como você chegou nisso?".
+
+**NARRAÇÃO:**
+Um conselho, e ele é raciocínio nosso, sem fonte de especialista por trás: diante de qualquer dica, faça uma pergunta. "Como você chegou nisso?"
+Quem tem método mostra o critério, a conta e o documento. Quem não mostra o caminho está te vendendo uma conclusão. E conclusão sem caminho você não consegue conferir, nem saber quando ela deixou de valer.
+
+### 6. Aprofundando (≈ 6 min 5 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Cinco cartões: "A1 · como cada aula é montada", "A2 · de onde vêm os números", "A3 · o mapa do curso", "A4 · como estudar para não esquecer", "A5 · quem pode recomendar".
 
@@ -138,14 +146,6 @@ Uma escola pode ensinar o método livremente. O que exige registro é recomendar
 Duas consequências para você. Desconfie de quem recomenda compra sem registro. E desconfie de quem mostra a própria rentabilidade para vender curso: a CVM já alertou que mostrar resultado irreal para atrair aluno pode ser propaganda enganosa.
 Como checar o registro de alguém, e como reconhecer um golpe, é assunto do módulo de regulação. Aqui basta guardar a linha: ensinar é uma coisa, recomendar é outra.
 
-### 6. Da prática (≈ 21 s)
-
-**TELA:** um cartão "[análise]" com uma pergunta em destaque: "como você chegou nisso?".
-
-**NARRAÇÃO:**
-Um conselho, e ele é raciocínio nosso, sem fonte de especialista por trás: diante de qualquer dica, faça uma pergunta. "Como você chegou nisso?"
-Quem tem método mostra o critério, a conta e o documento. Quem não mostra o caminho está te vendendo uma conclusão. E conclusão sem caminho você não consegue conferir, nem saber quando ela deixou de valer.
-
 ### 7. Com a IA (≈ 35 s)
 
 **TELA:** um cartão "peça à IA" com três pedidos: "explique este conceito para quem começa do zero", "faça esta conta passo a passo", "onde está o documento oficial deste dado?". Ao lado, um cartão "confira", com três itens que ganham ✗: "número sem fonte e sem data", "regra antiga contada como atual", "sugestão de compra sem saber o seu objetivo".
@@ -186,7 +186,7 @@ Na próxima aula, o primeiro passo do método é com o seu próprio dinheiro: se
 ## Exercício (≈ 15 min, fora do vídeo)
 
 1. Separe três mensagens, posts ou vídeos sobre investimento que você recebeu ou viu recentemente. Para cada um, preencha: tem **critério** (qual pergunta faz)? Tem **conta** (que número, feito como)? Tem **documento oficial** (qual)? Classifique como "dica" ou "método" (§2).
-2. Em um deles, faça a pergunta da seção "Da prática": "como você chegou nisso?". Anote se a resposta mostra o caminho (§6).
+2. Em um deles, faça a pergunta da seção "Da prática": "como você chegou nisso?". Anote se a resposta mostra o caminho (§5).
 3. Confira a Selic de hoje na página do Banco Central e anote o valor e a data (A2).
 4. Marque no calendário duas datas para refazer o teste desta aula: daqui a uma semana e daqui a um mês (A4).
 

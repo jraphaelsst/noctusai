@@ -34,7 +34,7 @@ Comparado com a linha 1.1 da GRADE ("calcular juro sobre juro e explicar por que
 - custo pequeno composto por décadas pesa (taxa de administração: só menção, módulo 5) → A2
 - regra do 72 é atalho; erra mais com taxas altas; "dobrar em um ano" = 72% ao ano → A3
 - a mesma força atua na dívida → §4, A5
-- comparar ofertas pelo valor final, não pelo número do anúncio [análise] → §6
+- comparar ofertas pelo valor final, não pelo número do anúncio [análise] → §5
 
 **5. Crenças erradas (e o caso que refuta)**
 - "1% ao mês = 12% ao ano" → 12,68% (§2, A5)

@@ -38,7 +38,7 @@ três preocupações: confiabilidade, escalabilidade, manutenibilidade).
 **4. Julgamento**
 - quando o cache vale (mostrar, com atraso aceitável) e quando não (cobrar) → §6
 - validade × apagar na mudança: atraso contra o risco de esquecer um lugar → A2
-- copiar a arquitetura de empresa grande: paga o preço sem o benefício → §9
+- copiar a arquitetura de empresa grande: paga o preço sem o benefício → §8
 - de fora, identificar a peça é hipótese, não certeza → A1
 
 **5. Crenças erradas** (com o caso que a refuta)
@@ -46,7 +46,7 @@ três preocupações: confiabilidade, escalabilidade, manutenibilidade).
 - "começa desenhando servidor, banco e balanceador" → as perguntas vêm antes (§2, §7)
 - "o cache se atualiza sozinho" → o preço de R$ 50 no cache com R$ 55 no banco (§6)
 - "com cache, posso cobrar o que aparece na tela" → cobrar lê o banco (§6)
-- "se as grandes usam, eu também devo" → o problema delas não é o seu (§9)
+- "se as grandes usam, eu também devo" → o problema delas não é o seu (§8)
 - "o que aparece na hora vem de um cache no servidor" → pode ser cópia no próprio celular (A1)
 
 **6. Casos reais**
@@ -136,7 +136,7 @@ Explique o que foi a "crise do software" e em que o problema que o system design
 - *Gabarito:* nos anos 1960, os programas cresceram mais rápido do que as equipes conseguiam controlar: projetos atrasados, caros e cheios de defeitos; em 1968, uma conferência deu nome ao problema. A resposta foi dividir a complexidade (módulos, programação estruturada, objetos). Hoje, o problema central é outro: milhões de pessoas usando o mesmo sistema ao mesmo tempo, com dados que não podem se perder.
 - *Erro típico:* dizer que a crise foi "falta de computador potente". Foi o contrário: os computadores ficaram mais potentes e os programas cresceram além do controle.
 
-**P11 · O8 · refutar · → §9**
+**P11 · O8 · refutar · → §8**
 Um colega quer copiar, para uma loja com 200 clientes, a arquitetura de uma empresa grande, com dezenas de serviços, "para já nascer pronta para crescer". Responda.
 - *Gabarito:* o desenho da empresa grande resolve problemas que a loja não tem (milhões de acessos por segundo, times espalhados pelo mundo). Copiar as peças sem ter os problemas é pagar o preço (cada peça cria responsabilidade) sem levar o benefício. Comece pelas três perguntas aplicadas à loja.
 - *Erro típico:* "melhor sobrar do que faltar". Cada peça a mais é mais coisa para manter certa, como o cache da seção 6.

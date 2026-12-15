@@ -79,7 +79,19 @@ A mesma ferramenta protege as mudanças de estado. Um pedido cancelado não pode
 **NARRAÇÃO:**
 Garantia custa. Para isolar, o banco às vezes faz uma transação **esperar** a outra terminar. Quanto mais longa a transação, mais gente fica na fila, e menos operações por segundo o banco aguenta.
 
-### 6. Aprofundando (≈ 4 min 55 s)
+### 6. Da prática: onde a transação acaba (≈ 1 min 40 s)
+
+**TELA:** padrão "antes/depois com posições fixas" (P4) e "moldura de transação" (P20). Antes: uma peça Servidor (API) com o rótulo "checkout" e uma peça Banco de dados com três gavetas: "pedidos", "estoque", "pagamentos". Uma moldura tracejada em tinta envolve as três gavetas, com o rótulo "uma transação". Uma das gavetas falha e as três voltam juntas ao estado de antes. Depois, a cena do cadastro: a moldura envolve só a gaveta "usuários"; do lado de fora da moldura, a peça Fila recebe a mensagem "enviar boas-vindas". A mensagem sai, a gravação ganha um ✗ na cor de alerta com o nome "commit falhou", e um envelope chega a uma pessoa cujo cadastro não existe. Por fim, o "antes/depois": as mesmas três gavetas viram três peças Banco de dados separadas, sem moldura comum, com a etiqueta "módulo 12".
+
+**NARRAÇÃO:**
+Agora, como isso aparece no trabalho.
+Pense no checkout de uma loja que roda num único sistema, com um banco só. Criar o pedido, baixar o estoque e registrar o pagamento são três gravações em três tabelas, dentro da mesma transação. Se o estoque não tem o produto, o rollback desfaz o pedido também. É a atomicidade fazendo o trabalho pesado, de graça. Por isso, enquanto tudo mora num banco só, o checkout é simples.
+O erro mais comum vem quando a operação precisa avisar alguém fora do banco. Um cadastro, por exemplo: gravar o usuário e publicar numa fila a mensagem "mande o e-mail de boas-vindas". O código abre a transação, grava, publica na fila, e só então pede o commit. Parece seguro, porque está tudo "dentro" da transação.
+Não está. **A transação só cobre o que está dentro do banco.** A fila é outro sistema. Se o commit falhar depois da publicação, porque a aplicação morreu ou a rede caiu, o banco desfaz o cadastro, mas a mensagem já foi. A pessoa recebe as boas-vindas e não consegue entrar, porque o usuário dela não existe.
+O mesmo vale para chamar um gateway de pagamento: ele também fica fora da moldura. E tem um custo extra, que é o da seção anterior: se você espera a resposta dele com a transação aberta, a linha fica travada esse tempo todo. **Mantenha a transação curta, só com gravações no banco.**
+Gravar no banco e avisar outro sistema com segurança tem nome, e tem aula própria no módulo doze: a escrita dupla e a caixa de saída. E quando cada parte do checkout ganha o próprio banco, a transação comum some de vez. Aí entra a saga.
+
+### 7. Aprofundando (≈ 4 min 55 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Quatro cartões: "A1 · quem pede o rollback?", "A2 · ver a corrida e a trava com as próprias mãos", "A3 · a conta da fila numa linha travada", "A4 · um caso real e uma letra que muda de sentido".
 
@@ -168,18 +180,6 @@ Um caso real. Em março de 2014, a Flexcoin, um serviço que guardava bitcoins p
 E uma letra que muda de sentido. Mais adiante, na aula 12.5, você vai encontrar a sigla CAP. Lá, consistência quer dizer "todas as cópias do dado respondem a mesma coisa". Aqui, em ACID, quer dizer "as regras da aplicação continuam valendo". Mesma palavra, duas ideias.
 
 
-### 7. Da prática: onde a transação acaba (≈ 1 min 40 s)
-
-**TELA:** padrão "antes/depois com posições fixas" (P4) e "moldura de transação" (P20). Antes: uma peça Servidor (API) com o rótulo "checkout" e uma peça Banco de dados com três gavetas: "pedidos", "estoque", "pagamentos". Uma moldura tracejada em tinta envolve as três gavetas, com o rótulo "uma transação". Uma das gavetas falha e as três voltam juntas ao estado de antes. Depois, a cena do cadastro: a moldura envolve só a gaveta "usuários"; do lado de fora da moldura, a peça Fila recebe a mensagem "enviar boas-vindas". A mensagem sai, a gravação ganha um ✗ na cor de alerta com o nome "commit falhou", e um envelope chega a uma pessoa cujo cadastro não existe. Por fim, o "antes/depois": as mesmas três gavetas viram três peças Banco de dados separadas, sem moldura comum, com a etiqueta "módulo 12".
-
-**NARRAÇÃO:**
-Agora, como isso aparece no trabalho.
-Pense no checkout de uma loja que roda num único sistema, com um banco só. Criar o pedido, baixar o estoque e registrar o pagamento são três gravações em três tabelas, dentro da mesma transação. Se o estoque não tem o produto, o rollback desfaz o pedido também. É a atomicidade fazendo o trabalho pesado, de graça. Por isso, enquanto tudo mora num banco só, o checkout é simples.
-O erro mais comum vem quando a operação precisa avisar alguém fora do banco. Um cadastro, por exemplo: gravar o usuário e publicar numa fila a mensagem "mande o e-mail de boas-vindas". O código abre a transação, grava, publica na fila, e só então pede o commit. Parece seguro, porque está tudo "dentro" da transação.
-Não está. **A transação só cobre o que está dentro do banco.** A fila é outro sistema. Se o commit falhar depois da publicação, porque a aplicação morreu ou a rede caiu, o banco desfaz o cadastro, mas a mensagem já foi. A pessoa recebe as boas-vindas e não consegue entrar, porque o usuário dela não existe.
-O mesmo vale para chamar um gateway de pagamento: ele também fica fora da moldura. E tem um custo extra, que é o da seção anterior: se você espera a resposta dele com a transação aberta, a linha fica travada esse tempo todo. **Mantenha a transação curta, só com gravações no banco.**
-Gravar no banco e avisar outro sistema com segurança tem nome, e tem aula própria no módulo doze: a escrita dupla e a caixa de saída. E quando cada parte do checkout ganha o próprio banco, a transação comum some de vez. Aí entra a saga.
-
 ### 8. Com a IA (≈ 30 s)
 
 **TELA:** um cartão "peça à IA" com o pedido "escreva a transferência entre duas contas". Ao lado, um cartão "confira" com dois trechos de código genéricos que ganham ✗ um de cada vez: "SELECT saldo … if saldo >= valor … UPDATE" (com o rótulo "ler, conferir, gravar") e "chamar o gateway com a transação aberta". Embaixo, um teste com o rótulo "dois pedidos ao mesmo tempo" e um sinal verde.
@@ -206,13 +206,13 @@ Na próxima aula: como o banco acha uma linha entre bilhões sem olhar todas. Os
 
 1. O servidor cai entre o débito e o crédito de uma transferência. Qual letra de ACID impede que o dinheiro suma, e como? E se o débito e o crédito fossem duas transações separadas, uma para cada operação? *(→ §2, §3)*
 2. Dois Pix de R$ 80 saem ao mesmo tempo de uma conta com R$ 100. Qual letra trata disso, e por que só "usar uma transação" pode não bastar? *(→ §3)*
-3. Um cadastro grava o usuário e publica "mande as boas-vindas" numa fila, tudo antes do commit. O commit falha. O que acontece, e por quê? *(→ §7)*
+3. Um cadastro grava o usuário e publica "mande as boas-vindas" numa fila, tudo antes do commit. O commit falha. O que acontece, e por quê? *(→ §6)*
 
 <details><summary>Respostas</summary>
 
 1. A, de atomicidade: a transação não teve commit, então o banco desfaz o débito (rollback) e é como se nada tivesse acontecido. Com duas transações separadas, o débito já teria commit e ficaria valendo sozinho: a atomicidade só vale dentro de uma transação. (§2, §3)
 2. I, de isolamento. O nível de isolamento padrão de muitos bancos deixa as duas transações lerem o mesmo saldo; é preciso travar a linha ou fazer a checagem e o débito numa operação só, como `UPDATE contas SET saldo = saldo - 80 WHERE id = 'A' AND saldo >= 80` (o segundo altera zero linhas e é recusado), ou usar um nível de isolamento mais forte. (§3)
-3. O banco desfaz o cadastro, mas a mensagem já saiu: a pessoa recebe as boas-vindas e não existe no sistema. A transação só cobre o que está dentro do banco; a fila é outro sistema (o jeito seguro, a caixa de saída, vem no módulo 12). (§7)
+3. O banco desfaz o cadastro, mas a mensagem já saiu: a pessoa recebe as boas-vindas e não existe no sistema. A transação só cobre o que está dentro do banco; a fila é outro sistema (o jeito seguro, a caixa de saída, vem no módulo 12). (§6)
 </details>
 
 > Mais perguntas, com gabarito comentado, no banco da aula: `banco-de-perguntas.md`.

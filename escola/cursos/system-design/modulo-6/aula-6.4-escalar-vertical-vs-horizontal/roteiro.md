@@ -81,7 +81,15 @@ A regra: se o recurso pode crescer, escale. Se ele é finito, controle quem entr
 A vertical paga com o teto e com o ponto único de falha.
 A horizontal paga com peças a mais: um balanceador, um deploy que precisa chegar a várias máquinas, o estado tirado do servidor e mais lugares para olhar quando algo dá errado. E o escalar automático demora alguns minutos para reagir: para um pico que você conhece, suba as máquinas antes.
 
-### 7. Aprofundando (≈ 5 min 20 s)
+### 7. Da prática (≈ 35 s)
+
+**TELA:** um quadro com um monólito de uma máquina só e uma seta com a pergunta "microsserviços?" riscada. No lugar, a seta leva a "máquina maior" e depois a "três cópias do mesmo monólito".
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: não faz sentido escalar na horizontal sem ter tentado a vertical.
+E um erro comum é achar que, para escalar, é preciso quebrar o sistema em microsserviços. Um monólito escala nas duas direções: máquina maior primeiro e, depois, várias cópias do mesmo monólito atrás de um balanceador. Distribuir o código é outra decisão, com outros motivos, que o curso trata no módulo de evolução.
+
+### 8. Aprofundando (≈ 5 min 20 s)
 
 **TELA:** o título "Aprofundando" entra, com quatro cartões numerados: "A1 · máquina maior, mesmos processos", "A2 · comparar preço na nuvem", "A3 · a conta da sala de espera", "A4 · réplica não aumenta escrita".
 
@@ -179,14 +187,6 @@ E a réplica fica um pouco atrás do principal. É o **atraso de replicação**:
 O efeito que o usuário vê: ele edita o próprio perfil, a próxima tela lê da réplica e mostra o perfil antigo.
 A correção comum é ler do principal logo depois de a pessoa escrever, por alguns segundos, ou só para quem escreveu.
 Por isso a réplica vem depois de índices, consultas e cache, na escada do banco. Ela resolve leitura, e traz um problema novo.
-
-### 8. Da prática (≈ 35 s)
-
-**TELA:** um quadro com um monólito de uma máquina só e uma seta com a pergunta "microsserviços?" riscada. No lugar, a seta leva a "máquina maior" e depois a "três cópias do mesmo monólito".
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: não faz sentido escalar na horizontal sem ter tentado a vertical.
-E um erro comum é achar que, para escalar, é preciso quebrar o sistema em microsserviços. Um monólito escala nas duas direções: máquina maior primeiro e, depois, várias cópias do mesmo monólito atrás de um balanceador. Distribuir o código é outra decisão, com outros motivos, que o curso trata no módulo de evolução.
 
 ### 9. Com a IA (≈ 30 s)
 

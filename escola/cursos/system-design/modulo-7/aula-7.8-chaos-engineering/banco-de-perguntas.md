@@ -39,16 +39,16 @@
 - "Desligar a peça e passar prova que aguenta" → a peça lenta passa na checagem e causa cascata (§2)
 - "Tenho réplica, então tenho backup" → um `DELETE` errado é copiado para a réplica (A2)
 - "Backup feito é backup que funciona" → backup nunca restaurado é esperança (§3)
-- "Redundância sempre aumenta a resistência" → redundância igual duplica o problema (modo comum) (§6; aula 7.2 §4)
-- "Testes automatizados verdes bastam" → comportamento emergente só aparece com as peças conversando sob carga (§6)
-- "Preciso de milhões de usuários para aprender isso" → o próprio projeto, com carga artificial, é laboratório (§6)
+- "Redundância sempre aumenta a resistência" → redundância igual duplica o problema (modo comum) (§5; aula 7.2 §4)
+- "Testes automatizados verdes bastam" → comportamento emergente só aparece com as peças conversando sob carga (§5)
+- "Preciso de milhões de usuários para aprender isso" → o próprio projeto, com carga artificial, é laboratório (§5)
 
 ### Casos reais
 - Netflix, Chaos Monkey (migração para a nuvem de ago/2008 a jan/2016; Chaos Monkey público em dez/2010; Simian Army, 2011) → §1
 - Falha cinza: Huang et al., "Gray Failure" (HotOS 2017) → §2 (narrado sem a citação)
 
 ### Ligações
-- Vem de: aula 7.1 §4 (lista do que se tolera), 7.2 §4 (modo comum), 7.3 (SLO e orçamento), 7.4 (timeout e disjuntor), 7.6 (observabilidade), 7.7 (rollback) → §2, §3, §6
+- Vem de: aula 7.1 §4 (lista do que se tolera), 7.2 §4 (modo comum), 7.3 (SLO e orçamento), 7.4 (timeout e disjuntor), 7.6 (observabilidade), 7.7 (rollback) → §2, §3, §5
 - Vai para: módulo 8 (onde guardar os dados) e o redesenho do projeto final — só citados
 - Confunde-se com: teste de carga (mede capacidade) × caos (prova recuperação); backup × réplica
 
@@ -130,7 +130,7 @@ A IA gerou um script de caos com o alvo "qualquer servidor com o rótulo app=api
 - *Gabarito:* se o alvo trava o ambiente (um seletor genérico pode achar a produção): restringir a "ambiente: teste" e a um servidor. Se há hipótese, raio de impacto e condição de parada escritos por você. E, quando ela disser que confirmou, pedir a comparação com o grupo de controle.
 - *Erro típico:* rodar "só para ver", confiando que o ambiente atual do terminal é o de teste.
 
-**P14 · O1 · refutar · → §6; aula 7.2 §4**
+**P14 · O1 · refutar · → §5; aula 7.2 §4**
 "Colocamos dois servidores iguais em tudo; com redundância, o sistema ficou duas vezes mais resistente." Responda com o que os experimentos de caos costumam mostrar.
 - *Gabarito:* redundância igual duplica o problema: um defeito de software, de configuração ou de versão está nos dois, e os dois caem juntos (modo comum). Os experimentos mostram isso, junto com cascatas de latência e comportamentos que os testes automatizados não pegam.
 - *Erro típico:* "duas cópias, metade da chance de cair". Vale só para defeitos independentes, como hardware.
@@ -145,5 +145,5 @@ A IA gerou um script de caos com o alvo "qualquer servidor com o rótulo app=api
 ## Revisão
 
 - 2026-12-15 (revisão 2): mapa em 7 camadas, objetivos O1–O7 e banco de 14 perguntas. Lacunas viraram leitura: A1 (como injetar queda e lentidão: `docker stop`, Toxiproxy, `tc netem`, e o comando de desfazer; o exercício pedia "atrasar a dependência em 2 s" sem ensinar como), A2 (réplica não é backup; degraus de RPO; PITR), A3 (grupo de controle e parada automática), A4 (ficha do experimento, ligada à lista da 7.1 §4). Narração sem mudança (814 palavras). Lacunas que ficaram: ferramentas gerenciadas de caos (AWS FIS, Gremlin, Chaos Mesh) não são ensinadas nem cobradas; cálculo estatístico de significância do experimento fica de fora.
-- 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§5), com A1–A4 narrados em TELA/NARRAÇÃO (645 palavras, ≈ 3 min 40 s); sem teto de tempo; narração total 1459 palavras (~8,3 min). Ponteiros `→ An` mantidos.
+- 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§6), com A1–A4 narrados em TELA/NARRAÇÃO (645 palavras, ≈ 3 min 40 s); sem teto de tempo; narração total 1459 palavras (~8,3 min). Ponteiros `→ An` mantidos.
 - 2026-12-15 — checagem de fatos: 1 confirmado (Chaos Monkey desliga instâncias de produção ao acaso), 1 corrigido ("por volta de 2010" → migração que começou em 2008), 1 sem fonte primária aberta ("em horário comercial": tirado da narração e do glossário; registrado como [não verificado] na ficha)

@@ -71,7 +71,15 @@ E faça a conta de tudo, não só da que você esperava. O banco guarda só os d
 Simplicidade também tem preço: um dia, talvez você precise refazer uma parte.
 Isso é aceitável, desde que seja uma decisão consciente, não um esquecimento. Por isso, todo atalho vira um registro: o que ficou de fora, por quê, e qual sinal faz a gente rever.
 
-### 6. Aprofundando (≈ 4 min 08 s)
+### 6. Da prática (≈ 25 s)
+
+**TELA:** uma setinha percorre a ordem "sistema único bem organizado → monólito modular → serviço separado, quando houver motivo medido".
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: não comece um sistema novo com microsserviços. No começo, a prioridade é descobrir se o produto serve para alguém, e cada hora gasta com infraestrutura distribuída sai do produto.
+Comece com um sistema único, bem dividido em módulos. As primeiras fronteiras quase sempre estão erradas, e num sistema único corrigir uma fronteira é mover código. Em microsserviços, é migrar dados entre sistemas.
+
+### 7. Aprofundando (≈ 4 min 08 s)
 
 **TELA:** a régua da seção 2 volta, de "falta de engenharia" a "excesso de engenharia", com o marcador "carga real, medida". Uma etiqueta em tinta: "Aprofundando".
 
@@ -146,14 +154,6 @@ Código que nenhum caminho chama, ou uma opção de configuração que ninguém 
 Uma interface com uma única implementação, e nenhuma versão falsa para os testes.
 Uma tabela ou coluna sempre vazia.
 E comentários como "para quando precisarmos" ou "para escalar no futuro".
-
-### 7. Da prática (≈ 25 s)
-
-**TELA:** uma setinha percorre a ordem "sistema único bem organizado → monólito modular → serviço separado, quando houver motivo medido".
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: não comece um sistema novo com microsserviços. No começo, a prioridade é descobrir se o produto serve para alguém, e cada hora gasta com infraestrutura distribuída sai do produto.
-Comece com um sistema único, bem dividido em módulos. As primeiras fronteiras quase sempre estão erradas, e num sistema único corrigir uma fronteira é mover código. Em microsserviços, é migrar dados entre sistemas.
 
 ### 8. Com a IA (≈ 25 s)
 

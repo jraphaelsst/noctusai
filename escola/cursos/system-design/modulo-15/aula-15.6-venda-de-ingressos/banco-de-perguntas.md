@@ -13,7 +13,7 @@
 - a trava é experiência; a garantia é a escrita condicional no banco → §4, A4; aula 12.1 §4
 - a corrida prazo × pagamento e o estorno → §4, A4; aula 12.8 §3
 - failover do cache pode perder trava; Sentinel × Cluster → §4, A5
-- "decisão lê a fonte da verdade; tela lê cópia" (mapa de assentos não é tempo real) → §7
+- "decisão lê a fonte da verdade; tela lê cópia" (mapa de assentos não é tempo real) → §6
 
 **Números e contas**
 - carga da sala de espera = pessoas ÷ intervalo de pergunta (10 M ÷ 20 s = 500 mil req/s) → §2, A1
@@ -34,7 +34,7 @@
 - não marcar o assento no banco ao tocar (assento preso para sempre) × trava com prazo → §3
 - prazo da trava: curto libera assento, longo acomoda quem paga devagar → §5, A1
 - não tentar deixar o cache perfeito; o banco é a barreira → §4, A5
-- mapa de assentos com dado um pouco velho é aceitável; a venda, não → §7
+- mapa de assentos com dado um pouco velho é aceitável; a venda, não → §6
 - dois limites por pessoa lá dentro (ingressos por conta, requisições por usuário) → §2
 
 **Crenças erradas (e o caso que refuta)**
@@ -44,11 +44,11 @@
 - "`DEL` para soltar basta" → apaga a trava de outra pessoa depois que a sua expirou → §3, §8, Teste 2
 - "com Redis com réplica, a trava nunca se perde" → replicação assíncrona; failover perde a trava recente → §4, A5
 - "Sentinel e Cluster são a mesma coisa" → failover × divisão dos dados → §4, A5
-- "o mapa precisa ser tempo real para não vender duplicado" → quem impede a venda dupla é o banco → §7
+- "o mapa precisa ser tempo real para não vender duplicado" → quem impede a venda dupla é o banco → §6
 
 **Casos reais**
 - a abertura de vendas de grandes shows (Sympla e afins): milhões de pessoas para dezenas de milhares de ingressos; sala de espera → §1, §2
-- grandes sites de ingresso: o mapa não se atualiza em tempo real (comportamento observável) → §7
+- grandes sites de ingresso: o mapa não se atualiza em tempo real (comportamento observável) → §6
 - documentação do Redis: `SET … NX PX`, script de liberação conferindo o valor, `WAIT` não dá consistência forte → A3, A5
 
 **Ligações**
@@ -135,7 +135,7 @@ O que deu certo, o que deu errado e o que faltou?
 - *Gabarito:* na abertura, chegar primeiro depende de morar perto do servidor, ter conexão melhor ou usar robô. Sortear a posição de quem já estava esperando na abertura tira essa vantagem: ninguém gosta da fila, mas ela é justa e protege a venda.
 - *Erro típico:* aceitar "por ordem de chegada" como sinônimo de justiça, sem olhar quem consegue chegar primeiro.
 
-**B12 · O6 · refutar · → §7**
+**B12 · O6 · refutar · → §6**
 "O mapa de assentos precisa atualizar em tempo real em todas as telas; senão duas pessoas compram o mesmo assento." Responda com o que os grandes sites fazem.
 - *Gabarito:* os grandes sites não atualizam o mapa em tempo real: você toca num assento que parecia livre e recebe "acabou de ser reservado". Empurrar cada mudança para milhões de telas custa caro, e quem impede a venda dupla é o banco. Decisão lê a fonte da verdade; tela lê cópia.
 - *Erro típico:* confundir tela velha com venda errada. A tela pode estar atrasada; a venda é decidida no banco.
@@ -167,4 +167,4 @@ Na sala de espera, alguém copia a ficha de entrada e manda para dez amigos usar
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar).** Narração sem mudança (848 palavras). Precisão: o valor da trava na tela passou de `usuario-7` para `reserva-7f3a` (valor único por reserva, como recomenda a documentação do Redis). Criado o "Para aprofundar": A1 (lei de Little no portão, tempo para esgotar, carga da sala e custo do prazo da trava), A2 (página estática, número público "admitindo até N" em cache e a ficha assinada com HMAC, conta e prazo), A3 (`SET … NX PX`, `OK`/`(nil)`, `PTTL`, o script `EVAL` de liberação), A4 (`UPDATE … WHERE status='disponivel'`, `UNIQUE (evento_id, assento)`, estorno idempotente), A5 (Sentinel × Cluster, replicação assíncrona, `WAIT`). Glossário: lei de Little, valor da trava. Teste mantido, com ponteiros.
 - **Lacunas que ficaram:** o "número público admitindo até N" na CDN é desenho nosso, marcado como tal no A2 (fornecedores de sala de espera fazem cada um à sua maneira); o limite de requisições por usuário fica só citado (a 15.8 ensina) e não é cobrado aqui.
-- **2026-12-15 (decisão do dono: tudo dentro da aula).** O "Para aprofundar" (leitura fora do vídeo) virou a seção narrada §6 "Aprofundando", com as mesmas partes A1… (TELA + NARRAÇÃO, nada de conteúdo perdido); os ponteiros `→ An` continuam valendo e agora apontam para partes narradas. Sem teto de tempo: narração total 1.861 palavras (≈ 10,6 min), dos quais 1.012 na seção "Aprofundando".
+- **2026-12-15 (decisão do dono: tudo dentro da aula).** O "Para aprofundar" (leitura fora do vídeo) virou a seção narrada §7 "Aprofundando", com as mesmas partes A1… (TELA + NARRAÇÃO, nada de conteúdo perdido); os ponteiros `→ An` continuam valendo e agora apontam para partes narradas. Sem teto de tempo: narração total 1.861 palavras (≈ 10,6 min), dos quais 1.012 na seção "Aprofundando".

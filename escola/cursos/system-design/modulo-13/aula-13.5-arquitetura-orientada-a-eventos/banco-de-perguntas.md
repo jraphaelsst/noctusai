@@ -14,46 +14,46 @@
 - Observer: extensível, não escalável → §4
 - reação em memória recebe o evento gravado, só depois do commit → §4, A2
 - custos: duplicata, ordem, mensagem envenenada / fila de mensagens mortas, versão, rastreio, estado atrasado → §5
-- mapa da coreografia e id de correlação → §7, A7
+- mapa da coreografia e id de correlação → §6, A7
 - evento de notificação × com o estado → A3
 - envelope CloudEvents → A6
 
 **2. Números e contas**
 - latência em série soma (380 + 420 + 2.500 ms) → §1, A1
 - disponibilidade em série multiplica → A1 (vem da 7.3)
-- pedidos × chamadas internas (100 mil × 5) → §7, A1
+- pedidos × chamadas internas (100 mil × 5) → §6, A1
 - tempo para cada fila esvaziar → A1 (conta da 13.2 A1)
 
 **3. Como fazer**
-- listar eventos perguntando a pré-condição de cada serviço; montar o mapa → §2, §7
+- listar eventos perguntando a pré-condição de cada serviço; montar o mapa → §2, §6
 - gravar evento na mesma transação; outbox e consumidor com unicidade → §4; aula 12.7 A1, A2
 - reagir só depois do commit (`transaction.on_commit`, `after_commit`) → A2
 - defender-se de fora de ordem (sequência por entidade, estado que só avança) → A4
 - versionar o formato; leitor tolerante → A5
 - seguir um pedido pelo id de correlação → A7; aula 7.6 A2
-- achar o gargalo pela fila que cresce → §7; aula 6.8 §3
+- achar o gargalo pela fila que cresce → §6; aula 6.8 §3
 
 **4. Julgamento**
 - subir só até o degrau que carga e organização pedem; a maioria vive no 4 ou 5 → §4
 - broker quando atravessa processos ou times → §4
-- EDA ≠ microsserviços com broker; monólito modular com eventos já ganha → §7
-- escalar antes num pico conhecido → §7
+- EDA ≠ microsserviços com broker; monólito modular com eventos já ganha → §6
+- escalar antes num pico conhecido → §6
 - efeito que não pode se perder sobe para a outbox → A2
 - quanto colocar no evento: ids + fatos estáveis → §3, A3
 
 **5. Crenças erradas (e o que as refuta)**
 - "Observer resolve escala" → refuta: síncrono, em memória, some na queda (§4)
 - "eventos = instalar Kafka no dia um" → refuta: a escada; degrau 4/5 (§4)
-- "escalar na horizontal só adia" → refuta: pico conhecido se escala antes (§7)
-- "EDA exige microsserviços" → refuta: monólito modular com eventos na transação (§7)
-- "com eventos fica mais fácil rastrear" → refuta: fica mais difícil; precisa de id de correlação (§5, §7)
+- "escalar na horizontal só adia" → refuta: pico conhecido se escala antes (§6)
+- "EDA exige microsserviços" → refuta: monólito modular com eventos na transação (§6)
+- "com eventos fica mais fácil rastrear" → refuta: fica mais difícil; precisa de id de correlação (§5, §6)
 - "a expedição pode reagir a 'pedido pago'" → refuta: mercadoria não sai sem nota (§2)
 - "evento só com ids é sempre melhor" → refuta: recria a dependência e lê dado que já mudou (A3)
 - "o `time` é obrigatório no CloudEvents" → refuta: os obrigatórios são id, source, type, specversion (A6)
 
 **6. Casos reais**
 - marketplace: pedido pago → estoque, notificação, nota; nota emitida → expedição; SEFAZ → §1, §2
-- Black Friday: 100 mil pedidos × 5 chamadas → §7
+- Black Friday: 100 mil pedidos × 5 chamadas → §6
 - Fowler (2017), estilos de evento → A3
 
 **7. Ligações**
@@ -86,7 +86,7 @@ Numa plataforma de cursos: "matrícula paga", "acesso liberado", "certificado em
 - *Gabarito:* o envio do certificado reage a "certificado emitido" (a pré-condição é o certificado existir). A liberação do acesso reage a "matrícula paga".
 - *Erro típico:* ligar o e-mail do certificado a "aula concluída" (a última). O certificado pode não ter sido emitido ainda.
 
-**P3 · O2 · interpretar · → §7**
+**P3 · O2 · interpretar · → §6**
 Mapa da coreografia: "pedido pago → estoque → estoque reservado"; "estoque reservado → nota fiscal → nota emitida"; "nota emitida → expedição → pedido enviado"; "pedido pago → notificação → —". Um cliente reclama que recebeu o e-mail "pedido confirmado" e o pedido nunca saiu. Por onde você começa a investigar, e com quê?
 - *Gabarito:* o e-mail sai de "pedido pago"; o envio depende de três passos depois. Filtra todos os eventos e logs pelo id de correlação do pedido e vê onde a cadeia parou (sem "estoque reservado"? sem "nota emitida"?).
 - *Erro típico:* olhar o serviço de notificação. Ele fez o que devia; o problema está mais adiante na cadeia.
@@ -121,7 +121,7 @@ O checkout chama em série: antifraude (150 ms, 99,9%), pagamento (600 ms, 99,5%
 - *Gabarito:* 150 + 600 + 900 = 1.650 ms; 0,999 × 0,995 × 0,99 ≈ 98,4%. Com fidelidade por evento: 750 ms e 0,999 × 0,995 ≈ 99,4%; a fidelidade fora do ar só atrasa os pontos.
 - *Erro típico:* tomar a disponibilidade da pior (99%). Em série, é o produto, sempre pior que a pior.
 
-**P10 · O5 · calcular · → §7, A1**
+**P10 · O5 · calcular · → §6, A1**
 Numa promoção chegam 40 mil pedidos em 10 minutos, e cada pedido, na versão síncrona, faz 6 chamadas internas. Quantas chamadas internas, e quantas por segundo, em média?
 - *Gabarito:* 40.000 × 6 = 240 mil chamadas; em 600 s, 400 por segundo, todas no pico. Com eventos, as reações viram mensagens que cada fila consome no seu ritmo.
 - *Erro típico:* esquecer de multiplicar pelas chamadas e dimensionar para 67 pedidos por segundo.

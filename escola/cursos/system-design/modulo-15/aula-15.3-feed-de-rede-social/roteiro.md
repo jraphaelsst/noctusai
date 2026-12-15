@@ -75,7 +75,16 @@ Montar na escrita paga em memória, porque cada post é copiado muitas vezes, e 
 O híbrido paga em complexidade: dois caminhos de código, que precisam produzir o mesmo feed.
 E a pergunta que um sênior faz: e se o cache das listas perder um nó? As listas são **cópia derivada**; a fonte da verdade são os posts no banco. Perdeu, remonte na leitura e grave de novo, mas num ritmo limitado, senão milhões de feeds caem no banco ao mesmo tempo. O mesmo raciocínio cobre o post apagado: como a lista guarda só o identificador, ele é filtrado na hora de mostrar.
 
-### 6. Aprofundando (≈ 5 min 10 s)
+### 6. Da prática (≈ 40 s)
+
+**TELA:** um banco com partições P0, P1, P2; uma quarta partição, maior, rotulada com o tile do usuário-estrela. Depois, as três partições respondendo a uma consulta "10 posts mais populares", com o resultado parando num **Cache** com relógio de 5 min.
+
+**NARRAÇÃO:**
+Quem já escalou rede social conta que a celebridade também quebra o banco: a conta gigante recebe tanto acesso que pode ganhar uma partição só dela, numa máquina maior.
+E consultas que atravessam todas as partições, como os dez posts mais populares do dia, ficam caras. A saída prática é calcular uma vez e guardar em cache por alguns minutos.
+A regra que fica: **não decore fan-out na escrita como resposta**. Pergunte a proporção entre leitura e escrita e a distribuição de seguidores. São esses dois números que escolhem o desenho.
+
+### 7. Aprofundando (≈ 5 min 10 s)
 
 **TELA:** o desenho híbrido da §4, menor, com quatro lupas: sobre o guardanapo das contas (A1), sobre a fronteira "escrita × leitura" (A2), sobre a seta "abrir o feed" (A3) e sobre o nó de cache que cai (A4).
 
@@ -145,15 +154,6 @@ Com ritmo limitado, por exemplo duas mil listas por segundo, cinco milhões leva
 E nesse meio-tempo? Quem abre o app recebe o feed montado na leitura. É mais lento, mas certo. E essa montagem já regrava a lista daquela pessoa.
 A prioridade também conta: primeiro quem está com o app aberto. Quem não entra há semanas nem precisa de lista, como você viu na variação da celebridade.
 
-### 7. Da prática (≈ 40 s)
-
-**TELA:** um banco com partições P0, P1, P2; uma quarta partição, maior, rotulada com o tile do usuário-estrela. Depois, as três partições respondendo a uma consulta "10 posts mais populares", com o resultado parando num **Cache** com relógio de 5 min.
-
-**NARRAÇÃO:**
-Quem já escalou rede social conta que a celebridade também quebra o banco: a conta gigante recebe tanto acesso que pode ganhar uma partição só dela, numa máquina maior.
-E consultas que atravessam todas as partições, como os dez posts mais populares do dia, ficam caras. A saída prática é calcular uma vez e guardar em cache por alguns minutos.
-A regra que fica: **não decore fan-out na escrita como resposta**. Pergunte a proporção entre leitura e escrita e a distribuição de seguidores. São esses dois números que escolhem o desenho.
-
 ### 8. Com a IA (≈ 35 s)
 
 **TELA:** uma janela de chat genérica, sem marca, propõe um desenho de feed. Três pontos ganham marca de falha (P14), um por vez: "copia para os seguidores dentro da requisição de publicar" · "lista guarda o post inteiro" · "página 2 = pular os 20 primeiros". Ao lado, as correções: "worker, fora da requisição" · "lista guarda ids" · "cursor".
@@ -176,13 +176,13 @@ Na próxima aula: o mesmo empurrão para milhões de telas, só que em tempo rea
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Uma rede interna de empresa tem 2 mil pessoas, cada uma segue umas 50, e o feed é aberto poucas vezes por dia. Você monta o feed na escrita ou na leitura? Por quê? (→ §2, §3, §7)
+1. Uma rede interna de empresa tem 2 mil pessoas, cada uma segue umas 50, e o feed é aberto poucas vezes por dia. Você monta o feed na escrita ou na leitura? Por quê? (→ §2, §3, §6)
 2. Um dos dez nós do cache das listas de feed cai às 20h, no horário de pico. O que se perdeu de verdade, e como você remonta sem derrubar o banco? (→ §5, A4)
 3. No caminho híbrido, por que misturar os posts das celebridades na leitura não deixa o feed lento? (→ §4)
 
 <details><summary>Respostas</summary>
 
-1. Na leitura (§2, §3, §7). O fan-out na escrita compensa quando a leitura é muito mais frequente que a escrita e o volume é grande; aqui, juntar os posts de 50 pessoas na hora é barato, e manter listas prontas seria trabalho e memória sem retorno. São os dois números da aula (proporção e distribuição) que decidem.
+1. Na leitura (§2, §3, §6). O fan-out na escrita compensa quando a leitura é muito mais frequente que a escrita e o volume é grande; aqui, juntar os posts de 50 pessoas na hora é barato, e manter listas prontas seria trabalho e memória sem retorno. São os dois números da aula (proporção e distribuição) que decidem.
 2. Nada de verdade (§5): as listas são cópia derivada; os posts, a fonte da verdade, estão no banco. Os usuários daquele nó passam a ter o feed montado na leitura e regravado no cache, mas num ritmo limitado (A4), priorizando quem abre o app agora e deixando de fora quem está inativo; sem limite, milhões de remontagens caem no banco ao mesmo tempo.
 3. Porque cada pessoa segue poucas celebridades (§4); são poucas consultas a mais na leitura, não centenas.
 </details>

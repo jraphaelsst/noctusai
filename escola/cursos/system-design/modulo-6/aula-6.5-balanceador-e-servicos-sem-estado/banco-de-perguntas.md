@@ -26,7 +26,7 @@
 - mostrar qual cópia atendeu (cabeçalho com o nome da máquina; `$upstream_addr`) → A2
 - medir o tempo de retirada derrubando uma cópia → A1
 - escrever a rota de saúde rasa → §9; A3
-- montar um balanceador na própria máquina → §8
+- montar um balanceador na própria máquina → §7
 
 **4. Julgamento**
 - custo parecido → rodízio; custo desigual → menos conexões ou fila → §3

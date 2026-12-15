@@ -74,7 +74,17 @@ E um preço escondido: como a cópia é assíncrona, uma troca automática pode 
 **NARRAÇÃO:**
 A troca, então: consistência custa espera no dia a dia e recusa durante a partição. Disponibilidade e latência baixa custam a chance de mostrar o passado. Você não escapa da troca. Você escolhe **onde** pagar, dado por dado.
 
-### 6. Aprofundando (≈ 5 min 25 s)
+### 6. Da prática (≈ 1 min 10 s)
+
+**TELA:** uma lista que se monta: "1. qual dado? · 2. o que acontece na partição? · 3. e sem partição? · 4. dá para ajustar por operação?". No fim, um globo genérico ligado por uma rede privada com caminhos duplicados e o rótulo "banco global: continua CP; a rede redundante torna a partição rara". Depois, uma tabela curta de componentes com a coluna "se cair": "cache do limite de taxa → falha aberta (deixa passar)" · "checagem de permissão → falha fechada (recusa)" · "cache da vitrine → lê do banco, mais lento".
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: o CAP serve para **argumentar uma escolha**, não para decorar letras. Em entrevista e na vida real, a pergunta boa é: para este dado, o que acontece na partição? E sem partição?
+E pergunte sempre: **dá para ajustar a consistência por operação?** Muitos bancos deixam. Aí uma configuração não precisa servir para tudo.
+Um último cuidado: bancos globais com relógios muito precisos não "derrotam" o CAP. Eles continuam escolhendo consistência. A partição fica rara por causa da rede privada e redundante do dono, não dos relógios.
+E um conselho de operação: a mesma escolha aparece nas dependências pequenas. Quando o cache que guarda o limite de taxa cai, o sistema deixa passar, a **falha aberta**, ou bloqueia tudo, a **falha fechada**? Para o limite de taxa, quase sempre aberta: melhor aceitar um abuso por alguns minutos que derrubar o site. Para a checagem de permissão, sempre fechada. O erro não é escolher uma ou outra. É não escolher, e deixar o comportamento para o tratamento de erro que o código tiver por acaso. Escreva, componente por componente, como cada um se degrada.
+
+### 7. Aprofundando (≈ 5 min 25 s)
 
 **TELA:** o título "Aprofundando" e os cinco rótulos que vêm a seguir: A1 a conta da espera (E-C) · A2 quanto a troca automática perde · A3 descobrir a configuração do seu Postgres · A4 o GitHub em 21/10/2018 · A5 falha aberta e fechada no código.
 
@@ -152,16 +162,6 @@ Para a checagem de permissão, o mesmo tipo de erro vira recusa: a resposta é "
 Três regras. Um: capture só o erro daquela dependência, nunca "qualquer erro". Engolir qualquer erro esconde defeitos que não têm nada a ver com a dependência. Dois: toda falha aberta gera métrica e alerta, porque está deixando passar algo que normalmente seria barrado. Três: registre numa tabela, por componente: o componente, o que acontece se ele cair, a decisão e quem é avisado.
 Essa tabela é o comportamento degradado declarado. É o plano B da aula sete ponto quatro.
 
-### 7. Da prática (≈ 1 min 10 s)
-
-**TELA:** uma lista que se monta: "1. qual dado? · 2. o que acontece na partição? · 3. e sem partição? · 4. dá para ajustar por operação?". No fim, um globo genérico ligado por uma rede privada com caminhos duplicados e o rótulo "banco global: continua CP; a rede redundante torna a partição rara". Depois, uma tabela curta de componentes com a coluna "se cair": "cache do limite de taxa → falha aberta (deixa passar)" · "checagem de permissão → falha fechada (recusa)" · "cache da vitrine → lê do banco, mais lento".
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: o CAP serve para **argumentar uma escolha**, não para decorar letras. Em entrevista e na vida real, a pergunta boa é: para este dado, o que acontece na partição? E sem partição?
-E pergunte sempre: **dá para ajustar a consistência por operação?** Muitos bancos deixam. Aí uma configuração não precisa servir para tudo.
-Um último cuidado: bancos globais com relógios muito precisos não "derrotam" o CAP. Eles continuam escolhendo consistência. A partição fica rara por causa da rede privada e redundante do dono, não dos relógios.
-E um conselho de operação: a mesma escolha aparece nas dependências pequenas. Quando o cache que guarda o limite de taxa cai, o sistema deixa passar, a **falha aberta**, ou bloqueia tudo, a **falha fechada**? Para o limite de taxa, quase sempre aberta: melhor aceitar um abuso por alguns minutos que derrubar o site. Para a checagem de permissão, sempre fechada. O erro não é escolher uma ou outra. É não escolher, e deixar o comportamento para o tratamento de erro que o código tiver por acaso. Escreva, componente por componente, como cada um se degrada.
-
 ### 8. Com a IA (≈ 35 s)
 
 **TELA:** um cartão "peça à IA": "tabela: dado · configuração · na partição · sem partição · se a dependência cair". Ao lado, um cartão "confira", com dois itens: "letra dada ao produto, não à configuração? ✗" e "capturar qualquer erro do cache e seguir (falha aberta que ninguém decidiu) ou deixar o erro derrubar a página (falha fechada por acaso)? ✗".
@@ -187,13 +187,13 @@ Na próxima aula: ACID e BASE, e o que cada um realmente promete.
 
 1. Numa entrevista, alguém justifica: "escolhemos CA, porque a nossa rede é confiável". O que você responde? *(→ §2, §3, §4)*
 2. A loja usa um Postgres com uma réplica assíncrona e troca automática; as telas leem a réplica e o checkout lê a principal. Classifique cada caminho de leitura no PACELC. E, se a principal cair, o que o negócio pode perder? *(→ §4, A2)*
-3. O cache que guarda o limite de taxa da API caiu às 3 horas da manhã. O que o sistema deveria fazer? E se fosse o serviço que confere permissões? *(→ §7, A5)*
+3. O cache que guarda o limite de taxa da API caiu às 3 horas da manhã. O que o sistema deveria fazer? E se fosse o serviço que confere permissões? *(→ §6, A5)*
 
 <details><summary>Respostas</summary>
 
 1. Que "CA" não é uma opção num sistema distribuído: partição não se escolhe, a rede falha quando quer. A escolha (responder ou recusar) só é obrigatória durante a partição, e precisa ser feita mesmo assim. E, sem partição, ainda sobra a troca do PACELC: latência ou consistência. Por fim, a letra é da configuração, não do sistema inteiro (§2, §3, §4).
 2. Sem partição, os dois caminhos são EL (a escrita não espera a réplica). Na partição, as telas são PA (a réplica responde, velha) e o checkout é PC (sem a principal, recusa). Como a cópia é assíncrona, a troca automática pode perder os últimos segundos de escritas já confirmadas (§4; quantas, pela conta escritas/s × atraso, A2).
-3. Para o limite de taxa, em geral falha aberta: deixa passar e avisa alguém, aceitando abuso por alguns minutos em vez de derrubar o site. Para permissões, falha fechada: recusa. O importante é que as duas escolhas estejam escritas, componente por componente, e não dependam do tratamento de erro que o código tiver por acaso (§7; como fica no código, A5).
+3. Para o limite de taxa, em geral falha aberta: deixa passar e avisa alguém, aceitando abuso por alguns minutos em vez de derrubar o site. Para permissões, falha fechada: recusa. O importante é que as duas escolhas estejam escritas, componente por componente, e não dependam do tratamento de erro que o código tiver por acaso (§6; como fica no código, A5).
 </details>
 
 ---

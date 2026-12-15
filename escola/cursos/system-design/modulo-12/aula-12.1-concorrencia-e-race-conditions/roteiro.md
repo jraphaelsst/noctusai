@@ -78,7 +78,16 @@ A troca: a trava enfileira todo mundo que disputa o mesmo assento, e isso pesa q
 E um alívio: a trava otimista, que só confere na hora de gravar se a linha mudou, quase não custa nada quando a disputa é pequena.
 Uma regra de bolso para escolher: se a disputa é por uma linha, como o estoque, use a escrita atômica. Se a regra é "um de cada", como um assento por venda, use a restrição. A trava fica para quando a decisão precisa ler várias linhas antes de escrever, que é o assunto da próxima aula.
 
-### 6. Aprofundando (≈ 4 min 50 s)
+### 6. Da prática (≈ 40 s)
+
+**TELA:** duas camadas empilhadas. Em cima, a peça **Cache** com um anel de contagem regressiva de "7 min" (valor de exemplo, padrão P21) e o rótulo "reserva: experiência". Embaixo, a peça **Banco de dados** com uma parede grossa e o rótulo "restrição: barreira final". O Cache apaga; o Banco continua de pé.
+
+**NARRAÇÃO:**
+Na prática, as plataformas de ingresso usam **duas camadas**. Quando você clica num assento, ele fica reservado por alguns minutos numa memória rápida, com prazo para expirar, e some do mapa dos outros. Isso é a experiência.
+A correção mora embaixo, no banco. Se a camada rápida cair, o pior que acontece é alguém clicar num assento que parecia livre e receber "indisponível". Venda dupla não acontece, porque a barreira final é a restrição do banco.
+A camada de cache por cima volta no projeto de ingressos, mais adiante.
+
+### 7. Aprofundando (≈ 4 min 50 s)
 
 **TELA:** o título "Aprofundando" e, embaixo, os quatro rótulos que vêm a seguir: A1 a conta da janela · A2 as ferramentas em SQL · A3 a atualização perdida · A4 o teste que prova a corrida.
 
@@ -134,15 +143,6 @@ Prepare o banco de teste com **um** item em estoque. Crie, por exemplo, vinte ta
 Solte todas juntas. E confira em dois lugares. No banco: existe exatamente uma venda, e o estoque é zero. Nas respostas: um sucesso, dezenove "esgotado" e nenhum erro quinhentos.
 Rode o teste algumas vezes, porque uma corrida pode não aparecer numa rodada só. O teste precisa **falhar** no código que lê, checa e escreve, e passar depois da correção. Um teste que passa antes e depois não está testando a corrida.
 
-### 7. Da prática (≈ 40 s)
-
-**TELA:** duas camadas empilhadas. Em cima, a peça **Cache** com um anel de contagem regressiva de "7 min" (valor de exemplo, padrão P21) e o rótulo "reserva: experiência". Embaixo, a peça **Banco de dados** com uma parede grossa e o rótulo "restrição: barreira final". O Cache apaga; o Banco continua de pé.
-
-**NARRAÇÃO:**
-Na prática, as plataformas de ingresso usam **duas camadas**. Quando você clica num assento, ele fica reservado por alguns minutos numa memória rápida, com prazo para expirar, e some do mapa dos outros. Isso é a experiência.
-A correção mora embaixo, no banco. Se a camada rápida cair, o pior que acontece é alguém clicar num assento que parecia livre e receber "indisponível". Venda dupla não acontece, porque a barreira final é a restrição do banco.
-A camada de cache por cima volta no projeto de ingressos, mais adiante.
-
 ### 8. Com a IA (≈ 40 s)
 
 **TELA:** um cartão "peça à IA": "endpoint 'comprar o último item' + teste com 50 pedidos ao mesmo tempo, exigindo exatamente 1 venda" (valor de exemplo). Ao lado, um cartão "confira", com três itens que acendem um de cada vez: "lê e depois grava em dois comandos? ✗" · "trava na memória do processo, com a API em 2 máquinas? ✗" · "confere quantas linhas mudaram? ✓". No último quadro, duas peças **Servidor (API)**, cada uma com o seu cadeado próprio, as duas gravando no mesmo assento, em alerta.
@@ -166,7 +166,7 @@ Na próxima aula: os níveis de isolamento, e o que cada um deixa passar.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. O endpoint de compra passou em todos os testes e, na primeira venda grande, vendeu o mesmo assento duas vezes. Por que os testes não pegaram, e que teste pegaria? *(→ §2, A1, A4; aula 7.1 §6)*
+1. O endpoint de compra passou em todos os testes e, na primeira venda grande, vendeu o mesmo assento duas vezes. Por que os testes não pegaram, e que teste pegaria? *(→ §2, A1, A4; aula 7.1 §5)*
 2. A API roda em três máquinas. Um colega propõe proteger a compra com uma trava em memória dentro do código. Isso fecha a corrida? O que você propõe no lugar? *(→ §8, §4)*
 3. O código usa `UPDATE estoque SET qtd = qtd - 1 WHERE produto = 7` para vender o último item. Está seguro? O que falta? *(→ §4, A2)*
 

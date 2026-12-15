@@ -83,7 +83,16 @@ Um detalhe que o desenho simples esconde: com poucos servidores, os arcos do ane
 Rebalancear sempre custa. Mover dados ocupa rede e disco enquanto o sistema atende os usuários, e a latência sobe durante a mudança.
 Por isso a mudança se faz aos poucos, fora do pico, e medindo. E toda técnica de alívio que vimos, do sufixo ao pedaço dedicado, é complexidade a mais no código, que só se paga onde a carga foi medida.
 
-### 7. Aprofundando (≈ 5 min)
+### 7. Da prática (≈ 45 s)
+
+**TELA:** três cartões genéricos, sem logos: "anel" · "faixas que se dividem sozinhas" · "número fixo de partições". Depois, um alarme de "máquina lenta" disparando um rebalanceamento automático, que deixa outra máquina lenta, que dispara outro, com um ✗ e o rótulo "efeito cascata".
+
+**NARRAÇÃO:**
+De quem já viveu isso: a celebridade é um problema real, e a partição dedicada é uma resposta pragmática. E implementar o anel na mão é reinventar a roda; os bancos que particionam sozinhos já fazem isso.
+Um ajuste de precisão: nem todo banco usa o anel. Uns dividem faixas automaticamente quando elas crescem. Outros usam um número fixo de partições e movem partições inteiras.
+E um cuidado: rebalanceamento totalmente automático, disparado por uma máquina que parece lenta, pode piorar tudo em cascata. Muitos times preferem que uma pessoa aprove a mudança.
+
+### 8. Aprofundando (≈ 5 min)
 
 **TELA:** a partição que acende, da abertura, recua. Na frente, o título **Aprofundando** e quatro marcadores: "A1 · achar o ponto quente", "A2 · a conta do sufixo", "A3 · quanto se move", "A4 · qual banco usa o quê, e a cota".
 
@@ -174,15 +183,6 @@ As faixas que se dividem sozinhas, ao crescer, estão no MongoDB, no HBase e no 
 E a cota por cliente, da seção quatro, na prática. Conte as requisições de cada cliente por janela de tempo, por exemplo por minuto, num contador rápido, como um cache.
 Passou do limite do plano dele, a API responde com o código quatrocentos e vinte e nove, "muitas requisições", e informa quando tentar de novo.
 O limite vem do contrato e da medida. Um cliente gigante pode ter um limite maior, desde que esteja no pedaço dedicado dele.
-
-### 8. Da prática (≈ 45 s)
-
-**TELA:** três cartões genéricos, sem logos: "anel" · "faixas que se dividem sozinhas" · "número fixo de partições". Depois, um alarme de "máquina lenta" disparando um rebalanceamento automático, que deixa outra máquina lenta, que dispara outro, com um ✗ e o rótulo "efeito cascata".
-
-**NARRAÇÃO:**
-De quem já viveu isso: a celebridade é um problema real, e a partição dedicada é uma resposta pragmática. E implementar o anel na mão é reinventar a roda; os bancos que particionam sozinhos já fazem isso.
-Um ajuste de precisão: nem todo banco usa o anel. Uns dividem faixas automaticamente quando elas crescem. Outros usam um número fixo de partições e movem partições inteiras.
-E um cuidado: rebalanceamento totalmente automático, disparado por uma máquina que parece lenta, pode piorar tudo em cascata. Muitos times preferem que uma pessoa aprove a mudança.
 
 ### 9. Com a IA (≈ 30 s)
 

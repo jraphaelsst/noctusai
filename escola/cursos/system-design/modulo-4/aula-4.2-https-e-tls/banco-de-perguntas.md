@@ -14,8 +14,8 @@ Comparado com a linha 4.2 da `GRADE.md` ("explicar o que a criptografia em trân
 - cadeia de confiança (raiz, intermediária, folha) → A2
 - handshake; chave nova por conexão → §3
 - fixação de certificado (*pinning*) → §3
-- onde o TLS termina; TLS por dentro e nas chamadas de saída → §7
-- HSTS (e o limite da primeira visita; pré-carga) → §7, A4
+- onde o TLS termina; TLS por dentro e nas chamadas de saída → §6
+- HSTS (e o limite da primeira visita; pré-carga) → §6, A4
 - criptografia do dado guardado e o limite da máquina ligada → §8
 
 **2. Números e contas**
@@ -33,7 +33,7 @@ Comparado com a linha 4.2 da `GRADE.md` ("explicar o que a criptografia em trân
 
 **4. Julgamento**
 - pinning: ganho × quebra na troca; sites abandonaram → §3
-- cifrar também dentro da rede (opinião marcada) → §7
+- cifrar também dentro da rede (opinião marcada) → §6
 - custo pequeno × ganho grande → §5, A3
 - renovação na mão deixou de ser opção → §5, A6
 
@@ -49,7 +49,7 @@ Comparado com a linha 4.2 da `GRADE.md` ("explicar o que a criptografia em trân
 
 **6. Casos reais**
 - CA/Browser Forum, ballot SC-081 (validade máxima: 200 dias a partir de 15/03/2026, 100 a partir de 15/03/2027, 47 a partir de 15/03/2029) → §5
-- protocolo ACME (RFC 8555) e autoridades gratuitas desde 2015 → §7, A6
+- protocolo ACME (RFC 8555) e autoridades gratuitas desde 2015 → §6, A6
 - TLS 1.3 (RFC 8446): uma ida e volta no aperto de mão → §3, A3
 - incidentes de certificado vencido com marca: não usados (decisão do dono de 2026-12-04: exemplos genéricos; a §5 diz só "já tirou do ar serviços grandes")
 
@@ -130,12 +130,12 @@ Sua empresa tem 30 domínios e renova os certificados numa planilha, a cada ano.
 - *Gabarito:* renovação automática (ACME) em todos, renovando com folga, mais monitoramento da data de vencimento de cada certificado com alerta. A validade máxima cai para 200 dias (2026), 100 (2027) e 47 (2029): na planilha, cada domínio pediria renovação várias vezes por ano, e um esquecimento derruba o acesso de todo mundo.
 - *Erro típico:* "comprar certificados de validade maior". Não existe: a regra vale para todas as autoridades confiáveis.
 
-**B11 · O5 · decidir · → §3, §7, A4**
+**B11 · O5 · decidir · → §3, §6, A4**
 Você vai lançar o site de um banco digital e o app dele. Decida, para cada um: usa HSTS? usa pinning? Justifique.
 - *Gabarito:* site: HSTS sim (com `includeSubDomains` e, idealmente, inscrição na pré-carga, para proteger até a primeira visita); pinning não, os sites abandonaram por causa da quebra na troca. App: pinning é opção para banco, desde que a troca de certificado seja planejada com antecedência (a versão antiga do app quebra quando o certificado muda); HSTS é coisa de navegador.
 - *Erro típico:* pôr pinning no site "por ser mais seguro", sem prever a troca.
 
-**B12 · O5 · diferenciar · → §7**
+**B12 · O5 · diferenciar · → §6**
 Qual a diferença entre "o TLS termina na entrada da rede" e "TLS por dentro também"? Que caminho fica exposto no primeiro caso?
 - *Gabarito:* no primeiro, o envelope é aberto no balanceador ou na entrada da rede, e o trecho até o servidor da API e o banco segue aberto. No segundo, esse trecho também é cifrado. Exposto: tudo que viaja dentro da rede interna, inclusive as chamadas do servidor para o banco e para outros serviços.
 - *Erro típico:* "rede interna é confiável, não precisa". A aula marca como opinião, mas mostra o motivo: a rede interna não é tão confiável quanto parece.

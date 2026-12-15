@@ -31,14 +31,14 @@ Comparado com a linha da GRADE ("escolher o isolamento certo para cada caso") e 
 - transformar regra de conjunto em linha de contador com escrita atômica → A4
 
 **4. Julgamento**
-- padrão + escrita atômica/restrição; subir só onde há regra do conjunto (opinião marcada) → §7
+- padrão + escrita atômica/restrição; subir só onde há regra do conjunto (opinião marcada) → §6
 - quanto mais alto, mais transações refeitas → §2, §5
 - `FOR UPDATE` só serve quando as linhas lidas existem → §4, A4
 - efeito externo só depois do commit → §5, A5
 - conflito acima de ~30% das tentativas: trocar a técnica, não aumentar tentativas → A5
 
 **5. Crenças erradas (e o que as refuta)**
-- "o nome do nível garante o comportamento" → Postgres × MySQL × Oracle → §7, A2
+- "o nome do nível garante o comportamento" → Postgres × MySQL × Oracle → §6, A2
 - "snapshot resolve tudo" → o plantão → §4
 - "read committed basta, só leio dado confirmado" → a leitura torta → §3
 - "ligue serializável no banco inteiro e pronto" → custo em toda transação; nível alto só na transação da regra → §8
@@ -114,7 +114,7 @@ Uma escola aceita no máximo 30 matrículas por turma, e cada matrícula é uma 
 - *Gabarito:* `FOR UPDATE` trava as linhas que existem; a 31ª matrícula é uma linha nova, que ninguém travou, então duas transações contam 29 e as duas inserem. Saída: uma linha de contador por turma com escrita atômica na mesma transação do `INSERT` (`UPDATE turmas SET matriculas = matriculas + 1 WHERE id = … AND matriculas < 30`, `UPDATE 0` = cheia), ou a transação em serializável com o laço.
 - *Erro típico:* "faltou travar a tabela inteira". Funciona, mas enfileira todas as turmas da escola por causa de uma.
 
-**P9 · O4 · decidir · → §7, aula 12.1 §5**
+**P9 · O4 · decidir · → §6, aula 12.1 §5**
 Para cada caso, diga se fica no padrão (com que ferramenta) ou sobe o nível: (a) baixar o estoque de um produto; (b) um relatório de fim de mês que soma centenas de contas; (c) "cada loja precisa de pelo menos um administrador ativo", com dois administradores podendo se remover ao mesmo tempo.
 - *Gabarito:* (a) padrão + escrita atômica com condição (12.1). (b) snapshot (repeatable read no Postgres) só para essa transação, para ler tudo da mesma foto. (c) regra do conjunto com linhas diferentes = *write skew*: serializável nessa transação, com laço, ou travar as linhas dos administradores da loja antes de decidir (elas existem).
 - *Erro típico:* subir tudo para serializável. A opinião da aula é ficar no padrão e subir só onde há regra do conjunto.
@@ -148,4 +148,4 @@ Descreva, passo a passo, como provar com duas sessões que o seu banco deixa pas
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa feito; narração sem mudança (859 palavras). Lacunas fechadas na leitura: A1 (descobrir e mudar o nível, leitura suja e *read uncommitted*), A2 (mesmo nome, comportamentos diferentes, com Postgres, MySQL/InnoDB e Oracle), A3 (o plantão em duas sessões e as mensagens `40001`; o exercício pedia isso sem ensinar), A4 (linhas que não existem: contador com escrita atômica), A5 (o laço em pseudocódigo; a conta p^N). Glossário: "leitura suja" e "linha de contador". Teste: a pergunta 2 (memória: "por que passa pelo snapshot") virou interpretar (saída de duas sessões) e foi para o topo; ponteiros em todas.
 - **Lacunas que ficaram:** SQL Server e o *read committed snapshot* não entram (comportamento depende da instalação). Restrições de exclusão do Postgres (`EXCLUDE`, para horários sobrepostos) ficam fora; podem entrar se um aluno pedir. A taxa "~30% de conflito" de A5 é regra de bolso nossa, não número de fonte.
-- **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§6, ≈ 4 min 50 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.
+- **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§7, ≈ 4 min 50 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.

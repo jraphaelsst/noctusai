@@ -13,7 +13,7 @@
 - Armazém analítico, ETL, CDC → §3
 - Banco colunar e compressão → §3, A4
 - Fonte da verdade; "relatório lê a cópia, decisão lê a fonte" → §4
-- Réplica ≠ CQRS → §6
+- Réplica ≠ CQRS → §5
 
 ### Números e contas
 - 30 milhões de pedidos × 200 aberturas/dia → 90 × 50 × 20 = 90.000 linhas → §3, teste
@@ -29,22 +29,22 @@
 - Medir o atraso da réplica e reconhecer o erro de cancelamento → A3
 
 ### Julgamento
-- Escada: réplica → resumo → armazém; subir quando volume e quantidade de relatórios pedirem → §3, §6
-- Consulta longa e frequente pede resumo ou armazém, não réplica maior → §6, A3
+- Escada: réplica → resumo → armazém; subir quando volume e quantidade de relatórios pedirem → §3, §5
+- Consulta longa e frequente pede resumo ou armazém, não réplica maior → §5, A3
 - Atraso serve para relatório, não para decisão → §4
 - Cada degrau é mais uma peça para operar → §4
 - Resumo por visão materializada até o `REFRESH` pesar; depois, atualização incremental → A1
 - Colunar é ruim para buscar uma linha inteira pela chave → A4
 
 ### Crenças erradas (com o caso que refuta)
-- "Réplica isola qualquer consulta" → cancelamento por conflito ou inchaço no primário com `hot_standby_feedback` (§6, A3)
-- "Réplica de leitura é CQRS" → CQRS separa modelos de leitura e escrita (§6)
+- "Réplica isola qualquer consulta" → cancelamento por conflito ou inchaço no primário com `hot_standby_feedback` (§5, A3)
+- "Réplica de leitura é CQRS" → CQRS separa modelos de leitura e escrita (§5)
 - "Cassandra é colunar" → é wide-column (§3; aula 8.2 §2)
 - "Armazém atualizado por CDC serve para decidir estoque" → é cópia atrasada; decisão lê a fonte (§4)
 - "Painel lento resolve com máquina maior" → a soma de 30 milhões roda 200 vezes; o resumo lê 90.000 linhas (§3)
 
 ### Casos reais
-- O painel de BI que trava o banco do e-commerce/delivery (relato do E1) → §1, §6
+- O painel de BI que trava o banco do e-commerce/delivery (relato do E1) → §1, §5
 - Delivery: cliente (operação), restaurante e diretoria (análise) → §2
 - BigQuery, Redshift, ClickHouse, Snowflake como colunares → §3
 
@@ -80,7 +80,7 @@ Uma tabela de eventos tem 400 milhões de linhas, 30 colunas, ~150 bytes por lin
 - *Gabarito:* por linha: 400 milhões × 150 B = 60 GB. Por coluna: 400 milhões × 12 B = 4,8 GB, ~12× menos, e a compressão reduz ainda mais.
 - *Erro típico:* dividir por 30 colunas (60 ÷ 30 × 3 = 6 GB) supondo colunas de tamanho igual. O que conta são os bytes das colunas usadas.
 
-**P4 · O1 · diferenciar · → §3, §6**
+**P4 · O1 · diferenciar · → §3, §5**
 Qual a diferença entre uma réplica de leitura e uma tabela de resumo, em termos de quanto trabalho a consulta do painel faz?
 - *Gabarito:* a réplica é uma cópia linha por linha do banco: a consulta faz o mesmo trabalho enorme, só que em outra máquina, sem atrapalhar os pedidos. A tabela de resumo guarda o resultado já somado: a consulta lê poucas linhas, e a soma grande roda uma vez por intervalo.
 - *Erro típico:* "a réplica deixa a consulta mais rápida". Deixa o primário livre; a consulta continua do mesmo tamanho.
@@ -95,22 +95,22 @@ O time diz que "a réplica está atrasada". Como você mede o atraso, e que cuid
 - *Gabarito:* na réplica, `SELECT now() - pg_last_xact_replay_timestamp();`. Cuidado: se o primário não teve mudanças há um tempo, o número cresce sem atraso real, porque mede desde a última mudança aplicada.
 - *Erro típico:* rodar a consulta no primário. A função é da réplica.
 
-**P7 · O3 · decidir · → §3, §6**
+**P7 · O3 · decidir · → §3, §5**
 Uma loja pequena tem 2 relatórios, abertos 5 vezes por dia cada, que varrem 3 milhões de linhas e às vezes deixam o checkout lento. Qual degrau você sobe, e por quê não o armazém?
 - *Gabarito:* a réplica de leitura (ou, se a consulta for sempre a mesma soma, uma tabela de resumo). Volume e número de relatórios pequenos não pagam um armazém, que é mais uma peça (ETL, outro sistema) para operar. Sobe-se quando volume e quantidade de relatórios pedirem.
 - *Erro típico:* ir direto ao armazém "porque é o certo para análise". É o degrau de cima; os de baixo resolvem com menos custo.
 
-**P8 · O3 · decidir · → §4, §6**
+**P8 · O3 · decidir · → §4, §5**
 Num app financeiro, três leituras: (a) o extrato do mês que o cliente vê na tela; (b) o saldo usado para aprovar um Pix; (c) o relatório diário de inadimplência para a diretoria. Para cada uma: primário, réplica ou armazém?
 - *Gabarito:* (b) primário: é decisão, lê a fonte. (c) armazém ou resumo: análise, atraso de um dia serve. (a) depende de quanto atraso o cliente aceita: a réplica serve se o atraso for de segundos e a tela disser isso, mas, se o cliente vai decidir algo pelo extrato logo após uma transação, o primário evita "minha transferência sumiu".
 - *Erro típico:* mandar o saldo para a réplica "para aliviar o primário". Decisão lê a fonte.
 
-**P9 · O5 · explicar · → §6, A3; aula 8.3 §3**
+**P9 · O5 · explicar · → §5, A3; aula 8.3 §3**
 Explique por que uma consulta de 40 minutos na réplica do PostgreSQL pode ser cancelada, e o que acontece se você liga `hot_standby_feedback` para evitar isso.
 - *Gabarito:* a réplica precisa aplicar as mudanças do primário; algumas apagam versões de linhas que a consulta longa ainda lê. A réplica espera até um limite (30 s por padrão) e cancela a consulta. Com `hot_standby_feedback`, a réplica avisa o primário quais versões ainda usa, e o primário deixa de limpá-las: as versões velhas se acumulam e o primário incha.
 - *Erro típico:* "a réplica é independente, então nada lá afeta o primário". Com o feedback ligado, afeta.
 
-**P10 · O6 · refutar · → §6**
+**P10 · O6 · refutar · → §5**
 Um colega diz: "já fazemos CQRS, porque os relatórios leem da réplica". Responda.
 - *Gabarito:* réplica de leitura é uma cópia do mesmo modelo de dados, só em outra máquina. CQRS separa os modelos de leitura e de escrita (formatos diferentes, feitos para cada lado). Separar a leitura numa réplica não é CQRS; o curso tem aula própria sobre ele.
 - *Erro típico:* chamar qualquer separação de leitura de CQRS.
@@ -150,5 +150,5 @@ O relatório mensal, rodando na réplica, falha com: `ERROR: canceling statement
 
 ## Revisão
 - 2026-12-15 (revisão 2): mapa do assunto em 7 camadas; objetivos O1–O6; "Para aprofundar" A1 (tabela de resumo como visão materializada e quando trocar por incremental), A2 (achar a consulta que pesa), A3 (atraso da réplica, erro de cancelamento, `max_standby_streaming_delay`, `hot_standby_feedback`), A4 (a conta do colunar e por que o colunar é ruim para busca por chave); glossário ganhou visão materializada, `pg_stat_activity`, `pg_stat_statements`, atraso da réplica, compressão. **Erro de precisão corrigido:** o exercício passo 3 dizia "ela leria a fonte da verdade para tomar alguma decisão? Se sim, o desenho está errado", o contrário da regra da aula (decisão lê a fonte); reescrito. O exercício pedia "quantas linhas varre" sem ensinar a ler o plano: agora aponta para A2. Narração sem mudança (835 palavras). Lacunas que ficam: esquema estrela, ETL × ELT e particionamento de tabela por data não são ensinados nem cobrados.
-- 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§5), com A1–A4 narrados em TELA/NARRAÇÃO (653 palavras, ≈ 3 min 45 s); sem teto de tempo; narração total 1488 palavras (~8,5 min). Ponteiros `→ An` mantidos.
+- 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§6), com A1–A4 narrados em TELA/NARRAÇÃO (653 palavras, ≈ 3 min 45 s); sem teto de tempo; narração total 1488 palavras (~8,5 min). Ponteiros `→ An` mantidos.
 - 2026-12-15 — checagem de fatos: 2 confirmados (`max_standby_streaming_delay` = 30 s; `hot_standby_feedback` desligado por padrão), 0 corrigidos, 0 sem fonte

@@ -13,7 +13,7 @@
 - modelos de cobrança: por hora, por chamada e milissegundo, por GB guardado, por GB que sai → §4
 - custos que surpreendem: saída, entre zonas, NAT, logs, backup, horas do time → §4, §8
 - dependência do fornecedor e padrões abertos → §5
-- alerta de orçamento → §7, A2
+- alerta de orçamento → §6, A2
 - desconto por compromisso → A3
 
 **2. Números e contas**
@@ -34,7 +34,7 @@
 - quanto mais gerenciado, menos opera e menos controla → §2
 - padrões abertos onde resolvem; porta (10.5) só onde a troca é provável → §5
 - compromisso só para a base constante; pico sob demanda → A3
-- provisionar de verdade num projeto de brinquedo → §7
+- provisionar de verdade num projeto de brinquedo → §6
 
 **5. Crenças erradas (e o que as refuta)**
 - "nuvem é sempre mais barata" → refuta: 37signals, carga grande e constante (§4, A4)
@@ -42,7 +42,7 @@
 - "o custo é o das máquinas" → refuta: saída, NAT, entre zonas, logs (§4)
 - "alerta de orçamento corta o gasto" → refuta: avisa, não desliga (A2)
 - "preço da IA está certo" → refuta: preços e nomes mudam; Cloud Functions → Cloud Run functions (§8, A5)
-- "armazenamento escala de graça" → refuta: escala, e a conta escala junto (§7)
+- "armazenamento escala de graça" → refuta: escala, e a conta escala junto (§6)
 
 **6. Casos reais**
 - o clone traduzido para a AWS → §3

@@ -71,7 +71,16 @@ Algumas ferramentas prometem processar "exatamente uma vez". Leia a letra miúda
 E corrigir um erro custa mais. No lote, você roda de novo. No fluxo, você só reprocessa se o log ainda guarda os eventos antigos.
 O sinal de saúde de um fluxo é o **atraso do consumidor**: quanto tempo ele está atrás do evento mais novo. Vigie em segundos, não em número de mensagens. Um antifraude quatro minutos atrasado está funcionando, mas responde a perguntas que já passaram.
 
-### 6. Aprofundando (≈ 4 min)
+### 6. Da prática (≈ 45 s)
+
+**TELA:** o placar ao vivo da aula 13.2: um grupo de consumidores lê o log de lances, ignora tudo que não é gol, cartão ou substituição, e grava o estado atual da partida na peça Cache. Nenhuma janela aparece. Depois, na cena do cartão de crédito, uma seta síncrona "aprovar?" vai do Servidor (API) até um cartão "contagens recentes deste cartão", que o fluxo mantém atualizado ao fundo.
+
+**NARRAÇÃO:**
+No placar ao vivo, o fluxo é simples: um grupo de consumidores lê os lances, filtra o que interessa e grava o estado atual da partida num cache. Não tem janela, não tem ferramenta especial. Muito fluxo na vida real é só isso, e está ótimo.
+Uma ferramenta de fluxo dedicada entra quando você precisa de janelas pela hora do evento, de juntar fluxos ou de guardar muito estado.
+E um detalhe sobre o antifraude: a aprovação da compra é uma chamada síncrona, de milissegundos. O fluxo não decide no lugar dela. Ele mantém pronto, atualizado, o que essa decisão consulta.
+
+### 7. Aprofundando (≈ 4 min)
 
 **TELA:** o fluxo de eventos da seção 2 volta, correndo da esquerda para a direita sobre janelas de 1 minuto. Cinco etiquetas se acendem: "A1 medir o atraso", "A2 marca d'água", "A3 estado", "A4 consumidor por dentro", "A5 atraso em segundos".
 
@@ -154,15 +163,6 @@ Ferramentas como o Flink e o Kafka Streams fazem esse casamento por você. Num c
 Na aula treze ponto dois você viu o lag, em número de eventos. Para o fluxo, o número que importa é tempo: agora, menos a hora do evento mais recente já processado.
 Se você só tiver o lag, dá para aproximar: o lag dividido pela vazão do consumidor. Vinte e quatro mil eventos atrás, processando quatrocentos por segundo: uns sessenta segundos.
 E o alarme é em segundos, porque é em segundos que a resposta perde valor.
-
-### 7. Da prática (≈ 45 s)
-
-**TELA:** o placar ao vivo da aula 13.2: um grupo de consumidores lê o log de lances, ignora tudo que não é gol, cartão ou substituição, e grava o estado atual da partida na peça Cache. Nenhuma janela aparece. Depois, na cena do cartão de crédito, uma seta síncrona "aprovar?" vai do Servidor (API) até um cartão "contagens recentes deste cartão", que o fluxo mantém atualizado ao fundo.
-
-**NARRAÇÃO:**
-No placar ao vivo, o fluxo é simples: um grupo de consumidores lê os lances, filtra o que interessa e grava o estado atual da partida num cache. Não tem janela, não tem ferramenta especial. Muito fluxo na vida real é só isso, e está ótimo.
-Uma ferramenta de fluxo dedicada entra quando você precisa de janelas pela hora do evento, de juntar fluxos ou de guardar muito estado.
-E um detalhe sobre o antifraude: a aprovação da compra é uma chamada síncrona, de milissegundos. O fluxo não decide no lugar dela. Ele mantém pronto, atualizado, o que essa decisão consulta.
 
 ### 8. Com a IA (≈ 30 s)
 

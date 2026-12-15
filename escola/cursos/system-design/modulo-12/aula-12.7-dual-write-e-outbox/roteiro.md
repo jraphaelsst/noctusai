@@ -72,7 +72,17 @@ E esse detalhe esconde uma armadilha. O relay que anota "já publiquei até o qu
 **NARRAÇÃO:**
 A troca: a mensagem sai alguns instantes depois, aparece uma tabela para limpar, um processo para operar e duplicatas que o consumidor precisa absorver. Em troca, nada se perde e nada é inventado.
 
-### 6. Aprofundando (≈ 5 min 10 s)
+### 6. Da prática (≈ 1 min)
+
+**TELA:** uma lista de revisão com o título "o segundo lugar": "banco + fila" · "banco + cache" · "banco + índice de busca" · "banco + e-mail, pagamento ou mensagem de WhatsApp". Ao lado de cada item, a saída: "outbox" ou, para o cache, "apagar depois do commit, com prazo de validade como rede". Um quadro menor: a **Fila** de tarefas desenhada dentro da peça Banco de dados, com a moldura de transação em volta do dado e da tarefa, e o aviso "a função de enfileirar usa a mesma conexão?". Depois, um degrau extra (padrão P19): "relay lendo a tabela" → "captura de mudanças lendo o log do banco".
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: transforme a aula numa lista de revisão. Em todo código que grava no banco, procure **o segundo lugar**: fila, cache, índice de busca, e-mail, pagamento, mensagem de WhatsApp. Cada um é uma escrita dupla. Para o cache, apague a entrada depois do commit, com um prazo de validade como rede de segurança. Para os outros, outbox.
+E um atalho: se a sua fila de tarefas mora no mesmo banco, enfileire **na mesma transação** do dado. Só confira que a função de enfileirar usa a mesma conexão. Se ela abrir outra, são duas transações de novo.
+Outro conselho: em volume alto, em vez de o relay consultar a tabela, uma ferramenta de **captura de mudanças** lê o log do próprio banco e publica.
+E uma nota nossa: se quem consome está no mesmo sistema, a própria tabela de saída pode **ser** a fila. Um intermediário de mensagens só se paga quando o aviso atravessa processos ou times.
+
+### 7. Aprofundando (≈ 5 min 10 s)
 
 **TELA:** o título "Aprofundando" e os cinco rótulos que vêm a seguir: A1 a outbox em SQL · A2 o consumidor idempotente · A3 atraso, tamanho e saúde · A4 apagar o cache, não atualizar · A5 captura de mudanças (CDC).
 
@@ -180,16 +190,6 @@ Por último, uma alternativa ao relay que consulta a tabela. Todo banco relacion
 Uma ferramenta de **captura de mudanças**, em inglês CDC, lê esse log e publica cada mudança, na ordem em que as transações confirmaram, sem ninguém precisar consultar a tabela. O Debezium, de código aberto, é um exemplo conhecido.
 Você ganha atraso menor e nenhuma consulta repetida. E paga com mais uma peça para operar.
 Uma combinação comum: a captura lê **só a tabela outbox**. Assim ela publica eventos de negócio escritos por você, e não cada linha mudada em qualquer tabela.
-
-### 7. Da prática (≈ 1 min)
-
-**TELA:** uma lista de revisão com o título "o segundo lugar": "banco + fila" · "banco + cache" · "banco + índice de busca" · "banco + e-mail, pagamento ou mensagem de WhatsApp". Ao lado de cada item, a saída: "outbox" ou, para o cache, "apagar depois do commit, com prazo de validade como rede". Um quadro menor: a **Fila** de tarefas desenhada dentro da peça Banco de dados, com a moldura de transação em volta do dado e da tarefa, e o aviso "a função de enfileirar usa a mesma conexão?". Depois, um degrau extra (padrão P19): "relay lendo a tabela" → "captura de mudanças lendo o log do banco".
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: transforme a aula numa lista de revisão. Em todo código que grava no banco, procure **o segundo lugar**: fila, cache, índice de busca, e-mail, pagamento, mensagem de WhatsApp. Cada um é uma escrita dupla. Para o cache, apague a entrada depois do commit, com um prazo de validade como rede de segurança. Para os outros, outbox.
-E um atalho: se a sua fila de tarefas mora no mesmo banco, enfileire **na mesma transação** do dado. Só confira que a função de enfileirar usa a mesma conexão. Se ela abrir outra, são duas transações de novo.
-Outro conselho: em volume alto, em vez de o relay consultar a tabela, uma ferramenta de **captura de mudanças** lê o log do próprio banco e publica.
-E uma nota nossa: se quem consome está no mesmo sistema, a própria tabela de saída pode **ser** a fila. Um intermediário de mensagens só se paga quando o aviso atravessa processos ou times.
 
 ### 8. Com a IA (≈ 40 s)
 

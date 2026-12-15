@@ -9,7 +9,7 @@
 - Volátil × persistente: desligou, a memória esvazia; o disco continua → §2, §6
 - O processador não trabalha direto no disco: o dado é copiado para a memória antes → §2
 - Leitura sequencial × leitura em lugar qualquer → §3
-- Cache: cópia em memória do que vai ser pedido de novo; existe em cada nível (processador, sistema operacional, aplicação) → §3, §4, §8, A1
+- Cache: cópia em memória do que vai ser pedido de novo; existe em cada nível (processador, sistema operacional, aplicação) → §3, §4, §7, A1
 - Bit; todo número tem tamanho fixo; estouro → §5, A2
 - Ponto flutuante guarda aproximação (0,1 não cabe exato em binário) → §5, A3
 - "Memória" do celular = armazenamento, não RAM → A4
@@ -17,8 +17,8 @@
 ### Números e contas
 - Escada: cache do processador ~1–10 ns · memória ~100 ns · SSD ~100 µs · HD ~10 ms → §3
 - Escala humana (memória = 1 s → SSD ~17 min → HD > 1 dia) → §3
-- Cache pela rede ~0,1–0,5 ms; consulta com índice ~1–5 ms → §8
-- N leituras em sequência somam N × a ida e volta → §8, Teste 2
+- Cache pela rede ~0,1–0,5 ms; consulta com índice ~1–5 ms → §7
+- N leituras em sequência somam N × a ida e volta → §7, Teste 2
 - Limite de n bits: 2ⁿ − 1 sem sinal, 2ⁿ⁻¹ − 1 com sinal (8, 16, 32, 64 bits) → §5, A2
 - Tempo até estourar = teto ÷ ritmo → A2
 - Velocidade de leitura = tamanho ÷ tempo → A1
@@ -30,15 +30,15 @@
 - Guardar dinheiro em centavos inteiros ou `numeric` → A3
 
 ### Julgamento
-- O que não pode se perder precisa chegar ao disco; a memória guarda cópias para responder rápido → §6, §8
-- Cache vale para o que é muito lido; a versão que vale continua no banco → §4, §8
-- Fazer a conta inteira: cache pela rede custa a viagem → §8, §9
+- O que não pode se perder precisa chegar ao disco; a memória guarda cópias para responder rápido → §6, §7
+- Cache vale para o que é muito lido; a versão que vale continua no banco → §4, §7
+- Fazer a conta inteira: cache pela rede custa a viagem → §7, §9
 - Identificadores e contadores que só crescem nascem com 64 bits; o custo (4 bytes por valor) é pequeno → §5, A2
 - Dinheiro nunca em ponto flutuante; medida física pode → §5, A3
 - Gravar custa mais que ler porque a confirmação espera o disco → §6
 
 ### Crenças erradas
-- "O cache responde em nanossegundos" — refutada por: o cache costuma estar em outra máquina, 0,1–0,5 ms pela rede → §8, §9
+- "O cache responde em nanossegundos" — refutada por: o cache costuma estar em outra máquina, 0,1–0,5 ms pela rede → §7, §9
 - "SSD é quase tão rápido quanto a memória" — refutada por: a escada (~1.000× mais lento numa leitura em lugar qualquer) → §3
 - "32 bits nunca acaba" — refutada por: contador de visualizações do YouTube, 2014 → §5
 - "Se está na memória, está salvo" — refutada por: o reinício esvazia a memória (carrinho do Teste 1) → §2, §6
@@ -55,7 +55,7 @@
 ### Ligações
 - Vem de: peças Cache e Banco de dados e o teste do derivado ("se apagar, dá para reconstruir?") → aula 0.2 §4
 - Vai para: sistema operacional e processos (1.2), latência e distância (1.7), cache como peça (módulo 6), armazenamento (módulo 8)
-- Confunde-se com: cache do processador × cache do sistema × cache da aplicação (a mesma ideia em três níveis) → §3, §4, §8; memória × armazenamento → A4
+- Confunde-se com: cache do processador × cache do sistema × cache da aplicação (a mesma ideia em três níveis) → §3, §4, §7; memória × armazenamento → A4
 
 ## Objetivos
 
@@ -86,17 +86,17 @@ Uma rotina faz 2.000 leituras, cada uma num lugar qualquer do armazenamento. Em 
 - *Gabarito:* (a) 2.000 × 100 ns = 0,2 ms; (b) 2.000 × 100 µs = 0,2 s; (c) 2.000 × 10 ms = 20 s. Cada degrau multiplica por ~1.000 e ~100.
 - *Erro típico:* errar a unidade (tratar µs como ms) e achar que SSD e HD "dão quase o mesmo". O degrau entre eles é de cem vezes.
 
-**P4 · O2 · calcular · → §8**
+**P4 · O2 · calcular · → §7**
 Uma página faz 120 leituras em sequência num cache que fica em outra máquina, no mesmo data center. Quanto tempo isso custa, no mínimo e no máximo, e o que você mudaria?
 - *Gabarito:* 120 × 0,1 ms = 12 ms até 120 × 0,5 ms = 60 ms, só em viagens. Saída: buscar em lote (uma viagem com vários itens) ou guardar os itens juntos.
 - *Erro típico:* usar 100 ns por leitura e concluir "12 µs, de graça". Esquece a rede.
 
-**P5 · O3 · decidir · → §2, §6, §8**
+**P5 · O3 · decidir · → §2, §6, §7**
 Num app de entregas, quais destes dados podem ficar só em memória e quais precisam chegar ao disco: (a) o pedido confirmado e pago; (b) a lista de restaurantes mais vistos da última hora, recalculada a cada 5 minutos; (c) a posição do entregador no mapa, atualizada a cada 3 segundos. Justifique.
 - *Gabarito:* (a) disco: perder um pedido pago não tem conserto. (b) pode ficar em memória: é derivado e dá para recalcular. (c) em memória, em geral: a próxima posição chega em 3 s, e perder uma não faz falta (se for preciso guardar o trajeto, aí ele vai ao disco). O critério é "perder isso tem conserto?".
 - *Erro típico:* "tudo no banco, por segurança". Paga o custo de gravar o que não precisa durar; ou o inverso, deixar o pedido só em memória porque é mais rápido.
 
-**P6 · O3 · refutar · → §8**
+**P6 · O3 · refutar · → §7**
 Um colega diz: "colocamos o saldo dos clientes no cache; agora o cache é a fonte da verdade e podemos parar de gravar no banco". Responda.
 - *Gabarito:* o cache é uma cópia em memória e pode sumir a qualquer momento (reinício, falta de espaço). A versão que vale continua no disco, no banco de dados. Saldo é original, não derivado: se sumir, não se reconstrói.
 - *Erro típico:* "dá, se o cache tiver muita memória". Tamanho não resolve volatilidade.

@@ -28,13 +28,13 @@
 - comandos do Redis: `SET … EX`, `GET`, `TTL` (−1, −2), `DEL`, `INFO stats` (hits/misses), `CONFIG GET maxmemory-policy` → A2
 - apagar depois do commit no código (gancho "depois da confirmação") → §3; A2
 - trava de voo único com `SET … NX EX` → A3
-- provocar o dado velho e cronometrar → §8
+- provocar o dado velho e cronometrar → §7
 - escrever o contrato da entrada (chave com tenant, atraso aceito, evento) → §3, §4
 
 **4. Julgamento**
 - o que vai para o cache: os três testes → §4
 - decisões leem a fonte da verdade; o cache serve para mostrar → §4
-- comece pela consulta mais repetida medida; não cacheie tudo → §8
+- comece pela consulta mais repetida medida; não cacheie tudo → §7
 - TTL curto demais na chave quente gera avalanche → §5
 - write-through só onde a leitura logo depois da escrita é comum → A4
 - voo único por processo costuma bastar; trava no Redis quando não → A3
@@ -46,7 +46,7 @@
 - "o id do relatório basta na chave" — relatório servido à empresa errada → §4
 - "TTL curto resolve o dado velho sem custo" — avalanche a cada vencimento → §5
 - "pode decidir pelo cache se ele estiver quente" — saldo depois do Pix → §4
-- "cachear tudo acelera tudo" — memória cara e disputada; dado velho em todo lugar → §8
+- "cachear tudo acelera tudo" — memória cara e disputada; dado velho em todo lugar → §7
 - "write-through dispensa invalidação" — mudança por outro caminho não passa por ele → A4
 
 **6. Casos reais**

@@ -74,7 +74,17 @@ Cada resolução é mais armazenamento e mais processamento: você guarda o mesm
 E com dez vezes mais uploads, esse custo domina. Uma otimização comum parte de um fato: a maioria dos vídeos tem poucas visualizações. Converta já as resoluções baratas, e deixe as mais caras para quando o vídeo ganhar audiência.
 E a URL pré-assinada é uma credencial temporária. Ela precisa de prazo curto e de um caminho escolhido pelo servidor, nunca pelo cliente.
 
-### 6. Aprofundando (≈ 6 min 20 s)
+### 6. Da prática (≈ 40 s)
+
+**TELA:** a entidade "vídeo" se dividindo em "metadado" (**Banco de dados**) e "bytes" (**Armazenamento de arquivos**), como na 15.1. Depois, a palavra "multipart" escrita à mão no centro.
+
+**NARRAÇÃO:**
+Quem resolve esse caso em entrevista insiste em dois pontos.
+O primeiro é a separação entre metadado e bytes. É ela que permite desenhar o resto.
+O segundo: usar o tamanho máximo de propósito. Com um arquivo pequeno, a intuição de mandar tudo pela API parece funcionar. Com duzentos e cinquenta e seis gigabytes, o erro fica visível, e o envio em partes aparece como a resposta.
+Onde a gente vai além: os números. Estime pela média, use o pior caso só como teto, e nunca esqueça a banda.
+
+### 7. Aprofundando (≈ 6 min 20 s)
 
 **TELA:** as duas esteiras da abertura, menores, com cinco lupas: sobre o guardanapo das contas (A1), sobre as partes do upload (A2), sobre o manifesto (A3), sobre os pontos de **CDN** (A4) e sobre a URL pré-assinada (A5).
 
@@ -176,16 +186,6 @@ Prazo curto: minutos para enviar uma parte; minutos ou poucas horas para baixar.
 Caminho decidido pelo servidor, por exemplo, uploads, o usuário, o identificador do vídeo e original. Nunca um caminho vindo do app. Senão, um usuário grava por cima do arquivo de outro.
 Não grave a URL completa em log.
 E, para baixar, gere uma URL nova a cada pedido, depois de conferir no backend que aquela pessoa pode ver o arquivo. Um endereço fixo e público serviria a qualquer pessoa, para sempre.
-
-### 7. Da prática (≈ 40 s)
-
-**TELA:** a entidade "vídeo" se dividindo em "metadado" (**Banco de dados**) e "bytes" (**Armazenamento de arquivos**), como na 15.1. Depois, a palavra "multipart" escrita à mão no centro.
-
-**NARRAÇÃO:**
-Quem resolve esse caso em entrevista insiste em dois pontos.
-O primeiro é a separação entre metadado e bytes. É ela que permite desenhar o resto.
-O segundo: usar o tamanho máximo de propósito. Com um arquivo pequeno, a intuição de mandar tudo pela API parece funcionar. Com duzentos e cinquenta e seis gigabytes, o erro fica visível, e o envio em partes aparece como a resposta.
-Onde a gente vai além: os números. Estime pela média, use o pior caso só como teto, e nunca esqueça a banda.
 
 ### 8. Com a IA (≈ 35 s)
 

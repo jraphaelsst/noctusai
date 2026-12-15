@@ -12,8 +12,8 @@ Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a li
 - compromisso (reserva) → §3, A2
 - custo total (fatura + horas de gente + máquinas compradas) → §3, A3
 - aprisionamento ao fornecedor → §4, A3
-- o que não encolhe na fatura (dado guardado, tráfego de saída, mínimo do gerenciado, registros e métricas, capacidade esquecida) → §6, §7
-- CDN e taxa de acerto → §6, A4
+- o que não encolhe na fatura (dado guardado, tráfego de saída, mínimo do gerenciado, registros e métricas, capacidade esquecida) → §5, §7
+- CDN e taxa de acerto → §5, A4
 
 ### 2. Números e contas
 - fixo: 7 × 730 h = 5.110 instância-hora; elástico: 2 × 730 + 5 × 72 = 1.820 (≈ 36%) → §3
@@ -37,7 +37,7 @@ Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a li
 - economizar demais derruba outro requisito (instância de folga) → §4
 
 ### 5. Crenças erradas (com o caso que refuta)
-- "nuvem é pague só pelo que usa" → o que não encolhe de madrugada (§6)
+- "nuvem é pague só pelo que usa" → o que não encolhe de madrugada (§5)
 - "elasticidade é sempre mais barata" → carga alta e estável, compromisso ou servidor próprio (§3)
 - "a elasticidade segura qualquer pico" → reage em minutos; abertura da Black Friday (§3)
 - "operar o próprio banco é mais barato" → horas de gente na conta (§3, A3)
@@ -45,8 +45,8 @@ Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a li
 - "o custo é só a hora de máquina" → saída, armazenamento, registros (§7)
 
 ### 6. Casos reais
-- plataforma de vídeo servindo pedaços do armazenamento × CDN na frente (E1) → §6
-- banco distribuído operado pelo time × gerenciado (E1) → §6
+- plataforma de vídeo servindo pedaços do armazenamento × CDN na frente (E1) → §5
+- banco distribuído operado pelo time × gerenciado (E1) → §5
 - Dropbox sai da AWS para infraestrutura própria (2015–2016; prospecto de 2018: custo de infraestrutura −US$ 39,5 mi em 2016 e −US$ 35,1 mi em 2017, ≈ US$ 75 mi em dois anos) → A3
 - desconto anunciado pela AWS ("até 72%" sobre o sob demanda, compromisso de 1 ou 3 anos; página lida em 2026-12-15) → A2
 
@@ -117,7 +117,7 @@ A fatura do mês veio 50% acima do esperado. Onde você olha para descobrir o cu
 - *Gabarito:* no relatório de custos do provedor (Cost Explorer na AWS, relatórios de faturamento no Google Cloud, Cost Management na Azure). Agrupe **por serviço** para ver a linha que cresceu, e **por dia ou hora** para ver quando. As **etiquetas** separam projetos e ambientes (um teste esquecido ligado aparece). E deixe um **alerta de orçamento** para o próximo mês.
 - *Erro típico:* olhar só o total do mês e "cortar máquinas". Sem agrupar, você não sabe se o problema é máquina, saída ou registros.
 
-**P10 · O6 · interpretar · → §6, A1**
+**P10 · O6 · interpretar · → §5, A1**
 O relatório de custos por serviço, por hora, mostra:
 | serviço | 14h | 4h |
 |---|---:|---:|
@@ -130,7 +130,7 @@ O que encolhe de madrugada, o que não encolhe, e o que você investiga?
 - *Gabarito:* encolhem as máquinas (a elasticidade funciona) e a saída (acompanha os usuários). Não encolhem o banco gerenciado (o mínimo), o armazenamento (dado guardado) e os registros. Às 4h, 16 dos R$ 23 são fixos (~70%). Investigue os registros: custo que cresce em silêncio; veja quanto se guarda e por quanto tempo.
 - *Erro típico:* concluir que "a elasticidade não está funcionando" porque a conta de madrugada não zera. As máquinas desceram; o resto não desce por natureza.
 
-**P11 · O7 · refutar · → §6**
+**P11 · O7 · refutar · → §5**
 Um colega diz: "na nuvem a gente paga só o que usa, então de madrugada, sem pedidos, a fatura vai a zero". Responda.
 - *Gabarito:* "pague o que usa" vale para a parte que encolhe. Dado guardado, tráfego de saída de backups e réplicas, o mínimo do banco gerenciado, registros e métricas continuam na fatura de madrugada; e capacidade de pico esquecida ligada também.
 - *Erro típico:* concordar e só desligar máquinas. A parte fixa da fatura continua.
@@ -157,7 +157,7 @@ Para caber no teto de custo, alguém propõe cortar a instância de folga do che
 - **Todo item do mapa tem seção:** sim; o valor do Dropbox foi conferido no S-1 em 2026-12-15 e não é cobrado em pergunta.
 - **Ponteiros para outras aulas:** só aula 5.4 (anterior).
 - **Contagem por tipo:** explicar 1 (P1) · calcular 5 (P2, P3, P4, P7, P13) · achar 1 (P9) · diferenciar 1 (P8) · decidir 3 (P5, P6, P14) · refutar 2 (P11, P12) · interpretar 1 (P10). **Total: 14.**
-- **Teste da aula no roteiro:** mantidas as 3 perguntas (custo por unidade, carga estável, o que não encolhe), com ponteiros (§2, A1 · §3, A2 · §6, §7, A1).
+- **Teste da aula no roteiro:** mantidas as 3 perguntas (custo por unidade, carga estável, o que não encolhe), com ponteiros (§2, A1 · §3, A2 · §5, §7, A1).
 - **Exercício (ficha de números):** cada passo usa uma aula anterior do módulo (5.1 a 5.6) ou esta; o passo 7 agora aponta as contas do A1–A3.
 
 ## Revisão

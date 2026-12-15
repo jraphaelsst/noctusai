@@ -26,7 +26,7 @@ Comparado com a linha 1.2 da GRADE ("converter taxa mensal em anual e vice-versa
 - converter na planilha: `=(1+i)^12-1`, `=(1+i)^(1/12)-1`, `=(1+i)^(1/252)-1` → A5
 - planilha mostra "−1,25%" numa diferença de taxas: ler como pontos → A5
 - teste da conversão: anual equivalente > mensal × 12 → A1
-- ler uma notícia de juros: pontos? %? período? [análise] → §6
+- ler uma notícia de juros: pontos? %? período? [análise] → §5
 
 **4. Julgamento**
 - aproximação proporcional só para ideia rápida; decidir com a equivalente → §4
@@ -43,7 +43,7 @@ Comparado com a linha 1.2 da GRADE ("converter taxa mensal em anual e vice-versa
 
 **6. Casos reais**
 - Selic 15,00% (19/06/2025, SGS 432) → 13,75% (dez/2026) → §3
-- taxa do Prefixado 2031: 12,94% → 15,87% (23→26/10/2026, Tesouro Transparente, caderno M3 §5) → §3
+- taxa do Prefixado 2031: 12,94% → 15,87% (23→26/10/2026, Tesouro Transparente, caderno M3 §6) → §3
 - IPCA 12m: 4,26% (dez/2025) → 4,82% (nov/2026), SGS 13522 → §3
 - CDI out × nov/2026 e os dias úteis (SGS 4391) → A2
 
@@ -61,7 +61,7 @@ Ao final, o aluno consegue…
 - **O4** diferenciar ponto percentual, ponto-base e variação percentual, e calcular cada um (§2, §3, A4)
 - **O5** explicar a matemática das quedas (A4)
 - **O6** fazer as conversões numa planilha e ler a diferença de taxas como pontos (A5)
-- **O7** criticar uma notícia ou uma resposta de IA sobre taxas (§3, §6, §7)
+- **O7** criticar uma notícia ou uma resposta de IA sobre taxas (§3, §5, §7)
 
 ## Banco de perguntas
 
@@ -130,7 +130,7 @@ Escreva as fórmulas de planilha para: (a) 1,33% ao mês → ao ano; (b) 16% ao 
 - *Gabarito:* (a) `=(1+1,33%)^12-1` ≈ 17,18%; (b) `=(1+16%)^(1/12)-1` ≈ 1,24%.
 - *Erro típico:* `=1,33%*12` e `=16%/12`.
 
-**P14 · O7 · interpretar · → §3, §6**
+**P14 · O7 · interpretar · → §3, §5**
 Uma notícia diz: "Copom corta Selic em 0,5%, de 13,75% para 13,25%". O que está impreciso, e como você reescreveria?
 - *Gabarito:* a mudança de uma taxa é em pontos: "corta a Selic em 0,5 ponto percentual (50 pontos-base), de 13,75% para 13,25%". Em por cento, a queda foi de 13,25 ÷ 13,75 − 1 ≈ −3,6%.
 - *Erro típico:* achar que "0,5%" e "0,5 ponto" são a mesma coisa.
@@ -142,7 +142,7 @@ Uma IA respondeu: "20% ao ano equivale a 1,67% ao mês (20 ÷ 12)". Está certo?
 
 ### Conferência nos dois sentidos (2026-12-15)
 - **Todo objetivo tem pergunta:** O1: P1 · O2: P2, P3, P4, P5 · O3: P6, P7 · O4: P8, P9, P10 · O5: P11, P12 · O6: P13 (e P10) · O7: P14, P15.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** equivalência e proporcional em §2; regra geral, ida e volta e o teste em A1; base 252, dias úteis e o caso out/nov em A2; nominal, efetiva, capitalização e "compare a efetiva" em A3; pontos, pontos-base, variação e quedas em §2, §3 e A4; fórmulas e o "−1,25% que é ponto" em A5; o hábito de leitura em §6; erros da IA em §7.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** equivalência e proporcional em §2; regra geral, ida e volta e o teste em A1; base 252, dias úteis e o caso out/nov em A2; nominal, efetiva, capitalização e "compare a efetiva" em A3; pontos, pontos-base, variação e quedas em §2, §3 e A4; fórmulas e o "−1,25% que é ponto" em A5; o hábito de leitura em §5; erros da IA em §7.
 - **Todo item do mapa tem seção:** sim. "% do CDI" fica para a aula 2.3, como na GRADE.
 - **Contagem por tipo:** explicar 2 · calcular 5 · achar 2 · diferenciar 2 · decidir 1 · refutar 1 · interpretar 2. **Total: 15.**
 

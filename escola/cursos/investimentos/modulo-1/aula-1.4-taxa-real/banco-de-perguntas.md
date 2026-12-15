@@ -36,7 +36,7 @@ Comparado com a linha 1.4 da GRADE ("calcular a taxa real pela fórmula de Fishe
 - rendimento nominal garantido ≠ ganho real garantido → §4
 - título que paga inflação + taxa troca a incerteza da inflação por oscilação de preço (só menção; módulo 3) → §4, A3
 - comparar pela taxa real líquida → A4
-- duas perguntas diante de "rendeu X%" [análise] → §6
+- duas perguntas diante de "rendeu X%" [análise] → §5
 
 **5. Crenças erradas (e o caso que refuta)**
 - "taxa real é subtrair" → 8,42% × 8,83%; 2,0% × 3% (§2, A1, A5)

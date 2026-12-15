@@ -58,7 +58,14 @@ Três dias depois, no fim de semana da eleição, a taxa subiu para quinze vírg
 O valor presente é tão bom quanto a taxa que você escolhe. Com oito por cento, os catorze mil valem uns doze mil hoje, praticamente o mesmo que a outra porta. Com dezesseis, menos de dez mil e quinhentos. Escolher a taxa é um julgamento, e uma taxa errada dá uma resposta errada com cara de precisa.
 E o valor presente supõe que o dinheiro futuro vai mesmo chegar. Se houver risco de não chegar, a conta simples não basta: a taxa precisa ser maior. O módulo dois começa por aí.
 
-### 5. Aprofundando (≈ 7 min 35 s)
+### 5. Da prática (≈ 15 s)
+
+**TELA:** um cartão "[análise]": "antes de comparar duas opções com datas diferentes, escreva: qual a minha alternativa? quanto ela rende, líquida?".
+
+**NARRAÇÃO:**
+Um conselho, raciocínio nosso: antes de qualquer escolha entre dinheiro agora e dinheiro depois, escreva qual é a sua alternativa de verdade e quanto ela rende líquida. Metade dos erros de valor presente está na escolha da taxa, não na conta.
+
+### 6. Aprofundando (≈ 7 min 35 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Cinco cartões: "A1 · a conta passo a passo", "A2 · que taxa usar: o custo de oportunidade", "A3 · a regra de ouro: real com real", "A4 · séries: o aporte da meta e as parcelas", "A5 · na planilha, e as crenças erradas".
 
@@ -127,13 +134,6 @@ E três crenças erradas.
 "Mil reais daqui a cinco anos são mil reais." Não são: valem hoje o que você precisaria aplicar para tê-los, quinhentos e vinte e sete com o CDI de hoje. E, com a inflação, compram menos.
 "Qualquer taxa serve para descontar." A taxa tem de ser a da sua melhor alternativa de risco e prazo parecidos, líquida, e real se o valor for real. Uma taxa errada dá uma resposta errada com cara de precisa.
 "Dinheiro parado não custa nada." Custa o que ele renderia na alternativa segura. É o custo de oportunidade.
-
-### 6. Da prática (≈ 15 s)
-
-**TELA:** um cartão "[análise]": "antes de comparar duas opções com datas diferentes, escreva: qual a minha alternativa? quanto ela rende, líquida?".
-
-**NARRAÇÃO:**
-Um conselho, raciocínio nosso: antes de qualquer escolha entre dinheiro agora e dinheiro depois, escreva qual é a sua alternativa de verdade e quanto ela rende líquida. Metade dos erros de valor presente está na escolha da taxa, não na conta.
 
 ### 7. Com a IA (≈ 20 s)
 

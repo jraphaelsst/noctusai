@@ -71,7 +71,17 @@ Assim eles mantêm anos de versões sem manter anos de cópias do código.
 Cada versão viva custa: testes, documentação, correções feitas em mais de um lugar, suporte para quem ficou para trás.
 Por isso, versionar não é licença para quebrar. **A melhor mudança incompatível é a que você evitou.** Prefira acrescentar em vez de mudar, e crie uma versão nova só quando não houver outro jeito.
 
-### 6. Aprofundando (≈ 5 min)
+### 6. Da prática (≈ 1 min)
+
+**TELA:** uma API recém-criada já nasce com "v1" no endereço. Depois, uma linha do tempo genérica de uma linguagem: "1.0 → 1.1 → … → 1.N", toda dentro de uma faixa "linha 1: compatível"; um marcador "2.0" aparece tracejado e é riscado. Por fim, um celular com um aviso: "atualize o app para continuar" e o rótulo "versão mínima".
+
+**NARRAÇÃO:**
+Um conselho de quem mantém APIs: ponha a versão desde o primeiro dia, mesmo na primeira API. Hoje não custa nada, e no dia em que a quebra for inevitável, o caminho já existe.
+Mas, na nossa leitura, o número sozinho não protege ninguém. O que protege é a disciplina: dentro de uma versão, nada incompatível muda.
+Um exemplo fora da web mostra essa disciplina. A linguagem Go promete, desde a versão um ponto zero, que um programa escrito para ela continua compilando nas versões um ponto alguma coisa seguintes. Não existe um Go dois. A promessa é exatamente essa: dentro da linha um, nada incompatível entra.
+E se o seu cliente é um app de celular, conte que versões antigas vão circular por anos. Algumas equipes exigem uma versão mínima do app, mas isso é o último recurso: obriga o usuário a atualizar antes de continuar.
+
+### 7. Aprofundando (≈ 5 min)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Três cartões: "A1 · classificar uma mudança: a direção importa", "A2 · expandir e contrair, passo a passo", "A3 · medir quem usa e avisar antes de desligar".
 
@@ -164,16 +174,6 @@ Bibliotecas e painéis de monitoramento de quem chama podem mostrar esses avisos
 **NARRAÇÃO:**
 E o Stripe, na prática. A versão vai num cabeçalho de cada pedido. Sem esse cabeçalho, vale a versão da biblioteca oficial, se você usa uma, ou a versão fixada na conta, que a pessoa atualiza no painel quando decide. Desde 2024, o nome das versões ganhou também um apelido depois da data.
 
-
-### 7. Da prática (≈ 1 min)
-
-**TELA:** uma API recém-criada já nasce com "v1" no endereço. Depois, uma linha do tempo genérica de uma linguagem: "1.0 → 1.1 → … → 1.N", toda dentro de uma faixa "linha 1: compatível"; um marcador "2.0" aparece tracejado e é riscado. Por fim, um celular com um aviso: "atualize o app para continuar" e o rótulo "versão mínima".
-
-**NARRAÇÃO:**
-Um conselho de quem mantém APIs: ponha a versão desde o primeiro dia, mesmo na primeira API. Hoje não custa nada, e no dia em que a quebra for inevitável, o caminho já existe.
-Mas, na nossa leitura, o número sozinho não protege ninguém. O que protege é a disciplina: dentro de uma versão, nada incompatível muda.
-Um exemplo fora da web mostra essa disciplina. A linguagem Go promete, desde a versão um ponto zero, que um programa escrito para ela continua compilando nas versões um ponto alguma coisa seguintes. Não existe um Go dois. A promessa é exatamente essa: dentro da linha um, nada incompatível entra.
-E se o seu cliente é um app de celular, conte que versões antigas vão circular por anos. Algumas equipes exigem uma versão mínima do app, mas isso é o último recurso: obriga o usuário a atualizar antes de continuar.
 
 ### 8. Com a IA (≈ 30 s)
 

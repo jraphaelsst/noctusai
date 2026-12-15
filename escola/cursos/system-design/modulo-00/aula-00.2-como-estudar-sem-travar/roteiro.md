@@ -81,7 +81,16 @@ E quando a IA escrever código para o seu projeto, siga uma regra: **explique an
 O custo: tentar lembrar sem olhar é desconfortável. Você erra, e parece que está indo mais devagar do que quando só relê.
 Essa sensação engana. O esforço de lembrar é justamente o que fixa.
 
-### 7. Aprofundando (≈ 4 min 05 s)
+### 7. Da prática (≈ 30 s)
+
+**TELA:** dois caminhos de estudo vistos de cima. O primeiro zigue-zagueia entre tiles com nomes de tecnologia, sem chegar a lugar nenhum. O segundo é uma linha reta, mais lenta, que passa por "fundamentos" e chega a uma bandeira com o rótulo "objetivo".
+
+**NARRAÇÃO:**
+Um conselho de quem estuda arquitetura há anos, e que é opinião, mas uma opinião bem fundamentada: **direção vale mais que velocidade**.
+Muita gente pula de tecnologia em tecnologia: uma semana em containers, outra em mensageria, outra numa linguagem nova. Estuda muito e não consegue ligar nada.
+Ninguém acompanha tudo o que sai; o mercado anda rápido demais. O que dura são os fundamentos, porque toda ferramenta nova roda em cima deles. Saiba por que você está estudando o assunto de hoje e qual é o próximo. Este curso foi montado nessa ordem.
+
+### 8. Aprofundando (≈ 4 min 05 s)
 
 **TELA:** os dois cartões da seção 4, "reler o resumo" e "fechar o material e tentar responder", voltam pequenos no canto. Uma etiqueta em tinta: "Aprofundando".
 
@@ -159,15 +168,6 @@ Cinco: não achou? Pode ter sido inventado, ou ser de outra versão, ou de outra
 
 **NARRAÇÃO:**
 E lembre de escolher o material pelo momento. A documentação é ótima para "como se usa". Para "por que funciona assim", os livros e os blogs de engenharia rendem mais, quando você já tiver base.
-
-### 8. Da prática (≈ 30 s)
-
-**TELA:** dois caminhos de estudo vistos de cima. O primeiro zigue-zagueia entre tiles com nomes de tecnologia, sem chegar a lugar nenhum. O segundo é uma linha reta, mais lenta, que passa por "fundamentos" e chega a uma bandeira com o rótulo "objetivo".
-
-**NARRAÇÃO:**
-Um conselho de quem estuda arquitetura há anos, e que é opinião, mas uma opinião bem fundamentada: **direção vale mais que velocidade**.
-Muita gente pula de tecnologia em tecnologia: uma semana em containers, outra em mensageria, outra numa linguagem nova. Estuda muito e não consegue ligar nada.
-Ninguém acompanha tudo o que sai; o mercado anda rápido demais. O que dura são os fundamentos, porque toda ferramenta nova roda em cima deles. Saiba por que você está estudando o assunto de hoje e qual é o próximo. Este curso foi montado nessa ordem.
 
 ### 9. Com a IA (≈ 40 s)
 

@@ -56,7 +56,14 @@ Então, quando alguém diz "o CDI está em treze e sessenta e cinco", está dize
 Render cem por cento do CDI é seguir os juros. Quando a Selic sobe, ótimo. Quando cai, o seu rendimento cai junto, e não há nada a fazer. Quem aplicou em 2019 contando com o rendimento de então viu o CDI cair para menos de dois por cento em 2020.
 A alternativa é travar a taxa num título **prefixado**. Mas travar tem outro custo, que é o assunto da próxima aula. E nos dois casos, o percentual do CDI diz quanto o investimento promete, não quanto risco você corre para receber.
 
-### 5. Aprofundando (≈ 6 min 30 s)
+### 5. Da prática (≈ 15 s)
+
+**TELA:** um cartão "[análise]": "ao ver qualquer rendimento, pergunte: quanto foi o CDI no mesmo período?".
+
+**NARRAÇÃO:**
+Um conselho, raciocínio nosso: transforme o CDI em reflexo. Viu um rendimento, de um fundo, de uma ação, de um imóvel, pergunte quanto rendeu o CDI no mesmo período. Sem essa pergunta, nenhum número diz se foi bom.
+
+### 6. Aprofundando (≈ 6 min 30 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Cinco cartões: "A1 · como a B3 calcula o CDI", "A2 · a conta do % do CDI", "A3 · as três formas de pagar juros", "A4 · o CDI como régua", "A5 · onde achar, e as crenças erradas".
 
@@ -119,13 +126,6 @@ As crenças erradas.
 "Cento e dez por cento do CDI é o CDI mais dez pontos." Não. É um vírgula uma vez o CDI: cerca de um ponto e meio a mais, hoje.
 "O CDI é a meta Selic." É a taxa dos empréstimos entre bancos, colada na Selic efetiva, em geral um décimo abaixo da meta.
 "Quanto maior o percentual do CDI, melhor." Um banco que paga cento e trinta por cento do CDI quando os outros pagam cem está dizendo algo sobre o risco dele. É o assunto das próximas aulas.
-
-### 6. Da prática (≈ 15 s)
-
-**TELA:** um cartão "[análise]": "ao ver qualquer rendimento, pergunte: quanto foi o CDI no mesmo período?".
-
-**NARRAÇÃO:**
-Um conselho, raciocínio nosso: transforme o CDI em reflexo. Viu um rendimento, de um fundo, de uma ação, de um imóvel, pergunte quanto rendeu o CDI no mesmo período. Sem essa pergunta, nenhum número diz se foi bom.
 
 ### 7. Com a IA (≈ 25 s)
 

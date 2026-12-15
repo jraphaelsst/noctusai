@@ -58,7 +58,14 @@ Agora, 2026. A inflação de cada mês ficou entre menos zero vírgula trinta e 
 Usar um índice é aceitar uma média. O IPCA é a inflação de uma família média de áreas urbanas do país. A sua família não é a média. Quem gasta muito com aluguel, escola ou remédio pode ter uma inflação bem diferente da oficial, num ano para cima, noutro para baixo.
 Mesmo assim, o curso usa o IPCA, porque é o índice oficial, publicado com método aberto, e é nele que os investimentos e a meta do governo são medidos. Só não confunda a régua com a sua vida.
 
-### 5. Aprofundando (≈ 7 min 15 s)
+### 5. Da prática (≈ 15 s)
+
+**TELA:** um cartão "[análise]": "para qualquer valor do passado, pergunte: quanto é isso em dinheiro de hoje?".
+
+**NARRAÇÃO:**
+Um conselho, raciocínio nosso: crie o hábito de corrigir qualquer valor do passado antes de compará-lo. Um salário de dez anos atrás, o preço de um imóvel na compra, o rendimento de um fundo em 2015. Sem corrigir pela inflação, a comparação engana.
+
+### 6. Aprofundando (≈ 7 min 15 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Cinco cartões: "A1 · como o IPCA é feito", "A2 · as contas da inflação", "A3 · a inflação por grupo, e a sua", "A4 · a meta de inflação", "A5 · onde achar, e as crenças erradas".
 
@@ -125,13 +132,6 @@ E as crenças erradas.
 "Inflação de quatro vírgula oitenta e dois quer dizer que tudo subiu quatro vírgula oitenta e dois." É uma média. Em junho de 2026, a habitação subiu quase quatro vezes o índice, e a comida caiu.
 "Dinheiro parado não perde nada." Perde poder de compra todo mês em que há inflação. O valor em reais fica igual; o que ele compra, não.
 "A inflação de dois meses é a soma." É o produto, como os juros compostos.
-
-### 6. Da prática (≈ 15 s)
-
-**TELA:** um cartão "[análise]": "para qualquer valor do passado, pergunte: quanto é isso em dinheiro de hoje?".
-
-**NARRAÇÃO:**
-Um conselho, raciocínio nosso: crie o hábito de corrigir qualquer valor do passado antes de compará-lo. Um salário de dez anos atrás, o preço de um imóvel na compra, o rendimento de um fundo em 2015. Sem corrigir pela inflação, a comparação engana.
 
 ### 7. Com a IA (≈ 25 s)
 

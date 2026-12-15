@@ -12,8 +12,8 @@ Comparado com a linha da GRADE ("prever o que acontece quando uma partição rec
 - alívios: partição dedicada, sufixo aleatório, cache e réplicas para leitura → §3
 - cliente gigante; vizinho barulhento; chave composta; cota por cliente → §4, A4
 - rebalanceamento; resto da divisão × anel de hashing consistente × nós virtuais × partições fixas → §5
-- faixas que se dividem sozinhas → §8, A4
-- efeito cascata do rebalanceamento automático → §8
+- faixas que se dividem sozinhas → §7, A4
+- efeito cascata do rebalanceamento automático → §7
 
 **2. Números e contas**
 - fator de desequilíbrio = carga do pedaço ÷ média → A1
@@ -25,21 +25,21 @@ Comparado com a linha da GRADE ("prever o que acontece quando uma partição rec
 - medir carga por pedaço e contar chaves no log (`cut | sort | uniq -c | sort -rn | head`) → A1
 - escolher N do sufixo e listar as chaves quentes explicitamente → A2
 - cota por cliente: contador por janela, resposta 429 → A4
-- rebalancear aos poucos, fora do pico, medindo; pessoa aprova → §6, §8
+- rebalancear aos poucos, fora do pico, medindo; pessoa aprova → §6, §7
 - pedir à IA o diagnóstico com métricas por pedaço e por chave → §9
 
 **4. Julgamento**
 - leitura quente → cache e réplicas; escrita quente em poucas chaves → sufixo; gigante conhecido → pedaço dedicado → §3
 - quantidade de dados não prevê a carga; o comportamento decide → §2
 - alívio só onde a carga foi medida → §6, §9
-- não implementar o anel na mão → §8
+- não implementar o anel na mão → §7
 
 **5. Crenças erradas (e o que as refuta)**
 - "hash por usuário elimina pontos quentes" → refuta: a celebridade continua numa chave só (§1)
 - "o pedaço com menos dados é o menos carregado" → refuta: faixa por id, os mais novos são os mais ativos (§2)
 - "sufixo aleatório em todas as chaves" → refuta: toda leitura junta N pedaços para resolver três chaves (§3, §9)
-- "todo NoSQL usa consistent hashing" → refuta: faixas que se dividem e partições fixas (§8, A4)
-- "rebalanceamento automático por CPU é seguro" → refuta: efeito cascata (§8)
+- "todo NoSQL usa consistent hashing" → refuta: faixas que se dividem e partições fixas (§7, A4)
+- "rebalanceamento automático por CPU é seguro" → refuta: efeito cascata (§7)
 - "o anel simples já distribui por igual" → refuta: arcos desiguais sem nós virtuais (§5)
 - "mais partições sempre ajudam" → refuta: partições fixas limitam o número de máquinas ao número de partições (A3)
 
@@ -128,12 +128,12 @@ A IA sugere: "para evitar qualquer ponto quente futuro, acrescente um sufixo de 
 - *Gabarito:* toda leitura de curtidas passa a ler 10 pedaços e somar, para resolver um problema que talvez exista em três chaves. Alívio só onde a medida mostrou o calor: lista explícita das chaves quentes, sufixo só nelas.
 - *Erro típico:* aceitar porque "previne". Prevenir assim multiplica por 10 a leitura de todo mundo.
 
-**P13 · O6 · refutar · → §8**
+**P13 · O6 · refutar · → §7**
 Um colega propõe: "configuramos o rebalanceamento para disparar sozinho quando a CPU de uma máquina passar de 80%". Responda.
 - *Gabarito:* mover dados ocupa rede e disco das máquinas envolvidas; a máquina que recebe pode ficar lenta e disparar outro rebalanceamento, e assim por diante: efeito cascata. Uma máquina "lenta" pode ser um problema passageiro. Muitos times deixam o sistema propor e uma pessoa aprovar, fora do pico, aos poucos.
 - *Erro típico:* "automático é sempre melhor que manual". Automático rápido amplifica um problema que já estava acontecendo.
 
-**P14 · O2 · refutar · → §8, A4**
+**P14 · O2 · refutar · → §7, A4**
 Um colega diz: "todo banco NoSQL usa hashing consistente, então não precisamos pensar nisso". Responda com exemplos.
 - *Gabarito:* nem todo. O Cassandra usa anel com nós virtuais; o Elasticsearch e o Couchbase usam número fixo de partições; o MongoDB, o HBase e o DynamoDB dividem faixas ou partições quando elas crescem. O esquema muda o custo de crescer e o que você precisa decidir no começo (por exemplo, o número de pedaços primários de um índice no Elasticsearch).
 - *Erro típico:* concordar porque o anel é o desenho mais famoso. Famoso não é universal.

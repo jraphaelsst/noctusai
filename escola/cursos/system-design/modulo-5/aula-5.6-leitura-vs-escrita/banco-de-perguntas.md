@@ -7,13 +7,13 @@ Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a li
 ### 1. Conceitos
 - trabalhar na leitura × trabalhar na escrita (pré-calcular) → §2
 - fan-out → §2, §3
-- proporção leitura : escrita → §2, §6
+- proporção leitura : escrita → §2, §5
 - distribuição e caso extremo (usuário-estrela) → §3
 - solução híbrida → §3, A3
 - caixa como dado derivado → §2, A4 (base: aula 0.2)
 - usuário inativo e o desperdício de entregar para ele → §4, A2
 - pré-calcular × cache → A4
-- estatísticas do banco por tabela → §6, A1
+- estatísticas do banco por tabela → §5, A1
 
 ### 2. Números e contas
 - Twitter, nov. 2012 (DDIA cap. 1): ~4,6 mil postagens/s (mais de 12 mil no pico), ~300 mil leituras/s (≈ 65:1), ~75 seguidores em média → ~345 mil entregas/s, contas com mais de 30 milhões de seguidores, meta de 5 s → §3
@@ -21,7 +21,7 @@ Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a li
 - tempo do caso extremo = seguidores ÷ entregas/s → A2
 - espaço = entregas/dia × tamanho do item (só o identificador) → A2
 - corte = entregas/s × meta de tempo → A3
-- proporções de referência: encurtador 10:1, ingressos 100:1 → §6 (encurtador também na aula 5.5 §3)
+- proporções de referência: encurtador 10:1, ingressos 100:1 → §5 (encurtador também na aula 5.5 §3)
 
 ### 3. Como fazer
 - medir a proporção no banco (`pg_stat_user_tables`; no MySQL, `performance_schema.table_io_waits_summary_by_table`) e ler o resultado com os três cuidados → A1
@@ -32,13 +32,13 @@ Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a li
 ### 4. Julgamento
 - a proporção escolhe o lado; a distribuição cria a exceção → §2, §3
 - leituras parecidas com escritas: comece pelo simples (trabalhar na leitura) e meça → §2
-- meça por tabela, não só pelo sistema → §6
+- meça por tabela, não só pelo sistema → §5
 - pule os inativos → §4
 - o corte da saída híbrida sai da conta de tempo, não de palpite → A3
 - não existe lado grátis → §4
 
 ### 5. Crenças erradas (com o caso que refuta)
-- "a maioria dos sistemas escreve mais do que lê" → encurtador 10:1, ingressos 100:1, Twitter ~65:1 (§3, §6)
+- "a maioria dos sistemas escreve mais do que lê" → encurtador 10:1, ingressos 100:1, Twitter ~65:1 (§3, §5)
 - "pré-calcular na escrita é sempre melhor" → conta de 30 milhões de seguidores; espaço; atraso; inativos (§3, §4)
 - "a média de seguidores basta para dimensionar" → a média de 75 esconde contas de 30 milhões (§3)
 - "o banco mostra a proporção real" → leituras servidas pelo cache não chegam ao banco (A1)
@@ -47,7 +47,7 @@ Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a li
 ### 6. Casos reais
 - Twitter, números publicados de nov. 2012 (DDIA cap. 1), saída híbrida → §3
 - caixas mantidas só para contas ativas (apresentações públicas da engenharia do Twitter, 2013) → §4
-- proporções do encurtador e da venda de ingressos (enunciados de entrevista) → §6
+- proporções do encurtador e da venda de ingressos (enunciados de entrevista) → §5
 
 ### 7. Ligações
 - vem de: a balança da aula 0.4 (troca leitura × escrita); dado derivado da aula 0.2; proporção como pergunta 3 da prancheta (aula 5.1 §2); guardanapo (aula 5.5); índice (aula 3.4); métodos HTTP (aula 2.2 §3)
@@ -91,7 +91,7 @@ Seu sistema faz 50.000 entregas por segundo e a meta é entregar em até 10 segu
 - *Gabarito:* corte = 50.000 × 10 = **500.000 seguidores**. A conta de 4 milhões levaria 4.000.000 ÷ 50.000 = **80 s**, 8 vezes a meta (e travaria a fila das outras nesse tempo): fica fora da entrega e é juntada na leitura.
 - *Erro típico:* escolher o corte "de cabeça" (ex.: 1 milhão). O corte sai da conta de tempo.
 
-**P5 · O3 · decidir · → §2, §6**
+**P5 · O3 · decidir · → §2, §5**
 Um sistema recebe 50.000 leituras de temperatura de sensores por segundo, e um painel é consultado umas 5 vezes por segundo. De que lado você coloca o trabalho?
 - *Gabarito:* as escritas dominam (10.000:1 a favor da escrita): mantenha a escrita barata (só acrescentar) e faça o trabalho na leitura. Pré-calcular para cada escrita seria pagar 50.000 vezes por segundo por algo lido 5 vezes.
 - *Erro típico:* "pré-calcular deixa o painel rápido, então pré-calcule". O painel é raro; o custo cairia em cada uma das 50.000 escritas.
@@ -117,7 +117,7 @@ O que cada linha diz sobre o lado do trabalho, e qual cuidado de leitura vale pa
 - *Gabarito:* `usuarios`: leitura pesada (~1.500:1), candidata a pré-calcular ou a cache. `auditoria`: só escrita, mantenha a escrita barata. `mensagens`: parece de escrita, mas leituras contam **varreduras** e escritas contam **linhas**: se cada leitura traz centenas de mensagens, a proporção real pode ser outra. Confirme na API (GET × POST por rota).
 - *Erro típico:* tratar os dois números como a mesma unidade e concluir com certeza que `mensagens` "escreve 18 vezes mais".
 
-**P9 · O6 · refutar · → §3, §6**
+**P9 · O6 · refutar · → §3, §5**
 Um colega diz: "a maioria dos sistemas escreve mais do que lê, então vamos otimizar a escrita". Responda com casos.
 - *Gabarito:* a maioria dos sistemas usados por pessoas lê mais: encurtador ~10:1, ingressos ~100:1, Twitter em 2012 ~65:1. Existem os de escrita (sensores, registros de eventos), mas a regra é **medir**, por tabela, e não presumir para nenhum lado.
 - *Erro típico:* trocar a crença pela oposta ("todo sistema é de leitura pesada"). A aula ensina medir.
@@ -154,7 +154,7 @@ Um colega diz: "medi no banco: a tabela da vitrine tem só 5 leituras por escrit
 - **Todo item do mapa tem seção:** sim; o corte real do Twitter fica em "Lacunas que ficaram" e não é cobrado.
 - **Ponteiros para outras aulas:** nenhum nas perguntas; o mapa cita aulas anteriores (0.2, 0.4, 2.2, 3.4, 5.1, 5.5) como base e as posteriores só como ligação.
 - **Contagem por tipo:** explicar 2 (P1, P13) · calcular 3 (P3, P4, P11) · achar 1 (P7) · diferenciar 2 (P2, P12) · decidir 2 (P5, P6) · refutar 3 (P9, P10, P14) · interpretar 1 (P8). **Total: 14.**
-- **Teste da aula no roteiro:** pergunta 1 mantida (decidir, → §2, §3); perguntas 2 e 3 (que pediam lembrar o caso Twitter) trocadas por uma de interpretar (estatísticas por tabela, → §6, A1) e uma de decidir (inativos, → §4, A2), com números diferentes das do banco.
+- **Teste da aula no roteiro:** pergunta 1 mantida (decidir, → §2, §3); perguntas 2 e 3 (que pediam lembrar o caso Twitter) trocadas por uma de interpretar (estatísticas por tabela, → §5, A1) e uma de decidir (inativos, → §4, A2), com números diferentes das do banco.
 
 ## Revisão
 

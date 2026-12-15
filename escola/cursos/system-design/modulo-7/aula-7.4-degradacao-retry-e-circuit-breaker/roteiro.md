@@ -85,7 +85,16 @@ A pergunta para cada dependência é: **se ela cair, o que eu mostro no lugar?**
 **NARRAÇÃO:**
 O preço: o plano B mostra dado genérico ou atrasado, cada caminho alternativo é código a mais para testar, e os limites do disjuntor e do retry precisam ser ajustados com dados reais.
 
-### 7. Aprofundando (≈ 5 min 20 s)
+### 7. Da prática (≈ 55 s)
+
+**TELA:** à esquerda, uma teia de setas síncronas entre seis serviços, cada seta com um disjuntor desenhado; o rótulo "contenção de desastres". À direita, as mesmas peças em volta de uma **Fila**. Embaixo, uma régua com a regra: "precisa da resposta agora → chamada com timeout e disjuntor · pode esperar → fila (e quem consome é idempotente)".
+
+**NARRAÇÃO:**
+Quem já viveu sistemas grandes costuma dizer que, quando tudo é chamada síncrona entre serviços, o time passa a fazer engenharia de contenção de desastres, em vez de modelar o negócio. A resposta desses times é passar quase toda a comunicação para eventos.
+Na escala da maioria dos sistemas, a regra que a gente adota é mais simples. O que precisa de resposta agora vai por chamada, com timeout e disjuntor. O que pode esperar vai para uma fila. E quem consome a fila precisa aguentar receber a mesma mensagem duas vezes.
+E um conselho nosso: plano B que nunca roda apodrece. Ele fica meses parado, ninguém percebe que quebrou, e no dia da queda ele também falha. Exercite o plano B de propósito, em teste e em produção controlada; a aula de chaos engineering mostra como.
+
+### 8. Aprofundando (≈ 5 min 20 s)
 
 **TELA:** o título "Aprofundando", com seis etiquetas: "A1 o timeout e o pior caso", "A2 quais erros repetir", "A3 o tamanho do anteparo", "A4 os números do disjuntor", "A5 backoff com jitter", "A6 o retry escondido".
 
@@ -159,15 +168,6 @@ Dois: procure na configuração do projeto pelas palavras da tela, como retry e 
 Três, o principal: **meça**. Aponte o cliente para um servidor de teste que sempre responde quinhentos e três, e a IA escreve um em minutos. Conte, no log desse servidor, quantas chamadas chegaram para **um** pedido seu. Se o seu laço faz três e chegaram nove, a biblioteca também repete três.
 A medida é o que vale. A documentação muda de versão, e a configuração pode estar em mais de um lugar.
 
-### 8. Da prática (≈ 55 s)
-
-**TELA:** à esquerda, uma teia de setas síncronas entre seis serviços, cada seta com um disjuntor desenhado; o rótulo "contenção de desastres". À direita, as mesmas peças em volta de uma **Fila**. Embaixo, uma régua com a regra: "precisa da resposta agora → chamada com timeout e disjuntor · pode esperar → fila (e quem consome é idempotente)".
-
-**NARRAÇÃO:**
-Quem já viveu sistemas grandes costuma dizer que, quando tudo é chamada síncrona entre serviços, o time passa a fazer engenharia de contenção de desastres, em vez de modelar o negócio. A resposta desses times é passar quase toda a comunicação para eventos.
-Na escala da maioria dos sistemas, a regra que a gente adota é mais simples. O que precisa de resposta agora vai por chamada, com timeout e disjuntor. O que pode esperar vai para uma fila. E quem consome a fila precisa aguentar receber a mesma mensagem duas vezes.
-E um conselho nosso: plano B que nunca roda apodrece. Ele fica meses parado, ninguém percebe que quebrou, e no dia da queda ele também falha. Exercite o plano B de propósito, em teste e em produção controlada; a aula de chaos engineering mostra como.
-
 ### 9. Com a IA (≈ 30 s)
 
 **TELA:** uma conversa genérica com uma IA. O pedido: "adicione retry com backoff e jitter nesta chamada". A resposta envolve a chamada num laço; três etiquetas acendem na cor de alerta sobre o código: "repete qualquer erro, até 400", "repete um POST de pagamento", "a biblioteca já repetia 3×". Ao lado, a conta "3 × 3 = 9".
@@ -191,13 +191,13 @@ Na próxima aula: como repetir sem cobrar duas vezes.
 
 1. O aplicativo desiste depois de 3 s. O serviço de pedido chama o estoque com timeout de 2 s e até 3 tentativas, e o estoque chama o banco também com 3 tentativas. O estoque fica lento. Aponte os dois problemas desse desenho e o que você mudaria. *(→ §2, §3, A1)*
 2. Um serviço de notificações cai às 14h e volta às 14h05. Dez mil aplicativos estavam com retry de espera fixa de 30 s, e ele cai de novo às 14h05min30s. O que aconteceu, e qual ajuste resolve? *(→ §3, A5)*
-3. No checkout da loja, três chamadas: conferir o preço atual, autorizar o pagamento e mandar o e-mail de confirmação. Qual fica no caminho da resposta (com timeout e disjuntor) e qual vai para uma fila? Qual é o plano B de cada uma? *(→ §5, §8)*
+3. No checkout da loja, três chamadas: conferir o preço atual, autorizar o pagamento e mandar o e-mail de confirmação. Qual fica no caminho da resposta (com timeout e disjuntor) e qual vai para uma fila? Qual é o plano B de cada uma? *(→ §5, §7)*
 
 <details><summary>Respostas</summary>
 
 1. Primeiro: retry em duas camadas multiplica (3 × 3 = 9 chamadas ao banco por pedido), justamente quando o estoque está fraco. Segundo: os tempos não cabem uns nos outros: 3 tentativas de 2 s passam dos 3 s do aplicativo, e o servidor trabalha para quem já desistiu. Mudança: retry numa camada só, timeouts que cabem no prazo de quem chama (prazo propagado) e um disjuntor no estoque (§2, §3, §4).
 2. Os dez mil tentaram de novo juntos, no mesmo segundo, e o pico derrubou o serviço outra vez. Ajuste: backoff exponencial com jitter (espera crescente e sorteada), limite de tentativas e, se o servidor mandar, respeitar o Retry-After (§3).
-3. Preço e pagamento ficam no caminho, porque a resposta depende deles: timeout, disjuntor e um plano B (pagamento: "não foi possível autorizar agora, tente de novo", sem cobrar; preço: recusar o pedido em vez de usar um preço velho). O e-mail vai para uma fila: o pedido é confirmado na tela e o worker envia depois, de forma idempotente (§5, §8).
+3. Preço e pagamento ficam no caminho, porque a resposta depende deles: timeout, disjuntor e um plano B (pagamento: "não foi possível autorizar agora, tente de novo", sem cobrar; preço: recusar o pedido em vez de usar um preço velho). O e-mail vai para uma fila: o pedido é confirmado na tela e o worker envia depois, de forma idempotente (§5, §7).
 </details>
 
 ---

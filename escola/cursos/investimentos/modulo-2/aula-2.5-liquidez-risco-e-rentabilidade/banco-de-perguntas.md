@@ -23,7 +23,7 @@ Comparado com a linha 2.5 da GRADE ("posicionar um investimento no triângulo e 
 - ficha de três linhas → A4
 
 **4. Julgamento**
-- escolher de qual canto abrir mão, pelo objetivo → §4, §6
+- escolher de qual canto abrir mão, pelo objetivo → §4, §5
 - taxa acima das outras do mesmo prazo vem do risco ou da liquidez → A4
 - "liquidez diária" é meia resposta → A1
 
@@ -49,7 +49,7 @@ Ao final, o aluno consegue…
 - **O2** diferenciar as duas metades da liquidez e ler D+N e carência (A1)
 - **O3** calcular a rentabilidade líquida e a real e comparar dois investimentos (§3, A3)
 - **O4** encontrar na tela da oferta os campos de cada canto e montar a ficha (A4)
-- **O5** decidir de qual canto abrir mão para um objetivo (§4, §6)
+- **O5** decidir de qual canto abrir mão para um objetivo (§4, §5)
 - **O6** refutar as crenças erradas com casos (A5)
 - **O7** criticar a análise de uma IA sobre o triângulo (§7)
 
@@ -95,7 +95,7 @@ Oferta: "CDB Banco Delta · 132% do CDI · liquidez no vencimento · vencimento 
 - *Gabarito:* liquidez baixa (5 anos presos); risco: crédito do Delta, FGC até o limite; rentabilidade 132% bruto. A diferença vem do risco de crédito (o prazo é o mesmo das outras).
 - *Erro típico:* "vem da liquidez" (é igual à das outras de 5 anos).
 
-**P9 · O5 · decidir · → §4, §6**
+**P9 · O5 · decidir · → §4, §5**
 Para cada dinheiro, qual canto você aceita perder? (a) reserva de emergência; (b) um valor para daqui a 25 anos; (c) a entrada de um imóvel em 3 anos.
 - *Gabarito:* (a) rentabilidade; (b) liquidez e, em parte, segurança de preço no curto prazo; (c) liquidez antes da data, mas não segurança: título que vença perto da data.
 - *Erro típico:* tratar os três dinheiros igual.

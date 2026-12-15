@@ -11,8 +11,8 @@
 - usuário cadastrado × usuário ativo → §2, A1
 - o parâmetro que manda → §2, §3
 - perfil de carga (parâmetro que manda: hoje, pico, daqui a um ano; os outros embaixo) → §4
-- custo por requisição; quantidade × custo → §7
-- gargalo → §7, glossário
+- custo por requisição; quantidade × custo → §6
+- gargalo → §6, glossário
 - bit × byte → A2
 - log de acesso → A3
 
@@ -35,14 +35,14 @@
 ### 4. Julgamento
 - escolher o parâmetro que manda é escolher onde **não** otimizar → §5
 - uma solução move um mostrador e não outro (cache × conexões) → §5
-- mesma quantidade, custo diferente: leitura cara disputa o banco com as escritas → §7
+- mesma quantidade, custo diferente: leitura cara disputa o banco com as escritas → §6
 - descrever a carga dá trabalho: alguém mede em produção → §5, A3
 
 ### 5. Crenças erradas (com o caso que refuta)
 - "escalar é instalar uma ferramenta" → §2
 - "1 milhão de usuários é a carga" → §2, A1 (cadastro não faz requisição)
 - "cache resolve escala" → §5 (não mexe em conexões do mensageiro)
-- "mesma req/s, mesmo sofrimento" → §7 (página de produto do marketplace)
+- "mesma req/s, mesmo sofrimento" → §6 (página de produto do marketplace)
 - "postagens são a carga do Twitter" → §3 (leituras ~65× as postagens)
 - "Mb/s e MB/s são a mesma coisa" → A2
 
@@ -50,7 +50,7 @@
 - Twitter, nov. 2012: ~4,6 mil postagens/s, >12 mil no pico, ~300 mil leituras de timeline/s (DDIA cap. 1) → §3
 - WhatsApp, jan. 2012: mais de 2 milhões de conexões num único servidor (blog de engenharia) → §3
 - YouTube: um play, megabytes por segundo durante minutos (sem número) → §3
-- página de produto de marketplace (como o Mercado Livre): leitura que junta muitas tabelas → §7
+- página de produto de marketplace (como o Mercado Livre): leitura que junta muitas tabelas → §6
 
 ### 7. Ligações
 - vem de: aula 5.1 (perguntas 1, 3 e 4 da prancheta), aula 5.2 (o não funcional "aguenta muita gente" vira número), aula 1.6 (métodos HTTP)
@@ -114,7 +114,7 @@ O placar da P6(a) ficou lento no último jogo. Você tem verba para uma mudança
 - *Gabarito:* o cache. O mostrador que manda é leitura repetida do mesmo dado, que o cache alivia. Disco maior mexe no volume, que não é o problema.
 - *Erro típico:* escolher o disco "porque o banco está lento". Lento por leituras não é lento por falta de espaço.
 
-**P9 · O7 · explicar · → §7**
+**P9 · O7 · explicar · → §6**
 Dois sistemas recebem 500 req/s. No A, cada requisição lê uma linha. No B, cada requisição junta preço, vendedor, estoque, frete e avaliações. Explique por que o B pode derrubar o banco e o A não.
 - *Gabarito:* o parâmetro é quantas por segundo **vezes quanto custa cada uma**. No B, cada leitura toca muitas tabelas e disputa memória, processador e conexões do banco com as escritas; o banco vira o gargalo.
 - *Erro típico:* "500 é 500, a carga é a mesma". Conta só a quantidade.

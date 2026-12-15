@@ -70,7 +70,16 @@ Um cuidado de precisão: para reaproveitar uma parte presa no legado, o primeiro
 Estrangular é lento: por um tempo, você mantém dois sistemas e a camada da frente.
 A alternativa tentadora é reescrever tudo do zero. O risco: o sistema velho guarda regras que ninguém documentou, e a reescrita só descobre isso quando um cliente reclama.
 
-### 6. Aprofundando (≈ 4 min 45 s)
+### 6. Da prática (≈ 1 min 25 s)
+
+**TELA:** uma escada de saídas, do mais leve ao mais pesado (P19): "testes nas áreas sensíveis" → "redesenho com estrangulamento" → "reescrita, só com plano". Ao lado de cada degrau, o nome técnico da aula entra como etiqueta. Depois, um gráfico de pontos: eixo horizontal "quantas vezes o arquivo mudou no último ano", eixo vertical "complexidade". O canto de cima à direita acende na cor de alerta com o rótulo "pague aqui primeiro"; o canto de cima à esquerda, "feio, mas parado", fica cinza (valores de exemplo).
+
+**NARRAÇÃO:**
+Quem trabalha com isso propõe uma escada de saídas para um código que apodreceu. Começar com testes nas áreas mais sensíveis, como barreira de contenção. Depois, se a empresa topar, redesenhar com estrangulamento. E reescrever do zero só em último caso, e nunca sem um plano.
+A escada é boa. O que somamos é o nome de cada técnica, porque técnica com nome você pesquisa, aplica e ensina para o time.
+E somamos uma regra para escolher por onde começar: **pague a dívida que cobra juros**. Juros só existem onde o código muda. Um módulo feio que ninguém toca há três anos quase não cobra nada. Um arquivo complicado que aparece em boa parte das entregas cobra todo dia. O histórico de versões mostra os dois: cruze quantas vezes cada arquivo mudou com o quanto ele é complexo, e comece pelo canto onde os dois são altos.
+
+### 7. Aprofundando (≈ 4 min 45 s)
 
 **TELA:** a escada do §4 encolhe para o canto. Entra o título "Aprofundando" e quatro rótulos: A1, A2, A3, A4.
 
@@ -172,15 +181,6 @@ Sete: repita, até o legado não receber mais nada. Só então desligue.
 E por que não reescrever do zero? Porque o legado guarda regras que ninguém documentou. E uma reescrita fica meses sem entregar nada novo, enquanto o concorrente entrega.
 O caso clássico é o do navegador Netscape. A empresa decidiu reescrever o código do zero, e passaram cerca de três anos entre a versão quatro e a versão seis, só com atualizações da linha quatro no meio. Reescrever pode valer a pena, mas só com plano, como o último degrau da escada que você viu na aula.
 
-### 7. Da prática (≈ 1 min 25 s)
-
-**TELA:** uma escada de saídas, do mais leve ao mais pesado (P19): "testes nas áreas sensíveis" → "redesenho com estrangulamento" → "reescrita, só com plano". Ao lado de cada degrau, o nome técnico da aula entra como etiqueta. Depois, um gráfico de pontos: eixo horizontal "quantas vezes o arquivo mudou no último ano", eixo vertical "complexidade". O canto de cima à direita acende na cor de alerta com o rótulo "pague aqui primeiro"; o canto de cima à esquerda, "feio, mas parado", fica cinza (valores de exemplo).
-
-**NARRAÇÃO:**
-Quem trabalha com isso propõe uma escada de saídas para um código que apodreceu. Começar com testes nas áreas mais sensíveis, como barreira de contenção. Depois, se a empresa topar, redesenhar com estrangulamento. E reescrever do zero só em último caso, e nunca sem um plano.
-A escada é boa. O que somamos é o nome de cada técnica, porque técnica com nome você pesquisa, aplica e ensina para o time.
-E somamos uma regra para escolher por onde começar: **pague a dívida que cobra juros**. Juros só existem onde o código muda. Um módulo feio que ninguém toca há três anos quase não cobra nada. Um arquivo complicado que aparece em boa parte das entregas cobra todo dia. O histórico de versões mostra os dois: cruze quantas vezes cada arquivo mudou com o quanto ele é complexo, e comece pelo canto onde os dois são altos.
-
 ### 8. Com a IA (≈ 35 s)
 
 **TELA:** um cartão "peça à IA": "escreva testes de caracterização para este trecho: entradas e saídas como estão hoje, sem corrigir nada". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "teste que afirma o comportamento 'certo', e não o atual? ✗" e "'melhor reescrever do zero' como primeira sugestão? ✗".
@@ -203,14 +203,14 @@ Na próxima aula: monólito, monólito modular e microsserviços.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Há dois anos, o time lançou um cálculo de frete fixo "só por enquanto", sem registrar nada. Hoje o frete aparece em metade das entregas e cada ajuste quebra algo. Isso começou como que tipo de dívida, o que faltou, e por que agora ela é prioridade? *(→ §2, §7)*
-2. O levantamento do último ano mostra quatro arquivos: `comissao.py` (mudou 48 vezes, 2.100 linhas), `relatorio_legado.py` (2 vezes, 4.800 linhas), `checkout.py` (35 vezes, 300 linhas) e `config.py` (60 vezes, 80 linhas). Por qual você começa a pagar a dívida, e por que não pelo maior? *(→ §7, A1)*
+1. Há dois anos, o time lançou um cálculo de frete fixo "só por enquanto", sem registrar nada. Hoje o frete aparece em metade das entregas e cada ajuste quebra algo. Isso começou como que tipo de dívida, o que faltou, e por que agora ela é prioridade? *(→ §2, §6)*
+2. O levantamento do último ano mostra quatro arquivos: `comissao.py` (mudou 48 vezes, 2.100 linhas), `relatorio_legado.py` (2 vezes, 4.800 linhas), `checkout.py` (35 vezes, 300 linhas) e `config.py` (60 vezes, 80 linhas). Por qual você começa a pagar a dívida, e por que não pelo maior? *(→ §6, A1)*
 3. Você quer reaproveitar o cálculo de impostos que está preso no legado. Qual é o primeiro passo, e quando ele viraria um serviço separado? *(→ §4)*
 
 <details><summary>Respostas</summary>
 
-1. Começou como uma escolha, mas sem registro (o atalho, o porquê, o gatilho), então ninguém sabia quando pagar, e ela virou apodrecimento, visível pelos sintomas (fragilidade) (§2). Agora é prioridade porque cobra juros: o código muda muito e é complicado (§7). Dívida intencional é decidida e registrada; apodrecimento se acumula sem decisão (§2).
-2. Por `comissao.py`: muda muito **e** é grande, então cobra juros em quase toda entrega (§7, A1). `relatorio_legado.py` é o maior, mas quase não muda: é "feio, mas parado", com juros baixos. `config.py` muda muito mas é pequeno e simples; `checkout.py` vem logo depois de `comissao.py`.
+1. Começou como uma escolha, mas sem registro (o atalho, o porquê, o gatilho), então ninguém sabia quando pagar, e ela virou apodrecimento, visível pelos sintomas (fragilidade) (§2). Agora é prioridade porque cobra juros: o código muda muito e é complicado (§6). Dívida intencional é decidida e registrada; apodrecimento se acumula sem decisão (§2).
+2. Por `comissao.py`: muda muito **e** é grande, então cobra juros em quase toda entrega (§6, A1). `relatorio_legado.py` é o maior, mas quase não muda: é "feio, mas parado", com juros baixos. `config.py` muda muito mas é pequeno e simples; `checkout.py` vem logo depois de `comissao.py`.
 3. Extrair como módulo ou biblioteca, com testes de caracterização antes. Ele só viraria serviço se precisasse rodar separado (escala, time ou isolamento diferentes) (§4).
 </details>
 

@@ -81,7 +81,17 @@ O número com vírgula comum do processador, o **ponto flutuante**, não guarda 
 Na senha, a troca é feita de propósito: o sistema usa um cálculo **lento** para guardar a senha. Fica um pouquinho mais caro para você entrar, e muito mais caro para quem tenta adivinhar milhões de senhas. Isso volta no módulo quatro.
 E até os padrões de projeto famosos vêm com uma lista de desvantagens. Nenhum é de graça. Se nem eles são perfeitos, procurar o código perfeito não faz sentido.
 
-### 6. Aprofundando (≈ 4 min 37 s)
+### 6. Da prática (≈ 55 s)
+
+**TELA:** um triângulo com os vértices "escopo", "prazo" e "custo"; no centro, "qualidade". Primeiro, dois vértices acendem e o terceiro cede (fica tracejado), três vezes, um vértice de cada vez. Depois os três acendem travados ao mesmo tempo, e o centro "qualidade" racha, na cor de alerta. Por fim, um cartão: "melhores para quê? velocidade · consistência · disponibilidade · custo · facilidade de mudar".
+
+**NARRAÇÃO:**
+Agora um conselho de quem vive isso em projeto real. A gestão de projetos tem um modelo clássico, o **triângulo de ferro**: escopo, prazo e custo. Você fixa dois, e o terceiro cede. Tudo o que foi pedido, na data marcada? Custa mais gente ou mais horas. Mesmo custo e mesmo escopo? Precisa de mais prazo. Data e custo travados? O escopo encolhe.
+O problema aparece quando alguém trava os três de uma vez. Aí cede o que fica no meio do triângulo: a **qualidade**. Teste que não é escrito, refatoração empurrada, código que ninguém revisa. A conta chega depois, como defeito e retrabalho.
+É o mesmo raciocínio desta aula: alguma coisa sempre cede. A diferença é escolher o que cede, em voz alta, em vez de deixar que ceda sozinho.
+E quando alguém pedir "as melhores práticas", pergunte de volta: **melhores para quê?** Velocidade, consistência, disponibilidade, custo, facilidade de mudar? Melhorar uma quase sempre piora outra.
+
+### 7. Aprofundando (≈ 4 min 37 s)
 
 **TELA:** a balança da seção 2 volta, com os pratos "o que eu ganho" e "o que eu pago". Uma etiqueta em tinta: "Aprofundando".
 
@@ -183,16 +193,6 @@ Tratar tudo como mão única deixa o time lento, discutindo a cor de um botão p
 Tratar uma mão única como mão dupla gera o erro caro. Por exemplo, escolher às pressas o formato do número do pedido, que vai impresso em notas e mensagens aos clientes, e descobrir depois que ele não pode mais mudar.
 A pergunta que separa os dois tipos é uma só: se eu errar, quanto custa voltar atrás?
 
-### 7. Da prática (≈ 55 s)
-
-**TELA:** um triângulo com os vértices "escopo", "prazo" e "custo"; no centro, "qualidade". Primeiro, dois vértices acendem e o terceiro cede (fica tracejado), três vezes, um vértice de cada vez. Depois os três acendem travados ao mesmo tempo, e o centro "qualidade" racha, na cor de alerta. Por fim, um cartão: "melhores para quê? velocidade · consistência · disponibilidade · custo · facilidade de mudar".
-
-**NARRAÇÃO:**
-Agora um conselho de quem vive isso em projeto real. A gestão de projetos tem um modelo clássico, o **triângulo de ferro**: escopo, prazo e custo. Você fixa dois, e o terceiro cede. Tudo o que foi pedido, na data marcada? Custa mais gente ou mais horas. Mesmo custo e mesmo escopo? Precisa de mais prazo. Data e custo travados? O escopo encolhe.
-O problema aparece quando alguém trava os três de uma vez. Aí cede o que fica no meio do triângulo: a **qualidade**. Teste que não é escrito, refatoração empurrada, código que ninguém revisa. A conta chega depois, como defeito e retrabalho.
-É o mesmo raciocínio desta aula: alguma coisa sempre cede. A diferença é escolher o que cede, em voz alta, em vez de deixar que ceda sozinho.
-E quando alguém pedir "as melhores práticas", pergunte de volta: **melhores para quê?** Velocidade, consistência, disponibilidade, custo, facilidade de mudar? Melhorar uma quase sempre piora outra.
-
 ### 8. Com a IA (≈ 25 s)
 
 **TELA:** um cartão gerado pelo tile neutro "IA" com o título "vantagens": quatro linhas com ✓ e nenhuma linha de custo. O prato "o que eu pago" da balança fica vazio e ganha o halo de alerta. Ao lado, um trecho de código genérico, "preco: float", com a palavra "float" circulada.
@@ -218,13 +218,13 @@ Na próxima aula: o erro oposto, que é construir o que você ainda não precisa
 
 1. Um mural interno de uma empresa de 200 pessoas: todo mundo posta muito, e quase ninguém abre o mural. Você monta o mural na leitura ou na escrita? Por quê? *(→ §3; A1)*
 2. A IA gerou, no modelo do produto da loja, o campo `preco: float`. O que está errado, e quais são as duas correções possíveis? *(→ §5; §8; A2)*
-3. Num projeto, alguém fixou escopo, prazo e custo ao mesmo tempo. O que acaba cedendo, e como isso aparece depois? *(→ §7)*
+3. Num projeto, alguém fixou escopo, prazo e custo ao mesmo tempo. O que acaba cedendo, e como isso aparece depois? *(→ §6)*
 
 <details><summary>Respostas</summary>
 
 1. Na leitura. Aqui a operação mais frequente é postar, e montar na escrita copiaria cada post para todos sem que quase ninguém leia. É o caso contrário ao do Twitter, e os números do problema decidem. (§3; A1)
 2. Ponto flutuante não guarda centavos exatamente, e a soma de preços erra. Correções: um tipo decimal exato, ou guardar o valor em centavos como número inteiro. (§5; A2)
-3. A qualidade, que fica no centro do triângulo de ferro: testes não escritos, refatoração adiada, código sem revisão. Aparece depois como defeito e retrabalho. (§7)
+3. A qualidade, que fica no centro do triângulo de ferro: testes não escritos, refatoração adiada, código sem revisão. Aparece depois como defeito e retrabalho. (§6)
 </details>
 
 ---

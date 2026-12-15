@@ -13,8 +13,8 @@
 - fato do passado se guarda (preço no pedido) → §3
 - dado derivado guardado (saldo) → §4, A1, A2
 - "a tela lê cópia, a decisão lê a fonte" → §4
-- servidor sem estado → §6
-- proliferação de cópias derivadas; minimização (LGPD art. 6º, III) → §6
+- servidor sem estado → §5
+- proliferação de cópias derivadas; minimização (LGPD art. 6º, III) → §5
 - estado na memória do processo → §7, A3
 - validade do cache (TTL) → A2
 - conferência (reconciliação) → A1
@@ -23,7 +23,7 @@
 **2. Números e contas**
 - custo de recalcular × ler o derivado (linhas por dia) → A1
 - atraso máximo de um cache = validade, contada a partir da cópia → A2
-- ordem de grandeza memória × cache pela rede × banco → aula 1.1 §3 e §8 (revisão; a aula não cobra de novo)
+- ordem de grandeza memória × cache pela rede × banco → aula 1.1 §3 e §7 (revisão; a aula não cobra de novo)
 
 **3. Como fazer**
 - classificar um dado com "se sumir agora, o que se perde?" → §2
@@ -36,21 +36,21 @@
 - quando guardar o derivado e quando calcular → §4, A1
 - o que cada lugar cobra (guardar, calcular, temporário) → §4
 - o cache só mostra; decidir lê a fonte → §4, A2
-- antes de criar uma cópia, quem vai apagá-la → §6
+- antes de criar uma cópia, quem vai apagá-la → §5
 
 **5. Crenças erradas (e o caso que refuta)**
 - "cache é um banco mais rápido" → cache expira e some no reinício (§2, §3)
 - "tudo o que dá para calcular deve ser calculado" → a conta de 24 bilhões de linhas por dia (A1)
 - "o total do pedido pode ser recalculado" → Ana, R$ 50 × R$ 60 (§3, teste 2)
 - "sessão na memória funciona" → o segundo servidor não a conhece (§3)
-- "apagar do banco apaga o dado" → a mensagem de chat que sobrevive na notificação, no índice e no backup (§6)
+- "apagar do banco apaga o dado" → a mensagem de chat que sobrevive na notificação, no índice e no backup (§5)
 - "variável no código é guardada" → reinicie e ela some (A3, §7)
 - "o que o aparelho mandou é confiável" → o usuário pode alterar o que mora no aparelho (A4)
 
 **6. Casos reais**
 - carrinho do Mercado Livre que aparece em outro aparelho (comportamento observável) → §3
 - cache compartilhado da Steam, 2015, servindo páginas de conta de outros → aula 1.6 §6, retomado em A2
-- mensagem de chat apagada que deixa rastro (exemplo genérico) → §6
+- mensagem de chat apagada que deixa rastro (exemplo genérico) → §5
 - *lacuna que fica:* não há, nesta aula, caso real datado de sessão perdida por estado na memória; os exemplos são genéricos
 
 **7. Ligações**
@@ -64,11 +64,11 @@ Ao final, o aluno consegue…
 - **O1** classificar um dado como guardado, calculado ou temporário com a pergunta "se sumir agora, o que se perde?" (§2, §3)
 - **O2** diferenciar fonte, cache e dado derivado guardado pelo que cada um promete (§4, A2)
 - **O3** calcular o custo de recalcular um derivado e o atraso máximo de um cache, e decidir por eles (A1, A2)
-- **O4** decidir onde mora a sessão quando há mais de um servidor, e explicar o servidor sem estado (§3, §6)
+- **O4** decidir onde mora a sessão quando há mais de um servidor, e explicar o servidor sem estado (§3, §5)
 - **O5** decidir de onde uma decisão lê: da fonte, nunca de uma cópia (§4)
 - **O6** explicar por que um fato do passado é guardado, e não recalculado (§3)
 - **O7** encontrar onde mora um dado num app real e no código (A3, §7)
-- **O8** criticar a criação de cópias e aplicar a minimização (§6)
+- **O8** criticar a criação de cópias e aplicar a minimização (§5)
 
 ## Banco de perguntas
 
@@ -107,7 +107,7 @@ Qual a diferença entre o saldo guardado numa coluna da tabela de contas e o mes
 - *Gabarito:* a coluna é um dado derivado guardado: mora no banco, não some, e muda na mesma transação que a linha do extrato, então não fica velha. O cache pode sumir e pode estar velho até a validade acabar. Uso: a coluna pode servir à decisão de débito; o cache só serve para mostrar o saldo numa tela de resumo.
 - *Erro típico:* "são iguais, os dois são cópias". São cópias com contratos diferentes: durabilidade e forma de ficar em dia.
 
-**P8 · O4 · decidir · → §3, §6**
+**P8 · O4 · decidir · → §3, §5**
 Sua loja vai passar de 1 para 3 servidores na Black Friday. Hoje, o carrinho de quem não entrou na conta fica num dicionário na memória do servidor. O que vai acontecer e o que você faz antes?
 - *Gabarito:* as requisições do mesmo cliente vão cair em servidores diferentes, e o carrinho vai "sumir" e "voltar" conforme o servidor. Antes da data, tire o carrinho do servidor: banco ou cache compartilhado (ou um identificador que viaja com o cliente e aponta para o carrinho guardado). Com o servidor sem estado, dá para ligar e desligar servidores sem ninguém perceber.
 - *Erro típico:* "dar mais memória a cada servidor". O problema não é tamanho; é que cada servidor tem a sua memória.
@@ -117,7 +117,7 @@ Um app de ingressos mostra "últimos 4 lugares", lido de um cache atualizado a c
 - *Gabarito:* do banco, a fonte da verdade. O cache só serviu para mostrar o número na tela; se o banco disser que o lugar já foi vendido, a compra é recusada com uma mensagem honesta. (Como garantir que só um entre dois compradores simultâneos leva o lugar é assunto da aula 3.3.)
 - *Erro típico:* "do cache, porque é mais rápido e foi atualizado há pouco". Em 30 s o lugar pode ter sido vendido; decidir por uma cópia vende o que não existe.
 
-**P10 · O8 · refutar · → §6**
+**P10 · O8 · refutar · → §5**
 Um colega diz: "o usuário pediu para apagar a conta; rodei o DELETE no banco e pronto, os dados sumiram". Responda.
 - *Gabarito:* apagar a fonte não apaga as cópias. O dado pode continuar no cache, em logs, no índice de busca, em backups e em notificações já entregues. Cada cópia precisa de alguém que a apague; e a melhor defesa vem antes, coletando só o necessário (minimização).
 - *Erro típico:* tratar o banco como o único lugar onde o dado mora.
@@ -155,7 +155,7 @@ O que está acontecendo e onde o carrinho deveria morar?
 - *Gabarito:* o carrinho mora na memória do servidor A; o B não sabe dele. O carrinho precisa sair dos servidores e ir para um lugar compartilhado (banco ou cache compartilhado), e o servidor fica sem estado.
 - *Erro típico:* "o banco perdeu os itens e depois recuperou". O que alterna no log é o servidor, não o banco.
 
-**P15 · O8 · decidir · → §6**
+**P15 · O8 · decidir · → §5**
 Para depurar um erro, alguém propõe gravar no log o corpo inteiro de cada requisição de checkout, que inclui CPF e endereço. O que você pergunta antes de aceitar, e o que propõe no lugar?
 - *Gabarito:* o log é uma cópia derivada: quem vai apagá-lo, e quando? Precisa mesmo do CPF e do endereço para depurar? Pela minimização, grave só o necessário (o id do pedido e o tipo de erro); o dado completo continua na fonte.
 - *Erro típico:* "log é interno, então não conta". Log é cópia, sobrevive à fonte e se espalha.

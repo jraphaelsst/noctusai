@@ -71,7 +71,16 @@ Agora o lado honesto. Cada peça dessas é algo para instalar, pagar, monitorar 
 E a lista não para no gateway. Cada serviço precisa do próprio pipeline de deploy, do próprio banco, de contratos versionados, de rastreio que siga um pedido entre serviços e de logs reunidos num lugar só. E, principalmente, de um time que seja dono dele.
 Por isso, antes de separar um serviço, faça esse inventário. Se a separação não paga cada linha, ela não se paga.
 
-### 6. Aprofundando (≈ 5 min 15 s)
+### 6. Da prática (≈ 1 min)
+
+**TELA:** o desenho da venda de ingressos com um Gateway e cinco serviços. Os cinco serviços se juntam como módulos dentro de um retângulo único com o rótulo **um deploy**; só a **Busca** fica separada, com o rótulo "outro tipo de armazenamento". Ao lado, um cartão: "microsserviço = deploy e dono independentes".
+
+**NARRAÇÃO:**
+Pense no gateway como esse porteiro que conhece o endereço de cada serviço. E faça, sem rodeios, a lista de tudo o que um microsserviço exige, da mensageria ao time de operação. É dessa lista que sai o nosso inventário.
+Num dos casos dele, a venda de ingressos, o desenho já começa com microsserviços e gateway, como se fossem obrigatórios. Aqui fazemos diferente. Numa entrevista ou num projeto real, apresente os serviços como módulos de um deploy, e diga qual separação tem motivo de verdade. No caso dos ingressos, é a busca, que pede outro tipo de armazenamento.
+E guarde a definição: **microsserviço é deploy e dono independentes, não quantidade de caixas.** A Uber chegou a mais de dois mil serviços e, em dois mil e vinte, contou publicamente que passou a agrupá-los por domínio, com um gateway por grupo. É o módulo dez voltando, em escala.
+
+### 7. Aprofundando (≈ 5 min 15 s)
 
 **TELA:** o desenho de microsserviços da seção 2 volta: gateway, descoberta de serviços e a cadeia de chamadas. Seis etiquetas se acendem: "A1 orçamento de tempo", "A2 o gateway", "A3 a lista telefônica", "A4 inventário de custo", "A5 monólito distribuído", "A6 casos".
 
@@ -183,15 +192,6 @@ Os casos da aula, com datas.
 A Netflix abriu o código do seu registro de serviços, o Eureka, em dois mil e doze. E do seu gateway, o Zuul, em dois mil e treze.
 A Uber publicou, em julho de dois mil e vinte, um texto contando que tinha cerca de dois mil e duzentos microsserviços críticos. E que passou a agrupá-los por domínio, cada grupo atrás de um gateway próprio.
 O sentido dos dois casos é o mesmo da aula. Essas peças nasceram para resolver problemas de empresas com centenas de serviços e de times. O desenho que elas pedem só se paga com problemas desse tamanho.
-
-### 7. Da prática (≈ 1 min)
-
-**TELA:** o desenho da venda de ingressos com um Gateway e cinco serviços. Os cinco serviços se juntam como módulos dentro de um retângulo único com o rótulo **um deploy**; só a **Busca** fica separada, com o rótulo "outro tipo de armazenamento". Ao lado, um cartão: "microsserviço = deploy e dono independentes".
-
-**NARRAÇÃO:**
-Pense no gateway como esse porteiro que conhece o endereço de cada serviço. E faça, sem rodeios, a lista de tudo o que um microsserviço exige, da mensageria ao time de operação. É dessa lista que sai o nosso inventário.
-Num dos casos dele, a venda de ingressos, o desenho já começa com microsserviços e gateway, como se fossem obrigatórios. Aqui fazemos diferente. Numa entrevista ou num projeto real, apresente os serviços como módulos de um deploy, e diga qual separação tem motivo de verdade. No caso dos ingressos, é a busca, que pede outro tipo de armazenamento.
-E guarde a definição: **microsserviço é deploy e dono independentes, não quantidade de caixas.** A Uber chegou a mais de dois mil serviços e, em dois mil e vinte, contou publicamente que passou a agrupá-los por domínio, com um gateway por grupo. É o módulo dez voltando, em escala.
 
 ### 8. Com a IA (≈ 30 s)
 

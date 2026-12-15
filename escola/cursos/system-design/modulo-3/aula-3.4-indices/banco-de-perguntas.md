@@ -12,8 +12,8 @@
 - índice único → §3
 - curinga no começo derruba a árvore → §3
 - índice composto e a ordem das colunas → §3, A3
-- índice invertido; GIN; `pg_trgm` → §3, §6, glossário
-- plano de execução; `EXPLAIN`; `EXPLAIN ANALYZE`; custo estimado × tempo real → §6, A1
+- índice invertido; GIN; `pg_trgm` → §3, §5, glossário
+- plano de execução; `EXPLAIN`; `EXPLAIN ANALYZE`; custo estimado × tempo real → §5, A1
 - cada índice é uma escrita a mais; espaço → §4, A2
 - criação concorrente → §7, A4
 - seletividade; índice de expressão → A3
@@ -21,30 +21,30 @@
 
 **2. Números e contas**
 - níveis da árvore (500, 250 mil, 125 milhões, 62,5 bilhões) → A2
-- varredura linear por busca × buscas por segundo → §6, A2
+- varredura linear por busca × buscas por segundo → §5, A2
 - gravações por linha nova = 1 + número de índices → A2
-- laboratório: 5 ms × 139 ms × 0,3 ms → §6
+- laboratório: 5 ms × 139 ms × 0,3 ms → §5
 
 **3. Como fazer**
 - criar índice único, composto, de expressão, com `text_pattern_ops` → §3, A3
 - ler o plano no SQLite (`EXPLAIN QUERY PLAN`, `SCAN` × `SEARCH`) e medir com `.timer on` → A1
-- ler o `EXPLAIN ANALYZE` do PostgreSQL (tipo de acesso, estimado × medido, `Rows Removed by Filter`) → A1, §6
+- ler o `EXPLAIN ANALYZE` do PostgreSQL (tipo de acesso, estimado × medido, `Rows Removed by Filter`) → A1, §5
 - listar índices (`.indexes`, `\d`) → A1
 - achar índice sem uso (`pg_stat_user_indexes.idx_scan`) → A4
 - criar índice em produção (`CONCURRENTLY`, fora de transação, conferir `INVALID`) → §7, A4
 
 **4. Julgamento**
 - poucos índices, bem escolhidos, onde o sistema busca, filtra, ordena ou junta → §4
-- medir antes e depois; comparar tempo real → §6
+- medir antes e depois; comparar tempo real → §5
 - ordem das colunas: igualdade primeiro, ordenação ou intervalo depois → §3
 - quando o índice não ajuda (seletividade, tabela pequena, função, composto sem a primeira coluna) → A3
 - quando apagar um índice → A4
 
 **5. Crenças erradas (e o caso que refuta)**
 - "indexar tudo, por garantia" → cada índice é uma escrita a mais (§4, teste 2)
-- "o custo do plano é tempo" → é estimativa (§6, A1)
-- "a varredura cresce de forma explosiva" → cresce em linha reta (§6, A2)
-- "a busca por texto do banco é sempre mais rápida que o LIKE" → 139 ms sem índice × 5 ms (§6)
+- "o custo do plano é tempo" → é estimativa (§5, A1)
+- "a varredura cresce de forma explosiva" → cresce em linha reta (§5, A2)
+- "a busca por texto do banco é sempre mais rápida que o LIKE" → 139 ms sem índice × 5 ms (§5)
 - "índice no arroba ajuda a buscar 'contém'" → o curinga no começo (§3, teste 3)
 - "índice (a, b) serve para filtrar só por b" → lista telefônica (§3)
 - "índice sempre deixa mais rápido" → status com 90% de entregues (A3)
@@ -52,7 +52,7 @@
 
 **6. Casos reais**
 - abrir um perfil do Instagram pelo arroba (comportamento observável) → §1, §3
-- laboratório com `EXPLAIN ANALYZE` de quem trabalha com isso (10 mil produtos) → §6
+- laboratório com `EXPLAIN ANALYZE` de quem trabalha com isso (10 mil produtos) → §5
 - *lacuna que fica:* nenhum caso público datado de queda causada por índice faltando ou por `CREATE INDEX` que travou produção
 
 **7. Ligações**
@@ -67,7 +67,7 @@ Ao final, o aluno consegue…
 - **O2** calcular, em ordem de grandeza, níveis da árvore, tempo de varredura e escritas por índice (A2)
 - **O3** decidir a ordem das colunas de um índice composto pela consulta (§3)
 - **O4** diferenciar árvore B de índice invertido e saber quando o curinga derruba a árvore (§3)
-- **O5** medir com o plano de execução e ler a saída no SQLite e no PostgreSQL (§6, A1)
+- **O5** medir com o plano de execução e ler a saída no SQLite e no PostgreSQL (§5, A1)
 - **O6** decidir quantos índices manter, e quando apagar um (§4, A4)
 - **O7** criticar a sugestão de índice da IA: sem medir, travando a tabela (§7, A4)
 - **O8** reconhecer quando um índice não vai ajudar (A3)
@@ -84,7 +84,7 @@ Suponha 300 entradas por página da árvore. Quantos níveis bastam para 20 milh
 - *Gabarito:* 1 nível: 300; 2 níveis: 90 mil; 3 níveis: 27 milhões. Como 20 milhões < 27 milhões, **3 níveis**.
 - *Erro típico:* usar a conta da busca binária (log₂ de 20 milhões ≈ 25) e dizer 25 níveis. Cada nível da árvore divide por centenas, não por 2.
 
-**P3 · O2 · calcular · → A2, §6**
+**P3 · O2 · calcular · → A2, §5**
 Sem índice, uma busca leva 40 ms numa tabela de 200 mil linhas. A tabela vai crescer para 6 milhões. Estime o tempo de cada busca depois do crescimento. Se o app faz 10 dessas buscas por segundo, quanto trabalho por segundo isso pede ao banco?
 - *Gabarito:* 6 milhões ÷ 200 mil = 30 vezes mais linhas → ~30 × 40 ms = **~1,2 s por busca**. Com 10 por segundo: ~12 s de trabalho a cada segundo, o que o banco não consegue entregar sozinho. (Ordem de grandeza: cache e paralelismo mudam o número exato.)
 - *Erro típico:* "cresce de forma explosiva, vai levar horas". A varredura cresce em linha reta.
@@ -119,7 +119,7 @@ O que mudou, e que comando provavelmente foi rodado entre os dois?
 - *Gabarito:* antes, varredura completa; depois, a busca usa o índice no arroba. Entre os dois, provavelmente `CREATE INDEX` (ou `CREATE UNIQUE INDEX`) `idx_usuarios_arroba ON usuarios (arroba)`.
 - *Erro típico:* "SEARCH quer dizer que ele procurou na tabela inteira". `SCAN` é a varredura; `SEARCH ... USING INDEX` é o índice.
 
-**P9 · O5 · interpretar · → A1, §6**
+**P9 · O5 · interpretar · → A1, §5**
 Leia:
 ```
 Seq Scan on pedidos  (cost=0.00..2456.00 rows=80 width=52) (actual time=0.020..18.410 rows=75 loops=1)
@@ -156,7 +156,7 @@ O login faz `WHERE lower(email) = lower(:digitado)` e é lento, mesmo com índic
 - *Gabarito:* o índice guarda o e-mail como foi gravado; a consulta procura pelo resultado de `lower()`, que não está no índice. Saídas: (1) índice de expressão, `CREATE INDEX ON clientes (lower(email));`; (2) gravar o e-mail já em minúsculas, na forma canônica, convertido na entrada (aula 3.2), e buscar por igualdade simples. A (2) resolve a causa e também evita duplicados que diferem só nas maiúsculas, com um `UNIQUE`.
 - *Erro típico:* "trocar para `LIKE`". Não muda nada: a coluna continua envolvida por uma função ou o curinga continua no começo.
 
-**P15 · O5 · refutar · → §6**
+**P15 · O5 · refutar · → §5**
 "Troquei o `LIKE '%anel%'` pela busca por texto do banco, que entende palavras. Então ficou mais rápida, nem preciso medir." Responda com o laboratório da aula.
 - *Gabarito:* no laboratório, a busca por texto **sem índice** ficou mais lenta (139 ms) que o `LIKE` (~5 ms), porque o banco quebra o texto de cada linha em palavras a cada busca. Só com o índice invertido (GIN) caiu para 0,3 ms. A ferramenta certa sem o índice pode ser pior que a errada: meça.
 - *Erro típico:* aceitar "a ferramenta certa é sempre mais rápida". O índice é que muda a ordem de grandeza.

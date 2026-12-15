@@ -67,7 +67,17 @@ Na prática, muitas vezes se guarda também o que dá para calcular. Somar milh�
 Daí sai uma regra que vale o módulo inteiro: **a tela pode ler uma cópia; a decisão lê a fonte.** Mostrar "restam três unidades" a partir de um cache, tudo bem. Decidir se ainda dá para vender, só no banco. Perder um cache pode deixar o app mais lento, mas nunca pode deixá-lo errado.
 Decidir onde cada dado mora é decidir qual desses preços você aceita.
 
-### 5. Aprofundando (≈ 5 min 5 s)
+### 5. Da prática (≈ 55 s)
+
+**TELA:** dois servidores lado a lado, os dois vazios por dentro. Setas de requisição alternam entre eles. A sessão e o carrinho ficam fora, embaixo, no Banco de dados e no Cache compartilhados. Um terceiro servidor entra, um dos antigos sai, e nenhuma requisição se perde. Depois, outra cena: um cartão "mensagem do chat" (a fonte) e, saindo dele, cópias que se espalham: "notificação já entregue", "índice de busca", "backup de ontem à noite". A fonte é apagada e fica tracejada; as cópias continuam acesas, formando um rastro. No fim, um carimbo: "colete só o necessário".
+
+**NARRAÇÃO:**
+Dois conselhos de quem trabalha com isso.
+O primeiro: **deixe o servidor sem estado**, o que em inglês se chama *stateless*. Tudo o que precisa sobreviver vai para fora dele, para o banco ou para um cache compartilhado. Assim, qualquer servidor atende qualquer requisição, e dá para ligar mais servidores ou desligar um sem que ninguém perceba. Isso volta no módulo de desempenho.
+O segundo: **toda cópia tem vida própria**. Pense numa mensagem apagada num chat. Ela sumiu da conversa, mas o texto continua na notificação que já foi entregue no aparelho do outro lado, no índice de busca do servidor e no backup de ontem à noite. Apagar a fonte não apagou as cópias.
+Isso tem nome: proliferação de cópias derivadas. Cache, log e arquivo temporário também são cópias. Antes de criar uma, pergunte quem vai apagá-la. E a melhor defesa vem antes: coletar só o dado necessário, o que a LGPD chama de **minimização**.
+
+### 6. Aprofundando (≈ 5 min 5 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Quatro cartões: "A1 · guardar ou recalcular? a conta", "A2 · cache × dado derivado guardado", "A3 · como descobrir onde mora um dado", "A4 · o aparelho também guarda estado".
 
@@ -143,16 +153,6 @@ Por fim, o aparelho. O celular e o navegador também guardam coisas: o rascunho 
 Tudo isso é cópia ou temporário. O usuário pode apagar, pode trocar de aparelho. E pode **alterar** o que está ali.
 Por isso, o servidor nunca aceita do aparelho um preço ou um total. Ele recebe os itens e as quantidades, lê os preços do banco e calcula. O módulo quatro volta a esse ponto, com segurança.
 
-### 6. Da prática (≈ 55 s)
-
-**TELA:** dois servidores lado a lado, os dois vazios por dentro. Setas de requisição alternam entre eles. A sessão e o carrinho ficam fora, embaixo, no Banco de dados e no Cache compartilhados. Um terceiro servidor entra, um dos antigos sai, e nenhuma requisição se perde. Depois, outra cena: um cartão "mensagem do chat" (a fonte) e, saindo dele, cópias que se espalham: "notificação já entregue", "índice de busca", "backup de ontem à noite". A fonte é apagada e fica tracejada; as cópias continuam acesas, formando um rastro. No fim, um carimbo: "colete só o necessário".
-
-**NARRAÇÃO:**
-Dois conselhos de quem trabalha com isso.
-O primeiro: **deixe o servidor sem estado**, o que em inglês se chama *stateless*. Tudo o que precisa sobreviver vai para fora dele, para o banco ou para um cache compartilhado. Assim, qualquer servidor atende qualquer requisição, e dá para ligar mais servidores ou desligar um sem que ninguém perceba. Isso volta no módulo de desempenho.
-O segundo: **toda cópia tem vida própria**. Pense numa mensagem apagada num chat. Ela sumiu da conversa, mas o texto continua na notificação que já foi entregue no aparelho do outro lado, no índice de busca do servidor e no backup de ontem à noite. Apagar a fonte não apagou as cópias.
-Isso tem nome: proliferação de cópias derivadas. Cache, log e arquivo temporário também são cópias. Antes de criar uma, pergunte quem vai apagá-la. E a melhor defesa vem antes: coletar só o dado necessário, o que a LGPD chama de **minimização**.
-
 ### 7. Com a IA (≈ 35 s)
 
 **TELA:** um cartão "peça à IA" com o pedido "para esta tela: o que é guardado, calculado e temporário? se sumir, o que se perde?". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: um trecho de código genérico `carrinhos = {}` no topo do servidor, com o rótulo "estado na memória do processo" e um ✗ quando um segundo servidor entra em cena; e uma seta "checar estoque" saindo da peça Cache, com ✗, trocada por uma seta saindo do Banco de dados, com ✓.
@@ -176,13 +176,13 @@ Na próxima aula: onde mora quase tudo que é guardado, o banco relacional.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. O app roda em dois servidores e, de vez em quando, um usuário é deslogado sozinho no meio da compra. Qual é a causa provável, e onde a sessão deveria morar? *(→ §3, §6)*
+1. O app roda em dois servidores e, de vez em quando, um usuário é deslogado sozinho no meio da compra. Qual é a causa provável, e onde a sessão deveria morar? *(→ §3, §5)*
 2. Ana comprou um produto ontem por R$ 50 (valores de exemplo). Hoje ele custa R$ 60, e o relatório de vendas de ontem mostra R$ 60 na compra dela. Que erro de modelagem explica isso? *(→ §3)*
 3. A página do produto mostra "restam 3 unidades", lido de um cache. Na hora de fechar a venda, de onde deve vir o número, e o que acontece se o cache for apagado? *(→ §4)*
 
 <details><summary>Respostas</summary>
 
-1. A sessão mora na memória de um servidor só; quando a requisição cai no outro (ou o servidor reinicia), ela não existe. A sessão deveria morar fora do servidor: num banco ou cache compartilhado, ou num token que viaja com a requisição. O servidor fica sem estado. (§3 e §6)
+1. A sessão mora na memória de um servidor só; quando a requisição cai no outro (ou o servidor reinicia), ela não existe. A sessão deveria morar fora do servidor: num banco ou cache compartilhado, ou num token que viaja com a requisição. O servidor fica sem estado. (§3 e §5)
 2. O total do pedido está sendo calculado com o preço atual, em vez de guardado. O preço daquele momento é um fato do passado e precisa ser registrado no pedido. (§3)
 3. Do banco, que é a fonte da verdade: a tela pode ler uma cópia, a decisão lê a fonte. Se o cache for apagado, a página só fica um pouco mais lenta; a venda continua certa. (§4)
 </details>

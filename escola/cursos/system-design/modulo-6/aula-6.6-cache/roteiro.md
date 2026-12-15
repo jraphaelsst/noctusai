@@ -78,7 +78,15 @@ E guarde também o "não existe", com um tempo de vida curto. Senão, quem pede 
 **NARRAÇÃO:**
 A troca: você alivia o banco e responde mais rápido, e paga com dado velho, com memória e com mais uma peça para operar.
 
-### 7. Aprofundando (≈ 5 min 35 s)
+### 7. Da prática (≈ 30 s)
+
+**TELA:** um Servidor e o Cache disputando uma mesma barra de memória. Depois, um cronômetro ao lado da vitrine: o banco muda e o cronômetro conta até a tela mudar também.
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: não saia colocando cache em tudo. Memória é cara e disputada. Comece pela consulta mais repetida que você mediu, escreva o contrato e só então ligue o cache.
+E provoque o dado velho de propósito: mude o banco por fora e cronometre quanto tempo a tela leva para mudar. É o jeito mais rápido de entender o seu TTL.
+
+### 8. Aprofundando (≈ 5 min 35 s)
 
 **TELA:** o título "Aprofundando" entra, com quatro cartões numerados: "A1 · a conta da taxa de acerto", "A2 · o cache por dentro (Redis)", "A3 · como fazer o voo único", "A4 · cache-aside × write-through".
 
@@ -189,14 +197,6 @@ O write-through ajuda quando o dado é lido logo depois de escrito, como o perfi
 Mas ele custa. Grava no cache coisas que talvez ninguém leia, ocupando memória. E, se o banco falhar depois de o cache ser gravado, o cache fica com um valor que nunca existiu no banco. Por isso, grave o cache **depois** do commit, como no apagar.
 E ele não dispensa o TTL nem a invalidação. Um dado mudado por outro caminho, um script ou outro serviço, não passa pelo write-through.
 A regra prática: comece com cache-aside, TTL e apagar no evento. Acrescente write-through só nas entradas em que ler logo depois de escrever é o caso comum.
-
-### 8. Da prática (≈ 30 s)
-
-**TELA:** um Servidor e o Cache disputando uma mesma barra de memória. Depois, um cronômetro ao lado da vitrine: o banco muda e o cronômetro conta até a tela mudar também.
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: não saia colocando cache em tudo. Memória é cara e disputada. Comece pela consulta mais repetida que você mediu, escreva o contrato e só então ligue o cache.
-E provoque o dado velho de propósito: mude o banco por fora e cronometre quanto tempo a tela leva para mudar. É o jeito mais rápido de entender o seu TTL.
 
 ### 9. Com a IA (≈ 30 s)
 

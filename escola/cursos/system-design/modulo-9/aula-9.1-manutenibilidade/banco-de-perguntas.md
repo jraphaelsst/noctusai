@@ -11,7 +11,7 @@
 - os quatro sintomas: rigidez, fragilidade, imobilidade, viscosidade (do desenho e do ambiente) → §3
 - tempo de entrega da mudança, taxa de falha de mudança, tempo para restaurar → §4, A1
 - frequência de publicação (o quarto número DORA) → A1
-- código flexível como oposto do rígido → §7
+- código flexível como oposto do rígido → §6
 
 ### 2. Números e contas
 - tempo de entrega = hora em produção − hora do merge/commit; mediana do mês → A1
@@ -24,13 +24,13 @@
 - tirar os números de entrega do histórico de versões e do registro de publicações → A1
 - procurar os sinais de cada sintoma (busca pelo nome da regra, `git show --stat`, teste isolado, cronômetro) → A2
 - escrever o requisito em quatro partes → A4
-- usar o nome do sintoma como crítica na revisão de código → §7
+- usar o nome do sintoma como crítica na revisão de código → §6
 - pedir à IA a lista de lugares onde a regra vive antes de mudar → §8
 
 ### 4. Julgamento
 - quando abstrair: IO que você não controla + duas implementações hoje (o substituto de teste conta) → §5, aula 0.5
 - manter fácil custa tempo agora e disputa com funcionalidade → §5
-- curar viscosidade barateando o caminho certo, não pedindo disciplina (opinião do curso) → §7
+- curar viscosidade barateando o caminho certo, não pedindo disciplina (opinião do curso) → §6
 - mediana, não média, para tempos de entrega → A1
 
 ### 5. Crenças erradas (com o que as refuta)
@@ -39,7 +39,7 @@
 - "manutenibilidade é opinião, não dá para medir" → os números de entrega (§4, A1)
 - "abstrair tudo agora protege o futuro" → abstração com uma implementação só é complexidade acidental (§5)
 - "toda complexidade é ruim" → a essencial vem do problema (§2, A3)
-- "o apodrecimento tem um culpado" → vem de muitas entregas com atalho inofensivo (§7)
+- "o apodrecimento tem um culpado" → vem de muitas entregas com atalho inofensivo (§6)
 - "entregar rápido faz quebrar mais" → nos dados da pesquisa DORA, velocidade e estabilidade andaram juntas (A1)
 
 ### 6. Casos reais
@@ -118,7 +118,7 @@ A IA propõe uma interface e uma fábrica para o cálculo de comissão, "para fa
 - *Gabarito:* para a comissão, não: é regra interna, sem IO de fora, e com uma implementação só a camada é complexidade acidental. Para o gateway, sim: é IO que você não controla e já há duas implementações hoje (a real e a de teste).
 - *Erro típico:* "abstrair agora economiza depois". É o YAGNI da aula 0.5: o futuro talvez não venha, e a camada custa desde hoje.
 
-**P11 · O6 · decidir · → §7**
+**P11 · O6 · decidir · → §6**
 O time pula os testes porque eles levam quarenta minutos. A gestora quer exigir, em reunião, que todos rodem os testes. O que você propõe, e por quê?
 - *Gabarito:* baratear o caminho certo: deixar os testes mais rápidos (rodar só os afetados, paralelizar) e pôr uma verificação automática na esteira que já vem configurada. Na opinião do curso, quando o time vive pegando atalho, o problema está no custo do caminho, não nas pessoas. É viscosidade do ambiente.
 - *Erro típico:* cobrar disciplina e punir quem pula. Funciona pouco enquanto o atalho continuar mais barato.
@@ -128,7 +128,7 @@ Um colega diz: "ninguém reclamou do sistema de comissões em um ano, então a m
 - *Gabarito:* o usuário não vê a manutenibilidade. O sinal é o tempo de cada mudança: se ele vem subindo mês a mês, o sistema está piorando antes de qualquer reclamação. Meça o tempo de entrega e a taxa de falha.
 - *Erro típico:* aceitar a satisfação do usuário como medida de manutenção. Ela mede outra coisa.
 
-**P13 · O2 · refutar · → §7**
+**P13 · O2 · refutar · → §6**
 "Esse código apodreceu por causa daquela mudança que o fulano fez em março." Responda.
 - *Gabarito:* a doença quase nunca vem de uma decisão só; vem de muitas entregas em que o atalho parecia inofensivo. Achar um culpado não cura: é preciso ver os sintomas e baratear o caminho certo.
 - *Erro típico:* tratar o apodrecimento como acidente pontual, que se resolve desfazendo uma mudança.
@@ -138,7 +138,7 @@ Tabela de cinco meses: mediana do tempo de entrega 1 · 1,5 · 2 · 3 · 4 dias;
 - *Gabarito:* as duas linhas pioram juntas: o sistema ficou mais difícil de mudar e as mudanças quebram mais. O requisito foi descumprido a partir do 4º mês. A taxa de falha mais que dobrou. O passo seguinte é procurar onde rigidez ou viscosidade cresceram (A2).
 - *Erro típico:* "a taxa só subiu sete pontos, é pouco". Subiu de 5% para 12%, mais que o dobro, e veio junto com o tempo subindo.
 
-**P15 · O6 · interpretar · → §7, §3**
+**P15 · O6 · interpretar · → §6, §3**
 Numa revisão de código, você vê que a regra de frete foi copiada para `checkout.ts` e para `relatorio.ts`, além do lugar original. Escreva o comentário de revisão que nomeia o sintoma e propõe a saída.
 - *Gabarito:* "Isto aumenta a rigidez: a regra de frete passa a viver em três lugares, e a próxima mudança vai precisar mexer nos três. Proposta: chamar a função que já existe em vez de copiar." Nomear o sintoma torna a crítica discutível.
 - *Erro típico:* "não gostei dessa mudança". Não diz o problema nem a saída, e vira questão de gosto.

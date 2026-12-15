@@ -82,7 +82,17 @@ Nos dois casos, escreva também **o que fica de fora**. Uma linha dizendo "nesta
 O custo de perguntar é tempo. E existe o risco de nunca sair das perguntas.
 Você não vai saber tudo antes de começar. Quando uma resposta não existe, faça uma **suposição explícita**, anote e siga em frente. Uma suposição escrita pode ser corrigida depois; uma suposição escondida vira defeito de arquitetura.
 
-### 6. Aprofundando (≈ 3 min 10 s)
+### 6. Da prática (≈ 50 s)
+
+**TELA:** o enunciado de um serviço de armazenamento de arquivos. Duas lentes passam por cima: a lente "escala" fica cinza; a lente "funcionalidade" acende "upload grande" e "retomar upload que caiu". Depois, uma janela de conversa genérica, sem marca: "Faça o papel de um cliente que quer um app de pedidos. Responda só ao que eu perguntar."
+
+**NARRAÇÃO:**
+Dois conselhos de quem faz isso todo dia.
+O primeiro: em entrevista, quando os números não vierem, pergunte. Qual é o tráfego por dia? Qual é a proporção entre leitura e escrita? É com esses números que a conta começa.
+O segundo: descubra o foco antes de gastar tempo. No desafio clássico de armazenamento de arquivos, como o Google Drive, o difícil não é a escala. É a funcionalidade: subir um arquivo enorme e retomar quando a conexão cai. Quem passa a entrevista desenhando réplicas e balanceadores perde o que importava.
+Para treinar, peça à IA que você usa para fazer o papel de um cliente que só responde ao que você perguntar. As perguntas que você esqueceu aparecem rápido.
+
+### 7. Aprofundando (≈ 3 min 10 s)
 
 **TELA:** a prancheta do §2 encolhe para o canto. Entra o título "Aprofundando" e três rótulos: A1, A2, A3.
 
@@ -139,16 +149,6 @@ Quão rápido responder: o que fica na requisição e o que vai para uma fila, p
 Pode mostrar dado atrasado? Se pode, cache e cópias ajudam. Se não pode, a leitura vai ao dado mais novo.
 Pode ficar fora do ar? Isso decide se precisa de máquina reserva com troca automática. E quanto cresce em um ano decide quanta folga deixar desde o começo.
 Você não precisa saber ainda **como** fazer cada coisa dessa tabela. As aulas da última coluna ensinam. O que esta aula pede é saber **que** a resposta mexe naquela parte, para perguntar primeiro.
-
-### 7. Da prática (≈ 50 s)
-
-**TELA:** o enunciado de um serviço de armazenamento de arquivos. Duas lentes passam por cima: a lente "escala" fica cinza; a lente "funcionalidade" acende "upload grande" e "retomar upload que caiu". Depois, uma janela de conversa genérica, sem marca: "Faça o papel de um cliente que quer um app de pedidos. Responda só ao que eu perguntar."
-
-**NARRAÇÃO:**
-Dois conselhos de quem faz isso todo dia.
-O primeiro: em entrevista, quando os números não vierem, pergunte. Qual é o tráfego por dia? Qual é a proporção entre leitura e escrita? É com esses números que a conta começa.
-O segundo: descubra o foco antes de gastar tempo. No desafio clássico de armazenamento de arquivos, como o Google Drive, o difícil não é a escala. É a funcionalidade: subir um arquivo enorme e retomar quando a conexão cai. Quem passa a entrevista desenhando réplicas e balanceadores perde o que importava.
-Para treinar, peça à IA que você usa para fazer o papel de um cliente que só responde ao que você perguntar. As perguntas que você esqueceu aparecem rápido.
 
 ### 8. Com a IA (≈ 35 s)
 

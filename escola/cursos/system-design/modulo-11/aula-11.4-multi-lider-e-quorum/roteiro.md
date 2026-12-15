@@ -74,7 +74,16 @@ Agora a versão precisa, que muita explicação pula. O quórum **diminui** muit
 Duas escritas ao mesmo tempo na mesma chave são resolvidas, em geral, pelo relógio: o último vence, e relógios de máquinas diferentes discordam. Uma escrita que falhou no quórum pode ter ficado gravada num dos nós e aparecer depois.
 A garantia forte, de que todo mundo vê uma única ordem de escritas, tem nome próprio e fica para o módulo doze. Quando uma regra de negócio depende dela, como saldo ou estoque, use um líder com transação. Alguns bancos sem líder, como o Cassandra, oferecem uma escrita condicional mais cara, que roda um consenso só para aquela operação.
 
-### 6. Aprofundando (≈ 5 min 20 s)
+### 6. Da prática (≈ 40 s)
+
+**TELA:** um trecho de código genérico com uma linha destacada: `consistencia = QUORUM`, ao lado de uma escrita. Depois, cartões genéricos (sem logos): "banco sem líder" · "banco de documentos" · "banco gerenciado de nuvem", cada um com a sua própria régua.
+
+**NARRAÇÃO:**
+De quem trabalha com isso: poder escolher a consistência na própria linha de código, operação por operação, é uma ferramenta poderosa. O Discord guardou as mensagens dele por anos num banco desse tipo.
+Depois, trocou por outro banco da mesma família, mantendo o mesmo modelo de dados.
+Dois ajustes. Ajustar consistência não é raridade: vários bancos gerenciados de nuvem e bancos de documentos também deixam escolher. E o exemplo de livro usa fator três, não dez. Aprenda a conta com três, que é o que você vai encontrar.
+
+### 7. Aprofundando (≈ 5 min 20 s)
 
 **TELA:** os nós da aula recuam. Na frente, o título **Aprofundando** e quatro marcadores: "A1 · a conta do quórum", "A2 · no Cassandra", "A3 · o último vence e os relógios", "A4 · a régua em outros bancos e um CRDT".
 
@@ -122,7 +131,7 @@ CREATE KEYSPACE loja WITH replication =
   {'class': 'NetworkTopologyStrategy', 'dc1': 3};
 CONSISTENCY QUORUM;
 ```
-Ao lado: "por consulta, no driver (§4, §7)" · "vários data centers: `LOCAL_QUORUM` (maioria só no local) · `EACH_QUORUM` (maioria em cada um)".
+Ao lado: "por consulta, no driver (§4, §6)" · "vários data centers: `LOCAL_QUORUM` (maioria só no local) · `EACH_QUORUM` (maioria em cada um)".
 
 **NARRAÇÃO:**
 No Cassandra, o fator de replicação se define por **espaço de chaves**, que é o equivalente a um banco. O primeiro comando da tela guarda cada dado em três nós do data center chamado "dc1".
@@ -165,7 +174,7 @@ E o padrão "ler, somar, gravar" piora tudo. Dois clientes leem saldo cem ao mes
 
 #### A4 — A mesma régua em outros bancos, e um CRDT simples
 
-**TELA:** três bancos, cada um com a sua régua (§7):
+**TELA:** três bancos, cada um com a sua régua (§6):
 - **DynamoDB:** leitura eventual por padrão · `ConsistentRead=true` → forte, consome o dobro da capacidade de leitura
 - **MongoDB:** `writeConcern` (ex.: `w: "majority"`) · `readConcern` (ex.: `"majority"`)
 - **Azure Cosmos DB:** *strong* → *bounded staleness* → *session* → *consistent prefix* → *eventual*
@@ -188,15 +197,6 @@ Cada aparelho guarda o seu próprio contador. O total é a soma de todos. Para j
 O celular viu três curtidas dele e uma do notebook. O notebook viu duas do celular e quatro dele. Juntando: três do celular, quatro do notebook. Total, sete, em qualquer ordem de sincronização.
 Nenhum incremento se perde, e não há conflito para ninguém resolver.
 É por isso que CRDTs servem para contadores, listas e texto colaborativo. Mas não servem para "saldo não pode ficar negativo". Essa regra precisa de alguém que diga não.
-
-### 7. Da prática (≈ 40 s)
-
-**TELA:** um trecho de código genérico com uma linha destacada: `consistencia = QUORUM`, ao lado de uma escrita. Depois, cartões genéricos (sem logos): "banco sem líder" · "banco de documentos" · "banco gerenciado de nuvem", cada um com a sua própria régua.
-
-**NARRAÇÃO:**
-De quem trabalha com isso: poder escolher a consistência na própria linha de código, operação por operação, é uma ferramenta poderosa. O Discord guardou as mensagens dele por anos num banco desse tipo.
-Depois, trocou por outro banco da mesma família, mantendo o mesmo modelo de dados.
-Dois ajustes. Ajustar consistência não é raridade: vários bancos gerenciados de nuvem e bancos de documentos também deixam escolher. E o exemplo de livro usa fator três, não dez. Aprenda a conta com três, que é o que você vai encontrar.
 
 ### 8. Com a IA (≈ 30 s)
 

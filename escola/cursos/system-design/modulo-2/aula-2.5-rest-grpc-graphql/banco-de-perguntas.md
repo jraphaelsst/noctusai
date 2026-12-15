@@ -28,17 +28,17 @@
 - Monitorar GraphQL pela lista de erros, não só pelo status → §3, A1
 
 ### Julgamento
-- Escolher pelo problema medido: API pública → REST; telas variadas com time que controla os apps → GraphQL; serviço com serviço, volume → gRPC → §5, §8
+- Escolher pelo problema medido: API pública → REST; telas variadas com time que controla os apps → GraphQL; serviço com serviço, volume → gRPC → §5, §7
 - Tentar o degrau do REST antes de trocar → §5
 - Quando o endpoint por tela vira trabalho sem fim (muitas telas que mudam) → Teste 1, §5
-- "É o que as empresas grandes usam" não é problema medido → §8
+- "É o que as empresas grandes usam" não é problema medido → §7
 
 ### Crenças erradas
 - "GraphQL é mais rápido que REST" — refutada por: o custo vai para o servidor; N+1 e consultas pesadas → §3, A2
 - "Status 200 = deu certo" (no GraphQL) — refutada por: falha parcial com `errors` no corpo → §3, A1
 - "gRPC serve para o navegador como qualquer API" — refutada por: precisa de camada de tradução → §4
 - "Para resolver muitos pedidos é preciso trocar de estilo" — refutada por: `?incluir=posts` e o endpoint sob medida → §5
-- "Usar o estilo das empresas grandes é seguro" — refutada por: cada estilo dobra ferramentas e monitoramento → §6, §8
+- "Usar o estilo das empresas grandes é seguro" — refutada por: cada estilo dobra ferramentas e monitoramento → §6, §7
 - "No `.proto` o nome do campo é o que importa" — refutada por: o número identifica o campo no binário → A1
 
 ### Casos reais
@@ -57,7 +57,7 @@ Ao final, o aluno consegue:
 - **O1** explicar excesso e falta de dados e os pontos fortes do REST (§2);
 - **O2** diferenciar GraphQL e gRPC pelo que cada um resolve e pelo que cobra (§3, §4);
 - **O3** calcular o custo em idas e voltas de uma tela e o efeito do degrau do REST e do N+1 (§1, §5, A2, A4);
-- **O4** encontrar o problema medido numa tela (aba Rede, cascata) antes de propor um estilo (A4, §8);
+- **O4** encontrar o problema medido numa tela (aba Rede, cascata) antes de propor um estilo (A4, §7);
 - **O5** interpretar uma consulta e uma resposta GraphQL (com falha parcial) e um contrato `.proto` (A1);
 - **O6** decidir o estilo para um caso e criticar uma escolha pela moda ou um GraphQL sem limites (§5, §6, §9, A3).
 
@@ -140,7 +140,7 @@ Uma startup com 2 telas no app e 300 usuários quer adotar GraphQL "para não te
 - *Gabarito:* começar com REST bem feito e medir. Com 2 telas, um endpoint sob medida para cada uma resolve a falta de dados com nada novo para operar. Trocar quando houver um problema medido (muitas telas variadas que mudam, viagens demais no celular).
 - *Erro típico:* aceitar o "para não refazer depois". É o construir para uma carga imaginada da aula 0.5: paga ferramentas, aprendizado e monitoramento sem problema que os justifique.
 
-**P13 · O6 · refutar · → §8**
+**P13 · O6 · refutar · → §7**
 "As empresas grandes usam gRPC entre os serviços, então o nosso sistema de 3 serviços deve usar também." Responda.
 - *Gabarito:* "as empresas grandes usam" não é um problema medido. A pergunta é: as chamadas entre os 3 serviços são lentas ou volumosas a ponto de o REST atrapalhar? Se não, gRPC traz ferramentas, aprendizado e um segundo jeito de monitorar sem ganho que pague.
 - *Erro típico:* concordar porque "gRPC é mais rápido". Mais rápido que o necessário não é ganho; o custo de operar é real.
@@ -180,7 +180,7 @@ Teste da aula (no roteiro): T1 ≈ P12 (§5, A4); T2 ≈ P4 (§4); T3 ≈ P9 (§
 
 ## Conferência nos dois sentidos
 
-- Toda pergunta aponta uma seção que existe e ensina aquilo. O N+1 era citado com ponteiro para o módulo 3 (posterior): agora A2 o ensina, apoiado na aula 1.7 §8. A cascata (P8) usa A4 e a aula 1.7 §3 e §7. P12 cita a aula 0.5 só no erro típico. P15 usa o cache do HTTP da aula 1.6.
+- Toda pergunta aponta uma seção que existe e ensina aquilo. O N+1 era citado com ponteiro para o módulo 3 (posterior): agora A2 o ensina, apoiado na aula 1.7 §8. A cascata (P8) usa A4 e a aula 1.7 §3 e §6. P12 cita a aula 0.5 só no erro típico. P15 usa o cache do HTTP da aula 1.6.
 - Todo objetivo tem pergunta (tabela acima).
 - Todo item do mapa tem seção.
 - Exercícios: o fechamento do módulo pede códigos 404/409/422 (aula 2.2 §4), cursor e teto (2.3, A2 da 2.3), mudança aditiva (2.4, A2 da 2.4) e OpenAPI (2.1, A2 da 2.1): todos ensinados antes.

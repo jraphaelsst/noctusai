@@ -60,7 +60,14 @@ E um terceiro investimento, para mostrar que liquidez tem duas metades. O Tesour
 Escolher um investimento é escolher de qual canto abrir mão. A reserva de emergência abre mão de rentabilidade. Um título longo, levado até o fim, abre mão de liquidez a preço justo. Uma ação ou um fundo imobiliário buscam rentabilidade e aceitam risco e balanço de preço.
 Não existe escolha errada em si. Existe escolha errada para o objetivo, como pôr a reserva onde o preço balança, ou o dinheiro de daqui a vinte anos onde ele quase não rende.
 
-### 5. Aprofundando (≈ 6 min 30 s)
+### 5. Da prática (≈ 15 s)
+
+**TELA:** um cartão "[análise]": "antes da taxa, escreva: de qual canto eu posso abrir mão com este dinheiro?".
+
+**NARRAÇÃO:**
+Um conselho, raciocínio nosso: antes de olhar a taxa, decida de qual canto do triângulo aquele dinheiro pode abrir mão. A reserva não abre mão de liquidez. O dinheiro de daqui a vinte anos pode abrir mão dela. Decidido isso, metade das ofertas some.
+
+### 6. Aprofundando (≈ 6 min 30 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Cinco cartões: "A1 · liquidez: tempo e preço", "A2 · risco: a chance de perder", "A3 · rentabilidade: prometida, líquida e real", "A4 · ler o triângulo na tela da oferta", "A5 · as crenças erradas".
 
@@ -119,13 +126,6 @@ Quatro crenças erradas.
 "Liquidez diária quer dizer que nunca perco." O Tesouro Prefixado tem liquidez diária e caiu dez por cento num dia. Liquidez é tempo e preço.
 "Se paga todo mês, tem liquidez." Pagar renda todo mês não é devolver o dinheiro aplicado. Você viu isso na aula de objetivos, com o fundo imobiliário: a cota sobe e desce e pode estar em queda no dia em que você precisa.
 "Existe investimento com os três no máximo." Só em anúncio. É a marca mais comum dos golpes, que têm um módulo próprio mais adiante.
-
-### 6. Da prática (≈ 15 s)
-
-**TELA:** um cartão "[análise]": "antes da taxa, escreva: de qual canto eu posso abrir mão com este dinheiro?".
-
-**NARRAÇÃO:**
-Um conselho, raciocínio nosso: antes de olhar a taxa, decida de qual canto do triângulo aquele dinheiro pode abrir mão. A reserva não abre mão de liquidez. O dinheiro de daqui a vinte anos pode abrir mão dela. Decidido isso, metade das ofertas some.
 
 ### 7. Com a IA (≈ 25 s)
 

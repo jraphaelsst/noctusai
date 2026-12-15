@@ -76,7 +76,16 @@ Réplicas trazem o dado atrasado: a cópia pode estar alguns instantes atrás do
 O sharding cobra muito mais. Uma consulta que olha todos os pedaços fica lenta, uma transação que atravessa duas máquinas deixa de ser simples, e mudar o número de pedaços dá trabalho de verdade.
 Por isso **distribuir é a última ferramenta, não a primeira.**
 
-### 6. Aprofundando (≈ 4 min 35 s)
+### 6. Da prática (≈ 40 s)
+
+**TELA:** um painel de métricas genérico, sem marca: "CPU 85%", "escritas/s", "tamanho", "atraso das réplicas" (valores de exemplo). Cada métrica aponta, com uma seta, para um degrau da escada. Ao lado, uma janela de conversa genérica com a pergunta "qual destes números já pede o próximo degrau?".
+
+**NARRAÇÃO:**
+Um conselho de quem já passou por isso: o crescimento sempre volta a apertar o banco, e o caminho é subir a escada nessa ordem. Máquina maior, índices e consultas melhores, cache, réplicas. Só quando tudo isso acabou é que se fatia o banco.
+Um ajuste de precisão no que se ouve por aí: dizem que réplica "não é escalar na horizontal". Ela é, só que para a leitura. Ela não divide a escrita nem o espaço, e é por isso que a partição existe.
+E decida com números. Antes de propor partição, olhe a taxa de escrita, o tamanho, o tempo de restaurar uma cópia e o uso da máquina.
+
+### 7. Aprofundando (≈ 4 min 35 s)
 
 **TELA:** a escada da aula recua para o canto. Na frente, o título **Aprofundando** e quatro marcadores: "A1 · onde olhar os números", "A2 · contas de bolso", "A3 · partição no PostgreSQL", "A4 · o Instagram, mais de perto".
 
@@ -92,7 +101,7 @@ SELECT query, calls, total_exec_time
 FROM pg_stat_statements
 ORDER BY total_exec_time DESC LIMIT 10;
 ```
-→ para cada uma, `EXPLAIN ANALYZE` (aula 3.4 §6)
+→ para cada uma, `EXPLAIN ANALYZE` (aula 3.4 §5)
 2. **Escritas por segundo** (sinal 1): `pg_stat_database` → `tup_inserted + tup_updated + tup_deleted`, lido duas vezes com 60 s de intervalo → (segunda − primeira) ÷ 60, no pico
 3. **Tamanho** (sinal 2): `SELECT pg_size_pretty(pg_database_size(current_database()));` · `pg_total_relation_size('pedidos')`
 4. **Uso da máquina:** processador, memória e disco → painel do servidor ou da nuvem
@@ -172,15 +181,6 @@ E o melhor: o código que consulta os pedidos não muda. Ele continua vendo uma 
 Para fechar, o Instagram com um pouco mais de detalhe. Segundo um post público do blog de engenharia deles, de 2012, eles criaram alguns milhares de pedaços lógicos. Cada pedaço era um esquema do PostgreSQL, o agrupamento de tabelas que você viu na aula dez ponto dois. E puseram muitos pedaços em cada servidor físico.
 Quando um servidor enche, um pedaço inteiro vai para outro servidor. Nenhuma linha precisa ser recalculada.
 No mesmo post, eles contam como geravam os identificadores sem o contador do banco, com o número do pedaço dentro do id. Esse é o assunto da aula onze ponto cinco. E a ideia dos pedaços lógicos volta na onze ponto seis, no rebalanceamento.
-
-### 7. Da prática (≈ 40 s)
-
-**TELA:** um painel de métricas genérico, sem marca: "CPU 85%", "escritas/s", "tamanho", "atraso das réplicas" (valores de exemplo). Cada métrica aponta, com uma seta, para um degrau da escada. Ao lado, uma janela de conversa genérica com a pergunta "qual destes números já pede o próximo degrau?".
-
-**NARRAÇÃO:**
-Um conselho de quem já passou por isso: o crescimento sempre volta a apertar o banco, e o caminho é subir a escada nessa ordem. Máquina maior, índices e consultas melhores, cache, réplicas. Só quando tudo isso acabou é que se fatia o banco.
-Um ajuste de precisão no que se ouve por aí: dizem que réplica "não é escalar na horizontal". Ela é, só que para a leitura. Ela não divide a escrita nem o espaço, e é por isso que a partição existe.
-E decida com números. Antes de propor partição, olhe a taxa de escrita, o tamanho, o tempo de restaurar uma cópia e o uso da máquina.
 
 ### 8. Com a IA (≈ 30 s)
 

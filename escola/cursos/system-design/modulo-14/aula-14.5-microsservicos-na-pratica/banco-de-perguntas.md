@@ -12,7 +12,7 @@
 - disponibilidade em cadeia se multiplica; amplificação de retry → §4, A1
 - orçamento de tempo propagado → A1
 - inventário de custo de um serviço separado → §5, A4
-- microsserviço = deploy e dono independentes → §7
+- microsserviço = deploy e dono independentes → §6
 - monólito distribuído → §8, A5
 
 **2. Números e contas**
@@ -30,23 +30,23 @@
 
 **4. Julgamento**
 - "preciso da resposta para continuar" → síncrono; "aviso um fato" → assíncrono → §4
-- começar por módulos de um deploy; separar só com motivo (busca no caso dos ingressos) → §7
+- começar por módulos de um deploy; separar só com motivo (busca no caso dos ingressos) → §6
 - separação que não paga cada linha do inventário não se paga → §5
-- agrupar por domínio em escala (Uber) → §7, A6
+- agrupar por domínio em escala (Uber) → §6, A6
 
 **5. Crenças erradas (e o que as refuta)**
-- "microsserviço = muitas caixas" → refuta: é deploy e dono independentes (§7)
+- "microsserviço = muitas caixas" → refuta: é deploy e dono independentes (§6)
 - "gateway é o lugar das regras de negócio" → refuta: vira monólito escondido na porta (§2)
 - "o gateway confere o token, então o serviço não precisa autorizar" → refuta: autorização por recurso continua no serviço (§2, A2)
 - "retry em todas as camadas deixa mais resiliente" → refuta: 27 chamadas no serviço que já sofre (§4)
 - "cinco serviços a 99,9% dão 99,9%" → refuta: 99,5%, ~3,6 h fora por mês (§4)
-- "microsserviço é obrigatório num desenho de entrevista" → refuta: módulos de um deploy, separação com motivo (§7)
+- "microsserviço é obrigatório num desenho de entrevista" → refuta: módulos de um deploy, separação com motivo (§6)
 - "dois serviços na mesma base é microsserviço" → refuta: monólito distribuído (§8)
 
 **6. Casos reais**
 - Netflix: Eureka (2012) e Zuul (2013) no Netflix OSS → §2, §3, A6
-- Uber: ~2.200 microsserviços críticos; agrupamento por domínio (2020) → §7, A6
-- venda de ingressos: só a busca justifica separação → §7
+- Uber: ~2.200 microsserviços críticos; agrupamento por domínio (2020) → §6, A6
+- venda de ingressos: só a busca justifica separação → §6
 
 **7. Ligações**
 - vem de: 4.1 (autenticação × autorização), 6.8 (fila), 6.9 (amplificação de retry), 7.3 (disponibilidade em série), 7.4 (tempo limite, retry, disjuntor, 429), 7.5 (idempotência), 7.6 (rastreio), 9.4 (monólito modular), módulo 10 (contextos), 13.5 (eventos), 14.1–14.4
@@ -107,7 +107,7 @@ Separar o serviço "cupons": 2 cópias a US$ 0,04/h, banco gerenciado de US$ 90/
 - *Gabarito:* 0,04 × 730 × 2 = US$ 58,40; + 90 + 30 = US$ 178,40; + 8 × 50 = US$ 400 → US$ 578,40 por mês.
 - *Erro típico:* esquecer as horas de gente. Costumam ser a maior linha.
 
-**P9 · O4 · decidir · → §5, §7, A4**
+**P9 · O4 · decidir · → §5, §6, A4**
 O time de 5 pessoas quer separar "cupons" do monólito "porque fica mais organizado". Não há time próprio para cupons, a carga é pequena e o deploy é diário para todos. Separa?
 - *Gabarito:* não: nenhuma linha do inventário é paga (não há dono independente, nem carga diferente, nem deploy travado). Um módulo bem separado dentro do monólito (9.4) dá a organização sem a conta.
 - *Erro típico:* separar "para já estar pronto quando crescer". Paga o inventário todo mês por um problema que ainda não existe.
@@ -132,7 +132,7 @@ Um parceiro reclama de respostas `429` com `Retry-After: 20` em `/pagamentos/*`.
 - *Gabarito:* ele passou do limite de taxa da rota; o gateway pede que espere 20 s antes de tentar de novo. O parceiro deve respeitar o `Retry-After` (e espaçar os pedidos); se o volume legítimo for maior, negocia-se outro limite para ele.
 - *Erro típico:* o parceiro repetir na hora, várias vezes. Agrava o bloqueio e é a amplificação que o limite quer evitar.
 
-**P14 · O6 · refutar · → §7**
+**P14 · O6 · refutar · → §6**
 "Num desenho de entrevista, sempre comece com microsserviços e um gateway; é o que as empresas grandes fazem." Responda.
 - *Gabarito:* apresente módulos de um deploy e diga qual separação tem motivo real (no caso dos ingressos, a busca, por pedir outro armazenamento). Microsserviço é deploy e dono independentes; mesmo empresas com milhares de serviços, como a Uber, passaram a agrupá-los por domínio.
 - *Erro típico:* aceitar porque "mostra que sei microsserviços". Mostra que não pesou o custo.

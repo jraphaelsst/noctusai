@@ -91,7 +91,16 @@ A regra que decide: **o invariante mora onde todo caminho de escrita passa.** Se
 O custo é indireção: mais arquivos, mais nomes, mais um passo entre a rota e o banco.
 Num cadastro simples, cinco camadas são exagero. O hexágono paga no core e onde há fornecedor externo, que são exatamente os lugares onde mudança e teste mais importam.
 
-### 8. Aprofundando (≈ 5 min)
+### 8. Da prática (≈ 45 s)
+
+**TELA:** um controlador genérico chamando, em sequência, "cobrar", "baixar estoque" e "enviar e-mail". As três chamadas se movem para dentro de um único caso de uso "finalizar compra", e o controlador fica com uma linha só.
+
+**NARRAÇÃO:**
+Um bom resumo da hexagonal: inversão de dependência mais o padrão adaptador, e a prova é trocar o gateway sem mexer no processador de pedidos. Seja honesto sobre o limite: se você nunca vai trocar, o embrulho já resolve. A nossa regra das duas implementações é o critério que fecha essa dúvida.
+De outro vídeo dele vem um sinal prático: quando o controlador conhece a ordem do fluxo, cobrar, baixar estoque, mandar e-mail, essa ordem está no lugar errado. Ela pertence a um caso de uso, que é a porta de entrada do núcleo.
+E o resumo dele, que vale guardar: banco, framework e mensageria são detalhes. **O domínio vem primeiro.**
+
+### 9. Aprofundando (≈ 5 min)
 
 **TELA:** o hexágono da aula recua. Na frente, o título **Aprofundando** e quatro marcadores: "A1 · porta, Fake, fábrica e contrato, em código", "A2 · o invariante no banco", "A3 · a conta do Fake", "A4 · inversão, injeção, contêiner".
 
@@ -245,15 +254,6 @@ Para fechar, três nomes que se confundem.
 **Injeção de dependência** é a técnica. Quem usa recebe o adaptador de fora, por parâmetro, em vez de criá-lo lá dentro. A linha da tela, que passa o resultado da fábrica para "finalizar compra", já é injeção.
 **Contêiner de injeção** é uma ferramenta que monta essas ligações sozinha. É opcional. Num projeto pequeno ou médio, uma função fábrica faz o mesmo.
 E uma origem, para situar. A arquitetura hexagonal foi descrita pelo Alistair Cockburn, em 2005. A arquitetura limpa, pelo Robert Martin, num livro de 2017. Elas diferem no desenho, hexágono ou círculos em camadas. A regra central é a mesma: a dependência aponta para dentro.
-
-### 9. Da prática (≈ 45 s)
-
-**TELA:** um controlador genérico chamando, em sequência, "cobrar", "baixar estoque" e "enviar e-mail". As três chamadas se movem para dentro de um único caso de uso "finalizar compra", e o controlador fica com uma linha só.
-
-**NARRAÇÃO:**
-Um bom resumo da hexagonal: inversão de dependência mais o padrão adaptador, e a prova é trocar o gateway sem mexer no processador de pedidos. Seja honesto sobre o limite: se você nunca vai trocar, o embrulho já resolve. A nossa regra das duas implementações é o critério que fecha essa dúvida.
-De outro vídeo dele vem um sinal prático: quando o controlador conhece a ordem do fluxo, cobrar, baixar estoque, mandar e-mail, essa ordem está no lugar errado. Ela pertence a um caso de uso, que é a porta de entrada do núcleo.
-E o resumo dele, que vale guardar: banco, framework e mensageria são detalhes. **O domínio vem primeiro.**
 
 ### 10. Com a IA (≈ 30 s)
 

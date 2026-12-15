@@ -38,7 +38,7 @@ ficha (Roediger e Karpicke, 2006; Cepeda et al., 2006; Dunlosky et al., 2013; Bj
 - quando seguir em frente (travou depois de tentar) e quando insistir (ainda não tentou outro ângulo) → §3, A3
 - qual fonte para qual dúvida (ferramenta → documentação; profundidade → livro; caso real → blog) → §5, A4
 - material cedo demais não é falta de jeito → §5
-- "direção vale mais que velocidade" é opinião, marcada como opinião → §8
+- "direção vale mais que velocidade" é opinião, marcada como opinião → §7
 
 **5. Crenças erradas** (com o caso que a refuta)
 - "reler três vezes é estudar bem" → no experimento, reler ganha em 5 minutos e perde em 1 semana (A1)

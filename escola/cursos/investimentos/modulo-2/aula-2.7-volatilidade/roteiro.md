@@ -59,7 +59,14 @@ Ela mede o passado. O próximo ano pode balançar mais ou menos.
 Ela mede o sobe e desce do preço, não o risco de crédito. Um CDB de um banco que vai quebrar sobe um pouquinho todo dia no extrato: volatilidade quase zero, até o dia da liquidação. Ela também não mede o risco de inflação.
 E ela depende do período que você escolhe. Doze meses calmos dão um número; doze meses de crise dão outro.
 
-### 5. Aprofundando (≈ 6 min 45 s)
+### 5. Da prática (≈ 15 s)
+
+**TELA:** um cartão "[análise]": "pergunte: se este investimento cair dois desvios padrão no mês em que eu precisar, o meu plano aguenta?".
+
+**NARRAÇÃO:**
+Um conselho, raciocínio nosso: use a volatilidade como teste de estresse. Pegue a média menos dois desvios padrão e pergunte: se isso acontecer no mês em que eu precisar do dinheiro, meu plano aguenta? Se não, o problema não é o investimento, é o prazo.
+
+### 6. Aprofundando (≈ 6 min 45 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Cinco cartões: "A1 · a conta à mão", "A2 · a conta na planilha", "A3 · ler o número: faixa típica e ano", "A4 · o que a volatilidade não mede", "A5 · onde usar, e as crenças erradas".
 
@@ -122,13 +129,6 @@ As crenças erradas.
 "Baixa volatilidade é sinônimo de seguro." O CDB de um banco que vai quebrar e o CDI de 2021 têm volatilidade baixíssima.
 "A média diz tudo." Duas séries com a mesma média podem ter balanços muito diferentes, e o ano não é doze vezes a média.
 "A volatilidade de ontem é a de amanhã." É uma estimativa, não uma promessa.
-
-### 6. Da prática (≈ 15 s)
-
-**TELA:** um cartão "[análise]": "pergunte: se este investimento cair dois desvios padrão no mês em que eu precisar, o meu plano aguenta?".
-
-**NARRAÇÃO:**
-Um conselho, raciocínio nosso: use a volatilidade como teste de estresse. Pegue a média menos dois desvios padrão e pergunte: se isso acontecer no mês em que eu precisar do dinheiro, meu plano aguenta? Se não, o problema não é o investimento, é o prazo.
 
 ### 7. Com a IA (≈ 25 s)
 

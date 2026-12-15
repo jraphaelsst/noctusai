@@ -30,7 +30,7 @@ Comparado com a linha da GRADE ("saber o que cada modelo promete") e com a ficha
 **4. Julgamento**
 - escolher por operação, não por empresa nem por produto → §4
 - ACID: garantias fortes, presas a um banco, custo de coordenação; BASE: escala, complexidade no código → §5
-- manter no mesmo banco o que precisa mudar junto, enquanto der (opinião marcada) → §7
+- manter no mesmo banco o que precisa mudar junto, enquanto der (opinião marcada) → §6
 - medir antes de trocar de banco "para escalar" → §8
 
 **5. Crenças erradas (e o que as refuta)**
@@ -46,7 +46,7 @@ Comparado com a linha da GRADE ("saber o que cada modelo promete") e com a ficha
 
 **6. Casos reais**
 - contador de curtidas (BASE serve) × transferência (ACID) → §4
-- checkout do monólito numa transação × dividido em três serviços → §4, §7
+- checkout do monólito numa transação × dividido em três serviços → §4, §6
 - origem do nome BASE (Fox et al., 1997; Pritchett, 2008) e transações ACID em bancos não relacionais (MongoDB 4.0 e DynamoDB, 2018) → A5
 
 **7. Ligações**
@@ -136,7 +136,7 @@ A IA escreveu: `BEGIN; INSERT pedido; chamar gateway (cobra R$ 300); enviar e-ma
 - *Gabarito:* o banco desfaz o pedido e o estoque, mas o cartão foi cobrado e o e-mail saiu: a moldura só cobre o banco. Além disso, a transação segurou travas durante as chamadas de rede. Pedir: chamadas externas fora da transação; o "gravar e avisar outro sistema" sem perder nem inventar mensagem é o problema da próxima aula.
 - *Erro típico:* "o rollback desfaz tudo". Desfaz só o que está dentro do banco.
 
-**P13 · O6 · refutar · → §7, §8**
+**P13 · O6 · refutar · → §6, §8**
 "A transferência entre contas está lenta; vamos migrar para um banco distribuído BASE para escalar." Responda como alguém que acabou de ver esta aula.
 - *Gabarito:* antes de abrir mão do ACID numa operação de dinheiro, meça se o banco atual realmente não aguenta (consulta, índice, máquina). A transferência precisa de tudo ou nada; no BASE, essa garantia vai para o seu código, com estado intermediário e compensação. E manter no mesmo banco o que precisa mudar junto, enquanto der, é a opção mais simples (opinião da aula).
 - *Erro típico:* aceitar porque "BASE escala mais". Escala, e manda a complexidade da transferência para o código.
@@ -146,7 +146,7 @@ Um contador de curtidas usa uma parcela por cópia. A cópia X tem `{X: 9, Y: 4,
 - *Gabarito:* maior de cada parcela: `{X: 9, Y: 6, Z: 2}`, total **17**. Aplicar a junção de novo dá o mesmo estado (idempotente), então mensagens repetidas não inflam o total.
 - *Erro típico:* somar as parcelas das duas cópias (9+7, 4+6, 2+2 = total 30). Isso contaria duas vezes as curtidas que as duas cópias já tinham em comum.
 
-**P15 · O1 · explicar · → §2, §4, §7**
+**P15 · O1 · explicar · → §2, §4, §6**
 Por que dividir o checkout em três serviços, cada um com o próprio banco, faz perder a atomicidade que o monólito tinha de graça?
 - *Gabarito:* as letras do ACID valem dentro de um banco. No monólito, criar pedido, baixar estoque e registrar pagamento cabem na mesma moldura. Com três bancos, cada um confirma a sua parte sozinho; se o terceiro falhar, os dois primeiros já confirmaram, e nada os desfaz automaticamente. Recuperar o tudo ou nada exige um protocolo que coordene os três (as próximas aulas).
 - *Erro típico:* "basta abrir uma transação em cada serviço". Três transações independentes não fazem um tudo ou nada.
@@ -155,5 +155,5 @@ Por que dividir o checkout em três serviços, cada um com o próprio banco, faz
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** ⚠ **precisão corrigida na narração do §4**: "cada cópia recebe mais um converge" estava incompleto; com entrega pelo menos uma vez, a mesma mensagem soma duas vezes. A frase ganhou "desde que cada 'mais um' seja contado uma vez só, mesmo se a mensagem chegar repetida" (828 → 844 palavras); resposta 2 do teste ajustada. Lacunas fechadas na leitura: A1 (onde ver isolamento, durabilidade e restrições no Postgres, o "como fazer" que o §5 e o exercício pedem), A2 (`synchronous_commit = off`: janela, conta e `SET LOCAL` por operação), A3 (contador por parcela, comutativo e idempotente), A4 (chamada externa e rollback), A5 (ACID/BASE ≠ relacional/NoSQL; origem do nome). Glossário + 2 termos; fontes na ficha. Teste mantido, com ponteiros.
 - **Lacunas que ficaram:** nenhuma de fato: a origem de BASE (Fox et al., SOSP 1997) e as datas de transações no MongoDB 4.0 e no DynamoDB (2018) foram conferidas em 2026-12-15 (fontes na ficha). 2PC (o "protocolo que coordena os três") só é nomeado aqui; a decisão de rejeitá-lo é das aulas 12.7 e 12.8.
-- **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§6, ≈ 4 min 10 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.
+- **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§7, ≈ 4 min 10 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.
 - 2026-12-15 — checagem de fatos: 5 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados) — BASE em 1997, MongoDB 4.0 (2018), DynamoDB (nov. 2018), 3 × `wal_writer_delay`, padrão de 200 ms

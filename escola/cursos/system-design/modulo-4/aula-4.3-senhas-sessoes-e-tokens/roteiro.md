@@ -77,7 +77,16 @@ E nunca ponha o token no endereço. Você vai ver gente dizendo que o JWT não �
 No "Entrar com Google", o seu app nem vê a senha. O provedor autentica e devolve um comprovante assinado, pelos padrões **OAuth dois** e **OpenID Connect**. A autorização continua sua.
 O preço da escada: cada login gasta processamento e memória do seu servidor. Calibre os parâmetros medindo na sua máquina.
 
-### 7. Aprofundando (≈ 6 min 35 s)
+### 7. Da prática (≈ 40 s)
+
+**TELA:** um bloco de código genérico "login caseiro" ganha um ✗. Ao lado, uma caixa "biblioteca de autenticação do framework ou provedor de identidade" ganha um ✓, com três etiquetas: "limite de tentativas", "segundo fator", "hash atualizado no login". Depois, duas telas de login com mensagens diferentes, "e-mail não cadastrado" e "senha errada", ganham ✗; elas se fundem numa só, "e-mail ou senha incorretos", com ✓.
+
+**NARRAÇÃO:**
+Da nossa experiência: **não construa autenticação sozinho**. Use a biblioteca madura do seu framework ou um provedor de identidade. Por cima do hash, limite as tentativas de login e ofereça um segundo fator.
+E cuidado com o que a tela de login conta. "E-mail não cadastrado" e "senha errada" são mensagens diferentes, e com elas qualquer um descobre quais e-mails têm conta. Use uma mensagem só, "e-mail ou senha incorretos". O mesmo vale para o "esqueci minha senha".
+Na nossa opinião, a sessão em cookie é o ponto de partida mais simples para a maioria dos apps web. O token vale a pena quando muitos serviços conferem a identidade sem um lugar central.
+
+### 8. Aprofundando (≈ 6 min 35 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Sete cartões em duas fileiras. Senha: "A1 · a conta do atacante", "A2 · ler a coluna de senha", "A3 · o que a biblioteca faz". Depois do login: "A4 · ler um JWT", "A5 · revogar: a janela de exposição", "A6 · ver o cookie de sessão", "A7 · OAuth 2.0 × OpenID Connect".
 
@@ -176,15 +185,6 @@ Por fim, os dois padrões do "Entrar com Google", com precisão. Eles andam junt
 O **OAuth dois** é sobre **autorização delegada**. Você autoriza um app a usar uma API em seu nome, por exemplo, "deixar este app ler a minha agenda". E o app recebe um **token de acesso** para aquela API. O OAuth sozinho não diz ao app quem você é.
 O **OpenID Connect** é uma camada por cima do OAuth dois que acrescenta a **autenticação**. O app recebe também um **ID token**, um JWT que diz quem fez login, quem emitiu, para qual app ele é, e até quando vale. O "Entrar com Google" usa o OpenID Connect.
 O app confere o ID token: a assinatura, o emissor, o destinatário, que precisa ser o seu app, e a validade. E depois, a autorização continua sendo sua, como na aula 4.1.
-
-### 8. Da prática (≈ 40 s)
-
-**TELA:** um bloco de código genérico "login caseiro" ganha um ✗. Ao lado, uma caixa "biblioteca de autenticação do framework ou provedor de identidade" ganha um ✓, com três etiquetas: "limite de tentativas", "segundo fator", "hash atualizado no login". Depois, duas telas de login com mensagens diferentes, "e-mail não cadastrado" e "senha errada", ganham ✗; elas se fundem numa só, "e-mail ou senha incorretos", com ✓.
-
-**NARRAÇÃO:**
-Da nossa experiência: **não construa autenticação sozinho**. Use a biblioteca madura do seu framework ou um provedor de identidade. Por cima do hash, limite as tentativas de login e ofereça um segundo fator.
-E cuidado com o que a tela de login conta. "E-mail não cadastrado" e "senha errada" são mensagens diferentes, e com elas qualquer um descobre quais e-mails têm conta. Use uma mensagem só, "e-mail ou senha incorretos". O mesmo vale para o "esqueci minha senha".
-Na nossa opinião, a sessão em cookie é o ponto de partida mais simples para a maioria dos apps web. O token vale a pena quando muitos serviços conferem a identidade sem um lugar central.
 
 ### 9. Com a IA (≈ 30 s)
 

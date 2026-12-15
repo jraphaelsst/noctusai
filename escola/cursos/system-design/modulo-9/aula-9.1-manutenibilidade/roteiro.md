@@ -70,7 +70,17 @@ Os outros pilares também viram número, e a pesquisa sobre times de software us
 Manter fácil custa tempo agora: limpar, testar, revisar. Esse tempo disputa espaço com funcionalidade nova.
 E existe o erro do outro lado: abstrair tudo "para o futuro" também cria complexidade acidental. A regra que usamos neste curso: crie a abstração quando ela embrulha algo que você não controla, como um banco ou um serviço de terceiros, e já tem duas implementações hoje. O substituto de teste conta como uma delas.
 
-### 6. Aprofundando (≈ 5 min 35 s)
+### 6. Da prática (≈ 1 min 25 s)
+
+**TELA:** os quatro sintomas da checklist, agora lado a lado com uma palavra cada: "rigidez ↔ flexibilidade". O fio emaranhado do quadro de luz ganha uma tomada no meio: uma peça sai, outra entra. Depois, um comentário de revisão de código genérico: "isto aumenta a rigidez: a regra de desconto passa a viver em 3 lugares". Por fim, dois caminhos lado a lado: "atalho: 5 min" e "jeito certo: 2 h", e um gerador de código encurta o segundo para "jeito certo: 5 min" (valores de exemplo).
+
+**NARRAÇÃO:**
+Quem trabalha com isso descreve os quatro sintomas com casos assim, de desconto, frete e impostos, e insiste num ponto: código flexível é o oposto do rígido. É aquele em que dá para trocar uma peça por outra sem quebrar o que já existe.
+E a doença quase nunca vem de uma decisão só. Vem de muitas entregas em que o atalho parecia inofensivo.
+Dois usos práticos desses nomes. Primeiro, na revisão de código: "isto aumenta a rigidez, porque a regra de desconto passa a viver em três lugares" é uma crítica que dá para discutir; "não gostei" não é.
+Segundo, a cura da viscosidade. Pedir disciplina funciona pouco. O que funciona é deixar o caminho certo mais barato que o atalho: um modelo pronto, um gerador de código, uma verificação automática que já vem configurada. Na nossa opinião, quando o time vive pegando atalho, o problema está no custo do caminho, não nas pessoas.
+
+### 7. Aprofundando (≈ 5 min 35 s)
 
 **TELA:** os três pilares do §2 encolhem para o canto. Entra o título "Aprofundando" e quatro rótulos: A1, A2, A3, A4.
 
@@ -148,16 +158,6 @@ E três versões que **não** servem.
 "O sistema deve ser fácil de manter": é um adjetivo, sem número.
 "Mudanças em até dois dias": não diz quais mudanças, nem como se mede. Uma mudança rápida num mês ruim já "cumpre".
 "Cem por cento das publicações sem falha": é um número que ninguém consegue cumprir, e que leva o time a esconder falha.
-
-### 7. Da prática (≈ 1 min 25 s)
-
-**TELA:** os quatro sintomas da checklist, agora lado a lado com uma palavra cada: "rigidez ↔ flexibilidade". O fio emaranhado do quadro de luz ganha uma tomada no meio: uma peça sai, outra entra. Depois, um comentário de revisão de código genérico: "isto aumenta a rigidez: a regra de desconto passa a viver em 3 lugares". Por fim, dois caminhos lado a lado: "atalho: 5 min" e "jeito certo: 2 h", e um gerador de código encurta o segundo para "jeito certo: 5 min" (valores de exemplo).
-
-**NARRAÇÃO:**
-Quem trabalha com isso descreve os quatro sintomas com casos assim, de desconto, frete e impostos, e insiste num ponto: código flexível é o oposto do rígido. É aquele em que dá para trocar uma peça por outra sem quebrar o que já existe.
-E a doença quase nunca vem de uma decisão só. Vem de muitas entregas em que o atalho parecia inofensivo.
-Dois usos práticos desses nomes. Primeiro, na revisão de código: "isto aumenta a rigidez, porque a regra de desconto passa a viver em três lugares" é uma crítica que dá para discutir; "não gostei" não é.
-Segundo, a cura da viscosidade. Pedir disciplina funciona pouco. O que funciona é deixar o caminho certo mais barato que o atalho: um modelo pronto, um gerador de código, uma verificação automática que já vem configurada. Na nossa opinião, quando o time vive pegando atalho, o problema está no custo do caminho, não nas pessoas.
 
 ### 8. Com a IA (≈ 35 s)
 

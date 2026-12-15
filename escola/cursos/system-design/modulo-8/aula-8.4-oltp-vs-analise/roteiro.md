@@ -62,7 +62,17 @@ A troca é o atraso. O relatório passa a mostrar o dado de ontem, ou de alguns 
 Para uma decisão do sistema, não serve. Liberar um pagamento, conferir um estoque, aceitar um pedido: isso lê a fonte da verdade, no banco de operação. **Relatório lê a cópia; decisão lê a fonte.**
 E cada degrau é mais uma peça para operar: a réplica, o ETL, o armazém.
 
-### 5. Aprofundando (≈ 3 min 45 s)
+### 5. Da prática (≈ 1 min)
+
+**TELA:** o painel da diretoria da abertura, agora ligado à réplica. O banco principal volta a receber pedidos sem fila. Um cartão pequeno: "réplica ≠ CQRS". Depois, uma seta fina volta da réplica para o primário com o rótulo "consulta longa segura a limpeza", e uma pilha cinza de versões velhas cresce no primário.
+
+**NARRAÇÃO:**
+Quem trabalha com isso já viu esse filme: o pessoal de negócio pede um painel, a consulta monstruosa roda no banco da aplicação, e a aplicação inteira trava.
+O primeiro passo costuma ser o mais barato: uma réplica só para leitura e relatórios. O armazém entra quando o volume e a quantidade de relatórios pedirem.
+Mas a réplica não isola tanto quanto parece. No PostgreSQL, uma consulta de meia hora na réplica pode ser cancelada no meio, porque a réplica precisa aplicar as mudanças que chegam. E, se você liga a opção que evita o cancelamento, a réplica passa a segurar a limpeza das versões velhas lá no primário, que incha. Consulta longa e frequente é sinal de resumo ou de armazém, não de réplica maior.
+E um detalhe de nome: separar leitura em réplica **não** é o padrão chamado CQRS. O CQRS separa os modelos de leitura e de escrita, e tem uma aula própria mais adiante no curso.
+
+### 6. Aprofundando (≈ 3 min 45 s)
 
 **TELA:** o título "Aprofundando", com quatro etiquetas: "A1 a tabela de resumo em SQL", "A2 achar a consulta que pesa", "A3 a réplica na prática", "A4 a conta do colunar".
 
@@ -109,7 +119,7 @@ Uma leitura da tabela inteira de pedidos, com trinta milhões de linhas, no plan
 
 #### A3 — A réplica na prática: atraso e cancelamento
 
-**TELA:** uma réplica com um relógio: `SELECT now() - pg_last_xact_replay_timestamp();` → "atraso: há quanto tempo foi aplicada a última mudança". Nota ao lado: "primário parado, sem mudanças → o número cresce sem atraso real". Depois, uma consulta longa lendo versões antigas; uma mudança do primário chega querendo apagá-las; um relógio "espera até `max_standby_streaming_delay` (30 s por padrão)" e o erro `canceling statement due to conflict with recovery`. Por fim, uma chave `hot_standby_feedback = on`: a réplica avisa o primário, o cancelamento some, mas o primário incha ("VACUUM, aula 8.3"). Rodapé: "consulta longa e frequente → resumo ou armazém (§6)".
+**TELA:** uma réplica com um relógio: `SELECT now() - pg_last_xact_replay_timestamp();` → "atraso: há quanto tempo foi aplicada a última mudança". Nota ao lado: "primário parado, sem mudanças → o número cresce sem atraso real". Depois, uma consulta longa lendo versões antigas; uma mudança do primário chega querendo apagá-las; um relógio "espera até `max_standby_streaming_delay` (30 s por padrão)" e o erro `canceling statement due to conflict with recovery`. Por fim, uma chave `hot_standby_feedback = on`: a réplica avisa o primário, o cancelamento some, mas o primário incha ("VACUUM, aula 8.3"). Rodapé: "consulta longa e frequente → resumo ou armazém (§5)".
 
 **NARRAÇÃO:**
 Na réplica do PostgreSQL, a consulta da tela mostra o atraso: há quanto tempo foi aplicada a última mudança vinda do primário. Um cuidado de leitura: se o primário estiver parado, sem mudanças, esse número cresce mesmo sem atraso real.
@@ -128,16 +138,6 @@ Guardando por coluna, ele lê só cidade e valor. Se as duas somam uns dezesseis
 E tem a compressão. A coluna cidade tem poucas cidades diferentes, repetidas milhões de vezes. Guardada junta, ela comprime muitas vezes; a taxa real depende do dado. O volume lido cai mais ainda.
 O ganho vem de duas coisas que se multiplicam: ler menos colunas e comprimir melhor. Por isso o mesmo relatório que leva minutos no banco de operação leva segundos no armazém.
 E o inverso também vale. Buscar um pedido inteiro pela chave é ruim no colunar, porque as vinte e cinco colunas moram em vinte e cinco lugares diferentes.
-
-### 6. Da prática (≈ 1 min)
-
-**TELA:** o painel da diretoria da abertura, agora ligado à réplica. O banco principal volta a receber pedidos sem fila. Um cartão pequeno: "réplica ≠ CQRS". Depois, uma seta fina volta da réplica para o primário com o rótulo "consulta longa segura a limpeza", e uma pilha cinza de versões velhas cresce no primário.
-
-**NARRAÇÃO:**
-Quem trabalha com isso já viu esse filme: o pessoal de negócio pede um painel, a consulta monstruosa roda no banco da aplicação, e a aplicação inteira trava.
-O primeiro passo costuma ser o mais barato: uma réplica só para leitura e relatórios. O armazém entra quando o volume e a quantidade de relatórios pedirem.
-Mas a réplica não isola tanto quanto parece. No PostgreSQL, uma consulta de meia hora na réplica pode ser cancelada no meio, porque a réplica precisa aplicar as mudanças que chegam. E, se você liga a opção que evita o cancelamento, a réplica passa a segurar a limpeza das versões velhas lá no primário, que incha. Consulta longa e frequente é sinal de resumo ou de armazém, não de réplica maior.
-E um detalhe de nome: separar leitura em réplica **não** é o padrão chamado CQRS. O CQRS separa os modelos de leitura e de escrita, e tem uma aula própria mais adiante no curso.
 
 ### 7. Com a IA (≈ 30 s)
 
@@ -160,13 +160,13 @@ Na próxima aula: como escolher um banco.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. O painel da diretoria soma 30 milhões de pedidos a cada abertura e é aberto 200 vezes por dia. O time propõe uma réplica maior. Qual degrau mais barato resolve de verdade, quantas linhas o painel passaria a ler (90 dias, 50 cidades, 20 categorias) e que atraso o dado passa a ter? *(→ §3, §6, A1)*
+1. O painel da diretoria soma 30 milhões de pedidos a cada abertura e é aberto 200 vezes por dia. O time propõe uma réplica maior. Qual degrau mais barato resolve de verdade, quantas linhas o painel passaria a ler (90 dias, 50 cidades, 20 categorias) e que atraso o dado passa a ter? *(→ §3, §5, A1)*
 2. Por que um banco colunar responde a "soma de todos os valores por cidade" mais rápido do que um banco que guarda por linha? *(→ §3, A4)*
 3. O sistema precisa decidir se ainda há estoque antes de aceitar uma compra. Ele pode ler essa informação do armazém analítico? Por quê? *(→ §4)*
 
 <details><summary>Respostas</summary>
 
-1. A tabela de resumo: um processo soma os pedidos uma vez por hora em "vendas por dia × cidade × categoria", e o painel lê 90 × 50 × 20 = 90.000 linhas em vez de 30 milhões, 200 vezes por dia. O dado passa a ter até uma hora de atraso, o que serve para um painel de diretoria. Uma réplica maior só deixaria a mesma soma enorme rodando 200 vezes por dia, em outra máquina, e consulta longa na réplica ainda pode ser cancelada ou inchar o primário (§3, §6; o SQL do resumo está em A1).
+1. A tabela de resumo: um processo soma os pedidos uma vez por hora em "vendas por dia × cidade × categoria", e o painel lê 90 × 50 × 20 = 90.000 linhas em vez de 30 milhões, 200 vezes por dia. O dado passa a ter até uma hora de atraso, o que serve para um painel de diretoria. Uma réplica maior só deixaria a mesma soma enorme rodando 200 vezes por dia, em outra máquina, e consulta longa na réplica ainda pode ser cancelada ou inchar o primário (§3, §5; o SQL do resumo está em A1).
 2. Porque ele lê só as colunas usadas (cidade e valor), em vez de linhas inteiras, e valores parecidos guardados juntos se comprimem muito, então há bem menos dado para ler (§3; a conta está em A4).
 3. Não. O armazém é uma cópia atrasada. Decisão lê a fonte da verdade, no banco de operação (§4).
 </details>

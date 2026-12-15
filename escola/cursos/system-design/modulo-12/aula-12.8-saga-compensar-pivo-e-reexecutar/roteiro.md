@@ -78,7 +78,15 @@ Nos dois casos, um passo pode rodar **duas vezes**: o processo chamou o pagament
 A troca: a saga não trava ninguém e deixa cada serviço independente. Em troca, o estado do meio fica visível, você escreve cada compensação e acompanhar o fluxo fica mais difícil.
 A alternativa existe, a transação distribuída em duas fases. Ela é rejeitada quase sempre por causa do bloqueio: se o coordenador cai no meio, os participantes ficam em dúvida e seguram as travas até ele voltar.
 
-### 6. Aprofundando (≈ 4 min 35 s)
+### 6. Da prática (≈ 40 s)
+
+**TELA:** a linha T1 a T5 volta, menor, com o pivô aceso. Um balão de entrevista: "e se a nota fiscal falhar?". A resposta se monta embaixo: "não cancela: tenta de novo → fila manual".
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com e-commerce: em entrevista, quase todo mundo diz "se algo falhar, desfaz tudo". Pouca gente fala do pivô. Mencione os três tipos de passo e diga onde está o seu pivô. É isso que mostra experiência.
+E na vida real: depois que o dinheiro entrou, o problema muda de natureza. Não é mais "como desfazer". É **como garantir que o resto aconteça**, nem que seja com uma pessoa terminando o trabalho à mão.
+
+### 7. Aprofundando (≈ 4 min 35 s)
 
 **TELA:** o título "Aprofundando" e os cinco rótulos que vêm a seguir: A1 a tabela de passos · A2 a conta das tentativas · A3 o prazo da reserva e o do pagamento · A4 orquestração ou coreografia · A5 a máquina de estados.
 
@@ -157,14 +165,6 @@ Por último, os estados do meio. Escreva os estados permitidos e as passagens pe
 No pedido: aguardando pagamento, pago, faturado, entregue. Com duas saídas: de aguardando pagamento para cancelado, que é a compensação antes do pivô, e de pago para estornado, que é o caminho do pagamento que chega tarde.
 Uma passagem que não está na lista, como de cancelado para pago, é um defeito. E o banco pode recusá-la com uma escrita condicional, igual à da aula doze ponto um: marque como pago **só se** ainda estiver aguardando pagamento.
 Isso também deixa a compensação idempotente. A segunda tentativa de cancelar muda zero linhas.
-
-### 7. Da prática (≈ 40 s)
-
-**TELA:** a linha T1 a T5 volta, menor, com o pivô aceso. Um balão de entrevista: "e se a nota fiscal falhar?". A resposta se monta embaixo: "não cancela: tenta de novo → fila manual".
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com e-commerce: em entrevista, quase todo mundo diz "se algo falhar, desfaz tudo". Pouca gente fala do pivô. Mencione os três tipos de passo e diga onde está o seu pivô. É isso que mostra experiência.
-E na vida real: depois que o dinheiro entrou, o problema muda de natureza. Não é mais "como desfazer". É **como garantir que o resto aconteça**, nem que seja com uma pessoa terminando o trabalho à mão.
 
 ### 8. Com a IA (≈ 35 s)
 

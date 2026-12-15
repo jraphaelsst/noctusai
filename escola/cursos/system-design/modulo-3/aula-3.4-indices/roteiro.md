@@ -73,7 +73,18 @@ Só que cada índice é uma estrutura a mais para manter. Toda vez que uma linha
 O índice também ocupa espaço, em disco e na memória. E um índice que nenhuma consulta usa é só custo.
 Por isso o normal são **poucos índices, bem escolhidos**: nas colunas pelas quais o sistema busca, filtra, ordena ou junta tabelas de verdade.
 
-### 5. Aprofundando (≈ 6 min 55 s)
+### 5. Da prática: medir com EXPLAIN (≈ 1 min 20 s)
+
+**TELA:** uma tabela "produtos" com "10.000 linhas" (laboratório, valores medidos num exemplo). Três resultados de `EXPLAIN ANALYZE` empilhados, cada um com a linha do plano e o tempo real destacados: "LIKE '%anel%' · Seq Scan · ~5 ms"; "busca por texto, sem índice · Seq Scan · 139 ms", na cor de alerta; "busca por texto, com índice GIN · Bitmap Index Scan · 0,3 ms". Ao lado de cada plano, a palavra "cost" aparece riscada e "tempo real" acesa. Por fim, uma janela de conversa genérica, sem marca, com a pergunta "o que este plano de execução quer dizer?".
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: índice não se cria no palpite. Se mede.
+Quase todo banco tem um comando, normalmente chamado **EXPLAIN**, que mostra o plano de execução: se a consulta vai varrer a tabela ou usar um índice. Com a variação **EXPLAIN ANALYZE**, ele roda a consulta de verdade e mostra o tempo.
+Num laboratório com dez mil produtos, buscar "anel" com um LIKE de curinga no começo varre a tabela inteira e leva uns cinco milissegundos. Então trocamos pela busca por texto do próprio banco, que entende palavras. E ela fica **mais lenta**: cento e trinta e nove milissegundos. Por quê? Porque sem índice o banco quebra o texto de cada linha em palavras na hora, a cada busca. Cria-se o índice invertido, que no PostgreSQL se chama **GIN**, e a mesma busca cai para três décimos de milissegundo.
+Três lições. A ferramenta certa sem o índice pode ser pior que a errada. A varredura cresce em linha reta, com o número de linhas vezes o número de buscas: não é explosiva, mas é o que derruba o banco com a tabela grande e muita gente buscando. E compare o **tempo real**, não o número de "custo" do plano, que é só uma estimativa do banco.
+Se o plano parecer grego, cole na IA que você usa e peça uma explicação linha por linha. Depois confira com o que você mediu.
+
+### 6. Aprofundando (≈ 6 min 55 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Quatro cartões: "A1 · ler um plano e medir o tempo", "A2 · as contas do índice", "A3 · quando o índice não ajuda", "A4 · índices que faltam, que sobram, e criar sem parar a loja".
 
@@ -186,17 +197,6 @@ Um índice com zero usos depois de meses de uso normal é candidato a sair. Ante
 E **criar sem parar a loja**. "Create index concurrently", criar índice ao mesmo tempo, constrói o índice sem bloquear as escritas. Mas demora mais.
 Ele não pode rodar dentro de uma transação. E, se falhar no meio, deixa um índice marcado como inválido. Esse índice não serve para buscar, mas ainda custa nas escritas. Apague e rode de novo.
 
-### 6. Da prática: medir com EXPLAIN (≈ 1 min 20 s)
-
-**TELA:** uma tabela "produtos" com "10.000 linhas" (laboratório, valores medidos num exemplo). Três resultados de `EXPLAIN ANALYZE` empilhados, cada um com a linha do plano e o tempo real destacados: "LIKE '%anel%' · Seq Scan · ~5 ms"; "busca por texto, sem índice · Seq Scan · 139 ms", na cor de alerta; "busca por texto, com índice GIN · Bitmap Index Scan · 0,3 ms". Ao lado de cada plano, a palavra "cost" aparece riscada e "tempo real" acesa. Por fim, uma janela de conversa genérica, sem marca, com a pergunta "o que este plano de execução quer dizer?".
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: índice não se cria no palpite. Se mede.
-Quase todo banco tem um comando, normalmente chamado **EXPLAIN**, que mostra o plano de execução: se a consulta vai varrer a tabela ou usar um índice. Com a variação **EXPLAIN ANALYZE**, ele roda a consulta de verdade e mostra o tempo.
-Num laboratório com dez mil produtos, buscar "anel" com um LIKE de curinga no começo varre a tabela inteira e leva uns cinco milissegundos. Então trocamos pela busca por texto do próprio banco, que entende palavras. E ela fica **mais lenta**: cento e trinta e nove milissegundos. Por quê? Porque sem índice o banco quebra o texto de cada linha em palavras na hora, a cada busca. Cria-se o índice invertido, que no PostgreSQL se chama **GIN**, e a mesma busca cai para três décimos de milissegundo.
-Três lições. A ferramenta certa sem o índice pode ser pior que a errada. A varredura cresce em linha reta, com o número de linhas vezes o número de buscas: não é explosiva, mas é o que derruba o banco com a tabela grande e muita gente buscando. E compare o **tempo real**, não o número de "custo" do plano, que é só uma estimativa do banco.
-Se o plano parecer grego, cole na IA que você usa e peça uma explicação linha por linha. Depois confira com o que você mediu.
-
 ### 7. Com a IA (≈ 30 s)
 
 **TELA:** um cartão "peça à IA" com dois pedidos: "que índice esta consulta usa? mostre o plano" e "explique este plano linha por linha". Ao lado, um cartão "confira" com dois itens que ganham ✗ um de cada vez: "um índice para cada coluna, sem medir" e "criar índice numa tabela grande em produção, com as escritas travadas", este último com a correção ao lado: "`CREATE INDEX CONCURRENTLY` (PostgreSQL)".
@@ -220,13 +220,13 @@ Na próxima aula: o erro de desempenho mais comum entre a aplicação e o banco,
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. A tela "meus pedidos" ficou lenta quando a tabela passou de dez mil para cinco milhões de linhas (valores de exemplo). A consulta filtra por cliente e ordena por data. O que você faz antes de criar qualquer índice, e qual índice testaria, com as colunas em que ordem? *(→ §3, §6)*
+1. A tela "meus pedidos" ficou lenta quando a tabela passou de dez mil para cinco milhões de linhas (valores de exemplo). A consulta filtra por cliente e ordena por data. O que você faz antes de criar qualquer índice, e qual índice testaria, com as colunas em que ordem? *(→ §3, §5)*
 2. Um colega cria um índice em cada uma das doze colunas da tabela de pedidos, "por garantia". O que piora, e em que momento do dia da loja isso dói mais? *(→ §4)*
 3. Um índice na coluna do arroba ajuda a buscar "todos os arrobas que **contêm** souza"? Por quê? *(→ §3)*
 
 <details><summary>Respostas</summary>
 
-1. Medir: rodar `EXPLAIN ANALYZE` e ver se há varredura completa e quanto tempo leva. O índice a testar é composto, em (cliente, data), nessa ordem: a igualdade primeiro, a ordenação depois. Ele acha o cliente e já entrega as linhas ordenadas. Depois, medir de novo. (§3, §6)
+1. Medir: rodar `EXPLAIN ANALYZE` e ver se há varredura completa e quanto tempo leva. O índice a testar é composto, em (cliente, data), nessa ordem: a igualdade primeiro, a ordenação depois. Ele acha o cliente e já entrega as linhas ordenadas. Depois, medir de novo. (§3, §5)
 2. Cada índice é uma escrita a mais em todo insert e em todo update que toque a coluna, e ocupa espaço em disco e na memória. Dói mais nos picos de compra, quando a escrita não pode ficar lenta. Os índices que nenhuma consulta usa são só custo. (§4)
 3. Não. A árvore B guarda os valores em ordem, e isso só ajuda quando se conhece o começo do texto (no PostgreSQL com ordenação que não seja a C, como a pt_BR ou a en_US, nem isso: o `LIKE 'ana%'` só usa um índice criado com `text_pattern_ops` / `varchar_pattern_ops` ou com a ordenação C); o curinga no começo derruba a árvore. Para palavras dentro do texto, usa-se um índice invertido (no PostgreSQL, GIN; para trechos de texto, a extensão `pg_trgm`), e para busca de verdade, a peça busca (módulo 8). (§3; A3)
 </details>

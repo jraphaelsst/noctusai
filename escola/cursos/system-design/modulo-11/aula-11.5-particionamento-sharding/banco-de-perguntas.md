@@ -30,14 +30,14 @@ Comparado com a linha da GRADE ("dividir dados entre máquinas, escolher a chave
 - conferir o hash que a IA usou → §9
 
 **4. Julgamento**
-- escolher pela consulta que mais importa (faixa × hash) → §3, §8
-- a chave vem da entidade mais importante; o que se relaciona vai junto → §8
+- escolher pela consulta que mais importa (faixa × hash) → §3, §7
+- a chave vem da entidade mais importante; o que se relaciona vai junto → §7
 - índice local × global: custo da busca × custo da escrita → A2
-- aumentar partições num log quebra a ordem por chave → §8
+- aumentar partições num log quebra a ordem por chave → §7
 - UUID v7 como padrão para sistema novo; v7 revela a hora → §6, A4
 
 **5. Crenças erradas (e o que as refuta)**
-- "hash é o padrão e faixa é raridade" → refuta: partir por tempo é muito comum (§8)
+- "hash é o padrão e faixa é raridade" → refuta: partir por tempo é muito comum (§7)
 - "`hash()` da linguagem serve para o roteador" → refuta: o hash de texto do Python muda a cada execução (§9, A1)
 - "o contador automático continua servindo" → refuta: dois pedaços criam o pedido 1001 (§6)
 - "UUID v4 é sempre a melhor escolha" → refuta: inserções espalhadas incham o índice (§6)
@@ -49,7 +49,7 @@ Comparado com a linha da GRADE ("dividir dados entre máquinas, escolher a chave
 - Discord (post público de 2017): canal + janela de 10 dias → §4, A4
 - Instagram (2012): id de 64 bits com o pedaço dentro → §6, A4
 - Twitter Snowflake (2010) → A4
-- Kafka: hash da chave % partições (MurmurHash) → §8, A1
+- Kafka: hash da chave % partições (MurmurHash) → §7, A1
 
 **7. Ligações**
 - vem de: 11.1 (o degrau do sharding; partição na mesma máquina), 3.2 (chaves), 3.4 (índices em árvore), 11.3 A4 (contador e troca de primária)
@@ -130,7 +130,7 @@ Compare UUID v4, UUID v7 e o id de 64 bits com o pedaço dentro em: tamanho, coo
 - *Gabarito:* v4: 128 bits, sem coordenação, inserções espalhadas pelo índice, não revela nada. v7: 128 bits, sem coordenação, inserções em ordem no fim do índice, revela a hora de criação. 64 bits: metade do tamanho, precisa saber o número do pedaço (alguma coordenação), em ordem de tempo, revela hora e pedaço.
 - *Erro típico:* "v7 é um v4 mais novo e melhor em tudo". Ele expõe a hora, o que pode ser sensível.
 
-**P13 · O4 · decidir · → §8**
+**P13 · O4 · decidir · → §7**
 O placar de partidas usa um log com 6 partições, com a chave = id da partida. No meio de um campeonato, alguém quer subir para 10 partições "para aguentar mais". O que pode dar errado, e o que você propõe?
 - *Gabarito:* hash % 6 vira hash % 10: as partidas em andamento mudam de partição, e eventos da mesma partida podem ser lidos fora de ordem (parte na partição velha, parte na nova). Propor: aumentar entre campeonatos, com o log drenado, ou criar desde o início partições de sobra.
 - *Erro típico:* "mais partições, mais vazão, sem efeito colateral". A ordem por chave depende do número de partições ficar igual.
@@ -140,7 +140,7 @@ Depois de particionar, um colega propõe: "cada pedaço continua com o seu `SERI
 - *Gabarito:* funciona até um pedaço passar de 1 bilhão ou até criar um terceiro pedaço; é um combinado frágil, escondido na configuração. E continua sem saber o id antes de gravar (uma nova tentativa pode duplicar o pedido). Melhor um id gerado na aplicação: UUID v7, ou 64 bits com o número do pedaço dentro.
 - *Erro típico:* aceitar porque "1 bilhão é muito". O problema não é só o limite, é depender de um contador por pedaço que alguém precisa lembrar de separar.
 
-**P15 · O6 · refutar · → §8**
+**P15 · O6 · refutar · → §7**
 Um colega diz: "particionamento por faixa é coisa do passado; todo banco moderno usa hash". Responda.
 - *Gabarito:* faixa é comum, principalmente por tempo (pedidos, métricas, registros de acesso), porque a busca por intervalo vai direto a um pedaço. Hash espalha a carga e perde a ordem. Escolha pela consulta que mais importa.
 - *Erro típico:* concordar porque o exemplo da aula (Discord) usa hash. A chave do Discord junta hash com uma janela de tempo.

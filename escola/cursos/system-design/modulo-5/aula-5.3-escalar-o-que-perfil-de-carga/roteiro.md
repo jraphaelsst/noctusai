@@ -82,7 +82,17 @@ Com essa ficha, a frase da reunião muda. Em vez de "precisa escalar", vira: "as
 Escolher o parâmetro que manda é também escolher onde **não** otimizar.
 Uma solução ótima para um mostrador pode não mexer em outro. Um cache alivia leituras, mas não reduz conexões abertas. E descrever a carga dá trabalho: alguém precisa medir, em produção, o que de fato acontece.
 
-### 6. Aprofundando (≈ 3 min 35 s)
+### 6. Da prática: quantidade e custo (≈ 55 s)
+
+**TELA:** dois cartões. O cartão "escrita" é baixo: "pergunta sobre o produto → 1 ou 2 tabelas". O cartão "leitura" é alto e vai crescendo conforme entram rótulos: preço, vendedor, estoque, frete, avaliações, perguntas, produtos relacionados (padrão altura do cartão = custo). Embaixo, as leituras e as escritas disputam a mesma peça **Banco de dados**, que ganha o halo de alerta, com três etiquetas: "memória", "processador", "conexões".
+
+**NARRAÇÃO:**
+Um conselho de quem já viu isso em produção: conte a quantidade, mas conte também o **custo** de cada requisição.
+Abra a página de um produto num marketplace como o Mercado Livre. Cada clique faz o sistema juntar dados de muitas tabelas: preço, vendedor, estoque, frete, avaliações, perguntas. Já escrever uma pergunta toca uma ou duas tabelas.
+O problema aparece quando as duas assimetrias se somam: **muito mais leitura, e cada leitura muito mais cara**. Essas leituras pesadas disputam memória, processador e conexões do banco com as escritas, e o banco vira o gargalo.
+Então o parâmetro de carga não é só "quantas por segundo". É quantas por segundo, vezes quanto custa cada uma.
+
+### 7. Aprofundando (≈ 3 min 35 s)
 
 **TELA:** a ficha do perfil de carga do §4 encolhe para o canto. Entra o título "Aprofundando" e três rótulos: A1, A2, A3.
 
@@ -139,16 +149,6 @@ E a banda está no painel do provedor de nuvem ou do balanceador, como tráfego 
 Duas regras ao ler. **Olhe o gráfico por minuto, não o total do dia.** O total dividido por oitenta e seis mil e quatrocentos é a média; o pico só aparece no gráfico.
 E **medir não é supor**. Na ficha, marque cada número como "medido em tal data" ou como "suposição", igual à prancheta da aula 5.1.
 
-### 7. Da prática: quantidade e custo (≈ 55 s)
-
-**TELA:** dois cartões. O cartão "escrita" é baixo: "pergunta sobre o produto → 1 ou 2 tabelas". O cartão "leitura" é alto e vai crescendo conforme entram rótulos: preço, vendedor, estoque, frete, avaliações, perguntas, produtos relacionados (padrão altura do cartão = custo). Embaixo, as leituras e as escritas disputam a mesma peça **Banco de dados**, que ganha o halo de alerta, com três etiquetas: "memória", "processador", "conexões".
-
-**NARRAÇÃO:**
-Um conselho de quem já viu isso em produção: conte a quantidade, mas conte também o **custo** de cada requisição.
-Abra a página de um produto num marketplace como o Mercado Livre. Cada clique faz o sistema juntar dados de muitas tabelas: preço, vendedor, estoque, frete, avaliações, perguntas. Já escrever uma pergunta toca uma ou duas tabelas.
-O problema aparece quando as duas assimetrias se somam: **muito mais leitura, e cada leitura muito mais cara**. Essas leituras pesadas disputam memória, processador e conexões do banco com as escritas, e o banco vira o gargalo.
-Então o parâmetro de carga não é só "quantas por segundo". É quantas por segundo, vezes quanto custa cada uma.
-
 ### 8. Com a IA (≈ 30 s)
 
 **TELA:** um cartão "peça à IA": "qual parâmetro de carga manda neste sistema, e o que cada solução proposta move?". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "'use cache, Kubernetes e microsserviços' sem dizer qual mostrador desce? ✗" e "usuários cadastrados tratados como requisições por segundo? ✗".
@@ -173,13 +173,13 @@ Na próxima aula: com o parâmetro em mãos, como calcular quantas máquinas o p
 
 1. Um app de videochamada em grupo "precisa escalar". Quais mostradores provavelmente mandam, e por que um cache de leitura quase não ajuda? *(→ §2, §5)*
 2. Por que um cache resolveria o problema de leituras do Twitter, mas não o problema de conexões do WhatsApp? *(→ §3, §5)*
-3. Dois sistemas recebem mil requisições por segundo. Por que um pode sofrer muito mais que o outro? *(→ §7)*
+3. Dois sistemas recebem mil requisições por segundo. Por que um pode sofrer muito mais que o outro? *(→ §6)*
 
 <details><summary>Respostas</summary>
 
 1. Banda (áudio e vídeo correndo o tempo todo) e conexões abertas (cada participante fica ligado durante a chamada). Um cache de leitura alivia leituras repetidas do mesmo dado; numa chamada, os bytes são novos a cada instante, e a conexão continua aberta. Os quatro parâmetros comuns: requisições por segundo (leitura e escrita), conexões abertas, volume guardado e banda (§2, §5; a conta da banda está em A2).
 2. Porque o cache diminui o trabalho de cada leitura, mas cada celular continua com a sua conexão aberta; o número de conexões não muda (§3, §5).
-3. Porque o custo de cada requisição pode ser diferente: mil leituras que juntam dados de dez tabelas pesam muito mais que mil leituras de uma linha (§7).
+3. Porque o custo de cada requisição pode ser diferente: mil leituras que juntam dados de dez tabelas pesam muito mais que mil leituras de uma linha (§6).
 </details>
 
 ---

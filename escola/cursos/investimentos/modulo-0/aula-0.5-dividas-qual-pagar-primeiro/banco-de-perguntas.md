@@ -28,7 +28,7 @@
 - achar CET, saldo devedor e parcelas no contrato, no app ou na fatura; pedir ao banco se faltar → A1
 - montar a tabela de dívidas → A1
 - pedir valor de quitação antecipada; pedir proposta de portabilidade → A5
-- negociar perguntando CET, total a pagar e valor para quitar hoje [análise] → §6
+- negociar perguntando CET, total a pagar e valor para quitar hoje [análise] → §5
 
 **4. Julgamento**
 - a maior dívida pode ser a mais barata → §3
@@ -42,7 +42,7 @@
 - "pago primeiro a maior dívida" → o consignado do Caio é a maior e a mais barata (§3)
 - "8% ao mês são 96% ao ano" → 151,8% (A2)
 - "melhor investir do que quitar, porque investimento rende" → R$ 27,60 × R$ 270 por mês (A2)
-- "a parcela coube, então a proposta é boa" → CET e total a pagar (§6)
+- "a parcela coube, então a proposta é boa" → CET e total a pagar (§5)
 - "trocar a dívida resolve" → só se não voltar a usar a cara (A5)
 - "taxa de juros é o preço todo" → CET (§2)
 

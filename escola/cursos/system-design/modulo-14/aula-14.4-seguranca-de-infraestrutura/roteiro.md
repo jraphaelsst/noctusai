@@ -62,7 +62,20 @@ Ela protege contra o disco roubado, o backup que vazou, a mídia descartada.
 Mas repare no que ela **não** protege. Com o servidor rodando, a chave está carregada e o dado é legível. Quem invade o servidor ligado lê tudo, como o próprio sistema lê. E uma chave de serviço do banco que vaze lê tudo também: a cifra do disco não ajuda em nada.
 Então, o que protege o sistema rodando? Outras camadas. Cada serviço com uma credencial própria, que alcança só o que ele precisa: a API não usa a senha-mestra do banco. Credenciais de vida curta, que vencem sozinhas. Regras de acesso por linha, no próprio banco. E, para os campos mais sensíveis, cifra no próprio campo, com a chave num serviço de chaves que registra cada uso. Um invasor dentro da API passa a ver só o que a API podia ver, e deixa rastro.
 
-### 5. Aprofundando (≈ 5 min 30 s)
+### 5. Da prática: a conta apagada que continua por aí (≈ 1 min 30 s)
+
+**TELA:** um tile de cliente com o botão "excluir conta". No **Banco de dados**, a linha do cliente some e fica tracejada. Em volta, cinco tiles continuam acesos, cada um com o mesmo e-mail de exemplo: **backup da noite**, **logs da aplicação**, **Cache**, **índice de busca** e **exportação para análise**. Depois, uma tabela simples ao lado, agora por categoria de dado: linhas "contato", "documento", "financeiro", "saúde (sensível)"; colunas "onde é copiado" · "por quanto tempo" · "como se apaga dali" (valores de exemplo: backup 30 dias, logs 15 dias, cache 1 hora). Dois cartões embaixo: um evento "pedido 8812 criado" com ✓ ao lado de um evento com nome e endereço do cliente com ✗; e um backup com o rótulo "vence pelo prazo · ao restaurar, reaplicar as exclusões".
+
+**NARRAÇÃO:**
+Um caso comum em qualquer servidor. Um cliente pede para excluir a conta. Você apaga a linha dele no banco e acha que acabou.
+Mas o dado dele continua no backup da noite, nos logs da aplicação, no cache, no índice de busca e na exportação que foi para a ferramenta de análise. Cada uma dessas cópias foi criada pelo próprio sistema, sem ninguém decidir guardar.
+Esse problema tem nome: **proliferação de cópias derivadas**. E cada cópia é mais um lugar de onde o dado pode vazar.
+A defesa tem outro nome: **minimização**, como diz a LGPD, coletar só o necessário. O que você não coleta não se espalha por logs, caches e backups.
+E, para o que você precisa coletar, mantenha uma lista de onde cada dado é copiado, com um prazo de retenção para cada lugar.
+Faça essa lista por **categoria de dado**, não por tabela: contato, documento, financeiro e os dados sensíveis, como os de saúde. Para cada categoria: onde ela é copiada, por quanto tempo fica e como se apaga dali.
+Dois cuidados práticos. Eventos e logs carregam o identificador, não o conteúdo: "pedido oito mil oitocentos e doze criado", e não o nome e o endereço do cliente. E backup não se edita: ele vence pelo prazo de retenção, e quem restaura um backup antigo reaplica a lista de exclusões feitas depois dele.
+
+### 6. Aprofundando (≈ 5 min 30 s)
 
 **TELA:** o desenho da loja com as camadas de defesa da aula: rede, permissões, segredos, criptografia e o inventário de dados. Seis etiquetas se acendem: "A1 banco exposto?", "A2 o asterisco", "A3 segredos", "A4 caso Capital One", "A5 caso GitHub", "A6 inventário e prazo".
 
@@ -171,19 +184,6 @@ Agora, a pergunta "quando a exclusão está completa?" tem uma conta. É o **mai
 Se o prazo que você prometeu ao cliente é menor, uma de duas coisas muda. Ou a exportação passa a levar só identificadores. Ou ela ganha um caminho de exclusão imediato.
 E o prazo de guarda que a lei exige para cada categoria é decisão do jurídico, não sua.
 
-### 6. Da prática: a conta apagada que continua por aí (≈ 1 min 30 s)
-
-**TELA:** um tile de cliente com o botão "excluir conta". No **Banco de dados**, a linha do cliente some e fica tracejada. Em volta, cinco tiles continuam acesos, cada um com o mesmo e-mail de exemplo: **backup da noite**, **logs da aplicação**, **Cache**, **índice de busca** e **exportação para análise**. Depois, uma tabela simples ao lado, agora por categoria de dado: linhas "contato", "documento", "financeiro", "saúde (sensível)"; colunas "onde é copiado" · "por quanto tempo" · "como se apaga dali" (valores de exemplo: backup 30 dias, logs 15 dias, cache 1 hora). Dois cartões embaixo: um evento "pedido 8812 criado" com ✓ ao lado de um evento com nome e endereço do cliente com ✗; e um backup com o rótulo "vence pelo prazo · ao restaurar, reaplicar as exclusões".
-
-**NARRAÇÃO:**
-Um caso comum em qualquer servidor. Um cliente pede para excluir a conta. Você apaga a linha dele no banco e acha que acabou.
-Mas o dado dele continua no backup da noite, nos logs da aplicação, no cache, no índice de busca e na exportação que foi para a ferramenta de análise. Cada uma dessas cópias foi criada pelo próprio sistema, sem ninguém decidir guardar.
-Esse problema tem nome: **proliferação de cópias derivadas**. E cada cópia é mais um lugar de onde o dado pode vazar.
-A defesa tem outro nome: **minimização**, como diz a LGPD, coletar só o necessário. O que você não coleta não se espalha por logs, caches e backups.
-E, para o que você precisa coletar, mantenha uma lista de onde cada dado é copiado, com um prazo de retenção para cada lugar.
-Faça essa lista por **categoria de dado**, não por tabela: contato, documento, financeiro e os dados sensíveis, como os de saúde. Para cada categoria: onde ela é copiada, por quanto tempo fica e como se apaga dali.
-Dois cuidados práticos. Eventos e logs carregam o identificador, não o conteúdo: "pedido oito mil oitocentos e doze criado", e não o nome e o endereço do cliente. E backup não se edita: ele vence pelo prazo de retenção, e quem restaura um backup antigo reaplica a lista de exclusões feitas depois dele.
-
 ### 7. O que você abre mão (≈ 30 s)
 
 **TELA:** uma balança. Num prato, "acesso por VPN", "regras para manter", "WAF bloqueando um cliente legítimo". No outro, "banco invisível na internet", "ataque absorvido na borda", "disco roubado inútil".
@@ -218,13 +218,13 @@ Na próxima aula: as peças que todo desenho de microsserviços tem.
 
 1. No desenho do clone, que peça deve ter endereço público? E o banco, aceita conexão de quem? (→ §2, A1)
 2. O banco é cifrado em repouso. Um invasor entra no servidor da API, que está rodando. A criptografia em repouso protege os dados nesse caso? Por quê? (→ §4, A4)
-3. Um cliente pede a exclusão da conta e você apaga a linha dele no banco. Onde o dado dele provavelmente continua, o que você faz com cada lugar (inclusive o backup), e o que teria evitado parte do problema desde o começo? (→ §6, A6)
+3. Um cliente pede a exclusão da conta e você apaga a linha dele no banco. Onde o dado dele provavelmente continua, o que você faz com cada lugar (inclusive o backup), e o que teria evitado parte do problema desde o começo? (→ §5, A6)
 
 <details><summary>Respostas</summary>
 
 1. Só o balanceador. O banco aceita conexão apenas dos servidores da API, e só na porta do banco; servidores e banco ficam numa rede privada, sem endereço público (§2; como conferir, A1).
 2. Não. Com o sistema rodando, a chave está carregada e o dado é legível para quem está dentro. A criptografia em repouso protege disco roubado, backup vazado e mídia descartada. Contra o invasor dentro do servidor ligado, valem outras camadas: credencial própria por serviço com só o necessário, credenciais de vida curta, regras de acesso por linha no banco e cifra nos campos mais sensíveis, com a chave num serviço que registra cada uso (§4; o caso Capital One, A4).
-3. Continua nas cópias derivadas: logs, cache, índice de busca, exportações para análise, payloads de eventos e backups. Pelo inventário por categoria de dado, cada lugar tem um caminho: apagar no índice e no cache, esperar o prazo curto dos logs (ou apagar), pedir a exclusão na ferramenta de análise; o backup não se edita, vence pelo prazo de retenção, e quem restaurar reaplica a lista de exclusões. Desde o começo: minimização (LGPD, art. 6º, III, coletar só o necessário) e eventos e logs com identificadores, não com o conteúdo. A proliferação de cópias derivadas é o problema; a minimização e o inventário são as defesas (§6; o inventário de exemplo e a conta do prazo, A6).
+3. Continua nas cópias derivadas: logs, cache, índice de busca, exportações para análise, payloads de eventos e backups. Pelo inventário por categoria de dado, cada lugar tem um caminho: apagar no índice e no cache, esperar o prazo curto dos logs (ou apagar), pedir a exclusão na ferramenta de análise; o backup não se edita, vence pelo prazo de retenção, e quem restaurar reaplica a lista de exclusões. Desde o começo: minimização (LGPD, art. 6º, III, coletar só o necessário) e eventos e logs com identificadores, não com o conteúdo. A proliferação de cópias derivadas é o problema; a minimização e o inventário são as defesas (§5; o inventário de exemplo e a conta do prazo, A6).
 </details>
 
 ---

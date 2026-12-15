@@ -87,7 +87,15 @@ E confira o **tempo ocioso** do balanceador: ele corta conexões paradas depois 
 Duas trocas. Tirar o estado do servidor acrescenta uma ida ao cache ou ao banco em cada pedido.
 E o balanceador, que recebe tudo, virou ele mesmo um ponto único de falha. Na prática, usa-se um par com um endereço que passa de um para o outro, ou um balanceador gerenciado pela nuvem.
 
-### 7. Aprofundando (≈ 4 min 5 s)
+### 7. Da prática (≈ 30 s)
+
+**TELA:** uma tela de terminal genérica com um arquivo de configuração curto: um bloco "servidores" com três endereços e uma linha "algoritmo: rodízio". A linha muda para "menos conexões" e os pontos no desenho ao lado mudam de caminho.
+
+**NARRAÇÃO:**
+Um conselho de quem trabalha com isso: monte um balanceador com as próprias mãos uma vez. Um nginx ou um HAProxy na frente de três cópias da sua API, na sua máquina. Recarregue a página, veja os pedidos girando, troque o algoritmo e veja o caminho mudar.
+Meia hora disso ensina mais que muitos diagramas.
+
+### 8. Aprofundando (≈ 4 min 5 s)
 
 **TELA:** o título "Aprofundando" entra, com três cartões numerados: "A1 · quanto tempo para tirar um servidor", "A2 · ler a configuração do balanceador", "A3 · checagem rasa × profunda".
 
@@ -190,14 +198,6 @@ A rota que decide o tráfego deve ser **rasa**: olha só o próprio processo. El
 Se ela consultar o banco ou um serviço de fora, vira uma checagem **profunda**. E aí, um banco lento por dez segundos faz **todas** as cópias falharem juntas. O balanceador tira todas de uma vez, e um problema parcial vira queda total.
 Pior: um processo que reinicia por causa do banco não conserta o banco.
 O estado do banco e dos serviços de fora é útil, mas vai para outro lugar: um painel e um alerta, ou uma rota de diagnóstico que nenhum balanceador usa para decidir tráfego.
-
-### 8. Da prática (≈ 30 s)
-
-**TELA:** uma tela de terminal genérica com um arquivo de configuração curto: um bloco "servidores" com três endereços e uma linha "algoritmo: rodízio". A linha muda para "menos conexões" e os pontos no desenho ao lado mudam de caminho.
-
-**NARRAÇÃO:**
-Um conselho de quem trabalha com isso: monte um balanceador com as próprias mãos uma vez. Um nginx ou um HAProxy na frente de três cópias da sua API, na sua máquina. Recarregue a página, veja os pedidos girando, troque o algoritmo e veja o caminho mudar.
-Meia hora disso ensina mais que muitos diagramas.
 
 ### 9. Com a IA (≈ 35 s)
 

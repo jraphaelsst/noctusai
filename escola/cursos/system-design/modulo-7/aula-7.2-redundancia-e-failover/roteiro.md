@@ -72,7 +72,17 @@ A defesa é diversidade: espalhar por zonas e regiões diferentes, e nunca mudar
 **NARRAÇÃO:**
 Redundância custa: o dobro de máquinas ou mais, replicação para operar, o risco de perder as últimas escritas num failover. E custa testar: um failover que nunca foi exercitado é uma esperança, não um plano.
 
-### 6. Aprofundando (≈ 6 min 20 s)
+### 6. Da prática (≈ 1 min)
+
+**TELA:** um quadro com uma única caixa "ingestão" e a etiqueta "carga: poucos milhares por segundo (valor de exemplo)". Mesmo assim, ela vira três caixas atrás de um **Balanceador**, com a etiqueta "por disponibilidade, não por volume". Depois, a peça **Cache** sozinha ganha um halo de alerta: "também é ponto único". Por fim, dois cartões de checagem de saúde: "responde 'ok' sempre" (✗, "mente") e "testa o banco, o cache e o pagamento" (✗, "o banco pisca e o balanceador tira todos"); no meio, o certo: "eu consigo atender?" (✓).
+
+**NARRAÇÃO:**
+Duas lições de quem desenha esses sistemas na prática.
+A primeira: muita gente acha que se coloca mais de um servidor só para aguentar volume. Num placar ao vivo, por exemplo, um servidor dá conta da carga, e mesmo assim entram três. O motivo é disponibilidade, não volume.
+A segunda: o ponto único de falha se esconde em peças que parecem acessórias. O servidor de cache sozinho é um deles. Se a aplicação depende dele para responder, a queda dele derruba tudo.
+E uma terceira, sobre a checagem de saúde. Se ela responde "estou bem" sempre, ela mente, e o balanceador manda pedidos para um servidor quebrado. Se ela testa todas as dependências, o banco pisca por dois segundos, todos os servidores respondem "doente" juntos, e o balanceador tira o sistema inteiro do ar. A checagem pergunta só: este servidor consegue atender?
+
+### 7. Aprofundando (≈ 6 min 20 s)
 
 **TELA:** o título "Aprofundando", com sete etiquetas em fila: "A1 a folga", "A2 o tempo do failover", "A3 síncrona × assíncrona", "A4 zona × região", "A5 ver o TTL", "A6 a checagem certa", "A7 o principal antigo".
 
@@ -173,16 +183,6 @@ Um: **cortar o acesso**. A aplicação chega ao banco por um endereço ou um pro
 Dois: **desligar o antigo à força**, pelo painel do provedor ou pela energia. Isso tem um apelido em inglês, STONITH: "atire na cabeça do outro nó".
 Três: **número de mandato**. Cada principal recebe um número que só cresce, e o armazenamento recusa escritas de quem tem número antigo. Assim, mesmo que o antigo volte, ninguém aceita o que ele escreve.
 O módulo doze volta a isso, com consenso: como várias máquinas concordam sobre quem é o principal.
-
-### 7. Da prática (≈ 1 min)
-
-**TELA:** um quadro com uma única caixa "ingestão" e a etiqueta "carga: poucos milhares por segundo (valor de exemplo)". Mesmo assim, ela vira três caixas atrás de um **Balanceador**, com a etiqueta "por disponibilidade, não por volume". Depois, a peça **Cache** sozinha ganha um halo de alerta: "também é ponto único". Por fim, dois cartões de checagem de saúde: "responde 'ok' sempre" (✗, "mente") e "testa o banco, o cache e o pagamento" (✗, "o banco pisca e o balanceador tira todos"); no meio, o certo: "eu consigo atender?" (✓).
-
-**NARRAÇÃO:**
-Duas lições de quem desenha esses sistemas na prática.
-A primeira: muita gente acha que se coloca mais de um servidor só para aguentar volume. Num placar ao vivo, por exemplo, um servidor dá conta da carga, e mesmo assim entram três. O motivo é disponibilidade, não volume.
-A segunda: o ponto único de falha se esconde em peças que parecem acessórias. O servidor de cache sozinho é um deles. Se a aplicação depende dele para responder, a queda dele derruba tudo.
-E uma terceira, sobre a checagem de saúde. Se ela responde "estou bem" sempre, ela mente, e o balanceador manda pedidos para um servidor quebrado. Se ela testa todas as dependências, o banco pisca por dois segundos, todos os servidores respondem "doente" juntos, e o balanceador tira o sistema inteiro do ar. A checagem pergunta só: este servidor consegue atender?
 
 ### 8. Com a IA (≈ 30 s)
 
