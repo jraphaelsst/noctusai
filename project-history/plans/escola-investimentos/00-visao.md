@@ -9,7 +9,7 @@
 - **Primeiro, o dinheiro dele no jogo:** nada é vendido sem ter sido testado e validado com o próprio dinheiro.
 - **Carteira 1 (agora):** só **fundos imobiliários**, objetivo **renda mensal isenta de IR** para pessoa física. Ações de empresas vêm depois (pagam em geral trimestralmente).
 - **Análise 360°:** métricas, imóveis (onde estão), locatários (quem, recorrência, solidez, risco de saída), vacância, e **as pessoas** por trás (gestão, equipe "da caneta", trajetória, mentalidade).
-- **Um agente** que consolida todo esse conhecimento e conversa com o dono sobre a carteira, ajudando a decidir (`04-agente-analista.md`).
+- **Um agente — o engenheiro de investimentos —**, coach do dono, que consolida todo esse conhecimento e conversa com o dono sobre a carteira, ajudando a decidir (`04-agente-analista.md`).
 
 ## Fases (posição do `legal-advisor`, 2026-12-15 — detalhe em `01-veiculo-regulatorio.md`)
 
@@ -29,8 +29,14 @@
 | `01-veiculo-regulatorio.md` | veículo, linha escola × recomendação, "só alunos", certificações, pendências OAB | ✅ (pesquisa 2026-12-15) |
 | `02-metodo-de-analise-fii.md` | o que é bom investimento por estratégia; métricas de FII; isenção; renda mensal; gestão e pessoas; caso MXRF11 | ✅ (pesquisa 2026-12-15) |
 | `03-fontes-de-dados.md` | fontes oficiais (CVM, B3, Fundos.NET, BCB) e a arquitetura da nossa base | ✅ (pesquisa 2026-12-15) |
-| `04-agente-analista.md` | desenho do agente que conversa sobre a carteira | ✅ v0 |
-| `05-valuation-e-preco-justo.md` | valor presente, FCD, modelos de dividendos, Bazin/Graham e limites, valuation de FII tijolo e papel, preço justo por yield exigido | ⏳ pesquisa em curso |
+| `04-agente-analista.md` | desenho do **engenheiro de investimentos** (`.claude/agents/engenheiro-de-investimentos.md`) | ✅ v0 |
+| `05-valuation-e-preco-justo.md` | valor presente, FCD, modelos de dividendos, Bazin/Graham e limites, valuation de FII tijolo e papel, preço justo por yield exigido (exemplo MXRF11) | ✅ (pesquisa 2026-12-15) |
 | `06-tributacao-pf.md` | venda de cotas (DARF, preço médio, prejuízo), giro × sonegação, declaração anual, PF × holding, escola × gestora | ✅ (pesquisa 2026-12-15) |
 
 **Dados pessoais do dono** (posições, valores, extratos, renda-alvo) **nunca entram no repositório**: ficam em `~/.noctusai/private/investimentos/`.
+
+## Metas e prioridades (dono, 2026-12-15)
+
+- **Marcos de renda mensal:** R$ 100 → 500 → 1.000 → 2.000 → 5.000 → 10.000.
+- **Prioridade 1:** a carteira de renda (FIIs). **Prioridade 2:** a didática/escola — o conhecimento estruturado numa trilha temporal (base sólida primeiro), que o engenheiro vai escrevendo em `project-history/investimentos/`.
+- **Ambição de longo prazo do dono:** consultoria/recomendação a pessoas (o dono citou CNPI), gerir o dinheiro de clientes e, um dia, uma corretora. Caminho regulatório e certificações: `01-veiculo-regulatorio.md` — atenção: desde 01/12/2026 o **CNPI não vale mais para consultor** (Res. CVM 250/2026); continua o caminho do **analista**. Para consultoria: CGA, CFA III, CFP, C-Pro R/I, CNCI ou EFP; para gestão: CGA/CGE ou CFA III.

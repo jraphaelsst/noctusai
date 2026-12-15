@@ -1,6 +1,6 @@
-# O agente da carteira — desenho v0
+# O engenheiro de investimentos — desenho v0
 
-> Desenho de 2026-12-15. Nasce como **agente local em teste** (como `pesquisador-de-mercado`, `implantador`), roda no Claude Code com o dono; depois vai para o produto de agentes. O nome é decisão do dono (§7).
+> Desenho de 2026-12-15. Nasce como **agente local em teste** (como `pesquisador-de-mercado`, `implantador`), roda no Claude Code com o dono; depois vai para o produto de agentes. Nome decidido pelo dono em 2026-12-15: **engenheiro de investimentos** — arquivo `.claude/agents/engenheiro-de-investimentos.md`.
 
 ## 1 · Papel
 
@@ -64,6 +64,9 @@ A estrutura fiscal deste projeto é diferente da das empresas atuais do dono: a 
 
 ## 7 · Decisões do dono
 
-- **Nome do agente.** Atenção: "**assessor de investimento**" é termo regulado (Res. CVM 178) e o assessor é proibido de fazer gestão/consultoria/análise — evitar no nome do produto futuro. Sugestões: `analista-da-carteira`, `mentor-de-renda`, `conselheiro-fii`, ou um nome próprio.
-- Renda-alvo mensal, aporte mensal e horizonte (para a política M2).
-- Limites de concentração (por fundo, por gestor, por segmento).
+- ✅ **Nome:** engenheiro de investimentos (2026-12-15). (Não usar "assessor de investimento", termo regulado — Res. CVM 178.)
+- ✅ **Papel de coach:** acompanha e ajuda o dono a evoluir; é um organismo vivo, construído ao longo do tempo.
+- ✅ **Marcos de renda mensal:** R$ 100 → 500 → 1.000 → 2.000 → 5.000 → 10.000.
+- ✅ **Didática:** prioridade 2 — o agente ensina enquanto ajuda e escreve o caderno em `project-history/investimentos/`.
+- ✅ **Preferência inicial:** diversificar, mas com foco em quem paga mais e peso acima do neutro em MXRF11 no começo.
+- ⏳ Aporte inicial/mensal, limites por fundo/gestor/segmento, papel × tijolo, horizonte — na política privada, em aberto.

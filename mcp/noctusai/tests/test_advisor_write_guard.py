@@ -27,7 +27,8 @@ def _decide(agent, path, tool="Write"):
 
 def test_writers_are_derived_from_agent_files():
     assert awg.advisor_writers(AGENTS) == {"product-manager", "product-architect", "product-designer",
-                                           "consultor-de-erp", "pesquisador-de-mercado"}
+                                           "consultor-de-erp", "pesquisador-de-mercado",
+                                           "engenheiro-de-investimentos"}
 
 
 def test_every_report_advisor_table_names_a_real_advisor_writer():
@@ -64,6 +65,19 @@ def test_market_researcher_writes_its_report_paths_only():
     # the prefix table is per agent: a spec advisor does not inherit it
     assert _decide("product-manager", "project-history/mercado/x.md")
     assert _decide("product-manager", f"{home}/.noctusai/private/mercado/x.md")
+
+
+def test_investment_engineer_writes_its_notes_only():
+    home = str(awg.Path.home())
+    agent = "engenheiro-de-investimentos"
+    assert _decide(agent, "project-history/investimentos/caderno/01-valor-do-dinheiro.md") is None
+    assert _decide(agent, f"{home}/.noctusai/private/investimentos/diario.md") is None
+    assert _decide(agent, f"{home}/.noctusai/private/investimentos/fichas/MXRF11.md") is None
+    for bad in ("products/core/backend/app/main.py", "project-history/mercado/x.md", "CLAUDE.md",
+                "project-history/plans/escola-investimentos/00-visao.md", f"{home}/.noctusai/private/mercado/x.md",
+                "project-history/investimentos/../../CLAUDE.md"):
+        assert _decide(agent, bad), bad
+    assert _decide("pesquisador-de-mercado", f"{home}/.noctusai/private/investimentos/diario.md")
 
 
 @pytest.mark.parametrize("agent", ["product-manager", "product-architect"])
