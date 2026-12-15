@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 1.2 — Sistema operacional, processos e threads
 
-> Documentação do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção n do roteiro desta aula; `→ An` = item do "Para aprofundar" do roteiro; `→ aula X.Y §n` = aula anterior. Números das perguntas são diferentes dos exemplos da aula.
+> Documentação do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção n do roteiro desta aula; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y §n` = aula anterior. Números das perguntas são diferentes dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -12,7 +12,7 @@
 - Container = processo isolado, não máquina virtual (e o Docker no Mac/Windows roda numa máquina virtual Linux) → §2, A3
 - Conexão de rede = arquivo aberto (descritor) → §3
 - Pool de conexões; intermediário de conexões (PgBouncer) → §4, §5
-- Instância única criada na partida × objeto global com estado por requisição → §7
+- Instância única criada na partida × objeto global com estado por requisição → §8
 
 ### Números e contas
 - Teto de arquivos abertos: comum 1.024 no Linux (256 no macOS) → §3, A2
@@ -29,23 +29,23 @@
 
 ### Julgamento
 - Processo (isolamento) × thread (leveza): o que cai junto com o quê → §6
-- Uma conexão por processo, não por cliente; pool pequeno → §7
+- Uma conexão por processo, não por cliente; pool pequeno → §8
 - Pool cheio = fila e depois erro; pool grande demais também atrapalha (processos disputando núcleos) → A1
 - Intermediário de conexões quando a soma das cópias aperta → §5
-- Nunca segurar a transação aberta enquanto espera um serviço externo → §8, A2
+- Nunca segurar a transação aberta enquanto espera um serviço externo → §9, A2
 
 ### Crenças erradas
 - "O limite de conexões é o número de portas" — refutada por: todas as conexões chegam na mesma porta do servidor; os limites reais são arquivos abertos, memória e processador → §3 (a versão verdadeira, do lado de quem conecta → A4)
 - "Processador em 30% = servidor folgado" — refutada por: o erro "conexões demais" da abertura → §1, §3
 - "Escalar o servidor sempre ajuda" — refutada por: 6 cópias × 20 = 120 > 100 → §5
 - "Pool maior é sempre mais rápido" — refutada por: cada conexão do PostgreSQL é um processo disputando os núcleos → A1
-- "Uma conexão por requisição é mais seguro" — refutada por: 100 usuários = 100 conexões, o cache cai antes do servidor → §7
+- "Uma conexão por requisição é mais seguro" — refutada por: 100 usuários = 100 conexões, o cache cai antes do servidor → §8
 - "Container é uma máquina virtual leve" — refutada por: é um processo isolado do mesmo sistema → §2, A3
-- "Instância única (singleton) é sempre errado" — refutada por: a instância criada na partida sem estado por requisição é certa; o problema é o objeto global que todos alteram → §7
+- "Instância única (singleton) é sempre errado" — refutada por: a instância criada na partida sem estado por requisição é certa; o problema é o objeto global que todos alteram → §8
 
 ### Casos reais
 - PostgreSQL: um processo por conexão, padrão de 100 conexões (documentação oficial) → §3
-- Redis: feito para muitos pedidos dividirem a mesma conexão → §7
+- Redis: feito para muitos pedidos dividirem a mesma conexão → §8
 - PgBouncer como intermediário de conexões do PostgreSQL → §5
 
 ### Ligações
@@ -112,22 +112,22 @@ Em que lugar (comando ou tela) você encontra: (a) o teto de arquivos abertos do
 - *Gabarito:* (a) `ulimit -n`; (b) monitor de atividade, coluna Threads (ou `top`/`htop` no Linux; Gerenciador de Tarefas no Windows); (c) `SHOW max_connections;`; (d) `SELECT count(*) FROM pg_stat_activity;`.
 - *Erro típico:* procurar o teto de conexões do banco no `ulimit -n`. Um é do sistema operacional, por processo; o outro é configuração do banco.
 
-**P10 · O5 · interpretar · → A2, §8**
+**P10 · O5 · interpretar · → A2, §9**
 Você consulta `pg_stat_activity` no pico e vê: 92 conexões, das quais 9 `active`, 23 `idle` e 60 `idle in transaction`. O que esses números dizem, e onde você procura o problema no código?
 - *Gabarito:* o banco está quase no teto, mas só 9 conexões trabalham. As 60 `idle in transaction` estão com transação aberta e ninguém usando: sintoma de código que abre a transação e fica esperando algo fora do banco (um serviço externo, como pagamento) antes de fechar. Procure transações que envolvem chamadas externas.
 - *Erro típico:* "o banco está sobrecarregado, precisa de mais conexões". Ele está ocioso; as conexões estão presas.
 
-**P11 · O6 · decidir · → §7**
+**P11 · O6 · decidir · → §8**
 Um painel de tempo real abre uma conexão nova com o cache para cada usuário que entra na página. Em dia de pico, o cache cai. Qual a correção, e por que ela não é "aumentar o cache"?
 - *Gabarito:* inverter a conta: uma conexão por processo (aberta na partida) ou um pool pequeno, com todos os pedidos passando por ela. O cache aguenta muitos pedidos numa conexão; o que o derruba é o número de conexões, que crescia com os usuários.
 - *Erro típico:* "cache maior". O problema é a quantidade de conexões, não a memória do cache.
 
-**P12 · O6 · refutar · → §7**
+**P12 · O6 · refutar · → §8**
 Um colega diz: "instância única é um anti-padrão, então vamos abrir uma conexão nova em cada requisição, que é mais seguro". Responda.
 - *Gabarito:* a instância única criada na partida e entregue a quem precisa é certa enquanto não guarda nada de uma requisição específica. O problema é o objeto global que qualquer parte do código acessa e altera. Conexão por requisição é o erro do cache que cai no pico.
 - *Erro típico:* concordar porque "singleton é ruim". O nome confunde duas coisas diferentes.
 
-**P13 · O6 · interpretar · → §8**
+**P13 · O6 · interpretar · → §9**
 A IA gerou este fluxo de checkout: `abrir transação` → `reservar estoque` → `chamar o serviço de pagamento (até 3 s)` → `gravar pedido` → `fechar transação`. Com 50 checkouts por segundo no pico, quantas conexões ficam presas só esperando o pagamento? Qual a correção?
 - *Gabarito:* 50 × 3 s = 150 conexões presas, acima do teto de 100. Correção: não segurar a transação durante a chamada externa: reservar e gravar em transações curtas, chamar o pagamento fora delas.
 - *Erro típico:* "aumentar o tempo máximo de espera do pool". Só esconde o esgotamento; a conta continua 150.
@@ -172,3 +172,4 @@ Teste da aula (no roteiro): Teste 1 ≈ P3 (decidir), Teste 2 ≈ P8 (decidir), 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa do assunto, 7 objetivos e 14 perguntas. Lacunas viraram leitura: A1 (média × pico × folga; 3 conexões reservadas; pool cheio vira fila; pool grande demais atrapalha), A2 (onde olhar: `ulimit -n`, monitor, `SHOW max_connections`, `pg_stat_activity` e `idle in transaction`), A3 (container × máquina virtual; Docker Desktop roda uma máquina virtual Linux), A4 (o limite de portas existe do lado de quem conecta). Narração sem mudança (962 palavras). Exercício aponta para A1 e A2.
 - **Precisão:** a frase "um container não é uma máquina virtual" (§2) está certa para Linux; no Mac/Windows do aluno existe uma máquina virtual no caminho — agora explicado em A3, sem mexer na narração.
 - **Lacunas que ficaram:** a regra de folga de 2× é prática, marcada como valor de exemplo (ajustar medindo). O valor 256 do `ulimit -n` no macOS é o comum, mas varia com a versão e a configuração.
+- 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 962 → 1.776 palavras (~5,5 → ~10,1 min).

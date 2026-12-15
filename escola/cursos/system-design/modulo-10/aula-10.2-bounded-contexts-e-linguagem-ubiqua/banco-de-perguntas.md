@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 10.2 — Bounded contexts e linguagem ubíqua
 
-> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
+> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -23,7 +23,7 @@ Comparado com a linha da GRADE ("usar a mesma palavra com sentidos diferentes co
 - entrevista de três perguntas por área; tabela de campos × quem lê/escreve → A1
 - tirar um JOIN entre módulos: porta pública, dados na passagem, cópia local → A2
 - provar a fronteira: ferramenta de importações (`import-linter`, `dependency-cruiser`, Packwerk); usuário de banco com permissão só no próprio esquema → A2
-- renomear métodos genéricos com nomes do negócio; glossário por contexto → §7, A3
+- renomear métodos genéricos com nomes do negócio; glossário por contexto → §8, A3
 
 **4. Julgamento**
 - contexto é fronteira de modelo, não obrigatoriamente serviço; serviço quando time/carga pedem → §4
@@ -34,7 +34,7 @@ Comparado com a linha da GRADE ("usar a mesma palavra com sentidos diferentes co
 - "contexto = microsserviço" → refuta: três módulos num deploy, esquemas no mesmo banco, já dão quase todo o benefício (§4)
 - "três modelos de pedido é duplicação que o DRY condena" → refuta: DRY condena a mesma regra duas vezes; aqui são três regras que dividem um nome (§6)
 - "linguagem ubíqua = a mesma língua na empresa inteira" / modelo canônico → refuta: a linguagem é de um contexto (A3)
-- "um método genérico `definirPreço` serve para tudo" → refuta: desconto e reajuste são ações diferentes do negócio (§7)
+- "um método genérico `definirPreço` serve para tudo" → refuta: desconto e reajuste são ações diferentes do negócio (§8)
 - "separar sempre é melhor" → refuta: se a palavra quer dizer o mesmo, separar só cria tradução (§6)
 
 **6. Casos reais**
@@ -119,7 +119,7 @@ Um gerente propõe um comitê para definir, para toda a empresa, "o que é um cl
 - *Gabarito:* a linguagem ubíqua é de **um** contexto, não da empresa. Um "cliente" oficial para todos vira o modelo inchado de novo, com aprovação. Cada contexto define o seu cliente; entre contextos, a fronteira traduz.
 - *Erro típico:* aceitar porque "ubíqua" parece querer dizer "em todo lugar da empresa". É em todo lugar **dentro** do contexto.
 
-**P11 · O5 · interpretar · → §7, A3**
+**P11 · O5 · interpretar · → §8, A3**
 No código de um app de assinaturas aparece `assinatura.setStatus("cancelada")` chamado em três lugares: quando o cliente pede cancelamento, quando o pagamento falha três vezes, e quando o suporte encerra por fraude. O que está errado, e como ficaria?
 - *Gabarito:* um método genérico esconde três ações diferentes do negócio, com regras diferentes (reembolso, aviso, bloqueio). Ficaria: `cancelarAPedidoDoCliente()`, `suspenderPorFaltaDePagamento()`, `encerrarPorFraude()`, cada um com as próprias regras.
 - *Erro típico:* "basta passar o motivo como parâmetro em `setStatus`". O motivo como texto não leva as regras junto; as ações continuam misturadas.
@@ -129,19 +129,20 @@ Num sistema de biblioteca, "livro" quer dizer a mesma coisa para o catálogo e p
 - *Gabarito:* não. A fronteira se justifica pela palavra que muda de sentido. Se os dois usam a palavra do mesmo jeito, separar só cria tradução sem ganho.
 - *Erro típico:* aprovar "porque DDD manda separar". Separar sem palavra que muda é gosto por caixas.
 
-**P13 · O5 · refutar · → §8, §6**
+**P13 · O5 · refutar · → §9, §6**
 A IA analisou o código e sugere: "as classes `Comanda`, `Corrida` e `PedidoDoCliente` têm 60% dos campos em comum; funda-as em `Pedido` para simplificar". Qual pergunta você faz antes de aceitar, e qual é a resposta provável?
 - *Gabarito:* "a palavra quer dizer a mesma coisa nos três lugares?". Não quer: compra, comanda e corrida. Campos parecidos (id, itens) não fazem regras iguais; a fusão desfaz a fronteira.
 - *Erro típico:* aceitar pelo percentual de campos iguais. A medida certa é o sentido e as regras, não a sobreposição de nomes.
 
 ### Conferência nos dois sentidos (2026-12-15)
 
-- Toda pergunta aponta seção existente desta aula (§2–§8, A1–A3); nenhuma aponta aula posterior. A2 cita a 10.3 só como "a próxima aula mostra"; nenhuma pergunta depende disso.
+- Toda pergunta aponta seção existente desta aula (§2–§9, A1–A3); nenhuma aponta aula posterior. A2 cita a 10.3 só como "a próxima aula mostra"; nenhuma pergunta depende disso.
 - Objetivos cobertos: O1 (P1, P10), O2 (P2, P3, P4), O3 (P5, P6, P12), O4 (P7, P8, P9), O5 (P11, P13).
 - Tipos: explicar (P1), calcular (P3), achar (P2, P9), diferenciar (P5), decidir (P7, P8, P12), refutar (P6, P10, P13), interpretar (P4, P11).
-- Exercício: os passos 2 e 3 usam A1 (tabela de campos); o passo 4 usa §7 e A3.
+- Exercício: os passos 2 e 3 usam A1 (tabela de campos); o passo 4 usa §8 e A3.
 
 ## Revisão
 
-- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O5 e 13 perguntas. A aula ganhou "Para aprofundar" A1 (entrevista de três perguntas e tabela de campos), A2 (tirar uma ligação escondida: porta pública, dados na passagem, cópia local; provar com ferramenta de importações e com permissão por esquema no PostgreSQL) e A3 (linguagem ubíqua é por contexto; modelo canônico; métodos genéricos). Teste com ponteiros; a resposta 2 deixou de citar "evento" como saída (o conceito só chega na 10.3) e passou a apontar A2. Narração sem mudança (850 palavras).
+- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O5 e 13 perguntas. A aula ganhou as partes A1 (entrevista de três perguntas e tabela de campos), A2 (tirar uma ligação escondida: porta pública, dados na passagem, cópia local; provar com ferramenta de importações e com permissão por esquema no PostgreSQL) e A3 (linguagem ubíqua é por contexto; modelo canônico; métodos genéricos). Teste com ponteiros; a resposta 2 deixou de citar "evento" como saída (o conceito só chega na 10.3) e passou a apontar A2. Narração sem mudança (850 palavras).
+- **2026-12-15 (Aprofundando narrado, decisão do dono):** a antiga leitura "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (TELA + NARRAÇÃO, partes A1, A2… com os mesmos números); sem teto de tempo. Os ponteiros `→ An` continuam válidos; nenhuma pergunta mudou.
 - **Lacunas que ficaram:** nenhum caso real datado com fonte pública de "modelo único inchado"; os exemplos seguem ilustrativos.

@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 6.7 — CDN
 
-> Documentação interna (não exibida ao aluno). Feito com a skill `escola-conteudo-e-perguntas` (revisão 2, 2026-12-15). Ponteiros: `→ §n` = seção "### n." do roteiro; `→ An` = item do "Para aprofundar (leitura, fora do vídeo)"; `→ aula X.Y §n` = aula ANTERIOR (nunca posterior). Números das perguntas são diferentes dos exemplos da aula.
+> Documentação interna (não exibida ao aluno). Feito com a skill `escola-conteudo-e-perguntas` (revisão 2, 2026-12-15). Ponteiros: `→ §n` = seção "### n." do roteiro; `→ An` = parte "#### An" da seção "Aprofundando" do roteiro (narrada na aula); `→ aula X.Y §n` = aula ANTERIOR (nunca posterior). Números das perguntas são diferentes dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -13,14 +13,14 @@
 - nome versionado (marca no nome) → §3
 - purga, e por que ela não alcança o navegador → §3
 - página de entrada em `no-cache` → §3
-- endereço assinado por pedido → §4
+- endereço assinado por pedido → §5
 - chave de cache → A3
 - taxa de acerto → A2
 - `Age` e o cabeçalho de acerto do fornecedor → A1
 
 **2. Números e contas**
 - distância custa ida e volta (150 ms de exemplo) → §1 (física: aula 1.7 §2)
-- banda total = pessoas ao mesmo tempo × taxa do vídeo; conversão Mbps → Gbps → Tbps → §4, A2
+- banda total = pessoas ao mesmo tempo × taxa do vídeo; conversão Mbps → Gbps → Tbps → §5, A2
 - pedidos na origem = total × (1 − taxa de acerto); o que importa é o que falta para 100% → A2
 - `max-age=31536000` = um ano → §3, A1
 
@@ -28,29 +28,29 @@
 - abrir a aba Rede e ler o `Cache-Control` de uma resposta → A1 (aba Rede: exercício da aula 1.6)
 - saber se a resposta veio da borda (`Age`, `CF-Cache-Status`, `X-Cache`) e separar o cache do navegador ("Desativar cache") → A1
 - trocar um arquivo: novo nome com marca + página de entrada em `no-cache` → §3
-- proteger mídia privada sem derrotar a borda: cookie ou token conferido na borda, chave sem a assinatura → §4, A3
-- fazer a conta de banda e de carga na origem → §4, A2
+- proteger mídia privada sem derrotar a borda: cookie ou token conferido na borda, chave sem a assinatura → §5, A3
+- fazer a conta de banda e de carga na origem → §5, A2
 
 **4. Julgamento**
 - igual para todo mundo → borda; pessoal → `private`/`no-store` → §3
 - purga × nome versionado: a purga é rápida nas bordas, mas não alcança o navegador → §3
 - quando a CDN quase não ajuda (conteúdo pessoal, cauda longa, poucos usuários perto da origem) → A2
 - a chave de cache tem de conter tudo o que muda a resposta, e nada além → A3
-- preço: cópias que não voltam, custo por volume, dependência do fornecedor, risco de vazar dado pessoal → §5
+- preço: cópias que não voltam, custo por volume, dependência do fornecedor, risco de vazar dado pessoal → §6
 
 **5. Crenças erradas**
 - "servidor mais rápido resolve a distância" — a velocidade da luz não muda; a saída é chegar perto → §1
 - "`no-cache` quer dizer não guardar" — quem diz isso é `no-store`; `no-cache` guarda e confere → A1, §3
 - "com purga em segundos, não preciso de nome versionado" — a purga não alcança o navegador nem outros caches → §3
 - "a página de entrada pode ter a mesma validade longa dos outros arquivos" — ela aponta para os nomes velhos por um ano → §3
-- "cachear todo GET na CDN deixa a API mais rápida" — resposta pessoal marcada como pública vaza; caso da Steam (2015) → §3, §6 (caso: aula 1.6 §6)
-- "endereço assinado novo a cada pedido protege e a CDN continua ajudando" — para a borda cada endereço é um arquivo; taxa de acerto despenca → §4, A3
+- "cachear todo GET na CDN deixa a API mais rápida" — resposta pessoal marcada como pública vaza; caso da Steam (2015) → §3, §7 (caso: aula 1.6 §6)
+- "endereço assinado novo a cada pedido protege e a CDN continua ajudando" — para a borda cada endereço é um arquivo; taxa de acerto despenca → §5, A3
 - "subir a taxa de acerto de 95% para 99% é um ganho pequeno" — a origem passa a receber um quinto → A2
 
 **6. Casos reais**
-- Netflix Open Connect: servidores da própria Netflix dentro dos provedores e em pontos de troca de tráfego (página pública do Open Connect) → §4 (também aula 1.7 §4)
+- Netflix Open Connect: servidores da própria Netflix dentro dos provedores e em pontos de troca de tráfego (página pública do Open Connect) → §5 (também aula 1.7 §4)
 - Steam, 25/12/2015: páginas de conta servidas a outros usuários por configuração de cache (incidente público) → aula 1.6 §6
-- conta de banda de 1,7 milhão × 3 Mbps ≈ 5 Tbps: hipótese nossa, valores de exemplo, não é caso real → §4
+- conta de banda de 1,7 milhão × 3 Mbps ≈ 5 Tbps: hipótese nossa, valores de exemplo, não é caso real → §5
 
 **7. Ligações**
 - vem de: aula 1.5 §2 (DNS e validade), aula 1.6 §5–6 (cache HTTP, `ETag`/`304`, `private`/`no-store`), aula 1.7 §4 (Netflix e YouTube perto de você), aula 6.6 (contrato da entrada, TTL)
@@ -61,7 +61,7 @@
 - o exercício pede ler `Cache-Control` na aba Rede, mas a aula não ensinava a ler as instruções uma a uma nem como saber se a resposta veio da borda → A1;
 - taxa de acerto e a conta da carga na origem não existiam; a conta de banda não tinha a conversão de unidades → A2;
 - "quando a CDN não ajuda" não aparecia → A2;
-- "chave de cache" era usada na narração (§4) sem definição → A3 e glossário.
+- "chave de cache" era usada na narração (§5) sem definição → A3 e glossário.
 
 ## Objetivos
 
@@ -86,7 +86,7 @@ Uma pessoa em Recife abre um site que tem bordas em Recife e em São Paulo. Expl
 - *Gabarito:* (1) DNS geográfico: o mesmo nome responde com endereços diferentes conforme o lugar de onde vem a pergunta; (2) *anycast*: o mesmo endereço é anunciado em vários lugares, e a própria rede leva o pedido ao ponto mais próximo.
 - *Erro típico:* "o celular testa todas as bordas e escolhe a mais rápida". Quem escolhe é a resposta do DNS ou o caminho da rede, não o aparelho.
 
-**P3 · O4 · calcular · → §4, A2**
+**P3 · O4 · calcular · → §5, A2**
 Uma final de campeonato terá 400 mil pessoas assistindo ao mesmo tempo, a 5 Mbps cada (valores de exemplo). Qual a banda total? Com taxa de acerto de 98% na borda, quanto a origem precisa entregar?
 - *Gabarito:* 400.000 × 5 Mbps = 2.000.000 Mbps = 2.000 Gbps = **2 Tbps**. A origem entrega 2% disso: **40 Gbps**. Sem a borda, a origem teria de entregar os 2 Tbps sozinha.
 - *Erro típico:* errar a conversão (achar 2 Gbps ou 2.000 Tbps). 1 Gbps = 1.000 Mbps e 1 Tbps = 1.000 Gbps.
@@ -116,7 +116,7 @@ Você publicou uma versão nova do front-end, com nomes versionados nos arquivos
 - *Gabarito:* na página de entrada (`index.html`) guardada com validade longa: ela continua apontando para os nomes velhos. A correção é `no-cache` na página de entrada (confere com a origem a cada visita); validade longa só nos arquivos com marca no nome.
 - *Erro típico:* "purgar a CDN". Resolve nas bordas, mas não no navegador de quem já guardou a página por um ano.
 
-**P9 · O6 · decidir · → §4, A3**
+**P9 · O6 · decidir · → §5, A3**
 Uma escola online vende vídeo-aulas. Só quem pagou pode assistir, e as aulas são assistidas por milhares de alunos. Hoje cada pedaço de vídeo sai por um endereço assinado gerado a cada pedido, e a fatura da origem é alta. O que você propõe?
 - *Gabarito:* é mídia privada: a permissão vai num cookie assinado ou num token que a borda confere, e a chave de cache fica **sem** a assinatura. Assim a borda confere quem pode ver e entrega a mesma cópia para todos os alunos pagantes, e a origem só recebe o primeiro pedido de cada pedaço em cada borda.
 - *Erro típico:* "tornar os vídeos públicos com nome fixo". Resolve o cache, mas entrega o conteúdo pago a qualquer um que tenha o endereço; nome fixo é a saída para mídia **pública**.
@@ -131,7 +131,7 @@ Um colega diz: "A nossa CDN purga em dois segundos. Então não precisamos de no
 - *Gabarito:* a purga apaga as cópias nas bordas, mas não alcança o cache do navegador de cada pessoa nem outros caches no caminho. Quem já guardou o arquivo antigo continua com ele até vencer. Com nome versionado, a página nova pede um nome novo, que ninguém tem guardado.
 - *Erro típico:* "purgar é a mesma coisa que trocar o nome". Purga age só onde a CDN manda.
 
-**P12 · O7 · interpretar · → §3, §6, A1**
+**P12 · O7 · interpretar · → §3, §7, A1**
 A IA configurou os cabeçalhos do seu site assim. Aponte o que está errado e o que você trocaria:
 
 | Caminho | `Cache-Control` |
@@ -145,7 +145,7 @@ A IA configurou os cabeçalhos do seu site assim. Aponte o que está errado e o 
 - *Gabarito:* `index.html` com um ano está errado: aponta para os nomes velhos por um ano → `no-cache`. `app.9d1e.js` está certo (marca no nome, nunca muda). `/api/meus-pedidos` como `public` vaza dado pessoal → `private` ou `no-store`. `/api/produtos/77` público com 60 s é aceitável se o produto é igual para todos e um minuto de atraso é aceito (contrato da aula 6.6). `logo.png` com `no-store` não está "errado" por segurança, mas desperdiça a borda: é igual para todo mundo; melhor nome versionado e validade longa.
 - *Erro típico:* marcar só a API pessoal e deixar o `index.html` passar, porque "arquivo estático pode tudo". A página de entrada é a exceção entre os estáticos.
 
-**P13 · O6 · decidir · → §4, A3** *(teste da aula, pergunta 3)*
+**P13 · O6 · decidir · → §5, A3** *(teste da aula, pergunta 3)*
 As fotos públicas dos produtos são servidas por endereços assinados, gerados de novo a cada pedido. A CDN está ligada, mas a origem continua recebendo quase todos os pedidos. Por quê, e o que mudar?
 - *Gabarito:* para a borda, cada endereço diferente é um arquivo diferente (a chave de cache inclui a assinatura): toda foto vira "não tenho" e vai à origem. Foto pública ganha endereço fixo, de preferência com a marca do conteúdo no nome; se fosse privada, a borda conferiria cookie ou token assinado e guardaria a cópia sem a assinatura na chave.
 - *Erro típico:* "aumentar o `max-age`". A validade não ajuda: cada endereço novo nunca foi guardado.
@@ -180,3 +180,4 @@ Uma empresa tem um painel interno usado por 25 pessoas, todas no mesmo escritór
 
 - 2026-12-15 (revisão 2, destrinchar antes de perguntar): mapa em 7 camadas; objetivos O1–O7; banco de 15 perguntas. Roteiro: seção nova "Para aprofundar" com A1 (ler os cabeçalhos de cache, `Age` e cabeçalho de acerto do fornecedor, cache do navegador × borda), A2 (taxa de acerto, carga na origem, conversão de unidades de banda, quando a CDN não ajuda) e A3 (chave de cache; mídia pública × privada; a chave deve conter tudo o que muda a resposta). Glossário ganha taxa de acerto, chave de cache e `Age`. Teste mantido, com ponteiros. Narração sem mudança (873 palavras). Nenhum erro de precisão encontrado no conteúdo existente.
 - Lacunas que ficaram: os nomes de cabeçalho de acerto de outros fornecedores além de Cloudflare e CloudFront não foram listados (o A1 manda procurar "cache" na lista); destino: nenhum, por decisão (variam por fornecedor e versão).
+- 2026-12-15 ("Aprofundando"): "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (sem teto de tempo, decisão do dono); os itens A1… viraram partes `#### An` com TELA e NARRAÇÃO, sem perder conteúdo; os ponteiros `→ An` continuam valendo. Narração da aula: 1.696 palavras (Aprofundando: 823).

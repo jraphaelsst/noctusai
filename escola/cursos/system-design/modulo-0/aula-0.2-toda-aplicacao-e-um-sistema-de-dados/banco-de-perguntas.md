@@ -2,7 +2,7 @@
 
 > Documento interno do curso (não exibido ao aluno como está). Feito pela skill
 > `escola-conteudo-e-perguntas` na revisão 2 (2026-12-15). Ponteiros: `→ §n` é a seção n do
-> `roteiro.md`; `→ An` é o item n do "Para aprofundar"; `→ aula 0.n §m` é aula anterior.
+> `roteiro.md`; `→ An` é a parte n da seção "Aprofundando" do roteiro; `→ aula 0.n §m` é aula anterior.
 
 ## Mapa do assunto
 
@@ -17,8 +17,8 @@ de registro × dados derivados).
 - dado original (fonte da verdade) × dado derivado → §3
 - o teste do derivado ("se apagar, dá para reconstruir?") → §4
 - a cópia pode atrasar; quanto atraso é aceitável → §5
-- pensar em fatos do negócio ("pedido criado"), não em tabelas → §6
-- ordem segura de gravar em dois lugares → §7, A1
+- pensar em fatos do negócio ("pedido criado"), não em tabelas → §7
+- ordem segura de gravar em dois lugares → §8, A1
 - o original depende do que você guarda → A2
 
 **2. Números e contas**
@@ -31,18 +31,18 @@ de registro × dados derivados).
 - aplicar o teste do derivado → §4
 - recalcular um derivado a partir do original e investigar a divergência → §4, teste
 - achar o original num sistema desconhecido (quatro perguntas) → A3
-- gravar em dois lugares na ordem segura → §7, A1
+- gravar em dois lugares na ordem segura → §8, A1
 
 **4. Julgamento**
 - atraso aceitável por uso: curtidas (segundos) × saldo / estoque na hora da decisão (nenhum) → §5
-- decidir lendo o original, mostrar podendo ler a cópia → §5, §7
+- decidir lendo o original, mostrar podendo ler a cópia → §5, §8
 - derivado não é descartável: reconstruir custa tempo → A2
 - o processador raramente é o limite "nos aplicativos do dia a dia" (não em toda aplicação) → §2
 
 **5. Crenças erradas** (com o caso que a refuta)
 - "o saldo é o dado principal da conta" → é a soma das linhas; se sumir, recalcula-se (§4)
 - "quando o contador e o banco discordam, tanto faz" → vence o original, sempre (§5)
-- "se a cópia está igual quase sempre, posso decidir por ela" → o estoque no cache vende o que não existe (§7)
+- "se a cópia está igual quase sempre, posso decidir por ela" → o estoque no cache vende o que não existe (§8)
 - "derivado pode ser apagado sem medo" → reconstruir o índice leva tempo (A2)
 - "um dado é original ou derivado pelo nome dele" → o saldo é original num sistema que não guarda as linhas (A2)
 - "a ordem das duas gravações não importa" → cópia primeiro conta um pedido que não existe (A1)
@@ -99,7 +99,7 @@ O saldo guardado de uma conta diz R$ 200, mas a soma das linhas do extrato dá R
 - *Gabarito:* no extrato, que é o original. O saldo guardado é derivado: recalcule a partir das linhas e investigue por que divergiu.
 - *Erro típico:* confiar no saldo "porque é o número que o banco mostra". Mostrar não faz de um dado a fonte da verdade.
 
-**P6 · O4 · decidir · → §5; §7** *(teste da aula, pergunta 3)*
+**P6 · O4 · decidir · → §5; §8** *(teste da aula, pergunta 3)*
 Quanto atraso em relação ao original é aceitável em cada caso: o contador de curtidas de um post; o estoque consultado na hora de fechar uma compra?
 - *Gabarito:* curtidas: alguns segundos não fazem mal. Estoque na hora de fechar a compra: nenhum; a decisão lê o original, não uma cópia.
 - *Erro típico:* dar o mesmo atraso para os dois. O atraso aceitável depende do que se decide com o número.
@@ -114,7 +114,7 @@ Num app de academia, você vê três coisas: "frequência do mês: 12 treinos", 
 - *Gabarito:* a lista de entradas com data e hora. É o que é gravado primeiro quando o fato acontece, nunca é editado (só acrescentado), e é dela que a frequência e o ranking são recalculados.
 - *Erro típico:* escolher a frequência do mês "porque é o número principal da tela". Ela é a contagem das entradas.
 
-**P9 · O6 · interpretar · → A1; §7**
+**P9 · O6 · interpretar · → A1; §8**
 A IA escreveu este trecho para registrar um pedido. O que acontece se a segunda linha falhar? Como você reescreve, e quem vence se os dois discordarem?
 
 ```
@@ -125,7 +125,7 @@ banco.gravar(pedido)              # linha 2
 - *Gabarito:* se a linha 2 falhar, o contador já subiu e conta um pedido que não existe, e não há de onde corrigi-lo. Inverta: grave o pedido no banco primeiro e só depois some no contador. Se o contador falhar, ele se refaz a partir dos pedidos. Quando discordarem, vence o banco (o original).
 - *Erro típico:* "tanto faz a ordem, as duas linhas rodam quase juntas". "Quase juntas" não impede que só uma delas aconteça.
 
-**P10 · O6 · refutar · → §7; §5**
+**P10 · O6 · refutar · → §8; §5**
 Um colega diz: "o estoque no cache bate com o do banco 99% do tempo, então posso decidir a venda olhando o cache". Responda.
 - *Gabarito:* a decisão de vender lê o original. No 1% do tempo em que a cópia está atrasada, o sistema vende um produto que não existe mais. Mostrar o estoque pode vir do cache; decidir a venda, não.
 - *Erro típico:* "99% é bom o suficiente". Para mostrar, pode ser; para decidir, cada erro vira uma venda sem produto.
@@ -140,7 +140,7 @@ O sistema A guarda as linhas do extrato e o saldo. O sistema B guarda só o sald
 - *Gabarito:* no A, derivado: dá para recalcular a partir das linhas. No B, original: não há de onde reconstruir. O teste é sobre o que o sistema guarda, não sobre o nome do dado.
 - *Erro típico:* "saldo é sempre derivado, porque na aula era". Na aula era, porque as linhas existiam.
 
-**P13 · O4 · decidir · → §5; §7**
+**P13 · O4 · decidir · → §5; §8**
 Para cada número, quanto atraso em relação ao original você aceita: (a) o número de visualizações de um vídeo; (b) a nota média de um restaurante; (c) o saldo usado para aprovar um Pix?
 - *Gabarito:* (a) segundos ou minutos: ninguém decide nada sério com ele. (b) minutos ou mais: muda devagar e é só informação. (c) nenhum: aprovar o Pix é uma decisão, e lê o original.
 - *Erro típico:* tratar (c) como (a) "porque o saldo é calculado". Calculado ou não, quando o número decide dinheiro, a decisão lê o original.
@@ -148,7 +148,7 @@ Para cada número, quanto atraso em relação ao original você aceita: (a) o n�
 ### Conferência nos dois sentidos (2026-12-15)
 
 - **Todo objetivo tem pergunta:** O1: P2 · O2: P3, P5, P11, P12 · O3: P4, P7 · O4: P5, P6, P13 · O5: P8 · O6: P9, P10 · O7: P1.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** P7 usa a conta do A2; P8 as quatro perguntas do A3; P9 a ordem do A1 e a frase nova do §7; P12 o caso do "sistema que guarda só o saldo" do A2.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** P7 usa a conta do A2; P8 as quatro perguntas do A3; P9 a ordem do A1 e a frase nova do §8; P12 o caso do "sistema que guarda só o saldo" do A2.
 - **Todo item do mapa tem seção:** sim.
 - **Releitura como aluno:** P1 pede um exemplo de sistema limitado pelo processador; a aula não dá um. O gabarito aceita qualquer exemplo plausível, e a parte cobrada é a ressalva "nos aplicativos do dia a dia" (§2). P9 lê pseudocódigo de duas linhas, com os nomes em português.
 - **Contagem por tipo:** explicar 2 (P1, P2) · diferenciar 2 (P3, P12) · calcular 2 (P4, P7) · decidir 3 (P5, P6, P13) · achar 1 (P8) · interpretar 1 (P9) · refutar 2 (P10, P11). **Total: 13.**
@@ -166,3 +166,4 @@ Para cada número, quanto atraso em relação ao original você aceita: (a) o n�
 - Lacunas que ficaram: os jeitos robustos de manter original e cópia juntos (transação, fila de
   eventos a partir do original) ficam para os Módulos 3 e 13. A narração mudou de novo: a
   re-produção da 0.2, já pendente, deve usar este texto.
+- 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 732 → 1.182 palavras (~4,2 → ~6,8 min).

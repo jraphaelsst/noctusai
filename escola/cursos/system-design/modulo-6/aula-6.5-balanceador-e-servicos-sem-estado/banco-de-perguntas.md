@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 6.5 — Balanceador de carga e serviços sem estado
 
-> Documentação interna (não exibida ao aluno). Feito com a skill `escola-conteudo-e-perguntas` (revisão 2, 2026-12-15). Ponteiros: `→ §n` = seção "### n." do roteiro; `→ An` = item do "Para aprofundar (leitura, fora do vídeo)"; `→ aula X.Y §n` = aula ANTERIOR (nunca posterior). Números das perguntas são diferentes dos exemplos da aula.
+> Documentação interna (não exibida ao aluno). Feito com a skill `escola-conteudo-e-perguntas` (revisão 2, 2026-12-15). Ponteiros: `→ §n` = seção "### n." do roteiro; `→ An` = parte "#### An" da seção "Aprofundando" do roteiro (narrada na aula); `→ aula X.Y §n` = aula ANTERIOR (nunca posterior). Números das perguntas são diferentes dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -13,7 +13,7 @@
 - serviço sem estado; afinidade de sessão como ponte de legado → §4
 - conexões longas; tempo ocioso; sinal de vida → §5
 - o balanceador como ponto único de falha; par com endereço compartilhado ou serviço gerenciado → §6
-- checagem rasa × profunda; vivo × pronto → §8; A3
+- checagem rasa × profunda; vivo × pronto → §9; A3
 
 **2. Números e contas**
 - divisão por peso: parte de cada um = peso ÷ soma dos pesos → §3
@@ -25,15 +25,15 @@
 - ler e escrever o bloco `upstream`/`backend` (grupo, algoritmo, peso, `check`) → A2
 - mostrar qual cópia atendeu (cabeçalho com o nome da máquina; `$upstream_addr`) → A2
 - medir o tempo de retirada derrubando uma cópia → A1
-- escrever a rota de saúde rasa → §8; A3
-- montar um balanceador na própria máquina → §7
+- escrever a rota de saúde rasa → §9; A3
+- montar um balanceador na própria máquina → §8
 
 **4. Julgamento**
 - custo parecido → rodízio; custo desigual → menos conexões ou fila → §3
 - conexões longas → menos conexões, reciclar conexões antigas, sinal de vida → §5
 - sem estado é o alvo; afinidade só como ponte → §4
 - sessão: cache/banco compartilhado (custa uma ida por pedido) ou token assinado (aula 4.3) → §4, §6
-- checagem que decide tráfego olha só o processo → §8; A3
+- checagem que decide tráfego olha só o processo → §9; A3
 - tentar o próximo servidor é bom para leitura e perigoso para quem muda algo → A1
 
 **5. Crenças erradas**
@@ -41,7 +41,7 @@
 - "afinidade de sessão resolve o estado" — três preços: carga desigual, sessão perdida, nó novo vazio → §4
 - "rodízio é sempre justo" — relatório lento acumula num servidor → §3
 - "com balanceador não há mais ponto único de falha" — o balanceador é um → §6
-- "checagem que consulta o banco é mais cuidadosa" — tira todas as cópias juntas → §8; A3
+- "checagem que consulta o banco é mais cuidadosa" — tira todas as cópias juntas → §9; A3
 - "depois do deploy a carga se espalha sozinha" — conexões longas não voltam → §5
 - "o servidor sai da lista na primeira falha" — intervalo × falhas → A1
 
@@ -135,7 +135,7 @@ No HAProxy, uma cópia está com `inter 3s fall 4`. Ela recebe 250 pedidos por s
 - *Gabarito:* ≈ 3 s × 4 = 12 s; 12 × 250 ≈ 3.000 pedidos. Tentar o próximo servidor depois da falha (como faz o `proxy_next_upstream` do nginx) esconde as falhas, mas num pedido que muda algo pode repetir a operação (um pagamento cobrado duas vezes) se o servidor morto chegou a executá-lo.
 - *Erro típico:* "na primeira falha ela sai" (ignora o `fall`), ou contar só o intervalo (3 s).
 
-**P13 · O6 · decidir · → §8; A3**
+**P13 · O6 · decidir · → §9; A3**
 A rota `/saude` da sua API faz `SELECT 1` no banco e chama o serviço de pagamento. O banco fica lento por 15 segundos. O que acontece com as três cópias, e como você reescreve a checagem?
 - *Gabarito:* as três falham a checagem juntas, o balanceador tira todas e o app inteiro cai, embora os processos estejam bem e muitas rotas nem precisassem do banco. A checagem que decide tráfego deve ser **rasa** (o processo iniciou e responde). O estado do banco e do pagamento vai para um painel e um alerta, ou uma rota de diagnóstico que o balanceador não usa.
 - *Erro típico:* "melhor assim, não vai mandar pedido para uma cópia sem banco". Transforma um problema parcial em queda total.
@@ -172,3 +172,4 @@ Que algoritmo ele usa? Que parte dos pedidos vai para `api1`? Onde você escreve
 ## Revisão
 
 - 2026-12-15 (revisão 2, destrinchar antes de perguntar): narração sem mudança (900 palavras antes e depois). Criado o "Para aprofundar" com A1 (tempo para tirar um servidor: intervalo × falhas, padrões do HAProxy, checagem passiva do nginx aberto, tentativa no próximo servidor), A2 (ler a configuração do nginx e do HAProxy; mostrar qual cópia atendeu) e A3 (checagem rasa × profunda; vivo × pronto). Glossário com checagem passiva, rasa × profunda e vivo × pronto. Teste da aula com ponteiros. Nenhum erro de precisão encontrado no conteúdo existente. Lacuna que ficou: o par de balanceadores com endereço compartilhado (§6) é só nomeado, sem o como fazer (VRRP/keepalived); não é cobrado além do conceito (destino: módulo 7, confiabilidade, se o dono quiser o como fazer).
+- 2026-12-15 ("Aprofundando"): "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (sem teto de tempo, decisão do dono); os itens A1… viraram partes `#### An` com TELA e NARRAÇÃO, sem perder conteúdo; os ponteiros `→ An` continuam valendo. Narração da aula: 1.608 palavras (Aprofundando: 708).

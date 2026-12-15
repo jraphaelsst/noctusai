@@ -2,7 +2,7 @@
 
 > Documento interno do curso (não exibido ao aluno como está). Feito pela skill
 > `escola-conteudo-e-perguntas` na revisão 2 (2026-12-15). Ponteiros: `→ §n` é a seção n do
-> `roteiro.md`; `→ An` é o item n do "Para aprofundar". Aula de carreira: banco de 6 a 10
+> `roteiro.md`; `→ An` é a parte n da seção "Aprofundando" do roteiro. Aula de carreira: banco de 6 a 10
 > perguntas.
 
 ## Mapa do assunto
@@ -13,14 +13,14 @@ A aula 5.2 aprofunda requisitos; aqui fica a primeira versão, com número.
 
 **1. Conceitos**
 - requisito funcional (o que faz) × não funcional / atributo de qualidade (como se comporta) → §2
-- requisito × solução ("usar Redis" não é requisito) → §8
+- requisito × solução ("usar Redis" não é requisito) → §9
 - fila de espera virtual → §2, A3
 - dev, arquiteto de software, arquiteto de soluções; as fronteiras se misturam; arquitetura é habilidade, não cargo → §3
 - comprar × construir → §3, A5
 - design de baixo nível × alto nível; o sentido em entrevista → §4
 - percentil (p95) → A1
 - disponibilidade → §2, A2
-- certificação de nuvem como nota lateral → §7
+- certificação de nuvem como nota lateral → §8
 
 **2. Números e contas**
 - requisito com número: "95% dos pagamentos em até 2 s" → §2, A1
@@ -29,25 +29,25 @@ A aula 5.2 aprofunda requisitos; aqui fica a primeira versão, com número.
 - tempo da fila virtual = pessoas ÷ entradas por minuto → A3
 
 **3. Como fazer**
-- transformar "rápido" em requisito com número → §2, §8, Exercício
+- transformar "rápido" em requisito com número → §2, §9, Exercício
 - calcular o p95 de uma lista de tempos → A1
 - converter disponibilidade em minutos → A2
 - conferir a lista de atributos de qualidade para achar o que faltou → A4
-- questionar um conselho: contexto, carga medida, custo → §6
+- questionar um conselho: contexto, carga medida, custo → §7
 
 **4. Julgamento**
 - quando a resposta ao pico é mais servidor e quando é controlar a entrada (fila virtual) → §2, A3
 - o que a fila virtual não resolve (demanda maior que a oferta; robôs) → A3
 - comprar o que não diferencia; construir o coração do negócio → A5
 - especializar cedo × estudar os dois lados → §5
-- certificação: sinal barato, não substitui fundamentos → §7
+- certificação: sinal barato, não substitui fundamentos → §8
 
 **5. Crenças erradas** (com o caso que a refuta)
 - "o sistema caiu porque alguma regra estava errada" → no site de ingressos, os funcionais estavam certos; falhou o não funcional (§1, §2)
 - "o sistema deve ser rápido é um requisito" → sem número não dá para testar (§2)
-- "usar Kafka/uma fila é um requisito" → é solução; o requisito é o comportamento (§8)
+- "usar Kafka/uma fila é um requisito" → é solução; o requisito é o comportamento (§9)
 - "pico se resolve com mais servidor" → a fila virtual controla a entrada (§2, A3); e nem ela basta quando a demanda passa da oferta (caso de 2022, A3)
-- "85% do sucesso vem das habilidades com pessoas" → número de um levantamento de opiniões de 1918, sem medição (§6)
+- "85% do sucesso vem das habilidades com pessoas" → número de um levantamento de opiniões de 1918, sem medição (§7)
 - "baixo nível = arquiteto de software, sempre" → é convenção; em entrevista, baixo nível costuma ser modelar classes (§4)
 - "a média do tempo de resposta basta" → a média esconde quem esperou muito (A1)
 
@@ -55,7 +55,7 @@ A aula 5.2 aprofunda requisitos; aqui fica a primeira versão, com número.
 - a venda de ingressos de um show grande (desenhada com peças genéricas) → §1, §2
 - a pré-venda da turnê Eras na Ticketmaster, novembro de 2022 → A3
 - o checkout de um e-commerce de perto e de longe → §4
-- a origem do "85%" (levantamento de 1918) → §6
+- a origem do "85%" (levantamento de 1918) → §7
 
 **7. Ligações**
 - vem de: 00.1 (a regra da peça com número), 00.2 (questionar a fonte; conferir a IA)
@@ -79,7 +79,7 @@ Ao final, o aluno consegue…
 Tipos: explicar · calcular · achar · diferenciar · decidir · refutar · interpretar. Os números
 das perguntas são diferentes dos exemplos da aula. Formato: **nº · objetivo · tipo · ponteiro**.
 
-**P1 · O1 · diferenciar · → §2; §8** *(teste da aula, pergunta 1)*
+**P1 · O1 · diferenciar · → §2; §9** *(teste da aula, pergunta 1)*
 A ficha da loja tem três linhas: "login com Google", "usar Redis" e "a vitrine abre em até 1 s no celular". Classifique cada uma.
 - *Gabarito:* "login com Google" é funcional. "A vitrine abre em até 1 s no celular" é não funcional, e já tem número. "Usar Redis" não é requisito: é uma solução, e precisa dizer qual comportamento garante.
 - *Erro típico:* chamar "usar Redis" de requisito não funcional "porque é técnico". Técnico não é o mesmo que comportamento.
@@ -109,17 +109,17 @@ Abriu a venda de um show e um milhão de pessoas chegaram ao mesmo tempo. Cite u
 - *Gabarito:* uma fila de espera virtual, que deixa entrar poucas pessoas por vez e protege o pagamento. Costuma ser decisão do arquiteto de soluções; na prática, a mesma pessoa pode ter os dois papéis.
 - *Erro típico:* "mais servidores, automaticamente". Às vezes ajuda, mas não muda o fato de que o pagamento tem um limite.
 
-**P7 · O6 · decidir · → §6** *(teste da aula, pergunta 3)*
+**P7 · O6 · decidir · → §7** *(teste da aula, pergunta 3)*
 Alguém recomenda uma arquitetura dizendo que "é o que as grandes empresas usam". Qual pergunta da aula você faria primeiro?
 - *Gabarito:* em que contexto isso vale, e a que carga, medida, isso responde (ou qual é o custo). Uma empresa grande resolve problemas de uma carga que talvez você não tenha.
 - *Erro típico:* "se funciona para eles, funciona para mim". A carga e o custo deles não são os seus.
 
-**P8 · O6 · refutar · → §6**
+**P8 · O6 · refutar · → §7**
 Um colega diz: "não preciso estudar arquitetura a fundo; está provado que 85% do sucesso vem das habilidades com pessoas". Responda.
 - *Gabarito:* o conselho "comunicação importa" é bom: o arquiteto precisa explicar escolhas difíceis de um jeito simples. Mas o número não se sustenta: vem de um levantamento de opiniões de 1918, sem medição. Um conselho pode estar certo e o número, não; e comunicar bem uma escolha errada continua sendo uma escolha errada.
 - *Erro típico:* jogar fora o conselho junto com o número ("então comunicação não importa").
 
-**P9 · O1, O2, O3 · interpretar · → §2; §8; A2**
+**P9 · O1, O2, O3 · interpretar · → §2; §9; A2**
 A IA devolveu esta lista de "requisitos" para a sua loja, sem perguntar nada. O que está bom, o que está errado e o que você pergunta?
 
 | # | Requisito proposto |
@@ -158,3 +158,4 @@ Você escreveu três requisitos não funcionais para a loja: um de tempo de resp
 - Pendente: os números do comunicado da Ticketmaster (A3) estão marcados [não verificado].
   Percentil, noves e SLO são aprofundados nas aulas 5.2, 6.2 e 7.3; o A1 e o A2 são a primeira
   versão, curta.
+- 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 905 → 1.840 palavras (~5,2 → ~10,5 min).

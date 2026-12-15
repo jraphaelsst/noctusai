@@ -12,5 +12,5 @@
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
 | Resposta do exercício (os quatro sintomas no sistema escolhido + requisito de manutenibilidade com número + concorda ou não com a IA) | |
-| Leu o "Para aprofundar"? Algum item ficou confuso? | |
+| A parte "Aprofundando" ficou clara? Onde travou? | |
 | Uma frase: o que você leva desta aula? | |

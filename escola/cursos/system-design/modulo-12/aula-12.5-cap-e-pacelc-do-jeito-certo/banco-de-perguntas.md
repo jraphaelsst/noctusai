@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 12.5 — CAP e PACELC (do jeito certo)
 
-> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y §n` = aula anterior. Os números das perguntas são diferentes dos exemplos da aula.
+> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y §n` = aula anterior. Os números das perguntas são diferentes dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -14,7 +14,7 @@ Comparado com a linha da GRADE ("usar a versão precisa dos teoremas para justif
 - PACELC: senão (E), latência ou consistência; é quadro, não teorema → §3
 - configuração = como replica + de onde lê; letras por caminho de leitura → §4
 - troca automática com cópia assíncrona perde escritas confirmadas → §4, A2
-- falha aberta × fechada; comportamento degradado declarado → §6, A5
+- falha aberta × fechada; comportamento degradado declarado → §7, A5
 
 **2. Números e contas**
 - conjectura 2000, prova 2002 → §2
@@ -25,35 +25,35 @@ Comparado com a linha da GRADE ("usar a versão precisa dos teoremas para justif
 **3. Como fazer**
 - classificar uma configuração por caminho de leitura (tela × decisão) → §4
 - ler a configuração real: `synchronous_standby_names`, `pg_stat_replication.sync_state`, `synchronous_commit` → A3
-- procurar na documentação do banco como ajustar a consistência por operação (exercício) → §6, A3 · aula 12.4 A3
+- procurar na documentação do banco como ajustar a consistência por operação (exercício) → §7, A3 · aula 12.4 A3
 - escrever a falha aberta/fechada no código: erro específico, métrica, tabela por componente → A5
-- montar a tabela dado · configuração · na partição · sem partição · se cair (pedido à IA) → §7
+- montar a tabela dado · configuração · na partição · sem partição · se cair (pedido à IA) → §8
 
 **4. Julgamento**
 - escolher onde pagar, dado por dado (curtidas PA/EL, saldo PC/EC) → §4, §5
 - réplica síncrona perto, assíncrona longe → A1
 - ligar troca automática só sabendo quanto se perde → §4, A2
-- limite de taxa: em geral falha aberta; permissão: sempre fechada → §6
-- CAP serve para argumentar, não para decorar letras → §6
+- limite de taxa: em geral falha aberta; permissão: sempre fechada → §7
+- CAP serve para argumentar, não para decorar letras → §7
 
 **5. Crenças erradas (e o que as refuta)**
 - "escolha 2 de 3" → a escolha só é obrigatória na partição → §2
 - "escolhemos CA, nossa rede é confiável" → partição não se escolhe → §2
 - "o banco X é AP, o Y é CP" → o mesmo banco muda de letra pela configuração → §4
 - "Postgres numa máquina é CA" → nem é distribuído; o CAP não fala dele → §4
-- "bancos globais com relógios precisos derrotaram o CAP" → continuam CP; a partição fica rara pela rede redundante → §6
+- "bancos globais com relógios precisos derrotaram o CAP" → continuam CP; a partição fica rara pela rede redundante → §7
 - "sem partição não há troca" → PACELC: latência × consistência → §3
 - "troca automática não perde nada" → com cópia assíncrona, perde os últimos segundos confirmados → §4, A2, A4
-- "capturar qualquer erro e seguir é tratamento robusto" → é falha aberta que ninguém decidiu → §7, A5
+- "capturar qualquer erro e seguir é tratamento robusto" → é falha aberta que ninguém decidiu → §8, A5
 
 **6. Casos reais**
 - WhatsApp sem rede (pendente) × app do banco (não deixa pagar) → §4
-- banco global (Spanner) continua CP (Brewer, 2017) → §6
+- banco global (Spanner) continua CP (Brewer, 2017) → §7
 - GitHub, 21/10/2018: partição de 43 s, troca automática, escritas divergentes, ~24 h degradado → A4
 
 **7. Ligações**
 - vem de: 12.4 (consistência forte), 11.3 (síncrona × assíncrona, RPO), 11.4 (níveis por consulta), 8.5 (eixo PACELC), 7.2 (failover), 7.4 (plano B) → §2, §4, A1–A3, A5
-- vai para: 12.6 (o D também depende da configuração) → §8
+- vai para: 12.6 (o D também depende da configuração) → §9
 - confunde-se com: C do ACID → §2; "disponibilidade" do CAP × disponibilidade em noves (aula 7.3) → não cobrado aqui
 
 ## Objetivos
@@ -128,17 +128,17 @@ Um app de entregas tem dois dados: a posição do entregador no mapa (atualizada
 - *Gabarito:* posição: PA/EL. Uma posição de alguns segundos atrás é aceitável, e responder rápido e continuar de pé vale mais. Cobrança: PC/EC. Prefira esperar ou recusar a cobrar duas vezes ou cobrar o valor errado. A troca é escolhida dado por dado.
 - *Erro típico:* escolher uma letra para "o app de entregas". O mesmo sistema paga em lugares diferentes.
 
-**P11 · O7 · refutar · → §6**
+**P11 · O7 · refutar · → §7**
 "O Spanner usa relógios atômicos e GPS, então derrotou o CAP: é consistente e sempre disponível." Responda.
 - *Gabarito:* não derrotou. Ele continua escolhendo consistência (CP): numa partição, o lado sem condições de garantir o valor recusa. O que o torna "quase sempre disponível" na prática é a partição ser rara, graças à rede privada e redundante do Google. Os relógios (TrueTime) servem para ordenar transações (consistência externa), não para evitar partições.
 - *Erro típico:* atribuir a disponibilidade aos relógios. Relógio não conserta cabo cortado.
 
-**P12 · O6 · decidir · → §6, A5 · aula 7.4 §5**
+**P12 · O6 · decidir · → §7, A5 · aula 7.4 §5**
 Para cada dependência, escolha falha aberta ou fechada e escreva a justificativa: (a) o serviço de recomendações da página inicial; (b) a verificação da assinatura do webhook de pagamento; (c) o limite de taxa da API pública.
 - *Gabarito:* (a) aberta: mostra uma lista padrão (plano B); ninguém se prejudica. (b) fechada: sem verificar a assinatura, aceitar o webhook seria aceitar pagamento falso; recusa e o provedor reenvia depois. (c) em geral aberta, com métrica e alerta: aceitar algum abuso por minutos é melhor que derrubar a API para todos. As três escolhas ficam escritas na tabela por componente.
 - *Erro típico:* uma regra só para tudo ("sempre fechada, por segurança"). Recomendações fora derrubariam a página inicial sem motivo.
 
-**P13 · O6 · interpretar · → §7, A5**
+**P13 · O6 · interpretar · → §8, A5**
 A IA entregou este trecho em volta do limitador:
 ```
 try:
@@ -156,7 +156,7 @@ No incidente do GitHub em 21/10/2018, uma perda de conexão de 43 segundos levou
 - *Gabarito:* na partição, a configuração (cópia assíncrona + troca automática) escolheu continuar respondendo com um novo líder: comportamento A. Como a cópia era assíncrona, escritas confirmadas no lado leste não tinham chegado ao oeste, e os dois lados ficaram com dados diferentes. Depois, com as principais do outro lado do país, cada escrita pagou a ida e volta pelo continente: o custo de latência do PACELC. O GitHub preferiu reconciliar antes de voltar ao normal (escolha por consistência), com cerca de 24 h de degradação.
 - *Erro típico:* "43 segundos é pouco, não podia ter estragado nada". A duração da partição não limita o estrago: a troca automática aconteceu dentro dela, e a reconciliação levou um dia.
 
-**P15 · O2 · decidir · → §3, §6, A1**
+**P15 · O2 · decidir · → §3, §7, A1**
 Uma fintech roda tudo numa região só. O arquiteto propõe réplica síncrona em outro continente "para nunca perder um Pix", e o time de produto reclama da lentidão nos testes. Como você apresenta a troca e que alternativa propõe?
 - *Gabarito:* é EC: cada escrita espera a ida e volta até o outro continente (dezenas de ms por escrita, multiplicadas pelas escritas em sequência). Alternativa: réplica síncrona em outra zona da mesma região (perda zero na falha de um data center, poucos ms de espera) e réplica assíncrona no outro continente (para desastre regional, aceitando um RPO de segundos), com essa escolha escrita para o negócio.
 - *Erro típico:* tratar como "lento × seguro" sem número. A conta do A1 mostra onde a espera nasce e como reduzi-la sem perder a garantia principal.
@@ -165,3 +165,4 @@ Uma fintech roda tudo numa região só. O arquiteto propõe réplica síncrona e
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa feito; lacunas fechadas na leitura (narração sem mudança, 996 palavras, perto do teto, por isso nada entrou no vídeo): A1 (a conta do E-C, com o piso físico de ~200 km/ms na fibra), A2 (perda na troca automática = escritas/s × atraso), A3 (o "como achar" a configuração no Postgres, que o exercício 2 pede), A4 (caso real datado: GitHub, 21/10/2018), A5 (falha aberta/fechada escrita no código, com a tabela por componente). Glossário + "troca automática" e "RPO". Fonte do A4 na ficha. Teste mantido (cenários), com ponteiros.
 - **Lacunas que ficaram:** os números do A4 (43 s, ~24 h) vêm da análise pública do GitHub e devem ser reconferidos no texto original antes de ir para a tela. A ficha afirma que, com réplica síncrona no Postgres, "um commit pode ficar visível na principal antes da réplica confirmar" [não verificado nesta revisão: o comportamento depende de detalhes internos; a aula não narra nem cobra isso]. "Disponibilidade" do CAP × disponibilidade em noves (7.3) não é cobrada.
+- **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§6, ≈ 5 min 25 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.

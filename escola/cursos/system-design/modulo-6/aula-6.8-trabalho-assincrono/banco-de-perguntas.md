@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 6.8 — Trabalho assíncrono: aceitar agora, processar depois
 
-> Documentação interna (não exibida ao aluno). Feito com a skill `escola-conteudo-e-perguntas` (revisão 2, 2026-12-15). Ponteiros: `→ §n` = seção "### n." do roteiro; `→ An` = item do "Para aprofundar (leitura, fora do vídeo)"; `→ aula X.Y §n` = aula ANTERIOR (nunca posterior). Números das perguntas são diferentes dos exemplos da aula.
+> Documentação interna (não exibida ao aluno). Feito com a skill `escola-conteudo-e-perguntas` (revisão 2, 2026-12-15). Ponteiros: `→ §n` = seção "### n." do roteiro; `→ An` = parte "#### An" da seção "Aprofundando" do roteiro (narrada na aula); `→ aula X.Y §n` = aula ANTERIOR (nunca posterior). Números das perguntas são diferentes dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -18,7 +18,7 @@
 - consumidor idempotente; registro do identificador → §4
 - idempotência com efeito fora do banco; chave de idempotência → A2
 - fila de falhas → §5
-- fila para aliviar carga × fila para eventos (Módulo 13) → §6
+- fila para aliviar carga × fila para eventos (Módulo 13) → §7
 
 **2. Números e contas**
 - conexões presas = pedidos por segundo × segundos de espera (Lei de Little) → §1 (Little: aula 6.1 §3)
@@ -29,8 +29,8 @@
 **3. Como fazer**
 - devolver `202` com o endereço da rota de estado (`Location`) → A3
 - onde ver profundidade e idade (ex.: métricas do SQS, tela do RabbitMQ) → A4
-- configurar o escalar automático pela fila, não pelo processador → §3, §7
-- ordem: trabalho, depois confirmação; limite de tentativas e fila de falhas → §7, §5, A1
+- configurar o escalar automático pela fila, não pelo processador → §3, §8
+- ordem: trabalho, depois confirmação; limite de tentativas e fila de falhas → §8, §5, A1
 - prazo de invisibilidade maior que o trabalho mais demorado → A1
 - provar a idempotência (mesma mensagem duas vezes; versão "cai no meio") → A5
 - teste de carga e p95 da rota nova (exercício, passo 4) → aula 6.1 §3 e exercício; aula 6.2 §3
@@ -45,7 +45,7 @@
 **5. Crenças erradas**
 - "a fila nunca entrega a mesma mensagem duas vezes" — entrega pelo menos uma vez; o worker cai antes de confirmar → §4, A1
 - "processador baixo nos workers quer dizer que sobram workers" — o worker de e-mail espera o provedor a 5% de CPU enquanto a fila cresce → §3
-- "confirmar logo ao receber é mais seguro" — se cair no meio, a mensagem some → §7, A1
+- "confirmar logo ao receber é mais seguro" — se cair no meio, a mensagem some → §8, A1
 - "o escalar automático absorve o pico sozinho" — ele leva minutos; quem segura o pico é a fila → §3
 - "gravar o identificador na mesma transação resolve qualquer efeito" — um e-mail enviado não volta com o rollback → A2
 - "fila resolve qualquer lentidão" — às vezes é só uma consulta sem índice → §5
@@ -106,7 +106,7 @@ O seu chefe pergunta se os workers de e-mail estão dando conta. Que dois númer
 - *Gabarito:* a **profundidade** (mensagens esperando: se só cresce, faltam workers) e a **idade da mensagem mais antiga** (o atraso que o usuário sente). No SQS, `ApproximateNumberOfMessagesVisible` e `ApproximateAgeOfOldestMessage`; no RabbitMQ, as mensagens prontas (*ready*) na tela da fila.
 - *Erro típico:* olhar o processador dos workers. Um worker que espera o provedor fica com o processador baixo enquanto a fila cresce.
 
-**P6 · O6 · diferenciar · → §7, A1**
+**P6 · O6 · diferenciar · → §8, A1**
 Qual a diferença entre o worker que confirma a mensagem **ao receber** e o que confirma **depois do trabalho**? O que cada um arrisca quando cai no meio?
 - *Gabarito:* confirmar ao receber dá "no máximo uma vez": se cair no meio, a fila já apagou a mensagem, e o trabalho nunca acontece (perda silenciosa). Confirmar depois dá "pelo menos uma vez": se cair, a mensagem volta e o trabalho pode ser feito duas vezes, por isso o worker precisa ser idempotente.
 - *Erro típico:* "confirmar logo evita duplicata, então é mais seguro". Troca a duplicata, que dá para tratar, pela perda, que ninguém vê.
@@ -141,7 +141,7 @@ Um colega olha o painel e diz: "Os workers de notificação estão com 4% de pro
 - *Gabarito:* o worker de notificação passa o tempo esperando o provedor responder, então o processador fica baixo mesmo com os workers no limite. O sinal de saturação aqui é a fila crescendo (profundidade e idade). Desligar metade dobraria o atraso. O escalar automático tem de olhar a fila.
 - *Erro típico:* tratar processador baixo como ociosidade. Esperar a rede não gasta processador.
 
-**P13 · O7 · interpretar · → §7, §5, A1**
+**P13 · O7 · interpretar · → §8, §5, A1**
 O log de um worker escrito pela IA mostra:
 
 ```
@@ -187,7 +187,7 @@ Nenhum worker caiu. Por que a mensagem foi processada duas vezes, e o que você 
 - Objetivo → perguntas: O1: P1 · O2: P2, P3, P4 · O3: P7, P8 · O4: P5, P12, P14 · O5: P10, P13 · O6: P6, P9, P11, P15, P16 · O7: P13.
 - Tipo → perguntas: explicar P1, P15 · calcular P2, P3, P4, P14 · achar P5 · diferenciar P6 · decidir P7, P8, P9, P10 · refutar P11, P12 · interpretar P13, P16 · **Total: 16**.
 - Ponteiros externos: aula 6.1 §3 (Lei de Little e grupo de conexões), aula 3.4 (índices). Todos para aulas anteriores; seções conferidas. A idempotência é cobrada só no que esta aula ensina (§4, A1, A2); nada aponta para a 7.5.
-- "Como fazer": rota de estado e `Location` → A3; onde ver profundidade e idade → A4; ordem da confirmação e prazo de invisibilidade → A1, §7; prova da idempotência (exercício, passo 3) → A5; teste de carga e p95 (exercício, passo 4) → aulas 6.1 e 6.2.
+- "Como fazer": rota de estado e `Location` → A3; onde ver profundidade e idade → A4; ordem da confirmação e prazo de invisibilidade → A1, §8; prova da idempotência (exercício, passo 3) → A5; teste de carga e p95 (exercício, passo 4) → aulas 6.1 e 6.2.
 - Teste da aula = P10, P14, P15 (mantidas do roteiro; a resposta 3 ganhou a ressalva do efeito fora do banco).
 - Releitura como aluno: P16 exige o prazo padrão de 30 s do SQS e o mecanismo, ensinados em A1; P9 exige a chave de idempotência, ensinada em A2.
 
@@ -195,3 +195,4 @@ Nenhum worker caiu. Por que a mensagem foi processada duas vezes, e o que você 
 
 - 2026-12-15 (revisão 2, destrinchar antes de perguntar): mapa em 7 camadas; objetivos O1–O7; banco de 16 perguntas. **Correção de precisão** no §4: "esse registro entra na mesma transação do efeito" passou a "quando o efeito é gravar no banco, esse registro entra na mesma transação" (o exemplo da cena é um e-mail, que não volta com rollback); narração 892 → 897 palavras. Roteiro ganhou "Para aprofundar" A1–A5 (confirmação e prazo de invisibilidade; idempotência com efeito fora do banco e chave de idempotência; recibo, rota de estado e aviso; contas da fila e onde ver profundidade e idade; como provar a idempotência). Glossário ganha confirmação, prazo de invisibilidade e chave de idempotência. Teste mantido, com ponteiros; resposta 3 completada.
 - Lacunas que ficaram: o tempo-limite padrão de confirmação do RabbitMQ (consumidor que segura a mensagem sem confirmar por muito tempo) não foi citado por falta de fonte conferida nesta revisão; destino: aula 7.5, quando ela for revisada.
+- 2026-12-15 ("Aprofundando"): "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (sem teto de tempo, decisão do dono); os itens A1… viraram partes `#### An` com TELA e NARRAÇÃO, sem perder conteúdo; os ponteiros `→ An` continuam valendo. Narração da aula: 1.916 palavras (Aprofundando: 1.019).

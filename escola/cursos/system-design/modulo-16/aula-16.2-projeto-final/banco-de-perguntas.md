@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 16.2 — Projeto final
 
-> Documentação interna (não exibida ao aluno). Feito com a skill `escola-conteudo-e-perguntas` (revisão 2, 2026-12-15). Ponteiros: `→ §n` = seção "### n." do roteiro; `→ An` = item do "Para aprofundar (leitura, fora do vídeo)"; `→ aula X.Y §n` = aula ANTERIOR (nunca posterior). Números das perguntas são diferentes dos exemplos da aula. Última aula do curso: o banco cobra de propósito o curso inteiro, e cada ponteiro externo foi aberto e conferido.
+> Documentação interna (não exibida ao aluno). Feito com a skill `escola-conteudo-e-perguntas` (revisão 2, 2026-12-15). Ponteiros: `→ §n` = seção "### n." do roteiro; `→ An` = parte rotulada da seção narrada "Aprofundando" do roteiro; `→ aula X.Y §n` = aula ANTERIOR (nunca posterior). Números das perguntas são diferentes dos exemplos da aula. Última aula do curso: o banco cobra de propósito o curso inteiro, e cada ponteiro externo foi aberto e conferido.
 
 ## Mapa do assunto
 
@@ -13,14 +13,14 @@ Comparado com a linha 16.2 da `GRADE.md` ("redesenhar o projeto-espinha com perf
 - os fios do curso (checklist) → §5, A2
 - "não entrou, e por quê" com gatilho → §5, A3
 - a entrega (documento de design, desenho em camadas, ADRs, apresentação) → §6
-- pré-mortem e retrospectiva antecipada → §7, A4
-- publicar o raciocínio, não só o código (posição nossa) → §7
+- pré-mortem e retrospectiva antecipada → §8, A4
+- publicar o raciocínio, não só o código (posição nossa) → §8
 
 **2. Números e contas**
 - por dia → por segundo no horário real; fator de pico; leituras; armazenamento por ano → §3, A1; aula 5.5 §2 e §4
 - Lei de Little para pedidos em andamento e teto do pool → A1; aula 6.1 §3
 - números de bolso (banco comum: milhares de escritas simples/s) → A1; aula 15.1 §2
-- 86.400 s por dia; trocar dia por segundo erra 86.400× → §8; aula 5.5 §2
+- 86.400 s por dia; trocar dia por segundo erra 86.400× → §9; aula 5.5 §2
 - custo por mês, por peça; custo por unidade do negócio → §5; aula 5.7 §2
 - atraso de uma fila = profundidade ÷ vazão → aula 6.8 §3
 
@@ -29,29 +29,29 @@ Comparado com a linha 16.2 da `GRADE.md` ("redesenhar o projeto-espinha com perf
 - achar os problemas do desenho ingênuo (seis perguntas por fluxo) → A5
 - conferir cada fio contra a aula de origem → A2
 - escrever a linha de "não entrou" (peça, o que resolveria, número de hoje, gatilho, primeiro degrau) → A3
-- conduzir o pré-mortem (sozinho ou em grupo) → §7, A4
+- conduzir o pré-mortem (sozinho ou em grupo) → §8, A4
 - montar a entrega (sete itens) → §6 e exercício
-- usar a IA como entrevistador; conferir tamanho e unidades → §8
+- usar a IA como entrevistador; conferir tamanho e unidades → §9
 
 **4. Julgamento**
 - volume pequeno: o problema mora na disputa e nas chamadas externas → §3
 - a correção mora na fonte da verdade (unicidade no banco); fila, busca e tabela de leitura são experiência → §4
 - antes do pivô, desfaz; depois, só tenta de novo → §4; aula 12.8 §3
 - telas podem atrasar, decisões não → §4; aula 12.4 §3
-- peça sem número vai para "não entrou" → §5, §8
+- peça sem número vai para "não entrou" → §5, §9
 - o que fica de fora é metade do projeto → §5
 
 **5. Crenças erradas** (crença — caso que refuta)
 - "projeto bom começa pelo sharding" — a clínica tem ≈ 12 escritas/s no pico → §3, A1
-- "arquitetura escalável = broker + microsserviços" — três pedidos por segundo não justificam nenhuma → §8
-- "3 milhões por dia é muito" — dá ≈ 35 por segundo → §8; aula 5.5 §2; aula 0.5 §4
+- "arquitetura escalável = broker + microsserviços" — três pedidos por segundo não justificam nenhuma → §9
+- "3 milhões por dia é muito" — dá ≈ 35 por segundo → §9; aula 5.5 §2; aula 0.5 §4
 - "checar se o horário está livre no código resolve a disputa" — dois pedidos passam juntos; a barreira é o banco → §4; aula 12.1 §4
 - "fila resolve, a entrega é única" — a entrega é pelo menos uma vez → §4; aula 7.5 §4
 - "a média do painel basta" — a média esconde a cauda → aula 6.2 §3
-- "repositório cheio de código prova competência" — código gerado por IA prova pouco; publique o raciocínio → §7
+- "repositório cheio de código prova competência" — código gerado por IA prova pouco; publique o raciocínio → §8
 
 **6. Casos reais**
-- Gary Klein, "Performing a Project Premortem", *Harvard Business Review*, 2007 → §7, A4
+- Gary Klein, "Performing a Project Premortem", *Harvard Business Review*, 2007 → §8, A4
 - o projeto-espinha do próprio aluno (real, do aluno) → §1, exercício
 - a agenda de clínicas é exemplo **simulado**, com valores de exemplo → §3
 
@@ -135,7 +135,7 @@ As peças do seu projeto custam por mês: 2 instâncias do app a R$ 180 cada, ba
 - *Gabarito:* 2 × 180 + 600 + 0 + 45 = **R$ 1.005 por mês**. Agendamentos por mês: 100 mil × 30 = 3 milhões. Por mil: 1.005 ÷ 3.000 ≈ **R$ 0,34**. O primeiro número abre o resumo de três linhas; o segundo mostra se o custo cresce mais rápido que o negócio.
 - *Erro típico:* dividir pelos agendamentos de um dia (1.005 ÷ 100 = R$ 10 por mil), misturando custo mensal com volume diário.
 
-**P12 · O5 · decidir · → §5, §8, A3**
+**P12 · O5 · decidir · → §5, §9, A3**
 A IA sugeriu um broker de eventos e sharding para a sua loja, que recebe vinte pedidos por hora. O que você faz com essas duas sugestões no documento de design?
 - *Gabarito:* vão para "não entrou, e por quê", cada uma com o número de hoje e o gatilho: vinte por hora ≈ 0,006 por segundo; broker só quando outro time precisar consumir os eventos; sharding só com dados acima de 1 TB ou escritas acima de alguns milhares por segundo (valores de exemplo). O primeiro degrau, se disparar: outbox (aula 12.7) e partição na mesma máquina (aula 6.4 §4).
 - *Erro típico:* apagar as sugestões sem registro. Sem a linha e o gatilho, a próxima pessoa (ou a próxima IA) propõe de novo, e ninguém sabe por que foi recusado.
@@ -145,7 +145,7 @@ Para preencher o "número de hoje" das linhas de "não entrou" do seu projeto, o
 - *Gabarito:* (a) no painel de métricas, o tráfego da rota no horário de pico (um dos quatro sinais de ouro); (b) na idade da cópia: a hora da última mudança da fonte já aplicada, comparada com agora (aula 13.1 A1); (c) na fatura da nuvem, nas linhas de uma peça parecida, somadas por mês (aula 16.1 A5).
 - *Erro típico:* estimar de cabeça o número de hoje. Na estimativa inicial (§3) isso é o certo; depois que o sistema roda, o número de hoje vem da medida, e é ele que o gatilho compara.
 
-**P14 · O6 · decidir · → §7, A4; aula 7.5 §4; aula 5.5 §4; aula 12.4 §3**
+**P14 · O6 · decidir · → §8, A4; aula 7.5 §4; aula 5.5 §4; aula 12.4 §3**
 No pré-mortem da sua loja ("daqui a 6 meses, o sistema falhou"), saíram três causas: (a) "o e-mail de confirmação saiu duplicado para milhares de clientes"; (b) "na Black Friday o tráfego foi 30 vezes o normal e o checkout caiu"; (c) "a busca mostrou como disponível um produto esgotado, e o cliente pagou". Transforme cada uma numa correção ou num gatilho.
 - *Gabarito:* (a) correção: consumidor idempotente, com o id do pedido gravado na mesma transação do envio, porque a entrega é pelo menos uma vez. (b) refazer a estimativa com um fator de pico da data (30×, não 3×) e, se a conta passar da capacidade, correção (fila amortecendo a parte lenta, capacidade testada antes) ou gatilho com data ("teste de carga a 30× até 1º de novembro"). (c) correção: a busca é cópia e pode atrasar, mas o checkout confere o estoque na fonte, com escrita condicional; e a idade do índice vira métrica com alarme.
 - *Erro típico:* responder "monitorar melhor" para as três. Pré-mortem que não vira peça, restrição, teste ou gatilho com número não muda o desenho.
@@ -155,7 +155,7 @@ No pré-mortem, por que se diz "o sistema **já falhou**" em vez de "o que pode 
 - *Gabarito:* imaginar que o fracasso já aconteceu (retrospectiva antecipada) faz as pessoas acharem mais causas, e mais específicas, do que a pergunta aberta, que convida ao otimismo. Escrever sozinho evita que a primeira ideia dita em voz alta, muitas vezes a de quem tem mais autoridade, puxe todas as outras.
 - *Erro típico:* "é só um jeito mais dramático de fazer a lista de riscos". A troca do tempo verbal muda o resultado, e o silêncio inicial protege as ideias de quem fala menos.
 
-**P16 · O7 · refutar · → §8; aula 5.5 §2; aula 15.1 §2**
+**P16 · O7 · refutar · → §9; aula 5.5 §2; aula 15.1 §2**
 A IA escreveu no seu documento: "3 milhões de pedidos por dia exigem um banco distribuído com sharding desde o início, porque são 3 milhões de escritas por segundo". Responda com a conta.
 - *Gabarito:* a IA trocou dia por segundo, um erro de 86.400 vezes. 3.000.000 ÷ 86.400 ≈ **35 escritas por segundo**; com um pico de 10×, ≈ 350. Um banco relacional comum, bem indexado, faz milhares de escritas simples por segundo. Sharding vai para "não entrou", com gatilho.
 - *Erro típico:* corrigir só a unidade e manter o sharding "por segurança". Sem número que o justifique, ele só soma custo e operação (aula 0.5 §4).
@@ -164,7 +164,7 @@ A IA escreveu no seu documento: "3 milhões de pedidos por dia exigem um banco d
 - Objetivo → perguntas: O1: P1, P2 · O2: P2, P3, P4 · O3: P5, P6, P7, P8 · O4: P9, P10, P11 · O5: P12, P13 · O6: P14, P15 · O7: P16.
 - Tipo → perguntas: explicar P1, P15 · calcular P2, P3, P4, P11 · achar P13 · diferenciar P9 · decidir P5, P8, P12, P14 · refutar P6, P16 · interpretar P7, P10 · **Total: 16**.
 - Integração do curso (cada uma com ponteiro para a aula de origem): perfil de carga e estimativa (P2, P4, P16 → 5.5, 15.1), Lei de Little (P3 → 6.1 §3), percentis e medição (P10 → 6.2 §3, 7.6 §2), cache (P6 → 6.6 §3), fila e idempotência (P7, P14 → 6.8 §3, 7.5 §4), consistência (P6, P14 → 12.4 §3), disputa (P5 → 12.1 §4), saga (P8 → 12.8 §3), cópia e evento (P9 → 13.1 §2, 13.5 §2), custo (P11 → 5.7 §2).
-- Ponteiros externos: todos para aulas anteriores (a mais recente é 16.1, A5 e §7); cada seção citada foi aberta e ensina aquilo. P10 usa também a regra "conte como erro a resposta que chegou tarde demais", da aula 6.1 §4.
+- Ponteiros externos: todos para aulas anteriores (a mais recente é 16.1, A5 e §8); cada seção citada foi aberta e ensina aquilo. P10 usa também a regra "conte como erro a resposta que chegou tarde demais", da aula 6.1 §4.
 - Releitura como aluno: P3 pede separar "pedidos em andamento" de "teto do grupo de conexões", as duas direções da Lei de Little, ensinadas juntas na aula 6.1 §3. P13 (b) depende do A1 da aula 13.1, que já está escrito.
 - Teste da aula = P2, P8, P12.
 
@@ -172,3 +172,4 @@ A IA escreveu no seu documento: "3 milhões de pedidos por dia exigem um banco d
 
 - 2026-12-15 (revisão 2, destrinchar antes de perguntar): mapa do assunto em 7 camadas; objetivos O1–O7; banco de 16 perguntas, a maioria integrando o curso com ponteiro para a aula de origem; "Para aprofundar" A1 (a conta da clínica passo a passo: horário comercial, fator de pico ≈ 4, leituras, ≈ 36 GB/ano, Little, números de bolso), A2 (tabela fio → aula de origem → como conferir), A3 (formato da linha de "não entrou"), A4 (pré-mortem passo a passo, Klein 2007), A5 (seis perguntas por fluxo para achar os problemas do desenho ingênuo). Teste: pergunta 1 (memória sobre a clínica) trocada por P2 (conta com dado novo, academias); ponteiros nas três. Glossário + 3 termos. Narração inalterada (883 palavras). Nenhum erro de precisão encontrado no conteúdo existente.
 - Lacunas que ficaram: a "prova do Nível 3" e a rubrica do Módulo 15 não são cobradas aqui (destino: a própria prova). O A4 diz que a retrospectiva antecipada faz achar "mais causas"; o tamanho do efeito citado por Klein (pesquisa de 1989) não foi conferido na fonte e por isso não foi escrito [não verificado].
+- **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.

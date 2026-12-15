@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 0 · Como pensar em sistemas |
-| Duração-alvo | ~4,4 min de narração (≈ 776 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~8,6 min de narração (≈ 1.499 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
 | Objetivo | Ao final, o aluno reconhece over-engineering (e o erro oposto, a falta de engenharia), projeta para a carga real medida e registra conscientemente os atalhos que toma. |
 | Pré-requisito | Aulas 0.1 a 0.4 |
 | Fontes (internas, não narradas) | DDIA cap. 1 (p. 8, cortar caminho com consciência; p. 16, produto inicial e carga hipotética) · S3 insights I1-56, I1-62, I1-63, I2-10, I2-31 · Martin Fowler, "Yagni" (2015): vale para capacidade especulativa, não para deixar o código difícil de mudar · E1, vídeo `E1:V47` [00:01–05:00] (todos os meios de pagamento no dia 1; origem do YAGNI no XP) · `E1:V58` [05:30–06:30] (portão antes do muro) · `E1:V36` [13:54–19:00] (excesso × falta de engenharia) · `E1:V15` [06:01–06:32] (3 milhões de envios/dia ≈ 35 gravações/s; fator de pico nosso) · `E1:V44` [06:31–07:31] (MVP primeiro, microsserviços custam infraestrutura) · regra "IO que não controlamos + 2 implementações hoje (o Fake conta)": decisão #37 do mapa de necessidades. Não usados, por precisão: a técnica "refatore só quando necessário" (contraria Fowler), a sigla "SINE" (não existe; "simples ≠ fácil" é de Rich Hickey) e a frase atribuída a Da Vinci (atribuição falsa) |
 | Aplicação de referência | pagamento só com cartão que nasce com 8 meios de pagamento (simulado) · serviço de arquivos com 3 milhões de envios/dia (caso de entrevista) · agenda de uma clínica pequena, simulada, no exercício (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. São as perguntas P1, P2 e P3 do banco (`banco-de-perguntas.md`, 14 perguntas com gabarito), cada uma com o ponteiro da seção que a responde |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): YAGNI na versão do Fowler, régua excesso × falta, 8 meios de pagamento com a regra das 2 implementações, conta de carga com pico; sai o exemplo dos dois times · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): a conta de carga ganha a dimensão que importa nesse caso (bytes: ≈ 3 TB/dia no armazenamento de arquivos, não gravações no banco); nova seção 7 "Com a IA" (a IA escreve camadas de graça e exagera; pedir a versão mais simples e o que ficou de fora); teste reescrito em cenários (função de 300 linhas; a proposta da IA para a clínica); glossário: KISS com a sigla completa; marcadores de tempo recontados · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O8 e banco de 14 perguntas em `banco-de-perguntas.md`; narração sem mudança (776 palavras); nova seção "Para aprofundar" (A1 de onde vem o fator de pico; A2 a conta completa com unidades; A3 o registro de decisão; A4 os quatro custos de construir antes e como achar uma capacidade especulativa no código, que o exercício pedia); teste com ponteiros; glossário ganha "ADR" |
-| Produção (vídeo) | não produzida |
+| Mudanças | v1 (2026-12-04): YAGNI na versão do Fowler, régua excesso × falta, 8 meios de pagamento com a regra das 2 implementações, conta de carga com pico; sai o exemplo dos dois times · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): a conta de carga ganha a dimensão que importa nesse caso (bytes: ≈ 3 TB/dia no armazenamento de arquivos, não gravações no banco); nova seção 7 "Com a IA" (a IA escreve camadas de graça e exagera; pedir a versão mais simples e o que ficou de fora); teste reescrito em cenários (função de 300 linhas; a proposta da IA para a clínica); glossário: KISS com a sigla completa; marcadores de tempo recontados · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O8 e banco de 14 perguntas em `banco-de-perguntas.md`; narração sem mudança (776 palavras); nova seção "Para aprofundar" (A1 de onde vem o fator de pico; A2 a conta completa com unidades; A3 o registro de decisão; A4 os quatro custos de construir antes e como achar uma capacidade especulativa no código, que o exercício pedia); teste com ponteiros; glossário ganha "ADR" · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -71,7 +71,83 @@ E faça a conta de tudo, não só da que você esperava. O banco guarda só os d
 Simplicidade também tem preço: um dia, talvez você precise refazer uma parte.
 Isso é aceitável, desde que seja uma decisão consciente, não um esquecimento. Por isso, todo atalho vira um registro: o que ficou de fora, por quê, e qual sinal faz a gente rever.
 
-### 6. Da prática (≈ 25 s)
+### 6. Aprofundando (≈ 4 min 08 s)
+
+**TELA:** a régua da seção 2 volta, de "falta de engenharia" a "excesso de engenharia", com o marcador "carga real, medida". Uma etiqueta em tinta: "Aprofundando".
+
+**NARRAÇÃO:**
+Até aqui, o básico: simples primeiro, e a carga medida decide. Agora, quatro partes para fazer isso de verdade: de onde vem o fator de pico, a conta completa com unidades, o registro de decisão e os quatro custos de construir antes da hora.
+
+#### A1 — De onde vem o fator de pico
+
+**TELA:** a conta da seção 4 com "× 10 no pico" circulado e uma interrogação: "de onde vem o 10?". Dois caminhos: "com dados" e "sem dados".
+
+**NARRAÇÃO:**
+Na conta dos arquivos, a gente usou um pico de dez vezes como exemplo. O seu número sai de um de dois caminhos.
+
+**TELA:** caminho "com dados", valores de exemplo. Um gráfico de barras com 24 horas: "12.000 pedidos no dia ÷ 24 = 500 por hora (média)"; a barra mais alta: "2.000". A conta: "2.000 ÷ 500 = fator de pico 4". Depois, caminho "sem dados": um dia com só 8 horas acesas: "24 ÷ 8 = 3× a média do dia" + "margem para o minuto mais cheio" + carimbo "estimativa".
+
+**NARRAÇÃO:**
+Com dados: pegue a hora mais cheia e compare com a hora média. Um exemplo, com valores de exemplo: doze mil pedidos num dia dão doze mil dividido por vinte e quatro, quinhentos por hora, em média. Na hora mais cheia, foram dois mil. O fator de pico é dois mil dividido por quinhentos: quatro.
+Sem dados: pense em quando as pessoas usam. Se quase todo o uso cabe em oito horas do dia, a média dentro dessas horas já é vinte e quatro dividido por oito: três vezes a média do dia inteiro. Some uma margem para o minuto mais cheio dentro da hora mais cheia, e anote que é uma estimativa.
+O Módulo cinco aprofunda, com o fator de pico, o tráfego de fundo e a confiança de uma estimativa.
+
+#### A2 — A conta completa, passo a passo, com unidades
+
+**TELA:** quatro passos: "1 · por dia → por segundo: ÷ 86.400 (24 × 60 × 60)" · "2 · média → pico: × fator de pico" · "3 · bytes: quantidade × tamanho; por mês: × 30" · "4 · leituras também".
+
+**NARRAÇÃO:**
+Agora, a conta completa, em quatro passos.
+Um: de por dia para por segundo, divida por oitenta e seis mil e quatrocentos, que são os segundos de um dia: vinte e quatro vezes sessenta vezes sessenta.
+Dois: da média para o pico, multiplique pelo fator de pico.
+Três: os bytes. Quantidade vezes o tamanho de cada item; e, para o mês, vezes trinta.
+Quatro: as leituras também. Se cada item é visto muitas vezes, a leitura pode pesar mais que a gravação.
+
+**TELA:** valores de exemplo: "500.000 fotos/dia · 2 MB cada · cada foto vista 50 vezes". Três contas acendem: "gravações: 500.000 ÷ 86.400 ≈ 6/s · pico 10× ≈ 60/s" · "bytes: 500.000 × 2 MB = 1.000.000 MB = 1 TB/dia ≈ 30 TB/mês" · "leituras: 500.000 × 50 = 25 milhões/dia ≈ 290/s em média". Embaixo, pequeno: "1 TB = 1.000 GB = 1.000.000 MB · TiB (base 2) ≈ 10% maior · para estimar, tanto faz".
+
+**NARRAÇÃO:**
+Um exemplo, com valores de exemplo. Um app recebe quinhentas mil fotos por dia, de dois megabytes cada, e cada foto é vista cinquenta vezes.
+Gravações: quinhentas mil dividido por oitenta e seis mil e quatrocentos dá umas seis por segundo. Com pico de dez vezes, umas sessenta.
+Bytes: quinhentas mil vezes dois megabytes dá um milhão de megabytes. Isso é um terabyte por dia, uns trinta terabytes por mês.
+Leituras: quinhentas mil vezes cinquenta dá vinte e cinco milhões por dia, umas duzentas e noventa por segundo, em média. Bem mais que as seis gravações.
+Sobre as unidades: aqui, um terabyte é mil gigabytes, ou um milhão de megabytes. Existem também as unidades de base dois, como o tebibyte, cerca de dez por cento maiores. Para estimar, tanto faz.
+
+#### A3 — O registro de decisão
+
+**TELA:** o caderno de decisões da seção 5 vira uma pasta de arquivos numerados: `docs/decisoes/0003-sem-replica-do-banco.md`. Selo: "ADR · *Architecture Decision Record* · Michael Nygard, 2011". O arquivo se abre com três campos: "o que foi decidido (e o que ficou de fora)" · "por quê (com o número)" · "quando rever (o sinal concreto)".
+
+**NARRAÇÃO:**
+Aquele registro de atalho tem nome: em inglês, **ADR**, de *Architecture Decision Record*, registro de decisão de arquitetura. É um formato proposto por Michael Nygard em dois mil e onze.
+Cada decisão vira um arquivo curto, numerado, guardado junto do código. Ele tem três partes: o que foi decidido, e o que ficou de fora; por quê, com o número que sustentou a decisão; e quando rever, com o sinal concreto que reabre a decisão.
+
+**TELA:** o exemplo preenchido: "Sem réplica de leitura do banco. · Por quê: pico medido de 40 consultas/s; banco abaixo de 30% de processador. · Rever quando: processador do banco > 70% no pico, ou > 10 mil usuários." Depois, um arquivo novo "0007" aparece ao lado com a linha "substitui a 0003"; o 0003 continua na pasta.
+
+**NARRAÇÃO:**
+Um exemplo. "Sem réplica de leitura do banco. Por quê: pico medido de quarenta consultas por segundo, e o banco fica abaixo de trinta por cento de processador. Rever quando: o processador do banco passar de setenta por cento no pico, ou o produto passar de dez mil usuários."
+E uma decisão revista não apaga o registro antigo. Escreve-se um novo, que diz qual ele substitui.
+
+#### A4 — Os quatro custos de construir antes, e como achar o que sobrou
+
+**TELA:** os oito conectores de pagamento da seção 3, com sete apagados. Quatro etiquetas aparecem uma por vez: "1 · construir: os dias gastos" · "2 · atraso: o que deixou de ser entregue" · "3 · carregar: toda mudança atravessa as camadas, para sempre" · "4 · consertar: o Pix real é diferente do adivinhado". No canto: "Martin Fowler, 'Yagni', 2015". Os três primeiros ganham a etiqueta "paga mesmo acertando".
+
+**NARRAÇÃO:**
+No texto "Yagni", de dois mil e quinze, Martin Fowler separa o que custa construir uma capacidade antes da hora. Volte aos oito meios de pagamento.
+O **custo de construir**: os dias gastos com as camadas e com os sete meios que ninguém usa.
+O **custo do atraso**: o que deixou de ser entregue nesses dias.
+O **custo de carregar**: toda mudança no pagamento atravessa as camadas extras, para sempre.
+E o **custo de consertar**: quando o Pix chegar de verdade, as regras dele podem ser diferentes do que foi adivinhado, e a camada pronta precisa ser refeita.
+Mesmo quem adivinha certo paga os três primeiros. Por isso a aposta quase nunca compensa.
+
+**TELA:** uma lupa sobre um código genérico. Quatro achados se marcam: "código que nenhum caminho chama · opção de configuração que ninguém liga" · "interface com uma única implementação, e nenhuma falsa para testes" · "tabela ou coluna sempre vazia" · "comentário: 'para quando precisarmos' / 'para escalar no futuro'".
+
+**NARRAÇÃO:**
+E como achar uma capacidade especulativa num código? O exercício pede uma. Procure quatro sinais.
+Código que nenhum caminho chama, ou uma opção de configuração que ninguém liga.
+Uma interface com uma única implementação, e nenhuma versão falsa para os testes.
+Uma tabela ou coluna sempre vazia.
+E comentários como "para quando precisarmos" ou "para escalar no futuro".
+
+### 7. Da prática (≈ 25 s)
 
 **TELA:** uma setinha percorre a ordem "sistema único bem organizado → monólito modular → serviço separado, quando houver motivo medido".
 
@@ -79,7 +155,7 @@ Isso é aceitável, desde que seja uma decisão consciente, não um esquecimento
 Um conselho de quem trabalha com isso: não comece um sistema novo com microsserviços. No começo, a prioridade é descobrir se o produto serve para alguém, e cada hora gasta com infraestrutura distribuída sai do produto.
 Comece com um sistema único, bem dividido em módulos. As primeiras fronteiras quase sempre estão erradas, e num sistema único corrigir uma fronteira é mover código. Em microsserviços, é migrar dados entre sistemas.
 
-### 7. Com a IA (≈ 25 s)
+### 8. Com a IA (≈ 25 s)
 
 **TELA:** o pedido "cadastro de clientes" entra no tile neutro "IA" e sai como uma torre de camadas: "interface", "fábrica", "serviço", "repositório", "evento". Uma tesoura em tinta corta as camadas sem uso, e sobra um bloco pequeno com uma nota ao lado: "não entrou · por quê · que número faria entrar".
 
@@ -87,7 +163,7 @@ Comece com um sistema único, bem dividido em módulos. As primeiras fronteiras 
 A IA escreve camadas de graça, e é justamente por isso que ela exagera. Peça uma tela de cadastro e ela pode devolver interface, fábrica, serviço e repositório, tudo "para escalar no futuro".
 Peça o contrário: "faça a versão mais simples que resolve, e liste o que você deixou de fora e o número que faria isso entrar". E, para cada camada que ela insistir em manter, pergunte: isso tem duas implementações hoje? Se não tem, é aposta.
 
-### 8. Fechamento (≈ 20 s)
+### 9. Fechamento (≈ 20 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -151,76 +227,3 @@ Peça à IA que você usa (no curso, o Claude Code serve de exemplo) para critic
 | Microsserviços | o sistema dividido em vários serviços independentes, cada um com seu deploy |
 | Registro de decisão | anotação do que foi decidido, por quê e quando rever |
 | ADR | sigla em inglês para registro de decisão de arquitetura (*Architecture Decision Record*) |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-> Leitura curta, para quem quiser ir além do vídeo. Também é conteúdo da aula: algumas
-> perguntas do teste apontam para estes itens.
-
-### A1 · De onde vem o fator de pico
-
-A aula usou "pico de dez vezes" como exemplo. O seu número sai de um destes dois caminhos:
-
-**Com dados.** Pegue a hora mais cheia e compare com a hora média. Exemplo (valores de
-exemplo): 12.000 pedidos num dia dão 12.000 ÷ 24 = 500 por hora, em média. Na hora mais cheia
-foram 2.000. O fator de pico é 2.000 ÷ 500 = **4**.
-
-**Sem dados.** Pense em quando as pessoas usam. Se quase todo o uso cabe em 8 horas do dia, a
-média dentro dessas horas já é 24 ÷ 8 = **3 vezes** a média do dia inteiro. Some uma margem
-para o minuto mais cheio dentro da hora mais cheia, e anote que é estimativa.
-
-O Módulo 5 aprofunda (fator de pico, tráfego de fundo e a confiança de uma estimativa).
-
-### A2 · A conta completa, passo a passo, com unidades
-
-1. **Por dia → por segundo:** divida por 86.400 (24 × 60 × 60).
-2. **Média → pico:** multiplique pelo fator de pico.
-3. **Bytes:** quantidade × tamanho de cada item; depois, por mês (× 30).
-4. **Leituras também:** se cada item é visto muitas vezes, a leitura pode pesar mais que a
-   gravação.
-
-Exemplo (valores de exemplo): um app recebe 500 mil fotos por dia, de 2 MB cada, e cada foto é
-vista 50 vezes.
-
-- gravações: 500.000 ÷ 86.400 ≈ **6 por segundo**; com pico de 10×, ≈ 60;
-- bytes: 500.000 × 2 MB = 1.000.000 MB = **1 TB por dia**, ≈ **30 TB por mês**;
-- leituras: 500.000 × 50 = 25 milhões por dia ≈ **290 por segundo** em média.
-
-Unidades: aqui, 1 TB = 1.000 GB = 1.000.000 MB. (Há também as unidades de base 2, como o TiB,
-cerca de 10% maiores; para estimar, tanto faz.)
-
-### A3 · O registro de decisão
-
-O registro da seção 5 tem nome: em inglês, **ADR** (*Architecture Decision Record*), um formato
-proposto por Michael Nygard em 2011. Cada decisão vira um arquivo curto, numerado, guardado junto
-do código (por exemplo, `docs/decisoes/0003-sem-replica-do-banco.md`), com:
-
-- **o que foi decidido** (e o que ficou de fora);
-- **por quê**, com o número que sustentou a decisão;
-- **quando rever:** o sinal concreto que reabre a decisão.
-
-Exemplo: "Sem réplica de leitura do banco. Por quê: pico medido de 40 consultas por segundo; o
-banco fica abaixo de 30% de processador. Rever quando: o processador do banco passar de 70% no
-pico, ou o produto passar de 10 mil usuários."
-
-Uma decisão revista não apaga o registro antigo: escreve-se um novo, que diz qual substitui.
-
-### A4 · Os quatro custos de construir antes, e como achar o que sobrou
-
-No texto "Yagni" (2015), Martin Fowler separa o que custa construir uma capacidade antes da
-hora. Com os oito meios de pagamento da seção 3:
-
-1. **Custo de construir:** os dias gastos com as camadas e os sete meios que ninguém usa.
-2. **Custo do atraso:** o que deixou de ser entregue nesses dias.
-3. **Custo de carregar:** toda mudança no pagamento atravessa as camadas extras, para sempre.
-4. **Custo de consertar:** quando o Pix chegar de verdade, as regras dele podem ser diferentes do
-   que foi adivinhado, e a camada pronta precisa ser refeita.
-
-Mesmo quem adivinha certo paga os três primeiros. Por isso a aposta quase nunca compensa.
-
-**Como achar uma capacidade especulativa no código** (o exercício pede uma):
-
-- código que nenhum caminho chama, ou uma opção de configuração que ninguém liga;
-- uma interface com uma única implementação, e nenhuma falsa para testes;
-- uma tabela ou coluna sempre vazia;
-- comentários como "para quando precisarmos" ou "para escalar no futuro".

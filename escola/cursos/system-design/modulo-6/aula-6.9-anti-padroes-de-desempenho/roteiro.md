@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 6 · Desempenho |
-| Duração-alvo | ~4,6 min de narração (≈ 806 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~9,5 min de narração (≈ 1.656 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação; antes da seção "Aprofundando": 806 palavras |
 | Objetivo | Ao final, o aluno reconhece seis anti-padrões de desempenho (Busy Database, No Caching, Chatty I/O, Improper Instantiation, Noisy Neighbor, Retry Storm), liga cada um à correção que o módulo ensinou e usa a lista como revisão do próprio projeto; sabe que as novas tentativas se multiplicam numa cadeia (só uma camada tenta de novo) e que toda chamada para fora tem tempo-limite. |
 | Pré-requisito | Aulas 6.1 a 6.8 · Aula 3.5 (o problema N+1) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V04` [12:01–13:02] (a consulta monstruosa do painel da diretoria no banco que atende o app) · `E1:V33` [03:30–05:00] (sem cache, o banco repete o mesmo trabalho) · `E1:V11` [17:01–17:30] (o que parecia tempo real era consulta repetida) e [33:31–34:30] (uma conexão nova com o cache para cada usuário) · `E1:V21` [08:30–09:30] (um serviço fora do ar derrubando os outros em cascata) · catálogo de anti-padrões de desempenho do Azure Architecture Center (Busy Database, No Caching, Chatty I/O, Improper Instantiation, Noisy Neighbor, Retry Storm) · S3 L05 + board (G17); insights I2-49, I2-50 · Google SRE book, cap. 22 ("Addressing Cascading Failures": amplificação de novas tentativas entre camadas, orçamento de tentativas) · Google SRE book, cap. 21 ("Handling Overload": orçamento de tentativas por cliente, ~10% das chamadas; usado no A1) · docs do Postgres (`pg_stat_statements`, `pg_stat_activity`) e do Redis (`INFO clients`), usados no A3 · docs da biblioteca `requests` do Python (sem tempo-limite por padrão) |
@@ -14,8 +14,8 @@
 | Projeto-espinha (G14) | capacidade nova do módulo 6 no projeto do aluno: **orçamento de desempenho** da rota principal (meta em percentil, gargalo medido, uma correção do módulo aplicada e a revisão dos seis anti-padrões) — ver o Exercício |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; são as perguntas P14, P15 e P10 do banco `banco-de-perguntas.md`, que tem 16 perguntas com gabarito |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 16 perguntas; correção de precisão na conta das tentativas (§4, TELA e teste: as três camadas que tentam ficam acima do serviço que recebe as 27; "até 3 tentativas" = a primeira e mais duas); Improper Instantiation sem o exagero "cem conexões, até o cache recusar"; Para aprofundar A1 (contar tentativas sem errar; orçamento de tentativas), A2 (tempo-limite em cadeia), A3 (como achar cada anti-padrão), A4 (os outros quatro do catálogo); glossário ganha tentativa × nova tentativa e orçamento de tentativas; ponteiros no teste; narração 798 → 806 palavras |
-| Produção (vídeo) | não produzida |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 16 perguntas; correção de precisão na conta das tentativas (§4, TELA e teste: as três camadas que tentam ficam acima do serviço que recebe as 27; "até 3 tentativas" = a primeira e mais duas); Improper Instantiation sem o exagero "cem conexões, até o cache recusar"; Para aprofundar A1 (contar tentativas sem errar; orçamento de tentativas), A2 (tempo-limite em cadeia), A3 (como achar cada anti-padrão), A4 (os outros quatro do catálogo); glossário ganha tentativa × nova tentativa e orçamento de tentativas; ponteiros no teste; narração 798 → 806 palavras · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -63,7 +63,96 @@ Sexto, o **Retry Storm**, a tempestade de novas tentativas. Um serviço fica len
 A correção: tentar de novo com esperas que crescem a cada vez, com um pouco de acaso para os clientes não voltarem todos juntos, e com um limite de tentativas. A aula sete ponto quatro mostra como.
 E, como você viu na conta de capacidade da aula cinco ponto quatro, as tentativas se multiplicam em cadeia. Se três camadas, uma chamando a outra, fazem até três tentativas cada, o serviço lá no fundo recebe até vinte e sete chamadas para cada pedido do usuário. Por isso, numa cadeia, só uma camada deve tentar de novo.
 
-### 5. Da prática (≈ 50 s)
+### 5. Aprofundando (≈ 4 min 50 s)
+
+**TELA:** o título "Aprofundando" entra, com quatro cartões numerados: "A1 · contar tentativas numa cadeia", "A2 · tempo-limite em cadeia", "A3 · como achar cada um", "A4 · os outros quatro do catálogo".
+
+**NARRAÇÃO:**
+Até aqui, o básico. Agora, as contas e o como fazer.
+Como contar tentativas numa cadeia sem errar. Como escolher o tempo-limite de cada camada. Onde olhar para achar cada um dos seis. E os outros quatro nomes do catálogo.
+
+#### A1 — Contar tentativas numa cadeia sem errar
+
+**TELA:** dois cartões com a mesma palavra em destaque. "Até 3 tentativas" = "1 original + 2 novas" → 3. "Tenta de novo até 3 vezes" = "1 original + 3 novas" → 4. Entre os dois, um sinal de "≠".
+
+**NARRAÇÃO:**
+Primeiro, a palavra. "Até três tentativas" quer dizer a chamada original e mais duas **novas tentativas**.
+"Tenta de novo até três vezes" quer dizer a original e mais três: quatro tentativas.
+Leia a configuração com cuidado, porque essa diferença cresce muito numa cadeia.
+
+**TELA:** linhas de vida (P13): app → A → B → C. A fórmula: "chamadas no fundo = tentativas da camada 1 × tentativas da camada 2 × … (uma parcela por camada que tenta)". Os contadores se preenchem (valores de exemplo): "A: até 3", "B: 3 × 3 = 9", "C: 3 × 3 × 3 = 27". Depois, a mesma cadeia com "tenta de novo até 3 vezes": "C: 4 × 4 × 4 = 64", na cor de alerta. O C, que já estava lento, ganha o halo.
+
+**NARRAÇÃO:**
+Agora a conta. Numa cadeia em que cada camada chama a de baixo e espera, o serviço lá no fundo pode receber as tentativas de cada camada, multiplicadas umas pelas outras.
+Com valores de exemplo: o app chama A, que chama B, que chama C. O app, A e B fazem até três tentativas cada.
+A recebe até três chamadas. B, até nove. E C, até vinte e sete, para um único pedido do usuário.
+Se a configuração fosse "tenta de novo até três vezes", seriam quatro tentativas por camada, e C receberia até sessenta e quatro.
+E o fundo da cadeia é justamente quem está lento.
+
+**TELA:** três regras em cartões. "1 · só uma camada tenta de novo (a mais perto do usuário); as de dentro falham rápido". "2 · esperas que crescem, com acaso, e limite de tentativas (→ aula 7.4)". "3 · orçamento de tentativas": uma barra "chamadas normais de um cliente" e, em cima, uma faixa fina "novas tentativas ≤ ~10%"; quando ela enche, as tentativas param.
+
+**NARRAÇÃO:**
+Por isso, três regras.
+Uma: **só uma camada tenta de novo**, em geral a mais perto do usuário. As de dentro falham rápido e devolvem o erro.
+Duas: **esperas que crescem, com um pouco de acaso**, e um **limite** de tentativas. A aula sete ponto quatro mostra como.
+Três: um **orçamento de tentativas**. Além do limite por chamada, um limite para o total. O livro de SRE do Google descreve, por exemplo, deixar as novas tentativas somarem no máximo uns dez por cento das chamadas normais de um cliente. Acima disso, ele para de tentar.
+Assim, quando o serviço de baixo vai mal para todo mundo, as tentativas não dobram a carga.
+
+#### A2 — Tempo-limite em cadeia: quem espera menos fica embaixo
+
+**TELA:** um trecho de código Python, primeiro sem e depois com o parâmetro:
+
+```
+requests.get(url)              # sem timeout: espera para sempre
+requests.get(url, timeout=4)   # desiste em 4 s
+```
+
+**NARRAÇÃO:**
+Toda chamada para fora precisa de um **tempo-limite** escrito, porque muitas bibliotecas vêm sem nenhum.
+A `requests`, do Python, por exemplo, espera para sempre se você não passar o parâmetro `timeout`.
+
+**TELA:** três barras de tempo empilhadas (valores de exemplo): "app: desiste em 10 s", "API → frete: no máximo ~4 s" com ✓. Depois, a versão errada: "API → frete: 15 s", com a parte que passa dos 10 s do app na cor de alerta e o rótulo "trabalho jogado fora: conexão, memória e processo presos". Por fim, uma barra com tentativas: "4 s + espera 1 s + 4 s = 9 s" quase encostando nos "10 s" do app.
+
+**NARRAÇÃO:**
+Numa cadeia, o tempo-limite de cada camada tem de ser **menor** que o de quem espera por ela.
+Com valores de exemplo: o app desiste depois de dez segundos. A API, que o app chama, precisa responder antes disso. Então ela dá à chamada que faz ao serviço de frete, no máximo, uns quatro segundos.
+Se a API desse quinze segundos ao frete, ela continuaria esperando, segurando conexão, memória e processo, por uma resposta que o app já abandonou. É trabalho jogado fora, justo na hora em que o sistema está pior.
+E, se a camada também tenta de novo, as tentativas têm de caber dentro do tempo de quem espera. Duas tentativas de quatro segundos, mais uma espera de um segundo entre elas, já são nove segundos. Quase todo o prazo do app.
+
+#### A3 — Como achar cada um: o sintoma e onde olhar
+
+**TELA:** os seis cartões da aula, virados para cima. Cada um se abre, quando a narração chega nele, numa tabela com "o sinal" e "onde olhar":
+
+| Anti-padrão | O sinal | Onde olhar |
+|---|---|---|
+| Busy Database | processador do banco alto enquanto os servidores do app estão folgados | a lista das consultas que mais tempo somam (no Postgres, a extensão `pg_stat_statements`); procure a consulta enorme ou a função com regra de negócio |
+| No Caching | a mesma consulta, com os mesmos parâmetros, entre as mais executadas, buscando um dado que muda pouco | a mesma lista, ordenada pelo número de execuções |
+| Chatty I/O | uma tela faz dezenas de consultas, a mesma repetida mudando só o identificador | o log de consultas, uma requisição de cada vez, como na aula 3.5 §6 |
+| Improper Instantiation | o número de conexões abertas sobe junto com os usuários; aparecem erros de "limite de conexões" | no Postgres, a visão `pg_stat_activity` (uma linha por conexão); no Redis, o comando `INFO clients`, campo `connected_clients` |
+| Noisy Neighbor | todo mundo fica lento ao mesmo tempo que um cliente faz algo grande | uma métrica **por cliente** (consultas, tempo ou linhas por organização); sem ela, o vizinho barulhento é invisível |
+| Retry Storm | um serviço recebe mais chamadas do que os usuários fizeram pedidos, com picos logo depois de uma lentidão | a contagem de chamadas recebidas comparada com a de pedidos dos usuários; o mesmo pedido aparecendo várias vezes no log |
+
+**NARRAÇÃO:**
+A lista só serve para revisar se você souber onde procurar. Para cada um, o sinal típico e onde olhar.
+**Busy Database**: o processador do banco alto, enquanto os servidores do app estão folgados. Olhe a lista das consultas que mais tempo somam. No Postgres, ela vem da extensão `pg_stat_statements`. Procure a consulta enorme, ou a função com regra de negócio.
+**No Caching**: a mesma consulta, com os mesmos parâmetros, entre as mais executadas, buscando um dado que muda pouco. É a mesma lista, ordenada pelo número de execuções.
+**Chatty I/O**: uma tela faz dezenas de consultas, a mesma repetida, mudando só o identificador. Olhe o log de consultas, uma requisição de cada vez, como na aula três ponto cinco.
+**Improper Instantiation**: o número de conexões abertas sobe junto com o número de usuários, e aparecem erros de limite de conexões. No Postgres, a visão `pg_stat_activity` tem uma linha por conexão. No Redis, o comando `INFO clients` mostra o campo `connected_clients`, que conta as conexões.
+**Noisy Neighbor**: todo mundo fica lento ao mesmo tempo em que um cliente faz algo grande. Para ver, você precisa de uma métrica **por cliente**: consultas, tempo ou linhas por organização. Sem ela, o vizinho barulhento é invisível.
+**Retry Storm**: um serviço recebe mais chamadas do que os usuários fizeram pedidos, com picos logo depois de uma lentidão. Compare a contagem de chamadas recebidas com a de pedidos dos usuários. E procure o mesmo pedido aparecendo várias vezes no log.
+
+#### A4 — Os outros quatro do catálogo
+
+**TELA:** quatro cartões novos entram ao lado dos seis, com o rótulo "Azure Architecture Center: 10 anti-padrões". Um por vez: "Busy Front End → fila e worker (aula 6.8)" · "Extraneous Fetching → pedir só o que a tela mostra: filtro e paginação no banco" · "Monolithic Persistence → usos muito diferentes no mesmo banco" · "Synchronous I/O → processo parado esperando a rede ou o disco".
+
+**NARRAÇÃO:**
+O catálogo de anti-padrões de desempenho do Azure Architecture Center tem dez. A aula escolheu seis. Os outros quatro, em uma frase cada, para você reconhecer o nome.
+**Busy Front End**: trabalho pesado feito pelos mesmos processos que atendem os pedidos. Eles ficam ocupados e deixam os outros esperando. A correção é a da aula seis ponto oito: fila e worker.
+**Extraneous Fetching**: buscar mais dados do que a tela usa. Todas as colunas, todas as linhas, e filtrar no app. A correção: pedir só o que vai mostrar, com filtro e paginação no banco.
+**Monolithic Persistence**: guardar no mesmo banco dados com usos muito diferentes, como pedidos, registros de log e arquivos, que disputam o mesmo recurso.
+E **Synchronous I/O**: o processo fica parado esperando a rede ou o disco, quando poderia atender outro pedido nesse tempo.
+
+### 6. Da prática (≈ 50 s)
 
 **TELA:** uma cadeia de serviços: Pedido → Estoque → Aviso → Nota fiscal. A Nota fiscal cai com um ✗. O ✗ pula para trás, serviço por serviço, até o Pedido (P14).
 
@@ -72,7 +161,7 @@ Um conselho de quem trabalha com isso: os anti-padrões andam juntos. Uma cadeia
 E muitas bibliotecas de chamada HTTP vêm, por padrão, sem tempo-limite nenhum: esperam para sempre. Toda chamada para fora precisa de um tempo-limite escrito, e menor que o de quem está esperando por você.
 Repare que a fila e o recibo da aula passada cortam essa corrente.
 
-### 6. O que você abre mão (≈ 25 s)
+### 7. O que você abre mão (≈ 25 s)
 
 **TELA:** os seis cartões virados para cima, em grade. Embaixo de cada um, o preço da correção em tinta: "réplica atrasa", "dado velho", "consulta maior", "estado compartilhado", "limite incomoda", "falha demora a aparecer".
 
@@ -80,7 +169,7 @@ Repare que a fila e o recibo da aula passada cortam essa corrente.
 Cada correção cobra o seu preço: a réplica atrasa, o cache envelhece, o limite incomoda o cliente grande.
 Por isso a lista não é para decorar. É para **revisar**: antes de escalar, passe o seu desenho pelos seis e veja se você não está pagando máquina por um erro.
 
-### 7. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 35 s)
 
 **TELA:** um cartão "peça à IA" com o pedido: "procure os seis anti-padrões nesta rota". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "chamada para fora sem tempo-limite, com novas tentativas em laço? ✗" e "consulta dentro do laço, escondida pela biblioteca do banco? ✗".
 
@@ -89,7 +178,7 @@ Com a IA, use a lista como revisão: mostre o código da rota e peça que ela pr
 Primeiro, a chamada para fora sem tempo-limite, com novas tentativas em laço, sem espera e sem limite.
 Segundo, o N mais um escondido: a biblioteca do banco busca o cliente de cada pedido, um por um, sem que a consulta apareça no código. Conte as consultas no log, não no código.
 
-### 8. Fechamento (≈ 20 s)
+### 9. Fechamento (≈ 20 s)
 
 **TELA:** a frase-resumo aparece sozinha. Depois, o mapa do módulo: vazão, percentis, gargalo, vertical e horizontal, balanceador, cache, CDN, fila, anti-padrões.
 
@@ -110,7 +199,7 @@ E assim fecha o módulo de desempenho. No próximo, confiabilidade: o que fazer 
 <details><summary>Respostas</summary>
 
 1. Chatty I/O (o problema N+1): 201 idas ao banco. A correção é uma consulta só, que traz as cidades de todos de uma vez (ver §3).
-2. Até 27 (3 × 3 × 3: o app manda até 3 para A, cada uma vira até 3 para B, e cada uma dessas vira até 3 para C): cada tentativa é carga nova em cima de um serviço que já não dá conta, e a cadeia multiplica. Só uma camada deve tentar de novo; as tentativas esperam cada vez mais, com um pouco de acaso, e param depois de um limite. E toda chamada tem um tempo-limite (ver §4, §5 e A1).
+2. Até 27 (3 × 3 × 3: o app manda até 3 para A, cada uma vira até 3 para B, e cada uma dessas vira até 3 para C): cada tentativa é carga nova em cima de um serviço que já não dá conta, e a cadeia multiplica. Só uma camada deve tentar de novo; as tentativas esperam cada vez mais, com um pouco de acaso, e param depois de um limite. E toda chamada tem um tempo-limite (ver §4, §6 e A1).
 3. Busy Database. O relatório vai para uma réplica de leitura ou é calculado antes, em lote, longe do banco que atende o app (ver §2).
 </details>
 
@@ -148,50 +237,3 @@ E assim fecha o módulo de desempenho. No próximo, confiabilidade: o que fazer 
 | Orçamento de desempenho | meta em percentil + medida + gargalo + correção registrada, por rota |
 | Tentativa × nova tentativa | "até 3 tentativas" = a primeira chamada e mais duas novas tentativas; "tenta de novo até 3 vezes" = 4 tentativas |
 | Orçamento de tentativas (*retry budget*) | limite para as novas tentativas de um cliente, como uma fração das chamadas normais; quando estoura, ele para de tentar |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-**A1 · Contar tentativas numa cadeia sem errar**
-
-Primeiro, a palavra. **"Até 3 tentativas"** quer dizer a chamada original e mais duas **novas tentativas**. **"Tenta de novo até 3 vezes"** quer dizer a original e mais três: 4 tentativas. Leia a configuração com cuidado, porque a diferença cresce muito numa cadeia.
-
-A conta: numa cadeia em que cada camada chama a de baixo e espera, o serviço lá no fundo pode receber
-
-> tentativas da camada 1 × tentativas da camada 2 × … (uma parcela para cada camada que tenta)
-
-Com valores de exemplo: app → A → B → C, e o app, A e B fazem **até 3 tentativas** cada. A recebe até 3, B até 3 × 3 = 9, C até 3 × 3 × 3 = **27** chamadas para um único pedido do usuário. Se a configuração fosse "tenta de novo até 3 vezes" (4 tentativas), C receberia até 4 × 4 × 4 = **64**.
-
-E o fundo da cadeia é justamente quem está lento. Por isso, as três regras da aula:
-1. **Só uma camada tenta de novo**, em geral a mais perto do usuário. As de dentro falham rápido e devolvem o erro.
-2. **Esperas que crescem, com acaso**, e um **limite** de tentativas (a aula 7.4 mostra como).
-3. **Orçamento de tentativas:** além do limite por chamada, um limite para o total. O livro de SRE do Google descreve, por exemplo, deixar as novas tentativas somarem no máximo uns 10% das chamadas normais de um cliente; acima disso, ele para de tentar. Assim, quando o serviço de baixo vai mal para todo mundo, as tentativas não dobram a carga.
-
-**A2 · Tempo-limite em cadeia: quem espera menos fica embaixo**
-
-Toda chamada para fora precisa de um **tempo-limite** escrito, porque muitas bibliotecas vêm sem nenhum. A `requests`, do Python, por exemplo, espera para sempre se você não passar o parâmetro `timeout`.
-
-Numa cadeia, o tempo-limite de cada camada tem de ser **menor** que o de quem espera por ela. Com valores de exemplo: o app desiste depois de 10 s. A API, que o app chama, precisa responder antes disso, então dá à chamada que faz ao serviço de frete no máximo uns 4 s. Se a API desse 15 s ao frete, ela continuaria esperando (e segurando conexão, memória e processo) por uma resposta que o app já abandonou: trabalho jogado fora, na hora em que o sistema está pior.
-
-E, se a camada também tenta de novo, as tentativas cabem dentro do tempo de quem espera: 2 tentativas de 4 s mais uma espera de 1 s já são 9 s, quase todo o prazo do app.
-
-**A3 · Como achar cada um: o sintoma e onde olhar**
-
-A lista só serve para revisar se você souber onde procurar. Para cada anti-padrão, o sinal típico:
-
-| Anti-padrão | O sinal | Onde olhar |
-|---|---|---|
-| Busy Database | processador do banco alto enquanto os servidores do app estão folgados | a lista das consultas que mais tempo somam (no Postgres, a extensão `pg_stat_statements`); procure a consulta enorme ou a função com regra de negócio |
-| No Caching | a mesma consulta, com os mesmos parâmetros, entre as mais executadas, buscando um dado que muda pouco | a mesma lista, ordenada pelo número de execuções |
-| Chatty I/O | uma tela faz dezenas de consultas, a mesma repetida mudando só o identificador | o log de consultas, uma requisição de cada vez, como na aula 3.5 §5 |
-| Improper Instantiation | o número de conexões abertas sobe junto com os usuários; aparecem erros de "limite de conexões" | no Postgres, a visão `pg_stat_activity` (uma linha por conexão); no Redis, o comando `INFO clients`, campo `connected_clients` |
-| Noisy Neighbor | todo mundo fica lento ao mesmo tempo que um cliente faz algo grande | uma métrica **por cliente** (consultas, tempo ou linhas por organização); sem ela, o vizinho barulhento é invisível |
-| Retry Storm | um serviço recebe mais chamadas do que os usuários fizeram pedidos, com picos logo depois de uma lentidão | a contagem de chamadas recebidas comparada com a de pedidos dos usuários; o mesmo pedido aparecendo várias vezes no log |
-
-**A4 · Os outros quatro do catálogo**
-
-O catálogo de anti-padrões de desempenho do Azure Architecture Center tem dez. A aula escolheu seis; os outros quatro, em uma linha cada, para você reconhecer o nome:
-
-- **Busy Front End**: trabalho pesado feito pelos mesmos processos que atendem os pedidos, que ficam ocupados e deixam os outros esperando. A correção é a da aula 6.8: fila e worker.
-- **Extraneous Fetching**: buscar mais dados do que a tela usa (todas as colunas, todas as linhas, e filtrar no app). A correção: pedir só o que vai mostrar, com filtro e paginação no banco.
-- **Monolithic Persistence**: guardar no mesmo banco dados com usos muito diferentes (pedidos, registros de log, arquivos), que disputam o mesmo recurso.
-- **Synchronous I/O**: o processo fica parado esperando a rede ou o disco quando poderia atender outro pedido nesse tempo.

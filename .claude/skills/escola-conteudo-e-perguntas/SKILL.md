@@ -1,7 +1,7 @@
 ---
 name: escola-conteudo-e-perguntas
 description: Use to write or review a school lesson's content and questions — "escrever a aula", "revisar a aula", "criar as perguntas", "banco de perguntas", "destrinchar o assunto". Map first, then ask.
-version: 0.2.0
+version: 0.3.0
 ---
 
 > **Scope + triggers:** Use whenever a lesson of any school course is written or revised, and before ANY question, exercise, quiz or exam item is created — "escreve a aula M<n>", "revisa os módulos", "cria as perguntas", "monta o banco de perguntas", "aprofunda o conteúdo", "destrincha o assunto". Codified 2026-12-15 at the owner's request, after the M7/M8 revisions of the investments course showed that mapping the subject first changes most of the lesson. Output in pt-BR. Video production of a finished lesson is the separate skill `escola-producao-aula`.
@@ -31,7 +31,7 @@ version: 0.2.0
    Compare o mapa com a ementa oficial e com a linha do curso. **O que faltar no mapa é lacuna da aula.**
 3. **Escreva ou complete o conteúdo** até cada item do mapa ter uma seção que o ensine. Siga o formato da escola (pergunta de abertura → conceito → exemplo real → o que se abre mão → crença errada atacada de frente). Um conceito por vez, linguagem de quem começa do zero, termo técnico explicado na hora. Item de outra aula ainda não escrita: explique na hora, numa revisão curta, e diga que a aula própria aprofunda.
 
-   **Curso em vídeo (teto de 6 min de narração):** o que cabe e é central vai para a narração; o que não cabe vai para a seção **"Para aprofundar (leitura, fora do vídeo)"** do roteiro, numerada (A1, A2…), escrita para o aluno. Leitura também é conteúdo ensinado: a pergunta pode apontar para ela. Nunca estoure o teto para caber o mapa.
+   **Básico, depois aprofundando, tudo dentro da aula (decisão do dono, 2026-12-15).** Não há teto de tempo nem leitura complementar separada. O básico vai nas seções de conceito e exemplo; o resto do mapa (contas, como fazer, exceções, casos) vai na seção **"Aprofundando"** do roteiro, narrada (NARRAÇÃO + TELA) como as outras, em partes rotuladas **A1, A2…** para os ponteiros. Aula longa ganha capítulos e checagens, não cortes. Dois conceitos viram duas aulas.
 4. **Escreva os objetivos:** "ao final, o aluno consegue…", com verbos de níveis diferentes: explicar, calcular, encontrar, diferenciar, decidir, criticar. Cada objetivo aponta para itens do mapa.
 5. **Monte o banco de perguntas.** Pelo menos uma pergunta por objetivo, variando o **tipo**:
 
@@ -62,7 +62,7 @@ version: 0.2.0
    - **caderno escrito** (investimentos): no próprio arquivo da aula;
    - **curso em vídeo** (System Design): num arquivo `banco-de-perguntas.md` ao lado do `roteiro.md`; no roteiro, o teste da aula ganha o ponteiro de cada pergunta e a ficha técnica registra a mudança na linha "Mudanças".
 
-   Ponteiros: `→ §3` (seção do roteiro ou do caderno), `→ A2` (item do "Para aprofundar"), `→ aula 3.2 §4` ou `→ M6 §3` (outra aula).
+   Ponteiros: `→ §3` (seção do roteiro ou do caderno), `→ A2` (parte da seção "Aprofundando"), `→ aula 3.2 §4` ou `→ M6 §3` (outra aula).
 
 ## Guardrails
 

@@ -1,5 +1,10 @@
-# Grade do curso — System Design do zero ao profissional (v2.3)
+# Grade do curso — System Design do zero ao profissional (v2.4)
 
+> **v2.4, 2026-12-15 (decisão do dono): sem teto de tempo; o aprofundamento é narrado na aula.**
+> A leitura "Para aprofundar" da v2.3 virou a seção **"Aprofundando"** de cada roteiro (NARRAÇÃO + TELA,
+> partes A1, A2…), logo depois do básico e antes de "Da prática". Narração total ≈ 9,0 h → ≈ 17,6 h
+> (184.768 palavras); aulas de ≈ 7 a 13 min. Nada de mídia nesta fase: só esqueleto e conteúdo.
+>
 > **v2.3, 2026-12-15: revisão 2, "destrinchar antes de perguntar"** (skill `escola-conteudo-e-perguntas`).
 > Cada uma das 105 aulas ganhou `banco-de-perguntas.md` (mapa do assunto em 7 camadas, objetivos, ≈ 14 perguntas
 > nos 7 tipos com ponteiro, gabarito comentado e erro típico; ≈ 1.500 no total) e a seção "Para aprofundar
@@ -366,6 +371,11 @@ ser revertidas uma a uma; a origem de cada uma está em `MAPA-DE-NECESSIDADES.md
 | 15.4 Chat | **15.4a** Difusão · **15.4b** Chat |
 
 **Contagem:** 102 → **105 aulas** (nível 1: 29 com o módulo 00 · nível 2: 33 · nível 3: 43).
+
+### v2.3 → v2.4 (2026-12-15): "Aprofundando" narrado, sem teto
+
+- Por script: seção "Aprofundando" inserida antes de "Da prática" em 105 roteiros, seções seguintes renumeradas e todos os ponteiros (`→ §n`, `aula X.Y §n`) remapeados; conferido: 0 ponteiro inválido.
+- Por aula: as partes A1… da antiga leitura viraram NARRAÇÃO + TELA; ficha, banco, diário e README de cada módulo atualizados. A regra "vídeo abaixo de 6 min" saiu da METODOLOGIA (§2).
 
 ### v2.2 → v2.3 (2026-12-15): destrinchar antes de perguntar
 

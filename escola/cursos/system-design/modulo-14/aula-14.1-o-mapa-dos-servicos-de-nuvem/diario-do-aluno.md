@@ -12,5 +12,5 @@
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
 | Resposta do exercício (as peças do projeto traduzidas em serviços + como cada um cobra + as três linhas de uma mudança: custo/mês, o que evita, o que destrava) | |
-| Leu o "Para aprofundar"? Algum item ficou confuso? | |
+| A parte "Aprofundando" ficou clara? Onde travou? | |
 | Uma frase: o que você leva desta aula? | |

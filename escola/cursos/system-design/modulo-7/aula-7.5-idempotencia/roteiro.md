@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 7 · Confiabilidade e operação |
-| Duração-alvo | ~5,4 min de narração (≈ 943 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~10,2 min de narração (≈ 1777 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno faz o botão "pagar" apertado três vezes cobrar uma vez só (chave de idempotência guardada com restrição de unicidade) e faz quem consome uma fila ou um webhook aguentar a mesma mensagem duas vezes (consumidor idempotente ou escrita condicional), cobrindo as bordas (mesma chave com outro conteúdo, chave presa "em andamento") e provando com um teste que dispara os pedidos em paralelo. |
 | Pré-requisito | Aula 7.4 (retry) · Aula 6.8 (fila e worker) · Aula 3.3 (transações) · Aula 2.2 (métodos HTTP) |
 | Fontes (internas, não narradas) | **Lacuna fina do especialista** (mapa v2 §1): ele não ensina idempotência; usamos o gancho dele e as fontes substitutas. Gancho: E1, vídeo `E1:V53` [07:31] (o gateway avisa o sistema quando o Pix por QR code é pago, ou seja, um webhook). Furos que viram exemplo: `E1:V07` (outbox), `E1:V12` (consumidores do placar), `E1:V01` (passos da saga). Núcleo: documentação do Stripe, "Idempotent requests" (cabeçalho `Idempotency-Key`, chaves guardadas por pelo menos 24 h, a resposta da primeira chamada é devolvida de novo) · blog público do Stripe, "Designing robust and predictable APIs with idempotency" (Brandur Leach, 2017) · RFC 9110 §9.2.2 (métodos idempotentes: PUT, DELETE e os métodos seguros; POST não) · rascunho IETF "The Idempotency-Key HTTP Header Field" (httpapi; chave em processamento → 409 Conflict) · Brandur Leach (2017) também para a sequência com chamada externa: chave "em andamento" numa transação própria → gateway com a mesma chave → resposta guardada · Banco Central, API Pix: identificador único de cada transação (`endToEndId`) no webhook · S3 insight I2-59 · rascunho IETF `Idempotency-Key` (chave reusada com outro conteúdo → 422) · Stripe, "Idempotent requests" (parâmetros diferentes com a mesma chave são recusados) · Brandur Leach (2017), recuperação da chave presa "em andamento" · caixa de ferramentas (privada) itens 17 e 19 (teste em paralelo; escrita condicional) |
@@ -14,8 +14,8 @@
 | Aplicação de referência | Stripe (chave de idempotência) · webhook do Pix, reais (mapa v2; ver `../../APLICACOES-DE-REFERENCIA.md`, linha antiga 12.3) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (16 perguntas, com gabarito) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 16 perguntas em `banco-de-perguntas.md`; "Para aprofundar" A1–A5 (gerar e guardar a chave, a unicidade em SQL e a leitura de `UPDATE 0/1`, soma virando fato único, teste em paralelo, prazo da chave presa e limpeza); ponteiros no teste; ficha corrigida: o fio do consumidor idempotente foi aberto na 6.8, não aqui; narração sem mudança |
-| Produção (vídeo) | não produzida |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 16 perguntas em `banco-de-perguntas.md`; "Para aprofundar" A1–A5 (gerar e guardar a chave, a unicidade em SQL e a leitura de `UPDATE 0/1`, soma virando fato único, teste em paralelo, prazo da chave presa e limpeza); ponteiros no teste; ficha corrigida: o fio do consumidor idempotente foi aberto na 6.8, não aqui; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -75,7 +75,78 @@ Guarde essa frase, porque ela vai voltar em todo o curso: **todo padrão assínc
 **NARRAÇÃO:**
 O preço: uma tabela a mais, uma escrita a mais por pedido, uma rotina para apagar chaves velhas, e um app que precisa guardar a chave entre as tentativas. É pouco perto de explicar uma cobrança dupla a um cliente.
 
-### 6. Da prática (≈ 50 s)
+### 6. Aprofundando (≈ 4 min 45 s)
+
+**TELA:** o título "Aprofundando", com cinco etiquetas: "A1 gerar e guardar a chave", "A2 a unicidade em SQL", "A3 a soma vira fato", "A4 o teste da corrida", "A5 a chave presa e a limpeza".
+
+**NARRAÇÃO:**
+Até aqui, o básico. Agora, o como: onde a chave nasce, como o banco garante a unicidade, o que fazer com somas, como testar a corrida e como não deixar a tabela de chaves virar problema.
+
+#### A1 — Gerar e guardar a chave
+
+**TELA:** o celular com o botão "pagar". No primeiro toque, nasce uma chave `3f1c9a7e-…` e vai para duas gavetas, "memória da tela" e "armazenamento local", **antes** de uma seta "envio" sair. O app fecha e abre; a nova tentativa leva a mesma chave. Uma ficha: "UUID v4: 128 bits sorteados, repetição desprezível". Três candidatos riscados: "hora do pedido (colide no mesmo milissegundo)", "id do usuário (todo pagamento igual)", "número gerado pelo servidor (exige uma ida que também se perde)". Por fim, a conta do disco: "pedidos por dia × dias guardados × tamanho da linha → 50.000 × 3 × 1 KB = 150 MB", com a nota "sem limpeza, cresce para sempre (A5)".
+
+**NARRAÇÃO:**
+A chave nasce **no app**, no primeiro toque em "pagar". E é gravada no próprio app, na memória da tela e, no celular, no armazenamento local, **antes** do primeiro envio. Assim, se o app fechar e abrir de novo, a nova tentativa leva a mesma chave.
+O formato mais comum é o **UUID versão quatro**: cento e vinte e oito bits sorteados, com chance de repetição desprezível.
+Três coisas não servem de chave. A hora do pedido: dois pedidos no mesmo milissegundo colidem. O id do usuário: todo pagamento dele teria a mesma chave. E um número que o servidor gera: o app precisaria de uma ida ao servidor só para pegar a chave, e essa ida também pode se perder.
+Guardar chaves custa disco, e a conta é simples: pedidos por dia, vezes dias guardados, vezes o tamanho da linha. Cinquenta mil pagamentos por dia, guardados por três dias, com linhas de um quilobyte: cento e cinquenta megabytes. É pouco. O que não pode é guardar para sempre sem limpeza, e isso fecha esta parte.
+
+#### A2 — A unicidade em SQL, e como ler a resposta do banco
+
+**TELA:** a restrição `UNIQUE (loja_id, chave)` na tabela de chaves. Depois, o primeiro passo:
+```sql
+INSERT INTO chaves (loja_id, chave, impressao, situacao)
+VALUES (…, 'em andamento')
+ON CONFLICT DO NOTHING
+RETURNING id;
+```
+Duas saídas: "devolveu uma linha → é o primeiro → siga para o gateway" e "não devolveu nada → a chave existia → leia a linha". Da segunda sai uma árvore: "impressão diferente → 422" · "em andamento, dentro do prazo → 409, ainda processando" · "concluída → a resposta salva, mesmo status". Nota: "409 e 422: aula 2.2 §4". Por fim, a escrita condicional:
+```sql
+UPDATE pedidos SET situacao = 'pago'
+WHERE id = 42 AND situacao = 'aguardando';
+```
+com as duas respostas do `psql`, "UPDATE 1 → primeira entrega" e "UPDATE 0 → já aplicada, não é erro: confirme e siga", e o rótulo "na sua linguagem: linhas afetadas (`rowcount`)".
+
+**NARRAÇÃO:**
+No PostgreSQL, a tabela de chaves tem uma restrição de unicidade sobre o par loja e chave.
+O primeiro passo é o comando da tela: inserir a chave com a situação "em andamento", e, se der conflito, não fazer nada. O final, "returning id", pede ao banco que devolva a linha criada.
+Se o banco devolve uma linha, este pedido é o primeiro: siga para o gateway.
+Se não devolve nada, a chave já existia. Leia a linha e decida. Impressão diferente: recuse com quatrocentos e vinte e dois. Situação "em andamento", dentro do prazo: quatrocentos e nove, "ainda processando". Situação "concluída": devolva a resposta salva, com o mesmo status da primeira vez. Esses códigos são os da aula dois ponto dois.
+A escrita condicional do consumidor se lê do mesmo jeito. O segundo comando da tela muda o pedido para "pago" só se ele ainda estiver "aguardando". O banco responde "UPDATE um": uma linha mudou, esta foi a primeira entrega. Ou "UPDATE zero": nada mudou, a mensagem já tinha sido aplicada, ou o pedido está noutra situação.
+Na sua linguagem, esse número vem como "linhas afetadas". E zero não é erro: o consumidor confirma a mensagem e segue.
+
+#### A3 — Quando o efeito é uma soma: transforme-a num fato único
+
+**TELA:** um saldo "R$ 100 + R$ 50" com a mesma mensagem chegando duas vezes e o saldo indo a R$ 200, na cor de alerta. Dois caminhos. "(a) tabela de processados": o id da mensagem e a soma dentro de uma mesma moldura "transação"; ou entram os dois, ou nenhum. "(b) livro de lançamentos": uma linha "recebido R$ 50 · Pix E2E-123", com a coluna do id marcada "único"; a segunda entrega bate na unicidade e não entra. O saldo vira "soma das linhas", e uma lupa percorre as linhas: "de onde veio cada centavo".
+
+**NARRAÇÃO:**
+"Somar cinquenta reais ao saldo" nunca é idempotente sozinho: cada entrega soma de novo. Há dois jeitos de proteger.
+O primeiro: guardar o id da mensagem numa tabela de processados, com unicidade, **na mesma transação** da soma. Se a soma acontecer, o id fica gravado junto. Se a transação falhar, nenhum dos dois fica.
+O segundo: trocar a soma por um fato. Em vez de mudar um número, grave uma linha num **livro de lançamentos**: "recebido cinquenta reais, transação Pix tal". Com unicidade no id da transação. A segunda entrega esbarra na unicidade e não entra. O saldo passa a ser a soma das linhas, ou um total recalculado a partir delas.
+Esse segundo jeito tem uma vantagem a mais: dá para conferir, linha a linha, de onde veio cada centavo do saldo.
+
+#### A4 — O teste que acha a corrida
+
+**TELA:** dois testes lado a lado. "Um, espera, outro": passa, com o rótulo "testa só a nova tentativa". "Os dois ao mesmo tempo": duas setas saindo juntas. Os exemplos: `asyncio.gather(pagar(chave), pagar(chave))` e `curl … & curl … & wait`. Um gateway falso com um contador. Três conferências marcadas: "gateway chamado 1 vez", "1 linha na tabela de chaves", "uma resposta de sucesso e outra 409 (ou o mesmo sucesso)". Por fim, um laço "× 50", com o carimbo "passar uma vez não prova nada".
+
+**NARRAÇÃO:**
+Mandar um pedido, esperar e mandar outro testa só a nova tentativa. Nunca a corrida. O teste certo dispara os dois **ao mesmo tempo**.
+Na tela, dois jeitos: em Python, com a função que roda as duas chamadas juntas; no terminal, com dois comandos curl em segundo plano, esperando os dois.
+Use um gateway falso que conta as cobranças. E confira três coisas. O gateway foi chamado **uma** vez. Existe **uma** linha na tabela de chaves. E uma das respostas é o sucesso, e a outra é quatrocentos e nove, ou a mesma resposta de sucesso, se chegou depois.
+Como a corrida depende de quem chega primeiro, rode o teste várias vezes, por exemplo cinquenta, num laço. Um teste de corrida que passa uma vez não prova nada.
+
+#### A5 — A chave presa e a limpeza
+
+**TELA:** uma linha da tabela de chaves presa em "em andamento", com um relógio "prazo de liberação". Ao lado, a régua: "prazo > timeout do gateway (aula 7.4 §2), com folga". Um cenário com o prazo curto demais: a nova tentativa chama o gateway enquanto a primeira ainda vive; o gateway segura a cobrança, mas duas tentativas pisam na mesma linha. A regra: "depois do prazo, a nova tentativa ATUALIZA a própria linha (em andamento → concluída), nunca cria outra". Depois, uma vassoura "rotina de limpeza: apaga chaves mais velhas que o prazo de guarda", e uma régua "prazo de guarda > tempo em que o app pode repetir"; um app que repete "amanhã" contra uma chave guardada "1 hora" acende a cor de alerta: "cobrança dupla".
+
+**NARRAÇÃO:**
+Por fim, dois prazos.
+O primeiro libera uma chave presa em "em andamento", por exemplo quando o servidor caiu no meio. Esse prazo precisa ser **maior** que o tempo máximo que a chamada ao gateway pode levar, o timeout da aula passada, com folga. Se for menor, uma nova tentativa pode chamar o gateway enquanto a primeira chamada ainda está viva. O gateway idempotente segura a cobrança, mas a sua tabela fica com duas tentativas pisando na mesma linha.
+Por isso, a nova tentativa depois do prazo **atualiza a própria linha**, de "em andamento" para "concluída", com a resposta do gateway. Nunca cria outra.
+O segundo prazo é o de guarda. A limpeza é uma rotina periódica que apaga as chaves mais velhas que esse prazo. E ele precisa ser maior que o tempo durante o qual o app pode repetir o pedido. Se o app pode tentar de novo amanhã, guardar a chave só por uma hora reabre a cobrança dupla.
+
+### 7. Da prática (≈ 50 s)
 
 **TELA:** três desenhos pequenos lado a lado: "publica o evento", "consumidores do placar", "passos da saga". Em cada um, a seta final termina num ponto de interrogação na cor de alerta: "e se chegar duas vezes?". Depois, um botão "pagar" desabilitado, com a etiqueta "ajuda, mas não protege". Por fim, dois testes lado a lado: "pedido, depois pedido igual: passa" e "dois pedidos iguais ao mesmo tempo: uma cobrança só ✓".
 
@@ -83,14 +154,14 @@ O preço: uma tabela a mais, uma escrita a mais por pedido, uma rotina para apag
 Quando você estudar padrões assíncronos por aí, em vídeos e até em livros, repare numa coisa. Muitas explicações param em "publica o evento" e não dizem o que acontece quando ele chega duas vezes. Faça essa pergunta sempre. É nela que mora o bug de produção.
 E um conselho prático nosso: desabilitar o botão depois do primeiro toque ajuda o usuário, mas não protege nada. A proteção mora no servidor e no banco. E o teste que prova isso dispara os dois pedidos ao mesmo tempo. Mandar um, esperar a resposta e mandar o outro nunca acha a corrida.
 
-### 7. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 30 s)
 
 **TELA:** uma conversa genérica com uma IA. O pedido: "torne este endpoint de pagamento idempotente". A resposta mostra um trecho "se a chave existe no cache, devolve"; três etiquetas acendem na cor de alerta: "verificação sem unicidade no banco", "chave sem a loja (tenant)", "chamada ao gateway dentro da transação". Embaixo, o pedido de conferência: "agora escreva o teste que dispara dois pedidos iguais em paralelo".
 
 **NARRAÇÃO:**
 Peça à IA para tornar o endpoint idempotente, e depois procure três erros que ela costuma cometer. A verificação feita num `if` ou num cache, sem a unicidade no banco. A chave sem o dono: num sistema com várias lojas, duas lojas podem gerar a mesma chave, então a unicidade é da loja mais a chave. E a chamada ao gateway dentro da transação do banco. Por fim, peça o teste que dispara dois pedidos iguais ao mesmo tempo, e rode.
 
-### 8. Fechamento (≈ 15 s)
+### 9. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -144,15 +215,3 @@ Na próxima aula: como saber o que o sistema está fazendo agora.
 | UUID | identificador de 128 bits gerado ao acaso, praticamente impossível de repetir; o formato mais comum de chave de idempotência |
 | `ON CONFLICT DO NOTHING` | cláusula do PostgreSQL que faz um `INSERT` não fazer nada, em vez de dar erro, quando bate numa restrição de unicidade |
 | Livro de lançamentos | tabela em que cada movimento de dinheiro é uma linha única que nunca muda; o saldo é a soma delas |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-**A1 · Gerar e guardar a chave.** A chave nasce **no app**, no primeiro toque em "pagar", e é gravada no próprio app (na memória da tela e, no celular, no armazenamento local) **antes** do primeiro envio. Assim, se o app fechar e abrir de novo, a nova tentativa leva a mesma chave. O formato mais comum é um **UUID versão 4**: 128 bits sorteados, escritos como `3f1c9a7e-…`, com chance de repetição desprezível. Não sirva de chave: a hora do pedido (dois pedidos no mesmo milissegundo colidem), o id do usuário (todo pagamento dele teria a mesma chave) ou um número que o servidor gera (o app precisaria de uma ida ao servidor só para pegar a chave, e essa ida também pode se perder). Guardar chaves custa disco, e a conta é simples: **pedidos por dia × dias guardados × tamanho da linha**. Exemplo: 50 mil pagamentos por dia, guardados por 3 dias, com linhas de 1 KB (chave, impressão, situação e resposta salva): 50.000 × 3 × 1 KB = 150 MB. É pouco; o que não pode é guardar para sempre sem limpeza (A5).
-
-**A2 · A unicidade em SQL, e como ler a resposta do banco.** Em PostgreSQL, a tabela de chaves tem uma restrição de unicidade sobre **(loja, chave)**: `UNIQUE (loja_id, chave)`. O primeiro passo da §3 é um `INSERT INTO chaves (loja_id, chave, impressao, situacao) VALUES (…, 'em andamento') ON CONFLICT DO NOTHING RETURNING id`. Se o `INSERT` devolve uma linha, este pedido é o primeiro: siga para o gateway. Se não devolve nada, a chave já existia: leia a linha e decida. Impressão diferente → recuse com **422**. Situação "em andamento" e dentro do prazo → **409**, "ainda processando". Situação "concluída" → devolva a resposta salva, com o mesmo status da primeira vez. (Os códigos 409 e 422 são os da aula 2.2 §4.) A escrita condicional da §4 se lê do mesmo jeito: `UPDATE pedidos SET situacao = 'pago' WHERE id = 42 AND situacao = 'aguardando'`. No `psql`, o banco responde `UPDATE 1` (uma linha mudou: esta foi a primeira entrega) ou `UPDATE 0` (nada mudou: a mensagem já tinha sido aplicada, ou o pedido está noutra situação). Na sua linguagem, o mesmo número vem como "linhas afetadas" (por exemplo, `rowcount`). `UPDATE 0` não é erro: o consumidor confirma a mensagem e segue.
-
-**A3 · Quando o efeito é uma soma: transforme-a num fato único.** "Somar R$ 50 ao saldo" nunca é idempotente sozinho. Há dois jeitos de proteger. (a) Guardar o id da mensagem numa tabela de processados com unicidade, **na mesma transação** da soma: se a soma acontecer, o id fica gravado junto; se a transação falhar, nenhum dos dois fica. (b) Trocar a soma por um fato: em vez de mudar um número, grave uma linha num **livro de lançamentos** ("recebido R$ 50, transação Pix E2E-123"), com unicidade no id da transação. A segunda entrega esbarra na unicidade e não entra. O saldo passa a ser a soma das linhas (ou um total recalculado a partir delas). O jeito (b) tem uma vantagem a mais: dá para conferir, linha a linha, de onde veio cada centavo do saldo.
-
-**A4 · O teste que acha a corrida.** Mandar um pedido, esperar e mandar outro testa só a nova tentativa, nunca a corrida. O teste dispara os dois **ao mesmo tempo**. Em Python, por exemplo, `asyncio.gather(pagar(chave), pagar(chave))`, com um cliente HTTP assíncrono; no terminal, `curl … & curl … & wait`. Use um gateway falso que conta as cobranças. Confira três coisas: o gateway foi chamado **uma** vez; existe **uma** linha na tabela de chaves; uma das respostas é o sucesso e a outra é 409 (ou a mesma resposta de sucesso, se chegou depois). Como a corrida depende de quem chega primeiro, rode o teste várias vezes (por exemplo, 50 repetições num laço): um teste de corrida que passa uma vez não prova nada.
-
-**A5 · A chave presa e a limpeza.** O prazo que libera uma chave presa em "em andamento" precisa ser **maior** que o tempo máximo que a chamada ao gateway pode levar, o timeout da aula 7.4 §2, com folga. Se o prazo for menor, uma nova tentativa pode chamar o gateway enquanto a primeira chamada ainda está viva; o gateway idempotente segura a cobrança, mas a sua tabela fica com duas tentativas pisando na mesma linha. Por isso, a nova tentativa depois do prazo **atualiza a própria linha** (de "em andamento" para "concluída", com a resposta do gateway), nunca cria outra. Já a limpeza é uma rotina periódica que apaga as chaves mais velhas que o prazo de guarda. Esse prazo precisa ser maior que o tempo durante o qual o app pode repetir o pedido: se o app pode tentar de novo amanhã, guardar a chave só por uma hora reabre a cobrança dupla.

@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 1 · Como o computador e a rede funcionam |
-| Duração-alvo | ~5,5 min de narração (≈ 962 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~10,1 min de narração (≈ 1.776 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe o que é um processo e o que é uma thread, e explica por que o número de conexões que um servidor ou um banco aceita tem limite; e dimensiona um pool pela conta (requisições por segundo × tempo de cada consulta), somando todas as cópias do servidor. |
 | Pré-requisito | Aula 1.1 |
 | Fontes (internas, não narradas) | S3 L03 (fase 1, tópicos 2 a 4; lacuna G5) · S3 insights I1-18, I1-21 · conhecimento consolidado de sistemas operacionais (processo, thread, escalonador, troca de contexto, descritores de arquivo) · documentação do PostgreSQL (um processo por conexão; `max_connections` padrão 100) · documentação do Linux (`ulimit -n`, limite flexível padrão comum de 1.024) · E1, vídeo `E1:V11` [33:31–35:01] (uma conexão com o Redis por requisição × uma conexão compartilhada pelo processo) · versão precisa: a instância única dona da raiz de composição, sem estado mutável por requisição, é certa; o acesso global é o problema (o vídeo chama de Singleton) · documentação do Redis (multiplexação de clientes) · documentação do PostgreSQL (`max_connections`, padrão 100) e do PgBouncer · lei de Little (L = λ × W) como conta do pool, sem o nome narrado · caixa de ferramentas #5 (instância compartilhada sem estado por requisição) |
 | Aplicação de referência | servidor web local recebendo muitas conexões, simulado; o aluno mede no próprio computador · tela de tempo real que abre uma conexão com o cache por usuário, simulada (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. Banco completo (14 perguntas com gabarito, mapa do assunto e objetivos) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "Da prática" trocado para "uma conexão por processo, não por cliente", com a regra da instância única; o container foi para a seção 2 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): seção nova "A conta do pool" (requisições × tempo por consulta; cada cópia do servidor traz o seu pool; intermediário de conexões); bloco novo "Com a IA" (conexão aberta por requisição, transação aberta durante chamada externa); teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (a conta do pool com pico, folga e conexões reservadas; onde olhar: `ulimit -n`, monitor, `max_connections`, `pg_stat_activity`; container × máquina virtual e o Docker no Mac/Windows; onde o limite de portas existe de verdade); teste com ponteiros; exercício aponta para A2; narração sem mudança (962 palavras) |
-| Produção (vídeo) | não produzida |
+| Mudanças | v1 (2026-12-04): "Da prática" trocado para "uma conexão por processo, não por cliente", com a regra da instância única; o container foi para a seção 2 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): seção nova "A conta do pool" (requisições × tempo por consulta; cada cópia do servidor traz o seu pool; intermediário de conexões); bloco novo "Com a IA" (conexão aberta por requisição, transação aberta durante chamada externa); teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (a conta do pool com pico, folga e conexões reservadas; onde olhar: `ulimit -n`, monitor, `max_connections`, `pg_stat_activity`; container × máquina virtual e o Docker no Mac/Windows; onde o limite de portas existe de verdade); teste com ponteiros; exercício aponta para A2; narração sem mudança (962 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -80,7 +80,82 @@ Processo ou thread? Processos isolam: se um cai, os outros seguem. Mas custam ma
 Threads são leves e dividem a memória. Só que um erro grave numa thread pode derrubar o processo inteiro, e duas threads mexendo no mesmo dado ao mesmo tempo podem estragar esse dado.
 Você troca isolamento por leveza. Não existe a escolha certa para todo caso.
 
-### 7. Da prática (≈ 45 s)
+### 7. Aprofundando (≈ 4 min 39 s)
+
+**TELA:** a conta da seção 5 volta pequena no canto: "500 requisições/s × 0,01 s = ~5 conexões ocupadas". Uma etiqueta em tinta: "Aprofundando".
+
+**NARRAÇÃO:**
+Até aqui, o básico. Agora, quatro partes: a conta do pool por inteiro, onde olhar os números de verdade na sua máquina e no banco, o que é um container perto de uma máquina virtual, e onde o limite de portas existe de verdade.
+
+#### A1 — A conta do pool por inteiro: média, pico e folga
+
+**TELA:** a conta "requisições por segundo × tempo que cada uma segura a conexão" com a etiqueta "= ocupadas EM MÉDIA". Três ajustes entram, um por vez: "1 · use o pico" · "2 · dê folga" · "3 · some as cópias e compare com o teto que sobra".
+
+**NARRAÇÃO:**
+A conta que você viu, requisições por segundo vezes o tempo que cada uma segura a conexão, dá quantas conexões estão ocupadas em média. Para dimensionar de verdade, faça três ajustes.
+
+**TELA:** valores de exemplo. Ajuste 1: "média 200/s · promoção 800/s → conta com 800"; uma etiqueta: "tempo de consulta dos dias ruins". Ajuste 2: "800 × 0,01 s = 8 ocupadas → folga 2× (exemplo; ajuste medindo) → pool ≈ 16". Ajuste 3: o Banco de dados com "100 conexões": "3 reservadas ao administrador" → "97 para todos"; quatro Servidores (API) com pool 16 = 64, mais "migrações, painéis, tarefas agendadas: 10" = 74; "74 < 97 ✓ cabe".
+
+**NARRAÇÃO:**
+Primeiro: use o pico, não a média. Se a média do dia é duzentas requisições por segundo, mas a promoção chega a oitocentas, a conta é com oitocentas. E use o tempo de consulta dos dias ruins, não o dos bons.
+Segundo: dê folga. A conta é uma média, e em alguns instantes chegam mais pedidos juntos. Uma regra prática é deixar o dobro do resultado; é um valor de exemplo, que você ajusta medindo. Oitocentas vezes dez milissegundos dá oito conexões ocupadas, e o pool fica com umas dezesseis.
+Terceiro: some todas as cópias e compare com o teto que sobra. O teto do banco não é todo seu. O PostgreSQL reserva algumas conexões para o administrador, por padrão três das cem. E ferramentas de migração, painéis e tarefas agendadas também conectam. Por exemplo: quatro cópias vezes dezesseis dá sessenta e quatro, mais dez para as outras ferramentas, setenta e quatro. Abaixo de noventa e sete: cabe.
+
+**TELA:** um pool cheio: as requisições novas formam uma fila na porta; um relógio "tempo máximo de espera" corre; passou, um ✗ "erro". Uma linha do tempo: "primeiro lentidão → depois erro". Depois, um pool enorme: cem processos do banco disputando quatro núcleos, com o relógio do escalonador girando rápido: "troca de contexto".
+
+**NARRAÇÃO:**
+E o que acontece quando o pool está cheio? Em geral, a requisição espera numa fila até uma conexão vagar. Se passar do tempo máximo de espera configurado, recebe erro. Por isso um pool cheio aparece primeiro como lentidão, e depois como erro.
+O pool grande demais também atrapalha. No PostgreSQL, cada conexão é um processo, e cem processos disputando poucos núcleos passam a gastar tempo trocando de contexto, como você viu no começo da aula. Mais conexões não aceleram um banco que já está com o processador cheio.
+
+#### A2 — Onde olhar: os números de verdade na sua máquina e no banco
+
+**TELA:** um terminal com `ulimit -n` e duas respostas possíveis: "Linux: 1024 (comum)" · "macOS: 256 (comum)". Etiqueta: "por processo, no terminal atual · em produção, costuma ser aumentado". Ao lado, três monitores de atividade genéricos: "macOS: Monitor de Atividade, coluna Threads" · "Windows: Gerenciador de Tarefas, aba Detalhes" · "Linux: `top` ou `htop`".
+
+**NARRAÇÃO:**
+Agora, onde olhar os números de verdade.
+O teto de arquivos abertos: no terminal, no Linux e no macOS, o comando ulimit traço n. A resposta é o limite por processo do terminal atual. Em muitos Linux aparece mil e vinte e quatro; no macOS, é comum aparecer duzentos e cinquenta e seis. Um servidor em produção costuma ter esse limite aumentado na configuração do serviço.
+As threads e a memória de um programa: no monitor de atividade. No macOS, o Monitor de Atividade, com a coluna de threads. No Windows, o Gerenciador de Tarefas, na aba Detalhes. No Linux, o top ou o htop. Rode o exercício e veja o número de threads do servidor subir com as conexões.
+
+**TELA:** o terminal do banco:
+```
+SHOW max_connections;          → 100
+SELECT count(*) FROM pg_stat_activity;
+```
+Depois, a coluna `state` com três valores: "`active` · executando" · "`idle` · parada no pool" · "`idle in transaction` · transação aberta, ninguém usando" (este com o halo de alerta).
+
+**NARRAÇÃO:**
+No PostgreSQL, conectado ao banco, o comando show max connections mostra o teto de conexões. O padrão é cem.
+Para saber quantas conexões estão abertas agora, conte as linhas da visão pg stat activity, como está na tela. Essa mesma visão tem uma coluna de estado. Active quer dizer que a conexão está executando uma consulta. Idle, que está parada no pool. E idle in transaction é uma conexão com uma transação aberta e ninguém usando.
+Guarde esse último: é o sintoma do segundo erro que o Com a IA vai mostrar daqui a pouco, a transação aberta esperando um serviço externo.
+
+#### A3 — Container, máquina virtual e o Docker no seu computador
+
+**TELA:** lado a lado. "Máquina virtual": um computador inteiro desenhado dentro de outro, com o seu próprio sistema operacional completo. "Container": um processo comum sobre o sistema operacional que já está rodando, cercado por uma parede fina que o deixa ver só os seus arquivos, a sua rede e os seus processos. Etiquetas: "sobe em segundos · menos memória".
+
+**NARRAÇÃO:**
+Uma **máquina virtual** simula um computador inteiro, com o seu próprio sistema operacional completo, rodando sobre outro.
+Um **container**, não. Ele é um processo comum do sistema operacional que já está rodando, isolado para enxergar só os seus arquivos, a sua rede e os seus processos. Por isso um container sobe em segundos e gasta menos memória que uma máquina virtual.
+
+**TELA:** dois cenários. "Servidor Linux": containers direto sobre o Linux. "Mac / Windows": o Docker Desktop cria uma máquina virtual Linux pequena, e os containers rodam dentro dela.
+
+**NARRAÇÃO:**
+Um detalhe que confunde: os containers do Docker usam o núcleo do Linux. Num servidor Linux, eles são processos da própria máquina. No Mac e no Windows, o Docker Desktop cria uma máquina virtual Linux pequena e roda os containers dentro dela.
+Então, no seu notebook, existe uma máquina virtual no caminho. No servidor Linux, não.
+
+#### A4 — Portas: onde o limite existe de verdade
+
+**TELA:** lado do servidor: muitas conexões chegando na mesma porta, "443". Cada conexão ganha uma etiqueta de quatro números: "endereço de quem conectou · porta de quem conectou · endereço do servidor · porta do servidor".
+
+**NARRAÇÃO:**
+Por último, as portas. Do lado do servidor, o mito não vale. Todas as conexões chegam na mesma porta, a quatrocentos e quarenta e três, por exemplo. E cada conexão é identificada por quatro números juntos: o endereço e a porta de quem conectou, e o endereço e a porta do servidor.
+
+**TELA:** lado de quem conecta: um Servidor (API) abrindo conexões para um mesmo Banco de dados. Cada conexão tira uma "porta de origem" de uma faixa: "Linux: 32.768 a 60.999 ≈ 28 mil portas". A faixa se esgota com a etiqueta "mesmo destino". Depois, o pool: poucas conexões reaproveitadas.
+
+**NARRAÇÃO:**
+Do lado de quem conecta, existe um limite parecido com o do mito. Cada conexão que sai usa uma **porta de origem**, tirada de uma faixa. No Linux, a faixa padrão vai de trinta e dois mil setecentos e sessenta e oito a sessenta mil novecentos e noventa e nove: umas vinte e oito mil portas.
+Um único servidor que abre conexões para o mesmo destino, o mesmo banco ou a mesma API, não consegue ter mais que isso abertas ao mesmo tempo. É mais um motivo para reaproveitar conexões num pool, em vez de abrir uma nova a cada pedido.
+
+### 8. Da prática (≈ 45 s)
 
 **TELA:** à esquerda, cem pontos (usuários) chegam ao Servidor (API); de cada um sai uma linha nova até a peça **Cache**, que ganha um halo na cor de alerta: "100 usuários = 100 conexões". À direita, o mesmo desenho, mas o Servidor (API) tem uma única linha grossa até o Cache, rotulada "1 conexão do processo, criada na partida"; os cem pontos entram por ela. Embaixo, dois cartões: "uma instância criada na partida e passada a quem usa ✓" e "acesso global + estado de cada requisição guardado nela ✗". Nota: "valores de exemplo".
 
@@ -89,7 +164,7 @@ Um erro clássico de quem trabalha com isso aparece em telas de tempo real. Cada
 A correção é inverter a conta: **uma conexão por processo, não uma por cliente**. O processo abre a conexão na partida e todas as requisições passam por ela, ou por um pool pequeno. Ferramentas como o Redis foram feitas para muitos pedidos dividirem a mesma conexão.
 Um cuidado de nome: isso é uma instância única, criada na partida e entregue a quem precisa. Ela é certa enquanto não guarda nada de uma requisição específica. O que dá problema é o objeto global, que qualquer parte do código acessa e altera.
 
-### 8. Com a IA (≈ 30 s)
+### 9. Com a IA (≈ 30 s)
 
 **TELA:** um cartão "peça à IA": "calcule o tamanho do pool para esta carga e some todas as cópias do servidor". Ao lado, um cartão "confira" com dois trechos de código desenhados por nós, cada um com uma marca de falha: "conexão aberta dentro do tratamento de cada requisição ✗" e "transação aberta enquanto chama um serviço externo ✗".
 
@@ -98,7 +173,7 @@ Com a IA, peça a conta do pool somando todas as cópias do servidor, não só u
 O primeiro é abrir uma conexão nova dentro do tratamento de cada requisição, o mesmo erro do cache que você acabou de ver.
 O segundo é segurar uma conexão do banco, com a transação aberta, enquanto se espera um serviço externo, como o de pagamento. Se ele demorar dois segundos, a conexão fica presa esses dois segundos, e o pool esvazia.
 
-### 9. Fechamento (≈ 15 s)
+### 10. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -159,38 +234,3 @@ Bônus: procure na documentação oficial do PostgreSQL o parâmetro `max_connec
 | Folga | a margem acima da conta média, para aguentar picos (A1) |
 | Máquina virtual | um computador inteiro simulado, com o seu próprio sistema operacional, rodando sobre outro (A3) |
 | Porta de origem | o número de porta que o lado que conecta usa na sua ponta da conexão; vem de uma faixa limitada (A4) |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-> Leitura opcional, para quem quer ir além do vídeo. O teste e o banco de perguntas podem apontar para estes itens.
-
-### A1 · A conta do pool por inteiro: média, pico e folga
-
-A conta do vídeo (requisições por segundo × tempo que cada uma segura a conexão) dá **quantas conexões estão ocupadas, em média**. Para dimensionar de verdade, faça três ajustes.
-
-1. **Use o pico, não a média.** Se a média do dia é 200 requisições por segundo, mas a promoção chega a 800, a conta é com 800. E use o tempo de consulta dos dias ruins, não o dos bons.
-2. **Dê folga.** A conta é uma média: em alguns instantes chegam mais pedidos juntos. Uma regra prática é deixar o dobro do resultado (valor de exemplo; ajuste medindo). 800 × 0,01 s = 8 conexões ocupadas → pool de ~16.
-3. **Some todas as cópias e compare com o teto que sobra.** O teto do banco não é todo seu: o PostgreSQL reserva algumas conexões para o administrador (por padrão, 3 das 100), e ferramentas de migração, painéis e tarefas agendadas também conectam. Exemplo: 4 cópias × 16 = 64, mais 10 para as outras ferramentas = 74, abaixo de 97: cabe.
-
-O que acontece quando o pool está cheio? Em geral, a requisição **espera numa fila** até uma conexão vagar; se passar do tempo máximo de espera configurado, recebe erro. Por isso um pool cheio aparece primeiro como lentidão, depois como erro.
-
-E o pool grande demais também atrapalha: no PostgreSQL, cada conexão é um processo, e cem processos disputando poucos núcleos passam a gastar tempo trocando de contexto (§2). Mais conexões não aceleram um banco que já está com o processador cheio.
-
-### A2 · Onde olhar: os números de verdade na sua máquina e no banco
-
-- **Teto de arquivos abertos:** no terminal (Linux e macOS), `ulimit -n`. A resposta é o limite por processo do terminal atual. Em muitos Linux aparece 1024; no macOS é comum aparecer 256. Um servidor em produção costuma ter esse limite aumentado na configuração do serviço.
-- **Threads e memória de um programa:** no monitor de atividade (macOS: Monitor de Atividade, coluna "Threads"; Windows: Gerenciador de Tarefas, aba Detalhes; Linux: `top` ou `htop`). Rode o exercício e veja o número de threads do servidor subir com as conexões.
-- **Teto de conexões do PostgreSQL:** conectado ao banco, `SHOW max_connections;`. O padrão é 100.
-- **Quantas conexões estão abertas agora:** `SELECT count(*) FROM pg_stat_activity;`. A mesma visão tem a coluna `state`: `active` está executando uma consulta; `idle` está parada no pool; **`idle in transaction`** é uma conexão com transação aberta e ninguém usando, o sintoma do segundo erro do "Com a IA" (transação aberta esperando um serviço externo).
-
-### A3 · Container, máquina virtual e o Docker no seu computador
-
-Uma **máquina virtual** simula um computador inteiro, com o seu próprio sistema operacional completo, rodando sobre outro. Um **container** não: é um processo comum do sistema operacional que já está rodando, isolado para enxergar só os seus arquivos, a sua rede e os seus processos. Por isso um container sobe em segundos e gasta menos memória que uma máquina virtual.
-
-Um detalhe que confunde: os containers do Docker usam o núcleo do Linux. Num servidor Linux, eles são processos da própria máquina. No Mac e no Windows, o Docker Desktop cria **uma** máquina virtual Linux pequena e roda os containers dentro dela. Então, no seu notebook, existe uma máquina virtual no caminho; no servidor Linux, não.
-
-### A4 · Portas: onde o limite existe de verdade
-
-Do lado do **servidor**, o mito não vale: todas as conexões chegam na mesma porta (a 443, por exemplo), e cada conexão é identificada por quatro números juntos: endereço e porta de quem conectou, endereço e porta do servidor.
-
-Do lado de **quem conecta**, existe um limite parecido com o do mito. Cada conexão que sai usa uma **porta de origem**, tirada de uma faixa. No Linux, a faixa padrão vai de 32.768 a 60.999, umas 28 mil portas. Um único servidor que abre conexões **para o mesmo destino** (o mesmo banco, a mesma API) não consegue ter mais que isso abertas ao mesmo tempo. É mais um motivo para reaproveitar conexões num pool, em vez de abrir uma nova a cada pedido.

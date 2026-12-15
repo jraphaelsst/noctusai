@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 10 · Decompor sistemas: domínio e fronteiras |
-| Duração-alvo | ~4,9 min de narração (≈ 854 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~9,9 min de narração (≈ 1.724 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 870 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno liga contextos sem contaminar um com o modelo do outro: desenha um context map com as relações principais (parceria, cliente-fornecedor, conformista, camada anticorrupção) e coloca uma camada anticorrupção entre o seu core e um fornecedor externo, sem os três vazamentos clássicos (estado desconhecido virando sucesso, erro do fornecedor atravessando, id do fornecedor como chave); conhece o espelho do lado do fornecedor (serviço aberto com linguagem publicada). |
 | Pré-requisito | Aulas 10.2 e 10.3 · Aula 2.1 (API como contrato) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V45` [06:00–13:30] (o serviço de pedidos chamando direto a biblioteca do gateway; a classe externa fora do nosso controle; a atualização que renomeia o método e quebra o código) · ponte: E1, vídeo `E1:V62` [12:00–13:30] (a interface como "tomada") · S3 L05 0:21:30–0:22:30, 0:32:00–0:32:30 (insights I2-14, I2-20) · Khononov, *Learning Domain-Driven Design*, cap. 4 (padrões de integração) · Evans, *Domain-Driven Design*, cap. 14 |
 | Aplicação de referência | integração com um gateway de pagamento (Stripe, Mercado Pago), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (13 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): serviço aberto com linguagem publicada (o espelho da anticorrupção do lado do fornecedor); seção "três vazamentos clássicos" (estado desconhecido, erro do fornecedor, id do fornecedor como chave); correção da tabela da tela ("canceled" é cancelado, não recusado; valor em centavos inteiros); bloco "Com a IA"; perguntas do teste viraram cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; "Para aprofundar" A1–A4 (tabela de tradução com estados reais do Stripe e do Mercado Pago e a armadilha de converter decimal em centavos; montante × jusante, núcleo compartilhado e a organização das relações segundo Khononov; achar e medir o vazamento com busca no código; webhooks pela camada); precisão: a narração dizia que Stripe e Mercado Pago mandam "valores em centavos" — o Mercado Pago manda reais com casas decimais; a frase virou "valores num formato próprio" (853 → 854 palavras); a tela marca "partially_captured" como status inventado; teste com ponteiros |
-| Produção (vídeo) | não produzida |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): serviço aberto com linguagem publicada (o espelho da anticorrupção do lado do fornecedor); seção "três vazamentos clássicos" (estado desconhecido, erro do fornecedor, id do fornecedor como chave); correção da tabela da tela ("canceled" é cancelado, não recusado; valor em centavos inteiros); bloco "Com a IA"; perguntas do teste viraram cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; partes A1–A4 (tabela de tradução com estados reais do Stripe e do Mercado Pago e a armadilha de converter decimal em centavos; montante × jusante, núcleo compartilhado e a organização das relações segundo Khononov; achar e medir o vazamento com busca no código; webhooks pela camada); precisão: a narração dizia que Stripe e Mercado Pago mandam "valores em centavos" — o Mercado Pago manda reais com casas decimais; a frase virou "valores num formato próprio" (853 → 854 palavras); a tela marca "partially_captured" como status inventado; teste com ponteiros · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -82,7 +82,96 @@ Terceiro: o **identificador do fornecedor** vira a chave primária da sua tabela
 A camada custa código: cada estado e cada erro precisam de uma tradução, e essa tradução precisa de testes.
 Por isso ela não vai em toda fronteira. Use quando o modelo do outro é estranho ao seu, instável, ou fica fora do seu controle, e mesmo assim toca o seu core. Entre dois módulos seus, bem desenhados, ser conformista costuma bastar.
 
-### 7. Da prática (≈ 45 s)
+### 7. Aprofundando (≈ 5 min)
+
+**TELA:** o mapa de contextos da aula recua. Na frente, o título **Aprofundando** e quatro marcadores: "A1 · a tabela de tradução real", "A2 · acima e abaixo", "A3 · achar o vazamento", "A4 · os avisos do gateway".
+
+**NARRAÇÃO:**
+Até aqui, o básico: o mapa das relações, o tradutor do pagamento e os três vazamentos clássicos. Agora, vamos aprofundar em quatro partes. A tabela de tradução com dois fornecedores de verdade, os termos "acima" e "abaixo" no mapa, como achar o vazamento no seu código, e os avisos que o gateway manda.
+
+#### A1 — A tabela de tradução com dois fornecedores de verdade
+
+**TELA:** a tabela de tradução, com a nota "nomes dos estados conforme a documentação pública de cada um; confira a versão atual antes de usar".
+
+| Nosso estado | Stripe (objeto *PaymentIntent*, campo `status`) | Mercado Pago (pagamento, campo `status`) |
+|---|---|---|
+| aguardando pagamento | `requires_payment_method`, `requires_confirmation` | — |
+| aguardando cliente | `requires_action` (ex.: confirmação no app do banco) | — |
+| em análise | `processing` | `pending`, `in_process` |
+| autorizado, falta capturar | `requires_capture` | `authorized` |
+| aprovado | `succeeded` | `approved` |
+| recusado | erro `card_declined` numa tentativa | `rejected` |
+| cancelado | `canceled` | `cancelled` |
+| estornado | (objeto de reembolso, à parte) | `refunded` |
+| contestado pelo cliente no banco | (objeto de disputa, à parte) | `charged_back`, `in_mediation` |
+| **qualquer outro** | **em análise + alarme** | **em análise + alarme** |
+
+**NARRAÇÃO:**
+A camada anticorrupção da seção três é, no fundo, uma tabela. Na tela está um recorte com dois gateways reais, o Stripe e o Mercado Pago, montado a partir da documentação pública de cada um. Os nomes dos estados são os deles, e a documentação muda, então confira a versão atual antes de usar.
+Leia por linha. À esquerda, o nosso estado. Nas outras colunas, como cada fornecedor chama a mesma coisa. "Aprovado", por exemplo, é "succeeded" num e "approved" no outro.
+Repare em três linhas. "Estornado" e "contestado", no Stripe, nem são estados do pagamento: vêm em objetos à parte, de reembolso e de disputa. A camada é que junta tudo no nosso modelo.
+E a última linha é a mais importante: qualquer estado que a tabela não conhece vira "em análise", com alarme. Nunca vira aprovado.
+
+**TELA:** três destaques sobre a tabela. "canceled" × "cancelled" circulados. Dois valores: Stripe `1099` → R$ 10,99 · Mercado Pago `10.99` → R$ 10,99 → dentro do sistema: **1099 centavos**. E a armadilha: `19.99 × 100 = 1998,9999…` → cortar as casas → **1998** (alerta) · `Decimal("19.99")` → **1999** (✓).
+
+**NARRAÇÃO:**
+Três coisas para notar.
+Primeira: os nomes mudam até na grafia. "Canceled" com um L num, "cancelled" com dois L no outro. Só a camada precisa saber disso.
+Segunda: o valor vem em formatos diferentes. O Stripe manda um número inteiro na menor unidade da moeda: mil e noventa e nove quer dizer dez reais e noventa e nove centavos. O Mercado Pago manda em reais, com casas decimais: dez ponto noventa e nove. Dentro do seu sistema, dinheiro é sempre um inteiro em centavos.
+Terceira: converter decimal em centavos tem armadilha. O computador guarda números com vírgula de um jeito aproximado, chamado **ponto flutuante**. Nele, dezenove e noventa e nove vezes cem dá mil novecentos e noventa e oito vírgula nove nove nove. Se você corta as casas, fica um centavo a menos. Por isso, converta a partir do texto, com um tipo decimal exato, como o Decimal do Python. Ou arredonde. Nunca corte.
+
+#### A2 — Quem está "acima" e quem está "abaixo", e as relações que faltaram
+
+**TELA:** um rio desce da esquerda para a direita. Rio acima, "gateway · **a montante** (*upstream*)"; rio abaixo, "Pagamento · **a jusante** (*downstream*)". Uma onda sai do gateway e chega no Pagamento: "ele muda, você sofre".
+
+**NARRAÇÃO:**
+Os livros usam dois termos para cada ligação do mapa. O contexto **a montante**, em inglês *upstream*, é aquele cujo modelo influencia o outro. O contexto **a jusante**, *downstream*, é o que depende dele. Pense num rio: o que acontece lá em cima chega aqui embaixo.
+O gateway está a montante do seu Pagamento. Ele muda, você sofre.
+
+**TELA:** três grupos, como no livro do Khononov.
+- **Cooperação:** parceria (§2) · núcleo compartilhado (*shared kernel*), ex.: o tipo "Dinheiro em centavos"
+- **Cliente-fornecedor:** a jusante escolhe → conformista ou camada anticorrupção · a montante pode oferecer → serviço aberto com linguagem publicada
+- **Caminhos separados:** integrar custa mais do que duplicar
+
+**NARRAÇÃO:**
+Com esses termos, as relações da aula se organizam em três grupos, como faz o livro do Khononov.
+O primeiro é a cooperação, quando os dois lados combinam juntos. Ali estão a parceria, da seção dois, e o **núcleo compartilhado**: dois contextos dividem um pedaço pequeno do modelo, o mesmo código, e toda mudança nele é combinada pelos dois times. É barato de começar e caro de mudar. Use num pedaço pequeno e estável, como o tipo "dinheiro em centavos".
+O segundo é cliente-fornecedor, quando um lado fornece e o outro consome. Aqui, quem está a jusante escolhe como se proteger: ser conformista, adotando o modelo como vem, ou pôr uma camada anticorrupção, que traduz. E quem está a montante pode oferecer um serviço aberto, com linguagem publicada.
+O terceiro são os caminhos separados, quando integrar custa mais do que duplicar. Cada um resolve sozinho.
+Por isso, conformista e anticorrupção não são relações a mais no mapa. São as duas posturas possíveis de quem está a jusante.
+
+#### A3 — Achar o vazamento no seu código, e medir o tamanho dele
+
+**TELA:** um terminal, com três buscas e o resultado de cada uma:
+```
+rg -l "import stripe|from stripe"      # quem importa a biblioteca
+rg -n "succeeded|requires_action"      # estados do fornecedor fora da camada
+```
+e uma tabela do banco com a chave `pi_3Nx…` e a coluna `stripe_id` usada num JOIN, marcadas na cor de alerta. Embaixo, um placar: "abertura da aula: 12 arquivos → com a camada: 1".
+
+**NARRAÇÃO:**
+O exercício pede a lista de arquivos que importam a biblioteca do fornecedor. Veja como fazer, no terminal, na pasta do projeto.
+Primeiro, as importações. O comando da tela usa o **ripgrep**, uma ferramenta de busca em arquivos. O grep comum faz o mesmo, mais devagar. Ele lista os arquivos que importam a biblioteca do Stripe. Numa camada bem feita, sai um arquivo só, ou uma pasta só.
+Segundo, os estados do fornecedor fora da camada. Procure os nomes dele, como "succeeded" ou "requires action". Se aparecem no checkout, o modelo de fora atravessou a fronteira, mesmo sem importar a biblioteca.
+Terceiro, os identificadores do fornecedor usados como chave. Olhe as tabelas. Uma chave primária com cara de "pi" alguma coisa, ou um campo "stripe id" usado em junções, é o terceiro vazamento da seção cinco.
+E a conta que convence o time: o número de arquivos que essa busca devolve é o número de lugares que mudam quando o fornecedor muda. A abertura da aula tinha doze. Com a camada, sobra um.
+
+#### A4 — Os avisos do gateway (webhooks) também passam pela camada
+
+**TELA:** um aviso HTTP chega do gateway e passa por quatro portões, em fila, antes do core:
+1. assinatura válida? (`Stripe-Signature`) → não: descarta
+2. já vi este id de aviso? (aula 7.5) → sim: ignora
+3. traduzir → "Pagamento aprovado"
+4. tipo desconhecido? → registra + alarme, nunca sucesso
+
+**NARRAÇÃO:**
+Por fim, os avisos. O gateway manda avisos por HTTP quando algo acontece lá. Eles se chamam **webhooks**, e entram pela mesma camada. Quatro cuidados valem para qualquer fornecedor.
+Um: confira a assinatura. O fornecedor assina cada aviso; no Stripe, vem num cabeçalho chamado Stripe Signature. Aviso sem assinatura válida é descartado, porque qualquer um pode chamar o seu endereço.
+Dois: ignore repetidos. O mesmo aviso pode chegar duas vezes. Guarde o identificador do aviso e não processe de novo. É a idempotência da aula sete ponto cinco.
+Três: traduza antes de entregar. O core recebe "Pagamento aprovado", não o JSON do fornecedor.
+Quatro: tipo de aviso desconhecido é registrado, com alarme. Nunca é tratado como sucesso. É o mesmo furo do estado desconhecido da tabela.
+
+### 8. Da prática (≈ 45 s)
 
 **TELA:** um trecho genérico de código: a classe "ProcessadorDePedidos" chamando "cobranças.criar(...)" de uma biblioteca externa. Um cartão de atualização da biblioteca troca "cobranças.criar" por "cobrança.criar". A linha fica na cor de alerta. Depois, a chamada passa por uma classe nossa, "PagamentoGateway", e só ela fica em alerta.
 
@@ -91,7 +180,7 @@ Esse problema aparece muito em código real. A classe que processa pedidos, que 
 Aí ele aponta o risco: essa classe externa não está no seu controle. Basta atualizar a dependência e o fornecedor renomear um método para o seu código de negócio quebrar.
 A saída dele é embrulhar a biblioteca numa classe sua, que fala a língua do seu sistema. Esse embrulho é a semente da camada anticorrupção. Quando ele passa a traduzir também os estados e os erros, ele vira a camada inteira.
 
-### 8. Com a IA (≈ 30 s)
+### 9. Com a IA (≈ 30 s)
 
 **TELA:** uma janela de conversa genérica gera uma função de tradução de status. Duas linhas acendem na cor de alerta: "senão: devolve aprovado" e "valor = 10.99". Elas são trocadas por "senão: em análise + alarme" e "valor_em_centavos = 1099". Embaixo, uma lista de testes com ✓: um teste por status do fornecedor, mais um "status desconhecido".
 
@@ -99,7 +188,7 @@ A saída dele é embrulhar a biblioteca numa classe sua, que fala a língua do s
 A IA é rápida para montar a tabela de tradução a partir da documentação do fornecedor, e para gerar um teste por estado. Peça as duas coisas juntas.
 Depois leia a tradução procurando dois erros típicos. O caso padrão que devolve sucesso, ou que simplesmente deixa passar o status de fora. E dinheiro guardado como número de ponto flutuante, que arredonda centavos; dinheiro é inteiro, em centavos. Exija um teste para o status que ninguém conhece.
 
-### 9. Fechamento (≈ 15 s)
+### 10. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -155,61 +244,3 @@ Use os contextos que você propôs na aula 10.3, no seu projeto-espinha.
 | Estado desconhecido | status de fora que a tradução não conhece; vira "em análise" com alarme, nunca sucesso |
 | A montante / a jusante (*upstream* / *downstream*) | a montante é o contexto cujo modelo influencia o outro; a jusante é quem depende dele e sofre quando ele muda |
 | Núcleo compartilhado (*shared kernel*) | pedaço pequeno do modelo, o mesmo código, dividido por dois contextos; toda mudança é combinada pelos dois times |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-> Leitura opcional, para depois do vídeo. Também é conteúdo da aula: o banco de perguntas pode apontar para estes itens (A1 a A4).
-
-### A1 · A tabela de tradução com dois fornecedores de verdade
-
-A camada anticorrupção (§3) é, no fundo, uma tabela. Eis um recorte com dois gateways reais, montado a partir da documentação pública de cada um (os nomes dos estados são os deles; confira sempre a versão atual da documentação antes de usar):
-
-| Nosso estado | Stripe (objeto *PaymentIntent*, campo `status`) | Mercado Pago (pagamento, campo `status`) |
-|---|---|---|
-| aguardando pagamento | `requires_payment_method`, `requires_confirmation` | — |
-| aguardando cliente | `requires_action` (ex.: confirmação no app do banco) | — |
-| em análise | `processing` | `pending`, `in_process` |
-| autorizado, falta capturar | `requires_capture` | `authorized` |
-| aprovado | `succeeded` | `approved` |
-| recusado | erro `card_declined` numa tentativa | `rejected` |
-| cancelado | `canceled` | `cancelled` |
-| estornado | (objeto de reembolso, à parte) | `refunded` |
-| contestado pelo cliente no banco | (objeto de disputa, à parte) | `charged_back`, `in_mediation` |
-| **qualquer outro** | **em análise + alarme** | **em análise + alarme** |
-
-Três coisas para notar:
-
-- **Os nomes mudam até na grafia:** "canceled" num, "cancelled" no outro. Só a camada precisa saber disso.
-- **O valor vem em formatos diferentes.** O Stripe manda o valor como **inteiro na menor unidade da moeda**: `1099` quer dizer R$ 10,99. O Mercado Pago manda o valor **com casas decimais**, em reais: `10.99`. Dentro do seu sistema, dinheiro é sempre inteiro em centavos.
-- **Converter decimal em centavos tem armadilha.** Num computador, `19.99 × 100` em ponto flutuante dá 1998,9999…, e cortar as casas dá **1998**, um centavo a menos. Converta a partir do texto com um tipo decimal exato (em Python, `Decimal("19.99")`) ou arredonde, nunca trunque.
-
-### A2 · Quem está "acima" e quem está "abaixo", e as relações que faltaram
-
-Os livros usam dois termos para cada ligação do mapa: o contexto **a montante** (*upstream*), cujo modelo influencia o outro, e o contexto **a jusante** (*downstream*), que depende dele. O gateway está a montante do seu Pagamento: ele muda, você sofre.
-
-Com esses termos, as relações da aula se organizam melhor, como faz o livro do Khononov:
-
-- **Cooperação**, quando os dois lados combinam juntos: a **parceria** (§2) e o **núcleo compartilhado** (*shared kernel*): dois contextos dividem um pedaço pequeno do modelo, o mesmo código, e toda mudança nele é combinada pelos dois times. Barato de começar, caro de mudar; use num pedaço pequeno e estável (por exemplo, o tipo "Dinheiro em centavos").
-- **Cliente-fornecedor**, quando um lado fornece e o outro consome. Aqui o lado a jusante escolhe como se proteger: **conformista** (adota o modelo como vem) ou **camada anticorrupção** (traduz). O lado a montante pode oferecer o **serviço aberto com linguagem publicada**.
-- **Caminhos separados**, quando integrar custa mais do que duplicar: cada um resolve sozinho.
-
-Por isso, conformista e anticorrupção não são relações "a mais": são as duas posturas possíveis de quem está a jusante.
-
-### A3 · Achar o vazamento no seu código, e medir o tamanho dele
-
-O exercício pede a lista de arquivos que importam a biblioteca do fornecedor. Como fazer, no terminal, na pasta do projeto:
-
-- **Importações:** `rg -l "import stripe|from stripe"` (o `rg` é o *ripgrep*; o `grep -rlE` faz o mesmo, mais devagar) lista os arquivos que importam a biblioteca. Numa camada bem feita, sai **um** arquivo, ou uma pasta só.
-- **Estados do fornecedor fora da camada:** procure os nomes dele, como `rg -n "succeeded|requires_action"`. Se aparecem no checkout, o modelo de fora atravessou a fronteira, mesmo sem importar a biblioteca.
-- **Identificadores do fornecedor como chave:** olhe as tabelas. Uma chave primária com cara de `pi_…` ou um campo chamado `stripe_id` usado em JOINs é o terceiro vazamento de §5.
-
-A conta que convence o time: o número de arquivos que essa busca devolve é o número de lugares que mudam quando o fornecedor muda. A abertura da aula tinha doze; com a camada, sobra um.
-
-### A4 · Os avisos do gateway (webhooks) também passam pela camada
-
-O gateway manda avisos por HTTP quando algo acontece lá (§3). Eles entram pela mesma camada, e quatro cuidados valem para qualquer fornecedor:
-
-1. **Confira a assinatura.** O fornecedor assina cada aviso (no Stripe, o cabeçalho `Stripe-Signature`). Aviso sem assinatura válida é descartado: qualquer um pode chamar o seu endereço.
-2. **Ignore repetidos.** O mesmo aviso pode chegar duas vezes. Guarde o identificador do aviso e não processe de novo: é a idempotência da aula 7.5.
-3. **Traduza antes de entregar.** O core recebe "Pagamento aprovado", não o JSON do fornecedor.
-4. **Tipo de aviso desconhecido:** registre e alarme, nunca trate como sucesso. É o mesmo furo do estado desconhecido.

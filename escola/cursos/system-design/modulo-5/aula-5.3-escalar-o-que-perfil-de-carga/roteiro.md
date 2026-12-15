@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 5 · Requisitos e estimativas: decidir com números |
-| Duração-alvo | ~4,3 min de narração (≈ 747 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~7,9 min de narração (≈ 1381 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
 | Objetivo | Ao final, o aluno nomeia o parâmetro de carga que importa num sistema (requisições por segundo, conexões abertas, volume guardado, banda) e lembra que o custo de cada requisição conta tanto quanto a quantidade. |
 | Pré-requisito | Aulas 5.1 e 5.2 |
 | Fontes (internas, não narradas) | DDIA cap. 1, "Describing load" (parâmetros de carga; números do Twitter de nov. 2012: ~4,6 mil tweets/s em média, mais de 12 mil no pico, ~300 mil leituras de timeline/s) · S2 K3 (escalabilidade é propriedade sob uma carga, não ferramenta; "escalar o quê?") · E1, vídeo `E1:V04` [03:00–07:31] (assimetria de volume e de custo na página de produto de um marketplace) · blog de engenharia do WhatsApp, jan. 2012 (mais de 2 milhões de conexões TCP num único servidor) |
 | Aplicação de referência | Twitter/X (leituras por segundo) · WhatsApp (conexões abertas) · YouTube (banda) — reais, um app por parâmetro (ver `../../APLICACOES-DE-REFERENCIA.md`); página de produto de um marketplace no "Da prática" |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 14 perguntas, com ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Produção (vídeo) | não produzida |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): "usuários" não é parâmetro de carga (pessoa ativa × ações por dia → requisições por segundo); bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1 (do cadastro à requisição por segundo, com a fração de ativos), A2 (as contas de conexões, volume e banda, com bits × bytes), A3 (onde medir cada mostrador em produção); exercício passa a apontar A2 e A3; ponteiros no teste; narração sem mudança |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): "usuários" não é parâmetro de carga (pessoa ativa × ações por dia → requisições por segundo); bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1 (do cadastro à requisição por segundo, com a fração de ativos), A2 (as contas de conexões, volume e banda, com bits × bytes), A3 (onde medir cada mostrador em produção); exercício passa a apontar A2 e A3; ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
 
 ---
 
@@ -82,7 +82,64 @@ Com essa ficha, a frase da reunião muda. Em vez de "precisa escalar", vira: "as
 Escolher o parâmetro que manda é também escolher onde **não** otimizar.
 Uma solução ótima para um mostrador pode não mexer em outro. Um cache alivia leituras, mas não reduz conexões abertas. E descrever a carga dá trabalho: alguém precisa medir, em produção, o que de fato acontece.
 
-### 6. Da prática: quantidade e custo (≈ 55 s)
+### 6. Aprofundando (≈ 3 min 35 s)
+
+**TELA:** a ficha do perfil de carga do §4 encolhe para o canto. Entra o título "Aprofundando" e três rótulos: A1, A2, A3.
+
+**NARRAÇÃO:**
+Até aqui, o básico: quais são os mostradores de carga e por que cada app tem os seus. Agora, as contas de cada mostrador, passo a passo, e onde achar esses números num sistema que já está no ar.
+
+#### A1 — Do cadastro à requisição por segundo, passo a passo
+
+**TELA:** uma escada de quatro degraus, cada um com a conta:
+1. cadastrados → ativos por dia: 400.000 × 25% (suposição) = **100.000 ativos por dia**
+2. ativos × ações por dia: 100.000 × 30 = **3.000.000 de requisições por dia**
+3. ÷ 86.400 s: 3.000.000 ÷ 86.400 ≈ **35 requisições por segundo em média**
+4. separe leitura de escrita: 27 de 30 ações leem, 3 gravam → ~31 leituras/s e ~3,5 escritas/s
+Rótulo: "valores de exemplo". Na ficha, a linha "no pico" fica marcada "medir / suposição (aula 5.5)".
+
+**NARRAÇÃO:**
+A conta da aula partiu de pessoas **ativas**. Na vida real, o número que chega costuma ser o de **cadastrados**. A conta completa tem quatro passos.
+Primeiro: de cadastrados para ativos por dia. Nem todo cadastrado entra todo dia. A fração depende do app, e sem medição é suposição. Quatrocentos mil cadastrados, vinte e cinco por cento ativos por dia: cem mil ativos.
+Segundo: ativos vezes ações por dia. Cada ação que fala com o servidor é uma requisição. Trinta ações por pessoa: três milhões de requisições por dia.
+Terceiro: divida por oitenta e seis mil e quatrocentos, os segundos de um dia. Dá umas trinta e cinco requisições por segundo, em média.
+Quarto: separe leitura de escrita. Se vinte e sete das trinta ações só olham, como abrir a lista ou ver um detalhe, e três gravam, como enviar ou curtir, são umas trinta e uma leituras e três e meia escritas por segundo.
+Isso dá a **média**. O pico, a hora em que todo mundo entra, costuma ser várias vezes maior. A aula 5.5 ensina a pôr o fator de pico na conta. Até lá, a linha "no pico" da ficha fica como "medir" ou "suposição".
+
+#### A2 — As contas dos outros três mostradores
+
+**TELA:** três cartões, um por mostrador:
+- **Conexões abertas** = pessoas conectadas no mesmo instante × conexões por pessoa → 100.000 ativos × 40% conectados no pico (suposição) = **40.000 conexões abertas**
+- **Volume guardado** = itens por dia × tamanho × dias guardados → 50.000 fotos × 2 MB = 100 GB por dia → 100 GB × 365 ≈ **36,5 TB** em um ano
+- **Banda** = pessoas recebendo ao mesmo tempo × taxa de cada uma → 2.000 × 4 Mb/s = 8.000 Mb/s = **8 Gb/s**
+Rótulo: "valores de exemplo". Embaixo, um alerta: "8 bits = 1 byte · Mb/s (b minúsculo) = bits · MB (B maiúsculo) = bytes · 8 Gb/s = 1 GB/s".
+
+**NARRAÇÃO:**
+Os outros três mostradores também têm conta.
+**Conexões abertas**: pessoas conectadas no mesmo instante vezes conexões por pessoa. Num mensageiro, quase todo celular ligado mantém uma conexão. Cem mil ativos por dia, quarenta por cento conectados no horário de pico: quarenta mil conexões abertas. Mesmo que quase ninguém esteja mandando mensagem.
+**Volume guardado**: itens novos por dia, vezes o tamanho de cada um, vezes os dias que ficam guardados. Cinquenta mil fotos por dia, de dois megabytes cada: cem gigabytes por dia. Em um ano, uns trinta e seis terabytes e meio. E o volume só cresce, a não ser que alguém decida apagar.
+**Banda**: pessoas recebendo ao mesmo tempo, vezes a taxa de cada uma. Duas mil pessoas vendo vídeo a quatro megabits por segundo: oito gigabits por segundo.
+E um cuidado com **bit e byte**. Oito bits fazem um byte. Taxa de rede e de vídeo costuma vir em bits por segundo, com "b" minúsculo. Tamanho de arquivo vem em bytes, com "B" maiúsculo. Oito gigabits por segundo são um gigabyte por segundo. Trocar um pelo outro erra a conta em oito vezes.
+
+#### A3 — Onde medir cada mostrador em produção
+
+**TELA:** uma tabela de três colunas, "Mostrador", "Onde está o número", "O que ler", linha por linha:
+- Requisições por segundo · **log de acesso** do servidor ou do balanceador (cada linha = uma requisição, com hora, método e caminho), ou o painel de métricas · conte as linhas por segundo; separe pelo **método** (aula 1.6): GET em geral lê; POST, PUT, PATCH e DELETE em geral escrevem
+- Conexões abertas · painel do servidor ou do balanceador ("conexões ativas") · o número no horário de pico, não a média do dia
+- Volume guardado · no próprio banco; no PostgreSQL: `SELECT pg_size_pretty(pg_database_size(current_database()));` · no armazenamento de arquivos, o painel do provedor · o tamanho hoje e quanto cresceu no último mês
+- Banda · painel do provedor de nuvem ou do balanceador ("tráfego de entrada / saída") · bits ou bytes por segundo no pico; confira a unidade (A2)
+Depois, um gráfico por minuto com um pico às 12 h, ao lado de um número único "total do dia ÷ 86.400 = média". Duas etiquetas na ficha: "medido em <data>" e "suposição".
+
+**NARRAÇÃO:**
+Na aula, vimos que alguém precisa medir. Onde olhar?
+Requisições por segundo estão no **log de acesso**, o arquivo em que o servidor ou o balanceador escreve uma linha por requisição, com a hora, o método e o caminho. Conte as linhas por segundo e separe pelo método, que você viu na aula 1.6: GET em geral lê; POST, PUT, PATCH e DELETE em geral escrevem.
+Conexões abertas aparecem no painel do servidor ou do balanceador, como "conexões ativas". Leia o número no horário de pico, não a média do dia.
+Volume guardado está no próprio banco. No PostgreSQL, o comando na tela mostra o tamanho do banco atual. Para arquivos, o painel do provedor. Leia o tamanho de hoje e quanto cresceu no último mês.
+E a banda está no painel do provedor de nuvem ou do balanceador, como tráfego de entrada e saída. Leia o pico, e confira a unidade: bits ou bytes.
+Duas regras ao ler. **Olhe o gráfico por minuto, não o total do dia.** O total dividido por oitenta e seis mil e quatrocentos é a média; o pico só aparece no gráfico.
+E **medir não é supor**. Na ficha, marque cada número como "medido em tal data" ou como "suposição", igual à prancheta da aula 5.1.
+
+### 7. Da prática: quantidade e custo (≈ 55 s)
 
 **TELA:** dois cartões. O cartão "escrita" é baixo: "pergunta sobre o produto → 1 ou 2 tabelas". O cartão "leitura" é alto e vai crescendo conforme entram rótulos: preço, vendedor, estoque, frete, avaliações, perguntas, produtos relacionados (padrão altura do cartão = custo). Embaixo, as leituras e as escritas disputam a mesma peça **Banco de dados**, que ganha o halo de alerta, com três etiquetas: "memória", "processador", "conexões".
 
@@ -92,7 +149,7 @@ Abra a página de um produto num marketplace como o Mercado Livre. Cada clique f
 O problema aparece quando as duas assimetrias se somam: **muito mais leitura, e cada leitura muito mais cara**. Essas leituras pesadas disputam memória, processador e conexões do banco com as escritas, e o banco vira o gargalo.
 Então o parâmetro de carga não é só "quantas por segundo". É quantas por segundo, vezes quanto custa cada uma.
 
-### 7. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 30 s)
 
 **TELA:** um cartão "peça à IA": "qual parâmetro de carga manda neste sistema, e o que cada solução proposta move?". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "'use cache, Kubernetes e microsserviços' sem dizer qual mostrador desce? ✗" e "usuários cadastrados tratados como requisições por segundo? ✗".
 
@@ -100,7 +157,7 @@ Então o parâmetro de carga não é só "quantas por segundo". É quantas por s
 Com a IA, peça que ela diga qual mostrador manda e, para cada solução que propuser, qual mostrador ela faz descer.
 E confira dois erros comuns. A receita genérica, cache, mais máquinas, microsserviços, sem dizer qual carga ela alivia. E usuário cadastrado tratado como requisição por segundo, sem passar pela pessoa ativa e pelas ações por dia.
 
-### 8. Fechamento (≈ 20 s)
+### 9. Fechamento (≈ 20 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -116,13 +173,13 @@ Na próxima aula: com o parâmetro em mãos, como calcular quantas máquinas o p
 
 1. Um app de videochamada em grupo "precisa escalar". Quais mostradores provavelmente mandam, e por que um cache de leitura quase não ajuda? *(→ §2, §5)*
 2. Por que um cache resolveria o problema de leituras do Twitter, mas não o problema de conexões do WhatsApp? *(→ §3, §5)*
-3. Dois sistemas recebem mil requisições por segundo. Por que um pode sofrer muito mais que o outro? *(→ §6)*
+3. Dois sistemas recebem mil requisições por segundo. Por que um pode sofrer muito mais que o outro? *(→ §7)*
 
 <details><summary>Respostas</summary>
 
 1. Banda (áudio e vídeo correndo o tempo todo) e conexões abertas (cada participante fica ligado durante a chamada). Um cache de leitura alivia leituras repetidas do mesmo dado; numa chamada, os bytes são novos a cada instante, e a conexão continua aberta. Os quatro parâmetros comuns: requisições por segundo (leitura e escrita), conexões abertas, volume guardado e banda (§2, §5; a conta da banda está em A2).
 2. Porque o cache diminui o trabalho de cada leitura, mas cada celular continua com a sua conexão aberta; o número de conexões não muda (§3, §5).
-3. Porque o custo de cada requisição pode ser diferente: mil leituras que juntam dados de dez tabelas pesam muito mais que mil leituras de uma linha (§6).
+3. Porque o custo de cada requisição pode ser diferente: mil leituras que juntam dados de dez tabelas pesam muito mais que mil leituras de uma linha (§7).
 </details>
 
 ---
@@ -153,45 +210,3 @@ Continue com o app que você escolheu na aula 5.1.
 | Gargalo | a peça que satura primeiro e limita o sistema inteiro |
 | Bit e byte | 8 bits formam 1 byte; velocidade de rede costuma vir em bits por segundo (Mb/s), tamanho de arquivo em bytes (MB) (A2) |
 | Log de acesso | o arquivo em que o servidor anota cada requisição recebida, com hora, método e caminho (A3) |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-### A1 — Do cadastro à requisição por segundo, passo a passo
-
-O vídeo fez a conta a partir de pessoas **ativas**. Na vida real, o número que chega costuma ser o de **cadastrados**. A conta completa tem quatro passos:
-
-1. **Cadastrados → ativos por dia.** Nem todo cadastrado entra todo dia. A fração depende do app; sem medição, é suposição. Ex.: 400.000 cadastrados, 25% ativos por dia (suposição) = **100.000 ativos por dia**.
-2. **Ativos × ações por dia.** Cada ação que fala com o servidor é uma requisição. Ex.: 30 ações por pessoa = **3.000.000 de requisições por dia**.
-3. **÷ 86.400** (segundos num dia). 3.000.000 ÷ 86.400 ≈ **35 requisições por segundo em média**.
-4. **Separe leitura de escrita.** Se 27 das 30 ações só olham (abrir lista, ver detalhe) e 3 gravam (enviar, curtir), são ~31 leituras/s e ~3,5 escritas/s.
-
-*(valores de exemplo)*
-
-Isso dá a **média**. O pico (a hora em que todo mundo entra) costuma ser várias vezes maior; a aula 5.5 ensina a pôr o fator de pico na conta. Na ficha do perfil de carga, a linha "no pico" fica como "medir" ou "suposição" até lá.
-
-### A2 — As contas dos outros três mostradores
-
-**Conexões abertas ao mesmo tempo** = pessoas conectadas no mesmo instante × conexões por pessoa. Num mensageiro, quase todo celular ligado mantém uma conexão. Ex.: 100.000 ativos por dia, dos quais 40% ficam com o app conectado no horário de pico (suposição) = **40.000 conexões abertas**, mesmo que quase ninguém esteja mandando mensagem.
-
-**Volume guardado** = itens novos por dia × tamanho de cada item × dias que ficam guardados. Ex.: 50.000 fotos por dia × 2 MB = 100 GB por dia; em um ano, 100 GB × 365 ≈ **36,5 TB**. O volume só cresce, a não ser que alguém decida apagar.
-
-**Banda** = pessoas recebendo ao mesmo tempo × taxa de cada uma. Ex.: 2.000 pessoas vendo vídeo a 4 Mb/s = 8.000 Mb/s = **8 Gb/s**.
-
-**Cuidado com bit × byte.** 8 bits = 1 byte. A taxa de rede e de vídeo costuma vir em **bits** por segundo (Mb/s, com "b" minúsculo); tamanho de arquivo vem em **bytes** (MB, "B" maiúsculo). 8 Gb/s = 1 GB/s. Trocar um pelo outro erra a conta em 8 vezes.
-
-*(valores de exemplo)*
-
-### A3 — Onde medir cada mostrador em produção
-
-O §5 disse que alguém precisa medir. Onde olhar:
-
-| Mostrador | Onde está o número | O que ler |
-|---|---|---|
-| Requisições por segundo | no **log de acesso** do servidor ou do balanceador (cada linha = uma requisição, com hora, método e caminho), ou no painel de métricas | conte as linhas por segundo; separe pelo **método** (aula 1.6): GET em geral lê, POST, PUT, PATCH e DELETE em geral escrevem |
-| Conexões abertas | no painel do servidor ou do balanceador ("conexões ativas") | o número no horário de pico, não a média do dia |
-| Volume guardado | no próprio banco; no PostgreSQL, `SELECT pg_size_pretty(pg_database_size(current_database()));` mostra o tamanho do banco atual; no armazenamento de arquivos, o painel do provedor | o tamanho hoje e quanto cresceu no último mês |
-| Banda | no painel do provedor de nuvem ou do balanceador ("tráfego de entrada / saída") | bytes ou bits por segundo no pico; confira a unidade (A2) |
-
-Duas regras ao ler:
-- **Olhe o gráfico por minuto, não o total do dia.** O total do dia dividido por 86.400 é a média; o pico só aparece no gráfico.
-- **Mediu ≠ supôs.** Na ficha, marque cada número como "medido em <data>" ou "suposição", como na aula 5.1.

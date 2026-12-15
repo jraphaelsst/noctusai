@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 15.4b — Projeto: chat
 
-> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro desta aula; `→ An` = item do "Para aprofundar"; `→ aula X.Y §n` = aula anterior. Números das perguntas são diferentes dos números dos exemplos da aula.
+> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro desta aula; `→ An` = parte An da seção "Aprofundando" do roteiro (narrada na aula); `→ aula X.Y §n` = aula anterior. Números das perguntas são diferentes dos números dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -10,7 +10,7 @@
 - os três tiques = três confirmações (gravada no servidor, entregue no aparelho, lida) → §3
 - identificador do cliente + servidor idempotente = efeito de uma entrega ("pelo menos uma vez" + idempotência) → §3; aula 7.5 §3
 - ordem por conversa com número dado pelo servidor; ordem global é cara e inútil → §4
-- histórico como registro; Pub/Sub sem retenção só avisa; **grave antes de avisar** → §4, §7
+- histórico como registro; Pub/Sub sem retenção só avisa; **grave antes de avisar** → §4, §8
 - cursor por aparelho; reconectar pedindo "depois do N" → §4, A3
 - queda do nó de conexão: a garantia é o banco → §4
 - presença e roteamento (em que nó está o destinatário) → A4
@@ -36,9 +36,9 @@
 - presença: dividir, renovar menos, ou atualizar só quando muda → A4
 
 **Crenças erradas (e o caso que refuta)**
-- "ordenar pelo horário do aparelho" → relógios discordam por segundos; mensagens trocam de lugar → §4, §7
-- "publicar no Pub/Sub e gravar depois" → se o processo cai entre os dois, a mensagem some → §4, §7
-- "evitar duplicata comparando o texto" → dois "ok" seguidos são legítimos → §7
+- "ordenar pelo horário do aparelho" → relógios discordam por segundos; mensagens trocam de lugar → §4, §8
+- "publicar no Pub/Sub e gravar depois" → se o processo cai entre os dois, a mensagem some → §4, §8
+- "evitar duplicata comparando o texto" → dois "ok" seguidos são legítimos → §8
 - "um `if já existe` no código basta" → dois reenvios no mesmo instante passam os dois; a unicidade no banco decide → A2; aula 7.5 §3
 - "um tique só = mensagem perdida" → está gravada; espera o aparelho voltar → §3, Teste
 - "ordem global é mais segura" → cara e inútil; a ordem que importa é a da conversa → §4
@@ -46,8 +46,8 @@
 
 **Casos reais**
 - WhatsApp: os tiques (central de ajuda pública) → §1, §3
-- Discord: chave canal + janela de tempo, ids ordenados pelo tempo, trocas de banco de bilhões a trilhões (blog de engenharia, 2017 e 2023) → §6, A1
-- POST + SSE no atendimento da nossa plataforma (experiência nossa) → §6
+- Discord: chave canal + janela de tempo, ids ordenados pelo tempo, trocas de banco de bilhões a trilhões (blog de engenharia, 2017 e 2023) → §7, A1
+- POST + SSE no atendimento da nossa plataforma (experiência nossa) → §7
 
 **Ligações**
 - vem de: 15.4a (transportes, Pub/Sub sem retenção), 2.3 (cursor), 7.5 (idempotência), 11.5 (partição, ids sem coordenação), 11.6 (linha quente), 13.2 (fila × log), 15.1 (estimativa), 15.3 (celebridade e fan-out)
@@ -134,7 +134,7 @@ Um colega propõe: "para nunca errar a ordem, um contador único para o sistema 
 - *Gabarito:* ordem global é **cara e inútil**: com ~35 mil a 139 mil mensagens por segundo (B3), um contador único vira o gargalo de todo o sistema, e ninguém lê duas conversas diferentes como uma sequência. A ordem que importa é **dentro de cada conversa**.
 - *Erro típico:* concordar porque "ordem é importante". É importante onde é lida: na conversa.
 
-**B14 · O6 · refutar · → §7, §4**
+**B14 · O6 · refutar · → §8, §4**
 Uma IA gerou este envio: (1) publica a mensagem no Pub/Sub; (2) grava no banco; (3) ordena na tela pelo horário do aparelho; (4) evita duplicata ignorando mensagem com o mesmo texto da anterior. Aponte cada erro e a correção.
 - *Gabarito:* (1)+(2): se o processo cai entre publicar e gravar, os conectados viram a mensagem e ela **não existe** no banco; grave antes, avise depois. (3) relógios discordam por segundos; ordene pelo **número do servidor**. (4) dois "ok" seguidos são legítimos; deduplique pelo **identificador do cliente** com regra de unicidade.
 - *Erro típico:* corrigir só a ordem e achar que publicar antes "é mais rápido". É rápido e perde mensagem.
@@ -168,3 +168,4 @@ Em que ordem a tela mostra? E se o celular da Bia está com cursor em 70 e o com
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar).** Narração sem mudança (882 palavras). Criado o "Para aprofundar": A1 (como numerar: contador por conversa × id ordenado pelo tempo, Snowflake e UUID v7), A2 (a tabela, a regra de unicidade e o fluxo do envio que não duplica), A3 (a API do reconectar com cursor por aparelho; por que não deslocamento), A4 (presença e roteamento, e a conta do batimento), A5 (grupos: N − 1 entregas e o cursor de leitura). Glossário +3. Teste da aula mantido, com ponteiros; a resposta 2 agora cita a regra de unicidade. As contas do roteiro (≈ 23 mil/s, ~70 mil no pico, 200 GB/dia, ~73 TB/ano, 200 nós) foram refeitas e conferem; nenhum erro de precisão encontrado.
 - **Lacunas que ficaram:** o detalhe do formato Snowflake do Discord vem do blog de engenharia de 2017 (conhecido, não reconferido nesta revisão); os intervalos de batimento e conexões por nó são valores de exemplo. Criptografia de ponta a ponta não é ensinada (fora do escopo).
+- **2026-12-15 (decisão do dono: tudo dentro da aula).** O "Para aprofundar" (leitura fora do vídeo) virou a seção narrada §6 "Aprofundando", com as mesmas partes A1… (TELA + NARRAÇÃO, nada de conteúdo perdido); os ponteiros `→ An` continuam valendo e agora apontam para partes narradas. Sem teto de tempo: narração total 1.793 palavras (≈ 10,2 min), dos quais 910 na seção "Aprofundando".

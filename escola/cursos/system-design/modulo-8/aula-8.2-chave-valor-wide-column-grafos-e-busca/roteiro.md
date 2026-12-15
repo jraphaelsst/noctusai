@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 8 · Modelos de dados e armazenamento |
-| Duração-alvo | ~5,7 min de narração (≈ 998 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~10,6 min de narração (≈ 1848 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno reconhece o problema que cada tipo de banco resolve (chave-valor, wide-column, grafo) e sobe a escada da busca na ordem certa: LIKE → busca de texto do próprio banco (com `pg_trgm` e `unaccent`) → motor de busca como projeção, alimentado por CDC; e monta a receita do segundo degrau em português (configuração `portuguese` dos dois lados, pesos por campo, `websearch_to_tsquery`, `unaccent` por função imutável). |
 | Pré-requisito | Aula 3.4 (índices) · Aula 8.1 (relacional × documento) |
 | Fontes (internas, não narradas) | DDIA cap. 2 (modelos de grafo) e cap. 3 (índice invertido; famílias de colunas do Bigtable/Cassandra × armazenamento colunar analítico) · documentação do PostgreSQL (busca de texto: `tsvector`, `to_tsquery`, `ts_rank`, coluna gerada, índice GIN; extensões `pg_trgm` e `unaccent`) · documentação do Debezium (CDC lendo o WAL) · documentação do PostgreSQL (*replication slots*: o slot lógico retém WAL enquanto o consumidor atrasa; consumidor parado pode encher o disco da principal; `pg_trgm` com GIN indexa `LIKE '%x%'`; stemmer Snowball do português: "correndo"/"correr" → mesmo radical) · E1, vídeo `E1:V09` (núcleo da busca; tabela LIKE × FTS em [32:31–34:30]) · E1, vídeo `E1:V17` [23:01–32:31] (LIKE em escala, índice invertido, motor de busca alimentado por CDC na venda de ingressos) · E1, vídeo `E1:V04` [17:00–18:00] (limites do FTS levando ao motor de busca) · E1, vídeo `E1:V03` [32:31–33:30] (projeção para o motor de busca) · E1, vídeo `E1:V31` [16:30] (chave-valor; o rótulo "colunar" corrigido) · documentação do PostgreSQL (configurações de busca de texto, `setweight`, `websearch_to_tsquery`; colunas geradas exigem expressão imutável; `unaccent` não é imutável) · caixa de ferramentas (privada) item 8 (receita de busca pt-BR) |
 | Aplicação de referência | sessão de login (chave-valor) · "pessoas que você talvez conheça" (grafo) · busca de produto num marketplace como o Mercado Livre · venda de ingressos de um show grande (o degrau de escala), reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (15 perguntas, com gabarito) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" A1–A4 (a receita da busca em SQL e a leitura do `EXPLAIN ANALYZE`; `pg_trgm` na prática; o mesmo formato no relacional antes de um banco novo; CDC na prática e o leitor parado); precisão: "a busca volta vazia" → "perde resultados" (configuração diferente nos dois lados nem sempre zera o resultado); ponteiros no teste; narração 998 → 998 palavras |
-| Produção (vídeo) | não produzida |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" A1–A4 (a receita da busca em SQL e a leitura do `EXPLAIN ANALYZE`; `pg_trgm` na prática; o mesmo formato no relacional antes de um banco novo; CDC na prática e o leitor parado); precisão: "a busca volta vazia" → "perde resultados" (configuração diferente nos dois lados nem sempre zera o resultado); ponteiros no teste; narração 998 → 998 palavras · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -70,7 +70,100 @@ Já na loja média, o segundo degrau resolve com sobra.
 Cada tipo novo de banco é mais uma peça para operar, monitorar e manter em sincronia.
 O motor de busca cobra um atraso: o produto gravado agora aparece na busca daqui a alguns instantes. Quase sempre dá para viver com isso. Mas decida sabendo.
 
-### 6. Da prática (≈ 55 s)
+### 6. Aprofundando (≈ 4 min 50 s)
+
+**TELA:** o título "Aprofundando", com quatro etiquetas: "A1 a receita do segundo degrau", "A2 o pg_trgm", "A3 o mesmo formato no relacional", "A4 o CDC na prática".
+
+**NARRAÇÃO:**
+Até aqui, o básico. Agora, a busca montada de verdade no PostgreSQL, o caso do erro de digitação, quando o banco que você já tem dá conta, e como o motor de busca fica em dia sem travar o banco.
+
+#### A1 — A receita do segundo degrau, em SQL
+
+**TELA:** a receita inteira, para `produtos(id, nome, descricao)` no PostgreSQL 12 ou mais novo:
+```sql
+CREATE EXTENSION IF NOT EXISTS unaccent;
+
+-- 1. O unaccent embrulhado numa função imutável, com o dicionário fixo
+CREATE FUNCTION sem_acento(text) RETURNS text
+  LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
+  AS $$ SELECT public.unaccent('public.unaccent'::regdictionary, $1) $$;
+
+-- 2. A coluna gerada: nome pesa A, descrição pesa B, idioma portuguese
+ALTER TABLE produtos ADD COLUMN busca tsvector GENERATED ALWAYS AS (
+  setweight(to_tsvector('portuguese', sem_acento(coalesce(nome, ''))), 'A') ||
+  setweight(to_tsvector('portuguese', sem_acento(coalesce(descricao, ''))), 'B')
+) STORED;
+
+-- 3. O índice invertido
+CREATE INDEX produtos_busca_gin ON produtos USING GIN (busca);
+
+-- 4. A consulta: mesma configuração, texto do usuário por websearch_to_tsquery,
+--    filtro com @@ e ordem pedida com ts_rank
+SELECT id, nome, ts_rank(busca, q) AS nota
+FROM produtos, websearch_to_tsquery('portuguese', sem_acento('tenis corrida')) AS q
+WHERE busca @@ q
+ORDER BY nota DESC
+LIMIT 20;
+```
+Cada passo acende junto com o problema da §3 que ele resolve: "José = Jose" → `sem_acento`; "radicais batem" → `portuguese` dos dois lados; "nome na frente" → pesos A/B; "filtrar" → `@@`; "ordenar" → `ts_rank`. Depois, a saída de `EXPLAIN ANALYZE` com duas linhas destacadas: "`Bitmap Index Scan on produtos_busca_gin` → usou o índice (`Seq Scan` → não usou)" e "`Execution Time: … ms` → o número a comparar com o seu limite". Um aviso: "EXPLAIN ANALYZE RODA a consulta: nunca num UPDATE/DELETE de produção sem querer". Nota: "tabela pequena: o banco pode preferir varrer (aula 8.1)".
+
+**NARRAÇÃO:**
+Vamos montar o segundo degrau da escada, a busca dentro do PostgreSQL, numa tabela de produtos com nome e descrição. A receita tem quatro passos, e cada um resolve um problema que você viu na escada.
+Passo um: a função "sem acento". Ela embrulha a extensão unaccent numa função que sempre dá o mesmo resultado para a mesma entrada, o que o banco exige para usá-la numa coluna gerada. Ela resolve "José" igual a "Jose".
+Passo dois: uma coluna gerada, chamada "busca". Ela guarda o nome e a descrição já quebrados em radicais, com a configuração de português. E dá peso A para o nome e peso B para a descrição. É isso que põe o nome na frente.
+Passo três: o índice invertido, do tipo GIN, sobre essa coluna.
+Passo quatro: a consulta. O texto do usuário passa pela mesma configuração de português e pela mesma função sem acento. Os dois lados precisam bater, senão os radicais não se encontram. O operador de arroba dupla filtra, e o ts rank dá a nota que ordena.
+Para conferir, ponha EXPLAIN ANALYZE antes da consulta. Diferente do EXPLAIN sozinho, ele **roda** a consulta e mostra o tempo real. Por isso, nunca use num comando que altera ou apaga dados em produção, a menos que você queira que ele aconteça.
+Na saída, procure duas coisas. "Bitmap Index Scan", com o nome do índice: o índice foi usado. Se aparecer "Seq Scan", não foi. E "Execution Time": o tempo medido, que é o número a comparar com o seu limite.
+Como na aula oito ponto um, teste com volume parecido com o real: em tabela pequena, o banco pode preferir varrer.
+
+#### A2 — O pg_trgm na prática: pedaço de palavra e erro de digitação
+
+**TELA:** a palavra "camiseta" se quebra em pedaços de três letras: "cam", "ami", "mis", "ise"…; "camizeta" se quebra ao lado, e os pedaços em comum se ligam por linhas. Depois:
+```sql
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE INDEX produtos_nome_trgm ON produtos USING GIN (nome gin_trgm_ops);
+
+-- o LIKE com curinga no começo passa a poder usar índice:
+SELECT id FROM produtos WHERE nome ILIKE '%camis%';
+-- erro de digitação: o operador % compara por similaridade
+SELECT id, nome, similarity(nome, 'camizeta') AS s
+FROM produtos WHERE nome % 'camizeta' ORDER BY s DESC;
+```
+Duas fichas: "serve: nomes de pessoas, códigos, pedaços de palavra" e "não entende idioma: 'correndo' × 'correr' só por acaso".
+
+**NARRAÇÃO:**
+A busca por radical não ajuda com erro de digitação nem com pedaço de palavra. Para isso existe o **trigrama**: um pedaço de três letras. "Camiseta" vira "cam", "ami", "mis", "ise", e assim por diante. Dois textos com muitos trigramas em comum são parecidos, mesmo com uma letra trocada.
+Na tela, a extensão pg trgm e um índice GIN de trigramas sobre o nome.
+Com ele, a busca com curinga no começo, "qualquer coisa, camis, qualquer coisa", passa a poder usar índice.
+E o operador de porcentagem compara por similaridade. A consulta acha "camiseta" mesmo quando o usuário digita "camizeta", e ordena pelo quanto cada nome é parecido.
+Use para nomes de pessoas, códigos e pedaços de palavra, onde o radical não ajuda. Mas ele não entende idioma: "correndo" e "correr" só ficam parecidos por acaso.
+
+#### A3 — O mesmo formato, ainda no relacional
+
+**TELA:** três perguntas, cada uma com a solução relacional ao lado. "Por chave (sessão, carrinho)": uma tabela com chave primária; nota "Redis ganha: fração de milissegundo, tudo em memória, ou cache de leituras repetidas (aula 6.6)". "Escrita massiva por chave e horário (sensores)": uma tabela com índice em `(sensor_id, horario)`, "aguenta muito até pedir partição". "Caminhos curtos (amigos de amigos)": a tabela de amizades juntada com ela mesma duas vezes; e, para caminho variável, `WITH RECURSIVE` repetindo a junção até não achar mais nada. Embaixo, dois limiares: "grafo dedicado: caminhos longos ou variáveis, consulta frequente — cada salto multiplica as linhas" e "wide-column: a escrita passa do que uma máquina aguenta, e você modela a tabela pela consulta".
+
+**NARRAÇÃO:**
+Antes de pôr um banco novo, veja se o formato da pergunta já cabe no banco que você tem.
+**Por chave**, como sessão e carrinho: uma tabela com chave primária já responde "o valor desta chave" por índice. O Redis ganha quando a latência precisa ser de fração de milissegundo, com tudo em memória, ou quando o volume de leituras repetidas pede um cache, como na aula seis ponto seis.
+**Escrita massiva lida por chave e horário**, como sensores: uma tabela com índice no sensor e no horário aguenta muito, até o volume pedir partição.
+**Caminhos curtos**, como amigos de amigos: duas junções da tabela de amizades com ela mesma. Para caminhos de tamanho variável, o SQL tem a consulta recursiva, que repete a junção até não achar mais nada.
+Então, quando o banco dedicado se paga? O grafo, quando os caminhos ficam longos ou variáveis e a consulta é frequente: cada salto a mais multiplica as linhas que a junção relacional precisa percorrer. O wide-column, quando a escrita passa do que uma máquina aguenta, e você aceita modelar a tabela pela consulta.
+
+#### A4 — CDC na prática: o leitor e o perigo do leitor parado
+
+**TELA:** o log do banco (o WAL, detalhado na aula 8.3) como uma fita; um marcador "slot de replicação: li até aqui" sobre ela; o banco só apaga a fita atrás de todos os marcadores. Uma ferramenta (o Debezium, como exemplo) lê a fita e publica cada mudança na peça **Fila**; um worker consome e atualiza o motor de busca. Cuidado 1: a mesma mudança chega duas vezes; o worker grava o documento com "id do documento = id do produto" e a segunda gravação só sobrescreve igual; nota "consumidor idempotente, aula 7.5". Cuidado 2: o worker para, o marcador congela e a fita se acumula enchendo um disco. Uma consulta:
+`pg_replication_slots` · `pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)` → "bytes de log que o slot segura"; um alerta "quando crescer". Por fim, um teto: "`max_slot_wal_keep_size` (PostgreSQL 13+)": passado o teto, a fita é descartada, o slot fica inválido e o leitor recomeça do zero, mas o disco da principal fica salvo.
+
+**NARRAÇÃO:**
+Por fim, o CDC na prática. No PostgreSQL, ele lê o log do banco, o WAL, que a próxima aula detalha, por meio de um **slot de replicação**: um marcador que diz "o leitor já leu até aqui". O banco só apaga o log que todos os slots já leram.
+Uma ferramenta comum para isso é o Debezium. Ele publica cada mudança numa fila, de onde um worker atualiza o motor de busca.
+Dois cuidados.
+Primeiro: **a mesma mudança pode chegar duas vezes**, por exemplo se o worker cai depois de gravar e antes de confirmar. Por isso o consumidor é idempotente, como na aula sete ponto cinco. Ele grava o documento no motor usando o id do produto como id do documento. Assim, gravar de novo só sobrescreve com o mesmo conteúdo.
+Segundo: **leitor parado enche o disco**. Se o worker para, o slot não anda, e o banco guarda o log desde aquele ponto. A consulta da tela mostra cada slot e quantos bytes de log ele está segurando. Alerte quando esse número crescer.
+E, desde o PostgreSQL treze, existe um teto para isso. Passado o teto, o banco descarta o log e o slot fica inválido. O leitor precisa recomeçar do zero, mas o disco do banco principal fica salvo.
+
+### 7. Da prática (≈ 55 s)
 
 **TELA:** a escada inteira, com uma seta subindo do degrau 1 ao 3 e o rótulo "suba quando um número pedir". Ao lado, três cartões separados: "radical", "sinônimo", "significado". Por fim, um gráfico simples "tempo da busca × tamanho do catálogo" com duas linhas: "LIKE" subindo reta e "busca do banco com GIN" quase plana; uma etiqueta: "meça com o seu volume antes de subir de degrau".
 
@@ -80,13 +173,13 @@ Dois cuidados de precisão. Radical, sinônimo e significado são três ferramen
 E o LIKE com curinga varre a tabela, não o banco inteiro. É ruim o suficiente.
 E uma opinião nossa: antes de propor um motor de busca, gere dados de teste no tamanho que você espera para daqui a dois anos e meça a busca do banco com eles. Na maioria dos catálogos de loja, ela responde em poucos milissegundos, e um sistema a menos para operar vale muito.
 
-### 7. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 35 s)
 
 **TELA:** uma conversa genérica com uma IA. O pedido: "busca de produtos em português, sem acento, com relevância". A resposta mostra uma coluna gerada com "unaccent" dentro; um ✗ na cor de alerta acende com o erro do banco "a função precisa ser imutável". Uma segunda linha, "to_tsquery(texto do usuário)", ganha a etiqueta "quebra com aspas". Por fim, "EXPLAIN ANALYZE" acende ao lado, com "índice usado? ✓".
 **NARRAÇÃO:**
 A IA conhece essa receita, mas costuma errar em pontos previsíveis. Ela põe o unaccent direto na coluna gerada, e o banco recusa, porque a coluna gerada só aceita funções que dão sempre o mesmo resultado, e o unaccent não é declarado assim; a saída comum é uma função própria que embrulha o unaccent com o dicionário fixo. Ela passa o texto do usuário para uma função que quebra com aspas. E esquece de conferir o plano. Rode o EXPLAIN ANALYZE, com dados de verdade, e veja o índice sendo usado.
 
-### 8. Fechamento (≈ 15 s)
+### 9. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -102,13 +195,13 @@ Na próxima aula: como o banco grava no disco, e por que uns escrevem rápido e 
 
 1. Num app de entregas: (a) o carrinho do usuário, lido e gravado pela chave do usuário; (b) "restaurantes que seus amigos pediram na semana"; (c) a posição de cada entregador a cada 5 s, sempre lida por entregador e período. Qual tipo de banco cada um sugere, e qual deles você manteria no relacional mesmo assim, até um número pedir? *(→ §2, A3)*
 2. Na loja, o cliente busca "sao paulo camiseta" e não acha a "Camiseta São Paulo"; quando acha algo, a ordem parece aleatória. A consulta é `LIKE '%sao paulo camiseta%'`. Explique os três problemas e a receita do segundo degrau que resolve cada um. *(→ §3, A1)*
-3. A loja tem 5.000 produtos e cerca de 2 buscas por segundo no pico (valores de exemplo). Um colega propõe um motor de busca. O que você responde, e que números fariam você mudar de ideia? Se um dia ele entrar, onde fica a fonte da verdade e como o motor recebe as mudanças? *(→ §3, §4, §6, A4)*
+3. A loja tem 5.000 produtos e cerca de 2 buscas por segundo no pico (valores de exemplo). Um colega propõe um motor de busca. O que você responde, e que números fariam você mudar de ideia? Se um dia ele entrar, onde fica a fonte da verdade e como o motor recebe as mudanças? *(→ §3, §4, §7, A4)*
 
 <details><summary>Respostas</summary>
 
 1. (a) chave-valor; (b) grafo; (c) wide-column (escrita massiva, lida pela chave do entregador e ordenada por horário). Na escala de um app pequeno ou médio, o (b) costuma ficar no relacional, com duas junções e um índice: o grafo só se paga quando os caminhos ficam longos ou a consulta, frequente demais (§2, A3).
 2. (a) O curinga no começo varre a tabela inteira. (b) Sem acento não acha com acento, e a frase inteira precisa aparecer igual, na mesma ordem. (c) Não há relevância. Receita: coluna tsvector gerada com a configuração portuguese e unaccent (por uma função imutável), índice GIN, a pergunta por websearch_to_tsquery na mesma configuração e ORDER BY ts_rank, com o nome pesando mais que a descrição (§3; o SQL inteiro está em A1).
-3. A busca do próprio banco resolve com sobra; meça com o volume esperado antes de subir. Mudaria com números como: centenas de buscas por segundo disputando o banco das vendas, catálogo de milhões de itens, ou necessidade real de tolerância a erro e autocompletar que o pg_trgm não cobre. Se entrar, a fonte da verdade continua no banco; o motor é uma projeção alimentada por CDC, com um consumidor idempotente (§3, §4, §6, A4).
+3. A busca do próprio banco resolve com sobra; meça com o volume esperado antes de subir. Mudaria com números como: centenas de buscas por segundo disputando o banco das vendas, catálogo de milhões de itens, ou necessidade real de tolerância a erro e autocompletar que o pg_trgm não cobre. Se entrar, a fonte da verdade continua no banco; o motor é uma projeção alimentada por CDC, com um consumidor idempotente (§3, §4, §7, A4).
 </details>
 
 ---
@@ -117,7 +210,7 @@ Na próxima aula: como o banco grava no disco, e por que uns escrevem rápido e 
 
 1. No app do seu projeto (ou num app que você conhece), encontre uma pergunta de cada formato: por chave, por caminho, de escrita massiva e de busca de texto. Se algum formato não existir, diga isso: é uma boa notícia.
 2. Para a busca de texto, diga em que degrau da escada você está hoje e qual número faria você subir para o próximo (buscas por segundo, tamanho do catálogo, erros de digitação reclamados).
-3. Com a sua IA: peça ao Claude Code, ou à IA que você usa, a receita da busca de texto no seu banco: a coluna gerada, o índice e a consulta ordenada por relevância, mais `unaccent` para nomes. Antes de aceitar, rode a consulta com `EXPLAIN ANALYZE` e confira se o índice foi usado e se o resultado vem ordenado por relevância. A receita em SQL e como ler a saída do `EXPLAIN ANALYZE` estão no item A1 do "Para aprofundar".
+3. Com a sua IA: peça ao Claude Code, ou à IA que você usa, a receita da busca de texto no seu banco: a coluna gerada, o índice e a consulta ordenada por relevância, mais `unaccent` para nomes. Antes de aceitar, rode a consulta com `EXPLAIN ANALYZE` e confira se o índice foi usado e se o resultado vem ordenado por relevância. A receita em SQL e como ler a saída do `EXPLAIN ANALYZE` estão na parte A1 do "Aprofundando".
 
 ## Frase-resumo
 
@@ -149,69 +242,3 @@ Na próxima aula: como o banco grava no disco, e por que uns escrevem rápido e 
 | Similaridade por trigramas | comparar textos pelos pedaços de três letras que eles têm em comum; acha "camizeta" quando o certo é "camiseta" |
 | Slot de replicação | marcador no PostgreSQL que guarda o log até o leitor (réplica ou CDC) confirmar que leu |
 | Consulta recursiva (`WITH RECURSIVE`) | consulta SQL que repete uma junção até não achar mais nada; percorre caminhos dentro do relacional |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-**A1 · A receita do segundo degrau, em SQL.** Para uma tabela `produtos(id, nome, descricao)` no PostgreSQL (12 ou mais novo, que tem coluna gerada):
-
-```sql
-CREATE EXTENSION IF NOT EXISTS unaccent;
-
--- 1. O unaccent embrulhado numa função imutável, com o dicionário fixo
-CREATE FUNCTION sem_acento(text) RETURNS text
-  LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
-  AS $$ SELECT public.unaccent('public.unaccent'::regdictionary, $1) $$;
-
--- 2. A coluna gerada: nome pesa A, descrição pesa B, idioma portuguese
-ALTER TABLE produtos ADD COLUMN busca tsvector GENERATED ALWAYS AS (
-  setweight(to_tsvector('portuguese', sem_acento(coalesce(nome, ''))), 'A') ||
-  setweight(to_tsvector('portuguese', sem_acento(coalesce(descricao, ''))), 'B')
-) STORED;
-
--- 3. O índice invertido
-CREATE INDEX produtos_busca_gin ON produtos USING GIN (busca);
-
--- 4. A consulta: mesma configuração, texto do usuário por websearch_to_tsquery,
---    filtro com @@ e ordem pedida com ts_rank
-SELECT id, nome, ts_rank(busca, q) AS nota
-FROM produtos, websearch_to_tsquery('portuguese', sem_acento('tenis corrida')) AS q
-WHERE busca @@ q
-ORDER BY nota DESC
-LIMIT 20;
-```
-
-Leia cada passo como a resposta a um problema do §3: o `sem_acento` resolve "José = Jose"; `portuguese` dos dois lados faz os radicais baterem; o peso A/B põe o nome na frente; o `@@` filtra e o `ORDER BY ts_rank` ordena.
-
-**Como conferir:** ponha `EXPLAIN ANALYZE` antes do `SELECT`. Diferente do `EXPLAIN`, ele **roda** a consulta e mostra o tempo real (por isso, nunca o use num `UPDATE` ou `DELETE` de produção sem querer que eles aconteçam). Na saída, procure:
-- `Bitmap Index Scan on produtos_busca_gin`: o índice foi usado. Se aparecer `Seq Scan on produtos`, não foi.
-- `Execution Time: … ms`: o tempo medido. É esse número que você compara com o seu limite.
-
-Como na aula 8.1, teste com volume parecido com o real: em tabela pequena o banco pode preferir varrer.
-
-**A2 · O `pg_trgm` na prática: pedaço de palavra e erro de digitação.** Um **trigrama** é um pedaço de três letras: "camiseta" vira "cam", "ami", "mis", "ise"… Dois textos que têm muitos trigramas em comum são parecidos, mesmo com uma letra trocada.
-
-```sql
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
-CREATE INDEX produtos_nome_trgm ON produtos USING GIN (nome gin_trgm_ops);
-
--- o LIKE com curinga no começo passa a poder usar índice:
-SELECT id FROM produtos WHERE nome ILIKE '%camis%';
--- erro de digitação: o operador % compara por similaridade
-SELECT id, nome, similarity(nome, 'camizeta') AS s
-FROM produtos WHERE nome % 'camizeta' ORDER BY s DESC;
-```
-
-Use para nomes de pessoas, códigos e pedaços de palavra, onde o radical da busca de texto não ajuda. Ele não entende idioma: "correndo" e "correr" só ficam parecidos por acaso.
-
-**A3 · O mesmo formato, ainda no relacional.** Antes de pôr um banco novo, veja se o formato da pergunta já cabe no banco que você tem:
-- **por chave** (sessão, carrinho): uma tabela com chave primária já responde "valor desta chave" por índice. O Redis ganha quando a latência precisa ser de fração de milissegundo, com tudo em memória, ou quando o volume de leituras repetidas pede um cache (aula 6.6).
-- **escrita massiva lida por chave e horário** (sensores): uma tabela com índice em `(sensor_id, horario)` aguenta muito até o volume pedir partição.
-- **caminhos curtos** (amigos de amigos): duas junções da tabela de amizades com ela mesma. Para caminhos de tamanho variável, o SQL tem a consulta recursiva, `WITH RECURSIVE`, que repete a junção até não achar mais nada.
-
-O grafo dedicado se paga quando os caminhos ficam longos ou variáveis e a consulta é frequente: cada salto a mais multiplica as linhas que a junção relacional precisa percorrer. O wide-column se paga quando a escrita passa do que uma máquina aguenta, e você aceita modelar a tabela pela consulta.
-
-**A4 · CDC na prática: o leitor e o perigo do leitor parado.** No PostgreSQL, o CDC lê o log (o WAL, que a aula 8.3 detalha) por um **slot de replicação**: um marcador que diz "o leitor já leu até aqui". O banco só apaga o log que todos os slots já leram. Uma ferramenta comum para isso é o Debezium, que publica cada mudança numa fila (a peça **Fila** do §3), de onde um worker atualiza o motor de busca.
-
-Dois cuidados:
-1. **A mesma mudança pode chegar duas vezes** (o worker cai depois de gravar e antes de confirmar). Por isso o consumidor é idempotente (aula 7.5): ele grava o documento no motor usando o id do produto como id do documento, de modo que gravar de novo só sobrescreve com o mesmo conteúdo.
-2. **Leitor parado enche o disco.** Se o worker para, o slot não anda e o banco guarda o log desde aquele ponto. A visão `pg_replication_slots` mostra cada slot; a conta `pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)` diz quantos bytes de log ele está segurando. Alerte quando esse número crescer. Desde o PostgreSQL 13, o parâmetro `max_slot_wal_keep_size` põe um teto: passado o teto, o banco descarta o log e o slot fica inválido, e o leitor precisa recomeçar do zero, mas o disco da principal fica salvo.

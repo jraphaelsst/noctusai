@@ -12,5 +12,5 @@
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
 | Resposta do exercício (tempo da busca e da inserção, sem e com índice + a chave estrangeira sem índice) | |
-| Leu o "Para aprofundar"? Algum item ficou confuso? | |
+| A parte "Aprofundando" ficou clara? Onde travou? |  |
 | Uma frase: o que você leva desta aula? | |

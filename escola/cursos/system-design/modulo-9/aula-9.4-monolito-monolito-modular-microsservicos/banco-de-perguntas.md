@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 9.4 — Monólito, monólito modular, microsserviços
 
-> Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a linha 9.4 da `GRADE.md` ("saber por que começar pelo monólito modular, e quando (e como) extrair um serviço") e com a ficha do módulo (decisão §2.6 e os flags da 9.4). Documento interno. Ponteiros: `§n` = seção do roteiro; `An` = item do "Para aprofundar"; `aula X.Y` = aula anterior.
+> Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a linha 9.4 da `GRADE.md` ("saber por que começar pelo monólito modular, e quando (e como) extrair um serviço") e com a ficha do módulo (decisão §2.6 e os flags da 9.4). Documento interno. Ponteiros: `§n` = seção do roteiro; `An` = parte rotulada da seção narrada "Aprofundando" do roteiro; `aula X.Y` = aula anterior.
 
 ## Mapa do assunto
 
@@ -24,7 +24,7 @@
 
 ### 3. Como fazer
 - desenhar módulos pelo nome do negócio e escrever a porta pública → exercício, §2
-- montar a verificação automática de fronteiras (ferramenta por linguagem ou teste com `ast`) e provar que ela falha → A1, §7
+- montar a verificação automática de fronteiras (ferramenta por linguagem ou teste com `ast`) e provar que ela falha → A1, §8
 - separar os dados por esquema e permissão → A1
 - escalar por papel com o mesmo artefato, uma variável e o balanceador separando pelo caminho → A3
 - extrair pela porta que já existe, com dados próprios e estrangulamento → §5, aula 9.3 §4
@@ -33,7 +33,7 @@
 - monólito modular primeiro: domínio desconhecido, custo desde o dia 1, problema de times → §3
 - sinais para extrair: time no próprio ritmo, carga diferente, banco de outro tipo, isolamento de falha ou segurança → §5
 - exceção: carga grande medida + domínio conhecido + time que opera distribuído, as três juntas → §5
-- particionar não exige microsserviços antes → §7
+- particionar não exige microsserviços antes → §8
 - custo do modular: fronteira por disciplina, um deploy para todos → §6, A3
 
 ### 5. Crenças erradas (com o que as refuta)
@@ -41,8 +41,8 @@
 - "no monólito não dá para escalar só uma parte" → escalar por papel (§3, A3)
 - "a Amazon voltou ao monólito" → Prime Video: um componente com granularidade errada (§4)
 - "microsserviços resolvem desempenho" → resolvem antes de tudo um problema de times; a rede custa tempo e falhas (§3, §6)
-- "pasta separada já é fronteira" → pasta não impede importação (§7, A1)
-- "para particionar o banco, primeiro quebre em microsserviços" → dá para particionar no modular (§7)
+- "pasta separada já é fronteira" → pasta não impede importação (§8, A1)
+- "para particionar o banco, primeiro quebre em microsserviços" → dá para particionar no modular (§8)
 - "uma chamada a mais pela rede não faz diferença" → disponibilidade em série e milissegundos somados (§6, A2)
 
 ### 6. Casos reais
@@ -136,7 +136,7 @@ Seu projeto é em TypeScript (ou Python). Que ferramenta você usaria para barra
 - *Gabarito:* TypeScript: a regra `no-restricted-imports` do ESLint ou o dependency-cruiser; Python: o import-linter (ou um teste curto com `ast`). Prova: quebrar uma fronteira de propósito, ver a verificação falhar, desfazer.
 - *Erro típico:* configurar e confiar sem quebrar de propósito. Uma verificação que nunca falhou pode não estar olhando nada.
 
-**P14 · O6 · interpretar · → §7, A1**
+**P14 · O6 · interpretar · → §8, A1**
 A verificação de fronteiras falhou com: `modulos/pedidos/servico.py: importa modulos.catalogo.repositorio`. O que essa linha diz, e como se corrige?
 - *Gabarito:* o módulo `pedidos` importou algo de dentro de `catalogo` (o repositório, que é interno), furando a porta pública. Corrige-se chamando a função equivalente em `modulos.catalogo.api` (ou acrescentando-a à porta, se não existir). Não se corrige liberando a regra.
 - *Erro típico:* mudar a regra para aceitar a importação "só desta vez". É assim que a fronteira apodrece em silêncio.
@@ -144,10 +144,11 @@ A verificação de fronteiras falhou com: `modulos/pedidos/servico.py: importa m
 ### Conferência nos dois sentidos
 - **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4 · O3: P5, P6 · O4: P7, P8, P9, P10 · O5: P11, P12 · O6: P13, P14.
 - **Contagem por tipo:** explicar 1 (P3) · diferenciar 2 (P1, P12) · calcular 2 (P5, P6) · achar 1 (P13) · decidir 4 (P7, P8, P9, P10) · refutar 2 (P4, P11) · interpretar 2 (P2, P14). **Total: 14.**
-- **Ponteiros:** §1–§9 e A1–A3 desta aula; aulas anteriores 7.3 §5 e 9.3 §4. P2 cita a aula 9.2 só como saída, no gabarito. Nenhum aponta aula posterior.
+- **Ponteiros:** §1–§10 e A1–A3 desta aula; aulas anteriores 7.3 §5 e 9.3 §4. P2 cita a aula 9.2 só como saída, no gabarito. Nenhum aponta aula posterior.
 - **Como fazer ensinado:** o exercício pedia "uma verificação automática que falhe quando um módulo importar algo de dentro de outro", sem nenhuma aula ensinar a montar uma → agora A1. Escalar por papel era só afirmado na §3 → agora A3.
 - **Todo item do mapa tem seção:** sim, exceto as "Lacunas que ficaram", que são de módulos posteriores e não são cobradas.
 
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; objetivos O1–O6; "Para aprofundar" A1–A3 criado (verificação de fronteiras: import-linter, ESLint `no-restricted-imports`, dependency-cruiser, ArchUnit, Packwerk e um teste com `ast`, mais a fronteira dos dados por esquema; o preço da rede em conta, com minutos por mês; escalar por papel em quatro passos). Teste da aula: ponteiros; pergunta 3 (memória do Prime Video) trocada por uma de decidir (P8 adaptada). Glossário: verificação de fronteiras, escalar por papel. Narração sem mudança (929 palavras). Conteúdo existente conferido (Fowler 2015, Prime Video 2023 com custo −90%, 0,999¹⁰ ≈ 99,0%, ~10× mais falha): sem erro.
+- **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.

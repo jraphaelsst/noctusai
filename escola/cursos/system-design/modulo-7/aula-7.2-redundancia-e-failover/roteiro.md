@@ -5,16 +5,16 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 7 · Confiabilidade e operação |
-| Duração-alvo | ~5,2 min de narração (≈ 912 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~11,6 min de narração (≈ 2022 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno mantém o sistema de pé quando uma máquina cai (redundância e failover, local e geográfico) e reconhece quando a redundância falha junto (modo comum), dimensiona a folga para perder uma cópia (N+1) e sabe que o failover do banco pode criar dois principais (cérebro dividido). (Objetivo novo, mudança G11 da grade.) |
 | Pré-requisito | Aula 7.1 (defeito × falha) · Aula 6.5 (balanceador e serviços sem estado) · Aula 1.5 (DNS) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V13` [04:02] (ponto único de falha) · E1, vídeo `E1:V32` [24:31] (o servidor de cache único também é ponto único de falha), [29:00–31:30] (data center inteiro fora, segunda região, replicação entre data centers) · E1, vídeo `E1:V12` [20:31–21:30] (escalar por disponibilidade, não por volume) · Relatório da comissão do voo 501 do Ariane 5 (Lions, 1996): as duas unidades de referência inercial com o mesmo software; a reserva falhou ~72 ms antes da principal; a especificação de tratamento de exceção supunha defeito aleatório de hardware · DDIA cap. 1 (hardware independente × software correlacionado) · S3 insights I2-63 (redundância local e geográfica), I2-65 (promoção de réplica) · Google, *Site Reliability Engineering* cap. 22 (capacidade N+1, checagem de saúde rasa × profunda) · DDIA cap. 8 e 9 (cérebro dividido, fencing) · caixa de ferramentas (privada) itens 28 e 45 |
 | Precisão (⚠) | (1) Failover entre data centers não é feito pelo balanceador de dentro do data center que caiu (ele caiu junto): é feito antes dele, por DNS ou balanceador global com checagem de saúde, e o TTL do DNS atrasa a troca. (2) Banco primário que cai exige **promoção** de uma réplica; com replicação assíncrona, as últimas escritas podem se perder. (3) O modo comum vem do relatório oficial do Ariane, não do vídeo, que não trata da redundância. |
 | Aplicação de referência | réplica do banco no clone (real, clone) · Ariane 5 (real) — ver `../../APLICACOES-DE-REFERENCIA.md` |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (13 perguntas, com gabarito) |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; "Para aprofundar" A1–A7 (folga para qualquer N, tempo de failover, síncrona × assíncrona, zona × região, TTL com `dig`, checagem de saúde certa, tirar o antigo de cena); ponteiros no teste; narração sem mudança |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; "Para aprofundar" A1–A7 (folga para qualquer N, tempo de failover, síncrona × assíncrona, zona × região, TTL com `dig`, checagem de saúde certa, tirar o antigo de cena); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Produção (vídeo) | não produzida |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -72,7 +72,109 @@ A defesa é diversidade: espalhar por zonas e regiões diferentes, e nunca mudar
 **NARRAÇÃO:**
 Redundância custa: o dobro de máquinas ou mais, replicação para operar, o risco de perder as últimas escritas num failover. E custa testar: um failover que nunca foi exercitado é uma esperança, não um plano.
 
-### 6. Da prática (≈ 1 min)
+### 6. Aprofundando (≈ 6 min 20 s)
+
+**TELA:** o título "Aprofundando", com sete etiquetas em fila: "A1 a folga", "A2 o tempo do failover", "A3 síncrona × assíncrona", "A4 zona × região", "A5 ver o TTL", "A6 a checagem certa", "A7 o principal antigo".
+
+**NARRAÇÃO:**
+Até aqui, o básico. Agora, as contas, os ajustes e os cuidados que fazem a redundância funcionar de verdade no dia da queda.
+
+#### A1 — A conta da folga, para qualquer número de cópias
+
+**TELA:** a regra em destaque: "N cópias, aguentar perder 1 → a carga cabe em N − 1". Embaixo, duas fórmulas: "uso máximo no pico = (N − 1) ÷ N" e "se uma cai, cada sobrevivente carrega: uso × N ÷ (N − 1)". Depois, a tabela, linha por linha:
+
+| Cópias (N) | Limite de uso para perder uma |
+|---|---|
+| 2 | 50% |
+| 3 | ≈ 66% |
+| 4 | 75% |
+| 10 | 90% |
+
+Ao lado, barras de servidores: com 2, metade de cada barra fica cinza, "parada esperando a queda"; com 10, só uma fatia fina. Um velocímetro de CPU perto de 100% com uma fila crescendo antes do teto. Rótulo final: "N+1".
+
+**NARRAÇÃO:**
+Primeiro, a folga. Se você tem um certo número de cópias e quer aguentar a perda de uma, a carga inteira precisa caber nas que sobram.
+Então cada cópia roda, no pico, no máximo a esta fração da capacidade: o número de cópias menos um, dividido pelo número de cópias. E se uma cai, cada sobrevivente passa a carregar o uso de antes vezes N, dividido por N menos um.
+Na tabela: com duas cópias, o limite é cinquenta por cento. Com três, uns sessenta e seis. Com quatro, setenta e cinco. Com dez, noventa.
+Repare: quanto mais cópias, menor o desperdício. Com duas, metade da capacidade fica parada esperando a queda.
+Na prática, fique um pouco abaixo do limite. Perto de cem por cento, o servidor já fica lento: a fila cresce antes de a CPU chegar ao teto.
+Esse jeito de pensar tem nome: **N mais um**. A capacidade de que você precisa, mais uma.
+
+#### A2 — Quanto tempo leva um failover
+
+**TELA:** uma linha do tempo com três trechos coloridos somados: "1 detectar (checagem a cada 10 s × 3 falhas ≈ 30 s)", "2 decidir e promover (segundos a minutos)", "3 o cliente achar o novo caminho (TTL do DNS)". A conta do exemplo: "30 s + TTL de 300 s ≈ 5,5 min de usuários indo para o lugar errado". Embaixo de cada trecho, o custo de encurtá-lo: "checar rápido demais → trocas por engano", "TTL curto demais → mais consultas ao DNS".
+
+**NARRAÇÃO:**
+O failover não acontece no instante da queda. Ele soma três tempos.
+Um: **detectar**. A checagem roda de tempos em tempos, e só tira a peça depois de algumas falhas seguidas, para não reagir a um soluço. Checagem a cada dez segundos, tirar depois de três falhas: até uns trinta segundos.
+Dois: **decidir e promover**. No banco, alguém, ou uma ferramenta, decide que o principal morreu e promove a réplica. Depende da ferramenta: de segundos a minutos.
+Três: **o cliente achar o novo caminho**. Se a troca é por DNS, quem já tinha a resposta antiga continua usando ela até o TTL vencer.
+Somando: trinta segundos de detecção, mais um TTL de trezentos segundos, dá uns cinco minutos e meio de usuários ainda indo para o lugar errado.
+Cada parcela se ajusta, e cada ajuste tem custo. Checar muito rápido gera trocas por engano. TTL muito curto gera mais consultas ao DNS.
+
+#### A3 — Replicação síncrona × assíncrona
+
+**TELA:** duas colunas. "Síncrona": o principal envia a escrita à réplica, espera o "recebi", só então responde "gravado"; um relógio mostra a ida e volta somada a toda escrita; embaixo, "nada confirmado se perde · se a réplica cair, precisa de regra para não travar". "Assíncrona": o principal responde "gravado" e a cópia segue logo depois; uma faixa "atraso da réplica"; um raio no meio da faixa apaga as últimas escritas. Embaixo, a regra prática: "dinheiro, pedido pago → síncrona (ou pelo menos uma réplica síncrona)" · "contadores, histórico de navegação → assíncrona serve". Por fim, duas caixas: "réplica: cópia viva, pronta agora, copia os erros (`DELETE` errado chega em segundos)" e "backup: cópia parada, para restaurar depois", com o carimbo "um não substitui o outro".
+
+**NARRAÇÃO:**
+Agora, como a réplica recebe os dados.
+Na replicação **síncrona**, o banco principal só responde "gravado" depois que a réplica confirma que recebeu. Nada que foi confirmado se perde num failover. Mas toda escrita espera a ida e volta até a réplica. E se a réplica cair, o principal precisa de uma regra para não travar.
+Na **assíncrona**, o principal responde "gravado" e manda a cópia logo depois. É rápida. Mas a réplica fica alguns instantes atrás, o que se chama **atraso da réplica**. E uma queda nesse instante perde as últimas escritas.
+A regra prática: o que não pode ser perdido depois de confirmado, como dinheiro e pedido pago, pede síncrona, ou pelo menos uma réplica síncrona. O que aceita perder alguns segundos, como contadores e histórico de navegação, pode ser assíncrono.
+E não confunda réplica com **backup**. A réplica é uma cópia viva, pronta para assumir agora, e copia também os erros: um comando que apaga dados por engano chega nela em segundos. O backup é uma cópia parada, para restaurar depois. Um não substitui o outro. O módulo onze aprofunda a replicação.
+
+#### A4 — Zona × região
+
+**TELA:** um mapa com uma região, "São Paulo", dividida em três prédios: "zona A", "zona B", "zona C", cada um com seus ícones de energia, refrigeração e rede; entre eles, "poucos ms". Longe, uma segunda região, ligada por uma linha comprida "dezenas de ms ou mais". Rótulos: "várias zonas: protege de perder um prédio, ainda permite síncrona" · "várias regiões: protege de desastre regional, replicação costuma ser assíncrona". Uma escada: "começo: várias zonas numa região" → "passo caro: segunda região, se o requisito pedir".
+
+**NARRAÇÃO:**
+Quando se fala em "data center", a nuvem tem dois níveis.
+Cada **região** é uma área geográfica, como São Paulo. E cada região é dividida em **zonas de disponibilidade**: data centers separados, com energia, refrigeração e rede próprias, mas perto o bastante para conversar em poucos milissegundos.
+Espalhar cópias por zonas protege contra a perda de um prédio, e ainda permite replicação síncrona.
+Espalhar por **regiões** protege contra um desastre regional, ou contra uma região inteira do provedor fora do ar. Mas a distância põe dezenas de milissegundos, ou mais, entre as cópias. Por isso, a replicação entre regiões costuma ser assíncrona.
+A maioria dos sistemas começa com várias zonas numa região. A segunda região é um passo caro, que se justifica pelo requisito.
+
+#### A5 — Como ver o TTL de um nome
+
+**TELA:** um terminal:
+```
+$ dig +noall +answer api.loja.com
+api.loja.com.   287   IN   A   203.0.113.10
+```
+Cada campo da linha de resposta ganha uma etiqueta: "nome", "TTL em segundos", "classe", "tipo (A = endereço IPv4)", "endereço". O comando roda de novo e o 287 cai para 241. Depois, o comando com `@ns1.provedor.com` no fim, com o rótulo "servidor autoritativo: o valor configurado". Uma linha do tempo de migração: "baixar o TTL para 60 s com antecedência → esperar o TTL antigo vencer → trocar". Nota no canto: "alguns clientes guardam além do TTL".
+
+**NARRAÇÃO:**
+Para ver o TTL na prática, use o comando dig, que você já usou no exercício da aula um ponto cinco. Ele pergunta ao DNS e mostra a resposta.
+Leia a linha da tela da esquerda para a direita: o nome; o número, que é o **TTL em segundos**; a classe; o tipo de registro, aqui um endereço IPv4; e o endereço.
+Rode de novo depois de um tempo, e o TTL diminui. É o tempo que falta para a cópia guardada pelo seu resolvedor vencer.
+Para ver o valor configurado, pergunte direto ao servidor autoritativo do domínio, com a arroba e o nome dele no fim do comando.
+Antes de uma migração, ou num nome que faz failover, baixe o TTL com antecedência, por exemplo para sessenta segundos, e espere o TTL antigo vencer.
+Um cuidado: alguns clientes e resolvedores guardam a resposta por mais tempo que o TTL. O DNS reduz a janela; não zera.
+
+#### A6 — A checagem de saúde certa
+
+**TELA:** a pergunta no alto: "este servidor consegue atender agora?". Três fichas. "Rasa demais: 'respondo 200 sempre'": um servidor travado por dentro, sem conexões livres, ainda recebendo pedidos. "Profunda demais: testa banco, cache, pagamento, e-mail": o banco compartilhado pisca, todos os servidores ficam vermelhos juntos e o balanceador tira todos; rótulo "a dependência virou modo comum". "A certa": o processo responde, o pool tem conexões livres, há disco. Depois, dois contadores: "tirar após 3 falhas seguidas" e "devolver após 2 sucessos seguidos", e um servidor que, sem eles, pisca entrando e saindo. Por fim, duas perguntas separadas: "está vivo? → se não, reinicie" e "está pronto? → se não, tire do balanceador, sem reiniciar".
+
+**NARRAÇÃO:**
+A checagem de saúde responde uma pergunta só: **este servidor consegue atender agora?**
+Rasa demais, ela mente. "Respondo duzentos sempre": o processo pode estar travado por dentro, sem conexões livres, e continua recebendo pedidos.
+Profunda demais, ela derruba tudo. Se a checagem testa banco, cache, pagamento e e-mail, quando uma dependência compartilhada pisca, **todos** os servidores respondem "doente" juntos, e o balanceador tira o sistema inteiro. A dependência virou modo comum da checagem.
+A certa: o processo responde, e os recursos **dele** estão bons. Há conexões livres no pool, há espaço em disco. O que fazer quando uma dependência compartilhada cai é assunto da degradação, não da checagem.
+Dois ajustes completam. Tirar a peça só depois de algumas falhas **seguidas**, por exemplo três. E devolver só depois de alguns sucessos seguidos, por exemplo dois. Sem isso, um servidor no limite entra e sai do balanceador o tempo todo.
+E muitas plataformas separam duas perguntas. "Está vivo?": se não, reinicie o processo. "Está pronto para receber pedidos?": se não, tire do balanceador, sem reiniciar.
+
+#### A7 — Tirar o principal antigo de cena
+
+**TELA:** um banco principal com uma linha de rede cortada, isolado mas aceso, e uma réplica sendo promovida; um ponto de interrogação "morto ou só isolado?". Três saídas numeradas: "1 cortar o acesso: o endereço ou proxy passa a apontar só para o novo"; "2 desligar à força: painel do provedor ou energia (STONITH, 'atire na cabeça do outro nó')"; "3 número de mandato: cada principal recebe um número que só cresce; o armazenamento recusa escrita de número antigo". Na terceira, o antigo volta com o número 7 e o armazenamento, que já viu o 8, carimba "recusado".
+
+**NARRAÇÃO:**
+Por fim: um principal que "parece morto" pode estar vivo e só isolado. Antes de promover a réplica, quem faz o failover garante que o antigo não aceita mais escritas. Há três jeitos comuns.
+Um: **cortar o acesso**. A aplicação chega ao banco por um endereço ou um proxy, que passa a apontar só para o novo. O antigo fica sem clientes.
+Dois: **desligar o antigo à força**, pelo painel do provedor ou pela energia. Isso tem um apelido em inglês, STONITH: "atire na cabeça do outro nó".
+Três: **número de mandato**. Cada principal recebe um número que só cresce, e o armazenamento recusa escritas de quem tem número antigo. Assim, mesmo que o antigo volte, ninguém aceita o que ele escreve.
+O módulo doze volta a isso, com consenso: como várias máquinas concordam sobre quem é o principal.
+
+### 7. Da prática (≈ 1 min)
 
 **TELA:** um quadro com uma única caixa "ingestão" e a etiqueta "carga: poucos milhares por segundo (valor de exemplo)". Mesmo assim, ela vira três caixas atrás de um **Balanceador**, com a etiqueta "por disponibilidade, não por volume". Depois, a peça **Cache** sozinha ganha um halo de alerta: "também é ponto único". Por fim, dois cartões de checagem de saúde: "responde 'ok' sempre" (✗, "mente") e "testa o banco, o cache e o pagamento" (✗, "o banco pisca e o balanceador tira todos"); no meio, o certo: "eu consigo atender?" (✓).
 
@@ -82,13 +184,13 @@ A primeira: muita gente acha que se coloca mais de um servidor só para aguentar
 A segunda: o ponto único de falha se esconde em peças que parecem acessórias. O servidor de cache sozinho é um deles. Se a aplicação depende dele para responder, a queda dele derruba tudo.
 E uma terceira, sobre a checagem de saúde. Se ela responde "estou bem" sempre, ela mente, e o balanceador manda pedidos para um servidor quebrado. Se ela testa todas as dependências, o banco pisca por dois segundos, todos os servidores respondem "doente" juntos, e o balanceador tira o sistema inteiro do ar. A checagem pergunta só: este servidor consegue atender?
 
-### 7. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 30 s)
 
 **TELA:** uma conversa genérica com uma IA. O pedido: "revise meu desenho e ache os pontos únicos de falha". A resposta lista "adicione uma réplica" em cada peça; três peças ficam com a etiqueta "mesma região", "mesma versão" e "mesmo certificado", que a resposta não mencionou. Ao lado, um trecho "health: testa banco, cache e pagamento" com um ✗ na cor de alerta.
 **NARRAÇÃO:**
 A IA acha pontos únicos de falha bem, e costuma responder com "adicione uma cópia" para tudo. O seu trabalho é procurar o que ela não vê: o modo comum, que é o que as cópias compartilham, e a capacidade, se as cópias que sobram aguentam a carga. E se ela escrever a checagem de saúde, confira se ela não testa todas as dependências: esse é o jeito mais rápido de transformar um soluço do banco numa queda total.
 
-### 8. Fechamento (≈ 15 s)
+### 9. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -141,48 +243,3 @@ Na próxima aula: como medir se o sistema está de pé, em noves.
 | Falha de modo comum | cópias redundantes que caem juntas pela mesma causa |
 | Folga para perder uma cópia (N+1) | sobra de capacidade para que as cópias restantes aguentem a carga quando uma cai |
 | Cérebro dividido (*split brain*) | duas cópias se achando o banco principal ao mesmo tempo, aceitando escritas diferentes |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-**A1 · A conta da folga, para qualquer número de cópias.** Se você tem **N** cópias e quer aguentar a perda de uma, a carga inteira precisa caber em **N − 1**. Então cada cópia roda, no pico, no máximo a **(N − 1) ÷ N** da capacidade. E se uma cai, cada uma das que sobram passa a carregar **uso × N ÷ (N − 1)**.
-
-| Cópias (N) | Limite de uso para perder uma |
-|---|---|
-| 2 | 50% |
-| 3 | ≈ 66% |
-| 4 | 75% |
-| 10 | 90% |
-
-Repare: quanto mais cópias, menor o desperdício. Com duas, metade da capacidade fica parada esperando a queda. Na prática, fique um pouco abaixo do limite: perto de 100% o servidor já fica lento (a fila cresce antes de a CPU chegar ao teto). Esse jeito de pensar se chama **N+1**: a capacidade de que você precisa, mais uma.
-
-**A2 · Quanto tempo leva um failover.** O failover não acontece no instante da queda. Ele soma três tempos:
-1. **Detectar:** a checagem roda de tempos em tempos e só tira a peça depois de algumas falhas seguidas (para não reagir a um soluço). Checagem a cada 10 s, tirar depois de 3 falhas: até ~30 s.
-2. **Decidir e promover:** no banco, alguém ou uma ferramenta decide que o principal morreu e promove a réplica; depende da ferramenta, de segundos a minutos.
-3. **O cliente achar o novo caminho:** se a troca é por DNS, quem já tinha a resposta antiga usa ela até o TTL vencer.
-
-Exemplo: checagem a cada 10 s × 3 falhas + TTL de 300 s ≈ 5,5 minutos de usuários ainda indo para o lugar errado. Cada parcela se ajusta, e cada ajuste tem custo: checar muito rápido gera trocas por engano; TTL muito curto gera mais consultas ao DNS.
-
-**A3 · Replicação síncrona × assíncrona.** Na **síncrona**, o banco principal só responde "gravado" depois que a réplica confirma que recebeu. Nada que foi confirmado se perde num failover, mas toda escrita espera a ida e volta até a réplica, e se a réplica cair, o principal precisa de uma regra para não travar. Na **assíncrona**, o principal responde "gravado" e manda a cópia logo depois. É rápida, mas a réplica fica alguns instantes atrás (o **atraso da réplica**), e uma queda nesse instante perde as últimas escritas. Regra prática: o que não pode ser perdido depois de confirmado (dinheiro, pedido pago) pede síncrona, ou pelo menos uma réplica síncrona; o que aceita perder segundos (contadores, histórico de navegação) pode ser assíncrono. E não confunda réplica com **backup**: a réplica é uma cópia viva, pronta para assumir agora, e copia também os erros (um `DELETE` errado chega nela em segundos); o backup é uma cópia parada, para restaurar depois. Um não substitui o outro. O módulo 11 aprofunda a replicação.
-
-**A4 · Zona × região.** Os provedores de nuvem dividem cada **região** (uma área geográfica, como "São Paulo") em **zonas de disponibilidade**: data centers separados, com energia, refrigeração e rede próprias, mas perto o bastante para conversar em poucos milissegundos. Espalhar cópias por zonas protege contra a perda de um prédio e ainda permite replicação síncrona. Espalhar por **regiões** protege contra um desastre regional ou uma região inteira do provedor fora, mas a distância põe dezenas de milissegundos (ou mais) entre as cópias, e por isso a replicação entre regiões costuma ser assíncrona. A maioria dos sistemas começa com várias zonas numa região; a segunda região é um passo caro, que se justifica pelo requisito.
-
-**A5 · Como ver o TTL de um nome.** O comando `dig` (você o usou no exercício da aula 1.5) pergunta ao DNS e mostra a resposta:
-```
-$ dig +noall +answer api.loja.com
-api.loja.com.   287   IN   A   203.0.113.10
-```
-Da esquerda para a direita: o nome, o **TTL em segundos** (287), a classe (`IN`), o tipo de registro (`A`, um endereço IPv4) e o endereço. Rodando de novo depois de um tempo, o TTL diminui: é o tempo que falta para a cópia guardada pelo seu resolvedor vencer. Para ver o valor configurado, pergunte ao servidor autoritativo do domínio, com `@` e o nome dele (`dig +noall +answer api.loja.com @ns1.provedor.com`). Antes de uma migração ou num nome que faz failover, baixe o TTL com antecedência (por exemplo, para 60 s) e espere o TTL antigo vencer. Alguns clientes e resolvedores guardam a resposta por mais tempo que o TTL: o DNS reduz a janela, não a zera.
-
-**A6 · A checagem de saúde certa.** A pergunta da checagem é uma só: **este servidor consegue atender agora?**
-- **Rasa demais** ("respondo 200 sempre"): mente. O processo pode estar travado por dentro, sem conexões livres, e continua recebendo pedidos.
-- **Profunda demais** (testa banco, cache, pagamento, e-mail): quando uma dependência compartilhada pisca, **todos** os servidores respondem "doente" juntos, e o balanceador tira o sistema inteiro. A dependência virou modo comum da checagem.
-- **A certa:** o processo responde e os recursos **dele** estão bons (há conexões livres no pool, há espaço em disco). O que fazer quando uma dependência compartilhada cai é assunto da degradação, não da checagem.
-
-Dois ajustes completam: tirar a peça só depois de algumas falhas **seguidas** (por exemplo, 3) e devolver só depois de alguns sucessos seguidos (por exemplo, 2). Sem isso, um servidor no limite entra e sai do balanceador o tempo todo. Muitas plataformas separam duas perguntas: "está vivo?" (se não, reinicie o processo) e "está pronto para receber pedidos?" (se não, tire do balanceador, sem reiniciar).
-
-**A7 · Tirar o principal antigo de cena.** Um principal que "parece morto" pode estar vivo e isolado. Antes de promover a réplica, quem faz o failover garante que o antigo não aceita mais escritas. Três jeitos comuns:
-- **Cortar o acesso:** a aplicação chega ao banco por um endereço ou proxy que passa a apontar só para o novo; o antigo fica sem clientes.
-- **Desligar o antigo à força:** a ferramenta desliga a máquina pelo painel do provedor ou pela energia. Tem um apelido em inglês, STONITH, "atire na cabeça do outro nó".
-- **Número de mandato:** cada principal recebe um número que só cresce; o armazenamento recusa escritas de quem tem número antigo. Assim, mesmo que o antigo volte, ninguém aceita o que ele escreve.
-
-O módulo 12 volta a isso, com consenso: como várias máquinas concordam sobre quem é o principal.

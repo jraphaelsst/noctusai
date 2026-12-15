@@ -1,13 +1,13 @@
 # Banco de perguntas — Aula 7.2 — Redundância e failover
 
-> Documentação interna. Método: skill `escola-conteudo-e-perguntas`. Ponteiros: `→ §n` = seção n do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y §n` = aula anterior.
+> Documentação interna. Método: skill `escola-conteudo-e-perguntas`. Ponteiros: `→ §n` = seção n do roteiro; `→ An` = parte An da seção "Aprofundando" (narrada); `→ aula X.Y §n` = aula anterior.
 
 ## Mapa do assunto
 
 ### Conceitos
 - Ponto único de falha (SPOF) → §1
 - Redundância e failover → §2
-- Checagem de saúde → §2, §6, A6
+- Checagem de saúde → §2, §7, A6
 - Réplica do banco e promoção → §2
 - Replicação síncrona × assíncrona (e por que as últimas escritas se perdem) → §2, A3
 - Folga para perder uma cópia (N+1) → §2, A1
@@ -22,15 +22,15 @@
 - Ariane 5: a reserva caiu ~72 ms antes da principal → §4
 
 ### Como fazer
-- Marcar pontos únicos de falha num desenho → §1, §6 (exercício)
+- Marcar pontos únicos de falha num desenho → §1, §7 (exercício)
 - Ver o TTL de um nome com `dig` e ler a saída → A5 (o comando aparece na aula 1.5)
-- Escrever a checagem de saúde certa, com limites para tirar e devolver → §6, A6
+- Escrever a checagem de saúde certa, com limites para tirar e devolver → §7, A6
 - Listar o que as cópias compartilham (modo comum) → §4
 
 ### Julgamento
-- Escalar por disponibilidade, não só por volume → §6
-- Cache sozinho também é ponto único → §6
-- Checagem que mente × checagem que derruba tudo → §6, A6
+- Escalar por disponibilidade, não só por volume → §7
+- Cache sozinho também é ponto único → §7
+- Checagem que mente × checagem que derruba tudo → §7, A6
 - Síncrona para o que não pode perder, assíncrona para o que aceita perder segundos → A3
 - Failover não exercitado é esperança, não plano → §5
 
@@ -41,7 +41,7 @@
 - "A troca por DNS é instantânea" → refuta: o TTL guardado nos clientes → §3, A5
 - "Promover a réplica não perde nada" → refuta: replicação assíncrona → §2, A3
 - "Se o principal não responde, está morto" → refuta: corte de rede e cérebro dividido → §2, A7
-- "Mais de um servidor é só para volume" → refuta: o placar ao vivo → §6
+- "Mais de um servidor é só para volume" → refuta: o placar ao vivo → §7
 
 ### Casos reais
 - Ariane 5, voo 501 (relatório Lions, 1996): redundância com o mesmo software → §4
@@ -55,11 +55,11 @@
 ## Objetivos
 
 Ao final, o aluno consegue:
-- **O1** explicar o ponto único de falha e como redundância e failover funcionam em servidores sem estado e no banco (§1, §2, §6)
+- **O1** explicar o ponto único de falha e como redundância e failover funcionam em servidores sem estado e no banco (§1, §2, §7)
 - **O2** calcular a folga para perder uma cópia e o tempo de um failover (A1, A2)
 - **O3** diferenciar replicação síncrona de assíncrona, e zona de região (A3, A4)
 - **O4** encontrar o TTL de um nome com `dig` e interpretar a saída (A5)
-- **O5** decidir como escrever a checagem de saúde (§6, A6)
+- **O5** decidir como escrever a checagem de saúde (§7, A6)
 - **O6** criticar uma redundância que falha junto, achando o modo comum (§4)
 - **O7** explicar o cérebro dividido e o que o failover precisa garantir (§2, A7)
 
@@ -101,7 +101,7 @@ Rodando `dig +noall +answer api.loja.com` duas vezes, com um minuto de intervalo
 - *Gabarito:* o TTL é de 1 hora, e o resolvedor está contando para baixo (3600 → 3540 em 60 s). Se a região cair agora, clientes que já têm a resposta podem continuar indo ao IP antigo por até uma hora. Para failover por DNS, esse TTL é longo demais.
 - *Erro típico:* achar que 3540 é o novo TTL configurado. É o tempo que falta na cópia guardada.
 
-**P8 · O5 · decidir · → §6, A6**
+**P8 · O5 · decidir · → §7, A6**
 Você escreve o `/health` do serviço de pedidos. Três propostas: (a) devolver 200 sempre; (b) testar banco, cache, pagamento e e-mail, e devolver 500 se qualquer um falhar; (c) devolver 200 se o processo responde e o próprio pool de conexões e o disco estão bons. Qual escolhe e por quê? E quantas falhas seguidas antes de tirar o servidor?
 - *Gabarito:* **(c)**: responde "consigo atender?". (a) mente, e o balanceador manda pedidos para um servidor quebrado. (b) faz um soluço do banco ou do e-mail marcar todos os servidores como doentes ao mesmo tempo, e o balanceador tira o sistema inteiro. Tirar só depois de algumas falhas seguidas (por exemplo, 3) e devolver depois de alguns sucessos, para não ficar tirando e pondo.
 - *Erro típico:* (b) "quanto mais completo, melhor". Uma dependência compartilhada vira modo comum da checagem.
@@ -121,7 +121,7 @@ A ferramenta de failover deixa de ouvir o banco principal por 20 s e promove a r
 - *Gabarito:* cérebro dividido: dois principais aceitando escritas, com dados divergindo. Antes de promover, o failover precisa tirar o antigo de cena: cortar o acesso da aplicação a ele, desligá-lo, ou usar um número de mandato que faz o armazenamento recusar quem ficou para trás.
 - *Erro típico:* "deveria ter esperado mais tempo". Esperar reduz o risco, mas não garante nada: o isolamento pode durar mais que qualquer espera.
 
-**P12 · O1 · refutar · → §6**
+**P12 · O1 · refutar · → §7**
 "Nosso placar tem pouco tráfego, um servidor dá conta; colocar três é desperdício." Responda.
 - *Gabarito:* os três não estão lá por volume, estão por disponibilidade: com um só, qualquer defeito de hardware, reinício ou deploy derruba o placar. Se o requisito é ficar de pé, a conta não é "quantos aguentam a carga", e sim "quantos preciso para perder um e continuar".
 - *Erro típico:* medir só a carga. Desempenho e disponibilidade são requisitos diferentes.
@@ -139,3 +139,4 @@ A regra do Ariane 5 era "deu exceção, desligue a unidade e passe para a reserv
 
 ## Revisão
 - 2026-12-15 (revisão 2): mapa em 7 camadas; objetivos O1–O7; "Para aprofundar" novo com A1 (a conta da folga para qualquer N), A2 (quanto tempo leva um failover), A3 (replicação síncrona × assíncrona, e réplica × backup), A4 (zona × região), A5 (ler o TTL com `dig`), A6 (a checagem de saúde certa, com limites para tirar e devolver) e A7 (como tirar o principal antigo de cena). Narração sem mudança (912 palavras). Teste da aula mantido, com ponteiros. Lacunas que ficaram: tempos reais de promoção por ferramenta (dependem do produto, não citados) e consenso para decidir o failover (módulo 12).
+- 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§6), com A1–A7 narrados em TELA/NARRAÇÃO (1110 palavras, ≈ 6 min 20 s); sem teto de tempo; narração total 2022 palavras (~11,6 min). Ponteiros `→ An` mantidos.

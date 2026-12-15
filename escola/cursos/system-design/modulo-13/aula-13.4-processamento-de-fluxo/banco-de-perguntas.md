@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 13.4 — Processamento de fluxo
 
-> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
+> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -13,7 +13,7 @@
 - "exatamente uma vez" e a letra miúda → §5
 - atraso do consumidor → §5, A5
 - último valor × janela de tempo → §4
-- fluxo mantém pronto o que a decisão síncrona consulta → §6
+- fluxo mantém pronto o que a decisão síncrona consulta → §7
 
 **2. Números e contas**
 - atraso de cada evento = chegada − evento; p99 como tolerância inicial → §3, A1
@@ -31,22 +31,22 @@
 **4. Julgamento**
 - fluxo quando a resposta perde valor com o atraso; lote quando não → §1, §4 da 13.3
 - esperar mais = conta mais certa; esperar menos = resposta mais rápida → §3
-- consumidor simples basta muitas vezes; ferramenta dedicada para janelas pela hora do evento, junções, muito estado → §6
+- consumidor simples basta muitas vezes; ferramenta dedicada para janelas pela hora do evento, junções, muito estado → §7
 - recusar eventos "do futuro" (relógio do aparelho errado) → A1
 - marca d'água parada quando o fluxo para → A2
 
 **5. Crenças erradas (e o que as refuta)**
-- "o fluxo aprova a compra" → refuta: a aprovação é síncrona; o fluxo mantém as contagens prontas (§6)
+- "o fluxo aprova a compra" → refuta: a aprovação é síncrona; o fluxo mantém as contagens prontas (§7)
 - "exatamente uma vez dispensa idempotência" → refuta: e-mail e cobrança para fora se repetem (§5)
 - "a hora certa é a do servidor" → refuta: o evento do túnel aconteceu 14:03 e chegou 14:09 (§3)
 - "atraso se mede em número de mensagens" → refuta: o que perde valor é o tempo (§5, A5)
-- "fluxo exige Flink/Kafka Streams" → refuta: o placar é um grupo de consumidores e um cache (§6)
-- "estado em memória basta" → refuta: some na reinicialização (§7, A4)
+- "fluxo exige Flink/Kafka Streams" → refuta: o placar é um grupo de consumidores e um cache (§7)
+- "estado em memória basta" → refuta: some na reinicialização (§8, A4)
 
 **6. Casos reais**
-- antifraude de cartão: compra em outro país dois minutos depois → §1, §6
+- antifraude de cartão: compra em outro país dois minutos depois → §1, §7
 - posição do entregador: último valor × parados há 10 min → §4
-- placar ao vivo da 13.2 como fluxo simples → §6
+- placar ao vivo da 13.2 como fluxo simples → §7
 - modelo de janelas e marcas d'água: Akidau et al., *The Dataflow Model*, VLDB 2015 (fonte interna; não narrado)
 
 **7. Ligações**
@@ -118,12 +118,12 @@ O grupo do antifraude tem LAG de 36 mil eventos e processa 600 eventos por segun
 - *Gabarito:* 36.000 ÷ 600 = 60 s. Passa de 30 s: alarme.
 - *Erro típico:* alarmar por "mais de 10 mil mensagens". Número de mensagens não diz quanto a resposta está velha.
 
-**P11 · O5 · decidir · → §6**
+**P11 · O5 · decidir · → §7**
 Um time quer pôr o antifraude para aprovar cada compra dentro do processador de fluxo, lendo do log. Qual o problema e qual o desenho certo?
 - *Gabarito:* a aprovação é uma chamada síncrona de milissegundos, e o fluxo pode estar segundos atrasado. O fluxo mantém prontas as contagens por cartão; a aprovação, síncrona, as consulta.
 - *Erro típico:* "fluxo é rápido, então serve para aprovar". Rápido não é síncrono: a compra não pode esperar a fila.
 
-**P12 · O6 · interpretar · → §7, A4**
+**P12 · O6 · interpretar · → §8, A4**
 Trecho do consumidor gerado pela IA: `janela = inicio_do_minuto(now())` e `contagens = {}` (um dicionário na memória). Aponte os dois problemas.
 - *Gabarito:* `now()` é a hora da chegada, não a do evento: deveria ser `evento.hora_evento`. E as contagens só em memória somem na reinicialização: precisam de checkpoint.
 - *Erro típico:* achar só um dos dois. São os dois erros típicos da IA neste assunto.
@@ -154,3 +154,4 @@ Você quer saber, agora, quantos segundos o grupo `antifraude` está atrasado. Q
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 15 perguntas. "Para aprofundar" novo: A1 (medir o atraso real em percentis; relógio do aparelho), A2 (como a marca d'água é calculada; ela para quando o fluxo para), A3 (janelas por evento e tamanho do estado), A4 (consumidor de janela em pseudocódigo; checkpoint casado com o offset), A5 (atraso em segundos a partir do LAG). Exercício passa a apontar para A4. Glossário: tolerância. Narração inalterada (833 palavras). Nenhum erro de precisão encontrado.
 - **Lacunas que ficaram:** nenhum caso real datado de fluxo em produção (os exemplos seguem genéricos).
+- **2026-12-15 (decisão do dono):** "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2… (os ponteiros `→ An` continuam valendo); sem teto de tempo. Narração: 1531 palavras, 698 delas na seção nova.

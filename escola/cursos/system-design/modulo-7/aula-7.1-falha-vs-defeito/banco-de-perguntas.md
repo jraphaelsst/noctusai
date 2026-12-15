@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 7.1 — Falha vs defeito: falhas vão acontecer
 
-> Documentação interna. Método: skill `escola-conteudo-e-perguntas`. Ponteiros: `→ §n` = seção n do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y §n` = aula anterior.
+> Documentação interna. Método: skill `escola-conteudo-e-perguntas`. Ponteiros: `→ §n` = seção n do roteiro; `→ An` = parte An da seção "Aprofundando" (narrada); `→ aula X.Y §n` = aula anterior.
 
 ## Mapa do assunto
 
@@ -11,40 +11,40 @@
 - Tolerância a defeitos: impedir que o defeito vire falha → §2
 - Três origens: hardware (aleatório, em geral independente), software (sistemático, em todas as cópias), humano (configuração, operação) → §3
 - Exceção e estouro (*overflow*) → §2, glossário
-- Condição de corrida → §5
-- Falha honesta (que se anuncia) × falha silenciosa (dado falso que segue adiante) → §6, A4
+- Condição de corrida → §6
+- Falha honesta (que se anuncia) × falha silenciosa (dado falso que segue adiante) → §7, A4
 
 ### Números e contas
 - Escala de hardware: com 10.000 discos, algum queima praticamente todo dia; a conta `defeitos por dia ≈ N ÷ MTTF em dias` → §3, A1
 - Patriot: erro de truncamento de 0,1 s em ponto fixo de 24 bits, ~0,34 s em 100 h, janela deslocada ~687 m, 28 mortos → §3, A2
-- Ariane 5: 37 s de voo, inteiro de 16 bits, 7 conversões arriscadas, 4 protegidas → §1, §2, §5
-- Therac-25: 6 acidentes conhecidos, 3 mortes; edição rápida da prescrição (~8 s) → §3, §5
+- Ariane 5: 37 s de voo, inteiro de 16 bits, 7 conversões arriscadas, 4 protegidas → §1, §2, §6
+- Therac-25: 6 acidentes conhecidos, 3 mortes; edição rápida da prescrição (~8 s) → §3, §6
 
 ### Como fazer
 - Escrever a cadeia defeito → erro → falha de um caso em uma linha → §2 (exercício)
-- Achar no código o tratamento que engole o erro (busca por `except`/`catch`, três perguntas por trecho) → §6, A3
+- Achar no código o tratamento que engole o erro (busca por `except`/`catch`, três perguntas por trecho) → §7, A3
 - Escolher onde cortar a cadeia (prevenir, conter, falhar honesto, recuperar) → A4
-- Testar concorrência disparando as operações ao mesmo tempo → §5
+- Testar concorrência disparando as operações ao mesmo tempo → §6
 
 ### Julgamento
 - Cada origem pede um tratamento: redundância (hardware), testar no cenário novo, isolar, reiniciar e medir (software), interface clara e voltar atrás rápido (humano) → §3
 - Ninguém tolera tudo: escolher quais defeitos tolerar e escrever os que não se tolera, com motivo → §4
-- Decisão sem justificativa escrita vira armadilha → §5
-- Falha honesta é melhor que dado inventado → §6, A4
+- Decisão sem justificativa escrita vira armadilha → §6
+- Falha honesta é melhor que dado inventado → §7, A4
 
 ### Crenças erradas (com o caso que refuta)
 - "Sistema confiável é o que não tem defeito" → refuta: Ariane 5 tinha duas chances de conter e perdeu as duas → §2
 - "O Ariane caiu porque um número não coube" (a história inteira) → refuta: a política de desligar a unidade e a leitura do diagnóstico como dado de voo → §1, §2
-- "Esse código já funcionou, pode reaproveitar" → refuta: código do Ariane 4 com premissas de um foguete mais lento → §5
+- "Esse código já funcionou, pode reaproveitar" → refuta: código do Ariane 4 com premissas de um foguete mais lento → §6
 - "Mais servidores resolvem bug" → refuta: defeito de software está em todas as cópias (Ariane, Patriot) → §3
-- "Se passou no teste, não tem corrida" → refuta: Therac-25, testes no ritmo de iniciante → §5
-- "Capturar a exceção e devolver zero é tratar o erro" → refuta: o diagnóstico lido como dado de voo; o saldo "R$ 0,00" → §6, A3
+- "Se passou no teste, não tem corrida" → refuta: Therac-25, testes no ritmo de iniciante → §6
+- "Capturar a exceção e devolver zero é tratar o erro" → refuta: o diagnóstico lido como dado de voo; o saldo "R$ 0,00" → §7, A3
 - "O Patriot usava float" → refuta: GAO, registrador de ponto fixo de 24 bits → A2
 
 ### Casos reais
-- Ariane 5, voo 501, 4/6/1996 (relatório Lions, 1996) → §1, §2, §5, A4
+- Ariane 5, voo 501, 4/6/1996 (relatório Lions, 1996) → §1, §2, §6, A4
 - Patriot em Dhahran, 25/2/1991 (GAO/IMTEC-92-26) → §3, A2
-- Therac-25, 1985–1987 (Leveson e Turner, 1993) → §3, §5
+- Therac-25, 1985–1987 (Leveson e Turner, 1993) → §3, §6
 - Estudo de grandes serviços de internet: erro de configuração como causa principal de quedas (citado no DDIA cap. 1) → §3
 
 ### Ligações
@@ -58,10 +58,10 @@ Ao final, o aluno consegue:
 - **O1** explicar e aplicar a cadeia defeito → erro → falha a um caso novo, dizendo onde ela poderia ter sido cortada (§2, A4)
 - **O2** diferenciar defeitos de hardware, software e humanos e escolher o tratamento de cada (§3)
 - **O3** calcular a ordem de grandeza de defeitos de hardware em escala e de um erro que cresce com o tempo ligado (A1, A2)
-- **O4** encontrar no código o tratamento que engole o erro e dizer o que o usuário veria (§6, A3)
+- **O4** encontrar no código o tratamento que engole o erro e dizer o que o usuário veria (§7, A3)
 - **O5** decidir como conter um defeito para que vire uma falha honesta e pequena (§4, A4)
-- **O6** criticar os argumentos "já funcionou", "mais servidores resolvem" e "devolver zero é tratar" com um caso real (§3, §5, §6)
-- **O7** desenhar um teste que pegue uma condição de corrida (§5)
+- **O6** criticar os argumentos "já funcionou", "mais servidores resolvem" e "devolver zero é tratar" com um caso real (§3, §6, §7)
+- **O7** desenhar um teste que pegue uma condição de corrida (§6)
 
 ## Banco de perguntas
 
@@ -95,7 +95,7 @@ Você recebeu um repositório em Python. Como encontra os trechos que engolem er
 - *Gabarito:* buscar os tratamentos de exceção (por exemplo `grep -rnE "except( [A-Za-z]+)?:" .`, e no JavaScript `catch`) e ler o que vem depois de cada um. As três perguntas: (1) o erro é registrado com contexto? (2) quem chamou fica sabendo que deu errado? (3) o trecho inventa um valor (0, lista vazia, `None`) que segue adiante como se fosse dado de verdade?
 - *Erro típico:* procurar só `except: pass`. Engolir também é `return 0` ou `return []` dentro do `except`: parece tratado e é pior, porque o valor falso circula.
 
-**P7 · O4 · interpretar · → §6, A3**
+**P7 · O4 · interpretar · → §7, A3**
 Leia o trecho, usado no painel de vendas da diretoria:
 ```js
 async function totalDoDia() {
@@ -112,7 +112,7 @@ Um job noturno importa pedidos de parceiros e grava o valor em centavos num inte
 - *Gabarito:* R$ 25 milhões = 2,5 bilhões de centavos, maior que o máximo. **(d)**: contém o defeito naquele registro, gera uma falha honesta e pequena e mantém o resto funcionando. Depois, corrigir o tipo (inteiro de 64 bits ou decimal). (a) inventa um valor falso; (b) some com um pedido em silêncio; (c) transforma um registro ruim em falha de todos.
 - *Erro típico:* (a) "pelo menos não quebra". É exatamente a conversão sem proteção do Ariane, agora com um dado errado gravado.
 
-**P9 · O6 · refutar · → §5**
+**P9 · O6 · refutar · → §6**
 Um colega diz: "esse módulo de cálculo roda há cinco anos sem bug no sistema antigo; vamos reaproveitar no app novo sem mexer". Responda com um caso real.
 - *Gabarito:* o código do Ariane 4 "já tinha voado" muitas vezes. No Ariane 5, mais rápido, a velocidade horizontal ficou maior do que a premissa do código antigo, e a conversão estourou. Código carrega as premissas do sistema onde nasceu: antes de reaproveitar, listar essas premissas (faixa de valores, volume, ritmo) e testar com os dados do cenário novo.
 - *Erro típico:* "cinco anos sem bug provam que está certo". Provam que está certo **para aquelas entradas**.
@@ -122,7 +122,7 @@ Alguém afirma: "bug de software se resolve com mais servidores, igual disco". R
 - *Gabarito:* o erro do Patriot estava no cálculo do relógio, em toda bateria. Mais baterias iguais, ligadas o mesmo tempo, derivariam igual. O que ajudava era tratar o software: corrigir o cálculo, ou reiniciar periodicamente (o tempo ligado era o que fazia o erro crescer), e medir em operação.
 - *Erro típico:* "uma das baterias pegaria o míssil". Todas carregam o mesmo defeito sistemático.
 
-**P11 · O7 · explicar · → §5**
+**P11 · O7 · explicar · → §6**
 Explique por que o defeito mais grave do Therac-25 nunca apareceu nos testes, e como um teste deveria ter sido montado para pegá-lo.
 - *Gabarito:* era uma condição de corrida: duas partes do programa mexiam na prescrição, e o resultado dependia de quem chegava primeiro. Ela só aparecia quando um operador experiente editava a prescrição em poucos segundos; os testes eram feitos devagar, uma ação depois da outra. O teste certo dispara as operações ao mesmo tempo (em paralelo) e confere o resultado.
 - *Erro típico:* "faltou testar mais vezes". Repetir o mesmo teste sequencial mil vezes nunca cruza as operações no tempo.
@@ -147,3 +147,4 @@ Aponte o defeito, o erro e a falha, e o primeiro ponto em que a cadeia poderia t
 
 ## Revisão
 - 2026-12-15 (revisão 2): mapa em 7 camadas; objetivos O1–O7; "Para aprofundar" novo com A1 (a conta dos discos com MTTF), A2 (a conta do Patriot e o reinício periódico), A3 (como achar o tratamento que engole o erro: o passo 5 do exercício pedia isso sem ensinar o como) e A4 (onde cortar a cadeia, com o caso da função do Ariane que nem era necessária depois da decolagem). Narração sem mudança (900 palavras). Teste da aula mantido, com ponteiros. Lacunas que ficaram: a taxa de defeito de disco medida em campo (diferente do MTTF de fábrica) não é tratada; o "log com contexto" fica para a 7.6.
+- 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§5), com A1–A4 narrados em TELA/NARRAÇÃO (775 palavras, ≈ 4 min 25 s); sem teto de tempo; narração total 1675 palavras (~9,6 min). Ponteiros `→ An` mantidos.

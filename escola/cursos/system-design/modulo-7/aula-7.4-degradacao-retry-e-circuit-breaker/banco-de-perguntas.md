@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 7.4 — Degradação graciosa, retry com backoff e circuit breaker
 
-> Documentação interna. Método: skill `escola-conteudo-e-perguntas`. Ponteiros: `→ §n` = seção n do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y §n` = aula anterior.
+> Documentação interna. Método: skill `escola-conteudo-e-perguntas`. Ponteiros: `→ §n` = seção n do roteiro; `→ An` = parte An da seção "Aprofundando" (narrada); `→ aula X.Y §n` = aula anterior.
 
 ## Mapa do assunto
 
@@ -13,7 +13,7 @@
 - Erro passageiro × erro permanente → §3, A2
 - Circuit breaker: fechado, aberto, meio aberto → §4, A4
 - Degradação graciosa e plano B (*fallback*) → §5
-- Chamada síncrona × fila → §5, §7
+- Chamada síncrona × fila → §5, §8
 
 ### Números e contas
 - Timeout ≈ p99 da dependência + folga → §2, A1
@@ -27,24 +27,24 @@
 - Tabela por dependência: timeout, retry sim/não, plano B → §5 (exercício)
 - Somar o pior caso e comparar com o prazo do cliente → A1
 - Separar os erros que se repetem dos que não → A2
-- Descobrir se a biblioteca ou o proxy já repetem, e medir quantas chamadas saem → §8, A6
+- Descobrir se a biblioteca ou o proxy já repetem, e medir quantas chamadas saem → §9, A6
 
 ### Julgamento
 - Retry numa camada só → §3
 - Só repetir o que pode ser repetido sem efeito duplicado → §3, A2
-- Precisa de resposta agora → chamada com timeout e disjuntor; pode esperar → fila → §7
+- Precisa de resposta agora → chamada com timeout e disjuntor; pode esperar → fila → §8
 - O plano B é decisão de produto: o que mostro no lugar? → §5
-- Plano B que nunca roda apodrece → §7
+- Plano B que nunca roda apodrece → §8
 - Quando o plano B não pode ser "dado velho" (preço) → teste da aula
 
 ### Crenças erradas (com o caso que refuta)
 - "Timeout longo é mais seguro" → refuta: cada pedido preso segura uma linha de execução; a cascata → §1, §2
 - "Retry sempre ajuda" → refuta: a tempestade de retries (aula 6.9) e os 27 chamados → §3
 - "Espera fixa entre tentativas basta" → refuta: os clientes sincronizados voltando juntos → §3
-- "Repetir qualquer erro" → refuta: um 400 falha igual para sempre → §8, A2
+- "Repetir qualquer erro" → refuta: um 400 falha igual para sempre → §9, A2
 - "Uma falha já deve abrir o disjuntor" → refuta: volume mínimo, 1 de 2 às 3h → A4
 - "A nota fiscal precisa estar no caminho do pedido" → refuta: fila + worker → §5
-- "A biblioteca não repete; só o meu laço" → refuta: SDKs e proxies com retry embutido → §8, A6
+- "A biblioteca não repete; só o meu laço" → refuta: SDKs e proxies com retry embutido → §9, A6
 
 ### Casos reais
 - Cascata no fluxo pedido → estoque → notificação → nota fiscal com a SEFAZ fora (cenário do especialista E1) → §1, §5
@@ -64,9 +64,9 @@ Ao final, o aluno consegue:
 - **O3** diferenciar os erros que valem retry dos que não valem (A2)
 - **O4** explicar e calcular o retry certo: poucas tentativas, backoff, jitter, uma camada (§3, A5)
 - **O5** interpretar e ajustar os estados de um disjuntor (§4, A4)
-- **O6** decidir o plano B de cada dependência, e o que vai para uma fila (§5, §7)
+- **O6** decidir o plano B de cada dependência, e o que vai para uma fila (§5, §8)
 - **O7** criticar "timeout longo é seguro" e "retry sempre ajuda" (§2, §3)
-- **O8** encontrar e medir o retry embutido de uma biblioteca ou proxy (§8, A6)
+- **O8** encontrar e medir o retry embutido de uma biblioteca ou proxy (§9, A6)
 
 ## Banco de perguntas
 
@@ -112,7 +112,7 @@ Um colega configurou o disjuntor para abrir "se 50% das chamadas falharem", sem 
 - *Gabarito:* exigir um volume mínimo na janela antes de avaliar a taxa (por exemplo, pelo menos 20 chamadas): 1 de 2 é ruído, não sinal. E conferir o que conta como falha: tempo esgotado e 5xx contam; um 4xx do cliente não deveria contar.
 - *Erro típico:* subir o limite para 90%. Continua abrindo com 1 de 1 de madrugada, e passa a demorar demais para abrir de dia.
 
-**P9 · O6 · decidir · → §5, §7**
+**P9 · O6 · decidir · → §5, §8**
 Num app de delivery, a tela de finalizar pedido usa: (a) cálculo do frete; (b) validação do cupom; (c) pedido de avaliação do restaurante anterior; (d) envio do pedido ao restaurante. Para cada um, diga se fica no caminho da resposta ou vai para uma fila, e o plano B se cair.
 - *Gabarito:* (a) no caminho (o total depende dele), com timeout e disjuntor; plano B: frete fixo por faixa de distância, se o negócio aceitar, ou avisar que não dá para calcular agora. (b) no caminho; plano B: seguir sem o desconto e avisar ("cupom não pôde ser validado agora"), nunca aplicar um desconto sem validar. (c) fora do caminho; plano B: simplesmente não mostrar. (d) pode ir para uma fila: o pedido é confirmado e um worker entrega ao restaurante, com quem consome aguentando a mesma mensagem duas vezes.
 - *Erro típico:* pôr tudo no caminho com retry. A avaliação não tem nada a ver com finalizar o pedido e, se cair, derruba a finalização.
@@ -127,7 +127,7 @@ Um colega diz: "vou pôr timeout de 60 s em tudo; assim dou tempo de a dependên
 - *Gabarito:* retry multiplica a carga justamente quando a dependência está fraca: um serviço que estava lento recebe o dobro, o triplo, e cai de vez (tempestade de retries). Em cadeia, três camadas com três tentativas viram 27 chamadas no fim. E repetir um erro permanente (400) ou uma operação não repetível (cobrança) não ajuda nada ou causa dano.
 - *Erro típico:* aceitar a frase para "poucas tentativas". Três tentativas em cada uma de três camadas já são 27.
 
-**P12 · O8 · achar · → §8, A6**
+**P12 · O8 · achar · → §9, A6**
 Como você descobre se a biblioteca HTTP (ou o SDK) que o seu serviço usa já faz retry por conta própria, e como mede quantas chamadas realmente saem por pedido?
 - *Gabarito:* ler a documentação do cliente na parte de "retries" e procurar na configuração do projeto por `retry`, `retries`, `max_attempts`; olhar também o proxy ou balanceador no caminho. Para medir: apontar o cliente para um servidor de teste que sempre responde 503 e contar, no log desse servidor, quantas chamadas chegaram para um pedido seu.
 - *Erro típico:* confiar no próprio código ("meu laço faz 3"). Se a biblioteca também faz 3, saem 9, e só a medida mostra.
@@ -139,9 +139,10 @@ Timeout, anteparo e disjuntor protegem contra dependências ruins. Qual a difere
 
 ### Conferência nos dois sentidos
 - **Todo objetivo tem pergunta:** O1: P1, P13 · O2: P2, P3 · O3: P4 · O4: P5, P6 · O5: P7, P8 · O6: P9 · O7: P10, P11 · O8: P12.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** P2 usa a soma de A1; P3 a conta de A3; P4 a lista de A2 (a cobrança em (e) também está na §8); P5 a fórmula de A5; P8 o volume mínimo de A4; P12 a procura e a medida de A6.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** P2 usa a soma de A1; P3 a conta de A3; P4 a lista de A2 (a cobrança em (e) também está na §9); P5 a fórmula de A5; P8 o volume mínimo de A4; P12 a procura e a medida de A6.
 - **Todo item do mapa tem seção:** sim; as ligações para aulas posteriores não são cobradas.
 - **Contagem por tipo:** explicar 2 (P1, P6) · calcular 3 (P2, P3, P5) · achar 1 (P12) · diferenciar 2 (P4, P13) · decidir 2 (P8, P9) · refutar 2 (P10, P11) · interpretar 1 (P7). **Total: 13.**
 
 ## Revisão
 - 2026-12-15 (revisão 2): mapa em 7 camadas; objetivos O1–O8; "Para aprofundar" novo com A1 (escolher o timeout e somar o pior caso), A2 (quais erros repetir), A3 (dimensionar o anteparo), A4 (ajustar o disjuntor), A5 (a fórmula do backoff com jitter e o orçamento de retries) e A6 (achar e medir o retry embutido: o passo 4 do exercício pedia isso sem ensinar o como). Narração sem mudança (927 palavras). Teste da aula mantido, com ponteiros. Lacunas que ficaram: o retry seguro de escrita depende da 7.5 (a aula só diz "não repita"); ferramentas específicas de disjuntor por linguagem não são citadas.
+- 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§7), com A1–A6 narrados em TELA/NARRAÇÃO (931 palavras, ≈ 5 min 20 s); sem teto de tempo; narração total 1858 palavras (~10,6 min). Ponteiros `→ An` mantidos.

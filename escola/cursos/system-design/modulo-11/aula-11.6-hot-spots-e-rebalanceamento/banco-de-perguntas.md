@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 11.6 — Hot spots e rebalanceamento
 
-> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
+> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -12,8 +12,8 @@ Comparado com a linha da GRADE ("prever o que acontece quando uma partição rec
 - alívios: partição dedicada, sufixo aleatório, cache e réplicas para leitura → §3
 - cliente gigante; vizinho barulhento; chave composta; cota por cliente → §4, A4
 - rebalanceamento; resto da divisão × anel de hashing consistente × nós virtuais × partições fixas → §5
-- faixas que se dividem sozinhas → §7, A4
-- efeito cascata do rebalanceamento automático → §7
+- faixas que se dividem sozinhas → §8, A4
+- efeito cascata do rebalanceamento automático → §8
 
 **2. Números e contas**
 - fator de desequilíbrio = carga do pedaço ÷ média → A1
@@ -25,21 +25,21 @@ Comparado com a linha da GRADE ("prever o que acontece quando uma partição rec
 - medir carga por pedaço e contar chaves no log (`cut | sort | uniq -c | sort -rn | head`) → A1
 - escolher N do sufixo e listar as chaves quentes explicitamente → A2
 - cota por cliente: contador por janela, resposta 429 → A4
-- rebalancear aos poucos, fora do pico, medindo; pessoa aprova → §6, §7
-- pedir à IA o diagnóstico com métricas por pedaço e por chave → §8
+- rebalancear aos poucos, fora do pico, medindo; pessoa aprova → §6, §8
+- pedir à IA o diagnóstico com métricas por pedaço e por chave → §9
 
 **4. Julgamento**
 - leitura quente → cache e réplicas; escrita quente em poucas chaves → sufixo; gigante conhecido → pedaço dedicado → §3
 - quantidade de dados não prevê a carga; o comportamento decide → §2
-- alívio só onde a carga foi medida → §6, §8
-- não implementar o anel na mão → §7
+- alívio só onde a carga foi medida → §6, §9
+- não implementar o anel na mão → §8
 
 **5. Crenças erradas (e o que as refuta)**
 - "hash por usuário elimina pontos quentes" → refuta: a celebridade continua numa chave só (§1)
 - "o pedaço com menos dados é o menos carregado" → refuta: faixa por id, os mais novos são os mais ativos (§2)
-- "sufixo aleatório em todas as chaves" → refuta: toda leitura junta N pedaços para resolver três chaves (§3, §8)
-- "todo NoSQL usa consistent hashing" → refuta: faixas que se dividem e partições fixas (§7, A4)
-- "rebalanceamento automático por CPU é seguro" → refuta: efeito cascata (§7)
+- "sufixo aleatório em todas as chaves" → refuta: toda leitura junta N pedaços para resolver três chaves (§3, §9)
+- "todo NoSQL usa consistent hashing" → refuta: faixas que se dividem e partições fixas (§8, A4)
+- "rebalanceamento automático por CPU é seguro" → refuta: efeito cascata (§8)
 - "o anel simples já distribui por igual" → refuta: arcos desiguais sem nós virtuais (§5)
 - "mais partições sempre ajudam" → refuta: partições fixas limitam o número de máquinas ao número de partições (A3)
 
@@ -123,29 +123,30 @@ Compare o anel com nós virtuais e as partições fixas: o que acontece com as c
 - *Gabarito:* anel: o servidor novo assume arcos de vários vizinhos; as chaves desses arcos mudam de dono, e o resto fica. Sem limite fixo de servidores. Partições fixas: nenhuma chave muda de partição; partições inteiras mudam de máquina. Limite: o número de partições escolhido no começo é o máximo de máquinas.
 - *Erro típico:* "nas partições fixas também se recalcula onde cada chave mora". A chave → partição nunca muda; só a partição → máquina.
 
-**P12 · O6 · refutar · → §3, §8**
+**P12 · O6 · refutar · → §3, §9**
 A IA sugere: "para evitar qualquer ponto quente futuro, acrescente um sufixo de 0 a 9 em todas as chaves de curtidas". Responda.
 - *Gabarito:* toda leitura de curtidas passa a ler 10 pedaços e somar, para resolver um problema que talvez exista em três chaves. Alívio só onde a medida mostrou o calor: lista explícita das chaves quentes, sufixo só nelas.
 - *Erro típico:* aceitar porque "previne". Prevenir assim multiplica por 10 a leitura de todo mundo.
 
-**P13 · O6 · refutar · → §7**
+**P13 · O6 · refutar · → §8**
 Um colega propõe: "configuramos o rebalanceamento para disparar sozinho quando a CPU de uma máquina passar de 80%". Responda.
 - *Gabarito:* mover dados ocupa rede e disco das máquinas envolvidas; a máquina que recebe pode ficar lenta e disparar outro rebalanceamento, e assim por diante: efeito cascata. Uma máquina "lenta" pode ser um problema passageiro. Muitos times deixam o sistema propor e uma pessoa aprovar, fora do pico, aos poucos.
 - *Erro típico:* "automático é sempre melhor que manual". Automático rápido amplifica um problema que já estava acontecendo.
 
-**P14 · O2 · refutar · → §7, A4**
+**P14 · O2 · refutar · → §8, A4**
 Um colega diz: "todo banco NoSQL usa hashing consistente, então não precisamos pensar nisso". Responda com exemplos.
 - *Gabarito:* nem todo. O Cassandra usa anel com nós virtuais; o Elasticsearch e o Couchbase usam número fixo de partições; o MongoDB, o HBase e o DynamoDB dividem faixas ou partições quando elas crescem. O esquema muda o custo de crescer e o que você precisa decidir no começo (por exemplo, o número de pedaços primários de um índice no Elasticsearch).
 - *Erro típico:* concordar porque o anel é o desenho mais famoso. Famoso não é universal.
 
 ### Conferência nos dois sentidos (2026-12-15)
 
-- Toda pergunta aponta seção existente desta aula (§2–§8, A1–A4); nenhuma aponta aula posterior.
+- Toda pergunta aponta seção existente desta aula (§2–§9, A1–A4); nenhuma aponta aula posterior.
 - Objetivos cobertos: O1 (P1), O2 (P2, P11, P14), O3 (P4, P5, P6, P7), O4 (P3, P10), O5 (P8, P9), O6 (P12, P13).
 - Tipos: explicar (P1), calcular (P4, P5, P6, P7), achar (P8), diferenciar (P2, P11), decidir (P3, P10), refutar (P12, P13, P14), interpretar (P9).
 - Exercício: o passo 4 usa §3; o passo 5 (`% 3 → % 5` e anel de 3 para 4) agora tem os números esperados ensinados em A3, para o aluno comparar com o script.
 
 ## Revisão
 
-- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 14 perguntas. A aula ganhou "Para aprofundar" A1 (fator de desequilíbrio; contar as chaves no log com `cut | sort | uniq -c | sort -rn | head`; ler as duas medidas juntas), A2 (N do sufixo e o custo da leitura), A3 (quanto se move: resto N → N + 1, anel, partições fixas, com o limite delas) e A4 (Cassandra com `num_tokens`, Elasticsearch, Couchbase, MongoDB, HBase, DynamoDB; a cota por cliente com 429). Glossário: fator de desequilíbrio. Teste com ponteiros. Narração sem mudança (968 palavras). Nenhum erro de precisão encontrado no conteúdo existente (a conta `% 3 → % 5`, 80%, foi conferida de novo).
+- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 14 perguntas. A aula ganhou as partes A1 (fator de desequilíbrio; contar as chaves no log com `cut | sort | uniq -c | sort -rn | head`; ler as duas medidas juntas), A2 (N do sufixo e o custo da leitura), A3 (quanto se move: resto N → N + 1, anel, partições fixas, com o limite delas) e A4 (Cassandra com `num_tokens`, Elasticsearch, Couchbase, MongoDB, HBase, DynamoDB; a cota por cliente com 429). Glossário: fator de desequilíbrio. Teste com ponteiros. Narração sem mudança (968 palavras). Nenhum erro de precisão encontrado no conteúdo existente (a conta `% 3 → % 5`, 80%, foi conferida de novo).
+- **2026-12-15 (Aprofundando narrado, decisão do dono):** a antiga leitura "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (TELA + NARRAÇÃO, partes A1, A2… com os mesmos números); sem teto de tempo. Os ponteiros `→ An` continuam válidos; nenhuma pergunta mudou.
 - **Lacunas que ficaram:** os detalhes de produto em A4 (padrão de `num_tokens` do Cassandra 4.0, 1.024 vBuckets do Couchbase, Contributor Insights do DynamoDB) vêm da documentação pública como a conheço, sem conferência da versão atual nesta revisão.

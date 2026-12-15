@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 6.2 — Por que a média mente: percentis (p50, p95, p99)
 
-> Documentação interna (não exibida ao aluno). Feito com a skill `escola-conteudo-e-perguntas` (revisão 2, 2026-12-15). Ponteiros: `→ §n` = seção "### n." do roteiro; `→ An` = item do "Para aprofundar (leitura, fora do vídeo)"; `→ aula X.Y §n` = aula ANTERIOR (nunca posterior). Números das perguntas são diferentes dos exemplos da aula.
+> Documentação interna (não exibida ao aluno). Feito com a skill `escola-conteudo-e-perguntas` (revisão 2, 2026-12-15). Ponteiros: `→ §n` = seção "### n." do roteiro; `→ An` = parte "#### An" da seção "Aprofundando" do roteiro (narrada na aula); `→ aula X.Y §n` = aula ANTERIOR (nunca posterior). Números das perguntas são diferentes dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -13,21 +13,21 @@
 - amplificação da cauda → §4, A3
 - histograma; percentil aproximado → §5, A1
 - omissão coordenada; modelo fechado × aberto (ritmo fixo) → §4, A2
-- meta de desempenho com percentil + lugar + janela; meta como contagem → §6, A4
+- meta de desempenho com percentil + lugar + janela; meta como contagem → §7, A4
 
 **2. Números e contas**
 - percentil pela posição (p % de n, arredondado para cima) → A1
 - percentil por faixas de histograma (soma acumulada) → A1
 - fração da cauda × volume = pessoas atingidas (1% de 1 milhão = 10 mil) → §3
 - 1 − (1 − p)ⁿ → §4, A3
-- meta como contagem: soma dos bons ÷ soma dos válidos → §6, A4
+- meta como contagem: soma dos bons ÷ soma dos válidos → §7, A4
 
 **3. Como fazer**
 - conferir um percentil ordenando os tempos → A1
 - ler o percentil num histograma → A1
 - configurar um gerador de ritmo fixo (k6 `constant-arrival-rate`, wrk2 `-R`) e ver se ele manteve a taxa → A2
 - juntar servidores: somar histogramas ou contagens, nunca percentis → §4, A1, A4
-- escrever a meta no formato percentil + lugar + janela e como contagem → §6, A4
+- escrever a meta no formato percentil + lugar + janela e como contagem → §7, A4
 
 **4. Julgamento**
 - escolher o percentil de que o produto precisa, não o mais impressionante → §5
@@ -97,7 +97,7 @@ Dois servidores têm p99 de 1 s e de 3 s. Um colega diz que o p99 do conjunto é
 - *Gabarito:* percentil não se soma nem se divide: o p99 do conjunto depende de quantos pedidos cada servidor atendeu e pode ser qualquer valor entre 1 e 3 s. É preciso juntar os dados brutos ou os histogramas e calcular de novo.
 - *Erro típico:* aceitar a média porque "os dois servidores são iguais". Mesmo com volumes iguais, a média dos p99 não é o p99 do conjunto.
 
-**P7 · O7 · calcular · → §6, A4**
+**P7 · O7 · calcular · → §7, A4**
 A meta é "95% das respostas em menos de 500 ms". Servidor A: 19.000 bons de 20.000. Servidor B: 2.700 bons de 3.000. A meta foi cumprida no conjunto? Quanto dá a média das porcentagens, e por que ela está errada?
 - *Gabarito:* conjunto = (19.000 + 2.700) ÷ (20.000 + 3.000) = 21.700 ÷ 23.000 ≈ **94,3%**: meta **não** cumprida. Média das porcentagens: (95% + 90%) ÷ 2 = 92,5%, que ignora que A atendeu quase sete vezes mais pedidos. Contagens se somam; porcentagens não.
 - *Erro típico:* "A está em 95%, então está ok" ou tirar a média das porcentagens.
@@ -127,17 +127,17 @@ Qual a diferença entre o tempo que o servidor registra e o tempo que o cliente 
 - *Gabarito:* o servidor só conta a partir de quando o pedido chega até ele; a espera na fila de entrada e o caminho pela rede ficam de fora. Caso: o servidor está saturado e os pedidos esperam na fila de entrada; o servidor registra 50 ms de trabalho, o cliente espera 2 s. Ou: celular em rede ruim, com a ida e volta somando segundos.
 - *Erro típico:* "são iguais, só muda quem mede". O cronômetro do servidor não cobre a parte do caminho que costuma doer mais.
 
-**P13 · O1 · decidir · → §1, §4, §6**
+**P13 · O1 · decidir · → §1, §4, §7**
 O painel diz "tempo médio do checkout: 350 ms" e o suporte recebe reclamações de lentidão. O que você pede antes de responder "está tudo bem"?
 - *Gabarito:* o histograma e os percentis altos (p95, p99) do checkout, medidos do lado do cliente (no app), numa janela definida. A média pode estar boa com uma cauda longa; e o servidor não vê a fila de entrada nem a rede.
 - *Erro típico:* "a média está abaixo da meta, então o problema é do usuário".
 
-**P14 · O7 · refutar · → §6, A4**
+**P14 · O7 · refutar · → §7, A4**
 Um colega propõe a meta "tempo médio do checkout abaixo de 500 ms, medido no servidor". Critique e reescreva.
 - *Gabarito:* três problemas: média (esconde a cauda), medido no servidor (deixa de fora rede e fila), sem janela. Reescrita: "95% dos checkouts em menos de 500 ms, medido no app, nos últimos 28 dias", e como contagem: checkouts válidos em menos de 500 ms ÷ checkouts válidos ≥ 95%, somando numeradores e denominadores entre servidores e dias.
 - *Erro típico:* trocar só a média por p95 e esquecer o lugar de medida e a janela.
 
-**P15 · O5 · interpretar · → §4, §7**
+**P15 · O5 · interpretar · → §4, §8**
 A IA montou o painel de latência com esta conta: "para cada servidor, calcular o p99 dos últimos 5 minutos; mostrar a média desses p99". Os servidores atendem volumes muito diferentes. O que o número do painel diz, e como você o corrige?
 - *Gabarito:* ele não é o p99 de nada: é a média de percentis, a terceira regra quebrada, e o servidor com pouco volume pesa tanto quanto o com muito. Correção: somar os histogramas (as contagens por faixa) de todos os servidores e calcular o p99 uma vez.
 - *Erro típico:* "a média ponderada pelo volume resolve". Ponderar ainda é média de percentis; o certo é juntar os histogramas.
@@ -147,8 +147,9 @@ A IA montou o painel de latência com esta conta: "para cada servidor, calcular 
 - Tipo → perguntas: explicar P1, P11 · calcular P2, P3, P5, P7, P10 · achar P9 · diferenciar P12 · decidir P8, P13 · refutar P6, P14 · interpretar P4, P15 · **Total: 15**
 - Ponteiros externos: nenhum (as ligações com 6.1 e 5.4 estão no mapa, sem cobrança).
 - Teste da aula = P1, P8, P6.
-- Releitura como aluno: P3 e P4 exigem A1; P9 exige A2; P10 exige A3; P7 e P14 exigem A4 (e §6).
+- Releitura como aluno: P3 e P4 exigem A1; P9 exige A2; P10 exige A3; P7 e P14 exigem A4 (e §7).
 
 ## Revisão
 
 - 2026-12-15 (revisão 2, destrinchar antes de perguntar): "Para aprofundar" com A1 (percentil com a mão, lista e histograma), A2 (ritmo fixo no k6 e no wrk2), A3 (a conta 1 − (1 − p)ⁿ e a suposição de independência), A4 (meta como contagem, passo a passo); glossário +1 (modelo fechado); exercício aponta para A1 e A2; teste com ponteiros. Precisão: TELA do §4 dizia "três cartões" para quatro (corrigido). Narração sem mudança (883 palavras). Lacuna que fica: caso real datado com número público de cauda (a aula usa cena ilustrativa); aceita, a aula não cobra número de caso real.
+- 2026-12-15 ("Aprofundando"): "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (sem teto de tempo, decisão do dono); os itens A1… viraram partes `#### An` com TELA e NARRAÇÃO, sem perder conteúdo; os ponteiros `→ An` continuam valendo. Narração da aula: 1.609 palavras (Aprofundando: 726).

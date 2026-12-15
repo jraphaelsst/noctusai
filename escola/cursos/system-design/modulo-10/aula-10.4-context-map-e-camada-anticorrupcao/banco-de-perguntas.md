@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 10.4 — Context map e camada anticorrupção
 
-> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
+> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -23,24 +23,24 @@ Comparado com a linha da GRADE ("ligar contextos sem contaminar um com o modelo 
 - montar a tabela de tradução (estados, erros, valores) a partir da documentação → §3, A1
 - achar o vazamento: importações, nomes de estado fora da camada, id do fornecedor como chave → A3
 - tratar webhooks: assinatura, repetidos, tradução, tipo desconhecido → A4
-- pedir à IA a tabela + um teste por estado, e conferir → §8
+- pedir à IA a tabela + um teste por estado, e conferir → §9
 
 **4. Julgamento**
 - quando pôr a camada (modelo estranho, instável, fora do controle, tocando o core) e quando ser conformista → §6
-- o embrulho como semente da camada → §7
+- o embrulho como semente da camada → §8
 - núcleo compartilhado só em pedaço pequeno e estável → A2
 
 **5. Crenças erradas (e o que as refuta)**
 - "adaptador = camada anticorrupção" → refuta: o adaptador muda a forma; a camada traduz conceitos (§4)
 - "status desconhecido pode cair no caso padrão 'aprovado'" → refuta: estado desconhecido vira "em análise" com alarme (§5)
 - "o id do fornecedor serve de chave primária" → refuta: no segundo gateway, a chave não serve (§5)
-- "dinheiro em ponto flutuante é ok" → refuta: arredonda centavos; 19.99 × 100 truncado dá 1998 (§8, A1)
+- "dinheiro em ponto flutuante é ok" → refuta: arredonda centavos; 19.99 × 100 truncado dá 1998 (§9, A1)
 - "todo gateway manda centavos" → refuta: o Mercado Pago manda reais com casas decimais (A1)
 - "toda fronteira precisa de camada anticorrupção" → refuta: entre módulos seus bem desenhados, conformista basta (§6)
 
 **6. Casos reais**
 - estados públicos do Stripe (*PaymentIntent*) e do Mercado Pago → §3, A1
-- a classe de pedidos que chama a biblioteca direto e quebra na atualização (conselho de E1) → §7
+- a classe de pedidos que chama a biblioteca direto e quebra na atualização (conselho de E1) → §8
 
 **7. Ligações**
 - vem de: 10.2 e 10.3 (contextos), 2.1 (API como contrato), 3.2 (dinheiro em inteiro), 7.5 (idempotência), 10.1 (genérico comprado, conciliação)
@@ -116,7 +116,7 @@ Um colega diz: "conformista é uma relação ruim; bom design sempre traduz". Re
 - *Gabarito:* conformista é uma das duas posturas de quem está a jusante, e é a certa quando o modelo do outro é bom e estável e o custo de traduzir não se paga (dois módulos seus bem feitos). Traduzir sempre é custo de código e testes sem ganho.
 - *Erro típico:* concordar porque "anticorrupção protege". Protege quando há do que proteger.
 
-**P12 · O6 · interpretar · → §8, A1**
+**P12 · O6 · interpretar · → §9, A1**
 A IA gerou esta tradução. Aponte os problemas.
 ```
 def traduzir(status, valor):
@@ -135,13 +135,14 @@ O gateway mandou o mesmo aviso "pagamento aprovado" duas vezes, com o mesmo iden
 
 ### Conferência nos dois sentidos (2026-12-15)
 
-- Toda pergunta aponta seção existente desta aula (§1–§8, A1–A4) ou a aula 7.5 (anterior); nenhuma aponta aula posterior.
+- Toda pergunta aponta seção existente desta aula (§1–§9, A1–A4) ou a aula 7.5 (anterior); nenhuma aponta aula posterior.
 - Objetivos cobertos: O1 (P1, P10), O2 (P2, P11), O3 (P3, P9), O4 (P4, P5, P13), O5 (P6, P7), O6 (P8, P12).
 - Tipos: explicar (P1), calcular (P5), achar (P6), diferenciar (P2, P10), decidir (P3, P9, P13), refutar (P8, P11), interpretar (P4, P7, P12).
 - Exercício: o passo 2 (tabela de tradução) tem o modelo em A1; o passo 3 (listar arquivos que importam) tem o "como" em A3.
 
 ## Revisão
 
-- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 13 perguntas. A aula ganhou "Para aprofundar" A1 (tabela de tradução com estados públicos do Stripe e do Mercado Pago; valor inteiro × decimal; a armadilha de truncar 19.99 × 100), A2 (montante × jusante; núcleo compartilhado; relações organizadas como em Khononov), A3 (achar e medir o vazamento com busca) e A4 (webhooks: assinatura, repetidos, tradução, tipo desconhecido). Teste com ponteiros.
+- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 13 perguntas. A aula ganhou as partes A1 (tabela de tradução com estados públicos do Stripe e do Mercado Pago; valor inteiro × decimal; a armadilha de truncar 19.99 × 100), A2 (montante × jusante; núcleo compartilhado; relações organizadas como em Khononov), A3 (achar e medir o vazamento com busca) e A4 (webhooks: assinatura, repetidos, tradução, tipo desconhecido). Teste com ponteiros.
+- **2026-12-15 (Aprofundando narrado, decisão do dono):** a antiga leitura "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (TELA + NARRAÇÃO, partes A1, A2… com os mesmos números); sem teto de tempo. Os ponteiros `→ An` continuam válidos; nenhuma pergunta mudou.
 - **Erro de precisão corrigido:** a narração de §3 dizia que "um gateway como o Stripe ou o Mercado Pago" usa "valores em centavos"; o Mercado Pago usa reais com casas decimais (`transaction_amount`). A frase virou "valores num formato próprio" (853 → 854 palavras) e A1 explica a diferença. A tela de §5 marca "partially_captured" como status inventado para o exemplo.
 - **Lacunas que ficaram:** a tabela de A1 segue a documentação pública como a conheço, sem conferência da versão atual nesta revisão; recomenda-se conferir antes da gravação.

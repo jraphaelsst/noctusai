@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 5 · Requisitos e estimativas: decidir com números |
-| Duração-alvo | ~4,2 min de narração (≈ 741 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~7,4 min de narração (≈ 1289 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
 | Objetivo | Ao final, o aluno faz as perguntas certas antes de desenhar qualquer coisa: descobre o que o problema testa, pergunta o que falta e registra as suposições. |
 | Pré-requisito | Nível 1 completo (módulos 0 a 4) |
 | Fontes (internas, não narradas) | S2 K4 (arquitetura começa por perguntas) · S3 L05 (G22; insights I2-71, I2-74: cada resposta muda a arquitetura, um usuário × cinco milhões) · E1, vídeo `E1:V27` [11:01–11:30] (em entrevista, pergunte o tráfego e a proporção) · E1, vídeo `E1:V15` [42:30–43:01] (descobrir o foco do desafio) · `MAPA-DE-NECESSIDADES.md` decisão #35 (entrevista × cliente real) e passo 0 da decisão #6 |
 | Aplicação de referência | Uber (real: o que faz × quão rápido precisa achar o motorista) · armazenamento de arquivos na nuvem (real, como o Google Drive: o foco é a funcionalidade, não a escala) — ver `../../APLICACOES-DE-REFERENCIA.md` |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 14 perguntas, com ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Produção (vídeo) | não produzida |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): escopo explícito ("o que fica de fora"); bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1 (prancheta como registro: origem e dono da suposição), A2 (quanto perguntar e quando parar) e A3 (que parte do desenho cada pergunta move); ponteiros no teste; narração sem mudança |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): escopo explícito ("o que fica de fora"); bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1 (prancheta como registro: origem e dono da suposição), A2 (quanto perguntar e quando parar) e A3 (que parte do desenho cada pergunta move); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
 
 ---
 
@@ -82,7 +82,65 @@ Nos dois casos, escreva também **o que fica de fora**. Uma linha dizendo "nesta
 O custo de perguntar é tempo. E existe o risco de nunca sair das perguntas.
 Você não vai saber tudo antes de começar. Quando uma resposta não existe, faça uma **suposição explícita**, anote e siga em frente. Uma suposição escrita pode ser corrigida depois; uma suposição escondida vira defeito de arquitetura.
 
-### 6. Da prática (≈ 50 s)
+### 6. Aprofundando (≈ 3 min 10 s)
+
+**TELA:** a prancheta do §2 encolhe para o canto. Entra o título "Aprofundando" e três rótulos: A1, A2, A3.
+
+**NARRAÇÃO:**
+Até aqui, o básico: perguntar antes de desenhar. Agora, três coisas que fazem a prancheta funcionar de verdade: como registrar as respostas, quanto perguntar e o que cada pergunta move no desenho.
+
+#### A1 — A prancheta como registro: pergunta, resposta, origem, impacto
+
+**TELA:** a prancheta vira uma tabela de quatro colunas: "Pergunta", "Resposta", "Origem", "Se a resposta mudar, o que muda no desenho". As linhas entram uma a uma:
+- "Quem usa, e quantos?" · "3.000 pedidos por dia, quase todos entre 11 h e 14 h" · "cliente (dono da lanchonete)" · "número de servidores; se precisa de balanceador"
+- "Pode ficar fora do ar?" · "no almoço, não" · "cliente" · "se precisa de uma segunda máquina pronta para assumir"
+- "Quanto dado guarda?" · "suposição: 2 anos de pedidos (confirmar com o contador)" · "suposição" · "tamanho do banco; quanto custa guardar"
+Rótulo: "valores de exemplo". No fim da folha, uma linha: "fica de fora: pagamento parcelado (decidido com o cliente em 15/12)".
+
+**NARRAÇÃO:**
+No papel, a prancheta vira uma tabela com quatro colunas: a pergunta, a resposta, a origem da resposta e o que muda no desenho se a resposta mudar.
+Veja o exemplo de uma lanchonete. Três mil pedidos por dia, quase todos no almoço: quem disse foi o dono. Fora do ar no almoço, não pode: também foi o dono. Quanto tempo guardar os pedidos? Ninguém sabe ainda. Então a linha diz: suposição, dois anos, confirmar com o contador.
+Três regras para preencher.
+Primeira: **toda resposta tem origem**. Cliente, enunciado ou suposição. Quem lê a tabela sabe na hora em que número pode confiar.
+Segunda: **suposição tem dono e prazo**. Escreva quem confirma e, se puder, até quando. Suposição sem dono nunca é confirmada.
+Terceira: **a última coluna decide a ordem**. As perguntas cuja resposta muda o desenho, como escala, fora do ar e atraso aceitável, são confirmadas primeiro. As que não mudam nada podem esperar.
+E a linha "fica de fora" entra no fim da mesma folha, com o motivo e a data em que foi decidido.
+
+#### A2 — Quanto perguntar, e quando parar
+
+**TELA:** uma escada de três degraus: "1. pergunta zero" → "2. funções do núcleo" → "3. perguntas que mudam o desenho". Abaixo da escada, uma caixa cinza: "o resto vira suposição". Depois, um relógio de entrevista de 45 min com uma fatia marcada "3 a 10 min: entender e fechar o escopo".
+
+**NARRAÇÃO:**
+Quanto perguntar? Existe uma ordem.
+Primeiro a pergunta zero, porque ela diz onde gastar o tempo. Depois, as funções do núcleo. Depois, as perguntas cuja resposta muda o desenho. O resto pode virar suposição.
+E quando parar? Quando as respostas que faltam não mudariam o desenho, ou quando ninguém tem a resposta agora. Nesse ponto, faça a suposição explícita e siga.
+Numa entrevista, o tempo é curto. Os livros de preparação costumam sugerir algo entre três e dez minutos para entender o problema e fechar o escopo, numa entrevista de uns quarenta e cinco minutos. Passou disso sem desenhar nada, é o risco que você viu agora há pouco: não sair das perguntas.
+Com cliente real, o tempo é maior, mas a regra é a mesma: as respostas que mudam o desenho vêm primeiro, por escrito.
+
+#### A3 — Que parte do desenho cada pergunta move
+
+**TELA:** uma tabela de três colunas: "Pergunta da prancheta", "O que a resposta decide (exemplos)", "Aula que aprofunda". As linhas acendem uma a uma, junto com a narração:
+- 0. O que este problema testa? · onde você gasta o tempo: volume, tempo real ou uma funcionalidade delicada · esta aula
+- 1. Quem usa, e quantos? · uma máquina ou várias, e se precisa de balanceador · 5.3, 5.4
+- 2. Funções do núcleo · quais peças existem no desenho · 5.2
+- 3. Quanto se lê e quanto se escreve? · muita leitura pede cache e cópias para leitura; muita escrita pede dividir o banco · 5.6
+- 4. Quanto dado, de que tamanho? · um banco basta ou é preciso dividir; arquivos grandes vão para um armazenamento de arquivos · 5.5
+- 5. Quão rápido responder? · o que fica na requisição e o que vai para uma fila, para ser feito depois · módulo 6
+- 6. Pode mostrar dado atrasado? · se sim, cache e cópias ajudam; se não, a leitura vai ao dado mais novo · módulos 6, 11 e 12
+- 7. Pode ficar fora do ar? · se precisa de máquina reserva e troca automática · módulo 7
+- 8. Quanto cresce em um ano? · quanta folga deixar desde o começo · 5.4, 5.5
+
+**NARRAÇÃO:**
+Por último, um mapa: que parte do desenho cada pergunta move.
+A pergunta zero decide onde você gasta o tempo. Quem usa, e quantos, decide se é uma máquina ou várias, e se precisa de balanceador, a peça que divide as requisições entre as máquinas. As funções do núcleo decidem quais peças existem.
+Quanto se lê e quanto se escreve: muita leitura pede cache, que é uma cópia rápida do que é lido, e cópias do banco só para leitura. Muita escrita pede dividir o banco.
+Quanto dado: se um banco basta, e se arquivos grandes vão para um armazenamento próprio de arquivos.
+Quão rápido responder: o que fica na requisição e o que vai para uma fila, para ser feito depois.
+Pode mostrar dado atrasado? Se pode, cache e cópias ajudam. Se não pode, a leitura vai ao dado mais novo.
+Pode ficar fora do ar? Isso decide se precisa de máquina reserva com troca automática. E quanto cresce em um ano decide quanta folga deixar desde o começo.
+Você não precisa saber ainda **como** fazer cada coisa dessa tabela. As aulas da última coluna ensinam. O que esta aula pede é saber **que** a resposta mexe naquela parte, para perguntar primeiro.
+
+### 7. Da prática (≈ 50 s)
 
 **TELA:** o enunciado de um serviço de armazenamento de arquivos. Duas lentes passam por cima: a lente "escala" fica cinza; a lente "funcionalidade" acende "upload grande" e "retomar upload que caiu". Depois, uma janela de conversa genérica, sem marca: "Faça o papel de um cliente que quer um app de pedidos. Responda só ao que eu perguntar."
 
@@ -92,7 +150,7 @@ O primeiro: em entrevista, quando os números não vierem, pergunte. Qual é o t
 O segundo: descubra o foco antes de gastar tempo. No desafio clássico de armazenamento de arquivos, como o Google Drive, o difícil não é a escala. É a funcionalidade: subir um arquivo enorme e retomar quando a conexão cai. Quem passa a entrevista desenhando réplicas e balanceadores perde o que importava.
 Para treinar, peça à IA que você usa para fazer o papel de um cliente que só responde ao que você perguntar. As perguntas que você esqueceu aparecem rápido.
 
-### 7. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 35 s)
 
 **TELA:** um cartão "peça à IA": "antes de propor qualquer tecnologia, liste as perguntas que faltam e as suposições que você faria; marque quais respostas mudariam o desenho". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "já propôs fila, cluster e microsserviços sem perguntar nada? ✗" e "'1 milhão de usuários' escrito como fato, sem a etiqueta 'suposição'? ✗".
 
@@ -100,7 +158,7 @@ Para treinar, peça à IA que você usa para fazer o papel de um cliente que só
 Com a IA, use-a para montar a prancheta, e peça que ela marque quais respostas mudariam o desenho. Essas são as primeiras que você leva ao cliente.
 E confira dois erros comuns. Primeiro, o assistente pular direto para a tecnologia: fila, cluster, microsserviços, antes de saber quem usa. Segundo, número inventado apresentado como fato. Toda suposição da IA precisa da etiqueta "suposição", igual às suas.
 
-### 8. Fechamento (≈ 15 s)
+### 9. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -149,50 +207,3 @@ Na próxima aula: como transformar essas respostas em requisitos, separando o qu
 | Fora do escopo | o que a versão combinada não faz, escrito para ninguém presumir o contrário |
 | Entrevista de system design | entrevista em que se projeta um sistema no quadro, a partir de um enunciado |
 | Origem da resposta | de onde veio um número da prancheta: cliente, enunciado ou suposição (A1) |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-### A1 — A prancheta como registro: pergunta, resposta, origem, impacto
-
-A prancheta do vídeo vira, no papel, uma tabela de quatro colunas:
-
-| Pergunta | Resposta | Origem | Se a resposta mudar, o que muda no desenho |
-|---|---|---|---|
-| Quem usa, e quantos? | 3.000 pedidos por dia, quase todos entre 11 h e 14 h | cliente (dono da lanchonete) | número de servidores; se precisa de balanceador |
-| Pode ficar fora do ar? | "no almoço, não" | cliente | se precisa de uma segunda máquina pronta para assumir |
-| Quanto dado guarda? | suposição: 2 anos de pedidos (confirmar com o contador) | suposição | tamanho do banco; quanto custa guardar |
-
-*(valores de exemplo)*
-
-Três regras para preencher:
-1. **Toda resposta tem origem.** "Cliente", "enunciado" ou "suposição". Quem lê a tabela sabe na hora em que número pode confiar.
-2. **Suposição tem dono e prazo.** Escreva quem confirma ("confirmar com o contador") e, se puder, até quando. Suposição sem dono nunca é confirmada.
-3. **A última coluna decide a ordem.** As perguntas cuja resposta muda o desenho (escala, fora do ar, atraso aceitável) são confirmadas primeiro. As que não mudam nada podem esperar.
-
-A linha "fica de fora" entra no fim da mesma folha, com o motivo: "nesta versão não tem pagamento parcelado (decidido com o cliente em 15/12)".
-
-### A2 — Quanto perguntar, e quando parar
-
-A pergunta zero vem primeiro, porque ela diz onde gastar o tempo. Depois, as funções do núcleo. Depois, as perguntas cuja resposta muda o desenho (veja A3). O resto pode virar suposição.
-
-**Quando parar:** quando as respostas que faltam não mudariam o desenho, ou quando ninguém tem a resposta agora. Nesse ponto, faça a suposição explícita e siga.
-
-**Numa entrevista**, o tempo é curto. Os livros de preparação costumam sugerir algo entre 3 e 10 minutos para entender o problema e fechar o escopo, numa entrevista de cerca de 45 minutos. Passou disso sem desenhar nada, o risco do §5 apareceu: você não saiu das perguntas.
-
-**Com cliente real**, o tempo é maior, mas a regra é a mesma: as respostas que mudam o desenho primeiro, por escrito.
-
-### A3 — Que parte do desenho cada pergunta move
-
-| Pergunta da prancheta | O que a resposta decide (exemplos) | Aula que aprofunda |
-|---|---|---|
-| 0. O que este problema testa? | onde você gasta o tempo: volume, tempo real ou uma funcionalidade delicada | esta aula |
-| 1. Quem usa, e quantos? | uma máquina ou várias, e se precisa de balanceador | 5.3, 5.4 |
-| 2. Funções do núcleo | quais peças existem no desenho | 5.2 |
-| 3. Quanto se lê e quanto se escreve? | muita leitura pede cache e cópias para leitura; muita escrita pede dividir o banco | 5.6 |
-| 4. Quanto dado, de que tamanho? | um banco basta ou é preciso dividir; arquivos grandes vão para um armazenamento de arquivos | 5.5 |
-| 5. Quão rápido responder? | o que fica na requisição e o que vai para uma fila, para ser feito depois | módulo 6 |
-| 6. Pode mostrar dado atrasado? | se sim, cache e cópias ajudam; se não, a leitura vai ao dado mais novo | módulos 6, 11 e 12 |
-| 7. Pode ficar fora do ar? | se precisa de máquina reserva e troca automática | módulo 7 |
-| 8. Quanto cresce em um ano? | quanta folga deixar desde o começo | 5.4, 5.5 |
-
-Você não precisa saber ainda **como** fazer cada coisa da segunda coluna: as aulas da terceira coluna ensinam. O que esta aula pede é saber **que** a resposta mexe naquela parte, para perguntar primeiro.

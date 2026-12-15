@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 15 · Projetando sistemas de ponta a ponta |
-| Duração-alvo | ~4,9 min de narração (≈ 857 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~10,2 min de narração (≈ 1.791 palavras a ~175 palavras/min; sem teto de tempo, decisão do dono 2026-12-15), mais as pausas de interação; inclui a seção "Aprofundando" (≈ 933 palavras) |
 | Objetivo | Ao final, o aluno combina capacity planning, fila e idempotência num checkout de pico: calcula as instâncias do pico e pré-escala, reserva o estoque com uma escrita condicional dentro da requisição, aceita o pedido e processa o pagamento por fila com consumidor idempotente, trata o estoque do produto da vitrine (linha quente) e organiza os passos como saga com um pivô. |
 | Pré-requisito | Aula 15.1 · 5.4 (capacity planning) · 6.8 (trabalho assíncrono) · 7.4 e 7.5 (retry e idempotência) · 12.8 (saga) · 14.2 (auto-scaling) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V21` [11:31–15:30] (o pico multiplicado pelas chamadas síncronas; o atraso do auto-scaling) · `E1:V32` [33:30–35:31] (aceitar o pedido e confirmar o pagamento depois) · `E1:V01` [12:30–15:30] (compensável, pivô e reexecutável no checkout) · S3 insights I1-81 (pagamento confirmado de forma assíncrona), I2-42 ("dez instâncias e um balanceador" sem conta é chute), I2-59 (o botão "pagar" apertado várias vezes) · docs públicos do Stripe (requisições idempotentes) · mapa v2, decisão #11, regras §6.3 e §6.4, e flag da 13.5 (estoque consumido depois do pedido vende a mais) · revisão 2026-12-05: docs do Postgres (bloqueio de linha em `UPDATE` concorrente); caixa de ferramentas #26 (dinheiro nunca é float) |
 | Aplicação de referência | Mercado Livre e Amazon na Black Friday (reais); na tela, loja genérica (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: correção da amplificação (4 chamadas por pedido × 2.000 = ~8 mil chamadas internas/s, não 10 mil); "Para aprofundar" A1–A5 (a escrita condicional em SQL e o que a API responde com 0 linhas; a conta de instâncias com teto e folga; a caixa d'água em números; o estoque dividido da linha quente; o prazo da reserva e a devolução condicional, mais dinheiro em centavos); glossário +3; teste com ponteiros |
-| Produção (vídeo) | não produzida |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: correção da amplificação (4 chamadas por pedido × 2.000 = ~8 mil chamadas internas/s, não 10 mil); partes A1–A5 (a escrita condicional em SQL e o que a API responde com 0 linhas; a conta de instâncias com teto e folga; a caixa d'água em números; o estoque dividido da linha quente; o prazo da reserva e a devolução condicional, mais dinheiro em centavos); glossário +3; teste com ponteiros · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -80,7 +80,85 @@ O **pagamento aprovado é o pivô**. Depois dele, ninguém cancela a venda porqu
 O cliente não vê "compra aprovada" na hora: vê "recebemos, estamos confirmando". É consistência eventual, e a tela precisa dizer isso com clareza.
 E estoque reservado para pagamento que falhou precisa voltar à prateleira. A reserva tem prazo: se o pagamento não confirmar em, digamos, quinze minutos, um job devolve a unidade. A compensação é código que você escreve, testa e monitora.
 
-### 7. Da prática (≈ 40 s)
+### 7. Aprofundando (≈ 5 min 20 s)
+
+**TELA:** o quadro "arquitetura atual" da §3, menor, com cinco lupas: sobre a escrita condicional no **Banco de dados** (A1), sobre as instâncias atrás do **Balanceador** (A2), sobre a **Fila** (A3), sobre a linha "estoque do item 7" (A4) e sobre o anel de contagem regressiva da reserva (A5).
+
+**NARRAÇÃO:**
+Até aqui, o básico: as quatro decisões do checkout. Agora, vamos escrever a escrita condicional de verdade e fazer as contas das instâncias, da fila, da linha disputada e do prazo da reserva.
+
+#### A1 — A escrita condicional, escrita de verdade
+
+**TELA:** o comando, no Postgres:
+
+```sql
+UPDATE estoque
+   SET quantidade = quantidade - 1
+ WHERE produto_id = 7
+   AND quantidade >= 1;
+```
+
+Embaixo, a resposta do `psql` em duas variantes: "`UPDATE 1` → a reserva valeu → grava o pedido pendente, na mesma transação ✓" e "`UPDATE 0` → não havia estoque → nada gravado → a API responde `409 Conflict`: 'esgotou enquanto você comprava'". Uma etiqueta: "no código: o 'número de linhas afetadas' do driver". Depois, a tabela ganha um cadeado: "`CHECK (quantidade >= 0)` → segunda barreira (aula 12.1 §4)". Por fim, o jeito errado, em dois comandos, com ✗ (P14): "`SELECT quantidade …` → se > 0 → `UPDATE … SET quantidade = quantidade - 1`", e entre os dois um segundo pedido passando, com a etiqueta "isolamento padrão do Postgres não impede".
+
+**NARRAÇÃO:**
+Na aula, eu disse: diminua um, só se ainda houver pelo menos um. No Postgres, e com a mesma ideia em qualquer banco relacional, isso é o comando da tela: uma atualização com a condição "quantidade maior ou igual a um" dentro do próprio comando.
+O banco responde quantas linhas mudou. No terminal do Postgres, aparece "UPDATE um" ou "UPDATE zero". No seu código, é o número de linhas afetadas que o driver devolve.
+**Um** quer dizer que a reserva valeu. Grave o pedido como pendente, na mesma transação.
+**Zero** quer dizer que não havia estoque. Nada foi gravado. E a API responde que o produto esgotou, por exemplo com quatrocentos e nove, conflito, e a mensagem "esgotou enquanto você comprava", em vez de aceitar o pedido.
+E vale uma segunda barreira: uma restrição na tabela que recusa quantidade negativa. Ela segura o erro no dia em que algum código esquecer a condição.
+O jeito errado, que a IA costuma escrever, são dois comandos: primeiro lê a quantidade, e, se for maior que zero, atualiza. Entre os dois, outro pedido passa. E, no nível de isolamento padrão do Postgres, a transação em volta não impede isso.
+
+#### A2 — A conta de instâncias, com teto e folga
+
+**TELA:** quatro passos numa escada, um por vez: "1. capacidade de uma instância = teste de carga, no teto de 60 a 70% (nunca 100%)" · "2. instâncias = pico ÷ capacidade de uma, arredondado para cima" · "3. **+1** (ou mais), para sobreviver à queda de uma" · "4. a conta de trás: pico × chamadas internas por pedido = carga de cada serviço de trás e do banco (aula 5.4 §3 e §4)". O guardanapo (valores de exemplo): "2.000 pedidos/s ÷ 250 por instância a 70% = 8 · +1 = 9 · margem → 10". Depois, a linha do tempo do auto-scaling da §2: "~4 min para aprontar uma máquina (valor de exemplo) → degrau à meia-noite = 4 min de erro", e um calendário com "mínimo do dia sobe antes, por agendamento (aula 14.2 §3)".
+
+**NARRAÇÃO:**
+Na aula, a conta das instâncias usou números redondos. A conta completa tem quatro passos.
+Um: a capacidade de uma instância, medida por teste de carga, já no teto de utilização. Algo entre sessenta e setenta por cento, nunca cem.
+Dois: instâncias são o pico dividido pela capacidade de uma, arredondado para cima.
+Três: mais uma, ou mais, para continuar de pé quando uma cair.
+Quatro, a conta de trás: o pico vezes as chamadas internas por pedido. Isso é a **amplificação**, e ela dá a carga de cada serviço de trás e do banco, que precisam da própria conta.
+No exemplo: pico de dois mil pedidos por segundo, duzentos e cinquenta por instância a setenta por cento. Dá oito. Mais uma, nove. Arredondando a margem, dez.
+E a pré-escala: se o auto-scaling leva uns quatro minutos para aprontar uma máquina, valor de exemplo, um degrau de carga à meia-noite dá quatro minutos de erro. Por isso, o mínimo do dia sobe **antes**, por agendamento.
+
+#### A3 — A caixa d'água em números
+
+**TELA:** a caixa d'água da §3, com uma torneira de entrada e uma de saída. Duas fórmulas: "**acúmulo** = (entrada − saída) × duração do pico" · "**tempo para esvaziar** = acúmulo ÷ (saída − entrada depois do pico)". O guardanapo (valores de exemplo): "entram 600/s por 10 min · provedor aceita 300/s → acúmulo = 300/s × 600 s = **180.000** mensagens" · "depois do pico entram 100/s → esvazia a 200/s → 180.000 ÷ 200 = 900 s = **15 min**". Esse número se liga a duas coisas: a tela do cliente ("confirmando, pode levar alguns minutos") e o anel da reserva ("prazo > espera na fila?"). Se não for, a unidade volta para a prateleira antes de o pagamento ser processado (halo de alerta). Por fim, um painel de autoescala dos workers: "sinal = tamanho da fila ou idade da mensagem mais velha, não CPU (aula 6.8 §3) · teto = o que o provedor aceita".
+
+**NARRAÇÃO:**
+A fila do pagamento é uma caixa d'água. Ela enche quando entra mais do que sai, e esvazia quando sai mais do que entra. Dá para fazer a conta.
+O **acúmulo** é a entrada menos a saída, vezes a duração do pico.
+O **tempo para esvaziar** é esse acúmulo, dividido pela saída menos a entrada depois do pico.
+Um exemplo, com valores inventados. Entram seiscentos pagamentos por segundo durante dez minutos, e o provedor aceita trezentos. O acúmulo é trezentos por segundo, vezes seiscentos segundos: cento e oitenta mil mensagens.
+Depois do pico, entram cem por segundo. A fila esvazia a duzentos por segundo. Cento e oitenta mil divididos por duzentos dá novecentos segundos: quinze minutos.
+Esse número decide duas coisas. O que a tela diz ao cliente: "confirmando, pode levar alguns minutos". E se o prazo da reserva é maior que a espera na fila. Se a fila demora mais que o prazo, o estoque volta para a prateleira antes de o pagamento ser processado.
+E quando escalar os workers? O sinal é o **tamanho da fila**, ou a idade da mensagem mais velha, não a CPU. E o teto é o que o provedor aceita. Mais workers do que isso só geram recusas.
+
+#### A4 — A linha quente, por dentro
+
+**TELA:** a linha "estoque do item 7" com um cadeado. Um `UPDATE` entra, fecha o cadeado e segura a linha por **t**; o próximo espera na porta. A fórmula: "teto da linha ≈ **1 ÷ t** alterações/s" e dois exemplos: "t = 1 ms → ~1.000/s" · "t = 4 ms → ~250/s". Uma transação curta ("escrita condicional + pedido pendente") ao lado de uma longa com ✗ (P14): "chamada externa no meio". Depois, o estoque dividido (sufixo da aula 11.6 §3): "item 7, 1.000 unidades → 10 linhas de 100 (`parte 0` … `parte 9`)". Um pedido sorteia a parte 3, tenta a escrita condicional, recebe "0 linhas", e tenta a parte 8. Etiqueta: "'esgotado' = **todas** as partes deram 0". Por fim, dois custos: "total exibido = soma das partes" · "fim do estoque mais caro: várias tentativas quando sobram poucas unidades espalhadas".
+
+**NARRAÇÃO:**
+Agora, a linha disputada por dentro. No Postgres, uma atualização trava a linha até a transação terminar. A próxima atualização da mesma linha espera.
+Se cada transação segura a linha por um tempo t, o teto daquela linha fica perto de **um dividido por t** alterações por segundo. Com um milésimo de segundo, umas mil por segundo. Com quatro milésimos, umas duzentas e cinquenta.
+Por isso a transação da reserva tem de ser curta: só a escrita condicional e o pedido pendente. Nada de chamada externa no meio.
+E o estoque dividido funciona assim. O item sete, com mil unidades, vira dez linhas de cem. Cada pedido sorteia uma parte e tenta a escrita condicional nela. Se der zero linhas, tenta outra parte.
+"Esgotado" só é verdade quando **todas** as partes derem zero.
+O preço: o total exibido passa a ser a soma das partes. E o fim do estoque fica mais caro: quando sobram poucas unidades espalhadas, cada pedido faz várias tentativas.
+
+#### A5 — O prazo da reserva, e o dinheiro
+
+**TELA:** o anel de contagem regressiva (P21) da reserva, "15 min". O job de devolução aparece com o seu comando, em tinta: "devolva **só se** a reserva deste pedido ainda estiver pendente". Uma variante sem a condição, com ✗ (P14): o job devolve o estoque de um pedido que acabou de ser pago. Depois, a corrida do outro lado (aula 12.8 §3): o pagamento confirma depois de o prazo vencer; a confirmação é "vendido, **se** a reserva ainda for deste pedido"; com "0 linhas" → "tenta outra unidade ou estorna automaticamente". Por fim, um cartão de dinheiro: "`0.1 + 0.2` → `0.30000000000000004`" (JavaScript, Python) com ✗, e as correções: "`numeric` no Postgres" · "inteiro em centavos: R$ 19,90 → `1990`".
+
+**NARRAÇÃO:**
+Por último, o prazo da reserva, e o dinheiro.
+A reserva que espera o pagamento tem prazo, quinze minutos no exemplo da aula. E o job que devolve a unidade **também é uma escrita condicional**: devolva só se a reserva deste pedido ainda estiver pendente.
+Sem essa condição, o job pode devolver o estoque de um pedido que acabou de ser pago.
+E o caso contrário: o pagamento confirma depois de o prazo vencer. É uma corrida. A confirmação da venda é "vendido, **se** a reserva ainda for deste pedido". Se der zero linhas, o sistema tenta outra unidade, ou estorna automaticamente.
+E o dinheiro: nunca em ponto flutuante. Em binário, zero vírgula um não tem representação exata. Numa linguagem como JavaScript ou Python, zero vírgula um mais zero vírgula dois dá zero vírgula três, seguido de um monte de zeros e um quatro no final.
+Guarde valores como decimal, que no Postgres é o tipo numeric, ou como inteiro em centavos: dezenove reais e noventa vira mil novecentos e noventa.
+
+### 8. Da prática (≈ 40 s)
 
 **TELA:** a cadeia síncrona do começo: um pedido acendendo quatro serviços em sequência, cada um somando tempo. Depois, a mesma cadeia cortada pela fila, com a resposta voltando ao cliente depois do primeiro passo.
 
@@ -90,7 +168,7 @@ A primeira: grandes marketplaces não seguram você na tela enquanto cobram o ca
 A segunda: o pivô. Depois do pagamento aprovado, não se desfaz a venda; se insiste.
 Onde a gente é mais preciso: escalar na horizontal não "só adia o problema". O problema é o atraso do auto-scaling e a multiplicação das chamadas síncronas. Pré-escalar resolve o primeiro; a fila resolve o segundo.
 
-### 8. Com a IA (≈ 35 s)
+### 9. Com a IA (≈ 35 s)
 
 **TELA:** uma janela de chat genérica, sem marca, devolve o código do checkout. Três pontos ganham marca de falha (P14), um por vez: "SELECT estoque; se > 0, UPDATE" · "chave de idempotência nova a cada tentativa" · "preço em float". Ao lado, as correções: "UPDATE … WHERE estoque ≥ 1, e conferir as linhas alteradas" · "uma chave por compra, reusada nas tentativas" · "dinheiro em decimal ou em centavos".
 
@@ -100,7 +178,7 @@ Ela costuma ler o estoque e só depois diminuir. Entre as duas operações, outr
 Ela costuma gerar uma chave de idempotência **nova a cada tentativa**, o que anula a proteção. A chave nasce uma vez por compra e se repete nas tentativas.
 E às vezes guarda preço em número de ponto flutuante. Dinheiro é decimal, ou inteiro em centavos.
 
-### 9. Fechamento (≈ 15 s)
+### 10. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -154,36 +232,3 @@ Na próxima aula: a venda de ingressos, onde todos querem o mesmo assento.
 | Amplificação | um pedido que vira várias chamadas internas; o pico de dentro é o pico de fora vezes o número de chamadas |
 | Linhas alteradas | o número que o banco devolve depois de um `UPDATE`; 0 numa escrita condicional quer dizer "a condição não valia mais" |
 | Estoque dividido | o estoque de um item quente repartido em várias linhas, para as escritas não esperarem umas pelas outras |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-**A1. A escrita condicional, escrita de verdade.** No Postgres (e, com a mesma ideia, em qualquer banco relacional):
-
-```sql
-UPDATE estoque
-   SET quantidade = quantidade - 1
- WHERE produto_id = 7
-   AND quantidade >= 1;
-```
-
-O banco responde quantas linhas mudou (no `psql`, a linha `UPDATE 1` ou `UPDATE 0`; no código, o "número de linhas afetadas" do driver). **1** quer dizer que a reserva valeu: grave o pedido como pendente, na mesma transação. **0** quer dizer que não havia estoque: nada foi gravado, e a API responde que o produto esgotou (por exemplo, `409 Conflict` com a mensagem "esgotou enquanto você comprava"), em vez de aceitar o pedido. Como na aula 12.1 §4, vale uma segunda barreira: a restrição `CHECK (quantidade >= 0)` na tabela recusa o erro no dia em que algum código esquecer a condição.
-O jeito errado, que a IA costuma escrever, são dois comandos: `SELECT quantidade …` e, se for maior que zero, `UPDATE … SET quantidade = quantidade - 1`. Entre os dois, outro pedido passa, e no nível de isolamento padrão do Postgres a transação em volta não impede isso.
-
-**A2. A conta de instâncias, com teto e folga.** A narração usou números redondos. A conta completa (aula 5.4 §3 e §4) tem quatro passos:
-1. **Capacidade de uma instância**, medida por teste de carga, já no teto de utilização (60 a 70%), nunca a 100%.
-2. **Instâncias = pico ÷ capacidade de uma**, arredondado para cima.
-3. **+1** (ou mais), para continuar de pé quando uma cair.
-4. **A conta de trás:** pico × chamadas internas por pedido (a amplificação) dá a carga de cada serviço de trás e do banco, que precisam da própria conta.
-Exemplo: pico de 2.000 pedidos/s, 250 por instância a 70% → 8; +1 → 9; arredondando a margem, 10. E a pré-escala: com o auto-scaling levando uns 4 minutos para aprontar uma máquina (valor de exemplo), um degrau à meia-noite dá 4 minutos de erro. Por isso o mínimo do dia sobe **antes**, por agendamento (aula 14.2 §3).
-
-**A3. A caixa d'água em números.** A fila do pagamento enche quando entra mais do que sai, e esvazia quando sai mais do que entra:
-- **acúmulo** = (taxa de entrada − taxa de saída) × duração do pico;
-- **tempo para esvaziar** = acúmulo ÷ (taxa de saída − taxa de entrada depois do pico).
-Exemplo (valores de exemplo): entram 600 pagamentos/s por 10 minutos e o provedor aceita 300/s. Acúmulo = 300/s × 600 s = 180.000 mensagens. Se depois do pico entram 100/s, a fila esvazia a 200/s: 180.000 ÷ 200 = 900 s = 15 minutos. Esse número decide duas coisas: o que a tela diz ao cliente ("confirmando, pode levar alguns minutos") e se o prazo da reserva (A5) é maior que a espera na fila. Se a fila demora mais que o prazo, o estoque volta para a prateleira antes de o pagamento ser processado.
-O sinal para escalar os workers é o **tamanho da fila** (ou a idade da mensagem mais velha), não a CPU (aula 6.8 §3), e o teto é o que o provedor aceita: mais workers do que isso só geram recusas.
-
-**A4. A linha quente, por dentro.** No Postgres, um `UPDATE` trava a linha até a transação terminar; o próximo `UPDATE` da mesma linha espera. Se cada transação segura a linha por **t** segundos, o teto daquela linha é perto de **1 ÷ t** alterações por segundo: 1 ms → ~1.000/s; 4 ms → ~250/s. Por isso a transação da reserva é curta: só a escrita condicional e o pedido pendente, sem chamada externa no meio.
-O estoque dividido (o sufixo da aula 11.6 §3, aplicado ao estoque) funciona assim: o item 7 com 1.000 unidades vira 10 linhas (`item 7, parte 0` … `parte 9`) de 100. Cada pedido sorteia uma parte e tenta a escrita condicional nela; se der **0 linhas**, tenta outra parte. "Esgotado" só é verdade quando todas as partes derem 0. O preço: o total exibido é a soma das partes, e o fim do estoque fica mais caro (várias tentativas quando sobram poucas unidades espalhadas).
-
-**A5. O prazo da reserva, e o dinheiro.** A reserva que espera o pagamento tem prazo (15 minutos na aula). O job que devolve a unidade **também é uma escrita condicional**: "devolva só se a reserva deste pedido ainda estiver pendente". Sem a condição, o job pode devolver o estoque de um pedido que acabou de ser pago. E o caso contrário, o pagamento que confirma depois de o prazo vencer, é a corrida da aula 12.8 §3: confirmar a venda é "vendido, **se** a reserva ainda for deste pedido"; com 0 linhas, tenta outra unidade ou estorna automaticamente.
-Dinheiro nunca em ponto flutuante: em binário, 0,1 não tem representação exata, e numa linguagem como JavaScript ou Python `0.1 + 0.2` dá `0.30000000000000004`. Guarde valores como decimal (`numeric` no Postgres) ou como inteiro em centavos (R$ 19,90 → `1990`).

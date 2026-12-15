@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 9.2 — Formatos de dados e compatibilidade
 
-> Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a linha 9.2 da `GRADE.md` ("mudar um schema sem derrubar quem ainda usa a versão antiga") e com a ficha do módulo (decisão #15: evolução de esquema **e** faixas de valor e premissas). Documento interno. Ponteiros: `§n` = seção do roteiro; `An` = item do "Para aprofundar"; `aula X.Y` = aula anterior.
+> Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a linha 9.2 da `GRADE.md` ("mudar um schema sem derrubar quem ainda usa a versão antiga") e com a ficha do módulo (decisão #15: evolução de esquema **e** faixas de valor e premissas). Documento interno. Ponteiros: `§n` = seção do roteiro; `An` = parte rotulada da seção narrada "Aprofundando" do roteiro; `aula X.Y` = aula anterior.
 
 ## Mapa do assunto
 
@@ -34,7 +34,7 @@
 - compatibilidade custa (código com dois formatos, migração em etapas, números que não voltam) × atualizar tudo junto, que não existe → §5
 - obrigatoriedade só depois do preenchimento → A2
 - alerta antes do teto, validação na entrada → A3
-- reaproveitar componente: testar com a faixa do lugar novo → §6
+- reaproveitar componente: testar com a faixa do lugar novo → §7
 
 ### 5. Crenças erradas (com o que as refuta)
 - "o código não mudou, então nada quebra" → Ariane 5: o dado mudou (§1, §4)
@@ -43,10 +43,10 @@
 - "redundância salvaria" → a reserva rodava o mesmo software (§4; o modo comum é da aula 7.2)
 - "acrescentar valor numa lista não muda nenhum campo, então é seguro" → leitor antigo que só conhece dois valores (§3)
 - "migração certa não derruba o site" → bloqueio numa tabela grande (A2)
-- "dá para renomear a coluna junto com o código novo" → publicação gradual: metade procura o nome antigo (§3, §7)
+- "dá para renomear a coluna junto com o código novo" → publicação gradual: metade procura o nome antigo (§3, §8)
 
 ### 6. Casos reais
-- voo 501 do Ariane 5, 4/6/1996 (relatório Lions, 1996) → §1, §4, §6
+- voo 501 do Ariane 5, 4/6/1996 (relatório Lions, 1996) → §1, §4, §7
 - app antigo no celular falando com a API nova → §2
 
 ### 7. Ligações
@@ -130,12 +130,12 @@ Explique, na versão precisa, a cadeia que levou o Ariane 5 a se destruir.
 - *Gabarito:* uma rotina convertia um valor ligado à velocidade horizontal (64 bits, ponto flutuante) para inteiro de 16 bits com sinal (até 32.767); no Ariane 5 o valor crescia ~5× mais rápido e estourou; a exceção desligou a unidade de navegação; a reserva, com o mesmo software, já tinha caído igual; o computador de bordo leu o diagnóstico como dado de voo e mandou os bocais ao desvio máximo.
 - *Erro típico:* "o estouro derrubou o foguete". O estouro foi o começo; a falha veio do tratamento da exceção e da leitura do diagnóstico como dado.
 
-**P13 · O6 · refutar · → §1, §6**
+**P13 · O6 · refutar · → §1, §7**
 "O Ariane 5 caiu por causa de um bug introduzido no código novo." Responda.
 - *Gabarito:* o código do sistema de navegação não mudou: veio do Ariane 4, onde funcionou em dezenas de voos. O que mudou foi o dado que entrava nele. E os testes com a trajetória do Ariane 5 ficaram de fora, porque o software "já funcionava".
 - *Erro típico:* procurar o erro numa linha nova. A lição é a faixa de entrada do lugar novo.
 
-**P14 · O4 · interpretar · → §3, §7, A2**
+**P14 · O4 · interpretar · → §3, §8, A2**
 A IA entregou, para ir junto com o código novo: `ALTER TABLE clientes RENAME COLUMN telefone TO telefone_e164;` seguido de `ALTER TABLE clientes ALTER COLUMN telefone_e164 SET NOT NULL;`. Aponte os dois problemas.
 - *Gabarito:* (1) renomear na mesma publicação: durante a publicação gradual, os servidores antigos procuram `telefone` e falham; (2) tornar obrigatória numa tabela grande trava a tabela enquanto confere todas as linhas, e falha se houver linha antiga vazia. Certo: expandir, preencher em lotes, contrair, e a obrigatoriedade no fim.
 - *Erro típico:* ver só o primeiro problema. O segundo é o que para o site mesmo com o código todo atualizado.
@@ -143,10 +143,11 @@ A IA entregou, para ir junto com o código novo: `ALTER TABLE clientes RENAME CO
 ### Conferência nos dois sentidos
 - **Todo objetivo tem pergunta:** O1: P1 · O2: P2 · O3: P3, P4, P5, P6, P7 · O4: P8, P9, P14 · O5: P10, P11 · O6: P12, P13.
 - **Contagem por tipo:** explicar 2 (P1, P12) · diferenciar 2 (P2, P4) · calcular 1 (P10) · achar 2 (P9, P11) · decidir 3 (P3, P6, P8) · refutar 2 (P5, P13) · interpretar 2 (P7, P14). **Total: 14.**
-- **Ponteiros:** §1–§7 e A1–A4 desta aula; aulas anteriores 1.1 §5, 2.4 §2, 7.7 §5 (todas existem e ensinam o ponto). Nenhum aponta aula posterior.
+- **Ponteiros:** §1–§8 e A1–A4 desta aula; aulas anteriores 1.1 §5, 2.4 §2, 7.7 §5 (todas existem e ensinam o ponto). Nenhum aponta aula posterior.
 - **Como fazer ensinado:** a pergunta do exercício "a migração trava a tabela?" não tinha onde ser aprendida → agora A2. "Duas premissas de faixa escondidas" → A3 ensina onde procurar.
 - **Todo item do mapa tem seção:** sim, exceto as "Lacunas que ficaram", que não são cobradas.
 
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; objetivos O1–O6; "Para aprofundar" A1–A4 criado (como cada formato aplica as regras, com o padrão do Jackson e do Pydantic; mudar o banco sem travar a tabela, no PostgreSQL; achar premissas de faixa e calcular o tempo até o teto; ordem de publicação, quem lê antes de quem escreve). Teste da aula: ponteiros; pergunta 2 ganhou a tabela grande e a obrigatoriedade; pergunta 3 (memória do Ariane) trocada por uma de interpretar (migração da IA). Glossário: esquema de escrita/leitura, bloqueio, preenchimento em lotes. Narração sem mudança (842 palavras). Conteúdo existente conferido contra o relatório Lions (estouro de 64 bits ponto flutuante para 16 bits com sinal; ~5× mais rápido; exceção, reserva já caída, diagnóstico lido como dado): sem erro. Lacuna corrigida: o exercício pedia para avaliar se a migração trava a tabela, sem nenhuma aula ensinar bloqueio.
+- **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.

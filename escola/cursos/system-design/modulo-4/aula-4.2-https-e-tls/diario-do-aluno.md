@@ -13,4 +13,4 @@
 | A aula ficou longa, curta ou no ponto? | |
 | Resposta do exercício (certificado aberto + as 2 listas + o desenho) | |
 | Uma frase: o que você leva desta aula? | |
-| Leu o "Para aprofundar"? Algum item ficou confuso? | |
+| A parte "Aprofundando" ficou clara? Onde travou? |  |

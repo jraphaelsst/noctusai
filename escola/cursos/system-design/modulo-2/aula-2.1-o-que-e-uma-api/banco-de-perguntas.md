@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 2.1 — O que é uma API e por que ela é um contrato
 
-> Documentação interna do curso (procedimento: skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção n do roteiro desta aula; `→ An` = item do "Para aprofundar" do roteiro; `→ aula X.Y §n` = aula anterior. Nenhuma pergunta aponta para aula posterior.
+> Documentação interna do curso (procedimento: skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção n do roteiro desta aula; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y §n` = aula anterior. Nenhuma pergunta aponta para aula posterior.
 
 ## Mapa do assunto
 
@@ -14,8 +14,8 @@
 - Código de erro fixo × mensagem para pessoas → §4, A3
 - Unidade do valor como parte do contrato (menor unidade da moeda) → §4, A1
 - OpenAPI: o contrato num arquivo que máquinas leem → §5, A2
-- Cada contrato conhecido é uma dependência → §6
-- Lei de Hyrum: com usuários suficientes, todo comportamento visível vira dependência → §6
+- Cada contrato conhecido é uma dependência → §7
+- Lei de Hyrum: com usuários suficientes, todo comportamento visível vira dependência → §7
 
 ### Números e contas
 - Converter valor para a menor unidade: R$ 49,90 → 4990 (multiplica por 100 em moedas com centavos) → §4
@@ -27,31 +27,31 @@
 - Conferir a documentação com um pedido de teste e comparar com o exemplo → A1
 - Ler um trecho de OpenAPI: `paths`, método, `requestBody`, `required`, `type`, `responses` → A2
 - Ler uma resposta de erro e escolher o campo que o programa compara (`type`/código), não `title`/`detail` → §4, A3
-- Escrever um contrato antes do código (pedido, entrada, sucesso, dois erros) → Exercício, §7
+- Escrever um contrato antes do código (pedido, entrada, sucesso, dois erros) → Exercício, §8
 
 ### Julgamento
 - Quando uma mudança é só "por dentro" (livre) e quando toca a fronteira (promessa) → §3
-- Desenhar a resposta como contrato, não como espelho da tabela do banco → §7
-- Conhecer só os contratos de que precisa → §6
-- Dizer explicitamente o que é garantido (ex.: a ordem da lista) → §6, Teste 3
-- Contrato antes do código: é mais barato corrigir contrato que ninguém usa ainda → §5, §7
+- Desenhar a resposta como contrato, não como espelho da tabela do banco → §8
+- Conhecer só os contratos de que precisa → §7
+- Dizer explicitamente o que é garantido (ex.: a ordem da lista) → §7, Teste 3
+- Contrato antes do código: é mais barato corrigir contrato que ninguém usa ainda → §5, §8
 
 ### Crenças erradas
-- "Se eu não documentei, posso mudar à vontade" — refutada por: a ordem da lista que ninguém prometeu e um cliente usou (lei de Hyrum) → §6
+- "Se eu não documentei, posso mudar à vontade" — refutada por: a ordem da lista que ninguém prometeu e um cliente usou (lei de Hyrum) → §7
 - "Comparar o texto do erro funciona" — refutada por: o serviço que traduz as mensagens e o app que deixa de reconhecer o erro → §4, Teste 1
-- "Entre serviços internos não existe contrato, mudo quando quiser" — refutada por: o endereço da nota fiscal que muda e quebra pedidos, devoluções e relatórios → §6
+- "Entre serviços internos não existe contrato, mudo quando quiser" — refutada por: o endereço da nota fiscal que muda e quebra pedidos, devoluções e relatórios → §7
 - "Valor é valor, todo serviço de pagamento usa o mesmo formato" — refutada por: Stripe em menor unidade × Mercado Pago com casas decimais → §4, A1
-- "Devolver a tabela como está poupa trabalho" — refutada por: a tabela que precisa ser dividida e já virou contrato → §7, Teste 2
+- "Devolver a tabela como está poupa trabalho" — refutada por: a tabela que precisa ser dividida e já virou contrato → §8, Teste 2
 
 ### Casos reais
 - Stripe: valor na menor unidade da moeda, erros tipados, contrato estável por anos (documentação pública) → §4, A1
 - Mercado Pago: valor com casas decimais (`transaction_amount`) (documentação pública) → §4, A1
 - Problem Details, RFC 9457: formato padrão de erro → A3
-- Serviço de pedidos de marketplace que conhece três contratos (simulado, da prática) → §6
+- Serviço de pedidos de marketplace que conhece três contratos (simulado, da prática) → §7
 
 ### Ligações
 - Vem de: aula 1.4 (cliente e servidor, o caminho do pedido), aula 1.6 (método, caminho, status, corpo; 201 e 400) → aula 1.4 §2, aula 1.6 §2–§3
-- Vai para: 2.2 (o formato REST do contrato), 2.4 (mudar o contrato sem quebrar), 4.1 (quem pode chamar), saga no nível 3 → §8, §6
+- Vai para: 2.2 (o formato REST do contrato), 2.4 (mudar o contrato sem quebrar), 4.1 (quem pode chamar), saga no nível 3 → §9, §7
 - Confunde-se com: "API = o servidor inteiro" (não: é só a fronteira); "API = biblioteca/SDK" (o cliente pronto é gerado do contrato, não é o contrato) → §2, §5
 
 ## Objetivos
@@ -62,8 +62,8 @@ Ao final, o aluno consegue:
 - **O3** diferenciar o código fixo de um erro da mensagem para pessoas e interpretar uma resposta de erro (§4, A3);
 - **O4** calcular o valor no formato que o contrato pede (menor unidade × decimais) (§4, A1);
 - **O5** encontrar, numa documentação ou num arquivo OpenAPI, os pedidos, os campos obrigatórios, os tipos e os erros (§5, A1, A2);
-- **O6** decidir o que um serviço expõe na resposta e quais contratos ele deve conhecer (§6, §7);
-- **O7** criticar um contrato (inclusive gerado por IA) e refutar crenças erradas sobre o que "está no contrato" (§6, §7).
+- **O6** decidir o que um serviço expõe na resposta e quais contratos ele deve conhecer (§7, §8);
+- **O7** criticar um contrato (inclusive gerado por IA) e refutar crenças erradas sobre o que "está no contrato" (§7, §8).
 
 ## Banco de perguntas
 
@@ -134,32 +134,32 @@ Qual a diferença entre o código de um erro e a mensagem do erro? Dê um exempl
 - *Gabarito:* o código é um identificador fixo, como `email_ja_cadastrado`, lido pelo programa para decidir (ex.: mostrar o link "entrar"). A mensagem é texto, como "Este e-mail já tem conta.", lida por pessoas; pode mudar de redação ou idioma sem quebrar nada.
 - *Erro típico:* "são a mesma coisa em formatos diferentes". Só o código é promessa; a mensagem não.
 
-**P9 · O1, O2 · diferenciar · → §2, §3, §6**
+**P9 · O1, O2 · diferenciar · → §2, §3, §7**
 Separe em "faz parte do contrato" e "fica atrás da porta": (a) o nome do campo `data_entrega`; (b) o banco ser PostgreSQL; (c) a data vir no formato `2026-12-15`; (d) a linguagem do servidor; (e) o código de erro `cep_invalido`; (f) a ordem em que a lista de pedidos volta, que a documentação não menciona.
 - *Gabarito:* contrato: (a), (c), (e). Atrás da porta: (b), (d). (f) não foi prometida, mas é visível; pela lei de Hyrum alguém pode depender dela. O certo é decidir: ou prometer a ordem por escrito, ou deixar claro que ela não é garantida.
 - *Erro típico:* pôr (f) em "atrás da porta" sem ressalva. Tudo o que o cliente vê pode virar dependência.
 
-**P10 · O6 · decidir · → §6**
+**P10 · O6 · decidir · → §7**
 O serviço de pedidos já chama estoque, nota fiscal e entrega. Alguém propõe que ele também chame o serviço de recomendações, só para pôr "você também pode gostar" na tela de confirmação. O que você decide e por quê?
 - *Gabarito:* não pôr essa chamada no serviço de pedidos. Cada contrato conhecido é uma dependência: se o serviço de recomendações mudar ou cair, fechar pedido passa a correr risco por um enfeite. Quem precisa das recomendações é a tela; ela pode chamar o serviço de recomendações diretamente.
 - *Erro típico:* "é só mais uma chamada". A conta não é de linhas de código; é de quantos contratos, se mudarem, obrigam a mexer no pedido.
 
-**P11 · O6 · decidir · → §3, §7**
+**P11 · O6 · decidir · → §3, §8**
 A tabela `clientes` tem as colunas `id`, `nome`, `email`, `id_vendedor_interno`, `flag_migracao_2024` e `criado_em`. A tela de perfil precisa mostrar nome, e-mail e "cliente desde". O que a resposta da API deve conter?
 - *Gabarito:* só o que a tela precisa, com nomes pensados para o contrato: `id`, `nome`, `email`, `cliente_desde`. `id_vendedor_interno` e `flag_migracao_2024` são detalhes de dentro: publicá-los vira promessa e impede de mudá-los depois.
 - *Erro típico:* devolver a linha inteira "porque talvez alguém use". Esse "talvez" é exatamente o problema: alguém vai usar, e a coluna fica presa.
 
-**P12 · O7 · refutar · → §6**
+**P12 · O7 · refutar · → §7**
 Um colega diz: "A documentação não fala da ordem da lista, então posso mudar a ordem à vontade; quem quebrar foi porque usou errado." Responda com o que a aula mostra.
 - *Gabarito:* tecnicamente a ordem não estava prometida, mas com usuários suficientes alguém depende de todo comportamento visível (lei de Hyrum). Quem quebra é o seu cliente, e o problema volta para você. Antes de mudar, avise; e daqui em diante diga por escrito o que é garantido.
 - *Erro típico:* concordar por ser "culpa do cliente". O custo de quebrar recai sobre os dois lados, e é por isso que os serviços de pagamento mudam tão devagar.
 
-**P13 · O7 · refutar · → §6**
+**P13 · O7 · refutar · → §7**
 "Contrato é coisa de API pública. Entre os nossos serviços internos a gente muda quando quiser." Refute com o caso da aula.
 - *Gabarito:* o time da nota fiscal mudou um endereço interno e quebrou pedidos, devoluções e relatórios ao mesmo tempo. Um serviço interno também tem chamadores que dependem do contrato; a diferença é só que eles estão na mesma empresa.
 - *Erro típico:* "dentro da empresa é só avisar". Muitas vezes nem se sabe quem chama; foi o que aconteceu com os três chamadores.
 
-**P14 · O7 · decidir · → §7**
+**P14 · O7 · decidir · → §8**
 Você pediu à IA "faça a API de cobrança" e ela entregou o código pronto, com a resposta `{"valor": 49.9, "erro": "Cartão recusado"}`. O que você aponta, e em que ordem refaz o pedido?
 - *Gabarito:* dois problemas: dinheiro como número com vírgula e sem unidade dita (49.9 de quê?), e erro só com texto, sem código fixo. Refaça na ordem certa: peça primeiro o contrato (OpenAPI), revise campo a campo (valor em centavos como inteiro, ou unidade explícita; erro com código fixo), e só então peça o código.
 - *Erro típico:* corrigir o código e manter a ordem "código primeiro". O contrato é o que fica; corrigir depois de publicado custa a confiança de quem já depende.
@@ -191,7 +191,7 @@ Explique por que escrever o contrato em OpenAPI, e não só num texto livre, aju
 | refutar | P12, P13 |
 | interpretar | P6, P7 |
 
-Teste da aula (no roteiro): T1 ≈ P7 (§4, A3); T2 ≈ P11 (§3, §7); T3 ≈ P12 (§6).
+Teste da aula (no roteiro): T1 ≈ P7 (§4, A3); T2 ≈ P11 (§3, §8); T3 ≈ P12 (§7).
 
 ## Conferência nos dois sentidos
 
@@ -204,3 +204,4 @@ Teste da aula (no roteiro): T1 ≈ P7 (§4, A3); T2 ≈ P11 (§3, §7); T3 ≈ P
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa do assunto em 7 camadas; 7 objetivos; 15 perguntas. Lacunas encontradas: a aula pedia OpenAPI no exercício sem ensinar a ler um, e falava de erros com código fixo sem mostrar uma resposta de erro inteira, nem onde a documentação lista os erros. Fechadas com A1 (ler a documentação), A2 (OpenAPI linha por linha) e A3 (Problem Details, RFC 9457). Narração sem mudança (967 palavras). Teste da aula com ponteiros. Nenhum erro de precisão encontrado no conteúdo existente.
 - Lacunas que ficaram: autenticação da chamada (quem pode chamar) fica para a 4.1; o significado de 409 e 422 é da 2.2 e não é cobrado aqui.
+- **2026-12-15 (decisão do dono: sem leitura fora do vídeo, sem teto de tempo):** o "Para aprofundar" do roteiro virou a seção narrada "Aprofundando" (NARRAÇÃO + TELA), com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo e agora apontam para conteúdo narrado na aula. Nenhuma pergunta mudou.

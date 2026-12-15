@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 12.3 — O que dá errado em sistemas distribuídos
 
-> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y §n` = aula anterior. Os números das perguntas são diferentes dos exemplos da aula.
+> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y §n` = aula anterior. Os números das perguntas são diferentes dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -15,7 +15,7 @@ Comparado com a linha da GRADE ("listar rede, relógios e processos que param") 
 - pausa de processo; trava com prazo; token de cerca → §4, A4
 - failover com cópia assíncrona que reemite IDs → §4 · aula 11.3
 - sequência durável, blocos de IDs, Snowflake, UUID → §4, A5
-- injeção de falha → §6, A6
+- injeção de falha → §7, A6
 
 **2. Números e contas**
 - prazo = p99 da dependência + folga → §2, A1 · aula 6.2 §3
@@ -30,8 +30,8 @@ Comparado com a linha da GRADE ("listar rede, relógios e processos que param") 
 - desenhar o cursor de sincronização (`depois=` + cursor novo) → A3
 - gravar com token de cerca (`… AND ultimo_token < 34`, `UPDATE 0` = perdeu a vez) → A4
 - gerar IDs com sequência durável, blocos ou Snowflake → A5
-- provocar falhas no teste: morrer entre efeitos, atrasar a dependência, `kill -STOP`/`-CONT` → §6, A6
-- revisar linha por linha com as três perguntas → §6
+- provocar falhas no teste: morrer entre efeitos, atrasar a dependência, `kill -STOP`/`-CONT` → §7, A6
+- revisar linha por linha com as três perguntas → §7
 
 **4. Julgamento**
 - lento costuma doer mais que caído → §2, A1
@@ -45,7 +45,7 @@ Comparado com a linha da GRADE ("listar rede, relógios e processos que param") 
 - "dá para sincronizar pelo horário do aparelho" → os arquivos que nunca chegam → §3
 - "uma trava com prazo garante um dono só" → a pausa do coletor de lixo → §4
 - "uma réplica torna o contador seguro" → o failover que reemite 1001 → §4
-- "se o código parece certo e o teste passa, não há problema" → erros que só aparecem em produção, sem padrão → §6
+- "se o código parece certo e o teste passa, não há problema" → erros que só aparecem em produção, sem padrão → §7
 - "um serviço caído é o pior caso" → o lento prende mais (Little) → §2, A1
 - "o relógio monotônico serve para dizer a hora" → ele só mede duração → A2
 
@@ -56,7 +56,7 @@ Comparado com a linha da GRADE ("listar rede, relógios e processos que param") 
 
 **7. Ligações**
 - vem de: 7.4 (timeout, anteparo), 7.5 (idempotência), 7.2 (cérebro dividido), 6.1 (Lei de Little), 6.2 (p99), 11.3 (cópia assíncrona), 12.1 (escrita atômica, agora com token) → §2, §4, A1, A4
-- vai para: 12.4 (consistência) → §8; a aula do processo que morre entre dois efeitos (escrita dupla, mais adiante no módulo) → §2
+- vai para: 12.4 (consistência) → §9; a aula do processo que morre entre dois efeitos (escrita dupla, mais adiante no módulo) → §2
 - confunde-se com: idempotência (repetir) × token de cerca (dono velho) → §4; cursor × horário → §3
 
 ## Objetivos
@@ -131,7 +131,7 @@ O servidor de sincronização numera cada mudança com uma sequência. Às 10:00
 - *Gabarito:* nunca vai ver a mudança 880: quando ela apareceu, o cliente já estava em 881 e pede só "depois de 881". É a transação que confirma atrasada. O servidor só deveria ter entregue o cursor até o ponto em que todas as transações anteriores tinham terminado (até 879, enquanto a T1 estava aberta).
 - *Erro típico:* "a sequência garante a ordem, então está certo". A sequência numera na ordem em que as transações **começam a gravar**, não na ordem em que **confirmam**.
 
-**P11 · O6 · achar · → §6, A6**
+**P11 · O6 · achar · → §7, A6**
 Fluxo de cadastro: (1) grava o usuário no banco; (2) cria o cliente no serviço de pagamento; (3) manda o e-mail de boas-vindas. Marque os pontos onde "e se morrer aqui?" e "e se a resposta não voltar?" deixam o sistema pela metade, e diga como provaria um deles num teste.
 - *Gabarito:* morrer entre (1) e (2): usuário sem cliente de pagamento; entre (2) e (3): cliente criado, sem e-mail. Resposta que não volta em (2): o cliente pode ter sido criado; repetir sem chave cria dois. Prova: um ponto de falha só de teste que encerra o processo logo depois de (1) e conferir o estado (usuário existe, cliente não); ou uma versão falsa do pagamento que dorme mais que o prazo e conferir que o app não repete sem chave.
 - *Erro típico:* testar só "o serviço de pagamento devolve erro 500". Erro rápido é o caso fácil; o difícil é o silêncio e a morte no meio.
@@ -146,18 +146,19 @@ Você quer provar, antes de ir para produção, que o token de cerca do job de f
 - *Gabarito:* (1) a pausa: o dono pausa além do prazo, outro assume, e o primeiro volta e grava; trava com prazo não impede isso sem token de cerca conferido por quem guarda o dado. (2) a réplica assíncrona: se o principal do cache cair logo depois de entregar a trava, a réplica promovida pode não saber da trava e entregá-la de novo, o mesmo problema do contador de IDs.
 - *Erro típico:* apontar só a pausa. A réplica assíncrona repete o defeito do contador do §4.
 
-**P14 · O7 · decidir · → §7 · aula 7.5 · aula 7.4 §2**
+**P14 · O7 · decidir · → §8 · aula 7.5 · aula 7.4 §2**
 A IA escreveu: "em caso de timeout na chamada de cobrança, repita até 3 vezes". O que você confere antes de aceitar?
 - *Gabarito:* se a chamada leva uma chave de idempotência (a mesma nas três tentativas) e se o serviço de cobrança a respeita: sem isso, cada repetição depois de uma resposta perdida é uma cobrança nova. Também se o prazo de cada tentativa cabe no tempo que o usuário espera (prazo propagado, aula 7.4).
 - *Erro típico:* aceitar porque "3 tentativas é pouco". Basta uma repetição sem chave para cobrar em dobro.
 
-**P15 · O1 · explicar · → §1, §6**
+**P15 · O1 · explicar · → §1, §7**
 Por que a aula diz que esse tipo de erro "não aparece lendo o código"?
 - *Gabarito:* porque o código descreve o caminho em que tudo responde; a falha parcial acontece entre as linhas (o processo morre entre dois efeitos, a resposta não volta, o relógio pula, o processo pausa). Cada linha parece certa sozinha. Só a pergunta "e se falhar aqui?" e o teste que provoca a falha mostram o estado pela metade.
 - *Erro típico:* "porque o código estava mal escrito". O código pode estar limpo e correto para o caminho feliz, e mesmo assim deixar o sistema pela metade.
 
 ## Revisão
 
-- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa feito; narração sem mudança (852 palavras). Lacunas fechadas na leitura: A1 (lento × caído pela Lei de Little; o prazo pelo p99 com conta), A2 (relógio de parede × monotônico, com as funções em Python e JavaScript e a duração negativa), A3 (como funciona o cursor e a armadilha da transação que confirma atrasada), A4 (token de cerca em SQL), A5 (sequência durável, blocos, Snowflake, UUID), A6 (como injetar falha: morrer, atrasar, `kill -STOP`; o exercício e o §6 pediam sem ensinar). Glossário: sequência durável, bloco de IDs, ID estilo Snowflake. Teste: a pergunta 2 virou interpretar (com dado novo); ponteiros em todas.
+- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa feito; narração sem mudança (852 palavras). Lacunas fechadas na leitura: A1 (lento × caído pela Lei de Little; o prazo pelo p99 com conta), A2 (relógio de parede × monotônico, com as funções em Python e JavaScript e a duração negativa), A3 (como funciona o cursor e a armadilha da transação que confirma atrasada), A4 (token de cerca em SQL), A5 (sequência durável, blocos, Snowflake, UUID), A6 (como injetar falha: morrer, atrasar, `kill -STOP`; o exercício e o §7 pediam sem ensinar). Glossário: sequência durável, bloco de IDs, ID estilo Snowflake. Teste: a pergunta 2 virou interpretar (com dado novo); ponteiros em todas.
 - **Precisão acrescentada:** o "cursor que só cresce" da narração é correto, mas um cursor ingênuo por sequência perde a transação que confirma atrasada (A3); a armadilha é a mesma da outbox (12.7), que a A3 cita sem apontar.
 - **Lacunas que ficaram:** o valor típico de erro do NTP não foi dado (depende da rede; sem fonte firme aqui). Toxiproxy é citado como exemplo de ferramenta, não ensinado.
+- **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§6, ≈ 6 min 45 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.

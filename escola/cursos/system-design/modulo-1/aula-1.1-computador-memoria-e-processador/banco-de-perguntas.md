@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 1.1 — Computador, memória e processador
 
-> Documentação do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção n do roteiro desta aula; `→ An` = item do "Para aprofundar" do roteiro; `→ aula X.Y §n` = aula anterior. Números das perguntas são diferentes dos exemplos da aula.
+> Documentação do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção n do roteiro desta aula; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y §n` = aula anterior. Números das perguntas são diferentes dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -9,7 +9,7 @@
 - Volátil × persistente: desligou, a memória esvazia; o disco continua → §2, §6
 - O processador não trabalha direto no disco: o dado é copiado para a memória antes → §2
 - Leitura sequencial × leitura em lugar qualquer → §3
-- Cache: cópia em memória do que vai ser pedido de novo; existe em cada nível (processador, sistema operacional, aplicação) → §3, §4, §7, A1
+- Cache: cópia em memória do que vai ser pedido de novo; existe em cada nível (processador, sistema operacional, aplicação) → §3, §4, §8, A1
 - Bit; todo número tem tamanho fixo; estouro → §5, A2
 - Ponto flutuante guarda aproximação (0,1 não cabe exato em binário) → §5, A3
 - "Memória" do celular = armazenamento, não RAM → A4
@@ -17,8 +17,8 @@
 ### Números e contas
 - Escada: cache do processador ~1–10 ns · memória ~100 ns · SSD ~100 µs · HD ~10 ms → §3
 - Escala humana (memória = 1 s → SSD ~17 min → HD > 1 dia) → §3
-- Cache pela rede ~0,1–0,5 ms; consulta com índice ~1–5 ms → §7
-- N leituras em sequência somam N × a ida e volta → §7, Teste 2
+- Cache pela rede ~0,1–0,5 ms; consulta com índice ~1–5 ms → §8
+- N leituras em sequência somam N × a ida e volta → §8, Teste 2
 - Limite de n bits: 2ⁿ − 1 sem sinal, 2ⁿ⁻¹ − 1 com sinal (8, 16, 32, 64 bits) → §5, A2
 - Tempo até estourar = teto ÷ ritmo → A2
 - Velocidade de leitura = tamanho ÷ tempo → A1
@@ -30,15 +30,15 @@
 - Guardar dinheiro em centavos inteiros ou `numeric` → A3
 
 ### Julgamento
-- O que não pode se perder precisa chegar ao disco; a memória guarda cópias para responder rápido → §6, §7
-- Cache vale para o que é muito lido; a versão que vale continua no banco → §4, §7
-- Fazer a conta inteira: cache pela rede custa a viagem → §7, §8
+- O que não pode se perder precisa chegar ao disco; a memória guarda cópias para responder rápido → §6, §8
+- Cache vale para o que é muito lido; a versão que vale continua no banco → §4, §8
+- Fazer a conta inteira: cache pela rede custa a viagem → §8, §9
 - Identificadores e contadores que só crescem nascem com 64 bits; o custo (4 bytes por valor) é pequeno → §5, A2
 - Dinheiro nunca em ponto flutuante; medida física pode → §5, A3
 - Gravar custa mais que ler porque a confirmação espera o disco → §6
 
 ### Crenças erradas
-- "O cache responde em nanossegundos" — refutada por: o cache costuma estar em outra máquina, 0,1–0,5 ms pela rede → §7, §8
+- "O cache responde em nanossegundos" — refutada por: o cache costuma estar em outra máquina, 0,1–0,5 ms pela rede → §8, §9
 - "SSD é quase tão rápido quanto a memória" — refutada por: a escada (~1.000× mais lento numa leitura em lugar qualquer) → §3
 - "32 bits nunca acaba" — refutada por: contador de visualizações do YouTube, 2014 → §5
 - "Se está na memória, está salvo" — refutada por: o reinício esvazia a memória (carrinho do Teste 1) → §2, §6
@@ -55,7 +55,7 @@
 ### Ligações
 - Vem de: peças Cache e Banco de dados e o teste do derivado ("se apagar, dá para reconstruir?") → aula 0.2 §4
 - Vai para: sistema operacional e processos (1.2), latência e distância (1.7), cache como peça (módulo 6), armazenamento (módulo 8)
-- Confunde-se com: cache do processador × cache do sistema × cache da aplicação (a mesma ideia em três níveis) → §3, §4, §7; memória × armazenamento → A4
+- Confunde-se com: cache do processador × cache do sistema × cache da aplicação (a mesma ideia em três níveis) → §3, §4, §8; memória × armazenamento → A4
 
 ## Objetivos
 
@@ -86,17 +86,17 @@ Uma rotina faz 2.000 leituras, cada uma num lugar qualquer do armazenamento. Em 
 - *Gabarito:* (a) 2.000 × 100 ns = 0,2 ms; (b) 2.000 × 100 µs = 0,2 s; (c) 2.000 × 10 ms = 20 s. Cada degrau multiplica por ~1.000 e ~100.
 - *Erro típico:* errar a unidade (tratar µs como ms) e achar que SSD e HD "dão quase o mesmo". O degrau entre eles é de cem vezes.
 
-**P4 · O2 · calcular · → §7**
+**P4 · O2 · calcular · → §8**
 Uma página faz 120 leituras em sequência num cache que fica em outra máquina, no mesmo data center. Quanto tempo isso custa, no mínimo e no máximo, e o que você mudaria?
 - *Gabarito:* 120 × 0,1 ms = 12 ms até 120 × 0,5 ms = 60 ms, só em viagens. Saída: buscar em lote (uma viagem com vários itens) ou guardar os itens juntos.
 - *Erro típico:* usar 100 ns por leitura e concluir "12 µs, de graça". Esquece a rede.
 
-**P5 · O3 · decidir · → §2, §6, §7**
+**P5 · O3 · decidir · → §2, §6, §8**
 Num app de entregas, quais destes dados podem ficar só em memória e quais precisam chegar ao disco: (a) o pedido confirmado e pago; (b) a lista de restaurantes mais vistos da última hora, recalculada a cada 5 minutos; (c) a posição do entregador no mapa, atualizada a cada 3 segundos. Justifique.
 - *Gabarito:* (a) disco: perder um pedido pago não tem conserto. (b) pode ficar em memória: é derivado e dá para recalcular. (c) em memória, em geral: a próxima posição chega em 3 s, e perder uma não faz falta (se for preciso guardar o trajeto, aí ele vai ao disco). O critério é "perder isso tem conserto?".
 - *Erro típico:* "tudo no banco, por segurança". Paga o custo de gravar o que não precisa durar; ou o inverso, deixar o pedido só em memória porque é mais rápido.
 
-**P6 · O3 · refutar · → §7**
+**P6 · O3 · refutar · → §8**
 Um colega diz: "colocamos o saldo dos clientes no cache; agora o cache é a fonte da verdade e podemos parar de gravar no banco". Responda.
 - *Gabarito:* o cache é uma cópia em memória e pode sumir a qualquer momento (reinício, falta de espaço). A versão que vale continua no disco, no banco de dados. Saldo é original, não derivado: se sumir, não se reconstrói.
 - *Erro típico:* "dá, se o cache tiver muita memória". Tamanho não resolve volatilidade.
@@ -136,7 +136,7 @@ Um colega diz: "o computador faz conta exata, é só usar duas casas decimais". 
 - *Gabarito:* em quase toda linguagem, `0.1 + 0.2` devolve `0.30000000000000004`: o ponto flutuante não guarda 0,1 exato. Arredondar na tela esconde o erro, mas ele continua na soma. Para dinheiro: centavos em inteiro ou `numeric`.
 - *Erro típico:* "é só arredondar na hora de mostrar". Esconde o sintoma; a soma de um milhão de lançamentos continua errada.
 
-**P14 · O7 · interpretar · → §5, §8, A2**
+**P14 · O7 · interpretar · → §5, §9, A2**
 A IA gerou este trecho de esquema e o comentário dela: `id serial primary key` · `visualizacoes integer` · `preco real` · "o cache responde em ~100 ns, então podemos ler o perfil do usuário nele a cada item da lista". Aponte os três problemas e a correção de cada um.
 - *Gabarito:* (1) `serial` e `integer` são 32 bits: identificador e contador que só crescem pedem `bigserial`/`bigint`. (2) `real` é ponto flutuante: preço vai em centavos inteiros ou `numeric`. (3) o cache pela rede custa 0,1–0,5 ms por leitura, não 100 ns: ler uma vez (ou em lote), não a cada item.
 - *Erro típico:* aceitar o esquema porque "roda". Os três problemas não aparecem no primeiro dia, só quando a tabela cresce ou a lista fica longa.
@@ -176,3 +176,4 @@ Teste da aula (no roteiro): Teste 1 ≈ P5 (decidir), Teste 2 ≈ P4 (interpreta
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa do assunto, 7 objetivos e 14 perguntas. Lacunas viraram leitura: A1 (medir sem o cache do sistema; ler tamanho ÷ tempo), A2 (2ⁿ, tabela de limites, tempo até estourar, `smallint`/`integer`/`bigint`, `serial` × `bigserial`, onde conferir o tipo), A3 (0,1 + 0,2 e dinheiro em centavos ou `numeric`), A4 (memória × armazenamento). **Erro de precisão corrigido no exercício:** o script gerava o arquivo e o lia em seguida; o arquivo recém-gravado já estava no cache do sistema, então a "primeira leitura" também media a memória. O exercício agora esvazia o cache antes (A1). Narração sem mudança (1.035 palavras, perto do teto). Teste com ponteiros.
 - **Lacunas que ficaram:** comandos de esvaziar o cache conferidos para macOS e Linux; para Windows a aula só indica reiniciar. O tipo `numeric` e o desenho de dinheiro no banco ficam para o módulo de dados (sem número de aula citado aqui, para não apontar para frente).
+- 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 1.035 → 1.922 palavras (~5,9 → ~11,0 min).

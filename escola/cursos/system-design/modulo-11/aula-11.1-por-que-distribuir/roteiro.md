@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 11 · Dados distribuídos I: replicação e particionamento |
-| Duração-alvo | ~5,6 min de narração (≈ 984 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~10,2 min de narração (≈ 1.787 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 804 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno sabe o momento em que uma máquina não basta: sobe a escada antes de distribuir (máquina maior → índices e consultas → cache → réplicas → partição na mesma máquina → sharding), reconhece os três sinais que pedem distribuir (escrita, tamanho, disponibilidade e distância) e sabe qual degrau responde a qual sinal. |
 | Pré-requisito | Aulas 3.4 (índices), 3.5 (N+1), 6.4 (escalar na vertical primeiro), 6.6 (cache) e 7.2 (redundância) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V26` [04:02–07:01] (a escada antes de fatiar o banco) e [05:01] (réplica escala leitura) · DDIA cap. 5 (motivos para replicar: distância, disponibilidade, vazão de leitura) e cap. 6 (motivos para particionar: volume e vazão de escrita) · S3 insights I2-48 (o banco é o primeiro a quebrar depois de escalar a aplicação) e I2-51 (sharding é um salto de complexidade) · blog público de engenharia do Instagram, "Sharding & IDs at Instagram" (2012): PostgreSQL, milhares de shards lógicos mapeados em poucas máquinas físicas · catálogos públicos de instâncias dos provedores de nuvem (centenas de núcleos e terabytes de memória numa máquina só) · documentação oficial do PostgreSQL (particionamento declarativo de tabelas) e do MySQL (partitioning) · ordem de grandeza de escritas por segundo num banco relacional: valores típicos de benchmarks públicos (pgbench) em hardware atual, apresentados como faixa, não como promessa |
@@ -13,8 +13,8 @@
 | Precisão (METODOLOGIA §4) | A escada vem da prática (vertical → índices e consultas → cache → réplicas → partição na mesma máquina → sharding; a mesma ordem na TELA, na narração e nas respostas), mas sem números na fonte: a aula completa com os três sinais do livro e diz que réplica escala **leitura** na horizontal, não escrita nem armazenamento. |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (14 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): a escada ganhou o degrau "partição na mesma máquina" antes do sharding (particionamento declarativo do PostgreSQL/MySQL) e ordens de grandeza (valores típicos); o conselho de IA saiu do "Da prática" e virou o bloco "Com a IA"; pergunta 2 virou cenário · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (onde olhar os números no PostgreSQL: `pg_stat_statements`, escritas por segundo a partir de `pg_stat_database`, tamanho; contas de bolso: meses até encher, tempo de restaurar, escritas no pico; partição declarativa no PostgreSQL com as três armadilhas; o Instagram com esquemas como pedaços lógicos); teste com ponteiros; narração sem mudança (983 palavras) |
-| Produção (vídeo) | não produzida |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): a escada ganhou o degrau "partição na mesma máquina" antes do sharding (particionamento declarativo do PostgreSQL/MySQL) e ordens de grandeza (valores típicos); o conselho de IA saiu do "Da prática" e virou o bloco "Com a IA"; pergunta 2 virou cenário · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; partes A1–A4 (onde olhar os números no PostgreSQL: `pg_stat_statements`, escritas por segundo a partir de `pg_stat_database`, tamanho; contas de bolso: meses até encher, tempo de restaurar, escritas no pico; partição declarativa no PostgreSQL com as três armadilhas; o Instagram com esquemas como pedaços lógicos); teste com ponteiros; narração sem mudança (983 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -76,7 +76,104 @@ Réplicas trazem o dado atrasado: a cópia pode estar alguns instantes atrás do
 O sharding cobra muito mais. Uma consulta que olha todos os pedaços fica lenta, uma transação que atravessa duas máquinas deixa de ser simples, e mudar o número de pedaços dá trabalho de verdade.
 Por isso **distribuir é a última ferramenta, não a primeira.**
 
-### 6. Da prática (≈ 40 s)
+### 6. Aprofundando (≈ 4 min 35 s)
+
+**TELA:** a escada da aula recua para o canto. Na frente, o título **Aprofundando** e quatro marcadores: "A1 · onde olhar os números", "A2 · contas de bolso", "A3 · partição no PostgreSQL", "A4 · o Instagram, mais de perto".
+
+**NARRAÇÃO:**
+Até aqui, o básico: a escada antes de distribuir, os três sinais e o caso do Instagram. Agora, vamos aprofundar em quatro partes. Onde olhar os números do banco, três contas de bolso para saber quanto falta, como se faz a partição na mesma máquina, e o Instagram com mais detalhe.
+
+#### A1 — Onde olhar os números do banco (PostgreSQL)
+
+**TELA:** quatro painéis, um por número.
+1. **As piores consultas** (degrau 2):
+```sql
+SELECT query, calls, total_exec_time
+FROM pg_stat_statements
+ORDER BY total_exec_time DESC LIMIT 10;
+```
+→ para cada uma, `EXPLAIN ANALYZE` (aula 3.4 §6)
+2. **Escritas por segundo** (sinal 1): `pg_stat_database` → `tup_inserted + tup_updated + tup_deleted`, lido duas vezes com 60 s de intervalo → (segunda − primeira) ÷ 60, no pico
+3. **Tamanho** (sinal 2): `SELECT pg_size_pretty(pg_database_size(current_database()));` · `pg_total_relation_size('pedidos')`
+4. **Uso da máquina:** processador, memória e disco → painel do servidor ou da nuvem
+
+**NARRAÇÃO:**
+Na seção sete, o conselho foi decidir com números. Mas onde eles estão? No PostgreSQL, quatro lugares respondem quase tudo.
+Um: as piores consultas, para o degrau dois. Uma extensão chamada pg stat statements guarda, para cada consulta, quantas vezes ela rodou e quanto tempo gastou no total. A consulta da tela mostra as dez que mais pesam. Para cada uma, o EXPLAIN ANALYZE da aula três ponto quatro diz se falta índice.
+Dois: as escritas por segundo, o primeiro sinal. Uma visão do banco, a pg stat database, tem contadores que só sobem: linhas inseridas, alteradas e apagadas. Leia a soma deles duas vezes, com sessenta segundos de intervalo. Divida a diferença por sessenta. O resultado é quantas linhas mudaram por segundo naquele minuto. Faça isso no pico.
+Três: o tamanho, o segundo sinal. Uma função dá o tamanho do banco inteiro; outra, o de uma tabela com os índices dela.
+Quatro: o uso da máquina. Processador, memória e disco vêm do painel do servidor ou do serviço de nuvem, não do banco.
+
+**TELA:** uma planilha com quatro colunas e uma linha por mês, cada número com a data. A série forma uma linha que sobe até uma faixa "fim do degrau".
+
+**NARRAÇÃO:**
+Anote os quatro números, com a data. Um número solto diz pouco. A série, mês a mês, mostra em quantos meses o degrau acaba. E é isso que a próxima parte calcula.
+
+#### A2 — Contas de bolso para saber quanto falta
+
+**TELA:** três contas, com o selo "valores de exemplo".
+- **Meses até encher** = (capacidade − tamanho atual) ÷ crescimento por mês = (1.000 GB − 400 GB) ÷ 20 GB = **30 meses**
+- **Tempo para restaurar** = tamanho ÷ velocidade de cópia = 2.000.000 MB ÷ 200 MB/s = 10.000 s ≈ **2,8 horas** (+ reaplicar o log)
+- **Escritas por segundo no pico** = escritas por dia ÷ 86.400 × fator de pico (aula 0.5 §4) = 6.000.000 ÷ 86.400 ≈ 69/s × 5 ≈ **350/s**
+
+**NARRAÇÃO:**
+Três contas, todas com valores de exemplo.
+A primeira: quantos meses até encher. É a capacidade menos o tamanho atual, dividido pelo crescimento por mês. Disco de um terabyte, quatrocentos gigabytes usados, crescendo vinte por mês. Seiscentos dividido por vinte: trinta meses. Se o crescimento dobra a cada ano, a conta encurta. Por isso, refaça todo trimestre.
+A segunda: quanto tempo leva para restaurar uma cópia. É o tamanho dividido pela velocidade de cópia. Dois terabytes a duzentos megabytes por segundo dá dez mil segundos. Quase três horas, só para copiar. Reaplicar o registro das últimas mudanças soma mais tempo. É esse o número que o segundo sinal, da seção três, chama de operação de rotina longa demais.
+A terceira: escritas por segundo no pico, a partir do total do dia. É a conta da aula zero ponto cinco: escritas por dia, divididas pelos oitenta e seis mil e quatrocentos segundos do dia, vezes o fator de pico. Seis milhões por dia dá cerca de sessenta e nove por segundo na média. Com fator de pico cinco, cerca de trezentas e cinquenta.
+Compare esse número com o que o seu banco aguenta, medido como na parte anterior. Não com um valor típico de vídeo.
+
+#### A3 — A partição na mesma máquina, no PostgreSQL
+
+**TELA:** a tabela mãe "pedidos", vazia, com partições mensais penduradas embaixo, uma por faixa de datas. O código aparece por partes:
+
+```sql
+CREATE TABLE pedidos (
+  id          bigint,
+  criado_em   timestamptz NOT NULL,
+  cliente_id  bigint,
+  total_centavos bigint,
+  PRIMARY KEY (id, criado_em)            -- a chave precisa incluir a coluna da partição
+) PARTITION BY RANGE (criado_em);
+
+CREATE TABLE pedidos_2026_12 PARTITION OF pedidos
+  FOR VALUES FROM ('2026-12-01') TO ('2027-01-01');
+
+-- apagar um mês antigo: soltar a partição inteira, em vez de DELETE linha por linha
+ALTER TABLE pedidos DETACH PARTITION pedidos_2025_12;
+DROP TABLE pedidos_2025_12;
+```
+
+**NARRAÇÃO:**
+O PostgreSQL tem particionamento declarativo desde a versão dez, de 2017. Funciona assim: a tabela mãe não guarda linhas. Cada partição guarda uma faixa.
+Leia o código da tela em três blocos. O primeiro cria a tabela de pedidos e diz: divida por faixas da data de criação.
+O segundo cria a partição de dezembro de 2026, com as datas de início e de fim.
+O terceiro mostra um ganho: para apagar um mês antigo, você solta a partição inteira e apaga a tabela dela, em vez de apagar linha por linha.
+
+**TELA:** três armadilhas, cada uma com um ícone de alerta:
+1. `PRIMARY KEY (id, criado_em)` ✓ · `UNIQUE (email)` numa tabela partida por data ✗
+2. **poda de partição:** `WHERE criado_em >= '2026-12-01'` → 1 partição acesa · `WHERE cliente_id = 42` → todas acesas · o `EXPLAIN` mostra quais
+3. janeiro chega sem a partição de janeiro → inserção falha · job mensal ou `pg_partman`
+
+No rodapé: "o código que consulta `pedidos` não muda (§2)".
+
+**NARRAÇÃO:**
+Três armadilhas pegam quem começa.
+Primeira: a chave primária, e qualquer UNIQUE, precisam incluir a coluna da partição. Por isso a chave da tela é o id junto com a data. Um UNIQUE só no e-mail, numa tabela partida por data, não é aceito.
+Segunda: só filtra partição quem filtra pela coluna. Isso se chama **poda de partição**. Uma consulta pela data olha uma partição. Uma consulta pelo cliente olha todas. O EXPLAIN mostra quais partições a consulta visitou.
+Terceira: a partição do mês que vem precisa existir antes do mês chegar. Sem ela, a inserção falha. Crie com antecedência, com uma tarefa mensal, ou use uma extensão que faça isso, como a pg partman.
+E o melhor: o código que consulta os pedidos não muda. Ele continua vendo uma tabela só, como na seção dois.
+
+#### A4 — O Instagram, com um pouco mais de detalhe
+
+**TELA:** o selo "blog de engenharia do Instagram, 2012 (post público)". Alguns milhares de caixinhas, cada uma um **esquema** do PostgreSQL (aula 10.2), agrupadas dentro de poucos servidores. Um servidor enche; uma caixinha inteira desliza para outro servidor, sem abrir. Dois rodapés: "id com o número do pedaço dentro → aula 11.5" e "pedaços lógicos no rebalanceamento → aula 11.6".
+
+**NARRAÇÃO:**
+Para fechar, o Instagram com um pouco mais de detalhe. Segundo um post público do blog de engenharia deles, de 2012, eles criaram alguns milhares de pedaços lógicos. Cada pedaço era um esquema do PostgreSQL, o agrupamento de tabelas que você viu na aula dez ponto dois. E puseram muitos pedaços em cada servidor físico.
+Quando um servidor enche, um pedaço inteiro vai para outro servidor. Nenhuma linha precisa ser recalculada.
+No mesmo post, eles contam como geravam os identificadores sem o contador do banco, com o número do pedaço dentro do id. Esse é o assunto da aula onze ponto cinco. E a ideia dos pedaços lógicos volta na onze ponto seis, no rebalanceamento.
+
+### 7. Da prática (≈ 40 s)
 
 **TELA:** um painel de métricas genérico, sem marca: "CPU 85%", "escritas/s", "tamanho", "atraso das réplicas" (valores de exemplo). Cada métrica aponta, com uma seta, para um degrau da escada. Ao lado, uma janela de conversa genérica com a pergunta "qual destes números já pede o próximo degrau?".
 
@@ -85,7 +182,7 @@ Um conselho de quem já passou por isso: o crescimento sempre volta a apertar o 
 Um ajuste de precisão no que se ouve por aí: dizem que réplica "não é escalar na horizontal". Ela é, só que para a leitura. Ela não divide a escrita nem o espaço, e é por isso que a partição existe.
 E decida com números. Antes de propor partição, olhe a taxa de escrita, o tamanho, o tempo de restaurar uma cópia e o uso da máquina.
 
-### 7. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 30 s)
 
 **TELA:** uma janela de conversa genérica recebe o painel de métricas e responde "use sharding com um banco distribuído", na cor de alerta. O aluno devolve três perguntas em cartões: "qual degrau acabou?", "qual número mostra isso?", "e no pico, com fator de pico?". A resposta é refeita e aponta "criar o índice que falta".
 
@@ -93,7 +190,7 @@ E decida com números. Antes de propor partição, olhe a taxa de escrita, o tam
 Cole as métricas na IA que você usa e peça o próximo degrau, com o número que justifica cada passo.
 Confira dois vícios. A IA tende a pular para o topo da escada: sharding ou um banco distribuído para números que cabem folgados numa máquina com um índice certo. E ela propõe réplicas para um problema de escrita, que réplica não resolve. Exija o degrau mais baixo que ainda não acabou.
 
-### 8. Fechamento (≈ 20 s)
+### 9. Fechamento (≈ 20 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -148,59 +245,3 @@ Um app de pedidos tem estes números (valores de exemplo): 3.000 leituras por se
 | Shard lógico | pedaço pequeno dos dados que pode morar junto com outros numa máquina e ser movido inteiro |
 | Ponto único de falha | peça que, se cair, derruba o sistema inteiro |
 | Poda de partição | o banco olhar só as partições que o filtro da consulta pode atingir; só acontece quando a consulta filtra pela coluna da partição |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-> Leitura opcional, para depois do vídeo. Também é conteúdo da aula: o banco de perguntas pode apontar para estes itens (A1 a A4).
-
-### A1 · Onde olhar os números do banco (PostgreSQL)
-
-"Decida com números" (§6) pede saber onde eles estão. No PostgreSQL, quatro consultas respondem quase tudo:
-
-- **As piores consultas** (degrau 2): a extensão `pg_stat_statements` guarda, para cada consulta, quantas vezes rodou e quanto tempo gastou no total. `SELECT query, calls, total_exec_time FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 10;` mostra as dez que mais pesam. Para cada uma, o `EXPLAIN ANALYZE` da aula 3.4 §5 diz se falta índice.
-- **Escritas por segundo** (sinal 1): a visão `pg_stat_database` tem contadores que só sobem: `tup_inserted`, `tup_updated` e `tup_deleted` (linhas inseridas, alteradas e apagadas). Leia a soma duas vezes, com 60 segundos de intervalo, e divida a diferença por 60: o resultado é **linhas alteradas por segundo** naquele minuto. Faça no pico.
-- **Tamanho** (sinal 2): `SELECT pg_size_pretty(pg_database_size(current_database()));` para o banco inteiro e `pg_total_relation_size('pedidos')` para uma tabela com os índices dela.
-- **Uso da máquina:** processador, memória e disco vêm do painel do servidor ou do serviço de nuvem, não do banco.
-
-Anote os quatro números com a data. Um número solto diz pouco; a série mostra em quantos meses o degrau acaba (A2).
-
-### A2 · Contas de bolso para saber quanto falta
-
-Três contas, todas com **valores de exemplo**:
-
-- **Meses até encher:** (capacidade − tamanho atual) ÷ crescimento por mês. Disco de 1 TB, 400 GB usados, crescendo 20 GB por mês: (1.000 − 400) ÷ 20 = **30 meses**. Se o crescimento dobra a cada ano, a conta encurta; refaça todo trimestre.
-- **Tempo para restaurar uma cópia:** tamanho ÷ velocidade de cópia. 2 TB a 200 MB/s = 2.000.000 MB ÷ 200 = 10.000 s ≈ **2,8 horas**, só para copiar; reaplicar o log das últimas mudanças soma mais tempo. É esse número que o sinal 2 (§3) chama de "operação de rotina longa demais".
-- **Escritas por segundo no pico, a partir do dia:** escritas por dia ÷ 86.400 × fator de pico (a conta da aula 0.5 §4). 6 milhões de escritas por dia ÷ 86.400 ≈ 69 por segundo na média; com fator de pico 5, ≈ **350 por segundo**. Compare com o que o seu banco aguenta, medido (A1), não com o valor típico do vídeo.
-
-### A3 · A partição na mesma máquina, no PostgreSQL
-
-O PostgreSQL tem particionamento declarativo desde a versão 10 (2017). A tabela "mãe" não guarda linhas; cada partição guarda uma faixa:
-
-```sql
-CREATE TABLE pedidos (
-  id          bigint,
-  criado_em   timestamptz NOT NULL,
-  cliente_id  bigint,
-  total_centavos bigint,
-  PRIMARY KEY (id, criado_em)            -- a chave precisa incluir a coluna da partição
-) PARTITION BY RANGE (criado_em);
-
-CREATE TABLE pedidos_2026_12 PARTITION OF pedidos
-  FOR VALUES FROM ('2026-12-01') TO ('2027-01-01');
-
--- apagar um mês antigo: soltar a partição inteira, em vez de DELETE linha por linha
-ALTER TABLE pedidos DETACH PARTITION pedidos_2025_12;
-DROP TABLE pedidos_2025_12;
-```
-
-Três armadilhas que pegam quem começa:
-
-1. **Chave primária e `UNIQUE` precisam incluir a coluna da partição** (por isso `PRIMARY KEY (id, criado_em)`). Um `UNIQUE` só no e-mail, numa tabela partida por data, não é aceito.
-2. **Só filtra partição quem filtra pela coluna** (isso se chama **poda de partição**). `WHERE criado_em >= '2026-12-01'` olha uma partição; `WHERE cliente_id = 42` olha todas. O `EXPLAIN` mostra quais partições a consulta visitou.
-3. **A partição do mês que vem precisa existir antes do mês chegar.** Sem ela, a inserção falha. Crie com antecedência (um job mensal) ou use uma extensão que faça isso, como a `pg_partman`.
-
-O código que consulta `pedidos` não muda: ele continua vendo uma tabela só (§2).
-
-### A4 · O Instagram, com um pouco mais de detalhe
-
-Segundo o post público do blog de engenharia do Instagram (2012) sobre como dividiram os dados: eles criaram **alguns milhares de pedaços lógicos**, cada um um **esquema** do PostgreSQL (o agrupamento de tabelas que você viu na aula 10.2), e puseram muitos pedaços em cada servidor físico. Quando um servidor enche, um pedaço inteiro vai para outro servidor, e nenhuma linha precisa ser recalculada. No mesmo post, eles contam como geravam os identificadores sem o contador do banco, com o número do pedaço dentro do id: é o assunto da aula 11.5. A ideia dos pedaços lógicos volta na 11.6, no rebalanceamento.

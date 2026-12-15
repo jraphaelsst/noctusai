@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 11 · Dados distribuídos I: replicação e particionamento |
-| Duração-alvo | ~5,1 min de narração (≈ 894 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~10,5 min de narração (≈ 1.832 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 939 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno reconhece quando cada modelo aparece: multi-líder (várias regiões, aparelhos que editam sem rede, edição colaborativa) com o custo dos conflitos; sem líder com quórum ajustável (ONE / QUORUM / ALL), sabendo fazer a conta R + W > RF e o que ela **não** garante. |
 | Pré-requisito | Aulas 11.2 e 11.3 |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V28` [28:00–37:31] (nós num anel, fator de replicação, maioria como RF/2 + 1, nível de consistência escolhido por operação no código, régua entre disponibilidade e consistência; Discord usando um banco wide-column por anos) · DDIA cap. 5 (multi-líder: vários data centers, clientes offline, edição colaborativa, conflitos e resolução; sem líder: quóruns, w + r > n, limites do quórum, *sloppy quorum*, reparo na leitura) · documentação do Apache Cassandra (níveis de consistência ONE, QUORUM, ALL; *lightweight transactions*, escritas condicionais com Paxos) · documentação pública do DynamoDB (leitura eventual × fortemente consistente), do Azure Cosmos DB (níveis de consistência) e do MongoDB (*read concern* e *write concern*) · blog público de engenharia do Discord sobre como guardam mensagens (2017, Cassandra; 2023, migração para ScyllaDB) · DeCandia et al., "Dynamo" (SOSP 2007) · DDIA cap. 5 (reparo na leitura, anti-entropia; CRDT e transformação operacional) · documentação pública do DynamoDB (replicação com líder por partição) |
@@ -13,8 +13,8 @@
 | Precisão (METODOLOGIA §4) | (1) exemplo com RF = 3 e QUORUM = 2, o caso mais comum (a fonte usa RF = 10); (2) R + W > RF garante que a leitura cruza com a última escrita confirmada no caso normal, mas **não** dá a garantia forte (linearizabilidade): escritas simultâneas se resolvem por relógio, e escritas que falharam pela metade podem ficar num nó; (3) ajustar a consistência por operação não é raro (DynamoDB, Cosmos DB e MongoDB também deixam). |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (14 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): CRDT e transformação operacional nomeados; reparo na leitura e anti-entropia; precisão "artigo do Dynamo (2007) ≠ DynamoDB de hoje (líder por partição)"; Discord: a troca posterior de banco da mesma família; bloco "Com a IA"; pergunta 1 virou cenário · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (a conta do quórum para qualquer fator: maioria, nós fora = RF − W, RF par não aguenta mais quedas, o quórum frouxo; Cassandra na prática: fator por espaço de chaves, `CONSISTENCY`, `LOCAL_QUORUM`, `nodetool repair`, escrita condicional; o último vence com relógios que discordam, com números; a régua no DynamoDB, MongoDB e Cosmos DB e um contador CRDT feito à mão); teste com ponteiros; narração sem mudança (893 palavras) |
-| Produção (vídeo) | não produzida |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): CRDT e transformação operacional nomeados; reparo na leitura e anti-entropia; precisão "artigo do Dynamo (2007) ≠ DynamoDB de hoje (líder por partição)"; Discord: a troca posterior de banco da mesma família; bloco "Com a IA"; pergunta 1 virou cenário · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; partes A1–A4 (a conta do quórum para qualquer fator: maioria, nós fora = RF − W, RF par não aguenta mais quedas, o quórum frouxo; Cassandra na prática: fator por espaço de chaves, `CONSISTENCY`, `LOCAL_QUORUM`, `nodetool repair`, escrita condicional; o último vence com relógios que discordam, com números; a régua no DynamoDB, MongoDB e Cosmos DB e um contador CRDT feito à mão); teste com ponteiros; narração sem mudança (893 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -74,7 +74,122 @@ Agora a versão precisa, que muita explicação pula. O quórum **diminui** muit
 Duas escritas ao mesmo tempo na mesma chave são resolvidas, em geral, pelo relógio: o último vence, e relógios de máquinas diferentes discordam. Uma escrita que falhou no quórum pode ter ficado gravada num dos nós e aparecer depois.
 A garantia forte, de que todo mundo vê uma única ordem de escritas, tem nome próprio e fica para o módulo doze. Quando uma regra de negócio depende dela, como saldo ou estoque, use um líder com transação. Alguns bancos sem líder, como o Cassandra, oferecem uma escrita condicional mais cara, que roda um consenso só para aquela operação.
 
-### 6. Da prática (≈ 40 s)
+### 6. Aprofundando (≈ 5 min 20 s)
+
+**TELA:** os nós da aula recuam. Na frente, o título **Aprofundando** e quatro marcadores: "A1 · a conta do quórum", "A2 · no Cassandra", "A3 · o último vence e os relógios", "A4 · a régua em outros bancos e um CRDT".
+
+**NARRAÇÃO:**
+Até aqui, o básico: multi-líder e os conflitos, o banco sem líder, a conta do quórum e a régua de níveis. Agora, vamos aprofundar em quatro partes. A conta do quórum para qualquer número de cópias, como se faz no Cassandra, o problema dos relógios, e a mesma régua em outros bancos, com um CRDT feito à mão.
+
+#### A1 — A conta do quórum para qualquer fator de replicação
+
+**TELA:** três fórmulas.
+- **Maioria (QUORUM)** = ⌊RF ÷ 2⌋ + 1 → RF 3: **2** · RF 4: **3**
+- **nós fora sem travar** → escrita: RF − W · leitura: RF − R
+- **a leitura cruza com a escrita** quando R + W > RF
+
+**NARRAÇÃO:**
+Três fórmulas cobrem tudo o que a aula pediu. Lembre: **RF**, o fator de replicação, é quantas cópias de cada dado existem.
+A maioria, o QUORUM, é a metade do RF, arredondada para baixo, mais um. Com três cópias, dá dois. Com quatro, dá três.
+Quantos nós podem estar fora sem travar a escrita? RF menos W, o número de nós que confirmam a escrita. E a leitura aguenta RF menos R, o número de nós que ela consulta.
+E a leitura cruza com a escrita quando R mais W é maior que RF.
+
+**TELA:** a tabela para RF = 3, escrevendo e lendo com o mesmo nível.
+
+| Nível | W = R | R + W > 3? | nós fora sem travar |
+|---|---|---|---|
+| ONE | 1 | 2 > 3? não | 2 |
+| QUORUM | 2 | 4 > 3? sim | 1 |
+| ALL | 3 | 6 > 3? sim | 0 |
+
+Ao lado, três nós; um grupo de 2 (a escrita) e outro grupo de 2 (a leitura) se sobrepõem em um nó, que acende.
+
+**NARRAÇÃO:**
+Na tela, a tabela para três cópias. Com ONE, a soma dá dois, que não passa de três: a leitura pode não ver a escrita, mas o sistema aguenta dois nós fora. Com QUORUM, dá quatro: cruza, e aguenta um fora. Com ALL, cruza, e não aguenta nenhum.
+Por que a conta funciona? Se a escrita foi confirmada em W nós, a leitura consulta R nós, e a soma passa do total, os dois grupos não cabem separados. Pelo menos um nó está nos dois. É o mesmo raciocínio de "duas maiorias sempre têm alguém em comum".
+
+**TELA:** RF 3 e RF 4 lado a lado em QUORUM: os dois com "1 nó fora". Um selo: "ímpares (3, 5) são os comuns". Embaixo, o aviso do livro DDIA: "quórum frouxo: a escrita vai para nós temporários → R + W > RF deixa de garantir".
+
+**NARRAÇÃO:**
+Repare num efeito do arredondamento. Com RF par, a maioria custa um nó a mais e não aguenta mais quedas. Quatro cópias aguentam um nó fora em QUORUM, igual a três. Por isso os fatores ímpares, três e cinco, são os comuns.
+E um aviso do livro *Designing Data-Intensive Applications*. Alguns bancos, quando os nós certos estão fora, aceitam a escrita em outros nós, temporários. É o quórum **frouxo**. Aí a conta deixa de garantir o cruzamento. Leia a documentação do seu banco sobre isso.
+
+#### A2 — No Cassandra, na prática
+
+**TELA:** um terminal do Cassandra (`cqlsh`).
+```sql
+CREATE KEYSPACE loja WITH replication =
+  {'class': 'NetworkTopologyStrategy', 'dc1': 3};
+CONSISTENCY QUORUM;
+```
+Ao lado: "por consulta, no driver (§4, §7)" · "vários data centers: `LOCAL_QUORUM` (maioria só no local) · `EACH_QUORUM` (maioria em cada um)".
+
+**NARRAÇÃO:**
+No Cassandra, o fator de replicação se define por **espaço de chaves**, que é o equivalente a um banco. O primeiro comando da tela guarda cada dado em três nós do data center chamado "dc1".
+O nível se escolhe por operação. No terminal, o segundo comando vale para os comandos seguintes. Nos programas, o driver deixa escolher a cada consulta.
+Com mais de um data center, existem níveis a mais. LOCAL QUORUM pede maioria só no data center local, sem esperar o outro lado do mundo. EACH QUORUM pede maioria em cada um.
+
+**TELA:** dois cartões. "anti-entropia (§3): `nodetool repair` · compara as cópias e copia o que falta · rotina agendada". E a escrita condicional (§5):
+```sql
+INSERT … IF NOT EXISTS;
+UPDATE contas SET saldo = 70 WHERE id = 7 IF saldo = 100;
+```
+com o rótulo "*lightweight transaction*: consenso só para esta operação · várias idas e voltas · bem mais cara".
+
+**NARRAÇÃO:**
+A anti-entropia da seção três, aqui, é um comando de rotina, o nodetool repair. Ele compara as cópias entre os nós e copia o que falta. Roda agendado.
+E a escrita condicional da seção cinco usa um IF no fim do comando. Leia o UPDATE da tela: muda o saldo para setenta só se ele ainda for cem.
+Para isso, o banco roda um consenso entre os nós só para essa operação. O Cassandra chama de *lightweight transaction*. São várias idas e voltas entre os nós, bem mais caras que uma escrita comum. Use só onde a regra exige.
+
+#### A3 — "O último vence" e os relógios que discordam
+
+**TELA:** dois nós, com o selo "valores de exemplo". O relógio do nó B está 30 ms atrás do de A.
+- hora real 10:00:00,100 → cliente 1 grava "estoque = 5" no nó A → carimbo **10:00:00,100**
+- hora real 10:00:00,110 → cliente 2 grava "estoque = 4" no nó B → carimbo **10:00:00,080**
+
+As cópias se encontram; "o último vence" pelo carimbo: fica o **5**. O "4", mais novo, some sem erro.
+
+**NARRAÇÃO:**
+Na seção dois, você viu a regra "o último vence". Ela depende dos relógios, e relógios discordam.
+Um exemplo. O relógio do nó B está trinta milissegundos atrasado em relação ao do nó A.
+O cliente um grava "estoque igual a cinco" no nó A, que carimba a hora certa.
+Dez milissegundos depois, o cliente dois grava "estoque igual a quatro" no nó B. Mas o relógio de B está atrasado, e o carimbo sai vinte milissegundos antes do primeiro.
+Quando as cópias se encontram, vence o carimbo maior. Vence o cinco, que foi gravado primeiro. A escrita mais nova some, sem erro nenhum.
+A regra geral: escritas mais próximas entre si do que a diferença entre os relógios podem ser ordenadas errado.
+
+**TELA:** dois clientes leem saldo 100. Um soma 30 e grava 130; o outro soma 50 e grava 150. Fica um só; uma soma some. Rótulo: "os dois Pix ao mesmo tempo (aula 3.3 §3), sem um banco único para travar a linha → escrita condicional (A2) ou líder com transação".
+
+**NARRAÇÃO:**
+E o padrão "ler, somar, gravar" piora tudo. Dois clientes leem saldo cem ao mesmo tempo. Um soma trinta e grava cento e trinta. O outro soma cinquenta e grava cento e cinquenta. Um vence, e uma das somas some.
+É o problema dos dois Pix ao mesmo tempo, da aula três ponto três, agora sem um banco único para travar a linha. Por isso a aula manda usar a escrita condicional, ou um líder com transação.
+
+#### A4 — A mesma régua em outros bancos, e um CRDT simples
+
+**TELA:** três bancos, cada um com a sua régua (§7):
+- **DynamoDB:** leitura eventual por padrão · `ConsistentRead=true` → forte, consome o dobro da capacidade de leitura
+- **MongoDB:** `writeConcern` (ex.: `w: "majority"`) · `readConcern` (ex.: `"majority"`)
+- **Azure Cosmos DB:** *strong* → *bounded staleness* → *session* → *consistent prefix* → *eventual*
+
+**NARRAÇÃO:**
+A ideia de escolher a consistência por operação aparece com outros nomes, em outros bancos.
+No DynamoDB, a leitura é eventualmente consistente por padrão. Com uma opção ligada, ela passa a ser fortemente consistente, e consome o dobro da capacidade de leitura.
+No MongoDB, a escrita escolhe quantos nós confirmam, por exemplo a maioria. E a leitura escolhe o que aceita ver, também por exemplo a maioria.
+No Azure Cosmos DB, há cinco níveis com nome, do mais forte ao mais fraco. Estão na tela.
+
+**TELA:** um celular e um notebook, cada um com um contador por aparelho.
+- celular viu {celular: 3, notebook: 1}
+- notebook viu {celular: 2, notebook: 4}
+- junção = o **maior** de cada aparelho → {celular: 3, notebook: 4} → total **7**, em qualquer ordem
+Ao lado: "serve para contadores, listas, texto colaborativo" ✓ · "saldo não pode ficar negativo" ✗ "precisa de alguém que diga não".
+
+**NARRAÇÃO:**
+Para fechar, um **CRDT** feito à mão, o tipo de dado que se junta sozinho, da seção dois. Um contador de curtidas que funciona sem rede, em vários aparelhos.
+Cada aparelho guarda o seu próprio contador. O total é a soma de todos. Para juntar duas cópias, fica, para cada aparelho, o maior valor visto.
+O celular viu três curtidas dele e uma do notebook. O notebook viu duas do celular e quatro dele. Juntando: três do celular, quatro do notebook. Total, sete, em qualquer ordem de sincronização.
+Nenhum incremento se perde, e não há conflito para ninguém resolver.
+É por isso que CRDTs servem para contadores, listas e texto colaborativo. Mas não servem para "saldo não pode ficar negativo". Essa regra precisa de alguém que diga não.
+
+### 7. Da prática (≈ 40 s)
 
 **TELA:** um trecho de código genérico com uma linha destacada: `consistencia = QUORUM`, ao lado de uma escrita. Depois, cartões genéricos (sem logos): "banco sem líder" · "banco de documentos" · "banco gerenciado de nuvem", cada um com a sua própria régua.
 
@@ -83,7 +198,7 @@ De quem trabalha com isso: poder escolher a consistência na própria linha de c
 Depois, trocou por outro banco da mesma família, mantendo o mesmo modelo de dados.
 Dois ajustes. Ajustar consistência não é raridade: vários bancos gerenciados de nuvem e bancos de documentos também deixam escolher. E o exemplo de livro usa fator três, não dez. Aprenda a conta com três, que é o que você vai encontrar.
 
-### 7. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 30 s)
 
 **TELA:** uma janela de conversa genérica sugere "use QUORUM e o saldo fica consistente" e, em outro trecho, "leia o saldo, some, grave o novo saldo", os dois na cor de alerta. Ao lado, o cartão "R + W > RF ≠ uma máquina só" e o cartão "escrita condicional ou um líder com transação".
 
@@ -91,7 +206,7 @@ Dois ajustes. Ajustar consistência não é raridade: vários bancos gerenciados
 Peça à IA a tabela de W e R para o seu fator de replicação, com quantos nós podem cair em cada caso. Ela acerta essa conta.
 O erro aparece no passo seguinte. Ela trata QUORUM como se desse a garantia de uma máquina só, e propõe ler o saldo, somar e gravar de volta. Com duas escritas ao mesmo tempo, o último vence e uma some. Regra que não pode perder escrita pede escrita condicional ou um líder com transação.
 
-### 8. Fechamento (≈ 20 s)
+### 9. Fechamento (≈ 20 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -148,58 +263,3 @@ Na próxima aula: dividir os dados entre máquinas, o particionamento.
 | Anti-entropia | processo de fundo que compara as cópias e copia o que falta |
 | Escrita condicional | escrita que só acontece se uma condição ainda vale (`IF saldo = 100`); em bancos sem líder, roda um consenso só para aquela operação |
 | LOCAL_QUORUM | nível de consistência do Cassandra: maioria das cópias só no data center local |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-> Leitura opcional, para depois do vídeo. Também é conteúdo da aula: o banco de perguntas pode apontar para estes itens (A1 a A4).
-
-### A1 · A conta do quórum para qualquer fator de replicação
-
-Três fórmulas cobrem tudo o que a aula pediu:
-
-- **Maioria (QUORUM)** = metade do fator de replicação, arredondada para baixo, mais um. Com RF = 3: 1 + 1 = **2**. Com RF = 4: 2 + 1 = **3**.
-- **Quantos nós podem estar fora sem travar a escrita** = RF − W. **E a leitura** = RF − R.
-- **A leitura cruza com a escrita** quando R + W > RF.
-
-Exemplo com RF = 3, escrevendo e lendo com o mesmo nível:
-
-| Nível | W = R | R + W > 3? | nós fora sem travar |
-|---|---|---|---|
-| ONE | 1 | 2 > 3? não | 2 |
-| QUORUM | 2 | 4 > 3? sim | 1 |
-| ALL | 3 | 6 > 3? sim | 0 |
-
-Por que a conta funciona: se a escrita foi confirmada em W nós e a leitura consulta R nós, e R + W é maior que o total, os dois grupos não cabem separados entre os RF nós: pelo menos um nó está nos dois. É o mesmo raciocínio de "duas maiorias sempre têm alguém em comum".
-
-Repare num efeito do arredondamento: com RF par, a maioria custa um nó a mais e não aguenta mais quedas. RF = 4 aguenta 1 nó fora em QUORUM, igual a RF = 3. Por isso os fatores ímpares (3, 5) são os comuns.
-
-Um aviso do livro DDIA: alguns bancos, quando os nós "certos" estão fora, aceitam a escrita em outros nós temporários (o quórum "frouxo"). Aí a conta R + W > RF deixa de garantir o cruzamento. Leia a documentação do seu banco sobre isso.
-
-### A2 · No Cassandra, na prática
-
-- **Fator de replicação** se define por espaço de chaves (o equivalente a um banco): `CREATE KEYSPACE loja WITH replication = {'class': 'NetworkTopologyStrategy', 'dc1': 3};` guarda cada dado em 3 nós do data center `dc1`.
-- **Nível por operação:** no terminal do Cassandra (`cqlsh`), `CONSISTENCY QUORUM;` vale para os comandos seguintes; nos programas, o driver deixa escolher a cada consulta (§4, §6).
-- **Com mais de um data center**, existem níveis a mais: `LOCAL_QUORUM` (maioria só no data center local, sem esperar o outro lado do mundo) e `EACH_QUORUM` (maioria em cada um).
-- **Anti-entropia** (§3): o comando `nodetool repair` compara as cópias entre os nós e copia o que falta. Roda como rotina agendada.
-- **Escrita condicional** (§5): `INSERT … IF NOT EXISTS` ou `UPDATE contas SET saldo = 70 WHERE id = 7 IF saldo = 100;`. O banco roda um consenso só para essa operação (o Cassandra chama de *lightweight transaction*), com várias idas e voltas entre os nós: bem mais cara que uma escrita comum. Use só onde a regra exige.
-
-### A3 · "O último vence" e os relógios que discordam
-
-Exemplo (valores de exemplo): o relógio do nó B está 30 ms atrasado em relação ao do nó A.
-
-- às 10:00:00,100 (hora real), o cliente 1 grava "estoque = 5" no nó A, que carimba **10:00:00,100**;
-- às 10:00:00,110 (hora real, 10 ms depois), o cliente 2 grava "estoque = 4" no nó B, que carimba **10:00:00,080** (o relógio dele está 30 ms atrás).
-
-Quando as cópias se encontram, "o último vence" pelo carimbo: vence o "5", que foi gravado **primeiro**. A escrita mais nova some sem erro nenhum. A regra geral: escritas mais próximas entre si do que a diferença entre os relógios podem ser ordenadas errado.
-
-E o padrão "ler, somar, gravar" piora: dois clientes leem saldo 100 ao mesmo tempo, um soma 30 e grava 130, o outro soma 50 e grava 150. Um vence, e uma das somas some: é o problema dos dois Pix ao mesmo tempo da aula 3.3 §3, agora sem um banco único para travar a linha. Por isso a aula manda escrita condicional (A2) ou um líder com transação.
-
-### A4 · A mesma régua em outros bancos, e um CRDT simples
-
-A ideia de escolher a consistência por operação aparece com outros nomes (§6):
-
-- **DynamoDB:** a leitura é eventualmente consistente por padrão; com `ConsistentRead=true`, ela é fortemente consistente e consome o dobro da capacidade de leitura.
-- **MongoDB:** a escrita escolhe quantos nós confirmam (`writeConcern`, por exemplo `w: "majority"`) e a leitura escolhe o que aceita ver (`readConcern`, por exemplo `"majority"`).
-- **Azure Cosmos DB:** cinco níveis nomeados, do mais forte ao mais fraco: *strong*, *bounded staleness*, *session*, *consistent prefix* e *eventual*.
-
-**Um CRDT na mão (§2):** um contador de curtidas que funciona sem rede em vários aparelhos. Cada aparelho guarda **o seu próprio** contador. O total é a soma de todos. Para juntar duas cópias, fica, para cada aparelho, o **maior** valor visto. Exemplo: o celular viu {celular: 3, notebook: 1}; o notebook viu {celular: 2, notebook: 4}. Juntando: {celular: 3, notebook: 4}, total 7, em qualquer ordem de sincronização. Nenhum incremento se perde e não há conflito para ninguém resolver. É por isso que CRDTs servem para contadores, listas e texto colaborativo, mas não para "saldo não pode ficar negativo": essa regra precisa de alguém que diga não.

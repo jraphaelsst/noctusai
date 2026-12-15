@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 15 · Projetando sistemas de ponta a ponta |
-| Duração-alvo | ~5,8 min de narração (≈ 1.014 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~10,3 min de narração (≈ 1.811 palavras a ~175 palavras/min; sem teto de tempo, decisão do dono 2026-12-15), mais as pausas de interação; inclui a seção "Aprofundando" (≈ 797 palavras) |
 | Objetivo | Ao final, o aluno segue as etapas: o que este problema testa? → perguntas → estimativa do que pode machucar → entidades → API → um fluxo por requisito → aprofundar → trade-offs; com o desenho ingênuo primeiro, depois os problemas e as correções; estima com números de bolso, divide os 45 minutos entre as etapas e fecha cada trade-off com o número que o faria mudar de ideia. |
 | Pré-requisito | Módulos 5 a 14 (o módulo 15 aplica tudo) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V20` [01:31–11:31] (o roteiro aplicado a um caso) · `E1:V15` [04:30–07:30] (estimativa que desclassifica o banco distribuído) e [42:30–43:30] (o "faro" do desafio) · `E1:V27` [11:01–14:32] (perguntar o que falta; a cadeia de estimativas) · `E1:V12` [00:31], [16:01–16:30] (pular etapas; desenho ingênuo e a lista de problemas) · S3 L05 §4 e lacuna G22 (o roteiro de perguntas) · S3 insights I2-73 a I2-77 · decisão #6 e #33 do mapa v2 · revisão 2026-12-05: números de bolso e divisão do tempo como valores típicos nossos |
 | Aplicação de referência | qualquer app do catálogo; na aula, o YouTube, o Google Drive e o placar ao vivo como três "faros" diferentes (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" A1–A4 (cadeia vazão/armazenamento/banda, conferir números de bolso com `pgbench` e `redis-benchmark`, teste da pergunta que muda o desenho, frase de trade-off em três partes); glossário +3; teste com ponteiros; narração sem mudança |
-| Produção (vídeo) | não produzida |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: partes A1–A4 (cadeia vazão/armazenamento/banda, conferir números de bolso com `pgbench` e `redis-benchmark`, teste da pergunta que muda o desenho, frase de trade-off em três partes); glossário +3; teste com ponteiros; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -75,7 +75,87 @@ O roteiro custa tempo. Em quarenta e cinco minutos, você não aprofunda tudo. V
 Uma divisão que costuma funcionar: uns cinco minutos para o que o problema testa e as perguntas, cinco para a estimativa, cinco para entidades e API, quinze para os fluxos e o desenho ingênuo, dez para aprofundar e cinco para os trade-offs.
 E o roteiro é um andaime, não uma prisão. Num caso como o placar, dá para pular a estimativa formal e fazer as contas ao longo do desenho. O que não dá é pular o raciocínio.
 
-### 6. Da prática (≈ 40 s)
+### 6. Aprofundando (≈ 4 min 35 s)
+
+**TELA:** o trilho de etapas no topo, com as estações 2 ("estimar o que machuca") e 7 ("trade-offs") acesas ao mesmo tempo. Embaixo, a etiqueta "Aprofundando: as contas, os números de bolso, as perguntas e a frase de trade-off".
+
+**NARRAÇÃO:**
+Até aqui, o básico: as oito estações e a ordem delas. Agora, vamos abrir quatro pontos que fazem a diferença na hora de usar o roteiro de verdade.
+
+#### A1 — A cadeia completa da estimativa: vazão, armazenamento e banda
+
+**TELA:** uma tabela de três linhas aparece, uma por vez:
+
+| Conta | Fórmula | Pergunta que ela responde |
+|---|---|---|
+| Vazão (QPS) | eventos por dia ÷ 86.400 × fator de pico (2 a 10, aula 5.5 §4) | uma máquina aguenta? precisa de cache? |
+| Armazenamento | tamanho de um item × itens por dia × 365 × anos de retenção × cópias | cabe num banco? os bytes vão para o armazenamento de arquivos? |
+| Banda | tamanho de uma resposta × QPS de pico × 8 (bytes → bits) | a rede de saída aguenta? precisa de CDN? |
+
+Depois, um guardanapo com o exemplo (valores de exemplo): "app de receitas · 2 milhões de visualizações/dia · página de 500 KB · pico 5×". As contas são escritas linha a linha: "2.000.000 ÷ 86.400 ≈ 23/s · × 5 ≈ 115/s → um servidor comum dá conta" · "500 KB × 115 ≈ 57,5 MB/s · × 8 ≈ 460 Mbps → fatia grande de um link de 1 Gbps → CDN (aula 6.7)". Por fim, um cartão de unidades: "rede: **bits**/s (Mbps, Gbps) · arquivo e disco: **bytes** (MB, GB) · 1 byte = 8 bits".
+
+**NARRAÇÃO:**
+Na aula, você viu o primeiro elo da estimativa: de dia para segundo, vezes o pico. Numa entrevista, três contas costumam bastar, e cada uma responde a uma pergunta de desenho diferente.
+A primeira é a **vazão**, que a gente mede em QPS, consultas por segundo. Eventos por dia, divididos por oitenta e seis mil e quatrocentos, vezes um fator de pico, que costuma ficar entre dois e dez. Ela responde: uma máquina aguenta? Preciso de cache?
+A segunda é o **armazenamento**. Tamanho de um item, vezes itens por dia, vezes trezentos e sessenta e cinco, vezes os anos que você guarda, vezes o número de cópias. Ela responde: cabe num banco, ou os bytes vão para o armazenamento de arquivos?
+A terceira é a **banda**, quantos bits por segundo a rede precisa levar. Tamanho de uma resposta, vezes o QPS de pico, vezes oito. Ela responde: a rede de saída aguenta? Preciso de CDN?
+Veja um exemplo, com valores inventados. Um app de receitas com dois milhões de visualizações por dia, cada página com quinhentos kilobytes, e pico de cinco vezes.
+Vazão: dois milhões divididos por oitenta e seis mil e quatrocentos dá uns vinte e três por segundo. Vezes cinco, uns cento e quinze. Um servidor comum dá conta.
+Agora a banda no pico: quinhentos kilobytes vezes cento e quinze dá uns cinquenta e sete megabytes por segundo. Vezes oito, perto de quatrocentos e sessenta megabits por segundo. Isso já é uma fatia grande de um link de um gigabit. Repare: aqui, a conta que pesa é a de banda, não a de vazão. É ela que puxa a CDN.
+E por que o vezes oito? Porque rede se mede em **bits** por segundo, e arquivo e disco se medem em **bytes**. Um byte tem oito bits. Esquecer o vezes oito erra a banda em oito vezes.
+
+#### A2 — De onde vêm os números de bolso, e como conferir na sua máquina
+
+**TELA:** o cartão "números de bolso" da §2 volta, agora com um carimbo "ordem de grandeza, não promessa" e quatro etiquetas penduradas: "disco · rede · tamanho da linha · índices". Depois, um terminal com os comandos e um trecho da saída, com a linha que importa destacada:
+
+```
+pgbench -i -s 10 meubanco
+pgbench -c 10 -j 2 -T 60 meubanco
+...
+tps = …
+```
+
+Ao lado, uma nota: "transação padrão do pgbench = 5 comandos (3 atualizações, 1 leitura, 1 inserção) → não é 'uma escrita simples'". Em seguida, um segundo terminal:
+
+```
+redis-benchmark -t set,get -n 100000 -q
+SET: … requests per second
+GET: … requests per second
+```
+
+com a etiqueta "na mesma máquina do Redis, sem rede = melhor caso". No fim, uma régua de ordens de grandeza: "dezenas · milhares · centenas de milhares por segundo" e o balão: "esse número eu confirmaria com um teste de carga (aula 5.4)".
+
+**NARRAÇÃO:**
+"Milhares de escritas simples por segundo" e "perto de cem mil operações por segundo" são ordens de grandeza típicas, não promessas. Elas dependem do disco, da rede, do tamanho da linha e dos índices. Antes de defender um número no trabalho, meça.
+Dá para medir com duas ferramentas que já vêm com os próprios bancos.
+No Postgres, a ferramenta é o **pgbench**. O primeiro comando, com menos i, cria as tabelas de teste. O segundo roda dez clientes durante sessenta segundos. Na saída, olhe a linha que começa com **tps**: transações por segundo.
+Cuidado com um detalhe. A transação padrão do pgbench tem cinco comandos: três atualizações, uma leitura e uma inserção. Então ela **não** é uma escrita simples. Esse número serve para comparar máquinas e configurações, não para copiar direto na sua estimativa.
+No Redis, a ferramenta é o **redis-benchmark**. O comando da tela imprime uma linha por comando testado, com as requisições por segundo. Se você roda na mesma máquina do Redis, sem rede no meio, esse número é o melhor caso.
+Para a entrevista, o que vale levar é a **ordem de grandeza**: dezenas, milhares ou centenas de milhares por segundo. E a frase: "esse número eu confirmaria com um teste de carga".
+
+#### A3 — Como achar as perguntas que mudam o desenho
+
+**TELA:** uma peneira. Em cima, perguntas candidatas caem uma a uma; cada uma passa por um teste escrito na borda da peneira: "se a resposta for A ou B, o meu desenho muda?". Ficam presas, com ✓: "O vídeo pode ter 10 GB? → envio em partes (aula 15.7)" · "Leitura é 100× a escrita? → cache, cópias derivadas (aula 5.6)" · "Por quanto tempo guardar? → conta de armazenamento (A1)". Passa direto, com ✗: "Os usuários podem editar a foto depois? → mais um endpoint". No fim, o quadro com a frase escrita à mão: "vou assumir 10 milhões de usuários por dia".
+
+**NARRAÇÃO:**
+Na estação das perguntas, como saber quais valem o tempo? Use um teste rápido para cada pergunta candidata: **se a resposta for A ou B, o meu desenho muda?** Se não muda, não pergunte.
+Num app de fotos, "os usuários podem editar a foto depois?" quase não muda o desenho. É mais um endpoint.
+"O vídeo pode ter dez gigabytes?" muda. Arquivo grande pede envio em partes, e a aula da plataforma de vídeo aprofunda isso.
+"A leitura é cem vezes a escrita?" muda. Puxa cache e cópias derivadas.
+"Por quanto tempo guardar?" muda a conta de armazenamento que você acabou de ver.
+E se o entrevistador responder "você decide"? Então **decida com um número e escreva no quadro**. Algo como: "vou assumir dez milhões de usuários por dia". Assim a sua estimativa tem base, e o entrevistador pode corrigir se quiser outra coisa.
+
+#### A4 — A frase de trade-off, em três partes
+
+**TELA:** a balança da estação 7 volta. Embaixo, um molde com três lacunas coloridas: "escolho **X** porque **<número>**; pago **<custo>**; mudaria para **Y** se **<número>**". As lacunas se preenchem: "escolho um banco relacional comum porque a conta deu 200 escritas/s no pico; pago o limite de escrita de uma máquina; particiono se as escritas passarem de alguns milhares/s". Ao lado, a linha 9 da rubrica com a nota 3 acesa. Depois, duas versões quebradas: sem o primeiro número, carimbo "gosto"; sem o último, carimbo "sem limite conhecido".
+
+**NARRAÇÃO:**
+Por último, a frase de trade-off. Para tirar nota máxima na linha de trade-offs da rubrica, ela tem sempre a mesma forma, em três partes.
+"Escolho X porque", e um número. "Pago", e o custo. "Mudaria para Y se", e outro número.
+Um exemplo: escolho um banco relacional comum porque a conta deu duzentas escritas por segundo no pico. Pago o limite de escrita de uma máquina. Particiono se as escritas passarem de alguns milhares por segundo.
+Sem o primeiro número, a escolha é gosto. Sem o último, ela não tem limite conhecido. Com os dois, o entrevistador vê que você sabe exatamente onde a sua decisão deixa de valer.
+
+### 7. Da prática (≈ 40 s)
 
 **TELA:** três desenhos de casos diferentes (vídeo, arquivos, encurtador) com o mesmo trilho no topo de cada um, idêntico. Depois, o desenho do Drive com um balanceador e réplicas riscados, e a etiqueta "não era isso que o problema testava". Por fim, um balão de fala do candidato: "quer que eu aprofunde o envio ou a sincronização?".
 
@@ -84,7 +164,7 @@ Quem resolve esses casos em vídeo e em entrevista usa o mesmo roteiro em todos:
 E o conselho mais valioso é sobre o faro. No caso do Drive, o desafio não era escalar: era enviar arquivos grandes e sincronizar pastas. Quem gasta o tempo colocando balanceador e réplicas em tudo esquece o que importa.
 Outro hábito de quem passa: pensar em voz alta e combinar o caminho. Uma pergunta como "quer que eu aprofunde o envio ou a sincronização?" transforma a entrevista numa conversa e evita gastar dez minutos no ponto que o entrevistador não queria.
 
-### 7. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 35 s)
 
 **TELA:** uma janela de chat genérica, sem marca. A IA responde a "projete o Drive" com um quadro cheio de peças famosas: "fila · banco distribuído · microsserviços · orquestrador de contêineres", e um carimbo ✗ "nenhum número" (P14). Ao lado, a checklist do aluno, que acende item por item: "o que testa?" · "qual número justifica?" · "por dia ou por segundo?" · "GB ou Gb?".
 
@@ -92,7 +172,7 @@ Outro hábito de quem passa: pensar em voz alta e combinar o caminho. Uma pergun
 Use a IA que você usa, no piloto o Claude Code, como entrevistador: peça um caso, peça que ela só responda ao que você perguntar e, no fim, uma nota por estação com a rubrica desta aula.
 Quando ela fizer o papel de candidato, desconfie de dois vícios. Primeiro: ela pula direto para o desenho final, cheio de peças famosas, sem um número que justifique nenhuma. Segundo: as contas parecem certas e trocam a unidade: por dia com por segundo, gigabyte com gigabit, que é oito vezes menor. As contas que mudam o desenho, refaça você.
 
-### 8. Fechamento (≈ 15 s)
+### 9. Fechamento (≈ 15 s)
 
 **TELA:** o trilho completo, todas as estações acesas. A frase-resumo aparece embaixo.
 
@@ -106,13 +186,13 @@ Na próxima aula, esse roteiro encara o primeiro caso: o encurtador de URL.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Num "projete o Google Drive", um colega gasta vinte minutos com balanceadores e réplicas e não chega ao envio de arquivos grandes. Que estação ele pulou, e o que ela teria mudado? (→ §2, §6)
+1. Num "projete o Google Drive", um colega gasta vinte minutos com balanceadores e réplicas e não chega ao envio de arquivos grandes. Que estação ele pulou, e o que ela teria mudado? (→ §2, §7)
 2. Num app de vídeos, um colega guarda os bytes de cada vídeo numa coluna do banco, ao lado do título. Que separação ele deixou de fazer, e o que dá errado? (→ §2)
 3. A sua conta deu 35 escritas por segundo e você escolheu um banco relacional comum. Como você fecha esse trade-off para tirar 3 na rubrica? (→ §4, A4, Rubrica linha 9)
 
 <details><summary>Respostas</summary>
 
-1. "O que este problema testa?" (§2; o caso do Drive no §6). O Drive testa funcionalidade (enviar arquivos grandes e sincronizar), não escala; sabendo disso, o tempo iria para o envio em partes e a sincronização.
+1. "O que este problema testa?" (§2; o caso do Drive no §7). O Drive testa funcionalidade (enviar arquivos grandes e sincronizar), não escala; sabendo disso, o tempo iria para o envio em partes e a sincronização.
 2. Metadado × bytes (§2). O metadado (título, dono, tamanho) é pequeno e consultável e mora no banco; os bytes são grandes e moram no armazenamento de arquivos. No banco, eles incham backup e réplicas e fazem cada leitura carregar gigabytes.
 3. Com a frase de três partes (§4, A4): dizendo o que ganha (simplicidade, transações, consultas ricas), o que paga (a escrita fica limitada a uma máquina) e o número que faria mudar: se as escritas passarem de alguns milhares por segundo, particionar. Escolher o banco distribuído antes dessa conta seria escolher pelo nome.
 </details>
@@ -167,32 +247,3 @@ Para passar na prova do Nível 3: nenhuma etapa com 0 e pelo menos 18 dos 27 pon
 | QPS | consultas (requisições) por segundo; a unidade de vazão das estimativas |
 | Banda | quantos bits por segundo a rede precisa levar; bytes por resposta × QPS × 8 |
 | Tráfego de fundo | requisições que ninguém clicou (sincronização, telas que se atualizam sozinhas, verificações de saúde); entra na conta junto com o pico |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-**A1. A cadeia completa da estimativa: vazão, armazenamento e banda.** A narração mostrou o primeiro elo (por dia → por segundo → × pico). Numa entrevista, três contas costumam bastar, e cada uma responde a uma pergunta de desenho diferente:
-
-| Conta | Fórmula | Pergunta que ela responde |
-|---|---|---|
-| Vazão (QPS) | eventos por dia ÷ 86.400 × fator de pico (2 a 10, aula 5.5 §4) | uma máquina aguenta? precisa de cache? |
-| Armazenamento | tamanho de um item × itens por dia × 365 × anos de retenção × cópias | cabe num banco? os bytes vão para o armazenamento de arquivos? |
-| Banda | tamanho de uma resposta × QPS de pico × 8 (bytes → bits) | a rede de saída aguenta? precisa de CDN? |
-
-Exemplo (valores de exemplo): um app de receitas com 2 milhões de visualizações por dia, cada página com 500 KB, pico 5×.
-- Vazão: 2.000.000 ÷ 86.400 ≈ 23 por segundo; × 5 ≈ 115 por segundo. Um servidor comum dá conta.
-- Banda no pico: 500 KB × 115 ≈ 57,5 MB por segundo; × 8 ≈ 460 megabits por segundo. Já é uma fatia grande de um link de 1 gigabit: aqui a conta de banda pesa mais que a de vazão, e é ela que puxa a CDN (aula 6.7).
-- Unidade: rede se mede em **bits** por segundo (Mbps, Gbps); arquivo e disco, em **bytes** (MB, GB). Um byte tem 8 bits. Esquecer o × 8 erra a banda em 8 vezes.
-
-**A2. De onde vêm os números de bolso, e como conferir na sua máquina.** "Milhares de escritas simples por segundo" e "~100 mil operações por segundo" são ordens de grandeza típicas, não promessas: dependem do disco, da rede, do tamanho da linha e dos índices. Antes de defender um número no trabalho, meça. Duas ferramentas que já vêm com os próprios bancos:
-- **Postgres: `pgbench`.** `pgbench -i -s 10 meubanco` cria as tabelas de teste; `pgbench -c 10 -j 2 -T 60 meubanco` roda 10 clientes por 60 segundos. Na saída, leia a linha `tps = …`: transações por segundo. Cuidado: a transação padrão do pgbench tem cinco comandos (três atualizações, uma leitura e uma inserção), então ela **não** é "uma escrita simples". O número serve para comparar máquinas e configurações, não para copiar direto na estimativa.
-- **Redis: `redis-benchmark`.** `redis-benchmark -t set,get -n 100000 -q` imprime uma linha por comando, como `SET: … requests per second`. Rodando na mesma máquina do Redis, sem rede no meio, o número é o melhor caso.
-O que vale levar para a entrevista é a **ordem de grandeza** (dezenas, milhares, centenas de milhares por segundo), e a frase "esse número eu confirmaria com um teste de carga" (aula 5.4).
-
-**A3. Como achar as perguntas que mudam o desenho.** Um teste rápido para cada pergunta candidata: **se a resposta for A ou B, o meu desenho muda?** Se não muda, não pergunte.
-- "Os usuários podem editar a foto depois?" num app de fotos: quase não muda o desenho (é mais um endpoint).
-- "O vídeo pode ter 10 GB?": muda: arquivo grande pede envio em partes (a aula 15.7 aprofunda).
-- "Leitura é 100 vezes a escrita?": muda (cache, cópias derivadas, aula 5.6).
-- "Por quanto tempo guardar?": muda a conta de armazenamento (A1).
-Se o entrevistador responder "você decide", **decida com um número e escreva no quadro** ("vou assumir 10 milhões de usuários por dia"). Assim a estimativa tem base e o entrevistador pode corrigir.
-
-**A4. A frase de trade-off, em três partes.** Para tirar 3 na linha 9 da rubrica, a frase tem sempre a mesma forma: **"escolho X porque <número>; pago <custo>; mudaria para Y se <número>"**. Exemplo: "escolho um banco relacional comum porque a conta deu 200 escritas por segundo no pico; pago o limite de escrita de uma máquina; particiono se as escritas passarem de alguns milhares por segundo". Sem o primeiro número, a escolha é gosto; sem o último, ela não tem limite conhecido.

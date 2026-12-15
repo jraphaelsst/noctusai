@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 13 · Dados derivados: lote, fluxo e eventos |
-| Duração-alvo | ~5,3 min de narração (≈ 920 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~10,1 min de narração (≈ 1.759 palavras a ~175 palavras/min, das quais 839 na seção "Aprofundando"), sem teto de tempo, mais as pausas de interação |
 | Objetivo | Ao final, o aluno guarda o histórico como eventos só onde dinheiro, passado ou contenção pagam, sabendo o custo: sobe a escada status em enum → tabela de transições com escrita condicional (comparar e trocar) → um evento por transição → event sourcing; e conhece os três cuidados do último degrau (concorrência otimista com versão esperada, snapshot como cache da aplicação, evento corretivo em vez de reescrever o passado); sabe tratar os dois custos que mais pesam (formato que muda: leitor tolerante e conversão na leitura; dado pessoal fora dos eventos, numa tabela que pode ser apagada) e reconcilia projeções refazendo-as do zero. |
 | Pré-requisito | Aulas 12.1 (condições de corrida), 13.1, 13.2, 13.5 e 13.6 |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V03` [05:00–08:31] (sobrescrever status perde a linha do tempo; o extrato: o saldo é reflexo dos fatos), [17:00–23:31] (stream por conta; projeção que muda a cada evento; leitura num banco separado), [24:30–29:00] (o "Pix infinito" lendo a projeção; a decisão lê a fonte; snapshot a cada N eventos), [30:01–33:00] (replay e a tarifa cobrada indevidamente; várias projeções dos mesmos eventos) · `E1:V12` [23:01–24:01] (consumidor novo reprocessando desde o primeiro evento) · ponte `E1:V61` [01:00–03:00] (status controlado por texto solto; transições que respeitam regras) · S3-P2 §2 #5, §8; insights I2-21, I2-58 · DDIA cap. 11 (event sourcing, imutabilidade, estado derivado do log) · documentação do EventStoreDB/KurrentDB (streams, `expectedRevision`) · documentação do PostgreSQL (`UPDATE … WHERE` como comparar e trocar; contagem de linhas afetadas) · Microsoft, padrão *Event Sourcing* (estratégias de versão: leitor tolerante, campo de versão, conversão na leitura) · Mathias Verraes, *Forgettable Payloads* e *Crypto-Shredding* (2019) · padrão de arquitetura orientada a eventos da casa §5.6 (dados pessoais por id; a suficiência jurídica do *crypto-shredding* não é consenso e a ANPD não se pronunciou) |
@@ -14,8 +14,8 @@
 | Projeto-espinha | o exercício desta aula fecha o módulo 13 com a capacidade nova: **linha do tempo do pedido** (transições guardadas, evento por transição na mesma transação, uma projeção e um consumidor idempotente) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (16 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O7 e banco de 16 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A6 (degraus dois e três do pedido em SQL, versão esperada com chave primária `(conta_id, versao)`, conta do snapshot, estado em qualquer data, conversão na leitura com exemplo, reconciliação com `EXCEPT` nos dois sentidos), que ensina o "como fazer" do exercício; ponteiros no teste; narração inalterada |
-| Produção (vídeo) | não produzida |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O7 e banco de 16 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A6 (degraus dois e três do pedido em SQL, versão esperada com chave primária `(conta_id, versao)`, conta do snapshot, estado em qualquer data, conversão na leitura com exemplo, reconciliação com `EXCEPT` nos dois sentidos), que ensina o "como fazer" do exercício; ponteiros no teste; narração inalterada · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -64,7 +64,130 @@ Para os dois primeiros custos, existem saídas conhecidas. Formato que muda: cam
 Dado pessoal: o evento leva o id do cliente, e o nome, o CPF e o e-mail ficam numa tabela à parte, que pode ser apagada. Existe também a técnica de cifrar o dado e jogar a chave fora, mas não há consenso de que isso basta para a lei; essa decisão é do jurídico.
 Por isso a regra: **event sourcing só onde paga**. Onde há dinheiro; onde a pergunta "como estava na data tal?" vale muito; ou onde muita gente mexe na mesma coisa e você precisa saber exatamente quem fez o quê, em que ordem. Para o resto, o degrau três já te dá a linha do tempo.
 
-### 5. Da prática (≈ 1 min 5 s)
+### 5. Aprofundando (≈ 4 min 50 s)
+
+**TELA:** a escada do histórico da seção 2 volta: "enum" → "transições com comparar e trocar" → "evento por transição" → "event sourcing". Seis etiquetas se acendem: "A1 degraus dois e três em SQL", "A2 versão esperada", "A3 snapshot", "A4 estado em qualquer data", "A5 conversão na leitura", "A6 reconciliar". No canto: "escrita condicional e teste de corrida: aula 12.1, A2 e A4; aula 7.5, A2".
+
+**NARRAÇÃO:**
+Até aqui, o básico: a escada do histórico e quando o event sourcing paga. Agora, cada degrau escrito de verdade, e as contas de quem opera. A escrita condicional e o teste de corrida você já viu nas aulas doze ponto um e sete ponto cinco; aqui eles aparecem montados no pedido.
+
+#### A1 — Os degraus dois e três do pedido, em SQL
+
+**TELA:** primeiro bloco do código, as duas tabelas:
+```sql
+CREATE TABLE transicoes (de text, para text, PRIMARY KEY (de, para));
+INSERT INTO transicoes VALUES ('pendente','pago'), ('pago','enviado'),
+  ('enviado','entregue'), ('pendente','cancelado'), ('pago','cancelado');
+
+CREATE TABLE eventos_pedido (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  pedido_id bigint NOT NULL, tipo text NOT NULL,
+  de text, para text, quando timestamptz NOT NULL DEFAULT now(), quem text NOT NULL);
+CREATE INDEX ON eventos_pedido (pedido_id, quando);
+```
+
+**NARRAÇÃO:**
+Primeiro, as tabelas.
+A tabela de transições é a lista dos saltos permitidos: de pendente para pago, de pago para enviado, e assim por diante. O código consulta essa lista antes de tentar. Uma restrição ou um gatilho no banco pode reforçar.
+A tabela de eventos do pedido guarda cada transição: qual pedido, o tipo, de onde, para onde, quando e quem.
+E o índice por pedido e data deixa barato montar a linha do tempo de um pedido: todos os eventos dele, em ordem.
+
+**TELA:** segundo bloco do código, a transição:
+```sql
+BEGIN;
+UPDATE pedidos SET status = 'pago' WHERE id = 42 AND status = 'pendente';
+-- 1 linha afetada: grava o evento. 0 linhas: alguém mudou antes (ROLLBACK e responde "já não está pendente").
+INSERT INTO eventos_pedido (pedido_id, tipo, de, para, quem) VALUES (42, 'pedido pago', 'pendente', 'pago', 'caixa 3');
+COMMIT;
+```
+Dois caminhos saem do `UPDATE`: "1 linha → INSERT → COMMIT" e "0 linhas → ROLLBACK → 'já não está pendente'".
+
+**NARRAÇÃO:**
+Agora, a transição.
+O update com a condição "onde o status é pendente" é o comparar e trocar: a condição e a mudança acontecem numa operação só.
+Se ele afetou uma linha, o insert grava o evento. Se afetou zero, alguém mudou o pedido antes: desfaz a transação e responde "já não está pendente".
+E os dois, a mudança e o evento, estão na mesma transação. Ou os dois ficam, ou nenhum.
+
+#### A2 — Versão esperada num event store feito no PostgreSQL
+
+**TELA:** a tabela:
+```sql
+CREATE TABLE eventos_conta (
+  conta_id bigint, versao int, tipo text, dados jsonb, quando timestamptz DEFAULT now(),
+  PRIMARY KEY (conta_id, versao));
+```
+A `PRIMARY KEY (conta_id, versao)` é destacada com o rótulo "a versão esperada". Depois, dois Pix em raias paralelas: os dois leem a conta "até a versão 7"; o primeiro grava `versao = 8` ✓; o segundo tenta `versao = 8` e recebe "erro 23505 · violação de unicidade" → "relê e decide de novo". No canto: "EventStoreDB (hoje KurrentDB): `expectedRevision`".
+
+**NARRAÇÃO:**
+Não é preciso um banco especial para o degrau quatro. Uma tabela basta, se tiver a regra certa.
+A regra é a chave primária: conta e versão, juntas. Ela é a versão esperada.
+Para gravar um Pix, a aplicação lê os eventos da conta, digamos até a versão sete. Decide. E grava com a versão oito.
+Se outro Pix gravou a versão oito antes, o insert bate na chave primária. O banco recusa com o erro de violação de unicidade, o vinte e três mil quinhentos e cinco, da aula doze ponto um. A aplicação trata como conflito: relê e decide de novo.
+Nos bancos feitos para isso, como o EventStoreDB, hoje chamado KurrentDB, a mesma ideia é um parâmetro da gravação.
+
+**TELA:** o erro clássico: o segundo Pix grava com `versao = (SELECT max(versao) + 1 …)` calculado na hora. Os dois leram "saldo R$ 1.000 · versão 7"; o primeiro grava a 8; o segundo calcula `max + 1 = 9` e grava sem conflito. O segundo Pix ganha o halo de alerta: "decidiu sobre um saldo que já não existia". Uma regra aparece: "versão gravada = versão que você leu + 1; nunca recalculada na gravação".
+
+**NARRAÇÃO:**
+Agora, o erro clássico, o da seção sete.
+Ler a versão, e depois gravar com "o maior número que existe, mais um", calculado **no momento da gravação**.
+Os dois Pix leram o saldo de mil reais na versão sete. O primeiro grava a versão oito. O segundo calcula "maior mais um", dá nove, e também grava. Sem conflito nenhum. Só que ele decidiu sobre um saldo que já não existia.
+A versão gravada tem de ser **a que você leu, mais um**. Nunca recalculada na hora de gravar.
+
+#### A3 — A conta do snapshot
+
+**TELA:** uma fita com 12.400 eventos de uma conta. Sem snapshot, um cursor percorre os 12.400. Com snapshot a cada 500, aparecem fotos nos eventos 500, 1.000 … 12.000; o cursor parte da foto 12.000 e lê só os 400 eventos seguintes. A conta: `snapshot + no máximo S − 1 eventos`. Um controle deslizante "S" mostra a troca: S menor → leitura mais barata, escrita mais cara. Um selo: "snapshot é cache: pode ser apagado e refeito".
+
+**NARRAÇÃO:**
+Sem snapshot, calcular o saldo de uma conta com N eventos lê N eventos.
+Com snapshot a cada S eventos, lê-se o snapshot, mais no máximo S menos um eventos.
+Exemplo: uma conta com doze mil e quatrocentos eventos, snapshot a cada quinhentos. Em vez de doze mil e quatrocentos, lê-se uma foto e quatrocentos eventos.
+Snapshots mais frequentes deixam a leitura mais barata e a escrita mais cara, porque é preciso gravar a foto. Por isso o intervalo costuma ser escolhido medindo o tempo da leitura.
+E lembre: o snapshot é cache. Pode ser apagado e refeito. Se a regra de cálculo mudar, os snapshots antigos são descartados.
+
+#### A4 — O estado em qualquer data
+
+**TELA:** a consulta:
+```sql
+SELECT sum((dados->>'valor')::numeric) FROM eventos_conta
+WHERE conta_id = 123 AND quando < TIMESTAMPTZ '2026-07-01 00:00 America/Sao_Paulo';
+```
+O fuso no corte é destacado com a nota "aula 13.3, A2". Ao lado, o degrau três: a linha do tempo de um pedido com o corte "30/06"; o último evento antes do corte é circulado e o seu `para` vira "status em 30/06". Por fim, um contraste: "degrau 3: o status naquela data" × "degrau 4: o estado inteiro (saldo, limites, tudo), nascido dos fatos".
+
+**NARRAÇÃO:**
+Com eventos, "como estava em trinta de junho?" é só ler até a data. Some os eventos da conta antes do primeiro instante de julho. E repare no fuso escrito no corte, como na aula treze ponto três.
+No degrau três a pergunta também tem resposta. Cada transição tem de onde, para onde e quando. O status em trinta de junho é o "para" do último evento antes do corte.
+O que só o degrau quatro dá é o estado **inteiro** nascido dos fatos: saldo, limites, tudo. Sem depender de uma coluna que alguém possa ter mudado sem evento.
+
+#### A5 — Conversão na leitura, com um exemplo
+
+**TELA:** dois eventos de depósito na fita. Um antigo, "versão 1": `{"valor": 10.50}` (reais). Um novo, "versão 2": `{"valor_centavos": 1050}`. Os dois passam por uma peça "leitor de eventos" com a regra:
+```
+se evento.versao == 1: evento.dados = {"valor_centavos": round(evento.dados.valor * 100)}; evento.versao = 2
+```
+Do outro lado saem só eventos "versão 2" rumo às projeções. Um selo sobre a fita: "eventos antigos não são reescritos".
+
+**NARRAÇÃO:**
+Um exemplo de conversão na leitura. Na versão um do formato, o depósito guardava o valor em reais: dez e cinquenta. Na versão dois, passou a guardar em centavos: mil e cinquenta.
+Os eventos antigos não são reescritos. A função que lê os eventos converte na hora: se é versão um, multiplica por cem, arredonda, e passa a tratar como versão dois.
+Toda projeção passa a receber só a versão dois.
+E mudança que não quebra, como um campo opcional novo, "canal", nem precisa de conversão. O leitor tolerante ignora o que não conhece. E o código novo trata a ausência do campo nos eventos antigos.
+
+#### A6 — Como reconciliar uma projeção
+
+**TELA:** a projeção no ar, "saldo_projecao", ao lado de uma nova, "saldo_projecao_nova", sendo montada a partir da fita de eventos. As duas consultas:
+```sql
+SELECT * FROM saldo_projecao_nova EXCEPT SELECT * FROM saldo_projecao;   -- o que falta na do ar
+SELECT * FROM saldo_projecao EXCEPT SELECT * FROM saldo_projecao_nova;   -- o que sobra na do ar
+```
+Primeiro as duas voltam vazias, com ✓. Depois, num segundo cenário, uma linha aparece, com três possíveis causas em cartões: "evento pulado", "regra diferente", "edição à mão". Por fim, um marcador "comparar até a mesma versão" sobre as duas.
+
+**NARRAÇÃO:**
+Por fim: como saber se uma projeção está certa? Reconciliando.
+Refaça a projeção numa tabela nova, relendo todos os eventos, ou a partir de um snapshot confiável. E compare com a que está no ar, **nos dois sentidos**. Uma consulta mostra o que falta na do ar. A outra mostra o que sobra nela.
+As duas vazias querem dizer que as projeções concordam. Qualquer linha que apareça é defeito: um evento que o consumidor pulou, uma regra aplicada diferente, uma edição à mão.
+Um cuidado: se a projeção no ar continua recebendo eventos enquanto você compara, compare as duas até a mesma versão, os mesmos eventos.
+
+### 6. Da prática (≈ 1 min 5 s)
 
 **TELA:** da mesma fileira de eventos saem três projeções tracejadas: "tela do internet banking", "time de dados" e a peça Busca. Depois, a cena dos dois Pix volta, agora lendo a projeção, que ainda mostra "1.000": um ✗ na cor de alerta, "Pix infinito"; a seta é refeita indo à fileira de eventos. Por fim, duas etiquetas lado a lado: "log de integração" e "event store", com as perguntas "lê os eventos de uma conta só?" e "grava com versão esperada?"; só o event store responde "sim" às duas. Por fim, uma projeção é refeita do zero ao lado da que está no ar; as duas são comparadas linha a linha, e uma diferença ganha o halo de alerta, "defeito".
 
@@ -74,7 +197,7 @@ O mesmo especialista lembra o perigo: se a decisão de um Pix lê a projeção, 
 E duas correções comuns. Um log que integra serviços não é automaticamente um event store: o event store precisa ler os eventos de uma conta específica e gravar com versão esperada. E a tabela do degrau três não deixa de escalar por causa das junções; indexada por pedido e data, ela é barata. Você sobe ao degrau quatro quando o estado precisa **nascer** dos fatos.
 E um hábito que paga sozinho: de tempos em tempos, refaça uma projeção do zero e compare com a que está no ar. Se elas discordam, é defeito, não detalhe.
 
-### 6. Com a IA (≈ 30 s)
+### 7. Com a IA (≈ 30 s)
 
 **TELA:** um cartão "peça à IA" com o pedido: "implemente a gravação de eventos da conta, com versão esperada, e a projeção do saldo". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "acrescenta o evento sem conferir a versão? ✗" e "corrige um evento antigo com UPDATE? ✗".
 
@@ -83,7 +206,7 @@ Com a IA, peça a gravação dos eventos com versão esperada e a projeção do 
 Primeiro, se a versão é conferida de verdade, na gravação. É comum o código ler a versão e depois acrescentar o evento sem condição: os dois Pix passam.
 Segundo, como ele corrige erros. Se a sugestão for alterar um evento antigo, recuse: corrige-se com um evento novo.
 
-### 7. Fechamento (≈ 25 s)
+### 8. Fechamento (≈ 25 s)
 
 **TELA:** a frase-resumo aparece sozinha, com a fileira de slots ao fundo e o saldo calculado a partir dela.
 
@@ -114,7 +237,7 @@ Este é o fim do módulo treze. No próximo, a nuvem, o custo e a segurança da 
 
 **Capacidade nova do módulo 13: a linha do tempo do pedido.** Use o seu projeto do curso. Se não tem um, use o padrão, a loja do aluno. O passo é feito **no papel** (esquema, regras e decisões); o código do item 6 é opcional. Opcional também: um relatório em lote (aula 13.3) sobre os eventos do pedido.
 
-1. **Degrau dois.** Liste os status do pedido e a tabela de transições permitidas (de → para). Escreva a escrita condicional da transição "pendente → pago" e o que o código faz quando ela afeta zero linhas (modelo em A1 do "Para aprofundar"; aula 12.1, A2).
+1. **Degrau dois.** Liste os status do pedido e a tabela de transições permitidas (de → para). Escreva a escrita condicional da transição "pendente → pago" e o que o código faz quando ela afeta zero linhas (modelo em A1 da seção "Aprofundando"; aula 12.1, A2).
 2. **Degrau três.** Crie a tabela de eventos do pedido, só de inserções (id do evento, id do pedido, tipo, de, para, quando, quem). Garanta que cada transição grava o evento **na mesma transação** da mudança de status.
 3. **Uma projeção** (aula 13.6): o painel "pedidos do dia por status", lido de uma tabela de leitura ou de uma visão materializada. Diga quanto atraso ela pode ter.
 4. **Um consumidor idempotente** (aulas 13.2 e 13.5): o envio do e-mail "pedido pago" lendo os eventos gravados, sem mandar duas vezes. Diga o que ele guarda para saber que já enviou.
@@ -141,58 +264,3 @@ Este é o fim do módulo treze. No próximo, a nuvem, o custo e a segurança da 
 | Conversão na leitura (*upcasting*) | transformar um evento de formato antigo no formato novo ao ler, sem reescrever o guardado |
 | Reconciliação da projeção | refazer uma projeção do zero e comparar com a que está no ar; diferença é defeito |
 | Código 23505 | código do PostgreSQL para violação de unicidade; num event store em tabela, é o conflito de versão esperada (A2) |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-> Leitura para depois do vídeo. Cada item ensina algo que o teste, o exercício do projeto-espinha e o banco de perguntas podem cobrar. A escrita condicional e o teste de corrida já foram ensinados (aula 12.1, A2 e A4; aula 7.5, A2); aqui eles aparecem montados no pedido.
-
-**A1 · Os degraus dois e três do pedido, em SQL.**
-```sql
-CREATE TABLE transicoes (de text, para text, PRIMARY KEY (de, para));
-INSERT INTO transicoes VALUES ('pendente','pago'), ('pago','enviado'),
-  ('enviado','entregue'), ('pendente','cancelado'), ('pago','cancelado');
-
-CREATE TABLE eventos_pedido (
-  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  pedido_id bigint NOT NULL, tipo text NOT NULL,
-  de text, para text, quando timestamptz NOT NULL DEFAULT now(), quem text NOT NULL);
-CREATE INDEX ON eventos_pedido (pedido_id, quando);
-
-BEGIN;
-UPDATE pedidos SET status = 'pago' WHERE id = 42 AND status = 'pendente';
--- 1 linha afetada: grava o evento. 0 linhas: alguém mudou antes (ROLLBACK e responde "já não está pendente").
-INSERT INTO eventos_pedido (pedido_id, tipo, de, para, quem) VALUES (42, 'pedido pago', 'pendente', 'pago', 'caixa 3');
-COMMIT;
-```
-Leia por partes: a tabela `transicoes` é a lista dos saltos permitidos (o código consulta antes de tentar; uma restrição ou um gatilho no banco pode reforçar). O `UPDATE … WHERE status = 'pendente'` é o comparar e trocar: a condição e a mudança acontecem numa operação só. O `INSERT` do evento só roda se o `UPDATE` mudou uma linha, e os dois estão na mesma transação. O índice por pedido e data deixa barato montar a linha do tempo de um pedido (`SELECT … WHERE pedido_id = 42 ORDER BY quando`).
-
-**A2 · Versão esperada num event store feito no PostgreSQL.** Não é preciso um banco especial para o degrau quatro. Uma tabela basta, se tiver a regra certa:
-```sql
-CREATE TABLE eventos_conta (
-  conta_id bigint, versao int, tipo text, dados jsonb, quando timestamptz DEFAULT now(),
-  PRIMARY KEY (conta_id, versao));
-```
-A chave primária `(conta_id, versao)` é a versão esperada. Para gravar um Pix, a aplicação lê os eventos da conta (digamos, até a versão 7), decide, e grava com `versao = 8`. Se outro Pix gravou a versão 8 antes, o `INSERT` bate na chave primária e o banco recusa com o código **23505** (violação de unicidade, aula 12.1, A2). A aplicação trata como conflito: relê, decide de novo. Nos bancos feitos para isso (EventStoreDB, hoje KurrentDB), a mesma ideia é o parâmetro `expectedRevision` da gravação.
-O erro clássico (o da §6): ler a versão e depois gravar com `versao = (SELECT max(versao) + 1 …)` calculado **no momento da gravação**. Os dois Pix leram o saldo de R$ 1.000 na versão 7; o primeiro grava a versão 8; o segundo calcula `max + 1 = 9` e também grava, sem conflito nenhum, embora tenha decidido sobre um saldo que já não existia. A versão gravada tem de ser a **que você leu mais um**, nunca recalculada na hora de gravar.
-
-**A3 · A conta do snapshot.** Sem snapshot, calcular o saldo de uma conta com N eventos lê N eventos. Com snapshot a cada S eventos, lê-se o snapshot mais, no máximo, S − 1 eventos. Exemplo: conta com 12.400 eventos, snapshot a cada 500: em vez de 12.400, lê-se 1 snapshot e até 499 eventos (aqui, 12.400 − 12.000 = 400). Snapshots mais frequentes deixam a leitura mais barata e a escrita mais cara (gravar a foto); por isso S costuma ser escolhido medindo o tempo da leitura. Como o snapshot é cache, ele pode ser apagado e refeito; se a regra de cálculo mudar, os snapshots antigos são descartados.
-
-**A4 · O estado em qualquer data.** Com eventos, "como estava em 30 de junho?" é só ler até a data:
-```sql
-SELECT sum((dados->>'valor')::numeric) FROM eventos_conta
-WHERE conta_id = 123 AND quando < TIMESTAMPTZ '2026-07-01 00:00 America/Sao_Paulo';
-```
-(Repare no fuso escrito no corte, como na aula 13.3, A2.) No degrau três a pergunta também tem resposta, porque cada transição tem `de`, `para` e `quando`: o status em 30/06 é o `para` do último evento antes do corte. O que só o degrau quatro dá é o estado **inteiro** nascido dos fatos (saldo, limites, tudo), sem depender de uma coluna que alguém possa ter mudado sem evento.
-
-**A5 · Conversão na leitura, com um exemplo.** Na versão 1 do formato, o depósito guardava `{"valor": 10.50}` (em reais). Na versão 2 passou a guardar `{"valor_centavos": 1050}`. Os eventos antigos não são reescritos. A função que lê os eventos converte na hora:
-```
-se evento.versao == 1: evento.dados = {"valor_centavos": round(evento.dados.valor * 100)}; evento.versao = 2
-```
-Toda projeção passa a receber só a versão 2. Mudança que não quebra (um campo opcional novo, "canal") nem precisa de conversão: o leitor tolerante ignora o que não conhece, e o código novo trata a ausência do campo nos eventos antigos.
-
-**A6 · Como reconciliar uma projeção.** Refaça a projeção numa tabela nova, relendo todos os eventos (ou a partir de um snapshot confiável), e compare com a que está no ar nos **dois sentidos**:
-```sql
-SELECT * FROM saldo_projecao_nova EXCEPT SELECT * FROM saldo_projecao;   -- o que falta na do ar
-SELECT * FROM saldo_projecao EXCEPT SELECT * FROM saldo_projecao_nova;   -- o que sobra na do ar
-```
-As duas consultas vazias querem dizer que as projeções concordam. Qualquer linha que apareça é defeito (um evento que o consumidor pulou, uma regra aplicada diferente, uma edição à mão). Se a projeção no ar recebe eventos enquanto você compara, compare até a mesma versão (os mesmos eventos) nas duas.

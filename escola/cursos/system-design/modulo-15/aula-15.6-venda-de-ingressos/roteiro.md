@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 15 · Projetando sistemas de ponta a ponta |
-| Duração-alvo | ~4,9 min de narração (≈ 849 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~10,6 min de narração (≈ 1.861 palavras a ~175 palavras/min; sem teto de tempo, decisão do dono 2026-12-15), mais as pausas de interação; inclui a seção "Aprofundando" (≈ 1.012 palavras) |
 | Objetivo | Ao final, o aluno lida com concorrência extrema: admite a multidão em lotes numa sala de espera, segura o assento fora do banco com uma trava atômica que expira (TTL) e só é liberada por quem a criou, calcula o custo da própria sala de espera e o ritmo do portão (controle de admissão), e deixa o banco como a barreira final, com escrita condicional e estorno para a corrida entre o fim da trava e o pagamento. |
 | Pré-requisito | Aula 15.5 · 6.6 (cache e TTL) · 7.2 (redundância e failover) · 7.5 (idempotência) · 12.1 (corrida e a camada do banco) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V17` (inteiro; em especial [33:31–39:00] reserva com TTL de 7 min no cache, [39:00–42:30] e se o cache cair, [42:31–43:00] confirmação por webhook, [43:31–47:31] sala de espera, lotes e sorteio) · `E1:V31` [07:31–08:31] (o pico da abertura de vendas: de milhares de visitas por hora a um milhão de pessoas ao mesmo tempo) · docs do Redis: `SET` com `NX` e `PX`, liberação condicional ao dono com script atômico, Sentinel (failover) × Cluster (sharding) · docs do Postgres (`UPDATE … WHERE … RETURNING`) · mapa v2, decisão #13 e flags da 15.6 · revisão 2026-12-05: caixa de ferramentas #46 (sirva o recurso escasso, não a multidão; limite de entrada por usuário) e #19 (holds com TTL + escrita condicional + estorno); conta da sala de espera nossa |
 | Aplicação de referência | Sympla (o app) e a abertura de vendas de grandes shows (a estrutura do caso); na tela, mapa de assentos genérico (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: valor da trava na tela passa de `usuario-7` para um valor único por reserva (`reserva-7f3a`), como pede a documentação do Redis; "Para aprofundar" A1–A5 (lei de Little no portão e o custo do prazo; a ficha assinada e a página da fila na CDN; a trava comando por comando, com o script de liberação e a leitura do `redis-cli`; a venda no banco com restrição e estorno idempotente; Sentinel × Cluster e a trava perdida no failover); glossário +2; teste com ponteiros; narração sem mudança |
-| Produção (vídeo) | não produzida |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: valor da trava na tela passa de `usuario-7` para um valor único por reserva (`reserva-7f3a`), como pede a documentação do Redis; partes A1–A5 (lei de Little no portão e o custo do prazo; a ficha assinada e a página da fila na CDN; a trava comando por comando, com o script de liberação e a leitura do `redis-cli`; a venda no banco com restrição e estorno idempotente; Sentinel × Cluster e a trava perdida no failover); glossário +2; teste com ponteiros; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -72,7 +72,102 @@ E um cuidado de nome: o Sentinel cuida de failover de um primário; o modo Clust
 **NARRAÇÃO:**
 A sala de espera cobra paciência de todo mundo. A trava deixa assentos parados por até sete minutos sem venda. E a corrida, mesmo rara, termina em estorno, que precisa de uma mensagem clara para quem perdeu o assento.
 
-### 6. Da prática (≈ 40 s)
+### 6. Aprofundando (≈ 5 min 45 s)
+
+**TELA:** o desenho da venda de ingressos, menor, com cinco lupas: sobre o portão (A1), sobre a página da fila na **CDN** (A2), sobre a trava no **Cache** (A3), sobre a escrita no **Banco de dados** (A4) e sobre o primário e a réplica do cache (A5).
+
+**NARRAÇÃO:**
+Até aqui, o básico: a sala de espera, a trava com prazo e o banco como barreira final. Agora, vamos fazer as contas do portão e da trava, e ver cada peça comando por comando.
+
+#### A1 — O ritmo do portão é a lei de Little (e o prazo da trava também)
+
+**TELA:** a fórmula da lei de Little (aula 5.4 §2): "**lá dentro = ritmo de entrada × tempo que cada um fica**". Três contas, uma por vez: "**ritmo do portão** = compras simultâneas ÷ tempo de uma compra = 2.000 ÷ 3 min ≈ **670/min**" · "**tempo para esgotar** = compradores ÷ ritmo = 50.000 ÷ 670 ≈ **75 min** · 2 ingressos por pessoa → 25.000 compradores → ≈ **37 min**" · "**carga da sala** = pessoas esperando ÷ intervalo = 10 milhões ÷ 20 s = **500 mil req/s**". Depois, o mapa de assentos com alguns presos por travas abandonadas, e a quarta conta (valores de exemplo): "assentos parados ≈ travas abandonadas/min × prazo · 500 travas/min × 20% × 7 min = **700 assentos**". Uma balança: "prazo menor → libera mais cedo" × "corta quem paga devagar (Pix, 3-D Secure)".
+
+**NARRAÇÃO:**
+Na aula, o ritmo do portão saiu de uma conta. Essa conta tem nome: **lei de Little**. Ela diz: quantos estão lá dentro é igual ao ritmo de entrada vezes o tempo que cada um fica.
+Na sala de espera, você conhece dois desses números e calcula o terceiro, o ritmo.
+O ritmo do portão é o número de compras simultâneas que o sistema aguenta, dividido pelo tempo de uma compra. Duas mil divididas por três minutos: umas seiscentas e setenta pessoas por minuto.
+O tempo para esgotar é o número de compradores dividido por esse ritmo. Com cinquenta mil ingressos e um por pessoa, uns setenta e cinco minutos. Se cada pessoa compra dois em média, bastam vinte e cinco mil compradores: uns trinta e sete minutos.
+A carga da própria sala de espera é o número de pessoas esperando dividido pelo intervalo entre perguntas. Dez milhões divididos por vinte segundos: quinhentas mil requisições por segundo.
+E a mesma lei mede o **custo do prazo da trava**. Assentos parados por travas abandonadas são, em média, travas abandonadas por minuto vezes o prazo.
+Um exemplo, com valores inventados: quinhentas travas por minuto, vinte por cento abandonadas, prazo de sete minutos. Quinhentas vezes zero vírgula dois vezes sete: **setecentos assentos** presos, em média, sem ninguém pagar.
+Prazo menor libera o assento mais cedo, mas corta quem paga devagar, com Pix ou com a verificação extra do cartão. É um trade-off com número.
+
+#### A2 — A sala de espera barata: página estática, um número público e a ficha assinada
+
+**TELA:** quatro passos, um por vez. "1. página da fila **estática**, na CDN (aula 6.7)". "2. ficha assinada": um cartão com "posição sorteada · id da conta · validade" e, embaixo, um código "HMAC(conteúdo, segredo)"; alguém troca a posição na ficha, e o código não bate (✗, P14). "3. um único número público": "admitindo até a posição N", guardado por alguns segundos na CDN; dez milhões de telas leem o mesmo arquivo e comparam com a própria ficha. Nota em letra menor: "desenho nosso, para ensinar a ideia; cada fornecedor implementa à sua maneira". "4. na vez": o portão confere assinatura e prazo **sem consultar o banco** e deixa entrar; uma ficha repassada para outra conta e uma ficha usada pela segunda vez são recusadas.
+
+**NARRAÇÃO:**
+Como dez milhões de telas perguntam "é a minha vez?" sem chegar ao seu servidor? Em quatro passos.
+Um: a página da fila é **estática**, e sai da CDN.
+Dois: cada pessoa recebe, ao entrar, uma **ficha assinada**, com a posição sorteada, o identificador da conta e um prazo de validade. Assinada quer dizer o seguinte: o servidor calcula um código a partir do conteúdo da ficha e de um segredo que só ele tem. Um jeito comum de fazer isso se chama HMAC. Quem alterar a posição na ficha não consegue refazer o código sem o segredo.
+Três: o portão publica **um único número**: "admitindo até a posição N". Esse número é o mesmo para todos, então a CDN o guarda por alguns segundos. A página só compara esse número com a posição da própria ficha. Dez milhões de perguntas viram leituras de um arquivo em cache.
+Esse é um desenho nosso, para ensinar a ideia. Cada fornecedor de sala de espera implementa à sua maneira.
+Quatro: na vez da pessoa, o portão confere a assinatura e o prazo da ficha **sem consultar o banco**, e deixa entrar. Como a ficha é presa à conta e tem prazo curto, ela não serve para revender a vez, nem para ser usada duas vezes.
+
+#### A3 — A trava no Redis, comando por comando
+
+**TELA:** um terminal do `redis-cli`:
+
+```
+> SET assento:A12 reserva-7f3a NX PX 420000
+OK
+> SET assento:A12 reserva-91bc NX PX 420000
+(nil)
+> PTTL assento:A12
+(integer) 401233
+```
+
+Etiquetas: "`NX` = só grava se não existir" · "`PX 420000` = expira em 420.000 ms = 7 min" · "`OK` = você segurou · `(nil)` = alguém já tem" · "`PTTL` = ms que faltam · `-2` = a chave não existe mais". O valor `reserva-7f3a` ganha um balão: "id único da **reserva**, não da pessoa → duas abas, tentativa velha em voo". Depois, a liberação:
+
+```
+EVAL "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end" 1 assento:A12 reserva-7f3a
+```
+
+com "`1` = apagou, era sua · `0` = expirou ou é de outra reserva" e a etiqueta "script recomendado pela documentação do Redis, rodado de forma atômica". Por fim, linhas de vida (P13) do jeito errado: `GET` no código → a trava expira → outra pessoa pega o A12 → `DEL` apaga a trava dela (✗, P14).
+
+**NARRAÇÃO:**
+Agora, a trava no Redis, comando por comando.
+Para segurar o assento, o comando é SET, com a chave do assento, o valor da reserva e duas opções. **NX** quer dizer: só grave se a chave não existir. **PX** com quatrocentos e vinte mil quer dizer: expire em quatrocentos e vinte mil milissegundos, sete minutos.
+No terminal do Redis, a resposta é OK, você segurou, ou nil, alguém já tem o assento.
+Repare no valor gravado: é um **identificador único da reserva**, não só o da pessoa. A mesma pessoa pode ter duas abas abertas, ou uma tentativa velha ainda em andamento. É o valor que prova qual reserva é a dona.
+O comando PTTL mostra quantos milissegundos faltam. Se a chave não existe mais, ele devolve menos dois.
+Para soltar a trava, a documentação do Redis recomenda um pequeno script, que o próprio Redis roda de forma atômica: se o valor da chave for o meu, apague; senão, não faça nada. Ele devolve um, se apagou, porque a trava era sua. E zero, se não, porque expirou ou já é de outra reserva.
+E por que não ler no seu código e depois apagar? Porque, entre as duas operações, a trava pode expirar, outra pessoa pega o assento, e o seu apagar levaria a trava dela.
+
+#### A4 — A venda no banco: condição, restrição e estorno idempotente
+
+**TELA:** o comando:
+
+```sql
+UPDATE assentos
+   SET status = 'vendido', pedido_id = 123
+ WHERE evento_id = 9 AND assento = 'A12' AND status = 'disponivel';
+```
+
+Duas saídas: "`UPDATE 1` → vendido para este pedido ✓" · "`UPDATE 0` → alguém comprou antes → caminho escrito de antemão (aula 12.8 §3): estornar + avisar 'o assento foi vendido enquanto seu pagamento era confirmado'". Depois, uma tabela de vendas com o cadeado "`UNIQUE (evento_id, assento)`" e a etiqueta "segunda barreira (aula 12.1 §4)". Por fim, a confirmação do pagamento chega duas vezes; o estorno leva a etiqueta "chave = id do pagamento" e só acontece uma vez (aula 7.5 §3–§4).
+
+**NARRAÇÃO:**
+A venda no banco é a escrita condicional da tela: marque o assento como vendido para este pedido, **só se** o status ainda for disponível.
+"UPDATE um" quer dizer: vendido para este pedido.
+"UPDATE zero" quer dizer: alguém comprou antes. Aí começa o caminho que você escreveu de antemão: estornar o pagamento e avisar "o assento foi vendido enquanto seu pagamento era confirmado".
+E vale uma segunda barreira: uma regra de unicidade numa tabela de vendas, para o par evento e assento. Ela recusa a segunda venda mesmo que algum código esqueça a condição.
+O estorno também precisa ser idempotente. A confirmação do pagamento pode chegar duas vezes. Então o estorno usa o identificador do pagamento como chave, para nunca devolver o dinheiro duas vezes.
+
+#### A5 — Sentinel × Cluster, e por que a trava pode sumir
+
+**TELA:** lado a lado (P7). À esquerda, "Sentinel": um primário com duas réplicas, cada uma com **todos** os dados, e três vigias em volta; o primário cai e os vigias promovem uma réplica. À direita, "Cluster": três primários, cada um com um **pedaço** das chaves e as suas réplicas; o próprio cluster promove uma réplica quando um primário cai. Embaixo dos dois, linhas de vida (P13): o cliente grava a trava; o primário responde `OK`; a cópia para a réplica ainda está a caminho (etiqueta "assíncrona, aula 11.3") quando o primário cai; a réplica promovida não tem a trava (✗ "trava perdida", P14). Um cartão: "`WAIT` reduz a janela · documentação do Redis: não torna o Redis fortemente consistente". Por fim, a escrita condicional da A4 acende: "a garantia é o banco".
+
+**NARRAÇÃO:**
+Por último, por que a trava pode sumir, e a diferença entre Sentinel e Cluster.
+Os dois são formas de rodar o Redis com mais de uma máquina, e resolvem problemas diferentes.
+No **Sentinel**, há um primário com réplicas, e processos que vigiam o primário. Se ele cai, os vigias promovem uma réplica. Os dados não são divididos: cada réplica tem tudo.
+No **Cluster**, os dados são **divididos** entre vários primários. Cada chave cai num pedaço. Cada primário tem as suas réplicas, e o próprio cluster faz o failover.
+Nos dois, a réplica recebe as escritas de forma **assíncrona**. O primário responde OK ao cliente antes de a réplica ter a escrita. Se ele cai nesse intervalo, a réplica promovida não tem a trava recém-criada, e outra pessoa consegue o mesmo assento no cache.
+Existe um comando, o WAIT, que espera as réplicas confirmarem e reduz essa janela. Mas a própria documentação do Redis diz que ele não torna o Redis fortemente consistente.
+Por isso o desenho não tenta deixar o cache perfeito. A garantia é a escrita condicional no banco.
+
+### 7. Da prática (≈ 40 s)
 
 **TELA:** duas abas do mesmo mapa de assentos. Na primeira, o A12 fica cinza. Na segunda, ele continua verde. A pessoa da segunda aba toca no A12 e recebe "este assento acabou de ser reservado".
 
@@ -81,7 +176,7 @@ Quem analisou os grandes sites de ingresso aponta um detalhe revelador: o mapa d
 Não é descuido. Empurrar cada mudança para milhões de telas custaria caro, e o banco já garante que ninguém compra o mesmo assento. A tela pode estar um pouco velha. A venda, não.
 A regra que fica: **decisão lê a fonte da verdade; tela lê cópia**.
 
-### 7. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 35 s)
 
 **TELA:** uma janela de chat genérica, sem marca, devolve o código da trava e da venda. Três pontos ganham marca de falha (P14), um por vez: "GET para ver se está livre, depois SET" · "liberar com DEL, sem conferir o dono" · "UPDATE … SET vendido sem `AND status='disponivel'`". Ao lado, as correções: "`SET … NX PX`" · "script que só apaga se o valor for o seu" · "condição no WHERE + conferir as linhas alteradas".
 
@@ -91,7 +186,7 @@ Na trava, ela costuma consultar se o assento está livre e só depois gravar: du
 Na liberação, ela costuma apagar a chave sem conferir o dono.
 E na venda, ela costuma marcar "vendido" sem a condição "só se ainda disponível", ou sem olhar quantas linhas mudaram. É ali que o estorno da Ana deveria começar.
 
-### 8. Fechamento (≈ 15 s)
+### 9. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -145,42 +240,3 @@ Na próxima aula: uma plataforma de vídeo, com arquivos de duzentos e cinquenta
 | Controle de admissão | deixar entrar só o que a capacidade de dentro aguenta; o resto espera fora |
 | Lei de Little | pessoas lá dentro = ritmo de entrada × tempo que cada uma fica; vira o ritmo do portão (aula 5.4) |
 | Valor da trava | o identificador único da reserva gravado na chave; é ele que prova quem é o dono |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-**A1. O ritmo do portão é a lei de Little (e o prazo da trava também).** A lei de Little (aula 5.4 §2) diz: **quantos estão lá dentro = ritmo de entrada × tempo que cada um fica**. Na sala de espera, você conhece os outros dois números e calcula o ritmo:
-- **ritmo do portão** = compras simultâneas que o sistema aguenta ÷ tempo de uma compra. Na narração: 2.000 ÷ 3 min ≈ 670 pessoas/min.
-- **tempo para esgotar** = pessoas que precisam comprar ÷ ritmo. Com 50.000 ingressos e 1 por pessoa: 50.000 ÷ 670 ≈ 75 min. Se cada pessoa compra em média 2, bastam 25.000 compradores: ≈ 37 min.
-- **carga da sala de espera** = pessoas esperando ÷ intervalo entre perguntas. 10 milhões ÷ 20 s = 500 mil req/s.
-A mesma lei mede o **custo do prazo da trava**: assentos parados por travas abandonadas ≈ travas abandonadas por minuto × prazo. Exemplo (valores de exemplo): 500 travas/min, 20% abandonadas, prazo de 7 min → 500 × 0,2 × 7 = **700 assentos** presos, em média, sem ninguém pagar. Prazo menor libera assento mais cedo, mas corta quem paga devagar (Pix, 3-D Secure). É um trade-off com número.
-
-**A2. A sala de espera barata: página estática, um número público e a ficha assinada.** Como dez milhões de telas perguntam "é a minha vez?" sem chegar ao seu servidor:
-1. A página da fila é **estática** e sai da CDN (aula 6.7).
-2. Cada pessoa recebe, ao entrar, uma **ficha assinada** com a posição sorteada, o identificador da conta e um prazo de validade. "Assinada" quer dizer: o servidor calcula um código a partir do conteúdo e de um segredo que só ele tem (por exemplo, um HMAC). Quem alterar a posição na ficha não consegue refazer o código sem o segredo.
-3. O portão publica **um único número**: "admitindo até a posição N". Esse número é o mesmo para todos, então a CDN o guarda por alguns segundos, e a página compara com a posição da própria ficha. Dez milhões de perguntas viram leituras de um arquivo em cache. *(Desenho nosso, para ensinar a ideia; cada fornecedor de sala de espera implementa à sua maneira.)*
-4. Na vez da pessoa, o portão confere a assinatura e o prazo da ficha **sem consultar o banco** e deixa entrar. A ficha presa à conta e com prazo curto não serve para revender a vez nem para ser usada duas vezes.
-
-**A3. A trava no Redis, comando por comando.** Para segurar:
-```
-SET assento:A12 reserva-7f3a NX PX 420000
-```
-`NX` = só grava se a chave não existir; `PX 420000` = expira em 420.000 ms (7 min). No `redis-cli`, a resposta é `OK` (você segurou) ou `(nil)` (alguém já tem o assento). O valor é um **identificador único da reserva**, não só o da pessoa: a mesma pessoa pode ter duas abas ou uma tentativa velha ainda em voo, e é o valor que prova qual reserva é a dona. `PTTL assento:A12` mostra quantos milissegundos faltam (`-2` se a chave não existe mais).
-Para soltar, o script que a documentação do Redis recomenda, rodado de forma atômica pelo próprio Redis:
-```
-EVAL "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end" 1 assento:A12 reserva-7f3a
-```
-Devolve `1` se apagou (a trava era sua) e `0` se não (expirou, ou já é de outra reserva). Um `GET` seguido de `DEL` no seu código **não** serve: entre os dois, a trava pode expirar e outra pessoa pegar o assento, e o `DEL` apagaria a trava dela.
-
-**A4. A venda no banco: condição, restrição e estorno idempotente.**
-```sql
-UPDATE assentos
-   SET status = 'vendido', pedido_id = 123
- WHERE evento_id = 9 AND assento = 'A12' AND status = 'disponivel';
-```
-`UPDATE 1`: vendido para este pedido. `UPDATE 0`: alguém comprou antes, e começa o caminho escrito de antemão (aula 12.8 §3): estornar o pagamento e avisar "o assento foi vendido enquanto seu pagamento era confirmado". Segunda barreira, como na aula 12.1 §4: uma restrição de unicidade numa tabela de vendas, `UNIQUE (evento_id, assento)`, recusa a segunda venda mesmo que algum código esqueça a condição.
-O estorno também é idempotente (aula 7.5 §3–§4): a confirmação do pagamento pode chegar duas vezes, e o estorno usa o identificador do pagamento como chave, para nunca devolver o dinheiro duas vezes.
-
-**A5. Sentinel × Cluster, e por que a trava pode sumir.** Os dois são formas de rodar o Redis com mais de uma máquina, e resolvem problemas diferentes:
-- **Sentinel**: um primário com réplicas, e processos que vigiam o primário; se ele cai, promovem uma réplica (failover). Os dados não são divididos: cada réplica tem tudo.
-- **Cluster**: os dados são **divididos** entre vários primários (cada chave cai num pedaço), cada um com suas réplicas, e o próprio cluster faz o failover.
-Nos dois, a réplica recebe as escritas de forma **assíncrona** (aula 11.3): o primário responde `OK` ao cliente antes de a réplica ter a escrita. Se ele cai nesse intervalo, a réplica promovida não tem a trava recém-criada, e outra pessoa consegue o mesmo assento no cache. O comando `WAIT` reduz essa janela, mas a documentação do Redis diz que ele não torna o Redis fortemente consistente. Por isso o desenho não tenta deixar o cache perfeito: a garantia é a escrita condicional no banco (A4).

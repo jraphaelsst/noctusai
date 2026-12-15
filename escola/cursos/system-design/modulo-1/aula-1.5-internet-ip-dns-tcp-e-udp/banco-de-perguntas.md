@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 1.5 — Internet: IP, DNS, TCP e UDP
 
-> Documentação interna (procedimento: skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção n do roteiro desta aula; `→ An` = item do "Para aprofundar" do roteiro; `→ aula X.Y §n` = aula anterior. Nada aqui aponta para aula posterior. Os números das perguntas são diferentes dos exemplos da aula.
+> Documentação interna (procedimento: skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção n do roteiro desta aula; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y §n` = aula anterior. Nada aqui aponta para aula posterior. Os números das perguntas são diferentes dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -13,9 +13,9 @@
 - TCP: aperto de mão, numeração, confirmação, reenvio, reordenação, controle de ritmo → §3
 - UDP: sem conexão, sem confirmação, sem reenvio → §3
 - porta: o serviço dentro da máquina (443, 80, 22, 5432, 53) → §3, A1
-- TLS: o aperto de mão da criptografia, acima do TCP → §4, §6
+- TLS: o aperto de mão da criptografia, acima do TCP → §4, §7
 - QUIC e HTTP/3: confiabilidade refeita sobre UDP, conexão + criptografia num aperto de mão; fim do bloqueio de cabeça de fila entre fluxos → §4
-- balanceador de camada 4 × camada 7 → §6
+- balanceador de camada 4 × camada 7 → §7
 
 ### Números e contas
 - portas padrão: 443 (HTTPS), 80, 22, 5432, 53 → §3, A1
@@ -26,14 +26,14 @@
 ### Como fazer
 - consultar o DNS com `dig`/`nslookup` e ler a validade, o tipo e o `Query time` → A2, Exercício
 - ler o `curl -v`: `*`, `>` e `<`; a ordem DNS → TCP → TLS → HTTP → A3
-- diagnosticar pelo ponto onde parou e pela mensagem de erro (6, 7, 28, 60, 5xx) → §6, A4
+- diagnosticar pelo ponto onde parou e pela mensagem de erro (6, 7, 28, 60, 5xx) → §7, A4
 - planejar uma migração de servidor pelo DNS → §2, A5
 
 ### Julgamento
 - TCP quando tudo precisa chegar em ordem; UDP quando o dado atrasado já não serve (voz, vídeo, jogos, posição em tempo real) → §3, §5
 - com UDP, toda garantia é trabalho da aplicação → §5
-- camada 4 (simples, rápido, não abre o conteúdo) × camada 7 (decide pelo pedido, precisa terminar o TLS) → §6
-- erro de certificado: achar a causa, nunca desligar a verificação → §7
+- camada 4 (simples, rápido, não abre o conteúdo) × camada 7 (decide pelo pedido, precisa terminar o TLS) → §7
+- erro de certificado: achar a causa, nunca desligar a verificação → §8
 - validade baixa ajuda na troca, mas não deve ficar para sempre → A5
 
 ### Crenças erradas
@@ -41,10 +41,10 @@
 - "o HTTP/3 roda sobre TCP" / "UDP não serve para nada confiável" — refutada por: o QUIC, que refaz a confiabilidade sobre UDP e é usado pelo YouTube → §4
 - "trocou o IP no DNS, todo mundo vai junto na hora" — refutada por: o cache dos resolvedores pela validade antiga → §2, A5
 - "baixei a validade agora, posso trocar agora" — refutada por: quem guardou antes guarda pela validade antiga → A5
-- "erro de certificado se resolve desligando a verificação" — refutada por: isso abre a porta para alguém se passar pelo servidor → §7
-- "o TLS fica na camada 4" — refutada por: o TLS fica acima do TCP e abaixo do HTTP; o balanceador de camada 7 precisa decifrá-lo para ler o pedido → §6
+- "erro de certificado se resolve desligando a verificação" — refutada por: isso abre a porta para alguém se passar pelo servidor → §8
+- "o TLS fica na camada 4" — refutada por: o TLS fica acima do TCP e abaixo do HTTP; o balanceador de camada 7 precisa decifrá-lo para ler o pedido → §7
 - "IP diferente em duas consultas = DNS quebrado" — refutada por: sites grandes mandam cada pessoa a um servidor diferente → A2
-- "site não abre = servidor caiu" — refutada por: a lista de etapas; DNS, porta fechada, bloqueio e certificado falham de jeitos diferentes → §6, A4
+- "site não abre = servidor caiu" — refutada por: a lista de etapas; DNS, porta fechada, bloqueio e certificado falham de jeitos diferentes → §7, A4
 
 ### Casos reais
 - abrir youtube.com, do Enter à página → §4
@@ -52,7 +52,7 @@
 - chamada de vídeo sobre UDP → §3
 
 ### Ligações
-- vem da 1.4: o caminho cliente → rede → servidor; a rede pode perder e atrasar (três resultados) → aula 1.4 §3, §5
+- vem da 1.4: o caminho cliente → rede → servidor; a rede pode perder e atrasar (três resultados) → aula 1.4 §3, §6
 - vem da 1.1: 32 bits têm limite (IPv4) → aula 1.1 §5
 - vai para a 1.6 (o HTTP por cima de tudo isso) e para a 1.7 (o custo de cada ida e volta); balanceador no módulo 6; TLS no módulo 4 (citados como próximos passos, nunca cobrados aqui)
 - confunde-se com: latência × banda (1.7); TLS × TCP; resolvedor × servidor do domínio
@@ -66,9 +66,9 @@ Ao final, o aluno consegue:
 - **O3** explicar o DNS em etapas e a validade, e calcular a antecedência de uma migração (→ §2, A2, A5).
 - **O4** diferenciar TCP de UDP e decidir qual usar num caso novo (→ §3, §5).
 - **O5** explicar o que o QUIC/HTTP/3 muda (aperto de mão único, fim do bloqueio de cabeça de fila entre fluxos) e contar as idas e voltas até o primeiro byte (→ §4, A6).
-- **O6** encontrar cada etapa na saída do `dig` e do `curl -v` e diagnosticar onde a conexão parou (→ §6, A2, A3, A4).
-- **O7** diferenciar balanceador de camada 4 e de camada 7 e situar o TLS entre as camadas (→ §6).
-- **O8** criticar uma sugestão de IA que desliga a verificação do TLS ou migra sem olhar a validade (→ §7).
+- **O6** encontrar cada etapa na saída do `dig` e do `curl -v` e diagnosticar onde a conexão parou (→ §7, A2, A3, A4).
+- **O7** diferenciar balanceador de camada 4 e de camada 7 e situar o TLS entre as camadas (→ §7).
+- **O8** criticar uma sugestão de IA que desliga a verificação do TLS ou migra sem olhar a validade (→ §8).
 
 ## Banco de perguntas
 
@@ -134,17 +134,17 @@ Na saída do `dig loja.exemplo`, apareceu `loja.exemplo. 58 IN CNAME loja.cdn.ex
 - *Gabarito:* o IP final está na linha do tipo `A`: `192.0.2.80`. A validade restante é o número da segunda coluna (58 s para o apelido, 20 s para o endereço). `CNAME` diz que `loja.exemplo` é apelido de `loja.cdn.exemplo`, e o resolvedor seguiu até o registro `A`.
 - *Erro típico:* ler o 58 ou o 20 como "tempo da consulta". O tempo da consulta é a linha `Query time` no fim; a segunda coluna é a validade.
 
-**P12 · O7 · diferenciar · → §6**
+**P12 · O7 · diferenciar · → §7**
 Você quer mandar `/videos/...` para um grupo de servidores e `/login` para outro. Um balanceador de camada 4 resolve? Por quê, e o que o balanceador de camada 7 precisa fazer para resolver?
 - *Gabarito:* camada 4 não resolve: ela vê só endereço e porta, e repassa a conexão inteira sem abrir o conteúdo, então não enxerga o caminho. O de camada 7 lê o pedido HTTP, e para isso precisa decifrar o TLS primeiro (ele fica acima do TCP e abaixo do HTTP).
 - *Erro típico:* "a camada 4 lê o caminho na porta 443". A porta diz o serviço, não o caminho do pedido.
 
-**P13 · O8 · refutar · → §7, A4**
+**P13 · O8 · refutar · → §8, A4**
 Um colega colou na IA o erro `curl: (60) SSL certificate problem: certificate has expired` e recebeu a sugestão "use `curl -k` (ignora a verificação) e pronto". Responda a ele.
 - *Gabarito:* `-k` só esconde o sintoma: sem verificação, qualquer um no caminho pode se passar pelo servidor e ler ou trocar os dados. A mensagem já diz a causa: o certificado venceu. A correção é renovar o certificado no servidor. Se fosse o nome que não bate, seria corrigir o nome ou o certificado; se fosse a cadeia, instalar os certificados intermediários.
 - *Erro típico:* "em desenvolvimento pode, e depois a gente tira". O atalho costuma ir para produção junto com o código.
 
-**P14 · O6, O1 · decidir · → §6, A4**
+**P14 · O6, O1 · decidir · → §7, A4**
 Usuários relatam que "o app não carrega". Você tem 2 minutos e pode rodar um comando. Qual você roda e como cada resultado muda o que você faz a seguir?
 - *Gabarito:* `curl -v https://api.exemplo.com/...` (ou o endereço real). Leitura: `Could not resolve host` → DNS (registro, domínio, resolvedor); `Connection refused` → o serviço não está ouvindo (reinício, porta); `timed out` em `Trying` → máquina fora ou bloqueio de rede; erro `(60)` → certificado; chegou `HTTP 5xx` → a rede está boa, olhe a aplicação e seus registros. Cada etapa falha de um jeito, e achar qual falhou é metade da solução.
 - *Erro típico:* começar reiniciando o servidor sem saber a etapa. Se o problema é DNS ou certificado, o reinício não muda nada e gasta o tempo.
@@ -176,7 +176,7 @@ Teste da aula (no roteiro): a pergunta 1 é a forma da P5, a 2 a da P7, a 3 a da
 
 ## Conferência nos dois sentidos
 
-- Toda pergunta aponta seção que existe e ensina aquilo: o "como fazer" das P10, P11 e P14 (ler `curl -v`, ler `dig`, a mensagem de cada etapa) estava só implícito em §6 e no exercício; foi escrito em A2–A4. A conta da P5 (antecedência = uma validade antiga) estava só como "um ou dois dias antes" em §2; a regra exata foi para A5. A contagem da P9 (TLS 1.2 × 1.3, QUIC) não estava na aula; foi para A6.
+- Toda pergunta aponta seção que existe e ensina aquilo: o "como fazer" das P10, P11 e P14 (ler `curl -v`, ler `dig`, a mensagem de cada etapa) estava só implícito em §7 e no exercício; foi escrito em A2–A4. A conta da P5 (antecedência = uma validade antiga) estava só como "um ou dois dias antes" em §2; a regra exata foi para A5. A contagem da P9 (TLS 1.2 × 1.3, QUIC) não estava na aula; foi para A6.
 - Todo objetivo tem pelo menos uma pergunta (tabela acima). Todo item do mapa tem seção.
 - Nenhum ponteiro para aula posterior. As menções a módulo 4 (TLS), módulo 6 (balanceador) e 1.6/1.7 são "próximo passo", não cobrança.
 
@@ -184,3 +184,4 @@ Teste da aula (no roteiro): a pergunta 1 é a forma da P5, a 2 a da P7, a 3 a da
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; "Para aprofundar" A1–A6 no roteiro (IPv4 × IPv6 e portas; ler `dig`/`nslookup`; ler `curl -v`; a mensagem de erro de cada etapa; a conta da migração; idas e voltas até o primeiro byte); glossário ganha IPv4 × IPv6, firewall e TLS 1.2 × 1.3; teste com ponteiros, e a pergunta 3 passou a usar a saída real do `curl` (`Trying …` e `timed out`) em vez de "conectando…", que não aparece no `curl`. Narração sem mudança (1.024 palavras).
 - **Lacunas que ficaram:** a saída do `curl -v` muda entre versões; o A3 avisa, mas o exemplo deve ser conferido contra a versão que o primeiro aluno tiver. O caminho físico (cabos submarinos, provedores, trocas de tráfego) não é ensinado aqui; a distância volta na 1.7.
+- 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 1.026 → 2.192 palavras (~5,9 → ~12,5 min).

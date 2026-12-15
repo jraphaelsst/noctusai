@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 11 · Dados distribuídos I: replicação e particionamento |
-| Duração-alvo | ~4,8 min de narração (≈ 837 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~9,4 min de narração (≈ 1.644 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 808 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno escolhe entre replicação síncrona e assíncrona pela troca entre segurança do dado (durabilidade) e velocidade da escrita (latência), e sabe que a configuração usual é síncrona para uma réplica ou um quórum, assíncrona para o resto; traduz a escolha em RPO (quanto dado pode perder) e sabe que "gravou na réplica" não é "a réplica já mostra". |
 | Pré-requisito | Aulas 1.7 (latência), 7.2 (redundância e failover), 11.2 |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V28` [13:01–15:00] (síncrona durante uma falha de rede deixa a aplicação fora do ar; síncrona para muitas réplicas deixa tudo lento; assíncrona volta ao dado atrasado) · DDIA cap. 5 (síncrona, assíncrona e semissíncrona; perda de escritas confirmadas no failover assíncrono) · documentação do PostgreSQL (`synchronous_standby_names` com `ANY 1 (...)` e `FIRST n`; níveis de `synchronous_commit`, incluindo `remote_apply` e o ajuste por transação) · documentação do MySQL (replicação semissíncrona; `rpl_semi_sync_source_timeout`, padrão 10 s, depois volta a assíncrona) · S3 insight I2-55 (atualizar todas as cópias antes de confirmar falha se uma cópia cair) · documentação do PostgreSQL (`synchronous_commit`: `remote_write`, `on`, `remote_apply`; `synchronous_standby_names` com `ANY 1 (...)`) e do MySQL (`rpl_semi_sync_source_timeout`, padrão 10.000 ms) |
@@ -13,8 +13,8 @@
 | Precisão (METODOLOGIA §4) | A fonte mostra síncrona para **todas** as réplicas (vinte) e conclui que é lenta e frágil. Isso é verdade e é por isso que ninguém faz assim: a aula ensina síncrona para uma réplica ou um quórum, assíncrona para o resto. Também diz que síncrona garante que o dado existe em duas máquinas, não que toda réplica já o mostra. |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (14 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): RPO e RTO nomeados (assíncrona = RPO do tamanho do atraso; síncrona = RPO zero para o confirmado); precisão "gravou no disco × aplicou" (níveis de `synchronous_commit`); bloco "Com a IA"; pergunta 2 virou cenário · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (configurar e conferir no PostgreSQL: `synchronous_standby_names` fixo, `FIRST` e `ANY`, os níveis de `synchronous_commit`, escolha por transação, `sync_state`; o semissíncrono do MySQL e o `Rpl_semi_sync_source_status` que cai para `OFF` em silêncio; contas de latência, escritas por segundo e perda em escritas; o que dá errado na troca de primária assíncrona, com o caso do GitHub de 2012 contado no DDIA); teste com ponteiros; narração sem mudança (836 palavras) |
-| Produção (vídeo) | não produzida |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): RPO e RTO nomeados (assíncrona = RPO do tamanho do atraso; síncrona = RPO zero para o confirmado); precisão "gravou no disco × aplicou" (níveis de `synchronous_commit`); bloco "Com a IA"; pergunta 2 virou cenário · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; partes A1–A4 (configurar e conferir no PostgreSQL: `synchronous_standby_names` fixo, `FIRST` e `ANY`, os níveis de `synchronous_commit`, escolha por transação, `sync_state`; o semissíncrono do MySQL e o `Rpl_semi_sync_source_status` que cai para `OFF` em silêncio; contas de latência, escritas por segundo e perda em escritas; o que dá errado na troca de primária assíncrona, com o caso do GitHub de 2012 contado no DDIA); teste com ponteiros; narração sem mudança (836 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -68,7 +68,111 @@ E um detalhe de precisão. Síncrona garante que o dado **existe** em duas máqu
 Agora pense em dois dados. Uma transferência num banco não pode sumir depois de confirmada: vale pagar a espera e manter uma réplica síncrona, de preferência em outra zona. Uma curtida pode se perder na rara queda da primária sem que ninguém sofra: assíncrona, e a escrita fica rápida.
 Alguns bancos até deixam escolher **por transação**. Assim a mesma base trata a transferência de um jeito e a curtida de outro. O que você abre mão é sempre um dos lados: ou latência em toda escrita, ou a última janela de dados numa falha.
 
-### 6. Da prática (≈ 40 s)
+### 6. Aprofundando (≈ 4 min 35 s)
+
+**TELA:** a carta registrada e a carta simples da abertura recuam. Na frente, o título **Aprofundando** e quatro marcadores: "A1 · configurar no PostgreSQL", "A2 · o semissíncrono do MySQL", "A3 · contas de latência e de perda", "A4 · a troca de primária que dá errado".
+
+**NARRAÇÃO:**
+Até aqui, o básico: esperar ou não esperar a réplica, o que dá errado em cada escolha e a versão que se usa de verdade. Agora, vamos aprofundar em quatro partes. Como se configura no PostgreSQL, o modo semissíncrono do MySQL, as contas de latência e de perda, e o que pode dar errado na troca de primária.
+
+#### A1 — Como se configura no PostgreSQL (e como conferir)
+
+**TELA:** a primeira configuração, na primária: `synchronous_standby_names`.
+- `'r1'` → uma réplica fixa · se `r1` cair, as escritas travam (§3)
+- `'FIRST 1 (r1, r2)'` → por prioridade: espera `r1`; se cair, espera `r2`
+- `'ANY 1 (r1, r2, r3)'` → quórum: a primeira que confirmar libera (§4)
+- vazio → nenhuma síncrona
+
+**NARRAÇÃO:**
+Duas configurações fazem todo o trabalho das seções quatro e cinco.
+A primeira diz quem conta como réplica síncrona. Ela fica na primária, e tem quatro formas.
+Uma réplica fixa, pelo nome. Se ela cair, as escritas travam, o problema da seção três.
+"First 1", por prioridade: espera a primeira da lista; se ela cair, passa a esperar a segunda.
+"Any 1", o **quórum**: a primeira das três que confirmar libera a escrita. É o "qualquer uma destas três" da seção quatro.
+E vazio: nenhuma síncrona, tudo assíncrono.
+
+**TELA:** a segunda configuração, `synchronous_commit`, como uma régua do mais rápido ao mais seguro:
+`off` (nem o disco da primária) → `local` (disco da primária) → `remote_write` (réplica recebeu e entregou ao sistema operacional dela) → **`on` (padrão: disco da réplica)** → `remote_apply` (réplica aplicou; aparece para quem lê dela)
+
+**NARRAÇÃO:**
+A segunda diz o que "confirmou" quer dizer. Vá do mais rápido ao mais seguro.
+Off: não espera nem o disco da própria primária. Uma queda dela pode perder as últimas transações, mesmo sem réplica nenhuma. O banco não fica corrompido; só perde o final.
+Local: espera o disco da primária, e não espera réplica.
+Remote write: espera a réplica receber e entregar ao sistema operacional dela.
+On, que é o padrão: espera a réplica síncrona gravar no disco dela.
+E remote apply: espera a réplica aplicar. Só aí a escrita aparece para quem lê dela. É o nível mais lento da seção quatro.
+
+**TELA:** duas transações lado a lado. Curtida: `SET LOCAL synchronous_commit = off;` (ou `local`). Pagamento: sem nada, fica no padrão. Embaixo, a conferência:
+
+```sql
+SELECT application_name, sync_state FROM pg_stat_replication;
+```
+
+e quatro etiquetas possíveis: `sync` · `quorum` (grupo `ANY`) · `potential` (reserva de um `FIRST`) · `async`.
+
+**NARRAÇÃO:**
+E dá para escolher por transação, como pede a seção cinco. Na transação da curtida, você desliga a espera só para ela, com o comando da tela. A do pagamento fica no padrão.
+Para conferir, a consulta da tela mostra, por réplica, o papel dela. Sync é síncrona. Quorum faz parte do grupo "any". Potential é a reserva de um "first". E async é assíncrona.
+
+#### A2 — O semissíncrono do MySQL e o aviso que ninguém olha
+
+**TELA:** a primária MySQL espera a confirmação de **recebimento** de N réplicas (`rpl_semi_sync_source_wait_for_replica_count`). Um cronômetro, `rpl_semi_sync_source_timeout = 10000` ms, chega a 10 s, e a primária passa para **assíncrona** sem parar. Nota: "versões antigas: 'master' e 'slave' no lugar de 'source' e 'replica'".
+
+**NARRAÇÃO:**
+No MySQL, existe a replicação **semissíncrona**. A primária espera que uma ou mais réplicas confirmem o recebimento, não a gravação. Uma variável diz quantas.
+Outra variável diz quanto esperar. O padrão é dez mil milissegundos, os dez segundos da seção três. Passado esse tempo, a primária volta a ser assíncrona, sem parar o sistema.
+Nas versões mais antigas, os nomes dessas variáveis usam "master" e "slave" no lugar de "source" e "replica".
+
+**TELA:** a variável de estado `Rpl_semi_sync_source_status` trocando de `ON` para `OFF`, sem nenhum alarme tocar. Ao lado, o time com o cartaz "RPO zero"; atrás, a realidade: "RPO = tamanho do atraso".
+
+**NARRAÇÃO:**
+O perigo é que essa volta é silenciosa.
+Uma variável de estado mostra "on" enquanto está semissíncrona e "off" quando caiu para assíncrona.
+Se ninguém põe alarme nesse "off", o time acredita ter **RPO**, a perda máxima aceitável, igual a zero. E está, na prática, com uma perda do tamanho do atraso.
+
+#### A3 — Contas de latência e de perda (valores de exemplo)
+
+**TELA:** as fórmulas, com o selo "valores de exemplo".
+- latência com uma síncrona ≈ tempo local + uma ida e volta até a réplica
+- escritas em sequência por segundo, numa conexão ≈ 1.000 ÷ latência em ms (× conexões, até outro gargalo)
+
+Três barras, com escrita local de 4 ms:
+- assíncrona: 4 ms → **250/s**
+- síncrona na zona vizinha (0,5 ms): 4,5 ms → **≈ 222/s**
+- síncrona noutra região (80 ms): 84 ms → **≈ 12/s**
+
+**NARRAÇÃO:**
+Agora, as contas. Com uma réplica síncrona, a latência de cada escrita é, mais ou menos, o tempo local mais uma ida e volta até a réplica.
+E quantas escritas em sequência cabem por segundo, numa conexão? Mil dividido pela latência em milissegundos. Com várias conexões em paralelo, multiplique pelo número de conexões, até outro gargalo aparecer.
+Exemplo, com escrita local de quatro milissegundos. Assíncrona: quatro milissegundos, duzentas e cinquenta escritas por segundo numa conexão.
+Réplica síncrona na zona vizinha, com meio milissegundo de ida e volta: quatro e meio. Cerca de duzentas e vinte e duas por segundo. Quase nada muda.
+Réplica síncrona noutra região, com oitenta milissegundos de ida e volta: oitenta e quatro. Cerca de doze por segundo. Aí muda tudo.
+
+**TELA:** a conta da perda: "perda ≈ atraso × taxa de escrita = 0,3 s × 2.000/s = **600 escritas** confirmadas → o RPO, em escritas → alarme de atraso (aula 11.2)".
+
+**NARRAÇÃO:**
+E quanto se perde na assíncrona? Mais ou menos o atraso vezes a taxa de escrita.
+Com atraso de trezentos milissegundos e duas mil escritas por segundo, uma queda da primária pode levar até seiscentas escritas que o cliente já viu confirmadas.
+Esse é o RPO, contado em escritas. E é por isso que o atraso precisa de alarme, como na aula onze ponto dois.
+
+#### A4 — O que pode dar errado na troca de primária assíncrona
+
+**TELA:** a primária antiga cai com três escritas que a réplica não recebeu. A réplica é promovida. A antiga volta ao ar: duas linhas do tempo diferentes para o mesmo banco. As três escritas da antiga vão para uma lixeira rotulada "descartar = a perda de §3, agora visível".
+
+**NARRAÇÃO:**
+Por fim, o que pode dar errado na troca de primária, quando a replicação é assíncrona.
+Uma réplica atrasada é promovida, como na seção três. As escritas que a primária antiga tinha, e a nova não tem, não somem sozinhas. Elas ficam na primária antiga.
+Se ela volta ao ar, há duas histórias diferentes para o mesmo banco. O caminho comum é descartar o que só a antiga tinha. E isso é a perda de dado da seção três, agora visível.
+
+**TELA:** o selo "*Designing Data-Intensive Applications*, cap. 5 · GitHub, 2012". Uma réplica MySQL promovida entrega ids (números ilustrativos: 501, 502, 503) que a primária antiga já tinha usado. Um cache Redis, ao lado, ainda guarda dados ligados a esses ids; os dados de um usuário aparecem para outro. Rodapé: "ids sem o contador do banco → aula 11.5".
+
+**NARRAÇÃO:**
+Um caso real ajuda a ver o tamanho disso. O livro *Designing Data-Intensive Applications*, no capítulo cinco, conta um caso do GitHub, em 2012.
+Uma réplica MySQL atrasada foi promovida. O contador automático de identificadores dela voltou a entregar números que a primária antiga já tinha usado.
+Esses números também eram usados num outro sistema, um cache Redis. Resultado: dados de uns usuários apareceram para outros.
+A lição: identificador gerado por contador e troca de primária assíncrona combinam mal. É um motivo a mais para a aula onze ponto cinco discutir identificadores que não dependem do contador do banco.
+
+### 7. Da prática (≈ 40 s)
 
 **TELA:** três portas, cada uma com um ✗: "síncrona e a rede caiu: fora do ar" · "síncrona para muitas: lento" · "assíncrona: dado atrasado". Uma quarta porta se abre com o rótulo "escolher por dado".
 
@@ -76,7 +180,7 @@ Alguns bancos até deixam escolher **por transação**. Assim a mesma base trata
 Quem trabalha com isso costuma mostrar as três portas fechadas: síncrona com a rede caída deixa o sistema fora do ar, síncrona para muitas réplicas deixa tudo lento, assíncrona volta ao dado atrasado. **Não existe a configuração perfeita.**
 A saída não é achar a porta mágica. É decidir **por dado**: quanto custa perder esta escrita, e quanto custa esperar por ela? Responda com números, e a configuração sai sozinha.
 
-### 7. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 30 s)
 
 **TELA:** uma janela de conversa genérica responde "para não perder dados, ative replicação síncrona" com uma configuração que lista todas as réplicas como obrigatórias, na cor de alerta. Ao lado, o cartão "qualquer 1 de 3" com ✓ e um cartão "link da documentação oficial da sua versão".
 
@@ -84,7 +188,7 @@ A saída não é achar a porta mágica. É decidir **por dado**: quanto custa pe
 Peça à IA a configuração para o seu banco e a sua versão, com o link da documentação oficial, e diga o RPO que cada dado exige.
 Dois erros comuns. Ela liga síncrona exigindo todas as réplicas, ou uma réplica fixa, e qualquer queda trava as escritas. E ela promete que síncrona deixa todas as réplicas atualizadas, o que não é verdade. Confira a resposta na documentação antes de aplicar.
 
-### 8. Fechamento (≈ 20 s)
+### 9. Fechamento (≈ 20 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -135,53 +239,3 @@ Na próxima aula: e se mais de uma máquina puder receber escritas?
 | Data center / zona | um prédio (ou grupo de prédios) de servidores; zonas diferentes falham de forma independente |
 | RPO (*recovery point objective*) | quanto dado se aceita perder numa falha, medido em tempo (assíncrona: o tamanho do atraso) |
 | RTO (*recovery time objective*) | quanto tempo o sistema pode ficar fora até voltar |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-> Leitura opcional, para depois do vídeo. Também é conteúdo da aula: o banco de perguntas pode apontar para estes itens (A1 a A4).
-
-### A1 · Como se configura no PostgreSQL (e como conferir)
-
-Duas configurações fazem todo o trabalho de §4 e §5:
-
-**Quem conta como réplica síncrona** (`synchronous_standby_names`, na primária):
-- `'r1'`: uma réplica fixa. Se `r1` cair, as escritas travam (o problema de §3).
-- `'FIRST 1 (r1, r2)'`: por prioridade. Espera `r1`; se `r1` cair, passa a esperar `r2`.
-- `'ANY 1 (r1, r2, r3)'`: quórum. A primeira das três que confirmar libera a escrita. É o "qualquer uma destas três" de §4.
-- vazio: nenhuma síncrona; tudo assíncrono.
-
-**O que "confirmou" quer dizer** (`synchronous_commit`), do mais rápido ao mais seguro:
-- `off`: não espera nem o disco da própria primária. Uma queda da primária pode perder as últimas transações, mesmo sem réplica nenhuma (o banco não fica corrompido; só perde o final);
-- `local`: espera o disco da primária, não espera réplica;
-- `remote_write`: espera a réplica receber e entregar ao sistema operacional dela;
-- `on` (**o padrão**): espera a réplica síncrona gravar no **disco** dela;
-- `remote_apply`: espera a réplica **aplicar**, e só aí a escrita aparece para quem lê dela. É o nível "mais lento" de §4.
-
-**Escolher por transação** (§5): o `synchronous_commit` pode mudar dentro de uma transação. Na transação da curtida, `SET LOCAL synchronous_commit = off;` (ou `local`); a do pagamento fica no padrão.
-
-**Conferir:** `SELECT application_name, sync_state FROM pg_stat_replication;` mostra, por réplica, `sync` (síncrona), `quorum` (faz parte do grupo `ANY`), `potential` (reserva de um `FIRST`) ou `async`.
-
-### A2 · O semissíncrono do MySQL e o aviso que ninguém olha
-
-No MySQL, a replicação semissíncrona faz a primária esperar que uma ou mais réplicas confirmem o **recebimento** (a variável `rpl_semi_sync_source_wait_for_replica_count` diz quantas). A variável `rpl_semi_sync_source_timeout` diz quanto esperar: o padrão é **10.000 ms**, os 10 segundos de §3. Passado esse tempo, a primária volta a ser **assíncrona**, sem parar o sistema. (Nas versões mais antigas, os nomes usam "master" e "slave" no lugar de "source" e "replica".)
-
-O perigo é a volta ser silenciosa. A variável de estado `Rpl_semi_sync_source_status` mostra `ON` enquanto está semissíncrona e `OFF` quando caiu para assíncrona. Se ninguém alarma esse `OFF`, o time acredita ter RPO zero e está, na prática, com o RPO do tamanho do atraso.
-
-### A3 · Contas de latência e de perda (valores de exemplo)
-
-**Latência de cada escrita** com uma réplica síncrona ≈ tempo local + uma ida e volta até a réplica.
-
-**Escritas em sequência numa conexão por segundo** ≈ 1.000 ÷ latência em ms. Com várias conexões em paralelo, multiplique pelo número de conexões (até outro gargalo aparecer).
-
-Exemplo: escrita local de 4 ms.
-- assíncrona: 4 ms → 1.000 ÷ 4 = **250 escritas por segundo** numa conexão;
-- réplica síncrona na zona vizinha (ida e volta de 0,5 ms): 4,5 ms → ≈ **222 por segundo**;
-- réplica síncrona noutra região (ida e volta de 80 ms): 84 ms → ≈ **12 por segundo**.
-
-**Quanto se perde na assíncrona** ≈ atraso × taxa de escrita. Com atraso de 300 ms e 2.000 escritas por segundo, uma queda da primária pode levar até 0,3 × 2.000 = **600 escritas** confirmadas. Esse é o RPO, em escritas, e é por isso que o atraso precisa de alarme (aula 11.2).
-
-### A4 · O que pode dar errado na troca de primária assíncrona
-
-Quando uma réplica atrasada é promovida (§3), as escritas que a primária antiga tinha e a nova não tem não somem sozinhas: elas ficam na primária antiga. Se ela volta ao ar, há duas histórias diferentes para o mesmo banco. O caminho comum é **descartar** o que só a antiga tinha, e isso é a perda de dado de §3, agora visível.
-
-O livro *Designing Data-Intensive Applications* (cap. 5) conta um caso do GitHub, em 2012: uma réplica MySQL atrasada foi promovida, e o contador automático de identificadores dela voltou a entregar números que a primária antiga já tinha usado. Como esses números também eram usados num outro sistema (um cache Redis), dados de uns usuários apareceram para outros. A lição: identificador gerado por contador e troca de primária assíncrona combinam mal, um motivo a mais para a aula 11.5 discutir identificadores que não dependem do contador do banco.

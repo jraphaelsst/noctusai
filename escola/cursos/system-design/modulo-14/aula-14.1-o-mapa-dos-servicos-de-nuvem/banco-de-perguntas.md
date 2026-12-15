@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 14.1 — O mapa dos serviços de nuvem
 
-> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula. Preços são de exemplo: o aluno é avaliado pela conta e pelo raciocínio, nunca por lembrar um preço.
+> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula. Preços são de exemplo: o aluno é avaliado pela conta e pelo raciocínio, nunca por lembrar um preço.
 
 ## Mapa do assunto
 
@@ -11,9 +11,9 @@
 - responsabilidade compartilhada → §2
 - tabela de equivalência AWS × Google Cloud × Azure → §3, A5
 - modelos de cobrança: por hora, por chamada e milissegundo, por GB guardado, por GB que sai → §4
-- custos que surpreendem: saída, entre zonas, NAT, logs, backup, horas do time → §4, §7
+- custos que surpreendem: saída, entre zonas, NAT, logs, backup, horas do time → §4, §8
 - dependência do fornecedor e padrões abertos → §5
-- alerta de orçamento → §6, A2
+- alerta de orçamento → §7, A2
 - desconto por compromisso → A3
 
 **2. Números e contas**
@@ -27,22 +27,22 @@
 - traduzir cada peça em categoria e depois em serviço → §2, §3
 - estimar na calculadora oficial do provedor → A2
 - criar alerta de orçamento (Budgets / Orçamentos e alertas / Cost Management) → A2
-- conferir nome e preço na documentação oficial → §7, A5
+- conferir nome e preço na documentação oficial → §8, A5
 
 **4. Julgamento**
 - nuvem barata para começar e para variar; carga grande e constante: faça a conta → §4, A4
 - quanto mais gerenciado, menos opera e menos controla → §2
 - padrões abertos onde resolvem; porta (10.5) só onde a troca é provável → §5
 - compromisso só para a base constante; pico sob demanda → A3
-- provisionar de verdade num projeto de brinquedo → §6
+- provisionar de verdade num projeto de brinquedo → §7
 
 **5. Crenças erradas (e o que as refuta)**
 - "nuvem é sempre mais barata" → refuta: 37signals, carga grande e constante (§4, A4)
 - "o provedor cuida da segurança de tudo no serviço gerenciado" → refuta: acessos, configuração e dados são seus (§2)
 - "o custo é o das máquinas" → refuta: saída, NAT, entre zonas, logs (§4)
 - "alerta de orçamento corta o gasto" → refuta: avisa, não desliga (A2)
-- "preço da IA está certo" → refuta: preços e nomes mudam; Cloud Functions → Cloud Run functions (§7, A5)
-- "armazenamento escala de graça" → refuta: escala, e a conta escala junto (§6)
+- "preço da IA está certo" → refuta: preços e nomes mudam; Cloud Functions → Cloud Run functions (§8, A5)
+- "armazenamento escala de graça" → refuta: escala, e a conta escala junto (§7)
 
 **6. Casos reais**
 - o clone traduzido para a AWS → §3
@@ -128,7 +128,7 @@ O time quer usar um banco exclusivo de um provedor, sem equivalente aberto, para
 - *Gabarito:* o recurso exclusivo resolve algo que o Postgres não resolve, medido? Se não, Postgres gerenciado: padrão aberto, sai com você. Se sim, aceita a dependência sabendo o custo de sair, e isola o acesso atrás de uma porta (10.5) se a troca for provável.
 - *Erro típico:* "nunca usar nada exclusivo". A regra é pesar o ganho contra o custo de sair.
 
-**P13 · O6 · interpretar · → §7, A5**
+**P13 · O6 · interpretar · → §8, A5**
 Estimativa da IA: "Lambda: US$ 12; Cloud Functions (GCP) para o job noturno: US$ 4; Azure Cache for Redis: US$ 40; total: US$ 56". Aponte o que conferir antes de aceitar.
 - *Gabarito:* nomes: Cloud Functions hoje é Cloud Run functions; Azure Cache for Redis está em aposentadoria em favor do Managed Redis. Preços: conferir cada um na calculadora oficial, na região. E o que ficou de fora: saída, NAT, entre zonas, logs, backup. Também: o desenho mistura três provedores, o que traz tráfego entre nuvens.
 - *Erro típico:* conferir só a soma. A soma pode estar certa e as linhas, erradas ou incompletas.
@@ -155,3 +155,4 @@ O worker que converte vídeos roda 10 minutos a cada upload e os uploads chegam 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 15 perguntas. "Para aprofundar" novo: A1 (as contas: hora → mês, saída, NAT, entre zonas), A2 (calculadoras oficiais; alerta de orçamento nos três provedores; o alerta avisa e não desliga), A3 (desconto por compromisso só para a base), A4 (caso 37signals, 2022–2023), A5 (nomes que mudam; Pub/Sub × Cloud Tasks). Glossário: calculadora de preços, desconto por compromisso. Teste com ponteiros. Narração inalterada. Nenhum erro de precisão no conteúdo narrado; a tabela da §3 ganhou, em A5, a nuance de que o Pub/Sub é tópico com assinaturas.
 - **Marcado [não verificado]:** os preços de exemplo de A1 (ordem de grandeza da AWS us-east-1 até 2025) e os valores do caso 37signals (segundo a própria empresa).
 - **Lacunas que ficaram:** custo de suporte pago e de licenças não é ensinado nem cobrado.
+- **2026-12-15 (decisão do dono):** "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2… (os ponteiros `→ An` continuam valendo); sem teto de tempo. Narração: 1629 palavras, 791 delas na seção nova.

@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 6.6 — Cache: o que guardar e como invalidar
 
-> Documentação interna (não exibida ao aluno). Feito com a skill `escola-conteudo-e-perguntas` (revisão 2, 2026-12-15). Ponteiros: `→ §n` = seção "### n." do roteiro; `→ An` = item do "Para aprofundar (leitura, fora do vídeo)"; `→ aula X.Y §n` = aula ANTERIOR (nunca posterior). Números das perguntas são diferentes dos exemplos da aula.
+> Documentação interna (não exibida ao aluno). Feito com a skill `escola-conteudo-e-perguntas` (revisão 2, 2026-12-15). Ponteiros: `→ §n` = seção "### n." do roteiro; `→ An` = parte "#### An" da seção "Aprofundando" do roteiro (narrada na aula); `→ aula X.Y §n` = aula ANTERIOR (nunca posterior). Números das perguntas são diferentes dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -28,13 +28,13 @@
 - comandos do Redis: `SET … EX`, `GET`, `TTL` (−1, −2), `DEL`, `INFO stats` (hits/misses), `CONFIG GET maxmemory-policy` → A2
 - apagar depois do commit no código (gancho "depois da confirmação") → §3; A2
 - trava de voo único com `SET … NX EX` → A3
-- provocar o dado velho e cronometrar → §7
+- provocar o dado velho e cronometrar → §8
 - escrever o contrato da entrada (chave com tenant, atraso aceito, evento) → §3, §4
 
 **4. Julgamento**
 - o que vai para o cache: os três testes → §4
 - decisões leem a fonte da verdade; o cache serve para mostrar → §4
-- comece pela consulta mais repetida medida; não cacheie tudo → §7
+- comece pela consulta mais repetida medida; não cacheie tudo → §8
 - TTL curto demais na chave quente gera avalanche → §5
 - write-through só onde a leitura logo depois da escrita é comum → A4
 - voo único por processo costuma bastar; trava no Redis quando não → A3
@@ -46,7 +46,7 @@
 - "o id do relatório basta na chave" — relatório servido à empresa errada → §4
 - "TTL curto resolve o dado velho sem custo" — avalanche a cada vencimento → §5
 - "pode decidir pelo cache se ele estiver quente" — saldo depois do Pix → §4
-- "cachear tudo acelera tudo" — memória cara e disputada; dado velho em todo lugar → §7
+- "cachear tudo acelera tudo" — memória cara e disputada; dado velho em todo lugar → §8
 - "write-through dispensa invalidação" — mudança por outro caminho não passa por ele → A4
 
 **6. Casos reais**
@@ -169,3 +169,4 @@ No clone, você quer saber (a) quanto falta para a chave `org:1:destaques` vence
 ## Revisão
 
 - 2026-12-15 (revisão 2, destrinchar antes de perguntar): narração sem mudança (840 palavras antes e depois). Criado o "Para aprofundar" com A1 (taxa de acerto: carga no banco, tempo médio, por que fica baixa), A2 (comandos do Redis; apagar depois do commit no código), A3 (conta da avalanche, voo único por processo × trava no Redis, servir o velho; caso do Facebook, NSDI 2013) e A4 (cache-aside × write-through). Correção de precisão: glossário dizia que o LFU tira "o menos usado no total"; agora "o usado com menos frequência (no Redis, contagem que decai com o tempo)". Glossário com taxa de acerto, trava de voo único e *lease*. Teste da aula com ponteiros. Lacunas que ficaram: gravação com versão (§3) é só nomeada, sem o como fazer; não é cobrada além do nome (destino: módulo 13, fonte e idade das cópias, se o dono quiser aprofundar).
+- 2026-12-15 ("Aprofundando"): "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (sem teto de tempo, decisão do dono); os itens A1… viraram partes `#### An` com TELA e NARRAÇÃO, sem perder conteúdo; os ponteiros `→ An` continuam valendo. Narração da aula: 1.824 palavras (Aprofundando: 984).

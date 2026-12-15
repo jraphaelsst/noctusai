@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 5.1 — Comece pelas perguntas, não pela tecnologia
 
-> Documentação interna. Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a linha 5.1 da `GRADE.md` ("fazer as perguntas certas antes de desenhar qualquer coisa") e com a ficha do módulo 5. Ponteiros: `§n` = seção do roteiro; `An` = item do "Para aprofundar".
+> Documentação interna. Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a linha 5.1 da `GRADE.md` ("fazer as perguntas certas antes de desenhar qualquer coisa") e com a ficha do módulo 5. Ponteiros: `§n` = seção do roteiro; `An` = parte rotulada da seção narrada "Aprofundando" do roteiro.
 
 ## Mapa do assunto
 
@@ -27,27 +27,27 @@
 - escrever suposição com etiqueta "suposição: … (confirmar)" → §5
 - registrar pergunta · resposta · origem · impacto, com dono da suposição → A1
 - escrever a linha "fica de fora", com motivo → §4, A1
-- treinar com a IA no papel de cliente que só responde ao que é perguntado → §6, exercício
-- pedir à IA a prancheta marcando as respostas que mudam o desenho, e conferir a saída → §7
+- treinar com a IA no papel de cliente que só responde ao que é perguntado → §7, exercício
+- pedir à IA a prancheta marcando as respostas que mudam o desenho, e conferir a saída → §8
 
 ### 4. Julgamento
 - entrevista: pergunte só o que falta e diga as suposições em voz alta; cliente real: esclareça tudo e escreva → §4
 - custo de perguntar é tempo; risco de nunca sair das perguntas → §5
 - quando parar: as respostas que faltam não mudariam o desenho → A2
 - ordem: pergunta zero → núcleo → perguntas que mudam o desenho → A2, A3
-- descobrir o foco antes de gastar tempo (escala ou funcionalidade?) → §6
+- descobrir o foco antes de gastar tempo (escala ou funcionalidade?) → §7
 
 ### 5. Crenças erradas (com o caso que refuta)
-- "quem começa desenhando está mais adiantado" → §1, §6 (armazenamento de arquivos: réplicas e balanceadores não eram o problema)
+- "quem começa desenhando está mais adiantado" → §1, §7 (armazenamento de arquivos: réplicas e balanceadores não eram o problema)
 - "sistema grande é o sistema pequeno, maior" → §2
 - "a maior carga do app de corridas é o pedido de corrida" → §3 (posição dos motoristas)
 - "em entrevista, pergunte tudo de novo" → §4 (o enunciado já traz os números)
 - "suposição tem que estar certa; na dúvida, não assuma" → §5 (suposição escrita se corrige; escondida vira defeito)
-- "o número que a IA deu é dado" → §7
+- "o número que a IA deu é dado" → §8
 
 ### 6. Casos reais
 - app de corridas (como o Uber): posição a cada poucos segundos como maior carga → §3 (valores de exemplo, não números da empresa)
-- desafio de armazenamento de arquivos (como o Google Drive): o foco é a funcionalidade (upload grande, retomar) → §6
+- desafio de armazenamento de arquivos (como o Google Drive): o foco é a funcionalidade (upload grande, retomar) → §7
 - venda de ingressos: não vender o mesmo assento duas vezes → §2
 
 ### 7. Ligações
@@ -98,7 +98,7 @@ No mesmo app da P4, o produto quer mostrar o entregador "mais suave" no mapa, co
 **P6 · O4 · diferenciar · → §4**
 Qual a diferença entre o que você faz com as perguntas numa entrevista de system design e com um cliente real? Dê um exemplo de cada.
 - *Gabarito:* na entrevista os números costumam vir no enunciado: pergunte só o que falta e diga as suposições em voz alta ("vou supor 5 anos de retenção"). Com cliente real quase nada vem pronto: esclareça tudo e escreva, porque as respostas viram os requisitos ("o dono disse: no almoço não pode cair").
-- *Erro típico:* "na entrevista não se pergunta nada, para não parecer inseguro". O §4 e o §6 dizem o contrário: pergunte o que falta.
+- *Erro típico:* "na entrevista não se pergunta nada, para não parecer inseguro". O §4 e o §7 dizem o contrário: pergunte o que falta.
 
 **P7 · O4 · decidir · → A2**
 Entrevista de 45 minutos. Você está há 15 minutos perguntando e ainda não desenhou nada; faltam respostas sobre relatórios e sobre o idioma da interface. O que você faz?
@@ -120,7 +120,7 @@ Qual a diferença entre uma suposição explícita e uma suposição escondida? 
 - *Gabarito:* a explícita está escrita, com a etiqueta "suposição", e pode ser corrigida quando a resposta chegar. A escondida foi usada no desenho sem ninguém saber; quando está errada, ninguém sabe o que revisar, e o erro aparece como defeito.
 - *Erro típico:* "a explícita está certa e a escondida está errada". As duas podem estar erradas; a diferença é se dá para achar e corrigir.
 
-**P11 · O1 · refutar · → §6**
+**P11 · O1 · refutar · → §7**
 Um colega diz: "em entrevista de armazenamento de arquivos, mostre que sabe escalar: desenhe réplicas, balanceador e banco dividido logo de cara". Responda com o caso da aula.
 - *Gabarito:* nesse desafio o difícil é a funcionalidade: subir um arquivo enorme e retomar quando a conexão cai. Quem gasta o tempo em réplicas e balanceadores perde o que a entrevista testava. A pergunta zero vem antes.
 - *Erro típico:* concordar, porque "escala sempre impressiona". A escala só importa se for o que o problema testa.
@@ -130,7 +130,7 @@ Um colega diz: "no app de corridas, o que mais pesa é o pedido de corrida, afin
 - *Gabarito:* o pedido é raro perto das posições. Com 100 mil motoristas mandando posição a cada 4 s, são 25 mil escritas por segundo só de posição (valores de exemplo). A carga vem do comportamento, não do que gera receita.
 - *Erro típico:* aceitar porque "o pedido é a função principal". Função principal ≠ maior carga.
 
-**P13 · O6 · interpretar · → §7**
+**P13 · O6 · interpretar · → §8**
 Você pediu à IA o desenho de um app de pedidos e recebeu: "Use microsserviços, Kafka e um cluster de Kubernetes. Considerando 1 milhão de usuários, serão necessários 20 servidores." O que há de errado, nos dois pontos que a aula mandou conferir?
 - *Gabarito:* (1) pulou para a tecnologia (microsserviços, Kafka, cluster) sem nenhuma pergunta sobre quem usa, quanto e quão rápido; (2) "1 milhão de usuários" aparece como fato, sem a etiqueta "suposição". O que pedir de volta: as perguntas que faltam e as suposições marcadas.
 - *Erro típico:* discutir só se 20 servidores é muito ou pouco. A conta é o sintoma; o erro é não ter perguntado e não ter marcado a suposição.
@@ -143,7 +143,7 @@ A prancheta de um colega para uma rede social de fotos tem: "quantos usuários: 
 ### Conferência nos dois sentidos
 - **Todo objetivo tem pergunta:** O1: P1, P2, P11 · O2: P3 · O3: P4, P5, P12 · O4: P6, P7 · O5: P8, P9, P10 · O6: P13, P14.
 - **Contagem por tipo:** explicar 2 (P1, P2) · calcular 2 (P4, P5) · achar 1 (P8) · diferenciar 2 (P6, P10) · decidir 3 (P3, P7, P9) · refutar 2 (P11, P12) · interpretar 2 (P13, P14). **Total: 14.**
-- **Ponteiros:** todos apontam para §2–§7, A1–A3 ou o glossário desta aula; nenhum aponta para aula posterior. A3 cita aulas posteriores só como "aula que aprofunda", e as perguntas cobram apenas **que** a resposta mexe naquela parte, o que A3 ensina.
+- **Ponteiros:** todos apontam para §2–§8, A1–A3 ou o glossário desta aula; nenhum aponta para aula posterior. A3 cita aulas posteriores só como "aula que aprofunda", e as perguntas cobram apenas **que** a resposta mexe naquela parte, o que A3 ensina.
 - **Números das perguntas ≠ exemplos:** P4/P5 usam 30.000 entregadores a 5 s e 1 s (o exemplo é 100.000 a 4 s; P12 retoma o exemplo de propósito, porque refuta a crença sobre o caso da aula).
 - **Releitura como aluno:** P4 dá os pedidos já em "por segundo", porque a conversão de "por dia" para "por segundo" só é ensinada na 5.5. P7 depende do tempo de entrevista, que está em A2.
 - **Teste da aula (roteiro):** mantidas as 3 perguntas (decidir · interpretar · decidir), agora com ponteiros §2, §3 e §4–§5.
@@ -151,3 +151,4 @@ A prancheta de um colega para uma rede social de fotos tem: "quantos usuários: 
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa do assunto em 7 camadas; objetivos O1–O6; banco de 14 perguntas com os 7 tipos. Conteúdo novo só como leitura: A1 (prancheta como registro, origem e dono da suposição, linha "fica de fora" com motivo), A2 (ordem das perguntas, quando parar, tempo de entrevista), A3 (que parte do desenho cada pergunta move). Glossário: "origem da resposta". Narração sem mudança (741 palavras). Nenhum erro de precisão encontrado no conteúdo existente. Lacuna: nenhum caso real datado com número público (o app de corridas segue com valores de exemplo).
+- **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.

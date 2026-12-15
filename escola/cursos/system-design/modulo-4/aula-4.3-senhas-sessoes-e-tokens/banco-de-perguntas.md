@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 4.3 — Senhas, sessões e tokens
 
-> Documentação interna (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y §n` = aula anterior. Os números das perguntas são diferentes dos exemplos da aula.
+> Documentação interna (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y §n` = aula anterior. Os números das perguntas são diferentes dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -20,7 +20,7 @@ Comparado com a linha 4.3 da `GRADE.md` ("guardar senha do jeito certo e escolhe
 - fixação de sessão; apagar sessões ao sair ou trocar a senha → §5
 - token de renovação → §5, A5
 - OAuth 2.0 × OpenID Connect; provedor de identidade → §6, A7
-- enumeração de contas → §7
+- enumeração de contas → §8
 
 **2. Números e contas**
 - tempo = palpites ÷ velocidade; sem sal vale para o banco inteiro; com sal, por usuário → A1
@@ -36,26 +36,26 @@ Comparado com a linha 4.3 da `GRADE.md` ("guardar senha do jeito certo e escolhe
 - usar a biblioteca: `hash`, `verify`, `check_needs_rehash` → A3
 - decodificar um JWT e ler `alg`, `sub`, `exp` (só token de teste) → A4
 - ver o cookie no navegador (F12 → Cookies; `document.cookie`) → A6
-- revisar o código de login da IA (hash rápido, sal fixo, `==`, senha no log) → §8
+- revisar o código de login da IA (hash rápido, sal fixo, `==`, senha no log) → §9
 - calibrar os parâmetros medindo na própria máquina → §6
 
 **4. Julgamento**
-- não construir autenticação sozinho; biblioteca madura ou provedor → §7
-- sessão em cookie como ponto de partida (opinião marcada); token quando muitos serviços conferem sem lugar central → §7
+- não construir autenticação sozinho; biblioteca madura ou provedor → §8
+- sessão em cookie como ponto de partida (opinião marcada); token quando muitos serviços conferem sem lugar central → §8
 - sessão × token pelo custo de revogar → §5, A5
 - preço da escada: CPU e memória por login → §6
 - pepper é opcional → §4
 
 **5. Crenças erradas (e o que as refuta)**
 - "hash não tem volta, então o MD5 está seguro" → tabela de consulta de senhas vazadas (§2, A1)
-- "SHA-256 é forte, serve para senha" → é rápido: bilhões por segundo (§2, §8)
+- "SHA-256 é forte, serve para senha" → é rápido: bilhões por segundo (§2, §9)
 - "hash é criptografia" → criptografia tem chave e volta (§2)
 - "o sal precisa ser secreto" → fica ao lado do hash; serve para senhas iguais terem hashes diferentes (§3)
 - "com sal, está resolvido" → com hash rápido, linha por linha ainda é rápido (§3, A1)
 - "concatenar o pepper é igual a HMAC" → passa dos 72 bytes do bcrypt (§4)
 - "o JWT não é segredo, pode ir na URL" → o token é credencial de portador; a URL vaza em log, histórico e Referer (§5)
 - "token é sempre melhor que sessão" → token só corta acesso quando vence (§5, A5)
-- "mensagens de erro específicas ajudam o usuário" → também ajudam a descobrir quais e-mails têm conta (§7)
+- "mensagens de erro específicas ajudam o usuário" → também ajudam a descobrir quais e-mails têm conta (§8)
 - "OAuth é login" → OAuth 2.0 é autorização delegada; quem diz quem entrou é o OpenID Connect (A7)
 
 **6. Casos reais**
@@ -65,7 +65,7 @@ Comparado com a linha 4.3 da `GRADE.md` ("guardar senha do jeito certo e escolhe
 - vazamentos de senhas com marca: não usados (decisão do dono de 2026-12-04: a aula usa uma base genérica, sem marca)
 
 **7. Ligações**
-- vem de: aula 1.6 §8 (credencial no endereço vaza), aula 3.1 §3 (sessão na memória × compartilhada), aula 4.1 (autenticação; JWT assinado, não cifrado), aula 4.2 (cookie `Secure` depende do HTTPS)
+- vem de: aula 1.6 §9 (credencial no endereço vaza), aula 3.1 §3 (sessão na memória × compartilhada), aula 4.1 (autenticação; JWT assinado, não cifrado), aula 4.2 (cookie `Secure` depende do HTTPS)
 - vai para: 4.4 (`SameSite` e CSRF sobre o cookie de sessão); autenticação de stream volta nas aulas 15.4a e 15.4b
 - confunde-se com: hash × criptografia; sal × pepper; sessão × token; OAuth × OpenID Connect; tabela de consulta × rainbow table
 
@@ -136,7 +136,7 @@ Qual a diferença entre sessão e token assinado na hora de cortar o acesso de u
 - *Gabarito:* sessão: apaga a linha no servidor e o próximo pedido já falha. Token: o que já foi emitido vale até vencer; com tokens de acesso de 10 minutos, ele pode agir até ~10h10, e o servidor cancela o token de renovação para ele não pegar outro. Corte imediato com token só com uma lista de cancelados consultada a cada pedido.
 - *Erro típico:* "apaga o usuário do banco e pronto". O token não consulta o banco.
 
-**B10 · O4 · decidir · → §7, §5**
+**B10 · O4 · decidir · → §8, §5**
 Um app web de agendamento de uma clínica, com um servidor só e um front no navegador. Sessão em cookie ou JWT? Justifique pelo que ganha e o que paga.
 - *Gabarito:* sessão em cookie (`Secure`, `HttpOnly`): ganha corte de acesso imediato e simplicidade; paga uma consulta por pedido, irrelevante com um servidor. O token compensa quando muitos serviços precisam conferir a identidade sem um lugar central, o que não é o caso.
 - *Erro típico:* "JWT porque é o moderno". A escolha é pelo custo de revogar e pela arquitetura.
@@ -146,7 +146,7 @@ Seu app mantém o mesmo número de sessão de antes do login (o visitante já re
 - *Gabarito:* fixação de sessão: alguém planta um número conhecido no navegador da vítima antes do login e, depois que ela entra, usa o mesmo número. Gerar um número novo a cada login. Ao trocar a senha (ou sair), apagar as sessões dela, para cortar quem eventualmente tinha acesso.
 - *Erro típico:* "o número é aleatório, então não tem problema". O problema não é adivinhar; é o atacante já conhecer o número.
 
-**B12 · O5 · refutar · → §7**
+**B12 · O5 · refutar · → §8**
 O time de produto pede: "No login, mostre 'Este e-mail não está cadastrado' para ajudar o cliente". Responda com o risco e a alternativa.
 - *Gabarito:* mensagens diferentes para e-mail inexistente e senha errada deixam qualquer um descobrir quais e-mails têm conta (enumeração de contas), o que alimenta golpes e ataques de senha. Use uma mensagem só, "e-mail ou senha incorretos", e o mesmo cuidado no "esqueci minha senha".
 - *Erro típico:* achar que é só questão de texto. É vazamento de informação.
@@ -156,7 +156,7 @@ Um colega diz: "Usamos OAuth 2.0 com o Google, então o Google cuida da autoriza
 - *Gabarito:* o provedor cuida da **autenticação** (quem fez login), pelo OpenID Connect, que devolve o ID token. O OAuth 2.0 em si é autorização delegada para usar uma API em nome de alguém. O que cada pessoa pode fazer **no seu app** continua decidido pelo seu servidor, a cada pedido.
 - *Erro típico:* tratar "Entrar com Google" como permissão para tudo.
 
-**B14 · O6 · interpretar · → §8, §4**
+**B14 · O6 · interpretar · → §9, §4**
 A IA entregou este login. Aponte os problemas, do mais grave ao menos grave:
 ```
 SAL = "loja2026"
@@ -173,5 +173,6 @@ def login(email, senha):
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; objetivos O1–O6; banco com 14 perguntas, todos os 7 tipos (explicar B1, B3 · diferenciar B2, B9 · calcular B4, B5 · interpretar B6, B8, B14 · achar B7 · decidir B10, B11 · refutar B12, B13). Conteúdo novo na leitura: A1 (a conta do atacante), A2 (ler a coluna de senha), A3 (as funções da biblioteca e refazer o hash), A4 (ler um JWT; `alg` fixado pelo servidor), A5 (revogar: janela de exposição, rotação do token de renovação), A6 (ver o cookie; `document.cookie`), A7 (OAuth 2.0 × OpenID Connect). Narração sem mudança (995 palavras nas linhas NARRAÇÃO). Teste da aula mantido, com ponteiros.
 - **Precisão conferida, sem erro encontrado:** string do bcrypt (`$2b$`, 22 de sal, 31 de hash), 72 bytes, piso da OWASP (19 MiB, 2, 1), formato PHC do Argon2id (`v=19`, `m` em KiB), cada ponto de custo dobra o tempo. A7 deixa explícito o que a §6 resume: o comprovante assinado é o ID token do OpenID Connect.
-- **Conferência nos dois sentidos:** O1: B1, B2, B3 · O2: B4, B5 · O3: B6, B7, B8 · O4: B9, B10 · O5: B11, B12, B13 · O6: B14. Ponteiros de outras aulas: só anteriores (1.6, 3.1, 4.1, 4.2). O exercício usa §2–§8 e A2–A3 (parâmetros na string, refazer o hash).
+- **Conferência nos dois sentidos:** O1: B1, B2, B3 · O2: B4, B5 · O3: B6, B7, B8 · O4: B9, B10 · O5: B11, B12, B13 · O6: B14. Ponteiros de outras aulas: só anteriores (1.6, 3.1, 4.1, 4.2). O exercício usa §2–§9 e A2–A3 (parâmetros na string, refazer o hash).
 - **Lacunas que ficaram:** velocidades de ataque são valores de exemplo (a §2 diz "bilhões por segundo" para MD5 e SHA-256 numa placa de vídeo, ordem de grandeza conhecida; números exatos por placa não entram). Migrar hashes antigos sem esperar o login (envolver o hash velho no novo) não é ensinado nem cobrado (a B6 cobra só refazer no login). Vazamentos reais com marca não entraram (decisão do dono).
+- **2026-12-15 (decisão do dono: sem leitura fora do vídeo, sem teto de tempo):** o "Para aprofundar" do roteiro virou a seção narrada "Aprofundando" (NARRAÇÃO + TELA), com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo e agora apontam para conteúdo narrado na aula. Nenhuma pergunta mudou.

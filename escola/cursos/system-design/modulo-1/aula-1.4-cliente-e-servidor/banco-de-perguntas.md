@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 1.4 — Cliente e servidor
 
-> Documentação do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção n do roteiro desta aula; `→ An` = item do "Para aprofundar" do roteiro; `→ aula X.Y §n` = aula anterior. Números das perguntas são diferentes dos exemplos da aula.
+> Documentação do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção n do roteiro desta aula; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y §n` = aula anterior. Números das perguntas são diferentes dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -13,13 +13,13 @@
 - Atualização otimista → §3, A3
 - Contador pronto (derivado) num cache → §3
 - Ponto a ponto → §4
-- Três resultados de uma chamada: certo, erro, não sei; tempo limite → §5, A2
-- Ação que aguenta repetição: definir × somar; unicidade → §5, A2
+- Três resultados de uma chamada: certo, erro, não sei; tempo limite → §6, A2
+- Ação que aguenta repetição: definir × somar; unicidade → §6, A2
 
 ### Números e contas
-- Função local: nanossegundos; chamada pela rede: milissegundos → §5
+- Função local: nanossegundos; chamada pela rede: milissegundos → §6
 - Contar linhas a cada visualização × ler um contador pronto → §3
-- Repetição de "somar" multiplica o erro pelo número de chegadas duplicadas → §5, A2
+- Repetição de "somar" multiplica o erro pelo número de chegadas duplicadas → §6, A2
 
 ### Como fazer
 - Desenhar o caminho de uma ação em até 6 passos, com quem decide o quê → §3, Exercício
@@ -31,14 +31,14 @@
 - O servidor nunca confia no cliente só porque ele pediu → §3
 - Otimista quando quase sempre dá certo e desfazer é barato; nunca em pagamento → §3, A3
 - O modelo central protege a verdade e as regras, ao preço de viagens pela rede e de um ponto que, caindo, para todos → §4
-- Desenhe o caminho sempre: a rede não é uma função local → §5
+- Desenhe o caminho sempre: a rede não é uma função local → §6
 
 ### Crenças erradas
 - "A curtida aconteceu no meu celular" — refutada por: o caminho de cinco passos até o banco → §1, §3
 - "Servidor é um tipo de máquina" — refutada por: a API é servidor para o app e cliente do banco → §2
 - "Se o pedido diz `usuario: 9`, é o usuário 9" — refutada por: qualquer um monta uma requisição; o corpo é escrito pelo cliente → §3
-- "Sem resposta = não aconteceu" — refutada por: o pedido pode ter sido gravado e só a resposta se perdeu → §5, A2
-- "Chamar a API é como chamar uma função" — refutada por: milissegundos, sem resposta, chegada dupla → §5
+- "Sem resposta = não aconteceu" — refutada por: o pedido pode ter sido gravado e só a resposta se perdeu → §6, A2
+- "Chamar a API é como chamar uma função" — refutada por: milissegundos, sem resposta, chegada dupla → §6
 - "Ponto a ponto dispensa servidor" — refutada por: quase sempre há um servidor apresentando as pontas → §4
 
 ### Casos reais
@@ -47,7 +47,7 @@
 - Chamadas de vídeo ponto a ponto → §4
 
 ### Ligações
-- Vem de: cache como cópia → aula 1.1 §7; contador como dado derivado → aula 0.2 §4; conexões e processos → aula 1.2 §3
+- Vem de: cache como cópia → aula 1.1 §8; contador como dado derivado → aula 0.2 §4; conexões e processos → aula 1.2 §3
 - Vai para: a rede por dentro (1.5), HTTP (1.6), latência (1.7), balanceador (módulo 6), autorização por objeto (4.1), idempotência (7.5), tempo real (módulo 15)
 - Confunde-se com: "falhou" × "não sei"; cliente/servidor × máquina; autenticação (quem é) × o que o corpo diz
 
@@ -95,17 +95,17 @@ Para cada ação, diga se a tela pode se adiantar: (a) marcar uma notificação 
 - *Gabarito:* (a) sim; (c) sim: quase sempre dão certo e desfazer é barato. (b) não: espera o servidor, um "deu certo" falso custa dinheiro. (d) em parte: mostra o comentário com um sinal de "enviando" até a confirmação.
 - *Erro típico:* "otimista em tudo, porque a tela fica mais rápida". O critério é o custo de errar, não a velocidade.
 
-**P7 · O5 · explicar · → §5, A2**
+**P7 · O5 · explicar · → §6, A2**
 Explique por que "não recebi resposta" não é o mesmo que "o pedido falhou".
 - *Gabarito:* o pedido pode ter chegado e sido gravado, e só a resposta se perdeu na volta. O resultado é desconhecido: pode ter acontecido ou não.
 - *Erro típico:* desfazer tudo e mandar de novo como se nada tivesse acontecido. Se a ação não aguenta repetição, isso duplica.
 
-**P8 · O5 · decidir · → §5, A2**
+**P8 · O5 · decidir · → §6, A2**
 O botão "adicionar ao carrinho" manda "some 1 à quantidade do produto 15". Com rede ruim, o app repete o pedido quando não recebe resposta. O que pode dar errado, e como reescrever a ação?
 - *Gabarito:* se o primeiro pedido foi gravado e só a resposta se perdeu, a repetição soma de novo: 2 unidades em vez de 1. Reescrever para definir: "o carrinho tem 1 unidade do produto 15" (ou o app manda a quantidade final). Chegando duas vezes, o estado é o mesmo.
 - *Erro típico:* "desligar a repetição". Aí o pedido que realmente se perdeu não chega nunca.
 
-**P9 · O5 · calcular · → §5, A2**
+**P9 · O5 · calcular · → §6, A2**
 Um app recebe 4 milhões de curtidas por dia, e 0,5% dos pedidos chegam duas vezes por causa de repetições. Se cada pedido for "some 1 ao contador", quantas curtidas falsas o contador ganha por dia? E se for "a pessoa X curtiu a foto Y", com unicidade?
 - *Gabarito:* 4.000.000 × 0,005 = 20.000 curtidas a mais por dia com "somar". Com "definir" e unicidade, zero: a segunda linha igual é recusada.
 - *Erro típico:* "0,5% é pouco, não importa". São 20 mil por dia, e os números nunca mais batem com as linhas.
@@ -165,3 +165,4 @@ Teste da aula (no roteiro): Teste 1 ≈ P2 (diferenciar papéis), Teste 2 ≈ P4
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa do assunto, 7 objetivos e 13 perguntas. Lacunas viraram leitura: A1 (achar a requisição nas ferramentas de desenvolvedor: o bônus do exercício pedia isso e nenhuma aula ensinava), A2 (tempo limite, definir × somar, unicidade, repetir × perguntar o estado), A3 (tabela de quando a tela se adianta; o reloginho e os tiques do WhatsApp). Narração sem mudança (903 palavras).
 - **Lacunas que ficaram:** dinheiro que "soma" (saldo) precisa de outra ferramenta (chave de idempotência), com aula própria (7.5); aqui só é citado. A leitura detalhada da requisição (método, cabeçalhos, status) fica para a 1.6.
+- 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 903 → 1.477 palavras (~5,2 → ~8,4 min).

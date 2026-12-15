@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 13 · Dados derivados: lote, fluxo e eventos |
-| Duração-alvo | ~6,0 min de narração (≈ 1.043 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~11,7 min de narração (≈ 2.050 palavras a ~175 palavras/min, das quais 1.007 na seção "Aprofundando"), sem teto de tempo, mais as pausas de interação |
 | Objetivo | Ao final, o aluno desacopla serviços com eventos sabendo o custo: modela o evento como fato no passado com nome de intenção e o gatilho de cada serviço pela pré-condição dele (modelar o gatilho, não o produtor); decide o conteúdo do evento (id único, versão do formato, ids em vez de dados pessoais, fatos estáveis necessários); sobe a escada polling → Observer → despachante de eventos → evento gravado na mesma transação → outbox → broker → log só até o degrau que a carga e a organização pedem; sabe que as reações no mesmo processo recebem o evento gravado e só depois do commit; mantém o mapa da coreografia com um id de correlação; e termina todo fluxo com um consumidor idempotente. |
 | Pré-requisito | Aulas 12.7 (dual write e outbox), 13.1 e 13.2; ajudam 7.4 (timeouts e cascata) e 7.5 (idempotência) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V21` [06:30–15:30] (cadeia síncrona somando latência; cascata de timeouts; 100 mil pedidos viram meio milhão de chamadas; "escalar na horizontal só adia"), [21:31–27:01] (pedido criado → estoque, notificação, nota fiscal; expedição reage a "nota emitida"; evento no passado; o pedido não conhece os interessados), [31:00–33:00] (broker como amortecedor; cada consumidor no seu ritmo; fila crescendo mostra o gargalo) · ponte `E1:V59` [01:01–03:31] (Observer: em vez de perguntar, quem muda avisa) · `E1:V07` [11:01–13:01], [17:30–22:00] (dual write e outbox, retomados da 12.7) · `E1:V01` [17:30–24:30] (coreografia, só como leitura de apoio) · S3-P2 §2 #5; insights I2-16 a I2-18 · DDIA cap. 11 (eventos, logs, desacoplamento no tempo) · padrões *Transactional Outbox* e *Idempotent Consumer* (microservices.io) · S3 insights I2-16 (cadeia de fatos no passado revela a próxima pergunta) e I2-18 (efeitos colaterais encadeados no controlador) · padrão de arquitetura orientada a eventos da casa (nome de intenção, ids em vez de dados pessoais, versão do formato, entrega depois do commit) · CloudEvents 1.0 (atributos obrigatórios do envelope: id, source, type e specversion; `time` é opcional; corrigido na revisão 2, 2026-12-15) · Martin Fowler, "What do you mean by 'Event-Driven'?" (2017: notificação × transferência de estado no evento) · Portal da NF-e, SEFAZ (nota fiscal eletrônica de mercadoria autorizada pela SEFAZ do estado; a NFS-e da prefeitura é só para serviços) |
@@ -13,8 +13,8 @@
 | Aplicação de referência | marketplace: "pedido pago" → estoque, notificação e nota fiscal; "nota emitida" → expedição, real (ver `../../APLICACOES-DE-REFERENCIA.md`; o mapa v2 troca o delivery do mapa de apps por este caso) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (16 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O7 e banco de 16 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A7 (tempo soma e disponibilidade multiplica, "depois do commit" no código, evento magro × gordo, evento fora de ordem, versão do formato compatível × que quebra, envelope CloudEvents, id de correlação); fontes corrigidas: no CloudEvents 1.0 os obrigatórios são id, source, type e specversion (time é opcional); ponteiros no teste; narração inalterada (já no teto) |
-| Produção (vídeo) | não produzida |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O7 e banco de 16 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A7 (tempo soma e disponibilidade multiplica, "depois do commit" no código, evento magro × gordo, evento fora de ordem, versão do formato compatível × que quebra, envelope CloudEvents, id de correlação); fontes corrigidas: no CloudEvents 1.0 os obrigatórios são id, source, type e specversion (time é opcional); ponteiros no teste; narração inalterada (já no teto) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -75,7 +75,94 @@ Suba só até onde a sua carga e a sua organização pedem. A maioria dos sistem
 Eventos tiram o acoplamento no tempo, mas trazem problemas novos. O mesmo evento pode chegar duas vezes, então quem consome é idempotente, com restrição de unicidade no id do evento. Eventos podem chegar fora de ordem. Um evento malformado trava o consumidor e precisa ir para uma **fila de mensagens mortas**. O formato do evento muda, e os consumidores antigos precisam continuar lendo. Seguir um pedido de ponta a ponta fica mais difícil, não mais fácil.
 E o estado atrasa: se o estoque só baixa depois do pagamento, sem uma reserva antes, dá para vender o que acabou.
 
-### 6. Da prática (≈ 1 min 10 s)
+### 6. Aprofundando (≈ 5 min 45 s)
+
+**TELA:** o marketplace da seção 1 volta: o pedido, o evento "pedido pago" e as três reações (estoque, notificação, nota fiscal). Sete etiquetas se acendem: "A1 a conta", "A2 depois do commit", "A3 magro ou gordo", "A4 fora de ordem", "A5 versão", "A6 CloudEvents", "A7 correlação". No canto, um lembrete: "SQL da outbox e do consumidor: aula 12.7, A1 e A2".
+
+**NARRAÇÃO:**
+Até aqui, o básico: o evento com nome de intenção, a escada de sete degraus e o custo dos eventos. Agora, as contas e os detalhes que aparecem quando você implementa. O código da outbox e do consumidor com restrição de unicidade já está na aula doze ponto sete; aqui ele não se repete.
+
+#### A1 — A conta da cadeia síncrona: tempo soma, disponibilidade multiplica
+
+**TELA:** a cadeia síncrona da seção 1, com três chamadas em fila: "estoque 380 ms", "notificação 420 ms", "SEFAZ 2.500 ms". A soma: `= 3,3 s`. Embaixo, a disponibilidade: `0,999 × 0,995 × 0,98 ≈ 97,4%`, com o rótulo "pior que a pior das três". Depois, o desenho com eventos: o pedido grava "pedido + evento" no próprio banco e responde; as três reações acontecem depois, e a SEFAZ com ✗ atrasa só a nota.
+
+**NARRAÇÃO:**
+Na cadeia síncrona da seção um, o cliente espera a **soma** dos tempos: trezentos e oitenta, mais quatrocentos e vinte, mais dois mil e quinhentos milissegundos. Três segundos e três décimos.
+E o pedido só funciona se as três chamadas funcionarem. Então a disponibilidade é o **produto**, como na aula sete ponto três. Estoque a noventa e nove vírgula nove, notificação a noventa e nove e meio, SEFAZ a noventa e oito: o pedido fica em uns noventa e sete vírgula quatro por cento. Pior que a pior das três.
+Com eventos, o pedido depende só do próprio banco. Grava o pedido e o evento, e responde. As três reações acontecem depois. A SEFAZ fora do ar atrasa a nota, não o pedido.
+
+**TELA:** a conta da Black Friday da seção 7: `100.000 pedidos × 5 chamadas internas = 500.000 chamadas`, todas empilhadas no mesmo instante do pico. Depois, as mesmas 500 mil reações espalhadas no tempo, em cinco filas, cada uma esvaziando no ritmo do seu consumidor, com a nota "tempo de esvaziar: aula 13.2, A1".
+
+**NARRAÇÃO:**
+A conta da Black Friday, da seção sete, é a mesma multiplicação, em volume. Cem mil pedidos, vezes cinco chamadas internas: quinhentas mil chamadas, todas no momento do pico.
+Com eventos, as quinhentas mil reações continuam existindo. Mas se espalham no tempo, cada fila no ritmo do seu consumidor. E o tempo para cada fila esvaziar você já sabe calcular, da aula treze ponto dois.
+
+#### A2 — "Só depois do commit", no código
+
+**TELA:** um trecho em Django: `transaction.on_commit(lambda: despachar(evento))`. Uma transação "commit ✓" chama a função; outra, "desfeita ✗", não chama nada. Ao lado, o nome do equivalente no SQLAlchemy: evento de sessão `after_commit`. Depois, três passos numerados: "1. grava pedido + evento na mesma transação" · "2. registra a reação para depois" · "3. no commit, entrega o evento **gravado** (mesmo id, mesmo conteúdo)".
+
+**NARRAÇÃO:**
+Como se escreve "só depois do commit"? Os frameworks têm um gancho para isso.
+No Django, você registra a função num gancho de "ao confirmar". Ela só roda se, e quando, a transação confirmar. Se a transação for desfeita, a função nunca roda. No SQLAlchemy, um evento de sessão faz o mesmo papel.
+Em qualquer linguagem, o desenho tem três passos. Um: grava o pedido e o evento na mesma transação. Dois: registra a reação para depois. Três: no commit, entrega à reação **o evento que foi gravado**, com o mesmo id e o mesmo conteúdo. Não um objeto montado de novo.
+Assim, quando o sistema subir para a outbox, o consumidor continua recebendo o mesmo evento.
+
+**TELA:** o processo entre o "commit ✓" e a reação ganha um ✗ (queda); a reação some. Ao lado, a outbox da aula 12.7 tentando de novo, com o rótulo "nota fiscal, cobrança".
+
+**NARRAÇÃO:**
+Repare no limite. A reação depois do commit ainda vive em memória. Se o processo cair entre o commit e a reação, ela não acontece.
+Por isso, efeito que não pode se perder, como nota fiscal ou cobrança, sobe para a outbox, que tenta de novo até conseguir.
+
+#### A3 — Evento magro ou evento gordo
+
+**TELA:** dois cartões de evento. À esquerda, "evento de notificação": `{ pedido: 1042, tipo: pago }`; três consumidores mandam setas de volta ao serviço de pedidos perguntando detalhes; o serviço ganha um ✗ e as três setas ficam sem resposta. À direita, "evento com o estado": o cartão cheio de campos, inclusive "nome" e "endereço", e um selo "cópias de dados pessoais · cuidado com a versão". No meio, a regra da seção 3: "ids + fatos estáveis", com "valor pago ✓ (não muda)" e "endereço ✗ (muda; consulte a fonte)".
+
+**NARRAÇÃO:**
+Quanto um evento deve carregar? Há dois estilos, descritos por Martin Fowler em dois mil e dezessete.
+No **evento de notificação**, o evento leva só ids: "pedido mil e quarenta e dois pago". Quem precisar de detalhes consulta o serviço de origem. A vantagem: nada se copia. O custo: cada consumidor volta a perguntar. Isso recria a dependência que o evento queria tirar: se o serviço de pedidos estiver fora, ninguém lê os detalhes. E a resposta pode já ter mudado.
+No **evento com o estado**, o evento leva os dados de que os consumidores precisam. Ninguém precisa perguntar. O custo: cópias de dados, inclusive pessoais, e mais cuidado com a versão do formato.
+A regra da seção três fica no meio, de propósito: ids, mais os **fatos estáveis** que o consumidor precisa. Estável quer dizer que não muda depois. O valor pago naquele pagamento não muda; vai no evento. O endereço do cliente muda; é consultado na fonte, quando necessário.
+
+#### A4 — Evento fora de ordem: como o consumidor se defende
+
+**TELA:** os eventos do pedido 1042 chegando ao consumidor na ordem "1 criado", "3 enviado", "2 pago". O consumidor guarda "último aplicado: 3"; o "2 pago" chega e é descartado com o rótulo "número ≤ 3: ignorado". Depois, a escada de estados "criado → pago → enviado → entregue", com uma seta tentando voltar de "enviado" para "pago" e um ✗.
+
+**NARRAÇÃO:**
+Mesmo com chave de partição, da aula treze ponto dois, eventos de um pedido podem chegar fora de ordem. Uma reentrega depois de uma queda. Um evento que passou pela fila de mensagens mortas e foi reprocessado mais tarde.
+Duas defesas comuns.
+A primeira: um **número de sequência por entidade**. Cada evento do pedido leva um número crescente: um, dois, três. O consumidor guarda o último número aplicado daquele pedido e ignora qualquer evento com número menor ou igual. Ele aplicou o três, "enviado". Chega o dois, "pago", atrasado. É ignorado: o estado já passou dele.
+A segunda: um **estado que só avança**. Se os estados têm ordem, criado, pago, enviado, entregue, o consumidor nunca volta para um estado anterior. A aula treze ponto sete aprofunda essa máquina de estados.
+
+#### A5 — A versão do formato, na prática
+
+**TELA:** duas colunas. "Compatível": "+ campo opcional" com um consumidor antigo marcado "leitor tolerante: ignora o que não conhece" ✓. "Quebra": "tirar campo", "trocar nome", "mudar tipo", "mudar significado (valor em reais → centavos)" ✗. Uma seta da coluna "quebra" leva a "versão 2 → versão 3", e a transição mostra o produtor publicando as duas versões ao mesmo tempo.
+
+**NARRAÇÃO:**
+Uma mudança no evento é **compatível** quando os consumidores antigos continuam lendo. Acrescentar um campo opcional, por exemplo. Desde que o consumidor seja um **leitor tolerante**: ele ignora o campo que não conhece.
+Uma mudança **quebra** quando tira um campo, troca um nome, muda o tipo ou muda o significado. "Valor" que passa de reais para centavos quebra, mesmo sem mudar nada no formato.
+Mudança que quebra ganha **versão nova**, da dois para a três. Durante a transição, o produtor publica as duas. Ou os consumidores aprendem a ler as duas antes de o produtor trocar.
+A aula treze ponto sete mostra o caso mais difícil: eventos antigos guardados para sempre.
+
+#### A6 — O envelope padrão: CloudEvents
+
+**TELA:** um envelope com quatro campos em tinta, "obrigatórios": `id` (único por origem), `source` (quem emitiu), `type` (`loja.pedido.pago`), `specversion` ("1.0"). Um quinto campo, `time`, em cinza com "opcional, recomendado". Dentro do envelope, a carta: `data` (o conteúdo do negócio), com um selo "versão do formato (seção 3) = versão do `data`, não `specversion`". Rodapé: "CloudEvents 1.0 · CNCF".
+
+**NARRAÇÃO:**
+Existe uma especificação aberta para o envelope de um evento: a CloudEvents, versão um ponto zero, um projeto da CNCF.
+Os campos obrigatórios são quatro. O id, único por origem. A origem: quem emitiu. O tipo: o nome do evento, como "loja, pedido, pago". E a versão da própria especificação. A hora em que aconteceu é opcional, mas recomendada. O conteúdo do negócio vai num campo à parte, o "data".
+Usar o padrão não é obrigatório. Ajuda quando eventos atravessam ferramentas de fornecedores diferentes.
+E não confunda: a versão do formato, da seção três, é a do **seu** conteúdo, dentro do data. Não a versão da especificação.
+
+#### A7 — Id de correlação: de onde nasce e onde aparece
+
+**TELA:** um clique em "pagar" gera um id, "corr-7f3a" (valor de exemplo). Ele é gravado no primeiro evento e copiado para cada evento de reação: estoque, notificação, nota. Cada serviço escreve linhas de log com o mesmo id. Por fim, uma busca nos logs e nas tabelas de eventos por "corr-7f3a" acende o caminho inteiro do pedido 1042. Nota no canto: "como o id viaja na mensagem: aula 7.6, A2".
+
+**NARRAÇÃO:**
+O id de correlação nasce na **primeira** requisição do fluxo: o clique em "pagar". É gravado no primeiro evento e **copiado** para todo evento emitido em reação a ele. Cada serviço também o escreve nas próprias linhas de log.
+Para seguir o pedido mil e quarenta e dois de ponta a ponta, você filtra os logs e as tabelas de eventos por esse id. A aula sete ponto seis mostrou como ele viaja dentro da mensagem.
+Sem ele, a única pista é o horário. E relógios de máquinas diferentes não concordam.
+
+### 7. Da prática (≈ 1 min 10 s)
 
 **TELA:** Black Friday, "100.000 pedidos" (valores de exemplo). Na versão síncrona, cada pedido vira cinco setas e o contador sobe para "500.000 chamadas internas"; o halo de alerta salta para todas as peças. Na versão com eventos, as mensagens se acumulam na peça Fila e cada consumidor tira no próprio ritmo: "3/s", "1/s", "2/s". A fila de "notificação" cresce mais que as outras e ganha o halo: é ali o gargalo. Depois, uma etiqueta "pico conhecido: escalar antes". Por fim, um mapa da coreografia em três colunas, "evento → quem reage → o que emite": "pedido pago → nota fiscal → nota emitida", "nota emitida → expedição → pedido enviado"; um mesmo id de correlação, "pedido 1042", aparece em cada linha.
 
@@ -84,7 +171,7 @@ Quem projeta sistemas grandes conta o problema assim: na Black Friday, cem mil p
 Duas correções nessa história. Escalar na horizontal não é inútil: o auto-scaling chega atrasado, mas um pico conhecido, como a Black Friday, você escala antes. E arquitetura orientada a eventos não é sinônimo de microsserviços com um broker no centro. Um monólito modular que grava eventos na mesma transação já tem a maior parte do ganho.
 E um conselho para quando a cadeia cresce. Com quatro ou cinco reações encadeadas, ninguém mais enxerga o fluxo inteiro. Mantenha um **mapa da coreografia**: cada evento, quem reage e o que emite. E ponha em cada evento um id de correlação, para seguir um pedido de ponta a ponta. Escrever a cadeia no passado ajuda: cada fato revela a próxima pergunta.
 
-### 7. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 30 s)
 
 **TELA:** um cartão "peça à IA" com dois pedidos: "liste os eventos do checkout, no passado, com a pré-condição de cada consumidor" e "monte o mapa: evento → quem reage → o que emite". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "grava no banco e publica no broker em sequência, sem outbox? ✗" e "e-mail ou CPF dentro do evento? ✗".
 
@@ -93,7 +180,7 @@ Com a IA, peça a lista de eventos com a pré-condição de cada consumidor, e o
 Primeiro, a escrita dupla, ou dual write: gravar no banco e publicar no broker em sequência, sem outbox. É o erro que você viu no módulo doze, e a IA o comete com frequência.
 Segundo, o conteúdo: dados pessoais copiados para dentro do evento sem necessidade.
 
-### 8. Fechamento (≈ 20 s)
+### 9. Fechamento (≈ 20 s)
 
 **TELA:** a frase-resumo aparece sozinha, com a escada ao fundo e o ponto "pedido pago" percorrendo a estrela.
 
@@ -155,26 +242,3 @@ Use o checkout de uma loja (a do seu projeto do curso ou uma inventada).
 | Leitor tolerante | consumidor que ignora campos que não conhece, para que acrescentar um campo não o quebre (A5) |
 | Número de sequência por entidade | número crescente em cada evento de uma mesma entidade; o consumidor ignora o que for menor ou igual ao último aplicado (A4) |
 | Evento de notificação × evento com o estado | o primeiro leva só ids e obriga a consultar a origem; o segundo leva os dados (A3) |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-> Leitura para depois do vídeo. Cada item ensina algo que o teste, o exercício e o banco de perguntas podem cobrar. O SQL da outbox e do consumidor com restrição de unicidade já está na aula 12.7 (A1 e A2); aqui ele não se repete.
-
-**A1 · A conta da cadeia síncrona: tempo soma, disponibilidade multiplica.** Na cadeia da §1, o cliente espera a **soma** dos tempos: 380 + 420 + 2.500 ms = 3,3 s. E o pedido só funciona se as três chamadas funcionarem, então a disponibilidade é o **produto** (aula 7.3): com estoque a 99,9%, notificação a 99,5% e SEFAZ a 98%, o pedido fica em 0,999 × 0,995 × 0,98 ≈ 97,4%, pior que a pior das três. Com eventos, o pedido depende só do próprio banco: grava o pedido e o evento e responde. As três reações acontecem depois, e a SEFAZ fora do ar atrasa a nota, não o pedido.
-A conta da Black Friday da §6 é a mesma multiplicação, em volume: 100 mil pedidos × 5 chamadas internas = 500 mil chamadas, todas no momento do pico. Com eventos, as 500 mil reações continuam existindo, mas se espalham no tempo, cada fila no ritmo do seu consumidor; o tempo para cada fila esvaziar se calcula como na aula 13.2 (A1).
-
-**A2 · "Só depois do commit", no código.** Os frameworks têm um gancho para isso. No Django: `transaction.on_commit(lambda: despachar(evento))`, que só chama a função se e quando a transação confirmar; se ela for desfeita, a função nunca roda. No SQLAlchemy, o evento de sessão `after_commit` faz o mesmo papel. Em qualquer linguagem, o desenho é: (1) grava o pedido e o evento na mesma transação; (2) registra a reação para depois; (3) no commit, entrega à reação **o evento que foi gravado** (o mesmo id e o mesmo conteúdo), não um objeto montado de novo. Assim, quando o sistema subir para a outbox, o consumidor continua recebendo o mesmo evento.
-Repare no limite: a reação depois do commit ainda vive em memória. Se o processo cair entre o commit e a reação, ela não acontece. Por isso, efeito que não pode se perder (nota fiscal, cobrança) sobe para a outbox, que tenta de novo até conseguir (aula 12.7).
-
-**A3 · Evento magro ou evento gordo.** Há dois estilos (Martin Fowler, 2017, "What do you mean by 'Event-Driven'?"). No **evento de notificação**, o evento leva só ids ("pedido 1042 pago"), e quem precisar de detalhes consulta o serviço de origem. Vantagem: nada se copia. Custo: cada consumidor volta a perguntar, o que recria a dependência que o evento queria tirar (se o serviço de pedidos estiver fora, ninguém consegue ler os detalhes), e a resposta pode já ter mudado. No **evento com o estado**, o evento leva os dados de que os consumidores precisam. Vantagem: ninguém precisa perguntar. Custo: cópias de dados, inclusive pessoais, e mais cuidado com a versão do formato.
-A regra da §3 fica no meio, de propósito: ids, mais os **fatos estáveis** que o consumidor precisa. "Estável" quer dizer que não muda depois: o valor pago naquele pagamento não muda; o endereço do cliente muda. Por isso o valor vai no evento e o endereço é consultado na fonte quando necessário.
-
-**A4 · Evento fora de ordem: como o consumidor se defende.** Mesmo com chave de partição (aula 13.2), eventos de um pedido podem chegar fora de ordem: uma reentrega depois de uma queda, um evento que passou pela fila de mensagens mortas e foi reprocessado mais tarde. Duas defesas comuns:
-- **número de sequência por entidade:** cada evento do pedido leva um número crescente (1, 2, 3…). O consumidor guarda o último número aplicado daquele pedido e ignora qualquer evento com número menor ou igual. Exemplo: aplicou o 3 ("enviado"); chega o 2 ("pago") atrasado; ele é ignorado, porque o estado já passou dele.
-- **estado que só avança:** se os estados têm uma ordem (criado → pago → enviado → entregue), o consumidor nunca volta para um estado anterior. A aula 13.7 aprofunda essa máquina de estados.
-
-**A5 · A versão do formato, na prática.** Uma mudança é **compatível** quando os consumidores antigos continuam lendo: acrescentar um campo opcional, por exemplo, desde que o consumidor seja um **leitor tolerante** (ignora o campo que não conhece). Uma mudança **quebra** quando tira um campo, troca o nome, muda o tipo ou muda o significado ("valor" passa de reais para centavos). Mudança que quebra ganha **versão nova** (de 2 para 3), e durante a transição o produtor publica as duas, ou os consumidores aprendem a ler as duas antes de o produtor trocar. A aula 13.7 mostra o caso mais difícil: eventos antigos guardados para sempre.
-
-**A6 · O envelope padrão: CloudEvents.** Existe uma especificação aberta para o "envelope" de um evento, a CloudEvents 1.0 (projeto da CNCF). Os atributos **obrigatórios** são quatro: `id` (único por origem), `source` (quem emitiu), `type` (o nome do evento, por exemplo `loja.pedido.pago`) e `specversion` (a versão da própria especificação, "1.0"). `time` (quando aconteceu) é opcional, mas recomendado. O conteúdo do negócio vai em `data`. Usar o padrão não é obrigatório; ajuda quando eventos atravessam ferramentas de fornecedores diferentes. Repare que a "versão do formato" da §3 é do **seu** conteúdo (`data`), e não a `specversion`.
-
-**A7 · Id de correlação: de onde nasce e onde aparece.** O id nasce na **primeira** requisição do fluxo (o clique em "pagar"), é gravado no primeiro evento e **copiado** para todo evento emitido em reação a ele. Cada serviço também o escreve nas suas linhas de log. Para seguir o pedido 1042 de ponta a ponta, você filtra os logs e as tabelas de eventos por esse id (a aula 7.6, A2, mostra como o id viaja dentro da mensagem e como filtrar o log). Sem ele, a única pista é o horário, e relógios de máquinas diferentes não concordam (aula 7.6).

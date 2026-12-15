@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 7 · Confiabilidade e operação |
-| Duração-alvo | ~4,7 min de narração (≈ 814 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~8,3 min de narração (≈ 1459 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno quebra o sistema de propósito, com método, para confiar na recuperação: define o estado normal por uma métrica, escreve uma hipótese, injeta um defeito real com raio de impacto pequeno e condição de parada, observa e corrige; inclui a lentidão (falha cinza), não só a queda, e mede o tempo e o ponto de recuperação restaurando o backup. |
 | Pré-requisito | Aulas 7.1 a 7.7 (fecha o módulo) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V25` [18:01–19:30] (o livro *Chaos Engineering*: hipótese → injetar → observar → medir → fortalecer → repetir; o que se descobre: redundância mal projetada só duplica o problema, testes automatizados não pegam comportamento emergente, latência num serviço derruba outros em cascata) · E1, vídeo `E1:V08` [17:00–18:10] (o projeto próprio como laboratório; gerar carga artificial para estudar o que não se tem em escala real) · *Principles of Chaos Engineering* (principlesofchaos.org) · Rosenthal e Jones, *Chaos Engineering* (O'Reilly, 2020) · blog de tecnologia da Netflix: Chaos Monkey e "The Netflix Simian Army" (2011) · DDIA cap. 1 (injetar defeitos de propósito exercita o caminho de recuperação) · S3 insight I2-67 · *Principles of Chaos Engineering* · Huang et al., "Gray Failure" (HotOS 2017) · Google SRE cap. 26 (backup só vale com restauração testada; RTO e RPO) · caixa de ferramentas (privada) item 47 |
@@ -13,9 +13,9 @@
 | Fio entre módulos | **Projeto-espinha (G14):** o exercício desta aula fecha o módulo com a capacidade nova do projeto do aluno: "o projeto aguenta uma queda e prova com dados". |
 | Aplicação de referência | Netflix (Chaos Monkey), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (14 perguntas, com gabarito) |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 14 perguntas em `banco-de-perguntas.md`; "Para aprofundar" A1–A4 (como injetar queda e lentidão, backup × réplica e como baixar o RPO, grupo de controle e condição de parada automática, o caderno de experimentos); ponteiros no teste; narração sem mudança |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 14 perguntas em `banco-de-perguntas.md`; "Para aprofundar" A1–A4 (como injetar queda e lentidão, backup × réplica e como baixar o RPO, grupo de controle e condição de parada automática, o caderno de experimentos); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Produção (vídeo) | não produzida |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -66,7 +66,60 @@ E anote cada experimento: a hipótese, o resultado, o que foi corrigido. Esse ca
 **NARRAÇÃO:**
 O preço: tempo do time, um risco pequeno de causar o problema que você queria evitar, e maturidade antes de começar. Não é coisa do primeiro dia de um projeto. É coisa do dia em que você precisa provar que ele aguenta. E a ferramenta não substitui o método: desligar coisas sem hipótese e sem métrica é só causar uma queda.
 
-### 5. Da prática (≈ 1 min)
+### 5. Aprofundando (≈ 3 min 40 s)
+
+**TELA:** o título "Aprofundando", com quatro etiquetas: "A1 injetar o defeito", "A2 backup, réplica e RPO", "A3 controle e parada automática", "A4 o caderno de experimentos".
+
+**NARRAÇÃO:**
+Até aqui, o básico. Agora, o como: como injetar cada defeito com segurança, como baixar a perda de dados de verdade, como provar a causa e como guardar o que você aprendeu.
+
+#### A1 — Como injetar o defeito, na prática
+
+**TELA:** um ambiente de teste com três defeitos em fichas. "Queda": `docker stop cache` e o tráfego desviando. "Lentidão (a), proxy de falhas": o serviço fala com uma caixa "Toxiproxy", que repassa à dependência real com um relógio "+2 s" ou uma tesoura na conexão; rótulo "afeta só quem passa por ele". "Lentidão (b), Linux": `tc qdisc add dev eth0 root netem delay 2000ms`, com o desfazer logo abaixo, `tc qdisc del dev eth0 root`, e o rótulo "afeta TODA a interface: só em máquina de teste". "Disco cheio": um arquivo grande enchendo um disco num ambiente descartável. Sobre tudo, um cartão fixado no topo: "escreva primeiro como desfazer".
+
+**NARRAÇÃO:**
+Comece pelo que você controla, num ambiente de teste.
+**Queda**: pare a peça. Por exemplo, pare o contêiner do cache, ou desligue a máquina, e veja o tráfego desviar.
+**Lentidão** tem dois caminhos comuns.
+O primeiro é um **proxy de falhas** entre o serviço e a dependência, como o Toxiproxy. O serviço passa a falar com o proxy, e o proxy repassa para a dependência real, acrescentando o atraso que você mandar, por exemplo dois segundos, ou cortando a conexão. É o jeito mais seguro, porque afeta só quem passa por ele.
+O segundo, no Linux, é o comando tc, com o módulo netem. O primeiro comando da tela atrasa em dois segundos todo o tráfego de uma interface de rede. O segundo desfaz. Repare: ele afeta tudo o que passa pela interface. Então use só em máquina de teste, e anote o comando de desfazer **antes** de rodar.
+**Disco cheio**: crie um arquivo grande no disco da peça, num ambiente descartável.
+Em todos os casos, escreva primeiro como desfazer. O experimento que não sabe voltar já é um incidente.
+
+#### A2 — Backup, réplica e como baixar o RPO
+
+**TELA:** um primário e uma réplica; um `DELETE` sem `WHERE` cai no primário e, segundos depois, na réplica: "réplica copia o erro". Ao lado, um cofre "backup: não acompanha o erro". Três degraus: "1 backup completo diário → RPO de até 24 h"; "2 backup completo + log de escritas contínuo (PostgreSQL: arquivamento do WAL → restauração a um ponto no tempo, PITR) → RPO de minutos", com uma régua do tempo e um cursor parando pouco antes do erro; "3 réplica → para o RTO: promover é mais rápido que restaurar (aula 7.2)". Um rótulo "na prática: 2 + 3". Por fim, um cronômetro ao lado de bancos de tamanhos crescentes: "RTO da restauração cresce com o tamanho — só cronometrando você sabe o seu".
+
+**NARRAÇÃO:**
+Primeiro, uma confusão comum: **réplica não é backup**. A réplica copia tudo do primário em segundos, inclusive o erro. Um comando que apaga a tabela inteira por engano apaga na réplica também.
+Backup é uma cópia que **não** acompanha o erro. E é dele que se mede o ponto de recuperação, o RPO. Há três degraus.
+Um: **backup completo diário**. Na pior hora, você perde até vinte e quatro horas de dados.
+Dois: **backup completo, mais o log de escritas guardado continuamente**. No PostgreSQL, isso é o arquivamento do WAL, que permite a **restauração a um ponto no tempo**. Você volta o banco a qualquer instante, até poucos minutos antes do erro, e o RPO cai para minutos.
+Três: a **réplica**, que serve para o tempo de recuperação, o RTO. Se o problema é a máquina, promover a réplica é muito mais rápido que restaurar, como você viu na aula sete ponto dois.
+Na prática, combinam-se o degrau dois e o três.
+E o RTO de uma restauração cresce com o tamanho do banco. Só cronometrando você sabe o seu.
+
+#### A3 — Grupo de controle e condição de parada automática
+
+**TELA:** dois servidores atrás do balanceador, "controle" e "experimento"; só o do experimento tem o cache atrasado. Dois gráficos de "pedidos concluídos por minuto", no mesmo horário: o do controle segue reto, o do experimento cai; carimbo "hipótese caiu". Um terceiro gráfico, "ontem", riscado. Depois, a regra escrita num cartão antes do início: "se a taxa de erros do experimento passar de X% por mais de Y minutos → desfazer". O cartão é ligado por um fio a um botão "desfazer", com um alerta no meio: "automático, não depende de alguém olhando".
+
+**NARRAÇÃO:**
+Para dizer que o defeito causou a mudança, compare **ao mesmo tempo** duas partes do sistema: o grupo do experimento, que sofre o defeito, e o grupo de controle, que não sofre. Na mesma métrica de estado normal.
+Comparar com "ontem" engana: o tráfego de ontem era outro.
+Um exemplo: dois servidores atrás do balanceador, e só um tem o cache atrasado. Se os pedidos concluídos por minuto caem só no do experimento, a hipótese caiu.
+A condição de parada se escreve como uma regra, antes de começar: se a taxa de erros do grupo do experimento passar de tanto por cento, por mais de tantos minutos, desfaça o defeito.
+E a regra tem de ser automática: um alerta ligado ao comando de desfazer, ou a própria ferramenta de caos com limite. Assim ela não depende de alguém olhando a tela na hora certa.
+
+#### A4 — O caderno de experimentos
+
+**TELA:** uma ficha de caderno com os campos em lista: "data · estado normal (métrica e valor) · hipótese · defeito injetado e como desfazer · raio de impacto · condição de parada · resultado (com o número) · o que foi corrigido · quando repetir". As fichas se empilham e viram a lista "toleramos / não toleramos" da aula 7.1 §4, agora com um selo "com evidência". Uma ficha antiga ganha um calendário "repetir" e uma seta para uma engrenagem: "os mais importantes viram automáticos".
+
+**NARRAÇÃO:**
+Por fim, cada experimento vira uma ficha curta, sempre com os mesmos campos. Data. Estado normal, com a métrica e o valor. Hipótese. O defeito injetado e como desfazer. O raio de impacto. A condição de parada. O resultado, confirmou ou não, com o número. O que foi corrigido. E quando repetir.
+O caderno é a lista, com provas, dos defeitos que o seu sistema tolera. É a mesma lista de "toleramos e não toleramos" da aula sete ponto um, agora com evidência.
+E um experimento que passou hoje pode falhar amanhã, depois de uma mudança. Por isso a ficha diz quando repetir, e os mais importantes viram automáticos.
+
+### 6. Da prática (≈ 1 min)
 
 **TELA:** três cartões, um por vez: "redundância igual = problema em dobro" (duas caixas idênticas caindo juntas, o desenho da 7.2); "teste passou, sistema caiu" (um ✓ de teste ao lado de um ✗ de produção); "um serviço lento, vinte caídos" (a cascata da 7.4). Depois, o projeto do aluno em acento, com um gerador de carga genérico ao lado: "carga artificial".
 
@@ -77,14 +130,14 @@ Testes automatizados não pegam o comportamento que só aparece quando as peças
 E latência num único serviço pode derrubar outros vinte em cascata, sem ninguém perceber de onde veio.
 E um conselho para quem está estudando: você não precisa de milhões de usuários para aprender isso. O seu próprio projeto é o laboratório. Gere carga artificial, encha o banco com dados de teste, desligue peças de propósito e veja o que quebra.
 
-### 6. Com a IA (≈ 30 s)
+### 7. Com a IA (≈ 30 s)
 
 **TELA:** uma conversa genérica com uma IA. O pedido: "proponha três experimentos de caos para o meu projeto e escreva o script do primeiro". O script aparece com uma linha "alvo: qualquer servidor"; a palavra "qualquer" ganha um halo na cor de alerta e é trocada por "ambiente: teste · alvo: 1 servidor". Ao lado, um cartão com três campos vazios, preenchidos pela mão do aluno: "hipótese · raio de impacto · condição de parada".
 
 **NARRAÇÃO:**
 A IA é boa para propor experimentos e escrever o script que injeta o defeito. Confira duas coisas antes de rodar. Se o script escolhe o alvo sem travar o ambiente: um seletor genérico demais acha a produção. E se o experimento tem hipótese, raio de impacto e condição de parada escritos por você. E quando a IA disser que a hipótese se confirmou, peça a comparação com o grupo de controle: sem ela, é só uma opinião.
 
-### 7. Fechamento do módulo (≈ 20 s)
+### 8. Fechamento do módulo (≈ 20 s)
 
 **TELA:** a frase-resumo aparece sozinha. Depois, um mapa de metrô com a estação "Módulo 7: aguenta quedas" acendendo no projeto do aluno.
 
@@ -149,13 +202,3 @@ Guarde as anotações: elas entram no redesenho do projeto final.
 | Grupo de controle | a parte do sistema que não sofre o defeito e serve de comparação, no mesmo período |
 | Restauração a um ponto no tempo (*PITR*) | voltar o banco a qualquer instante, a partir de um backup completo mais o log de escritas guardado continuamente |
 | Toxiproxy | ferramenta que fica entre o seu serviço e uma dependência e injeta lentidão, corte ou erro na conexão |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-**A1 · Como injetar o defeito, na prática.** Comece pelo que você controla num ambiente de teste. **Queda:** pare a peça (`docker stop cache`, ou desligue a máquina/instância) e veja o tráfego desviar. **Lentidão:** há dois caminhos comuns. (a) Um **proxy de falhas** entre o serviço e a dependência, como o **Toxiproxy**: o serviço passa a falar com o proxy, e o proxy repassa à dependência real, acrescentando o atraso que você mandar (por exemplo, +2 s) ou cortando a conexão. É o jeito mais seguro, porque afeta só quem passa por ele. (b) No Linux, o comando `tc` com o módulo `netem` atrasa todo o tráfego de uma interface de rede, por exemplo `tc qdisc add dev eth0 root netem delay 2000ms`; para desfazer, `tc qdisc del dev eth0 root`. Ele afeta tudo o que passa pela interface, então use só em máquina de teste e anote o comando de desfazer **antes** de rodar. **Disco cheio:** criar um arquivo grande no disco da peça (num ambiente descartável). Em todos os casos, escreva primeiro como desfazer: o experimento que não sabe voltar já é um incidente.
-
-**A2 · Backup, réplica e como baixar o RPO.** Uma **réplica** não é backup. Ela copia tudo do primário em segundos, inclusive o erro: um `DELETE` sem `WHERE` ou uma tabela apagada por engano somem na réplica também. Backup é uma cópia que **não** acompanha o erro, e dela se mede o ponto de recuperação. Três degraus: (1) **backup completo diário**: na pior hora, você perde até 24 h de dados (RPO de até um dia). (2) **Backup completo + log de escritas guardado continuamente** (no PostgreSQL, o arquivamento do WAL, que permite a **restauração a um ponto no tempo**, PITR): você volta o banco a qualquer instante, até poucos minutos antes do erro, e o RPO cai para minutos. (3) **Réplica**, para o RTO: se o problema é a máquina, promover a réplica é muito mais rápido que restaurar (aula 7.2). Na prática, combinam-se o (2) e o (3). E o RTO de uma restauração cresce com o tamanho do banco: só cronometrando você sabe o seu.
-
-**A3 · Grupo de controle e condição de parada automática.** Para dizer que o defeito causou a mudança, compare **ao mesmo tempo** duas partes do sistema: o grupo do experimento (que sofre o defeito) e o grupo de controle (que não sofre), na mesma métrica de estado normal. Comparar com "ontem" engana: o tráfego de ontem era outro. Exemplo: dois servidores atrás do balanceador; só um tem o cache atrasado. Se os pedidos concluídos por minuto caem só no do experimento, a hipótese caiu. A condição de parada se escreve como uma regra, antes de começar: "se a taxa de erros do grupo do experimento passar de X% por mais de Y minutos, desfaça o defeito". A regra tem de ser automática (um alerta ligado ao comando de desfazer, ou a própria ferramenta de caos com limite) para não depender de alguém olhando a tela na hora certa.
-
-**A4 · O caderno de experimentos.** Cada experimento vira uma ficha curta, sempre com os mesmos campos: data · estado normal (métrica e valor) · hipótese · defeito injetado e como desfazer · raio de impacto · condição de parada · resultado (confirmou ou não, com o número) · o que foi corrigido · quando repetir. O caderno é a lista, com provas, dos defeitos que o seu sistema tolera: a mesma lista "toleramos / não toleramos" da aula 7.1 §4, agora com evidência. Um experimento que passou hoje pode falhar amanhã, depois de uma mudança; por isso a ficha diz quando repetir, e os mais importantes viram automáticos.

@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 6.1 — Throughput e latência
 
-> Documentação interna (não exibida ao aluno). Feito com a skill `escola-conteudo-e-perguntas` (revisão 2, 2026-12-15). Ponteiros: `→ §n` = seção "### n." do roteiro; `→ An` = item do "Para aprofundar (leitura, fora do vídeo)"; `→ aula X.Y §n` = aula ANTERIOR (nunca posterior). Números das perguntas são diferentes dos exemplos da aula.
+> Documentação interna (não exibida ao aluno). Feito com a skill `escola-conteudo-e-perguntas` (revisão 2, 2026-12-15). Ponteiros: `→ §n` = seção "### n." do roteiro; `→ An` = parte "#### An" da seção "Aprofundando" do roteiro (narrada na aula); `→ aula X.Y §n` = aula ANTERIOR (nunca posterior). Números das perguntas são diferentes dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -13,7 +13,7 @@
 - grupo de conexões (*pool*) como limite de simultâneos → §3, A2
 - taxa de erro; vazão útil; resposta tarde demais conta como erro → §4
 - processamento em lote: vazão comprada com latência → §5, A3
-- elo mais lento de uma cadeia (fila na frente do mais lento) → §6
+- elo mais lento de uma cadeia (fila na frente do mais lento) → §7
 - teste de carga, usuário virtual → A1 (teste de carga visto na aula 5.4 §4)
 
 **2. Números e contas**
@@ -26,11 +26,11 @@
 - ler a saída de um teste de carga (pedidos/s, duração, falhas, usuários virtuais) → A1
 - rodar em degraus e montar a tabela por degrau para achar o ponto em que a curva dobra → A1
 - achar o tamanho do grupo de conexões na configuração do app → A2
-- conferir se o script de carga confere o código da resposta e sobe aos poucos → §7, A1
+- conferir se o script de carga confere o código da resposta e sobe aos poucos → §8, A1
 
 **4. Julgamento**
 - qual número o usuário sente decide se o lote vale (relatório × pagamento) → §5, A3
-- melhorar no elo mais lento, não no sistema inteiro → §6
+- melhorar no elo mais lento, não no sistema inteiro → §7
 - Little só para médias e sistema estável; não fala da cauda → §3, A2
 
 **5. Crenças erradas**
@@ -38,7 +38,7 @@
 - "latência baixa = sistema saudável" — o servidor que recusa tudo na hora tem latência linda → §4
 - "processador sobrando = cabe mais vazão" — o pool de 20 conexões com consultas de 0,5 s passa só 40/s → §3
 - "o servidor respondeu 200, então deu certo" — o celular que desistiu aos 10 s → §4
-- "o teste deu 5.000/s, então aguentamos 5.000" — script que conta erro como sucesso e começa no máximo → §7, A1
+- "o teste deu 5.000/s, então aguentamos 5.000" — script que conta erro como sucesso e começa no máximo → §8, A1
 - "a latência cresce aos poucos com a carga" — a curva plana que dispara perto do limite → §3
 
 **6. Casos reais**
@@ -140,7 +140,7 @@ Você pode juntar o envio de mensagens em lotes de 200, o que corta o custo pela
 - *Gabarito:* com lote só por tamanho, o primeiro item espera 200 ÷ 40 = 5 s. (a) Código de login: o usuário está parado na tela esperando; 5 s a mais é ruim, então não use lote, ou use um tempo máximo muito curto. (b) Resumo semanal: ninguém sente segundos; use o lote. Em qualquer caso, o lote fecha por tamanho **ou** por tempo máximo, o que vier primeiro.
 - *Erro típico:* "lote é sempre melhor porque custa menos". Ignora qual número o usuário sente.
 
-**P14 · O7 · refutar · → §7, A1**
+**P14 · O7 · refutar · → §8, A1**
 Um colega diz: "o teste de carga que a IA escreveu deu 5.000 pedidos por segundo, então o servidor aguenta 5.000". O script começa direto em 5.000 e não confere o código das respostas. Responda.
 - *Gabarito:* dois problemas. Sem conferir o código da resposta, erros rápidos contam como sucesso e inflam a vazão (no k6, uma resposta `200` com erro no corpo só é pega com `check`). Começando no máximo, o teste não mostra onde a curva dobra: precisa subir em degraus e anotar vazão, latência e erro em cada um. "Aguenta" é a vazão sem erro e com a latência dentro da meta.
 - *Erro típico:* aceitar o número porque "a ferramenta mediu". A ferramenta mede o que o script manda medir.
@@ -165,3 +165,4 @@ Um colega diz: "o processador está a 30%, então cabem pelo menos três vezes m
 ## Revisão
 
 - 2026-12-15 (revisão 2, destrinchar antes de perguntar): "Para aprofundar" com A1 (ler a saída de um teste de carga, degraus), A2 (unidades, sistema estável, o menor teto manda, onde achar o tamanho do pool), A3 (custo do lote em latência); glossário +3 (teste de carga, usuário virtual, sistema estável); exercício passo 3 aponta para A1; teste da aula com ponteiros. Narração sem mudança (912 palavras). Nenhum erro de precisão encontrado no conteúdo existente. Lacuna que fica: caso real com número público datado (aceita; a aula não cobra número de caso real).
+- 2026-12-15 ("Aprofundando"): "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (sem teto de tempo, decisão do dono); os itens A1… viraram partes `#### An` com TELA e NARRAÇÃO, sem perder conteúdo; os ponteiros `→ An` continuam valendo. Narração da aula: 1.594 palavras (Aprofundando: 682).

@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 10.5 — Arquitetura limpa e hexagonal (visão de arquiteto)
 
-> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
+> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -12,9 +12,9 @@ Comparado com a linha da GRADE ("saber por que o núcleo não depende do banco n
 - Fake; fábrica; protocolo/interface; contêiner opcional → §3, A4
 - contrato da porta: pré-condição, pós-condição, invariante; suíte de contrato → §5
 - invariante do negócio; entidade rica × serviços + restrições → §6
-- caso de uso como porta de entrada do núcleo → §8
+- caso de uso como porta de entrada do núcleo → §9
 - inversão × injeção × contêiner; Cockburn (2005), Martin (2017) → A4
-- mock × Fake → §9
+- mock × Fake → §10
 
 **2. Números e contas**
 - "duas implementações hoje, o Fake conta" → §4
@@ -23,8 +23,8 @@ Comparado com a linha da GRADE ("saber por que o núcleo não depende do banco n
 **3. Como fazer**
 - escrever porta, Fake, fábrica e suíte parametrizada; real só com a chave de testes; cartão de teste que recusa → A1
 - escolher a ferramenta do banco para o invariante: `CHECK`, `UNIQUE`, chave estrangeira, gatilho → A2
-- mover a ordem do fluxo do controlador para um caso de uso → §8
-- pedir à IA o Fake e a suíte, e conferir os três erros → §9
+- mover a ordem do fluxo do controlador para um caso de uso → §9
+- pedir à IA o Fake e a suíte, e conferir os três erros → §10
 
 **4. Julgamento**
 - quando criar porta (IO que não controla + 2 implementações hoje) e quando não ("talvez um dia") → §4
@@ -37,7 +37,7 @@ Comparado com a linha da GRADE ("saber por que o núcleo não depende do banco n
 - "a interface pode ficar no pacote do fornecedor" → refuta: aí a dependência aponta para fora (§2)
 - "precisa de contêiner de injeção" → refuta: protocolo + fábrica bastam (§3, A4)
 - "toda dependência vira porta" → refuta: "talvez um dia eu troque" é YAGNI (§4; aula 0.5)
-- "mock é Fake" → refuta: o mock confere chamadas; o Fake se comporta como o real (§9)
+- "mock é Fake" → refuta: o mock confere chamadas; o Fake se comporta como o real (§10)
 - "um Fake que passa nos testes está certo" → refuta: o Fake que sempre aprova falha no teste "cartão recusado" (§5, A1)
 - "um `CHECK` garante qualquer regra no banco" → refuta: regra de antes e depois pede gatilho (A2)
 - "a escrita condicional já protege" → refuta: o script que não a usa passa por cima (A2)
@@ -46,7 +46,7 @@ Comparado com a linha da GRADE ("saber por que o núcleo não depende do banco n
 **6. Casos reais**
 - troca de gateway por aumento de taxa no clone (Stripe, Mercado Pago, Fake) → §1, §3
 - cartões de teste públicos dos fornecedores → A1
-- controlador que conhece a ordem do fluxo (conselho de E1) → §8
+- controlador que conhece a ordem do fluxo (conselho de E1) → §9
 
 **7. Ligações**
 - vem de: 10.4 (a camada anticorrupção encaixada na porta), 0.5 (YAGNI), 3.2 §3 (restrições), 3.3 §4 (escrita condicional), 7.5 (idempotência), 10.1 §5 (o core pede modelo rico)
@@ -77,7 +77,7 @@ Avalie estas três assinaturas de porta para o núcleo de uma loja: (a) `Frete.c
 - *Gabarito:* (a) é porta do núcleo: nome da necessidade, tipos do domínio. (b) fala a língua do fornecedor (nome e parâmetros dele). (c) tem o nome certo, mas tipos do fornecedor na assinatura: o modelo de fora entra pela porta.
 - *Erro típico:* aprovar (c) por causa do nome. Tipo do fornecedor na assinatura é o mesmo vazamento.
 
-**P3 · O2 · diferenciar · → §9, §5**
+**P3 · O2 · diferenciar · → §10, §5**
 Qual a diferença entre um Fake e um mock? Dê um exemplo de defeito que só o Fake pega.
 - *Gabarito:* o mock só confere se um método foi chamado (e com quais argumentos); o Fake é uma implementação funcional, em memória, que se comporta como o real. Exemplo: cobrar duas vezes com a mesma chave — o mock "verifica chamada 1 vez" e não pega; o Fake, que guarda as chaves, devolve a mesma cobrança e a suíte confere.
 - *Erro típico:* "os dois são dublês, tanto faz". O mock testa a conversa; o Fake testa o comportamento.
@@ -117,7 +117,7 @@ Um colega diz: "o nosso Fake passa em todos os testes, então ele está certo". 
 - *Gabarito:* passar nos testes que você escreveu para o Fake não prova que ele imita o real. Só a mesma suíte rodando contra o real prova. Um Fake que sempre aprova passa nos seus testes e mente: falha quando o teste "cartão recusado" roda nos dois.
 - *Erro típico:* aceitar porque "a cobertura está alta". Cobertura mede linhas executadas, não fidelidade ao real.
 
-**P11 · O6 · interpretar · → §9**
+**P11 · O6 · interpretar · → §10**
 A IA gerou este teste. Qual é o problema, e como fica a versão que testa comportamento?
 ```python
 def test_finalizar_compra():
@@ -128,7 +128,7 @@ def test_finalizar_compra():
 - *Gabarito:* é um mock que só confere que `cobrar` foi chamado uma vez; não testa o resultado nem a regra. A versão com Fake: usar `PagamentosFake`, finalizar a mesma compra duas vezes com a mesma chave e conferir que existe uma cobrança só e que o pedido ficou "pago"; e outro teste com pedido marcado para recusar, conferindo que o pedido não foi confirmado.
 - *Erro típico:* trocar só `assert_called_once` por `assert_called_with(...)`. Continua testando a conversa, não o comportamento.
 
-**P12 · O1 · interpretar · → §8**
+**P12 · O1 · interpretar · → §9**
 Um controlador HTTP faz, em sequência: valida o carrinho, chama `pagamentos.cobrar`, chama `estoque.baixar`, chama `email.enviar` e devolve 200. O que está no lugar errado, e para onde vai?
 - *Gabarito:* a ordem do fluxo (regra do negócio) está no adaptador de entrada. Ela vai para um caso de uso `finalizar_compra`, no núcleo; o controlador só traduz o HTTP e chama o caso de uso em uma linha. Assim, a mesma compra pode ser disparada por outra entrada (linha de comando, teste) sem duplicar o fluxo.
 - *Erro típico:* "está certo, o controlador é quem coordena". Coordenar o fluxo do negócio é papel do caso de uso.
@@ -145,13 +145,14 @@ No seu projeto, a fábrica tem `else: return PagamentosFake()` como caso padrão
 
 ### Conferência nos dois sentidos (2026-12-15)
 
-- Toda pergunta aponta seção existente desta aula (§2–§9, A1–A4) ou aulas anteriores (0.5, 3.2 §3); nenhuma aponta aula posterior.
+- Toda pergunta aponta seção existente desta aula (§2–§10, A1–A4) ou aulas anteriores (0.5, 3.2 §3); nenhuma aponta aula posterior.
 - Objetivos cobertos: O1 (P1, P2, P12), O2 (P3, P4), O3 (P5, P6, P13), O4 (P7, P8, P14), O5 (P9), O6 (P10, P11).
 - Tipos: explicar (P1), calcular (P9), achar (P7, P14), diferenciar (P3, P4), decidir (P5, P6, P8), refutar (P10, P13), interpretar (P2, P11, P12).
 - Exercício: o passo 3 (real, Fake, fábrica e teste de contrato) tem o "como" em A1; o passo 4 (invariante e restrição) tem o "como" em A2.
 
 ## Revisão
 
-- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 14 perguntas. A aula ganhou "Para aprofundar" A1 (porta, Fake, fábrica e suíte de contrato em Python/pytest; o real só com a chave de testes; cartões de teste que recusam), A2 (ferramenta do banco por tipo de invariante: `CHECK`, `UNIQUE`, chave estrangeira, gatilho; a escrita condicional protege só quem a usa), A3 (conta de tempo Fake × ambiente de testes) e A4 (inversão × injeção × contêiner; Cockburn 2005, Martin 2017). Glossário: gatilho, injeção de dependência. Teste com ponteiros. Narração sem mudança (1.026 palavras).
+- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 14 perguntas. A aula ganhou as partes A1 (porta, Fake, fábrica e suíte de contrato em Python/pytest; o real só com a chave de testes; cartões de teste que recusam), A2 (ferramenta do banco por tipo de invariante: `CHECK`, `UNIQUE`, chave estrangeira, gatilho; a escrita condicional protege só quem a usa), A3 (conta de tempo Fake × ambiente de testes) e A4 (inversão × injeção × contêiner; Cockburn 2005, Martin 2017). Glossário: gatilho, injeção de dependência. Teste com ponteiros. Narração sem mudança (1.026 palavras).
+- **2026-12-15 (Aprofundando narrado, decisão do dono):** a antiga leitura "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (TELA + NARRAÇÃO, partes A1, A2… com os mesmos números); sem teto de tempo. Os ponteiros `→ An` continuam válidos; nenhuma pergunta mudou.
 - **Erro de precisão corrigido:** a resposta 3 do teste ("no banco, uma restrição ou uma função") deixava entender que um `CHECK` garante "pedido confirmado não muda de valor"; essa regra compara antes e depois e pede um gatilho. A resposta foi reescrita e aponta A2.
-- **Lacunas que ficaram:** o código de A1 é um esqueleto para leitura (o adaptador real do Stripe não está escrito); o número exato do cartão de teste que recusa fica na documentação do fornecedor, não na aula.
+- **Lacunas que ficaram:** o código de A1 é um esqueleto mostrado na tela (o adaptador real do Stripe não está escrito); o número exato do cartão de teste que recusa fica na documentação do fornecedor, não na aula.

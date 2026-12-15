@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 7.7 — Deploy sem parar o sistema
 
-> Documentação interna. Método: skill `escola-conteudo-e-perguntas`. Ponteiros: `→ §n` = seção n do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y §n` = aula anterior.
+> Documentação interna. Método: skill `escola-conteudo-e-perguntas`. Ponteiros: `→ §n` = seção n do roteiro; `→ An` = parte An da seção "Aprofundando" (narrada); `→ aula X.Y §n` = aula anterior.
 
 ## Mapa do assunto
 
@@ -12,8 +12,8 @@
 - Modo comum aplicado a deploy: réplicas da mesma imagem caem juntas → §4; aula 7.2 §4
 - Duas versões convivem durante o rollout; expandir e contrair → §5, A3
 - Feature flag: deploy ≠ lançamento → §5, A4
-- Configuração também é deploy → §7
-- Métricas DORA → §7, A5
+- Configuração também é deploy → §8
+- Métricas DORA → §8, A5
 
 ### Números e contas
 - Orçamento de 99,9% ≈ 43 min/mês; uma janela de horas estoura → §1; aula 7.3 §2
@@ -33,22 +33,22 @@
 - Quando blue-green (troca instantânea, custo de dois ambientes) × rolling × canário → §3
 - Canário em sistema pequeno precisa de mais tempo ou fatia maior → §4, A2
 - Contrair só quando não há mais volta → §5, A3
-- Entregas pequenas e frequentes × grandes e raras (opinião nossa + DORA) → §7
+- Entregas pequenas e frequentes × grandes e raras (opinião nossa + DORA) → §8
 - Flags velhas viram dívida; dono e data → §6, A4
 
 ### Crenças erradas (com o caso que a refuta)
 - "Tenho réplicas, um deploy ruim não derruba" → mesma imagem = modo comum (§4)
 - "Passou na checagem de saúde, está bom" → defeito que só aparece com pedidos reais depois de minutos (§3, §4)
 - "1% de canário já protege" → 10 pedidos/s × 1% = 30 pedidos em 5 min (§4, A2)
-- "Renomear coluna é uma migração só" → a v1 que ainda roda quebra, e o rollback também (§5, §8)
-- "Construir a imagem em cada ambiente dá no mesmo" → o que foi testado não é o que roda (§8, A6)
-- "Mudar uma variável no painel não é deploy" → pula canário e rollback, em todos os servidores ao mesmo tempo (§7)
-- "Entregar menos vezes é mais seguro" → mudança grande, difícil de achar o que quebrou (§7)
+- "Renomear coluna é uma migração só" → a v1 que ainda roda quebra, e o rollback também (§5, §9)
+- "Construir a imagem em cada ambiente dá no mesmo" → o que foi testado não é o que roda (§9, A6)
+- "Mudar uma variável no painel não é deploy" → pula canário e rollback, em todos os servidores ao mesmo tempo (§8)
+- "Entregar menos vezes é mais seguro" → mudança grande, difícil de achar o que quebrou (§8)
 
 ### Casos reais
 - Lojas de aplicativo: lançamento em fases (Apple: 7 dias para atualizações automáticas; Google Play: por porcentagem) → §3
 - Google SRE (2016), cap. 1: cerca de 70% das quedas vêm de mudanças em sistema em produção → §1 (narrado sem o número)
-- *Accelerate* (2018): as quatro métricas DORA → §7, A5
+- *Accelerate* (2018): as quatro métricas DORA → §8, A5
 
 ### Ligações
 - Vem de: aula 7.2 (balanceador, checagem de saúde, modo comum), aula 7.3 (orçamento de erro), aula 7.6 (métricas que decidem o canário) → §1, §3, §4
@@ -128,17 +128,17 @@ Painel do canário, 20 minutos, fatia de 10%: v1 com erro de 0,4% e p99 de 300 m
 - *Gabarito:* parar a subida e voltar a v2 para zero (ou segurar): a latência quase quadruplicou, o que o usuário sente, mesmo sem mais erros. A régua deveria comparar latência e erros (os sinais da aula 7.6).
 - *Erro típico:* "sem erro a mais, está aprovado". Lentidão também é falha para quem espera.
 
-**P13 · O7 · refutar · → §7**
+**P13 · O7 · refutar · → §8**
 Um colega diz: "configuração não é código; troco a variável direto no painel dos servidores, é mais rápido". Responda com o risco concreto.
 - *Gabarito:* a troca vale para todos os servidores ao mesmo tempo: pula o canário (ninguém compara antes de todos verem) e o rollback (não há versão anterior registrada para voltar). Mudança de configuração é deploy e passa pela mesma esteira.
 - *Erro típico:* "se der errado, é só trocar de volta". Sem registro, ninguém sabe qual era o valor anterior nem quando mudou.
 
-**P14 · O7 · refutar · → §8, §2, A6**
+**P14 · O7 · refutar · → §9, §2, A6**
 A IA escreveu um pipeline com três tarefas: "build e deploy em teste", "build e deploy em homologação", "build e deploy em produção". Ela diz que está "completo". O que está errado?
 - *Gabarito:* a imagem é construída de novo em cada ambiente: o que foi testado não é o que vai para a produção (dependências podem mudar entre um build e outro). O certo é construir uma vez, guardar no registro e promover o mesmo digest.
 - *Erro típico:* "o código é o mesmo, então a imagem é a mesma". Versões de pacotes e da imagem base podem mudar entre builds.
 
-**P15 · O1 · refutar · → §7**
+**P15 · O1 · refutar · → §8**
 "Entregamos uma vez por trimestre, com tudo bem testado: é mais seguro que entregar todo dia." Responda.
 - *Gabarito:* a entrega grande junta centenas de mudanças: quando quebra, é difícil achar qual foi, e voltar atrás desfaz tudo. Entregas pequenas e frequentes quebram menos de uma vez e, quando quebram, você sabe onde olhar. É a nossa experiência e o que as pesquisas DORA mostram.
 - *Erro típico:* "testar mais compensa". Teste reduz defeitos, mas não reduz o tamanho do que precisa ser investigado e desfeito.
@@ -153,3 +153,4 @@ A IA escreveu um pipeline com três tarefas: "build e deploy em teste", "build e
 ## Revisão
 
 - 2026-12-15 (revisão 2): mapa em 7 camadas, objetivos O1–O7 e banco de 15 perguntas. Lacunas viraram leitura: A1 (prontidão e drenagem; padrões do Kubernetes), A2 (conta do canário com erros esperados; regra prática marcada como nossa), A3 (renomear em seis passos, preenchimento em lotes), A4 (flag por porcentagem grudenta, dono e data), A5 (as quatro métricas DORA, medidas), A6 (digest e segredos; o exercício pedia "os segredos ficam fora do arquivo?" sem nenhuma aula ensinar onde eles ficam). Narração sem mudança (839 palavras). Lacunas que ficaram: teste estatístico do canário (só regra prática); orquestração além do Kubernetes; migração de esquema em profundidade (módulo 9).
+- 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§7), com A1–A6 narrados em TELA/NARRAÇÃO (913 palavras, ≈ 5 min 15 s); sem teto de tempo; narração total 1752 palavras (~10,0 min). Ponteiros `→ An` mantidos.

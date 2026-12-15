@@ -1,21 +1,21 @@
 # Banco de perguntas — Aula 3.5 — O problema N+1
 
-> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro desta aula; `→ An` = item do "Para aprofundar"; `→ aula X.Y §n` = aula anterior. Os números das perguntas são diferentes dos exemplos da aula.
+> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro desta aula; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y §n` = aula anterior. Os números das perguntas são diferentes dos exemplos da aula.
 
 ## Mapa do assunto
 
 **1. Conceitos**
 - N+1: uma consulta para a lista, mais uma por item → §2
 - ida e volta, em sequência → §2; aula 1.7 §3
-- ORM e carregamento preguiçoso (o acesso escondido) → §2, §6
+- ORM e carregamento preguiçoso (o acesso escondido) → §2, §7
 - correção com JOIN → §3; aula 3.2 §2
 - busca em lote (`IN`) e carregamento antecipado → §3, A3
 - índice na coluna da contagem → §3; aula 3.4
 - lista limitada (paginação) → §4; aula 2.3
 - contador guardado (dado derivado) → §4; aula 3.1 §4
 - a regra: o número de consultas não cresce com a lista → §4
-- N+1 entre app e API e no cache; rota em lote → §5
-- log de consultas; teste de contagem → §5, A1, A2
+- N+1 entre app e API e no cache; rota em lote → §6
+- log de consultas; teste de contagem → §6, A1, A2
 - explosão de linhas do JOIN → §4, A4
 
 **2. Números e contas**
@@ -27,7 +27,7 @@
 
 **3. Como fazer**
 - ligar o log de consultas (`sqlite3`, SQLAlchemy, Django, Prisma, PostgreSQL) → A1
-- reconhecer a assinatura no log → §5, A1
+- reconhecer a assinatura no log → §6, A1
 - escrever o JOIN com contagem e `LIMIT` → §3
 - achar o nome da correção no ORM (`select_related`, `prefetch_related`, `joinedload`, `selectinload`, `includes`, `preload`) → A3
 - escrever o teste de contagem (`assertNumQueries`, contador com `set_trace_callback`) → A2
@@ -36,14 +36,14 @@
 - JOIN × lote (relação para um × para muitos; explosão de linhas) → §4, A3, A4
 - carregar antecipado só o que a tela mostra → §4
 - contador guardado quando contar fica caro → §4; aula 3.1 A1
-- cache não é correção → §6
+- cache não é correção → §7
 
 **5. Crenças erradas (e o caso que refuta)**
-- "o código não tem laço, então não tem N+1" → `post.autor.nome` num modelo de página ou serializador (§2, §6)
+- "o código não tem laço, então não tem N+1" → `post.autor.nome` num modelo de página ou serializador (§2, §7)
 - "uma consulta só é sempre o melhor" → o JOIN que incha; o JOIN sem limite (§4, A4)
-- "N+1 é coisa do banco" → app → API, cache item por item (§5)
-- "funcionou no meu computador" → poucos dados escondem (§5)
-- "um cache resolve" → esconde até expirar (§6)
+- "N+1 é coisa do banco" → app → API, cache item por item (§6)
+- "funcionou no meu computador" → poucos dados escondem (§6)
+- "um cache resolve" → esconde até expirar (§7)
 - "disparar as consultas em paralelo resolve" → a quantidade continua a mesma (A4)
 
 **6. Casos reais**
@@ -60,12 +60,12 @@
 Ao final, o aluno consegue…
 - **O1** explicar o que é o N+1 e por que ele custa (§2)
 - **O2** calcular quantas consultas e quanta espera uma tela faz, antes e depois da correção (§2, A4)
-- **O3** encontrar o N+1 ligando e lendo o log de consultas (§5, A1)
+- **O3** encontrar o N+1 ligando e lendo o log de consultas (§6, A1)
 - **O4** corrigir com JOIN ou busca em lote, e achar o nome da correção no ORM (§3, A3)
 - **O5** decidir entre JOIN, lote, lista limitada e contador guardado (§4, A4)
-- **O6** reconhecer o N+1 fora do banco: app → API e cache (§5)
-- **O7** proteger a tela com um teste que conta consultas (§5, A2)
-- **O8** criticar o código e a "correção" que a IA propõe (§6)
+- **O6** reconhecer o N+1 fora do banco: app → API e cache (§6)
+- **O7** proteger a tela com um teste que conta consultas (§6, A2)
+- **O8** criticar o código e a "correção" que a IA propõe (§7)
 
 ## Banco de perguntas
 
@@ -79,12 +79,12 @@ Uma tela mostra 25 entregas, e cada uma exibe o nome do cliente e o do entregado
 - *Gabarito:* antes: 1 + 25 × 2 = **51 consultas** × 3 ms ≈ **153 ms**. Depois: 1 (entregas) + 1 (clientes `IN`) + 1 (entregadores `IN`) = **3 consultas** ≈ **9 ms**, e continuam 3 com 250 entregas.
 - *Erro típico:* contar 26 (esquecer que são duas relações por item).
 
-**P3 · O2, O6 · calcular · → A4, §5**
+**P3 · O2, O6 · calcular · → A4, §6**
 Um app de celular busca a lista de 40 produtos e depois chama a API uma vez por produto para pegar o preço com desconto. Cada ida e volta pela rede do celular leva 70 ms, em sequência. Quanto a tela espera? E com uma rota que aceita todos os identificadores de uma vez?
 - *Gabarito:* (1 + 40) × 70 = **2.870 ms**. Com a rota em lote: 2 × 70 = **140 ms**.
 - *Erro típico:* fazer 40 × 70 = 2.800 ms e esquecer a chamada da lista. A diferença é pequena aqui, mas mostra se a pessoa entendeu o "+1".
 
-**P4 · O3 · interpretar · → §5, A1**
+**P4 · O3 · interpretar · → §6, A1**
 O log de consultas, ao abrir a tela de um restaurante, mostra:
 ```
 SELECT * FROM pratos WHERE restaurante_id = 9 LIMIT 30
@@ -128,12 +128,12 @@ O perfil mostra "seguidores", calculado com `COUNT(*)` a cada abertura. Em perfi
 - *Gabarito:* guardar o total numa coluna (dado derivado guardado), atualizada na mesma transação de cada seguir ou deixar de seguir. A leitura vira uma linha; o custo é uma escrita a mais por seguidor novo, e a obrigação de manter as duas versões iguais (a conferência pega divergências).
 - *Erro típico:* "cache com o total". Fica velho até expirar e não resolve a conta cara na hora de refazer.
 
-**P11 · O6 · refutar · → §5**
+**P11 · O6 · refutar · → §6**
 "N+1 é problema de ORM. Nosso app só fala com a API, nunca com o banco, então não temos." Responda.
 - *Gabarito:* o desenho é o mesmo em qualquer andar: o app pede a lista e depois chama a API uma vez por item. E sai mais caro, porque cada chamada passa pela internet (dezenas de milissegundos, não 2 ms). Corrige-se igual: a API devolve os relacionados junto, ou oferece uma rota em lote (`?ids=7,9,12`).
 - *Erro típico:* tratar o N+1 como detalhe de banco de dados. É um padrão de idas e voltas.
 
-**P12 · O8 · refutar · → §6, §5**
+**P12 · O8 · refutar · → §7, §6**
 A IA "resolveu" o N+1 da tela de feed pondo um cache na frente da busca de autor. O tempo caiu. Por que isso não é a correção?
 - *Gabarito:* o cache esconde o problema até expirar: no primeiro acesso, ou depois da validade, as N consultas voltam. E buscar no cache item por item ainda é N+1, só que contra o cache. A correção de verdade é pedir em lote.
 - *Erro típico:* "se ficou rápido, está resolvido". Medir num momento com o cache cheio não mostra o pior caso.
@@ -143,7 +143,7 @@ O teste da tela de feed (20 posts) falhou na integração com: `AssertionError: 
 - *Gabarito:* a tela devia fazer 2 consultas e fez 22, ou seja, 20 a mais, uma por post. Alguém voltou a acessar uma relação item a item (por exemplo, um campo novo do autor ou um `post.algo` no serializador) sem carregamento antecipado. O teste fez o trabalho dele: pegou o N+1 antes da produção.
 - *Erro típico:* "aumentar o número do teste para 22". Aí o teste para de proteger a tela.
 
-**P14 · O8 · interpretar · → §6, §2**
+**P14 · O8 · interpretar · → §7, §2**
 A IA entregou:
 ```python
 def para_json(post):
@@ -173,3 +173,4 @@ Quantas consultas esse código faz por página, onde o problema se esconde, e o 
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; objetivos O1–O8; banco de 15 perguntas. O roteiro ganhou "Para aprofundar" A1 (como ligar o log de consultas), A2 (o teste que conta consultas), A3 (o nome da correção em cada ORM) e A4 (as contas: consultas e espera, API pelo celular, paralelo não resolve, explosão de linhas, lista limitada, contador guardado). O exercício e o fechamento do projeto-espinha pediam "ligue o log" e "escreva um teste que falhe acima de N consultas" sem ensinar como; agora apontam para A1 e A2. Teste da aula: a pergunta 1 (só contar 51 consultas) virou uma de ler o log e corrigir; 2 e 3 mantidas; todas com ponteiros. Narração sem mudança (943 palavras). Nenhum erro de precisão encontrado no conteúdo existente.
 - **Lacunas que ficaram:** nenhum caso público datado de incidente por N+1. A frase do "Da prática" sobre entrevistas técnicas ("um dos erros que mais derrubam candidatos") é experiência nossa, não medida.
+- **2026-12-15 (decisão do dono: sem leitura fora do vídeo, sem teto de tempo):** o "Para aprofundar" do roteiro virou a seção narrada "Aprofundando" (NARRAÇÃO + TELA), com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo e agora apontam para conteúdo narrado na aula. Nenhuma pergunta mudou.

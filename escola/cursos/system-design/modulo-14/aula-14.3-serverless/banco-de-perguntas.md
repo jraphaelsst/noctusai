@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 14.3 — Serverless
 
-> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula. Preços são de exemplo e vêm no enunciado: o aluno é avaliado pela conta.
+> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula. Preços são de exemplo e vêm no enunciado: o aluno é avaliado pela conta.
 
 ## Mapa do assunto
 
@@ -13,7 +13,7 @@
 - idempotência; repetição do evento e da chamada → §3, A4
 - destino para os eventos que falham → §3, A4
 - limites: tempo máximo, início a frio, sem estado, conexões → §4
-- teto de concorrência por conta → §6
+- teto de concorrência por conta → §7
 - ponto de empate função × contêiner → §5, A1
 
 **2. Números e contas**
@@ -31,20 +31,20 @@
 
 **4. Julgamento**
 - função para volume baixo, irregular ou imprevisível; contêiner para alto e constante → §5
-- função como cola entre serviços → §6
+- função como cola entre serviços → §7
 - trabalho longo vai para outra peça → §4, A5
 - menos memória pode ser mais lento (menos processador) → A2
 
 **5. Crenças erradas (e o que as refuta)**
 - "serverless = sem servidor" → refuta: o servidor é do provedor (§2)
 - "função é sempre mais barata" → refuta: empate em ~6 chamadas/s constantes; Prime Video (§5)
-- "escala infinita" → refuta: o provedor limita as cópias simultâneas (§6)
+- "escala infinita" → refuta: o provedor limita as cópias simultâneas (§7)
 - "evento chega uma vez" → refuta: aviso pode repetir; o provedor reexecuta (§3)
 - "abrir conexão dentro da função é inofensivo" → refuta: mil cópias esgotam o Postgres (§4, A3)
 - "evento que falha some sem problema" → refuta: sem destino, ele é descartado em silêncio (§3, A4)
 
 **6. Casos reais**
-- retorno do conversor de vídeo de uma plataforma de vídeo → §3, §6
+- retorno do conversor de vídeo de uma plataforma de vídeo → §3, §7
 - Prime Video (componente de monitoramento, 2023) → §5; aula 9.4
 - laço de gatilho na mesma pasta (alerta dos provedores) → §3
 
@@ -122,7 +122,7 @@ Uma função assíncrona falhou com um evento malformado. Quantas vezes o Lambda
 - *Gabarito:* a chamada original mais duas novas tentativas; depois, sem destino configurado, o evento é descartado. Com destino de falha (fila de mensagens mortas ou *on-failure*), ele fica guardado para análise.
 - *Erro típico:* "fica tentando para sempre". Isso é o comportamento de uma fila sem limite de tentativas, não da invocação assíncrona.
 
-**P12 · O6 · interpretar · → §7, A3**
+**P12 · O6 · interpretar · → §8, A3**
 Código gerado pela IA:
 ```
 def handler(evento, contexto):
@@ -138,7 +138,7 @@ O que está errado, e como fica?
 - *Gabarito:* paga por chamada; com volume alto e constante, a soma passa o custo de um servidor ligado (empate de ~6 chamadas/s no exemplo da aula). O componente de monitoramento do Prime Video, de alto volume, ficou caro em funções e voltou a ser um processo só.
 - *Erro típico:* tirar a regra oposta ("serverless é caro"). Depende do formato da carga.
 
-**P14 · O6 · refutar · → §6**
+**P14 · O6 · refutar · → §7**
 "Com função, a escala é infinita: mil, um milhão de chamadas simultâneas, tanto faz." Responda.
 - *Gabarito:* o provedor limita quantas cópias rodam ao mesmo tempo por conta (e por região); além disso, o banco atrás não aguenta. Escalar muito não é escalar infinito, nem barato.
 - *Erro típico:* confundir "escala sem eu configurar" com "sem limite".
@@ -160,3 +160,4 @@ Diferencie uma função disparada por mensagem na fila de um worker em contêine
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 15 perguntas. "Para aprofundar" novo: A1 (GB-segundo e ponto de empate, conferindo os números da §5), A2 (ler a linha `REPORT`; `Init Duration`), A3 (cliente fora do *handler*, concorrência reservada, intermediário), A4 (filtro de prefixo, nome determinístico, tentativas assíncronas e destino de falha), A5 (trabalho longo). Glossário: GB-segundo, concorrência reservada, linha `REPORT`. Teste com ponteiros. Narração inalterada. Contas da §5 conferidas (US$ 1,87 por milhão; empate ≈ 16 milhões/mês ≈ 6/s): corretas.
 - **Marcado [não verificado]:** os preços de exemplo de A1 (tabela pública do Lambda até 2025).
 - **Lacunas que ficaram:** orquestradores de etapas (Step Functions e equivalentes) não são ensinados nem cobrados.
+- **2026-12-15 (decisão do dono):** "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2… (os ponteiros `→ An` continuam valendo); sem teto de tempo. Narração: 1589 palavras, 764 delas na seção nova.

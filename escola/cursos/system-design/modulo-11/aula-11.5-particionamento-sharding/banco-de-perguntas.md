@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 11.5 — Particionamento (sharding)
 
-> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
+> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -13,7 +13,7 @@ Comparado com a linha da GRADE ("dividir dados entre máquinas, escolher a chave
 - faixa × hash; módulo (`%`); a mesma chave sempre no mesmo pedaço → §3
 - chave composta canal + janela; multi-tenant (empresa como chave) → §4
 - identificador fora do contador: UUID v4, UUID v7, 64 bits com o pedaço dentro; gerado na aplicação → §6
-- hash estável × hash embutido → §8, A1
+- hash estável × hash embutido → §9, A1
 - índice secundário local × global → A2
 - colocalização; tabela de referência → A3
 
@@ -27,18 +27,18 @@ Comparado com a linha da GRADE ("dividir dados entre máquinas, escolher a chave
 - escrever o roteador com hash estável (`md5` → inteiro → `% n`) → A1
 - pedir o particionamento ao banco: Citus `create_distributed_table`, `create_reference_table`; MongoDB `sh.shardCollection` → A3
 - gerar UUID v7 (função do banco ou biblioteca) → A4
-- conferir o hash que a IA usou → §8
+- conferir o hash que a IA usou → §9
 
 **4. Julgamento**
-- escolher pela consulta que mais importa (faixa × hash) → §3, §7
-- a chave vem da entidade mais importante; o que se relaciona vai junto → §7
+- escolher pela consulta que mais importa (faixa × hash) → §3, §8
+- a chave vem da entidade mais importante; o que se relaciona vai junto → §8
 - índice local × global: custo da busca × custo da escrita → A2
-- aumentar partições num log quebra a ordem por chave → §7
+- aumentar partições num log quebra a ordem por chave → §8
 - UUID v7 como padrão para sistema novo; v7 revela a hora → §6, A4
 
 **5. Crenças erradas (e o que as refuta)**
-- "hash é o padrão e faixa é raridade" → refuta: partir por tempo é muito comum (§7)
-- "`hash()` da linguagem serve para o roteador" → refuta: o hash de texto do Python muda a cada execução (§8, A1)
+- "hash é o padrão e faixa é raridade" → refuta: partir por tempo é muito comum (§8)
+- "`hash()` da linguagem serve para o roteador" → refuta: o hash de texto do Python muda a cada execução (§9, A1)
 - "o contador automático continua servindo" → refuta: dois pedaços criam o pedido 1001 (§6)
 - "UUID v4 é sempre a melhor escolha" → refuta: inserções espalhadas incham o índice (§6)
 - "SaaS precisa virar microsserviços para ter uma boa chave" → refuta: empresa_id já está em quase todas as tabelas (§4)
@@ -49,7 +49,7 @@ Comparado com a linha da GRADE ("dividir dados entre máquinas, escolher a chave
 - Discord (post público de 2017): canal + janela de 10 dias → §4, A4
 - Instagram (2012): id de 64 bits com o pedaço dentro → §6, A4
 - Twitter Snowflake (2010) → A4
-- Kafka: hash da chave % partições (MurmurHash) → §7, A1
+- Kafka: hash da chave % partições (MurmurHash) → §8, A1
 
 **7. Ligações**
 - vem de: 11.1 (o degrau do sharding; partição na mesma máquina), 3.2 (chaves), 3.4 (índices em árvore), 11.3 A4 (contador e troca de primária)
@@ -105,7 +105,7 @@ Escreva (ou descreva linha a linha) uma função que devolve a partição de uma
 - *Gabarito:* `int(hashlib.md5(chave.encode()).hexdigest(), 16) % n`: MD5 do texto, convertido de hexadecimal para inteiro, resto por `n`. O `hash()` de texto do Python usa uma semente sorteada a cada execução (desde a 3.3), então a mesma chave cai em pedaços diferentes depois de reiniciar.
 - *Erro típico:* testar `hash(42)` e concluir que é estável. Para inteiros pequenos é; para texto, não.
 
-**P8 · O6 · interpretar · → §8, A1**
+**P8 · O6 · interpretar · → §9, A1**
 Depois de um deploy, o suporte recebe reclamações de clientes que "perderam o carrinho". O roteador é `hash(cliente_id_texto) % 8`, em Python, e o deploy reiniciou os processos. O que aconteceu?
 - *Gabarito:* o hash embutido de texto mudou com a nova semente da execução: cada cliente passou a ser roteado para outro pedaço, onde o carrinho dele não existe. O dado não sumiu; está no pedaço antigo. Correção: hash estável (MD5, MurmurHash) e, para os carrinhos, migrar ou consultar o pedaço antigo.
 - *Erro típico:* "o deploy apagou os dados". Nada foi apagado; o roteador perdeu o endereço.
@@ -130,7 +130,7 @@ Compare UUID v4, UUID v7 e o id de 64 bits com o pedaço dentro em: tamanho, coo
 - *Gabarito:* v4: 128 bits, sem coordenação, inserções espalhadas pelo índice, não revela nada. v7: 128 bits, sem coordenação, inserções em ordem no fim do índice, revela a hora de criação. 64 bits: metade do tamanho, precisa saber o número do pedaço (alguma coordenação), em ordem de tempo, revela hora e pedaço.
 - *Erro típico:* "v7 é um v4 mais novo e melhor em tudo". Ele expõe a hora, o que pode ser sensível.
 
-**P13 · O4 · decidir · → §7**
+**P13 · O4 · decidir · → §8**
 O placar de partidas usa um log com 6 partições, com a chave = id da partida. No meio de um campeonato, alguém quer subir para 10 partições "para aguentar mais". O que pode dar errado, e o que você propõe?
 - *Gabarito:* hash % 6 vira hash % 10: as partidas em andamento mudam de partição, e eventos da mesma partida podem ser lidos fora de ordem (parte na partição velha, parte na nova). Propor: aumentar entre campeonatos, com o log drenado, ou criar desde o início partições de sobra.
 - *Erro típico:* "mais partições, mais vazão, sem efeito colateral". A ordem por chave depende do número de partições ficar igual.
@@ -140,19 +140,20 @@ Depois de particionar, um colega propõe: "cada pedaço continua com o seu `SERI
 - *Gabarito:* funciona até um pedaço passar de 1 bilhão ou até criar um terceiro pedaço; é um combinado frágil, escondido na configuração. E continua sem saber o id antes de gravar (uma nova tentativa pode duplicar o pedido). Melhor um id gerado na aplicação: UUID v7, ou 64 bits com o número do pedaço dentro.
 - *Erro típico:* aceitar porque "1 bilhão é muito". O problema não é só o limite, é depender de um contador por pedaço que alguém precisa lembrar de separar.
 
-**P15 · O6 · refutar · → §7**
+**P15 · O6 · refutar · → §8**
 Um colega diz: "particionamento por faixa é coisa do passado; todo banco moderno usa hash". Responda.
 - *Gabarito:* faixa é comum, principalmente por tempo (pedidos, métricas, registros de acesso), porque a busca por intervalo vai direto a um pedaço. Hash espalha a carga e perde a ordem. Escolha pela consulta que mais importa.
 - *Erro típico:* concordar porque o exemplo da aula (Discord) usa hash. A chave do Discord junta hash com uma janela de tempo.
 
 ### Conferência nos dois sentidos (2026-12-15)
 
-- Toda pergunta aponta seção existente desta aula (§2–§8, A1–A4); nenhuma aponta aula posterior.
+- Toda pergunta aponta seção existente desta aula (§2–§9, A1–A4); nenhuma aponta aula posterior.
 - Objetivos cobertos: O1 (P1), O2 (P3, P9, P12), O3 (P2, P6, P11), O4 (P4, P5, P13), O5 (P7, P10), O6 (P8, P14, P15).
 - Tipos: explicar (P1), calcular (P2, P6, P11), achar (P7, P10), diferenciar (P3, P9, P12), decidir (P4, P13), refutar (P14, P15), interpretar (P5, P8).
 - Exercício: o passo 3 (script com hash estável) tem o "como" em A1.
 
 ## Revisão
 
-- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 15 perguntas. A aula ganhou "Para aprofundar" A1 (roteador com hash estável em Python; a semente do `hash()` de texto; MD5 serve para espalhar), A2 (índice secundário local × global; nomes no DynamoDB), A3 (Citus com colocalização e tabelas de referência; MongoDB `sh.shardCollection`; Vitess) e A4 (16 × 8 bytes; o horário dentro do UUID v7; contas do id do Instagram; Snowflake; a janela de 10 dias do Discord). Glossário: índice secundário local × global, colocalização. Teste com ponteiros. Narração sem mudança (1.038 palavras). Nenhum erro de precisão encontrado no conteúdo existente.
+- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 15 perguntas. A aula ganhou as partes A1 (roteador com hash estável em Python; a semente do `hash()` de texto; MD5 serve para espalhar), A2 (índice secundário local × global; nomes no DynamoDB), A3 (Citus com colocalização e tabelas de referência; MongoDB `sh.shardCollection`; Vitess) e A4 (16 × 8 bytes; o horário dentro do UUID v7; contas do id do Instagram; Snowflake; a janela de 10 dias do Discord). Glossário: índice secundário local × global, colocalização. Teste com ponteiros. Narração sem mudança (1.038 palavras). Nenhum erro de precisão encontrado no conteúdo existente.
+- **2026-12-15 (Aprofundando narrado, decisão do dono):** a antiga leitura "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (TELA + NARRAÇÃO, partes A1, A2… com os mesmos números); sem teto de tempo. Os ponteiros `→ An` continuam válidos; nenhuma pergunta mudou.
 - **Pontos não verificados:** a função `uuidv7()` do PostgreSQL 18 (marcada em A4). Os detalhes do Instagram, do Snowflake e do Discord vêm dos posts públicos como os conheço, sem releitura nesta revisão.

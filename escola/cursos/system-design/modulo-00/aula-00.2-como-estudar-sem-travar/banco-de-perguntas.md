@@ -2,7 +2,7 @@
 
 > Documento interno do curso (não exibido ao aluno como está). Feito pela skill
 > `escola-conteudo-e-perguntas` na revisão 2 (2026-12-15). Ponteiros: `→ §n` é a seção n do
-> `roteiro.md`; `→ An` é o item n do "Para aprofundar"; `→ aula 00.1 §n` é a aula anterior.
+> `roteiro.md`; `→ An` é a parte n da seção "Aprofundando" do roteiro; `→ aula 00.1 §n` é a aula anterior.
 > Aula de estudo: banco de 6 a 10 perguntas.
 
 ## Mapa do assunto
@@ -20,7 +20,7 @@ ficha (Roediger e Karpicke, 2006; Cepeda et al., 2006; Dunlosky et al., 2013; Bj
 - repetição espaçada → §4, A2
 - sono e consolidação da memória → §4
 - ordem das fontes: aula → documentação oficial → livros e blogs de engenharia; material pelo momento → §5, A4
-- IA tutora e "explique antes de aceitar" → §5, §8
+- IA tutora e "explique antes de aceitar" → §5, §9
 
 **2. Números e contas**
 - os intervalos de exemplo (1, 3, 7, 21 dias) e a conta das datas → §4 (TELA), A2
@@ -30,7 +30,7 @@ ficha (Roediger e Karpicke, 2006; Cepeda et al., 2006; Dunlosky et al., 2013; Bj
 **3. Como fazer**
 - montar o calendário de revisão e o que fazer quando erra (o intervalo volta ao começo) → A2
 - o roteiro de quando travar e o bilhete da dúvida → A3
-- os três pedidos de tutora → §8
+- os três pedidos de tutora → §9
 - conferir uma afirmação na documentação oficial (site, versão, nome exato, padrão e avisos) → A4
 - explicar e prever cada decisão da IA antes de aceitar → §5
 
@@ -38,14 +38,14 @@ ficha (Roediger e Karpicke, 2006; Cepeda et al., 2006; Dunlosky et al., 2013; Bj
 - quando seguir em frente (travou depois de tentar) e quando insistir (ainda não tentou outro ângulo) → §3, A3
 - qual fonte para qual dúvida (ferramenta → documentação; profundidade → livro; caso real → blog) → §5, A4
 - material cedo demais não é falta de jeito → §5
-- "direção vale mais que velocidade" é opinião, marcada como opinião → §7
+- "direção vale mais que velocidade" é opinião, marcada como opinião → §8
 
 **5. Crenças erradas** (com o caso que a refuta)
 - "reler três vezes é estudar bem" → no experimento, reler ganha em 5 minutos e perde em 1 semana (A1)
 - "se parece fácil, eu sei" → a ilusão de fluência: quem só releu achava que ia lembrar mais (§4, A1)
 - "aprende-se 90% ensinando" (a pirâmide) → a pirâmide não tem base em pesquisa (§4)
 - "travar é sinal de que não levo jeito" → quebrar faz parte; muitas vezes a aula seguinte explica (§3)
-- "a IA disse que é da documentação, então é" → a IA afirma com a mesma segurança o certo e o inventado (§8, A4)
+- "a IA disse que é da documentação, então é" → a IA afirma com a mesma segurança o certo e o inventado (§9, A4)
 - "virar a noite rende mais" → o sono ajuda a consolidar a memória (§4)
 
 **6. Casos reais**
@@ -103,7 +103,7 @@ Uma turma testou dois jeitos de estudar o mesmo texto (dados de exemplo, no form
 - *Gabarito:* reler ganha logo depois e perde uma semana depois; tentar lembrar fixa mais. E quem releu se sentia mais seguro (7 contra 5): é a ilusão de fluência, porque reconhecer o texto parece saber.
 - *Erro típico:* olhar só a primeira linha e concluir que reler funciona melhor. O que importa é o que fica quando você precisa usar.
 
-**P5 · O2, O6 · decidir · → §8; §3; A3** *(teste da aula, pergunta 2)*
+**P5 · O2, O6 · decidir · → §9; §3; A3** *(teste da aula, pergunta 2)*
 Você travou na aula de concorrência depois de duas tentativas e pediu ajuda à IA. O que pedir a ela, e o que fazer com a aula?
 - *Gabarito:* pedir uma pista, não a resposta pronta. Se ainda não fizer sentido, escrever o bilhete da dúvida, seguir para a próxima aula e voltar depois.
 - *Erro típico:* pedir a explicação completa e copiar. O esforço de lembrar some, e a dúvida volta na próxima vez.
@@ -128,7 +128,7 @@ Um colega diz: "não adianta fazer exercício; está provado que a gente aprende
 - *Gabarito:* a pirâmide com essas porcentagens não tem base em pesquisa. Explicar ajuda porque é lembrar sem olhar, e isso é prática de recuperação; mas o que a pesquisa mais apoia são testes de prática e estudo espaçado (Dunlosky e colegas, 2013), e o exercício é justamente isso.
 - *Erro típico:* "a pirâmide está errada, então ensinar não ajuda". A ideia de fundo é certa; os números é que não têm base.
 
-**P10 · O6 · interpretar · → §8; §5**
+**P10 · O6 · interpretar · → §9; §5**
 Leia esta conversa e aponte os dois erros da IA e o que você faria.
 
 > **Você:** travei em cache; me dê só uma pista.
@@ -142,7 +142,7 @@ Leia esta conversa e aponte os dois erros da IA e o que você faria.
 - **Todo objetivo tem pergunta:** O1: P1 · O2: P5 · O3: P2, P4, P6 · O4: P3 · O5: P7, P8 · O6: P5, P7, P10 · O7: P9.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** P3 usa a conta das datas e a regra do erro do A2; P4 a leitura da tabela do A1; P8 os cinco passos do A4; P9 a pirâmide (§4) e a revisão de 2013 (A1).
 - **Todo item do mapa tem seção:** sim.
-- **Releitura como aluno:** P10 cita "cache-aside" e "TTL", que o aluno ainda não aprendeu; a pergunta não cobra o que eles são, só os dois erros da IA (ensinados no §8). Mantida.
+- **Releitura como aluno:** P10 cita "cache-aside" e "TTL", que o aluno ainda não aprendeu; a pergunta não cobra o que eles são, só os dois erros da IA (ensinados no §9). Mantida.
 - **Contagem por tipo:** explicar 1 (P1) · diferenciar 1 (P2) · calcular 1 (P3) · interpretar 2 (P4, P10) · decidir 3 (P5–P7) · achar 1 (P8) · refutar 1 (P9). **Total: 10.**
 - **Teste da aula:** P6, P5 e P7 (perguntas 1, 2 e 3).
 
@@ -156,3 +156,4 @@ Leia esta conversa e aponte os dois erros da IA e o que você faria.
   ponteiros. Nenhum erro de precisão encontrado no conteúdo existente.
 - Pendente: os percentuais do A1 foram citados de memória do artigo de Roediger e Karpicke
   (2006) e estão marcados [não verificado]; conferir no artigo antes da gravação.
+- 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 939 → 1.655 palavras (~5,4 → ~9,5 min). O A3 dizia "(seção 8)" para o Com a IA, que é o §9: na narração virou "no Com a IA".

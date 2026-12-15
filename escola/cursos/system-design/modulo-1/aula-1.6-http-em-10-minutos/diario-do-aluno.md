@@ -12,5 +12,5 @@
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
 | Resposta do exercício (a requisição escolhida (método, caminho, status, 3 cabeçalhos, cache) + o `Cache-Control` da página da sua conta) | |
-| Leu o "Para aprofundar"? Algum item ficou confuso? |  |
+| A parte "Aprofundando" ficou clara? Onde travou? | |
 | Uma frase: o que você leva desta aula? | |

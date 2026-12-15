@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 4.1 — Autenticação vs autorização
 
-> Documentação interna (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y §n` = aula anterior. Os números das perguntas são diferentes dos exemplos da aula.
+> Documentação interna (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y §n` = aula anterior. Os números das perguntas são diferentes dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -14,13 +14,13 @@ Comparado com a linha 4.1 da `GRADE.md` ("separar quem é você de o que você p
 - autenticação e autorização são independentes (autenticado sem autorização; autorizado sem autenticação no link público) → §3
 - link público como chave; identificador enumerável → §3, A1
 - autorização mora no servidor → §4
-- identidade vem do token verificado, nunca do corpo → §6
-- JWT assinado, não cifrado → §6
-- BOLA (autorização quebrada no nível do objeto), OWASP API1 → §6
-- 404 no lugar de 403 → §6, A3
+- identidade vem do token verificado, nunca do corpo → §7
+- JWT assinado, não cifrado → §7
+- BOLA (autorização quebrada no nível do objeto), OWASP API1 → §7
+- 404 no lugar de 403 → §7, A3
 
 **2. Números e contas**
-- 401 × 403 × 404 → §2, §6, A3
+- 401 × 403 × 404 → §2, §7, A3
 - quantos palpites para achar um link: sequencial (10 mil ÷ 50 por segundo) × aleatório (62²² ≈ 2,7 × 10³⁹, ~131 bits) → A1
 - UUID v4: 122 bits de acaso; `token_urlsafe(16)` = 22 caracteres → A1
 
@@ -28,8 +28,8 @@ Comparado com a linha 4.1 da `GRADE.md` ("separar quem é você de o que você p
 - testar a conferência de dono com duas contas e `curl -i` (o que ler: a linha de status) → A2
 - corrigir na consulta: `WHERE id = … AND cliente_id = <id do token>`; zero linhas → 404 → A2 (usa aula 3.2 §3)
 - gerar código com o gerador criptográfico (`secrets`, `crypto`), nunca `random()` → A1
-- testes no mesmo endereço com código exato (sem login 401; dono 200; outra pessoa 404 ou 403) → §7, A3
-- revisar a rota escrita pela IA (de onde vem o usuário; a busca filtra pelo dono?) → §7
+- testes no mesmo endereço com código exato (sem login 401; dono 200; outra pessoa 404 ou 403) → §8, A3
+- revisar a rota escrita pela IA (de onde vem o usuário; a busca filtra pelo dono?) → §8
 
 **4. Julgamento**
 - esconder botão é UX, não proteção → §4
@@ -42,19 +42,19 @@ Comparado com a linha 4.1 da `GRADE.md` ("separar quem é você de o que você p
 - "logado = pode tudo" → Carla logada recebe 403 ao editar (§3)
 - "401 quer dizer não autorizado, então é autorização" → o nome é histórico; 401 é autenticação (§2)
 - "escondi o botão, está protegido" → `DELETE /arquivos/42` direto na API (§4)
-- "o cliente manda o dono no corpo, e pronto" → o corpo quem escreve é o cliente (§6)
-- "o JWT é cifrado, ninguém lê" → é só assinado; qualquer um lê o conteúdo (§6)
+- "o cliente manda o dono no corpo, e pronto" → o corpo quem escreve é o cliente (§7)
+- "o JWT é cifrado, ninguém lê" → é só assinado; qualquer um lê o conteúdo (§7)
 - "embaralhar o número protege" → quem descobre a regra percorre os 10 mil (§3, A1)
-- "com o id do token já está seguro" → token diz quem, não diz se o pedido 1002 é dela (§6)
-- "teste que aceita 401 ou 404 está bom" → passa quando a rota nem existe (§7, A3)
+- "com o id do token já está seguro" → token diz quem, não diz se o pedido 1002 é dela (§7)
+- "teste que aceita 401 ou 404 está bom" → passa quando a rota nem existe (§8, A3)
 
 **6. Casos reais**
 - Google Drive: papéis de compartilhamento e "qualquer pessoa com o link" (central de ajuda do Google Drive) → §3
-- OWASP API Security Top 10, edição de 2023: API1 é BOLA → §6
+- OWASP API Security Top 10, edição de 2023: API1 é BOLA → §7
 - caso de incidente com marca: não usado (decisão do dono de 2026-12-04: exemplos genéricos)
 
 **7. Ligações**
-- vem de: aula 1.6 (cabeçalhos; credencial nunca no endereço), aula 2.2 §4 (códigos de status) e §7 (rota por número sem dono), aula 3.2 §3 (`WHERE`)
+- vem de: aula 1.6 (cabeçalhos; credencial nunca no endereço), aula 2.2 §4 (códigos de status) e §8 (rota por número sem dono), aula 3.2 §3 (`WHERE`)
 - vai para: 4.2 (o caminho), 4.3 (como a credencial nasce: sessão e token), 4.4 (fronteira de confiança junta tudo)
 - confunde-se com: 401 × 403 (nome histórico); autenticação × identificação; papel × lista de acesso
 
@@ -87,7 +87,7 @@ Qual a diferença entre 401 e 403? Dê a situação de cada um num app de banco.
 - *Gabarito:* 401: o pedido chegou sem credencial ou com credencial vencida ("faça login"); ex.: o app ficou aberto até a sessão vencer. 403: o banco sabe quem você é, mas você não pode; ex.: um usuário com perfil "consulta" da conta da empresa tenta fazer uma transferência.
 - *Erro típico:* usar 401 para "não tem permissão" porque o nome em inglês é *Unauthorized*. O nome é histórico; 401 trata de autenticação.
 
-**B4 · O2 · decidir · → A3, §6**
+**B4 · O2 · decidir · → A3, §7**
 Numa plataforma de cursos, (a) um aluno matriculado tenta apagar uma aula que ele consegue assistir; (b) um aluno pede `/certificados/5521`, que é de outra pessoa; (c) alguém sem login pede `/minha-conta`. Que código você responde em cada caso, e por quê?
 - *Gabarito:* (a) 403: ele já vê a aula, então dizer "você não pode" não revela nada. (b) 404: para ele o certificado nem existe; responder 403 confirmaria que o número 5521 é válido. (c) 401, com o cabeçalho `WWW-Authenticate`.
 - *Erro típico:* responder 403 em (b). Funciona, mas confirma a existência do recurso a quem testa números.
@@ -97,12 +97,12 @@ O time de front escondeu o botão "Cancelar pedido" para quem não é gerente. E
 - *Gabarito:* qualquer pessoa pode mandar o pedido direto para a API, sem passar pela tela (com `curl`, por exemplo). Esconder o botão melhora a experiência; a proteção é o servidor conferir, em todo pedido, quem pede, qual recurso e qual ação. Se a regra não está no servidor, ela não existe.
 - *Erro típico:* "o usuário comum não sabe chamar a API". Basta um curioso, ou um robô.
 
-**B6 · O3 · refutar · → §6**
+**B6 · O3 · refutar · → §7**
 Um colega diz: "O JWT é seguro, então posso pôr o CPF e o saldo do cliente dentro dele, ninguém lê". Responda.
 - *Gabarito:* o JWT é **assinado, não cifrado**: a assinatura impede alteração, mas qualquer um que tenha o token lê o conteúdo. CPF e saldo ficariam expostos a quem pegar o token.
 - *Erro típico:* confundir "não dá para alterar" com "não dá para ler".
 
-**B7 · O3 · decidir · → §6**
+**B7 · O3 · decidir · → §7**
 A rota `POST /comentarios` recebe `{ "post": 314, "texto": "…", "autor": 58 }`. O que você muda no contrato, e o que o servidor confere antes de gravar?
 - *Gabarito:* tirar `autor` do corpo; o autor é o id de quem pede, vindo do token verificado. Antes de gravar, conferir que essa pessoa pode comentar no post 314 (o post existe e está aberto a ela).
 - *Erro típico:* conferir só que `autor` bate com o token e manter o campo. O campo é inútil e convida a erro; e ainda falta a checagem do post.
@@ -133,7 +133,7 @@ Um colega diz: "Vou gerar o código do link com `Math.random()` e transformar em
 - *Gabarito:* `Math.random()` (e `random()` em outras linguagens) não é feito para segredo: a sequência pode ser prevista por quem observa alguns valores. Link que vale como chave usa o gerador criptográfico (`crypto.getRandomValues()`, `crypto.randomUUID()`, `secrets.token_urlsafe(16)` em Python).
 - *Erro típico:* achar que "parece aleatório" basta. O que importa é ninguém conseguir prever o próximo.
 
-**B12 · O6 · interpretar · → §7, A3**
+**B12 · O6 · interpretar · → §8, A3**
 A IA entregou este teste para a rota `GET /pedidos/{id}`:
 ```
 resposta = cliente_sem_login.get("/pedidos/1001")
@@ -143,7 +143,7 @@ O que está errado, e que testes você pede no lugar?
 - *Gabarito:* aceitar "401 ou 404" deixa o teste verde mesmo se a rota não existir (404 por falta de rota) ou se a autenticação estiver quebrada. Pedir, no mesmo endereço: sem login → exatamente 401; o dono pede o próprio pedido → 200 (prova que a rota existe); outra pessoa pede → o código exato escolhido (404 ou 403).
 - *Erro típico:* "o teste é mais flexível, então é melhor". Flexível aqui quer dizer que ele não prova nada.
 
-**B13 · O6 · decidir · → §7, §6**
+**B13 · O6 · decidir · → §8, §7**
 Você pediu à IA a rota "listar minhas mensagens" e ela escreveu `SELECT * FROM mensagens WHERE conversa_id = :conversa_id`, com `conversa_id` vindo do endereço. Você aceita? O que pede para mudar?
 - *Gabarito:* não aceita como está: a busca filtra só pela conversa, que vem do cliente. Falta conferir que quem pede (id do token verificado) participa daquela conversa, por exemplo juntando a tabela de participantes ou checando antes; se não participa, 404.
 - *Erro típico:* aceitar porque "a rota exige login". Login responde quem é; não responde se a conversa é dela.
@@ -151,5 +151,6 @@ Você pediu à IA a rota "listar minhas mensagens" e ela escreveu `SELECT * FROM
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; objetivos O1–O6; banco com 13 perguntas, todos os 7 tipos (explicar B1, B5 · diferenciar B2, B3 · decidir B4, B7, B13 · refutar B6, B11 · achar B8 · interpretar B9, B12 · calcular B10). Conteúdo novo só na leitura: A1 (a conta do link: sequencial × aleatório, bits, gerador criptográfico, UUID v4), A2 (teste com duas contas e `curl -i`; correção na consulta), A3 (401 × 403 × 404, `WWW-Authenticate`, código exato no teste), A4 (papéis × lista de acesso). Narração sem mudança (981 palavras contadas nas linhas NARRAÇÃO). Teste da aula mantido, com ponteiros.
-- **Conferência nos dois sentidos:** O1: B1, B2 · O2: B3, B4 · O3: B5, B6, B7 · O4: B8, B9 · O5: B10, B11 · O6: B12, B13. Todo item do mapa aponta para §2–§7 ou A1–A4; os ponteiros de outras aulas são só para aulas anteriores (1.6, 2.2, 3.2). O exercício (apps do aluno, pergunta do servidor, bônus com três testes) usa só §2–§7 e A2–A3.
+- **Conferência nos dois sentidos:** O1: B1, B2 · O2: B3, B4 · O3: B5, B6, B7 · O4: B8, B9 · O5: B10, B11 · O6: B12, B13. Todo item do mapa aponta para §2–§8 ou A1–A4; os ponteiros de outras aulas são só para aulas anteriores (1.6, 2.2, 3.2). O exercício (apps do aluno, pergunta do servidor, bônus com três testes) usa só §2–§8 e A2–A3.
 - **Lacunas que ficaram:** nenhum caso real de incidente com marca (decisão do dono, exemplos genéricos). Controle de acesso por atributos (ABAC) e políticas centralizadas ficam fora do Nível 1.
+- **2026-12-15 (decisão do dono: sem leitura fora do vídeo, sem teto de tempo):** o "Para aprofundar" do roteiro virou a seção narrada "Aprofundando" (NARRAÇÃO + TELA), com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo e agora apontam para conteúdo narrado na aula. Nenhuma pergunta mudou.

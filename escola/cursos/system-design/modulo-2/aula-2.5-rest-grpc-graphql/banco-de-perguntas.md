@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 2.5 — REST, gRPC, GraphQL: quando cada um
 
-> Documentação interna do curso (procedimento: skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção n do roteiro desta aula; `→ An` = item do "Para aprofundar" do roteiro; `→ aula X.Y §n` = aula anterior. Nenhuma pergunta aponta para aula posterior.
+> Documentação interna do curso (procedimento: skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção n do roteiro desta aula; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y §n` = aula anterior. Nenhuma pergunta aponta para aula posterior.
 
 ## Mapa do assunto
 
@@ -28,17 +28,17 @@
 - Monitorar GraphQL pela lista de erros, não só pelo status → §3, A1
 
 ### Julgamento
-- Escolher pelo problema medido: API pública → REST; telas variadas com time que controla os apps → GraphQL; serviço com serviço, volume → gRPC → §5, §7
+- Escolher pelo problema medido: API pública → REST; telas variadas com time que controla os apps → GraphQL; serviço com serviço, volume → gRPC → §5, §8
 - Tentar o degrau do REST antes de trocar → §5
 - Quando o endpoint por tela vira trabalho sem fim (muitas telas que mudam) → Teste 1, §5
-- "É o que as empresas grandes usam" não é problema medido → §7
+- "É o que as empresas grandes usam" não é problema medido → §8
 
 ### Crenças erradas
 - "GraphQL é mais rápido que REST" — refutada por: o custo vai para o servidor; N+1 e consultas pesadas → §3, A2
 - "Status 200 = deu certo" (no GraphQL) — refutada por: falha parcial com `errors` no corpo → §3, A1
 - "gRPC serve para o navegador como qualquer API" — refutada por: precisa de camada de tradução → §4
 - "Para resolver muitos pedidos é preciso trocar de estilo" — refutada por: `?incluir=posts` e o endpoint sob medida → §5
-- "Usar o estilo das empresas grandes é seguro" — refutada por: cada estilo dobra ferramentas e monitoramento → §6, §7
+- "Usar o estilo das empresas grandes é seguro" — refutada por: cada estilo dobra ferramentas e monitoramento → §6, §8
 - "No `.proto` o nome do campo é o que importa" — refutada por: o número identifica o campo no binário → A1
 
 ### Casos reais
@@ -47,7 +47,7 @@
 - DataLoader (Facebook) para buscar em lote → A2
 
 ### Ligações
-- Vem de: aula 1.7 §3 e §7 (idas e voltas, consulta dentro de laço), aula 1.6 (status, cache HTTP), aula 2.1 (contrato), 2.2 (recursos), 2.3 (toda lista tem limite), 2.4 (mudar o contrato)
+- Vem de: aula 1.7 §3 e §8 (idas e voltas, consulta dentro de laço), aula 1.6 (status, cache HTTP), aula 2.1 (contrato), 2.2 (recursos), 2.3 (toda lista tem limite), 2.4 (mudar o contrato)
 - Vai para: 3.5 (N+1 no banco), módulo 6 (desempenho), módulo 10 (serviços)
 - Confunde-se com: REST × HTTP (gRPC também usa HTTP); GraphQL × banco de dados (é a API, não o banco) → §3, §4
 
@@ -57,9 +57,9 @@ Ao final, o aluno consegue:
 - **O1** explicar excesso e falta de dados e os pontos fortes do REST (§2);
 - **O2** diferenciar GraphQL e gRPC pelo que cada um resolve e pelo que cobra (§3, §4);
 - **O3** calcular o custo em idas e voltas de uma tela e o efeito do degrau do REST e do N+1 (§1, §5, A2, A4);
-- **O4** encontrar o problema medido numa tela (aba Rede, cascata) antes de propor um estilo (A4, §7);
+- **O4** encontrar o problema medido numa tela (aba Rede, cascata) antes de propor um estilo (A4, §8);
 - **O5** interpretar uma consulta e uma resposta GraphQL (com falha parcial) e um contrato `.proto` (A1);
-- **O6** decidir o estilo para um caso e criticar uma escolha pela moda ou um GraphQL sem limites (§5, §6, §8, A3).
+- **O6** decidir o estilo para um caso e criticar uma escolha pela moda ou um GraphQL sem limites (§5, §6, §9, A3).
 
 ## Banco de perguntas
 
@@ -140,12 +140,12 @@ Uma startup com 2 telas no app e 300 usuários quer adotar GraphQL "para não te
 - *Gabarito:* começar com REST bem feito e medir. Com 2 telas, um endpoint sob medida para cada uma resolve a falta de dados com nada novo para operar. Trocar quando houver um problema medido (muitas telas variadas que mudam, viagens demais no celular).
 - *Erro típico:* aceitar o "para não refazer depois". É o construir para uma carga imaginada da aula 0.5: paga ferramentas, aprendizado e monitoramento sem problema que os justifique.
 
-**P13 · O6 · refutar · → §7**
+**P13 · O6 · refutar · → §8**
 "As empresas grandes usam gRPC entre os serviços, então o nosso sistema de 3 serviços deve usar também." Responda.
 - *Gabarito:* "as empresas grandes usam" não é um problema medido. A pergunta é: as chamadas entre os 3 serviços são lentas ou volumosas a ponto de o REST atrapalhar? Se não, gRPC traz ferramentas, aprendizado e um segundo jeito de monitorar sem ganho que pague.
 - *Erro típico:* concordar porque "gRPC é mais rápido". Mais rápido que o necessário não é ganho; o custo de operar é real.
 
-**P14 · O6 · decidir · → A3, §8**
+**P14 · O6 · decidir · → A3, §9**
 Você revisa um servidor GraphQL que a IA escreveu. O esquema permite `usuario { seguidores { seguidores { seguidores { posts { comentarios } } } } }` sem nenhum limite. O que você exige antes de publicar?
 - *Gabarito:* limite de profundidade (recusar consultas tão aninhadas), limite de custo calculado antes de executar, tamanho obrigatório em toda lista (como `first` de 1 a 100 no GitHub) e, se o time controla os apps, aceitar só consultas registradas. E conferir se os relacionados são buscados em lote, não um por item.
 - *Erro típico:* "basta um tempo máximo de execução". O tempo máximo corta a consulta quando o banco já sofreu; o limite de custo recusa antes.
@@ -180,7 +180,7 @@ Teste da aula (no roteiro): T1 ≈ P12 (§5, A4); T2 ≈ P4 (§4); T3 ≈ P9 (§
 
 ## Conferência nos dois sentidos
 
-- Toda pergunta aponta uma seção que existe e ensina aquilo. O N+1 era citado com ponteiro para o módulo 3 (posterior): agora A2 o ensina, apoiado na aula 1.7 §7. A cascata (P8) usa A4 e a aula 1.7 §3 e §6. P12 cita a aula 0.5 só no erro típico. P15 usa o cache do HTTP da aula 1.6.
+- Toda pergunta aponta uma seção que existe e ensina aquilo. O N+1 era citado com ponteiro para o módulo 3 (posterior): agora A2 o ensina, apoiado na aula 1.7 §8. A cascata (P8) usa A4 e a aula 1.7 §3 e §7. P12 cita a aula 0.5 só no erro típico. P15 usa o cache do HTTP da aula 1.6.
 - Todo objetivo tem pergunta (tabela acima).
 - Todo item do mapa tem seção.
 - Exercícios: o fechamento do módulo pede códigos 404/409/422 (aula 2.2 §4), cursor e teto (2.3, A2 da 2.3), mudança aditiva (2.4, A2 da 2.4) e OpenAPI (2.1, A2 da 2.1): todos ensinados antes.
@@ -189,3 +189,4 @@ Teste da aula (no roteiro): T1 ≈ P12 (§5, A4); T2 ≈ P4 (§4); T3 ≈ P9 (§
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; 6 objetivos; 15 perguntas. Lacunas: a aula não mostrava uma consulta GraphQL, uma resposta com `errors` nem um `.proto`; o N+1 era cobrado na lista de erros da IA com ponteiro para o módulo 3; "problema medido" não dizia como medir; e os limites de GraphQL eram citados sem dizer quais. Fechadas com A1–A4; glossário ganhou "N+1" e "consultas permitidas". Narração sem mudança (904 palavras). Nenhum erro de precisão no conteúdo existente.
 - Lacunas que ficaram: HTTP/2 em detalhe e fluxos do gRPC (o módulo 1 só apresenta HTTP/2 e HTTP/3 de passagem); cache no cliente GraphQL; nenhuma pergunta os cobra.
+- **2026-12-15 (decisão do dono: sem leitura fora do vídeo, sem teto de tempo):** o "Para aprofundar" do roteiro virou a seção narrada "Aprofundando" (NARRAÇÃO + TELA), com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo e agora apontam para conteúdo narrado na aula. Nenhuma pergunta mudou.

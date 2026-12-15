@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 3.2 — Banco relacional e SQL
 
-> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro desta aula; `→ An` = item do "Para aprofundar"; `→ aula X.Y §n` = aula anterior. Os números das perguntas são diferentes dos exemplos da aula.
+> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro desta aula; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y §n` = aula anterior. Os números das perguntas são diferentes dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -13,14 +13,14 @@
 - tipo da coluna como regra; identificador como texto em forma canônica → §3
 - migração → §4
 - modelo de documento (alternativa) → §4
-- ponto flutuante, centavos em inteiro, decimal (`numeric`) → §5
+- ponto flutuante, centavos em inteiro, decimal (`numeric`) → §6
 - normalização (nome da ideia "cada dado num lugar só") → A1
 - `GROUP BY`, `COUNT`, `ORDER BY`, `LIMIT` → A1
 
 **2. Números e contas**
-- 0,1 + 0,2 = 0,30000000000000004 → §5
-- R$ 10,99 → 1099 centavos; decimal = 1099 com escala 2 → §5, A2
-- float64 e int64: 8 bytes cada → §5
+- 0,1 + 0,2 = 0,30000000000000004 → §6
+- R$ 10,99 → 1099 centavos; decimal = 1099 com escala 2 → §6, A2
+- float64 e int64: 8 bytes cada → §6
 - teto do inteiro de 32 bits em centavos (R$ 21.474.836,47) → A2; aula 1.1 §5
 - `numeric(12,2)`: maior valor → A2
 - divisão em parcelas sem perder centavo → A2
@@ -31,23 +31,23 @@
 - ler a mensagem de erro de uma restrição → A1
 - consulta com JOIN (1:N e N:N) e com `GROUP BY` → §3, A1
 - normalizar telefone/CPF/CEP na entrada, num lugar só → §3
-- revisar o esquema da IA (três erros) → §6
-- criar decimal a partir de texto → §5, A2
+- revisar o esquema da IA (três erros) → §7
+- criar decimal a partir de texto → §6, A2
 
 **4. Julgamento**
 - quando tabelas e relações são a escolha certa → §3
 - o que se paga (esquema rígido, JOIN, migração, espalhar por várias máquinas) → §4
 - quando um documento serve melhor → §4
-- regra no banco × regra no código → §3, §6
+- regra no banco × regra no código → §3, §7
 - cópia de propósito (fato do passado) × cópia por preguiça → aula 3.1 §3, A1
-- centavos × decimal; definir a regra de arredondamento → §5, A2
+- centavos × decimal; definir a regra de arredondamento → §6, A2
 
 **5. Crenças erradas (e o caso que refuta)**
 - "CPF é número" → CPF que começa com zero perde o zero (§3)
-- "float tem precisão de sobra para dinheiro" → 0,1 + 0,2; um milhão de somas (§5, teste 3)
-- "decimal é texto" → é inteiro + escala (§5, A2)
-- "float economiza espaço" → os dois ocupam 8 bytes (§5)
-- "validar no código basta" → outro código escreve no banco sem passar por ele (§3, §6)
+- "float tem precisão de sobra para dinheiro" → 0,1 + 0,2; um milhão de somas (§6, teste 3)
+- "decimal é texto" → é inteiro + escala (§6, A2)
+- "float economiza espaço" → os dois ocupam 8 bytes (§6)
+- "validar no código basta" → outro código escreve no banco sem passar por ele (§3, §7)
 - "copiar o nome economiza JOIN sem custo" → o restaurante muda de nome (§1, §2)
 - "o banco sempre recusa o tipo errado" → SQLite sem `STRICT` aceita (A1)
 - "arredondar é detalhe" → índice da Bolsa de Vancouver, 1982–83 (A2)
@@ -68,11 +68,11 @@ Ao final, o aluno consegue…
 - **O1** explicar tabela, chave primária e chave estrangeira, e por que cada dado mora num lugar só (§2)
 - **O2** diferenciar 1:N de N:N e modelar o N:N com a tabela do meio (§2, A1)
 - **O3** escrever e ler SQL simples: `CREATE TABLE` com restrições, JOIN e `GROUP BY` (§3, A1)
-- **O4** decidir onde uma regra mora e ler a mensagem do banco quando ela é violada (§3, §6, A1)
+- **O4** decidir onde uma regra mora e ler a mensagem do banco quando ela é violada (§3, §7, A1)
 - **O5** escolher o tipo e a forma canônica de um identificador (§3)
-- **O6** calcular com dinheiro sem erro: centavos, limites, divisão e arredondamento (§5, A2)
+- **O6** calcular com dinheiro sem erro: centavos, limites, divisão e arredondamento (§6, A2)
 - **O7** decidir entre relacional, cópia de propósito e documento (§3, §4; aula 3.1 §3)
-- **O8** criticar um esquema gerado pela IA (§6)
+- **O8** criticar um esquema gerado pela IA (§7)
 
 ## Banco de perguntas
 
@@ -101,7 +101,7 @@ No cadastro, o servidor recebe do banco `UNIQUE constraint failed: clientes.emai
 - *Gabarito:* tentou-se gravar um e-mail que já existe; quem barrou foi a restrição `UNIQUE` do esquema. A tela deve dizer algo como "este e-mail já tem cadastro; quer entrar ou recuperar a senha?", nunca a mensagem crua do banco.
 - *Erro típico:* "o banco deu erro, tente de novo". Repetir não muda nada: a regra vai recusar de novo.
 
-**P6 · O4 · decidir · → §3, §6**
+**P6 · O4 · decidir · → §3, §7**
 A API valida que a quantidade de um item é maior que zero. Outro time escreve uma importação noturna que grava direto no banco, sem passar pela API, e entra uma linha com quantidade 0. Onde a regra deveria morar, e por quê?
 - *Gabarito:* no esquema, com `CHECK (quantidade > 0)`. A regra do código protege uma porta (a API); a do banco protege todas, inclusive a importação e o código que ainda não existe. A validação na API continua útil para dar uma mensagem boa ao usuário.
 - *Erro típico:* "pedir ao outro time para copiar a validação". Cada código novo teria de lembrar; o banco não esquece.
@@ -116,7 +116,7 @@ Um colega diz: "CPF é número, então coluna `BIGINT`, que ainda ocupa menos es
 - *Gabarito:* CPF é identificador, não quantidade: ninguém soma CPFs. Como número, o CPF que começa com zero perde o zero, e a forma escrita se perde. Espaço não é o critério; o critério é preservar o identificador numa forma canônica, como texto.
 - *Erro típico:* aceitar o argumento do espaço. Economizar bytes não compensa um dado errado.
 
-**P9 · O6 · calcular · → §5**
+**P9 · O6 · calcular · → §6**
 Um produto custa R$ 1.234,56. Como ele fica guardado em centavos em inteiro? E num decimal de escala 2, quais são as duas partes?
 - *Gabarito:* 123456 centavos. No decimal: o inteiro 123456 e a escala 2 (duas casas depois da vírgula).
 - *Erro típico:* "o decimal guarda o texto '1234,56'". Ele guarda um inteiro e uma escala, em base dez.
@@ -131,12 +131,12 @@ Um pedido de R$ 250,00 vai ser pago em 3 parcelas. Calcule as parcelas em centav
 - *Gabarito:* 25.000 ÷ 3 = 8.333, resto 1. Parcelas: 8.333 + 8.333 + 8.334 = 25.000 (o centavo do resto vai para uma delas, por uma regra escrita, por exemplo a última).
 - *Erro típico:* três parcelas de R$ 83,33 = R$ 249,99. Some um centavo, e o caixa não fecha.
 
-**P12 · O6 · refutar · → §5, A2**
+**P12 · O6 · refutar · → §6, A2**
 Dois colegas defendem o ponto flutuante para dinheiro. Um diz: "o decimal é exato porque guarda o número como texto". O outro: "o float ocupa menos espaço". Responda aos dois.
 - *Gabarito:* o decimal guarda um inteiro e uma escala em base dez; por isso é exato, não por ser texto. E o float de 64 bits ocupa os mesmos 8 bytes de um inteiro de 64 bits; o ganho do float é velocidade, e para dinheiro a exatidão vence.
 - *Erro típico:* concordar com um dos dois. As duas premissas são falsas.
 
-**P13 · O6 · interpretar · → A2, §5**
+**P13 · O6 · interpretar · → A2, §6**
 No terminal do Python:
 ```
 >>> Decimal(0.1)
@@ -158,7 +158,7 @@ Diferencie quando tabelas e relações são a escolha certa e quando um modelo d
 - *Gabarito:* tabelas: dados ligados entre si, regras garantidas pelo banco e perguntas ainda desconhecidas (pedidos, clientes e restaurantes; "os 10 restaurantes do bairro" amanhã). Documento: a tela lê sempre um bloco inteiro que quase não se liga a nada (por exemplo, as configurações de aparência de um usuário, lidas e gravadas sempre juntas). O módulo 8 aprofunda.
 - *Erro típico:* "documento é mais moderno, então é melhor". A escolha segue o formato dos dados e das perguntas.
 
-**P16 · O8 · interpretar · → §6, §3, §5**
+**P16 · O8 · interpretar · → §7, §3, §6**
 A IA entregou:
 ```sql
 CREATE TABLE pedidos (
@@ -183,3 +183,4 @@ Aponte os problemas e a correção de cada um.
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; objetivos O1–O8; banco de 16 perguntas. O roteiro ganhou "Para aprofundar" A1 (SQL por partes, como rodar no SQLite, mensagens de erro das restrições, JOIN de N:N, `GROUP BY`, normalização) e A2 (dinheiro: teto de 32 bits em centavos, `numeric(12,2)`, dividir sem perder centavo, regra de arredondamento, `Decimal` de float, índice de Vancouver). Exercício: o passo 6 pedia uma consulta com contagem por restaurante que nenhuma aula tinha ensinado; agora aponta para A1. Teste da aula mantido, com ponteiros. Narração sem mudança (1.023 palavras).
 - **Erro de precisão corrigido (fora da narração):** a narração diz que "um texto não entra" numa coluna de número. Vale para o PostgreSQL, mas não para o SQLite sem `STRICT`, que o exercício usa. A1 e o exercício, passo 4, agora avisam. A frase da narração ficou como está, porque o vídeo fala do PostgreSQL. Se o dono quiser, ela pode virar "no PostgreSQL, um texto não entra" (+3 palavras).
 - **Lacunas que ficaram:** os números do índice de Vancouver (início 1.000, cerca de 524 em nov/1983, cerca de 1.098 recalculado) vêm de memória de relatos da imprensa da época. São muito citados, mas não foram reconferidos na fonte primária nesta revisão [não verificado].
+- **2026-12-15 (decisão do dono: sem leitura fora do vídeo, sem teto de tempo):** o "Para aprofundar" do roteiro virou a seção narrada "Aprofundando" (NARRAÇÃO + TELA), com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo e agora apontam para conteúdo narrado na aula. Nenhuma pergunta mudou.

@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 12.8 — Saga: compensar, pivô e reexecutar
 
-> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y §n` = aula anterior. Os números das perguntas são diferentes dos exemplos da aula.
+> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y §n` = aula anterior. Os números das perguntas são diferentes dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -24,7 +24,7 @@ Comparado com a linha da GRADE ("coordenar uma operação que atravessa serviço
 **3. Como fazer**
 - tabela de passos (`saga_passos`), gravar antes e depois de cada chamada → A1
 - rotina que encontra sagas presas e as retoma → A1
-- chave de idempotência = id do pedido na chamada ao pagamento → §7 · aula 7.5 §3
+- chave de idempotência = id do pedido na chamada ao pagamento → §8 · aula 7.5 §3
 - confirmação condicional "vendido se a reserva ainda for deste pedido" → §3 · aula 12.1 §4
 - máquina de estados com escrita condicional → A5
 - classificar os passos de um fluxo e posicionar o pivô → §3, exercício
@@ -38,9 +38,9 @@ Comparado com a linha da GRADE ("coordenar uma operação que atravessa serviço
 - erro permanente vai direto para a fila manual; transitório gasta tentativas → A2
 
 **5. Crenças erradas (e o que as refuta)**
-- "se algo falhar, desfaz tudo" → depois do pivô não se desfaz → §3, §6
-- "compensar é apagar a linha" → é operação nova (estorno) → §2, §7
-- "nota fiscal falhou → cancela a venda" → reexecuta, fila manual → §3, §7
+- "se algo falhar, desfaz tudo" → depois do pivô não se desfaz → §3, §7
+- "compensar é apagar a linha" → é operação nova (estorno) → §2, §8
+- "nota fiscal falhou → cancela a venda" → reexecuta, fila manual → §3, §8
 - "orquestração é síncrona" → dois eixos → §4
 - "o orquestrador é ponto único de falha" → motores duráveis gravam e retomam → §4, A4
 - "com orquestrador durável não preciso de idempotência" → o passo pode rodar duas vezes → §4
@@ -51,12 +51,12 @@ Comparado com a linha da GRADE ("coordenar uma operação que atravessa serviço
 **6. Casos reais**
 - checkout de e-commerce (genérico): pedido → estoque → pagamento → nota → aviso → §1, §3
 - NF-e autorizada pela SEFAZ do estado (Portal da NF-e) → §3
-- pergunta de entrevista "e se a nota falhar?" → §6
+- pergunta de entrevista "e se a nota falhar?" → §7
 - Temporal e AWS Step Functions como exemplos de orquestrador durável → A4
 
 **7. Ligações**
 - vem de: 12.6 (o tudo ou nada acaba entre bancos), 12.7 (outbox entre passos), 7.4 (retry e espera crescente), 7.5 (idempotência), 12.1 (escrita condicional), 12.3 (processo que cai; p99) → §1, §3, §4, A2, A3
-- vai para: 12.9 (o exercício do projeto-espinha pratica a saga) → §8; 15.5 fecha a escada da saga (ficha do módulo)
+- vai para: 12.9 (o exercício do projeto-espinha pratica a saga) → §9; 15.5 fecha a escada da saga (ficha do módulo)
 - confunde-se com: 2PC; rollback; orquestração × síncrono → §4, §5
 
 ## Objetivos
@@ -142,12 +142,12 @@ O que cada linha diz, e qual exige cuidado especial antes de agir?
 - *Gabarito:* 901: presa em "cobrar" há 48 minutos: o processo provavelmente caiu depois de chamar o pagamento; a rotina deve retomar repetindo a cobrança **com a mesma chave de idempotência** (ou consultar o provedor), nunca cobrar com chave nova. 902: depois do pivô, em tentativas; segue no laço. 903: compensação feita (pagamento recusado antes); nada a fazer. 904: esgotou as tentativas, está na fila manual desde 11:30: precisa de uma pessoa. A 901 exige o cuidado especial.
 - *Erro típico:* marcar a 901 como "falhou" e compensar (liberar o estoque) sem saber se a cobrança passou. Pode ter cobrado e liberado o item.
 
-**P13 · O7 · refutar · → §3, §6**
+**P13 · O7 · refutar · → §3, §7**
 Em entrevista, o candidato diz: "se qualquer passo do checkout falhar, a saga desfaz todos os anteriores". O que falta nessa resposta?
 - *Gabarito:* falta o pivô. Antes do pagamento aprovado, os passos falhos levam a compensações. Depois dele, não se desfaz: os passos (nota, aviso) são reexecutados até dar certo ou ir para a fila manual. Depois que o dinheiro entrou, a pergunta muda de "como desfazer" para "como garantir que o resto aconteça".
 - *Erro típico:* acrescentar só "e as compensações são idempotentes". Certo, mas não responde à falha depois do pivô.
 
-**P14 · O7 · interpretar · → §2, §7, A5**
+**P14 · O7 · interpretar · → §2, §8, A5**
 Na revisão de código da IA, a compensação do estoque é:
 ```sql
 DELETE FROM reservas WHERE pedido_id = 731;
@@ -165,3 +165,4 @@ Um arquiteto propõe usar transação distribuída em duas fases (2PC) entre os 
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa feito; narração sem mudança (936 palavras pela contagem das linhas NARRAÇÃO; a ficha diz ≈ 942, diferença de método de contagem). Lacunas fechadas na leitura: A1 (a tabela de passos e a rotina das sagas presas: o "grave o estado" e o "rotina resolve depois" do §4 não tinham o como fazer; compensação que falha), A2 (a conta das tentativas até a fila manual), A3 (alinhar prazos e medir a cauda; prepara a frase de decisão do exercício da 12.9), A4 (quando orquestração e quando coreografia: o §4 definia, mas não dava o julgamento; exemplos de orquestrador durável), A5 (estados do meio como máquina de estados). Glossário + 2 termos. Teste da aula mantido, com ponteiros. Nenhum erro de precisão encontrado no conteúdo existente.
 - **Lacunas que ficaram:** A3 marca [não verificado] o comportamento de cada provedor diante de um Pix pago depois da expiração da cobrança. A4 é opinião (marcada). O exemplo "boleto leva até 3 dias" em P9 é dado do enunciado, não fato ensinado.
+- **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§6, ≈ 4 min 35 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.

@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 2 · APIs: o contrato do sistema |
-| Duração-alvo | ~5,2 min de narração (≈ 904 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~10,0 min de narração (≈ 1756 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
 | Objetivo | Ao final, o aluno escolhe o estilo de API pelo problema, não pela moda: sabe o que REST, GraphQL e gRPC resolvem e o que cada um cobra, e justifica a escolha pelo tipo de cliente, pelo formato dos dados da tela e pelo volume de chamadas. |
 | Pré-requisito | Aulas 2.1 a 2.4 |
 | Fontes (internas, não narradas) | S3 L03 (coluna 13: gRPC, GraphQL, HTTP/3 como itens opcionais para quem já tem experiência) · S3 insights I1-44, I1-111 · documentação oficial do GraphQL (graphql.org: esquema tipado, consultas que escolhem campos; criado no Facebook, aberto em 2015) · documentação oficial do gRPC (grpc.io: Protocol Buffers, HTTP/2, geração de código, streaming; gRPC-Web para navegadores; aberto pelo Google em 2015) · documentação pública do GitHub (API REST e API GraphQL lado a lado) · especificação GraphQL (seção "Response": `data` e `errors`, falha parcial) · documentação de segurança do GraphQL (limite de profundidade e de custo da consulta) · padrão *Backend for Frontend* (S. Newman) como o degrau intermediário dentro do REST |
 | Aplicação de referência | GitHub (REST + GraphQL) · comunicação interna entre serviços (gRPC), reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. Banco completo (15 perguntas, com mapa do assunto, objetivos e gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "Da prática" marcado como experiência nossa (o material do especialista não cobre a aula; fonte substituta: docs oficiais do gRPC, especificação GraphQL e APIs REST e GraphQL do GitHub) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): degrau do REST antes de trocar de estilo (incluir relacionados, endpoint sob medida para a tela); GraphQL responde 200 com falha parcial (monitorar a lista de erros); bloco novo "Com a IA" (moda sem medida, GraphQL sem limite de custo, N+1 nos relacionados); teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" com A1 (o mesmo pedido em REST, GraphQL e gRPC; `data`/`errors`/`path`; `.proto` e o número do campo), A2 (N+1 e a busca em lote, DataLoader), A3 (limitar uma consulta GraphQL: profundidade, custo, listas, consultas permitidas; limites públicos do GitHub) e A4 (medir antes de trocar: aba Rede, cascata, rede lenta); teste com ponteiros; narração sem mudança (904 palavras) |
-| Produção (vídeo) | não produzida |
+| Mudanças | v1 (2026-12-04): "Da prática" marcado como experiência nossa (o material do especialista não cobre a aula; fonte substituta: docs oficiais do gRPC, especificação GraphQL e APIs REST e GraphQL do GitHub) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): degrau do REST antes de trocar de estilo (incluir relacionados, endpoint sob medida para a tela); GraphQL responde 200 com falha parcial (monitorar a lista de erros); bloco novo "Com a IA" (moda sem medida, GraphQL sem limite de custo, N+1 nos relacionados); teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" com A1 (o mesmo pedido em REST, GraphQL e gRPC; `data`/`errors`/`path`; `.proto` e o número do campo), A2 (N+1 e a busca em lote, DataLoader), A3 (limitar uma consulta GraphQL: profundidade, custo, listas, consultas permitidas; limites públicos do GitHub) e A4 (medir antes de trocar: aba Rede, cascata, rede lenta); teste com ponteiros; narração sem mudança (904 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -78,7 +78,121 @@ E misturar é normal. Muitos sistemas usam REST ou GraphQL na borda, de frente p
 **NARRAÇÃO:**
 Cada estilo além do REST traz ferramentas novas, coisas novas para aprender e mais um jeito de monitorar e investigar erros. Dois estilos no mesmo sistema são dois conjuntos de tudo isso. O ganho precisa pagar essa conta.
 
-### 7. Da prática (≈ 45 s)
+### 7. Aprofundando (≈ 4 min 50 s)
+
+**TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Quatro cartões: "A1 · o mesmo pedido nos três estilos", "A2 · o problema N+1", "A3 · como limitar uma consulta GraphQL", "A4 · medir antes de trocar de estilo".
+
+**NARRAÇÃO:**
+Até aqui, o básico: o que cada estilo faz bem e como escolher. Agora, vamos aprofundar em quatro partes. O mesmo pedido escrito nos três estilos. O problema N mais um, que aparece sozinho no GraphQL. Como limitar uma consulta GraphQL. E como medir antes de trocar de estilo.
+
+#### A1 — O mesmo pedido nos três estilos
+
+**TELA:** a tela de perfil de um app (nome, foto, os 10 últimos posts com curtidas), com a nota "valores de exemplo". Primeiro cartão, "REST, com o degrau do endpoint que inclui os relacionados":
+
+```
+GET /usuarios/7?incluir=posts&limite_posts=10
+```
+
+**NARRAÇÃO:**
+A tela de perfil: o nome, a foto e os dez últimos posts com as curtidas. Vamos escrever esse pedido de três jeitos.
+Primeiro, em REST, com o degrau que você viu na aula: um endpoint que já inclui os relacionados. Um GET no usuário sete, pedindo para incluir os posts, até dez.
+
+**TELA:** segundo cartão, "GraphQL: um endereço só (em geral `POST /graphql`); no corpo, a consulta com a forma da resposta":
+
+```graphql
+query {
+  usuario(id: 7) {
+    nome
+    foto
+    posts(primeiros: 10) {
+      texto
+      curtidas
+    }
+  }
+}
+```
+
+Depois, a resposta, com o status "HTTP 200" num canto:
+
+```json
+{
+  "data": { "usuario": { "nome": "Ana", "foto": "…", "posts": null } },
+  "errors": [ { "message": "serviço de posts indisponível", "path": ["usuario", "posts"] } ]
+}
+```
+
+O `null` em `posts` e o `path` em `errors` se acendem juntos, ligados por uma linha. O rótulo: "é isto que o monitoramento precisa contar".
+
+**NARRAÇÃO:**
+Agora, em GraphQL. Há um endereço só, em geral um POST em "barra graphql". E no corpo vai uma consulta que tem a forma da resposta desejada: o usuário sete, com nome, foto, e os dez primeiros posts, cada um com texto e curtidas.
+A resposta volta exatamente com essa forma, dentro de um campo chamado "data".
+E se uma parte falhar? Ela vem como nula, e o motivo aparece numa lista chamada "errors". Repare: o status HTTP continua duzentos. Na tela, os posts vieram nulos, porque o serviço de posts estava fora.
+O campo "path" diz **onde** na resposta está o buraco: no usuário, nos posts. É essa lista de erros que o monitoramento precisa contar, porque o status duzentos não avisa nada.
+
+**TELA:** terceiro cartão, "gRPC: o contrato num arquivo `.proto`":
+
+```proto
+service Estoque {
+  rpc Reservar (PedidoDeReserva) returns (ResultadoDaReserva);
+}
+
+message PedidoDeReserva {
+  string produto_id = 1;
+  int32 quantidade = 2;
+}
+```
+
+Os números `= 1` e `= 2` se acendem, cada um ligado a um pedaço de uma mensagem binária. Depois, uma tentativa de reaproveitar o número 2 para um campo novo aparece riscada, com o rótulo "mudança de significado escondida (aula 2.4)".
+
+**NARRAÇÃO:**
+E o gRPC, que é de serviço para serviço. Aqui o exemplo é outro: o serviço de estoque. O contrato fica num arquivo ponto proto, que descreve as funções do serviço e as mensagens. Na tela: o serviço Estoque tem a função Reservar, que recebe um pedido de reserva e devolve o resultado. E o pedido de reserva tem dois campos: o produto e a quantidade.
+Repare nos números, igual a um e igual a dois. Eles identificam cada campo na mensagem binária. É por eles, e não pelo nome, que o outro lado reconhece o campo.
+Por isso, num arquivo proto, o número de um campo nunca é reaproveitado para outra coisa. Seria a mudança de significado da aula 2.4, escondida.
+
+#### A2 — O problema N+1, e a saída
+
+**TELA:** uma consulta "10 posts e as curtidas de cada um". À esquerda, a versão ingênua: 1 consulta "posts", e depois 10 setas, uma por post, "curtidas do post 1", "curtidas do post 2"… O contador: "1 + 10 = 11 idas ao banco"; depois "100 posts → 101". O nome aparece: "N itens → N + 1 consultas". À direita, a versão em lote: "posts" + "curtidas dos posts 1, 2, …, 10" = "2 consultas, quantos posts houver". Um rótulo: "*DataLoader* (criado no Facebook)".
+
+**NARRAÇÃO:**
+Você viu na aula 1.7 a consulta ao banco dentro de um laço. No GraphQL, ela aparece sozinha, porque o servidor resolve a consulta campo a campo.
+Para "dez posts e as curtidas de cada um", uma implementação ingênua faz uma consulta para os posts, e mais uma por post para as curtidas. Um mais dez: onze idas ao banco. Com cem posts, cento e uma. Daí o nome: N itens, N mais uma consultas.
+A saída é **juntar em lote**. O servidor espera até saber todos os posts da resposta, e busca as curtidas de todos numa consulta só: "as curtidas dos posts um, dois, até dez". Assim, são duas consultas, quantos posts houver.
+No mundo GraphQL, a ferramenta mais conhecida para isso se chama *DataLoader*, criada no próprio Facebook. No REST, o endpoint sob medida para a tela faz a mesma coisa, escrito à mão. A aula 3.5 volta ao assunto, com o banco de dados.
+
+#### A3 — Como limitar uma consulta GraphQL
+
+**TELA:** uma consulta que se aninha sem fim: "usuário → seguidores → seguidores → seguidores → posts…". Uma barreira "o servidor recusa antes de executar". Quatro regras aparecem: "1. limite de profundidade", "2. limite de custo (soma dos custos dos campos ≤ teto)", "3. toda lista com tamanho (aula 2.3)", "4. consultas permitidas (*persisted queries*)".
+
+**NARRAÇÃO:**
+No GraphQL, é o cliente quem monta a consulta. Então o servidor precisa de regras para recusar o que for caro demais, antes de executar. São quatro.
+Um: **limite de profundidade**. Recusar consultas muito aninhadas, como usuário, seguidores dos seguidores dos seguidores, e os posts de todos eles.
+Dois: **limite de custo**. Cada campo tem um custo. O servidor soma antes de executar e recusa o que passar do teto.
+Três: **toda lista com tamanho**. Como na aula 2.3, nenhum campo de lista sem limite.
+Quatro: **consultas permitidas**. Em inglês, *persisted queries*. Quando o time controla os apps, o servidor pode aceitar só as consultas que os apps registraram antes.
+
+**TELA:** um cartão "API GraphQL do GitHub": "toda lista exige `first` ou `last`, de 1 a 100 · recusa consultas que pediriam mais de 500 mil itens no total · cada consulta custa pontos, descontados de um orçamento por hora".
+
+**NARRAÇÃO:**
+Um exemplo público: a API GraphQL do GitHub. Ela exige um tamanho, de um a cem, em toda lista. Recusa consultas que pediriam mais de quinhentos mil itens no total. E calcula, para cada consulta, um custo em pontos, descontado de um orçamento por hora.
+
+#### A4 — Medir antes de trocar de estilo
+
+**TELA:** um navegador com as ferramentas de desenvolvedor abertas (tecla F12), na aba **Rede** (*Network*). A tela é recarregada e a lista de pedidos enche. Três anotações aparecem: "1. quantos pedidos à sua API", "2. quais esperam pelos outros", "3. tempo até a tela ficar pronta". No gráfico em cascata, um grupo de barras em escada (rótulo "em sequência: somam") e um grupo de barras alinhadas no mesmo início (rótulo "ao mesmo tempo: custa o mais lento"). Um menu da aba muda a rede para "celular lento".
+
+**NARRAÇÃO:**
+Por fim: a aula pediu um problema medido antes de trocar de estilo. "Problema medido" quer dizer um número, tirado do lado de quem usa.
+No navegador, abra as ferramentas de desenvolvedor, com a tecla F12. Vá à aba Rede, em inglês *Network*, e recarregue a tela. Anote três coisas.
+Um: **quantos pedidos** a tela faz à sua API.
+Dois: **quais esperam pelos outros**. No gráfico em cascata da aba, pedidos um embaixo do outro, cada um começando quando o anterior termina, estão em sequência, e os tempos somam. Pedidos que começam juntos vão ao mesmo tempo, e custam o do mais lento. É o que você viu na aula 1.7.
+Três: **quanto tempo** até a tela ficar pronta. De preferência com a rede limitada a uma conexão de celular. A própria aba deixa simular uma rede mais lenta.
+
+**TELA:** a conta: "12 pedidos em sequência × 100 ms = 1,2 s só de viagens" contra "endpoint sob medida: 1 viagem". Depois, um selo: "o número ficou bom com o degrau do REST? → não há problema medido para trocar".
+
+**NARRAÇÃO:**
+Com isso, a decisão vira conta. Doze pedidos em sequência, a cem milissegundos cada, são um segundo e dois décimos só de viagens. Um endpoint sob medida para a tela faz uma viagem.
+E se, depois do degrau do REST, o número ficou bom, não há problema medido para trocar de estilo.
+
+### 8. Da prática (≈ 45 s)
 
 **TELA:** um painel com uma medição: "tela de perfil: 12 pedidos, 1,4 s no 4G" (valores de exemplo). Só depois da medição aparece a seta "considerar GraphQL".
 
@@ -86,7 +200,7 @@ Cada estilo além do REST traz ferramentas novas, coisas novas para aprender e m
 Um conselho da nossa experiência: gRPC e GraphQL não são a primeira coisa a aprender, mas quem já tem experiência precisa saber quando eles cabem. É pergunta comum em entrevistas para vagas mais experientes.
 E uma opinião nossa, no espírito deste curso: comece com um REST bem feito. Troque quando um problema medido aparecer: a tela que faz pedidos demais no celular, a chamada interna que é lenta demais. "É o que as empresas grandes usam" não é um problema medido.
 
-### 8. Com a IA (≈ 30 s)
+### 9. Com a IA (≈ 30 s)
 
 **TELA:** um cartão "peça à IA": "defenda o estilo oposto ao que escolhi, com números". Ao lado, um cartão "confira" com três itens que se acendem um de cada vez: "estilo novo sem um problema medido ✗", "GraphQL sem limite de custo da consulta ✗" e "um acesso ao banco por item da lista ✗".
 
@@ -94,7 +208,7 @@ E uma opinião nossa, no espírito deste curso: comece com um REST bem feito. Tr
 Com a IA, um uso muito bom é pedir que ela defenda o estilo oposto ao seu, com números. Se o argumento dela não tem medida, o seu também pode não ter.
 E fique atento a três coisas. A IA costuma sugerir o estilo da moda para um sistema pequeno, sem nenhum problema medido. Monta um GraphQL sem limite de profundidade e de custo da consulta. E escreve a busca dos campos relacionados com um acesso ao banco por item da lista, o N mais um de novo.
 
-### 9. Fechamento (≈ 20 s)
+### 10. Fechamento (≈ 20 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -165,85 +279,3 @@ Peça à IA que você usa (no curso, o Claude Code serve de exemplo) para escrev
 | Borda | a parte do sistema de frente para os apps e para o mundo de fora |
 | N+1 | uma consulta para a lista e mais uma para cada item; a saída é buscar em lote (A2; aula 1.7) |
 | Consultas permitidas (*persisted queries*) | o servidor GraphQL só aceita consultas registradas antes pelos apps (A3) |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-> Leitura opcional, para depois do vídeo. Também é conteúdo da aula: o banco de perguntas pode apontar para estes itens (A1, A2, A3, A4).
-
-### A1 · O mesmo pedido nos três estilos
-
-A tela de perfil, escrita de três jeitos (valores de exemplo).
-
-**REST**, com o degrau do endpoint que inclui os relacionados:
-
-```
-GET /usuarios/7?incluir=posts&limite_posts=10
-```
-
-**GraphQL**: um único endereço (em geral `POST /graphql`), e no corpo uma consulta que tem a forma da resposta desejada:
-
-```graphql
-query {
-  usuario(id: 7) {
-    nome
-    foto
-    posts(primeiros: 10) {
-      texto
-      curtidas
-    }
-  }
-}
-```
-
-A resposta tem exatamente essa forma, dentro de `data`. Se uma parte falhar, ela vem como `null` e o motivo aparece em `errors`, com o status HTTP ainda 200:
-
-```json
-{
-  "data": { "usuario": { "nome": "Ana", "foto": "…", "posts": null } },
-  "errors": [ { "message": "serviço de posts indisponível", "path": ["usuario", "posts"] } ]
-}
-```
-
-O campo `path` diz **onde** na resposta está o buraco. É essa lista que o monitoramento precisa contar.
-
-**gRPC**: o contrato fica num arquivo `.proto`, que descreve as funções do serviço e as mensagens:
-
-```proto
-service Estoque {
-  rpc Reservar (PedidoDeReserva) returns (ResultadoDaReserva);
-}
-
-message PedidoDeReserva {
-  string produto_id = 1;
-  int32 quantidade = 2;
-}
-```
-
-Os números (`= 1`, `= 2`) identificam cada campo na mensagem binária; é por eles, e não pelo nome, que o outro lado reconhece o campo. Por isso, num `.proto`, o número de um campo nunca é reaproveitado para outra coisa: seria a mudança de significado da aula 2.4, escondida.
-
-### A2 · O problema N+1, e a saída
-
-Você viu na aula 1.7 §7 a consulta ao banco dentro de um laço. No GraphQL ela aparece sozinha: o servidor resolve a consulta campo a campo. Para "dez posts e as curtidas de cada um", uma implementação ingênua faz **1** consulta para os posts e mais **1 por post** para as curtidas: 1 + 10 = 11 idas ao banco. Com 100 posts, 101. Daí o nome: N itens, N + 1 consultas.
-
-A saída é **juntar em lote**: o servidor espera até saber todos os posts da resposta e busca as curtidas de todos numa consulta só ("as curtidas dos posts 1, 2, …, 10"). Assim, são 2 consultas, quantos posts houver. No mundo GraphQL, a ferramenta mais conhecida para isso se chama *DataLoader*, criada no próprio Facebook. No REST, o endpoint sob medida para a tela faz a mesma coisa, escrito à mão. A aula 3.5 volta ao assunto com o banco de dados.
-
-### A3 · Como limitar uma consulta GraphQL
-
-Como é o cliente quem monta a consulta, o servidor precisa de regras para recusar o que for caro demais antes de executar:
-
-1. **Limite de profundidade**: recusar consultas muito aninhadas, como "usuário → seguidores → seguidores → seguidores → posts…".
-2. **Limite de custo**: cada campo tem um custo; o servidor soma antes de executar e recusa acima do teto.
-3. **Toda lista com tamanho**: como na aula 2.3, nenhum campo de lista sem limite.
-4. **Consultas permitidas** (em inglês, *persisted queries*): quando o time controla os apps, o servidor pode aceitar só as consultas que os apps registraram antes.
-
-Exemplo público: a API GraphQL do GitHub exige `first` ou `last` (de 1 a 100) em toda lista, recusa consultas que pediriam mais de 500 mil itens no total e calcula, para cada consulta, um custo em pontos, descontado de um orçamento por hora.
-
-### A4 · Medir antes de trocar de estilo
-
-"Problema medido" quer dizer um número, tirado do lado de quem usa. No navegador, abra as ferramentas de desenvolvedor (tecla F12), aba **Rede** (*Network*), e recarregue a tela. Anote três coisas:
-
-1. **Quantos pedidos** a tela faz à sua API.
-2. **Quais esperam pelos outros**: no gráfico em cascata da aba, pedidos um embaixo do outro, cada um começando quando o anterior termina, estão em sequência e somam; pedidos que começam juntos vão ao mesmo tempo e custam o do mais lento (aula 1.7 §3 e §6).
-3. **Quanto tempo** até a tela ficar pronta, de preferência com a rede limitada a uma conexão de celular (a própria aba deixa simular uma rede mais lenta).
-
-Com isso, a decisão vira conta: 12 pedidos em sequência, a 100 ms cada, são 1,2 s só de viagens; um endpoint sob medida para a tela faz 1 viagem. Se depois do degrau do REST o número ficou bom, não há problema medido para trocar de estilo.

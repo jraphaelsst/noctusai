@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 8.1 — Relacional vs documento
 
-> Documentação interna. Método: skill `escola-conteudo-e-perguntas`. Ponteiros: `→ §n` = seção n do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y §n` = aula anterior.
+> Documentação interna. Método: skill `escola-conteudo-e-perguntas`. Ponteiros: `→ §n` = seção n do roteiro; `→ An` = parte An da seção "Aprofundando" (narrada); `→ aula X.Y §n` = aula anterior.
 
 ## Mapa do assunto
 
@@ -12,7 +12,7 @@
 - Relação muitos-para-um e o problema da cópia → §2
 - Esquema na escrita × esquema na leitura (o esquema muda de lugar, não some) → §3
 - JSONB: documento dentro de uma coluna relacional → §4
-- Índice GIN e a pergunta que ele atende ("contém?") → §4, §7, A1
+- Índice GIN e a pergunta que ele atende ("contém?") → §4, §8, A1
 - `->`, `->>` e `@>`; índice de expressão → A1
 - Desnormalizar: cópia de propósito × cópia por engano → A2
 
@@ -20,36 +20,36 @@
 - 1 leitura (documento) × várias tabelas juntadas (relacional) para a mesma tela → §2
 - Milhares de perfis apontando para uma empresa: milhares de cópias para corrigir se copiar → §2
 - JSONB acima de ~2 kB vai comprimido para fora da linha (TOAST); mudar um campo regrava o valor inteiro → §4, A1
-- Dinheiro em JSON lido como ponto flutuante perde centavos (10,1 não é exato em binário) → §6
+- Dinheiro em JSON lido como ponto flutuante perde centavos (10,1 não é exato em binário) → §7
 
 ### Como fazer
 - Separar coluna de verdade × JSONB pela régua "filtra, liga, soma ou garante" → §4
 - Criar a tabela com colunas tipadas + coluna `jsonb` e o índice GIN → A1
 - Escrever a consulta na forma que o índice atende (`@>`), ou criar o índice de expressão para `->>` → A1
-- Rodar `EXPLAIN` e ler `Seq Scan` × `Index Scan`/`Bitmap Index Scan` → §7, A1
+- Rodar `EXPLAIN` e ler `Seq Scan` × `Index Scan`/`Bitmap Index Scan` → §8, A1
 - Pôr regra dentro do JSONB com `CHECK` → A3
 
 ### Julgamento
-- Documento vence: esquema que varia de verdade + leitura no formato da árvore → §2, §6
+- Documento vence: esquema que varia de verdade + leitura no formato da árvore → §2, §7
 - Relacional vence: dado que se liga a outros (muitos-para-um) → §2, §5
-- JSONB como meio-termo na maioria dos casos de atributos variados → §4, §6
+- JSONB como meio-termo na maioria dos casos de atributos variados → §4, §7
 - Campo que muda muito não mora dentro do documento → §4, A1
 - Cópia certa quando é foto de um momento (preço no pedido) → A2
-- Uma tabela com coluna "tipo" + detalhes no JSONB, em vez de uma tabela por tipo → §6
+- Uma tabela com coluna "tipo" + detalhes no JSONB, em vez de uma tabela por tipo → §7
 - Índice pequeno numa tabela pequena: o banco pode preferir varrer; teste com volume → A1
 
 ### Crenças erradas (com o caso que refuta)
 - "Banco de documento não tem esquema" → o esquema vai para o código que lê (§3); e dá para validar na entrada (A3)
-- "Dado muito acessado pede banco de documento" → frequência se resolve com índice e cache em qualquer modelo (§6)
+- "Dado muito acessado pede banco de documento" → frequência se resolve com índice e cache em qualquer modelo (§7)
 - "Atributos variados exigem trocar de banco" → catálogo notebook × camiseta resolvido com JSONB (§4)
-- "Criei um índice GIN, então toda consulta no JSONB fica rápida" → `->>` com igualdade não usa o GIN comum (§7, A1)
-- "Dinheiro pode ir no JSON como número" → ponto flutuante arredonda centavos (§6)
+- "Criei um índice GIN, então toda consulta no JSONB fica rápida" → `->>` com igualdade não usa o GIN comum (§8, A1)
+- "Dinheiro pode ir no JSON como número" → ponto flutuante arredonda centavos (§7)
 - "Toda cópia de dado é erro" → preço no pedido é cópia certa (A2)
 
 ### Casos reais
 - Perfil do LinkedIn como documento (exemplo do DDIA cap. 2) → §1, §2
 - Catálogo de loja com atributos variados (notebook × camiseta) → §4
-- Conta com depósito, saque e Pix numa tabela só, detalhes no JSONB → §6
+- Conta com depósito, saque e Pix numa tabela só, detalhes no JSONB → §7
 
 ### Ligações
 - Vem de: aula 3.2 (relacional e SQL), aula 3.4 (índices) → ficha técnica; §2, §4
@@ -84,7 +84,7 @@ Uma loja tem 20.000 produtos. Cada um guarda num JSONB de ~6 kB as fotos, a desc
 - *Gabarito:* 20.000 × 30 = 600.000 mudanças/dia. Dentro do JSONB: 600.000 × 6 kB ≈ 3,6 GB/dia regravados (o JSONB grande é regravado inteiro, A1). Em coluna: 600.000 × 120 B ≈ 72 MB/dia. Ordem de grandeza: ~50 vezes menos. Por isso campo que muda muito não mora no documento.
 - *Erro típico:* contar só os 4 bytes do número do estoque. O banco não regrava só o número: regrava o valor do JSONB inteiro.
 
-**P4 · O4 · achar · → A1, §7**
+**P4 · O4 · achar · → A1, §8**
 Você criou `CREATE INDEX ON produtos USING GIN (atributos)` e escreveu `WHERE atributos->>'cor' = 'azul'`. Como você descobre se o índice foi usado, e o que procura na saída?
 - *Gabarito:* roda `EXPLAIN` antes da consulta. Se aparecer `Seq Scan on produtos`, o índice não foi usado; se aparecer `Bitmap Index Scan on <nome do índice GIN>`, foi. Neste caso o esperado é `Seq Scan`: o GIN comum atende `@>`, não `->>` com igualdade. Reescreva como `atributos @> '{"cor": "azul"}'` ou crie um índice de expressão em `(atributos->>'cor')`.
 - *Erro típico:* "se o índice existe, o banco usa". O índice serve a uma forma de pergunta, não à coluna inteira.
@@ -104,22 +104,22 @@ Qual a diferença entre copiar o nome da empresa em cada perfil e copiar o preç
 - *Gabarito:* a empresa deve ser a mesma em todo lugar: se mudar de nome, todas as cópias deveriam mudar, então copiar é erro (aponte para ela). O preço do pedido é foto do momento da compra: se o catálogo mudar amanhã, o pedido de ontem não pode mudar. A pergunta: "se o original mudar, a cópia deve mudar junto?"
 - *Erro típico:* "toda cópia é desnormalização e deve ser evitada". Algumas cópias são o dado certo.
 
-**P8 · O3 · decidir · → §2, §4, §6**
+**P8 · O3 · decidir · → §2, §4, §7**
 Você vai guardar receitas culinárias: cada receita tem título, autor (que tem perfil próprio com seguidores), uma lista de ingredientes com quantidade e uma lista de passos. A tela sempre mostra a receita inteira. O que vai em documento/JSONB e o que fica em tabela própria?
 - *Gabarito:* ingredientes e passos pertencem só à receita e são lidos inteiros com ela: cabem na árvore (documento ou JSONB). O autor é muitos-para-um (muitas receitas, um autor com perfil próprio): fica em tabela própria, e a receita aponta para ele. Se a aplicação filtrar receitas por ingrediente com frequência, vale índice GIN no JSONB com `@>`, ou ingrediente em tabela própria.
 - *Erro típico:* copiar o nome e a foto do autor dentro de cada receita. Quando o autor mudar a foto, milhares de receitas ficam velhas.
 
-**P9 · O3 · decidir · → §6**
+**P9 · O3 · decidir · → §7**
 Uma plataforma de eventos tem inscrições de três tipos (presencial, online, grupo), cada uma com campos diferentes. Um colega propõe três tabelas, uma por tipo. Qual a alternativa, e o que fica fora do JSONB?
 - *Gabarito:* uma tabela `inscricoes` com coluna `tipo` e os detalhes que variam num JSONB. Ficam em coluna própria o que se filtra, liga, soma ou garante: o evento (chave estrangeira), a pessoa, a data da inscrição, o valor pago (decimal exato) e o status.
 - *Erro típico:* pôr tudo no JSONB, inclusive valor e data. Perde a regra do banco e o índice simples.
 
-**P10 · O6 · refutar · → §6**
+**P10 · O6 · refutar · → §7**
 Um colega diz: "o feed de notícias é muito acessado, então vamos tirar do Postgres e pôr num banco de documento". Responda.
 - *Gabarito:* frequência de acesso se resolve com índice e cache, em qualquer modelo. Os motivos de verdade para documento são esquema que varia de verdade e leitura no formato da árvore. Se nenhum dos dois vale, trocar de banco não resolve a carga.
 - *Erro típico:* "documento é mais rápido". Rápido para ler a árvore inteira de uma vez, não para qualquer leitura.
 
-**P11 · O6 · refutar · → §6**
+**P11 · O6 · refutar · → §7**
 Alguém defende guardar `{"valor": 19.9}` num JSON porque "o número vai certinho". Em que caso isso quebra?
 - *Gabarito:* muita biblioteca lê número JSON como ponto flutuante binário, que não representa 19,9 exatamente. Somando milhares de valores, os centavos escorregam. Dinheiro vai em coluna com tipo decimal exato (como `numeric`), ou em centavos inteiros.
 - *Erro típico:* "o banco guarda certo, então está certo". O erro aparece em quem lê e soma, fora do banco.
@@ -129,7 +129,7 @@ O time escolheu JSONB para atributos, mas já achou memórias gravadas como `"16
 - *Gabarito:* põe a regra no banco: um `CHECK` que exige o tipo, por exemplo `jsonb_typeof(atributos->'memoria_gb') = 'number'`, depois de corrigir os dados existentes. Esquema na leitura não impede ter regra; a escolha é onde ela mora.
 - *Erro típico:* tratar os dois formatos em cada consulta. Espalha a regra pelo código e o próximo programador esquece.
 
-**P13 · O4 · interpretar · → A1, §7**
+**P13 · O4 · interpretar · → A1, §8**
 A IA gerou: `CREATE INDEX ON produtos USING GIN (atributos);` e a consulta `SELECT * FROM produtos WHERE atributos->>'marca' = 'Acme';`. Leia o par e diga o que vai acontecer em produção, com 2 milhões de linhas.
 - *Gabarito:* o índice GIN comum não atende `->>` com igualdade: o `EXPLAIN` deve mostrar `Seq Scan`, ou seja, 2 milhões de linhas lidas a cada busca. Corrija a consulta para `atributos @> '{"marca": "Acme"}'` ou crie índice de expressão em `(atributos->>'marca')`. E, se marca é filtro frequente, talvez seja coluna de verdade.
 - *Erro típico:* "está certo, porque o índice é na coluna atributos". O índice tem de servir à forma da pergunta.
@@ -147,3 +147,4 @@ Um documento de pedido guarda: `{"cliente": {"nome": "...", "email": "..."}, "it
 
 ## Revisão
 - 2026-12-15 (revisão 2): mapa do assunto em 7 camadas; objetivos O1–O7; "Para aprofundar" com A1 (JSONB na prática: `@>`, `->`/`->>`, índice de expressão, leitura do `EXPLAIN`, TOAST), A2 (cópia de propósito × por engano) e A3 (regra dentro do JSONB); glossário ganhou `@>`, `->`/`->>`, índice de expressão, desnormalizar, TOAST; teste da aula com ponteiros; exercício passo 4 aponta para A1 (antes pedia conferir o índice sem ensinar a ler o `EXPLAIN`). Narração sem mudança (845 palavras). Nenhum erro de precisão encontrado no conteúdo existente. Lacuna que fica: muitos-para-muitos e as junções limitadas dos bancos de documento não são ensinadas; não são cobradas.
+- 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§6), com A1–A3 narrados em TELA/NARRAÇÃO (531 palavras, ≈ 3 min); sem teto de tempo; narração total 1376 palavras (~7,9 min). Ponteiros `→ An` mantidos.

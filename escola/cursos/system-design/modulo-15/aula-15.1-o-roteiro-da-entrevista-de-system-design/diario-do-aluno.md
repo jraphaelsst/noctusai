@@ -13,5 +13,5 @@
 | A aula ficou longa, curta ou no ponto? | |
 | Resposta do exercício (app escolhido + o que ele testa + o desenho ingênuo e os três problemas) | |
 | A IA discordou de alguma decisão sua? Qual, e o que você decidiu? | |
-| Leu o "Para aprofundar"? Algum item ficou confuso? | |
+| A parte "Aprofundando" ficou clara? Onde travou? | |
 | Uma frase: o que você leva desta aula? | |

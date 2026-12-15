@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 3.3 — Transações e ACID na vida real
 
-> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro desta aula; `→ An` = item do "Para aprofundar"; `→ aula X.Y §n` = aula anterior. Os números das perguntas são diferentes dos exemplos da aula.
+> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro desta aula; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y §n` = aula anterior. Os números das perguntas são diferentes dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -13,8 +13,8 @@
 - atualização condicional; 1 linha × 0 linhas → §3, §4
 - transição de estado recusada pelo banco → §4
 - trava; espera; transação curta → §3, §5, A2, A3
-- a transação só cobre o banco; fila e gateway ficam fora → §6
-- escrita dupla (nome; aula própria no módulo 12) → §6, glossário
+- a transação só cobre o banco; fila e gateway ficam fora → §7
+- escrita dupla (nome; aula própria no módulo 12) → §7, glossário
 - rollback automático (queda) × pedido pelo programa (comando com erro) → A1
 - `SELECT … FOR UPDATE`; linha quente → A2, A3
 - C de ACID × C de CAP → A4
@@ -29,25 +29,25 @@
 - ver quantas linhas mudaram no SQLite (`.changes on`, `changes()`) e no PostgreSQL (`UPDATE n`) → A2; aula 1.3 A3
 - travar a linha com `FOR UPDATE` e ver a espera em dois terminais → A2
 - tratar erro dentro da transação com `ROLLBACK` (`with conexao:`) → A1
-- pedir à IA um teste com dois pedidos simultâneos → §7
+- pedir à IA um teste com dois pedidos simultâneos → §8
 
 **4. Julgamento**
 - atualização condicional × trava × isolamento mais forte → §3, A2
-- transação curta, sem chamada externa → §5, §6, A3
-- o que vai na mesma transação (checkout num banco só) e o que fica fora (fila, gateway) → §6
+- transação curta, sem chamada externa → §5, §7, A3
+- o que vai na mesma transação (checkout num banco só) e o que fica fora (fila, gateway) → §7
 
 **5. Crenças erradas (e o caso que refuta)**
 - "atômico é rápido" → atômico é indivisível (§3)
 - "estar dentro de uma transação basta contra a corrida" → os dois Pix de R$ 80 (§3, teste 2)
 - "durável é imortal" → disco destruído sem cópia (§3)
 - "o banco garante a consistência sozinho" → a regra que ninguém escreveu (§3)
-- "o que publiquei dentro da transação volta no rollback" → as boas-vindas para quem não existe (§6, teste 3)
+- "o que publiquei dentro da transação volta no rollback" → as boas-vindas para quem não existe (§7, teste 3)
 - "se um comando falha, o banco desfaz a transação" → crédito gravado sem débito no SQLite (A1)
 - "ler, conferir no código e gravar é seguro" → Flexcoin, 2014 (A4)
 
 **6. Casos reais**
 - Pix simplificado para duas contas no mesmo banco (dito em voz alta) → §2
-- checkout de um monólito numa transação só (exemplo de quem trabalha com isso) → §6
+- checkout de um monólito numa transação só (exemplo de quem trabalha com isso) → §7
 - Flexcoin, março de 2014 → A4
 
 **7. Ligações**
@@ -63,7 +63,7 @@ Ao final, o aluno consegue…
 - **O3** criticar as versões erradas de cada letra (atômico ≠ rápido, durável ≠ imortal, C é regra da aplicação) (§3, A4)
 - **O4** fechar uma corrida com atualização condicional ou trava, e ler a resposta 1 × 0 (§3, A2; aula 1.3 A3)
 - **O5** recusar uma transição de estado inválida no banco (§4)
-- **O6** decidir o que fica dentro e o que fica fora da transação (§6)
+- **O6** decidir o que fica dentro e o que fica fora da transação (§7)
 - **O7** calcular o custo de segurar uma trava (§5, A3)
 - **O8** rodar e conferir uma transação no SQLite, inclusive o rollback depois de um erro (A1, A2)
 
@@ -121,12 +121,12 @@ O gateway avisa duas vezes que o pagamento do pedido 3307 foi aprovado. No banco
 - *Gabarito:* não é erro: é o aviso repetido, e o banco recusou a segunda mudança porque o pedido já não estava aguardando. O sistema responde "recebido" ao gateway e não faz nada de novo (não separa nem envia o pedido duas vezes).
 - *Erro típico:* tratar `UPDATE 0` como falha e devolver erro ao gateway, que então reenvia o aviso de novo e de novo.
 
-**P10 · O6 · decidir · → §6, §4**
+**P10 · O6 · decidir · → §7, §4**
 O checkout faz, numa transação só: grava o pedido, chama o gateway de pagamento (que leva ~800 ms) e grava o pagamento. O que está errado, e como você reorganiza com o que esta aula ensinou?
 - *Gabarito:* o gateway está fora do banco, então não é desfeito por um rollback, e esperar a resposta com a transação aberta segura as travas por ~800 ms. Reorganizado: transação curta que grava o pedido como `aguardando_pagamento`; chamada ao gateway fora da transação; outra transação curta com a atualização condicional para `pago` (só se ainda estiver aguardando). O jeito completo de avisar outro sistema com segurança (escrita dupla, caixa de saída) fica para o módulo 12.
 - *Erro típico:* "aumentar o tempo limite da transação". O problema não é o limite; é o gateway dentro da moldura.
 
-**P11 · O6 · refutar · → §6**
+**P11 · O6 · refutar · → §7**
 "Publiquei a mensagem na fila dentro da transação; se der rollback, a mensagem volta junto." Responda.
 - *Gabarito:* a transação só cobre o que está dentro do banco. A fila é outro sistema: a mensagem já saiu e não volta com o rollback. Se o commit falhar, quem recebe a mensagem age sobre um dado que não existe (as boas-vindas para um usuário que não foi criado).
 - *Erro típico:* "basta publicar depois do commit, e está resolvido". Melhora, mas aí a aplicação pode morrer entre o commit e a publicação, e a mensagem nunca sai: é a escrita dupla, assunto do módulo 12.
@@ -173,3 +173,4 @@ Qual a diferença entre consistência (C) e isolamento (I)? Dê um caso em que s
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; objetivos O1–O8; banco de 15 perguntas. O roteiro ganhou "Para aprofundar" A1 (quem pede o rollback), A2 (contar linhas no SQLite, `FOR UPDATE` em dois terminais, `BEGIN IMMEDIATE`, trava × condicional), A3 (teto de vazão numa linha travada; linha quente) e A4 (caso Flexcoin; C de ACID × C de CAP). Exercício, passo 4: pedia para "ver o banco responder zero linhas", mas o terminal do SQLite não mostra isso sem `.changes on`; agora ensina e aponta para A2, e avisa para terminar com `ROLLBACK` depois do erro. Teste da aula mantido, com ponteiros. Narração sem mudança (1.006 palavras).
 - **Erro de precisão corrigido (fora da narração):** "se algo dá errado no meio, acontece o rollback" (§2) só é automático quando o servidor cai. Quando um comando falha e o programa segue, o rollback tem de ser pedido; no SQLite, um `COMMIT` depois do erro grava a parte que deu certo. A1 ensina a versão precisa; a narração ficou, porque fala do caso da abertura (o servidor caiu).
 - **Lacunas e pontos não verificados:** o número de bitcoins da Flexcoin (cerca de 896) vem do comunicado da empresa, citado de memória [não verificado]. Níveis de isolamento por nome ficam para a aula 12.2 e não são cobrados aqui.
+- **2026-12-15 (decisão do dono: sem leitura fora do vídeo, sem teto de tempo):** o "Para aprofundar" do roteiro virou a seção narrada "Aprofundando" (NARRAÇÃO + TELA), com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo e agora apontam para conteúdo narrado na aula. Nenhuma pergunta mudou.

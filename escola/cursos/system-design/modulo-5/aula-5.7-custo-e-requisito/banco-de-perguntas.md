@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 5.7 — Custo é requisito
 
-Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a linha da aula 5.7 em `../../GRADE.md` ("comparar custo de nuvem vs servidor próprio e de elasticidade vs capacidade fixa") e com a ficha do módulo. Ponteiros: `→ §n` = seção do `roteiro.md`; `→ An` = item do "Para aprofundar"; `→ aula X.Y §n` = aula anterior.
+Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a linha da aula 5.7 em `../../GRADE.md` ("comparar custo de nuvem vs servidor próprio e de elasticidade vs capacidade fixa") e com a ficha do módulo. Ponteiros: `→ §n` = seção do `roteiro.md`; `→ An` = parte rotulada da seção narrada "Aprofundando" do roteiro; `→ aula X.Y §n` = aula anterior.
 
 ## Mapa do assunto
 
@@ -12,8 +12,8 @@ Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a li
 - compromisso (reserva) → §3, A2
 - custo total (fatura + horas de gente + máquinas compradas) → §3, A3
 - aprisionamento ao fornecedor → §4, A3
-- o que não encolhe na fatura (dado guardado, tráfego de saída, mínimo do gerenciado, registros e métricas, capacidade esquecida) → §5, §6
-- CDN e taxa de acerto → §5, A4
+- o que não encolhe na fatura (dado guardado, tráfego de saída, mínimo do gerenciado, registros e métricas, capacidade esquecida) → §6, §7
+- CDN e taxa de acerto → §6, A4
 
 ### 2. Números e contas
 - fixo: 7 × 730 h = 5.110 instância-hora; elástico: 2 × 730 + 5 × 72 = 1.820 (≈ 36%) → §3
@@ -24,7 +24,7 @@ Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a li
 
 ### 3. Como fazer
 - ler o relatório de custos do provedor agrupado por serviço e por hora; etiquetas; alerta de orçamento → A1
-- montar a estimativa de custo linha por linha, com fonte e data de cada preço → §6
+- montar a estimativa de custo linha por linha, com fonte e data de cada preço → §7
 - ler a taxa de acerto no painel da CDN → A4
 - registrar o requisito de custo na ficha de números → exercício (passo 7), A1–A3
 
@@ -37,16 +37,16 @@ Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a li
 - economizar demais derruba outro requisito (instância de folga) → §4
 
 ### 5. Crenças erradas (com o caso que refuta)
-- "nuvem é pague só pelo que usa" → o que não encolhe de madrugada (§5)
+- "nuvem é pague só pelo que usa" → o que não encolhe de madrugada (§6)
 - "elasticidade é sempre mais barata" → carga alta e estável, compromisso ou servidor próprio (§3)
 - "a elasticidade segura qualquer pico" → reage em minutos; abertura da Black Friday (§3)
 - "operar o próprio banco é mais barato" → horas de gente na conta (§3, A3)
 - "fatura subiu, então está pior" → custo por unidade caiu (§2, A1)
-- "o custo é só a hora de máquina" → saída, armazenamento, registros (§6)
+- "o custo é só a hora de máquina" → saída, armazenamento, registros (§7)
 
 ### 6. Casos reais
-- plataforma de vídeo servindo pedaços do armazenamento × CDN na frente (E1) → §5
-- banco distribuído operado pelo time × gerenciado (E1) → §5
+- plataforma de vídeo servindo pedaços do armazenamento × CDN na frente (E1) → §6
+- banco distribuído operado pelo time × gerenciado (E1) → §6
 - Dropbox sai da AWS para infraestrutura própria (2015–2016; economia relatada no prospecto de 2018, valor [não verificado]) → A3
 - desconto anunciado pela AWS ("até 72%" em 3 anos), com data a conferir → A2
 
@@ -118,7 +118,7 @@ A fatura do mês veio 50% acima do esperado. Onde você olha para descobrir o cu
 - *Gabarito:* no relatório de custos do provedor (Cost Explorer na AWS, relatórios de faturamento no Google Cloud, Cost Management na Azure). Agrupe **por serviço** para ver a linha que cresceu, e **por dia ou hora** para ver quando. As **etiquetas** separam projetos e ambientes (um teste esquecido ligado aparece). E deixe um **alerta de orçamento** para o próximo mês.
 - *Erro típico:* olhar só o total do mês e "cortar máquinas". Sem agrupar, você não sabe se o problema é máquina, saída ou registros.
 
-**P10 · O6 · interpretar · → §5, A1**
+**P10 · O6 · interpretar · → §6, A1**
 O relatório de custos por serviço, por hora, mostra:
 | serviço | 14h | 4h |
 |---|---:|---:|
@@ -131,12 +131,12 @@ O que encolhe de madrugada, o que não encolhe, e o que você investiga?
 - *Gabarito:* encolhem as máquinas (a elasticidade funciona) e a saída (acompanha os usuários). Não encolhem o banco gerenciado (o mínimo), o armazenamento (dado guardado) e os registros. Às 4h, 16 dos R$ 23 são fixos (~70%). Investigue os registros: custo que cresce em silêncio; veja quanto se guarda e por quanto tempo.
 - *Erro típico:* concluir que "a elasticidade não está funcionando" porque a conta de madrugada não zera. As máquinas desceram; o resto não desce por natureza.
 
-**P11 · O7 · refutar · → §5**
+**P11 · O7 · refutar · → §6**
 Um colega diz: "na nuvem a gente paga só o que usa, então de madrugada, sem pedidos, a fatura vai a zero". Responda.
 - *Gabarito:* "pague o que usa" vale para a parte que encolhe. Dado guardado, tráfego de saída de backups e réplicas, o mínimo do banco gerenciado, registros e métricas continuam na fatura de madrugada; e capacidade de pico esquecida ligada também.
 - *Erro típico:* concordar e só desligar máquinas. A parte fixa da fatura continua.
 
-**P12 · O7 · refutar · → §6**
+**P12 · O7 · refutar · → §7**
 Um colega pediu à IA a estimativa de custo da loja e recebeu: "3 instâncias × 730 h × US$ 0,10 = US$ 219 por mês". Ele diz: "fechado, esse é o custo". O que falta?
 - *Gabarito:* falta o resto da fatura: banco (e o mínimo dele, se gerenciado), armazenamento, tráfego de saída, registros e métricas. E o preço não tem fonte nem data: tabela de preço muda, e a IA pode estar lembrando uma antiga. Peça linha por linha, com fonte e data.
 - *Erro típico:* conferir só a multiplicação. A conta está certa; a lista de linhas, não.
@@ -158,10 +158,11 @@ Para caber no teto de custo, alguém propõe cortar a instância de folga do che
 - **Todo item do mapa tem seção:** sim; os valores não verificados (Dropbox) ficam em "Lacunas que ficaram" e não são cobrados.
 - **Ponteiros para outras aulas:** só aula 5.4 (anterior).
 - **Contagem por tipo:** explicar 1 (P1) · calcular 5 (P2, P3, P4, P7, P13) · achar 1 (P9) · diferenciar 1 (P8) · decidir 3 (P5, P6, P14) · refutar 2 (P11, P12) · interpretar 1 (P10). **Total: 14.**
-- **Teste da aula no roteiro:** mantidas as 3 perguntas (custo por unidade, carga estável, o que não encolhe), com ponteiros (§2, A1 · §3, A2 · §5, §6, A1).
+- **Teste da aula no roteiro:** mantidas as 3 perguntas (custo por unidade, carga estável, o que não encolhe), com ponteiros (§2, A1 · §3, A2 · §6, §7, A1).
 - **Exercício (ficha de números):** cada passo usa uma aula anterior do módulo (5.1 a 5.6) ou esta; o passo 7 agora aponta as contas do A1–A3.
 
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; objetivos O1–O7; banco de 14 perguntas. "Para aprofundar" novo: A1 (custo por unidade; relatório de custos por serviço e por hora, etiquetas, alerta de orçamento), A2 (quando o compromisso vence a elasticidade: u > 1 − d; mistura base + morro), A3 (custo total de gerenciado × operado e de nuvem × servidor próprio; caso Dropbox; aprisionamento), A4 (CDN e taxa de acerto). Glossário: aprisionamento ao fornecedor, custo total, taxa de acerto, alerta de orçamento. Narração sem mudança (751 palavras). Contas do §3 conferidas (5.110 e 1.820 instância-hora, ≈ 36%): nenhum erro de precisão no conteúdo existente.
 - Lacunas que ficaram: ver acima (preços reais, valor do Dropbox, preço por byte da CDN).
+- **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.

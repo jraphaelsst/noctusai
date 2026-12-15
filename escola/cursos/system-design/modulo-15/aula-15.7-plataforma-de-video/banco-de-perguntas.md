@@ -1,12 +1,12 @@
 # Banco de perguntas — Aula 15.7 — Projeto: plataforma de vídeo (YouTube)
 
-> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro desta aula; `→ An` = item do "Para aprofundar"; `→ aula X.Y §n` = aula anterior. Números das perguntas são diferentes dos números dos exemplos da aula.
+> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro desta aula; `→ An` = parte An da seção "Aprofundando" do roteiro (narrada na aula); `→ aula X.Y §n` = aula anterior. Números das perguntas são diferentes dos números dos exemplos da aula.
 
 ## Mapa do assunto
 
 **Conceitos**
 - dois sistemas que compartilham arquivos: upload (poucos arquivos gigantes) × reprodução (pedacinhos para milhões) → §1
-- metadado × bytes (a separação que permite o resto) → §3, §6; aula 15.1 §2
+- metadado × bytes (a separação que permite o resto) → §3, §7; aula 15.1 §2
 - upload em partes, URL pré-assinada, retomada, conclusão pelo app e confirmação pelo servidor (evento) → §3, A2
 - envio incompleto e regra de ciclo de vida → §3, A2
 - conversão (transcoding), escada de resoluções, segmento, manifesto → §4, A3
@@ -20,7 +20,7 @@
 - espectadores simultâneos = views/dia × duração ÷ 86.400; banda = simultâneos × bitrate (≈ 5 Tbps) → §2, A1
 - tamanho = bitrate × duração ÷ 8; escada = soma dos bitrates → A1
 - parte mínima = maior entre 5 MiB e tamanho ÷ 10.000; até 10.000 partes; parte até 5 GiB → §3, A2
-- base64 aumenta o tamanho em um terço → §7
+- base64 aumenta o tamanho em um terço → §8
 - segmentos de 2 a 6 s → §4
 - banda na origem = banda total × (1 − taxa de acerto) → A4
 - URL pré-assinada do S3 (SigV4) vale no máximo 7 dias → A2
@@ -33,18 +33,18 @@
 - escolher o caminho do objeto no servidor e dar prazo de minutos à URL → §5, A5
 
 **Julgamento**
-- estimar pela média; pior caso só como teto → §2, §6
+- estimar pela média; pior caso só como teto → §2, §7
 - metadados (5.800 leituras/s) cabem num banco relacional com cache e réplicas → §2
 - converter já o barato, o caro quando houver audiência (cauda longa) → §5
-- quem confirma o recebimento é o servidor, não o app → §3, §7
+- quem confirma o recebimento é o servidor, não o app → §3, §8
 - o evento "recebido" pode chegar duas vezes: o consumidor é idempotente → aula 6.8 §4; aula 7.5 §4
 
 **Crenças erradas (e o caso que refuta)**
 - "mandar o arquivo pela minha API funciona" → 256 GB esbarra em 413, 408, 504 → §3; aula 1.6 §4
 - "a estimativa é o máximo × a quantidade" → 256 PB/dia é teto, a média dá ≈ 1 PB/dia → §2
 - "CDN é otimização opcional" → ≈ 5 Tbps, nenhum data center sozinho entrega → §2
-- "base64 no JSON resolve o envio" → +33% e ainda passa pela API → §7
-- "o app disse que terminou, então está recebido" → confirmação por evento ou lista de partes → §3, §7
+- "base64 no JSON resolve o envio" → +33% e ainda passa pela API → §8
+- "o app disse que terminou, então está recebido" → confirmação por evento ou lista de partes → §3, §8
 - "partes de 5 MB servem para qualquer arquivo" → 256 GB ÷ 5 MB > 50 mil partes → §3
 - "URL de 7 dias é o padrão seguro" → 7 dias é o máximo do S3, não a recomendação → A2, A5
 - "a imagem borrada é defeito" → é o ABR descendo de degrau → §4
@@ -110,7 +110,7 @@ O manifesto mestre de um vídeo traz: `BANDWIDTH=600000,RESOLUTION=640x360` · `
 - *Gabarito:* `BANDWIDTH` está em bits por segundo: 0,6, 1,8 e 4,5 Mbps. Com 3 Mbps, pede **720p** (1,8 cabe com folga; 4,5 não cabe). Com 1 Mbps, desce para **360p** a partir do próximo segmento. `#EXT-X-ENDLIST` diz que a lista está completa: vídeo sob demanda, não transmissão ao vivo.
 - *Erro típico:* ler `BANDWIDTH` como bytes por segundo (e achar que 1080p cabe), ou achar que a troca exige recomeçar o vídeo.
 
-**B8 · O5 · diferenciar · → §2, §6**
+**B8 · O5 · diferenciar · → §2, §7**
 Diferencie teto de pior caso e estimativa pela média. Para que serve cada um? Dê um exemplo de cada no caso de vídeo.
 - *Gabarito:* a estimativa pela média dimensiona o que você compra e opera (≈ 1 PB/dia na aula). O teto, com tudo no máximo (256 PB/dia), serve de limite: diz até onde a conta poderia ir e ajuda a desenhar defesas (limite por usuário, tamanho máximo), mas não é o volume esperado.
 - *Erro típico:* tratar o teto como "estimativa conservadora". Ele erra por ordens de grandeza e leva a desenhos e custos absurdos.
@@ -135,12 +135,12 @@ Um colega diz: "CDN é otimização; no começo a gente serve o vídeo direto do
 - *Gabarito:* com 500 milhões de views/dia e 5 minutos cada, são ≈ 1,7 milhão de pessoas assistindo ao mesmo tempo; a 3 Mbps, ≈ 5 Tbps. Nenhum data center sozinho entrega isso, e a latência para quem está longe faria o vídeo travar. Num serviço desse tamanho, a CDN é parte do desenho, não enfeite. (Num produto pequeno, a conta pode dar outro resultado: decida pelo número.)
 - *Erro típico:* responder só "CDN deixa mais rápido". A refutação é a banda, com o número.
 
-**B13 · O7 · refutar · → §7**
+**B13 · O7 · refutar · → §8**
 Uma IA sugere: "mande o vídeo em base64 dentro do JSON do `POST /videos`, é mais simples e seguro". O que está errado?
 - *Gabarito:* base64 aumenta o tamanho em cerca de um terço, e o arquivo continua passando pela sua API, com os mesmos 413, 408 e 504. Não acrescenta segurança nenhuma (base64 não é criptografia). O certo é enviar só o metadado à API e as partes direto ao armazenamento.
 - *Erro típico:* aceitar porque "base64 evita problema de encoding". Resolve um problema que o envio binário em partes não tem.
 
-**B14 · O7 · interpretar · → §5, §7, A2, A5**
+**B14 · O7 · interpretar · → §5, §8, A2, A5**
 Trecho de código gerado por IA: `key = request.json["caminho"]` e `gerar_url_assinada(bucket, key, expira_em=604800)`, e depois `if request.json["terminou"]: video.status = "recebido"`. Aponte os três problemas e a correção de cada um.
 - *Gabarito:* (1) o caminho vem do cliente: alguém grava por cima do arquivo de outro; o servidor decide o caminho (ex.: `uploads/<usuario>/<id>/original`). (2) 604.800 s = **7 dias**, o máximo do S3, não o recomendado; para uma parte, minutos. (3) "recebido" pela palavra do app; quem confirma é o servidor, pelo evento do armazenamento ou pela lista de partes.
 - *Erro típico:* achar que 604.800 é um número qualquer de segundos e não reconhecer que são 7 dias.
@@ -155,3 +155,4 @@ O evento "upload concluído" às vezes chega duas vezes à fila, e o vídeo é c
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar).** Narração sem mudança (863 palavras). Criado o "Para aprofundar": A1 (fórmulas de tamanho, escada, espectadores simultâneos e banda), A2 (multipart chamada por chamada no S3: UploadId, ETag, `ListParts`, `AbortMultipartUpload`, `list-multipart-uploads`, regra `AbortIncompleteMultipartUpload`, parte mínima = maior entre 5 MiB e tamanho ÷ 10.000, URL com prazo máximo de 7 dias), A3 (ler um manifesto HLS mestre e de mídia; vê-lo na aba Rede), A4 (banda na origem com a taxa de acerto da CDN; a cauda longa), A5 (URL pré-assinada como credencial; download com URL nova depois da autorização). Glossário: espectadores simultâneos, taxa de acerto da CDN, envio incompleto. Teste da aula mantido, agora com ponteiros.
 - **Precisão:** a etiqueta do §3 ("parte ≥ tamanho ÷ 10.000") ganhou, no A2, a outra metade da regra (o mínimo de 5 MiB vale para arquivos menores que ~50 GiB). Nada errado no conteúdo existente.
 - **Lacunas que ficaram:** o tamanho máximo de objeto do S3 (5 TB) está marcado "[não verificado se mudou]"; a banda (~5 Tbps) continua hipótese nossa; o limiar de audiência para converter o caro é ilustrativo. A sincronização do exercício segue ensinada só no próprio enunciado (opcional).
+- **2026-12-15 (decisão do dono: tudo dentro da aula).** O "Para aprofundar" (leitura fora do vídeo) virou a seção narrada §6 "Aprofundando", com as mesmas partes A1… (TELA + NARRAÇÃO, nada de conteúdo perdido); os ponteiros `→ An` continuam valendo e agora apontam para partes narradas. Sem teto de tempo: narração total 1.977 palavras (≈ 11,3 min), dos quais 1.113 na seção "Aprofundando".

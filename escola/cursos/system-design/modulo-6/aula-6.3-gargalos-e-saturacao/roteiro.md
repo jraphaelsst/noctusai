@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 6 · Desempenho |
-| Duração-alvo | ~4,8 min de narração (≈ 848 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~8,9 min de narração (≈ 1.557 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação; antes da seção "Aprofundando": 848 palavras |
 | Objetivo | Ao final, o aluno acha o recurso que satura primeiro, olhando utilização, saturação e erros de cada recurso (incluindo os esquecidos: conexões com o banco, processos, travas), e sabe que cada correção move o gargalo para a próxima peça; desconfia da média da máquina (núcleo a 100% numa CPU a 25%) e sabe que, quando faltam conexões com o banco, subir o limite quase sempre piora. |
 | Pré-requisito | Aulas 6.1 e 6.2 · Aula 3.4 (índices) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V33` [03:30–05:00] (o banco como elo mais fraco: limite de conexões, fila, timeout no front) · `E1:V32` [12:30–13:01] (depois de abrir a camada web, o banco é quem não aguenta) · `E1:V04` [07:31–08:00] (leituras caras competem com as escritas por memória, CPU, conexões e disco) · `E1:V26` [01:00–04:02] (as dores do crescimento descendo de camada) · DDIA cap. 1 · S3 L05; insights I2-44, I2-48 · método USE (Brendan Gregg) · teoria de filas, modelo M/M/1 (espera na fila = ρ/(1−ρ) × tempo de serviço) · documentação do PostgreSQL e wiki "Number Of Database Connections" (mais conexões que núcleos e discos aumentam a disputa) · PgBouncer (intermediário de conexões) |
 | Aplicação de referência | o clone sob teste de carga, real (clone); a busca com `LIKE '%…%'` multiplicada pela carga (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; correspondem a P9, P6 e P12 do banco `banco-de-perguntas.md` (15 perguntas com gabarito e ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" A1 (onde olhar cada recurso: comandos e o que ler), A2 (espera na fila × tempo de resposta, reconciliando com a 5.4), A3 (quantas conexões o banco precisa: Little, ponto de partida, intermediário); glossário +2; exercício aponta para A1; narração sem mudança (848 palavras) |
-| Produção (vídeo) | não produzida |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" A1 (onde olhar cada recurso: comandos e o que ler), A2 (espera na fila × tempo de resposta, reconciliando com a 5.4), A3 (quantas conexões o banco precisa: Little, ponto de partida, intermediário); glossário +2; exercício aponta para A1; narração sem mudança (848 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -76,7 +76,76 @@ Ela tem conserto, com um índice feito para texto, que o curso mostra no módulo
 Folga custa dinheiro: trabalhar a cinquenta por cento é pagar por metade da máquina parada na maior parte do tempo.
 Trabalhar perto do limite é barato até o primeiro pico, quando a fila cresce e a cauda explode. Quanto de folga manter é uma decisão de negócio, feita com os números do módulo cinco.
 
-### 6. Da prática (≈ 45 s)
+### 6. Aprofundando (≈ 4 min 5 s)
+
+**TELA:** o título "Aprofundando" entra, com três cartões numerados: "A1 · onde olhar cada recurso", "A2 · espera × tempo de resposta", "A3 · quantas conexões o banco precisa".
+
+**NARRAÇÃO:**
+Até aqui, o básico. Agora, o como fazer.
+Onde olhar cada recurso, e o que ler em cada saída. Por que esta aula e a aula cinco ponto quatro mostram números diferentes para a mesma fila. E quantas conexões o banco precisa de verdade.
+
+#### A1 — Onde olhar cada recurso, e o que ler na saída
+
+**TELA:** um terminal com o rótulo "Linux (onde o clone roda: contêiner ou servidor)". Uma tabela se monta linha a linha; cada linha se acende quando a narração chega nela:
+
+| Recurso | Comando | Utilização | Saturação (a fila) | Erros |
+|---|---|---|---|---|
+| Processador, por núcleo | `top` e aperte `1` (ou `htop`, ou `mpstat -P ALL 1`) | o uso de **cada** núcleo, não só o total | `vmstat 1`, coluna `r`: processos esperando núcleo; se fica acima do número de núcleos, há fila | — |
+| Memória | `free -m` | memória usada | `vmstat 1`, colunas `si` e `so`: troca com o disco acontecendo agora; deveria ser zero | processo morto por falta de memória (no registro do sistema, *out of memory*) |
+| Disco | `iostat -x 1` | `%util` | `aqu-sz` (em versões antigas, `avgqu-sz`): pedidos na fila do disco; `r_await` e `w_await`: espera em milissegundos | erros de leitura e escrita no registro do sistema |
+| Contêiner | `docker stats` | CPU % (100% = **um** núcleo; num contêiner com 4 núcleos, o máximo é 400%) e memória usada ÷ limite | — | contêiner reiniciado |
+| Conexões com o banco (PostgreSQL) | `SHOW max_connections;` (o padrão é 100) e `SELECT state, count(*) FROM pg_stat_activity GROUP BY state;` | conexões abertas ÷ limite | pedidos do app esperando uma conexão livre do grupo (aparece no registro ou nas métricas da biblioteca do grupo) | a mensagem `sorry, too many clients already` e tempo esgotado ao pedir conexão |
+| Travas (PostgreSQL) | `SELECT wait_event_type, count(*) FROM pg_stat_activity WHERE state = 'active' GROUP BY 1;` | — | consultas com `wait_event_type = Lock`: esperando uma trava | `deadlock detected` no registro |
+
+**NARRAÇÃO:**
+Os comandos da tela são do Linux, que é onde o clone roda, num contêiner ou num servidor. Para cada recurso, você procura as três coisas do método USE: utilização, saturação e erros.
+Processador: rode `top` e aperte a tecla um. Ele mostra o uso de **cada** núcleo, e não só o total. A fila aparece no `vmstat`, na coluna `r`: são processos esperando um núcleo livre. Se esse número fica acima do número de núcleos, há fila.
+Memória: `free` mostra quanto está em uso. A saturação aparece de novo no `vmstat`, nas colunas `si` e `so`. Elas mostram a máquina trocando memória com o disco agora mesmo. O normal é zero. E o erro é o sistema matar um processo por falta de memória. Isso fica no registro do sistema, com as palavras *out of memory*.
+Disco: `iostat` com a opção `-x`. A utilização é a coluna `%util`. A fila é a coluna `aqu-sz`, os pedidos esperando o disco, e as colunas `await` dizem quantos milissegundos cada um esperou.
+Num contêiner, `docker stats`. Atenção à conta: cem por cento é **um** núcleo. Num contêiner com quatro núcleos, o máximo é quatrocentos.
+Conexões com o PostgreSQL: `SHOW max_connections` diz o limite. O padrão é cem. E a consulta em `pg_stat_activity` conta as conexões abertas, por estado. O erro clássico é a mensagem "*too many clients already*", ou o tempo esgotado ao pedir uma conexão.
+Travas: a mesma tabela, filtrando as consultas ativas. As que aparecem com o tipo de espera `Lock` estão esperando uma trava. E o erro é a palavra *deadlock* no registro: duas transações esperando uma pela outra.
+
+**TELA:** dois cartões. O primeiro: "CPU 25%" numa máquina de 4 núcleos se abre em "núcleo 1: 100% · núcleos 2, 3, 4: 0%". O segundo: uma lista de `pg_stat_activity` com várias linhas `idle in transaction` acesas na cor de alerta, ocupando vagas no limite sem trabalhar.
+
+**NARRAÇÃO:**
+Dois cuidados de leitura.
+Primeiro: os vinte e cinco por cento de processador de uma máquina com quatro núcleos podem ser um núcleo a cem por cento. É por isso que se olha por núcleo.
+Segundo: no `pg_stat_activity`, muitas conexões no estado *idle in transaction*, "parada dentro de uma transação", são conexões presas por uma transação que o app abriu e não fechou. Elas ocupam o limite sem trabalhar.
+
+#### A2 — Espera na fila × tempo de resposta: as duas contas do mesmo modelo
+
+**TELA:** as duas fórmulas do modelo simples de fila (chegadas ao acaso, um atendente; *u* = utilização):
+- "espera na fila = u ÷ (1 − u) × tempo de atendimento"
+- "tempo de resposta = espera + atendimento = 1 ÷ (1 − u) × tempo de atendimento"
+
+Uma tabela com duas colunas se preenche: "50%: espera 1× · resposta 2×", "80%: 4× · 5×", "90%: 9× · 10×". A coluna "espera" ganha o rótulo "esta aula"; a coluna "resposta", o rótulo "aula 5.4". Uma seta entre as duas: "+ 1× de atendimento".
+
+**NARRAÇÃO:**
+Talvez você tenha notado. Esta aula disse que, a cinquenta por cento de utilização, a espera é de um atendimento. A aula cinco ponto quatro disse que, a cinquenta por cento, o tempo dobra.
+As duas estão certas. É o mesmo modelo, olhando para duas coisas diferentes.
+A **espera na fila** é a utilização dividida por um menos a utilização, vezes o tempo de atendimento. A cinquenta por cento, dá uma vez.
+O **tempo de resposta** é a espera mais o próprio atendimento. A cinquenta por cento, dá duas vezes. A noventa, a espera é nove vezes, e o tempo de resposta, dez.
+As duas colunas diferem só por aquele atendimento.
+Um cuidado: esse modelo é intuição, não previsão exata. Sistemas reais têm vários atendentes e chegadas em rajadas, e a curva muda de lugar. Mas o formato se mantém: plana, e depois quase vertical.
+
+#### A3 — Quantas conexões o banco precisa de verdade
+
+**TELA:** a conta da aula 6.1 reaparece: "conexões em uso = consultas/s × duração". Com valores de exemplo: "1.200/s × 0,008 s ≈ 10 conexões". Um grupo de 12 conexões fica com ✓, "folga para picos". Embaixo, um cartão: "conta ≫ núcleos do banco → suspeite de consulta lenta, não de grupo pequeno".
+
+**NARRAÇÃO:**
+A Lei de Little, da aula seis ponto um, responde. Conexões em uso, em média, é igual a consultas por segundo vezes a duração de cada consulta.
+Com mil e duzentas consultas por segundo, de oito milissegundos cada, dá cerca de dez conexões ocupadas. Um grupo um pouco maior que isso, para os picos, basta.
+Se a conta der muito mais conexões do que o banco tem de núcleos, o problema costuma ser consulta lenta, e não grupo pequeno.
+
+**TELA:** um cartão "ponto de partida (wiki do PostgreSQL, página *Number Of Database Connections*)": "conexões ≈ núcleos do banco × 2 + número de discos", com o rótulo "para medir, não lei". Depois, quatro peças **Servidor (API)**, cada uma com "25", somam "100 = limite padrão". Por fim, uma peça "intermediário de conexões (ex.: PgBouncer)" entra entre os servidores e o **Banco de dados**: muitos fios de um lado, poucos do outro.
+
+**NARRAÇÃO:**
+Para o tamanho total, existe um ponto de partida, sugerido no wiki do PostgreSQL: o número de núcleos do banco vezes dois, mais o número de discos. É um ponto de partida para medir, não uma lei.
+Com vários servidores do app, some os grupos. Quatro servidores com vinte e cinco conexões cada dão cem. Esse já é o limite padrão do PostgreSQL.
+Quando os servidores são muitos, entra um **intermediário de conexões**, como o PgBouncer. Ele fica entre os servidores e o banco. Cada servidor fala com o intermediário, e ele empresta uma das poucas conexões reais só durante cada transação.
+
+### 7. Da prática (≈ 45 s)
 
 **TELA:** a peça **Banco de dados** no centro. Em volta dela, quatro etiquetas acendem: "atomicidade", "isolamento", "índices", "travas". Duas setas chegam ao mesmo tempo, "leitura cara" e "escrita", e disputam os mesmos recursos: "memória", "CPU", "conexões", "disco".
 
@@ -85,7 +154,7 @@ Um conselho de quem trabalha com isso: quando o sistema cresce, **olhe para o ba
 E uma leitura cara não atrapalha só a si mesma. Ela disputa memória, processador, conexões e disco com as escritas, e o carrinho de compras fica lento por causa de uma tela de vitrine.
 Mas olhar primeiro não é concluir antes. Às vezes o gargalo está no app. Meça cada recurso e só então mexa.
 
-### 7. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 35 s)
 
 **TELA:** um cartão "peça à IA" com dois pedidos: "monte a tabela utilização, saturação e erros com estas métricas" e "qual é a hipótese para o gargalo?". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "aumente o limite de conexões ✗" e "CPU média de 25%: está sobrando ✗".
 
@@ -94,7 +163,7 @@ Com a IA, cole as métricas do teste de carga e peça a tabela de utilização, 
 A primeira é a receita pronta: aumente o limite de conexões, aumente o grupo, coloque mais servidores. Pergunte qual medida mostra que esse é o gargalo. Sem a medida, é chute.
 A segunda é ler a média da máquina e concluir que sobra folga. Peça os números por núcleo e a fila de cada recurso.
 
-### 8. Fechamento (≈ 15 s)
+### 9. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -145,42 +214,3 @@ Na próxima aula: máquina maior ou mais máquinas.
 | Teste de carga | mandar carga crescente e controlada a um sistema para achar onde ele satura |
 | Fila de execução (*run queue*) | processos prontos para rodar esperando um núcleo livre; é a saturação do processador |
 | Troca com o disco (*swap*) | quando a memória acaba e o sistema passa páginas para o disco; é a saturação da memória, e deixa tudo muito lento |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-**A1 · Onde olhar cada recurso, e o que ler na saída**
-
-Os comandos abaixo são do Linux, que é onde o clone roda (num contêiner ou num servidor). Para cada recurso, o que procurar é a utilização, a saturação (a fila) e os erros.
-
-| Recurso | Comando | Utilização | Saturação (a fila) | Erros |
-|---|---|---|---|---|
-| Processador, por núcleo | `top` e aperte `1` (ou `htop`, ou `mpstat -P ALL 1`) | o uso de **cada** núcleo, não só o total | `vmstat 1`, coluna `r`: processos esperando núcleo; se fica acima do número de núcleos, há fila | — |
-| Memória | `free -m` | memória usada | `vmstat 1`, colunas `si` e `so`: troca com o disco acontecendo agora; deveria ser zero | processo morto por falta de memória (no registro do sistema, *out of memory*) |
-| Disco | `iostat -x 1` | `%util` | `aqu-sz` (em versões antigas, `avgqu-sz`): pedidos na fila do disco; `r_await` e `w_await`: espera em milissegundos | erros de leitura e escrita no registro do sistema |
-| Contêiner | `docker stats` | CPU % (100% = **um** núcleo; num contêiner com 4 núcleos, o máximo é 400%) e memória usada ÷ limite | — | contêiner reiniciado |
-| Conexões com o banco (PostgreSQL) | `SHOW max_connections;` (o padrão é 100) e `SELECT state, count(*) FROM pg_stat_activity GROUP BY state;` | conexões abertas ÷ limite | pedidos do app esperando uma conexão livre do grupo (aparece no registro ou nas métricas da biblioteca do grupo) | a mensagem `sorry, too many clients already` e tempo esgotado ao pedir conexão |
-| Travas (PostgreSQL) | `SELECT wait_event_type, count(*) FROM pg_stat_activity WHERE state = 'active' GROUP BY 1;` | — | consultas com `wait_event_type = Lock`: esperando uma trava | `deadlock detected` no registro |
-
-Dois cuidados de leitura. Primeiro, o "CPU 25%" de uma máquina com quatro núcleos pode ser um núcleo a 100%: é por isso que se olha por núcleo. Segundo, no `pg_stat_activity`, muitas conexões em `idle in transaction` são conexões presas por uma transação que o app abriu e não fechou: elas ocupam o limite sem trabalhar.
-
-**A2 · Espera na fila × tempo de resposta: as duas contas do mesmo modelo**
-
-No modelo simples de fila (pedidos chegando ao acaso, um atendente), com utilização *u*:
-- **espera na fila** = u ÷ (1 − u) × tempo de atendimento;
-- **tempo de resposta** = espera + atendimento = 1 ÷ (1 − u) × tempo de atendimento.
-
-| utilização | espera na fila | tempo de resposta |
-|---|---|---|
-| 50% | 1× | 2× |
-| 80% | 4× | 5× |
-| 90% | 9× | 10× |
-
-Esta aula mostra a coluna da espera; a aula 5.4 mostrou a do tempo de resposta (50% → 2×, 90% → 10×). É o mesmo modelo: as duas colunas diferem só pelo atendimento de 1×. O modelo é intuição, não previsão exata: sistemas reais têm vários atendentes e chegadas em rajadas, e a curva muda de lugar, mas o formato (plana, depois quase vertical) se mantém.
-
-**A3 · Quantas conexões o banco precisa de verdade**
-
-A Lei de Little da aula 6.1 dá a resposta: **conexões em uso, em média = consultas por segundo × duração de cada consulta**. Com 1.200 consultas por segundo de 8 ms, são em média 1.200 × 0,008 ≈ 10 conexões ocupadas. Um grupo um pouco maior que isso, para os picos, basta. Se a conta dá muito mais conexões do que o banco tem de núcleos, o problema costuma ser consulta lenta, e não grupo pequeno.
-
-Ponto de partida para o tamanho total (a documentação do PostgreSQL, na página "Number Of Database Connections", sugere): conexões ≈ núcleos do banco × 2, mais o número de discos. É um ponto de partida para medir, não uma lei.
-
-Com vários servidores do app, some os grupos: 4 servidores × 25 conexões = 100, que já é o limite padrão do PostgreSQL. Quando os servidores são muitos, um **intermediário de conexões** (como o PgBouncer) fica entre eles e o banco: cada servidor fala com o intermediário, e ele empresta uma das poucas conexões reais só durante cada transação.

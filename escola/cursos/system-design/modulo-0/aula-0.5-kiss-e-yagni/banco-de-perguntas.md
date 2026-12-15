@@ -2,7 +2,7 @@
 
 > Documento interno do curso (não exibido ao aluno como está). Feito pela skill
 > `escola-conteudo-e-perguntas` na revisão 2 (2026-12-15). Ponteiros: `→ §n` é a seção n do
-> `roteiro.md`; `→ An` é o item n do "Para aprofundar"; `→ aula 0.n §m` é aula anterior.
+> `roteiro.md`; `→ An` é a parte n da seção "Aprofundando" do roteiro; `→ aula 0.n §m` é aula anterior.
 
 ## Mapa do assunto
 
@@ -17,7 +17,7 @@ Fowler (2015).
 - a regra da separação: algo que você não controla **e** duas implementações hoje (a falsa conta) → §3
 - medir antes de escolher → §4
 - registro de decisão (ADR) → §5, A3
-- monólito modular antes de microsserviços → §6
+- monólito modular antes de microsserviços → §7
 - os quatro custos de construir antes (construir, atraso, carregar, consertar) → A4
 
 **2. Números e contas**
@@ -30,14 +30,14 @@ Fowler (2015).
 - fazer a conta de carga (por dia → por segundo → pico; bytes; leituras) → §4, A2
 - estimar o fator de pico com e sem dados → A1
 - escrever o registro: o que ficou de fora · por quê · quando rever → §5, A3
-- pedir à IA a versão mais simples e o que ficou de fora → §7
+- pedir à IA a versão mais simples e o que ficou de fora → §8
 - achar uma capacidade especulativa no código → A4
 
 **4. Julgamento**
 - quando separar uma peça (IO externo + 2 implementações hoje) e quando é aposta → §3
 - o peso pode estar onde você não esperava (bytes, não gravações) → §4
 - refazer uma parte um dia é aceitável se a decisão foi consciente → §5
-- sistema único bem dividido primeiro; mover fronteira num monólito é mover código, em microsserviços é migrar dados → §6
+- sistema único bem dividido primeiro; mover fronteira num monólito é mover código, em microsserviços é migrar dados → §7
 - mesmo quem adivinha certo paga construir, atraso e carregar → A4
 
 **5. Crenças erradas** (com o caso que a refuta)
@@ -46,8 +46,8 @@ Fowler (2015).
 - "3 milhões por dia é enorme, precisa de banco distribuído" → ≈ 35 gravações/s (§4)
 - "a conta das gravações é a única que importa" → o peso estava nos 3 TB por dia (§4)
 - "simples é falta de engenharia" → a régua tem dois erros nas pontas (§2)
-- "começar com microsserviços evita refazer depois" → as primeiras fronteiras quase sempre estão erradas (§6)
-- "a IA escreve as camadas de graça, então não custa" → custo de carregar (§7, A4)
+- "começar com microsserviços evita refazer depois" → as primeiras fronteiras quase sempre estão erradas (§7)
+- "a IA escreve as camadas de graça, então não custa" → custo de carregar (§8, A4)
 
 **6. Casos reais**
 - o pagamento só com cartão que nasce com 8 meios (simulado) → §3
@@ -131,12 +131,12 @@ Você decidiu não pôr cache no catálogo da loja por enquanto: o catálogo abr
 - *Gabarito:* "Sem cache no catálogo. Por quê: abre em 180 ms no pico de 120 acessos por minuto; o banco aguenta com folga. Rever quando: o catálogo passar de 500 ms no pico, ou os acessos passarem de 1.000 por minuto." (Os números do sinal são escolha do aluno; o que se cobra é ter o que, o porquê com número e um sinal concreto.)
 - *Erro típico:* "rever quando crescer". Sem um sinal medível, ninguém sabe quando a hora chegou.
 
-**P10 · O6 · decidir · → §6**
+**P10 · O6 · decidir · → §7**
 Três pessoas vão começar um produto novo e ainda não sabem se alguém vai usá-lo. Uma propõe começar com cinco microsserviços "para não ter de separar depois". O que você propõe, e por quê?
 - *Gabarito:* um sistema único, bem dividido em módulos (monólito modular). No começo, a prioridade é descobrir se o produto serve; cada hora em infraestrutura distribuída sai do produto. E as primeiras fronteiras quase sempre estão erradas: num sistema único, corrigir é mover código; em microsserviços, é migrar dados entre sistemas.
 - *Erro típico:* "microsserviços agora, porque depois é mais caro separar". O mais caro é separar errado cedo.
 
-**P11 · O7 · refutar · → §7; §3; A4**
+**P11 · O7 · refutar · → §8; §3; A4**
 A IA entregou o cadastro de clientes com interface, fábrica, serviço e repositório, e explicou: "deixei pronto para escalar no futuro; não custa nada, eu já escrevi". Responda.
 - *Gabarito:* escrever é só o primeiro custo; as camadas cobram o custo de carregar em toda mudança, e o de consertar se o futuro vier diferente. Para cada camada: ela embrulha algo que você não controla e tem duas implementações hoje? Se não, é aposta: peça a versão mais simples e a lista do que ficou de fora, com o número que faria entrar.
 - *Erro típico:* aceitar porque "já está pronto". O código pronto continua custando enquanto existe.
@@ -175,3 +175,4 @@ Você vai fazer o exercício 1 da aula num projeto da empresa. Que sinais procur
   ensinar. Teste mantido, com ponteiros. Nenhum erro de precisão no conteúdo existente.
 - Lacunas que ficaram: tráfego de fundo e a confiança de uma estimativa (aula 5.5); a porta com
   suíte única no Fake e no real (aula 10.5).
+- 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 776 → 1.499 palavras (~4,4 → ~8,6 min).

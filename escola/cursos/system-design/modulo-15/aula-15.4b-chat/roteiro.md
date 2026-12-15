@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 15 · Projetando sistemas de ponta a ponta |
-| Duração-alvo | ~5,0 min de narração (≈ 883 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~10,2 min de narração (≈ 1.793 palavras a ~175 palavras/min; sem teto de tempo, decisão do dono 2026-12-15), mais as pausas de interação; inclui a seção "Aprofundando" (≈ 910 palavras) |
 | Objetivo | Ao final, o aluno projeta uma conversa bidirecional: escolhe WebSocket (ou POST + SSE), explica cada confirmação de entrega, garante a ordem dentro de cada conversa com um número dado pelo servidor e recupera o histórico ao reconectar, sem perder nem duplicar mensagem, inclusive quando o nó de conexão cai; estima mensagens por segundo e armazenamento. |
 | Pré-requisito | Aula 15.4a · 2.3 (cursor do servidor) · 7.5 (idempotência) · 11.5 (particionamento) · 13.2 (fila × log) |
 | Fontes (internas, não narradas) | Lacuna parcial: o especialista cobre só a difusão (ver 15.4a); o núcleo do chat vem de fonte substituta: RFC 6455 (WebSocket) · MDN (SSE, `Last-Event-ID`) · blog público de engenharia do Discord, "How Discord Stores Billions of Messages" (2017: partição por canal e janela de tempo, ids ordenados pelo tempo) e "How Discord Stores Trillions of Messages" (2023: troca de banco com o volume) · Alex Xu, *System Design Interview* vol. 1, cap. "Design a chat system" (servidores com estado, serviço de presença, id de mensagem ordenável, sincronização entre aparelhos) · central de ajuda pública do WhatsApp (significado dos tiques) · mapa v2, decisão #1 e flag "Pub/Sub perde mensagem no reconectar" · "Da prática" marcado como experiência nossa (POST + SSE na nossa plataforma) e do blog do Discord · revisão 2026-12-05: conta de volume nossa (valores de exemplo); Alex Xu (sincronização entre aparelhos) |
 | Aplicação de referência | WhatsApp (os tiques) e Discord (o histórico), reais; na tela, balões e tiques genéricos (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" A1–A5 (contador por conversa × id ordenado pelo tempo; tabela com regra de unicidade e o fluxo do envio que não duplica; API do reconectar com cursor por aparelho; presença e roteamento, com a conta do batimento; grupos e o cursor de leitura); glossário +3; teste com ponteiros; narração sem mudança |
-| Produção (vídeo) | não produzida |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: partes A1–A5 (contador por conversa × id ordenado pelo tempo; tabela com regra de unicidade e o fluxo do envio que não duplica; API do reconectar com cursor por aparelho; presença e roteamento, com a conta do batimento; grupos e o cursor de leitura); glossário +3; teste com ponteiros; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -75,7 +75,101 @@ Agora, o cenário que um sênior levanta: o servidor onde o destinatário estava
 Guardar tudo custa armazenamento, e a pergunta "por quanto tempo?" precisa de resposta no começo.
 E grupos grandes trazem de volta o problema da celebridade: uma mensagem num grupo de cem mil pessoas é um fan-out de cem mil entregas.
 
-### 6. Da prática (≈ 40 s)
+### 6. Aprofundando (≈ 5 min 10 s)
+
+**TELA:** o desenho do chat da §4, menor, com cinco lupas: sobre os slots numerados (A1), sobre o **Banco de dados** (A2), sobre o celular que volta do túnel (A3), sobre o **Pub/Sub** entre o servidor e o nó de conexão (A4) e sobre o grupo de 100 mil pessoas (A5).
+
+**NARRAÇÃO:**
+Até aqui, o básico: os três tiques, a ordem por conversa e o banco como garantia. Agora, vamos ver como cada uma dessas peças é feita: o número, a tabela, a API do reconectar, a presença e os grupos.
+
+#### A1 — Como o servidor dá o número da conversa: dois caminhos
+
+**TELA:** dois trilhos paralelos (P3). Trilho de cima, "contador por conversa": a linha da conversa com a coluna `ultima_seq = 41`; na mesma transação da mensagem, o comando
+
+```sql
+UPDATE conversas SET ultima_seq = ultima_seq + 1
+WHERE id = $1 RETURNING ultima_seq;
+```
+
+devolve `42`. Etiquetas: "✓ números seguidos, sem buraco (40, 41, 42) · 'tenho até 41' é exato" · "✗ gravações da conversa em fila na mesma linha". Num grupo enorme e ativo, a linha ganha o halo de alerta: "linha quente (aula 11.6 §2)". Trilho de baixo, "id ordenado pelo tempo": um id de 64 bits se abre em três faixas, "horário em ms · número da máquina · sequência local" (Snowflake, criado no Twitter, usado pelo Discord), e ao lado "UUID versão 7 (aula 11.5 §6)". Etiquetas: "✓ sem linha quente, qualquer servidor gera" · "✗ números com buraco · ordem entre servidores = tão boa quanto os relógios · mesmo milissegundo em máquinas diferentes → qualquer ordem". Embaixo dos dois trilhos: "reconectar = 'me mande tudo depois de X' · só o contador deixa o aparelho perceber um buraco".
+
+**NARRAÇÃO:**
+Na aula, eu disse: quem numera é o servidor. Há dois jeitos comuns de fazer isso, com custos diferentes.
+O primeiro é um **contador por conversa**. A conversa tem uma coluna com o último número usado. Na mesma transação que grava a mensagem, o servidor soma um nessa coluna e pega o número devolvido.
+O que ganha: números seguidos, sem buracos, quarenta, quarenta e um, quarenta e dois. E o "tenho até o quarenta e um" é exato.
+O que paga: dentro de uma conversa, as gravações entram em fila na mesma linha. Numa conversa de duas pessoas, isso não pesa. Num grupo enorme e muito ativo, a linha do contador vira uma **linha quente**, disputada por todo mundo.
+O segundo jeito é um **identificador ordenado pelo tempo**, gerado sem coordenação. Um exemplo é o Snowflake, formato criado no Twitter e usado pelo Discord: sessenta e quatro bits, com o horário em milissegundos, o número da máquina e uma sequência local. Outro é o UUID versão sete.
+O que ganha: nenhuma linha quente. Qualquer servidor gera o seu.
+O que paga: os números têm buracos. E a ordem entre servidores diferentes é tão boa quanto os relógios deles. Duas mensagens no mesmo milissegundo, em máquinas diferentes, podem sair em qualquer ordem.
+Nos dois casos, o reconectar funciona igual: "me mande tudo depois do número X". O que muda é se o aparelho consegue perceber um buraco. Com o contador, consegue.
+
+#### A2 — A tabela de mensagens e a gravação que não duplica
+
+**TELA:** a tabela (Postgres, valores de exemplo):
+
+```sql
+CREATE TABLE mensagens (
+  conversa_id  bigint NOT NULL,
+  seq          bigint NOT NULL,      -- número dado pelo servidor
+  remetente_id bigint NOT NULL,
+  id_cliente   uuid   NOT NULL,      -- gerado pelo app ao tocar em enviar
+  texto        text   NOT NULL,
+  criada_em    timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (conversa_id, seq),
+  UNIQUE (conversa_id, remetente_id, id_cliente)
+);
+```
+
+As duas últimas linhas acendem, uma de cada vez. Na primeira, as mensagens de uma conversa se alinham em ordem, e o "abrir a conversa" lê o fim da faixa. Depois, o fluxo do envio numa transação, em três passos: "1. `id_cliente` já existe para este remetente nesta conversa? → devolve o `seq` gravado (reenvio) e para" · "2. não existe → pega o próximo número (A1) e insere" · "3. dois reenvios iguais no mesmo instante → os dois passam pelo passo 1 → a regra `UNIQUE` deixa só um inserir → o outro recebe erro de unicidade, desfaz e relê o `seq`". Etiqueta final: "passo 1 = atalho · garantia = `UNIQUE` no banco (aula 7.5 §3)".
+
+**NARRAÇÃO:**
+Agora, a tabela. A tela mostra uma forma dela no Postgres, com valores de exemplo.
+Olhe as duas últimas linhas. A **chave primária** é a conversa mais o número. Ela deixa as mensagens de uma conversa juntas e em ordem. Abrir a conversa é ler o fim de uma faixa.
+A segunda é uma **regra de unicidade**: conversa, remetente e o identificador que o app gerou ao tocar em enviar. O banco recusa uma segunda linha com essa mesma combinação.
+O fluxo do envio, numa transação, tem três passos.
+Um: procure esse identificador do cliente, daquele remetente, naquela conversa. Se já existe, é um reenvio: devolva o número que está lá e pare.
+Dois: se não existe, pegue o próximo número e insira.
+Três, o caso raro: dois reenvios iguais chegam no mesmo instante. Os dois passam pelo passo um, porque nenhum achou nada. Mas a regra de unicidade deixa só um inserir. O outro recebe um erro de unicidade, desfaz a transação e relê o número gravado.
+Repare: o passo um é só um atalho. A garantia é a regra de unicidade no banco, como na chave de idempotência que você já viu.
+
+#### A3 — A API do reconectar
+
+**TELA:** uma requisição:
+
+```
+GET /conversas/123/mensagens?depois_de=41&limite=100
+```
+
+A resposta traz "42, 43, …" em ordem e um campo "há mais: sim"; o app pede de novo com `depois_de` igual ao último que recebeu (cursor, aula 2.3 §4). Depois, dois aparelhos do mesmo usuário, cada um com a sua etiqueta, "celular: até 43" e "computador: até 40", e cada um pede do seu ponto. Em seguida, o aparelho manda "recebi até 47" e o segundo tique acende em todas as mensagens até a 47 de uma vez. Por fim, uma variante riscada (P14): "`?pagina=3`" com mensagens novas chegando e a página "escorregando" (aula 2.3 §3).
+
+**NARRAÇÃO:**
+Como o app pede o que falta? Uma forma simples usa um **cursor**.
+O app pede as mensagens da conversa cento e vinte e três, depois da quarenta e um, até cem de cada vez. O servidor devolve a quarenta e dois, a quarenta e três, e assim por diante, em ordem, e um campo dizendo se há mais. Se houver, o app pede de novo, a partir do último que recebeu.
+Cada **aparelho** guarda o seu próprio "até onde recebi", por conversa. O celular está na quarenta e três; o computador, na quarenta. Cada um pede do seu ponto.
+E ao receber, o aparelho manda "recebi até a quarenta e sete". Isso é o segundo tique de todas elas de uma vez.
+Por que não paginar por número de página? Porque, enquanto o app baixa, chegam mensagens novas e a página escorrega: aparecem repetidas, ou somem.
+
+#### A4 — Presença e roteamento: em que nó está o destinatário?
+
+**TELA:** o servidor que gravou a mensagem olha para 200 nós de conexão: "em qual está o usuário 77?". Dois jeitos aparecem lado a lado. À esquerda, "canal por usuário no Pub/Sub": o aparelho do usuário 77 conecta no nó 12; o nó assina o canal "usuário 77"; quem grava publica nesse canal. Variante: ninguém assina → a mensagem fica só no banco → sai uma notificação *push*. À direita, "registro de presença": uma chave "usuário 77 → nó 12" num armazenamento em memória, com um relógio de TTL, renovada a cada batimento; o nó 12 cai e as chaves expiram sozinhas. Depois, um guardanapo (valores de exemplo): "escritas no registro = conectados ÷ intervalo do batimento · 10 milhões ÷ 30 s ≈ **333 mil escritas/s** > ~100 mil por máquina de cache (aula 15.1 §2)". Três saídas acendem: "dividir em partes · renovar menos · gravar só quando muda".
+
+**NARRAÇÃO:**
+Para entregar ao vivo, o servidor que gravou a mensagem precisa saber em que nó de conexão o destinatário está. Há dois jeitos comuns.
+O primeiro é um **canal por usuário** no Pub/Sub. Quando o aparelho conecta num nó, esse nó assina o canal daquele usuário. Quem grava a mensagem publica nesse canal. Se ninguém assina, a mensagem fica só no banco, e sai uma notificação no celular.
+O segundo é um **registro de presença**: uma chave dizendo "usuário setenta e sete está no nó doze", num armazenamento em memória, com prazo de validade. O aparelho renova esse prazo a cada batimento. Se o nó cai, as chaves expiram sozinhas.
+E a conta que pesa é a do batimento. Conectados divididos pelo intervalo dá o número de escritas por segundo no registro. Com dez milhões conectados e batimento a cada trinta segundos, valores de exemplo, são umas **trezentas e trinta e três mil escritas por segundo**. Mais do que uma máquina de cache em memória faz.
+Por isso, a presença costuma ser dividida em partes, renovada com menos frequência, ou atualizada só quando muda.
+
+#### A5 — Grupos: entregas e tiques
+
+**TELA:** um grupo de N pessoas; uma mensagem entra e se abre em N − 1 setas de entrega, e volta com até N − 1 confirmações "entregue". Depois, a confirmação de "lida" por mensagem é riscada (P14) e substituída por uma fileira de cursores, um por pessoa: "Ana: leu até 47" · "Bruno: até 45" · …, com a etiqueta "uma confirmação cobre tudo até ali". Por fim, um grupo enorme com o tile do usuário-estrela ao lado (aula 15.3 §4): a entrega sai por um **worker**, fora da requisição de envio, e a tela "informações da mensagem" calcula "lida por todos" só quando alguém a abre.
+
+**NARRAÇÃO:**
+Por último, os grupos. Num grupo de N pessoas, uma mensagem vira **N menos uma entregas**, e até N menos uma confirmações de entregue.
+Por isso, o "lida" não se guarda por mensagem. Ele se guarda como um **cursor de leitura**, um número por pessoa: "a Ana leu até a quarenta e sete". Uma confirmação só cobre todas as mensagens até ali.
+E um grupo muito grande volta a ser o problema da celebridade, do feed. A entrega se faz por um worker, fora da requisição de envio. E o "lida por todos" pode ser calculado só quando alguém abre a tela de informações daquela mensagem.
+
+### 7. Da prática (≈ 40 s)
 
 **TELA:** linha do tempo de uma plataforma de chat: "milhões de mensagens" → "bilhões" → "trilhões", com o banco sendo trocado em dois pontos. Embaixo, a chave da partição: "canal + janela de tempo".
 
@@ -84,7 +178,7 @@ A equipe do Discord publicou como guarda as mensagens. A chave junta o canal com
 A lição: o desenho de dados, conversa mais número, sobreviveu às trocas. O banco mudou.
 E da nossa experiência: um atendimento por chat com POST para enviar e SSE para receber atende muito bem, com bem menos infraestrutura que WebSocket.
 
-### 7. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 35 s)
 
 **TELA:** uma janela de chat genérica, sem marca, devolve o código de envio. Três pontos ganham marca de falha (P14), um por vez: "ordem = horário do aparelho" · "publica no Pub/Sub e grava depois" · "evita duplicata comparando o texto". Ao lado, as correções: "número do servidor, por conversa" · "grava, depois avisa" · "identificador do cliente com regra de unicidade".
 
@@ -94,7 +188,7 @@ Ela costuma ordenar pelo **horário do aparelho**. Troque pelo número dado pelo
 Ela costuma avisar pelo Pub/Sub e só depois gravar. Se o processo cair entre as duas coisas, a mensagem some. Grave antes de avisar.
 E ela costuma evitar duplicata comparando o texto. Duas mensagens "ok" seguidas são legítimas. Quem deduplica é o identificador do cliente, com uma regra de unicidade no banco.
 
-### 8. Fechamento (≈ 15 s)
+### 9. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -148,46 +242,3 @@ Na próxima aula: o checkout de uma loja na Black Friday.
 | Regra de unicidade | restrição do banco que recusa uma segunda linha com a mesma chave (aqui, conversa + remetente + identificador do cliente); é ela que impede a duplicata, não um "se" no código |
 | Cursor de leitura | "li até o número N": um número por pessoa e por conversa, que confirma de uma vez todas as mensagens até N |
 | Id ordenado pelo tempo | identificador que começa pelo horário (como o Snowflake ou o UUID versão 7), gerado sem coordenação entre servidores |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-**A1. Como o servidor dá o número da conversa: dois caminhos.** A narração disse "quem numera é o servidor". Há dois jeitos comuns, com custos diferentes:
-- **contador por conversa.** A conversa tem uma coluna `ultima_seq`. Na mesma transação que grava a mensagem, o servidor faz `UPDATE conversas SET ultima_seq = ultima_seq + 1 WHERE id = $1 RETURNING ultima_seq` e usa o número devolvido. Ganha: números seguidos, sem buracos (40, 41, 42), e o "tenho até 41" é exato. Paga: dentro de uma conversa, as gravações entram em fila na mesma linha. Numa conversa de duas pessoas isso não pesa; num grupo enorme e muito ativo, a linha do contador vira uma **linha quente** (aula 11.6 §2).
-- **id ordenado pelo tempo**, gerado sem coordenação: o Snowflake (formato criado no Twitter e usado pelo Discord: 64 bits com o horário em milissegundos, o número da máquina e uma sequência local) ou o UUID versão 7 (aula 11.5 §6). Ganha: nenhuma linha quente, qualquer servidor gera. Paga: os números têm buracos, e a ordem entre servidores diferentes é tão boa quanto os relógios deles; duas mensagens no mesmo milissegundo, em máquinas diferentes, podem sair em qualquer ordem.
-Nos dois casos, o reconectar funciona igual: "me mande tudo **depois** do número X". O que muda é se o aparelho consegue perceber um buraco (com o contador, sim).
-
-**A2. A tabela de mensagens e a gravação que não duplica.** Uma forma da tabela (Postgres, valores de exemplo):
-
-```sql
-CREATE TABLE mensagens (
-  conversa_id  bigint NOT NULL,
-  seq          bigint NOT NULL,      -- número dado pelo servidor
-  remetente_id bigint NOT NULL,
-  id_cliente   uuid   NOT NULL,      -- gerado pelo app ao tocar em enviar
-  texto        text   NOT NULL,
-  criada_em    timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (conversa_id, seq),
-  UNIQUE (conversa_id, remetente_id, id_cliente)
-);
-```
-
-A chave `(conversa_id, seq)` deixa as mensagens de uma conversa juntas e em ordem: abrir a conversa é ler o fim de uma faixa. O fluxo do envio, numa transação:
-1. procura `id_cliente` daquele remetente naquela conversa; se já existe, devolve o `seq` que está lá (é um reenvio) e para;
-2. se não existe, pega o próximo número (A1) e insere;
-3. se dois reenvios iguais chegarem no mesmo instante, os dois passam pelo passo 1, mas a **regra de unicidade** deixa só um inserir; o outro recebe erro de unicidade, desfaz a transação e relê o `seq` gravado.
-O passo 1 é atalho; a garantia é a regra de unicidade no banco, como na chave de idempotência da aula 7.5 §3.
-
-**A3. A API do reconectar.** Uma forma simples, com cursor (aula 2.3 §4):
-- `GET /conversas/123/mensagens?depois_de=41&limite=100` → devolve as mensagens 42, 43, … em ordem, e um campo dizendo se há mais (se houver, o app pede de novo com `depois_de` igual ao último que recebeu);
-- cada **aparelho** guarda o seu próprio "até onde recebi" por conversa (o celular em 43, o computador em 40), e cada um pede do seu ponto;
-- ao receber, o aparelho manda "recebi até 47": é o segundo tique de todas elas de uma vez.
-Paginação por deslocamento (`?pagina=3`) aqui falha: enquanto o app baixa, chegam mensagens novas e a página "escorrega" (aula 2.3 §3).
-
-**A4. Presença e roteamento: em que nó está o destinatário?** Para entregar ao vivo, o servidor que gravou precisa saber em que nó de conexão o destinatário está. Dois jeitos comuns:
-- **canal por usuário no Pub/Sub**: quando o aparelho conecta num nó, o nó assina o canal "usuário 77"; quem grava a mensagem publica nesse canal. Se ninguém assina, a mensagem fica só no banco e sai uma notificação *push*;
-- **registro de presença**: uma chave "usuário 77 → nó 12" num armazenamento em memória, com prazo de validade (TTL), renovada a cada batimento. Se o nó cai, as chaves expiram sozinhas.
-A conta que pesa é a do batimento: **conectados ÷ intervalo** é o número de escritas por segundo no registro. Com 10 milhões conectados e batimento a cada 30 s (valores de exemplo), são ~333 mil escritas por segundo, mais do que uma máquina de cache em memória faz (aula 15.1 §2). Por isso a presença costuma ser dividida em partes, renovada com menos frequência, ou atualizada só quando muda.
-
-**A5. Grupos: entregas e tiques.** Num grupo de N pessoas, uma mensagem vira **N − 1 entregas** e até N − 1 confirmações de "entregue". Por isso:
-- o "lida" não se guarda por mensagem, e sim como **cursor de leitura** por pessoa: "Ana leu até o 47". Uma confirmação cobre todas as mensagens até ali;
-- grupo muito grande volta a ser o problema da celebridade (aula 15.3 §4): a entrega se faz por um worker, fora da requisição de envio, e o "lida por todos" pode ser calculado só quando alguém abre a tela de informações da mensagem.

@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 1.3 — Concorrência vs paralelismo
 
-> Documentação do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção n do roteiro desta aula; `→ An` = item do "Para aprofundar" do roteiro; `→ aula X.Y §n` = aula anterior. Números das perguntas são diferentes dos exemplos da aula.
+> Documentação do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção n do roteiro desta aula; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y §n` = aula anterior. Números das perguntas são diferentes dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -10,7 +10,7 @@
 - Concorrência sem paralelismo (um núcleo) e as duas combinadas → §2
 - Esperar não ocupa o processador → §3
 - Duas montagens: várias threads × laço de eventos → §3
-- Chamada bloqueante: trava o laço de eventos → §3, §7
+- Chamada bloqueante: trava o laço de eventos → §3, §8
 - Condição de corrida: ler, decidir e gravar em três passos → §5, A3
 - Gravação condicional: um passo só → §5, A3
 - Lei de Amdahl: a parte que não se divide limita o ganho → §5, A2
@@ -23,17 +23,17 @@
 - Sequencial ≈ soma; concorrente ≈ a mais lenta → A1
 - Amdahl: teto = 1 ÷ s; ganho com N núcleos = 1 ÷ (s + (1 − s) ÷ N) → §5, A2
 - Conta de 200 ms no laço congela todas as requisições por 200 ms → §3
-- Processador comum 8–16 núcleos; placa de vídeo, milhares → §6
+- Processador comum 8–16 núcleos; placa de vídeo, milhares → §7
 
 ### Como fazer
-- Classificar o trabalho: esperando ou calculando? → §6, Exercício
+- Classificar o trabalho: esperando ou calculando? → §7, Exercício
 - Medir sequencial × concorrente e prever o resultado → A1, Exercício
 - Escrever a gravação condicional e ler `UPDATE 0` / `UPDATE 1` (linhas afetadas) → A3
-- Testar corrida disparando os pedidos ao mesmo tempo → §7, Exercício
+- Testar corrida disparando os pedidos ao mesmo tempo → §8, Exercício
 - Tirar conta pesada do laço: `worker_threads`, outro processo, fila de trabalhos → §3, A4
 
 ### Julgamento
-- Espera → concorrência; cálculo → paralelismo; errar a leitura gasta máquina → §6
+- Espera → concorrência; cálculo → paralelismo; errar a leitura gasta máquina → §7
 - Nunca segurar o laço de eventos → §3
 - A proteção contra corrida quase não custa com pouca disputa → §5
 - Antes de comprar núcleos, encolher a parte sequencial → A2
@@ -43,13 +43,13 @@
 - "Concorrência e paralelismo são a mesma coisa" — refutada por: um núcleo só alternando é concorrente sem ser paralelo → §2
 - "Mais núcleos resolvem um servidor lento" — refutada por: a requisição passa a maior parte do tempo esperando → §3, A1
 - "Mil núcleos = mil vezes mais rápido" — refutada por: Amdahl, 10% sequencial ⇒ ≤ 10× → §5, A2
-- "O teste com dois cliques em sequência prova que não há corrida" — refutada por: em sequência o segundo já lê o estoque zerado → §7
+- "O teste com dois cliques em sequência prova que não há corrida" — refutada por: em sequência o segundo já lê o estoque zerado → §8
 - "Threads no Python deixam a conta mais rápida" — refutada por: o GIL deixa uma thread por vez executar código Python → A4
-- "Código assíncrono nunca trava" — refutada por: uma chamada bloqueante dentro dele congela o laço → §3, §7
+- "Código assíncrono nunca trava" — refutada por: uma chamada bloqueante dentro dele congela o laço → §3, §8
 
 ### Casos reais
 - WhatsApp (2012): mais de 2 milhões de conexões TCP abertas num servidor, com Erlang (relato público da equipe) → §4
-- Quebra de senhas vazadas com núcleos e placa de vídeo; funções lentas que exigem memória (Argon2id, OWASP) → §6
+- Quebra de senhas vazadas com núcleos e placa de vídeo; funções lentas que exigem memória (Argon2id, OWASP) → §7
 - Node.js: laço de eventos, "não bloqueie o laço" (documentação oficial) → §3
 
 ### Ligações
@@ -81,7 +81,7 @@ No caso do WhatsApp, o que é concorrência e o que é paralelismo?
 - *Gabarito:* concorrência: milhões de conexões abertas, quase todas esperando, atendidas por processos leves do Erlang que se alternam. Paralelismo: a máquina virtual do Erlang espalha esses processos por todos os núcleos.
 - *Erro típico:* "2 milhões de conexões = 2 milhões de coisas em paralelo". A máquina tem poucos núcleos; quase todas as conexões estão paradas.
 
-**P3 · O2 · decidir · → §3, §6**
+**P3 · O2 · decidir · → §3, §7**
 Para cada caso, diga se o gargalo é espera ou cálculo, e o que ajuda: (a) uma API que, a cada pedido, consulta o estoque em outro serviço que demora 150 ms; (b) gerar miniaturas de 50 mil fotos; (c) um servidor de notificações com 200 mil celulares conectados.
 - *Gabarito:* (a) espera → concorrência. (b) cálculo → paralelismo (dividir as fotos entre núcleos). (c) espera (conexões quase sempre paradas) → concorrência com pouco custo por conexão.
 - *Erro típico:* "(a) mais núcleos, porque está lento". Lento por espera não melhora com núcleos.
@@ -126,7 +126,7 @@ Dez compras simultâneas do último item rodam `UPDATE produtos SET estoque = es
 - *Gabarito:* só uma ordem encontrou estoque > 0 e alterou a linha (vendeu); as nove encontraram zero e não mudaram nada. Com 1, o programa confirma a venda; com 0, responde "esgotado".
 - *Erro típico:* tratar `UPDATE 0` como erro do banco e tentar de novo. É a resposta certa: não havia estoque.
 
-**P12 · O6 · decidir · → §7, Exercício**
+**P12 · O6 · decidir · → §8, Exercício**
 Você precisa provar que a rota de compra não vende o mesmo item duas vezes. Descreva o teste.
 - *Gabarito:* estoque de 1 item; disparar vários pedidos de compra ao mesmo tempo (em paralelo, cada um com a sua conexão ao banco); conferir que exatamente uma venda entrou e o estoque terminou em 0, nunca negativo.
 - *Erro típico:* mandar dois pedidos um depois do outro. Em sequência, o segundo já lê o estoque zerado e o teste passa mesmo com o código errado.
@@ -136,7 +136,7 @@ Saída do exercício (valores de exemplo): `sequencial: 12,4 s` · `concorrente:
 - *Gabarito:* 12,4 ÷ 20 ≈ 0,62 s por página. No concorrente, as esperas se sobrepuseram e o total ficou perto da página mais lenta (≈ 0,9 s): o tempo foi espera de rede, não cálculo.
 - *Erro típico:* "o concorrente usou 14 núcleos". Baixar páginas é espera; o ganho vem de sobrepor esperas.
 
-**P14 · O7 · explicar · → §6**
+**P14 · O7 · explicar · → §7**
 Por que guardar senhas com uma função que exige muita memória por tentativa atrapalha quem usa uma placa de vídeo para quebrá-las?
 - *Gabarito:* testar senhas é conta independente, perfeita para dividir entre os milhares de núcleos da placa. Se cada tentativa exige muita memória, a placa não tem memória para todos os núcleos tentarem ao mesmo tempo, e o paralelismo do atacante encolhe.
 - *Erro típico:* "porque a função é secreta". A função é pública; o que pesa é o custo por tentativa.
@@ -176,3 +176,4 @@ Teste da aula (no roteiro): Teste 1 ≈ P7/P8 (decidir), Teste 2 ≈ P3 (decidir
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa do assunto, 7 objetivos e 14 perguntas. Lacunas viraram leitura: A1 (a conta da espera; soma × a mais lenta; limitar pedidos abertos), A2 (Amdahl com N núcleos, com tabela), A3 (a corrida e a correção em SQL; `UPDATE 0`/`UPDATE 1`), A4 (fila de trabalhos, `worker_threads`, GIL do Python). Narração sem mudança (890 palavras). Exercício aponta para A1 e A3.
 - **Lacunas que ficaram:** o GIL opcional nas versões recentes do Python é citado sem número de versão (variante "sem a trava", ainda opcional). O teste de corrida em paralelo é pedido à IA; a aula não ensina a escrever o teste à mão (fica para o módulo de concorrência).
+- 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 891 → 1.580 palavras (~5,1 → ~9,0 min).

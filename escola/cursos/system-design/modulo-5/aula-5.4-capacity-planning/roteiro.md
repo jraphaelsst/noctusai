@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 5 · Requisitos e estimativas: decidir com números |
-| Duração-alvo | ~4,6 min de narração (≈ 811 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~9,1 min de narração (≈ 1600 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
 | Objetivo | Ao final, o aluno calcula requisições por segundo, concorrência, utilização, saturação e quantas instâncias o pico pede, contando a amplificação das chamadas internas. |
 | Pré-requisito | Aulas 5.1 a 5.3 |
 | Fontes (internas, não narradas) | S3 L05, trilha B §3 #1 (capacity planning primeiro; utilização 1 GB de 2 GB = 50%; 6.000 por minuto = 100 por segundo; cenário Black Friday de 100 mil requisições simultâneas; insights I2-41 a I2-44: taxa de erro, utilização e saturação) · lei de Little (L = λ·W), conhecimento de livro-texto · modelo de fila M/M/1 (tempo de resposta ≈ tempo de serviço ÷ (1 − utilização)), usado só como intuição · E1, vídeo `E1:V21` [11:31–12:30] (um pedido vira cinco chamadas: 100 mil viram meio milhão) · E1, vídeo `E1:V17` [47:00–47:31] (sala de espera que admite em lotes; a taxa de admissão é conta nossa) · caixa de ferramentas do estudo do especialista, item 15 (amplificação por fan-out síncrono) · *Release It!* (Nygard, 2.ª ed., 2018: retentativas que multiplicam carga) |
 | Aplicação de referência | checkout de e-commerce na Black Friday (real, como Mercado Livre e Amazon; números da aula são valores de exemplo) · sala de espera de venda de ingressos no "Da prática" — ver `../../APLICACOES-DE-REFERENCIA.md` |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 16 perguntas, com ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Produção (vídeo) | não produzida |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): o teste de carga mede no teto e com o p99 dentro da meta; retentativas como amplificação (3 camadas × 3 tentativas = 27); bloco novo "Com a IA"; teste reescrito com cenários · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 16 perguntas; "Para aprofundar" A1 (teste de carga na prática: script k6 com carga em degraus, o que ler na saída, onde olhar o processador, como achar a vazão no teto), A2 (a lei de Little em três lugares: serviço, pool do banco da aula 1.2, sala de espera), A3 (a conta por serviço, com vazão útil, amplificação e retentativas, dizendo o que é camada e tentativa × nova tentativa); §6 e sua TELA deixam explícito que as 27 são chamadas ao serviço do fundo, com três camadas acima dele fazendo até 3 tentativas cada (a primeira e mais duas), alinhado à 6.9; exercício aponta para A1; ponteiros no teste; narração 805 → 811 palavras |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): o teste de carga mede no teto e com o p99 dentro da meta; retentativas como amplificação (3 camadas × 3 tentativas = 27); bloco novo "Com a IA"; teste reescrito com cenários · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 16 perguntas; "Para aprofundar" A1 (teste de carga na prática: script k6 com carga em degraus, o que ler na saída, onde olhar o processador, como achar a vazão no teto), A2 (a lei de Little em três lugares: serviço, pool do banco da aula 1.2, sala de espera), A3 (a conta por serviço, com vazão útil, amplificação e retentativas, dizendo o que é camada e tentativa × nova tentativa); §6 e sua TELA deixam explícito que as 27 são chamadas ao serviço do fundo, com três camadas acima dele fazendo até 3 tentativas cada (a primeira e mais duas), alinhado à 6.9; exercício aponta para A1; ponteiros no teste; narração 805 → 811 palavras · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
 ---
 
 
@@ -80,7 +80,110 @@ Mas a conta não termina no checkout. Cada compra chama outros serviços: estoqu
 A folga custa dinheiro: fora do pico, boa parte dessas máquinas fica parada. A aula cinco ponto sete trata disso.
 E a conta só vale para a versão do código que foi testada. Mudou muito o código, refaça o teste de carga.
 
-### 6. Da prática (≈ 1 min 25 s)
+### 6. Aprofundando (≈ 4 min 30 s)
+
+**TELA:** os cinco números do §2 encolhem para o canto. Entra o título "Aprofundando" e três rótulos: A1, A2, A3.
+
+**NARRAÇÃO:**
+Até aqui, o básico: os cinco números do planejamento de capacidade, e a conta do checkout. Agora, três coisas: como rodar um teste de carga de verdade e ler o resultado, a lei de Little em três lugares diferentes, e a conta por serviço, com erro, amplificação e retentativas.
+
+#### A1 — Teste de carga na prática: rodar, ler e achar a vazão no teto
+
+**TELA:** um editor com o arquivo `teste.js`, do **k6** (ferramenta de teste de carga de código aberto; outras servem igual):
+
+```js
+import http from 'k6/http';
+
+export const options = {
+  stages: [                              // carga em degraus
+    { duration: '1m', target: 20 },      // sobe até 20 usuários virtuais
+    { duration: '1m', target: 50 },
+    { duration: '1m', target: 100 },
+  ],
+};
+
+export default function () {
+  http.get('http://localhost:8000/produtos');   // o pedido que cada usuário repete
+}
+```
+
+Os blocos `stages` e a linha `http.get` acendem quando a narração fala deles.
+
+**NARRAÇÃO:**
+O exercício desta aula pede um teste de carga. Aqui está o caminho completo com o k6, uma ferramenta de código aberto. Outras servem igual; a ideia é a mesma.
+Primeiro, o script. Olhe o bloco de degraus: a carga sobe para vinte usuários virtuais por um minuto, depois cinquenta, depois cem. E olhe a última linha: é o pedido que cada usuário repete.
+Um **usuário virtual** é um cliente de mentira que repete o pedido sem parar: manda, espera a resposta, manda de novo. Vários usuários virtuais ao mesmo tempo são a concorrência que você viu no conceito.
+
+**TELA:** um terminal com o comando `k6 run --summary-trend-stats="avg,med,p(95),p(99)" teste.js`. Ao lado, outra janela com `top` (ou `docker stats`, se o servidor roda num container), o uso de processador subindo a cada degrau.
+
+**NARRAÇÃO:**
+Para rodar, use o comando na tela. A opção do meio pede que o resumo mostre o p95 e o p99; por padrão, o k6 não mostra o p99.
+Enquanto roda, abra outra janela do terminal e acompanhe o processador, com `top` ou, se o servidor roda num container, com `docker stats`. Anote o uso de processador em cada degrau.
+
+**TELA:** o resumo do k6, simplificado (valores de exemplo), com três linhas acesas e a explicação ao lado:
+
+| Linha | Exemplo | O que significa |
+|---|---|---|
+| `http_reqs` | `…  410/s` | vazão: pedidos atendidos por segundo |
+| `http_req_duration` | `med=45ms p(95)=120ms p(99)=310ms` | tempo de resposta: mediana, p95 e p99 (aula 5.2) |
+| `http_req_failed` | `0.05%` | taxa de erro |
+
+Depois, a tabela por degrau (valores de exemplo; meta: p99 até 400 ms, erro abaixo de 0,1%):
+
+| VUs | vazão | p99 | erro | processador |
+|---|---|---|---|---|
+| 20 | 180/s | 240 ms | 0% | 35% |
+| 50 | 390/s | 300 ms | 0% | 68% |
+| 100 | 450/s | 1.900 ms | 2% | 97% |
+
+A linha de 50 VUs ganha o selo "capacidade: ~390/s"; na linha de 100, o p99 e o erro ficam vermelhos. A curva do §3 aparece ao lado. No rodapé: "máquina parecida com a de produção · nunca em produção sem combinar · a versão que vai para o ar".
+
+**NARRAÇÃO:**
+No resumo, três linhas importam. `http_reqs` é a vazão, os pedidos atendidos por segundo. `http_req_duration` é o tempo de resposta: mediana, p95 e p99. E `http_req_failed` é a taxa de erro.
+Agora, ache a vazão no teto. Leia degrau a degrau e monte uma tabela: usuários, vazão, p99, erro e processador.
+A capacidade que entra na conta é a do **último degrau em que tudo estava dentro**: processador no teto combinado, de sessenta a setenta por cento; p99 dentro da meta; erro abaixo do combinado. Neste exemplo, umas trezentas e noventa por segundo.
+Repare no degrau de cem usuários. A vazão quase não subiu, mas o p99 disparou e começaram os erros. É a curva que você viu no começo da aula, aparecendo na prática.
+Dois cuidados. Teste numa máquina parecida com a de produção, e nunca no sistema de produção sem combinar. E teste a versão do código que vai para o ar.
+
+#### A2 — A lei de Little em três lugares
+
+**TELA:** no topo, a conta: "em andamento = vazão × tempo". Três cartões entram, um por pergunta:
+1. "Quantas requisições ao mesmo tempo no serviço?" → 3.000/s × 0,2 s = 600 → com 9 instâncias, ~67 em cada uma (processos, threads ou conexões, aula 1.2)
+2. "Quantas conexões com o banco?" → requisições/s que vão ao banco × tempo segurando a conexão; e some as cópias: 9 instâncias × pool de 20 = 180 conexões > limite padrão do PostgreSQL, 100 (aula 1.2)
+3. "Quantas pessoas admitir na sala de espera?" → vazão = em andamento ÷ tempo → 2.000 compras em andamento ÷ 4 min = 500 por minuto (§7)
+
+**NARRAÇÃO:**
+A lei de Little diz: o que está em andamento é a vazão vezes o tempo. A mesma conta responde três perguntas diferentes.
+Primeira: quantas requisições ao mesmo tempo no serviço? Três mil por segundo, vezes dois décimos de segundo, dá seiscentas. Com nove instâncias, umas sessenta e sete em cada uma. Cada instância precisa aguentar isso, em processos, threads ou conexões abertas.
+Segunda: quantas conexões com o banco? É a conta do pool da aula 1.2: requisições por segundo que vão ao banco, vezes o tempo que cada uma segura a conexão. E some as cópias. Nove instâncias com um pool de vinte conexões cada são cento e oitenta conexões. O PostgreSQL vem com limite padrão de cem. Ou seja: mais instâncias na frente podem estourar o banco atrás.
+Terceira: quantas pessoas admitir na sala de espera? Vire a conta: vazão é o que está em andamento dividido pelo tempo. Se o checkout aguenta duas mil compras em andamento, e cada uma leva quatro minutos, admitem-se quinhentas pessoas por minuto.
+
+#### A3 — A conta por serviço, com erro, amplificação e retentativas
+
+**TELA:** uma tabela por serviço (valores de exemplo, 3.000 compras/s no pico):
+
+| Serviço | chamadas por compra | vazão no pico | aguenta por instância (no teto) | instâncias (+1 folga) |
+|---|---|---|---|---|
+| checkout | 1 | 3.000/s | 400/s | 8 + 1 = 9 |
+| estoque | 2 | 6.000/s | 1.500/s | 4 + 1 = 5 |
+| pagamento | 1 | 3.000/s | 250/s | 12 + 1 = 13 |
+
+Três cartões de ajuste entram:
+- "vazão útil = vazão × (1 − taxa de erro) → 1.000/s com 50% de erro = 500/s"
+- "amplificação: vazão de trás = compras/s × chamadas por compra"
+- "retentativas: até *t* tentativas em *c* camadas → até *t* elevado a *c* chamadas no fundo". Um desenho: app → A → B → C; app, A e B fazem até 3 tentativas: 3 × 3 × 3 = **27** em C. Embaixo: "'tenta de novo até 3 vezes' = 4 tentativas → 4 × 4 × 4 = **64**" e "novas tentativas numa camada só → pior caso 3".
+
+**NARRAÇÃO:**
+A conta da aula vale para **cada** serviço, numa tabela. O checkout recebe uma chamada por compra; o estoque, duas; o pagamento, uma. Divida a vazão de cada um pelo que cada instância aguenta no teto, e some uma de folga.
+E a conta precisa de três ajustes.
+Primeiro, a **vazão útil**. No teste de carga, conte só o que deu certo. Mil por segundo com metade de erro são quinhentas por segundo úteis.
+Segundo, a **amplificação**. A vazão de um serviço de trás é o número de compras por segundo vezes as chamadas por compra. Por isso o estoque, com duas chamadas por compra, recebe o dobro do checkout.
+Terceiro, as **retentativas**. Aqui, camada é cada serviço que chama o de baixo e tenta de novo quando ele não responde. O serviço do fundo, que só recebe, não entra na conta.
+E atenção à palavra "tentativa": ela conta a primeira chamada. "Até três tentativas" é a primeira e mais duas novas. Já "tenta de novo até três vezes" são quatro tentativas.
+Se várias camadas tentam de novo, as tentativas se multiplicam. O app chama A, que chama B, que chama C. Se o app, A e B fazem até três tentativas cada, C pode receber três vezes três vezes três: vinte e sete chamadas por pedido. Com "tenta de novo até três vezes", seriam sessenta e quatro. Se só uma camada tenta de novo, o pior caso cai para três.
+Na conta de capacidade, reserve folga para as retentativas do serviço que tenta de novo.
+
+### 7. Da prática (≈ 1 min 25 s)
 
 **TELA:** um pedido entra no serviço de pedidos e se divide em cinco setas; o contador passa de "100.000" para "500.000". Depois, uma cadeia: app → serviço A → serviço B → serviço C. As três camadas que chamam e tentam (app, A e B) fazem "até 3 tentativas" cada (a primeira e mais duas); os contadores sobem "A: 3 → B: 9 → C: 27 chamadas por pedido" e C, o serviço do fundo, ganha o halo de alerta (P2). Em seguida, uma sala de espera: pessoas em fila, e uma porta que deixa entrar um lote de cada vez. Conta ao lado: "checkout aguenta 2.000 compras em andamento; cada compra leva 4 min → admitir 500 por minuto" (valores de exemplo).
 
@@ -90,7 +193,7 @@ O primeiro: desconfie de requisição que vira várias. Numa Black Friday, cem m
 E a amplificação piora justamente na hora ruim: as **retentativas**. Se três camadas, uma chamando a outra, fazem até três tentativas cada, contando a primeira, o serviço lá no fundo recebe até vinte e sete chamadas para um único pedido. O serviço que já estava sofrendo recebe ainda mais carga. Por isso a conta de capacidade conta as retentativas, e o desenho limita quem tenta de novo: em geral, uma camada só. A aula seis ponto nove volta a esse problema.
 O segundo: quando o pico é maior do que qualquer conta razoável, controle a entrada. Venda de ingressos usa uma **sala de espera**, que deixa entrar lotes de pessoas. A taxa sai da mesma lei de Little: se o checkout aguenta duas mil compras em andamento e cada compra leva quatro minutos, dá para admitir quinhentas pessoas por minuto.
 
-### 7. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 35 s)
 
 **TELA:** um cartão "peça à IA": "monte a tabela de capacidade: vazão no pico, concorrência pela lei de Little, instâncias com teto e folga, e a conta de cada serviço de trás". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "dividiu pela capacidade máxima, sem teto e sem a instância de folga? ✗" e "parou na porta de entrada, sem amplificação nem retentativas no banco? ✗".
 
@@ -98,7 +201,7 @@ O segundo: quando o pico é maior do que qualquer conta razoável, controle a en
 Com a IA, peça a tabela de capacidade completa, linha por linha, e refaça a concorrência pela lei de Little para conferir.
 Os dois erros mais comuns: dividir a vazão pelo máximo que uma instância aguenta, sem teto de utilização e sem a instância de folga; e parar a conta na porta de entrada, esquecendo a amplificação e as retentativas que chegam ao banco.
 
-### 8. Fechamento (≈ 20 s)
+### 9. Fechamento (≈ 20 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -114,13 +217,13 @@ Na próxima aula: como chegar nesses números de pico antes de ter qualquer medi
 
 1. Um serviço recebe 200 requisições por segundo e cada uma leva 0,5 segundo. Quantas estão em andamento ao mesmo tempo? *(→ §2)*
 2. O teste de carga mostra que uma instância chega a 520 requisições por segundo com o processador a 95%, ainda sem erros. Você usa 520 na conta de instâncias? Por quê? *(→ §3, §4)*
-3. O checkout precisa de 9 instâncias no pico. Por que isso não diz quantas instâncias o serviço de estoque precisa? *(→ §4, §6)*
+3. O checkout precisa de 9 instâncias no pico. Por que isso não diz quantas instâncias o serviço de estoque precisa? *(→ §4, §7)*
 
 <details><summary>Respostas</summary>
 
 1. 100 (lei de Little: 200 × 0,5) (§2).
 2. Não. Perto do máximo, qualquer variação faz a fila crescer e o tempo de resposta disparar. Use a vazão medida no teto (por exemplo, com o processador a 60 ou 70% e o p99 dentro da meta), que vai ser bem menor que 520, e deixe a folga para o pico dentro do pico (§3, §4; como achar esse ponto num teste, em A1).
-3. Por causa da amplificação: cada compra gera chamadas para outros serviços, com volume e custo próprios. Cada serviço precisa da sua conta (§4, §6; a tabela por serviço está em A3).
+3. Por causa da amplificação: cada compra gera chamadas para outros serviços, com volume e custo próprios. Cada serviço precisa da sua conta (§4, §7; a tabela por serviço está em A3).
 </details>
 
 ---
@@ -154,79 +257,3 @@ Na próxima aula: como chegar nesses números de pico antes de ter qualquer medi
 | Sala de espera | fila na entrada que admite pessoas em lotes, numa taxa que o sistema aguenta |
 | Usuário virtual (VU) | no teste de carga, um "cliente de mentira" que repete pedidos sem parar; vários VUs ao mesmo tempo simulam concorrência (A1) |
 | Vazão útil | vazão sem contar os pedidos que falharam: vazão × (1 − taxa de erro) (A3) |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-### A1 — Teste de carga na prática: rodar, ler e achar a vazão no teto
-
-O exercício pede um teste de carga. Aqui está o caminho completo com o **k6**, uma ferramenta de teste de carga de código aberto (outras servem igual; a ideia é a mesma).
-
-**1. O script.** Um arquivo `teste.js`:
-
-```js
-import http from 'k6/http';
-
-export const options = {
-  stages: [                              // carga em degraus
-    { duration: '1m', target: 20 },      // sobe até 20 usuários virtuais
-    { duration: '1m', target: 50 },
-    { duration: '1m', target: 100 },
-  ],
-};
-
-export default function () {
-  http.get('http://localhost:8000/produtos');   // o pedido que cada usuário repete
-}
-```
-
-Um **usuário virtual (VU)** é um "cliente de mentira" que repete o pedido sem parar: manda, espera a resposta, manda de novo. Vários VUs ao mesmo tempo são a **concorrência** do §2.
-
-**2. Rodar.** `k6 run --summary-trend-stats="avg,med,p(95),p(99)" teste.js`. A opção pede que o resumo mostre p95 e p99 (por padrão ele não mostra o p99).
-
-**3. Olhar o processador enquanto roda.** Noutra janela do terminal: `top` (Linux ou Mac) ou, se o servidor roda num container, `docker stats`. Anote o uso de processador em cada degrau.
-
-**4. Ler o resumo.** As linhas que importam (formato simplificado, valores de exemplo):
-
-| Linha | Exemplo | O que significa |
-|---|---|---|
-| `http_reqs` | `…  410/s` | vazão: pedidos atendidos por segundo |
-| `http_req_duration` | `med=45ms p(95)=120ms p(99)=310ms` | tempo de resposta: mediana, p95 e p99 (aula 5.2) |
-| `http_req_failed` | `0.05%` | taxa de erro |
-
-**5. Achar a vazão no teto.** Rode um degrau por vez (ou leia degrau a degrau) e monte uma tabela:
-
-| VUs | vazão | p99 | erro | processador |
-|---|---|---|---|---|
-| 20 | 180/s | 240 ms | 0% | 35% |
-| 50 | 390/s | 300 ms | 0% | 68% |
-| 100 | 450/s | 1.900 ms | 2% | 97% |
-
-*(valores de exemplo; meta: p99 até 400 ms, erro abaixo de 0,1%)*
-
-A capacidade que entra na conta é a do **último degrau em que tudo estava dentro**: processador no teto (60–70%), p99 dentro da meta e erro abaixo do combinado. Aqui, **~390/s**. Repare no degrau de 100 VUs: a vazão quase não subiu (450), mas o p99 disparou e começaram os erros. É a curva do §3 aparecendo na prática.
-
-**Cuidados.** Teste numa máquina parecida com a de produção, nunca no sistema de produção sem combinar. E teste a versão do código que vai para o ar (§5).
-
-### A2 — A lei de Little em três lugares
-
-A mesma conta, **em andamento = vazão × tempo**, responde três perguntas diferentes:
-
-1. **Quantas requisições ao mesmo tempo no serviço?** 3.000/s × 0,2 s = 600 (§4). Com 9 instâncias, ~67 em andamento em cada uma: cada instância precisa aguentar isso (processos, threads ou conexões abertas, aula 1.2).
-2. **Quantas conexões com o banco?** É a conta do pool da aula 1.2 §5: requisições por segundo que vão ao banco × tempo que cada uma segura a conexão. E some as cópias: 9 instâncias com pool de 20 cada são 180 conexões, e o PostgreSQL vem com limite padrão de 100 (aula 1.2). Mais instâncias na frente podem estourar o banco atrás.
-3. **Quantas pessoas admitir na sala de espera?** Vire a conta: vazão = em andamento ÷ tempo. Se o checkout aguenta 2.000 compras em andamento e cada uma leva 4 min, admitem-se 2.000 ÷ 4 = 500 por minuto (§6).
-
-### A3 — A conta por serviço, com erro, amplificação e retentativas
-
-A conta do §4 vale para **cada** serviço, numa tabela (valores de exemplo, 3.000 compras/s no pico):
-
-| Serviço | chamadas por compra | vazão no pico | aguenta por instância (no teto) | instâncias (+1 folga) |
-|---|---|---|---|---|
-| checkout | 1 | 3.000/s | 400/s | 8 + 1 = 9 |
-| estoque | 2 | 6.000/s | 1.500/s | 4 + 1 = 5 |
-| pagamento | 1 | 3.000/s | 250/s | 12 + 1 = 13 |
-
-Três ajustes que a conta precisa:
-
-- **Vazão útil.** No teste de carga, conte só o que deu certo: vazão útil = vazão × (1 − taxa de erro). 1.000/s com 50% de erro = 500/s (§2).
-- **Amplificação.** Vazão de um serviço de trás = compras por segundo × chamadas por compra. Por isso o estoque, com 2 chamadas por compra, recebe o dobro do checkout.
-- **Retentativas.** Aqui, **camada** é cada serviço que chama o de baixo e tenta de novo quando ele não responde; o serviço do fundo, que só recebe, não entra na conta. E **tentativa** conta a primeira chamada: "até 3 tentativas" = a primeira e mais duas **novas tentativas**; "tenta de novo até 3 vezes" = 4 tentativas. Se *c* camadas fazem até *t* tentativas cada, o serviço do fundo pode receber *t* elevado a *c* chamadas por pedido: app → A → B → C, com app, A e B fazendo até 3 tentativas, dá 3 × 3 × 3 = **27** em C (§6); com "tenta de novo até 3 vezes" seriam 4 × 4 × 4 = **64**. Com novas tentativas numa camada só, o pior caso cai para 3. Na conta de capacidade, reserve folga para as retentativas do serviço que tenta de novo.

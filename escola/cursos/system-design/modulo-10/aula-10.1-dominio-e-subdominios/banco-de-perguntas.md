@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 10.1 — Domínio e subdomínios (core, suporte, genérico)
 
-> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
+> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -12,7 +12,7 @@ Comparado com a linha da GRADE ("achar o que é o coração do negócio") e com 
 - DDD; a versão de Khononov → §2
 - construir / comprar ou integrar / fazer simples → §3
 - conciliação (comprar ≠ esquecer) → §3, A3
-- churn → §7
+- churn → §8
 
 **2. Números e contas**
 - custo de construir × comprar em pessoa-mês e reais, em N anos → A2
@@ -23,25 +23,25 @@ Comparado com a linha da GRADE ("achar o que é o coração do negócio") e com 
 - achar o core: as duas perguntas → §4
 - classificar todas as partes: a tabela das quatro perguntas; "três fornecedores vendem = genérico" → A1
 - conciliar: mandar o id do pedido (`metadata`, `external_reference`), baixar a lista, juntar, três divergências → A3
-- pedir a classificação à IA e pedir que discorde → §8
+- pedir a classificação à IA e pedir que discorde → §9
 
 **4. Julgamento**
 - a classificação decide o estilo do código (modelo rico × cadastro direto × tradutor) → §5
 - classificação é hipótese e muda com a estratégia → §4, §6
 - errar nos dois sentidos (genérico à mão; core comprado) → §6
-- recorte começa como módulo e endurece quando o domínio fica claro → §7, A4
+- recorte começa como módulo e endurece quando o domínio fica claro → §8, A4
 
 **5. Crenças erradas (e o que as refuta)**
 - "crítico é core" → refuta: pagamento num app de delivery é crítico e genérico (§3)
 - "comprou, esqueceu" → refuta: a borda pede tradução e conciliação diária (§3, A3)
-- "um microsserviço por subdomínio" → refuta: o e-commerce que precisou recortar tudo de novo (§7); subdomínio é problema, serviço é publicação (A4)
+- "um microsserviço por subdomínio" → refuta: o e-commerce que precisou recortar tudo de novo (§8); subdomínio é problema, serviço é publicação (A4)
 - "a classificação é definitiva" → refuta: pagamento é genérico para a loja e core para quem vende pagamento (§4)
 - "core é onde tem mais código" → refuta: biblioteca de login tem milhares de linhas e é genérica (A1)
 - "suporte e genérico são a mesma coisa" → refuta: o genérico existe pronto; o suporte é específico e simples (A1)
 
 **6. Casos reais**
 - iFood: pedido e entrega (core), pagamento/login/nota (genérico), cadastro de restaurante (suporte) — ilustração do comportamento público, não do desenho interno → §3
-- e-commerce recortado cedo demais (produtos/pedidos/clientes; estoque e promoções) — conselho de E1 → §7
+- e-commerce recortado cedo demais (produtos/pedidos/clientes; estoque e promoções) — conselho de E1 → §8
 
 **7. Ligações**
 - vem de: 0.3 (gastar esforço onde o erro custa caro), 0.5 (YAGNI), 9.4 (monólito modular, extrair quando um número ou time pede)
@@ -120,12 +120,12 @@ Um marketplace começa a oferecer crédito aos lojistas, e a análise de risco p
 - *Gabarito:* ela muda de ilha: o que era genérico (comprar um score pronto) vira core, porque a empresa agora ganha ou perde a disputa ali. A classificação acompanha a estratégia.
 - *Erro típico:* "a classificação foi feita no início, não muda". É uma hipótese que se revisa.
 
-**P11 · O6 · refutar · → §7, A4**
+**P11 · O6 · refutar · → §8, A4**
 Num projeto novo, um colega propõe: "já que classificamos seis subdomínios, criamos seis microsserviços, cada um com o seu banco". Responda com o caso da aula.
 - *Gabarito:* subdomínio é uma classificação do problema; serviço é uma unidade de publicação. No começo o domínio ainda está sendo descoberto: no caso do e-commerce, o estoque se mostrou colado ao produto e as promoções cruzavam produto e pedido; com serviços e bancos separados, foi recortar tudo de novo. Comece com módulos e endureça quando o domínio ficar claro.
 - *Erro típico:* "microsserviço é mais moderno". Moda não é critério; o custo de mover uma fronteira entre serviços é um projeto inteiro.
 
-**P12 · O6 · interpretar · → §3, §8, A4**
+**P12 · O6 · interpretar · → §3, §9, A4**
 A IA devolveu: "Core: pagamento (não pode falhar), entrega. Genérico: login. Suporte: cardápio. Arquitetura: um microsserviço por subdomínio." Aponte os dois erros e corrija.
 - *Gabarito:* (1) pagamento marcado como core por ser crítico: ele é genérico (crítico ≠ core). (2) um microsserviço por subdomínio: subdomínio é classificação de negócio; o recorte começa como módulo.
 - *Erro típico:* só ver um dos erros, ou aceitar "pagamento core" porque a justificativa soa responsável.
@@ -142,12 +142,13 @@ Para "ganhar tempo", a diretoria quer comprar de um fornecedor o motor de recome
 
 ### Conferência nos dois sentidos (2026-12-15)
 
-- Toda pergunta aponta seção existente desta aula (§2–§8, A1–A4); nenhuma aponta aula posterior.
+- Toda pergunta aponta seção existente desta aula (§2–§9, A1–A4); nenhuma aponta aula posterior.
 - Objetivos cobertos: O1 (P1, P10), O2 (P2, P3, P13), O3 (P4, P5, P14), O4 (P6), O5 (P7, P8, P9), O6 (P11, P12).
 - Tipos: explicar (P1, P10), calcular (P6), achar (P7, P9), diferenciar (P2, P13), decidir (P4, P5), refutar (P3, P11, P14), interpretar (P8, P12).
 - Exercício: o passo 3 ("o que você usaria pronto") agora tem o "como" em A1 (procurar fornecedores); o passo 4 usa §8.
 
 ## Revisão
 
-- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 14 perguntas. A aula ganhou "Para aprofundar" A1 (tabela das quatro perguntas; "core não é onde tem mais código"), A2 (conta de construir × comprar, com custo de oportunidade), A3 (conciliação na prática: `metadata` do Stripe, `external_reference` do Mercado Pago, três divergências) e A4 (subdomínio × contexto × serviço). Teste da aula com ponteiros. Narração sem mudança (875 palavras). Nenhum erro de precisão encontrado no conteúdo existente.
+- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 14 perguntas. A aula ganhou as partes A1 (tabela das quatro perguntas; "core não é onde tem mais código"), A2 (conta de construir × comprar, com custo de oportunidade), A3 (conciliação na prática: `metadata` do Stripe, `external_reference` do Mercado Pago, três divergências) e A4 (subdomínio × contexto × serviço). Teste da aula com ponteiros. Narração sem mudança (875 palavras). Nenhum erro de precisão encontrado no conteúdo existente.
+- **2026-12-15 (Aprofundando narrado, decisão do dono):** a antiga leitura "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (TELA + NARRAÇÃO, partes A1, A2… com os mesmos números); sem teto de tempo. Os ponteiros `→ An` continuam válidos; nenhuma pergunta mudou.
 - **Lacunas que ficaram:** nenhum caso real datado e com fonte pública de "core comprado" ou "genérico construído à mão"; os exemplos seguem ilustrativos (iFood só pelo comportamento público). Os valores de A2 são de exemplo.

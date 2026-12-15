@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 6.3 — Gargalos e saturação
 
-> Documentação interna (não exibida ao aluno). Feito com a skill `escola-conteudo-e-perguntas` (revisão 2, 2026-12-15). Ponteiros: `→ §n` = seção "### n." do roteiro; `→ An` = item do "Para aprofundar (leitura, fora do vídeo)"; `→ aula X.Y §n` = aula ANTERIOR (nunca posterior). Números das perguntas são diferentes dos exemplos da aula.
+> Documentação interna (não exibida ao aluno). Feito com a skill `escola-conteudo-e-perguntas` (revisão 2, 2026-12-15). Ponteiros: `→ §n` = seção "### n." do roteiro; `→ An` = parte "#### An" da seção "Aprofundando" do roteiro (narrada na aula); `→ aula X.Y §n` = aula ANTERIOR (nunca posterior). Números das perguntas são diferentes dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -13,7 +13,7 @@
 - cada correção move o gargalo (o halo que desce) → §4
 - limite de conexões; subir o limite piora; intermediário de conexões → §4, A3
 - consulta inofensiva que vira problema com a carga (`LIKE '%…%'`) → §4
-- o banco como elo mais caro; leitura cara disputa recursos com escrita → §6
+- o banco como elo mais caro; leitura cara disputa recursos com escrita → §7
 - fila de execução, troca com o disco → A1
 
 **2. Números e contas**
@@ -26,12 +26,12 @@
 **3. Como fazer**
 - olhar cada recurso: `top`/`1`, `mpstat`, `vmstat` (`r`, `si`/`so`), `free`, `iostat -x` (`%util`, `aqu-sz`), `docker stats`, `pg_stat_activity`, `max_connections` → A1
 - montar a tabela recurso × (utilização, saturação, erros) → §2, exercício
-- medir a consulta suspeita com `EXPLAIN ANALYZE` → aula 3.4 §5
+- medir a consulta suspeita com `EXPLAIN ANALYZE` → aula 3.4 §6
 
 **4. Julgamento**
 - quanto de folga manter é decisão de negócio (custo × cauda no pico) → §5
-- olhar o banco primeiro, mas medir antes de concluir → §6
-- receita pronta da IA ("aumente o limite") sem medida é chute → §7
+- olhar o banco primeiro, mas medir antes de concluir → §7
+- receita pronta da IA ("aumente o limite") sem medida é chute → §8
 
 **5. Crenças erradas**
 - "CPU a 25% = sobra folga" — quatro núcleos, um processo, um núcleo a 100% → §2
@@ -46,7 +46,7 @@
 - limite padrão do PostgreSQL (100 conexões) e a mensagem `sorry, too many clients already` (documentação do PostgreSQL) → A1
 
 **7. Ligações**
-- vem de: aula 6.1 §3 (Little; teto de vazão do pool), aula 6.2 §3 (a cauda), aula 5.4 §3 (por que não planejar para 100%), aula 3.4 §5 (EXPLAIN ANALYZE)
+- vem de: aula 6.1 §3 (Little; teto de vazão do pool), aula 6.2 §3 (a cauda), aula 5.4 §3 (por que não planejar para 100%), aula 3.4 §6 (EXPLAIN ANALYZE)
 - vai para: 6.4 (máquina maior ou mais máquinas), 6.9 (anti-padrões), módulo de modelos de dados (índice de texto)
 - confunde-se com: utilização × saturação; espera na fila × tempo de resposta (5.4 mostra o segundo); limite do banco × tamanho do grupo no app
 
@@ -135,7 +135,7 @@ Você pode operar o banco a 85% de utilização no dia normal (mais barato) ou a
 - *Gabarito:* dia normal: a 85%, espera ≈ 0,85 ÷ 0,15 ≈ 5,7× ≈ 57 ms; a 55%, ≈ 1,2× ≈ 12 ms. Na Black Friday, 85% × 1,3 ≈ 110%: entra mais do que sai, a fila cresce sem parar e o sistema cai. 55% × 1,3 ≈ 72%: espera ≈ 2,5× ≈ 26 ms. Se o pico importa para o negócio, a folga paga; a decisão é de custo × perda no pico, com esses números na mesa.
 - *Erro típico:* "85% ainda tem 15% de sobra". Com 30% a mais de carga, a sobra vira falta.
 
-**P15 · O2 · refutar · → §7, §2**
+**P15 · O2 · refutar · → §8, §2**
 Você colou as métricas na IA, e ela respondeu: "aumente o grupo de conexões para 200 e coloque mais dois servidores". Como você responde antes de aplicar?
 - *Gabarito:* pergunte qual medida mostra que esse é o gargalo: há fila de conexões? há fila de processador no app? Sem a tabela de utilização, saturação e erros por recurso, é receita pronta. E as duas mudanças podem piorar: mais conexões disputam o banco, e mais servidores pedem ainda mais conexões.
 - *Erro típico:* aplicar porque "a IA leu as métricas". A IA propõe; a medida decide.
@@ -143,10 +143,11 @@ Você colou as métricas na IA, e ela respondeu: "aumente o grupo de conexões p
 ### Conferência nos dois sentidos
 - Objetivo → perguntas: O1: P1, P2, P9 · O2: P3, P4, P15 · O3: P5 · O4: P7, P8 · O5: P10, P11, P12 · O6: P6, P13 · O7: P14
 - Tipo → perguntas: explicar P1, P11, P13 · calcular P5, P10 · achar P3 · diferenciar P2 · decidir P6, P12, P14 · refutar P7, P15 · interpretar P4, P8, P9 · **Total: 15**
-- Ponteiros externos: nenhum na coluna de ponteiro; o `EXPLAIN ANALYZE` do exercício aponta para a aula 3.4 §5, que existe e ensina o comando.
+- Ponteiros externos: nenhum na coluna de ponteiro; o `EXPLAIN ANALYZE` do exercício aponta para a aula 3.4 §6, que existe e ensina o comando.
 - Teste da aula = P9, P6, P12.
 - Releitura como aluno: P3, P4, P8 exigem A1; P5 e P14 exigem A2; P10 exige A3.
 
 ## Revisão
 
 - 2026-12-15 (revisão 2, destrinchar antes de perguntar): "Para aprofundar" com A1 (onde olhar cada recurso: comandos do Linux, Docker e PostgreSQL e o que ler em cada saída), A2 (espera na fila × tempo de resposta, que reconcilia o "50% → 1×" desta aula com o "50% → 2×" da 5.4), A3 (conexões em uso pela Lei de Little, ponto de partida do PostgreSQL, intermediário); glossário +2 (fila de execução, troca com o disco); exercício aponta para A1; teste com ponteiros. Narração sem mudança (848 palavras). Lacuna que fica: nenhum caso real datado de empresa (a aula usa o clone); aceita.
+- 2026-12-15 ("Aprofundando"): "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (sem teto de tempo, decisão do dono); os itens A1… viraram partes `#### An` com TELA e NARRAÇÃO, sem perder conteúdo; os ponteiros `→ An` continuam valendo. Narração da aula: 1.557 palavras (Aprofundando: 709).

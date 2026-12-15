@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 5.3 — "Escalar o quê?": o perfil de carga
 
-> Documentação interna. Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a linha 5.3 da `GRADE.md` ("nomear o parâmetro de carga que importa (usuários, requisições por segundo, volume, conexões)") e com a ficha do módulo 5. Ponteiros: `§n` = seção do roteiro; `An` = item do "Para aprofundar".
+> Documentação interna. Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a linha 5.3 da `GRADE.md` ("nomear o parâmetro de carga que importa (usuários, requisições por segundo, volume, conexões)") e com a ficha do módulo 5. Ponteiros: `§n` = seção do roteiro; `An` = parte rotulada da seção narrada "Aprofundando" do roteiro.
 
 ## Mapa do assunto
 
@@ -11,8 +11,8 @@
 - usuário cadastrado × usuário ativo → §2, A1
 - o parâmetro que manda → §2, §3
 - perfil de carga (parâmetro que manda: hoje, pico, daqui a um ano; os outros embaixo) → §4
-- custo por requisição; quantidade × custo → §6
-- gargalo → §6, glossário
+- custo por requisição; quantidade × custo → §7
+- gargalo → §7, glossário
 - bit × byte → A2
 - log de acesso → A3
 
@@ -30,19 +30,19 @@
 - medir req/s no log de acesso, separando por método → A3 (método: aula 1.6)
 - ler conexões, volume e banda nos painéis; tamanho do banco no PostgreSQL → A3
 - ler o gráfico por minuto, não o total do dia → A3
-- pedir à IA qual mostrador manda e o que cada solução move → §7
+- pedir à IA qual mostrador manda e o que cada solução move → §8
 
 ### 4. Julgamento
 - escolher o parâmetro que manda é escolher onde **não** otimizar → §5
 - uma solução move um mostrador e não outro (cache × conexões) → §5
-- mesma quantidade, custo diferente: leitura cara disputa o banco com as escritas → §6
+- mesma quantidade, custo diferente: leitura cara disputa o banco com as escritas → §7
 - descrever a carga dá trabalho: alguém mede em produção → §5, A3
 
 ### 5. Crenças erradas (com o caso que refuta)
 - "escalar é instalar uma ferramenta" → §2
 - "1 milhão de usuários é a carga" → §2, A1 (cadastro não faz requisição)
 - "cache resolve escala" → §5 (não mexe em conexões do mensageiro)
-- "mesma req/s, mesmo sofrimento" → §6 (página de produto do marketplace)
+- "mesma req/s, mesmo sofrimento" → §7 (página de produto do marketplace)
 - "postagens são a carga do Twitter" → §3 (leituras ~65× as postagens)
 - "Mb/s e MB/s são a mesma coisa" → A2
 
@@ -50,7 +50,7 @@
 - Twitter, nov. 2012: ~4,6 mil postagens/s, >12 mil no pico, ~300 mil leituras de timeline/s (DDIA cap. 1) → §3
 - WhatsApp, jan. 2012: mais de 2 milhões de conexões num único servidor (blog de engenharia) → §3
 - YouTube: um play, megabytes por segundo durante minutos (sem número) → §3
-- página de produto de marketplace (como o Mercado Livre): leitura que junta muitas tabelas → §6
+- página de produto de marketplace (como o Mercado Livre): leitura que junta muitas tabelas → §7
 
 ### 7. Ligações
 - vem de: aula 5.1 (perguntas 1, 3 e 4 da prancheta), aula 5.2 (o não funcional "aguenta muita gente" vira número), aula 1.6 (métodos HTTP)
@@ -114,7 +114,7 @@ O placar da P6(a) ficou lento no último jogo. Você tem verba para uma mudança
 - *Gabarito:* o cache. O mostrador que manda é leitura repetida do mesmo dado, que o cache alivia. Disco maior mexe no volume, que não é o problema.
 - *Erro típico:* escolher o disco "porque o banco está lento". Lento por leituras não é lento por falta de espaço.
 
-**P9 · O7 · explicar · → §6**
+**P9 · O7 · explicar · → §7**
 Dois sistemas recebem 500 req/s. No A, cada requisição lê uma linha. No B, cada requisição junta preço, vendedor, estoque, frete e avaliações. Explique por que o B pode derrubar o banco e o A não.
 - *Gabarito:* o parâmetro é quantas por segundo **vezes quanto custa cada uma**. No B, cada leitura toca muitas tabelas e disputa memória, processador e conexões do banco com as escritas; o banco vira o gargalo.
 - *Erro típico:* "500 é 500, a carga é a mesma". Conta só a quantidade.
@@ -147,7 +147,7 @@ Ficha de perfil de carga de um colega: "parâmetro que manda: usuários · hoje:
 ### Conferência nos dois sentidos
 - **Todo objetivo tem pergunta:** O1: P1, P13 · O2: P2, P3 · O3: P4, P5, P12 · O4: P6, P14 · O5: P7, P8 · O6: P10, P11 · O7: P9.
 - **Contagem por tipo:** explicar 2 (P1, P9) · calcular 4 (P2, P3, P4, P5) · achar 2 (P10, P11) · diferenciar 1 (P6) · decidir 2 (P7, P8) · refutar 2 (P12, P13) · interpretar 1 (P14). **Total: 14.**
-- **Ponteiros:** só §2–§7 e A1–A3 desta aula; o "método HTTP" de P10 está explicado em A3 (com ligação à aula 1.6, anterior).
+- **Ponteiros:** só §2–§8 e A1–A3 desta aula; o "método HTTP" de P10 está explicado em A3 (com ligação à aula 1.6, anterior).
 - **Números das perguntas ≠ exemplos:** frações, ações e tamanhos diferentes dos da aula; P13 retoma o Twitter de propósito, para refutar.
 - **Releitura como aluno:** P5 pede conversão KB → GB com a aproximação dada no enunciado; P11 depende do comando, que está escrito em A3.
 - **Teste da aula (roteiro):** mantidas as 3 perguntas (decidir · explicar · explicar), com ponteiros §2/§5, §3/§5 e §6.
@@ -155,3 +155,4 @@ Ficha de perfil de carga de um colega: "parâmetro que manda: usuários · hoje:
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa do assunto em 7 camadas; objetivos O1–O7; banco de 14 perguntas com os 7 tipos. "Para aprofundar": A1 (cadastro → ativos → ações → req/s, leitura × escrita), A2 (contas de conexões, volume e banda; bit × byte), A3 (onde medir cada mostrador em produção; tamanho do banco no PostgreSQL; gráfico por minuto). Exercício passa a apontar A1–A3. Glossário: bit e byte, log de acesso. Narração sem mudança (747 palavras). Números do Twitter (2012) e do WhatsApp (2012) conferidos contra as fontes da ficha (DDIA cap. 1; blog do WhatsApp). Nenhum erro de precisão encontrado.
+- **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.

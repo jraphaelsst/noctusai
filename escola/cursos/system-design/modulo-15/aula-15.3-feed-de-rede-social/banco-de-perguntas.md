@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 15.3 — Projeto: feed de rede social
 
-> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro desta aula; `→ An` = item do "Para aprofundar"; `→ aula X.Y §n` = aula anterior. Números das perguntas são diferentes dos números dos exemplos da aula.
+> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro desta aula; `→ An` = parte An da seção "Aprofundando" do roteiro (narrada na aula); `→ aula X.Y §n` = aula anterior. Números das perguntas são diferentes dos números dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -24,28 +24,28 @@
 **Como fazer**
 - montar a lista num *sorted set* do Redis: `ZADD`, cortar com `ZREMRANGEBYRANK`, ler com `ZREVRANGEBYSCORE … LIMIT` → A3
 - hidratar em lote (`MGET`), filtrar o que não voltou (post apagado) → §5, A3
-- paginar por cursor (horário do último item, "estritamente menor") → §7, A3; aula 2.3 §4
+- paginar por cursor (horário do último item, "estritamente menor") → §8, A3; aula 2.3 §4
 - remontar no ritmo limitado, priorizando quem está ativo → §5, A4
 
 **Julgamento**
-- os dois números que escolhem o desenho: proporção leitura/escrita e distribuição de seguidores → §6
+- os dois números que escolhem o desenho: proporção leitura/escrita e distribuição de seguidores → §7
 - volume pequeno ou leitura rara → montar na leitura → Teste 1, §3
 - onde pôr o limite do híbrido, e o custo de pô-lo baixo demais → A2
-- fan-out fora da requisição de publicar (worker) → §3, §7; aula 6.8 §2
-- celebridade também no banco: partição própria; top-N entre partições em cache → §6; aula 11.6
+- fan-out fora da requisição de publicar (worker) → §3, §8; aula 6.8 §2
+- celebridade também no banco: partição própria; top-N entre partições em cache → §7; aula 11.6
 
 **Crenças erradas (e o caso que refuta)**
-- "fan-out na escrita é a resposta do feed" → rede interna de 2 mil pessoas; e a conta de 30 milhões → §4, §6, Teste 1
+- "fan-out na escrita é a resposta do feed" → rede interna de 2 mil pessoas; e a conta de 30 milhões → §4, §7, Teste 1
 - "a média de 75 seguidores diz o custo de um post" → contas de 30 milhões → §4
-- "a lista deve guardar o post inteiro" → a memória multiplica; post apagado/editado fica velho → §3, §5, §7
-- "paginar pulando os primeiros itens" → página 2 repete ou perde posts → §7; aula 2.3
-- "copiar para os seguidores dentro da requisição de publicar" → quem publica espera milhares de escritas → §7
+- "a lista deve guardar o post inteiro" → a memória multiplica; post apagado/editado fica velho → §3, §5, §8
+- "paginar pulando os primeiros itens" → página 2 repete ou perde posts → §8; aula 2.3
+- "copiar para os seguidores dentro da requisição de publicar" → quem publica espera milhares de escritas → §8
 - "perdeu o cache, perdeu o feed" → cópia derivada, remontável → §5, A4
 - "feed é cronológico" → ranqueamento sobre candidatos → §4
 
 **Casos reais**
 - Twitter, números públicos de 2012 (via DDIA, cap. 1) → §2, §3
-- celebridade em partição própria; top-N em cache (relato de quem escalou rede social, E1) → §6
+- celebridade em partição própria; top-N em cache (relato de quem escalou rede social, E1) → §7
 
 **Ligações**
 - vem de: 15.1 (roteiro), 5.6 (leitura × escrita, Twitter), 6.6 (cache e avalanche), 6.8 (worker), 2.3 (cursor), 3.5 (N+1), 11.5/11.6 (partição e hot spot), 13.1 (cópia derivada)
@@ -89,7 +89,7 @@ Diferencie fan-out na escrita e fan-out na leitura: quando cada um faz o trabalh
 - *Gabarito:* na escrita (*push*): o trabalho acontece quando alguém publica (copiar o id para a lista de cada seguidor); paga em memória e em atraso de entrega. Na leitura (*pull*): o trabalho acontece quando alguém abre o feed (buscar, juntar, ordenar); paga em latência e carga a cada abertura.
 - *Erro típico:* confundir *push* do feed com notificação *push* no celular. São coisas diferentes: aqui, "push" é empurrar o id para listas no cache.
 
-**B6 · O3 · decidir · → §3, §4, §6**
+**B6 · O3 · decidir · → §3, §4, §7**
 Um app de notícias tem 40 veículos que publicam, e 10 milhões de leitores que seguem quase todos os 40. Fan-out na escrita, na leitura ou híbrido?
 - *Gabarito:* aqui **todo** autor é "celebridade" (cerca de 10 milhões de seguidores cada) e cada leitor segue poucos autores (40). Fan-out na escrita seria 10 milhões de escritas por notícia. Monta-se **na leitura**: guarda-se em cache a lista de posts recentes de cada veículo (40 listas, não 10 milhões) e o feed de cada leitor mistura as listas dos veículos que ele segue. É o caminho da celebridade aplicado a todos.
 - *Erro típico:* "leitura domina, então fan-out na escrita". A proporção sozinha não decide; a distribuição de seguidores, aqui extrema, inverte a escolha.
@@ -99,17 +99,17 @@ Explique por que buscar os posts das celebridades na hora da leitura não deixa 
 - *Gabarito:* cada pessoa segue poucas celebridades, então são algumas consultas a mais por abertura (às listas dos próprios autores), não centenas. O custo é complexidade: dois caminhos de código que precisam produzir o mesmo feed (§5).
 - *Erro típico:* "não fica lento porque está em cache". Ajuda, mas o motivo de fundo é o **número** pequeno de celebridades por leitor.
 
-**B8 · O1 · refutar · → §6; Teste 1**
+**B8 · O1 · refutar · → §7; Teste 1**
 Um colega diz: "feed se resolve com fan-out na escrita; é a resposta de entrevista". Refute com dois casos.
 - *Gabarito:* (1) a rede interna de 2 mil pessoas, que abrem o feed poucas vezes por dia: juntar 50 autores na hora é barato, listas prontas seriam trabalho sem retorno; (2) a conta de 30 milhões: um post vira 30 milhões de escritas. Quem escolhe são dois números: a proporção leitura/escrita e a distribuição de seguidores.
 - *Erro típico:* refutar só com a celebridade e concluir "fan-out na leitura é melhor". A resposta é: depende dos dois números.
 
-**B9 · O5 · refutar · → §3, §5, §7**
+**B9 · O5 · refutar · → §3, §5, §8**
 A IA sugere: "guarde o post inteiro na lista de feed, assim a leitura é uma só, sem buscar nada". Por que não?
 - *Gabarito:* a memória multiplica pelo número de seguidores (cada post copiado inteiro em milhares de listas; ver a conta de 48 TB contra 384 GB da B3). E o post copiado fica velho: editado ou apagado, as milhares de cópias continuam lá. Guardando o id, o post apagado é filtrado na hora de mostrar.
 - *Erro típico:* "é só invalidar as cópias quando o post muda". São milhares a milhões de cópias por post; invalidar é outro fan-out inteiro.
 
-**B10 · O3 · interpretar · → §2, §3, §6; A1**
+**B10 · O3 · interpretar · → §2, §3, §7; A1**
 Métricas de uma rede de nicho:
 
 | posts/s | aberturas de feed/s | seguidores médios | maior conta |
@@ -141,7 +141,7 @@ No caminho da leitura, como você descobre que um post da lista foi apagado, e o
 - *Gabarito:* 120 M ÷ 8 = 15 milhões de listas; 15.000.000 ÷ 5.000 = 3.000 s = **50 minutos**. Enquanto isso, quem abre o app recebe o feed montado na leitura (mais lento, mas certo), e essa montagem regrava a lista; prioridade para quem está ativo, e inativos ficam sem lista. Tudo de uma vez seriam 15 milhões de consultas pesadas no banco ao mesmo tempo: a avalanche.
 - *Erro típico:* "os feeds daquele nó se perderam". A lista é cópia derivada; os posts estão no banco.
 
-**B14 · O6 · decidir · → §3, §7; aula 6.8 §2**
+**B14 · O6 · decidir · → §3, §8; aula 6.8 §2**
 A IA propôs: no `POST /posts`, gravar o post e, na mesma requisição, um laço que escreve o id na lista de cada seguidor; só depois responder 201. O que você muda e por quê?
 - *Gabarito:* o laço sai da requisição: gravo o post, ponho um evento "post publicado" na fila e respondo 201; um **worker** faz o fan-out. Dentro da requisição, quem publica espera milhares (ou milhões) de escritas, e uma falha no meio deixa o fan-out pela metade sem ninguém para continuar.
 - *Erro típico:* "trocar o laço por escritas em paralelo". Fica mais rápido, mas continua dentro da requisição e continua sem retomada.
@@ -151,7 +151,7 @@ No feed, qual é o dado original e qual é a cópia derivada? O que muda na hora
 - *Gabarito:* original (fonte da verdade): os posts e as relações de quem segue quem, no banco. Derivada: as listas de feed no cache, calculadas a partir deles. Perder a derivada é perder trabalho (remonta-se); perder a original é perder dado. Por isso a lista pode morar só em memória, e o post não.
 - *Erro típico:* "a lista é a fonte, porque é o que o usuário vê". O que o usuário vê é calculado; a verdade está nos posts.
 
-**B16 · O4 · explicar · → §6; aula 11.6 §2, §3**
+**B16 · O4 · explicar · → §7; aula 11.6 §2, §3**
 Além da fila de fan-out, onde mais a celebridade quebra o desenho, e qual a saída prática que a aula conta?
 - *Gabarito:* no banco: a conta gigante recebe tanto acesso que a partição dela vira ponto quente; a saída é dar a ela uma partição própria, numa máquina maior. E as consultas que atravessam todas as partições (como os 10 posts mais populares do dia) ficam caras: calcula-se uma vez e guarda-se em cache por alguns minutos.
 - *Erro típico:* "aumentar o número de partições resolve". A chave da celebridade continua numa partição só; mais partições não dividem uma chave quente.
@@ -161,3 +161,4 @@ Além da fila de fan-out, onde mais a celebridade quebra o desenho, e qual a sa�
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar).** Narração 860 → 898 palavras: a §4 ganhou a regra de onde pôr o limite do híbrido (o exercício 3 pedia "justifique com uma conta" e a aula não ensinava a conta). "Para aprofundar" A1–A4: as contas do feed com pico, cópias e proporção; o limite do híbrido com exemplo e o custo de pô-lo baixo demais; o caminho da leitura com comandos do Redis (`ZADD`, `ZREMRANGEBYRANK`, `ZREVRANGEBYSCORE`, `MGET`) e o cursor; remontar as listas de um nó no ritmo limitado. Glossário +3 (lista de feed, hidratação, limite do híbrido). Teste: a pergunta 2 (memória) virou cenário de decisão (nó do cache que cai); todas com ponteiro.
 - **Precisão:** nenhum erro no conteúdo existente; conferidos 4,6 mil × 75 ≈ 345 mil e 800 × 8 B × 200 M ≈ 1,3 TB.
 - **Lacunas que ficaram:** os limites reais do híbrido nas redes grandes não têm fonte pública confiável (marcado [não verificado] no A2); a "palestra de 2013" segue só como fonte interna, sem número novo extraído dela.
+- **2026-12-15 (decisão do dono: tudo dentro da aula).** O "Para aprofundar" (leitura fora do vídeo) virou a seção narrada §6 "Aprofundando", com as mesmas partes A1… (TELA + NARRAÇÃO, nada de conteúdo perdido); os ponteiros `→ An` continuam valendo e agora apontam para partes narradas. Sem teto de tempo: narração total 1.800 palavras (≈ 10,3 min), dos quais 901 na seção "Aprofundando".

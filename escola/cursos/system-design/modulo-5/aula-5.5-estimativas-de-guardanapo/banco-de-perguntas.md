@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 5.5 — Estimativas de guardanapo
 
-Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a linha da aula 5.5 em `../../GRADE.md` ("estimar requisições por segundo, armazenamento e banda com contas simples, sempre com fator de pico e tráfego de fundo, e separar estimativa de capacidade (confiável em 10×) de estimativa de prazo") e com a ficha do módulo. Ponteiros: `→ §n` = seção do `roteiro.md`; `→ An` = item do "Para aprofundar"; `→ aula X.Y §n` = aula anterior.
+Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a linha da aula 5.5 em `../../GRADE.md` ("estimar requisições por segundo, armazenamento e banda com contas simples, sempre com fator de pico e tráfego de fundo, e separar estimativa de capacidade (confiável em 10×) de estimativa de prazo") e com a ficha do módulo. Ponteiros: `→ §n` = seção do `roteiro.md`; `→ An` = parte rotulada da seção narrada "Aprofundando" do roteiro; `→ aula X.Y §n` = aula anterior.
 
 ## Mapa do assunto
 
@@ -12,7 +12,7 @@ Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a li
 - média × teto de pior caso → §4
 - estimativa de capacidade × estimativa de prazo → §5
 - P50 / P90, falácia do planejamento → §5, A5
-- bit × byte → §7, A1
+- bit × byte → §8, A1
 - fator de replicação (cópias), índices, crescimento → A3
 - concorrência de pessoas e banda → A2
 
@@ -27,10 +27,10 @@ Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a li
 - ao mesmo tempo = chegadas × duração; banda = simultâneos × taxa → A2 (base: aula 5.4 §2)
 
 ### 3. Como fazer
-- montar o guardanapo com a unidade em cada linha → §2, §7, A1
+- montar o guardanapo com a unidade em cada linha → §2, §8, A1
 - achar o tráfego de fundo num sistema que existe (aba Rede do navegador, log de acesso por rota, lista de tarefas agendadas, painel de webhooks) → A4
 - montar prazo em P50/P90 (quebrar a tarefa, comparar com o histórico, nomear incógnitas) → §5, A5
-- pedir à IA a conta passo a passo e conferi-la → §6, §7
+- pedir à IA a conta passo a passo e conferi-la → §6, §8
 
 ### 4. Julgamento
 - a conta escolhe a classe da solução, não o reflexo (35 escritas/s cabem num banco mediano) → §6
@@ -46,7 +46,7 @@ Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a li
 - "muitas escritas → banco distribuído" → armazenamento de arquivos: 35 escritas/s (§6)
 - "a estimativa errou porque deu 2× diferente" → capacidade só precisa da ordem de grandeza (§5)
 - "prazo se estima como capacidade" → falácia do planejamento, Ópera de Sydney (A5)
-- "Mbps e MB/s são a mesma coisa" → fator 8 (§7, A1)
+- "Mbps e MB/s são a mesma coisa" → fator 8 (§8, A1)
 
 ### 6. Casos reais
 - encurtador de URL (enunciado clássico de entrevista) → §3
@@ -102,7 +102,7 @@ Um app de podcasts tem 36 milhões de episódios tocados por dia, com 40 minutos
 - *Gabarito:* ao mesmo tempo = 36.000.000 × 40 ÷ 1.440 = **1.000.000** pessoas. Banda = 1.000.000 × 64.000 bits/s = **64 Gbps** (≈ 8 GB/s). E isso é a média: o pico leva o fator de pico.
 - *Erro típico:* dividir por 86.400 com a duração em minutos (unidades misturadas), o que dá ~17 mil pessoas, 60 vezes menos.
 
-**P6 · O4 · explicar · → §7, A1**
+**P6 · O4 · explicar · → §8, A1**
 Explique por que um arquivo de 1 GB não chega em 1 segundo numa conexão de 1 Gbps, mesmo sem nenhum atraso de rede.
 - *Gabarito:* o arquivo está em **bytes** (GB) e a conexão em **bits** por segundo (Gbps). 1 GB = 8 Gb, então leva pelo menos ~8 segundos.
 - *Erro típico:* "por causa do atraso da rede". O atraso existe, mas o fator principal aqui é a unidade: 8 vezes.
@@ -137,7 +137,7 @@ Um colega diz: "fiz a conta: dá 200 requisições por segundo por dia. Vamos co
 - *Gabarito:* 200 é a **média**. O tráfego tem pico, normalmente de 2× a 10× a média; no encurtador, 11.600 leituras/s viram ~35.000 com fator 3. Com fator 3, você precisa de ~600/s, e ainda falta somar o tráfego de fundo.
 - *Erro típico:* aceitar a média porque "no total do dia fecha". O sistema cai no minuto do pico, não no total do dia.
 
-**P13 · O8 · interpretar · → §4, §7, A1**
+**P13 · O8 · interpretar · → §4, §8, A1**
 Uma IA entregou esta estimativa para um app de vídeos curtos:
 | Linha | Conta |
 |---|---|
@@ -171,3 +171,4 @@ Um encurtador interno vai guardar, no máximo, 10 bilhões de links. Com 62 sím
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; objetivos O1–O8; banco de 15 perguntas. "Para aprofundar" novo: A1 (unidades, prefixos, bits × bytes), A2 (pessoas ao mesmo tempo e banda, pela lei de Little), A3 (cópias, índices e crescimento no volume), A4 (onde achar o tráfego de fundo num sistema que existe), A5 (prazo em P50/P90; falácia do planejamento, Kahneman e Tversky, 1979; Ópera de Sydney). O exercício passou a apontar o A2 na dica de banda. Narração sem mudança (879 palavras). Contas conferidas: nenhum erro de precisão encontrado no conteúdo existente.
 - Lacunas que ficaram: tabela de ordens de grandeza de hardware (ver acima).
+- **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.

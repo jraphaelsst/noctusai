@@ -12,5 +12,5 @@
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
 | Resposta do exercício (a peça "para o futuro", o registro do atalho, a conta de carga, o sinal de mudança e o fechamento do módulo: a arquitetura atual com o número de peças mantidas) | |
-| Leu o "Para aprofundar"? Algum item ficou confuso? | |
+| A parte "Aprofundando" ficou clara? Onde travou? | |
 | Uma frase: o que você leva desta aula? | |

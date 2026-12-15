@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 0 · Como pensar em sistemas |
-| Duração-alvo | ~5,9 min de narração (≈ 1.033 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~8,8 min de narração (≈ 1.541 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe o que é system design, o que não é, e quais são as 3 perguntas que um arquiteto faz sobre qualquer sistema. |
 | Pré-requisito | nenhum |
 | Fontes (internas, não narradas) | DDIA cap. 1 (pp. 1–4, 20) · vídeo S2 (K1, K4, K8) · S3 L05 (encerramento do arquiteto de soluções) · S3 insight I2-38 · E1, vídeo `E1:V36` [01:34–12:54] (por que a disciplina existe) · relatório da conferência de engenharia de software da OTAN (Garmisch, 1968) |
 | Aplicação de referência | iFood (app de delivery), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. São as perguntas P1, P8 e P6 do banco (`banco-de-perguntas.md`, 13 perguntas com gabarito), cada uma com o ponteiro da seção que a responde |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): entra a seção 3 "De onde vem essa disciplina" (a crise do software, 4 marcos, que estava pendente para a re-produção); "mostrar pode atrasar, cobrar não" no custo do cache; ordem das seções alinhada à METODOLOGIA §3 (as três perguntas antes do Da prática, que agora fecha apontando para elas); nova seção 9 "Com a IA"; a TELA do Da prática troca "logos genéricos" por tiles sem logo (linha de design, lista "evitar"); teste reescrito em cenários; exercício ganha o passo 5 com a IA; glossário ganha "crise do software"; duração recontada a ~175 palavras/min (a ficha usava 140). **A narração mudou: a v3 produzida ficou fora do roteiro e precisa de nova produção com TTS** · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O8 e banco de 13 perguntas em `banco-de-perguntas.md`; a seção 6 ganha uma frase com os dois jeitos de manter o cache certo (a seção 9 mandava perguntar "como fica certo" sem ensinar a resposta): 1.005 → 1.033 palavras; nova seção "Para aprofundar" (A1 reconhecer as cinco peças de fora do app; A2 validade e apagar na mudança, com a conta do atraso); teste com ponteiros; glossário ganha "validade (TTL)" e "invalidar" |
-| Produção (vídeo) | **v3 (2026-12-04), kit do curso, linha v1.2:** 4:20, 180,7 ppm (voz 1,10×, pausas aparadas), −16,0 LUFS / −1,8 dBTP, 0 violações de legenda em 79 (legendas sincronizadas por palavra), 0 quadros com legenda sobre o desenho (eram 3.034 na v2). Aguardando o dono. Histórico: v2 5:59 (pausas inseridas, abandonada). Arquivos fora do git: `_private-studies/system-design/producao/aula-0.1/`. |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): entra a seção 3 "De onde vem essa disciplina" (a crise do software, 4 marcos, que estava pendente para a re-produção); "mostrar pode atrasar, cobrar não" no custo do cache; ordem das seções alinhada à METODOLOGIA §3 (as três perguntas antes do Da prática, que agora fecha apontando para elas); nova seção 9 "Com a IA"; a TELA do Da prática troca "logos genéricos" por tiles sem logo (linha de design, lista "evitar"); teste reescrito em cenários; exercício ganha o passo 5 com a IA; glossário ganha "crise do software"; duração recontada a ~175 palavras/min (a ficha usava 140). **A narração mudou: a v3 produzida ficou fora do roteiro e precisa de nova produção com TTS** · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O8 e banco de 13 perguntas em `banco-de-perguntas.md`; a seção 6 ganha uma frase com os dois jeitos de manter o cache certo (a seção 9 mandava perguntar "como fica certo" sem ensinar a resposta): 1.005 → 1.033 palavras; nova seção "Para aprofundar" (A1 reconhecer as cinco peças de fora do app; A2 validade e apagar na mudança, com a conta do atraso); teste com ponteiros; glossário ganha "validade (TTL)" e "invalidar" · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) · versão anterior, fora do roteiro atual: **v3 (2026-12-04), kit do curso, linha v1.2:** 4:20, 180,7 ppm (voz 1,10×, pausas aparadas), −16,0 LUFS / −1,8 dBTP, 0 violações de legenda em 79 (legendas sincronizadas por palavra), 0 quadros com legenda sobre o desenho (eram 3.034 na v2). Aguardando o dono. Histórico: v2 5:59 (pausas inseridas, abandonada). Arquivos fora do git: `_private-studies/system-design/producao/aula-0.1/`. |
 | Pendente para a próxima re-produção | aplicado em 2026-12-05: a crise do software (E1, vídeo `E1:V36` [01:34–12:54]; conferência de engenharia de software da OTAN, 1968) entrou na seção 3. A aula continua sem citar SOLID (se um dia citar: princípios reunidos por Robert Martin, sigla de Michael Feathers). **Re-produzir a aula inteira (nova narração)** |
 
 ---
@@ -107,7 +107,62 @@ Por três perguntas, que você vai carregar pelo curso inteiro.
 **O que acontece quando ele muda?** Daqui a dois anos, outras pessoas vão mexer nele. Vai ser fácil ou vai ser um pesadelo? Isso se chama **manutenibilidade**.
 Cada uma dessas palavras vai ganhar aulas próprias. Por enquanto, guarde as perguntas.
 
-### 8. Da prática (≈ 20 s)
+### 8. Aprofundando (≈ 2 min 54 s)
+
+**TELA:** a caixa de ferramentas da seção 4 volta, fechada. Uma etiqueta em tinta: "Aprofundando".
+
+**NARRAÇÃO:**
+Até aqui, o básico. Agora, duas coisas que você vai usar já no exercício: como reconhecer as cinco peças olhando o app de fora, e como o cache fica certo quando o banco muda.
+
+#### A1 — Como reconhecer as cinco peças de fora do app
+
+**TELA:** uma tabela de três colunas, escrita à mão, que se preenche linha por linha: "Peça · O sinal, de fora · Exemplo".
+- Banco de dados · continua lá quando você troca de celular, sai e entra de novo · seus pedidos antigos, seu endereço
+- Cache · aparece na hora ao abrir; às vezes um pouco desatualizado, muda quando você atualiza a tela · o cardápio; um contador que "pula" ao recarregar
+- Índice de busca · aceita erro de digitação, sugere enquanto você digita, filtra por várias coisas ao mesmo tempo · "calabreza" acha "calabresa"
+- Fila · algo chega segundos ou minutos **depois** da ação, e a ação não esperou · o e-mail de confirmação; "o restaurante aceitou o seu pedido"
+- Processamento em lote · aparece de tempos em tempos, calculado sobre muitos dados · o resumo da semana; a retrospectiva do ano
+
+**NARRAÇÃO:**
+Você não vê o código de um app. Mas vê o comportamento dele, e cada peça deixa um sinal.
+O banco de dados é o que continua lá quando você troca de celular, sai da conta e entra de novo: seus pedidos antigos, seu endereço.
+O cache aparece na hora quando você abre o app. Às vezes mostra algo um pouco desatualizado, que muda quando você atualiza a tela. O cardápio, ou um contador que pula quando você recarrega.
+O índice de busca aceita erro de digitação, sugere enquanto você digita e filtra por várias coisas ao mesmo tempo. Você escreve calabresa com zê, e ele acha a calabresa certa.
+A fila aparece quando algo chega segundos ou minutos depois da ação, e a ação não esperou por ele. O e-mail de confirmação. O aviso "o restaurante aceitou o seu pedido".
+E o processamento em lote é o que aparece de tempos em tempos, calculado sobre muitos dados: o resumo da semana, a retrospectiva do ano.
+
+**TELA:** um carimbo "hipótese" cai sobre a tabela. Ao lado, um celular com uma pequena caixa dentro, rotulada "cópia no aparelho".
+
+**NARRAÇÃO:**
+Um cuidado: olhando de fora, isso é hipótese, não certeza. Um app pode guardar uma cópia no próprio celular, e aí o que aparece na hora vem do aparelho, não de um cache no servidor. É por isso que o exercício diz "provavelmente".
+
+#### A2 — Como o cache fica certo: validade e apagar na mudança
+
+**TELA:** dois caminhos lado a lado, com títulos: "1 · Validade (TTL)" e "2 · Apagar na mudança (invalidar)".
+
+**NARRAÇÃO:**
+No preço da pizza, a gente viu que manter o cache certo é responsabilidade sua, e que existem dois jeitos básicos. Vamos olhar cada um de perto.
+
+**TELA:** caminho 1. Uma cópia do cardápio no cache com um relógio de areia de 30 s. Uma linha do tempo embaixo, com valores de exemplo: "12:00:00 cópia feita (vale até 12:00:30)" → "12:00:10 preço muda no banco" → "12:00:30 cópia vence". O trecho entre 12:00:10 e 12:00:30 fica marcado em vermelho: "20 s de preço velho". Depois, a marca de 12:00:10 escorrega para logo depois de 12:00:00: "pior caso ≈ 30 s".
+
+**NARRAÇÃO:**
+O primeiro jeito é a **validade**, em inglês TTL, de *time to live*, tempo de vida. Cada cópia no cache vale por um tempo, por exemplo trinta segundos. Passou esse tempo, o cache descarta a cópia, e a próxima leitura busca de novo no banco. É simples. E o atraso máximo é a própria validade.
+Faça a conta comigo. A cópia do cardápio foi feita ao meio-dia em ponto, com validade de trinta segundos. Ela vale até meio-dia e trinta segundos. O preço mudou no banco ao meio-dia e dez segundos. De dez a trinta, quem abre o cardápio vê o preço velho: vinte segundos.
+E o pior caso? É a mudança acontecer logo depois da cópia. Aí são quase trinta segundos de preço velho.
+
+**TELA:** caminho 2. O preço muda no banco; no mesmo instante, uma borracha apaga a cópia no cache. A próxima leitura busca R$ 55. Depois, três setas de "grava o preço" saem de três lugares do código; duas apagam a cópia, a terceira esquece, e a cópia velha fica com o halo de alerta.
+
+**NARRAÇÃO:**
+O segundo jeito é **apagar na mudança**. O nome técnico é **invalidar**. Quando o banco muda, o código apaga a cópia do cache, e a próxima leitura busca o valor novo. O atraso fica perto de zero.
+O custo: todo lugar do código que grava aquele dado precisa lembrar de apagar a cópia. Se um só esquecer, a cópia velha fica lá.
+
+**TELA:** os dois caminhos se juntam: "apagar na mudança + validade como rede de segurança". Embaixo, de novo: "cobrar → lê o banco".
+
+**NARRAÇÃO:**
+Por isso é comum usar os dois juntos: apagar na mudança e, como rede de segurança, uma validade. Se alguém esquecer de apagar, a cópia velha vence sozinha.
+E, seja qual for o jeito, a regra da aula continua: cobrar lê o banco. O cache volta com calma no módulo seis.
+
+### 9. Da prática (≈ 20 s)
 
 **TELA:** tiles genéricos de "empresa grande", sem logo, com diagramas enormes atrás; um aviso aparece por cima: "o problema deles ≠ o seu".
 
@@ -117,7 +172,7 @@ O desenho delas parece complicado porque resolve problemas que talvez você nunc
 Começar com as peças delas sem ter os problemas delas é pagar o preço sem levar o benefício.
 Comece pelas três perguntas, aplicadas ao seu problema, não ao delas.
 
-### 9. Com a IA (≈ 25 s)
+### 10. Com a IA (≈ 25 s)
 
 **TELA:** o tile neutro "IA" devolve um diagrama com as cinco peças acesas de uma vez. Uma a uma, cada peça ganha duas etiquetas em tinta: "resolve o quê?" e "cria que responsabilidade?". O Cache fica com a segunda etiqueta em branco e ganha o halo de alerta.
 
@@ -125,7 +180,7 @@ Comece pelas três perguntas, aplicadas ao seu problema, não ao delas.
 Peça à IA para mapear um app que você usa nas cinco peças e responder às três perguntas.
 Repare em dois erros comuns. Ela desenha as caixinhas antes das perguntas: devolve todas as peças, sem dizer que problema cada uma resolve. E ela põe o cache sem dizer como ele fica certo quando o banco muda. Para cada peça, pergunte: resolve o quê, e cria que responsabilidade?
 
-### 10. Fechamento (≈ 15 s)
+### 11. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha na tela.
 
@@ -183,46 +238,3 @@ Não existe resposta exata: o objetivo é treinar o olhar.
 | Crise do software | nome dado, no fim dos anos 1960, a projetos de software que atrasavam, estouravam o custo e saíam cheios de defeitos |
 | Validade (TTL) | por quanto tempo uma cópia no cache vale; passou, ela é descartada e buscada de novo (do inglês *time to live*) |
 | Invalidar | apagar a cópia do cache quando o dado original muda, para a próxima leitura buscar o valor novo |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-> Leitura curta, para quem quiser ir além do vídeo. Também é conteúdo da aula: algumas
-> perguntas do teste apontam para estes itens.
-
-### A1 · Como reconhecer as cinco peças de fora do app
-
-Você não vê o código de um app, mas vê o comportamento dele. Cada peça deixa um sinal:
-
-| Peça | O sinal, de fora | Exemplo |
-|---|---|---|
-| Banco de dados | o que continua lá quando você troca de celular, sai e entra de novo | seus pedidos antigos, seu endereço |
-| Cache | aparece na hora ao abrir; às vezes mostra algo um pouco desatualizado, que muda quando você atualiza a tela | o cardápio; um contador que "pula" ao recarregar |
-| Índice de busca | a busca aceita erro de digitação, sugere enquanto você digita, filtra por várias coisas ao mesmo tempo | "calabreza" acha "calabresa" |
-| Fila | algo chega segundos ou minutos **depois** da ação, e a ação não esperou por ele | o e-mail de confirmação; "o restaurante aceitou o seu pedido" |
-| Processamento em lote | algo que aparece de tempos em tempos, calculado sobre muitos dados | o resumo da semana; a retrospectiva do ano |
-
-Um cuidado: de fora, isso é **hipótese**, não certeza. Um app pode guardar uma cópia no
-próprio celular, e aí o que aparece na hora vem do aparelho, não de um cache no servidor. O
-exercício pede "provavelmente" por isso.
-
-### A2 · Como o cache fica certo: validade e apagar na mudança
-
-A aula disse que manter o cache certo é responsabilidade sua. Os dois jeitos básicos:
-
-**1. Validade (TTL).** Cada cópia vale por um tempo, por exemplo 30 segundos. Passou, o cache
-descarta a cópia e a próxima leitura busca de novo no banco. É simples. O atraso máximo é a
-própria validade.
-
-A conta do atraso (valores de exemplo): a cópia do cardápio foi feita às 12:00:00, com validade
-de 30 s, e vale até 12:00:30. O preço mudou no banco às 12:00:10. Das 12:00:10 às 12:00:30, quem
-abre o cardápio vê o preço velho: 20 segundos. O pior caso é a mudança acontecer logo depois da
-cópia: quase 30 segundos de preço velho.
-
-**2. Apagar na mudança (invalidar).** Quando o banco muda, o código apaga a cópia do cache. A
-próxima leitura busca o valor novo. O atraso fica perto de zero. O custo: **todo** lugar do
-código que grava aquele dado precisa lembrar de apagar a cópia. Se um esquecer, a cópia velha
-fica.
-
-Por isso é comum usar os dois juntos: apagar na mudança e, como rede de segurança, uma validade.
-E, seja qual for o jeito, a regra da aula continua: **cobrar lê o banco.** O Módulo 6 aprofunda
-o cache.

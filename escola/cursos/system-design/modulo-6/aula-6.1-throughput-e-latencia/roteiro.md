@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 6 · Desempenho |
-| Duração-alvo | ~5,2 min de narração (≈ 912 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~9,1 min de narração (≈ 1.594 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação; antes da seção "Aprofundando": 912 palavras |
 | Objetivo | Ao final, o aluno diferencia quanto o sistema aguenta (throughput, ou vazão) de quanto cada operação demora (latência), sabe que um não garante o outro e lê os dois sempre junto com a taxa de erro; usa a Lei de Little nos dois sentidos (pedidos em andamento e teto de vazão de um pool) e conta como erro a resposta que chegou depois de o cliente desistir. |
 | Pré-requisito | Módulo 5 (perfil de carga, requisições por segundo) · Aula 1.7 (latência e física) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V21` [31:00–31:31] (cada consumidor da fila no próprio ritmo) · DDIA cap. 1 (throughput; tempo de resposta × latência) · S2 K5 · S3 insight I2-43 (vazão sem taxa de erro não é capacidade) · Lei de Little (J. D. C. Little, 1961) · uso inverso da Lei de Little (limite de concorrência ÷ latência = teto de vazão; dimensionamento de pool, HikariCP "About Pool Sizing") |
 | Aplicação de referência | Pix (quantas transferências por segundo × quanto demora cada uma), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; correspondem a P2, P5 e P10 do banco `banco-de-perguntas.md` (16 perguntas com gabarito e ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 16 perguntas; "Para aprofundar" A1 (ler a saída de um teste de carga), A2 (unidades e quando Little não vale), A3 (custo do lote em latência); glossário +3; exercício aponta para A1; narração sem mudança (912 palavras) |
-| Produção (vídeo) | não produzida |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 16 perguntas; "Para aprofundar" A1 (ler a saída de um teste de carga), A2 (unidades e quando Little não vale), A3 (custo do lote em latência); glossário +3; exercício aponta para A1; narração sem mudança (912 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -78,7 +78,85 @@ E conte como erro também a resposta que chegou tarde demais. Se o celular desis
 Muitas vezes, um número se compra com o outro. Juntar operações em lotes aumenta a vazão: gravar cem linhas de uma vez custa menos que gravar uma linha cem vezes. Mas cada item espera o lote encher, e a latência dele sobe.
 Um relatório aceita essa troca. A tela de pagamento, não. A pergunta é: qual dos dois números o seu usuário sente?
 
-### 6. Da prática (≈ 40 s)
+### 6. Aprofundando (≈ 3 min 55 s)
+
+**TELA:** o título "Aprofundando" entra, com três cartões numerados: "A1 · ler a saída de um teste de carga", "A2 · a Lei de Little sem tropeço", "A3 · quanto custa um lote".
+
+**NARRAÇÃO:**
+Até aqui, o básico. Agora, três coisas que você vai precisar quando for medir de verdade.
+Como ler a saída de um teste de carga. Como usar a Lei de Little sem tropeçar. E quanto um lote custa em latência.
+
+#### A1 — Como ler a saída de um teste de carga
+
+**TELA:** um terminal com o resumo de um teste de carga no k6 (valores de exemplo; o formato exato muda de versão para versão):
+
+```
+http_reqs .........: 12000   199.8/s
+http_req_duration .: avg=48ms  min=9ms  med=41ms  max=1.9s  p(90)=80ms  p(95)=112ms
+http_req_failed ...: 2.10%
+vus ...............: 50
+```
+
+Abaixo, os nomes de outras ferramentas de código aberto: "k6 · Locust · JMeter · Gatling". Cada linha do resumo se acende quando a narração fala dela, e ganha um rótulo ao lado: "vazão", "latência", "taxa de erro", "carga".
+
+**NARRAÇÃO:**
+O exercício desta aula pede um teste de carga. A ferramenta, seja k6, Locust, JMeter ou Gatling, todas de código aberto, imprime um resumo no fim. Os nomes mudam de uma para outra. Os números que importam são sempre os mesmos quatro.
+Na tela, o resumo do k6.
+A primeira linha conta os pedidos. Doze mil pedidos, a quase duzentos por segundo. Essa é a **vazão**.
+A segunda é a duração. `med` é o valor do meio; `max` é o pior. Essa é a **latência**. As colunas com `p` são percentis, o assunto da próxima aula. Por enquanto, olhe o valor do meio e o pior.
+A terceira é a **taxa de erro**: dois vírgula um por cento dos pedidos falharam. No k6, por padrão, conta como falha a resposta com código de status quatrocentos ou maior. Uma resposta duzentos, de sucesso, com a palavra "erro" escrita no corpo, **não** conta. Para pegar essa, o script precisa conferir o conteúdo da resposta. No k6, isso se faz com um `check`.
+A última é a **carga**: o número de **usuários virtuais**, os "clientes de mentira" pedindo ao mesmo tempo.
+
+**TELA:** uma tabela se preenche linha a linha. Colunas: "usuários virtuais", "vazão", "latência (med / max)", "taxa de erro". Linhas: 10, 20, 40, 80 (valores de exemplo). Nas três primeiras, a vazão dobra a cada degrau e a latência fica parecida. Na linha de 80, a vazão quase não sobe, a latência salta e a taxa de erro sobe junto; a linha ganha a marca "limite" na cor de alerta.
+
+**NARRAÇÃO:**
+Para achar o ponto em que a curva dobra, rode a carga em **degraus**. Por exemplo: dez, vinte, quarenta e oitenta usuários virtuais, alguns minutos cada. Anote os quatro números de cada degrau numa tabela.
+O ponto em que a vazão para de subir enquanto a latência sobe é o limite.
+E olhe a taxa de erro no mesmo degrau. Se ela sobe junto, a vazão "a mais" é de erros.
+
+#### A2 — A Lei de Little sem tropeço
+
+**TELA:** a conta "em andamento = vazão × latência". Embaixo, dois cálculos lado a lado. À esquerda, riscado na cor de alerta: "1.000 × 200 = 200.000". À direita, com ✓: "1.000/s × 0,2 s = 200". Entre os dois, o rótulo "200 ms = 0,2 s".
+
+**NARRAÇÃO:**
+A conta é: pedidos em andamento igual a vazão vezes latência. Dois cuidados.
+O primeiro é a **unidade**. Se a vazão está por segundo, a latência tem de estar em segundos. Duzentos milissegundos são zero vírgula dois segundo.
+O erro mais comum é multiplicar mil por duzentos e achar duzentos mil pedidos em andamento. Mil vezes mais do que o certo.
+
+**TELA:** uma peça **Fila** na frente do **Servidor (API)**. Entram "500/s"; saem "400/s" (valores de exemplo). A fila cresce sem parar, e um contador ao lado sobe "+100 por segundo". O cartão "em andamento = ?" fica com um ponto de interrogação.
+
+**NARRAÇÃO:**
+O segundo cuidado: a conta só vale com o **sistema estável**, entrando em média tanto quanto sai.
+Se chegam quinhentos pedidos por segundo e o sistema só completa quatrocentos, a fila cresce cem por segundo, sem parar. Não existe um número fixo de pedidos em andamento para calcular, e a latência sobe minuto a minuto.
+Nesse caso, a conta não descreve o sistema. O que ela diz é que ele **não vai se estabilizar** até a carga cair ou a capacidade subir.
+
+**TELA:** a conta ao contrário: "vazão máxima = limite de simultâneos ÷ latência". Três cartões com tetos (valores de exemplo): "grupo de conexões: 20 ÷ 0,05 s = 400/s", "processos do servidor: 8 ÷ 0,05 s = 160/s", "usuários virtuais do teste: 50 ÷ 0,05 s = 1.000/s". O cartão de 160/s se acende: "o menor teto manda".
+
+**NARRAÇÃO:**
+Ao contrário, a conta dá o teto: a vazão máxima é o limite de pedidos simultâneos dividido pela latência.
+Esse limite pode ser o grupo de conexões com o banco, o número de processos do servidor, ou até o número de usuários virtuais do gerador de carga.
+Faça a conta para cada um. **Quem tiver o menor teto manda.**
+
+**TELA:** um trecho de configuração com nomes destacados: `pool_size`, `max_connections`, `maximumPoolSize`, `pool`. Ao lado, um cartão "se ninguém configurou, vale o padrão": "SQLAlchemy (Python): 5 fixas + até 10 extras" e "HikariCP (Java): 10".
+
+**NARRAÇÃO:**
+E onde se acha o tamanho do grupo de conexões? Na configuração da biblioteca que fala com o banco, e não no banco.
+Procure, no código ou nas variáveis de ambiente do app, nomes como os da tela: `pool_size`, `max_connections`, `maximumPoolSize`, ou simplesmente `pool`.
+Se ninguém configurou, vale o padrão da biblioteca. No SQLAlchemy, do Python, são cinco conexões fixas mais até dez extras. No HikariCP, do Java, dez.
+Peça à IA para apontar a linha exata no código do clone, e confira você mesmo.
+
+#### A3 — Quanto custa um lote em latência
+
+**TELA:** uma caixa "lote" que vai enchendo de pontos. Dois gatilhos acima dela: "fecha com 100 itens" e "fecha com 50 ms", com "o que vier primeiro" entre os dois. Depois, só o gatilho de tamanho, com "20 itens/s" chegando (valores de exemplo): um relógio sobre o primeiro item marca "≈ 5 s". Ao lado, os rótulos "relatório: aceita" e "tela de pagamento: não aceita".
+
+**NARRAÇÃO:**
+Juntar em lotes troca vazão por latência. E essa troca tem conta.
+Um lote fecha quando enche **ou** quando passa um tempo máximo, o que vier primeiro.
+Se o lote espera no máximo cinquenta milissegundos, cada item espera, no máximo, cinquenta milissegundos a mais. Em média, menos que isso.
+Agora imagine um lote que só fecha quando chegam cem itens, e chegam vinte itens por segundo. O primeiro item espera uns cinco segundos. Aceitável para um relatório. Inaceitável para a tela de pagamento.
+Por isso, todo lote sério tem as duas condições: tamanho **e** tempo máximo.
+
+### 7. Da prática (≈ 40 s)
 
 **TELA:** a peça **Servidor (API)** coloca mensagens numa peça **Fila**. Da fila saem três workers (a variante do Servidor com engrenagem), com os rótulos "estoque: 3/s", "notificação: 1/s" e "nota fiscal: 2/s" (valores de exemplo). Na frente do worker de 1/s, as mensagens se acumulam e ganham o halo de alerta.
 
@@ -88,7 +166,7 @@ Imagine um pedido que dispara três tarefas: baixar o estoque, avisar o cliente 
 Quando essas tarefas passam por uma fila, cada uma trabalha no próprio ritmo, e as mensagens se acumulam exatamente na frente da mais lenta. É ali que se melhora, e não no sistema inteiro.
 Esse acúmulo volta nas aulas de gargalo e de trabalho assíncrono.
 
-### 7. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 35 s)
 
 **TELA:** um cartão "peça à IA" com dois pedidos: "faça a conta de Little com estes números: vazão de pico, latência, tamanho do pool, número de processos" e "escreva um teste de carga que suba aos poucos". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "o script conta erro como sucesso? ✗" e "começa direto na carga máxima? ✗".
 
@@ -98,7 +176,7 @@ Peça também o script do teste de carga, e confira duas coisas antes de rodar.
 Primeiro, se ele confere o código de cada resposta. É comum o script contar toda resposta como sucesso, e aí os erros rápidos inflam a vazão.
 Segundo, se a carga sobe aos poucos. Um teste que começa no máximo não mostra onde a curva dobra.
 
-### 8. Fechamento (≈ 15 s)
+### 9. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -149,38 +227,3 @@ Na próxima aula: por que a latência média mente, e como ler a latência do je
 | Teste de carga | mandar carga de propósito, subindo aos poucos, e medir vazão, latência e erro em cada degrau (aula 5.4) |
 | Usuário virtual (VU) | no gerador de carga, um "cliente de mentira" que repete pedidos em laço; mais usuários virtuais, mais carga |
 | Sistema estável (aqui) | entra, em média, tanto quanto sai; a fila não cresce sem parar. É a condição para a Lei de Little valer |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-**A1 · Como ler a saída de um teste de carga**
-
-O exercício pede que você rode um teste de carga. A ferramenta (k6, Locust, JMeter, Gatling, todas de código aberto) imprime, no fim, um resumo. Os nomes mudam de uma para outra, mas os números que importam são sempre os mesmos quatro. No k6, por exemplo, o resumo traz linhas parecidas com estas (valores de exemplo; o formato exato muda de versão para versão):
-
-```
-http_reqs .........: 12000   199.8/s
-http_req_duration .: avg=48ms  min=9ms  med=41ms  max=1.9s  p(90)=80ms  p(95)=112ms
-http_req_failed ...: 2.10%
-vus ...............: 50
-```
-
-- **Vazão** é a linha que conta os pedidos: `http_reqs` diz que foram 12 mil pedidos, a quase 200 por segundo.
-- **Latência** é a linha de duração: `med` é o valor do meio, `max` o pior. As colunas `p(90)` e `p(95)` são percentis, o assunto da próxima aula; por enquanto, olhe `med` e `max`.
-- **Taxa de erro** é a linha de falhas: `http_req_failed` diz que 2,1% dos pedidos falharam. No k6, por padrão, conta como falha a resposta com código de status 400 ou maior. Uma resposta `200` com a mensagem "erro" no corpo **não** conta: para pegá-la, o script precisa conferir o conteúdo da resposta (no k6, com `check`).
-- **Carga** é o número de usuários virtuais (`vus`): quantos "clientes de mentira" estão pedindo ao mesmo tempo.
-
-Para achar o ponto em que a curva dobra, rode a carga em **degraus** (por exemplo, 10, 20, 40, 80 usuários virtuais, alguns minutos cada) e anote os quatro números em cada degrau numa tabela. O ponto em que a vazão para de subir enquanto a latência sobe é o limite. E confira a taxa de erro no mesmo degrau: se ela sobe junto, a vazão "a mais" é de erros.
-
-**A2 · A Lei de Little sem tropeço: unidades e quando ela não vale**
-
-A conta é: **em andamento = vazão × latência**. Dois cuidados.
-
-1. **Unidades iguais.** Se a vazão está por segundo, a latência tem de estar em segundos. Duzentos milissegundos são 0,2 segundo. O erro mais comum é multiplicar 1.000 por 200 e achar 200 mil pedidos em andamento, mil vezes mais do que o certo.
-2. **Só vale com o sistema estável**, entrando em média tanto quanto sai. Se chegam 500 pedidos por segundo e o sistema só completa 400, a fila cresce 100 por segundo, sem parar: não existe um "número em andamento" fixo para calcular, e a latência sobe minuto a minuto. Nesse caso a conta não descreve o sistema; o que ela diz é que ele **não vai se estabilizar** até a carga cair ou a capacidade subir.
-
-Ao contrário, a conta dá o teto: **vazão máxima = limite de simultâneos ÷ latência**. O "limite de simultâneos" pode ser o grupo de conexões com o banco, o número de processos do servidor ou o número de usuários virtuais do gerador de carga. Quem tiver o menor teto manda.
-
-**Onde achar o tamanho do grupo de conexões.** Ele fica na configuração da biblioteca que fala com o banco, não no banco. Procure, no código ou nas variáveis de ambiente do app, por nomes como `pool_size`, `max_connections`, `maximumPoolSize` ou `pool`. Se ninguém configurou, vale o padrão da biblioteca: no SQLAlchemy (Python), 5 conexões fixas mais até 10 extras; no HikariCP (Java), 10. Peça à IA para apontar a linha exata no código do clone e confira você mesmo.
-
-**A3 · Quanto custa um lote em latência**
-
-Juntar em lotes troca vazão por latência, e a troca tem conta. Um lote fecha quando enche **ou** quando passa um tempo máximo, o que vier primeiro. Se o lote espera no máximo 50 ms, cada item espera **no máximo** 50 ms a mais, e em média menos que isso. Se o lote só fecha quando chegam 100 itens e chegam 20 itens por segundo, o primeiro item espera uns 5 segundos: aceitável para um relatório, inaceitável para a tela de pagamento. Por isso todo lote sério tem as duas condições, tamanho **e** tempo máximo.

@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 12.1 — Concorrência e race conditions
 
-> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y §n` = aula anterior. Os números das perguntas são diferentes dos exemplos da aula.
+> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y §n` = aula anterior. Os números das perguntas são diferentes dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -13,7 +13,7 @@ Comparado com a linha da GRADE ("reconhecer uma condição de corrida num fluxo 
 - escrita atômica, com a condição dentro → §4, A2
 - restrição (unicidade) e `CHECK` como segunda barreira → §4, A2
 - trava pessimista (`FOR UPDATE`) e trava otimista (versão) → §4, §5, A2
-- trava em memória do processo → §7
+- trava em memória do processo → §8
 - isolamento (só nomeado; o detalhe é da 12.2) → §4
 
 **2. Números e contas**
@@ -27,32 +27,32 @@ Comparado com a linha da GRADE ("reconhecer uma condição de corrida num fluxo 
 - criar a restrição de unicidade e o `CHECK`; reconhecer os códigos `23505` e `23514` → A2
 - transformar "alguém foi antes" em resposta honesta (409, "esgotado") → §5, A2
 - trava otimista com coluna de versão → A2
-- teste em paralelo com barreira, conferindo banco e respostas → A4 · aula 7.1 §5
+- teste em paralelo com barreira, conferindo banco e respostas → A4 · aula 7.1 §6
 
 **4. Julgamento**
 - regra de bolso: uma linha disputada → escrita atômica; "um de cada" → restrição; decisão sobre várias linhas → trava ou isolamento maior → §5
 - trava enfileira (pesa com muita disputa); atômica/restrição devolvem erro que o app trata → §5
 - trava otimista é barata com pouca disputa → §5
-- reserva no cache é experiência; a barreira final é o banco → §6
+- reserva no cache é experiência; a barreira final é o banco → §7
 - encurtar a janela não fecha a corrida → A1
 
 **5. Crenças erradas (e o que as refuta)**
 - "é o C do ACID que impede a venda dupla" → é isolamento + restrição ou escrita atômica → §4
-- "pôr ler e gravar dentro de uma transação resolve" → no nível padrão do Postgres a corrida passa → §4, §7
-- "uma trava no código resolve" → cada máquina tem a sua → §7
+- "pôr ler e gravar dentro de uma transação resolve" → no nível padrão do Postgres a corrida passa → §4, §8
+- "uma trava no código resolve" → cada máquina tem a sua → §8
 - "`UPDATE … SET qtd = qtd - 1` é atômico, logo seguro" → sem condição, o estoque vai a −1 → §4
 - "passou nos testes, está certo" → a corrida espera uma janela; o Therac só falhou com operadoras rápidas → §1, §2
 - "nunca deu problema em produção, então não tem corrida" → λ × w no pico → A1
-- "a reserva no cache impede a venda dupla" → se o cache cair, só a restrição do banco segura → §6
+- "a reserva no cache impede a venda dupla" → se o cache cair, só a restrição do banco segura → §7
 - "erro 23505 é falha do sistema" → é o banco dizendo "alguém foi antes" → A2
 
 **6. Casos reais**
-- Therac-25, 1985–1987 (Leveson e Turner, 1993) → §1 · aula 7.1 §5
-- último ingresso numa plataforma de ingressos (genérico) → §3, §6
+- Therac-25, 1985–1987 (Leveson e Turner, 1993) → §1 · aula 7.1 §6
+- último ingresso numa plataforma de ingressos (genérico) → §3, §7
 
 **7. Ligações**
-- vem de: 7.1 (Therac como defeito; teste em paralelo), 3.3 (transações), 1.3 (processos) → §1, §7
-- vai para: 12.2 (níveis de isolamento; decisão que lê várias linhas) → §5, §8; reserva com prazo no projeto de ingressos (mais adiante) → §6
+- vem de: 7.1 (Therac como defeito; teste em paralelo), 3.3 (transações), 1.3 (processos) → §1, §8
+- vai para: 12.2 (níveis de isolamento; decisão que lê várias linhas) → §5, §9; reserva com prazo no projeto de ingressos (mais adiante) → §7
 - confunde-se com: o "C" do ACID → §4; idempotência (repetir o mesmo pedido) ≠ corrida (dois pedidos diferentes) → não cobrado aqui
 
 ## Objetivos
@@ -107,17 +107,17 @@ Três fluxos: (a) uma rifa em que cada CPF compra no máximo um número; (b) o s
 - *Gabarito:* (a) restrição de unicidade (CPF, rifa): "um de cada". (b) escrita atômica com a condição dentro (`… SET creditos = creditos - 5 WHERE id = … AND creditos >= 5`), com `CHECK (creditos >= 0)` como segunda barreira. (c) a decisão lê várias linhas: trava ou isolamento maior, assunto da 12.2.
 - *Erro típico:* usar `FOR UPDATE` em tudo "para garantir". Funciona, mas enfileira sem necessidade onde uma restrição ou uma escrita atômica fecha a janela sem fila.
 
-**P7 · O4 · refutar · → §4, §7**
+**P7 · O4 · refutar · → §4, §8**
 Um colega diz: "coloquei a leitura e a gravação do estoque dentro de uma transação, então a corrida acabou; é para isso que serve o ACID". Responda.
 - *Gabarito:* no nível de isolamento padrão de bancos como o Postgres (read committed), ler, checar no código e depois atualizar dentro da mesma transação ainda deixa dois pedidos lerem o mesmo valor. Quem impede a venda dupla é o isolamento junto com uma restrição ou uma escrita atômica, não o "C" do ACID. Ou o `UPDATE` carrega a condição, ou existe uma restrição, ou a leitura trava a linha.
 - *Erro típico:* aceitar o argumento porque "transação é tudo ou nada". Tudo ou nada fala de falha no meio, não de dois pedidos ao mesmo tempo.
 
-**P8 · O4 · decidir · → §7**
+**P8 · O4 · decidir · → §8**
 A API de vendas roda em 4 máquinas atrás de um balanceador. A IA entregou o endpoint com uma trava em memória (`mutex`) em volta da compra, e o teste local com 50 pedidos passou. Você aprova?
 - *Gabarito:* não. O teste local rodou num processo só, onde a trava funciona. Em produção, cada uma das 4 máquinas tem a sua trava: dois pedidos em máquinas diferentes passam juntos. A barreira precisa estar no lugar que todas compartilham, o banco (escrita atômica, restrição ou `FOR UPDATE`).
 - *Erro típico:* "o teste com 50 pedidos passou, então está provado". O teste não reproduziu a condição de produção (várias máquinas).
 
-**P9 · O4 · refutar · → §6**
+**P9 · O4 · refutar · → §7**
 "A gente já reserva o assento no cache por 7 minutos quando o cliente clica. Então não precisamos de restrição no banco." Responda.
 - *Gabarito:* a reserva no cache é a **experiência** (o assento some do mapa dos outros). Se o cache cair, reiniciar ou a reserva expirar no meio do pagamento, nada impede duas vendas, a não ser a restrição do banco, que é a barreira final. Sem ela, a falha do cache vira venda dupla; com ela, vira só um "indisponível".
 - *Erro típico:* tratar o cache como fonte da verdade. Cache pode sumir; a regra precisa estar onde o dado mora.
@@ -147,7 +147,7 @@ Você roda no `psql`: `UPDATE produtos SET estoque = estoque - 1 WHERE id = 9 AN
 - *Gabarito:* a condição não valia mais: o estoque já era 0 (alguém comprou antes, ou o produto esgotou). Nada foi alterado. A API responde "esgotado" (409), não "compra confirmada" e não erro interno.
 - *Erro típico:* "o comando falhou, tente de novo". Repetir não muda nada: o resultado 0 é a resposta correta.
 
-**P14 · O7 · decidir · → A4 · aula 7.1 §5**
+**P14 · O7 · decidir · → A4 · aula 7.1 §6**
 Um colega escreveu um teste de concorrência: um laço que chama o endpoint de compra 20 vezes, uma depois da outra, com 1 item em estoque, e confere que só a primeira deu certo. O teste passa antes e depois da correção. Ele prova alguma coisa? Como você o reescreve?
 - *Gabarito:* não prova a corrida: chamadas em sequência nunca caem na mesma janela, e um teste que passa antes e depois da correção não está testando o defeito. Reescrita: 20 tarefas seguras numa barreira e soltas juntas; conferir no banco 1 venda e estoque 0, e nas respostas 1 sucesso e 19 "esgotado", sem 500; rodar algumas vezes; ele precisa falhar no código antigo.
 - *Erro típico:* aumentar de 20 para 2.000 chamadas em sequência. Mais chamadas em fila continuam sem se cruzar.
@@ -156,3 +156,4 @@ Um colega escreveu um teste de concorrência: um laço que chama o endpoint de c
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa feito; lacunas fechadas na leitura (narração sem mudança, 907 palavras): A1 (frequência da corrida, λ × w), A2 (as ferramentas em SQL, linhas afetadas, `RETURNING`, SQLSTATE `23505`/`23514`, resposta 409), A3 (atualização perdida, que estava só no glossário), A4 (teste com barreira, o "como fazer" que o exercício pede). Glossário ganhou "linhas afetadas" e "SQLSTATE". Teste da aula mantido (são cenários), com ponteiros.
 - **Lacunas que ficaram:** a confusão idempotência × corrida não é cobrada (a 7.5 ensina idempotência; a ligação não está escrita aqui). O código HTTP 409 é convenção comum, não regra.
+- **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§6, ≈ 4 min 50 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.

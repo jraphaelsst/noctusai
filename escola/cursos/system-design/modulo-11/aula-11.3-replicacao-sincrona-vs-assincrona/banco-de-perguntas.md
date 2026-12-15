@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 11.3 — Replicação síncrona vs assíncrona
 
-> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
+> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -26,13 +26,13 @@ Comparado com a linha da GRADE ("escolher entre segurança e velocidade") e com 
 - níveis de `synchronous_commit` e `SET LOCAL` por transação → A1
 - conferir com `sync_state` em `pg_stat_replication` → A1
 - MySQL: `rpl_semi_sync_source_wait_for_replica_count`, `rpl_semi_sync_source_timeout`, alarmar `Rpl_semi_sync_source_status = OFF` → A2
-- pedir à IA a configuração com o link da documentação da versão → §7
+- pedir à IA a configuração com o link da documentação da versão → §8
 
 **4. Julgamento**
-- custo de perder × custo de esperar, por dado → §5, §6
+- custo de perder × custo de esperar, por dado → §5, §7
 - síncrona para todas é espantalho → §4
 - síncrona longe custa latência em toda escrita → §2
-- não existe configuração perfeita → §6
+- não existe configuração perfeita → §7
 
 **5. Crenças erradas (e o que as refuta)**
 - "síncrona para todas as réplicas = tudo consistente" → refuta: espera a mais lenta; qualquer queda trava (§4)
@@ -79,7 +79,7 @@ No PostgreSQL, qual a diferença entre `synchronous_commit = on` e `remote_apply
 - *Gabarito:* `on` (padrão) confirma quando a réplica síncrona gravou a mudança no disco; `remote_apply` espera a réplica aplicar, e só então quem lê dela vê o dado. Vale quando uma leitura logo em seguida precisa ver a escrita naquela réplica síncrona; custa mais latência em toda escrita.
 - *Erro típico:* achar que `on` já faz a réplica mostrar o dado. Gravado no disco ainda não é aplicado.
 
-**P4 · O3 · decidir · → §5, §6**
+**P4 · O3 · decidir · → §5, §7**
 Escolha síncrona ou assíncrona e justifique pelo custo de perder × custo de esperar: (a) emissão de nota fiscal; (b) "visto por último" num chat; (c) registro de consentimento de uso de dados; (d) contagem de visualizações de um vídeo.
 - *Gabarito:* (a) síncrona: perder uma nota emitida tem custo fiscal; (b) assíncrona: perder alguns segundos não faz mal; (c) síncrona: a prova do consentimento não pode sumir; (d) assíncrona: dá para recontar e perder algumas é aceitável.
 - *Erro típico:* escolher pelo volume ("tem muita escrita, então assíncrona"). O critério é o custo de perder aquela escrita.
@@ -136,12 +136,13 @@ Por que o custo da réplica síncrona é quase invisível numa zona vizinha e en
 
 ### Conferência nos dois sentidos (2026-12-15)
 
-- Toda pergunta aponta seção existente desta aula (§2–§6, A1–A4); nenhuma aponta aula posterior. P13 cita a 11.5 só como "onde se aprofunda"; a resposta se apoia em §3 e A4.
+- Toda pergunta aponta seção existente desta aula (§2–§7, A1–A4); nenhuma aponta aula posterior. P13 cita a 11.5 só como "onde se aprofunda"; a resposta se apoia em §3 e A4.
 - Objetivos cobertos: O1 (P1, P13), O2 (P2, P3, P14), O3 (P4, P5), O4 (P6, P7), O5 (P8, P9, P10), O6 (P11, P12).
 - Tipos: explicar (P1, P14), calcular (P6, P7), achar (P8), diferenciar (P2, P3), decidir (P4, P5, P10), refutar (P11, P12), interpretar (P9, P13).
 - Exercício: o passo 2 (conta de guardanapo) agora tem a fórmula ensinada em A3; o passo 3 tem o "como" do PostgreSQL em A1.
 
 ## Revisão
 
-- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 14 perguntas. A aula ganhou "Para aprofundar" A1 (PostgreSQL: `synchronous_standby_names` fixo, `FIRST` e `ANY`; os cinco níveis de `synchronous_commit`; `SET LOCAL` por transação; `sync_state`), A2 (MySQL semissíncrono: contagem de réplicas, timeout de 10 s e o `Rpl_semi_sync_source_status` que cai para `OFF`), A3 (latência, escritas por segundo por conexão, perda ≈ atraso × taxa) e A4 (descarte na troca de primária; o caso do GitHub de 2012 contado no DDIA). Teste com ponteiros. Narração sem mudança (836 palavras). Nenhum erro de precisão encontrado no conteúdo existente.
+- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 14 perguntas. A aula ganhou as partes A1 (PostgreSQL: `synchronous_standby_names` fixo, `FIRST` e `ANY`; os cinco níveis de `synchronous_commit`; `SET LOCAL` por transação; `sync_state`), A2 (MySQL semissíncrono: contagem de réplicas, timeout de 10 s e o `Rpl_semi_sync_source_status` que cai para `OFF`), A3 (latência, escritas por segundo por conexão, perda ≈ atraso × taxa) e A4 (descarte na troca de primária; o caso do GitHub de 2012 contado no DDIA). Teste com ponteiros. Narração sem mudança (836 palavras). Nenhum erro de precisão encontrado no conteúdo existente.
+- **2026-12-15 (Aprofundando narrado, decisão do dono):** a antiga leitura "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (TELA + NARRAÇÃO, partes A1, A2… com os mesmos números); sem teto de tempo. Os ponteiros `→ An` continuam válidos; nenhuma pergunta mudou.
 - **Lacunas que ficaram:** o caso do GitHub (A4) está contado como o DDIA o descreve, sem releitura do capítulo nesta revisão.

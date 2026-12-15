@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 12.4 — Consistência forte, fraca e eventual
 
-> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y §n` = aula anterior. Os números das perguntas são diferentes dos exemplos da aula.
+> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y §n` = aula anterior. Os números das perguntas são diferentes dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -14,7 +14,7 @@ Comparado com a linha da GRADE ("escolher a consistência por tipo de dado: vitr
 - fonte da verdade; leitura de decisão × leitura de exibição → §3 · aula 11.2 §3
 - escrita condicional na fonte → §3, A4
 - posição no log (LSN) → A2 · aula 11.2 §4
-- leitura forte por operação → §5, A3
+- leitura forte por operação → §6, A3
 
 **2. Números e contas**
 - atraso normal (milissegundos) × em falha (minutos) → §2 · aula 11.2 §2
@@ -27,15 +27,15 @@ Comparado com a linha da GRADE ("escolher a consistência por tipo de dado: vitr
 - ler o que eu escrevi pela posição no log (`pg_current_wal_lsn` / `pg_last_wal_replay_lsn`) → A2
 - pedir leitura forte por operação (conexão da principal, `ConsistentRead`, nível de consistência) → A3 · aula 11.4 §4
 - escrever a decisão como `UPDATE … WHERE saldo >= X` e ler `UPDATE 0/1` → A4 · aula 12.1 §4
-- truque de "alguns segundos na fonte" para quem acabou de editar → §5
-- inventário "quanto pode atrasar" por dado (exercício) e o teste "se esta cópia sumir agora" → §5
+- truque de "alguns segundos na fonte" para quem acabou de editar → §6
+- inventário "quanto pode atrasar" por dado (exercício) e o teste "se esta cópia sumir agora" → §6
 
 **4. Julgamento**
 - escolher por tipo de dado e por tipo de leitura, não por sistema → §3
-- três perguntas antes de pôr em cache/réplica (muito lido? muda pouco? pode atrasar?) → §5
+- três perguntas antes de pôr em cache/réplica (muito lido? muda pouco? pode atrasar?) → §6
 - forte custa espera, carga na fonte e recusa quando a fonte some; eventual é rápida e pode mostrar o passado → §4
-- perder uma cópia pode piorar a experiência, nunca quebrar a regra → §5
-- separar por leitura, não por configuração geral → §6 · aula 11.2 §6
+- perder uma cópia pode piorar a experiência, nunca quebrar a regra → §6
+- separar por leitura, não por configuração geral → §7 · aula 11.2 §6
 
 **5. Crenças erradas (e o que as refuta)**
 - "o problema é ter cópia" → o problema é a decisão ler a cópia → §1
@@ -44,18 +44,18 @@ Comparado com a linha da GRADE ("escolher a consistência por tipo de dado: vitr
 - "consistência aqui é o C do ACID" → é a das cópias → §2
 - "ler a fonte já fecha tudo" → ler, conferir e debitar é a corrida da 12.1; use escrita condicional → §3, A4
 - "cache de poucos segundos é seguro para decidir" → taxa × janela → A1
-- "mandar todas as leituras para a réplica é só otimização" → leva junto a leitura do checkout → §6
+- "mandar todas as leituras para a réplica é só otimização" → leva junto a leitura do checkout → §7
 - "o sistema inteiro tem que ser forte ou eventual" → o mesmo dado tem leituras diferentes → §3, A3
 
 **6. Casos reais**
 - o Pix gasto duas vezes lendo uma cópia (genérico) → §1
 - vitrine de loja virtual: produto novo aparece segundos depois → §3
-- perfil editado que some ao recarregar → §2, §5 · aula 11.2 §4
+- perfil editado que some ao recarregar → §2, §6 · aula 11.2 §4
 
 **7. Ligações**
-- vem de: 11.2 (réplicas, decisão × exibição, ler o que eu escrevi), 6.6 (cache), 12.1 (corrida e escrita atômica), 11.4 (níveis por consulta) → §2, §3, §5, A2, A3
-- vai para: 12.5 (o C do CAP é a consistência forte desta aula) → §7
-- confunde-se com: "C" do ACID → §2; cache como fonte da verdade → §5
+- vem de: 11.2 (réplicas, decisão × exibição, ler o que eu escrevi), 6.6 (cache), 12.1 (corrida e escrita atômica), 11.4 (níveis por consulta) → §2, §3, §6, A2, A3
+- vai para: 12.5 (o C do CAP é a consistência forte desta aula) → §8
+- confunde-se com: "C" do ACID → §2; cache como fonte da verdade → §6
 
 ## Objetivos
 
@@ -139,22 +139,23 @@ A Bia acabou de editar o perfil, e a principal devolveu a posição `0/7C41A10`.
 - *Gabarito:* da réplica 2, que já aplicou a escrita da Bia. Se as duas responderem `false`, nenhuma tem a escrita ainda: a leitura da Bia vai para a principal. Os outros usuários continuam lendo qualquer réplica.
 - *Erro típico:* mandar para a réplica 1 "porque o atraso é pequeno". `false` quer dizer que a escrita da Bia ainda não está lá; ela veria o perfil antigo.
 
-**P13 · O5 · decidir · → §5, A3**
+**P13 · O5 · decidir · → §6, A3**
 Um app guarda saldo e extrato na mesma tabela do DynamoDB. O time quer pôr leitura forte em tudo "por segurança". O que você propõe, e por quê?
 - *Gabarito:* leitura forte (`ConsistentRead: true`) só na leitura que decide: o saldo antes de aprovar um pagamento. O extrato do mês é exibição e aceita a leitura eventual, que consome metade da capacidade de leitura. A escolha é por operação, não por tabela.
 - *Erro típico:* forte em tudo. Funciona, mas paga o dobro em toda leitura de tela e concentra carga sem ganho.
 
-**P14 · O6 · decidir · → §5**
+**P14 · O6 · decidir · → §6**
 Aplique o teste "se esta cópia sumir agora, o que acontece?" a três cópias de uma loja: (a) o cache da página do produto; (b) uma tabela de leitura com o estoque, consultada no checkout; (c) uma réplica que alimenta o painel de vendas do dono. Qual está errada, e por quê?
 - *Gabarito:* (a) a página fica mais lenta, lendo do banco: certo. (c) o painel atrasa ou fica fora: certo. (b) se a tabela de leitura sumir, o checkout não consegue decidir, e se ela atrasar, vende sem estoque: essa cópia está **decidindo**. O checkout precisa decidir na fonte, com escrita condicional.
 - *Erro típico:* apontar (c) "porque é do dono". Importância para o negócio não muda o tipo da leitura; painel é exibição.
 
-**P15 · O6 · decidir · → §6 · aula 11.2 §6**
+**P15 · O6 · decidir · → §7 · aula 11.2 §6**
 Você pediu à IA "deixe o sistema mais rápido". Ela ligou uma opção do framework que manda **todas** as leituras para a réplica, e a página de produto ficou 40% mais rápida. O que você confere antes de aceitar, e o que pede para mudar?
 - *Gabarito:* conferir as leituras de decisão (estoque no checkout, saldo, permissão) e as leituras logo depois de uma escrita na mesma requisição: com a configuração geral, todas foram para a réplica. Pedir a separação por leitura: telas na réplica; decisões, e o resto da requisição que já escreveu, na principal.
 - *Erro típico:* aceitar porque o ganho é real. O ganho é real nas telas; o risco está nas decisões que foram junto.
 
 ## Revisão
 
-- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa feito; lacunas fechadas na leitura (narração sem mudança, 860 palavras): A1 (a conta taxa × pior janela, que faltava para "quanto pode atrasar"), A2 (o "como medir" do atraso e de "ler o que eu escrevi" pela posição no log no Postgres, que o exercício e o §5 supõem), A3 (como pedir leitura forte por operação em três bancos), A4 (a escrita condicional em SQL). Glossário + "posição no log (LSN)" e "leitura forte por operação". Teste da aula mantido (cenário, classificação e garantia do meio), com ponteiros.
+- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa feito; lacunas fechadas na leitura (narração sem mudança, 860 palavras): A1 (a conta taxa × pior janela, que faltava para "quanto pode atrasar"), A2 (o "como medir" do atraso e de "ler o que eu escrevi" pela posição no log no Postgres, que o exercício e o §6 supõem), A3 (como pedir leitura forte por operação em três bancos), A4 (a escrita condicional em SQL). Glossário + "posição no log (LSN)" e "leitura forte por operação". Teste da aula mantido (cenário, classificação e garantia do meio), com ponteiros.
 - **Lacunas que ficaram:** não há caso real datado e público nesta aula (os casos são genéricos); um incidente público de decisão sobre réplica atrasada seria bom, se o dono quiser [não verificado: nenhum caso escolhido]. O "custo em dobro" da leitura forte do DynamoDB é da documentação da AWS (unidade de capacidade de leitura); conferir na produção do vídeo se for para a tela.
+- **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§5, ≈ 3 min 20 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.

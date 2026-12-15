@@ -2,7 +2,7 @@
 
 > Documento interno do curso (não exibido ao aluno como está). Feito pela skill
 > `escola-conteudo-e-perguntas` na revisão 2 (2026-12-15). Ponteiros: `→ §n` é a seção n do
-> `roteiro.md`; `→ An` é o item n do "Para aprofundar"; `→ aula 00.n §m` é aula anterior.
+> `roteiro.md`; `→ An` é a parte n da seção "Aprofundando" do roteiro; `→ aula 00.n §m` é aula anterior.
 
 ## Mapa do assunto
 
@@ -33,12 +33,12 @@ três preocupações: confiabilidade, escalabilidade, manutenibilidade).
 - manter o cache certo: validade, apagar na mudança, ou os dois → §6, A2
 - separar mostrar (cache) de cobrar (banco) → §6
 - aplicar as três perguntas a um app → §7, Exercício
-- pedir à IA o mapa e perguntar, por peça, "resolve o quê, cria que responsabilidade?" → §9
+- pedir à IA o mapa e perguntar, por peça, "resolve o quê, cria que responsabilidade?" → §10
 
 **4. Julgamento**
 - quando o cache vale (mostrar, com atraso aceitável) e quando não (cobrar) → §6
 - validade × apagar na mudança: atraso contra o risco de esquecer um lugar → A2
-- copiar a arquitetura de empresa grande: paga o preço sem o benefício → §8
+- copiar a arquitetura de empresa grande: paga o preço sem o benefício → §9
 - de fora, identificar a peça é hipótese, não certeza → A1
 
 **5. Crenças erradas** (com o caso que a refuta)
@@ -46,7 +46,7 @@ três preocupações: confiabilidade, escalabilidade, manutenibilidade).
 - "começa desenhando servidor, banco e balanceador" → as perguntas vêm antes (§2, §7)
 - "o cache se atualiza sozinho" → o preço de R$ 50 no cache com R$ 55 no banco (§6)
 - "com cache, posso cobrar o que aparece na tela" → cobrar lê o banco (§6)
-- "se as grandes usam, eu também devo" → o problema delas não é o seu (§8)
+- "se as grandes usam, eu também devo" → o problema delas não é o seu (§9)
 - "o que aparece na hora vem de um cache no servidor" → pode ser cópia no próprio celular (A1)
 
 **6. Casos reais**
@@ -136,12 +136,12 @@ Explique o que foi a "crise do software" e em que o problema que o system design
 - *Gabarito:* nos anos 1960, os programas cresceram mais rápido do que as equipes conseguiam controlar: projetos atrasados, caros e cheios de defeitos; em 1968, uma conferência deu nome ao problema. A resposta foi dividir a complexidade (módulos, programação estruturada, objetos). Hoje, o problema central é outro: milhões de pessoas usando o mesmo sistema ao mesmo tempo, com dados que não podem se perder.
 - *Erro típico:* dizer que a crise foi "falta de computador potente". Foi o contrário: os computadores ficaram mais potentes e os programas cresceram além do controle.
 
-**P11 · O8 · refutar · → §8**
+**P11 · O8 · refutar · → §9**
 Um colega quer copiar, para uma loja com 200 clientes, a arquitetura de uma empresa grande, com dezenas de serviços, "para já nascer pronta para crescer". Responda.
 - *Gabarito:* o desenho da empresa grande resolve problemas que a loja não tem (milhões de acessos por segundo, times espalhados pelo mundo). Copiar as peças sem ter os problemas é pagar o preço (cada peça cria responsabilidade) sem levar o benefício. Comece pelas três perguntas aplicadas à loja.
 - *Erro típico:* "melhor sobrar do que faltar". Cada peça a mais é mais coisa para manter certa, como o cache da seção 6.
 
-**P12 · O8 · decidir · → §9; §6; aula 00.1 §4**
+**P12 · O8 · decidir · → §10; §6; aula 00.1 §4**
 Para um app de lista de tarefas pessoal com 50 usuários, a IA devolveu o mapa com as cinco peças acesas. O que você pergunta para cada peça, e qual delas provavelmente sai primeiro?
 - *Gabarito:* para cada peça: resolve o quê, e cria que responsabilidade? O banco fica (guardar as tarefas). Com 50 usuários, o cache provavelmente sai primeiro: acelera o que já é rápido e cria a responsabilidade de manter a cópia certa. A fila e o lote só ficam se houver uma tarefa que precise mesmo ser feita depois ou em volume.
 - *Erro típico:* manter todas "porque não custa nada". Toda peça cria uma responsabilidade (§6), e a peça só entra com o problema que resolve.
@@ -171,3 +171,4 @@ Para cada situação, diga qual das três perguntas ela testa e o nome da qualid
 - Lacunas que ficaram: as estratégias de cache com nome (cache-aside, write-through) ficam para a
   aula 6.6. A narração mudou de novo: a re-produção da 0.1, que já estava pendente, deve usar
   este texto.
+- 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 1.033 → 1.541 palavras (~5,9 → ~8,8 min).

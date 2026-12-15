@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 4.4 — CORS e fronteiras de confiança
 
-> Documentação interna (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y §n` = aula anterior. Os números das perguntas são diferentes dos exemplos da aula.
+> Documentação interna (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y §n` = aula anterior. Os números das perguntas são diferentes dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -18,8 +18,8 @@ Comparado com a linha 4.4 da `GRADE.md` ("quem pode chamar sua API, e de onde; C
 - fronteira de confiança; autenticar, autorizar, validar → §5
 - validação no servidor × na tela → §5, A6
 - injeção de SQL × consulta parametrizada → §5, A5
-- credenciais; "qualquer origem" não combina com credenciais → §7, A2
-- origem refletida com credenciais; a origem `null` → §8
+- credenciais; "qualquer origem" não combina com credenciais → §8, A2
+- origem refletida com credenciais; a origem `null` → §9
 
 **2. Números e contas**
 - custo do pré-voo: 1 ida e volta a mais por pedido não simples; `Max-Age` reduz a 1 por prazo → §6, A3
@@ -33,7 +33,7 @@ Comparado com a linha 4.4 da `GRADE.md` ("quem pode chamar sua API, e de onde; C
 - configurar o cookie de sessão com `SameSite` explícito → §4, A4
 - escrever consulta parametrizada; nome de coluna por lista fixa → §5, A5
 - validar na fronteira: tipo, faixa, lista fixa, campos que não deviam vir → A6
-- revisar a configuração de CORS escrita pela IA → §8
+- revisar a configuração de CORS escrita pela IA → §9
 
 **4. Julgamento**
 - CORS com lista × servir front e API na mesma origem (troca: mesma porta de entrada) → §6
@@ -44,15 +44,15 @@ Comparado com a linha 4.4 da `GRADE.md` ("quem pode chamar sua API, e de onde; C
 **5. Crenças erradas (e o que as refuta)**
 - "CORS protege a minha API" → o terminal chama normalmente (§1, §3, §5)
 - "se a página não lê a resposta, o ataque não funciona" → CSRF muda o e-mail sem ler nada (§4)
-- "`Access-Control-Allow-Origin: *` resolve" → o aviso some e o problema fica; com credenciais, o padrão nem aceita (§7)
-- "devolver a origem do pedido é uma lista dinâmica, então é seguro" → qualquer site lê com o login de quem visita (§8)
+- "`Access-Control-Allow-Origin: *` resolve" → o aviso some e o problema fica; com credenciais, o padrão nem aceita (§8)
+- "devolver a origem do pedido é uma lista dinâmica, então é seguro" → qualquer site lê com o login de quem visita (§9)
 - "app.x e api.x são a mesma origem porque o domínio principal é o mesmo" → mudou o domínio, mudou a origem (§2)
 - "SameSite resolve qualquer CSRF, inclusive de subdomínio" → o SameSite olha o site, não a origem (A4)
 - "validar no front basta" → quem chama a API direto pula a tela (§5)
 - "escapar as aspas evita injeção" → a defesa é a consulta parametrizada (A5)
 
 **6. Casos reais**
-- WHATWG Fetch Standard: pré-voo, pedidos simples e a proibição de `*` com credenciais → §3, §7, A1, A2
+- WHATWG Fetch Standard: pré-voo, pedidos simples e a proibição de `*` com credenciais → §3, §8, A1, A2
 - RFC 6454 (origem) → §2
 - OWASP: guias de prevenção de CSRF e de injeção de SQL; API Security Top 10 2023 → §4, §5
 - o erro "bloqueado pela política de CORS" do clone (`app.clone.exemplo` → `api.clone.exemplo`), que todo aluno vai ver → §1
@@ -134,7 +134,7 @@ Uma tela faz 15 pedidos `PUT` para o mesmo endereço, com ida e volta de 120 ms 
 - *Gabarito:* sem guardar: 15 × 120 = 1.800 ms. Com `Max-Age`: 1 pré-voo, 120 ms. Na mesma origem: zero, porque não há CORS.
 - *Erro típico:* contar o pré-voo também nos `GET` simples. Pedido simples não tem pré-voo.
 
-**B11 · O4 · decidir · → §6, §7**
+**B11 · O4 · decidir · → §6, §8**
 Seu front roda em `https://app.agenda.exemplo`, testes em `https://teste.agenda.exemplo` e, no seu computador, em `http://localhost:5173`. A API usa cookie de login. Monte a configuração de CORS. E qual seria a alternativa sem CORS, com o seu custo?
 - *Gabarito:* uma lista explícita com as três origens, `Access-Control-Allow-Credentials: true` e a resposta devolvendo a origem do pedido **só se ela estiver na lista** (com `Vary: Origin`). Nada de `*`. Alternativa: servir front e API na mesma origem (`https://agenda.exemplo` e `https://agenda.exemplo/api`): sem CORS e sem pré-voo; em troca, os dois dependem da mesma porta de entrada.
 - *Erro típico:* `Access-Control-Allow-Origin: *` com credenciais. O navegador recusa essa combinação.
@@ -148,12 +148,12 @@ O campo `codigo` vem de um formulário de rastreio. O que aconteceu, o que essa 
 - *Gabarito:* injeção de SQL: alguém digitou `A1' OR '1'='1` e o código colou o texto na consulta. Como `'1'='1'` é sempre verdade, ela devolveu **todos** os pedidos. Correção: consulta parametrizada, `WHERE codigo = %s` (ou `?`, `$1`) com o valor passado separado; o texto vira dado e nunca comando.
 - *Erro típico:* "basta proibir aspas no formulário". A tela é pulada por quem chama a API direto, e escapar à mão não é a defesa.
 
-**B13 · O5 · decidir · → A6, §5, aula 4.1 §6**
+**B13 · O5 · decidir · → A6, §5, aula 4.1 §7**
 A rota `POST /pedidos` recebe `{ "produto": 88, "quantidade": -3, "preco": 1, "status": "pago" }`. O que a validação na fronteira faz com cada campo?
 - *Gabarito:* `produto`: conferir que é inteiro e que existe. `quantidade`: −3 está fora da faixa (ex.: 1 a 99) → recusar. `preco`: não devia vir do cliente; o preço vem do banco → recusar ou ignorar. `status`: também não é do cliente; o pedido nasce "aberto" pela regra do servidor. A resposta de erro diz o que está errado (4xx).
 - *Erro típico:* validar só o formato (são números) e aceitar `preco` e `status` do cliente.
 
-**B14 · O6 · interpretar · → §8, §7**
+**B14 · O6 · interpretar · → §9, §8**
 A IA sugeriu este trecho para "resolver o CORS":
 ```
 origem = request.headers["Origin"]
@@ -169,3 +169,4 @@ O que ele faz na prática, e o que você pede no lugar?
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; objetivos O1–O6; banco com 14 perguntas, todos os 7 tipos (diferenciar B1, B4 · explicar B2, B5 · refutar B3, B7 · decidir B6, B11, B13 · interpretar B8, B12, B14 · achar B9 · calcular B10). Conteúdo novo na leitura: A1 (pedido simples × pré-voo), A2 (cabeçalhos do CORS; pré-voo com `curl`; aba Network), A3 (custo do pré-voo; `Max-Age`), A4 (origem × site; `Strict`/`Lax`/`None`; código anti-CSRF), A5 (injeção de SQL passo a passo), A6 (o que validar). Narração sem mudança (871 palavras nas linhas NARRAÇÃO). O exercício (item 3, provocar o erro) aponta para A2, que ensina onde olhar. Teste da aula mantido, com ponteiros; a resposta 1 ganhou "mesmo site" (A4).
 - **Conferência nos dois sentidos:** O1: B1, B2, B3 · O2: B4, B5, B6, B7 · O3: B8, B9, B10 · O4: B11 · O5: B12, B13 · O6: B14. Ponteiros de outras aulas: só anteriores (1.6, 3.2, 4.1, 4.2, 4.3). Todo item do mapa tem seção ou A-item.
 - **Lacunas que ficaram:** os tetos de `Access-Control-Max-Age` de cada navegador não foram verificados [não verificado]; nenhuma pergunta cobra o número. O padrão de cada navegador para cookie sem `SameSite` também não é cobrado (A4 manda declarar). XSS (código injetado na própria página, que anula `SameSite` e o código anti-CSRF) não é ensinado no Nível 1 e não é cobrado.
+- **2026-12-15 (decisão do dono: sem leitura fora do vídeo, sem teto de tempo):** o "Para aprofundar" do roteiro virou a seção narrada "Aprofundando" (NARRAÇÃO + TELA), com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo e agora apontam para conteúdo narrado na aula. Nenhuma pergunta mudou.

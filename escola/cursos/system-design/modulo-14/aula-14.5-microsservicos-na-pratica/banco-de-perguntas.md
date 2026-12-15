@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 14.5 — Microsserviços na prática: gateway, descoberta, comunicação
 
-> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
+> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -12,8 +12,8 @@
 - disponibilidade em cadeia se multiplica; amplificação de retry → §4, A1
 - orçamento de tempo propagado → A1
 - inventário de custo de um serviço separado → §5, A4
-- microsserviço = deploy e dono independentes → §6
-- monólito distribuído → §7, A5
+- microsserviço = deploy e dono independentes → §7
+- monólito distribuído → §8, A5
 
 **2. Números e contas**
 - produto das disponibilidades; horas fora por mês (× 730 h) → §4, A1
@@ -30,23 +30,23 @@
 
 **4. Julgamento**
 - "preciso da resposta para continuar" → síncrono; "aviso um fato" → assíncrono → §4
-- começar por módulos de um deploy; separar só com motivo (busca no caso dos ingressos) → §6
+- começar por módulos de um deploy; separar só com motivo (busca no caso dos ingressos) → §7
 - separação que não paga cada linha do inventário não se paga → §5
-- agrupar por domínio em escala (Uber) → §6, A6
+- agrupar por domínio em escala (Uber) → §7, A6
 
 **5. Crenças erradas (e o que as refuta)**
-- "microsserviço = muitas caixas" → refuta: é deploy e dono independentes (§6)
+- "microsserviço = muitas caixas" → refuta: é deploy e dono independentes (§7)
 - "gateway é o lugar das regras de negócio" → refuta: vira monólito escondido na porta (§2)
 - "o gateway confere o token, então o serviço não precisa autorizar" → refuta: autorização por recurso continua no serviço (§2, A2)
 - "retry em todas as camadas deixa mais resiliente" → refuta: 27 chamadas no serviço que já sofre (§4)
 - "cinco serviços a 99,9% dão 99,9%" → refuta: 99,5%, ~3,6 h fora por mês (§4)
-- "microsserviço é obrigatório num desenho de entrevista" → refuta: módulos de um deploy, separação com motivo (§6)
-- "dois serviços na mesma base é microsserviço" → refuta: monólito distribuído (§7)
+- "microsserviço é obrigatório num desenho de entrevista" → refuta: módulos de um deploy, separação com motivo (§7)
+- "dois serviços na mesma base é microsserviço" → refuta: monólito distribuído (§8)
 
 **6. Casos reais**
 - Netflix: Eureka (2012) e Zuul (2013) no Netflix OSS → §2, §3, A6
-- Uber: ~2.200 microsserviços críticos; agrupamento por domínio (2020) → §6, A6
-- venda de ingressos: só a busca justifica separação → §6
+- Uber: ~2.200 microsserviços críticos; agrupamento por domínio (2020) → §7, A6
+- venda de ingressos: só a busca justifica separação → §7
 
 **7. Ligações**
 - vem de: 4.1 (autenticação × autorização), 6.8 (fila), 6.9 (amplificação de retry), 7.3 (disponibilidade em série), 7.4 (tempo limite, retry, disjuntor, 429), 7.5 (idempotência), 7.6 (rastreio), 9.4 (monólito modular), módulo 10 (contextos), 13.5 (eventos), 14.1–14.4
@@ -107,7 +107,7 @@ Separar o serviço "cupons": 2 cópias a US$ 0,04/h, banco gerenciado de US$ 90/
 - *Gabarito:* 0,04 × 730 × 2 = US$ 58,40; + 90 + 30 = US$ 178,40; + 8 × 50 = US$ 400 → US$ 578,40 por mês.
 - *Erro típico:* esquecer as horas de gente. Costumam ser a maior linha.
 
-**P9 · O4 · decidir · → §5, §6, A4**
+**P9 · O4 · decidir · → §5, §7, A4**
 O time de 5 pessoas quer separar "cupons" do monólito "porque fica mais organizado". Não há time próprio para cupons, a carga é pequena e o deploy é diário para todos. Separa?
 - *Gabarito:* não: nenhuma linha do inventário é paga (não há dono independente, nem carga diferente, nem deploy travado). Um módulo bem separado dentro do monólito (9.4) dá a organização sem a conta.
 - *Erro típico:* separar "para já estar pronto quando crescer". Paga o inventário todo mês por um problema que ainda não existe.
@@ -132,12 +132,12 @@ Um parceiro reclama de respostas `429` com `Retry-After: 20` em `/pagamentos/*`.
 - *Gabarito:* ele passou do limite de taxa da rota; o gateway pede que espere 20 s antes de tentar de novo. O parceiro deve respeitar o `Retry-After` (e espaçar os pedidos); se o volume legítimo for maior, negocia-se outro limite para ele.
 - *Erro típico:* o parceiro repetir na hora, várias vezes. Agrava o bloqueio e é a amplificação que o limite quer evitar.
 
-**P14 · O6 · refutar · → §6**
+**P14 · O6 · refutar · → §7**
 "Num desenho de entrevista, sempre comece com microsserviços e um gateway; é o que as empresas grandes fazem." Responda.
 - *Gabarito:* apresente módulos de um deploy e diga qual separação tem motivo real (no caso dos ingressos, a busca, por pedir outro armazenamento). Microsserviço é deploy e dono independentes; mesmo empresas com milhares de serviços, como a Uber, passaram a agrupá-los por domínio.
 - *Erro típico:* aceitar porque "mostra que sei microsserviços". Mostra que não pesou o custo.
 
-**P15 · O6 · interpretar · → §7**
+**P15 · O6 · interpretar · → §8**
 A IA propôs: gateway → pedidos → (síncrono) estoque → (síncrono) pagamento → (síncrono) e-mail, retry de 3 em cada camada, sem tempo limite, e os serviços de pedidos e estoque lendo e gravando a mesma tabela `itens`. Aponte os problemas.
 - *Gabarito:* cadeia síncrona sem tempo limite (uma lentidão trava tudo); retry em todas as camadas (amplificação); e-mail na cadeia síncrona (é aviso; deveria ser assíncrono); `itens` compartilhada (monólito distribuído). Correções: tempo limite e prazo propagado, retry numa camada, e-mail por evento, tabela com um dono.
 - *Erro típico:* apontar só a falta de tempo limite. São os três erros da aula mais o e-mail na cadeia.
@@ -153,3 +153,4 @@ A IA propôs: gateway → pedidos → (síncrono) estoque → (síncrono) pagame
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 15 perguntas. "Para aprofundar" novo: A1 (orçamento de tempo propagado; as duas contas com outros números), A2 (tabela de rotas, 429 e `Retry-After`; o que não vai no gateway), A3 (DNS interno e verificação de saúde), A4 (inventário de custo com números, incluindo horas de gente), A5 (achar escrita compartilhada pelas permissões), A6 (datas dos casos Netflix e Uber). Glossário: orçamento de tempo, verificação de saúde, 429. Teste com ponteiros. Narração inalterada. Contas da §4 conferidas (0,999⁵ ≈ 99,5% ≈ 3,6 h/mês; 0,999⁴ ≈ 99,6%; 3³ = 27): corretas.
 - **Lacunas que ficaram:** malha de serviços (*service mesh*) e versionamento de contratos em detalhe não são ensinados nem cobrados (o versionamento de eventos está na 13.5 A5).
+- **2026-12-15 (decisão do dono):** "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2… (os ponteiros `→ An` continuam valendo); sem teto de tempo. Narração: 1766 palavras, 925 delas na seção nova.

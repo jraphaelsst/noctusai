@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 13 · Dados derivados: lote, fluxo e eventos |
-| Duração-alvo | ~4,8 min de narração (≈ 833 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~8,7 min de narração (≈ 1.531 palavras a ~175 palavras/min, das quais 698 na seção "Aprofundando"), sem teto de tempo, mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe quando processar na hora em que acontece: entrada sem fim, cada evento tratado ao chegar, janelas de tempo (fixa, deslizante, de sessão) para contar e somar, a diferença entre a hora do evento e a hora da chegada, a marca d'água com a tolerância escolhida pelo atraso medido (e a regra escrita para o evento atrasado), o custo de operar estado que precisa sobreviver a quedas e o atraso do consumidor como sinal de saúde. |
 | Pré-requisito | Aulas 13.2 (log de eventos) e 13.3 (lote) |
 | Fontes (internas, não narradas) | **Aula parcial no material do especialista:** ele mostra só o consumo de um log em tempo real, sem janelas nem agregação, em `E1:V12` [37:00–38:00] (um grupo de consumidores filtra gols, cartões e substituições e mantém o estado atual da partida num cache). Núcleo: DDIA cap. 11 (fluxos; hora do evento × hora do processamento; janelas fixas, deslizantes e de sessão; junção de fluxo com tabela; tolerância a falha com checkpoints; idempotência) · Akidau et al., *The Dataflow Model* (VLDB, 2015) (janelas, marcas d'água, eventos atrasados) · documentação do Apache Flink e do Kafka Streams (estado, checkpoints, a semântica "exatamente uma vez" dentro da ferramenta; marcas d'água e *allowed lateness*) · documentação do Apache Kafka (monitorar o atraso do consumidor) |
@@ -13,8 +13,8 @@
 | Aplicação de referência | antifraude de cartão de crédito · posição do entregador num app de delivery, reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (15 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A5 (medir o atraso real em percentis e o relógio do aparelho, cálculo da marca d'água, janelas por evento e tamanho do estado, consumidor de janela em pseudocódigo com checkpoint casado ao offset, atraso em segundos); ponteiros no teste; narração inalterada |
-| Produção (vídeo) | não produzida |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A5 (medir o atraso real em percentis e o relógio do aparelho, cálculo da marca d'água, janelas por evento e tamanho do estado, consumidor de janela em pseudocódigo com checkpoint casado ao offset, atraso em segundos); ponteiros no teste; narração inalterada · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -71,7 +71,91 @@ Algumas ferramentas prometem processar "exatamente uma vez". Leia a letra miúda
 E corrigir um erro custa mais. No lote, você roda de novo. No fluxo, você só reprocessa se o log ainda guarda os eventos antigos.
 O sinal de saúde de um fluxo é o **atraso do consumidor**: quanto tempo ele está atrás do evento mais novo. Vigie em segundos, não em número de mensagens. Um antifraude quatro minutos atrasado está funcionando, mas responde a perguntas que já passaram.
 
-### 6. Da prática (≈ 45 s)
+### 6. Aprofundando (≈ 4 min)
+
+**TELA:** o fluxo de eventos da seção 2 volta, correndo da esquerda para a direita sobre janelas de 1 minuto. Cinco etiquetas se acendem: "A1 medir o atraso", "A2 marca d'água", "A3 estado", "A4 consumidor por dentro", "A5 atraso em segundos".
+
+**NARRAÇÃO:**
+Até aqui, o básico: janelas, hora do evento, marca d'água e checkpoint. Agora, como escolher os números e como isso funciona por dentro.
+
+#### A1 — Como medir o atraso real, para escolher a tolerância
+
+**TELA:** um evento com duas etiquetas: `hora_evento = 14:03:10` (posta pelo celular) e `hora_chegada = 14:03:55` (anotada por quem recebe); a conta `atraso = 45 s`. Depois, um histograma de atrasos de alguns dias, com duas marcas: "p99 = 2 min" e "p99,9 = 25 min" (valores de exemplo). A tolerância é posta sobre o p99. Por fim, um evento com `hora_evento` "amanhã" chega hoje e é desviado para uma caixa "separados: hora no futuro".
+
+**NARRAÇÃO:**
+Como escolher a tolerância da marca d'água? Medindo.
+Cada evento carrega a hora em que aconteceu, posta pelo celular ou pelo sistema que o gerou. Quem recebe anota a hora da chegada. Para cada evento, o atraso é a chegada menos a hora do evento.
+Junte os atrasos de alguns dias e olhe os percentis, da aula seis ponto dois. "Noventa e nove por cento chegam em menos de dois minutos" é o percentil noventa e nove desse atraso. A tolerância começa por ele.
+E se o p noventa e nove vírgula nove for vinte e cinco minutos? Esperar vinte e cinco minutos para acertar zero vírgula nove por cento a mais raramente compensa. A regra do evento atrasado, da seção três, cuida desse resto.
+Um cuidado: a hora do evento vem do relógio do aparelho. E ele pode estar errado. Um celular com o relógio adiantado um dia manda eventos "do futuro". Por isso o processador costuma recusar, ou separar, eventos com hora muito à frente da chegada.
+
+#### A2 — Como a marca d'água é calculada
+
+**TELA:** a regra no topo: `marca d'água = maior hora de evento já vista − tolerância (2 min)`. A janela "14:00–14:05" aberta. Chega um evento das 14:06: a marca d'água vai para 14:04; a janela continua aberta. Chega um das 14:07:30: a marca d'água vai para 14:05:30, passa o fim da janela, e a janela fecha e emite o resultado. Um evento das 14:03 chega depois disso e ganha o rótulo "atrasado". No canto, o código do Flink: `WatermarkStrategy.forBoundedOutOfOrderness(Duration.ofMinutes(2))`.
+
+**NARRAÇÃO:**
+O jeito mais comum de calcular a marca d'água é: a maior hora de evento já vista, menos a tolerância.
+Exemplo, com tolerância de dois minutos. Chegou um evento das catorze e seis. A marca d'água vai para catorze e quatro. A janela das catorze às catorze e cinco ainda está aberta.
+Chega um evento das catorze, sete e trinta. A marca d'água vai para catorze, cinco e trinta. Passou do fim da janela: ela fecha e emite o resultado.
+Um evento das catorze e três que chegar depois disso é um evento atrasado.
+No Flink, essa regra se escreve numa linha, como está na tela.
+
+**TELA:** de madrugada, o fluxo para: nenhum evento novo. A marca d'água congela, e a última janela fica aberta com um relógio girando. Um cartão: "avançar a marca d'água por tempo ocioso: configuração da ferramenta; no código feito à mão, alguém precisa pensar nisso".
+
+**NARRAÇÃO:**
+Repare na consequência: a janela só fecha quando **chegam eventos mais novos**.
+Se o fluxo para, de madrugada por exemplo, a marca d'água para junto. E a última janela fica aberta, esperando.
+As ferramentas têm configuração para avançar a marca d'água quando o fluxo fica ocioso. Em código feito à mão, alguém precisa pensar nisso.
+
+#### A3 — Quantas janelas cada evento toca, e quanto estado isso custa
+
+**TELA:** um evento das 14:03. Na janela fixa, ele cai numa caixa só. Na janela deslizante de 5 min que anda de 1 em 1 min, ele acende cinco caixas sobrepostas. A conta: `estado ≈ chaves ativas × janelas abertas por chave × tamanho da contagem = 2.000.000 × 5 × 16 bytes = 160 MB` (valores de exemplo). Um selo: "cabe em memória · precisa de checkpoint".
+
+**NARRAÇÃO:**
+Quanto estado o processador guarda? Depende de quantas janelas cada evento toca.
+Numa janela fixa, cada evento cai em uma janela.
+Numa janela deslizante de cinco minutos, que anda de um em um minuto, cada evento cai em cinco janelas. E o processador mantém cinco contagens por chave.
+O estado cresce com: chaves ativas, vezes janelas abertas por chave, vezes o tamanho de cada contagem. Dois milhões de cartões ativos, cinco janelas, dezesseis bytes por contagem: cento e sessenta megabytes.
+Cabe em memória. Mas precisa sobreviver a uma queda. É para isso que serve o checkpoint.
+
+#### A4 — Um consumidor de janela, por dentro
+
+**TELA:** o pseudocódigo, linha a linha, cada linha destacada quando a narração fala dela:
+```
+para cada evento lido do log:
+    janela = inicio_do_minuto(evento.hora_evento)        # hora do EVENTO, não now()
+    se janela já foi fechada: aplicar a regra do atrasado (contar/corrigir/separar)
+    senão: contagem[janela] += 1
+    marca = max(marca, evento.hora_evento) − tolerância
+    para cada janela com fim <= marca: emitir(janela, contagem[janela]); fechar(janela)
+a cada N segundos (checkpoint):
+    numa MESMA transação: gravar contagens abertas + offset do último evento lido
+```
+
+**NARRAÇÃO:**
+Agora, um consumidor de janela por dentro. É o que o exercício pede à IA, e é com isto que você vai comparar.
+Para cada evento lido do log, a janela sai da hora do **evento**, não do relógio de agora.
+Se aquela janela já fechou, aplica-se a regra do atrasado: contar à parte, corrigir, ou separar. Se não, soma um na contagem.
+Depois, a marca d'água avança, pela regra do A2. E toda janela que terminou antes da marca é emitida e fechada.
+
+**TELA:** o checkpoint em destaque: duas caixas, "contagens abertas" e "offset do último evento lido", entrando juntas numa mesma transação. Depois, dois cenários errados lado a lado: "ponteiro antes, contagens depois → queda no meio → eventos perdidos" e "contagens antes, ponteiro depois → queda no meio → eventos contados duas vezes". Um cartão: "Flink e Kafka Streams fazem esse casamento; no código feito à mão, é com você".
+
+**NARRAÇÃO:**
+E repare no checkpoint. As contagens e o ponteiro do log são gravados **juntos**, na mesma transação.
+Se o processo cai, ele volta com contagens e ponteiro do mesmo instante. Relê só o que veio depois. Nada é contado em dobro.
+Se gravasse o ponteiro antes das contagens, uma queda no meio perderia eventos. Se gravasse as contagens antes do ponteiro, uma queda contaria eventos duas vezes.
+Ferramentas como o Flink e o Kafka Streams fazem esse casamento por você. Num consumidor feito à mão, ele é sua responsabilidade.
+
+#### A5 — Atraso do consumidor: de mensagens para segundos
+
+**TELA:** dois mostradores. "LAG: 24.000 eventos" (aula 13.2, A2) e, ao lado, "atraso = agora − hora do evento mais recente processado". Uma conta de aproximação: `24.000 ÷ 400 por s ≈ 60 s` (valores de exemplo). O alarme é posto no mostrador em segundos.
+
+**NARRAÇÃO:**
+Na aula treze ponto dois você viu o lag, em número de eventos. Para o fluxo, o número que importa é tempo: agora, menos a hora do evento mais recente já processado.
+Se você só tiver o lag, dá para aproximar: o lag dividido pela vazão do consumidor. Vinte e quatro mil eventos atrás, processando quatrocentos por segundo: uns sessenta segundos.
+E o alarme é em segundos, porque é em segundos que a resposta perde valor.
+
+### 7. Da prática (≈ 45 s)
 
 **TELA:** o placar ao vivo da aula 13.2: um grupo de consumidores lê o log de lances, ignora tudo que não é gol, cartão ou substituição, e grava o estado atual da partida na peça Cache. Nenhuma janela aparece. Depois, na cena do cartão de crédito, uma seta síncrona "aprovar?" vai do Servidor (API) até um cartão "contagens recentes deste cartão", que o fluxo mantém atualizado ao fundo.
 
@@ -80,7 +164,7 @@ No placar ao vivo, o fluxo é simples: um grupo de consumidores lê os lances, f
 Uma ferramenta de fluxo dedicada entra quando você precisa de janelas pela hora do evento, de juntar fluxos ou de guardar muito estado.
 E um detalhe sobre o antifraude: a aprovação da compra é uma chamada síncrona, de milissegundos. O fluxo não decide no lugar dela. Ele mantém pronto, atualizado, o que essa decisão consulta.
 
-### 7. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 30 s)
 
 **TELA:** um cartão "peça à IA" com o pedido: "escreva um consumidor que conta pedidos por minuto, pela hora do evento, com tolerância de 2 min". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "usa a hora do relógio da máquina, e não a do evento? ✗" e "guarda a contagem só na memória, sem checkpoint? ✗".
 
@@ -89,7 +173,7 @@ Com a IA, peça o consumidor com a janela, a hora do evento e a tolerância escr
 Primeiro, de onde vem a hora. É muito comum o código usar a hora do relógio da máquina, que é a hora da chegada, mesmo quando você pediu a do evento.
 Segundo, onde fica o estado. Uma contagem guardada só na memória do processo some na primeira reinicialização.
 
-### 8. Fechamento (≈ 20 s)
+### 9. Fechamento (≈ 20 s)
 
 **TELA:** a frase-resumo aparece sozinha, com a fileira de slots correndo e uma janela deslizante sobre ela.
 
@@ -125,7 +209,7 @@ Na próxima aula: usar eventos para desacoplar serviços inteiros.
    d) recalcular as recomendações de produtos de cada cliente;
    e) avisar o time quando a fila de pedidos passar de 500 (valor de exemplo).
 2. Para um caso de fluxo, escreva a regra com a janela: tipo de janela, tamanho e o que é contado.
-3. Peça à IA que você usa (no curso, o Claude Code serve de exemplo) para escrever um consumidor que conta pedidos por minuto lendo um log, pela hora do evento. Antes de aceitar, responda: o que ele faz com um evento que chega atrasado? E se ele cair e reler eventos? Compare com o pseudocódigo de A4 do "Para aprofundar".
+3. Peça à IA que você usa (no curso, o Claude Code serve de exemplo) para escrever um consumidor que conta pedidos por minuto lendo um log, pela hora do evento. Antes de aceitar, responda: o que ele faz com um evento que chega atrasado? E se ele cair e reler eventos? Compare com o pseudocódigo de A4 da seção "Aprofundando".
 
 ## Frase-resumo
 
@@ -147,30 +231,3 @@ Na próxima aula: usar eventos para desacoplar serviços inteiros.
 | Evento atrasado | evento que chega depois de a janela dele fechar; a regra diz se é descartado, corrige o resultado ou é separado |
 | Atraso do consumidor | quanto tempo o processador está atrás do evento mais novo; o principal sinal de saúde do fluxo |
 | Tolerância (da marca d'água) | quanto o processador espera pelos atrasados: marca d'água = maior hora de evento vista − tolerância (A2) |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-> Leitura para depois do vídeo. Cada item ensina algo que o teste, o exercício e o banco de perguntas podem cobrar.
-
-**A1 · Como medir o atraso real, para escolher a tolerância.** Cada evento carrega a hora em que aconteceu (`hora_evento`, posta pelo celular ou pelo sistema que o gerou). Quem recebe anota a hora da chegada. Para cada evento, `atraso = hora_chegada − hora_evento`. Junte os atrasos de alguns dias e olhe os percentis (aula 6.2): "99% chegam em menos de 2 min" é o percentil 99 desse atraso. A tolerância começa por ele. Se o p99 é 2 min e o p99,9 é 25 min, esperar 25 min para acertar 0,9% a mais raramente compensa; a regra do evento atrasado (§3) cuida desse resto.
-Um cuidado: a `hora_evento` vem do relógio do aparelho, que pode estar errado. Um celular com o relógio adiantado um dia manda eventos "do futuro". Por isso o processador costuma recusar (ou separar) eventos com hora muito à frente da hora da chegada.
-
-**A2 · Como a marca d'água é calculada.** O jeito mais comum: `marca d'água = maior hora de evento já vista − tolerância`. Exemplo com tolerância de 2 min: chegou um evento das 14:06; a marca d'água vai para 14:04. A janela 14:00–14:05 ainda está aberta. Chega um evento das 14:07:30: a marca d'água vai para 14:05:30, passa do fim da janela, e a janela 14:00–14:05 fecha e emite o resultado. Um evento das 14:03 que chegar depois disso é um evento atrasado. No Apache Flink, essa regra se escreve `WatermarkStrategy.forBoundedOutOfOrderness(Duration.ofMinutes(2))`.
-Consequência: a janela só fecha quando **chegam eventos mais novos**. Se o fluxo para (de madrugada, por exemplo), a marca d'água para junto e a última janela fica aberta. As ferramentas têm configuração para avançar a marca d'água por tempo ocioso; em código feito à mão, alguém precisa pensar nisso.
-
-**A3 · Quantas janelas cada evento toca, e quanto estado isso custa.** Numa janela fixa, cada evento cai em uma janela. Numa janela deslizante de 5 min que anda de 1 em 1 minuto, cada evento cai em 5 janelas (as que começam em cada um dos 5 minutos que o cobrem), e o processador mantém 5 contagens por chave. O estado cresce com `chaves ativas × janelas abertas por chave × tamanho de cada contagem`. Exemplo: 2 milhões de cartões ativos, 5 janelas abertas, 16 bytes por contagem: 2.000.000 × 5 × 16 = 160 MB, que cabe em memória, mas precisa sobreviver a uma queda (checkpoint).
-
-**A4 · Um consumidor de janela, por dentro (pseudocódigo).** Isto é o que o exercício pede à IA, para você ter com o que comparar:
-```
-para cada evento lido do log:
-    janela = inicio_do_minuto(evento.hora_evento)        # hora do EVENTO, não now()
-    se janela já foi fechada: aplicar a regra do atrasado (contar/corrigir/separar)
-    senão: contagem[janela] += 1
-    marca = max(marca, evento.hora_evento) − tolerância
-    para cada janela com fim <= marca: emitir(janela, contagem[janela]); fechar(janela)
-a cada N segundos (checkpoint):
-    numa MESMA transação: gravar contagens abertas + offset do último evento lido
-```
-Repare no checkpoint: as contagens e o ponteiro do log são gravados **juntos**. Se o processo cai, ele volta com contagens e ponteiro do mesmo instante, relê só o que veio depois, e nada é contado em dobro. Se gravasse o ponteiro antes das contagens, uma queda no meio perderia eventos; se gravasse as contagens antes do ponteiro, uma queda contaria eventos duas vezes. Ferramentas como Flink e Kafka Streams fazem esse casamento por você; num consumidor feito à mão, ele é sua responsabilidade.
-
-**A5 · Atraso do consumidor: de mensagens para segundos.** A aula 13.2 (A2) mostrou o `LAG`, em número de eventos. Para o fluxo, o número que importa é tempo: `atraso = agora − hora do evento mais recente já processado`. Se só houver o `LAG`, uma aproximação é `LAG ÷ vazão do consumidor`: 24 mil eventos atrás, processando 400 por segundo, são uns 60 s. O alarme é em segundos porque é em segundos que a resposta perde valor (§5).

@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 11.1 — Por que distribuir: quando uma máquina não basta
 
-> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
+> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -22,21 +22,21 @@ Comparado com a linha da GRADE ("saber o momento em que uma máquina não basta 
 - meses até encher; tempo de restaurar = tamanho ÷ velocidade; escritas/s no pico = por dia ÷ 86.400 × fator de pico → A2; aula 0.5 §4
 
 **3. Como fazer**
-- achar as piores consultas (`pg_stat_statements`) e conferir o plano (`EXPLAIN ANALYZE`) → A1; aula 3.4 §5
+- achar as piores consultas (`pg_stat_statements`) e conferir o plano (`EXPLAIN ANALYZE`) → A1; aula 3.4 §6
 - medir escritas por segundo e tamanho no PostgreSQL → A1
 - criar a partição por mês, soltar um mês antigo, conferir com `EXPLAIN` → A3
-- pedir à IA o próximo degrau com o número que o justifica → §7
+- pedir à IA o próximo degrau com o número que o justifica → §8
 
 **4. Julgamento**
-- só subir quando o degrau de baixo acabou → §2, §6
+- só subir quando o degrau de baixo acabou → §2, §7
 - qual sinal pede qual ferramenta → §3
 - distribuir é a última ferramenta → §5
-- réplica é escala horizontal só para leitura → §6
+- réplica é escala horizontal só para leitura → §7
 
 **5. Crenças erradas (e o que as refuta)**
 - "réplica resolve limite de escrita" → refuta: cada réplica aplica todas as escritas (§3)
-- "réplica não é escalar na horizontal" → refuta: é, só para leitura (§6)
-- "sharding é a solução padrão de escala" → refuta: é o degrau mais caro; números que cabem numa máquina com o índice certo (§2, §7)
+- "réplica não é escalar na horizontal" → refuta: é, só para leitura (§7)
+- "sharding é a solução padrão de escala" → refuta: é o degrau mais caro; números que cabem numa máquina com o índice certo (§2, §8)
 - "tabela grande exige sharding" → refuta: partição na mesma máquina resolve a tabela que só cresce (§2, §3)
 - "particionar não muda nada no esquema" → refuta: a chave primária precisa incluir a coluna da partição; consulta sem filtro olha todas (A3)
 
@@ -99,7 +99,7 @@ Um sistema de pedidos grava 4,3 milhões de linhas por dia. Com um fator de pico
 
 **P8 · O5 · achar · → A1**
 O time diz que "o banco está lento". Onde, no PostgreSQL, você olha primeiro para saber se o problema é de consulta (degrau 2) antes de pensar em máquina maior ou réplica?
-- *Gabarito:* na extensão `pg_stat_statements`, ordenando por `total_exec_time`: as dez consultas que mais pesam. Para cada uma, `EXPLAIN ANALYZE` (aula 3.4 §5) mostra varredura completa ou índice faltando.
+- *Gabarito:* na extensão `pg_stat_statements`, ordenando por `total_exec_time`: as dez consultas que mais pesam. Para cada uma, `EXPLAIN ANALYZE` (aula 3.4 §6) mostra varredura completa ou índice faltando.
 - *Erro típico:* olhar só a CPU da máquina. CPU alta não diz qual consulta a consome.
 
 **P9 · O5 · interpretar · → A1**
@@ -117,12 +117,12 @@ Depois de particionar `pedidos` por mês, a consulta "pedidos do cliente 42" con
 - *Gabarito:* a consulta não filtra pela coluna da partição (`criado_em`), então não há poda: olha todas. Saídas: acrescentar o período ao filtro quando o caso de uso permite ("últimos 90 dias"), e um índice por `cliente_id` em cada partição.
 - *Erro típico:* "a partição não funciona". Ela funciona para quem filtra pela coluna da partição.
 
-**P12 · O2 · refutar · → §6**
+**P12 · O2 · refutar · → §7**
 Um colega diz: "réplica de leitura não é escalar na horizontal; horizontal é só sharding". Responda.
 - *Gabarito:* réplica é escala horizontal, só que para a leitura: mais máquinas dividindo as leituras. Ela não divide a escrita nem o espaço, e é por isso que a partição existe.
 - *Erro típico:* concordar porque "a réplica tem os mesmos dados". Ter os mesmos dados não impede de dividir o trabalho de leitura.
 
-**P13 · O6 · interpretar · → §7, §2**
+**P13 · O6 · interpretar · → §8, §2**
 A IA recebeu estas métricas: 1.200 leituras/s, 60 escritas/s, 120 GB, CPU 90% no pico, consulta "histórico do cliente" com 1,4 s por varredura completa, sem cache. Ela respondeu: "migre para um banco distribuído com sharding". O que você responde?
 - *Gabarito:* os números cabem folgados numa máquina; a varredura completa indica o degrau 2: criar o índice que falta e medir de novo. Depois, cache para o que é lido muito e muda pouco. Sharding pula quatro degraus.
 - *Erro típico:* aceitar por causa da CPU em 90%. CPU alta com varredura completa é sintoma de consulta, não de máquina pequena.
@@ -134,12 +134,13 @@ Um colega diz: "se um dia precisarmos particionar, cortamos em quatro pedaços e
 
 ### Conferência nos dois sentidos (2026-12-15)
 
-- Toda pergunta aponta seção existente desta aula (§1–§7, A1–A4) ou aulas anteriores (0.5 §4, 3.4 §5); nenhuma aponta aula posterior.
+- Toda pergunta aponta seção existente desta aula (§1–§8, A1–A4) ou aulas anteriores (0.5 §4, 3.4 §5); nenhuma aponta aula posterior.
 - Objetivos cobertos: O1 (P1, P2), O2 (P3, P12), O3 (P4, P5), O4 (P6, P7), O5 (P8, P9, P10, P11), O6 (P13, P14).
 - Tipos: explicar (P1, P2), calcular (P6, P7), achar (P8, P10), diferenciar (P3), decidir (P4, P5), refutar (P12, P14), interpretar (P9, P11, P13).
 - Exercício: os passos 1 a 3 usam §2–§3; quem quiser os números do próprio banco tem o "como" em A1.
 
 ## Revisão
 
-- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 14 perguntas. A aula ganhou "Para aprofundar" A1 (onde olhar os números no PostgreSQL: `pg_stat_statements`, escritas por segundo pela diferença de contadores de `pg_stat_database`, tamanho), A2 (contas de bolso: meses até encher, tempo de restaurar, escritas no pico), A3 (partição declarativa no PostgreSQL: criar, soltar um mês, chave primária com a coluna da partição, poda, partição do mês seguinte) e A4 (Instagram: pedaços lógicos como esquemas). Glossário: poda de partição. Teste com ponteiros. Narração sem mudança (983 palavras). Nenhum erro de precisão encontrado no conteúdo existente.
+- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 14 perguntas. A aula ganhou as partes A1 (onde olhar os números no PostgreSQL: `pg_stat_statements`, escritas por segundo pela diferença de contadores de `pg_stat_database`, tamanho), A2 (contas de bolso: meses até encher, tempo de restaurar, escritas no pico), A3 (partição declarativa no PostgreSQL: criar, soltar um mês, chave primária com a coluna da partição, poda, partição do mês seguinte) e A4 (Instagram: pedaços lógicos como esquemas). Glossário: poda de partição. Teste com ponteiros. Narração sem mudança (983 palavras). Nenhum erro de precisão encontrado no conteúdo existente.
+- **2026-12-15 (Aprofundando narrado, decisão do dono):** a antiga leitura "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (TELA + NARRAÇÃO, partes A1, A2… com os mesmos números); sem teto de tempo. Os ponteiros `→ An` continuam válidos; nenhuma pergunta mudou.
 - **Lacunas que ficaram:** os detalhes do Instagram em A4 vêm do post público de 2012 como o conheço, sem releitura nesta revisão; os valores de A2 são de exemplo.

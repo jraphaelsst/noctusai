@@ -2,7 +2,7 @@
 
 > Documento interno do curso (não exibido ao aluno como está). Feito pela skill
 > `escola-conteudo-e-perguntas` na revisão 2 (2026-12-15). Ponteiros: `→ §n` é a seção n do
-> `roteiro.md`; `→ An` é o item n do "Para aprofundar". Aula de estudo/carreira: banco de 6 a 10
+> `roteiro.md`; `→ An` é a parte n da seção "Aprofundando" do roteiro. Aula de estudo/carreira: banco de 6 a 10
 > perguntas.
 
 ## Mapa do assunto
@@ -13,13 +13,13 @@ README do Módulo 00.
 
 **1. Conceitos**
 - três níveis, dezessete módulos e o Módulo 00 de abertura; uma aula por conceito → §2
-- o formato da aula (pergunta, conceito, exemplo, o que você abre mão, Da prática, Com a IA, resumo) → §3
+- o formato da aula (pergunta, conceito, exemplo, o que você abre mão, Aprofundando, Da prática, Com a IA, resumo) → §3
 - checagem × teste da aula × prova de nível → §2, §3, A1
 - ponteiro (onde a resposta foi ensinada) → §3, A1
 - projeto-espinha: uma capacidade nova por módulo; redesenho no Módulo 16 → §4
 - a regra "uma peça só entra com o problema que ela resolve"; fabricar o problema → §4, A2
 - a divisão "a IA ajuda a construir; você pergunta, decide e revisa" → §5
-- o valor saiu do fazer e foi para o julgar ("melhores para quê?") → §7
+- o valor saiu do fazer e foi para o julgar ("melhores para quê?") → §8
 
 **2. Números e contas**
 - 3 níveis, 17 módulos (0 a 16) + o 00; pouco mais de 100 aulas; Nível 1 = módulos 0 a 4 → §2
@@ -42,13 +42,13 @@ README do Módulo 00.
 - "o teste é obrigatório / dá nota" → o teste nunca bloqueia nem dá nota (§3, A1)
 - "quem já trabalha precisa ver tudo" ou "quem já trabalha pula tudo" → a prova decide por nível, e quem erra uma parte volta só a ela (§2, A1)
 - "se um dia vou precisar, já ponho agora" → a peça sem problema infla o projeto; fabrique o problema e meça (§4, A2)
-- "a IA sugeriu, então é a melhor prática" → a IA tende a inflar e a concordar; "melhores para quê?" (§7, §8)
+- "a IA sugeriu, então é a melhor prática" → a IA tende a inflar e a concordar; "melhores para quê?" (§8, §9)
 - "projeto ambicioso = projeto grande desde o dia 1" → o clone completo de marketplace não cabe em 1 minuto de explicação (A3)
 
 **6. Casos reais**
 - o próprio curso e a escola (o mapa da GRADE) → §2
 - a loja do aluno (simulada) e a escada de capacidades → §4
-- dois cartões "implemente com as melhores práticas" (com e sem perguntas antes) → §7
+- dois cartões "implemente com as melhores práticas" (com e sem perguntas antes) → §8
 
 **7. Ligações**
 - vai para: 00.2 (por que fechar o material ajuda; "explique antes de aceitar"), 00.3 (fechamento do módulo no projeto-espinha), 0.5 (YAGNI: a regra da peça vem de lá), Módulos 5–7 (medir carga, tempo e falha), Módulo 16 (redesenho)
@@ -105,17 +105,17 @@ Você está entre três projetos-espinha: (a) um conversor de moedas que não gu
 - *Gabarito:* o (c): explica-se em um minuto, guarda dados que mudam (reservas), tem uma ação que não pode falhar (reservar sem conflito) e dois tipos de usuário. O (a) não guarda dados: quase não há o que projetar. O (b) não cabe em um minuto de explicação: começa grande demais.
 - *Erro típico:* escolher o (b) "porque é mais ambicioso". A ambição pode ser grande, mas o projeto começa pequeno e cresce um módulo por vez.
 
-**P8 · O6 · decidir · → §8; §4** *(teste da aula, pergunta 3)*
+**P8 · O6 · decidir · → §9; §4** *(teste da aula, pergunta 3)*
 Para a sua loja, que ainda não tem cliente, a IA sugere microsserviços e três servidores. Antes de aceitar, que pergunta você faz para cada peça?
 - *Gabarito:* que problema esta peça resolve, e que número mostra que eu já tenho esse problema? Sem resposta, a peça fica de fora por enquanto.
 - *Erro típico:* perguntar "isso é boa prática?". A IA responde que sim, e a pergunta não traz o problema nem o número.
 
-**P9 · O6 · refutar · → §7; §8**
+**P9 · O6 · refutar · → §8; §9**
 Um colega diz: "se a IA sugeriu, é a melhor prática; quem sou eu para discordar?". Responda com o que a aula ensinou.
 - *Gabarito:* "melhores práticas" não diz nada sem dizer melhores para quê: responder rápido, custar pouco, nunca mostrar dado errado; cada uma melhora uma coisa e piora outra. E a IA tem dois vícios conhecidos: tende a inflar o projeto e a concordar com quem pergunta. Quem decide é você, e você precisa conseguir explicar cada peça.
 - *Erro típico:* "a IA sabe mais do que eu, então aceito". Saber muito não diz qual dor o seu projeto aceita.
 
-**P10 · O5, O6 · interpretar · → §4; §8; A2**
+**P10 · O5, O6 · interpretar · → §4; §9; A2**
 A IA devolveu esta lista para a sua loja, que ainda não tem cliente. O que fica, o que espera, e o que você pergunta?
 
 | Peça | Motivo dado pela IA |
@@ -148,3 +148,4 @@ A IA devolveu esta lista para a sua loja, que ainda não tem cliente. O que fica
 - Lacunas que ficaram: o curso não tem ainda uma tela que liste os ponteiros clicáveis (é
   decisão de produção); a ferramenta de carga (k6, JMeter) só é nomeada no A2, e o uso dela
   fica para os Módulos 5–7.
+- 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 978 → 1.804 palavras (~5,6 → ~10,3 min); o §3 ganhou o bloco "Aprofundando" no formato da aula.

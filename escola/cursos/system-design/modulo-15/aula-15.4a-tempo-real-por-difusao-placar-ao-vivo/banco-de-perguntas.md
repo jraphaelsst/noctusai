@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 15.4a — Projeto: tempo real por difusão (placar ao vivo)
 
-> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro desta aula; `→ An` = item do "Para aprofundar"; `→ aula X.Y §n` = aula anterior. Números das perguntas são diferentes dos números dos exemplos da aula.
+> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro desta aula; `→ An` = parte An da seção "Aprofundando" do roteiro (narrada na aula); `→ aula X.Y §n` = aula anterior. Números das perguntas são diferentes dos números dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -10,7 +10,7 @@
 - direção da conversa como critério (não velocidade); POST + SSE como desenho válido → §2
 - Pub/Sub (publicar e assinar); o sem retenção perde no reconectar ("publicar e esquecer") → §3; aula 13.2 §2
 - estado completo (*snapshot*) + número de versão → consumidor idempotente → §3; aula 7.5 §4
-- o mapa "partida → conexões" na memória de cada nó; uma assinatura por processo → §3, §6
+- o mapa "partida → conexões" na memória de cada nó; uma assinatura por processo → §3, §7
 - campos do SSE (`data:`, `event:`, `id:`, `retry:`, comentário), `EventSource` → A1
 - `Last-Event-ID`: o navegador manda, o servidor decide o que reenviar → §4, A2
 - abertura do WebSocket (`Upgrade`, `101`, `Sec-WebSocket-Key/Accept`) → §2, A4
@@ -28,14 +28,14 @@
 - olhar um WebSocket: Network → filtro WS → Messages → A4
 - desligar o buffer: `proxy_buffering off;` ou `X-Accel-Buffering: no` → A5, §4
 - repassar o `Upgrade` no nginx → A4
-- autenticar sem token na URL: cookie seguro, ticket curto de uso único, cliente que manda cabeçalho → §4, §7, A1
-- ler o log de acesso e achar o "polling sem querer" (muitas requisições curtas; duração redonda repetida) → §6, A5
+- autenticar sem token na URL: cookie seguro, ticket curto de uso único, cliente que manda cabeçalho → §4, §8, A1
+- ler o log de acesso e achar o "polling sem querer" (muitas requisições curtas; duração redonda repetida) → §7, A5
 - espalhar a reconexão com jitter; servir o estado completo pela CDN com cache de 1 s → §5, A3; aula 7.4 §3; aula 6.7
 
 **Julgamento**
 - polling é perfeito para poucos usuários; long polling é legítimo e reserva → §2
 - só o servidor fala → SSE; os dois falam o tempo todo → WebSocket; POST + SSE vale → §2
-- quando o Pub/Sub sem retenção serve (estado completo) e quando não serve (mensagem única → próxima aula) → §3, §8
+- quando o Pub/Sub sem retenção serve (estado completo) e quando não serve (mensagem única → próxima aula) → §3, §9
 - quando o `Last-Event-ID` exige um buffer de eventos no servidor → A2
 - conexão aberta custa memória e operação (deploy derruba milhares) → §5
 
@@ -44,13 +44,13 @@
 - "long polling não escala" → produtos grandes funcionaram assim por anos, e ele é a reserva → §2
 - "Pub/Sub garante entrega" → o sem retenção (Redis) não guarda nada para quem está fora → §3
 - "com `Last-Event-ID` nada se perde" → o servidor só reenvia se guardou os eventos → A2
-- "funciona na minha máquina, então funciona em produção" → buffer de proxy e corte por silêncio; vira polling sem querer → §4, §6, A5
-- "uma assinatura no Pub/Sub por cliente é mais simples" → esgota o Pub/Sub antes do servidor → §6
+- "funciona na minha máquina, então funciona em produção" → buffer de proxy e corte por silêncio; vira polling sem querer → §4, §7, A5
+- "uma assinatura no Pub/Sub por cliente é mais simples" → esgota o Pub/Sub antes do servidor → §7
 - "token na URL é prático e seguro com HTTPS" → URL vaza em log, histórico e cabeçalho de referência → §4, Teste
 
 **Casos reais**
 - placar ao vivo de uma final de Copa (10 milhões de telas, valores de exemplo) → §1, §4
-- status do pedido, posição do entregador como difusão de mão única → §6
+- status do pedido, posição do entregador como difusão de mão única → §7
 - padrões públicos: RFC 6455, WHATWG/MDN (SSE), docs do Redis Pub/Sub e do nginx → §2–§4, A1–A5
 
 **Ligações**
@@ -132,7 +132,7 @@ Quantos eventos o navegador entrega à aplicação? O que é `: ping`? Se a cone
 - *Gabarito:* **dois** eventos (`placar` 118 e 119); `: ping` é comentário (batimento), o navegador ignora. Ao cair, espera ~2.000 ms (o `retry:`) e reabre a requisição com `Last-Event-ID: 119`.
 - *Erro típico:* contar três eventos (o ping como evento) ou achar que o navegador reenvia o `id` 118.
 
-**B10 · O7 · interpretar · → §6, A5**
+**B10 · O7 · interpretar · → §7, A5**
 No log de acesso da rota `/stream`, a mesma tela aparece assim: `200 60,0 s` · `200 60,0 s` · `200 60,0 s`… durante toda a partida. O stream funciona e a tela atualiza. O que está acontecendo e como corrigir?
 - *Gabarito:* é SSE **virando polling sem querer**: alguém no caminho corta a conexão após 60 s de silêncio (o `proxy_read_timeout` padrão do nginx, ou o tempo ocioso do balanceador), e o navegador reconecta. Duração redonda e repetida é tempo limite. Correção: batimento (`: ping`) a cada ~15 s, abaixo do limite; e conferir que o buffer está desligado.
 - *Erro típico:* "está tudo bem, a tela atualiza". Funciona, mas multiplica conexões e abre buracos a cada corte.
@@ -147,7 +147,7 @@ O WebSocket do chat de suporte funciona apontando direto para o servidor, mas at
 - *Gabarito:* se o proxy repassa os cabeçalhos da troca de protocolo: `proxy_set_header Upgrade $http_upgrade;` e `proxy_set_header Connection "upgrade";`. Sem eles, o servidor recebe um `GET` comum, não responde `101` e recusa.
 - *Erro típico:* trocar a biblioteca de WebSocket do servidor. O servidor está certo; o pedido de troca morreu no proxy.
 
-**B13 · O5 · decidir · → §6**
+**B13 · O5 · decidir · → §7**
 Cada nó de SSE tem 50 mil conexões e 200 nós estão no ar. Um colega abre uma assinatura no Pub/Sub para cada conexão. Quantas assinaturas são, contra quantas no desenho certo? O que você muda?
 - *Gabarito:* 50.000 × 200 = **10 milhões** de assinaturas, contra **200** (uma por processo, com um nó = um processo). Cada processo abre uma conexão com o Pub/Sub e reparte as mensagens pelo seu mapa "partida → conexões".
 - *Erro típico:* achar que é só "mais memória no servidor". Quem esgota primeiro é o Pub/Sub.
@@ -171,3 +171,4 @@ Qual a diferença entre o Pub/Sub do Redis e um log como o Kafka ou o Redis Stre
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar).** Narração sem mudança (959 palavras). Criado o "Para aprofundar": A1 (anatomia do stream SSE, `EventSource` sem cabeçalhos, como olhar com `curl -N` e a aba EventStream), A2 (o que o `Last-Event-ID` faz e não faz; `204` encerra a reconexão), A3 (a conta do polling, do SSE e da reconexão em massa), A4 (abertura do WebSocket pela RFC 6455; proxy que repassa `Upgrade`; ver na aba WS), A5 (buffer e tempo de silêncio; batimento; duração redonda no log). Glossário +5. Teste da aula mantido, com ponteiros. Nenhum erro de precisão no conteúdo existente; as contas do roteiro (40 Gbps, ~270 Mbps por nó, ~66 mil reconexões por nó) foram refeitas e conferem.
 - **Lacunas que ficaram:** WebSocket sobre HTTP/2 (RFC 8441) não é ensinado (fora do escopo da aula); a capacidade "50 a 100 mil conexões por nó" segue como ordem de grandeza de exemplo, sem medição própria.
+- **2026-12-15 (decisão do dono: tudo dentro da aula).** O "Para aprofundar" (leitura fora do vídeo) virou a seção narrada §6 "Aprofundando", com as mesmas partes A1… (TELA + NARRAÇÃO, nada de conteúdo perdido); os ponteiros `→ An` continuam valendo e agora apontam para partes narradas. Sem teto de tempo: narração total 1.937 palavras (≈ 11,1 min), dos quais 977 na seção "Aprofundando".

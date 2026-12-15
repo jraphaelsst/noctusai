@@ -31,8 +31,12 @@ base de cada tela. As pausas de seção do vídeo são os lugares das checagens 
 
 ## 2 · Princípios de toda aula
 
-- **Aulas curtas:** de 5 a 10 minutos, um conceito por aula. Se precisar de mais, vira
-  duas aulas. Cada vídeo fica abaixo de 6 minutos (Guo, Kim e Rubin, 2014).
+- **A aula tem o conteúdo inteiro, sem teto de tempo (decisão do dono, 2026-12-15):** um
+  conceito por aula, ensinado por completo **dentro da aula**: primeiro o básico, depois o
+  aprofundamento (seção "Aprofundando", §3). Não existe leitura complementar separada para
+  caber num limite de minutos. Aula longa ganha capítulos e pontos de checagem (§6), não
+  cortes. Se uma aula junta dois conceitos, vira duas aulas; se um conceito é grande, a
+  aula fica longa. *(Substitui a regra anterior de vídeos abaixo de 6 minutos.)*
 - **Simples sem ser raso:** linguagem de quem começa do zero, mas o termo técnico certo
   aparece sempre e é explicado na hora.
 - **Tom profissional:** nada de promessa. O raciocínio do especialista, mostrado passo a passo.
@@ -62,9 +66,12 @@ base de cada tela. As pausas de seção do vídeo são os lugares das checagens 
 Toda aula segue a mesma ordem:
 
 1. Uma pergunta de abertura.
-2. O conceito.
+2. O conceito: **o básico**.
 3. Um exemplo real.
 4. "O que você abre mão" (o custo ou a troca daquela ideia).
+4a. **"Aprofundando"**: tudo o que o mapa do assunto pede além do básico (contas,
+    como fazer, exceções, casos), narrado na aula como as outras seções, em partes
+    rotuladas (A1, A2…) para os ponteiros das perguntas. *(Decisão do dono, 2026-12-15.)*
 5. **"Da prática"**: um conselho de quem já viveu aquilo (§4).
 6. **"Com a IA"** (≈ 30 s): o que pedir à IA sobre o tema e os 1–3 erros típicos de um
    assistente de IA nesse assunto, que o aluno precisa pegar na revisão (§0: a IA executa,
@@ -75,11 +82,9 @@ Toda aula segue a mesma ordem:
    decisão** ("o que você faz quando…"), não perguntas de memória.
 9. Um exercício curto, aplicado a algo real.
 10. Glossário da aula.
-11. **"Para aprofundar (leitura, fora do vídeo)"**, quando o mapa do assunto tem mais do que
-    cabe em 6 minutos: itens numerados (A1, A2…), escritos para o aluno. Leitura também é
-    conteúdo ensinado, então pergunta pode apontar para ela. O mapa, os objetivos e o banco de
-    perguntas da aula ficam em `banco-de-perguntas.md`, ao lado do roteiro (skill
-    `escola-conteudo-e-perguntas`). *(2026-12-15, aplicada por recomendação; dono avalia.)*
+
+O mapa do assunto, os objetivos e o banco de perguntas da aula ficam em
+`banco-de-perguntas.md`, ao lado do roteiro (skill `escola-conteudo-e-perguntas`).
 
 O roteiro alterna blocos **NARRAÇÃO** (o texto da voz) e **TELA** (o que a animação ou a
 tela interativa mostra).
@@ -133,6 +138,11 @@ Regras:
   fica na linha "Produção (vídeo)" da ficha; os arquivos de mídia ficam fora do git.
 
 ## 6 · Produção da aula (piloto)
+
+> **Agora não se produz mídia (decisão do dono, 2026-12-15).** Nesta fase os cursos
+> têm só o esqueleto e o conteúdo: grade, fichas, roteiros (NARRAÇÃO + TELA) e bancos de
+> perguntas. Voz, animação, vídeo e áudio ficam para depois; as regras abaixo valem quando
+> a produção for retomada.
 
 > **Como produzir** (em lote ou sozinha, e como editar depois): [`PRODUCAO.md`](PRODUCAO.md).
 > **A cara de cada curso** (cores, peças, tipografia, layout, voz): `cursos/<curso>/LINHA-DE-DESIGN.md`

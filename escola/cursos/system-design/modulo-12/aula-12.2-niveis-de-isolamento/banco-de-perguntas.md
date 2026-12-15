@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 12.2 — Níveis de isolamento
 
-> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y §n` = aula anterior. Os números das perguntas são diferentes dos exemplos da aula.
+> Documento interno do curso (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y §n` = aula anterior. Os números das perguntas são diferentes dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -31,18 +31,18 @@ Comparado com a linha da GRADE ("escolher o isolamento certo para cada caso") e 
 - transformar regra de conjunto em linha de contador com escrita atômica → A4
 
 **4. Julgamento**
-- padrão + escrita atômica/restrição; subir só onde há regra do conjunto (opinião marcada) → §6
+- padrão + escrita atômica/restrição; subir só onde há regra do conjunto (opinião marcada) → §7
 - quanto mais alto, mais transações refeitas → §2, §5
 - `FOR UPDATE` só serve quando as linhas lidas existem → §4, A4
 - efeito externo só depois do commit → §5, A5
 - conflito acima de ~30% das tentativas: trocar a técnica, não aumentar tentativas → A5
 
 **5. Crenças erradas (e o que as refuta)**
-- "o nome do nível garante o comportamento" → Postgres × MySQL × Oracle → §6, A2
+- "o nome do nível garante o comportamento" → Postgres × MySQL × Oracle → §7, A2
 - "snapshot resolve tudo" → o plantão → §4
 - "read committed basta, só leio dado confirmado" → a leitura torta → §3
-- "ligue serializável no banco inteiro e pronto" → custo em toda transação; nível alto só na transação da regra → §7
-- "o laço pode refazer só o último comando / tentar para sempre / pegar qualquer erro" → §5, §7
+- "ligue serializável no banco inteiro e pronto" → custo em toda transação; nível alto só na transação da regra → §8
+- "o laço pode refazer só o último comando / tentar para sempre / pegar qualquer erro" → §5, §8
 - "pode mandar o e-mail dentro da transação" → sai duas vezes quando ela é refeita → §5
 - "`FOR UPDATE` resolve o 'no máximo 10'" → a 11ª linha não existe → §4, A4
 
@@ -52,7 +52,7 @@ Comparado com a linha da GRADE ("escolher o isolamento certo para cada caso") e 
 
 **7. Ligações**
 - vem de: 12.1 (corrida, escrita atômica, restrição, trava), 3.3 (ACID) → §1, A4
-- vai para: 12.3 (várias máquinas) → §8; 12.7 (o e-mail que sai duas vezes; escrita dupla) → §5
+- vai para: 12.3 (várias máquinas) → §9; 12.7 (o e-mail que sai duas vezes; escrita dupla) → §5
 - confunde-se com: o "C" do ACID → §1; consistência de réplicas (12.4) — não cobrado aqui
 
 ## Objetivos
@@ -114,7 +114,7 @@ Uma escola aceita no máximo 30 matrículas por turma, e cada matrícula é uma 
 - *Gabarito:* `FOR UPDATE` trava as linhas que existem; a 31ª matrícula é uma linha nova, que ninguém travou, então duas transações contam 29 e as duas inserem. Saída: uma linha de contador por turma com escrita atômica na mesma transação do `INSERT` (`UPDATE turmas SET matriculas = matriculas + 1 WHERE id = … AND matriculas < 30`, `UPDATE 0` = cheia), ou a transação em serializável com o laço.
 - *Erro típico:* "faltou travar a tabela inteira". Funciona, mas enfileira todas as turmas da escola por causa de uma.
 
-**P9 · O4 · decidir · → §6, aula 12.1 §5**
+**P9 · O4 · decidir · → §7, aula 12.1 §5**
 Para cada caso, diga se fica no padrão (com que ferramenta) ou sobe o nível: (a) baixar o estoque de um produto; (b) um relatório de fim de mês que soma centenas de contas; (c) "cada loja precisa de pelo menos um administrador ativo", com dois administradores podendo se remover ao mesmo tempo.
 - *Gabarito:* (a) padrão + escrita atômica com condição (12.1). (b) snapshot (repeatable read no Postgres) só para essa transação, para ler tudo da mesma foto. (c) regra do conjunto com linhas diferentes = *write skew*: serializável nessa transação, com laço, ou travar as linhas dos administradores da loja antes de decidir (elas existem).
 - *Erro típico:* subir tudo para serializável. A opinião da aula é ficar no padrão e subir só onde há regra do conjunto.
@@ -124,7 +124,7 @@ Um colega diz: "nosso banco roda em snapshot, então não temos anomalias de con
 - *Gabarito:* o snapshot impede a leitura torta e, no Postgres, a atualização perdida, mas deixa passar o *write skew*: no plantão, cada médico lê "2 de plantão" na mesma foto e muda a própria linha; nenhuma linha é escrita duas vezes, e o resultado é ninguém de plantão.
 - *Erro típico:* responder com a leitura torta. Esse caso o snapshot resolve; o contraexemplo precisa ser um que passa por ele.
 
-**P11 · O7 · refutar · → §5, §7**
+**P11 · O7 · refutar · → §5, §8**
 A IA entregou este laço: "em qualquer erro, refaça o último `UPDATE`, até dar certo". Aponte os três problemas.
 - *Gabarito:* (1) refaz só o último comando, mas a decisão foi tomada sobre leituras que mudaram: tem de refazer a transação inteira, desde a primeira leitura; (2) "até dar certo" pode girar para sempre: poucas tentativas, com espera curta e sorteada; (3) "qualquer erro" repete também erros que não vão sumir (dado inválido, restrição violada): só erro de serialização ou impasse.
 - *Erro típico:* apontar só o "para sempre". Refazer só o último comando é o erro que corrompe o dado.
@@ -148,3 +148,4 @@ Descreva, passo a passo, como provar com duas sessões que o seu banco deixa pas
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa feito; narração sem mudança (859 palavras). Lacunas fechadas na leitura: A1 (descobrir e mudar o nível, leitura suja e *read uncommitted*), A2 (mesmo nome, comportamentos diferentes, com Postgres, MySQL/InnoDB e Oracle), A3 (o plantão em duas sessões e as mensagens `40001`; o exercício pedia isso sem ensinar), A4 (linhas que não existem: contador com escrita atômica), A5 (o laço em pseudocódigo; a conta p^N). Glossário: "leitura suja" e "linha de contador". Teste: a pergunta 2 (memória: "por que passa pelo snapshot") virou interpretar (saída de duas sessões) e foi para o topo; ponteiros em todas.
 - **Lacunas que ficaram:** SQL Server e o *read committed snapshot* não entram (comportamento depende da instalação). Restrições de exclusão do Postgres (`EXCLUDE`, para horários sobrepostos) ficam fora; podem entrar se um aluno pedir. A taxa "~30% de conflito" de A5 é regra de bolso nossa, não número de fonte.
+- **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§6, ≈ 4 min 50 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.

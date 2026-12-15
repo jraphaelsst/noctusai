@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 3 · Dados: o básico que ninguém pode pular |
-| Duração-alvo | ~5,9 min de narração (≈ 1033 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~12,8 min de narração (≈ 2238 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
 | Objetivo | Ao final, o aluno explica o custo e o benefício de um índice: leitura muito mais rápida em troca de escrita mais lenta e espaço, sabe em quais colunas vale criar um, distingue a árvore B do índice invertido e mede o efeito com EXPLAIN ANALYZE. Escolhe a ordem das colunas de um índice composto pela consulta. |
 | Pré-requisito | Aulas 3.2 e 3.3 |
 | Fontes (internas, não narradas) | DDIA cap. 3 (índices como estrutura derivada; custo na escrita; árvores B, profundidade O(log n), poucos níveis mesmo com muitos dados) · S3 L04 (SQL tuning; insight I1-52) · documentação do PostgreSQL (índices criados automaticamente para chave primária e restrição única, não para colunas de chave estrangeira; `EXPLAIN`) · conhecimento de livro-texto: varredura completa, índice único, índice composto · documentação do PostgreSQL (índices GIN, `tsvector`, extensão `pg_trgm` para `LIKE '%x%'`; `EXPLAIN ANALYZE`: "cost" é estimativa do planejador, o tempo real é medido; "Operator Classes and Operator Families": com ordenação diferente de C, `LIKE 'prefixo%'` só usa árvore B criada com `text_pattern_ops` / `varchar_pattern_ops`) · E1, vídeo `E1:V09` [08:31–09:30], [18:30–20:00], [26:31–28:30] (EXPLAIN ANALYZE ao vivo; LIKE com varredura ~5 ms; busca por texto sem índice 139 ms; com GIN 0,3 ms) · E1, vídeo `E1:V04` [10:01–11:30] (indexar tudo encarece a escrita). Versões precisas ensinadas: a varredura cresce em linha reta (não exponencial); só o `%` inicial derruba a árvore B; "custo" do plano é estimativa; cada índice é uma escrita a mais por insert/update que o toca · documentação do PostgreSQL (índices de várias colunas: só a coluna da esquerda guia a busca; `CREATE INDEX CONCURRENTLY` não bloqueia escritas; o `CREATE INDEX` comum bloqueia) |
 | Aplicação de referência | busca de usuário por @ no Instagram, real (ver `../../APLICACOES-DE-REFERENCIA.md`). Só comportamento observável (o @ é único, o perfil abre rápido); nada sobre o banco interno do app. Da prática: laboratório de busca de produtos (10 mil linhas), simulado. |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo (16 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "Da prática" trocado pelo laboratório com EXPLAIN ANALYZE (LIKE × busca por texto sem e com GIN); índice invertido e curinga no começo na seção 3; custo na escrita com o cartão de altura (P10). · revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): índice composto e a ordem das colunas (igualdade primeiro, ordenação depois; lista telefônica); bloco novo "Com a IA" (índice sem medir; criar índice em tabela grande em produção travando as escritas, `CONCURRENTLY`); teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 16 perguntas (`banco-de-perguntas.md`); "Para aprofundar" A1 (ler o plano no SQLite e no PostgreSQL; `.timer on`, `.indexes`, `\d`; estimado × medido; `Rows Removed by Filter`), A2 (contas: níveis da árvore, varredura linear por busca, escritas por índice), A3 (quando o índice não ajuda: seletividade, tabela pequena, função na coluna e índice de expressão, composto sem a primeira coluna e o pulo do PostgreSQL 18, prefixo com ordenação diferente de C), A4 (chave estrangeira sem índice, `pg_stat_user_indexes`, cuidados do `CONCURRENTLY`); correções de precisão: a regra do `text_pattern_ops` vale para qualquer ordenação diferente de C, e a ordenação padrão é a do servidor (A3 e resposta 3 do teste); 2 termos no glossário; ponteiros no teste; narração sem mudança |
-| Produção (vídeo) | não produzida |
+| Mudanças | v1 (2026-12-04): "Da prática" trocado pelo laboratório com EXPLAIN ANALYZE (LIKE × busca por texto sem e com GIN); índice invertido e curinga no começo na seção 3; custo na escrita com o cartão de altura (P10). · revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): índice composto e a ordem das colunas (igualdade primeiro, ordenação depois; lista telefônica); bloco novo "Com a IA" (índice sem medir; criar índice em tabela grande em produção travando as escritas, `CONCURRENTLY`); teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 16 perguntas (`banco-de-perguntas.md`); "Para aprofundar" A1 (ler o plano no SQLite e no PostgreSQL; `.timer on`, `.indexes`, `\d`; estimado × medido; `Rows Removed by Filter`), A2 (contas: níveis da árvore, varredura linear por busca, escritas por índice), A3 (quando o índice não ajuda: seletividade, tabela pequena, função na coluna e índice de expressão, composto sem a primeira coluna e o pulo do PostgreSQL 18, prefixo com ordenação diferente de C), A4 (chave estrangeira sem índice, `pg_stat_user_indexes`, cuidados do `CONCURRENTLY`); correções de precisão: a regra do `text_pattern_ops` vale para qualquer ordenação diferente de C, e a ordenação padrão é a do servidor (A3 e resposta 3 do teste); 2 termos no glossário; ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -73,7 +73,120 @@ Só que cada índice é uma estrutura a mais para manter. Toda vez que uma linha
 O índice também ocupa espaço, em disco e na memória. E um índice que nenhuma consulta usa é só custo.
 Por isso o normal são **poucos índices, bem escolhidos**: nas colunas pelas quais o sistema busca, filtra, ordena ou junta tabelas de verdade.
 
-### 5. Da prática: medir com EXPLAIN (≈ 1 min 20 s)
+### 5. Aprofundando (≈ 6 min 55 s)
+
+**TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Quatro cartões: "A1 · ler um plano e medir o tempo", "A2 · as contas do índice", "A3 · quando o índice não ajuda", "A4 · índices que faltam, que sobram, e criar sem parar a loja".
+
+**NARRAÇÃO:**
+Até aqui, o básico: o que é um índice, a árvore B, o índice composto, o invertido, e o custo de cada um. Agora, vamos aprofundar em quatro partes. Como ler o plano de uma consulta e medir o tempo. As contas do índice. Os casos em que o índice não ajuda. E os índices que faltam, os que sobram, e como criar um sem parar a loja.
+
+#### A1 — Como ler um plano e medir o tempo
+
+**TELA:** um terminal do SQLite. `.timer on` e, depois de uma consulta, `Run Time: real 0.045 ...`, com o número depois de `real` aceso ("segundos"). `.indexes usuarios` lista os índices. Depois, as duas respostas de `EXPLAIN QUERY PLAN`:
+
+```
+QUERY PLAN
+`--SCAN usuarios                                              ← varredura completa
+QUERY PLAN
+`--SEARCH usuarios USING INDEX idx_usuarios_arroba (arroba=?)  ← usou o índice
+```
+
+Notas pequenas: "versões antigas: `SCAN TABLE`" e "`USING COVERING INDEX` = o índice já tinha todas as colunas; a tabela nem foi aberta".
+
+**NARRAÇÃO:**
+Um índice não se cria no palpite. Se mede. Você vai ver uma medição de verdade no "Da prática", logo a seguir. Aqui, como ler o que o banco responde.
+No SQLite, o banco do exercício, há três comandos do terminal. "Ponto timer on" faz aparecer o tempo depois de cada consulta. O número depois da palavra "real" é o tempo em segundos. "Ponto indexes", seguido do nome da tabela, lista os índices dela.
+E "explain query plan", escrito antes da consulta, mostra o **plano**: o caminho que o banco escolheu. Há duas respostas que importam. "Scan" quer dizer varredura completa. "Search", usando um índice, quer dizer que o índice foi usado. Versões antigas escrevem "scan table", e a ideia é a mesma.
+E se aparecer "using covering index", índice que cobre, quer dizer que o índice já tinha todas as colunas pedidas, e a tabela nem foi aberta.
+
+**TELA:** o terminal `psql` do PostgreSQL. `\d pedidos` mostra a tabela com os índices no fim. Depois, a saída de `EXPLAIN ANALYZE`:
+
+```
+Seq Scan on pedidos  (cost=0.00..1834.00 rows=52 width=48) (actual time=0.015..11.920 rows=49 loops=1)
+  Filter: (cliente_id = 42)
+  Rows Removed by Filter: 99951
+Execution Time: 11.960 ms
+```
+
+Cada parte se acende conforme a narração, com rótulos: "tipo de acesso", "estimativa do planejador (cost não é tempo)", "medido de verdade", "linhas lidas e jogadas fora: índice faltando?", "tempo total". Ao lado, a lista de tipos: "`Seq Scan` = varredura · `Index Scan` / `Bitmap Index Scan` = usou índice · `Index Only Scan` = só o índice bastou".
+
+**NARRAÇÃO:**
+No PostgreSQL, "barra d", seguido do nome da tabela, no terminal psql, mostra a tabela com os índices no fim. E o "explain analyze" responde como na tela. Leia da esquerda para a direita.
+Primeiro, o **tipo de acesso**. "Seq scan" é varredura. "Index scan" ou "bitmap index scan" quer dizer que usou índice. "Index only scan": só o índice bastou.
+O primeiro parêntese é a **estimativa** do planejador, a parte do banco que escolhe o caminho. O "cost" não é tempo. E "rows cinquenta e dois" é o palpite de quantas linhas virão.
+O segundo parêntese é o **medido**: o tempo real, em milissegundos, e quarenta e nove linhas de verdade.
+Agora, a linha mais reveladora: "rows removed by filter", linhas removidas pelo filtro, noventa e nove mil novecentas e cinquenta e uma. São as linhas lidas e jogadas fora. Essa é a assinatura de um índice faltando.
+E, no fim, o tempo de execução. Compare esse número antes e depois de criar o índice.
+
+#### A2 — As contas do índice
+
+**TELA:** uma árvore B que cresce nível por nível, com "500 entradas por página (valor de exemplo; depende do tamanho da chave)": "1 nível: 500 · 2 níveis: 250 mil · 3 níveis: 125 milhões · 4 níveis: 62,5 bilhões". Uma seta mostra "1 bilhão de arrobas → 4 níveis → umas 4 páginas lidas".
+
+**NARRAÇÃO:**
+Agora, três contas.
+Primeira: **quantos níveis**. Cada página de uma árvore B guarda centenas de entradas. O número depende do tamanho da chave. Use quinhentas como exemplo.
+Um nível alcança quinhentas entradas. Dois níveis, quinhentas vezes quinhentas: duzentas e cinquenta mil. Três, cento e vinte e cinco milhões. Quatro, sessenta e dois bilhões e meio.
+Por isso um bilhão de arrobas cabe em quatro níveis. A busca lê umas quatro páginas, em vez de um bilhão de linhas.
+
+**TELA:** um gráfico em linha reta: "10 mil linhas: 5 ms · 1 milhão: ~500 ms · 10 milhões: ~5 s". Depois, um contador "20 buscas por segundo × 5 s = 100 s de trabalho a cada segundo", com o banco ficando vermelho. Nota: "ordem de grandeza: cache, disco e paralelismo mudam o número exato".
+
+**NARRAÇÃO:**
+Segunda: **a varredura cresce em linha reta**. Se varrer dez mil linhas leva cinco milissegundos, varrer um milhão, que é cem vezes mais, leva por volta de meio segundo. E varrer dez milhões, uns cinco segundos.
+E isso é **por busca**. Com vinte buscas por segundo, o banco precisaria de cem segundos de trabalho a cada segundo. É assim que uma tabela que cresce derruba um banco sem nenhum código novo.
+É uma conta de ordem de grandeza: cache, disco e paralelismo mudam o número exato.
+
+**TELA:** uma linha nova entra numa tabela com 3 índices: 4 gravações acendem (a linha + 3 entradas). Com 6 índices, 7 gravações. Depois, dois `UPDATE`s. Um muda uma coluna sem índice: "pode sair barato". O outro muda uma coluna indexada: no PostgreSQL, todos os índices da tabela recebem uma entrada nova, não só o da coluna que mudou. Nota: "o mesmo acontece quando a linha nova não cabe na mesma página do disco".
+
+**NARRAÇÃO:**
+Terceira: **cada índice é uma escrita a mais**. Uma tabela com três índices faz, a cada linha nova, quatro gravações: a linha, e uma entrada em cada índice. Com seis índices, sete gravações.
+E na atualização? Um update que não muda nenhuma coluna indexada pode sair barato. Mas, no PostgreSQL, quando o update muda uma coluna indexada, ou quando a linha nova não cabe na mesma página do disco, ele grava uma entrada nova em **todos** os índices da tabela. Não só no da coluna que mudou.
+
+#### A3 — Quando o índice não ajuda
+
+**TELA:** cinco casos em cartões, um por vez. Cartão 1: a coluna `status` com 3 valores; "entregue" ocupa 90% da tabela (varredura em sequência ✓, o índice fica apagado); "pendente" ocupa 1% (o índice acende ✓). Rótulo: "**seletividade**". Cartão 2: uma tabela com algumas centenas de linhas; varrer e usar o índice empatam.
+
+**NARRAÇÃO:**
+Às vezes o índice existe e não ajuda. São cinco casos.
+Um: **a condição devolve boa parte da tabela**. Um índice na coluna de status, que tem só três valores, não ajuda a buscar os pedidos entregues quando noventa por cento estão entregues. É mais barato ler a tabela em sequência do que pular de entrada em entrada. O banco percebe isso pela **seletividade**, que é quanto da tabela a condição devolve, e escolhe a varredura de propósito. O mesmo índice pode ajudar a buscar os pendentes, se forem um por cento.
+Dois: **a tabela é pequena**. Com algumas centenas de linhas, varrer é tão rápido quanto usar o índice, e o banco pode ignorá-lo.
+
+**TELA:** cartão 3: `WHERE lower(email) = 'ana@exemplo.com'` com um ✗ sobre o índice de `email` ("o índice guarda o e-mail como foi gravado"). Duas saídas: "gravar já em minúsculas (aula 3.2 §3)" e `CREATE INDEX ON clientes (lower(email));` com o rótulo "índice de expressão". Cartão 4: o índice (cliente, data) como lista telefônica; a consulta "pedidos de ontem de todos" sem o cliente; uma nota "PostgreSQL 18: pula pelos valores da 1ª coluna, se forem poucos"; com milhares de clientes, ✗; o índice certo: (data).
+
+**NARRAÇÃO:**
+Três: **a consulta aplica uma função na coluna**. Por exemplo, procurar o e-mail convertido para minúsculas. Isso não usa o índice do e-mail, porque o índice guarda o e-mail como foi gravado, não em minúsculas.
+Há duas saídas. Gravar o e-mail já na forma canônica, em minúsculas, como na aula 3.2. Ou criar um **índice de expressão**: um índice sobre o e-mail já convertido para minúsculas.
+Quatro: **o índice composto sem a primeira coluna**. O índice em cliente e data é guiado pelo cliente. Sem o cliente na consulta, o banco, no máximo, percorre o índice inteiro.
+O PostgreSQL dezoito aprendeu a "pular" pelos valores da primeira coluna, quando ela tem poucos valores distintos. Mas, com milhares de clientes, isso não salva a consulta "pedidos de ontem, de todos". Para ela, o índice certo começa pela data.
+
+**TELA:** cartão 5: `LIKE 'ana%'` descendo a árvore, com a etiqueta "ordenação ≠ `C` (pt_BR, en_US…)". O comando `SHOW lc_collate;` responde a ordenação do banco. Depois, `CREATE INDEX ON usuarios (arroba text_pattern_ops);`.
+
+**NARRAÇÃO:**
+Cinco: **o começo do texto e a ordenação**. A gente disse que buscar o arroba que começa com "ana" usa a árvore criada com uma opção própria, no PostgreSQL. A versão precisa: isso vale para qualquer ordenação diferente da chamada "C", a mais simples. A do português do Brasil e a do inglês americano, por exemplo.
+A ordenação padrão de um banco é a que foi escolhida quando o servidor foi criado. Para conferir, use o comando "show lc collate". E a opção se chama "text pattern ops", padrões de texto.
+
+#### A4 — Índices que faltam, índices que sobram, e criar sem parar a loja
+
+**TELA:** as tabelas `restaurantes` e `pedidos`. Selos automáticos de índice em "chave primária" e "UNIQUE"; a coluna `pedidos.restaurante_id` (chave estrangeira) fica sem selo, com um ponto de exclamação. A tela do restaurante busca "os pedidos do restaurante 9" e varre. Depois, apagar o restaurante 9 faz o banco varrer `pedidos` procurando quem aponta para ele.
+
+**NARRAÇÃO:**
+Por fim, os índices que faltam e os que sobram.
+**A chave estrangeira sem índice.** O PostgreSQL cria índice sozinho para a chave primária e para as colunas únicas. Mas não para a chave estrangeira.
+Se a tela do restaurante busca "os pedidos do restaurante nove", a coluna do restaurante, na tabela de pedidos, precisa de índice.
+E há um custo escondido. Apagar um restaurante obriga o banco a procurar os pedidos que apontam para ele. Sem índice, cada apagamento varre a tabela de pedidos inteira.
+
+**TELA:** uma consulta à visão `pg_stat_user_indexes`, com a coluna `idx_scan` acesa. Um índice mostra `idx_scan = 0` após meses. Duas perguntas aparecem antes da lixeira: "algum relatório raro depende dele (o fechamento do mês)?" e "ele é `UNIQUE`? então protege uma regra".
+
+**NARRAÇÃO:**
+**O índice que ninguém usa.** No PostgreSQL, uma visão do sistema, chamada "pg stat user indexes", conta quantas vezes cada índice foi usado desde que as estatísticas foram zeradas. Está na coluna "idx scan".
+Um índice com zero usos depois de meses de uso normal é candidato a sair. Antes de apagar, confira duas coisas. Se algum relatório raro, como o fechamento do mês, depende dele. E se ele não é único. Nesse caso, ele protege uma regra, mesmo sem ser usado para buscar.
+
+**TELA:** `CREATE INDEX CONCURRENTLY idx_… ON pedidos (…);` constrói o índice enquanto as escritas continuam passando ao lado, com uma barra de progresso mais longa. Três avisos: "não roda dentro de `BEGIN … COMMIT`", "se falhar no meio: índice `INVALID` no `\d`", "inválido não serve para buscar, mas custa nas escritas → apague e rode de novo".
+
+**NARRAÇÃO:**
+E **criar sem parar a loja**. "Create index concurrently", criar índice ao mesmo tempo, constrói o índice sem bloquear as escritas. Mas demora mais.
+Ele não pode rodar dentro de uma transação. E, se falhar no meio, deixa um índice marcado como inválido. Esse índice não serve para buscar, mas ainda custa nas escritas. Apague e rode de novo.
+
+### 6. Da prática: medir com EXPLAIN (≈ 1 min 20 s)
 
 **TELA:** uma tabela "produtos" com "10.000 linhas" (laboratório, valores medidos num exemplo). Três resultados de `EXPLAIN ANALYZE` empilhados, cada um com a linha do plano e o tempo real destacados: "LIKE '%anel%' · Seq Scan · ~5 ms"; "busca por texto, sem índice · Seq Scan · 139 ms", na cor de alerta; "busca por texto, com índice GIN · Bitmap Index Scan · 0,3 ms". Ao lado de cada plano, a palavra "cost" aparece riscada e "tempo real" acesa. Por fim, uma janela de conversa genérica, sem marca, com a pergunta "o que este plano de execução quer dizer?".
 
@@ -84,7 +197,7 @@ Num laboratório com dez mil produtos, buscar "anel" com um LIKE de curinga no c
 Três lições. A ferramenta certa sem o índice pode ser pior que a errada. A varredura cresce em linha reta, com o número de linhas vezes o número de buscas: não é explosiva, mas é o que derruba o banco com a tabela grande e muita gente buscando. E compare o **tempo real**, não o número de "custo" do plano, que é só uma estimativa do banco.
 Se o plano parecer grego, cole na IA que você usa e peça uma explicação linha por linha. Depois confira com o que você mediu.
 
-### 6. Com a IA (≈ 30 s)
+### 7. Com a IA (≈ 30 s)
 
 **TELA:** um cartão "peça à IA" com dois pedidos: "que índice esta consulta usa? mostre o plano" e "explique este plano linha por linha". Ao lado, um cartão "confira" com dois itens que ganham ✗ um de cada vez: "um índice para cada coluna, sem medir" e "criar índice numa tabela grande em produção, com as escritas travadas", este último com a correção ao lado: "`CREATE INDEX CONCURRENTLY` (PostgreSQL)".
 
@@ -93,7 +206,7 @@ A IA é ótima para ler um plano de execução e sugerir um índice. Confira dua
 A primeira: se ela propõe índice em várias colunas sem ter medido nada, peça o plano antes e depois. Índice sem medição é palpite.
 A segunda é mais perigosa: criar um índice numa tabela grande, em produção, do jeito comum, pode bloquear as escritas na tabela até ele ficar pronto. No PostgreSQL, existe a forma que constrói o índice sem parar as escritas. Pergunte sempre: isso trava a tabela?
 
-### 7. Fechamento (≈ 25 s)
+### 8. Fechamento (≈ 25 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -107,13 +220,13 @@ Na próxima aula: o erro de desempenho mais comum entre a aplicação e o banco,
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. A tela "meus pedidos" ficou lenta quando a tabela passou de dez mil para cinco milhões de linhas (valores de exemplo). A consulta filtra por cliente e ordena por data. O que você faz antes de criar qualquer índice, e qual índice testaria, com as colunas em que ordem? *(→ §3, §5)*
+1. A tela "meus pedidos" ficou lenta quando a tabela passou de dez mil para cinco milhões de linhas (valores de exemplo). A consulta filtra por cliente e ordena por data. O que você faz antes de criar qualquer índice, e qual índice testaria, com as colunas em que ordem? *(→ §3, §6)*
 2. Um colega cria um índice em cada uma das doze colunas da tabela de pedidos, "por garantia". O que piora, e em que momento do dia da loja isso dói mais? *(→ §4)*
 3. Um índice na coluna do arroba ajuda a buscar "todos os arrobas que **contêm** souza"? Por quê? *(→ §3)*
 
 <details><summary>Respostas</summary>
 
-1. Medir: rodar `EXPLAIN ANALYZE` e ver se há varredura completa e quanto tempo leva. O índice a testar é composto, em (cliente, data), nessa ordem: a igualdade primeiro, a ordenação depois. Ele acha o cliente e já entrega as linhas ordenadas. Depois, medir de novo. (§3, §5)
+1. Medir: rodar `EXPLAIN ANALYZE` e ver se há varredura completa e quanto tempo leva. O índice a testar é composto, em (cliente, data), nessa ordem: a igualdade primeiro, a ordenação depois. Ele acha o cliente e já entrega as linhas ordenadas. Depois, medir de novo. (§3, §6)
 2. Cada índice é uma escrita a mais em todo insert e em todo update que toque a coluna, e ocupa espaço em disco e na memória. Dói mais nos picos de compra, quando a escrita não pode ficar lenta. Os índices que nenhuma consulta usa são só custo. (§4)
 3. Não. A árvore B guarda os valores em ordem, e isso só ajuda quando se conhece o começo do texto (no PostgreSQL com ordenação que não seja a C, como a pt_BR ou a en_US, nem isso: o `LIKE 'ana%'` só usa um índice criado com `text_pattern_ops` / `varchar_pattern_ops` ou com a ordenação C); o curinga no começo derruba a árvore. Para palavras dentro do texto, usa-se um índice invertido (no PostgreSQL, GIN; para trechos de texto, a extensão `pg_trgm`), e para busca de verdade, a peça busca (módulo 8). (§3; A3)
 </details>
@@ -127,11 +240,11 @@ Na próxima aula: o erro de desempenho mais comum entre a aplicação e o banco,
 Meça um índice com a ajuda da IA que você usa (no curso, o Claude Code serve de exemplo).
 
 1. Peça à IA um script que crie, no **SQLite**, uma tabela de usuários com um milhão de linhas de arrobas inventados.
-2. Rode `EXPLAIN QUERY PLAN` numa busca por um arroba e anote o que aparece (no SQLite, "SCAN" quer dizer varredura completa). Meça o tempo da busca: no terminal do SQLite, `.timer on` mostra o tempo de cada comando ("Para aprofundar", A1).
+2. Rode `EXPLAIN QUERY PLAN` numa busca por um arroba e anote o que aparece (no SQLite, "SCAN" quer dizer varredura completa). Meça o tempo da busca: no terminal do SQLite, `.timer on` mostra o tempo de cada comando ("Aprofundando", A1).
 3. Crie um índice único na coluna do arroba. Rode o plano e a busca de novo. Anote o que mudou.
 4. Agora meça o contrário: o tempo para inserir cem mil linhas novas **sem** o índice e **com** ele. O que você ganhou e o que você pagou?
 5. Peça à IA para explicar o plano de execução linha por linha e confira com o que você mediu.
-6. Uma armadilha comum: o PostgreSQL cria índice sozinho para a chave primária e para restrições únicas, mas não para colunas de chave estrangeira. Na tabela de pedidos da aula 3.2, a coluna do restaurante tem índice ("Para aprofundar", A4)? Deveria ter? Escreva a consulta que justifica a sua resposta.
+6. Uma armadilha comum: o PostgreSQL cria índice sozinho para a chave primária e para restrições únicas, mas não para colunas de chave estrangeira. Na tabela de pedidos da aula 3.2, a coluna do restaurante tem índice ("Aprofundando", A4)? Deveria ter? Escreva a consulta que justifica a sua resposta.
 
 Se não puder rodar nada: na tabela de pedidos da aula 3.2, liste as colunas que você indexaria e, para cada uma, a consulta que justifica o índice.
 
@@ -156,50 +269,3 @@ Se não puder rodar nada: na tabela de pedidos da aula 3.2, liste as colunas que
 | Criação concorrente de índice | no PostgreSQL, `CREATE INDEX CONCURRENTLY`: constrói o índice sem bloquear as escritas na tabela (mais lento para ficar pronto) |
 | Seletividade | que fração da tabela uma condição devolve; o índice ajuda quando ela devolve poucas linhas |
 | Índice de expressão | índice sobre o resultado de uma função (ex.: `lower(email)`), para consultas que buscam por essa função |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-> Leitura opcional, para quem quer ir além do vídeo. Também é conteúdo da aula: o banco de perguntas pode apontar para cá.
-
-### A1 · Como ler um plano e medir o tempo
-
-**No SQLite** (o banco do exercício), três comandos do terminal:
-- `.timer on`: depois de cada consulta, aparece `Run Time: real 0.045 ...`. O número depois de `real` é o tempo em segundos.
-- `.indexes usuarios`: lista os índices da tabela.
-- `EXPLAIN QUERY PLAN` antes da consulta mostra o plano. As duas respostas que importam:
-```
-QUERY PLAN
-`--SCAN usuarios                                              ← varredura completa
-QUERY PLAN
-`--SEARCH usuarios USING INDEX idx_usuarios_arroba (arroba=?)  ← usou o índice
-```
-(Versões antigas escrevem `SCAN TABLE`; a ideia é a mesma.) `USING COVERING INDEX` quer dizer que o índice já tinha todas as colunas pedidas e a tabela nem foi aberta.
-
-**No PostgreSQL**, `\d pedidos` no terminal `psql` mostra a tabela com os índices no fim. E o `EXPLAIN ANALYZE` responde assim:
-```
-Seq Scan on pedidos  (cost=0.00..1834.00 rows=52 width=48) (actual time=0.015..11.920 rows=49 loops=1)
-  Filter: (cliente_id = 42)
-  Rows Removed by Filter: 99951
-Execution Time: 11.960 ms
-```
-Leia da esquerda para a direita: o **tipo de acesso** (`Seq Scan` = varredura; `Index Scan` ou `Bitmap Index Scan` = usou índice; `Index Only Scan` = só o índice bastou); o primeiro parêntese é a **estimativa** do planejador (`cost` não é tempo, e `rows=52` é o palpite de quantas linhas virão); o segundo parêntese é o **medido** (`actual time` em milissegundos, `rows=49` de verdade). `Rows Removed by Filter: 99951` conta as linhas lidas e jogadas fora: é a assinatura de um índice faltando. Compare `Execution Time` antes e depois.
-
-### A2 · As contas do índice
-
-- **Quantos níveis.** Cada página de uma árvore B guarda centenas de entradas (o número depende do tamanho da chave; use 500 como valor de exemplo). Um nível alcança 500 entradas; dois, 500 × 500 = 250 mil; três, 125 milhões; quatro, 62,5 bilhões. Por isso um bilhão de arrobas cabe em quatro níveis: a busca lê umas quatro páginas, em vez de um bilhão de linhas.
-- **A varredura cresce em linha reta.** Se varrer 10 mil linhas leva 5 ms, varrer 1 milhão (100 vezes mais) leva por volta de 500 ms, e varrer 10 milhões, uns 5 s. E isso é **por busca**: com 20 buscas por segundo, o banco precisaria de 100 segundos de trabalho a cada segundo. É assim que uma tabela que cresce derruba um banco sem nenhum código novo. (Conta de ordem de grandeza: cache, disco e paralelismo mudam o número exato.)
-- **Cada índice é uma escrita a mais.** Uma tabela com 3 índices faz, a cada linha nova, 4 gravações: a linha e uma entrada em cada índice. Com 6 índices, 7 gravações. Um `UPDATE` que não muda nenhuma coluna indexada pode sair barato. No PostgreSQL, quando muda uma coluna indexada (ou a linha nova não cabe na mesma página do disco), ele grava uma entrada nova em **todos** os índices da tabela, não só no da coluna que mudou.
-
-### A3 · Quando o índice não ajuda
-
-- **A condição devolve boa parte da tabela.** Um índice na coluna `status`, que tem só 3 valores, não ajuda a buscar `status = 'entregue'` quando 90% dos pedidos estão entregues: é mais barato ler a tabela em sequência do que pular de entrada em entrada. O banco percebe isso pela **seletividade** e escolhe a varredura de propósito. O mesmo índice pode ajudar a buscar `status = 'pendente'`, se os pendentes forem 1%.
-- **A tabela é pequena.** Com algumas centenas de linhas, varrer é tão rápido quanto usar o índice, e o banco pode ignorá-lo.
-- **A consulta aplica uma função na coluna.** `WHERE lower(email) = 'ana@exemplo.com'` não usa o índice de `email`, porque o índice guarda o e-mail como foi gravado, não em minúsculas. Duas saídas: gravar o e-mail já na forma canônica, em minúsculas (aula 3.2 §3), ou criar um **índice de expressão**: `CREATE INDEX ON clientes (lower(email));`.
-- **O composto sem a primeira coluna.** O índice (cliente, data) é guiado pelo cliente. Sem o cliente na consulta, o banco no máximo percorre o índice inteiro. O PostgreSQL 18 aprendeu a "pular" pelos valores da primeira coluna quando ela tem poucos valores distintos; com milhares de clientes, isso não salva a consulta "pedidos de ontem de todos". Para ela, o índice certo começa pela data.
-- **Prefixo e ordenação.** O vídeo disse que o `LIKE 'ana%'` usa a árvore criada com uma opção própria no PostgreSQL. A versão precisa: isso vale para qualquer ordenação diferente da `C` (a `pt_BR` e a `en_US`, por exemplo). A ordenação padrão de um banco é a que foi escolhida quando o servidor foi criado; confira com `SHOW lc_collate;`. A opção é `text_pattern_ops`: `CREATE INDEX ON usuarios (arroba text_pattern_ops);`.
-
-### A4 · Índices que faltam, índices que sobram, e criar sem parar a loja
-
-- **A chave estrangeira sem índice.** O PostgreSQL cria índice sozinho para a chave primária e para `UNIQUE`, não para a chave estrangeira. Se a tela do restaurante busca "os pedidos do restaurante 9", a coluna `pedidos.restaurante_id` precisa de índice. E há um custo escondido: apagar um restaurante obriga o banco a procurar pedidos que apontam para ele; sem índice, cada apagamento varre `pedidos`.
-- **O índice que ninguém usa.** No PostgreSQL, a visão `pg_stat_user_indexes` conta, na coluna `idx_scan`, quantas vezes cada índice foi usado desde que as estatísticas foram zeradas. Um índice com `idx_scan = 0` depois de meses de uso normal é candidato a sair. Antes de apagar, confira se algum relatório raro (o fechamento do mês) depende dele, e se ele não é `UNIQUE` (aí ele protege uma regra, mesmo sem ser usado para buscar).
-- **`CREATE INDEX CONCURRENTLY`.** Constrói o índice sem bloquear as escritas, mas demora mais. Não pode rodar dentro de uma transação (`BEGIN … COMMIT`). Se falhar no meio, deixa um índice marcado como inválido (`INVALID` no `\d`), que não serve para buscar mas ainda custa nas escritas: apague-o e rode de novo.

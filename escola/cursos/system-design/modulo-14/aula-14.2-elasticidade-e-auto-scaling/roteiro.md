@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 14 · Nuvem, custo e segurança de arquitetura |
-| Duração-alvo | ~4,8 min de narração (≈ 845 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~9,1 min de narração (≈ 1.597 palavras a ~175 palavras/min, das quais 752 na seção "Aprofundando"), sem teto de tempo, mais as pausas de interação |
 | Objetivo | Ao final, o aluno paga pelo pico só enquanto ele dura: configura mínimo, máximo e métrica-alvo de um grupo com auto-scaling, sabe que a escala automática tem atraso e combina pré-escala agendada, margem e fila para os picos que chegam de uma vez. |
 | Pré-requisito | Aulas 6.4 (escalar na vertical e na horizontal) e 6.5 (serviço sem estado) · Aula 14.1 |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V32` [26:31–28:01] (elasticidade com mínimo 2 e máximo 7, alarme no máximo, pagar pelo uso) · E1, vídeo `E1:V21` [12:30–15:00] (na Black Friday o auto-scaling não responde a tempo; escalar tudo por causa de um serviço) · S3 L05 1:12:00–1:14:00 (insight I2-45: base, pico e margem) · docs da AWS EC2 Auto Scaling (políticas por métrica-alvo, agendada e preditiva; aquecimento da instância) · docs equivalentes do Google Cloud (grupos gerenciados de instâncias) e do Azure (conjuntos de escala) · docs da AWS EC2 Auto Scaling (métricas de *target tracking*: CPU, *ALBRequestCountPerTarget*, fila por instância; *cooldown* e redução mais lenta) |
 | Aplicação de referência | e-commerce na Black Friday, real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (15 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): métrica do gargalo (CPU × pedidos por servidor × fila por worker); encolher mais devagar; conta de horas de máquina (elástico ≈ um terço do fixo); bloco novo "Com a IA"; teste 1 vira cenário · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A5 (número de servidores e a conta proporcional da métrica-alvo, o máximo que o banco aguenta em conexões, pré-escala agendada em UTC e a ação de volta, encerramento gracioso com `SIGTERM` e espera do balanceador, ler o gráfico desejado × em serviço); §5 corrigida: "dez máquinas ligadas sem tráfego" → "cinco" (o exemplo é mínimo 2, máximo 7); ponteiros no teste; narração com a mesma contagem de palavras |
-| Produção (vídeo) | não produzida |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): métrica do gargalo (CPU × pedidos por servidor × fila por worker); encolher mais devagar; conta de horas de máquina (elástico ≈ um terço do fixo); bloco novo "Com a IA"; teste 1 vira cenário · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A5 (número de servidores e a conta proporcional da métrica-alvo, o máximo que o banco aguenta em conexões, pré-escala agendada em UTC e a ação de volta, encerramento gracioso com `SIGTERM` e espera do balanceador, ler o gráfico desejado × em serviço); §5 corrigida: "dez máquinas ligadas sem tráfego" → "cinco" (o exemplo é mínimo 2, máximo 7); ponteiros no teste; narração com a mesma contagem de palavras · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -68,7 +68,87 @@ Primeiro, ela move o gargalo. Sete servidores abrem sete vezes mais conexões no
 Segundo, sem um máximo, um robô ou um bug que gera tráfego falso vira conta. O máximo protege o seu bolso, e um alarme ao chegar nele chama uma pessoa.
 Terceiro, encolher também é perigoso: um servidor desligado no meio de um pedido derruba esse pedido. Os servidores precisam terminar o que estão fazendo antes de sair. E encolha mais devagar do que cresce, com uma janela de espera; senão, a cada oscilação da métrica, o grupo liga e desliga máquinas à toa.
 
-### 5. Da prática (≈ 1 min 35 s)
+### 5. Aprofundando (≈ 4 min 20 s)
+
+**TELA:** o grupo de servidores da seção 2 volta, com o mínimo, o máximo e a métrica-alvo. Cinco etiquetas se acendem: "A1 quantos servidores", "A2 o banco aguenta?", "A3 pré-escala", "A4 encerramento gracioso", "A5 o gráfico da sanfona".
+
+**NARRAÇÃO:**
+Até aqui, o básico: o grupo cresce e encolhe sozinho, com mínimo, máximo e uma métrica-alvo. Agora, de onde vêm esses números, o que o máximo faz com o banco, e como ligar e desligar servidores sem perder pedidos.
+
+#### A1 — De onde vem o número de servidores
+
+**TELA:** um teste de carga (aula 5.4): a carga sobe em degraus contra um servidor só; o mostrador de CPU chega ao alvo e o p95 ainda está dentro do combinado em "120 pedidos/s" (valor de exemplo). Depois, a conta: `servidores = carga ÷ capacidade por servidor, arredondado para cima` → "dia normal: 400 ÷ 120 = 3,3 → 4" · "pico: 1.300 ÷ 120 = 10,8 → 11".
+
+**NARRAÇÃO:**
+A conta da seção seis usa dois números medidos.
+A carga, em pedidos por segundo, que você estimou no módulo cinco.
+E a capacidade de **um** servidor. Ela vem de um teste de carga, como na aula cinco ponto quatro: você aumenta a carga aos poucos e anota quantos pedidos por segundo um servidor aguenta com a CPU no alvo e o p noventa e cinco dentro do combinado.
+Daí: servidores, igual à carga dividida pela capacidade por servidor. Arredondado para cima.
+Exemplo: cada servidor aguenta cento e vinte pedidos por segundo. Num dia normal de quatrocentos, dá três vírgula três: quatro servidores. No pico de mil e trezentos, dá dez vírgula oito: onze servidores.
+
+**TELA:** a política por métrica-alvo fazendo a mesma conta: "4 servidores · CPU média 75% · alvo 50%" → `4 × 75 ÷ 50 = 6 servidores`. Uma régua de CPU de 0 a 100% mostra a faixa entre o alvo (50%) e o limite como "folga que segura a carga enquanto os novos ligam"; uma marca em 90% aparece riscada.
+
+**NARRAÇÃO:**
+A política por métrica-alvo faz uma conta parecida sozinha, de forma mais ou menos proporcional. Se quatro servidores estão com CPU média de setenta e cinco por cento e o alvo é cinquenta, ela busca quatro vezes setenta e cinco, dividido por cinquenta: seis servidores.
+E é por isso que o alvo não é noventa por cento. O que sobra entre o alvo e o limite é a folga que segura a carga enquanto os servidores novos ligam.
+
+#### A2 — O máximo que o banco aguenta
+
+**TELA:** onze servidores, cada um com dois processos, cada processo com um grupo de 10 conexões, todas as linhas convergindo para o Banco de dados. A conta: `servidores × processos × conexões por grupo = 11 × 2 × 10 = 220`. No banco, o resultado de `SHOW max_connections;` → `100`. O banco ganha o halo de alerta e a mensagem `sorry, too many clients already`. Depois, três saídas em cartões: "máximo menor", "grupos menores", "intermediário que reparte conexões (PgBouncer)"; e um quarto, pequeno: "reserve conexões para administração e workers".
+
+**NARRAÇÃO:**
+Agora, o que o máximo do grupo faz com o banco.
+Cada servidor abre um grupo de conexões com o banco. O tamanho fica na configuração da biblioteca, como na aula seis ponto um.
+No máximo do grupo, o total é: servidores, vezes processos por servidor, vezes conexões por grupo. Até onze servidores, cada um com dois processos, e grupo de dez conexões: duzentas e vinte conexões.
+Se o banco aceita cem, e você confere isso com o comando da aula seis ponto três, o máximo do auto-scaling derruba o banco exatamente no pico. Com o erro "clientes demais".
+As saídas: um máximo menor. Grupos menores por servidor. Ou um intermediário que reparte poucas conexões reais entre muitos clientes; no Postgres, o PgBouncer, por exemplo.
+E reserve algumas conexões para administração e para os workers.
+
+#### A3 — A pré-escala agendada, na prática
+
+**TELA:** o comando:
+```
+aws autoscaling put-scheduled-update-group-action \
+  --auto-scaling-group-name loja-api --scheduled-action-name bf-2026 \
+  --start-time 2026-11-27T22:30:00Z --min-size 11
+```
+O `22:30:00Z` é destacado e traduzido ao lado: "22:30 UTC = 19:30 em São Paulo · meia hora antes da abertura das 20h" (aula 13.3, A2). O `--min-size 11` é circulado. Depois, uma segunda ação agendada aparece, "devolver o mínimo ao normal"; sem ela, um contador de custo de "11 servidores" corre sem parar.
+
+**NARRAÇÃO:**
+Na AWS, a pré-escala é uma ação agendada no grupo.
+Leia o comando assim: às vinte e duas e trinta **em UTC**, que são dezenove e trinta em São Paulo, meia hora antes da abertura das vinte horas, o mínimo do grupo passa a onze.
+Repare no fuso: o horário vai em UTC, como você viu na aula treze ponto três.
+E depois do pico, uma segunda ação devolve o mínimo ao normal. Esquecer essa segunda ação é pagar onze servidores até alguém notar.
+
+**TELA:** dois calendários. Num, uma onda que se repete "todo dia às 12h", com a escala preditiva subindo antes dela ✓. No outro, um pico único, "promoção nova", sem histórico; a escala preditiva não reage, e o cartão "pré-escala agendada" aparece no lugar. No canto, "Google Cloud: agendamento no grupo gerenciado · Azure: agendamento no conjunto de escala".
+
+**NARRAÇÃO:**
+No Google Cloud e no Azure existem as mesmas ideias, com agendamentos nos grupos de máquinas.
+Há também a escala **preditiva**, que aprende o padrão dos dias anteriores e sobe antes. Ela serve para picos que se repetem, todo dia ao meio-dia, por exemplo. Não serve para um evento único, como uma promoção nova: ela não tem de onde aprender.
+
+#### A4 — O encerramento gracioso, peça por peça
+
+**TELA:** um servidor marcado para sair, com três passos numerados acendendo em ordem: "1. o balanceador para de mandar pedidos novos (*deregistration delay*, padrão 300 s na AWS)" → "2. os pedidos em andamento terminam" → "3. o processo é encerrado". No passo 3, dois sinais: `SIGTERM` ("termine") e, depois do prazo (30 s, padrão comum no ECS e no Kubernetes), `SIGKILL` ("morra agora"). Ao lado, um worker de fila recebe o `SIGTERM`, recusa mensagem nova, termina a atual e sai.
+
+**NARRAÇÃO:**
+Quando o grupo decide remover um servidor, três coisas precisam acontecer, em ordem.
+Um: o balanceador para de mandar pedidos novos para ele. Na AWS, esse passo tem um tempo de espera configurável, que por padrão é de trezentos segundos.
+Dois: os pedidos em andamento terminam.
+Três: só então o processo é encerrado. A plataforma manda ao processo um sinal que quer dizer "termine". Se ele não sair dentro do prazo, manda outro que quer dizer "morra agora". Em contêineres, esse prazo costuma ser de trinta segundos.
+O seu código precisa tratar o primeiro sinal: parar de aceitar trabalho novo, terminar o que começou, e sair.
+Um worker de fila faz o mesmo: não pega mensagem nova e termina a atual. Se não terminar, a mensagem volta para a fila, como na aula treze ponto dois.
+
+#### A5 — Ler o gráfico da sanfona
+
+**TELA:** um painel do grupo com três linhas: "métrica (CPU)", "servidores desejados" e "servidores em serviço". A métrica passa do alvo; "desejados" sobe logo; "em serviço" sobe só depois. A distância horizontal entre a métrica cruzar o alvo e "em serviço" subir é medida: "atraso real = 6 min" (valor de exemplo), com as partes "perceber + ligar + aquecer". Embaixo, um degrau de tráfego "× 3 em 30 s" ultrapassa a escala; o cartão "pré-escala obrigatória" aparece. Por fim, "desejados" encosta no máximo e fica lá: um sino de alarme toca.
+
+**NARRAÇÃO:**
+Por fim, como ler o painel do grupo. Três linhas contam a história: a métrica, o número de servidores **desejado** e o número **em serviço**.
+A distância, no tempo, entre a métrica passar do alvo e "em serviço" subir, é o atraso real da sua escala: perceber, ligar, aquecer.
+Meça isso num teste, antes do evento. Se o atraso é de seis minutos, e um degrau leva o tráfego ao triplo em trinta segundos, o auto-scaling sozinho não serve. A pré-escala é obrigatória.
+E se "desejado" encosta no máximo e fica lá, o grupo está no teto. É a hora de o alarme chamar alguém.
+
+### 6. Da prática (≈ 1 min 35 s)
 
 **TELA:** à esquerda, a sanfona com "mínimo 2, máximo 7" e um sino de alarme no máximo. À direita, uma arquitetura com cinco serviços em cadeia; só o primeiro recebe o pico, mas todos os cinco ganham cópias, na cor de alerta. No fim, uma conta em duas barras: "7 servidores o mês todo: 7 × 730 h = 5.110 h" e "2 fixos + 5 por 30 h de pico: 1.460 + 150 = 1.610 h", com o rótulo "menos de um terço" (valores de exemplo; capacidade por servidor medida em teste de carga: 150 pedidos/s com CPU em 50%).
 
@@ -78,7 +158,7 @@ Faça essa conta com números medidos. Se o teste de carga mostra que um servido
 Em outro vídeo, ele vai além e diz que na Black Friday o auto-scaling nunca responde a tempo, e que escalar na horizontal só adia o problema. O atraso é real, e foi o que vimos. Mas a conclusão precisa de um ajuste: escalar na horizontal continua sendo a base. O que falta é combinar com pré-escala, margem e fila.
 E o caso dele tem uma segunda lição: um único serviço recebia o pico, mas, como todos estavam presos numa cadeia de chamadas síncronas, foi preciso escalar todos. **Quando um pico obriga a escalar tudo, o problema é o acoplamento, não a capacidade.**
 
-### 6. Com a IA (≈ 30 s)
+### 7. Com a IA (≈ 30 s)
 
 **TELA:** um cartão "peça à IA": "configuração do auto-scaling a partir dos meus números medidos". Ao lado, um cartão "confira", com três itens: "máximo que o banco aguenta em conexões?" · "métrica do gargalo, não CPU por hábito?" · "encerramento gracioso: para de aceitar e termina o que começou?".
 
@@ -88,7 +168,7 @@ Um máximo que o banco aguenta em conexões.
 A métrica do gargalo, e não a CPU só por hábito.
 E o encerramento gracioso: o servidor que recebe o aviso de desligar para de aceitar pedidos novos e termina os que já começou.
 
-### 7. Fechamento (≈ 15 s)
+### 8. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -122,7 +202,7 @@ Use o seu projeto-espinha (ou a loja do aluno) e a estimativa de carga que você
 1. Escreva o **mínimo**, o **máximo** e a **métrica-alvo** do grupo de servidores da sua API. Justifique cada número com a sua estimativa (carga normal, pico e fator de pico).
 2. O seu projeto tem algum pico **conhecido** (horário de almoço, fim do mês, abertura de inscrições)? Escreva a regra de pré-escala agendada.
 3. Liste o que pode ir para uma fila no momento do pico, e o que precisa responder na hora.
-4. Com a sua IA: peça ao Claude Code, ou à IA que você usa, para calcular quantas conexões o seu banco recebe com o máximo de servidores. Confira a conta você mesmo (a fórmula está em A2 do "Para aprofundar") e compare com o limite de conexões do seu banco (`SHOW max_connections;`, aula 6.3).
+4. Com a sua IA: peça ao Claude Code, ou à IA que você usa, para calcular quantas conexões o seu banco recebe com o máximo de servidores. Confira a conta você mesmo (a fórmula está em A2 da seção "Aprofundando") e compare com o limite de conexões do seu banco (`SHOW max_connections;`, aula 6.3).
 
 ## Frase-resumo
 
@@ -144,24 +224,3 @@ Use o seu projeto-espinha (ou a loja do aluno) e a estimativa de carga que você
 | Hora de máquina | uma máquina ligada por uma hora; um mês tem cerca de 730 |
 | Ação agendada | regra do grupo que muda o mínimo (ou o máximo) num horário marcado; é a pré-escala, e precisa de uma segunda ação para voltar (A3) |
 | `SIGTERM` | sinal que pede ao processo para terminar; o código para de aceitar trabalho e termina o que começou antes de sair (A4) |
-
-## Para aprofundar (leitura, fora do vídeo)
-
-> Leitura para depois do vídeo. Cada item ensina algo que o teste, o exercício e o banco de perguntas podem cobrar.
-
-**A1 · De onde vem o número de servidores.** A conta da §5 tem dois números medidos: a carga (pedidos por segundo, do Módulo 5) e a capacidade de **um** servidor na métrica-alvo, medida num teste de carga (aula 5.4): você aumenta a carga aos poucos e anota quantos pedidos por segundo um servidor aguenta com a CPU (ou a métrica do gargalo) no alvo e o p95 dentro do combinado. Daí: `servidores = carga ÷ capacidade por servidor`, arredondado para cima. Exemplo: capacidade de 120 pedidos/s; dia normal de 400 → 400 ÷ 120 = 3,3 → **4**; pico de 1.300 → 10,8 → **11**.
-A política por métrica-alvo faz uma conta parecida sozinha, de forma aproximadamente proporcional: se 4 servidores estão com CPU média de 75% e o alvo é 50%, ela busca 4 × 75 ÷ 50 = 6 servidores. Por isso o alvo não é 90%: o que sobra entre o alvo e o limite é a folga que segura a carga enquanto os servidores novos ligam.
-
-**A2 · O máximo que o banco aguenta.** Cada servidor abre um grupo de conexões com o banco (o tamanho fica na configuração da biblioteca, aula 6.1). O total no máximo do grupo é `servidores × processos por servidor × conexões por grupo`. Exemplo: até 11 servidores, cada um com 2 processos e grupo de 10 conexões: 11 × 2 × 10 = 220 conexões. Se o banco aceita 100 (`SHOW max_connections;`, aula 6.3), o máximo do auto-scaling derruba o banco no pico com o erro `sorry, too many clients already`. Saídas: um máximo menor, grupos menores por servidor, ou um intermediário que reparte poucas conexões reais entre muitos clientes (no PostgreSQL, o PgBouncer, por exemplo). Reserve algumas conexões para administração e para os workers.
-
-**A3 · A pré-escala agendada, na prática.** Na AWS, a pré-escala é uma ação agendada no grupo:
-```
-aws autoscaling put-scheduled-update-group-action \
-  --auto-scaling-group-name loja-api --scheduled-action-name bf-2026 \
-  --start-time 2026-11-27T22:30:00Z --min-size 11
-```
-Leia: às 22:30 **em UTC** (19:30 em São Paulo, meia hora antes da abertura das 20h) o mínimo do grupo passa a 11. Repare no fuso: o horário vai em UTC (aula 13.3, A2). Depois do pico, uma segunda ação devolve o mínimo ao normal; esquecer essa segunda ação é pagar 11 servidores até alguém notar. No Google Cloud e no Azure existem as mesmas ideias (agendamentos no grupo gerenciado e no conjunto de escala). Há também a escala **preditiva**, que aprende o padrão dos dias anteriores e sobe antes; ela serve para picos que se repetem (todo dia às 12h), não para um evento único como uma promoção nova.
-
-**A4 · O encerramento gracioso, peça por peça.** Quando o grupo decide remover um servidor, três coisas precisam acontecer em ordem: (1) o balanceador para de mandar pedidos novos para ele; (2) os pedidos em andamento terminam; (3) só então o processo é encerrado. No balanceador da AWS, o passo 1 tem um tempo de espera configurável, o *deregistration delay* (padrão de 300 s). No passo 3, a plataforma manda ao processo o sinal `SIGTERM` ("termine") e, se ele não sair dentro do prazo, o `SIGKILL` ("morra agora"); em contêineres, o prazo padrão costuma ser 30 s (no ECS e no Kubernetes). O seu código precisa tratar o `SIGTERM`: parar de aceitar trabalho novo, terminar o que começou e sair. Um worker de fila faz o mesmo: não pega mensagem nova e termina a atual (se não terminar, a mensagem volta para a fila, aula 13.2).
-
-**A5 · Ler o gráfico da sanfona.** Num painel do grupo, três linhas contam a história: a métrica (CPU ou pedidos por servidor), o número de servidores **desejado** e o número **em serviço**. A distância, no tempo, entre a métrica passar do alvo e "em serviço" subir é o atraso real da sua escala (percepção + ligar + aquecer). Meça isso num teste antes do evento: se o atraso é de 6 minutos e um degrau leva o tráfego ao triplo em 30 segundos, o auto-scaling sozinho não serve, e a pré-escala é obrigatória. Se "desejado" encosta no máximo e fica lá, o grupo está no teto: é a hora do alarme chamar alguém.

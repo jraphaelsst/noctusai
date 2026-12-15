@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 14.4 — Segurança de infraestrutura
 
-> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
+> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -14,8 +14,8 @@
 - sala de espera virtual: lotes, posição sorteada → §3
 - criptografia em repouso: o que protege e o que não protege → §4
 - camadas para o servidor rodando: credencial por serviço, vida curta, acesso por linha, cifra de campo → §4, A2
-- proliferação de cópias derivadas; minimização (LGPD art. 6º, III) → §5
-- inventário de cópias por categoria de dado; eventos e logs com identificador; backup vence e reaplica exclusões → §5, A6
+- proliferação de cópias derivadas; minimização (LGPD art. 6º, III) → §6
+- inventário de cópias por categoria de dado; eventos e logs com identificador; backup vence e reaplica exclusões → §6, A6
 - papel (*role*) e credenciais temporárias → A2
 - amplificação → A5
 
@@ -31,24 +31,24 @@
 - montar o inventário por categoria com prazo e caminho de exclusão → A6, exercício
 
 **4. Julgamento**
-- defesa em camadas: rede, borda, disco, servidor rodando, dados → §2–§5
-- o custo: depurar mais trabalhoso, regras para manter, falso positivo do WAF, mitigação paga → §6
+- defesa em camadas: rede, borda, disco, servidor rodando, dados → §2–§6
+- o custo: depurar mais trabalhoso, regras para manter, falso positivo do WAF, mitigação paga → §7
 - prazo de guarda legal é do jurídico → A6
 
 **5. Crenças erradas (e o que as refuta)**
 - "senha forte e HTTPS bastam" → refuta: robô acha a porta aberta e testa senhas (§1)
 - "criptografia em repouso protege de invasor" → refuta: servidor ligado lê tudo; Capital One 2019 (§4, A4)
 - "dá para aguentar DDoS com mais servidores" → refuta: 1,35 Tbps no GitHub; só a borda absorve (§3, A5)
-- "apaguei a linha, apaguei o cliente" → refuta: backup, logs, cache, índice, exportação (§5)
+- "apaguei a linha, apaguei o cliente" → refuta: backup, logs, cache, índice, exportação (§6)
 - "segredo apagado do arquivo está resolvido" → refuta: continua no histórico do git (A3)
-- "regra aberta só para testar não faz mal" → refuta: fica (§7)
+- "regra aberta só para testar não faz mal" → refuta: fica (§8)
 - "'senha incorreta' no teste de fora quer dizer que está protegido" → refuta: a porta está aberta (A1)
 
 **6. Casos reais**
 - GitHub, 28/02/2018, DDoS de ~1,35 Tbps por amplificação → §3, A5
 - Capital One, 2019: WAF mal configurado + papel com permissão larga → A4
 - venda de ingressos de show grande: sala de espera → §3
-- conta excluída que continua nas cópias (exemplo genérico) → §5
+- conta excluída que continua nas cópias (exemplo genérico) → §6
 
 **7. Ligações**
 - vem de: 4.2 (o que o TLS não protege), 4.4 (fronteira de confiança), 6.5 (balanceador), 6.7 (CDN), 13.1 (marca de exclusão; restaurar backup reaplica exclusões), 13.5 (evento com ids, não dados pessoais), 14.1 (responsabilidade compartilhada)
@@ -130,22 +130,22 @@ Cópias da categoria "documento" (CPF): banco (apaga na hora), cache (2 h), logs
 - *Gabarito:* no maior prazo das cópias que não se apagam na hora: 12 meses, por causa da planilha. Mudar: a planilha leva identificador em vez do CPF (ou ganha caminho de exclusão), e os logs param de gravar o CPF; aí o prazo vira 35 dias (backup).
 - *Erro típico:* responder 35 dias (o backup). Esquece a exportação, que é a mais longa.
 
-**P13 · O6 · decidir · → §5**
+**P13 · O6 · decidir · → §6**
 O evento `cliente_cadastrado` leva nome, e-mail e CPF e é consumido por 4 serviços. O que você muda, e por quê?
 - *Gabarito:* o evento leva o id do cliente; quem precisar de dados pessoais consulta a fonte. Cada cópia em payload de evento é mais um lugar para vazar e para apagar (aula 13.5 §3).
 - *Erro típico:* cifrar o evento e manter os dados. Diminui o risco, mas mantém as cópias e o problema de exclusão.
 
-**P14 · O6 · diferenciar · → §5**
+**P14 · O6 · diferenciar · → §6**
 Diferencie minimização de inventário de cópias. Por que a aula pede os dois?
 - *Gabarito:* minimização é não coletar o que não precisa (o dado nem nasce); inventário é saber onde vai parar o que você coleta, por quanto tempo e como se apaga. Um reduz o volume do problema; o outro controla o que sobra.
 - *Erro típico:* "com inventário não preciso minimizar". Inventário de dado desnecessário é trabalho e risco à toa.
 
-**P15 · O7 · interpretar · → §7**
+**P15 · O7 · interpretar · → §8**
 Linha de log gerada pelo código da IA: `INFO pedido recebido {"cliente": "Ana Lima", "email": "ana@exemplo.com", "cartao_token": "tok_8f…", "itens": 3}`. O que está errado e como fica?
 - *Gabarito:* grava dados pessoais e um token no log, que é copiado, retido e lido por muita gente. Fica com identificadores e o mínimo para depurar: `pedido recebido {"pedido_id": 8812, "cliente_id": 77, "itens": 3}`.
 - *Erro típico:* mascarar só o e-mail. O token e o nome continuam.
 
-**P16 · O7 · decidir · → §6**
+**P16 · O7 · decidir · → §7**
 O WAF passou a bloquear clientes legítimos de uma empresa parceira que mandam pedidos grandes. Desligar o WAF?
 - *Gabarito:* não: ajustar a regra que gera o falso positivo (exceção para aquela rota ou origem, limite adequado), registrar o motivo e acompanhar. Falso positivo é um custo esperado do WAF, que se ajusta.
 - *Erro típico:* desligar "até resolver". Remove a camada para todos por causa de um ajuste.
@@ -161,3 +161,4 @@ O WAF passou a bloquear clientes legítimos de uma empresa parceira que mandam p
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O7 e 16 perguntas. "Para aprofundar" novo: A1 (conferir a exposição: regra de entrada, `0.0.0.0/0`, acesso público, teste de fora), A2 (ler uma permissão; papel e credenciais temporárias), A3 (cofres; segredo vazado se troca), A4 (caso Capital One, 2019), A5 (amplificação e o ataque ao GitHub, 2018), A6 (inventário por categoria e a conta do prazo de exclusão). Glossário: `0.0.0.0/0`, papel, amplificação, trocar o segredo. Teste com ponteiros. Narração inalterada. Nenhum erro de precisão no conteúdo narrado (GitHub 2018, ~1,3 Tbps, conferido).
 - **Marcado como "segundo a empresa/fonte":** os números do caso Capital One e o fator de ~51 mil da Cloudflare (2018).
 - **Lacunas que ficaram:** segurança de contêineres e da cadeia de suprimentos (imagens, dependências) não é ensinada nem cobrada aqui.
+- **2026-12-15 (decisão do dono):** "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2… (os ponteiros `→ An` continuam valendo); sem teto de tempo. Narração: 1936 palavras, 967 delas na seção nova.

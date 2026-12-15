@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 2.2 — REST na prática
 
-> Documentação interna do curso (procedimento: skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção n do roteiro desta aula; `→ An` = item do "Para aprofundar" do roteiro; `→ aula X.Y §n` = aula anterior. Nenhuma pergunta aponta para aula posterior.
+> Documentação interna do curso (procedimento: skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção n do roteiro desta aula; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y §n` = aula anterior. Nenhuma pergunta aponta para aula posterior.
 
 ## Mapa do assunto
 
@@ -12,8 +12,8 @@
 - Seguro × idempotente → §3, A2
 - Código de status por família; 200, 201 (+ endereço do novo), 204, 400, 401, 403, 404, 409, 422, 500 → §4 · aula 1.6 §3
 - Ação que não cabe em recurso vira recurso (repost, pagamento, cancelamento) → §5, A1
-- HATEOAS e "link em vez de aninhar tudo" → §6
-- Autorização por objeto (conferir o dono a cada pedido) → §7, A3
+- HATEOAS e "link em vez de aninhar tudo" → §7
+- Autorização por objeto (conferir o dono a cada pedido) → §8, A3
 - Autenticação × autorização → A3, Glossário
 
 ### Números e contas
@@ -23,22 +23,22 @@
 
 ### Como fazer
 - Do caso de uso à tabela de endpoints em 7 passos (ações → substantivos → endereços → método → ação vira recurso → status → dono) → A1, Exercício
-- Revisar uma tabela de endpoints com 4 perguntas (substantivos, método × efeito, status, dono) → Exercício, §7
+- Revisar uma tabela de endpoints com 4 perguntas (substantivos, método × efeito, status, dono) → Exercício, §8
 - Conferir o dono: quem pede da credencial; busca filtrada pelo dono; 401/403/404 → A3 · aula 1.4 §3
 
 ### Julgamento
 - 409 × 422 × 400: muitas APIs usam 400 para tudo; o que importa é coerência + código de erro fixo → §4
 - DELETE × POST de cancelamento: depende de guardar o histórico → A1
-- Aninhar tudo × devolver link: resposta menor × mais uma ida e volta → §6
+- Aninhar tudo × devolver link: resposta menor × mais uma ida e volta → §7
 - 403 × 404 para item de outra pessoa: defensáveis, escolher um e ser coerente → A3
 - Seguir como PUT idempotente → §3
 
 ### Crenças erradas
-- "Endereço é segredo; com códigos aleatórios ninguém acha o pedido dos outros" — refutada por: endereços vazam em histórico, print e registro; a troca 1001 → 1002 → §7, A3
+- "Endereço é segredo; com códigos aleatórios ninguém acha o pedido dos outros" — refutada por: endereços vazam em histórico, print e registro; a troca 1001 → 1002 → §8, A3
 - "Responder 200 com a palavra erro no corpo é suficiente" — refutada por: cliente não sabe se corrige ou repete, monitoramento não conta a falha → §4 · aula 1.6
-- "POST serve para tudo" — refutada por: POST não é idempotente; repetir cria duplicado → §3, §7
+- "POST serve para tudo" — refutada por: POST não é idempotente; repetir cria duplicado → §3, §8
 - "PATCH é idempotente como o PUT" — refutada por: PATCH "some 1 à contagem" repetido soma duas vezes → A2
-- "Toda API que se diz REST segue o REST completo" — refutada por: quase nenhuma aplica HATEOAS → §6
+- "Toda API que se diz REST segue o REST completo" — refutada por: quase nenhuma aplica HATEOAS → §7
 - "Erro de regra de negócio é 500" — refutada por: o servidor não falhou; é 409/422 (ou 400) → §4
 
 ### Casos reais
@@ -58,8 +58,8 @@ Ao final, o aluno consegue:
 - **O2** escolher o método pelo efeito e explicar seguro × idempotente, com a consequência de repetir um pedido (§3, A2);
 - **O3** escolher o status que diz ao cliente o que fazer, inclusive 409 × 422, e criticar o "200 com erro" (§4);
 - **O4** interpretar uma troca de pedido e resposta REST (método, endereço, status, código de erro) (§3, §4, A1);
-- **O5** decidir entre aninhar e devolver link, e entre DELETE e um recurso de cancelamento (§6, A1);
-- **O6** encontrar e corrigir uma rota sem autorização por objeto, explicando por que identificador aleatório não basta (§7, A3).
+- **O5** decidir entre aninhar e devolver link, e entre DELETE e um recurso de cancelamento (§7, A1);
+- **O6** encontrar e corrigir uma rota sem autorização por objeto, explicando por que identificador aleatório não basta (§8, A3).
 
 ## Banco de perguntas
 
@@ -122,7 +122,7 @@ Depois de `POST /posts`, a resposta é `201 Created` com o cabeçalho `Location:
 - *Gabarito:* o post foi criado e o endereço dele é `/posts/913`. Para mostrá-lo, o app usa o corpo da resposta, se vier, ou faz `GET /posts/913`.
 - *Erro típico:* fazer `GET /posts` e procurar o último da lista. O 201 já diz o endereço; a lista pode ter mudado e a ordem pode não ser a esperada.
 
-**P11 · O5 · decidir · → §6**
+**P11 · O5 · decidir · → §7**
 A tela de um curso mostra só o título e a contagem de aulas; a tela da aula mostra o conteúdo. A API hoje devolve o curso com as 120 aulas inteiras dentro. O que você muda, e o que perde?
 - *Gabarito:* devolver o curso com a contagem e um link para as aulas (`/cursos/{id}/aulas`); a tela da aula busca só a aula. A resposta fica pequena e cada tela busca o que precisa. O custo: quem precisar das aulas faz mais uma ida e volta.
 - *Erro típico:* tratar "nunca aninhe" como lei. É escolha: se toda tela usa o curso com as aulas, aninhar pode valer.
@@ -132,12 +132,12 @@ No app de reservas, o clube decide que precisa saber quantas reservas foram canc
 - *Gabarito:* `POST /reservas/{id}/cancelamento`: o cancelamento vira um recurso guardado, com data e quem cancelou, e o relatório consegue contá-los. O DELETE faz a reserva deixar de existir, e a informação some.
 - *Erro típico:* "DELETE, porque cancelar é apagar". Na linguagem do usuário parece, mas a necessidade de histórico muda o desenho.
 
-**P13 · O6 · achar · → §7, A3**
+**P13 · O6 · achar · → §8, A3**
 Você revisa estas rotas de um app de consultas médicas: `GET /consultas` (lista as do logado), `GET /consultas/{id}`, `GET /consultas/{id}/receita.pdf`, `DELETE /consultas/{id}`. Em quais você precisa encontrar a conferência do dono, e o que procura no código?
 - *Gabarito:* em todas as que recebem `{id}`: ver, baixar a receita e apagar. No código, procure se a busca filtra pelo dono vindo da credencial (algo como `WHERE id = ? AND paciente_id = <pessoa da credencial>`), e não só pelo `id`. A lista também precisa filtrar pelo logado, nunca por um número enviado pelo cliente.
 - *Erro típico:* conferir só o `GET /consultas/{id}` e esquecer o PDF ou o DELETE. Basta uma rota esquecida.
 
-**P14 · O6 · refutar · → §7, A3**
+**P14 · O6 · refutar · → §8, A3**
 "Nossos identificadores de pedido são códigos aleatórios de 32 caracteres; ninguém adivinha, então não precisamos conferir o dono." Responda.
 - *Gabarito:* dificultar adivinhar não é proteger: endereços vazam em histórico do navegador, prints, registros e links compartilhados. Quem tiver o endereço abre o pedido. A proteção é o servidor conferir, a cada pedido, se o item é de quem está logado.
 - *Erro típico:* "aleatório resolve, só número sequencial é problema". O aleatório só tira o atalho de trocar 1001 por 1002.
@@ -168,7 +168,7 @@ Uma pessoa logada pede `GET /pedidos/5521`, que é de outra pessoa. Outra pessoa
 | refutar | P2, P8, P14 |
 | interpretar | P9, P10 |
 
-Teste da aula (no roteiro): T1 ≈ P7 (§4); T2 ≈ P3 (§3, A2); T3 ≈ P14 (§7, A3).
+Teste da aula (no roteiro): T1 ≈ P7 (§4); T2 ≈ P3 (§3, A2); T3 ≈ P14 (§8, A3).
 
 ## Conferência nos dois sentidos
 
@@ -181,3 +181,4 @@ Teste da aula (no roteiro): T1 ≈ P7 (§4); T2 ≈ P3 (§3, A2); T3 ≈ P14 (§
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; 6 objetivos; 15 perguntas. Lacunas: faltava um exemplo resolvido do caso à tabela de endpoints (o exercício pedia sem mostrar); PUT × PATCH e a não idempotência do PATCH; e o "como" da autorização por objeto. Fechadas com A1, A2 e A3; glossário ganhou "autenticação × autorização" e "OWASP". Precisões: 409 descrito como "conflita com o estado atual" (era "bate com", que em português pode ler como "coincide"); o exercício dizia três perguntas de revisão e listava quatro. Narração 953 → 953 palavras.
 - Lacunas que ficaram: idempotência de negócio (o botão pagar) é da aula 7.5; autorização em profundidade (papéis, permissões) é da 4.1; nenhuma pergunta cobra esses dois.
+- **2026-12-15 (decisão do dono: sem leitura fora do vídeo, sem teto de tempo):** o "Para aprofundar" do roteiro virou a seção narrada "Aprofundando" (NARRAÇÃO + TELA), com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo e agora apontam para conteúdo narrado na aula. Nenhuma pergunta mudou.

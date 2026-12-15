@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 11.4 — Multi-líder e sem líder (quórum)
 
-> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
+> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -33,19 +33,19 @@ Comparado com a linha da GRADE ("reconhecer quando cada modelo aparece") e com a
 - só use multi-líder se precisa → §2
 - nível por operação (histórico de chat ONE, resto QUORUM) → §4
 - saldo e estoque: líder com transação ou escrita condicional → §5
-- fator 3 (não 10) como referência → §6
+- fator 3 (não 10) como referência → §7
 
 **5. Crenças erradas (e o que as refuta)**
 - "QUORUM = comporta-se como uma máquina só" → refuta: o último vence pelo relógio; escrita falha que ficou num nó (§5, A3)
-- "ler, somar e gravar o saldo com QUORUM é seguro" → refuta: duas somas simultâneas, uma some (§7, A3)
+- "ler, somar e gravar o saldo com QUORUM é seguro" → refuta: duas somas simultâneas, uma some (§8, A3)
 - "DynamoDB é sem líder como o artigo do Dynamo" → refuta: líder por partição (§3)
-- "ajustar consistência é raro" → refuta: DynamoDB, MongoDB, Cosmos DB também deixam (§6, A4)
+- "ajustar consistência é raro" → refuta: DynamoDB, MongoDB, Cosmos DB também deixam (§7, A4)
 - "o último vence é justo porque fica com o mais recente" → refuta: o "mais recente" é o do relógio, que pode estar errado (A3)
 - "RF = 4 aguenta mais quedas que RF = 3" → refuta: em QUORUM, os dois aguentam 1 (A1)
 
 **6. Casos reais**
 - editor de documentos sem rede (modelo mental) → §2
-- Discord: mensagens por anos num banco sem líder, depois outro da mesma família (2023), pelo blog público → §6
+- Discord: mensagens por anos num banco sem líder, depois outro da mesma família (2023), pelo blog público → §7
 
 **7. Ligações**
 - vem de: 11.2 (réplicas, leitura de decisão), 11.3 (síncrona, quórum de réplicas), 3.3 §3 (os dois Pix ao mesmo tempo), 7.2 (falhas)
@@ -111,7 +111,7 @@ Como você pede uma leitura fortemente consistente no DynamoDB, e qual o custo d
 - *Gabarito:* com `ConsistentRead=true` na leitura. Ela consome o dobro da capacidade de leitura de uma leitura eventualmente consistente (o padrão).
 - *Erro típico:* "o DynamoDB é sempre eventual, não dá". Dá, por operação, pagando mais.
 
-**P10 · O6 · refutar · → §5, §7, A3**
+**P10 · O6 · refutar · → §5, §8, A3**
 A IA propõe: "use QUORUM na leitura e na escrita; depois leia o estoque, subtraia 1 e grave. Como R + W > RF, fica consistente". Responda.
 - *Gabarito:* R + W > RF faz a leitura cruzar com a última escrita confirmada, mas não serializa duas escritas simultâneas: dois clientes leem 1, os dois gravam 0, e um item é vendido duas vezes. Estoque pede escrita condicional (`UPDATE … IF estoque = 1`) ou um líder com transação.
 - *Erro típico:* aceitar porque a conta do quórum está certa. A conta está certa; a conclusão, não.
@@ -138,12 +138,13 @@ Com RF = 3 e W = 2, uma escrita recebeu confirmação de um nó só, e o cliente
 
 ### Conferência nos dois sentidos (2026-12-15)
 
-- Toda pergunta aponta seção existente desta aula (§1–§7, A1–A4) ou a aula 7.5 (anterior); nenhuma aponta aula posterior.
+- Toda pergunta aponta seção existente desta aula (§1–§8, A1–A4) ou a aula 7.5 (anterior); nenhuma aponta aula posterior.
 - Objetivos cobertos: O1 (P1, P14), O2 (P2, P5, P12), O3 (P3, P4), O4 (P6, P7, P13), O5 (P8, P9), O6 (P10, P11).
 - Tipos: explicar (P1, P12), calcular (P3, P4), achar (P8, P9), diferenciar (P2, P5), decidir (P6, P13), refutar (P10, P11), interpretar (P7, P14).
 - Exercício: o passo 1 (tabela para RF 3 e 5) tem as fórmulas em A1, com a linha de RF 3 de exemplo; o passo 3 (simulação do último vence) tem o raciocínio em A3.
 
 ## Revisão
 
-- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 14 perguntas. A aula ganhou "Para aprofundar" A1 (maioria, R + W > RF, nós fora; RF par; quórum frouxo), A2 (Cassandra: fator por espaço de chaves, `CONSISTENCY`, `LOCAL_QUORUM`/`EACH_QUORUM`, `nodetool repair`, escrita condicional com `IF`), A3 (o último vence com relógios que discordam; ler-somar-gravar ligado aos dois Pix da aula 3.3 §3) e A4 (DynamoDB `ConsistentRead`, MongoDB `writeConcern`/`readConcern`, Cosmos DB; um contador CRDT à mão). Glossário: escrita condicional, LOCAL_QUORUM. Teste com ponteiros. Narração sem mudança (893 palavras). Nenhum erro de precisão encontrado no conteúdo existente.
+- **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 14 perguntas. A aula ganhou as partes A1 (maioria, R + W > RF, nós fora; RF par; quórum frouxo), A2 (Cassandra: fator por espaço de chaves, `CONSISTENCY`, `LOCAL_QUORUM`/`EACH_QUORUM`, `nodetool repair`, escrita condicional com `IF`), A3 (o último vence com relógios que discordam; ler-somar-gravar ligado aos dois Pix da aula 3.3 §3) e A4 (DynamoDB `ConsistentRead`, MongoDB `writeConcern`/`readConcern`, Cosmos DB; um contador CRDT à mão). Glossário: escrita condicional, LOCAL_QUORUM. Teste com ponteiros. Narração sem mudança (893 palavras). Nenhum erro de precisão encontrado no conteúdo existente.
+- **2026-12-15 (Aprofundando narrado, decisão do dono):** a antiga leitura "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (TELA + NARRAÇÃO, partes A1, A2… com os mesmos números); sem teto de tempo. Os ponteiros `→ An` continuam válidos; nenhuma pergunta mudou.
 - **Lacunas que ficaram:** nenhuma de conteúdo. A P14 apoia-se também na aula 7.5 (idempotência), apontada no ponteiro.

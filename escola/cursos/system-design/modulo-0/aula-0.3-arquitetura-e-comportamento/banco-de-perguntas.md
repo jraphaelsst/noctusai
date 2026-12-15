@@ -2,7 +2,7 @@
 
 > Documento interno do curso (não exibido ao aluno como está). Feito pela skill
 > `escola-conteudo-e-perguntas` na revisão 2 (2026-12-15). Ponteiros: `→ §n` é a seção n do
-> `roteiro.md`; `→ An` é o item n do "Para aprofundar"; `→ aula 0.n §m` é aula anterior.
+> `roteiro.md`; `→ An` é a parte n da seção "Aprofundando" do roteiro; `→ aula 0.n §m` é aula anterior.
 
 ## Mapa do assunto
 
@@ -20,7 +20,7 @@ Release It! (timeouts, degradação).
 - os três planos B: degradar, esperar, parar → A2
 - cada passo move o gargalo: máquina maior, balanceador, cópias de leitura e cache, fila → §4
 - escalar na vertical × na horizontal → A3
-- onde gastar esforço: dinheiro, pagamento, integração crítica → §5, §6
+- onde gastar esforço: dinheiro, pagamento, integração crítica → §5, §7
 
 **2. Números e contas**
 - "dez vezes mais usuários"; "mil × um milhão" → §2
@@ -34,13 +34,13 @@ Release It! (timeouts, degradação).
 - pôr timeout em toda chamada a outro serviço e escolher o plano B → §3, A1, A2
 - achar o gargalo: peça perto do limite, tempo subindo com a carga; painel, `top`, conexões do banco → A3
 - prever o próximo gargalo depois de cada passo → §4
-- pedir à IA a lista de dependências com "cai" e "fica lenta" → §7
+- pedir à IA a lista de dependências com "cai" e "fica lenta" → §8
 
 **4. Julgamento**
 - a máquina maior é simples e dura mais do que parece, mas tem teto e é ponto único → §4
 - cópias de leitura aliviam leituras, não gravações, e podem atrasar → §4
 - só dar o próximo passo quando medir que precisa → §4
-- preparar para tudo custa caro; gastar onde o erro custa caro → §5, §6
+- preparar para tudo custa caro; gastar onde o erro custa caro → §5, §7
 - qual plano B para cada dependência → A2
 
 **5. Crenças erradas** (com o caso que a refuta)
@@ -50,7 +50,7 @@ Release It! (timeouts, degradação).
 - "mais cópias do servidor resolvem o pico" → o gargalo pula para o banco (§4)
 - "cópias de leitura aliviam o banco em tudo" → as gravações continuam no principal (§4)
 - "configuração errada é coisa de empresa pequena" → o caso do S3 em 2017 (A4)
-- "microsserviços resolvem lentidão" → sem medir o gargalo, é a solução grande no escuro (§7)
+- "microsserviços resolvem lentidão" → sem medir o gargalo, é a solução grande no escuro (§8)
 
 **6. Casos reais**
 - o app de delivery na sexta à noite (ilustrativo) → §3
@@ -141,12 +141,12 @@ Seu servidor Linux ficou lento. Que comando mostra quanto processador cada proce
 - *Gabarito:* o comando `top`, coluna `%CPU`. 100% é um núcleo inteiro: numa máquina de 8 núcleos, o total vai até 800%, e esse processo está usando um oitavo da máquina. Se ele só consegue usar um núcleo, porém, ele mesmo pode ser o gargalo.
 - *Erro típico:* ler 100% como "a máquina inteira está no limite".
 
-**P11 · O7 · decidir · → §5; §6** *(teste da aula, pergunta 3)*
+**P11 · O7 · decidir · → §5; §7** *(teste da aula, pergunta 3)*
 Você tem uma semana de trabalho de arquitetura para um app de delivery e precisa dividir entre a tela "sobre nós", a busca e o pagamento. Onde vai a maior parte, e por quê?
 - *Gabarito:* no pagamento: envolve dinheiro, integração com terceiros e consequências sérias se der errado. A tela "sobre nós" quase não precisa de nada.
 - *Erro típico:* dividir por igual "para não deixar nada de fora". Saber onde não gastar esforço também é arquitetura.
 
-**P12 · O8 · decidir · → §7; §4**
+**P12 · O8 · decidir · → §8; §4**
 O site fica lento no pico, e a IA propõe "dividir o app em seis microsserviços e dobrar os servidores". O que você pergunta antes de aceitar, e o que está faltando na proposta?
 - *Gabarito:* qual peça é o gargalo, medido? Sem essa medida, a proposta é a solução grande no escuro: pode atacar uma peça que está sobrando e deixar o gargalo onde está (por exemplo, o banco). Falta também perguntar o que acontece com cada dependência quando ela fica lenta.
 - *Erro típico:* aceitar porque "microsserviços escalam melhor". Escalar o que não é o gargalo não muda nada.
@@ -177,3 +177,4 @@ Explique, com o caso do S3 em 2017, como um defeito num serviço virou falha par
   ressalva de que uma máquina que cai também pode deixar o pedido sem resposta.
 - Lacunas que ficaram: novas tentativas com espera e disjuntor (aula 7.4); a conta completa de
   concorrência (aula 5.4) e de conexões (aula 1.2).
+- 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 808 → 1.653 palavras (~4,6 → ~9,4 min).

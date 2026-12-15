@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 7.6 — Observabilidade: logs, métricas e tracing
 
-> Documentação interna. Método: skill `escola-conteudo-e-perguntas`. Ponteiros: `→ §n` = seção n do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y §n` = aula anterior.
+> Documentação interna. Método: skill `escola-conteudo-e-perguntas`. Ponteiros: `→ §n` = seção n do roteiro; `→ An` = parte An da seção "Aprofundando" (narrada); `→ aula X.Y §n` = aula anterior.
 
 ## Mapa do assunto
 
@@ -14,7 +14,7 @@
 - Trecho pai e filho, caminho crítico → A1
 - Propagação: `traceparent` no HTTP, atributos na mensagem de fila → §4, A2
 - Cardinalidade de métrica → §2, A3
-- Invariante medido (banco × busca) → §6
+- Invariante medido (banco × busca) → §7
 - Amostragem de traces (na entrada × no fim) → §5, A5
 
 ### Números e contas
@@ -31,10 +31,10 @@
 
 ### Julgamento
 - Alertar por sintoma ligado ao SLO, não por CPU > 80% → §2; aula 7.3 §4
-- Todo alerta que acorda alguém vem com o que fazer → §6
+- Todo alerta que acorda alguém vem com o que fazer → §7
 - O que vai em etiqueta de métrica × no log/trace → §2, A3
 - Head × tail sampling → A5
-- O que nunca vai para o log: senha, token, dado pessoal → §3, §7
+- O que nunca vai para o log: senha, token, dado pessoal → §3, §8
 
 ### Crenças erradas (com o caso que a refuta)
 - "Latência baixou, o sistema melhorou" → erros rápidos puxam a latência para baixo (§2)
@@ -42,7 +42,7 @@
 - "Com fila, rastrear fica fácil, é só olhar o tópico" → o id precisa ir dentro da mensagem, senão o trace quebra (§4, A2)
 - "Mil mensagens na fila é pouco" → podem ser 10 s ou 1 h; a idade é o que importa (§2, A4)
 - "Código de erro curto já basta" → Therac-25: "Malfunction 54" treinou operadores a apertar P (§3)
-- "Mais alertas, mais segurança" → alerta demais é alerta ignorado (§2, §6)
+- "Mais alertas, mais segurança" → alerta demais é alerta ignorado (§2, §7)
 - "Acelerar qualquer etapa lenta acelera o pedido" → só o caminho crítico conta (A1)
 
 ### Casos reais
@@ -67,7 +67,7 @@ Ao final, o aluno consegue:
 
 ## Banco de perguntas
 
-**P1 · O1 · explicar · → §1, §8**
+**P1 · O1 · explicar · → §1, §9**
 Explique, em três frases, que pergunta cada uma responde: métrica, log e trace. O que liga as três?
 - *Gabarito:* métrica: está bem? (números no tempo); log: o que aconteceu? (eventos com campos); trace: onde demorou ou falhou? (linha do tempo do pedido). O identificador de rastreio, presente no trace e em todo log, liga as três.
 - *Erro típico:* "log e trace são a mesma coisa". O trace mede o tempo de cada etapa de um pedido; o log registra eventos, e só com o id se acha o trace dele.
@@ -107,7 +107,7 @@ Seu app grava uma linha JSON por evento, com os campos `nivel`, `id_rastreio`, `
 - *Gabarito:* filtrar pelo campo do id: `jq 'select(.id_rastreio == "…")' app.log` (ou o filtro equivalente na ferramenta de log). Contar: selecionar `nivel == "erro"`, extrair `causa` e contar (`sort | uniq -c`), ou agrupar por `causa` na ferramenta.
 - *Erro típico:* `grep "erro"`, que pega qualquer linha com a palavra, inclusive dentro de outros campos, e não conta por causa.
 
-**P9 · O6 · decidir · → §2, §6; aula 7.3 §4**
+**P9 · O6 · decidir · → §2, §7; aula 7.3 §4**
 O time tem 40 alertas, quase todos "CPU > 80%" e "memória > 75%", e ninguém mais olha. Você pode manter três. Quais tipos escolhe, e o que cada um precisa ter?
 - *Gabarito:* alertas por sintoma ligados ao SLO: taxa de erros (gasto do orçamento), latência de sucesso acima do objetivo e idade da mensagem mais velha na fila (se houver fila). Cada um com o que fazer, nem que sejam três passos. CPU vira painel, não sino.
 - *Erro típico:* manter os de CPU "porque avisam antes". CPU alta sem usuário afetado não é incidente; acordar alguém por ela treina a ignorar o sino.
@@ -117,7 +117,7 @@ O sistema guarda 1% dos traces, sorteados na entrada. Um erro de pagamento acont
 - *Gabarito:* o sorteio é feito antes de saber o resultado: o erro só aparece se cair no 1%, então quase nunca. Trocar para amostragem no fim (*tail*): guardar todo trace com erro ou lento, mais um sorteio pequeno dos normais.
 - *Erro típico:* "subir a amostra para 10%". Encarece dez vezes e ainda perde 90% dos erros raros.
 
-**P11 · O6 · decidir · → §6**
+**P11 · O6 · decidir · → §7**
 O pedido é gravado no banco e um consumidor o copia para o motor de busca. Nenhum log mostra erro, mas clientes reclamam que pedidos recentes "somem" da busca. Que medição você cria?
 - *Gabarito:* medir o invariante: uma métrica que compara a contagem de pedidos no banco com a contagem na busca (por período) e alerta quando a diferença passa de um limite por um tempo. Divergência silenciosa não gera log; só a comparação mostra.
 - *Erro típico:* "aumentar o nível de log do consumidor". Se ele não sabe que perdeu a mensagem, não há o que logar.
@@ -132,7 +132,7 @@ Um colega diz: "mensagem de erro é para dev; basta um código curto, tipo E54, 
 - *Gabarito:* certo: a profundidade (e a idade da mais velha) é ótimo sinal de saturação e mostra onde está o gargalo. Errado: rastrear um pedido de ponta a ponta fica mais difícil com eventos, porque o id do rastreio precisa ir dentro de cada mensagem.
 - *Erro típico:* aceitar a frase inteira ou rejeitar a frase inteira.
 
-**P14 · O7 · interpretar · → §3, §7**
+**P14 · O7 · interpretar · → §3, §8**
 O log de uma rota grava: `INFO pedido criado {"cliente": {"nome": "…", "cpf": "…"}, "cartao_token": "tok_…", "itens": [...]}`. Aponte o que está errado e reescreva os campos.
 - *Gabarito:* grava dado pessoal (nome, CPF) e um token, que não podem ir para o log; despeja o pedido inteiro em vez de campos escolhidos. Reescrita: `horario`, `nivel`, `id_pedido`, `id_rastreio`, `etapa: criar_pedido`, `quantidade_itens`, `valor_total` (sem dado do cliente nem token).
 - *Erro típico:* trocar só o CPF por asteriscos e manter o token, que dá acesso.
@@ -152,3 +152,4 @@ Por que se diz que observabilidade é responder perguntas novas "sem subir códi
 ## Revisão
 
 - 2026-12-15 (revisão 2): mapa em 7 camadas, objetivos O1–O7 e banco de 15 perguntas. Lacunas viraram leitura: A1 (ler um trace, trecho pai e filho, caminho crítico; o exercício pedia "meça e compare" sem ensinar a ler), A2 (`traceparent` e o id nos atributos da mensagem; a resposta 3 do teste cobrava isso), A3 (conta de cardinalidade), A4 (conta da fila: profundidade × idade × taxas), A5 (amostragem na entrada × no fim), A6 (filtrar log estruturado com `jq`; níveis). Glossário: trecho, caminho crítico, `traceparent`, amostragem. Narração sem mudança (800 palavras). Lacunas que ficaram: escolha de ferramenta (Prometheus, Grafana, fornecedores) não é ensinada nem cobrada; exemplos de consulta de métrica (PromQL) ficaram de fora de propósito.
+- 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§6), com A1–A6 narrados em TELA/NARRAÇÃO (871 palavras, ≈ 5 min); sem teto de tempo; narração total 1671 palavras (~9,5 min). Ponteiros `→ An` mantidos.

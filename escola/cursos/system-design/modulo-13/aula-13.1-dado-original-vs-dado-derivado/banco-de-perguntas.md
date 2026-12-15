@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 13.1 — Dado original vs dado derivado
 
-> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = item do "Para aprofundar"; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
+> Documento interno (skill `escola-conteudo-e-perguntas`). Ponteiros: `→ §n` = seção do roteiro; `→ An` = parte da seção "Aprofundando" do roteiro; `→ aula X.Y` = aula anterior. Os números das perguntas são diferentes dos números dos exemplos da aula.
 
 ## Mapa do assunto
 
@@ -12,7 +12,7 @@
 - o quê (CDC) × por quê (evento gravado pelo código) → §2
 - leitura de decisão × leitura de exibição → §4
 - idade da cópia → §4, A1
-- marca de exclusão (*tombstone*) e retenção do backup → §5, A6
+- marca de exclusão (*tombstone*) e retenção do backup → §6, A6
 - slot de replicação → A3
 
 **2. Números e contas**
@@ -24,7 +24,7 @@
 - medir a idade (campo com a hora da fonte; `pg_last_xact_replay_timestamp()` numa réplica; batida periódica) → A1
 - ver se um consumidor de CDC parou (`pg_replication_slots`: `active`, WAL retido) → A3
 - inventariar as cópias de um dado e dizer de onde cada uma se reconstrói → §2, exercício
-- fazer a exclusão viajar até as cópias; reaplicar exclusões depois de restaurar backup → §5, A6
+- fazer a exclusão viajar até as cópias; reaplicar exclusões depois de restaurar backup → §6, A6
 
 **4. Julgamento**
 - decisão lê a fonte; tela pode ler cópia → §4
@@ -36,7 +36,7 @@
 - "o índice/cache tem tudo, então serve de backup" → refuta: o índice não guarda tudo nem o estado exato, e quem se reconstrói a partir da fonte não pode ser a fonte (§2, §3)
 - "o CDC me dá o motivo da mudança" → refuta: ele entrega "pago → cancelado", nunca "por fraude" (§2)
 - "cópia parada dá erro" → refuta: ela só fica velha em silêncio (§4, A1)
-- "apaguei no banco, apaguei de tudo" → refuta: backup, índice e log continuam com o dado (§5)
+- "apaguei no banco, apaguei de tudo" → refuta: backup, índice e log continuam com o dado (§6)
 - "fonte é o banco; o resto é cópia" → refuta: arquivo enviado pelo cliente que só existe no armazenamento é fonte (A4)
 - "tenho backup, logo estou protegido" → refuta: GitLab 2017, nenhum mecanismo funcionava de forma confiável (A5)
 - "slot de CDC não custa nada" → refuta: consumidor parado faz o WAL encher o disco do banco principal (A3)
@@ -110,12 +110,12 @@ Saída de `pg_replication_slots`: `slot busca_cdc | active f | retido 180 GB`; `
 - *Gabarito:* `busca_cdc` está sem consumidor e prende 180 GB de WAL, e no ritmo atual o disco acaba em cerca de 13 h. Primeiro religar o consumidor da busca (ou, se não houver como, remover o slot e reconstruir a busca do zero). O `relatorio_cdc` está saudável. Depois, alarme de slot inativo e um teto `max_slot_wal_keep_size`.
 - *Erro típico:* aumentar o disco e seguir em frente. Adia o problema e esconde que a busca parou de ser atualizada.
 
-**P10 · O5 · decidir · → §5**
+**P10 · O5 · decidir · → §6**
 O consumidor que alimenta a busca trata só inserções e atualizações. Um produto foi apagado no banco há uma semana e continua na busca. Qual a correção de fundo?
 - *Gabarito:* a exclusão precisa viajar como mudança (marca de exclusão) e o consumidor precisa tratá-la, apagando o item da busca. Apagar o item à mão resolve só este caso.
 - *Erro típico:* apagar à mão na busca. Corrige a cópia e não a regra: a próxima exclusão repete o erro.
 
-**P11 · O5 · decidir · → A6, §5**
+**P11 · O5 · decidir · → A6, §6**
 Um banco foi restaurado a partir do backup de 10 dias atrás depois de uma falha. Nesse intervalo, 40 clientes pediram exclusão da conta. O que precisa acontecer antes de liberar o sistema?
 - *Gabarito:* reaplicar a lista de exclusões feitas depois do backup (guardada fora dele). Senão os 40 clientes voltam a existir na fonte e, a partir dela, em todas as cópias.
 - *Erro típico:* "o backup é anterior, então está tudo certo". O backup é anterior justamente às exclusões.
@@ -125,7 +125,7 @@ Um colega diz: "temos três tipos de backup do banco, nunca vamos perder dados".
 - *Gabarito:* em 31/01/2017 o GitLab.com apagou o diretório do banco principal e descobriu que nenhum dos seus mecanismos de backup e replicação funcionava de forma confiável; perdeu cerca de 6 h de escritas. Backup só conta depois de restaurado em teste.
 - *Erro típico:* "mais tipos de backup = mais segurança". Quantidade não substitui restauração testada.
 
-**P13 · O6 · refutar · → §3, §6**
+**P13 · O6 · refutar · → §3, §7**
 O relatório mensal mostra faturamento errado. A IA propõe um `UPDATE` direto na tabela do relatório com o valor certo. Por que recusar, e qual é a correção?
 - *Gabarito:* o relatório é derivado: corrigir nele faz o erro voltar na próxima geração. A correção vai na fonte (se o dado está errado) ou na fórmula que gera o relatório, que então é recalculado.
 - *Erro típico:* aceitar porque "o número fica certo agora". Fica certo até a próxima execução.
@@ -150,3 +150,4 @@ O time desconfia que o consumidor de CDC da busca parou durante a noite. Onde, n
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 15 perguntas. A aula ganhou a seção "Para aprofundar" com A1 (medir a idade, com a armadilha da consulta em horário sem escrita), A2 (custo de reconstruir), A3 (slot de replicação e o disco que enche), A4 (arquivo enviado é fonte), A5 (caso GitLab 2017) e A6 (exclusão × backup × LGPD). Glossário: slot de replicação e batida. Teste da aula com ponteiros. Narração inalterada (881 palavras). Nenhum erro de precisão encontrado no conteúdo existente.
 - **Lacunas que ficaram:** nenhum caso real datado de "cópia derivada que ficou com dado excluído" (o exemplo segue genérico, por decisão do dono de 2026-12-04 sobre casos sensíveis).
+- **2026-12-15 (decisão do dono):** "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2… (os ponteiros `→ An` continuam valendo); sem teto de tempo. Narração: 1811 palavras, 930 delas na seção nova.

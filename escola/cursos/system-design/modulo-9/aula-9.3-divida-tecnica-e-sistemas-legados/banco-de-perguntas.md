@@ -1,6 +1,6 @@
 # Banco de perguntas — Aula 9.3 — Dívida técnica e sistemas legados
 
-> Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a linha 9.3 da `GRADE.md` ("tratar dívida como decisão registrada, não como acidente") e com a ficha do módulo (decisão #38: dívida intencional registrada × apodrecimento; técnicas com nome; biblioteca antes de serviço). Documento interno. Ponteiros: `§n` = seção do roteiro; `An` = item do "Para aprofundar"; `aula X.Y` = aula anterior.
+> Feito pela skill `escola-conteudo-e-perguntas` em 2026-12-15, comparado com a linha 9.3 da `GRADE.md` ("tratar dívida como decisão registrada, não como acidente") e com a ficha do módulo (decisão #38: dívida intencional registrada × apodrecimento; técnicas com nome; biblioteca antes de serviço). Documento interno. Ponteiros: `§n` = seção do roteiro; `An` = parte rotulada da seção narrada "Aprofundando" do roteiro; `aula X.Y` = aula anterior.
 
 ## Mapa do assunto
 
@@ -11,34 +11,34 @@
 - os quatro tipos de dívida (deliberada/sem perceber × prudente/imprudente) → A3
 - teste de caracterização, costura, estrangulamento → §4, A2, A4
 - módulo ou biblioteca antes de serviço → §4
-- ponto quente e juros → §6, A1
+- ponto quente e juros → §7, A1
 - execução em paralelo → A4
 
 ### 2. Números e contas
 - Ariane 5: sete conversões em risco, quatro protegidas, três sem justificativa registrada → §3
 - meta de 80% de carga do processador como motivo citado no relatório → A3
 - juros por ano ≈ mudanças por ano × horas extras por mudança → A1
-- ponto quente = frequência de mudança cruzada com tamanho/complexidade → §6, A1
+- ponto quente = frequência de mudança cruzada com tamanho/complexidade → §7, A1
 
 ### 3. Como fazer
 - escrever o registro de dívida: atalho, por quê, quando pagar, gatilho → §2
 - listar os arquivos que mais mudaram com `git log` e medir o tamanho com `wc -l` → A1
 - criar uma costura por parâmetro → A2
-- escrever testes de caracterização e conferir que passam contra o código atual → §4, §7, exercício
+- escrever testes de caracterização e conferir que passam contra o código atual → §4, §8, exercício
 - estrangular em sete passos, com execução em paralelo e desvio gradual → A4
 
 ### 4. Julgamento
-- pague a dívida que cobra juros; "feio, mas parado" espera → §6, A1
-- escada: testes nas áreas sensíveis → estrangulamento → reescrita só com plano → §6
+- pague a dívida que cobra juros; "feio, mas parado" espera → §7, A1
+- escada: testes nas áreas sensíveis → estrangulamento → reescrita só com plano → §7
 - estrangular é lento (dois sistemas por um tempo) × reescrever perde regras não documentadas → §5, A4
 - serviço só se precisar rodar separado (escala, time, isolamento) → §4
 
 ### 5. Crenças erradas (com o que as refuta)
 - "dívida técnica é licença para código mal feito" → a metáfora original de Cunningham (§2)
 - "legado é lixo a jogar fora" → é o que fatura (§1)
-- "o teste deve dizer o comportamento certo" → caracterização fotografa o atual (§4, §7)
+- "o teste deve dizer o comportamento certo" → caracterização fotografa o atual (§4, §8)
 - "reescrever do zero é mais rápido" → regras não documentadas; caso Netscape (§5, A4)
-- "comece pelo código mais feio" → juros só existem onde o código muda (§6, A1)
+- "comece pelo código mais feio" → juros só existem onde o código muda (§7, A1)
 - "para reaproveitar, crie um serviço" → módulo ou biblioteca primeiro (§4)
 - "uma decisão boa não precisa de registro" → Ariane 5: as três conversões sem justificativa (§3, A3)
 
@@ -55,7 +55,7 @@
 
 ### Lacunas que ficaram
 - Medidas finas de complexidade (complexidade ciclomática etc.) não são ensinadas; A1 usa número de linhas como aproximação.
-- Como convencer a empresa a financiar o pagamento da dívida (o "se a empresa topar" da §6) não é ensinado nesta aula.
+- Como convencer a empresa a financiar o pagamento da dívida (o "se a empresa topar" da §7) não é ensinado nesta aula.
 
 ## Objetivos
 
@@ -119,7 +119,7 @@ Como você descobre, com o histórico de versões, quais arquivos do seu projeto
 - *Gabarito:* `git log --since="1 year ago" --format=format: --name-only`, contando quantas vezes cada arquivo aparece (`sort | uniq -c | sort -rn`). Depois cruzar com o tamanho (`wc -l`).
 - *Erro típico:* olhar só o tamanho dos arquivos. O tamanho sozinho não diz onde a dívida cobra juros.
 
-**P11 · O5 · interpretar · → §6, A1**
+**P11 · O5 · interpretar · → §7, A1**
 Levantamento do último ano: `comissao.py` (48 mudanças, 2.100 linhas), `relatorio_legado.py` (2 mudanças, 4.800 linhas), `checkout.py` (35 mudanças, 300 linhas), `config.py` (60 mudanças, 80 linhas). Por onde começar?
 - *Gabarito:* `comissao.py`: muda muito e é grande, então cobra juros quase toda entrega. `relatorio_legado.py` é o maior, mas parado. `config.py` muda muito mas é pequeno e simples.
 - *Erro típico:* começar pelo maior arquivo, ou pelo que mais muda sem olhar o tamanho.
@@ -134,7 +134,7 @@ O módulo A muda 25 vezes por ano, e cada mudança custa 3 horas a mais por caus
 - *Gabarito:* o legado guarda regras que ninguém documentou, e a reescrita fica meses sem entregar nada novo. A Netscape reescreveu o navegador do zero e passou cerca de três anos entre as versões 4.0 e 6.0. Reescrever só como último degrau e com plano; antes, estrangular aos poucos.
 - *Erro típico:* estimar a reescrita pelo que se vê do sistema, sem as regras escondidas.
 
-**P14 · O6 · interpretar · → §4, §7**
+**P14 · O6 · interpretar · → §4, §8**
 A IA gerou o teste de caracterização `assert calcula_frete(peso=0) == 10.0  # frete mínimo`. Rodando contra o código atual, ele falha: a função devolve 0. O que isso diz sobre o teste, e o que você faz?
 - *Gabarito:* o teste opinou: afirmou o comportamento que a IA acha certo, não o atual. Para caracterizar, o teste afirma `== 0` (o que o sistema faz hoje). Se frete zero é um defeito, isso vira uma decisão separada, registrada, depois que os testes protegem o resto.
 - *Erro típico:* corrigir o código para o teste passar. Aí você mudou o comportamento sem querer, exatamente o que a caracterização devia impedir.
@@ -142,10 +142,11 @@ A IA gerou o teste de caracterização `assert calcula_frete(peso=0) == 10.0  # 
 ### Conferência nos dois sentidos
 - **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3 · O3: P4, P5 · O4: P6, P7, P8, P9 · O5: P10, P11, P12 · O6: P13, P14.
 - **Contagem por tipo:** explicar 1 (P1) · diferenciar 2 (P3, P6) · calcular 1 (P12) · achar 1 (P10) · decidir 4 (P4, P7, P8, P9) · refutar 2 (P2, P13) · interpretar 3 (P5, P11, P14). **Total: 14.**
-- **Ponteiros:** §1–§7 e A1–A4 desta aula. Nenhum aponta aula posterior (o mapa cita 9.4 só como ligação, nunca em pergunta).
+- **Ponteiros:** §1–§8 e A1–A4 desta aula. Nenhum aponta aula posterior (o mapa cita 9.4 só como ligação, nunca em pergunta).
 - **Como fazer ensinado:** achar pontos quentes → A1 (antes só "o histórico de versões mostra"); costura → A2 (antes só a definição); estrangulamento → A4. O exercício (registro de dívida, testes de caracterização que passam sem mudar o código) usa §2, §4 e §7.
 - **Todo item do mapa tem seção:** sim, exceto as "Lacunas que ficaram".
 
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; objetivos O1–O6; "Para aprofundar" A1–A4 criado (pontos quentes com `git log` e a conta dos juros; costura por parâmetro com código; quatro tipos de dívida de Fowler, 2009, e o registro que faltou no Ariane com a meta de 80% de carga citada no relatório Lions; estrangulamento em sete passos com execução em paralelo e o caso Netscape). Teste da aula: ponteiros e pergunta 2 (memória) trocada por uma de interpretar (tabela de pontos quentes). Glossário: juros, execução em paralelo. Narração sem mudança (799 palavras). Conteúdo existente conferido: sem erro de precisão; a §3 diz "o processador era apertado", que a A3 agora detalha com o número do relatório.
+- **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.
