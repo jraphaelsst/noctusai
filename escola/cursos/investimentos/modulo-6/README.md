@@ -74,7 +74,7 @@ apresenta.
 | IGP-M × IPCA em out/26: 5,24% × 4,63% | 5,25% × 4,63% (12 meses até out/2026, conta sobre a série mensal); até nov/2026, 6,26% × 4,82% | 6.4 | BCB SGS 189 e 13522 |
 | relatório gerencial: 73,5% CRI, 5,8% permutas | mantido; o informe mensal da CVM, com outra base, dá ≈ 70% em CRI e ≈ 10% em imóveis e participações (caso "relatório × informe") | 6.3, 6.12 | relatório gerencial out/2026; CVM |
 
-## Achado para o módulo 5 (não editado aqui)
+## Achado para o módulo 5 (aplicado na aula 5.7 v1.1, 2026-12-15)
 
 Os nomes de categoria do Fundos.NET que a aula 5.7 deixou [não verificado] foram lidos na lista pública de documentos do MXRF11 (2026-12-15): "Relatórios › Relatório Gerencial"; "Informes Periódicos › Informe Mensal Estruturado / Informe Trimestral Estruturado / Informe Anual Estruturado / Demonstrações Financeiras"; "Aviso aos Cotistas - Estruturado › Rendimentos e Amortizações"; "Regulamento"; "Assembleia › AGO / AGE"; "Fato Relevante"; "Oferta Pública de Distribuição de Cotas › Anúncio de Início / Prospecto / Anúncio de Encerramento". A 5.7 pode tirar a marca numa revisão.
 

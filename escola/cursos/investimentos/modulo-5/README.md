@@ -70,7 +70,7 @@ entrega · versão. A definição de cada um está no glossário da aula que o a
 | "Antes de 2024, muitos fundos fechados escapavam do come-cotas" | 5.6 §3 | [análise] a partir do § 8º do art. 17 da Lei 14.754; o texto anterior não foi relido |
 | Planalto marca "Vide MP 1.303/2025 … vigência encerrada" ao lado de artigos da Lei 14.754 | 5.6 | reler a lei antes de gravar; se houver nova regra de tributação de fundos, a 5.6 muda |
 | Regra de tributação da venda de cota de ETF na bolsa | 5.6 A2 | [não verificado], não narrada (módulo 13) |
-| Nomes das opções de "Categoria", "Tipo" e "Espécie" no Fundos.NET; caminho de menus da consulta de fundos da CVM | 5.7 §3, A2, A3 | [não verificado]: conferir na tela na semana da gravação |
+| Nomes das opções de "Espécie" e "Situação" no Fundos.NET; caminho de menus da consulta de fundos da CVM | 5.7 A2, A3 | [não verificado]: conferir na tela na semana da gravação. Os nomes de "Categoria" e "Tipo" foram confirmados na lista do MXRF11 (Fundos.NET, lido 2026-12-15) e já estão na 5.7 v1.1 |
 | Números do MXRF11 (PL, cotas, VP, taxa, cotistas, datas de entrega, cotação de 30/10/2026) | 5.1–5.5, 5.7 | dados abertos da CVM e COTAHIST lidos em 15/12/2026; atualizar se a gravação for muito depois |
 | Contagens do cadastro de classes da CVM | 5.4, 5.6 | arquivo de 15/12/2026; mudam todo dia |
 | Conflito de interesses quando administrador, gestor e distribuidor são do mesmo grupo; separação de quem decide e quem guarda | 5.2 A4 | [análise] |
