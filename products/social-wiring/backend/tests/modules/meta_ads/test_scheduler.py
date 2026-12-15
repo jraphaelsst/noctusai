@@ -264,3 +264,66 @@ def test_summary_log_reports_lead_counts_when_not_gated():
     assert summary, "no run-summary line was logged"
     assert "forms=298" in summary[-1] and "leads=17" in summary[-1]
     assert "leads_retrieval" not in summary[-1]
+
+
+# ─── every data step reports its outcome, zero included (2026-12-15) ─────
+
+
+def _quiet_ads_svc() -> MagicMock:
+    """A healthy run where the three history steps have nothing to write: lifetime backfill complete,
+    period reach already refreshed today, no structure change."""
+    svc = _ads_svc()
+    svc.sync_hierarchy.return_value = {"campaigns": 5, "adsets": 7, "ads": 40, "observations": 0}
+    svc.sync_ad_insights.return_value = {
+        "since": "2026-12-13", "until": "2026-12-15", "backfill": False, "daily_rows": 40,
+        "ads_delivered": 14, "lifetime_rows": 14, "history_since": "2026-09-06", "backfill_days_pending": 0,
+    }
+    svc.backfill_lifetime.return_value = {
+        "ads_asked": 0, "ads_with_rows": 0, "daily_rows": 0, "calls": 0, "batches": 0,
+        "ads_pending": 0, "complete": True, "stopped": None, "retry_at": None,
+    }
+    svc.sync_period_reach.return_value = {"calls": 0, "rows": 0, "pending": 0, "stopped": None, "retry_at": None}
+    return svc
+
+
+def _run_and_capture(caplog, svc) -> list[str]:
+    leads = MagicMock()
+    leads.sync_all.return_value = _leads_result(forms=1, leads=0)
+    with caplog.at_level("INFO", logger=sched.logger.name):
+        sched._sync_job_sync(
+            cfg=_Cfg(account="act_123", token="tok", org=_ORG),
+            admin_client_factory=lambda: MagicMock(),
+            service_factory=lambda **_: svc,
+            adapter_factory=lambda **_: MagicMock(),
+            leads_service_factory=lambda **_: leads,
+        )
+    return [r.getMessage() for r in caplog.records]
+
+
+def test_a_step_that_writes_zero_rows_still_logs_its_outcome(caplog):
+    """2026-12-04 -> 12-15: `ads_period_reach`, `ads_lifetime_loads` and `ads_object_observations` looked dead
+    because these steps logged only when they made Graph calls (and the structure-history count was never
+    logged at all). 'Nothing due' and 'never ran' were the same silence in the container log. Every step now
+    says what it wrote, zero included, and why."""
+    msgs = _run_and_capture(caplog, _quiet_ads_svc())
+
+    lifetime = [m for m in msgs if "lifetime backfill" in m]
+    assert lifetime, "lifetime backfill step left no line in the log"
+    assert "calls=0" in lifetime[-1] and "complete=True" in lifetime[-1]
+
+    reach = [m for m in msgs if "period reach" in m]
+    assert reach, "period reach step left no line in the log"
+    assert "calls=0" in reach[-1] and "rows=0" in reach[-1] and "up to date" in reach[-1]
+
+    console = [m for m in msgs if "console done" in m]
+    assert console and "observations=0" in console[-1] and "ads=40" in console[-1]
+
+
+def test_a_stalled_lifetime_backfill_is_a_warning_not_info(caplog):
+    """Ads still pending with no call made is a stall: WARNING, so it is never read as a healthy no-op."""
+    svc = _quiet_ads_svc()
+    svc.backfill_lifetime.return_value = {**svc.backfill_lifetime.return_value, "ads_pending": 12, "complete": False}
+    _run_and_capture(caplog, svc)
+    stalled = [r for r in caplog.records if "lifetime backfill" in r.getMessage()]
+    assert stalled and stalled[-1].levelname == "WARNING"
+    assert "pending=12" in stalled[-1].getMessage()

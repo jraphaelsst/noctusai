@@ -263,13 +263,15 @@ class AdsSyncService:
 
         Parent ids come from the objects themselves (``AdSet.campaign_id``,
         ``Ad.adset_id``). A ``MetaGraphError`` propagates (no-silent-error
-        contract, module docstring). Returns per-level upsert counts."""
+        contract, module docstring). Returns per-level upsert counts plus
+        ``observations``: the structure-history rows appended this run (0 =
+        nothing changed), so the run log can tell "unchanged" from "broken"."""
         acct = _acct_prefixed(ad_account_id)
         now_iso = datetime.now(timezone.utc).isoformat()
-        counts = {"campaigns": 0, "adsets": 0, "ads": 0}
+        counts = {"campaigns": 0, "adsets": 0, "ads": 0, "observations": 0}
 
         campaigns = adapter.list_ad_campaigns(ad_account_id)
-        self._record_observations(org_id=org_id, observed_at=now_iso, observations=[
+        counts["observations"] += self._record_observations(org_id=org_id, observed_at=now_iso, observations=[
             {"object_id": c.id, "level": "campaign", "parent_id": None, "name": c.name, "status": c.status,
              "effective_status": c.effective_status, "daily_budget_cents": c.daily_budget,
              "lifetime_budget_cents": c.lifetime_budget}
@@ -288,7 +290,7 @@ class AdsSyncService:
         )
 
         adsets = adapter.list_ad_sets(ad_account_id)
-        self._record_observations(org_id=org_id, observed_at=now_iso, observations=[
+        counts["observations"] += self._record_observations(org_id=org_id, observed_at=now_iso, observations=[
             {"object_id": a.id, "level": "adset", "parent_id": a.campaign_id, "name": a.name, "status": a.status,
              "effective_status": a.effective_status, "daily_budget_cents": a.daily_budget,
              "lifetime_budget_cents": a.lifetime_budget, "bid_strategy": a.bid_strategy,
@@ -308,7 +310,7 @@ class AdsSyncService:
         )
 
         ads = adapter.list_ads(ad_account_id)
-        self._record_observations(org_id=org_id, observed_at=now_iso, observations=[
+        counts["observations"] += self._record_observations(org_id=org_id, observed_at=now_iso, observations=[
             {"object_id": a.id, "level": "ad", "parent_id": a.adset_id, "name": a.name, "status": a.status,
              "effective_status": a.effective_status, "creative_id": a.creative_id,
              "video_id": _video_id(a.creative_object_story_spec)}

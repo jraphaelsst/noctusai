@@ -94,6 +94,16 @@ def test_observations_use_no_extra_graph_read():
     assert calls == ["ads"]
 
 
+def test_sync_hierarchy_returns_how_many_observations_it_appended():
+    """2026-12-15: the run log never said how many structure-history rows a sync wrote, so a week of
+    'unchanged' looked exactly like 'the step is broken'. The count rides on the returned counts."""
+    admin = FakeAdminClient()
+    svc = AdsSyncService(admin_supabase=admin)
+    assert _sync(svc, _Hier())["observations"] == 3  # baseline: campaign + ad set + ad
+    assert _sync(svc, _Hier())["observations"] == 0  # nothing changed
+    assert _sync(svc, _Hier(status="PAUSED"))["observations"] == 1  # only the ad changed
+
+
 # --- period reach ---------------------------------------------------------
 
 def test_closed_weeks_are_friday_to_thursday_in_the_account_timezone():
