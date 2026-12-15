@@ -10,9 +10,9 @@
 | Pré-requisito | Aulas 6.1 e 6.2 · Aula 3.4 (índices) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V33` [03:30–05:00] (o banco como elo mais fraco: limite de conexões, fila, timeout no front) · `E1:V32` [12:30–13:01] (depois de abrir a camada web, o banco é quem não aguenta) · `E1:V04` [07:31–08:00] (leituras caras competem com as escritas por memória, CPU, conexões e disco) · `E1:V26` [01:00–04:02] (as dores do crescimento descendo de camada) · DDIA cap. 1 · S3 L05; insights I2-44, I2-48 · método USE (Brendan Gregg) · teoria de filas, modelo M/M/1 (espera na fila = ρ/(1−ρ) × tempo de serviço) · documentação do PostgreSQL e wiki "Number Of Database Connections" (mais conexões que núcleos e discos aumentam a disputa) · PgBouncer (intermediário de conexões) |
 | Aplicação de referência | o clone sob teste de carga, real (clone); a busca com `LIKE '%…%'` multiplicada pela carga (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; correspondem a P9, P6 e P12 do banco `banco-de-perguntas.md` (15 perguntas com gabarito e ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" A1 (onde olhar cada recurso: comandos e o que ler), A2 (espera na fila × tempo de resposta, reconciliando com a 5.4), A3 (quantas conexões o banco precisa: Little, ponto de partida, intermediário); glossário +2; exercício aponta para A1; narração sem mudança (848 palavras) |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -108,22 +108,22 @@ Na próxima aula: máquina maior ou mais máquinas.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. No teste de carga, a CPU do banco está em 95%, sem nenhum pedido esperando por ela. Já as conexões com o banco estão em 60%, na média do minuto, mas há pedidos esperando por uma conexão livre. Qual dos dois é o gargalo agora, e por que os 60% não tranquilizam?
-2. Você colocou mais três servidores de app e o sistema continua caindo no pico. Qual é o próximo lugar para olhar, e por quê?
-3. Três servidores do app, cada um com um grupo de 50 conexões; o banco aceita 100. No pico, chegam erros de conexão recusada. Por que subir o limite do banco para 300 quase sempre não é a correção, e o que fazer?
+1. No teste de carga, a CPU do banco está em 95%, sem nenhum pedido esperando por ela. Já as conexões com o banco estão em 60%, na média do minuto, mas há pedidos esperando por uma conexão livre. Qual dos dois é o gargalo agora, e por que os 60% não tranquilizam? (→ §2)
+2. Você colocou mais três servidores de app e o sistema continua caindo no pico. Qual é o próximo lugar para olhar, e por quê? (→ §4)
+3. Três servidores do app, cada um com um grupo de 50 conexões; o banco aceita 100. No pico, chegam erros de conexão recusada. Por que subir o limite do banco para 300 quase sempre não é a correção, e o que fazer? (→ §4, A3)
 
 <details><summary>Respostas</summary>
 
-1. As conexões. Utilização é quanto do tempo o recurso está ocupado; saturação é a fila na frente dele, e é a fila que marca o gargalo. Uma CPU a 95% sem fila ainda está dando conta. E a média de 60% num minuto pode esconder segundos inteiros a 100%, que é exatamente quando a fila se forma.
-2. O banco de dados (ou outro recurso compartilhado por todos os servidores, como as conexões com ele): mais servidores de app mandam mais consultas para o mesmo banco, e o gargalo desce para ele.
-3. Porque o banco não ganhou núcleos nem disco: 300 conexões disputando os mesmos recursos deixam cada consulta mais lenta, e cada conexão fica presa por mais tempo. O caminho é diminuir os grupos, colocar um intermediário que compartilha poucas conexões entre os servidores e encurtar as consultas, para cada conexão voltar mais cedo.
+1. As conexões. Utilização é quanto do tempo o recurso está ocupado; saturação é a fila na frente dele, e é a fila que marca o gargalo. Uma CPU a 95% sem fila ainda está dando conta. E a média de 60% num minuto pode esconder segundos inteiros a 100%, que é exatamente quando a fila se forma. (ver §2)
+2. O banco de dados (ou outro recurso compartilhado por todos os servidores, como as conexões com ele): mais servidores de app mandam mais consultas para o mesmo banco, e o gargalo desce para ele. (ver §4)
+3. Porque o banco não ganhou núcleos nem disco: 300 conexões disputando os mesmos recursos deixam cada consulta mais lenta, e cada conexão fica presa por mais tempo. O caminho é diminuir os grupos, colocar um intermediário que compartilha poucas conexões entre os servidores e encurtar as consultas, para cada conexão voltar mais cedo. (ver §4 e A3)
 </details>
 
 ---
 
 ## Exercício (≈ 20 min, fora do vídeo)
 
-1. Rode o teste de carga do clone até a latência disparar. Enquanto ele roda, olhe pelo menos quatro recursos: CPU do app (por núcleo, não só a média) e memória do app, CPU do banco e conexões abertas no banco, comparadas com o tamanho do grupo de conexões do clone.
+1. Rode o teste de carga do clone até a latência disparar. Enquanto ele roda, olhe pelo menos quatro recursos: CPU do app (por núcleo, não só a média) e memória do app, CPU do banco e conexões abertas no banco, comparadas com o tamanho do grupo de conexões do clone. Os comandos e o que ler em cada saída estão em A1.
 2. Monte uma tabela com uma linha por recurso e três colunas: utilização, saturação (tem fila?) e erros. Marque o gargalo.
 3. Com a sua IA: mostre ao Claude Code, ou à IA que você usa, a rota mais lenta e o plano de execução da consulta dela (o `EXPLAIN` da aula 3.4). Peça uma hipótese de por que ela é o gargalo e, antes de aceitar, explique você mesmo a hipótese.
 4. Escreva uma linha: se você corrigir esse gargalo, qual peça você espera que vire o próximo?
@@ -143,3 +143,44 @@ Na próxima aula: máquina maior ou mais máquinas.
 | Limite de conexões | quantas conexões simultâneas o banco aceita; acabar com elas é um gargalo comum, e subir o limite quase nunca é a cura |
 | Intermediário de conexões (*connection pooler*) | processo entre os servidores do app e o banco que compartilha poucas conexões reais entre muitos clientes |
 | Teste de carga | mandar carga crescente e controlada a um sistema para achar onde ele satura |
+| Fila de execução (*run queue*) | processos prontos para rodar esperando um núcleo livre; é a saturação do processador |
+| Troca com o disco (*swap*) | quando a memória acaba e o sistema passa páginas para o disco; é a saturação da memória, e deixa tudo muito lento |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+**A1 · Onde olhar cada recurso, e o que ler na saída**
+
+Os comandos abaixo são do Linux, que é onde o clone roda (num contêiner ou num servidor). Para cada recurso, o que procurar é a utilização, a saturação (a fila) e os erros.
+
+| Recurso | Comando | Utilização | Saturação (a fila) | Erros |
+|---|---|---|---|---|
+| Processador, por núcleo | `top` e aperte `1` (ou `htop`, ou `mpstat -P ALL 1`) | o uso de **cada** núcleo, não só o total | `vmstat 1`, coluna `r`: processos esperando núcleo; se fica acima do número de núcleos, há fila | — |
+| Memória | `free -m` | memória usada | `vmstat 1`, colunas `si` e `so`: troca com o disco acontecendo agora; deveria ser zero | processo morto por falta de memória (no registro do sistema, *out of memory*) |
+| Disco | `iostat -x 1` | `%util` | `aqu-sz` (em versões antigas, `avgqu-sz`): pedidos na fila do disco; `r_await` e `w_await`: espera em milissegundos | erros de leitura e escrita no registro do sistema |
+| Contêiner | `docker stats` | CPU % (100% = **um** núcleo; num contêiner com 4 núcleos, o máximo é 400%) e memória usada ÷ limite | — | contêiner reiniciado |
+| Conexões com o banco (PostgreSQL) | `SHOW max_connections;` (o padrão é 100) e `SELECT state, count(*) FROM pg_stat_activity GROUP BY state;` | conexões abertas ÷ limite | pedidos do app esperando uma conexão livre do grupo (aparece no registro ou nas métricas da biblioteca do grupo) | a mensagem `sorry, too many clients already` e tempo esgotado ao pedir conexão |
+| Travas (PostgreSQL) | `SELECT wait_event_type, count(*) FROM pg_stat_activity WHERE state = 'active' GROUP BY 1;` | — | consultas com `wait_event_type = Lock`: esperando uma trava | `deadlock detected` no registro |
+
+Dois cuidados de leitura. Primeiro, o "CPU 25%" de uma máquina com quatro núcleos pode ser um núcleo a 100%: é por isso que se olha por núcleo. Segundo, no `pg_stat_activity`, muitas conexões em `idle in transaction` são conexões presas por uma transação que o app abriu e não fechou: elas ocupam o limite sem trabalhar.
+
+**A2 · Espera na fila × tempo de resposta: as duas contas do mesmo modelo**
+
+No modelo simples de fila (pedidos chegando ao acaso, um atendente), com utilização *u*:
+- **espera na fila** = u ÷ (1 − u) × tempo de atendimento;
+- **tempo de resposta** = espera + atendimento = 1 ÷ (1 − u) × tempo de atendimento.
+
+| utilização | espera na fila | tempo de resposta |
+|---|---|---|
+| 50% | 1× | 2× |
+| 80% | 4× | 5× |
+| 90% | 9× | 10× |
+
+Esta aula mostra a coluna da espera; a aula 5.4 mostrou a do tempo de resposta (50% → 2×, 90% → 10×). É o mesmo modelo: as duas colunas diferem só pelo atendimento de 1×. O modelo é intuição, não previsão exata: sistemas reais têm vários atendentes e chegadas em rajadas, e a curva muda de lugar, mas o formato (plana, depois quase vertical) se mantém.
+
+**A3 · Quantas conexões o banco precisa de verdade**
+
+A Lei de Little da aula 6.1 dá a resposta: **conexões em uso, em média = consultas por segundo × duração de cada consulta**. Com 1.200 consultas por segundo de 8 ms, são em média 1.200 × 0,008 ≈ 10 conexões ocupadas. Um grupo um pouco maior que isso, para os picos, basta. Se a conta dá muito mais conexões do que o banco tem de núcleos, o problema costuma ser consulta lenta, e não grupo pequeno.
+
+Ponto de partida para o tamanho total (a documentação do PostgreSQL, na página "Number Of Database Connections", sugere): conexões ≈ núcleos do banco × 2, mais o número de discos. É um ponto de partida para medir, não uma lei.
+
+Com vários servidores do app, some os grupos: 4 servidores × 25 conexões = 100, que já é o limite padrão do PostgreSQL. Quando os servidores são muitos, um **intermediário de conexões** (como o PgBouncer) fica entre eles e o banco: cada servidor fala com o intermediário, e ele empresta uma das poucas conexões reais só durante cada transação.

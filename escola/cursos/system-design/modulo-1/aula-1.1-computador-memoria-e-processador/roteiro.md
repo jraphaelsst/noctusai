@@ -10,9 +10,9 @@
 | Pré-requisito | Módulo 0 |
 | Fontes (internas, não narradas) | S3 L03 (fase 1, tópicos 1 a 3) · S3 insights I1-17, I1-20 · ordens de grandeza de latência de memória, SSD e HD (conhecimento consolidado de arquitetura de computadores; tabela "latency numbers every programmer should know", valores atualizados) · DDIA cap. 1 (durabilidade) · *Ariane 5 Flight 501 Failure*, relatório da comissão de inquérito (J. L. Lions, 1996: estouro na conversão do viés horizontal, BH, para inteiro de 16 bits) · E1, vídeo `E1:V35` [02:10–04:18] (fração que não cabe em binário) · E1, vídeo `E1:V30` [09:50–10:12] (inteiro de 16 bits) · E1, vídeo `E1:V22` [26:04–27:31] (contador de 8 bits) · versões precisas: relatório da comissão de inquérito do Ariane 501 (Lions, 1996: estouro na conversão de 64 bits para inteiro de 16 bits, unidade inercial desligada) · Leveson e Turner (1993), "An Investigation of the Therac-25 Accidents" (variável de 1 byte incrementada em vez de receber valor fixo: a cada 256 passagens virava 0 e a checagem era pulada) · IEEE 754 (0,1 sem representação binária exata) · Redis pela rede no mesmo data center ≈ 0,1–0,5 ms (a escada de latências segue a tabela padrão, não a do vídeo) · caso público do contador de visualizações do YouTube passado para 64 bits (2014; anúncio público da plataforma) · caixa de ferramentas #43 (contadores e identificadores em 64 bits) e #26 (dinheiro nunca em ponto flutuante) |
 | Aplicação de referência | buscador do Google (respostas vindas da memória), real · script que lê um CSV grande, simulado · Ariane 5 (1996) e Therac-25 (anos 1980), casos históricos reais, só como exemplos de número que não cabe (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. Banco completo (14 perguntas com gabarito, mapa do assunto e objetivos) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): nova seção "Todo número tem tamanho" (16 bits do Ariane 5, contador de 8 bits do Therac-25, 0,1 em binário); cache pela rede em 0,1–0,5 ms no "Da prática" · revisão de precisão (arquiteto), 2026-12-04 (Ariane 5: o valor convertido era o viés horizontal, BH, segundo o relatório da comissão de inquérito do voo 501, 1996) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): caches dentro do processador (a mesma ideia em cada nível); inteiro de 32 bits e o caso do contador de visualizações (identificadores e contadores em 64 bits); bloco novo "Com a IA"; teste reescrito com cenários |
+| Mudanças | v1 (2026-12-04): nova seção "Todo número tem tamanho" (16 bits do Ariane 5, contador de 8 bits do Therac-25, 0,1 em binário); cache pela rede em 0,1–0,5 ms no "Da prática" · revisão de precisão (arquiteto), 2026-12-04 (Ariane 5: o valor convertido era o viés horizontal, BH, segundo o relatório da comissão de inquérito do voo 501, 1996) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): caches dentro do processador (a mesma ideia em cada nível); inteiro de 32 bits e o caso do contador de visualizações (identificadores e contadores em 64 bits); bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (medir sem o cache do sistema, a conta dos bits e os tipos do banco, 0,1 + 0,2 e dinheiro, "memória" do celular); exercício corrigido (o arquivo recém-gerado já está no cache do sistema, então a primeira leitura também saía rápida); teste com ponteiros; narração sem mudança (1.035 palavras) |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -117,17 +117,19 @@ Na próxima aula: quem reparte o processador e a memória entre os programas, o 
 
 ## Teste da aula (opcional, para se autoavaliar)
 
+> Banco completo (14 perguntas, com gabarito): `banco-de-perguntas.md`.
+
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Uma loja guarda o carrinho de cada cliente só na memória do servidor, sem gravar em lugar nenhum. O servidor reinicia no meio de uma promoção. O que os clientes perdem, e o que muda se o carrinho for gravado no banco de dados?
-2. Num plano, alguém escreveu: "o cache responde em 100 nanossegundos, então cada página pode fazer 500 leituras nele sem custo". O que está errado nessa conta?
-3. A tabela de pedidos usa um identificador inteiro de 32 bits com sinal e recebe 5 milhões de pedidos por dia (valores de exemplo). Em quanto tempo, em ordem de grandeza, o identificador estoura, e qual é a correção?
+1. Uma loja guarda o carrinho de cada cliente só na memória do servidor, sem gravar em lugar nenhum. O servidor reinicia no meio de uma promoção. O que os clientes perdem, e o que muda se o carrinho for gravado no banco de dados? (→ §2, §6)
+2. Num plano, alguém escreveu: "o cache responde em 100 nanossegundos, então cada página pode fazer 500 leituras nele sem custo". O que está errado nessa conta? (→ §7)
+3. A tabela de pedidos usa um identificador inteiro de 32 bits com sinal e recebe 5 milhões de pedidos por dia (valores de exemplo). Em quanto tempo, em ordem de grandeza, o identificador estoura, e qual é a correção? (→ §5, A2)
 
 <details><summary>Respostas</summary>
 
-1. Perdem o carrinho: a memória é volátil e foi esvaziada no reinício. Gravado no banco, o carrinho está no disco, que é persistente; o servidor volta e o carrinho continua lá. A memória pode guardar uma cópia para responder rápido, mas a versão que vale fica no disco.
-2. O cache costuma estar em outra máquina: cada leitura é uma viagem pela rede, de 0,1 a 0,5 ms, não 100 ns. Quinhentas leituras em sequência somam de 50 a 250 ms, o que é muito tempo para uma página. Leia em lote ou guarde menos coisas separadas.
-3. O teto é cerca de 2,1 bilhões; 2,1 bilhões ÷ 5 milhões por dia ≈ 430 dias, pouco mais de um ano. A correção é usar um inteiro de 64 bits (no PostgreSQL, `bigint`) desde a criação da tabela, porque trocar depois, com a tabela cheia, é uma migração cara.
+1. Perdem o carrinho: a memória é volátil e foi esvaziada no reinício. Gravado no banco, o carrinho está no disco, que é persistente; o servidor volta e o carrinho continua lá. A memória pode guardar uma cópia para responder rápido, mas a versão que vale fica no disco. (§2, §6)
+2. O cache costuma estar em outra máquina: cada leitura é uma viagem pela rede, de 0,1 a 0,5 ms, não 100 ns. Quinhentas leituras em sequência somam de 50 a 250 ms, o que é muito tempo para uma página. Leia em lote ou guarde menos coisas separadas. (§7)
+3. O teto é cerca de 2,1 bilhões; 2,1 bilhões ÷ 5 milhões por dia ≈ 430 dias, pouco mais de um ano. A correção é usar um inteiro de 64 bits (no PostgreSQL, `bigint`) desde a criação da tabela, porque trocar depois, com a tabela cheia, é uma migração cara. (§5; a conta e os nomes dos tipos: A2)
 </details>
 
 ---
@@ -136,10 +138,13 @@ Na próxima aula: quem reparte o processador e a memória entre os programas, o 
 
 Meça a diferença no seu próprio computador.
 
-1. Peça à IA que você usa (no piloto, o Claude Code) um script curto que gere um arquivo de texto grande (uns 500 MB) e depois meça o tempo de ler esse arquivo inteiro **duas vezes seguidas**.
+1. Peça à IA que você usa (no piloto, o Claude Code) um script curto que gere um arquivo de texto grande (uns 500 MB) e um segundo script que meça o tempo de ler esse arquivo inteiro **duas vezes seguidas**.
+   Entre os dois, **esvazie o cache do sistema** (reinicie o computador ou use o comando do A1): o arquivo que acabou de ser gravado ainda está na memória, e sem esse passo a primeira leitura também sai rápida.
 2. Rode o script e anote os dois tempos. A segunda leitura foi mais rápida? Explique o porquê **com as suas palavras**, antes de perguntar à IA.
 3. Agora pergunte à IA a explicação dela e compare. Se discordar de algo, peça a fonte (a documentação do seu sistema operacional, por exemplo).
 4. Abra o monitor de atividade do seu computador: quanta memória e quanto disco ele tem? Quantas vezes o disco é maior?
+
+Para ler os tempos: divida o tamanho pelo tempo e compare as velocidades (A1).
 
 Bônus: pense num app que você usa todo dia. Que dado dele você acha que fica em memória, e qual precisa estar no disco?
 
@@ -164,3 +169,57 @@ Bônus: pense num app que você usa todo dia. Que dado dele você acha que fica 
 | Cache do processador | memórias pequenas dentro do processador, de poucos nanossegundos, que guardam o que acabou de ser usado |
 | Inteiro de 32 e de 64 bits | números inteiros de tamanho fixo; o de 32 bits com sinal vai até ~2,1 bilhões, o de 64 bits vai muito além de qualquer contador real |
 | Ponto flutuante | o formato que guarda números com vírgula de forma aproximada; ótimo para medidas, errado para dinheiro |
+| Cache do sistema operacional | memória que o sistema usa para guardar o que acabou de ler ou gravar no disco, para a próxima leitura não voltar ao disco (A1) |
+| `smallint`, `integer`, `bigint` | os nomes, no PostgreSQL, dos inteiros de 16, 32 e 64 bits (A2) |
+| Decimal (`numeric`) | tipo de número com vírgula guardado de forma exata, em dígitos decimais; o certo para dinheiro (A3) |
+| Armazenamento | onde o dado fica guardado de forma persistente (disco, SSD, memória flash do celular); no dia a dia, chamado de "memória" por engano (A4) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional, para quem quer ir além do vídeo. O teste e o banco de perguntas podem apontar para estes itens.
+
+### A1 · Como medir sem se enganar com o cache do sistema
+
+Quando um programa grava um arquivo, o sistema operacional guarda uma cópia do que foi gravado na memória livre, no **cache do sistema operacional** (também chamado de cache de páginas). Quando um programa lê um arquivo, acontece o mesmo. A aposta é que alguém vai pedir aquele dado de novo.
+
+Isso engana quem mede. Se o seu script gera um arquivo de 500 MB e logo em seguida o lê, a primeira leitura já encontra quase tudo na memória e sai rápida: você mediu a memória, não o disco. Para medir o disco de verdade, esvazie esse cache entre gerar e ler:
+
+- **o jeito que funciona em qualquer sistema:** reinicie o computador;
+- **macOS:** no Terminal, `sudo purge`;
+- **Linux:** `sync; echo 3 | sudo tee /proc/sys/vm/drop_caches` (o `sync` grava no disco o que estava pendente; o `echo 3` manda o sistema descartar o cache);
+- **Windows:** reinicie; não há um comando simples e padrão para isso.
+
+Depois, leia o resultado como velocidade: **tamanho ÷ tempo**. Exemplo com valores ilustrativos: 500 MB lidos em 2,5 s na primeira vez dão 200 MB/s (veio do disco); 0,25 s na segunda vez dão 2.000 MB/s (veio da memória), dez vezes mais. Os seus números vão ser outros; o que importa é a diferença entre as duas leituras. Se a máquina tiver pouca memória livre, o sistema pode não conseguir guardar o arquivo inteiro, e a segunda leitura melhora menos.
+
+### A2 · A conta do tamanho de um número, e os nomes dos tipos no banco
+
+Com **n bits** dá para escrever 2ⁿ valores diferentes (cada bit dobra as possibilidades).
+
+- **Sem sinal** (só positivos): de 0 até 2ⁿ − 1.
+- **Com sinal** (um bit vai para o sinal): de −2ⁿ⁻¹ até 2ⁿ⁻¹ − 1.
+
+| Bits | Maior valor sem sinal | Maior valor com sinal |
+|---|---|---|
+| 8 | 255 | 127 |
+| 16 | 65.535 | 32.767 |
+| 32 | 4.294.967.295 (~4,3 bilhões) | 2.147.483.647 (~2,1 bilhões) |
+| 64 | ~1,8 × 10¹⁹ | ~9,2 × 10¹⁸ (~9,2 quintilhões) |
+
+**Quanto tempo até estourar:** teto ÷ ritmo de crescimento. Um contador de 64 bits com sinal, somando um milhão por segundo, leva 9,2 × 10¹⁸ ÷ 10⁶ ≈ 9,2 × 10¹² segundos, uns 290 mil anos. Por isso 64 bits é a escolha segura para identificadores e contadores. O custo é pequeno: 4 bytes a mais por valor guardado.
+
+**Os nomes no banco.** No PostgreSQL, o banco usado neste curso, os inteiros se chamam `smallint` (16 bits), `integer` (32 bits) e `bigint` (64 bits); um identificador automático do tipo `serial` é um `integer`, e o `bigserial` é um `bigint`. No MySQL, `INT` tem 32 bits e `BIGINT`, 64. Para conferir o tipo de uma coluna, olhe o arquivo que criou a tabela (a migração) e procure o tipo ao lado do nome da coluna; no PostgreSQL, o comando `\d pedidos`, no terminal do banco (`psql`), mostra cada coluna da tabela `pedidos` com o seu tipo.
+
+### A3 · Por que 0,1 + 0,2 não dá 0,3, e o que usar para dinheiro
+
+Assim como 1/3 não tem fim em decimal (0,333…), 0,1 não tem fim em binário. O **ponto flutuante** guarda uma aproximação. Na maioria das linguagens, a conta `0.1 + 0.2` devolve `0.30000000000000004`. Para uma medida de temperatura, esse erro não importa. Para dinheiro, importa: somando milhões de lançamentos, os centavos começam a não bater, e uma comparação como "o pago é igual ao devido?" pode dar falso.
+
+Para dinheiro, use uma de duas saídas:
+
+- guardar **centavos em um inteiro** (R$ 19,90 vira 1990), em 64 bits;
+- usar um tipo **decimal exato**, que guarda dígitos decimais (no PostgreSQL, `numeric`).
+
+O tema volta quando o curso tratar de dados e de dinheiro no banco; por ora, a regra é: dinheiro nunca em ponto flutuante.
+
+### A4 · "Meu celular tem 256 GB de memória": qual memória?
+
+No dia a dia, "memória do celular" quer dizer o espaço para fotos e apps. Isso é **armazenamento**: memória flash, persistente, o "disco" do celular. A memória desta aula, a RAM, é outra peça, bem menor: num celular comum, de 4 a 16 GB (ordem de grandeza). Por isso as fotos continuam lá quando o celular desliga, e os apps abertos precisam recarregar depois de reiniciar. Quando ler "memória" num texto técnico, confira de qual se trata: a volátil (RAM) ou o armazenamento persistente.

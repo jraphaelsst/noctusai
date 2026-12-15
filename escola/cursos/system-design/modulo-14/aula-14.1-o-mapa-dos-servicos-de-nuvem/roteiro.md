@@ -10,9 +10,9 @@
 | Pré-requisito | Módulos 6 (desempenho: balanceador, cache, CDN, fila) e 9 (evolução) · Aula 5.5 (estimativas) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V31` [19:31–21:00] (equivalências de banco, cache e fila na AWS; começar pela AWS; provisionar num projeto de brinquedo; arquitetar com experiência, não com o que ouviu falar) · E1, vídeo `E1:V20` [47:01–48:00] (armazenamento que "escala até o limite do cartão"; banco gerenciado pago pelo uso) · S3 L04 50:30–56:00 (insights I1-90, I1-91) · docs oficiais de preços e de produtos da AWS, do Google Cloud e do Azure (nomes dos serviços em 2026-12; conferir antes da produção) · modelo de responsabilidade compartilhada (docs da AWS) · página de preços da AWS (ElastiCache, NAT Gateway, transferência de dados entre zonas) e anúncio da Microsoft sobre a aposentadoria do Azure Cache for Redis em favor do Azure Managed Redis (reconferir antes da produção) · caixa de ferramentas do estudo privado, itens "qual o custo mensal desta mudança?" e "resumo de três linhas para quem aprova" (síntese nossa) |
 | Aplicação de referência | o desenho do clone traduzido em serviços de nuvem, real (clone) (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (15 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): Azure Cache for Redis → Managed Redis na tabela; custos que surpreendem (tráfego entre zonas, gateway NAT, logs); custo mensal de uma mudança em três linhas, com conta de exemplo; bloco novo "Com a IA"; teste 1 vira cenário; exercício ganha as três linhas |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): Azure Cache for Redis → Managed Redis na tabela; custos que surpreendem (tráfego entre zonas, gateway NAT, logs); custo mensal de uma mudança em três linhas, com conta de exemplo; bloco novo "Com a IA"; teste 1 vira cenário; exercício ganha as três linhas · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A5 (as contas de hora/mês, saída, NAT e entre zonas; onde fica a calculadora e o alerta de orçamento, que avisa e não desliga; desconto por compromisso só para a base; caso 37signals 2022–2023; nomes que mudam e Pub/Sub × Cloud Tasks), que ensina o "como fazer" do exercício; preços de exemplo marcados como não verificados em 2026-12; ponteiros no teste; narração inalterada |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -114,15 +114,15 @@ Na próxima aula: como pagar pelo pico só enquanto ele dura.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Você propõe pôr um cache gerenciado na frente do catálogo, e quem aprova pergunta: "quanto isso custa?". Que três linhas você entrega, e que custos fáceis de esquecer entram na conta?
-2. Num banco gerenciado, o que continua sendo responsabilidade sua?
-3. Um app de fotos guarda pouco e entrega muito. Qual linha da conta tende a pesar mais, e que peça ajuda?
+1. Você propõe pôr um cache gerenciado na frente do catálogo, e quem aprova pergunta: "quanto isso custa?". Que três linhas você entrega, e que custos fáceis de esquecer entram na conta? (→ §4, A1)
+2. Num banco gerenciado, o que continua sendo responsabilidade sua? (→ §2)
+3. Um app de fotos guarda pouco e entrega muito. Qual linha da conta tende a pesar mais, e que peça ajuda? (→ §4)
 
 <details><summary>Respostas</summary>
 
-1. Custo por mês (preço por hora × cerca de 730 horas, por nó e por réplica), o que a mudança evita (por exemplo, a latência do catálogo medida antes e o alvo depois) e o que ela destrava. Na conta entram também o tráfego entre zonas, a transferência de saída, os logs e as horas do time para operar; os preços são conferidos na página oficial do provedor, não na memória da IA.
-2. Quem tem acesso, a configuração (rede, senhas, permissões) e os dados: o que se guarda, por quanto tempo e quem vê. O provedor cuida da instalação, das atualizações e do hardware.
-3. A transferência de saída (dados que saem para a internet). A CDN ajuda, entregando de perto e com custo de saída normalmente menor.
+1. Custo por mês (preço por hora × cerca de 730 horas, por nó e por réplica), o que a mudança evita (por exemplo, a latência do catálogo medida antes e o alvo depois) e o que ela destrava. Na conta entram também o tráfego entre zonas, a transferência de saída, os logs e as horas do time para operar; os preços são conferidos na página oficial do provedor, não na memória da IA (§4; as contas em A1, a calculadora em A2).
+2. Quem tem acesso, a configuração (rede, senhas, permissões) e os dados: o que se guarda, por quanto tempo e quem vê. O provedor cuida da instalação, das atualizações e do hardware (§2).
+3. A transferência de saída (dados que saem para a internet). A CDN ajuda, entregando de perto e com custo de saída normalmente menor (§4).
 </details>
 
 ---
@@ -134,7 +134,7 @@ Use o desenho do seu projeto-espinha (ou da loja do aluno, o padrão do curso).
 1. Ponha embaixo de cada peça a **categoria** (máquina, contêiner, função, banco gerenciado, cache, fila, armazenamento, CDN, balanceador, DNS).
 2. Traduza para os serviços de **um** provedor, usando a tabela da aula.
 3. Para cada serviço, escreva **como ele cobra** (por hora, por chamada, por GB guardado, por GB que sai).
-4. Com a sua IA: peça ao Claude Code, ou à IA que você usa, uma estimativa mensal para a carga que você estimou no Módulo 5. Confira cada número na calculadora oficial de preços do provedor e anote onde a IA errou (preço antigo? linha esquecida?).
+4. Com a sua IA: peça ao Claude Code, ou à IA que você usa, uma estimativa mensal para a carga que você estimou no Módulo 5. Confira cada número na calculadora oficial de preços do provedor (onde fica e como usar: A2 do "Para aprofundar") e anote onde a IA errou (preço antigo? linha esquecida?).
 5. Escolha uma mudança que você pretende fazer no projeto (um cache, uma réplica, uma CDN) e escreva as três linhas: **custo por mês, o que evita, o que destrava**.
 
 ## Frase-resumo
@@ -156,3 +156,26 @@ Use o desenho do seu projeto-espinha (ou da loja do aluno, o padrão do curso).
 | Zona de disponibilidade | um ou mais centros de dados separados dentro de uma região; o tráfego entre zonas costuma ser cobrado |
 | Gateway NAT | peça que deixa máquinas sem endereço público saírem para a internet; cobra por hora e por GB que passa |
 | Custo mensal de uma mudança | três linhas que acompanham toda proposta: quanto custa por mês, o que evita, o que destrava |
+| Calculadora de preços | página oficial do provedor que estima o custo mensal, linha por linha, para um serviço, região e quantidade (A2) |
+| Desconto por compromisso | preço menor em troca de prometer usar um volume por 1 ou 3 anos; serve para a base constante, não para o pico (A3) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura para depois do vídeo. Cada item ensina algo que o teste, o exercício e o banco de perguntas podem cobrar. Preços abaixo são **valores de exemplo** para treinar a conta; o preço real se confere sempre na página oficial do provedor, na região que você vai usar.
+
+**A1 · As contas que mais aparecem.**
+- **Hora ligada → mês:** um ano tem 8.760 horas; dividido por 12, dá **730 horas por mês**. Custo mensal = preço por hora × 730 × número de cópias. Exemplo: um banco a US$ 0,20/h com uma réplica em outra zona: 0,20 × 730 × 2 = US$ 292.
+- **Transferência de saída:** custo = GB que saem × preço por GB. Exemplo: um app entrega 4 TB por mês (4.000 GB) a US$ 0,09/GB: US$ 360 por mês, provavelmente mais do que o armazenamento das mesmas fotos.
+- **Gateway NAT:** cobra por hora **e** por GB que passa. Exemplo: US$ 0,045/h × 730 = US$ 33 fixos, mais 2.000 GB × US$ 0,045 = US$ 90; total US$ 123. Repare que os workers que baixam e enviam arquivos pela internet passam tudo pelo NAT.
+- **Entre zonas:** tráfego entre zonas da mesma região costuma ser cobrado nos dois sentidos (por exemplo, US$ 0,01/GB em cada ponta). 10 TB por mês entre o servidor e uma réplica em outra zona: 10.000 × 0,01 × 2 = US$ 200.
+[Os preços de exemplo seguem a ordem de grandeza das tabelas públicas da AWS na região us-east-1 até 2025; não foram conferidos em dezembro de 2026: não verificado.]
+
+**A2 · Onde fazer a conta e onde criar o alerta.** Cada provedor tem uma calculadora oficial: **AWS Pricing Calculator**, **Google Cloud Pricing Calculator** e **Azure Pricing Calculator**. Nelas você escolhe o serviço, a região e o tamanho, e informa as quantidades (horas, GB guardados, GB que saem, requisições). O resultado é a estimativa mensal por linha; salve o link da estimativa junto da proposta.
+O alerta de orçamento fica no painel de cobrança: na AWS, **Billing and Cost Management → Budgets**; no Google Cloud, **Faturamento → Orçamentos e alertas**; no Azure, **Cost Management → Budgets**. Você define um valor mensal e os limites de aviso (por exemplo, 50%, 80% e 100%) e um e-mail.
+Um cuidado que pega muita gente: **o alerta avisa, não desliga.** Por padrão, nenhum dos três corta o gasto quando o orçamento estoura; o recurso continua ligado e cobrando. Cortar exige uma ação configurada à parte (na AWS, as *budget actions* podem aplicar uma política que bloqueia criar recursos ou parar certas máquinas) ou alguém agindo no aviso.
+
+**A3 · Carga constante: o desconto por compromisso.** Para uma carga que roda 24 horas por dia o ano inteiro, pagar "por hora, sem compromisso" é o preço mais caro. Os provedores dão desconto relevante em troca de um compromisso de 1 ou 3 anos de uso (na AWS, *Savings Plans* e instâncias reservadas; no Google Cloud, descontos por compromisso de uso; no Azure, reservas). A regra de decisão: compromisso só para a **base** que você tem certeza de usar o ano todo; o pico continua sob demanda (aula 14.2). Comprometer-se com o pico é pagar o ano inteiro por algo que roda poucas semanas.
+
+**A4 · Caso real: sair da nuvem quando a carga é grande e constante (37signals, 2022–2023).** A 37signals, empresa do Basecamp e do HEY, anunciou em 2022 que estava tirando os seus sistemas da nuvem pública e voltando para servidores próprios alugados num centro de dados. Em textos públicos do CTO, a empresa contou uma conta de nuvem de cerca de US$ 3,2 milhões em 2022 e projetou economizar cerca de US$ 7 milhões em cinco anos com a mudança [valores segundo a própria empresa; não auditados]. O motivo é o da §4: a carga deles é grande, estável e previsível, e a empresa tem gente para operar hardware. O caso não diz que "nuvem é cara"; diz que **a conta muda com o formato da carga e com o time que você tem**. Para uma empresa pequena, com carga variável e sem time de operação, a mesma conta costuma sair a favor da nuvem.
+
+**A5 · O que muda quando o serviço "muda de nome".** Os nomes da tabela da §3 mudam com o tempo: o Google renomeou o Cloud Functions para **Cloud Run functions** em 2024; a Microsoft anunciou a aposentadoria do Azure Cache for Redis em favor do **Azure Managed Redis**. Por isso o curso ensina a categoria primeiro. Ao ler uma estimativa (sua ou da IA), confira na documentação oficial se o serviço citado ainda existe com aquele nome e se o preço é da região certa. Um detalhe da tabela: no Google Cloud, o Pub/Sub é um serviço de tópicos e assinaturas (aula 13.2); ele funciona como fila quando cada assinatura tem consumidores que repartem as mensagens, e para tarefas agendadas com controle de ritmo existe também o Cloud Tasks.

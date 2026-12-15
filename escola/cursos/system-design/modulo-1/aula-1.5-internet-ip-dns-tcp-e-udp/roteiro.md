@@ -10,9 +10,9 @@
 | Pré-requisito | Aula 1.4 |
 | Fontes (internas, não narradas) | S3 L03 (fase 1, tópico 11: internet, DNS, URL, portas, TCP/UDP) · S3 insights I1-30, I1-31, I1-33, I1-45 · RFC 791 (IP), RFC 9293 (TCP), RFC 768 (UDP), RFC 1034/1035 (DNS), RFC 9000 (QUIC), RFC 9114 (HTTP/3), RFC 8446 (TLS 1.3) · MDN, "How the web works". Endereços IP de exemplo tirados das faixas reservadas para documentação (RFC 5737). · E1, vídeo `E1:V13` [13:30–16:01] (camadas 4 e 7 aplicadas ao balanceador) · versão precisa: o TLS fica acima do TCP (não na camada 4, como o vídeo agrupa); o ganho do L4 é não abrir o conteúdo, e o L7 precisa terminar o TLS para ler o HTTP · documentação do nginx e do HAProxy (modos TCP e HTTP) · RFC 1035 e RFC 2181 (TTL do DNS) e prática de migração (baixar a validade antes da troca) · RFC 9000 §2 (fluxos independentes; fim do bloqueio de cabeça de fila entre fluxos) · RFC 6125 / RFC 9525 (verificação do nome do certificado) |
 | Aplicação de referência | abrir youtube.com · uma chamada de vídeo (UDP), reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma aponta a seção que a ensina. Banco completo (14 perguntas, com mapa do assunto, objetivos e gabarito): `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "Da prática" ganha o gancho do balanceador de camada 4 × camada 7, com o TLS no lugar certo (acima do TCP) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): QUIC sem bloqueio de cabeça de fila entre fluxos; seção 2 ganha a validade do DNS na migração (baixar antes, servidor antigo de pé até zerar); bloco novo "Com a IA" (não desligar a verificação do TLS); teste reescrito com cenários; exercício ganha a leitura da validade no `dig` |
+| Mudanças | v1 (2026-12-04): "Da prática" ganha o gancho do balanceador de camada 4 × camada 7, com o TLS no lugar certo (acima do TCP) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): QUIC sem bloqueio de cabeça de fila entre fluxos; seção 2 ganha a validade do DNS na migração (baixar antes, servidor antigo de pé até zerar); bloco novo "Com a IA" (não desligar a verificação do TLS); teste reescrito com cenários; exercício ganha a leitura da validade no `dig` · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" A1–A6 (IPv4 × IPv6 e portas; ler o `dig`/`nslookup`; ler o `curl -v`; a mensagem de erro de cada etapa; a conta da migração de DNS; quantas idas e voltas até o primeiro byte); teste com ponteiros e a pergunta 3 alinhada à saída real do `curl`; narração sem mudança; banco de perguntas em `banco-de-perguntas.md` |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -103,16 +103,18 @@ Na próxima aula: a língua que o navegador e o servidor falam por cima disso tu
 ## Teste da aula (opcional, para se autoavaliar)
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
+>
+> Banco completo (14 perguntas, com gabarito): `banco-de-perguntas.md`.
 
-1. Você vai trocar o servidor do seu site na sexta-feira, e o DNS do domínio diz "guarde por 24 horas". O que acontece se você só trocar o endereço na sexta, e o que deveria ter feito antes?
-2. Um app de corridas manda a posição do motorista a cada segundo. Perder uma posição de vez em quando não faz mal, porque a próxima chega logo. TCP ou UDP faria sentido aqui, e o que você ganha?
-3. O site "não abre". `nslookup` devolve um IP, mas o `curl` para em "conectando…" e nunca chega ao TLS. Em que etapa está o problema, e quais etapas você já pode descartar?
+1. Você vai trocar o servidor do seu site na sexta-feira, e o DNS do domínio diz "guarde por 24 horas". O que acontece se você só trocar o endereço na sexta, e o que deveria ter feito antes? (→ §2, A5)
+2. Um app de corridas manda a posição do motorista a cada segundo. Perder uma posição de vez em quando não faz mal, porque a próxima chega logo. TCP ou UDP faria sentido aqui, e o que você ganha? (→ §3, §5)
+3. O site "não abre". `nslookup` devolve um IP, mas o `curl -v` para em `Trying 198.51.100.7:443...`, nunca chega ao TLS e, depois de um tempo, desiste com `timed out`. Em que etapa está o problema, e quais etapas você já pode descartar? (→ §6, A3, A4)
 
 <details><summary>Respostas</summary>
 
-1. Parte dos usuários continua indo ao servidor antigo por até 24 horas, porque os resolvedores guardaram a resposta. Um ou dois dias antes, baixe a validade para alguns minutos; troque; mantenha o servidor antigo de pé até o tráfego dele zerar; depois suba a validade de novo.
-2. Faz sentido algo sobre UDP: uma posição atrasada já não serve, e esperar o reenvio do TCP atrasaria as próximas. Ganha-se fluidez; paga-se com perdas que a aplicação aceita (ou trata). Na prática, muitos apps usam o HTTP comum e funcionam bem: decida pela medida, não pela teoria.
-3. Na conexão TCP: o DNS funcionou (há IP) e o TLS nem começou. Ficam como suspeitos o servidor fora do ar, a porta fechada ou um bloqueio de rede (firewall) no caminho.
+1. Parte dos usuários continua indo ao servidor antigo por até 24 horas, porque os resolvedores guardaram a resposta. Um ou dois dias antes, baixe a validade para alguns minutos; troque; mantenha o servidor antigo de pé até o tráfego dele zerar; depois suba a validade de novo. A antecedência mínima é uma validade antiga, 24 horas (§2, A5).
+2. Faz sentido algo sobre UDP: uma posição atrasada já não serve, e esperar o reenvio do TCP atrasaria as próximas. Ganha-se fluidez; paga-se com perdas que a aplicação aceita (ou trata). Na prática, muitos apps usam o HTTP comum e funcionam bem: decida pela medida, não pela teoria (§3, §5).
+3. Na conexão TCP: o DNS funcionou (há IP) e o TLS nem começou. Ficam como suspeitos o servidor fora do ar, a porta fechada ou um bloqueio de rede (firewall) no caminho. Como desistiu por tempo, e não com `Connection refused`, o mais provável é que nada tenha respondido: máquina fora do ar ou bloqueio descartando os pacotes (§6, A3, A4).
 </details>
 
 ---
@@ -122,10 +124,10 @@ Na próxima aula: a língua que o navegador e o servidor falam por cima disso tu
 Faça o caminho do Enter no terminal.
 
 1. Rode `nslookup youtube.com` (ou `dig youtube.com`). Qual IP voltou? Rode de novo: mudou?
-2. Rode `curl -v https://www.youtube.com -o /dev/null`. A saída mostra cada etapa.
+2. Rode `curl -v https://www.youtube.com -o /dev/null`. A saída mostra cada etapa (o "Para aprofundar" A3 ensina a ler, linha por linha).
 3. Cole essa saída na IA que você usa (no piloto, o Claude Code) e peça que ela marque onde está o DNS, a conexão TCP, o TLS e o pedido HTTP. Antes de ler a resposta, tente marcar você.
 4. Confira uma das explicações da IA numa fonte primária (o MDN, por exemplo). Ela estava certa?
-5. Rode `dig youtube.com` duas vezes, com um minuto de intervalo, e olhe o número que aparece antes de `IN A`: é a validade restante, em segundos. Ele diminuiu?
+5. Rode `dig youtube.com` duas vezes, com um minuto de intervalo, e olhe o número que aparece antes de `IN A`: é a validade restante, em segundos (A2). Ele diminuiu?
 
 ## Frase-resumo
 
@@ -150,3 +152,77 @@ Faça o caminho do Enter no terminal.
 | Bloqueio de cabeça de fila (*head-of-line blocking*) | no TCP, um pacote perdido faz tudo o que vem atrás esperar; o QUIC evita isso entre fluxos |
 | Balanceador | peça que reparte os pedidos entre vários servidores (módulo 6) |
 | Camada 4 × camada 7 | balanceador que vê só endereço e porta × balanceador que lê o pedido HTTP |
+| IPv4 × IPv6 | endereço de 32 bits (`192.0.2.10`) × de 128 bits (`2001:db8::7`); o DNS devolve o primeiro no registro A e o segundo no AAAA (A1) |
+| Firewall (bloqueio de rede) | equipamento ou regra que deixa passar ou descarta pacotes; quando descarta em silêncio, a conexão espera até desistir (A4) |
+| TLS 1.2 × TLS 1.3 | versões da criptografia; a 1.3 abre a conexão segura em uma ida e volta, a 1.2 em duas (A6) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura para depois do vídeo. Tudo aqui é conteúdo da aula: o teste e o banco de perguntas podem cobrar.
+
+### A1 · IPv4, IPv6 e as portas que você vai ver
+
+O endereço da tela, `192.0.2.10`, é um **IPv4**: quatro números de 0 a 255 separados por ponto. São 32 bits (lembra da aula 1.1?), o que dá cerca de 4,3 bilhões de endereços, menos do que o número de aparelhos ligados hoje. Por isso existe o **IPv6**, com 128 bits, escrito em grupos com dois-pontos, como `2001:db8::7` (essa faixa `2001:db8::` também é reservada para documentação). Um mesmo site costuma ter os dois: o DNS devolve um registro **A** (o endereço IPv4) e um registro **AAAA** (o IPv6).
+
+A **porta** completa o endereço: o IP diz a máquina, a porta diz o serviço dentro dela. As que você vai ver neste curso: **443** (HTTPS), **80** (HTTP sem criptografia, hoje quase só para redirecionar ao 443), **22** (SSH, acesso remoto ao terminal de um servidor), **5432** (PostgreSQL, o banco de dados), **53** (DNS, que pergunta quase sempre por UDP: a pergunta e a resposta cabem num pacote só, e não vale pagar um aperto de mão por isso).
+
+### A2 · Como ler o `dig` e o `nslookup`
+
+Rode `dig youtube.com`. A parte que importa é a `ANSWER SECTION`, com linhas assim (exemplo):
+
+```
+youtube.com.    187    IN    A    198.51.100.7
+```
+
+Da esquerda para a direita: o **nome** perguntado; a **validade restante**, em segundos (187 s, pouco mais de 3 minutos); `IN` (internet); o **tipo** do registro (`A` = endereço IPv4; `AAAA` = IPv6; `CNAME` = "este nome é apelido daquele outro"); e a **resposta**. Rode de novo um minuto depois: se a resposta veio do cache do resolvedor, a validade caiu uns 60. No fim da saída, `Query time: 2 msec` é quanto o resolvedor levou: um número baixo indica que a resposta estava em cache; um número alto, que ele foi perguntar à raiz, ao `.com` e ao servidor do domínio.
+
+O `nslookup youtube.com` mostra menos coisa. A linha `Non-authoritative answer` quer dizer "esta resposta veio de um resolvedor, não do servidor responsável pelo domínio": é o normal, e é o cache funcionando.
+
+Um mesmo nome pode devolver IPs diferentes em momentos ou lugares diferentes: sites grandes usam o DNS para mandar cada pessoa ao servidor mais perto ou menos ocupado. Então "o IP mudou entre duas consultas" não é erro.
+
+### A3 · Como ler o `curl -v`, linha por linha
+
+O `curl -v` marca cada linha com um símbolo: `*` é o curl contando o que está fazendo; `>` é o que ele **mandou**; `<` é o que ele **recebeu**. Uma saída típica, encurtada (o texto exato muda de versão para versão do curl):
+
+```
+* Host www.youtube.com:443 was resolved.        ← DNS deu certo
+*   Trying 198.51.100.7:443...                   ← abrindo a conexão TCP, porta 443
+* Connected to www.youtube.com (198.51.100.7)    ← aperto de mão TCP concluído
+* SSL connection using TLSv1.3 / ...             ← aperto de mão TLS concluído
+*  subject: CN=*.youtube.com                     ← o certificado e o nome que ele cobre
+> GET / HTTP/2                                   ← o pedido HTTP
+> Host: www.youtube.com
+< HTTP/2 200                                     ← a resposta e o status
+< content-type: text/html; charset=utf-8
+```
+
+A ordem das linhas é a ordem da aula: DNS → TCP → TLS → HTTP. Onde a saída **para** é onde a conexão parou.
+
+### A4 · Cada etapa falha de um jeito
+
+Quando o site não abre, a mensagem de erro já diz a etapa. As do `curl` (com o número do erro entre parênteses):
+
+| Mensagem | Etapa | O que costuma ser |
+|---|---|---|
+| `(6) Could not resolve host` | DNS | nome digitado errado, domínio sem registro, resolvedor fora |
+| `(7) Failed to connect … Connection refused` | TCP | a máquina respondeu "não tem ninguém nesta porta": serviço parado ou porta errada. A recusa chega rápido |
+| `(28) … timed out` parado em `Trying …` | TCP | ninguém respondeu: máquina fora do ar ou um bloqueio de rede (*firewall*) descartando os pacotes em silêncio. Demora até desistir |
+| `(60) SSL certificate problem …` | TLS | certificado vencido, cadeia incompleta, ou nome que não bate com o endereço |
+| chegou um `< HTTP/… 5xx` | HTTP | a rede funcionou toda; o problema é a aplicação (aula 1.6) |
+
+"Recusado rápido" e "esperou e desistiu" são pistas diferentes: o primeiro diz que a máquina existe e respondeu; o segundo, que nada respondeu.
+
+### A5 · A conta da migração de DNS
+
+A validade (TTL) é dada em segundos: `300` = 5 minutos, `3600` = 1 hora, `86400` = 1 dia. A conta que importa: **quem guardou a resposta antiga guarda pelo tempo da validade antiga**. Se a validade é de 1 dia e você a baixa para 5 minutos às 10h de quarta, um resolvedor que perguntou às 9h59 continua com a resposta antiga, e com a validade antiga, até as 9h59 de quinta. Por isso a regra é: baixe a validade **pelo menos uma validade antiga antes** da troca (com 1 dia de validade, pelo menos 1 dia antes; a aula diz "um ou dois dias" para ter folga). Depois da troca, o atraso máximo passa a ser a validade nova, 5 minutos, mais os resolvedores que não respeitam a regra. Quando tudo estiver estável no servidor novo, suba a validade de novo: validade baixa para sempre faz cada resolvedor perguntar mais vezes.
+
+### A6 · Quantas idas e voltas até o primeiro byte
+
+Uma **ida e volta** é o tempo de uma mensagem ir e a resposta voltar (a aula 1.7 faz as contas em milissegundos). Para abrir uma página segura numa conexão nova:
+
+- **DNS:** zero se a resposta está em cache; uma ou mais se o resolvedor precisar perguntar.
+- **TCP:** o aperto de mão tem três mensagens, mas o cliente já pode mandar dados junto com a terceira, então custa **uma** ida e volta.
+- **TLS 1.3:** **uma** ida e volta. A versão anterior, TLS 1.2, ainda encontrada em servidores antigos, custa **duas**.
+- **HTTP:** **uma** ida e volta para o pedido e o começo da resposta.
+
+Total com DNS em cache e TLS 1.3: **três**. Com o QUIC (HTTP/3), conexão e criptografia vêm num aperto de mão só: **duas**. E numa conexão que já está aberta, cada pedido novo custa **uma**: é por isso que o navegador reaproveita conexões.

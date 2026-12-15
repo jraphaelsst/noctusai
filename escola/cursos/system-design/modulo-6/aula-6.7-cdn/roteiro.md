@@ -10,9 +10,9 @@
 | Pré-requisito | Aula 6.6 (cache) · Aula 1.7 (latência e física) · Aula 1.6 (HTTP) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V20` [45:01–46:30] (CDN na frente do armazenamento de vídeo: primeiro pedido busca na origem, o seguinte sai da borda; trocar só o começo da URL) · RFC 9111 (cache HTTP: `Cache-Control`, `max-age`, `s-maxage`, `private`, `no-store`) · RFC 8246 (`immutable`) · docs públicas de CDN (nome versionado, purga) · página pública do Netflix Open Connect (servidores da Netflix dentro dos provedores e em pontos de troca de tráfego, IXPs) · S3 L04 (G6); insight I1-85 · conta de banda do mapa (flag de 5.5/15.7), refeita por nós como hipótese · E1, vídeo `E1:V20` [45:01] (mídia quente e imutável na CDN; base da armadilha do endereço assinado por pedido) · RFC 9111 §5.2.2.4 (`no-cache`) · docs públicas de CDN (purga em segundos; URL e cookie assinados; chave de cache sem a assinatura) |
 | Aplicação de referência | Netflix e YouTube, reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; são as perguntas P8, P7 e P13 do banco `banco-de-perguntas.md`, que tem 15 perguntas com gabarito |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 15 perguntas; Para aprofundar A1 (ler os cabeçalhos e saber se veio da borda), A2 (taxa de acerto e banda da origem; quando a CDN não ajuda), A3 (chave de cache); glossário ganha taxa de acerto, chave de cache e `Age`; ponteiros no teste; narração sem mudança |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -93,15 +93,15 @@ Na próxima aula: como tirar o trabalho lento de dentro da requisição.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Você publicou uma versão nova do front-end, com nomes versionados nos arquivos. Horas depois, parte dos usuários ainda vê a versão antiga. Onde está o erro mais provável, e qual é a correção?
-2. Qual destas respostas pode ir para a borda: o logotipo do site, a página "meus pedidos", o arquivo de estilos? Por quê?
-3. As fotos públicas dos produtos são servidas por endereços assinados, gerados de novo a cada pedido. A CDN está ligada, mas a origem continua recebendo quase todos os pedidos. Por quê, e o que mudar?
+1. Você publicou uma versão nova do front-end, com nomes versionados nos arquivos. Horas depois, parte dos usuários ainda vê a versão antiga. Onde está o erro mais provável, e qual é a correção? (→ §3)
+2. Qual destas respostas pode ir para a borda: o logotipo do site, a página "meus pedidos", o arquivo de estilos? Por quê? (→ §3)
+3. As fotos públicas dos produtos são servidas por endereços assinados, gerados de novo a cada pedido. A CDN está ligada, mas a origem continua recebendo quase todos os pedidos. Por quê, e o que mudar? (→ §4, A3)
 
 <details><summary>Respostas</summary>
 
-1. Na página de entrada (`index.html`), guardada com validade longa: ela continua apontando para os nomes velhos. A página que aponta para os arquivos deve ser conferida com a origem a cada visita (`no-cache`); só os arquivos com marca no nome recebem validade longa.
-2. O logotipo e o arquivo de estilos, porque são iguais para todo mundo. "Meus pedidos" é pessoal e deve ser marcada como privada.
-3. Porque, para a borda, cada endereço diferente é um arquivo diferente: toda foto vira "não tenho" e o pedido vai à origem. Fotos públicas devem ter um endereço fixo, de preferência com a marca do conteúdo no nome; se forem privadas, a borda confere um cookie ou token assinado e guarda a cópia sem a assinatura na chave.
+1. Na página de entrada (`index.html`), guardada com validade longa: ela continua apontando para os nomes velhos. A página que aponta para os arquivos deve ser conferida com a origem a cada visita (`no-cache`); só os arquivos com marca no nome recebem validade longa (ver §3).
+2. O logotipo e o arquivo de estilos, porque são iguais para todo mundo. "Meus pedidos" é pessoal e deve ser marcada como privada (ver §3).
+3. Porque, para a borda, cada endereço diferente é um arquivo diferente: toda foto vira "não tenho" e o pedido vai à origem. Fotos públicas devem ter um endereço fixo, de preferência com a marca do conteúdo no nome; se forem privadas, a borda confere um cookie ou token assinado e guarda a cópia sem a assinatura na chave (ver §4 e A3).
 </details>
 
 ---
@@ -130,3 +130,54 @@ Na próxima aula: como tirar o trabalho lento de dentro da requisição.
 | `no-cache` | pode guardar, mas precisa conferir com a origem antes de usar; o certo para a página de entrada |
 | Endereço assinado (*signed URL*) | endereço com uma assinatura que vence; se muda a cada pedido, a borda nunca reaproveita a cópia |
 | DNS geográfico / *anycast* | dois jeitos de levar cada usuário à borda mais próxima: pela resposta do DNS ou pelo mesmo endereço anunciado em vários lugares |
+| Taxa de acerto (*hit ratio*) | a fração dos pedidos que a borda atende com a cópia, sem ir à origem |
+| Chave de cache | o que a borda usa para decidir se dois pedidos são "o mesmo arquivo"; em geral, o endereço |
+| `Age` | cabeçalho que diz há quantos segundos aquela cópia saiu da origem; maior que zero indica cópia guardada |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+**A1 · Como ler os cabeçalhos de cache, e como saber se a resposta veio da borda**
+
+O exercício pede que você abra a aba **Rede** (*Network*) das ferramentas de desenvolvedor, que você já usou no exercício da aula 1.6. Clique numa requisição e procure, na parte "cabeçalhos da resposta" (*Response Headers*), o `Cache-Control`. Ele é uma lista de instruções separadas por vírgula. As que mais aparecem:
+
+| Instrução | O que diz | Exemplo de uso |
+|---|---|---|
+| `public` | qualquer cache pode guardar, inclusive os compartilhados, como a CDN | imagem do produto |
+| `private` | só o navegador da própria pessoa pode guardar; a CDN não | página "minha conta", se você aceita que o navegador guarde |
+| `no-store` | ninguém guarda, nem o navegador | extrato, dado sensível |
+| `no-cache` | pode guardar, mas **precisa conferir com a origem antes de usar** (a pergunta com `ETag` e a resposta `304` da aula 1.6) | `index.html` |
+| `max-age=N` | a cópia vale por N segundos (31536000 = um ano) | arquivo com marca no nome |
+| `s-maxage=N` | igual ao `max-age`, mas só para os caches compartilhados (a CDN); o navegador ignora | a borda guarda 60 s, o navegador segue o `max-age` |
+| `immutable` | o arquivo nunca muda enquanto valer; o navegador nem confere ao recarregar | `app.3f9c.js` |
+
+Repare: `no-cache` **não** quer dizer "não guarde". Quem diz "não guarde" é o `no-store`.
+
+Para saber se a resposta veio de uma cópia guardada na borda, olhe dois tipos de cabeçalho:
+
+- `Age`: é padrão do HTTP. Diz há quantos segundos aquela cópia saiu da origem. `Age: 0` ou ausente sugere que veio da origem agora; `Age: 37` diz que você recebeu uma cópia de 37 segundos.
+- o cabeçalho do fornecedor, que cada CDN escolhe: por exemplo, `CF-Cache-Status: HIT` ou `MISS` na Cloudflare e `X-Cache: Hit from cloudfront` ou `Miss from cloudfront` na CloudFront. Outras usam nomes parecidos; procure "cache" na lista de cabeçalhos.
+
+E o navegador tem o próprio cache: no Chrome, a coluna "Tamanho" (*Size*) mostra "(disk cache)" ou "(memory cache)" quando o arquivo nem saiu do aparelho. Para ver o que a borda faz, marque "Desativar cache" (*Disable cache*) na aba Rede e recarregue.
+
+**A2 · A conta da borda: taxa de acerto e o que sobra para a origem**
+
+A **taxa de acerto** (*hit ratio*) é a fração dos pedidos que a borda atende com a cópia. O que sobra vai à origem:
+
+> pedidos na origem = pedidos totais × (1 − taxa de acerto)
+
+Com valores de exemplo: 50 mil pedidos de imagem por segundo e taxa de acerto de 95%. A origem recebe 50.000 × 0,05 = 2.500 por segundo. Se a taxa sobe para 99%, a origem recebe 500. Repare: a taxa subiu "só" 4 pontos, mas a carga na origem caiu para um quinto. Na borda, o número que importa é **o que falta para 100%**.
+
+A mesma conta vale para a banda. Primeiro, a banda total: pessoas assistindo ao mesmo tempo × taxa do vídeo. Cuidado com as unidades: 1 Gbps = 1.000 Mbps e 1 Tbps = 1.000 Gbps. Duzentas mil pessoas a 4 Mbps dão 800.000 Mbps = 800 Gbps. Com 97% de acerto, a origem entrega 3% disso, 24 Gbps.
+
+**Quando a CDN quase não ajuda.** A taxa de acerto é baixa quando cada arquivo é pedido poucas vezes por borda: conteúdo pessoal (cada resposta é de uma pessoa só), ou uma "cauda longa" de arquivos raros, em que o primeiro pedido de cada cidade é sempre um "não tenho". Um painel interno usado por vinte pessoas da mesma cidade, com dados pessoais, ganha pouco com uma CDN. Antes de contratar, estime: o mesmo arquivo é pedido muitas vezes, perto do mesmo lugar?
+
+**A3 · A chave de cache: por que endereço diferente é arquivo diferente**
+
+A borda guarda cada cópia com uma **chave de cache**: a etiqueta que ela usa para decidir se dois pedidos são "o mesmo arquivo". Em muitas CDNs, a chave padrão é o endereço completo, incluindo o que vem depois do `?`. Em outras, você escolhe na configuração quais partes entram. Confira a da sua.
+
+Por isso o endereço assinado gerado a cada pedido derrota a borda: `foto.jpg?assinatura=a81f…` e `foto.jpg?assinatura=93c2…` têm chaves diferentes, e cada um vira um "não tenho". As saídas, da aula:
+
+1. **Mídia pública:** um nome fixo que é a marca do próprio conteúdo (`fotos/3f9c….jpg`). Todo mundo pede o mesmo endereço; a chave se repete.
+2. **Mídia privada:** a permissão vai num **cookie assinado** ou num token que a própria borda confere, e a chave de cache fica **sem** a assinatura. A borda confere quem pode ver e, se pode, entrega a mesma cópia guardada.
+
+O mesmo cuidado vale ao contrário: se a chave deixar de fora algo que muda a resposta (o idioma, o cliente), a borda entrega a resposta de um para outro. A chave tem de conter tudo o que muda a resposta, e nada além disso.

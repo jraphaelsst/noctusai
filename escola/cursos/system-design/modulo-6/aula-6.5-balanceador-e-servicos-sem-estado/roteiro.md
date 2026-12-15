@@ -11,9 +11,9 @@
 | Fontes (internas, não narradas) | E1, vídeo `E1:V13` (vídeo inteiro: tipos de balanceador, camadas 4 e 7 [12:30–24:31], os algoritmos na prática [25:00–35:30]) · `E1:V32` [10:01–11:31] (IP público só no balanceador, servidores na rede privada) · `E1:V48` [04:31] · S3 L05; insight I2-46 (montar um balanceador com as próprias mãos) · docs do nginx (módulo upstream: `least_conn`, `ip_hash`, `hash`; `least_time` e `sticky` só no NGINX Plus) · docs do HAProxy (algoritmos `roundrobin`, `leastconn`, `source`) · E1, vídeo `E1:V13` [17:00], [30:31] (`least_conn` e conexões longas) · docs do nginx (`proxy_read_timeout`, padrão 60 s) e dos balanceadores gerenciados de nuvem (tempo ocioso padrão de 60 s) · Google SRE workbook e docs do Kubernetes (checagem de prontidão × de vida; checagem profunda derruba todas as cópias) |
 | Precisão (⚠ do mapa) | afinidade de sessão é ponte de legado, não solução: carga desigual, sessão perdida quando o nó cai, nó novo sem tráfego · o balanceador de camada 4 distribui **por conexão**, não por pedido (o navegador reaproveita a conexão) · o próprio balanceador é ponto único de falha (par com IP flutuante, ou serviço gerenciado) · TLS fica acima do TCP, e WebSocket também passa por balanceador de camada 7 |
 | Aplicação de referência | qualquer app grande com várias instâncias, real; o clone com três cópias da API atrás de um balanceador (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro para a seção que ensina. Banco completo (16 perguntas com gabarito, mapa do assunto e objetivos) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 16 perguntas; "Para aprofundar" com A1 (tempo para tirar um servidor: intervalo × falhas; checagem passiva do nginx aberto), A2 (ler a configuração do nginx e do HAProxy, que o exercício pede) e A3 (checagem rasa × profunda; vivo × pronto); ponteiros no teste; narração sem mudança |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -118,15 +118,15 @@ Na próxima aula: cache.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Sua API tem rotas rápidas e um relatório que demora vários segundos. Por que o rodízio simples pode ir mal, e o que fazer?
-2. O app de chat roda em três cópias com conexões longas. Depois de um deploy que trocou a cópia 3, ela ficou quase sem usuários, enquanto as cópias 1 e 2 estão sobrecarregadas. Por que isso acontece, e o que você muda?
-3. Você trocou o balanceador para camada 4 e, no navegador, todos os seus pedidos caem no mesmo servidor. Por quê?
+1. Sua API tem rotas rápidas e um relatório que demora vários segundos. Por que o rodízio simples pode ir mal, e o que fazer? (→ §3)
+2. O app de chat roda em três cópias com conexões longas. Depois de um deploy que trocou a cópia 3, ela ficou quase sem usuários, enquanto as cópias 1 e 2 estão sobrecarregadas. Por que isso acontece, e o que você muda? (→ §5)
+3. Você trocou o balanceador para camada 4 e, no navegador, todos os seus pedidos caem no mesmo servidor. Por quê? (→ §2)
 
 <details><summary>Respostas</summary>
 
-1. Porque o rodízio não olha o custo do pedido: os relatórios lentos se acumulam num servidor e os pedidos rápidos que caem ali esperam. Use menos conexões ou tire o relatório da requisição, numa fila com worker.
-2. Porque o balanceador só decide quando a conexão abre: as conexões da cópia que saiu se reconectaram nas que ficaram, e ninguém tem motivo para se reconectar na nova. Use menos conexões em vez de rodízio e faça o servidor encerrar com calma, de tempos em tempos, as conexões mais antigas, para a carga se espalhar de novo. (É o mesmo efeito que a afinidade de sessão causa: servidor novo sem usuários.)
-3. Porque o balanceador de camada 4 distribui por conexão, e o navegador reaproveita a mesma conexão para vários pedidos.
+1. Porque o rodízio não olha o custo do pedido: os relatórios lentos se acumulam num servidor e os pedidos rápidos que caem ali esperam. Use menos conexões ou tire o relatório da requisição, numa fila com worker (ver §3).
+2. Porque o balanceador só decide quando a conexão abre: as conexões da cópia que saiu se reconectaram nas que ficaram, e ninguém tem motivo para se reconectar na nova. Use menos conexões em vez de rodízio e faça o servidor encerrar com calma, de tempos em tempos, as conexões mais antigas, para a carga se espalhar de novo. (É o mesmo efeito que a afinidade de sessão causa: servidor novo sem usuários; ver §5 e §4.)
+3. Porque o balanceador de camada 4 distribui por conexão, e o navegador reaproveita a mesma conexão para vários pedidos (ver §2).
 </details>
 
 ---
@@ -159,3 +159,69 @@ Na próxima aula: cache.
 | Serviço sem estado (*stateless*) | o servidor não guarda nada só dele entre pedidos; qualquer cópia atende qualquer pedido |
 | Conexão longa | conexão que fica aberta por minutos ou horas (tempo real, notificações); o balanceador só escolhe o servidor quando ela abre |
 | Tempo ocioso (*idle timeout*) | quanto tempo o balanceador mantém uma conexão sem tráfego antes de cortá-la; o sinal de vida precisa vir antes disso |
+| Checagem passiva | o balanceador não pergunta: observa os pedidos de verdade e tira o servidor que falhou (nginx aberto; A1) |
+| Checagem rasa × profunda | rasa olha só o próprio processo; profunda consulta banco e serviços de fora e pode tirar todas as cópias de uma vez (A3) |
+| Vivo × pronto (*liveness* × *readiness*) | "o processo responde?" (falhou: reinicia) × "pode receber tráfego?" (falhou: sai da lista, sem reiniciar) (A3) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional, para quem quer ir além do vídeo. Também é conteúdo da aula: as perguntas do banco podem apontar para estes itens.
+
+**A1 · Quanto tempo o balanceador leva para tirar um servidor**
+
+A checagem de saúde não tira um servidor na primeira falha: um tropeço de rede derrubaria cópias saudáveis. Ela tem três ajustes:
+
+- **intervalo**: de quanto em quanto tempo pergunta;
+- **falhas seguidas para tirar** (no HAProxy, `fall`);
+- **acertos seguidos para devolver** (no HAProxy, `rise`).
+
+O tempo até parar de mandar pedidos é, mais ou menos, **intervalo × falhas seguidas** (mais o tempo-limite de cada pergunta). No HAProxy, o padrão é perguntar a cada 2 segundos (`inter 2s`), tirar depois de 3 falhas (`fall 3`) e devolver depois de 2 acertos (`rise 2`): uns 6 segundos para tirar. Nesse tempo, o servidor morto continua recebendo a parte dele dos pedidos: se ele recebia 300 por segundo, são uns 1.800 pedidos que falham ou precisam ser tentados de novo.
+
+O nginx de código aberto não faz checagem ativa (ela é do NGINX Plus). Ele faz uma **checagem passiva**: observa os pedidos de verdade. Com o padrão (`max_fails=1`, `fail_timeout=10s`), uma falha tira o servidor por 10 segundos, e depois ele volta a ser tentado. Por padrão, o nginx também tenta o próximo servidor quando um pedido falha por erro de conexão ou tempo esgotado (`proxy_next_upstream`), então o usuário muitas vezes nem vê a falha. Isso é bom para leitura e perigoso para um pedido que muda algo (um pagamento tentado duas vezes); o assunto volta na aula de idempotência.
+
+Como medir no exercício: derrube uma cópia (pare o contêiner dela), dispare pedidos sem parar e anote quantos segundos passam até nenhum pedido ir mais para ela.
+
+**A2 · Ler a configuração do balanceador**
+
+Um nginx na frente de três cópias da API:
+
+```
+upstream api {
+    least_conn;                  # algoritmo; sem esta linha, é rodízio
+    server api1:8000 weight=3;   # peso 3: recebe mais
+    server api2:8000;            # peso 1 (o padrão)
+    server api3:8000;
+}
+server {
+    listen 80;
+    location / {
+        proxy_pass http://api;   # manda para o grupo "api"
+    }
+}
+```
+
+O mesmo no HAProxy:
+
+```
+backend api
+    balance leastconn            # roundrobin é o padrão
+    option httpchk GET /saude    # checagem ativa por HTTP
+    server a1 api1:8000 check weight 3
+    server a2 api2:8000 check
+    server a3 api3:8000 check
+```
+
+Como ler: o **grupo** de servidores (`upstream`/`backend`), o **algoritmo** (uma linha; se não houver, é rodízio nos dois), o **peso** de cada servidor e, no HAProxy, a palavra `check`, que liga a checagem ativa naquele servidor. Para ver qual cópia atendeu cada pedido, faça a API devolver um cabeçalho com o nome da máquina (por exemplo `X-Servidor: api2`), ou peça ao nginx para devolver o endereço que ele escolheu (`add_header X-Upstream $upstream_addr;`).
+
+Repare: o nginx com `proxy_pass` é um balanceador de **camada 7**. Ele escolhe o servidor **a cada pedido**, mesmo que o navegador reaproveite a conexão. O efeito "tudo cai no mesmo servidor" da aula é do balanceador de camada 4.
+
+**A3 · Checagem rasa × checagem profunda**
+
+Existem duas perguntas diferentes que se faz a um servidor, e elas pedem rotas diferentes:
+
+- **"Você está vivo?"**: o processo responde? Se não responde, o certo é reiniciá-lo. No Kubernetes, é a *liveness probe*: falhou, o contêiner é reiniciado.
+- **"Você está pronto para receber tráfego?"**: o processo terminou de iniciar e consegue atender? No Kubernetes, é a *readiness probe*: falhou, a cópia sai da lista de quem recebe pedidos, sem reiniciar.
+
+A rota que decide o tráfego deve ser **rasa**: olha o próprio processo (iniciou, tem memória, não está travado). Se ela consultar o banco ou um serviço de fora (checagem **profunda**), um banco lento por dez segundos faz **todas** as cópias falharem juntas, e o balanceador tira todas de uma vez: um problema parcial vira queda total. Pior: um processo que reinicia por causa do banco não conserta o banco.
+
+O estado do banco e dos serviços de fora é útil, mas vai para outro lugar: um painel e um alerta, ou uma rota de diagnóstico que nenhum balanceador usa para decidir tráfego.

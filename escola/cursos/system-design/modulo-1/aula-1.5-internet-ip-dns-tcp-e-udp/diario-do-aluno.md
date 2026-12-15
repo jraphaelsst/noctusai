@@ -12,4 +12,5 @@
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
 | Resposta do exercício (o IP que voltou + as etapas que você marcou na saída do `curl -v` + a validade do DNS nas duas leituras) | |
+| Leu o "Para aprofundar"? Algum item ficou confuso? |  |
 | Uma frase: o que você leva desta aula? | |

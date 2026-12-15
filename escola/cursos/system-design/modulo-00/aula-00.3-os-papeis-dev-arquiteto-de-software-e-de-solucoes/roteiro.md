@@ -10,9 +10,9 @@
 | Pré-requisito | Aulas 00.1 e 00.2 |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V31` [01:30–09:30] (software × soluções; requisitos funcionais × não funcionais; o caso da venda de ingressos; o arquiteto híbrido) · E1, vídeo `E1:V48` [00:30–02:31] (o que o arquiteto faz), [07:31–08:30] (diagramas de alto e baixo nível), [09:00–11:01] (comunicação; a porcentagem citada ali é tratada como mito) · E1, vídeo `E1:V23` [13:31–14:30] (exposição prolongada a problema), [22:00–23:00] (mesma matéria em profundidades diferentes) · E1, vídeo `E1:V10` [10:31–11:32] (vagas sênior por indicação) · S3 L05 (G23) · S3 insights I2-01 a I2-07, I1-92 · mapa de necessidades v2 (⚠ da 00.3; decisão #41) |
 | Aplicação de referência | o checkout de um e-commerce e a venda de ingressos de um show grande (real, desenhados com peças genéricas) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. São as perguntas P1, P6 e P7 do banco (`banco-de-perguntas.md`, 10 perguntas com gabarito), cada uma com o ponteiro da seção que a responde |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): "atributos de qualidade" como nome do não funcional; requisito não funcional só vale com número; a fila de espera virtual como resposta de arquitetura ao pico (não é só mais servidor); arquiteto de soluções também decide comprar × construir; nova seção 8 "Com a IA" (inventa números; confunde requisito com solução); teste reescrito em cenários; glossário ganha "fila de espera virtual"; marcadores de tempo recontados |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): "atributos de qualidade" como nome do não funcional; requisito não funcional só vale com número; a fila de espera virtual como resposta de arquitetura ao pico (não é só mais servidor); arquiteto de soluções também decide comprar × construir; nova seção 8 "Com a IA" (inventa números; confunde requisito com solução); teste reescrito em cenários; glossário ganha "fila de espera virtual"; marcadores de tempo recontados · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O7 e banco de 10 perguntas em `banco-de-perguntas.md`; narração sem mudança (905 palavras); nova seção "Para aprofundar" (A1 percentil; A2 disponibilidade em minutos; A3 a fila de espera virtual, a conta e o caso de 2022; A4 os atributos de qualidade; A5 comprar ou construir); teste com ponteiros; glossário ganha "percentil" e "disponibilidade" |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -113,15 +113,15 @@ No próximo módulo, começa o Nível um: como pensar em sistemas.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. A ficha da loja tem três linhas: "login com Google", "usar Redis" e "a vitrine abre em até 1 s no celular". Classifique cada uma.
-2. Abriu a venda de um show e um milhão de pessoas chegaram ao mesmo tempo. Cite uma resposta de arquitetura que não seja "pôr mais servidores", e diga que papel costuma decidi-la.
-3. Alguém recomenda uma arquitetura dizendo que "é o que as grandes empresas usam". Qual pergunta da aula você faria primeiro?
+1. A ficha da loja tem três linhas: "login com Google", "usar Redis" e "a vitrine abre em até 1 s no celular". Classifique cada uma. *(→ §2; §8)*
+2. Abriu a venda de um show e um milhão de pessoas chegaram ao mesmo tempo. Cite uma resposta de arquitetura que não seja "pôr mais servidores", e diga que papel costuma decidi-la. *(→ §2; §3; A3)*
+3. Alguém recomenda uma arquitetura dizendo que "é o que as grandes empresas usam". Qual pergunta da aula você faria primeiro? *(→ §6)*
 
 <details><summary>Respostas</summary>
 
-1. "Login com Google" é funcional (o que o sistema faz). "A vitrine abre em até 1 s no celular" é não funcional, e já tem número. "Usar Redis" não é requisito: é uma solução, e precisa dizer qual comportamento ela garante.
-2. Uma fila de espera virtual, que deixa entrar poucas pessoas por vez e protege o pagamento. Costuma ser decisão do arquiteto de soluções (como o sistema inteiro aguenta o pico); na prática, a mesma pessoa pode ter os dois papéis.
-3. Em que contexto isso vale, a que carga, medida, isso responde (ou qual é o custo). Uma empresa grande resolve problemas de uma carga que talvez você não tenha.
+1. "Login com Google" é funcional (o que o sistema faz). "A vitrine abre em até 1 s no celular" é não funcional, e já tem número. "Usar Redis" não é requisito: é uma solução, e precisa dizer qual comportamento ela garante. (§2; §8)
+2. Uma fila de espera virtual, que deixa entrar poucas pessoas por vez e protege o pagamento. Costuma ser decisão do arquiteto de soluções (como o sistema inteiro aguenta o pico); na prática, a mesma pessoa pode ter os dois papéis. (§2; §3; A3)
+3. Em que contexto isso vale, a que carga, medida, isso responde (ou qual é o custo). Uma empresa grande resolve problemas de uma carga que talvez você não tenha. (§6)
 </details>
 
 ---
@@ -154,3 +154,94 @@ Bônus, com a sua IA: peça ao Claude Code, ou à IA que você usa, uma "arquite
 | Design de baixo nível | o sistema visto de perto: módulos e classes; em entrevistas, costuma ser modelar classes |
 | Design de alto nível | o sistema visto de longe: cliente, servidor, banco, cache, fila e como se ligam |
 | Certificação de nuvem | prova de um fornecedor de nuvem; a de entrada é sinal de currículo, não substitui fundamentos |
+| Percentil | "95% dos pedidos em até 2 s" é o percentil 95 (p95): o tempo abaixo do qual ficam 95% dos pedidos |
+| Disponibilidade | a fração do tempo em que o sistema atende; 99,9% num mês de 30 dias deixa ≈ 43 minutos fora do ar |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura curta, para quem quiser ir além do vídeo. Também é conteúdo da aula: algumas
+> perguntas do teste apontam para estes itens.
+
+### A1 · "95% em até 2 segundos": o percentil
+
+A aula disse que um requisito bom tem número, como "95% dos pagamentos respondem em até dois
+segundos". Esse jeito de escrever tem nome: **percentil**. "95% em até 2 s" quer dizer que o
+**percentil 95** (escrito **p95**) do tempo de resposta é de no máximo 2 s.
+
+Como achar o percentil de uma lista de tempos:
+
+1. Ordene os tempos do menor para o maior.
+2. Multiplique a quantidade de tempos pela porcentagem e arredonde para cima: é a posição.
+3. O tempo nessa posição é o percentil.
+
+Exemplo com 10 pedidos, em segundos, já em ordem: 0,4 · 0,5 · 0,5 · 0,6 · 0,7 · 0,7 · 0,8 ·
+0,9 · 1,2 · 6,0. O p90 está na posição 10 × 90% = 9: é **1,2 s**. "90% dos pedidos em até
+1,2 s" dá para testar. A média (1,23 s) mistura todo mundo e esconde que alguém esperou 6 s.
+
+Por que não a média? Porque ela não diz quantas pessoas esperaram muito. O percentil diz:
+"tantos por cento esperaram até tanto". O Módulo 6 aprofunda (p50, p95, p99 e por que a média
+mente).
+
+### A2 · Disponibilidade em minutos
+
+"99,9% de disponibilidade" parece quase 100%. Faça a conta do que sobra:
+
+- um mês de 30 dias tem 30 × 24 × 60 = **43.200 minutos**;
+- 99,9% no ar = 0,1% fora: 43.200 × 0,001 ≈ **43 minutos fora do ar por mês**;
+- 99% = 432 minutos, mais de **7 horas** por mês;
+- 99,99% = cerca de **4 minutos** por mês.
+
+Cada nove a mais divide o tempo fora do ar por dez, e custa bem mais caro de garantir. Por
+isso o número é uma decisão, não um enfeite. O Módulo 7 aprofunda.
+
+### A3 · A fila de espera virtual: como funciona e a conta do tempo
+
+Na abertura da venda, quem chega entra numa sala de espera e recebe um lugar na fila. O sistema
+deixa entrar no site de compra **um número fixo de pessoas por minuto**, o que o pagamento
+aguenta, medido. Quem está na fila vê a posição e o tempo estimado.
+
+A conta do tempo (valores de exemplo): 300 mil pessoas na fila e entrada de 2.000 por minuto.
+O último entra depois de 300.000 ÷ 2.000 = **150 minutos**, duas horas e meia. A fila não faz
+o pico sumir: ela transforma o pico em espera organizada.
+
+O que ela não resolve: se há muito mais gente do que ingressos, a maioria vai esperar e não
+comprar; e robôs também entram na fila. Em novembro de 2022, na pré-venda da turnê Eras, de
+Taylor Swift, nos Estados Unidos, a Ticketmaster usava fila virtual e mesmo assim o site teve
+falhas. A empresa disse publicamente que recebeu bilhões de requisições, várias vezes o seu
+maior pico anterior, parte delas de robôs, e cancelou a venda geral marcada para os dias
+seguintes. *[não verificado: os números exatos do comunicado (cerca de 3,5 bilhões de
+requisições, 4 vezes o pico anterior) foram citados de memória.]*
+
+Existem produtos prontos de sala de espera; você não precisa construir uma do zero.
+
+### A4 · Os atributos de qualidade mais comuns
+
+Uma lista para conferir se você esqueceu algum, cada um com um exemplo de requisito com
+número (valores de exemplo):
+
+| Atributo | Pergunta | Requisito com número |
+|---|---|---|
+| Desempenho | quanto demora? | 95% das buscas em até 300 ms |
+| Disponibilidade | quanto tempo fica no ar? | 99,9% no mês |
+| Escalabilidade (capacidade) | quanto aguenta? | 5.000 pedidos por minuto no pico, sem passar do tempo acima |
+| Segurança | quem pode ver e fazer o quê? | nenhum cliente consegue abrir o pedido de outro |
+| Manutenibilidade | quanto custa mudar? | uma regra de frete nova vai ao ar em até 1 dia |
+| Custo | quanto custa por mês? | infraestrutura até R$ 2.000 por mês |
+
+Existe uma norma internacional que cataloga esses atributos, a ISO/IEC 25010. A versão de 2011
+lista oito características de qualidade, entre elas eficiência de desempenho, confiabilidade,
+segurança e manutenibilidade; a revisão de 2023 mudou alguns nomes. Você não precisa decorar a
+norma: use a tabela acima como lista de conferência.
+
+### A5 · Comprar ou construir: o primeiro olhar
+
+O arquiteto de soluções também decide o que comprar pronto e o que construir.
+
+- **Compre** o que não diferencia o seu negócio e que alguém já faz bem: processar o
+  pagamento (gateway), enviar e-mail, login com Google, mapas.
+- **Construa** o que é o coração do negócio: o que faz o cliente escolher você.
+- **O preço de comprar:** pagar por uso, depender do fornecedor (se ele cai ou fica lento, você
+  sente; a aula 0.3 volta nisso) e aceitar os limites dele.
+- **O preço de construir:** tempo agora e manutenção para sempre.
+
+O Módulo 10 aprofunda como achar o coração do negócio, e o Módulo 14 os custos de nuvem.

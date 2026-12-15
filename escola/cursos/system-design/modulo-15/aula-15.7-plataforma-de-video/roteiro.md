@@ -10,9 +10,9 @@
 | Pré-requisito | Aula 15.1 · 1.6 (413, 408, 504) · 1.7 (latência e CDN) · 5.5 (estimativas) · 6.7 (CDN) · 6.8 (trabalho assíncrono) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V20` (inteiro; em especial [02:00–05:31] requisitos e estimativas, [05:31–08:00] metadado × bytes, [14:30–20:30] as intuições que falham: base64, 413, 408 e 504, [21:31–29:00] multipart pré-assinado, [31:30–44:30] conversão, segmentos de 2 a 6 s, manifesto, ABR) · `E1:V15` [04:30–07:30] (estimativas do caso de arquivos), [22:00–25:00] (multipart e retomada), [26:31–27:31] (download por URL pré-assinada com prazo), [28:01–41:00] (sincronização; o exercício corrige o cursor) · documentação do Amazon S3: limites do multipart (até 10.000 partes, parte de 5 MiB a 5 GiB), `CompleteMultipartUpload` com a lista de partes e ETags, `ListParts`, notificações de evento · especificações MPEG-DASH e HLS (RFC 8216) · mapa v2, decisões #7, #32, #55 e flags da 15.7 · banda: conta nossa, como hipótese · revisão 2026-12-05: caixa de ferramentas #20 (multipart pré-assinado por parte); docs do Amazon S3 (regra de ciclo de vida `AbortIncompleteMultipartUpload`); conversão por popularidade como otimização comum de mercado |
 | Aplicação de referência | YouTube (real); exercício: Google Drive / Dropbox (reais); na tela, player e pastas genéricos (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" A1–A5 (fórmulas de tamanho, escada, simultâneos e banda; multipart chamada por chamada no S3, com `list-multipart-uploads`, limite de 5 MiB e prazo máximo de 7 dias da URL; ler um manifesto HLS; banda na origem com a taxa de acerto da CDN; URL pré-assinada como credencial); glossário +3; teste com ponteiros; narração sem mudança |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -108,15 +108,15 @@ Na próxima aula: o rate limiter, que protege tudo isso de abuso e de picos.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Por que "1 milhão de uploads × 256 GB" não é uma boa estimativa de armazenamento?
-2. Num envio de 256 GB em partes, por que partes de 5 MB não funcionam no serviço que aceita até 10.000 partes?
-3. Alguém assiste no metrô e diz: "a imagem fica borrada por uns segundos e depois volta a ficar nítida, mas o vídeo não trava". O que está acontecendo, e que decisão do desenho permite isso?
+1. Por que "1 milhão de uploads × 256 GB" não é uma boa estimativa de armazenamento? (→ §2)
+2. Num envio de 256 GB em partes, por que partes de 5 MB não funcionam no serviço que aceita até 10.000 partes? (→ §3, A2)
+3. Alguém assiste no metrô e diz: "a imagem fica borrada por uns segundos e depois volta a ficar nítida, mas o vídeo não trava". O que está acontecendo, e que decisão do desenho permite isso? (→ §4, A3)
 
 <details><summary>Respostas</summary>
 
-1. Porque é o pior caso (todo mundo no tamanho máximo). Serve de teto; a estimativa usa a média.
-2. 256 GB ÷ 5 MB dá mais de 50 mil partes. Com o limite de 10.000, cada parte precisa de pelo menos ~26 MB (tamanho ÷ 10.000).
-3. É o bitrate adaptativo: quando a conexão piora, o player pede os próximos segmentos numa resolução menor, e sobe de novo quando ela melhora. Isso só é possível porque o vídeo foi convertido numa escada de resoluções e cortado em segmentos curtos; com um arquivo único, ele teria de parar e esperar.
+1. (§2) Porque é o pior caso (todo mundo no tamanho máximo). Serve de teto; a estimativa usa a média.
+2. (§3, A2) 256 GB ÷ 5 MB dá mais de 50 mil partes. Com o limite de 10.000, cada parte precisa de pelo menos ~26 MB (tamanho ÷ 10.000).
+3. (§4, A3) É o bitrate adaptativo: quando a conexão piora, o player pede os próximos segmentos numa resolução menor, e sobe de novo quando ela melhora. Isso só é possível porque o vídeo foi convertido numa escada de resoluções e cortado em segmentos curtos; com um arquivo único, ele teria de parar e esperar.
 </details>
 
 ---
@@ -153,3 +153,51 @@ Projete um serviço de arquivos na nuvem (no estilo Google Drive ou Dropbox) com
 | Banda | quantos bits por segundo o sistema precisa entregar |
 | Teto de pior caso | a conta com tudo no máximo; limite, não estimativa |
 | Regra de ciclo de vida | regra do armazenamento que apaga ou move objetos sozinha, por idade (por exemplo, envios incompletos) |
+| Espectadores simultâneos | quantas pessoas assistem no mesmo instante: visualizações por dia × duração média (s) ÷ 86.400 |
+| Taxa de acerto da CDN | a fração das requisições que a CDN responde sem ir à origem; o resto (a falta) chega ao seu armazenamento |
+| Envio incompleto | um multipart iniciado e nunca concluído nem abortado; as partes ficam guardadas e cobradas, fora da lista de arquivos |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+**A1. As três contas de um serviço de vídeo, com fórmula.** A narração fez as contas de cabeça; aqui estão as fórmulas, para você refazer com outros números.
+- **Tamanho de um vídeo** = bitrate × duração ÷ 8. Bitrate é a quantidade de bits por segundo do vídeo convertido. Exemplo (valores de exemplo): 10 minutos a 4 Mbps → 4 × 600 = 2.400 megabits ÷ 8 = **300 MB**.
+- **A escada de resoluções multiplica o armazenamento.** Some os bitrates de todos os degraus. Exemplo (valores de exemplo): 0,4 + 1 + 2,5 + 5 Mbps = 8,9 Mbps; guardar os quatro degraus custa 8,9 ÷ 5 ≈ 1,8 vez o degrau mais alto sozinho. O original ainda fica guardado à parte.
+- **Espectadores simultâneos** = visualizações por dia × duração média em segundos ÷ 86.400. É a mesma ideia de "quantos estão dentro da loja agora": quem chega por segundo × quanto tempo cada um fica. Na aula: 500 milhões × 300 s ÷ 86.400 ≈ 1,7 milhão.
+- **Banda** = simultâneos × bitrate médio entregue. Na aula: 1,7 milhão × 3 Mbps ≈ 5 Tbps. Depois, × fator de pico (aula 5.5 §4).
+- **Unidades:** bitrate e banda em **bits** por segundo; arquivo e armazenamento em **bytes**. Do bitrate para o tamanho, divida por 8 (aula 15.1, A1).
+
+**A2. O envio em partes, chamada por chamada (no Amazon S3, o serviço mais usado).** Outros serviços de armazenamento têm equivalentes com nomes parecidos.
+1. O backend inicia o envio (`CreateMultipartUpload`) e recebe um **UploadId**, o número daquele envio.
+2. Para cada parte, o backend gera uma URL pré-assinada da operação `UploadPart`, com o número da parte (de 1 a 10.000). O app envia a parte para essa URL; o armazenamento devolve um **ETag**, uma impressão digital daquela parte.
+3. Limites: cada parte tem de **5 MiB a 5 GiB**, menos a última, que pode ser menor; no máximo **10.000 partes**. Por isso a parte mínima é o **maior** entre 5 MiB e tamanho ÷ 10.000. (O tamanho máximo de um objeto é documentado como 5 TB; confira o valor vigente na documentação [não verificado se mudou].)
+4. Para concluir (`CompleteMultipartUpload`), envia-se a lista de pares número da parte + ETag. Só aí o arquivo passa a existir. O armazenamento pode publicar um evento (`s3:ObjectCreated:CompleteMultipartUpload`); é esse evento que o backend usa para marcar "recebido".
+5. **Retomada:** `ListParts` com o UploadId devolve as partes que já chegaram; o app envia só as que faltam.
+6. **Envios abandonados:** `AbortMultipartUpload` apaga as partes de um envio. Para achar os que estão pendurados, rode `aws s3api list-multipart-uploads --bucket <nome>`: cada linha traz a chave, o UploadId e a data de início (`Initiated`). Para ver as partes de um deles: `aws s3api list-parts --bucket <nome> --key <chave> --upload-id <id>`. A regra de ciclo de vida que limpa sozinha chama-se `AbortIncompleteMultipartUpload`, com o campo `DaysAfterInitiation` (por exemplo, 7).
+7. **Prazo da URL:** com a assinatura atual do S3 (SigV4), uma URL pré-assinada vale no máximo **7 dias**. É por isso que a IA costuma sugerir 7 dias: é o máximo permitido, não o recomendado. Para envio de uma parte, minutos bastam.
+
+**A3. O manifesto por dentro: como ler um HLS.** HLS (RFC 8216) é um dos dois formatos comuns de manifesto; o outro é o MPEG-DASH, cujo manifesto é um arquivo XML com extensão `.mpd`. No HLS, há dois níveis de arquivo texto `.m3u8`:
+- o **manifesto mestre** lista os degraus da escada, um por linha `#EXT-X-STREAM-INF`, com `BANDWIDTH` (bits por segundo que aquele degrau pede) e `RESOLUTION`, seguido do endereço da playlist daquele degrau:
+  ```
+  #EXTM3U
+  #EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360
+  360p/playlist.m3u8
+  #EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720
+  720p/playlist.m3u8
+  ```
+- a **playlist de mídia** de cada degrau lista os segmentos, cada um com a duração em `#EXTINF`; `#EXT-X-TARGETDURATION` diz a duração máxima de um segmento, e `#EXT-X-ENDLIST` no fim diz que o vídeo terminou (vídeo sob demanda; numa transmissão ao vivo, essa linha não aparece e o player volta a ler a lista).
+  ```
+  #EXTM3U
+  #EXT-X-TARGETDURATION:6
+  #EXTINF:6.0,
+  seg-0001.ts
+  #EXTINF:6.0,
+  seg-0002.ts
+  #EXT-X-ENDLIST
+  ```
+O player escolhe o degrau cujo `BANDWIDTH` cabe na banda que ele mediu, com folga. **Onde olhar:** num site que usa HLS, abra as ferramentas do navegador, aba Rede (aula 1.6, A1), e filtre por `m3u8`: você vê o mestre, depois a playlist do degrau, depois os segmentos (`.ts` ou `.m4s`) chegando um a um, e a troca de degrau quando a rede muda. O YouTube usa um formato próprio na página, então pratique num player de demonstração de HLS.
+
+**A4. CDN e a cauda longa: quanto chega na sua origem.** A CDN guarda cópias dos segmentos perto de quem assiste. Segmentos de vídeo pronto são ótimos para cache: nunca mudam e são iguais para todo mundo. O que a CDN não tem (a falta) vem da sua **origem**, o seu armazenamento.
+- **Banda na origem** = banda total × (1 − taxa de acerto). Exemplo (valores de exemplo): 5 Tbps com 98% de acerto → 5 × 0,02 = **100 Gbps** saindo da origem, ainda muito, mas 50 vezes menos.
+- A cauda longa pesa ao contrário aqui: os poucos vídeos populares ficam na CDN quase sempre; os milhões de vídeos com poucas visualizações quase nunca estão lá, e cada visualização deles vai à origem. É por isso que a taxa de acerto não chega a 100%.
+
+**A5. A URL pré-assinada é uma credencial.** Quem tem a URL tem a permissão, sem login: ela é como uma chave emprestada. Por isso: prazo curto (minutos para enviar uma parte; minutos ou poucas horas para baixar); caminho decidido pelo servidor (por exemplo, `uploads/<usuario>/<id-do-video>/original`), nunca vindo do app, senão um usuário grava por cima do arquivo de outro; não gravar a URL completa em log; e, para baixar, gerar uma URL nova a cada pedido, depois de conferir no backend que aquela pessoa pode ver o arquivo (a autorização da aula 4.1). Um endereço fixo e público serviria a qualquer pessoa, para sempre.

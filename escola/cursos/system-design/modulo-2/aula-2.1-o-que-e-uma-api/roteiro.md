@@ -10,9 +10,9 @@
 | Pré-requisito | Módulo 1 (em especial 1.4 Cliente e servidor e 1.6 HTTP: ler uma requisição e uma resposta) |
 | Fontes (internas, não narradas) | S3 L03 (coluna 13, "APIs & integrations"; lacuna G1) · documentação pública da API do Stripe (valores na menor unidade da moeda, erros tipados) · "lei de Hyrum" (observação de engenharia, H. Wright, hyrumslaw.com) · S3 insight I1-30 (conceito antes da mecânica) · E1, vídeo `E1:V21` [15:30–17:31] (serviço de pedidos que conhece os contratos de estoque, nota fiscal e entrega; mudar um endpoint quebra todos os chamadores) · E1, vídeo `E1:V01` [25:30–26:31] (orquestrador acoplado aos contratos que chama) · documentação pública da API do Mercado Pago (valores com casas decimais: a unidade varia entre serviços) · RFC 9457 (Problem Details: erro com tipo fixo e texto para pessoas) · especificação OpenAPI 3.1 (openapis.org) |
 | Aplicação de referência | Stripe / Mercado Pago (APIs públicas de pagamento, estáveis por anos), reais, no exemplo e no fecho · serviço de pedidos de um marketplace (simulado) no "Da prática" (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. Banco completo (15 perguntas, com mapa do assunto, objetivos e gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "Da prática" trocado em parte pelo caso do serviço que conhece três contratos; a lei de Hyrum vira o fecho, ligada aos serviços de pagamento · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): a unidade do valor como parte do contrato (há serviços com casas decimais); erro com código fixo × texto; o contrato escrito em OpenAPI (documentação, clientes e testes de quebra); bloco novo "Com a IA" (contrato antes do código; tabela do banco como resposta; dinheiro sem unidade; erro sem código); teste reescrito com cenários; exercício ganha o passo do OpenAPI |
+| Mudanças | v1 (2026-12-04): "Da prática" trocado em parte pelo caso do serviço que conhece três contratos; a lei de Hyrum vira o fecho, ligada aos serviços de pagamento · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): a unidade do valor como parte do contrato (há serviços com casas decimais); erro com código fixo × texto; o contrato escrito em OpenAPI (documentação, clientes e testes de quebra); bloco novo "Com a IA" (contrato antes do código; tabela do banco como resposta; dinheiro sem unidade; erro sem código); teste reescrito com cenários; exercício ganha o passo do OpenAPI · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" com A1 (ler a documentação de uma API: pedidos, campos, tipo, obrigatório, unidade, erros; Stripe em menor unidade × Mercado Pago com decimais), A2 (contrato OpenAPI lido linha por linha) e A3 (erro padrão, Problem Details, RFC 9457); teste com ponteiros; narração sem mudança (967 palavras) |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -104,17 +104,19 @@ Na próxima aula: o estilo de API mais usado na web, o REST, na prática.
 
 ## Teste da aula (opcional, para se autoavaliar)
 
+> Banco completo (15 perguntas, com gabarito): `banco-de-perguntas.md`.
+
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. O app de uma loja mostra "Seu cartão foi recusado" comparando o texto exato do erro que o serviço de pagamento devolveu. Um dia o serviço traduz as mensagens para o inglês. O que acontece, e como o app deveria ter feito?
-2. Para ganhar tempo, a API do seu sistema devolve a linha da tabela `pedidos` como está, com todas as colunas. Seis meses depois, você precisa dividir essa tabela em duas. Qual é o problema?
-3. Um serviço muda a ordem em que devolve uma lista, sem mudar nenhum campo, e um cliente quebra. A ordem estava no contrato? O que essa história ensina a quem mantém e a quem usa uma API?
+1. O app de uma loja mostra "Seu cartão foi recusado" comparando o texto exato do erro que o serviço de pagamento devolveu. Um dia o serviço traduz as mensagens para o inglês. O que acontece, e como o app deveria ter feito? (→ §4, A3)
+2. Para ganhar tempo, a API do seu sistema devolve a linha da tabela `pedidos` como está, com todas as colunas. Seis meses depois, você precisa dividir essa tabela em duas. Qual é o problema? (→ §3, §7)
+3. Um serviço muda a ordem em que devolve uma lista, sem mudar nenhum campo, e um cliente quebra. A ordem estava no contrato? O que essa história ensina a quem mantém e a quem usa uma API? (→ §6)
 
 <details><summary>Respostas</summary>
 
-1. O app deixa de reconhecer o erro e mostra a mensagem errada (ou nenhuma). Ele deveria decidir pelo código fixo do erro (como `cartao_recusado`), que é parte do contrato; o texto é para gente ler e pode mudar.
-2. A tabela virou contrato: cada coluna é um campo que algum cliente pode estar lendo. Dividir a tabela agora quebra os clientes, ou obriga a montar a resposta antiga por cima das tabelas novas. A resposta deveria ter sido desenhada como contrato, com só os campos que o cliente precisa.
-3. Não estava, mas alguém passou a depender dela. Quem mantém: com usuários suficientes, todo comportamento visível vira dependência; diga explicitamente o que é garantido (e, se a ordem importa, garanta-a). Quem usa: dependa só do que está escrito.
+1. O app deixa de reconhecer o erro e mostra a mensagem errada (ou nenhuma). Ele deveria decidir pelo código fixo do erro (como `cartao_recusado`), que é parte do contrato; o texto é para gente ler e pode mudar (§4; formato padrão em A3).
+2. A tabela virou contrato: cada coluna é um campo que algum cliente pode estar lendo. Dividir a tabela agora quebra os clientes, ou obriga a montar a resposta antiga por cima das tabelas novas. A resposta deveria ter sido desenhada como contrato, com só os campos que o cliente precisa (§3, §7).
+3. Não estava, mas alguém passou a depender dela. Quem mantém: com usuários suficientes, todo comportamento visível vira dependência; diga explicitamente o que é garantido (e, se a ordem importa, garanta-a). Quem usa: dependa só do que está escrito (§6).
 </details>
 
 ---
@@ -147,3 +149,70 @@ Bônus com IA: mostre o seu contrato para uma IA (o Claude Code ou a que você u
 | Código de erro | identificador fixo do erro (como `cartao_recusado`), lido pelo programa; o texto ao lado é para pessoas |
 | OpenAPI | formato padrão para escrever o contrato de uma API REST num arquivo que máquinas leem |
 | Menor unidade da moeda | o valor em centavos, como muitas APIs de pagamento exigem (R$ 49,90 → 4990) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional, para depois do vídeo. Também é conteúdo da aula: o banco de perguntas pode apontar para estes itens (A1, A2, A3).
+
+### A1 · Como ler a documentação de uma API (o contrato por escrito)
+
+A documentação de uma API séria é organizada sempre do mesmo jeito, e o que você procura está em quatro lugares:
+
+1. **A lista de pedidos** (em inglês, *endpoints*): cada ação que existe, com o método e o caminho que você viu na aula 1.6, por exemplo `POST /cobrancas` para "criar cobrança".
+2. **Os dados de entrada de cada pedido**: para cada campo, o **nome**, o **tipo** (número inteiro, texto, número com casas decimais, data) e se ele é **obrigatório**. É aqui que mora a unidade do valor. O Stripe, por exemplo, descreve o campo `amount` como "inteiro positivo, na menor unidade da moeda": 100 quer dizer um dólar (100 centavos). Em moedas que não têm centavos, como o iene japonês, o mesmo 100 quer dizer 100 ienes. O Mercado Pago, na API de pagamentos, pede o valor com casas decimais (`transaction_amount: 49.90`). Mesmo nome de ideia, unidades diferentes: só a documentação diz qual é.
+3. **A resposta de sucesso**: quase sempre com um exemplo pronto. Leia quais campos voltam e o tipo de cada um.
+4. **A lista de erros**: cada erro com o seu código fixo e o que ele significa. Se a documentação não lista os erros, você vai descobri-los em produção.
+
+Um hábito que poupa horas: antes de escrever qualquer linha de código, faça um pedido de teste pelo terminal ou pela ferramenta da própria documentação e compare a resposta real com o exemplo. Se diferirem, vale o que o serviço responde, e você sabe que a documentação está atrasada.
+
+### A2 · Um contrato OpenAPI, lido linha por linha
+
+O OpenAPI é um arquivo de texto (em geral no formato YAML, que usa recuo para mostrar o que está dentro do quê). Um pedaço do contrato de "criar cobrança" fica assim (valores de exemplo):
+
+```yaml
+paths:
+  /cobrancas:
+    post:
+      summary: Criar cobrança
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [valor, moeda]
+              properties:
+                valor:
+                  type: integer
+                  description: em centavos (R$ 49,90 = 4990)
+                moeda:
+                  type: string
+                  example: BRL
+                descricao:
+                  type: string
+      responses:
+        "201":
+          description: cobrança criada
+        "400":
+          description: pedido inválido (campo faltando ou no formato errado)
+```
+
+Como ler: `paths` é a lista de pedidos; `/cobrancas` com `post` é o pedido "criar cobrança". Em `requestBody` está o corpo que o cliente manda: `required: [valor, moeda]` diz que esses dois são obrigatórios e `descricao` é opcional. `type: integer` diz que `valor` é inteiro, então `49.90` seria recusado; a `description` diz a unidade. Em `responses` estão as respostas prometidas: `201` (criado) e `400` (o problema está no pedido), os códigos que você viu na aula 1.6.
+
+É desse arquivo que as ferramentas geram a página de documentação, o código do cliente pronto e o teste que compara a versão nova do contrato com a antiga e avisa se alguma promessa sumiu.
+
+### A3 · Um formato padrão para erros
+
+Em vez de cada API inventar o seu formato de erro, existe um padrão da internet para isso, o *Problem Details* (RFC 9457). A resposta de erro vem com o tipo de conteúdo `application/problem+json` e um corpo assim (valores de exemplo):
+
+```json
+{
+  "type": "https://api.exemplo.com/erros/cartao-recusado",
+  "title": "Cartão recusado",
+  "status": 402,
+  "detail": "O emissor recusou a transação.",
+  "instance": "/cobrancas/pag_123"
+}
+```
+
+Os campos: `type` é o **código fixo** do erro, escrito como um endereço; é ele que o seu programa compara. `title` é um resumo para pessoas, e `detail` explica este caso em particular; os dois podem mudar de redação ou de idioma. `status` repete o código HTTP (o 402, "pagamento exigido", é reservado pelo HTTP para uso futuro, mas alguns serviços de pagamento, como o Stripe, o usam para cobrança recusada). `instance` diz a que pedido o erro se refere. A API pode acrescentar campos próprios, como `"codigo": "cartao_recusado"`. Não é obrigatório usar o padrão; o obrigatório é que exista um código fixo e que ele esteja no contrato.

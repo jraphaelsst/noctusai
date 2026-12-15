@@ -10,9 +10,9 @@
 | Pré-requisito | Aula 10.1 · Aula 9.4 (monólito modular) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V44` [05:01–05:30] (times especialistas por serviço), [10:30–11:31] (contexto delimitado com modelo, regras e linguagem próprios), [13:31–14:31] (módulos de um monólito modular como contextos, com esquema próprio no mesmo banco) · ponte: E1, vídeo `E1:V42` [11:59–13:30] (o método genérico de alterar preço × a semântica do mundo real) · S3 L05 0:19:30–0:21:00 (insight I2-13, o "limite" que muda de sentido) · Khononov, *Learning Domain-Driven Design*, caps. 2 e 3 · Evans, *Domain-Driven Design* (2003), parte IV |
 | Aplicação de referência | iFood: "pedido" para o cliente, o restaurante e o entregador, real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (13 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): teste de prontidão para virar serviço (porta pública verificada, tabelas só do módulo, nenhuma transação entre módulos); "três modelos não é a duplicação que o DRY condena"; bloco "Com a IA"; perguntas do teste viraram cenários |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): teste de prontidão para virar serviço (porta pública verificada, tabelas só do módulo, nenhuma transação entre módulos); "três modelos não é a duplicação que o DRY condena"; bloco "Com a IA"; perguntas do teste viraram cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; "Para aprofundar" A1–A3 (entrevista e tabela de campos para achar a palavra que muda; tirar e provar a ausência de uma ligação escondida: porta pública, dados na passagem, ferramentas de importação e permissão por esquema no PostgreSQL; linguagem ubíqua é por contexto, não da empresa); teste com ponteiros e resposta 2 sem citar eventos antes da 10.3; narração sem mudança (850 palavras) |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -110,17 +110,19 @@ Na próxima aula: como descobrir esses contextos numa sala, com o pessoal do neg
 
 ## Teste da aula (opcional, para se autoavaliar)
 
+> Banco completo (13 perguntas, com gabarito): `banco-de-perguntas.md`.
+
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Numa clínica, "consulta" para a recepção é um horário na agenda; para o médico, é o atendimento com anamnese e prescrição. O que isso sugere, e o que você faria no código hoje, sem criar nenhum serviço novo?
-2. O módulo Cozinha faz um JOIN direto na tabela de itens do módulo Pedidos para montar a comanda. A empresa quer que a Cozinha vire um serviço com time próprio. Ela está pronta? O que falta?
-3. A IA sugere fundir "Comanda" e "PedidoDoCliente" numa classe só para "evitar duplicação". Você aceita? Por quê?
+1. Numa clínica, "consulta" para a recepção é um horário na agenda; para o médico, é o atendimento com anamnese e prescrição. O que isso sugere, e o que você faria no código hoje, sem criar nenhum serviço novo? (→ §3, §4)
+2. O módulo Cozinha faz um JOIN direto na tabela de itens do módulo Pedidos para montar a comanda. A empresa quer que a Cozinha vire um serviço com time próprio. Ela está pronta? O que falta? (→ §5, A2)
+3. A IA sugere fundir "Comanda" e "PedidoDoCliente" numa classe só para "evitar duplicação". Você aceita? Por quê? (→ §6, §8)
 
 <details><summary>Respostas</summary>
 
-1. A palavra muda de sentido: há dois contextos, Agenda e Atendimento. Hoje, isso vira dois módulos do monólito modular, cada um com o seu modelo de consulta e o seu esquema no mesmo banco, ligados pelo identificador da consulta. Serviço só quando time ou carga pedirem.
-2. Não está. O JOIN é uma ligação escondida: a Cozinha lê tabelas que não são dela. Falta a Cozinha receber o que precisa pela porta pública de Pedidos (ou por um evento) e guardar a própria cópia, e uma verificação automática que barre importações fora da porta. Depois, conferir se nenhuma operação precisa de transação entre os dois.
-3. Não. Os nomes se parecem, mas os sentidos são diferentes: comanda é o que preparar e até quando; o pedido do cliente é o que ele comprou e quanto pagou. O princípio de não se repetir condena a mesma regra escrita duas vezes, não modelos diferentes que dividem um nome. A junção desfaz a fronteira.
+1. A palavra muda de sentido: há dois contextos, Agenda e Atendimento (§3). Hoje, isso vira dois módulos do monólito modular, cada um com o seu modelo de consulta e o seu esquema no mesmo banco, ligados pelo identificador da consulta. Serviço só quando time ou carga pedirem (§4).
+2. Não está. O JOIN é uma ligação escondida: a Cozinha lê tabelas que não são dela (§5). Falta a Cozinha receber o que precisa pela porta pública de Pedidos, ou receber os itens na hora em que o pedido é passado e guardar a própria comanda (A2), e uma verificação automática que barre importações fora da porta e um usuário de banco sem permissão no esquema de Pedidos (A2). Depois, conferir se nenhuma operação precisa de transação entre os dois.
+3. Não. Os nomes se parecem, mas os sentidos são diferentes: comanda é o que preparar e até quando; o pedido do cliente é o que ele comprou e quanto pagou. O princípio de não se repetir condena a mesma regra escrita duas vezes, não modelos diferentes que dividem um nome (§6). A junção desfaz a fronteira (§8).
 </details>
 
 ---
@@ -149,3 +151,48 @@ Use a lista de partes que você classificou na aula 10.1.
 | Fronteira de time | a divisão de responsabilidade entre times, que costuma acompanhar os contextos |
 | Porta pública (de um módulo) | o único conjunto de funções e tipos que outros módulos podem importar |
 | Teste de prontidão | as três perguntas que dizem se um módulo pode virar serviço: só a porta pública, tabelas só dele, nenhuma transação com outro módulo |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional, para depois do vídeo. Também é conteúdo da aula: o banco de perguntas pode apontar para estes itens (A1 a A3).
+
+### A1 · Como achar a palavra que muda: entrevista e tabela de campos
+
+O sinal da aula (§3) aparece quando você procura por ele. Dois jeitos práticos:
+
+**1. A entrevista curta.** Para cada área que usa a palavra (cliente, restaurante, entregador; recepção, médico, faturamento), faça três perguntas: "o que é um *pedido* para você?", "o que você faz com ele?" e "quando ele acaba, para você?". Se as respostas ao "quando acaba" divergem (para o cliente, quando chega; para a cozinha, quando sai pronto; para o entregador, quando entrega e recebe), o sentido muda.
+
+**2. A tabela de campos.** Liste os campos do modelo e marque quem lê e quem escreve cada um. Exemplo (valores de exemplo):
+
+| Campo | Pedidos | Cozinha | Entrega |
+|---|---|---|---|
+| id do pedido | escreve | lê | lê |
+| itens e total | escreve | lê só os itens | — |
+| observação da cozinha | — | escreve | — |
+| pronto até | — | escreve | lê |
+| endereço de coleta e destino | lê | — | escreve |
+| ganho do entregador | — | — | escreve |
+
+Como ler: um campo que **só uma área** usa pertence ao contexto dela. Os campos que todos leem costumam ser só o identificador. Se quase todo campo tem uma área só, o modelo único está carregando três modelos dentro dele. Uma conta ajuda a ver o tamanho do problema: num modelo de 60 campos em que a Cozinha usa 8, a Cozinha carrega 52 campos que nunca lê, e cada mudança neles ainda pode quebrá-la.
+
+### A2 · Tirar uma ligação escondida entre módulos (e provar que ela sumiu)
+
+O teste de prontidão (§5) pergunta se as tabelas de um módulo são só dele. Quando a Cozinha faz um JOIN na tabela de itens de Pedidos, há três saídas, da mais simples para a mais desacoplada:
+
+1. **Chamar a porta pública do dono.** Pedidos oferece uma função como `itens_do_pedido(id)`, que devolve só o que a Cozinha precisa, no formato combinado. A Cozinha para de ler a tabela.
+2. **O dono entrega os dados na passagem.** Quando o pedido é pago, Pedidos chama `Cozinha.abrir_comanda(id, itens, observações)`. A Cozinha guarda a **própria** comanda, com os campos dela, e nunca mais precisa olhar para Pedidos.
+3. **Uma cópia local atualizada pelo dono.** A Cozinha mantém uma tabela própria com o que precisa, e Pedidos avisa quando algo muda. A aula 10.3 mostra os eventos, a forma natural desse aviso.
+
+Como **provar** que a ligação sumiu, sem depender de revisão de código:
+
+- **Importações:** uma ferramenta que confere quem importa quem e falha o teste quando um módulo importa o interior de outro. Exemplos: `import-linter` (Python), `dependency-cruiser` (JavaScript e TypeScript) e o Packwerk (Ruby), criado pelo Shopify, o caso da aula 9.4.
+- **Tabelas:** no PostgreSQL, cada módulo conecta com um usuário próprio do banco, com permissão só no esquema dele (`GRANT USAGE ON SCHEMA cozinha TO cozinha_app;` e nenhuma permissão no esquema `pedidos`). Um JOIN escondido passa a falhar com "permissão negada" no primeiro teste, em vez de passar despercebido.
+
+### A3 · A linguagem ubíqua é de um contexto, não da empresa inteira
+
+O nome engana: "ubíqua" não quer dizer "a mesma em toda a empresa". Quer dizer que, **dentro de um contexto**, a mesma palavra aparece em todo lugar: na conversa, no documento, na tela, no nome da classe, da tabela e do método.
+
+Dois erros saem dessa confusão:
+
+- **O modelo canônico da empresa:** um comitê define "o que é um cliente" para todas as áreas, e o modelo resultante é o mesmo modelo inchado de §2, agora com aprovação oficial. Cada contexto define o seu cliente; entre contextos, quem traduz é a fronteira (aula 10.4 aprofunda).
+- **O método genérico:** `definirPreço`, `setStatus`, `update` escondem ações diferentes do negócio (§7). O teste: alguém do negócio diria esta frase? "Aplicar desconto de 10%" sim; "definir preço" não diz por quê. Escreva um pequeno glossário por contexto (cinco a dez termos, uma linha cada) e use-o para nomear o código.

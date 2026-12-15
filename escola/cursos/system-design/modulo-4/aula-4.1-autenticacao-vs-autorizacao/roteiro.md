@@ -10,9 +10,9 @@
 | Pré-requisito | Módulo 1 (cliente e servidor, HTTP) e Módulo 2 (API como contrato) |
 | Fontes (internas, não narradas) | S3 L03 51:30–52:00 (G2) · S3 insight I1-36 · RFC 9110 §15.5.2 e §15.5.4 (401 e 403) · OWASP API Security Top 10 2023, API1 (BOLA) · central de ajuda do Google Drive (papéis de compartilhamento: leitor, comentarista, editor) · RFC 7519 (JWT: assinado; o conteúdo é legível) · E1, vídeo `E1:V23` [19:02–20:01] (segurança ofensiva como especialização; aqui virou a abertura "segurança de quem constrói") · E1, vídeo `E1:V15` [10:30–11:30] (o id do usuário vem do token, não do corpo do pedido; a conferência de dono é nossa). Versão precisa ensinada: o JWT é assinado, não cifrado, e a identidade do token não basta sem a conferência de dono · OWASP API Security Top 10 2023 (API1 BOLA: preferir identificadores aleatórios sem substituir a checagem; 404 para recurso alheio) · E1, caixa de ferramentas (privada): identificador público não enumerável; ofuscação não é proteção (URL [32:31–36:32]) |
 | Aplicação de referência | Google Drive: o login vs "quem pode ver este arquivo", real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (13 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): abertura "segurança de quem constrói"; Da prática com o dono vindo do token verificado + conferência de dono (BOLA); JWT assinado, não cifrado · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): precisão: a prova acontece no login, mas a credencial é conferida a cada pedido; link público como chave (identificador enumerável × código aleatório longo; embaralhar não protege); 404 no lugar de 403 para não confirmar existência; bloco novo "Com a IA" (dono vindo do cliente, busca sem o dono, teste "401 ou 404" como falso verde; testes no mesmo endereço com o do dono provando que a rota existe); teste e exercício ajustados · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Mudanças | v1 (2026-12-04): abertura "segurança de quem constrói"; Da prática com o dono vindo do token verificado + conferência de dono (BOLA); JWT assinado, não cifrado · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): precisão: a prova acontece no login, mas a credencial é conferida a cada pedido; link público como chave (identificador enumerável × código aleatório longo; embaralhar não protege); 404 no lugar de 403 para não confirmar existência; bloco novo "Com a IA" (dono vindo do cliente, busca sem o dono, teste "401 ou 404" como falso verde; testes no mesmo endereço com o do dono provando que a rota existe); teste e exercício ajustados · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 13 perguntas em `banco-de-perguntas.md`; "Para aprofundar" A1 (a conta do link aleatório e o gerador criptográfico), A2 (testar a conferência de dono com duas contas e `curl`), A3 (401 × 403 × 404, `WWW-Authenticate`), A4 (papéis × lista de acesso); ponteiros no teste; narração sem mudança |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -109,15 +109,15 @@ Na próxima aula: o que protege os dados no caminho entre o seu celular e o serv
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Carla está logada no Drive, mas não consegue editar um documento. O problema é de autenticação ou de autorização? Qual código HTTP combina com isso?
-2. Um app de fotos gera links públicos como `/fotos/1001`, `/fotos/1002`. O time propõe trocar por um código "embaralhado" do mesmo número. Isso resolve? O que você faria?
-3. Uma rota recebe `{ "dono": 99 }` no corpo do pedido para criar um arquivo. O que está errado? E, com o id tirado do token, o que ainda falta checar?
+1. Carla está logada no Drive, mas não consegue editar um documento. O problema é de autenticação ou de autorização? Qual código HTTP combina com isso? `→ §2, §3, A3`
+2. Um app de fotos gera links públicos como `/fotos/1001`, `/fotos/1002`. O time propõe trocar por um código "embaralhado" do mesmo número. Isso resolve? O que você faria? `→ §3, A1`
+3. Uma rota recebe `{ "dono": 99 }` no corpo do pedido para criar um arquivo. O que está errado? E, com o id tirado do token, o que ainda falta checar? `→ §6, A2`
 
 <details><summary>Respostas</summary>
 
-1. De autorização: o sistema sabe quem ela é, mas ela não tem permissão para editar. O código é 403.
-2. Não. O link público é a própria chave; se dá para adivinhar ou desembaralhar, qualquer um percorre todas as fotos. Use um código aleatório e longo, gerado para cada link, e só para o que o dono decidiu abrir. Nas rotas que exigem login, o servidor continua conferindo o dono em todo pedido; o código difícil de adivinhar não substitui essa checagem.
-3. O dono não pode vir do corpo, que o cliente escreve como quiser; vem do token verificado pelo servidor. E ainda falta conferir que a pasta (o recurso) pertence a quem pede, ou que essa pessoa tem permissão sobre ela.
+1. De autorização: o sistema sabe quem ela é, mas ela não tem permissão para editar. O código é 403: ela vê o documento, então o 403 não revela nada novo (§2, §3, A3).
+2. Não. O link público é a própria chave; se dá para adivinhar ou desembaralhar, qualquer um percorre todas as fotos. Use um código aleatório e longo, gerado para cada link, e só para o que o dono decidiu abrir. Nas rotas que exigem login, o servidor continua conferindo o dono em todo pedido; o código difícil de adivinhar não substitui essa checagem (§3, A1).
+3. O dono não pode vir do corpo, que o cliente escreve como quiser; vem do token verificado pelo servidor. E ainda falta conferir que a pasta (o recurso) pertence a quem pede, ou que essa pessoa tem permissão sobre ela (§6, A2).
 </details>
 
 ---
@@ -152,3 +152,44 @@ Bônus, com a sua IA: peça ao Claude Code, ou à IA que você usa, para gerar u
 | OWASP | organização aberta que publica guias e listas de riscos de segurança de software |
 | Identificador enumerável | identificador que dá para adivinhar contando (1001, 1002…); nunca serve sozinho como chave de acesso |
 | 404 no lugar de 403 | responder "não encontrado" a quem não tem acesso, para não confirmar que o recurso existe |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional, para quem quer ir além do vídeo. É conteúdo da aula: o banco de perguntas pode apontar para estes itens.
+
+### A1 · Quanto é "longo": a conta do link público
+
+Um link público é uma chave: quem tem o endereço entra. Então a pergunta é quantos palpites um robô precisa para acertar um.
+- **Número sequencial.** Se os pedidos vão de 1001 a 11000, existem 10 mil endereços, e todos são válidos. Um robô que faz 50 pedidos por segundo percorre todos em 10.000 ÷ 50 = 200 segundos, pouco mais de 3 minutos.
+- **Código aleatório.** Um código de 22 caracteres, cada um escolhido entre 62 símbolos (a–z, A–Z, 0–9), tem 62²² combinações, cerca de 2,7 × 10³⁹ (o mesmo que uns 131 **bits** de acaso; cada bit dobra o número de combinações). Mesmo que existam 1 milhão de links válidos e o robô tente 1 bilhão de códigos por segundo, ele precisaria, em média, de uns 2,7 × 10³³ palpites para acertar um, o que dá na casa de 10¹⁶ anos.
+- **Gerador certo.** O código precisa vir do **gerador de números aleatórios criptográfico** da linguagem, feito para que ninguém preveja o próximo valor: em Python, `secrets.token_urlsafe(16)` (16 bytes de acaso, que viram 22 caracteres); em JavaScript, `crypto.randomUUID()` ou `crypto.getRandomValues()`. Funções como `random()` ou `Math.random()` servem para jogo e sorteio de tela, não para chave: a sequência delas pode ser prevista. Um UUID versão 4 tem 122 bits de acaso, o que é suficiente quando ele vem de um gerador criptográfico.
+- **Embaralhar não soma acaso.** Transformar 1001 em "x9k2" com uma regra fixa continua tendo só 10 mil valores possíveis. Quem descobre a regra percorre todos.
+
+### A2 · Como testar a conferência de dono com duas contas
+
+A falha da §6 só aparece quando existem **duas** pessoas. O teste manual é este: crie duas contas de teste, A e B; com A, crie um pedido e anote o número; depois peça esse mesmo número três vezes. Com a ferramenta de terminal `curl` (a opção `-i` mostra a linha de status e os cabeçalhos da resposta; o cabeçalho `Authorization` leva a credencial, como na aula 1.6):
+
+```
+curl -i https://api.loja.exemplo/pedidos/1001 -H "Authorization: Bearer <token de A>"
+HTTP/1.1 200 OK            ← o dono vê o próprio pedido: a rota existe
+
+curl -i https://api.loja.exemplo/pedidos/1001 -H "Authorization: Bearer <token de B>"
+HTTP/1.1 404 Not Found     ← outra pessoa: "não existe", para ela
+
+curl -i https://api.loja.exemplo/pedidos/1001
+HTTP/1.1 401 Unauthorized  ← sem credencial: "quem é você?"
+```
+
+Se a segunda chamada devolver **200** com o pedido de A, a API tem autorização quebrada no nível do objeto (BOLA). (Endereços e valores de exemplo; `.exemplo` não é um domínio real.)
+Onde a correção mora: na consulta ao banco. Em vez de buscar só pelo número, a rota busca pelo número **e** pelo dono tirado do token: `SELECT … FROM pedidos WHERE id = 1001 AND cliente_id = <id do token>`. Se a consulta volta vazia (zero linhas), a resposta é 404. Você viu `WHERE` na aula 3.2.
+
+### A3 · 401, 403 ou 404: como escolher
+
+- **401:** o pedido chegou sem credencial, ou com uma credencial vencida ou inválida. A resposta 401 vem com o cabeçalho `WWW-Authenticate`, que diz como se autenticar (regra do HTTP, RFC 9110).
+- **403:** a pessoa é conhecida e **pode saber** que o recurso existe, mas não pode fazer aquela ação. Ex.: Carla é leitora do documento; ela o vê, então responder 403 ao "editar" não revela nada novo.
+- **404:** a pessoa não tem acesso nem para ver o recurso. Responder "não existe" evita confirmar que o pedido 1002 existe (§6).
+A regra de ouro dos testes: escolha um código para cada caso, escreva isso no contrato da API e teste o código **exato**. Um teste que aceita "401 ou 404" passa também quando a rota nem existe (404 por falta de rota), e aí ele não prova nada.
+
+### A4 · Papéis e listas de acesso
+
+No Drive, "editor", "comentarista" e "leitor" são **papéis**: cada papel é um pacote de ações (o leitor lê; o editor lê e altera). A **lista de acesso** de cada arquivo diz qual papel cada pessoa tem **naquele** arquivo. Muitos sistemas usam só papéis globais ("administrador", "cliente"); isso responde "o que este tipo de pessoa pode fazer", mas não responde "este pedido é dela?". Por isso, mesmo com papéis, a conferência de dono continua em todo pedido.

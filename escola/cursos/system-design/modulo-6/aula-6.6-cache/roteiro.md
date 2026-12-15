@@ -11,9 +11,9 @@
 | Fontes (internas, não narradas) | E1, vídeo `E1:V33` (vídeo inteiro, vira o laboratório do exercício: o fluxo em três passos [08:31–11:02], o dado velho [12:32–14:31], o TTL [24:00–26:32], os três testes antes de cachear [27:31–29:31]) · `E1:V17` [19:30–21:01] (cache na frente da página do evento) · `E1:V27` [43:00–44:30] (os links mais acessados em cache) · ponte `E1:V49` [08:00–17:01] (cache de relatório por um proxy, chave sem tenant) · S3 L04, L05 (G6); insights I1-78, I1-79 · docs do Redis (`SET` com `EX`, despejo `allkeys-lru`/`allkeys-lfu`) · RFC 5861 (`stale-while-revalidate`) · Nishtala et al., *Scaling Memcache at Facebook*, NSDI 2013 (a corrida do apagar e os *leases*) |
 | Precisão (⚠ do mapa) | LRU/LFU é **despejo**, não invalidação; write-through é estratégia de **escrita**; invalidação é TTL ou apagar no evento · apagar a chave **depois do commit**, que não fecha toda corrida (um leitor que buscou o valor antigo antes do commit pode gravá-lo depois do apagar): o TTL é a rede de segurança; *leases* ou gravação com versão fecham a corrida · avalanche (*stampede*) e a trava de voo único · velocidade: um `GET` no cache pela rede leva tipicamente 0,1–0,5 ms (RAM local é ~100 ns, mas o cache fica do outro lado da rede); o ganho contra uma consulta indexada é da ordem de 10×, mais o alívio do banco; o protocolo do Redis é mais leve que o HTTP, mas a ida e volta pela rede continua existindo |
 | Aplicação de referência | vitrine de e-commerce na Black Friday (as "categorias em destaque") · perfil de uma conta muito seguida, reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro para a seção que ensina. Banco completo (16 perguntas com gabarito, mapa do assunto e objetivos) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 16 perguntas; "Para aprofundar" com A1 (a conta da taxa de acerto), A2 (comandos do Redis que o exercício pede; apagar depois do commit no código), A3 (voo único com trava, conta da avalanche, servir o velho; caso do Facebook, NSDI 2013) e A4 (cache-aside × write-through); glossário: LFU corrigido (frequência, não total); ponteiros no teste; narração sem mudança |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -109,15 +109,15 @@ Na próxima aula: o cache levado para perto do usuário, a CDN.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Um colega implementou assim: ao salvar os destaques, o código apaga a chave do cache e, em seguida, faz o commit. De vez em quando, a vitrine fica com os destaques antigos até o TTL vencer. Por quê, e qual é a ordem certa?
-2. O LRU resolve o problema do dado velho? Por quê?
-3. Por que o saldo de uma conta não deve ser decidido a partir do cache, e o que acontece com o sistema se o cache for apagado inteiro?
+1. Um colega implementou assim: ao salvar os destaques, o código apaga a chave do cache e, em seguida, faz o commit. De vez em quando, a vitrine fica com os destaques antigos até o TTL vencer. Por quê, e qual é a ordem certa? (→ §3)
+2. O LRU resolve o problema do dado velho? Por quê? (→ §3)
+3. Por que o saldo de uma conta não deve ser decidido a partir do cache, e o que acontece com o sistema se o cache for apagado inteiro? (→ §4)
 
 <details><summary>Respostas</summary>
 
-1. Entre o apagar e o commit, outro pedido encontra o cache vazio, lê o valor antigo no banco (a transação ainda não confirmou) e grava esse valor de volta no cache, onde ele fica até o TTL vencer. A ordem certa é confirmar primeiro e apagar depois. O contrato da entrada tem as duas linhas: quanto atraso ela aceita (o TTL, a rede de segurança) e que evento a invalida.
-2. Não. O LRU é despejo: decide o que sai quando a memória enche. Uma entrada velha e muito pedida continua lá. Quem tira o dado velho é a invalidação (TTL ou apagar no evento).
-3. Porque o cache pode estar atrasado, e decisões leem a fonte da verdade. Se o cache for apagado, o sistema fica mais lento (a experiência piora), mas continua correto.
+1. Entre o apagar e o commit, outro pedido encontra o cache vazio, lê o valor antigo no banco (a transação ainda não confirmou) e grava esse valor de volta no cache, onde ele fica até o TTL vencer. A ordem certa é confirmar primeiro e apagar depois. O contrato da entrada tem as duas linhas: quanto atraso ela aceita (o TTL, a rede de segurança) e que evento a invalida (ver §3).
+2. Não. O LRU é despejo: decide o que sai quando a memória enche. Uma entrada velha e muito pedida continua lá. Quem tira o dado velho é a invalidação (TTL ou apagar no evento) (ver §3).
+3. Porque o cache pode estar atrasado, e decisões leem a fonte da verdade. Se o cache for apagado, o sistema fica mais lento (a experiência piora), mas continua correto (ver §4).
 </details>
 
 ---
@@ -146,9 +146,70 @@ Laboratório: o cache-aside no clone.
 | TTL (*time to live*) | tempo de vida de uma entrada; depois dele, ela some sozinha |
 | Invalidação | tirar do cache a cópia que ficou velha: por TTL ou apagando no evento de escrita |
 | Write-through | estratégia de escrita: grava no cache e no banco ao mesmo tempo |
-| Despejo (LRU, LFU) | o que sai quando a memória enche: o menos usado recentemente, ou o menos usado no total |
+| Despejo (LRU, LFU) | o que sai quando a memória enche: o usado há mais tempo (LRU), ou o usado com menos frequência (LFU; no Redis, uma contagem que vai decaindo com o tempo) |
 | Cache de negativos | guardar também a resposta "não existe", com TTL curto, para pedidos de coisas inexistentes não irem sempre ao banco |
 | Avalanche (*cache stampede*) | muitos pedidos encontram a mesma chave vencida e vão juntos ao banco |
 | Voo único (*single flight*) | só um pedido busca no banco; os outros esperam o resultado dele |
 | Contrato da entrada | as duas linhas de cada chave: quanto atraso aceita e que evento a invalida |
 | Fonte da verdade | onde o dado original mora e onde as decisões leem; o cache é só cópia |
+| Taxa de acerto (*hit rate*) | acertos ÷ (acertos + erros); o banco recebe pedidos × (1 − taxa de acerto) (A1) |
+| Trava de voo único | chave gravada só se não existir (`SET … NX EX`), para uma única cópia buscar no banco (A3) |
+| Permissão de buscar (*lease*) | a peça do cache do Facebook que deixa um cliente só buscar a chave e recusa a gravação de valor velho (A3) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional, para quem quer ir além do vídeo. Também é conteúdo da aula: as perguntas do banco podem apontar para estes itens.
+
+**A1 · A conta da taxa de acerto**
+
+A **taxa de acerto** (*hit rate*) é a fração dos pedidos que encontram a resposta no cache: acertos ÷ (acertos + erros). Ela decide duas coisas.
+
+**Quanto chega ao banco:** pedidos ao banco = pedidos × (1 − taxa de acerto). Com 4.000 pedidos por segundo e 90% de acerto, chegam 400 por segundo ao banco. Subir para 99% derruba para 40. Repare que os últimos pontos valem mais: de 90% para 99% o banco recebe dez vezes menos.
+
+**O tempo médio:** no acerto, você paga só a leitura no cache; no erro, paga a leitura no cache, a consulta no banco e a gravação da cópia. Com valores de exemplo (cache 0,3 ms, banco 4 ms):
+
+- acerto: 0,3 ms;
+- erro: 0,3 + 4 + 0,3 = 4,6 ms;
+- média com 90% de acerto: 0,9 × 0,3 + 0,1 × 4,6 = 0,27 + 0,46 ≈ **0,73 ms**.
+
+A média melhora, mas lembre da aula 6.2: quem cai no erro continua esperando os 4,6 ms, e eles aparecem na cauda.
+
+Por que uma taxa de acerto fica baixa: o TTL é curto demais para a frequência dos pedidos; a chave tem uma parte que nunca se repete (a hora exata, o id da requisição), e cada pedido cria uma chave nova; ou a memória é pequena e o despejo tira as chaves antes de elas serem reaproveitadas.
+
+**A2 · Olhar o cache por dentro: comandos do Redis**
+
+O Redis é o cache em memória mais usado. Para falar com ele direto, use o `redis-cli` (num contêiner: `docker exec -it <nome do contêiner> redis-cli`). Os comandos desta aula:
+
+| Comando | O que faz | O que ler na saída |
+|---|---|---|
+| `SET org:7:destaques "<json>" EX 300` | grava a chave com TTL de 300 s | `OK` |
+| `GET org:7:destaques` | lê a chave | o valor, ou `(nil)` se não existe (um erro do cache) |
+| `TTL org:7:destaques` | quanto falta para a chave vencer | segundos; `-1` = sem TTL (perigo: nunca vence sozinha); `-2` = não existe |
+| `DEL org:7:destaques` | apaga a chave (a invalidação por evento) | `1` se apagou, `0` se não existia |
+| `INFO stats` | estatísticas | `keyspace_hits` e `keyspace_misses`: a taxa de acerto é hits ÷ (hits + misses) |
+| `CONFIG GET maxmemory-policy` | a política de **despejo** | por exemplo `allkeys-lru`; `noeviction` faz o Redis recusar gravações quando a memória enche |
+
+No código, "apagar depois do commit" quer dizer: a linha que apaga a chave vem **depois** da linha que confirma a transação, e não dentro dela. Muitos frameworks têm um gancho para isso, algo como "depois da confirmação, rode isto"; use-o, porque se a transação desfizer (*rollback*), a chave não é apagada à toa.
+
+**A3 · Como fazer o voo único, e quanto ele economiza**
+
+A conta da avalanche: quando a chave vence, todo pedido que chega **enquanto a primeira busca ainda não voltou** também vai ao banco. São, mais ou menos, pedidos por segundo × tempo da busca. Com 5.000 pedidos por segundo e uma busca de 80 ms, são uns 400 pedidos iguais no banco de uma vez, a cada vez que a chave vence. Com voo único, é 1.
+
+Duas formas de fazer o voo único:
+
+- **Dentro de um processo:** uma trava em memória faz os pedidos daquele processo esperarem o primeiro. Simples, mas cada cópia do app tem a sua: com três cópias, chegam até três buscas ao banco. Normalmente basta.
+- **Entre todas as cópias:** uma trava no próprio Redis. `SET trava:org:7:destaques 1 NX EX 5` só grava se a chave não existir (`NX`) e vence sozinha em 5 s (`EX 5`), para a trava não ficar presa se o processo morrer. Quem recebe `OK` busca no banco e grava a cópia; quem recebe `(nil)` espera um pouco e lê o cache de novo.
+
+**Servir o velho enquanto renova:** guarde junto do valor a hora em que ele "fica velho" (antes do TTL real). Quem lê um valor velho, mas ainda presente, devolve-o na hora e dispara a renovação (com a trava, para só um renovar). É a mesma ideia do `stale-while-revalidate` do HTTP (RFC 5861), que volta na aula de CDN.
+
+Caso real: o Facebook descreveu, no artigo *Scaling Memcache at Facebook* (NSDI, 2013), os dois problemas desta aula na escala dele, a gravação de valor velho depois do apagar e a avalanche, e a mesma peça para os dois: a **permissão de buscar** (*lease*). No erro do cache, o servidor de cache entrega uma permissão a um cliente só; os outros esperam e leem de novo. E se a chave for apagada antes de o cliente gravar, a permissão perde a validade e a gravação do valor velho é recusada.
+
+**A4 · Cache-aside × write-through: quando cada um**
+
+No **cache-aside**, quem lê enche o cache (no erro). No **write-through**, quem escreve atualiza o cache junto com o banco.
+
+- O write-through ajuda quando o dado é lido logo depois de escrito (o perfil que a pessoa acabou de editar): a próxima leitura já acerta.
+- Ele custa: grava no cache coisas que talvez ninguém leia, ocupando memória; e, se o banco falhar depois de o cache ser gravado, o cache fica com um valor que nunca existiu no banco. Por isso, grave o cache **depois** do commit, como no apagar.
+- Ele não dispensa o TTL nem a invalidação: um dado mudado por outro caminho (um script, outro serviço) não passa pelo write-through.
+
+A regra prática: comece com cache-aside + TTL + apagar no evento. Acrescente write-through só para as entradas em que a leitura logo depois da escrita é o caso comum.

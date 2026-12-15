@@ -13,4 +13,5 @@
 | A aula ficou longa, curta ou no ponto? | |
 | Resposta do exercício (uso medido no projeto-espinha + chave, algoritmo e número escolhidos + a decisão de queda + os testes) | |
 | A IA discordou de alguma decisão sua? Qual, e o que você decidiu? | |
+| Leu o "Para aprofundar"? Algum item ficou confuso? | |
 | Uma frase: o que você leva desta aula? | |

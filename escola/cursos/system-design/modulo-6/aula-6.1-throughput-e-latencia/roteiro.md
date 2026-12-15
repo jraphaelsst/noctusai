@@ -10,9 +10,9 @@
 | Pré-requisito | Módulo 5 (perfil de carga, requisições por segundo) · Aula 1.7 (latência e física) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V21` [31:00–31:31] (cada consumidor da fila no próprio ritmo) · DDIA cap. 1 (throughput; tempo de resposta × latência) · S2 K5 · S3 insight I2-43 (vazão sem taxa de erro não é capacidade) · Lei de Little (J. D. C. Little, 1961) · uso inverso da Lei de Little (limite de concorrência ÷ latência = teto de vazão; dimensionamento de pool, HikariCP "About Pool Sizing") |
 | Aplicação de referência | Pix (quantas transferências por segundo × quanto demora cada uma), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; correspondem a P2, P5 e P10 do banco `banco-de-perguntas.md` (16 perguntas com gabarito e ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 16 perguntas; "Para aprofundar" A1 (ler a saída de um teste de carga), A2 (unidades e quando Little não vale), A3 (custo do lote em latência); glossário +3; exercício aponta para A1; narração sem mudança (912 palavras) |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -112,15 +112,15 @@ Na próxima aula: por que a latência média mente, e como ler a latência do je
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Você dobrou o número de servidores do app. A vazão máxima subiu. Por que a latência de cada pedido, com o sistema folgado, provavelmente não mudou?
-2. O app tem um grupo de 20 conexões com o banco, e cada consulta leva 50 ms. Qual é a vazão máxima de consultas? Uma consulta nova, mal escrita, sobe a média para 100 ms. O que acontece com esse teto, mesmo com o processador sobrando?
-3. Por que um painel que mostra só a vazão e a latência pode esconder um sistema quebrado?
+1. Você dobrou o número de servidores do app. A vazão máxima subiu. Por que a latência de cada pedido, com o sistema folgado, provavelmente não mudou? (→ §2)
+2. O app tem um grupo de 20 conexões com o banco, e cada consulta leva 50 ms. Qual é a vazão máxima de consultas? Uma consulta nova, mal escrita, sobe a média para 100 ms. O que acontece com esse teto, mesmo com o processador sobrando? (→ §3, A2)
+3. Por que um painel que mostra só a vazão e a latência pode esconder um sistema quebrado? (→ §4)
 
 <details><summary>Respostas</summary>
 
-1. Porque mais servidores aumentam quantos pedidos cabem ao mesmo tempo (as faixas da estrada), mas não encurtam o caminho de cada pedido. Com o sistema folgado, não havia fila para encurtar.
-2. 400 consultas por segundo (20 ÷ 0,05 s), pela Lei de Little usada ao contrário. Com 100 ms, o teto cai pela metade, para 200 por segundo: o limite é o número de conexões dividido pela latência, e processador sobrando não muda isso.
-3. Porque erro costuma ser rápido e conta como resposta: sem a taxa de erro, um sistema que recusa tudo parece veloz e com muita vazão.
+1. Porque mais servidores aumentam quantos pedidos cabem ao mesmo tempo (as faixas da estrada), mas não encurtam o caminho de cada pedido. Com o sistema folgado, não havia fila para encurtar. (ver §2)
+2. 400 consultas por segundo (20 ÷ 0,05 s), pela Lei de Little usada ao contrário. Com 100 ms, o teto cai pela metade, para 200 por segundo: o limite é o número de conexões dividido pela latência, e processador sobrando não muda isso. (ver §3 e A2)
+3. Porque erro costuma ser rápido e conta como resposta: sem a taxa de erro, um sistema que recusa tudo parece veloz e com muita vazão. (ver §4)
 </details>
 
 ---
@@ -129,7 +129,7 @@ Na próxima aula: por que a latência média mente, e como ler a latência do je
 
 1. Escolha uma ação do clone (ou de um app seu), por exemplo "abrir a lista de pedidos". Escreva os três números que você gostaria de ver para ela: vazão no pico, latência aceitável e taxa de erro aceitável. Use os números do Módulo 5 como base.
 2. Com a sua IA: peça ao Claude Code, ou à IA que você usa, um teste de carga simples para essa rota, com uma ferramenta de teste de carga de código aberto à sua escolha, que suba a carga aos poucos. Antes de rodar, explique você mesmo o que o script faz. Rode contra o clone na sua máquina, nunca contra um sistema que não é seu.
-3. Anote em que carga a latência começa a subir e se a taxa de erro sobe junto. Use a Lei de Little para estimar quantos pedidos estavam em andamento nesse ponto e compare com o tamanho do grupo de conexões do clone: foi ele o teto?
+3. Anote, degrau por degrau, a vazão, a latência (`med` e `max`) e a taxa de erro (como ler a saída: A1). Marque em que carga a latência começa a subir e se a taxa de erro sobe junto. Use a Lei de Little para estimar quantos pedidos estavam em andamento nesse ponto e compare com o tamanho do grupo de conexões do clone: foi ele o teto?
 
 ## Frase-resumo
 
@@ -146,3 +146,41 @@ Na próxima aula: por que a latência média mente, e como ler a latência do je
 | Grupo de conexões (*pool*) | conexões com o banco abertas uma vez e reaproveitadas; o tamanho dele limita quantas consultas andam ao mesmo tempo |
 | Taxa de erro | a fração das respostas que falharam (incluindo as que chegaram depois de o cliente desistir); sem ela, vazão e latência enganam |
 | Processamento em lote (aqui) | juntar várias operações numa só para ganhar vazão, pagando com latência |
+| Teste de carga | mandar carga de propósito, subindo aos poucos, e medir vazão, latência e erro em cada degrau (aula 5.4) |
+| Usuário virtual (VU) | no gerador de carga, um "cliente de mentira" que repete pedidos em laço; mais usuários virtuais, mais carga |
+| Sistema estável (aqui) | entra, em média, tanto quanto sai; a fila não cresce sem parar. É a condição para a Lei de Little valer |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+**A1 · Como ler a saída de um teste de carga**
+
+O exercício pede que você rode um teste de carga. A ferramenta (k6, Locust, JMeter, Gatling, todas de código aberto) imprime, no fim, um resumo. Os nomes mudam de uma para outra, mas os números que importam são sempre os mesmos quatro. No k6, por exemplo, o resumo traz linhas parecidas com estas (valores de exemplo; o formato exato muda de versão para versão):
+
+```
+http_reqs .........: 12000   199.8/s
+http_req_duration .: avg=48ms  min=9ms  med=41ms  max=1.9s  p(90)=80ms  p(95)=112ms
+http_req_failed ...: 2.10%
+vus ...............: 50
+```
+
+- **Vazão** é a linha que conta os pedidos: `http_reqs` diz que foram 12 mil pedidos, a quase 200 por segundo.
+- **Latência** é a linha de duração: `med` é o valor do meio, `max` o pior. As colunas `p(90)` e `p(95)` são percentis, o assunto da próxima aula; por enquanto, olhe `med` e `max`.
+- **Taxa de erro** é a linha de falhas: `http_req_failed` diz que 2,1% dos pedidos falharam. No k6, por padrão, conta como falha a resposta com código de status 400 ou maior. Uma resposta `200` com a mensagem "erro" no corpo **não** conta: para pegá-la, o script precisa conferir o conteúdo da resposta (no k6, com `check`).
+- **Carga** é o número de usuários virtuais (`vus`): quantos "clientes de mentira" estão pedindo ao mesmo tempo.
+
+Para achar o ponto em que a curva dobra, rode a carga em **degraus** (por exemplo, 10, 20, 40, 80 usuários virtuais, alguns minutos cada) e anote os quatro números em cada degrau numa tabela. O ponto em que a vazão para de subir enquanto a latência sobe é o limite. E confira a taxa de erro no mesmo degrau: se ela sobe junto, a vazão "a mais" é de erros.
+
+**A2 · A Lei de Little sem tropeço: unidades e quando ela não vale**
+
+A conta é: **em andamento = vazão × latência**. Dois cuidados.
+
+1. **Unidades iguais.** Se a vazão está por segundo, a latência tem de estar em segundos. Duzentos milissegundos são 0,2 segundo. O erro mais comum é multiplicar 1.000 por 200 e achar 200 mil pedidos em andamento, mil vezes mais do que o certo.
+2. **Só vale com o sistema estável**, entrando em média tanto quanto sai. Se chegam 500 pedidos por segundo e o sistema só completa 400, a fila cresce 100 por segundo, sem parar: não existe um "número em andamento" fixo para calcular, e a latência sobe minuto a minuto. Nesse caso a conta não descreve o sistema; o que ela diz é que ele **não vai se estabilizar** até a carga cair ou a capacidade subir.
+
+Ao contrário, a conta dá o teto: **vazão máxima = limite de simultâneos ÷ latência**. O "limite de simultâneos" pode ser o grupo de conexões com o banco, o número de processos do servidor ou o número de usuários virtuais do gerador de carga. Quem tiver o menor teto manda.
+
+**Onde achar o tamanho do grupo de conexões.** Ele fica na configuração da biblioteca que fala com o banco, não no banco. Procure, no código ou nas variáveis de ambiente do app, por nomes como `pool_size`, `max_connections`, `maximumPoolSize` ou `pool`. Se ninguém configurou, vale o padrão da biblioteca: no SQLAlchemy (Python), 5 conexões fixas mais até 10 extras; no HikariCP (Java), 10. Peça à IA para apontar a linha exata no código do clone e confira você mesmo.
+
+**A3 · Quanto custa um lote em latência**
+
+Juntar em lotes troca vazão por latência, e a troca tem conta. Um lote fecha quando enche **ou** quando passa um tempo máximo, o que vier primeiro. Se o lote espera no máximo 50 ms, cada item espera **no máximo** 50 ms a mais, e em média menos que isso. Se o lote só fecha quando chegam 100 itens e chegam 20 itens por segundo, o primeiro item espera uns 5 segundos: aceitável para um relatório, inaceitável para a tela de pagamento. Por isso todo lote sério tem as duas condições, tamanho **e** tempo máximo.

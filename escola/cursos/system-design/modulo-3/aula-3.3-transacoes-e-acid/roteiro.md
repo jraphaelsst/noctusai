@@ -10,9 +10,9 @@
 | Pré-requisito | Aulas 3.1 e 3.2 |
 | Fontes (internas, não narradas) | S3 L03 (ACID, commit/rollback; insights I1-23, I1-48) · DDIA cap. 7 (significado preciso de cada letra; o C depende da aplicação; isolamento serializável vs níveis fracos; durabilidade não é absoluta) · S3 part 2 §8 (o C de ACID ≠ o C de CAP) · conhecimento de livro-texto: atualização perdida com leitura-e-escrita sob *read committed*, `SELECT … FOR UPDATE`, transações curtas sem chamada externa · E1, vídeo `E1:V01` [01:30–03:30] (checkout de um monólito numa transação só: atomicidade dando tudo ou nada) · E1, vídeo `E1:V07` [11:01–13:01] (publicar na fila antes do commit; o commit falha e a mensagem já saiu: a fila fica fora da transação) · documentação do PostgreSQL (`UPDATE` em read committed reavalia o `WHERE` na versão nova da linha; contagem de linhas alteradas) · E1, caixa de ferramentas (privada): transição recusada também no banco (máquina de estados, STATE [09:31–21:01]) |
 | Aplicação de referência | transferência via Pix, real (ver `../../APLICACOES-DE-REFERENCIA.md`). Simplificação declarada na aula: as duas contas no mesmo banco. Pix entre instituições atravessa sistemas e fica para as aulas 12.7 (escrita dupla e caixa de saída) e 12.8 (saga). Da prática: checkout de loja num banco só (pedido, estoque, pagamento) e cadastro com e-mail de boas-vindas, simulados. |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo (15 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "Da prática" trocado pelo checkout numa transação só e por onde a transação acaba (fila e gateway fora da moldura); objetivo novo da GRADE; teste e exercício ajustados. · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): atualização condicional (`UPDATE … WHERE saldo >= 80`, 1 linha × 0 linhas) como forma concreta de fechar o isolamento; seção nova "a mesma ideia nas mudanças de estado" (pedido cancelado não vira pago; aponta para o módulo 13); bloco novo "Com a IA" (ler-conferir-gravar; chamada externa com a transação aberta; teste com dois pedidos simultâneos); teste e exercício ajustados |
+| Mudanças | v1 (2026-12-04): "Da prática" trocado pelo checkout numa transação só e por onde a transação acaba (fila e gateway fora da moldura); objetivo novo da GRADE; teste e exercício ajustados. · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): atualização condicional (`UPDATE … WHERE saldo >= 80`, 1 linha × 0 linhas) como forma concreta de fechar o isolamento; seção nova "a mesma ideia nas mudanças de estado" (pedido cancelado não vira pago; aponta para o módulo 13); bloco novo "Com a IA" (ler-conferir-gravar; chamada externa com a transação aberta; teste com dois pedidos simultâneos); teste e exercício ajustados · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas (`banco-de-perguntas.md`); "Para aprofundar" A1 (quem pede o rollback: queda × comando com erro; SQLite × PostgreSQL), A2 (contar linhas no SQLite com `.changes on`; `SELECT … FOR UPDATE` em dois terminais; `BEGIN IMMEDIATE`; quando travar e quando usar a atualização condicional), A3 (teto de vazão numa linha travada: 1 ÷ tempo da trava; linha quente), A4 (caso Flexcoin, 2014; C de ACID × C de CAP); correção de precisão: o rollback não é automático quando um comando falha e o programa segue (A1; exercício, passo 4, avisado); 2 termos no glossário; ponteiros no teste; narração sem mudança |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -115,16 +115,18 @@ Na próxima aula: como o banco acha uma linha entre bilhões sem olhar todas. Os
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. O servidor cai entre o débito e o crédito de uma transferência. Qual letra de ACID impede que o dinheiro suma, e como? E se o débito e o crédito fossem duas transações separadas, uma para cada operação?
-2. Dois Pix de R$ 80 saem ao mesmo tempo de uma conta com R$ 100. Qual letra trata disso, e por que só "usar uma transação" pode não bastar?
-3. Um cadastro grava o usuário e publica "mande as boas-vindas" numa fila, tudo antes do commit. O commit falha. O que acontece, e por quê?
+1. O servidor cai entre o débito e o crédito de uma transferência. Qual letra de ACID impede que o dinheiro suma, e como? E se o débito e o crédito fossem duas transações separadas, uma para cada operação? *(→ §2, §3)*
+2. Dois Pix de R$ 80 saem ao mesmo tempo de uma conta com R$ 100. Qual letra trata disso, e por que só "usar uma transação" pode não bastar? *(→ §3)*
+3. Um cadastro grava o usuário e publica "mande as boas-vindas" numa fila, tudo antes do commit. O commit falha. O que acontece, e por quê? *(→ §6)*
 
 <details><summary>Respostas</summary>
 
-1. A, de atomicidade: a transação não teve commit, então o banco desfaz o débito (rollback) e é como se nada tivesse acontecido. Com duas transações separadas, o débito já teria commit e ficaria valendo sozinho: a atomicidade só vale dentro de uma transação.
-2. I, de isolamento. O nível de isolamento padrão de muitos bancos deixa as duas transações lerem o mesmo saldo; é preciso travar a linha ou fazer a checagem e o débito numa operação só, como `UPDATE contas SET saldo = saldo - 80 WHERE id = 'A' AND saldo >= 80` (o segundo altera zero linhas e é recusado), ou usar um nível de isolamento mais forte.
-3. O banco desfaz o cadastro, mas a mensagem já saiu: a pessoa recebe as boas-vindas e não existe no sistema. A transação só cobre o que está dentro do banco; a fila é outro sistema (o jeito seguro, a caixa de saída, vem no módulo 12).
+1. A, de atomicidade: a transação não teve commit, então o banco desfaz o débito (rollback) e é como se nada tivesse acontecido. Com duas transações separadas, o débito já teria commit e ficaria valendo sozinho: a atomicidade só vale dentro de uma transação. (§2, §3)
+2. I, de isolamento. O nível de isolamento padrão de muitos bancos deixa as duas transações lerem o mesmo saldo; é preciso travar a linha ou fazer a checagem e o débito numa operação só, como `UPDATE contas SET saldo = saldo - 80 WHERE id = 'A' AND saldo >= 80` (o segundo altera zero linhas e é recusado), ou usar um nível de isolamento mais forte. (§3)
+3. O banco desfaz o cadastro, mas a mensagem já saiu: a pessoa recebe as boas-vindas e não existe no sistema. A transação só cobre o que está dentro do banco; a fila é outro sistema (o jeito seguro, a caixa de saída, vem no módulo 12). (§6)
 </details>
+
+> Mais perguntas, com gabarito comentado, no banco da aula: `banco-de-perguntas.md`.
 
 ---
 
@@ -135,7 +137,7 @@ Veja uma transação acontecer de verdade, com a ajuda da IA que você usa (no c
 1. Peça à IA os comandos para criar, no **SQLite**, uma tabela de contas com saldo e a regra "saldo não pode ser negativo" (uma restrição `CHECK`). Crie duas contas, com R$ 100 e R$ 0.
 2. Abra uma transação (`BEGIN`), faça o débito e o crédito, e termine com `ROLLBACK`. Consulte os saldos: o que mudou?
 3. Repita terminando com `COMMIT`. Consulte de novo.
-4. Tente transferir R$ 150 da conta que tem R$ 100. Qual letra de ACID apareceu aqui, e quem escreveu a regra: você ou o banco? Depois, faça o débito com a condição na própria escrita (`UPDATE … WHERE id = … AND saldo >= 150`) e veja o banco responder que alterou zero linhas.
+4. Tente transferir R$ 150 da conta que tem R$ 100. Qual letra de ACID apareceu aqui, e quem escreveu a regra: você ou o banco? Depois, faça o débito com a condição na própria escrita (`UPDATE … WHERE id = … AND saldo >= 150`) e veja o banco responder que alterou zero linhas (no terminal do SQLite, rode antes `.changes on`; "Para aprofundar", A2). Se o débito falhou dentro de uma transação aberta, termine com `ROLLBACK`, não com `COMMIT` (A1).
 5. Peça à IA um trecho de código que grava um usuário e publica uma mensagem numa fila dentro da mesma transação. Marque com um X o ponto exato em que, se o commit falhar, a mensagem já saiu. Explique com as suas palavras antes de pedir à IA para conferir.
 6. Pense num app que você usa: escreva uma ação dele que precisa ser **tudo ou nada**, e o que daria errado se ela parasse no meio.
 
@@ -159,3 +161,46 @@ Veja uma transação acontecer de verdade, com a ajuda da IA que você usa (no c
 | Trava (*lock*) | marca que faz outras transações esperarem para mexer na mesma linha |
 | Atualização condicional | `UPDATE … WHERE` com a regra na condição (saldo suficiente, status esperado); o número de linhas alteradas diz se passou (1) ou foi recusada (0) |
 | Transição de estado | a mudança de um status para outro (aguardando pagamento → pago); as permitidas são regras, e o banco pode recusar as outras |
+| `SELECT … FOR UPDATE` | leitura que já trava a linha até o fim da transação; quem quiser mexer nela espera |
+| Linha quente | linha que muitas transações querem mudar ao mesmo tempo (o saldo de uma conta muito usada, o estoque do produto em promoção); a fila nela limita a vazão |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional, para quem quer ir além do vídeo. Também é conteúdo da aula: o banco de perguntas pode apontar para cá.
+
+### A1 · Quem pede o rollback?
+
+O vídeo disse: "se algo dá errado no meio, acontece o rollback". Há dois casos, e eles se comportam de jeitos diferentes.
+- **O servidor (ou o banco) cai no meio.** A transação não teve commit, então o banco descarta o que ela fez quando volta. Aqui o rollback é automático. É o caso da abertura.
+- **Um comando dá erro e o programa continua vivo.** Por exemplo, o débito viola o `CHECK (saldo >= 0)`. O banco recusa **aquele comando**, mas a transação continua aberta, e quem decide o que fazer é o programa. No SQLite, os comandos anteriores (o crédito, se veio antes) continuam valendo dentro da transação; se o programa mandar `COMMIT` em seguida, o crédito é gravado **sem** o débito, e dinheiro aparece do nada. No PostgreSQL, depois de um erro a transação fica "abortada": qualquer comando seguinte é recusado até o `ROLLBACK`, e um `COMMIT` ali vira rollback.
+
+A regra prática: **quando um comando falha dentro de uma transação, o programa manda `ROLLBACK`.** Bibliotecas ajudam: no Python, `with conexao:` no `sqlite3` faz commit se o bloco termina bem e rollback se sai com erro. Confira que o código que a IA escreveu usa algo assim, ou trata o erro mandando `ROLLBACK`.
+
+### A2 · Ver a corrida e a trava com as próprias mãos
+
+**Quantas linhas mudaram.** A aula 1.3 (A3) mostrou que, no PostgreSQL, o terminal responde `UPDATE 1` ou `UPDATE 0`. No terminal do SQLite, a resposta não aparece sozinha: rode `.changes on` uma vez, e cada comando passa a mostrar `changes: 1` ou `changes: 0`. Também dá para perguntar logo depois do comando: `SELECT changes();`.
+
+**Travar a linha.** No PostgreSQL, a trava se pede na leitura:
+```sql
+BEGIN;
+SELECT saldo FROM contas WHERE id = 'A' FOR UPDATE;  -- trava a linha de A
+-- o programa confere o saldo e decide
+UPDATE contas SET saldo = saldo - 80 WHERE id = 'A';
+COMMIT;                                              -- solta a trava
+```
+Abra dois terminais no mesmo banco e rode o `SELECT … FOR UPDATE` nos dois: o segundo **fica parado** até o primeiro dar `COMMIT`, e então lê o saldo já debitado. O SQLite não tem `FOR UPDATE`: ele deixa um único escritor por vez no arquivo inteiro. `BEGIN IMMEDIATE;` reserva a escrita logo no começo, e um segundo terminal que tentar escrever recebe `database is locked` (ou espera, se houver um tempo de espera configurado).
+
+**Qual das duas usar.** Se a regra cabe no `WHERE` da própria linha (saldo suficiente, status esperado), use a **atualização condicional**: uma ida ao banco, nenhuma trava segurada pelo programa. Se a decisão precisa ler outras coisas antes de gravar (por exemplo, somar os Pix do dia para conferir um limite diário), **trave** a linha da conta no começo com `FOR UPDATE`, ou use um nível de isolamento mais forte (aula 12.2).
+
+### A3 · A conta da fila numa linha travada
+
+Enquanto uma transação segura a trava de uma linha, as outras que querem a mesma linha esperam. Então a vazão dessa linha tem um teto: **no máximo 1 ÷ (tempo com a trava) transações por segundo.**
+- Transação curta, só com gravações no banco, segurando a linha por 5 ms: até 1 ÷ 0,005 = **200 por segundo** naquela linha.
+- A mesma transação esperando um gateway de pagamento que responde em 800 ms: até 1 ÷ 0,8 = **1,25 por segundo**. Com 50 compras por segundo do mesmo produto em promoção, a fila cresce sem parar e as requisições começam a estourar o tempo limite.
+Uma linha que muita gente quer mudar ao mesmo tempo é uma **linha quente**. É nela que a regra "transação curta, sem chamada externa" faz mais diferença. O teto vale **por linha**: contas diferentes não esperam umas pelas outras.
+
+### A4 · Um caso real e uma letra que muda de sentido
+
+**Flexcoin, 2014.** Em março de 2014, a Flexcoin, um serviço que guardava bitcoins para clientes, anunciou que ia fechar. Segundo o comunicado público da empresa, um atacante disparou muitas transferências entre contas ao mesmo tempo; o sistema conferia o saldo e só depois debitava, e as transferências simultâneas passaram todas com o mesmo saldo. A perda anunciada foi de cerca de 896 bitcoins [não verificado: número do comunicado, não reconferido]. É a corrida do Pix de R$ 80, em escala real: ler, conferir e gravar em passos separados.
+
+**O "C" de ACID não é o "C" de CAP.** Você vai encontrar a sigla CAP mais adiante (aula 12.5). Lá, consistência quer dizer "todas as cópias do dado respondem a mesma coisa". Aqui, em ACID, quer dizer "as regras da aplicação continuam valendo". Mesma palavra, duas ideias.

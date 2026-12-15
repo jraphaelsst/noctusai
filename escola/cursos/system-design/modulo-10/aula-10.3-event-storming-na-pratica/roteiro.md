@@ -10,9 +10,9 @@
 | Pré-requisito | Aulas 10.1 e 10.2 |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V21` [37:01–40:30] (eventos precisam ser modelados; eventos são do domínio; sem conhecer o domínio, não dá para distribuir) · E1, vídeo `E1:V23` [24:01–24:31] (DDD e Event Storming como resposta para modelar) · S3 L05 0:15:30–0:16:00, 0:23:00–0:31:30 (insights I2-15, I2-16, I2-19, I2-21) · Brandolini, *Introducing EventStorming* (Leanpub) |
 | Aplicação de referência | workshop com o fluxo do delivery, simulado (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (13 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): seção "o caminho infeliz, e o que a parede vira" (eventos de falha; cada evento vira uma linha gravada na mesma transação); bloco "Com a IA"; perguntas do teste viraram cenários |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): seção "o caminho infeliz, e o que a parede vira" (eventos de falha; cada evento vira uma linha gravada na mesma transação); bloco "Com a IA"; perguntas do teste viraram cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; "Para aprofundar" A1–A4 (conduzir um workshop passo a passo, com preparação, eventos-marco e o depois; as cores do workshop real e o modelo de leitura; da parede à tabela de eventos e à primeira métrica, com tempo de aceite e taxa sem entregador; evento de domínio × técnico, três testes); teste com ponteiros; narração sem mudança (824 palavras) |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -100,17 +100,19 @@ Na próxima aula: como esses contextos se relacionam, e como impedir que o model
 
 ## Teste da aula (opcional, para se autoavaliar)
 
+> Banco completo (13 perguntas, com gabarito): `banco-de-perguntas.md`.
+
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. A parede do seu time tem "Pedido salvo", "Status alterado" e "Pedido entregue". Quais você reescreve, e como?
-2. "Sempre que o pedido ficar pronto, procure um entregador." Isso é um comando ou uma política? Quem dispara, e o que acontece se nenhum entregador for encontrado?
-3. A parede do checkout tem sete eventos, todos do caminho feliz. Que três eventos você pediria ao grupo, e por que eles valem mais do que mais um evento feliz?
+1. A parede do seu time tem "Pedido salvo", "Status alterado" e "Pedido entregue". Quais você reescreve, e como? (→ §6, A4)
+2. "Sempre que o pedido ficar pronto, procure um entregador." Isso é um comando ou uma política? Quem dispara, e o que acontece se nenhum entregador for encontrado? (→ §2, §3, §4)
+3. A parede do checkout tem sete eventos, todos do caminho feliz. Que três eventos você pediria ao grupo, e por que eles valem mais do que mais um evento feliz? (→ §4)
 
 <details><summary>Respostas</summary>
 
-1. "Pedido salvo" e "Status alterado" têm cara de banco de dados e não dizem o que aconteceu no negócio. Viram fatos com nome: "Pedido feito", "Pedido aceito pelo restaurante", "Pedido pronto". "Pedido entregue" já é um bom evento.
-2. É uma política: uma regra automática que reage ao evento "Pedido pronto" e dispara o comando "procurar entregador". Ninguém clica. Se nenhum entregador for encontrado, aparece um evento novo ("Nenhum entregador encontrado") e um ponto de dúvida: quanto tempo esperar, e quem avisa o cliente.
-3. Por exemplo: "Pagamento recusado", "Pedido cancelado pelo cliente" e "Estoque insuficiente". Os eventos de falha mostram as regras que ninguém escreveu (estorno, prazo, aviso), e é nelas que os sistemas quebram em produção.
+1. "Pedido salvo" e "Status alterado" têm cara de banco de dados e não dizem o que aconteceu no negócio (§6). Viram fatos com nome: "Pedido feito", "Pedido aceito pelo restaurante", "Pedido pronto" (cada transição de status vira um evento, A4). "Pedido entregue" já é um bom evento.
+2. É uma política: uma regra automática que reage ao evento "Pedido pronto" e dispara o comando "procurar entregador". Ninguém clica (§2, §3). Se nenhum entregador for encontrado, aparece um evento novo ("Nenhum entregador encontrado") e um ponto de dúvida: quanto tempo esperar, e quem avisa o cliente (§4).
+3. Por exemplo: "Pagamento recusado", "Pedido cancelado pelo cliente" e "Estoque insuficiente". Os eventos de falha mostram as regras que ninguém escreveu (estorno, prazo, aviso), e é nelas que os sistemas quebram em produção (§4).
 </details>
 
 ---
@@ -141,3 +143,75 @@ Use o seu projeto-espinha (ou a loja do aluno, o padrão do curso).
 | Sistema externo | sistema fora do seu controle que participa do fluxo (gateway de pagamento) |
 | Ponto de dúvida (*hotspot*) | pergunta que ninguém na sala sabe responder; vira pesquisa ou regra nova |
 | Caminho feliz / caminho infeliz | o fluxo em que tudo dá certo / os desvios: recusa, cancelamento, prazo vencido |
+| Modelo de leitura | a informação que o ator olha para decidir um comando (a lista de pedidos esperando aceite) |
+| Evento-marco | evento que divide a linha do tempo em fases e ajuda a ver onde a linguagem muda |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional, para depois do vídeo. Também é conteúdo da aula: o banco de perguntas pode apontar para estes itens (A1 a A4).
+
+### A1 · Conduzir um workshop, passo a passo
+
+O Event Storming foi apresentado pelo Alberto Brandolini por volta de 2013. Ele descreve formatos diferentes: a **visão geral**, que passa pelo negócio inteiro, e a **modelagem de um processo**, que detalha um fluxo com comandos e políticas. O vídeo mostrou uma mistura dos dois. Um roteiro que funciona para um primeiro workshop (tempos e quantidades são **valores de exemplo**):
+
+**Antes:** uma parede livre de 6 a 8 metros com um rolo de papel, post-its de várias cores, uma caneta grossa por pessoa (letra grande, poucas palavras) e cadeiras longe da parede, para todos ficarem de pé. Remoto: um quadro on-line com uma linha do tempo comprida. Convide quem **vive** o negócio (atendimento, operação, financeiro) e algumas pessoas de tecnologia; de 6 a 12 pessoas no total, mais um condutor.
+
+**Durante:**
+1. **Tempestade de eventos (15 a 30 min):** cada um escreve, em silêncio e sem ordem, os eventos que conhece, no passado.
+2. **Linha do tempo:** o grupo ordena da esquerda para a direita, junta os repetidos e discute os que ninguém entende.
+3. **Eventos-marco:** escolha poucos eventos que dividem a história em fases (no delivery, "Pagamento aprovado" e "Pedido pronto"). Eles ajudam a ver onde a linguagem muda.
+4. **Comandos, atores, sistemas externos e políticas** em volta dos eventos (§2).
+5. **Caminho infeliz:** em cada evento, "e se não acontecer?" (§4).
+6. **Pontos de dúvida:** toda discussão que não fecha em dois minutos vira um ponto de dúvida, e a conversa segue.
+7. **Contextos:** desenhe as linhas onde a linguagem muda (§3).
+
+**Depois:** fotografe ou exporte a parede, passe a lista de pontos de dúvida para alguém responder com dono e prazo, e marque a revisão: a parede é uma hipótese (§5, §6).
+
+O papel do condutor: perguntar, ordenar e cortar discussões longas. Ele **não** escreve os eventos de quem vive o negócio (§5).
+
+### A2 · As cores do workshop real e um cartão a mais
+
+O vídeo usa rótulo e ícone. No papel, a convenção de cores que o Brandolini popularizou é esta (times variam um pouco):
+
+| Cartão | Cor | Exemplo |
+|---|---|---|
+| evento de domínio | laranja | Pedido entregue |
+| comando | azul | Aceitar pedido |
+| ator | amarelo pequeno | restaurante |
+| política | lilás | sempre que o pagamento for aprovado, avise o restaurante |
+| sistema externo | rosa grande | gateway de pagamento |
+| ponto de dúvida | rosa forte ou vermelho, girado | e se o restaurante não aceitar em 5 min? |
+| **modelo de leitura** | verde | lista de pedidos esperando aceite |
+
+O cartão que o vídeo não mostrou é o **modelo de leitura**: a informação que o ator **olha** para decidir o comando. O restaurante só aceita o pedido porque vê a lista de pedidos esperando. Escrever esse cartão revela telas e relatórios que ninguém tinha listado.
+
+Como nomear cada um: **evento** no passado ("Pedido aceito"); **comando** no imperativo ("Aceitar pedido"); **política** como "sempre que…, então…".
+
+### A3 · Da parede à tabela de eventos, e à primeira métrica
+
+Cada evento da parede vira uma linha numa tabela de eventos, gravada **na mesma transação** que muda o dado (a transação da aula 3.3 §2). Se o pedido muda para "aceito" e a linha do evento é gravada depois, numa operação separada, uma queda entre as duas deixa o histórico mentindo: o pedido está aceito e não existe o fato "Pedido aceito".
+
+Uma tabela mínima (valores de exemplo):
+
+| evento | quando | pedido |
+|---|---|---|
+| Pedido feito | 19:02:10 | 881 |
+| Pagamento aprovado | 19:02:14 | 881 |
+| Pedido aceito pelo restaurante | 19:06:40 | 881 |
+| Pedido pronto | 19:24:00 | 881 |
+| Nenhum entregador encontrado | 19:29:00 | 881 |
+
+Com ela, as perguntas do negócio viram contas:
+
+- **tempo de aceite** = "Pedido aceito" − "Pagamento aprovado" = 19:06:40 − 19:02:14 = **4 min 26 s** para o pedido 881. Para o restaurante inteiro, calcule para todos os pedidos e olhe a mediana (o valor do meio) e os piores casos;
+- **taxa de pedidos sem entregador** = quantos "Nenhum entregador encontrado" ÷ quantos "Pedido pronto", no mesmo período. Se foram 30 sobre 1.500, são 2%.
+
+Sem os eventos do caminho infeliz na parede, a segunda conta nem existe.
+
+### A4 · Evento de domínio × evento técnico: como reescrever
+
+Um evento técnico descreve o que aconteceu com o **registro** ("Pedido salvo", "Pedido atualizado", "Status alterado"). Um evento de domínio descreve o que aconteceu no **negócio**. Três testes para reescrever:
+
+1. **Alguém do negócio diria esta frase?** "O pedido foi atualizado" ninguém diz; "o restaurante aceitou o pedido" sim.
+2. **Qual mudança, e por quê?** "Status alterado" esconde várias transições. Cada uma vira um evento: "Pedido aceito", "Pedido recusado pelo restaurante", "Pedido cancelado pelo cliente".
+3. **Dá para medir?** O evento de domínio responde uma pergunta do negócio (A3). "Pedido atualizado" não responde nenhuma.

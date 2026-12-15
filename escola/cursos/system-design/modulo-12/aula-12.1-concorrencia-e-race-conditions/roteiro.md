@@ -11,9 +11,9 @@
 | Fontes (internas, não narradas) | E1, vídeo `E1:V22` [20:01–23:01] (Therac-25: a janela de edição rápida) · E1, vídeo `E1:V17` [11:01], [33:31–42:00] (reserva de assento em duas camadas) · Leveson e Turner, *An Investigation of the Therac-25 Accidents*, IEEE Computer, 1993 (6 acidentes conhecidos, 3 mortes; mecanismo da edição dentro da janela) · DDIA cap. 7 (atualização perdida, escrita atômica, trava explícita) · docs do Postgres (Transaction Isolation; `SELECT … FOR UPDATE`; `UPDATE … RETURNING`) |
 | Precisão ensinada (⚠) | quem impede a venda dupla não é o "C" do ACID, e sim o isolamento junto com uma restrição ou uma escrita atômica; no READ COMMITTED, ler, checar no código e depois atualizar ainda é corrida. Therac-25: 6 acidentes conhecidos e 3 mortes (não "a primeira paciente morreu"); a edição rápida mudava a tela, não o estado da máquina |
 | Aplicação de referência | Therac-25 (caso histórico, real) · Sympla, o último ingresso de um show (real; desenho genérico) — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro. Mapa do assunto, objetivos e banco completo (14 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): escrita atômica sem condição e o `CHECK` como segunda barreira; regra de bolso para escolher a ferramenta; bloco novo "Com a IA" (a trava em memória que falha com duas máquinas); teste reescrito com cenários · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): escrita atômica sem condição e o `CHECK` como segunda barreira; regra de bolso para escolher a ferramenta; bloco novo "Com a IA" (a trava em memória que falha com duas máquinas); teste reescrito com cenários · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" com A1 (conta λ × w da janela), A2 (as três ferramentas em SQL, linhas afetadas, SQLSTATE 23505/23514, resposta 409), A3 (atualização perdida no contador), A4 (teste com barreira); glossário + 2 termos; ponteiros no teste; narração sem mudança |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -110,15 +110,15 @@ Na próxima aula: os níveis de isolamento, e o que cada um deixa passar.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. O endpoint de compra passou em todos os testes e, na primeira venda grande, vendeu o mesmo assento duas vezes. Por que os testes não pegaram, e que teste pegaria?
-2. A API roda em três máquinas. Um colega propõe proteger a compra com uma trava em memória dentro do código. Isso fecha a corrida? O que você propõe no lugar?
-3. O código usa `UPDATE estoque SET qtd = qtd - 1 WHERE produto = 7` para vender o último item. Está seguro? O que falta?
+1. O endpoint de compra passou em todos os testes e, na primeira venda grande, vendeu o mesmo assento duas vezes. Por que os testes não pegaram, e que teste pegaria? *(→ §2, A1, A4; aula 7.1 §5)*
+2. A API roda em três máquinas. Um colega propõe proteger a compra com uma trava em memória dentro do código. Isso fecha a corrida? O que você propõe no lugar? *(→ §7, §4)*
+3. O código usa `UPDATE estoque SET qtd = qtd - 1 WHERE produto = 7` para vender o último item. Está seguro? O que falta? *(→ §4, A2)*
 
 <details><summary>Respostas</summary>
 
-1. Porque a corrida depende de uma janela de tempo e de dois pedidos dentro dela; um teste com um pedido por vez nunca cai na janela (como o Therac-25, que só falhou quando as operadoras ficaram rápidas). Pega o teste que dispara muitos pedidos ao mesmo tempo para o último item e exige exatamente uma venda.
-2. Não. Cada máquina tem a sua própria trava em memória, então dois pedidos em máquinas diferentes passam juntos. A barreira precisa estar no lugar que todas compartilham, o banco: escrita atômica (`… WHERE status = 'disponivel'`), restrição ("um assento, uma venda") ou `SELECT … FOR UPDATE`.
-3. Não. O comando é atômico, mas não tem condição: o segundo comprador leva o estoque a -1. Falta `AND qtd >= 1` no `WHERE`, conferir quantas linhas mudaram (0 = esgotado) e, como segunda barreira, `CHECK (qtd >= 0)`. E lembre: não é o "C" do ACID que impede a venda dupla; é o isolamento junto com a restrição ou a escrita atômica.
+1. Porque a corrida depende de uma janela de tempo e de dois pedidos dentro dela; um teste com um pedido por vez nunca cai na janela (como o Therac-25, que só falhou quando as operadoras ficaram rápidas). Pega o teste que dispara muitos pedidos ao mesmo tempo para o último item e exige exatamente uma venda (§2; no pico a janela é atingida quase sempre, A1; o teste com barreira, A4).
+2. Não. Cada máquina tem a sua própria trava em memória, então dois pedidos em máquinas diferentes passam juntos. A barreira precisa estar no lugar que todas compartilham, o banco: escrita atômica (`… WHERE status = 'disponivel'`), restrição ("um assento, uma venda") ou `SELECT … FOR UPDATE` (§7, §4).
+3. Não. O comando é atômico, mas não tem condição: o segundo comprador leva o estoque a -1. Falta `AND qtd >= 1` no `WHERE`, conferir quantas linhas mudaram (0 = esgotado) e, como segunda barreira, `CHECK (qtd >= 0)`. E lembre: não é o "C" do ACID que impede a venda dupla; é o isolamento junto com a restrição ou a escrita atômica (§4; o código em A2).
 </details>
 
 ---
@@ -151,3 +151,38 @@ Na próxima aula: os níveis de isolamento, e o que cada um deixa passar.
 | Trava otimista | não trava nada na leitura; ao gravar, confere se a linha mudou (por um número de versão) e, se mudou, recusa |
 | Trava em memória do processo (*mutex*) | trava que só existe dentro de um processo; não protege nada quando a API roda em mais de uma máquina |
 | `CHECK` | restrição que recusa um valor fora da regra, como `CHECK (estoque >= 0)` |
+| Linhas afetadas | o número que o banco devolve depois de um `UPDATE`: 1 = a mudança aconteceu; 0 = a condição não valia mais (alguém foi antes) |
+| SQLSTATE | código de erro padrão do banco; `23505` = violou unicidade, `23514` = violou um `CHECK` |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional. Não entra no vídeo, mas é conteúdo da aula: o banco de perguntas pode apontar para estes itens.
+
+**A1 · De quanto em quanto tempo alguém cai na janela (a conta de ordem de grandeza).**
+A janela é o tempo entre a leitura e a escrita. Se o seu código lê o estoque, chama outro serviço e só depois grava, a janela pode ser de 30 milissegundos. Chame de **w** a janela (em segundos) e de **λ** (lambda) o número de pedidos por segundo sobre o **mesmo** item. O número médio de outros pedidos que caem dentro da sua janela é mais ou menos **λ × w**.
+- Loja pequena: uma compra do mesmo produto a cada 10 segundos (λ = 0,1 por segundo), janela de 30 ms (w = 0,03 s). λ × w = 0,003: cerca de 3 compras em cada mil cruzam com outra. Raro, e por isso "nunca deu problema".
+- Abertura de vendas de um show: 2.000 pedidos por segundo disputando os mesmos lugares, a mesma janela de 30 ms. λ × w = 60: dentro de cada janela cabem dezenas de outros pedidos. A corrida é certa.
+
+A conta é uma estimativa de ordem de grandeza (vale bem enquanto o resultado é pequeno; quando passa de 1, conte com a corrida em quase toda compra). Duas lições: o mesmo código que passou meses sem defeito quebra no dia do pico; e **encurtar a janela não fecha a corrida**, só a deixa mais rara. Fechar é tirar a janela, com uma das três ferramentas do §4.
+
+**A2 · Como as três ferramentas ficam no código, e o que o banco responde.**
+- **Escrita atômica.** `UPDATE ingressos SET status = 'vendido', comprador = 'ana' WHERE id = 'A12' AND status = 'disponivel';` No terminal do Postgres (o `psql`), a resposta é `UPDATE 1` (você ganhou) ou `UPDATE 0` (a condição já não valia: alguém foi antes). No código, a biblioteca do banco devolve as **linhas afetadas** (em Python com psycopg, `cursor.rowcount`). Com `RETURNING id` no fim do comando, a resposta é a lista das linhas mudadas, e lista vazia quer dizer 0.
+- **Restrição.** `ALTER TABLE vendas ADD CONSTRAINT um_por_assento UNIQUE (evento_id, assento);` A segunda venda do mesmo assento recebe o erro `duplicate key value violates unique constraint "um_por_assento"`, com o código **SQLSTATE `23505`**. Um `CHECK (estoque >= 0)` violado devolve o código **`23514`**.
+- **Trava pessimista.** `BEGIN; SELECT status FROM ingressos WHERE id = 'A12' FOR UPDATE;` checa no código, faz o `UPDATE` e `COMMIT;`. Quem chega depois fica parado no `SELECT … FOR UPDATE` até o primeiro terminar e, quando passa, já lê "vendido".
+- **Trava otimista.** A tabela tem uma coluna `versao`. Você lê `status = 'disponivel', versao = 7` e grava com `UPDATE … SET status = 'vendido', versao = versao + 1 WHERE id = 'A12' AND versao = 7`. Se vier `UPDATE 0`, alguém mudou a linha no meio: leia de novo e decida de novo.
+
+O que fazer com a resposta: `UPDATE 0`, `23505` e `23514` **não** são falhas do sistema. São o banco dizendo "alguém foi antes". A API responde "esgotado" ou "alguém foi mais rápido" (em HTTP, costuma ser `409 Conflict`). Qualquer **outro** erro continua sendo erro e vai para o log como erro.
+
+**A3 · Atualização perdida: o contador que esquece cliques.**
+Um post tem 10 curtidas. Dois pedidos chegam juntos: cada um lê 10, soma 1 no código e grava 11. O resultado é 11, e não 12. Uma curtida sumiu, sem erro nenhum. Isso é a **atualização perdida**: duas escritas feitas sobre a mesma leitura, e a segunda apaga o efeito da primeira.
+A correção é a escrita atômica: `UPDATE posts SET curtidas = curtidas + 1 WHERE id = 42`. O banco lê e soma dentro do mesmo comando, e o segundo pedido espera o primeiro terminar e soma em cima do 11.
+Compare com o estoque: na curtida não existe regra a conferir (toda curtida vale), então a escrita atômica **sem condição** basta. No estoque existe a regra "não passar de zero", então a condição precisa estar **dentro** do comando (`AND estoque >= 1`).
+
+**A4 · Como provar a corrida com um teste.**
+A aula 7.1 deu a regra: teste de concorrência dispara as operações **ao mesmo tempo**. Na prática:
+1. prepare o banco de teste com **um** item em estoque;
+2. crie N tarefas (por exemplo, 20) que chamam o endpoint de compra, e segure todas num ponto de largada até a última estar pronta (uma "barreira"; sem ela, as tarefas saem uma depois da outra e não se cruzam);
+3. solte todas juntas;
+4. confira **no banco**: existe exatamente 1 venda e o estoque é 0; confira **nas respostas**: 1 sucesso e N − 1 "esgotado", nenhum erro 500.
+
+Rode o teste algumas vezes: uma corrida pode não aparecer numa rodada só. O teste deve **falhar** no código com ler, checar e escrever, e passar depois da correção. Um teste que passa antes e depois não está testando a corrida.

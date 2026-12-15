@@ -12,4 +12,5 @@
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
 | Resposta do exercício (as quatro perguntas do app + degrau atual da busca e o número que faria subir + resultado do `EXPLAIN ANALYZE`) | |
+| Leu o "Para aprofundar"? Algum item ficou confuso? | |
 | Uma frase: o que você leva desta aula? | |

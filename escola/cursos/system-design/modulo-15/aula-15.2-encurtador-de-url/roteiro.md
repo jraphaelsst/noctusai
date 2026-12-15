@@ -10,9 +10,9 @@
 | Pré-requisito | Aula 15.1 · 1.6 (301 × 302) · 5.5 (estimativas) · 6.6 (cache) · 11.5 (particionamento) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V27` (inteiro; em especial [11:01–14:32] perguntas e estimativas, [17:31–19:30] tabela 62ⁿ, [21:00–27:00] hash e colisão, [27:32–31:30] conversão de base, [32:31–37:00] enumeração e ofuscação, [40:31–43:00] contador central, [43:00–47:00] cache e 301 × 302) · RFC 9110 §15.4 (301, 302, 307, 308) · RFC 4648 §5 (base64 segura para URL) · docs do Postgres (`INSERT … ON CONFLICT DO NOTHING`, sequências) · documentação do Sqids (sucessor do Hashids, que avisa que a codificação não é segurança) · mapa v2, decisão #31 e flags da 15.2 · revisão 2026-12-05: caixa de ferramentas #31 (o redirecionamento mede: cada clique é um dado) e #10 (identificador público não enumerável); geradores criptográficos (Python `secrets`, Web Crypto `getRandomValues`) |
 | Aplicação de referência | Bitly (real); na tela, um domínio de exemplo `exe.mp/` (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" A1–A6 (base 62 ida e volta, paradoxo do aniversário com conta, código do caminho aleatório com `secrets` e `ON CONFLICT … RETURNING`, contador durável e blocos, 301/302/307/308 conferidos com `curl -I`, contas de banda, cache e cliques); glossário +3; teste com ponteiros; narração sem mudança |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -113,15 +113,15 @@ Na próxima aula: o feed de uma rede social e o problema do fan-out.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. O seu encurtador cresce dez vezes: 1 bilhão de links por dia, guardados por 10 anos. Os 7 caracteres ainda servem? Mostre a conta.
-2. Um colega diz: "embaralhei o alfabeto com uma chave secreta, então os links privados estão protegidos". O que está errado?
-3. Um cliente quer saber quantas pessoas clicaram em cada link, e um dos links dele vai viralizar. Você responde com 301 ou 302? E como conta os cliques sem travar o banco?
+1. O seu encurtador cresce dez vezes: 1 bilhão de links por dia, guardados por 10 anos. Os 7 caracteres ainda servem? Mostre a conta. (→ §2, §3)
+2. Um colega diz: "embaralhei o alfabeto com uma chave secreta, então os links privados estão protegidos". O que está errado? (→ §4)
+3. Um cliente quer saber quantas pessoas clicaram em cada link, e um dos links dele vai viralizar. Você responde com 301 ou 302? E como conta os cliques sem travar o banco? (→ §5, A6)
 
 <details><summary>Respostas</summary>
 
-1. Não. 10 anos dão ~3,65 trilhões de links, mais que 62⁷ ≈ 3,52 trilhões. Com 8 caracteres, 62⁸ ≈ 218 trilhões: o espaço fica menos de 2% ocupado, e o código aleatório quase nunca colide.
-2. Embaralhar é ofuscação, não segurança: com amostras, dá para reverter a sequência. Link privado pede código aleatório de alta entropia (ou login).
-3. 302: cada clique passa pelo servidor, que pode registrar e contar. Com 301, o navegador guarda o destino e os próximos cliques não chegam até você. Para contar, registre um evento por clique numa fila e some depois; somar um na mesma linha a cada clique faz milhares de requisições disputarem a mesma linha.
+1. Não (§3). 10 anos dão ~3,65 trilhões de links, mais que 62⁷ ≈ 3,52 trilhões. Com 8 caracteres, 62⁸ ≈ 218 trilhões: o espaço fica menos de 2% ocupado, e o código aleatório quase nunca colide.
+2. Embaralhar é ofuscação (§4), não segurança: com amostras, dá para reverter a sequência. Link privado pede código aleatório de alta entropia (ou login).
+3. 302 (§5): cada clique passa pelo servidor, que pode registrar e contar. Com 301, o navegador guarda o destino e os próximos cliques não chegam até você. Para contar, registre um evento por clique numa fila e some depois; somar um na mesma linha a cada clique faz milhares de requisições disputarem a mesma linha (A6).
 </details>
 
 ---
@@ -151,3 +151,33 @@ Na próxima aula: o feed de uma rede social e o problema do fan-out.
 | 301 × 302 | redirecionamento permanente (o navegador guarda) × temporário (cada clique passa pelo servidor) |
 | Gerador criptográfico | fonte de aleatoriedade imprevisível, própria para códigos e tokens que não podem ser adivinhados |
 | Linha quente | uma linha do banco que muitas requisições querem alterar ao mesmo tempo, e que vira fila de espera |
+| Sequência (do banco) | contador durável que o próprio banco guarda (no Postgres, `nextval`); não repete, mas pode pular números |
+| Bloco de números | faixa de ids que um servidor reserva de uma vez no contador central e gasta sozinho, sem pedir um por um |
+| 307 × 308 | as versões de 302 e 301 que proíbem o navegador de trocar o método (um POST continua POST) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+**A1. Converter para base 62 e voltar, passo a passo.** Alfabeto na ordem `0–9` (valores 0 a 9), `A–Z` (10 a 35) e `a–z` (36 a 61).
+- **Ida (número → código):** divida por 62 e guarde o resto; repita com o quociente até ele chegar a zero; os restos, lidos **de baixo para cima**, são os caracteres. Exemplo: 200.000 ÷ 62 = 3.225, resto 50; 3.225 ÷ 62 = 52, resto 1; 52 ÷ 62 = 0, resto 52. Lidos de baixo para cima: 52, 1, 50 → `q`, `1`, `o` → **`q1o`**.
+- **Volta (código → número):** cada posição vale uma potência de 62, da direita para a esquerda: 62⁰ = 1, 62¹ = 62, 62² = 3.844. `q1o` = 52 × 3.844 + 1 × 62 + 50 × 1 = 199.888 + 62 + 50 = **200.000**.
+- O erro mais comum é ler os restos de cima para baixo (daria `o1q`). Confira sempre fazendo a volta.
+
+**A2. Colisão: por que aparece cedo, e por que não assusta.** Sorteando códigos num espaço de N valores, a primeira colisão fica provável (50%) depois de uns **1,18 × √N** sorteios: é o **paradoxo do aniversário** (em 23 pessoas, já é mais provável que não que duas façam aniversário no mesmo dia). Com 7 caracteres, N = 62⁷ ≈ 3,52 trilhões e √N ≈ 1,88 milhão: a primeira colisão é provável por volta de **2,2 milhões** de links, ou seja, no primeiro dia do caso da aula. Por isso o desenho **tem** de tratar colisão.
+O custo do tratamento é outra conta: se uma fração p do espaço já está ocupada, cada sorteio colide com chance p, e o número médio de tentativas é **1 ÷ (1 − p)**. Com 10% ocupado, 1 ÷ 0,9 ≈ 1,11. Com 50% ocupado, 2 tentativas: aí é hora de ganhar um caractere.
+
+**A3. O código do caminho aleatório.** Duas peças, e as duas têm uma armadilha.
+- **O sorteio, com gerador criptográfico.** Em Python, `secrets.choice(alfabeto)` sete vezes (o módulo `secrets` existe para isso). No navegador ou no Node, `crypto.getRandomValues`. Cuidado com o atalho "byte aleatório % 62": um byte vai de 0 a 255, e 256 não é múltiplo de 62, então os primeiros símbolos saem um pouco mais vezes (viés). `secrets.choice` já resolve isso. O `random` comum da linguagem é previsível: quem vê saídas suficientes consegue prever as próximas.
+- **A gravação, numa operação só.** A coluna do código precisa de uma restrição de unicidade (chave primária ou `UNIQUE`, aula 12.1 §4). No Postgres: `INSERT INTO links (codigo, destino) VALUES ($1, $2) ON CONFLICT (codigo) DO NOTHING RETURNING codigo;`. Se voltou uma linha, gravou. Se voltou **nenhuma**, colidiu: sorteie outro e tente de novo. Ler antes ("`SELECT` existe?") e depois inserir abre a janela da condição de corrida da aula 12.1: duas requisições leem "não existe" e as duas tentam gravar.
+
+**A4. O contador durável, na prática.**
+- **Sequência do banco.** No Postgres, `CREATE SEQUENCE links_seq;` e `SELECT nextval('links_seq');`. A sequência é gravada no log do banco junto com os próprios links, então tem a mesma garantia que eles: sobrevive a reinício e, com replicação síncrona, a troca de primário (aula 11.3). Ela pode **pular** números (uma transação que pegou um número e falhou não o devolve); para encurtador, buraco não é problema, repetição é.
+- **Blocos de números.** Pedir ao banco um número por link põe todo o tráfego de escrita numa peça só. A saída é cada servidor reservar uma faixa (por exemplo, 1.000 números de uma vez, com um único `UPDATE` no contador central) e gastá-la sozinho, em memória. Se o servidor cair, os números que sobraram na faixa se perdem: viram buraco, nunca repetição.
+- **Por que o contador em memória com réplica assíncrona repete:** o primário entregou o número 5.000, mas a réplica só tinha recebido até o 4.990 quando ele caiu. A réplica vira primário e entrega de novo do 4.991 ao 5.000 (aula 11.3). Os links com esses códigos já estão gravados no banco, que é outra peça: o código repete. A restrição de unicidade na coluna do código (A3) é a rede de segurança que transforma essa repetição em erro, em vez de um link que leva ao destino errado.
+
+**A5. Os quatro redirecionamentos, e como ver qual o servidor manda.** A RFC 9110 define quatro: **301** e **308** (permanente) e **302** e **307** (temporário). A diferença entre os pares é o método: com 301 e 302, um navegador pode trocar um `POST` por `GET` ao seguir o destino (comportamento histórico); com 307 e 308, não pode. Para um link curto, que é sempre um `GET`, 302 e 307 têm o mesmo efeito, e 301 e 308 também. Quanto tempo o navegador guarda a resposta, o `Cache-Control` decide (aula 1.6 §5): um 301 sem `Cache-Control` pode ficar guardado por tempo indefinido.
+**Como conferir:** `curl -I https://exe.mp/2tx` mostra só o cabeçalho da resposta. Leia três linhas: a primeira (`HTTP/2 302`, o código), `location:` (o destino) e `cache-control:` (quanto tempo pode ser guardado). `curl -IL` segue os redirecionamentos e mostra cada salto.
+
+**A6. As outras contas do encurtador: banda, cache e cliques.** (Valores de exemplo, sobre o caso da aula.)
+- **Banda do redirecionamento:** uma resposta 302 tem uns 500 bytes (cabeçalhos, sem corpo útil). 11.600 respostas por segundo × 500 B ≈ 5,8 MB/s × 8 ≈ **46 Mbps**. É pouco: no encurtador, a banda não machuca, por isso ela nem aparece na narração.
+- **Memória do cache:** se 1% dos 365 bilhões de links recebe quase todos os cliques, são 3,65 bilhões × 100 B ≈ **365 GB**: cabe em poucas máquinas de cache. O cache aprende sozinho quais são, porque guarda o que foi pedido (aula 6.6 §2).
+- **Cliques sem linha quente:** um link viral com 5.000 cliques por segundo faria 5.000 `UPDATE` por segundo na **mesma linha**, cada um esperando a trava do anterior. Com o evento na fila e um worker que soma por minuto, essa linha recebe **um** `UPDATE` por minuto (`cliques = cliques + 300.000`), e o evento bruto fica guardado para relatórios (aula 13.2).

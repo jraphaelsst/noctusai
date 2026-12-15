@@ -10,9 +10,9 @@
 | Pré-requisito | Aulas 6.8 (trabalho assíncrono), 8.4 (OLTP vs análise), 13.1 e 13.2 |
 | Fontes (internas, não narradas) | **Lacuna do especialista (aula vazia no material dele, ver `../../MAPA-DE-NECESSIDADES.md` §1).** Núcleo: DDIA cap. 10 (lote; entradas imutáveis e saída substituída; tolerância a erro humano; MapReduce, ordenação e agrupamento por chave; fluxos de dados além do MapReduce) · Dean e Ghemawat, *MapReduce: Simplified Data Processing on Large Clusters* (OSDI, 2004) · documentação do Apache Spark (execução em memória entre etapas) · o que é público sobre a retrospectiva anual de um app de música (comunicados do próprio app; nenhuma afirmação sobre a tecnologia interna) · gancho de contraste: E1, vídeo `E1:V32` [32:15–33:45] (relatório pesado tirado da requisição para uma fila e um worker: trabalho assíncrono por pedido, que a aula separa do lote) · DDIA cap. 10 (desbalanceamento de chaves, *skew*, e saídas idempotentes) · "Da prática" desta aula é **experiência nossa**, marcada como tal |
 | Aplicação de referência | retrospectiva anual de um app de música (Spotify Wrapped), real · fechamento mensal de vendas de uma loja pequena, simulada (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (14 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 14 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A5 (o fechamento em SQL com troca de nome, o fuso no código e no agendador, tempo do lote e chave quente, dividir a chave quente, medir antes de trocar de ferramenta), que ensina o "como fazer" pedido no exercício; ponteiros no teste; narração inalterada |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -96,15 +96,15 @@ Na próxima aula: o oposto, processar na hora em que acontece.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. O job que calcula a comissão dos vendedores caiu no meio e alguém o rodou de novo. Agora as comissões de outubro estão dobradas. O que faltou no desenho do job?
-2. A retrospectiva anual agrupa as escutas por artista, e o job, que levava uma hora, agora leva seis: quase todas as máquinas ficam paradas esperando uma. Qual é a causa provável e o que você muda?
-3. Um usuário clica em "gerar meu relatório anual". Isso é lote ou trabalho assíncrono por fila? E o fechamento de todas as lojas à meia-noite?
+1. O job que calcula a comissão dos vendedores caiu no meio e alguém o rodou de novo. Agora as comissões de outubro estão dobradas. O que faltou no desenho do job? (→ §2, A1)
+2. A retrospectiva anual agrupa as escutas por artista, e o job, que levava uma hora, agora leva seis: quase todas as máquinas ficam paradas esperando uma. Qual é a causa provável e o que você muda? (→ §3, A4)
+3. Um usuário clica em "gerar meu relatório anual". Isso é lote ou trabalho assíncrono por fila? E o fechamento de todas as lojas à meia-noite? (→ §4)
 
 <details><summary>Respostas</summary>
 
-1. A saída não era substituída: o job acrescentava linhas, então rodar duas vezes contou em dobro. O desenho certo grava o mês numa tabela nova (ou apaga o mês antes) e troca no fim; aí rodar de novo dá o mesmo resultado.
-2. Uma chave quente: o artista mais ouvido manda uma pilha enorme para uma máquina só, e o job inteiro espera por ela. Escolha outra chave ou divida a chave quente em pedaços, somando os pedaços no fim.
-3. O clique é trabalho assíncrono por pedido (vai para uma fila, um worker gera, alguém espera). O fechamento de todas as lojas é lote: agendado, passa por todos os dados do período, ninguém esperando na frente.
+1. A saída não era substituída: o job acrescentava linhas, então rodar duas vezes contou em dobro. O desenho certo grava o mês numa tabela nova (ou apaga o mês antes) e troca no fim; aí rodar de novo dá o mesmo resultado (§2; o SQL está em A1).
+2. Uma chave quente: o artista mais ouvido manda uma pilha enorme para uma máquina só, e o job inteiro espera por ela. Escolha outra chave ou divida a chave quente em pedaços, somando os pedaços no fim (§3; a técnica está em A4).
+3. O clique é trabalho assíncrono por pedido (vai para uma fila, um worker gera, alguém espera). O fechamento de todas as lojas é lote: agendado, passa por todos os dados do período, ninguém esperando na frente (§4).
 </details>
 
 ---
@@ -114,7 +114,7 @@ Na próxima aula: o oposto, processar na hora em que acontece.
 Use uma loja pequena (a sua, a do seu projeto do curso ou uma inventada).
 
 1. Escreva, em português, o fechamento mensal: o que entra (quais dados, de que período e em que fuso), o que sai (que tabela de resumo) e a que horas roda.
-2. Peça à IA que você usa (no curso, o Claude Code serve de exemplo) para escrever a consulta SQL desse fechamento, gravando numa tabela nova e trocando o nome no fim. Antes de rodar, explique com as suas palavras cada parte da consulta.
+2. Peça à IA que você usa (no curso, o Claude Code serve de exemplo) para escrever a consulta SQL desse fechamento, gravando numa tabela nova e trocando o nome no fim. Antes de rodar, explique com as suas palavras cada parte da consulta (o modelo comentado está em A1 do "Para aprofundar"; o fuso, em A2).
 3. Responda: se você descobrir um erro no cálculo de outubro, o que precisa fazer? Quanto tempo de máquina custa? Rode a consulta duas vezes seguidas e confira se o total de outubro ficou igual.
 4. Bônus: desenhe as três colunas (mapear, agrupar, reduzir) para "quantos pedidos cada cliente fez no ano". Qual é a chave?
 
@@ -136,3 +136,37 @@ Use uma loja pequena (a sua, a do seu projeto do curso ou uma inventada).
 | Saída substituída | o job grava o resultado do período inteiro de novo, no lugar do antigo; rodar duas vezes dá o mesmo resultado |
 | Chave quente | uma chave com muito mais registros que as outras, que sobrecarrega a máquina que a recebe |
 | UTC | o horário universal de referência, em que muitos bancos guardam as datas; São Paulo fica três horas atrás |
+| Dividir a chave quente (*salting*) | emitir a chave quente em vários pedaços ("artista 7 #0" … "#9") e somar os pedaços num passo final (A4) |
+| `timestamptz` | tipo do PostgreSQL que guarda o instante (em UTC) e converte para o fuso pedido na leitura (A2) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura para depois do vídeo. Cada item ensina algo que o teste, o exercício e o banco de perguntas podem cobrar.
+
+**A1 · O fechamento em SQL: tabela nova e troca de nome.** No PostgreSQL, mudar a estrutura (criar, renomear, apagar tabela) também entra numa transação. Então o "grava numa tabela nova e troca no fim" da §5 fica assim:
+```sql
+BEGIN;
+CREATE TABLE vendas_2026_11_nova AS
+  SELECT loja_id, sum(total) AS faturamento, count(*) AS pedidos
+  FROM pedidos
+  WHERE criado_em >= TIMESTAMPTZ '2026-11-01 00:00 America/Sao_Paulo'
+    AND criado_em <  TIMESTAMPTZ '2026-12-01 00:00 America/Sao_Paulo'
+  GROUP BY loja_id;
+DROP TABLE IF EXISTS vendas_2026_11;
+ALTER TABLE vendas_2026_11_nova RENAME TO vendas_2026_11;
+COMMIT;
+```
+Leia por partes: o `CREATE TABLE … AS SELECT` calcula o mês inteiro numa tabela nova; o `DROP` e o `RENAME` trocam a velha pela nova; o `COMMIT` faz a troca valer de uma vez. Se o job cai antes do `COMMIT`, nada muda: a tabela antiga continua lá, inteira. Rodar duas vezes dá o mesmo resultado, porque cada rodada recalcula o mês todo e substitui.
+Uma alternativa com o mesmo efeito, quando todos os meses ficam numa tabela só: `DELETE` das linhas do mês e `INSERT` do mês recalculado, **na mesma transação**. O que nunca pode acontecer é o `INSERT` sozinho.
+Para conferir: rode duas vezes seguidas e compare `SELECT sum(faturamento) FROM vendas_2026_11;` depois de cada rodada. Os dois números têm de ser iguais.
+
+**A2 · O fuso, escrito no código.** Repare no filtro acima: o começo e o fim do mês estão escritos **com o fuso do negócio** (`America/Sao_Paulo`). O banco guarda o instante (em UTC, no tipo `timestamptz`) e o filtro converte o corte para esse instante. Se, em vez disso, o código agrupar por `date(criado_em)` numa sessão em UTC, a venda das 22:30 de 31/10 em São Paulo (01:30 de 01/11 em UTC) cai em novembro.
+Para agrupar por dia no fuso do negócio: `date(criado_em AT TIME ZONE 'America/Sao_Paulo')`. Use o nome da região, e não "−3": o nome carrega as regras do lugar. O Brasil teve horário de verão até 2019, quando ele foi extinto (Decreto 9.772/2019); quem refizer um relatório de 2018 com "−3 fixo" erra uma hora nos meses de verão.
+O agendador também tem fuso: "rodar às 02:00" no relógio de um servidor em nuvem costuma querer dizer 02:00 UTC, que são 23:00 do dia anterior em São Paulo. Confira em que fuso o horário do agendamento foi escrito.
+
+**A3 · Quanto tempo o lote leva, e por que a chave quente manda no tempo.** A conta de partida: `tempo ≈ volume ÷ (vazão de uma máquina × número de máquinas)`. Exemplo: 2 bilhões de escutas, cada máquina processa 50 mil por segundo, 40 máquinas: 2.000.000.000 ÷ (50.000 × 40) = 1.000 s, uns 17 minutos.
+Só que a conta supõe que o trabalho se divide por igual. No passo de agrupar, cada máquina recebe as chaves que lhe cabem, e o job só termina quando **a última** máquina termina. Se uma chave tem 30% de todos os registros, a máquina dela processa 600 milhões sozinha: 600.000.000 ÷ 50.000 = 12.000 s, mais de 3 horas, enquanto as outras 39 acabam em poucos minutos. O tempo do job é o tempo da máquina mais carregada.
+
+**A4 · Como dividir a chave quente.** A técnica tem nome em inglês, *salting* (salgar a chave). No mapear, em vez da chave "artista 7", emita "artista 7 #0", "artista 7 #1" … "artista 7 #9", escolhendo o número por um critério que espalhe (por exemplo, o resto do id da escuta por 10). Agora são dez chaves, em até dez máquinas. No fim, um segundo passo, pequeno, soma os dez pedaços de volta em "artista 7". Funciona para contas que se somam em partes (contagem, soma, máximo). Para "mediana do artista" não funciona direto, porque a mediana dos pedaços não é a mediana do todo.
+
+**A5 · Medir antes de trocar de ferramenta.** "Cluster quando o volume, medido, não cabe numa máquina" (§5) pede três números: quanto tempo a consulta agendada leva hoje, quanto a entrada cresce por mês e qual é a janela disponível (por exemplo, das 02:00 às 06:00). Se o job leva 40 minutos e a entrada cresce 5% ao mês, ele ainda cabe na janela de 4 horas por bastante tempo. No PostgreSQL, `EXPLAIN ANALYZE` na consulta do fechamento mostra onde o tempo vai (a aula 3.4 ensinou a ler o plano); muitas vezes um índice ou uma tabela de resumo diária resolve antes de qualquer cluster.

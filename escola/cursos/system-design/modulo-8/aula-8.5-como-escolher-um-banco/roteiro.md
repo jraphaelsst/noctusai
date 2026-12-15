@@ -10,8 +10,8 @@
 | Pré-requisito | Aulas 8.1 a 8.4 · Aula 5.5 (estimativas de guardanapo) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V28` (núcleo: escolher pelo comportamento sob partição e sem partição; quórum e consistência ajustável por consulta no Cassandra [28:00–38:30]; opinião "Postgres é horrível para distribuído" [39:30]) · E1, vídeo `E1:V15` [05:01–09:00] (35 escritas/s e a regra de não escolher banco distribuído sem necessidade) · E1, vídeo `E1:V20` [04:01–09:31] (Cassandra escolhido por padrão para o YouTube) · E1, vídeo `E1:V27` [12:01–15:30] (estimativas e Cassandra no encurtador) · E1, vídeo `E1:V09` [32:31–34:30] (o banco resolve a busca antes do motor) · Abadi, "Consistency Tradeoffs in Modern Distributed Database System Design" (IEEE Computer, 2012: PACELC) · documentação do Cassandra (níveis de consistência ONE / QUORUM / ALL) · documentação do MongoDB (write concern e read concern) · blogs de engenharia públicos do Instagram (2012), Notion (2021) e Figma (2024) sobre Postgres particionado · caixa de ferramentas (privada) itens 15 e 35 (conta por segundo com pico; desempate pelo mais provado) · efeito Lindy como heurística (opinião marcada) |
 | Aplicação de referência | armazenamento de arquivos (estilo Google Drive) · YouTube · encurtador de URL: três casos de entrevista, cada um decidido pelos números, reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (14 perguntas, com gabarito) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A3 (quórum na conta, R + W > N, e o nível de consistência por consulta; o guardanapo do banco linha por linha, com a conferência dos 86.400; a garantia "um horário, uma reserva" com `UNIQUE` e o erro que ela devolve); ponteiros no teste; exercício passo 4 aponta para a receita em SQL da aula 8.2 (A1); narração sem mudança |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida |
 
@@ -94,15 +94,15 @@ No próximo módulo: como mudar um sistema sem quebrar quem já usa.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Um app de agendamento para clínicas: 20 mil agendamentos por dia, pico de 10 vezes a média às 8h, nenhum horário pode ser reservado duas vezes, e cada clínica vê um relatório mensal. Percorra as quatro perguntas e diga onde mora cada dado (valores de exemplo).
-2. "O banco X é AP." Por que essa frase, sozinha, é imprecisa?
-3. Um sistema recebe 40 escritas por segundo no pico e guarda poucos gigabytes por ano. Um colega propõe um banco distribuído "para escalar". Qual é a sua resposta, com números?
+1. Um app de agendamento para clínicas: 20 mil agendamentos por dia, pico de 10 vezes a média às 8h, nenhum horário pode ser reservado duas vezes, e cada clínica vê um relatório mensal. Percorra as quatro perguntas e diga onde mora cada dado (valores de exemplo). *(→ §2, A2, A3)*
+2. "O banco X é AP." Por que essa frase, sozinha, é imprecisa? *(→ §2, A1)*
+3. Um sistema recebe 40 escritas por segundo no pico e guarda poucos gigabytes por ano. Um colega propõe um banco distribuído "para escalar". Qual é a sua resposta, com números? *(→ §3, §4)*
 
 <details><summary>Respostas</summary>
 
-1. Lido por chave e com junções (clínica, médico, paciente, horário). A reserva precisa do dado atual: a garantia de "um horário, uma reserva" mora numa restrição de unicidade no banco, numa transação. Quantos: 20.000 ÷ 86.400 ≈ 0,23 por segundo; no pico, ≈ 2,3 por segundo; cabe com folga num relacional de uma máquina. Quem opera: um serviço gerenciado do banco que o time conhece. O relatório mensal lê uma tabela de resumo ou uma réplica, nunca a decisão de reserva.
-2. Porque o comportamento depende da configuração: o mesmo banco pode ler de uma réplica (rápido, talvez desatualizado) ou da maioria (mais consistente, mais lento). Classifica-se a configuração, e a pergunta é se dá para ajustar a consistência por operação.
-3. Quarenta escritas por segundo e poucos gigabytes cabem com folga num banco relacional de uma máquina. O banco distribuído traria custo de operação e perda de junções sem nenhum número que o peça.
+1. Lido por chave e com junções (clínica, médico, paciente, horário). A reserva precisa do dado atual: a garantia de "um horário, uma reserva" mora numa restrição de unicidade no banco, numa transação. Quantos: 20.000 ÷ 86.400 ≈ 0,23 por segundo; no pico, ≈ 2,3 por segundo; cabe com folga num relacional de uma máquina. Quem opera: um serviço gerenciado do banco que o time conhece. O relatório mensal lê uma tabela de resumo ou uma réplica, nunca a decisão de reserva (§2; a conta em A2; a restrição em A3).
+2. Porque o comportamento depende da configuração: o mesmo banco pode ler de uma réplica (rápido, talvez desatualizado) ou da maioria (mais consistente, mais lento). Classifica-se a configuração, e a pergunta é se dá para ajustar a consistência por operação (§2; a conta do quórum em A1).
+3. Quarenta escritas por segundo e poucos gigabytes cabem com folga num banco relacional de uma máquina. O banco distribuído traria custo de operação e perda de junções sem nenhum número que o peça (§3, §4).
 </details>
 
 ---
@@ -114,7 +114,7 @@ No próximo módulo: como mudar um sistema sem quebrar quem já usa.
 1. Faça o guardanapo do seu projeto: escritas por segundo, leituras por segundo e volume guardado em três anos, todos com fator de pico. Use valores de exemplo se ainda não tiver tráfego real, e diga de onde veio cada número.
 2. Percorra as quatro perguntas da árvore para cada dado principal do projeto. Para cada um, escreva: onde ele mora, que operação precisa dele atual, e se algum número pede outro tipo de banco.
 3. Escreva o registro de decisão (o mesmo formato da aula 0.5): "escolhemos X porque estes números; mudaremos quando este número passar de Y".
-4. Se o projeto tem busca de texto, suba para o segundo degrau da escada da aula 8.2: coluna gerada, índice e ordenação por relevância.
+4. Se o projeto tem busca de texto, suba para o segundo degrau da escada da aula 8.2: coluna gerada, índice e ordenação por relevância (o SQL está no item A1 do "Para aprofundar" da aula 8.2).
 5. Com a sua IA: peça ao Claude Code, ou à IA que você usa, para revisar o seu registro de decisão e apontar o número mais fraco. Antes de aceitar a crítica, refaça a conta você mesmo.
 
 ## Frase-resumo
@@ -135,3 +135,42 @@ No próximo módulo: como mudar um sistema sem quebrar quem já usa.
 | Metadado | dado sobre o arquivo (nome, dono, tamanho, onde está), guardado no banco; o arquivo vai para o armazenamento de arquivos |
 | Registro de decisão | anotação curta da escolha, dos números que a justificam e do número que faria mudar |
 | Volume em disco | o dado guardado mais os índices, vezes o número de cópias; é ele que decide o tamanho da máquina ou o particionamento |
+| Fator de replicação (N) | quantas cópias de cada dado o sistema mantém |
+| R e W | de quantas réplicas uma leitura espera resposta (R) e quantas precisam confirmar uma escrita (W) |
+| Restrição de unicidade (`UNIQUE`) | regra do banco que recusa duas linhas com o mesmo valor numa coluna ou combinação de colunas |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+**A1 · O quórum na conta: R + W > N.** Num banco que guarda cada dado em **N** réplicas (o fator de replicação), cada escrita espera a confirmação de **W** réplicas e cada leitura espera a resposta de **R** réplicas. Se **R + W > N**, o grupo que leu e o grupo que escreveu têm pelo menos uma réplica em comum, e a leitura vê a última escrita confirmada.
+
+Com N = 3:
+- escrita e leitura em quórum (W = 2, R = 2): 2 + 2 = 4 > 3. A leitura vê a última escrita; cada operação espera duas réplicas.
+- escrita em quórum e leitura em uma (W = 2, R = 1): 2 + 1 = 3, não é maior que 3. A leitura pode cair justo na réplica que ainda não recebeu a escrita: rápido, talvez velho.
+- escrita em todas e leitura em uma (W = 3, R = 1): 3 + 1 = 4 > 3. Leitura rápida e atual, mas a escrita falha se uma réplica estiver fora: troca disponibilidade de escrita por leitura barata.
+
+É por isso que o §2 diz "classifique a configuração": o mesmo Cassandra muda de lado conforme R e W. Nele, o nível se escolhe **por consulta** (no `cqlsh`, `CONSISTENCY QUORUM;`; nos drivers, um parâmetro de cada comando), com nomes como `ONE`, `QUORUM` e `ALL`. "Ler da maioria" só garante o dado atual se a escrita também foi para a maioria. No PostgreSQL com réplicas, o ajuste equivalente é **de onde** você lê: primário (atual) ou réplica (pode estar atrasada), como na aula 8.4.
+
+**A2 · O guardanapo do banco, linha por linha.** O método é o da aula 5.5, aplicado à escolha do banco:
+
+1. **Média por segundo** = eventos por dia ÷ 86.400.
+2. **Pico** = média × fator de pico (o seu, medido ou estimado; 3 e 10 são exemplos).
+3. **Volume guardado** = itens por dia × dias de retenção × bytes por item.
+4. **Volume em disco** = volume guardado × (1 + fração dos índices) × número de cópias.
+
+A conferência que pega o erro de dez vezes: 86.400 é quase 100.000. Então "por dia ÷ 100.000" dá um número um pouco **menor** que o certo, mas da mesma ordem de grandeza. Se a sua conta exata deu dez vezes mais ou dez vezes menos que essa, uma casa decimal escorregou.
+
+Exemplo: 2 milhões de eventos por dia ÷ 100.000 ≈ 20/s; a conta exata dá 2.000.000 ÷ 86.400 ≈ 23/s. Mesma ordem: a conta passou.
+
+**A3 · "Um horário, uma reserva": a garantia mora no banco.** A regra do app de clínicas se escreve como restrição de unicidade (aula 3.2):
+
+```sql
+CREATE TABLE reservas (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  medico_id  bigint NOT NULL,
+  horario    timestamptz NOT NULL,
+  paciente_id bigint NOT NULL,
+  UNIQUE (medico_id, horario)
+);
+```
+
+Se duas pessoas tentam o mesmo horário ao mesmo tempo, as duas inserções chegam ao banco; a primeira a confirmar ganha, e a outra recebe o erro `duplicate key value violates unique constraint` (código `23505`). O app trata esse erro como "horário acabou de ser ocupado, escolha outro". Conferir antes no código ("o horário está livre?") e depois inserir não basta: entre a conferência e a inserção, outra pessoa pode reservar. É essa garantia, que precisa ler o dado atual, que a segunda pergunta da árvore do §2 manda proteger.

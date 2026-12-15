@@ -12,4 +12,5 @@
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
 | Resposta do exercício (app escolhido + as 4 respostas + a lista de dependências com timeout e plano B) | |
+| Leu o "Para aprofundar"? Algum item ficou confuso? | |
 | Uma frase: o que você leva desta aula? | |

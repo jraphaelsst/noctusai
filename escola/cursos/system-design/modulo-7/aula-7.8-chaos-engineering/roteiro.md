@@ -12,8 +12,8 @@
 | Precisão (⚠) | Chaos engineering não é "derrubar coisas aleatoriamente em produção": é experimento com hipótese, grupo de controle, raio de impacto pequeno e condição de parada, e pede observabilidade e rollback antes. Começa fora da produção. A frase "redundância mal projetada só duplica o problema" é ligada aqui ao modo comum da 7.2. |
 | Fio entre módulos | **Projeto-espinha (G14):** o exercício desta aula fecha o módulo com a capacidade nova do projeto do aluno: "o projeto aguenta uma queda e prova com dados". |
 | Aplicação de referência | Netflix (Chaos Monkey), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (14 perguntas, com gabarito) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 14 perguntas em `banco-de-perguntas.md`; "Para aprofundar" A1–A4 (como injetar queda e lentidão, backup × réplica e como baixar o RPO, grupo de controle e condição de parada automática, o caderno de experimentos); ponteiros no teste; narração sem mudança |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida |
 
@@ -99,15 +99,15 @@ No próximo módulo: onde e como guardar os dados.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Um colega propõe, para sexta à tarde, desligar o banco principal de produção "para ver o que acontece". Ainda não há painel com os sinais de ouro, e o rollback é manual. Reescreva a proposta como um experimento de verdade.
-2. O seu experimento de desligar o cache passou: a checagem de saúde tirou o cache e os pedidos seguiram. Por que isso não prova que o sistema aguenta um cache com problema, e qual experimento você rodaria em seguida?
-3. Você restaura o backup do banco num ambiente de teste: leva 3 h e o dado mais recente é de 24 h antes. O SLO da loja aceita 1 h fora do ar por mês, e o negócio diz que perder um dia de pedidos é inaceitável. O que esses números dizem, e o que muda no desenho?
+1. Um colega propõe, para sexta à tarde, desligar o banco principal de produção "para ver o que acontece". Ainda não há painel com os sinais de ouro, e o rollback é manual. Reescreva a proposta como um experimento de verdade. *(→ §2, §3)*
+2. O seu experimento de desligar o cache passou: a checagem de saúde tirou o cache e os pedidos seguiram. Por que isso não prova que o sistema aguenta um cache com problema, e qual experimento você rodaria em seguida? *(→ §2, A1)*
+3. Você restaura o backup do banco num ambiente de teste: leva 3 h e o dado mais recente é de 24 h antes. O SLO da loja aceita 1 h fora do ar por mês, e o negócio diz que perder um dia de pedidos é inaceitável. O que esses números dizem, e o que muda no desenho? *(→ §3, A2; aula 7.3 §2)*
 
 <details><summary>Respostas</summary>
 
-1. Primeiro os pré-requisitos: painel com os sinais de ouro e rollback rápido. Depois: estado normal medido (pedidos concluídos por minuto), hipótese ("se o primário cair, a réplica é promovida em menos de X min e os pedidos voltam ao normal"), raio de impacto pequeno (ambiente de teste antes da produção), condição de parada ligada ao SLO, time presente, e não numa sexta à tarde.
-2. Porque uma peça desligada é o caso fácil: a checagem de saúde percebe. O caso difícil é a peça lenta, que passa na checagem e segura as linhas de execução de quem chama. Próximo experimento: injetar latência no cache (por exemplo, +2 s) e conferir se o timeout e o disjuntor seguram a cascata.
-3. Tempo de recuperação medido: 3 h, três vezes o orçamento do mês num único incidente. Ponto de recuperação: 24 h, contra "perder um dia é inaceitável". O desenho precisa de backup contínuo (cópia do log de escritas, ou réplica), não só diário, e de um procedimento de restauração mais rápido, ensaiado de novo até caber nos números.
+1. Primeiro os pré-requisitos: painel com os sinais de ouro e rollback rápido. Depois: estado normal medido (pedidos concluídos por minuto), hipótese ("se o primário cair, a réplica é promovida em menos de X min e os pedidos voltam ao normal"), raio de impacto pequeno (ambiente de teste antes da produção), condição de parada ligada ao SLO, time presente, e não numa sexta à tarde. (§2, §3)
+2. Porque uma peça desligada é o caso fácil: a checagem de saúde percebe. O caso difícil é a peça lenta, que passa na checagem e segura as linhas de execução de quem chama. Próximo experimento: injetar latência no cache (por exemplo, +2 s) e conferir se o timeout e o disjuntor seguram a cascata. (§2, A1)
+3. Tempo de recuperação medido: 3 h, três vezes o orçamento do mês num único incidente. Ponto de recuperação: 24 h, contra "perder um dia é inaceitável". O desenho precisa de backup contínuo (cópia do log de escritas, ou réplica), não só diário, e de um procedimento de restauração mais rápido, ensaiado de novo até caber nos números. (§3, A2)
 </details>
 
 ---
@@ -146,3 +146,16 @@ Guarde as anotações: elas entram no redesenho do projeto final.
 | Falha cinza (peça lenta) | peça que continua respondendo, só que devagar ou com erros às vezes; passa na checagem de saúde e engana mais que uma peça caída |
 | Tempo de recuperação (*RTO*) | quanto tempo o sistema leva para voltar depois de uma queda |
 | Ponto de recuperação (*RPO*) | quanto dado se perde numa queda, medido em tempo (o dado mais recente que volta) |
+| Grupo de controle | a parte do sistema que não sofre o defeito e serve de comparação, no mesmo período |
+| Restauração a um ponto no tempo (*PITR*) | voltar o banco a qualquer instante, a partir de um backup completo mais o log de escritas guardado continuamente |
+| Toxiproxy | ferramenta que fica entre o seu serviço e uma dependência e injeta lentidão, corte ou erro na conexão |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+**A1 · Como injetar o defeito, na prática.** Comece pelo que você controla num ambiente de teste. **Queda:** pare a peça (`docker stop cache`, ou desligue a máquina/instância) e veja o tráfego desviar. **Lentidão:** há dois caminhos comuns. (a) Um **proxy de falhas** entre o serviço e a dependência, como o **Toxiproxy**: o serviço passa a falar com o proxy, e o proxy repassa à dependência real, acrescentando o atraso que você mandar (por exemplo, +2 s) ou cortando a conexão. É o jeito mais seguro, porque afeta só quem passa por ele. (b) No Linux, o comando `tc` com o módulo `netem` atrasa todo o tráfego de uma interface de rede, por exemplo `tc qdisc add dev eth0 root netem delay 2000ms`; para desfazer, `tc qdisc del dev eth0 root`. Ele afeta tudo o que passa pela interface, então use só em máquina de teste e anote o comando de desfazer **antes** de rodar. **Disco cheio:** criar um arquivo grande no disco da peça (num ambiente descartável). Em todos os casos, escreva primeiro como desfazer: o experimento que não sabe voltar já é um incidente.
+
+**A2 · Backup, réplica e como baixar o RPO.** Uma **réplica** não é backup. Ela copia tudo do primário em segundos, inclusive o erro: um `DELETE` sem `WHERE` ou uma tabela apagada por engano somem na réplica também. Backup é uma cópia que **não** acompanha o erro, e dela se mede o ponto de recuperação. Três degraus: (1) **backup completo diário**: na pior hora, você perde até 24 h de dados (RPO de até um dia). (2) **Backup completo + log de escritas guardado continuamente** (no PostgreSQL, o arquivamento do WAL, que permite a **restauração a um ponto no tempo**, PITR): você volta o banco a qualquer instante, até poucos minutos antes do erro, e o RPO cai para minutos. (3) **Réplica**, para o RTO: se o problema é a máquina, promover a réplica é muito mais rápido que restaurar (aula 7.2). Na prática, combinam-se o (2) e o (3). E o RTO de uma restauração cresce com o tamanho do banco: só cronometrando você sabe o seu.
+
+**A3 · Grupo de controle e condição de parada automática.** Para dizer que o defeito causou a mudança, compare **ao mesmo tempo** duas partes do sistema: o grupo do experimento (que sofre o defeito) e o grupo de controle (que não sofre), na mesma métrica de estado normal. Comparar com "ontem" engana: o tráfego de ontem era outro. Exemplo: dois servidores atrás do balanceador; só um tem o cache atrasado. Se os pedidos concluídos por minuto caem só no do experimento, a hipótese caiu. A condição de parada se escreve como uma regra, antes de começar: "se a taxa de erros do grupo do experimento passar de X% por mais de Y minutos, desfaça o defeito". A regra tem de ser automática (um alerta ligado ao comando de desfazer, ou a própria ferramenta de caos com limite) para não depender de alguém olhando a tela na hora certa.
+
+**A4 · O caderno de experimentos.** Cada experimento vira uma ficha curta, sempre com os mesmos campos: data · estado normal (métrica e valor) · hipótese · defeito injetado e como desfazer · raio de impacto · condição de parada · resultado (confirmou ou não, com o número) · o que foi corrigido · quando repetir. O caderno é a lista, com provas, dos defeitos que o seu sistema tolera: a mesma lista "toleramos / não toleramos" da aula 7.1 §4, agora com evidência. Um experimento que passou hoje pode falhar amanhã, depois de uma mudança; por isso a ficha diz quando repetir, e os mais importantes viram automáticos.

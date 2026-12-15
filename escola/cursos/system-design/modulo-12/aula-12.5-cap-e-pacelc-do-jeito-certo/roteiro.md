@@ -8,12 +8,12 @@
 | Duração-alvo | ~5,7 min de narração (≈ 996 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno usa a versão precisa dos teoremas para justificar uma escolha, classificando **configurações**, não produtos: durante uma partição, disponibilidade ou consistência; sem partição, latência ou consistência; classifica uma configuração real por caminho de leitura e declara, componente por componente, a falha aberta ou fechada. |
 | Pré-requisito | Aula 12.4 (consistência forte e eventual) · Aula 11.3 (replicação síncrona × assíncrona) |
-| Fontes (internas, não narradas) | E1, vídeo `E1:V28` [09:31–17:31] (o arco: saldo velho numa réplica → replicação síncrona derruba a disponibilidade → CAP → PACELC), [18:30–22:00] (curtidas × banco), [40:01–41:00] (consistência por operação) · Brewer, palestra na PODC, 2000 (a conjectura) · Gilbert e Lynch, *Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services*, 2002 (a prova; C = linearizabilidade) · Abadi, *Consistency Tradeoffs in Modern Distributed Database System Design*, IEEE Computer, 2012 (PACELC) · Brewer, *Spanner, TrueTime and the CAP Theorem*, 2017 · DDIA cap. 9 · E1, vídeo `E1:V28` [22:30] (classificar o próprio banco) · docs do Postgres, *High Availability, Load Balancing, and Replication* (réplica assíncrona: perda de transações confirmadas na troca) · caixa de ferramentas do estudo privado, item "mapa PACELC da nossa configuração + falha aberta × fechada" (síntese nossa) |
+| Fontes (internas, não narradas) | E1, vídeo `E1:V28` [09:31–17:31] (o arco: saldo velho numa réplica → replicação síncrona derruba a disponibilidade → CAP → PACELC), [18:30–22:00] (curtidas × banco), [40:01–41:00] (consistência por operação) · Brewer, palestra na PODC, 2000 (a conjectura) · Gilbert e Lynch, *Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services*, 2002 (a prova; C = linearizabilidade) · Abadi, *Consistency Tradeoffs in Modern Distributed Database System Design*, IEEE Computer, 2012 (PACELC) · Brewer, *Spanner, TrueTime and the CAP Theorem*, 2017 · GitHub, "October 21 post-incident analysis" (blog do GitHub, 2018) (A4) · DDIA cap. 9 · E1, vídeo `E1:V28` [22:30] (classificar o próprio banco) · docs do Postgres, *High Availability, Load Balancing, and Replication* (réplica assíncrona: perda de transações confirmadas na troca) · caixa de ferramentas do estudo privado, item "mapa PACELC da nossa configuração + falha aberta × fechada" (síntese nossa) |
 | Precisão ensinada (⚠) | nada de "escolha 2 de 3": o CAP só obriga a escolher **durante** uma partição; "CA" não é uma opção num sistema distribuído; Postgres numa máquina só não é sistema distribuído; o C do CAP é linearizabilidade, não o C do ACID; foi conjectura em 2000 e prova em 2002; PACELC é um quadro de análise, não um teorema; rótulos valem para **configurações** (o mesmo banco muda de letra conforme a replicação e o nível de leitura); "réplica síncrona + leitura na principal" **tende** a PC/EC, com brechas (um commit pode ficar visível na principal antes da réplica confirmar; uma ex-principal atrasada pode servir leituras depois de uma troca); quando há partição, cada lado escolhe, não "a máquina isolada"; um banco global como o Spanner continua CP, e a partição é rara pela rede privada redundante do Google, não pelo TrueTime (que dá consistência externa) |
 | Aplicação de referência | WhatsApp sem rede (mensagens ficam pendentes e chegam depois) · saldo bancário (prefere recusar a mostrar errado) — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro. Mapa do assunto, objetivos e banco completo (15 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): PACELC de uma configuração real (Postgres com réplica assíncrona e troca automática: letras por caminho de leitura, perda dos últimos segundos na troca); falha aberta × fechada declarada por componente; bloco novo "Com a IA"; teste reescrito com cenários; exercício ganha a coluna "se cair" |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): PACELC de uma configuração real (Postgres com réplica assíncrona e troca automática: letras por caminho de leitura, perda dos últimos segundos na troca); falha aberta × fechada declarada por componente; bloco novo "Com a IA"; teste reescrito com cenários; exercício ganha a coluna "se cair" · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" com A1 (a conta da espera do E-C: 200 km/ms na fibra, escritas em sequência), A2 (perda na troca = escritas/s × atraso), A3 (como ler a configuração do Postgres: `synchronous_standby_names`, `sync_state`, `synchronous_commit`), A4 (caso GitHub, 21/10/2018), A5 (falha aberta e fechada no código); glossário + 2 termos; fonte do A4 acrescentada; ponteiros no teste; narração sem mudança |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -107,15 +107,15 @@ Na próxima aula: ACID e BASE, e o que cada um realmente promete.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Numa entrevista, alguém justifica: "escolhemos CA, porque a nossa rede é confiável". O que você responde?
-2. A loja usa um Postgres com uma réplica assíncrona e troca automática; as telas leem a réplica e o checkout lê a principal. Classifique cada caminho de leitura no PACELC. E, se a principal cair, o que o negócio pode perder?
-3. O cache que guarda o limite de taxa da API caiu às 3 horas da manhã. O que o sistema deveria fazer? E se fosse o serviço que confere permissões?
+1. Numa entrevista, alguém justifica: "escolhemos CA, porque a nossa rede é confiável". O que você responde? *(→ §2, §3, §4)*
+2. A loja usa um Postgres com uma réplica assíncrona e troca automática; as telas leem a réplica e o checkout lê a principal. Classifique cada caminho de leitura no PACELC. E, se a principal cair, o que o negócio pode perder? *(→ §4, A2)*
+3. O cache que guarda o limite de taxa da API caiu às 3 horas da manhã. O que o sistema deveria fazer? E se fosse o serviço que confere permissões? *(→ §6, A5)*
 
 <details><summary>Respostas</summary>
 
-1. Que "CA" não é uma opção num sistema distribuído: partição não se escolhe, a rede falha quando quer. A escolha (responder ou recusar) só é obrigatória durante a partição, e precisa ser feita mesmo assim. E, sem partição, ainda sobra a troca do PACELC: latência ou consistência. Por fim, a letra é da configuração, não do sistema inteiro.
-2. Sem partição, os dois caminhos são EL (a escrita não espera a réplica). Na partição, as telas são PA (a réplica responde, velha) e o checkout é PC (sem a principal, recusa). Como a cópia é assíncrona, a troca automática pode perder os últimos segundos de escritas já confirmadas.
-3. Para o limite de taxa, em geral falha aberta: deixa passar e avisa alguém, aceitando abuso por alguns minutos em vez de derrubar o site. Para permissões, falha fechada: recusa. O importante é que as duas escolhas estejam escritas, componente por componente, e não dependam do tratamento de erro que o código tiver por acaso.
+1. Que "CA" não é uma opção num sistema distribuído: partição não se escolhe, a rede falha quando quer. A escolha (responder ou recusar) só é obrigatória durante a partição, e precisa ser feita mesmo assim. E, sem partição, ainda sobra a troca do PACELC: latência ou consistência. Por fim, a letra é da configuração, não do sistema inteiro (§2, §3, §4).
+2. Sem partição, os dois caminhos são EL (a escrita não espera a réplica). Na partição, as telas são PA (a réplica responde, velha) e o checkout é PC (sem a principal, recusa). Como a cópia é assíncrona, a troca automática pode perder os últimos segundos de escritas já confirmadas (§4; quantas, pela conta escritas/s × atraso, A2).
+3. Para o limite de taxa, em geral falha aberta: deixa passar e avisa alguém, aceitando abuso por alguns minutos em vez de derrubar o site. Para permissões, falha fechada: recusa. O importante é que as duas escolhas estejam escritas, componente por componente, e não dependam do tratamento de erro que o código tiver por acaso (§6; como fica no código, A5).
 </details>
 
 ---
@@ -143,3 +143,42 @@ Na próxima aula: ACID e BASE, e o que cada um realmente promete.
 | Falha aberta (*fail-open*) | quando uma dependência cai, o componente deixa passar (ex.: o limite de taxa para de limitar) |
 | Falha fechada (*fail-closed*) | quando uma dependência cai, o componente recusa (ex.: sem checagem de permissão, nada é liberado) |
 | Comportamento degradado declarado | a escolha escrita, por componente, do que ele faz quando uma dependência cai |
+| Troca automática (*failover* automático) | promoção de uma réplica a principal sem ação humana quando a principal parece ter caído |
+| RPO | quanto dado (medido em tempo) se aceita perder numa falha; com cópia assíncrona, é do tamanho do atraso (aula 11.3) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional. Não entra no vídeo, mas é conteúdo da aula: o banco de perguntas pode apontar para estes itens.
+
+**A1 · Quanto custa o "E-C": a conta da espera.**
+Sem partição, esperar a cópia antes de responder custa, no mínimo, uma **ida e volta** até a réplica que a escrita espera. A física põe um piso nessa conta: a luz na fibra ótica anda cerca de 200 quilômetros por milissegundo.
+- Réplica na mesma cidade, em outro prédio (algumas dezenas de quilômetros): o piso é bem menor que 1 ms; o que pesa são os equipamentos de rede. É o caso de duas "zonas" da mesma região de nuvem, que os provedores descrevem com latência de poucos milissegundos.
+- Réplica em outro continente, a 7.500 km (mais ou menos a distância entre São Paulo e a costa leste dos Estados Unidos): ida e volta = 15.000 km ÷ 200 km/ms = **75 ms**, só pela física, antes de qualquer equipamento.
+
+Agora multiplique pelo número de escritas em sequência de uma requisição. Se um checkout faz 8 escritas, uma depois da outra, e cada uma espera a réplica do outro continente, são pelo menos 8 × 75 = **600 ms** a mais. É por isso que a réplica síncrona costuma ficar **perto** (outra zona da mesma região), e a de outro continente, assíncrona. Esperar "qualquer uma de três" réplicas (aula 11.3 §4) faz a escrita esperar a **mais rápida** delas, não a mais lenta.
+
+**A2 · Quanto a troca automática com cópia assíncrona pode perder.**
+O "preço escondido" do §4 tem conta: **escritas confirmadas por segundo × atraso da réplica no momento da troca**. Se a principal confirma 400 escritas por segundo e a réplica está 1,5 segundo atrás quando a principal cai, até 400 × 1,5 = **600 escritas** que o usuário viu como "pronto" podem não existir na nova principal. Esse é o RPO da aula 11.3 §3, em número de pedidos. Antes de ligar a troca automática, pergunte ao negócio: perder os últimos 600 pedidos é aceitável? Se não for, a cópia para a réplica que pode virar principal precisa ser síncrona (e você paga a conta do A1).
+
+**A3 · Como descobrir a configuração do seu Postgres.**
+As letras são da configuração, então o primeiro passo é saber qual é a sua. Na principal:
+- `SHOW synchronous_standby_names;` Se vier vazio, **nenhuma** réplica é síncrona: toda a replicação é assíncrona.
+- `SELECT application_name, sync_state FROM pg_stat_replication;` Cada réplica aparece com `async` (assíncrona), `sync` (a escrita espera por ela), `quorum` (faz parte de um "qualquer N destas") ou `potential` (fica síncrona se a atual sair).
+- `SHOW synchronous_commit;` O padrão é `on`: com réplica síncrona, a confirmação espera a réplica gravar no disco, não aplicar (aula 11.3 §4). O valor `remote_apply` espera a réplica aplicar; `off` nem espera o disco da própria principal (assunto da 12.6).
+
+Depois, olhe **de onde o código lê**: que conexão a tela usa e que conexão a decisão usa. Configuração do banco + caminho de leitura = a letra. Num serviço gerenciado, a documentação do provedor diz se a cópia para a outra zona é síncrona ou assíncrona, e se a réplica pode ser lida; isso muda de produto para produto.
+
+**A4 · Um caso real: a troca automática do GitHub em 21 de outubro de 2018.**
+Segundo a análise pública que o GitHub publicou depois do incidente ("October 21 post-incident analysis", blog do GitHub, outubro de 2018): durante uma manutenção, o data center principal da costa leste dos Estados Unidos perdeu a conexão com o resto da rede por **43 segundos**. Uma partição curta. A ferramenta de troca automática promoveu bancos MySQL da costa oeste a principais. Quando a rede voltou, os dois lados tinham escritas que o outro não tinha: alguns segundos de escritas confirmadas na costa leste não estavam na costa oeste. Além disso, com as principais do outro lado do país, cada escrita dos servidores da costa leste passou a pagar a viagem de ida e volta pelo continente. O GitHub escolheu reconciliar os dados antes de voltar ao normal, e o site ficou degradado por cerca de **24 horas**.
+Lido com esta aula: uma partição de 43 s, uma configuração com cópia assíncrona e troca automática (na partição, o sistema escolheu responder com um novo líder: A, e pagou com dados divergentes) e, depois, o "E-L × E-C" virando latência cross-country. A escolha de reconciliar antes de reabrir foi preferir a consistência à disponibilidade.
+
+**A5 · Falha aberta e fechada no código.**
+Declarar o comportamento (§6) quer dizer escrever a escolha no código, com o erro **específico** da dependência:
+```
+try:
+    permitido = limitador.consumir(usuario)
+except LimitadorIndisponivel:
+    registrar_metrica("limitador_falha_aberta")   # alguém precisa ver
+    permitido = True                              # decisão escrita: falha aberta
+```
+Para a checagem de permissão, o mesmo erro vira recusa: `except PermissoesIndisponivel: responder 503 ("tente de novo")`, nunca "libera". Três regras: (1) capture só o erro daquela dependência, nunca "qualquer erro" (`except Exception: pass` esconde defeitos que não têm nada a ver com a dependência); (2) toda falha aberta gera métrica e alerta, porque está deixando passar algo que normalmente seria barrado; (3) registre numa tabela por componente: **componente · se cair · decisão · quem é avisado**. Essa tabela é o "comportamento degradado declarado", e é o que a aula 7.4 §5 chamou de plano B.

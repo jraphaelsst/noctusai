@@ -10,10 +10,10 @@
 | Pré-requisito | Aula 0.5 (KISS e YAGNI) · Aula 5.2 (requisitos funcionais e não funcionais) |
 | Fontes (internas, não narradas) | DDIA cap. 1 ("Maintainability": operabilidade, simplicidade, evolutividade; complexidade acidental; a maior parte do custo de software está na manutenção) · Robert C. Martin, "Design Principles and Design Patterns" (2000: rigidez, fragilidade, imobilidade, viscosidade) · E1, vídeo `E1:V46` [01:00–07:31] (os quatro sintomas com exemplos de desconto, frete e impostos) · E1, vídeo `E1:V45` [03:01–03:31] (flexibilidade como o oposto da rigidez) · S3 insight I1-57 · pesquisa DORA / *Accelerate* (Forsgren, Humble e Kim, 2018: tempo de entrega da mudança, taxa de falha de mudança, tempo para restaurar) · caixa de ferramentas do estudo do especialista, item 38 (vocabulário de apodrecimento para revisão; curar viscosidade tornando o caminho certo o barato) · decisão §2 #37 do mapa (abstrair quando há IO que não controlamos e duas implementações hoje) |
 | Aplicação de referência | o sistema interno de comissões de uma empresa, que ninguém quer tocar (simulado; ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 15 perguntas, com ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): viscosidade do desenho × do ambiente (como no texto de Martin); três números de entrega (tempo de entrega da mudança, taxa de falha de mudança, tempo para restaurar); os sintomas como vocabulário de revisão; curar a viscosidade deixando o caminho certo barato; bloco novo "Com a IA"; teste reescrito com cenários |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): viscosidade do desenho × do ambiente (como no texto de Martin); três números de entrega (tempo de entrega da mudança, taxa de falha de mudança, tempo para restaurar); os sintomas como vocabulário de revisão; curar a viscosidade deixando o caminho certo barato; bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" A1–A4 (medir os números de entrega com git e registro de publicações, incluindo o quarto número DORA, a frequência de publicação; sinais para achar os quatro sintomas; complexidade essencial × acidental; as quatro partes do requisito de manutenibilidade); teste da aula com ponteiros, pergunta 2 trocada por uma de interpretar; glossário: complexidade essencial, frequência de publicação, mediana; narração sem mudança |
 
 ---
 
@@ -102,15 +102,15 @@ Na próxima aula: como mudar o formato do dado sem quebrar quem ainda usa o anti
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Para criar um tipo novo de comissão, o time precisa editar seis arquivos, e como os testes levam quarenta minutos, quase ninguém roda os testes antes de publicar. Quais dois sintomas aparecem aqui, e que número você acompanharia?
-2. "Mudei o cálculo do frete e o pagamento parou de funcionar." Qual dos quatro sintomas é esse?
-3. Reescreva "o sistema deve ser fácil de manter" como um requisito que dê para medir.
+1. Para criar um tipo novo de comissão, o time precisa editar seis arquivos, e como os testes levam quarenta minutos, quase ninguém roda os testes antes de publicar. Quais dois sintomas aparecem aqui, e que número você acompanharia? *(→ §3, §4)*
+2. Nos últimos cinco meses, a mediana do tempo de entrega de uma regra nova foi 1 dia, 1,5, 2, 3 e 4 dias; a taxa de falha de mudança foi 5%, 5%, 6%, 9% e 12%. O requisito é "regra nova em até 2 dias úteis". O que esses números dizem, e o que você faz? *(→ §4, A1)*
+3. Reescreva "o sistema deve ser fácil de manter" como um requisito que dê para medir. *(→ §4, A4)*
 
 <details><summary>Respostas</summary>
 
-1. Rigidez (uma mudança pequena mexe em seis lugares) e viscosidade do ambiente (o jeito certo, rodar os testes, ficou caro, então o time pula). Números possíveis: o tempo de entrega da mudança e a taxa de falha de mudança.
-2. Fragilidade: uma mudança quebra algo sem relação aparente, por uma dependência escondida.
-3. Por exemplo: "uma regra de comissão nova entra em produção em até dois dias úteis, com teste automático". O importante é ter um número e um jeito de medir.
+1. Rigidez (uma mudança pequena mexe em seis lugares) e viscosidade do ambiente (o jeito certo, rodar os testes, ficou caro, então o time pula) (§3). Números possíveis: o tempo de entrega da mudança e a taxa de falha de mudança (§4).
+2. O sistema está ficando mais difícil de mudar e as mudanças estão quebrando mais: as duas linhas pioram juntas, e o requisito foi descumprido a partir do quarto mês, sem nenhum usuário reclamar (§4). A taxa de falha mais que dobrou. O próximo passo é procurar a causa com os sinais dos sintomas (A2): onde a rigidez ou a viscosidade cresceram (A1 explica de onde vêm esses números).
+3. Por exemplo: "uma regra de comissão nova entra em produção em até dois dias úteis, com teste automático, medido pela mediana do mês no registro de publicações". O importante é ter o que muda, um número, a condição e como se mede (§4, A4).
 </details>
 
 ---
@@ -140,3 +140,52 @@ Na próxima aula: como mudar o formato do dado sem quebrar quem ainda usa o anti
 | Tempo de entrega da mudança | quanto tempo uma mudança pronta leva até chegar em produção |
 | Taxa de falha de mudança | a fração das publicações que precisou de correção ou de voltar atrás |
 | Tempo para restaurar | quanto tempo o serviço leva para voltar ao normal depois de uma falha |
+| Complexidade essencial | complexidade que vem do próprio problema (a regra de comissão de verdade); some só se o problema mudar |
+| Frequência de publicação | quantas vezes por período o time coloca uma versão nova em produção; o quarto número da pesquisa DORA |
+| Mediana | o valor do meio quando você ordena os números; metade fica abaixo, metade acima (não é puxada por um caso extremo, como a média) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+### A1 — Como medir os números de entrega com o que você já tem
+
+Você não precisa de ferramenta especial para começar. Dois registros que quase todo time já tem bastam: o **histórico de versões** (o `git log`, com a hora de cada commit e de cada merge) e o **registro de publicações** (o log da esteira de CI/CD da aula 7.7, que diz quando cada versão entrou em produção).
+
+- **Tempo de entrega da mudança:** para cada mudança, a hora em que ela entrou em produção menos a hora em que o código ficou pronto (o commit ou o merge). Exemplo: merge na segunda às 10 h, em produção na quarta às 16 h → 2 dias e 6 horas. Não olhe uma mudança só: junte as do mês e use a **mediana** (o valor do meio da lista ordenada), porque uma mudança que ficou parada duas semanas puxa a média para cima sem dizer nada sobre as outras. É a mesma ideia do percentil da aula 5.2.
+- **Taxa de falha de mudança:** publicações do mês que precisaram de correção urgente, de voltar à versão anterior ou de desligar o recurso, divididas pelo total de publicações do mês. Exemplo: 3 de 40 → 7,5%. Conte as três formas de "deu errado", não só as voltas atrás.
+- **Tempo para restaurar:** do **início do problema** (o primeiro alerta, aula 7.6, ou a primeira reclamação) até o serviço voltar ao normal. Não conte a partir de quando alguém começou a trabalhar no problema: o usuário sofreu desde o início.
+
+O que a data em que a tarefa foi criada no quadro do time mede é outra coisa: quanto tempo a ideia esperou na fila. É útil, mas não é o tempo de entrega da mudança, que começa quando o código fica pronto.
+
+A pesquisa que popularizou esses números (o programa DORA, resumido no livro *Accelerate*, de Forsgren, Humble e Kim, 2018) usa **quatro**: os três da aula e a **frequência de publicação**, quantas vezes o time publica por dia, semana ou mês. O achado mais citado do livro é que os times que entregam mais rápido não são os que mais quebram: nos dados da pesquisa, velocidade e estabilidade andaram juntas. Os relatórios anuais trazem faixas de referência por grupo de times; elas mudam de um ano para outro, então consulte o relatório mais recente em vez de decorar valores.
+
+### A2 — Como achar os quatro sintomas no seu código
+
+Os sintomas da §3 não têm medida oficial, mas cada um deixa um sinal que dá para procurar. Use estes sinais como ponto de partida da conversa, não como nota.
+
+| Sintoma | Sinal que dá para procurar | Onde olhar |
+|---|---|---|
+| Rigidez | a mesma regra aparece em muitos arquivos; uma mudança simples toca muitos arquivos | busca pelo nome da regra no código (por exemplo `grep -rn "desconto" src/`, ou peça à IA a lista); `git show --stat <commit>` de mudanças recentes daquela regra mostra quantos arquivos cada uma tocou |
+| Fragilidade | defeito que aparece numa parte que a mudança não tocou | as correções urgentes e voltas atrás do A1: para cada uma, pergunte "qual mudança causou isso, e ela mexia aqui?" |
+| Imobilidade | para usar uma peça sozinha, você precisa trazer muita coisa junto | tente chamar a peça num teste isolado: quantas outras coisas (banco, configuração, outros módulos) você precisa criar só para chamar o cálculo de impostos? A lista de importações no topo do arquivo é o primeiro sinal |
+| Viscosidade | o caminho certo custa muito mais que o atalho | do ambiente: cronometre quanto leva rodar os testes e quanto leva uma publicação; do desenho: conte quantas camadas uma mudança simples atravessa |
+
+Exemplo: a regra "comissão em dobro no último dia do mês" aparece em 5 arquivos, e as três últimas mudanças nela tocaram 7, 6 e 9 arquivos. Isso é rigidez com número, e é uma crítica que dá para discutir numa revisão.
+
+### A3 — Complexidade essencial × acidental, com exemplo
+
+A divisão vem de um texto clássico de Fred Brooks ("No Silver Bullet", 1986). **Essencial** é a complexidade do problema: se a comissão é 5% até a meta e 8% acima dela, com teto por equipe, o código precisa ter essas regras. Não dá para tirar sem mudar o negócio. **Acidental** é a que o código criou: a mesma regra copiada em três arquivos, o mesmo valor chamado de `taxa`, `pct` e `comissaoVend`, um campo chamado `data` que guarda um valor em reais.
+
+Um teste rápido: **o usuário perceberia se essa complexidade sumisse?** Se a resposta é "sim, a regra dele deixaria de funcionar", é essencial. Se é "não, só o código ficaria mais claro", é acidental. A meta não é ter código simples a qualquer custo: é tirar a acidental e esconder bem a essencial atrás de uma boa abstração.
+
+### A4 — Como escrever um requisito de manutenibilidade que dá para medir
+
+Um requisito de manutenibilidade bom tem quatro partes, no mesmo espírito da aula 5.2:
+
+1. **o que muda**: "uma regra de comissão nova", "uma publicação";
+2. **o limite com número**: "em até 2 dias úteis", "menos de 10%";
+3. **a condição**: "com teste automático", "sem janela de manutenção";
+4. **como e quando se mede**: "mediana do mês, pelo registro de publicações".
+
+Exemplo completo: "A mediana do tempo entre o merge e a produção, medida por mês no registro de publicações, fica abaixo de 1 dia útil; e menos de 10% das publicações do mês precisam de correção urgente ou de voltar atrás."
+
+Três versões que **não** servem: "o sistema deve ser fácil de manter" (adjetivo, sem número); "mudanças em até 2 dias" (sem dizer quais mudanças nem como se mede: uma mudança rápida num mês ruim já "cumpre"); "100% das publicações sem falha" (número que ninguém consegue cumprir e que leva o time a esconder falha).

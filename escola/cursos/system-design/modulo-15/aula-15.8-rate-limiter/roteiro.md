@@ -10,9 +10,9 @@
 | Pré-requisito | Aula 15.1 · 1.6 (429) · 6.5 (balanceador) · 7.4 (retry com backoff) · 14.5 (gateway) |
 | Fontes (internas, não narradas) | Lacuna: o especialista só cita o limite no gateway (`E1:V17` [15:01–16:00]; `E1:V13` [23:30–24:30]); o núcleo vem de fonte substituta: RFC 6585 §4 (429 Too Many Requests) · RFC 9110 §10.2.3 (`Retry-After`) · rascunho IETF "RateLimit header fields for HTTP" (httpapi) · docs da API REST do GitHub, "Rate limits for the REST API" (5.000/h autenticado, 60/h sem autenticação, cabeçalhos `x-ratelimit-*`, resposta 403 ou 429 ao estourar) · blog público do Stripe, "Scaling your API with rate limiters" (2017: balde de fichas, limitador de concorrência, descarte de carga que reserva capacidade para o tráfego crítico) · blog público da Cloudflare sobre limite de taxa em escala (2017: janela deslizante aproximada com dois contadores) · docs do Redis (`INCR`, `EXPIRE`, scripts atômicos) · "Da prática" com fonte pública, marcado como tal · revisão 2026-12-05: OWASP, "Credential Stuffing Prevention" e "Blocking Brute Force Attacks" (limite por conta-alvo); RFC 7239 e docs de proxies sobre `X-Forwarded-For` (só confiar no proxy próprio); CGNAT como fato de rede móvel |
 | Aplicação de referência | limite da API REST do GitHub (real) e o caso próprio: o limite da API do projeto-espinha, medido (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" A1–A5 (balde de fichas por dentro e o cálculo do `Retry-After`; os dois formatos do `Retry-After` e os cabeçalhos `x-ratelimit-*` do GitHub lidos com `curl -i`; o script atômico no Redis; a chave certa com `X-Forwarded-For` lido da direita; medir e provar o limite); glossário: a alternativa `SET NX EX` + `INCR` trocada por `MULTI`/`EXEC` com `EXPIRE … NX` (a anterior ainda podia deixar a chave sem TTL); glossário +3; teste com ponteiros; narração sem mudança |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -102,15 +102,15 @@ Com isso, você fechou os projetos de ponta a ponta. No próximo módulo, você 
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Uma API de consulta de CEP recebe, de usuários legítimos, rajadas de 20 chamadas quando um formulário abre, e quase nada no resto do minuto. Uma janela fixa de 10 por segundo bloqueia essas pessoas. Que algoritmo você usa, e com que parâmetros?
-2. Por que três servidores com contadores na própria memória não respeitam um limite de 100 por minuto?
-3. Sua API recusou uma chamada por excesso. Que código e que cabeçalho ela deve devolver, e o que o cliente faz com eles?
+1. Uma API de consulta de CEP recebe, de usuários legítimos, rajadas de 20 chamadas quando um formulário abre, e quase nada no resto do minuto. Uma janela fixa de 10 por segundo bloqueia essas pessoas. Que algoritmo você usa, e com que parâmetros? (→ §3, A1)
+2. Por que três servidores com contadores na própria memória não respeitam um limite de 100 por minuto? (→ §4, A3)
+3. Sua API recusou uma chamada por excesso. Que código e que cabeçalho ela deve devolver, e o que o cliente faz com eles? (→ §4, §7, A2; aula 7.4 §3)
 
 <details><summary>Respostas</summary>
 
-1. Balde de fichas: um balde de pelo menos 20 fichas aceita a rajada do formulário, e a reposição (por exemplo, 1 ficha por segundo, valores de exemplo) garante a média baixa. A janela fixa olha só a contagem do período e ainda deixa passar o dobro na virada.
-2. Porque cada um conta só o que recebeu: o total pode chegar a 300. O contador precisa ser compartilhado e atualizado de forma atômica.
-3. 429 com `Retry-After` (e, se possível, os cabeçalhos de limite). O cliente espera o tempo indicado, com espera crescente e um pouco de aleatoriedade se recusar de novo.
+1. (§3, A1) Balde de fichas: um balde de pelo menos 20 fichas aceita a rajada do formulário, e a reposição (por exemplo, 1 ficha por segundo, valores de exemplo) garante a média baixa. A janela fixa olha só a contagem do período e ainda deixa passar o dobro na virada.
+2. (§4, A3) Porque cada um conta só o que recebeu: o total pode chegar a 300. O contador precisa ser compartilhado e atualizado de forma atômica.
+3. (§4, §7, A2) 429 com `Retry-After` (e, se possível, os cabeçalhos de limite). O cliente espera o tempo indicado, com espera crescente e um pouco de aleatoriedade se recusar de novo.
 </details>
 
 ---
@@ -141,7 +141,61 @@ Este é o fechamento do módulo 15: o seu projeto-espinha (ou a loja do aluno, o
 | Balde de fichas (*token bucket*) | fichas que se repõem a uma taxa; permite rajadas até o tamanho do balde |
 | 429 Too Many Requests | o código que diz "requisições demais, espere" |
 | `Retry-After` | cabeçalho que diz em quantos segundos tentar de novo |
-| Operação atômica | ler e alterar numa vez só, sem que outra requisição se intrometa; no Redis, `INCR` + `EXPIRE` juntos num script Lua (ou `SET NX EX` e depois `INCR`), senão a chave pode ficar sem TTL |
+| Operação atômica | ler e alterar numa vez só, sem que outra requisição se intrometa; no Redis, `INCR` + `EXPIRE` juntos num script Lua (ou, no Redis 7+, `INCR` e `EXPIRE … NX` dentro de `MULTI`/`EXEC`), senão a chave pode ficar sem TTL (A3) |
 | Descarte de carga (*load shedding*) | recusar primeiro o que não é crítico quando falta capacidade |
 | CGNAT | quando a operadora põe muitos clientes atrás de um mesmo endereço IP público |
 | Limite por conta-alvo | no login, contar as tentativas por conta atacada, não só por IP de origem |
+| Limitador de concorrência | limita quantas requisições de um cliente rodam **ao mesmo tempo**, não quantas por período |
+| Falhar aberto × falhar fechado | se o limitador cai: deixar passar (aberto) ou recusar (fechado); decide-se por rota |
+| `x-ratelimit-*` | cabeçalhos de limite da API do GitHub: `limit`, `remaining`, `used`, `reset` (horário em que zera) e `resource` |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+**A1. O balde de fichas por dentro, e quanto esperar.** O balde não precisa de um relógio enchendo fichas. Para cada chave, guarde só **duas coisas**: quantas fichas havia e quando foi a última conta. Quando chega uma requisição, reponha de uma vez o que encheu desde então:
+
+> fichas agora = mínimo(capacidade, fichas antes + taxa × segundos passados)
+
+Se `fichas agora ≥ 1`, aceite e tire uma. Se não, recuse e calcule a espera: **`Retry-After` = (1 − fichas agora) ÷ taxa**, arredondado para cima.
+
+Exemplo (valores de exemplo): capacidade 10, taxa 1 ficha por segundo. Uma rajada de 10 no instante 0 esvazia o balde. No instante 3,5 s, chegam mais 5: fichas = mín(10, 0 + 1 × 3,5) = 3,5 → aceita 3 (sobra 0,5) e recusa 2, com `Retry-After` = (1 − 0,5) ÷ 1 = 0,5 → **1 s**.
+
+Duas contas úteis: o máximo que passa em T segundos é **capacidade + taxa × T** (a rajada inteira mais a reposição); e a média no longo prazo é a **taxa**.
+
+Na janela fixa, a espera é o tempo até a virada da janela. Na janela deslizante aproximada, é o tempo até a parte ponderada do contador anterior cair o suficiente.
+
+Não confunda com o **balde furado** (*leaky bucket*): ele põe as requisições numa fila e as deixa sair num ritmo constante. Alisa a saída, mas faz esperar em vez de recusar.
+
+**A2. Os cabeçalhos da recusa, e como ler os do GitHub.**
+- `Retry-After` (RFC 9110 §10.2.3) aceita **dois formatos**: um número de segundos (`Retry-After: 30`) ou uma data HTTP (`Retry-After: Wed, 16 Dec 2026 14:00:00 GMT`). Quem chama precisa entender os dois. Ele acompanha o 429 (RFC 6585 §4) e também pode vir no 503, "indisponível" (aula 1.6, A5).
+- Para informar o limite **antes** de estourar, não há ainda cabeçalho padronizado: existe um rascunho da IETF ("RateLimit header fields for HTTP") ainda em discussão [não verificado: os nomes finais]. Na prática, cada API usa os seus.
+- **GitHub (docs "Rate limits for the REST API"):** toda resposta traz `x-ratelimit-limit` (o teto da janela), `x-ratelimit-remaining` (o que resta), `x-ratelimit-used` (o que você gastou), `x-ratelimit-reset` (o horário em que zera, em **segundos desde 1/1/1970, UTC**, o "epoch") e `x-ratelimit-resource` (qual cota está sendo contada). Ao estourar, a resposta é 403 ou 429 com `x-ratelimit-remaining: 0`; o momento de voltar é o `x-ratelimit-reset`. O `retry-after` aparece nos limites **secundários** (por exemplo, rajadas de muitas requisições simultâneas).
+- **Como ver:** `curl -i https://api.github.com/users/octocat` mostra os cabeçalhos (`-i` inclui os cabeçalhos na saída). O endereço `https://api.github.com/rate_limit` devolve o estado de todas as cotas e não gasta a cota principal. Para transformar o `reset` em espera: `reset − agora (em epoch)` = segundos até zerar; `date +%s` mostra o agora em epoch.
+
+**A3. O contador atômico no Redis, em código.** "Atômico" quer dizer que ninguém se intromete entre a leitura e a escrita (aula 12.1 §2). Um script Lua roda inteiro no Redis sem ser interrompido:
+
+```lua
+-- KEYS[1] = "rl:<usuario>:<minuto>"   ARGV[1] = duração da janela em segundos
+local n = redis.call('INCR', KEYS[1])
+if n == 1 then
+  redis.call('EXPIRE', KEYS[1], ARGV[1])
+end
+return n
+```
+
+O app chama com `EVAL` (ou carrega uma vez e chama com `EVALSHA`) e compara `n` com o limite. É **uma** ida e volta ao Redis por requisição. Os erros que este script evita:
+- ler o contador, somar no app e gravar: duas requisições leem 99 e as duas passam (a corrida da aula 12.1);
+- `INCR` e, num comando separado, `EXPIRE`: se o app cair entre os dois, a chave fica sem validade e o usuário fica bloqueado para sempre.
+
+No Redis 7 ou mais novo, outra forma correta é mandar `INCR` e `EXPIRE <chave> <segundos> NX` (o `NX` só põe validade se ainda não houver) juntos num bloco `MULTI` … `EXEC`, que o Redis executa sem intromissão.
+
+**A4. A chave certa: IP, cabeçalho de proxy e conta-alvo.**
+- **CGNAT:** operadoras móveis põem muitos clientes atrás de um IP público; um limite baixo por IP bloqueia gente legítima. Use o IP com teto **alto**, só como defesa grossa, e o limite principal por usuário ou chave de API depois do login.
+- **`X-Forwarded-For`:** cada proxy **acrescenta** à direita o IP de quem falou com ele. O cliente pode escrever o que quiser à esquerda. Então leia da **direita para a esquerda**: pule os IPs dos seus próprios proxies (você sabe quantos são) e use o primeiro que não é seu. O primeiro valor da lista, à esquerda, é exatamente o que o robô forja. Muitos servidores e balanceadores fazem isso por configuração ("proxies de confiança"); use-a em vez de ler o cabeçalho à mão.
+- **IPv6:** um mesmo cliente costuma receber um bloco inteiro de endereços; limitar por endereço exato deixa o robô trocar de IP à vontade. Limitar pelo prefixo (por exemplo, /64) é prática comum [não verificado: o tamanho ideal varia por rede].
+- **Login:** conte também por **conta-alvo** (OWASP, "Blocking Brute Force Attacks" e "Credential Stuffing Prevention"): quem testa senhas espalha por milhares de IPs, mas mira as mesmas contas. Depois de algumas falhas numa conta, aumente a espera ou peça uma verificação extra, sem bloquear a conta para sempre (senão o atacante bloqueia a vítima de propósito).
+
+**A5. Medir antes de limitar, e provar depois.**
+- **Medir:** do log de acesso (aula 7.6 §3), conte requisições por usuário por minuto e olhe a distribuição: a média, o p99 (aula 6.2) e o maior valor de usuários legítimos. O limite fica **acima** do maior uso legítimo, com folga (por exemplo, 2 vezes), e o login fica bem abaixo.
+- **Provar o 429:** um teste que faz `limite + 5` chamadas seguidas e confere que exatamente `limite` passaram, que as 5 restantes vieram com 429 e que cada uma trouxe `Retry-After` maior que zero.
+- **Provar o total entre instâncias:** suba duas instâncias apontando para o mesmo Redis e alterne as chamadas entre elas: o total aceito tem de ser o limite, não o dobro. Mande parte das chamadas **em paralelo**: é assim que um contador não atômico aparece.
+- **Provar a queda:** derrube o Redis no teste e confira que a rota comum deixa passar e o login recusa, como decidido.

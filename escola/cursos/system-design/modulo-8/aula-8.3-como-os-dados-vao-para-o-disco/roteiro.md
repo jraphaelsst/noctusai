@@ -10,9 +10,9 @@
 | Pré-requisito | Aula 3.4 (índices e árvore B) · Aula 8.2 (wide-column) |
 | Fontes (internas, não narradas) | **Lacuna do especialista (sem material dele no núcleo):** DDIA cap. 3 (log, índice hash, SSTable, LSM, árvore B, WAL, amplificação de escrita, compactação, filtro de Bloom; "meça com a sua carga") · documentação do PostgreSQL (índices B-tree; Write-Ahead Logging; a tabela é um *heap* e cada UPDATE grava uma nova versão da linha, MVCC; *replication slots* retêm WAL enquanto o consumidor de CDC atrasa) · documentação do MySQL/InnoDB (índice clusterizado em árvore B+; *undo log* e MVCC) · wiki do RocksDB (LSM, memtable, compactação) · O'Neil, Cheng, Gawlick e O'Neil, "The Log-Structured Merge-Tree" (1996) · gancho: E1, vídeo `E1:V17` [30:31–31:31] (o WAL lido por ferramenta de CDC sem abrir transação) · documentação do PostgreSQL (tamanho de página de 8 KB, MVCC e VACUUM, commit e WAL em disco) · DDIA cap. 3 (amplificação de escrita) · caixa de ferramentas (privada) item 43 |
 | Aplicação de referência | app que grava métricas de sensores (simulado; ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (14 perguntas, com gabarito) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (qual família é o seu banco e onde confirmar; lotes na prática: transação, `INSERT` de várias linhas, `COPY`, `\timing`, `synchronous_commit`; ver as versões velhas em `pg_stat_user_tables`; filtro de Bloom e o "talvez"); ponteiros no teste; exercício aponta para A1 e A2; narração sem mudança |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -99,24 +99,24 @@ Na próxima aula: o banco que opera e o banco que responde relatórios.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. A ingestão dos sensores grava cada ponto com um INSERT e uma confirmação própria, e o banco engasga em 8.000 escritas por segundo (valores de exemplo). Um colega quer migrar para um banco LSM. O que você testa antes, e por que isso pode resolver?
-2. Uma tabela de "visualizações" tem uma linha por produto, atualizada a cada visita, e ocupa dez vezes mais disco do que deveria. O que está acontecendo no PostgreSQL, e que desenho evita isso?
-3. Um banco de família LSM está com picos de lentidão de tempos em tempos, mesmo com carga constante. Qual é um suspeito provável?
+1. A ingestão dos sensores grava cada ponto com um INSERT e uma confirmação própria, e o banco engasga em 8.000 escritas por segundo (valores de exemplo). Um colega quer migrar para um banco LSM. O que você testa antes, e por que isso pode resolver? *(→ §6, A2)*
+2. Uma tabela de "visualizações" tem uma linha por produto, atualizada a cada visita, e ocupa dez vezes mais disco do que deveria. O que está acontecendo no PostgreSQL, e que desenho evita isso? *(→ §3, A3)*
+3. Um banco de família LSM está com picos de lentidão de tempos em tempos, mesmo com carga constante. Qual é um suspeito provável? *(→ §4, §5)*
 
 <details><summary>Respostas</summary>
 
-1. Agrupar as escritas em lotes (por exemplo, mil linhas por confirmação, ou o comando de carga em massa do banco) e conferir os índices: cada confirmação espera o WAL chegar ao disco, e cada índice é mais uma árvore para atualizar. Com lotes, o mesmo banco costuma aguentar muito mais. Só se, medido depois disso, a escrita ainda não couber, a família LSM entra na conversa.
-2. Cada atualização cria uma nova versão da linha, e as velhas ficam até o VACUUM recolher; com milhares de atualizações por segundo, a limpeza não acompanha e a tabela incha. Desenho melhor: registrar cada visita como evento (linha nova) e somar depois, ou acumular em memória e gravar o total de tempos em tempos.
-3. A compactação, que junta arquivos em segundo plano e disputa o disco com as consultas.
+1. Agrupar as escritas em lotes (por exemplo, mil linhas por confirmação, ou o comando de carga em massa do banco) e conferir os índices: cada confirmação espera o WAL chegar ao disco, e cada índice é mais uma árvore para atualizar. Com lotes, o mesmo banco costuma aguentar muito mais. Só se, medido depois disso, a escrita ainda não couber, a família LSM entra na conversa (§6; como fazer os lotes: A2).
+2. Cada atualização cria uma nova versão da linha, e as velhas ficam até o VACUUM recolher; com milhares de atualizações por segundo, a limpeza não acompanha e a tabela incha. Desenho melhor: registrar cada visita como evento (linha nova) e somar depois, ou acumular em memória e gravar o total de tempos em tempos (§3; como ver as versões velhas: A3).
+3. A compactação, que junta arquivos em segundo plano e disputa o disco com as consultas (§4, §5).
 </details>
 
 ---
 
 ## Exercício (≈ 15 min, fora do vídeo)
 
-1. Descubra a família do banco que o seu projeto usa (árvore B ou LSM). Escreva em uma linha onde achou a resposta: documentação oficial, não blog.
+1. Descubra a família do banco que o seu projeto usa (árvore B ou LSM). Escreva em uma linha onde achou a resposta: documentação oficial, não blog. O item A1 do "Para aprofundar" diz a família dos bancos mais comuns e o que procurar na documentação.
 2. Estime, com valores de exemplo, quantas escritas por segundo o seu projeto faz no pico. Compare com o caso dos cinquenta mil pontos por segundo: você está perto ou longe dessa realidade?
-3. Com a sua IA: peça ao Claude Code, ou à IA que você usa, um script que insira um milhão de linhas numa tabela de teste do seu banco, uma vez sem índice e outra com dois índices, e meça o tempo. Antes de rodar, preveja qual vai ser mais lento e por quê; depois compare a previsão com o resultado.
+3. Com a sua IA: peça ao Claude Code, ou à IA que você usa, um script que insira um milhão de linhas numa tabela de teste do seu banco, uma vez sem índice e outra com dois índices, e meça o tempo. Antes de rodar, preveja qual vai ser mais lento e por quê; depois compare a previsão com o resultado. Para medir o tempo e gravar em lote, use o item A2.
 
 ## Frase-resumo
 
@@ -136,3 +136,57 @@ Na próxima aula: o banco que opera e o banco que responde relatórios.
 | Amplificação de escrita | quando uma escrita pequena obriga o banco a gravar muito mais no disco |
 | VACUUM | no PostgreSQL, a limpeza que recolhe o espaço das versões velhas das linhas |
 | Escrita em lote | gravar muitas linhas numa só confirmação, em vez de uma confirmação por linha |
+| Confirmação (*commit*) | o momento em que o banco garante que a transação ficou gravada; no PostgreSQL, espera o WAL chegar ao disco |
+| `COPY` | comando do PostgreSQL para carregar muitas linhas de uma vez, de um arquivo ou de um programa |
+| Versão morta (*dead tuple*) | versão velha de uma linha, que ninguém mais enxerga e espera o VACUUM |
+| autovacuum | o processo do PostgreSQL que roda o VACUUM sozinho, quando as versões mortas passam de um limite |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+**A1 · Qual família é o seu banco.** Os mais comuns:
+
+| Banco | Família do armazenamento principal |
+|---|---|
+| PostgreSQL | árvore B nos índices; a tabela é um amontoado de linhas (*heap*) com versões (§3) |
+| MySQL (motor InnoDB) | árvore B+: a tabela é a própria árvore, pela chave primária |
+| SQLite | árvore B |
+| MongoDB (motor WiredTiger, o padrão) | árvore B |
+| Cassandra, ScyllaDB, RocksDB, HBase | árvore LSM |
+
+Para confirmar na documentação oficial, procure o capítulo sobre o motor de armazenamento (*storage engine*) e as palavras "B-tree", "LSM", "memtable", "SSTable" ou "compaction". Se a documentação fala de memtable e compactação, é LSM. Se fala de páginas e de dividir página (*page split*), é árvore B.
+
+**A2 · Lotes na prática, e como medir.** Três jeitos de agrupar no PostgreSQL, do mais simples ao mais rápido:
+
+```sql
+-- 1. Muitas inserções numa transação só: uma confirmação no fim
+BEGIN;
+INSERT INTO leituras (sensor_id, horario, valor) VALUES (42, now(), 71.3);
+-- … mais 999 inserções …
+COMMIT;
+
+-- 2. Um INSERT com várias linhas
+INSERT INTO leituras (sensor_id, horario, valor) VALUES
+  (42, now(), 71.3), (7, now(), 18.0), (42, now(), 71.9);
+
+-- 3. Carga em massa: COPY (do psql, a variante \copy lê um arquivo do seu computador)
+\copy leituras (sensor_id, horario, valor) FROM 'leituras.csv' WITH (FORMAT csv)
+```
+
+Para medir no `psql`, ligue `\timing` e cada comando passa a mostrar `Time: … ms`. Compare o tempo total, não o de uma linha.
+
+Por que o lote ajuda tanto: na confirmação, o PostgreSQL espera o WAL chegar ao disco. Esse é o passo caro. Mil confirmações são mil esperas; um lote de mil linhas é uma espera. O `COPY` vai além do lote: em vez de o banco interpretar um comando por linha, e de o programa mandar cada comando e esperar a resposta, as linhas vêm num fluxo só. Por isso ele costuma ser o mais rápido dos três.
+
+Existe ainda uma chave, `synchronous_commit = off`, que faz a confirmação não esperar o disco. Ela não corrompe o banco, mas, se a máquina cair, as transações confirmadas nos últimos instantes (frações de segundo) podem se perder. Serve para dado que você aceita perder um pouco, como leituras de sensor repetidas a cada segundo. Nunca para dinheiro.
+
+**A3 · Ver as versões velhas no PostgreSQL.** A visão `pg_stat_user_tables` mostra, por tabela:
+
+```sql
+SELECT relname, n_live_tup, n_dead_tup, last_autovacuum
+FROM pg_stat_user_tables
+ORDER BY n_dead_tup DESC
+LIMIT 5;
+```
+
+`n_live_tup` é o número estimado de linhas vivas; `n_dead_tup`, o de versões mortas esperando limpeza; `last_autovacuum`, a última vez que a limpeza automática passou. Uma tabela pequena com `n_dead_tup` muitas vezes maior que `n_live_tup` é o sinal do contador do §3: a limpeza não está acompanhando. O VACUUM comum libera o espaço para ser reusado dentro da tabela, mas em geral não devolve o arquivo ao sistema operacional; por isso uma tabela inchada costuma continuar grande no disco mesmo depois da limpeza. A solução duradoura é o desenho (eventos somados depois, ou total gravado de tempos em tempos), não limpar mais vezes.
+
+**A4 · O filtro de Bloom diz "não" com certeza, e "talvez" sem certeza.** O filtro é um resumo pequeno das chaves de um arquivo. Perguntado por uma chave, ele responde "com certeza não está" ou "talvez esteja". No "não", o banco pula o arquivo sem ler. No "talvez", o banco abre o arquivo e confere: às vezes a chave não está lá (falso positivo). Ele nunca responde "não" para uma chave que está. Por isso a leitura de uma chave que não existe fica barata, e a de uma chave que existe ainda pode precisar olhar mais de um arquivo.

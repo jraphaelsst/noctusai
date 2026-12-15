@@ -11,9 +11,9 @@
 | Fontes (internas, não narradas) | E1, vídeo `E1:V21` [08:30–10:31] (a cascata de timeouts no fluxo pedido → estoque → notificação → nota fiscal; o circuit breaker; a "engenharia de contenção de desastres") · Google, *Site Reliability Engineering* (2016), cap. 22 "Addressing Cascading Failures" (limite de tentativas por pedido e orçamento de retry por cliente, prazos propagados) · AWS Builders' Library, "Timeouts, retries, and backoff with jitter" (Marc Brooker) · Michael Nygard, *Release It!* (2.ª ed., 2018): circuit breaker e bulkhead · Azure Architecture Center: padrões Retry e Circuit Breaker · RFC 9110 §10.2.3 (Retry-After) · Portal da NF-e, SEFAZ (a NF-e de mercadoria é autorizada pela SEFAZ do estado; a NFS-e da prefeitura é só para serviços) · S3 insight I2-66 (degradação num marketplace) · lacuna G18 · Nygard, *Release It!* (bulkhead) · Google SRE cap. 22 (prazos propagados) · gRPC, documentação de deadlines · caixa de ferramentas (privada) item 41 |
 | Precisão (⚠) | (1) Retry só em defeito transitório e só em operação idempotente (ponte para a 7.5). (2) Retry em várias camadas multiplica: 3 tentativas em 3 camadas = 27 chamadas na última. (3) Backoff sem jitter sincroniza os clientes e cria picos. (4) "Solução dele × alternativa": ele defende tirar o núcleo da comunicação do HTTP e passar para eventos (grande escala); a aula ensina a regra: chamada síncrona com timeout e disjuntor para o que precisa de resposta agora, fila para o que pode esperar, e quem consome a fila é idempotente. |
 | Aplicação de referência | Netflix (a fileira personalizada some, o vídeo continua) · marketplace com nota fiscal eletrônica (a SEFAZ cai, o pedido não), reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (13 perguntas, com gabarito) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; "Para aprofundar" A1–A6 (timeout e pior caso, quais erros repetir, tamanho do anteparo, ajuste do disjuntor, fórmula do backoff com jitter, achar e medir o retry embutido); ponteiros no teste; narração sem mudança |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -115,15 +115,15 @@ Na próxima aula: como repetir sem cobrar duas vezes.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. O aplicativo desiste depois de 3 s. O serviço de pedido chama o estoque com timeout de 2 s e até 3 tentativas, e o estoque chama o banco também com 3 tentativas. O estoque fica lento. Aponte os dois problemas desse desenho e o que você mudaria.
-2. Um serviço de notificações cai às 14h e volta às 14h05. Dez mil aplicativos estavam com retry de espera fixa de 30 s, e ele cai de novo às 14h05min30s. O que aconteceu, e qual ajuste resolve?
-3. No checkout da loja, três chamadas: conferir o preço atual, autorizar o pagamento e mandar o e-mail de confirmação. Qual fica no caminho da resposta (com timeout e disjuntor) e qual vai para uma fila? Qual é o plano B de cada uma?
+1. O aplicativo desiste depois de 3 s. O serviço de pedido chama o estoque com timeout de 2 s e até 3 tentativas, e o estoque chama o banco também com 3 tentativas. O estoque fica lento. Aponte os dois problemas desse desenho e o que você mudaria. *(→ §2, §3, A1)*
+2. Um serviço de notificações cai às 14h e volta às 14h05. Dez mil aplicativos estavam com retry de espera fixa de 30 s, e ele cai de novo às 14h05min30s. O que aconteceu, e qual ajuste resolve? *(→ §3, A5)*
+3. No checkout da loja, três chamadas: conferir o preço atual, autorizar o pagamento e mandar o e-mail de confirmação. Qual fica no caminho da resposta (com timeout e disjuntor) e qual vai para uma fila? Qual é o plano B de cada uma? *(→ §5, §7)*
 
 <details><summary>Respostas</summary>
 
-1. Primeiro: retry em duas camadas multiplica (3 × 3 = 9 chamadas ao banco por pedido), justamente quando o estoque está fraco. Segundo: os tempos não cabem uns nos outros: 3 tentativas de 2 s passam dos 3 s do aplicativo, e o servidor trabalha para quem já desistiu. Mudança: retry numa camada só, timeouts que cabem no prazo de quem chama (prazo propagado) e um disjuntor no estoque.
-2. Os dez mil tentaram de novo juntos, no mesmo segundo, e o pico derrubou o serviço outra vez. Ajuste: backoff exponencial com jitter (espera crescente e sorteada), limite de tentativas e, se o servidor mandar, respeitar o Retry-After.
-3. Preço e pagamento ficam no caminho, porque a resposta depende deles: timeout, disjuntor e um plano B (pagamento: "não foi possível autorizar agora, tente de novo", sem cobrar; preço: recusar o pedido em vez de usar um preço velho). O e-mail vai para uma fila: o pedido é confirmado na tela e o worker envia depois, de forma idempotente.
+1. Primeiro: retry em duas camadas multiplica (3 × 3 = 9 chamadas ao banco por pedido), justamente quando o estoque está fraco. Segundo: os tempos não cabem uns nos outros: 3 tentativas de 2 s passam dos 3 s do aplicativo, e o servidor trabalha para quem já desistiu. Mudança: retry numa camada só, timeouts que cabem no prazo de quem chama (prazo propagado) e um disjuntor no estoque (§2, §3, §4).
+2. Os dez mil tentaram de novo juntos, no mesmo segundo, e o pico derrubou o serviço outra vez. Ajuste: backoff exponencial com jitter (espera crescente e sorteada), limite de tentativas e, se o servidor mandar, respeitar o Retry-After (§3).
+3. Preço e pagamento ficam no caminho, porque a resposta depende deles: timeout, disjuntor e um plano B (pagamento: "não foi possível autorizar agora, tente de novo", sem cobrar; preço: recusar o pedido em vez de usar um preço velho). O e-mail vai para uma fila: o pedido é confirmado na tela e o worker envia depois, de forma idempotente (§5, §7).
 </details>
 
 ---
@@ -154,3 +154,38 @@ Na próxima aula: como repetir sem cobrar duas vezes.
 | Plano B (*fallback*) | o que o sistema mostra ou faz quando uma dependência falha |
 | Anteparo (*bulkhead*) | limite de chamadas simultâneas por dependência, para que uma dependência travada não ocupe todos os recursos |
 | Prazo propagado (*deadline propagation*) | quem chama passa adiante quanto tempo ainda resta, e as chamadas de dentro não esperam mais que isso |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+**A1 · Escolher o timeout e somar o pior caso.** Comece pela latência real da dependência: o **p99** (aula 6.2), medido em produção. O timeout fica um pouco acima, com folga: se o p99 é 300 ms, algo como 500 ms. Abaixo do p99, você corta pedidos que dariam certo; muito acima, só prende recursos. Depois, some o **pior caso** de tudo o que o seu serviço pode fazer por um pedido:
+
+**pior caso = tentativas × timeout + soma das esperas entre elas**
+
+Com timeout de 500 ms, 3 tentativas e esperas de 100 ms e 200 ms: 3 × 500 + 300 = **1,8 s**. Compare com o prazo de quem chama (o aplicativo desiste em quanto?), descontando o trabalho que o seu próprio serviço faz. Se não cabe, reduza as tentativas ou o timeout. O **prazo propagado** automatiza isso: o pedido chega com "restam 900 ms", cada chamada interna usa no máximo o que resta, e uma nova tentativa só acontece se ainda houver tempo para ela.
+
+**A2 · Quais erros repetir.** Repita só o que é **passageiro** e só o que é **seguro de repetir**.
+- **Costuma valer repetir:** tempo esgotado; conexão recusada ou caída; 502, 503 e 504 (o servidor do outro lado está com problema, talvez momentâneo); 429 (muitos pedidos), depois de esperar o que o `Retry-After` mandar.
+- **Não repita:** 400 e 422 (o pedido está errado), 401 e 403 (falta permissão), 404 (não existe), 409 (conflito com o estado atual). Vão falhar igual, quantas vezes você tentar.
+- **O caso traiçoeiro:** tempo esgotado numa **escrita**. Você não sabe se o outro lado fez ou não; a resposta pode ter se perdido no caminho de volta. Uma consulta (GET) pode ser repetida sem problema. Uma cobrança (POST) só pode ser repetida se o outro lado reconhecer a repetição; como fazer isso é a próxima aula.
+
+**A3 · Dimensionar o anteparo.** Quantas chamadas a uma dependência ficam abertas ao mesmo tempo? **chamadas por segundo × duração de cada uma, em segundos** (a mesma conta do tamanho do pool da aula 1.2). Com 50 chamadas por segundo de 200 ms: 50 × 0,2 = **10** simultâneas no normal. Ponha o limite com folga para os picos, por exemplo 15 ou 20. Quando a dependência trava e cada chamada passa a durar o timeout inteiro, a conta explode (50 × 2 s = 100), e o anteparo faz o trabalho dele: as chamadas além do limite **falham na hora** e vão para o plano B, em vez de esperar numa fila sem fim. Um limite que "cabe o pior caso" não protege nada.
+
+**A4 · Ajustar o disjuntor.** Um disjuntor tem três números:
+- **quando abrir:** uma taxa de falha numa janela recente (por exemplo, 50% das últimas 20 chamadas), **com volume mínimo** (só avalia se houve pelo menos 20 chamadas). Sem volume mínimo, 1 falha em 2 chamadas de madrugada abre o disjuntor;
+- **quanto tempo fica aberto:** por exemplo, 30 s, antes de testar;
+- **quantas chamadas de teste no meio aberto:** em geral, uma ou poucas.
+
+E defina o que conta como falha: tempo esgotado e 5xx contam; um 4xx causado pelo próprio cliente não diz nada sobre a saúde da dependência e não deveria contar. Os números certos vêm dos dados reais da dependência: comece com valores razoáveis e ajuste olhando quantas vezes ele abriu sem necessidade, ou demorou a abrir.
+
+**A5 · A fórmula do backoff com jitter, e o orçamento de retries.** O jeito mais citado (Marc Brooker, AWS Builders' Library, "jitter completo"):
+
+**espera = sorteio entre 0 e min(teto, base × 2ⁿ)**, com n = 0 na primeira nova tentativa.
+
+Base de 100 ms e teto de 2 s: a primeira espera cai entre 0 e 100 ms, a segunda entre 0 e 200 ms, a terceira entre 0 e 400 ms, e assim por diante, até o teto. O teto impede esperas absurdas; o sorteio desencontra os clientes. Em escala, some um **orçamento de retries**: o livro de SRE do Google descreve limitar as novas tentativas de cada cliente a uma fração dos pedidos (por exemplo, no máximo 10%). Quando a dependência está mal, quase tudo falha, o orçamento acaba rápido, e o cliente para de jogar lenha na fogueira.
+
+**A6 · Achar e medir o retry embutido.** Muitos clientes já repetem sozinhos. Os SDKs dos grandes provedores de nuvem costumam vir com retry ligado por padrão; proxies e balanceadores podem tentar outro servidor quando o primeiro não responde. Para descobrir no seu caso:
+1. Leia a documentação do cliente (biblioteca HTTP, SDK, driver do banco) na parte de *retries*.
+2. Procure na configuração do projeto por `retry`, `retries`, `max_attempts`, `maxRetries`.
+3. **Meça:** aponte o cliente para um servidor de teste que sempre responde 503 (a IA escreve um em minutos) e conte, no log desse servidor, quantas chamadas chegaram para **um** pedido seu. Se o seu laço faz 3 e chegaram 9, a biblioteca também repete 3.
+
+A medida é o que vale: documentação muda de versão, e a configuração pode estar em mais de um lugar.

@@ -10,10 +10,10 @@
 | Pré-requisito | Aula 0.5 (KISS e YAGNI) · Aulas 9.1 a 9.3 · Aula 6.5 (balanceador e serviços sem estado) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V44` (núcleo: monólito × microsserviços, os três motivos para não começar com microsserviços, monólito modular com módulos e esquema por módulo, MonolithFirst) [02:02–16:01] · E1, vídeo `E1:V21` [15:00–15:30] (escalar tudo junto = monólito distribuído), [36:00–36:30] (banco compartilhado entre serviços), [40:01–40:30] (sistema que já nasce grande) · E1, vídeo `E1:V46` [09:00–09:32] (estrangular o monólito; microsserviço também apodrece) · E1, vídeo `E1:V26` [40:30–42:00] (particionar um monólito gigante) · Martin Fowler, "MonolithFirst" (2015) · Stefan Tilkov, "Don't start with a monolith" (2015, no site de Martin Fowler) · blog de engenharia do Shopify, "Deconstructing the Monolith" (2019) e a ferramenta Packwerk (2020) · blog de tecnologia do Prime Video (2023: o serviço de monitoramento de qualidade de áudio e vídeo saiu de funções orquestradas para um processo, com custo mais de 90% menor) · histórico público da migração da Netflix para microsserviços na nuvem (2008–2016) · Melvin Conway, "How Do Committees Invent?" (1968) · disponibilidade em série: produto das disponibilidades (0,999¹⁰ ≈ 0,990), conta nossa · S3 insights I2-31 a I2-35 · lacuna G14 |
 | Aplicação de referência | Shopify (monólito modular em escala) · Prime Video (granularidade errada, na versão precisa) · Netflix (microsserviços com centenas de times), reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 14 perguntas, com ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): correção de precisão: o Shopify é uma plataforma de comércio eletrônico com um monólito modular no centro, não "uma loja"; lei de Conway; o preço da rede em números típicos (microssegundos × ~1 ms; 99,9% em 10 chamadas em sequência ≈ 99,0%); bloco novo "Com a IA"; teste reescrito com cenários |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): correção de precisão: o Shopify é uma plataforma de comércio eletrônico com um monólito modular no centro, não "uma loja"; lei de Conway; o preço da rede em números típicos (microssegundos × ~1 ms; 99,9% em 10 chamadas em sequência ≈ 99,0%); bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A3 (montar a verificação automática de fronteiras, que o exercício pedia sem ensinar: ferramentas por linguagem, um teste com `ast` e a fronteira dos dados; o preço da rede em conta, tempo em série × paralelo e disponibilidade com minutos por mês; escalar por papel passo a passo); teste da aula com ponteiros, pergunta 3 (memória do Prime Video) trocada por uma de decidir; glossário: verificação de fronteiras, escalar por papel; narração sem mudança |
 
 ---
 
@@ -108,15 +108,15 @@ Isso fecha o Nível dois. A seguir, a prova do nível, e depois o Nível três, 
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Cinco serviços separados leem e escrevem no mesmo banco e precisam ser publicados juntos. Isso é microsserviços? Por quê?
-2. Uma startup de seis pessoas, com um produto novo, quer começar com microsserviços "para escalar os pagamentos". O que você responde, e o que precisaria ser verdade para começar com serviços?
-3. Qual foi a lição precisa do caso do Prime Video?
+1. Cinco serviços separados leem e escrevem no mesmo banco e precisam ser publicados juntos. Isso é microsserviços? Por quê? *(→ §2)*
+2. Uma startup de seis pessoas, com um produto novo, quer começar com microsserviços "para escalar os pagamentos". O que você responde, e o que precisaria ser verdade para começar com serviços? *(→ §3, §5, A3)*
+3. No seu monólito modular, três módulos pedem para virar serviço: (a) "busca", que precisa de um motor de busca e recebe 20 vezes mais pedidos que o resto; (b) "clientes", porque "o código está feio"; (c) "relatórios", porque um colega leu que microsserviços são modernos. Qual você extrai, e por quê? *(→ §5)*
 
 <details><summary>Respostas</summary>
 
-1. Não. É um monólito distribuído: microsserviço se define por publicação e manutenção independentes, e banco compartilhado ou publicação conjunta tiram essa independência.
-2. Comece pelo monólito modular: o domínio ainda é pouco conhecido e as fronteiras vão mudar; microsserviços cobram rede, rastreamento e consistência desde o dia 1; e com seis pessoas não há o problema de muitos times. Escalar os pagamentos não exige serviço separado: o mesmo programa roda num grupo de máquinas só para esse papel. Começar com serviços exigiria as três coisas juntas: carga grande medida no dia 1, domínio conhecido e um time que já opera sistemas distribuídos.
-3. Um componente estava dividido em pedaços pequenos demais num caminho de dados muito pesado. Juntá-lo num processo cortou o custo dele em mais de 90%. A lição é sobre granularidade, não "microsserviços não prestam".
+1. Não. É um monólito distribuído: microsserviço se define por publicação e manutenção independentes, e banco compartilhado ou publicação conjunta tiram essa independência (§2).
+2. Comece pelo monólito modular: o domínio ainda é pouco conhecido e as fronteiras vão mudar; microsserviços cobram rede, rastreamento e consistência desde o dia 1; e com seis pessoas não há o problema de muitos times (§3). Escalar os pagamentos não exige serviço separado: o mesmo programa roda num grupo de máquinas só para esse papel (§3, A3). Começar com serviços exigiria as três coisas juntas: carga grande medida no dia 1, domínio conhecido e um time que já opera sistemas distribuídos (§5).
+3. Só a busca: tem dois sinais da §5, um banco de outro tipo e uma carga muito diferente do resto. "Código feio" é dívida, e se paga dentro do módulo (aula 9.3); "é moderno" não é sinal nenhum (§5).
 </details>
 
 ---
@@ -149,3 +149,62 @@ Depois desta aula vem a **prova do Nível 2**: perfil de carga, estimativa e um 
 | Granularidade | o tamanho de cada pedaço em que o sistema foi dividido |
 | Extrair um serviço | tirar um módulo do monólito e colocá-lo num programa próprio, com dados próprios |
 | Monólito primeiro (*MonolithFirst*) | começar pelo monólito e dividir quando a necessidade aparecer |
+| Verificação de fronteiras | teste ou regra automática que falha quando um módulo importa algo de dentro de outro sem passar pela porta pública |
+| Escalar por papel | rodar o mesmo programa em grupos de máquinas com papéis diferentes (ex.: um grupo só para pagamentos), cada grupo do seu tamanho |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+### A1 — Como montar a verificação automática de fronteiras
+
+A regra a verificar é uma frase: **um módulo só importa de outro pela porta pública dele.** Se a porta pública de `catalogo` é o arquivo `modulos/catalogo/api.py`, então `pedidos` pode importar `modulos.catalogo.api`, e nada mais de dentro de `catalogo`.
+
+Há ferramenta pronta para quase toda linguagem:
+
+| Linguagem | Ferramenta | Como funciona |
+|---|---|---|
+| Python | import-linter | você escreve "contratos" num arquivo de configuração (por exemplo, "estes módulos são independentes" ou "proibido importar isto daqui") e roda o comando na esteira |
+| JavaScript / TypeScript | regra `no-restricted-imports` do ESLint, ou dependency-cruiser | padrões de caminho proibidos, conferidos pelo linter a cada mudança |
+| Java | ArchUnit | regras de arquitetura escritas como testes |
+| Ruby | Packwerk | a ferramenta que o Shopify publicou para o seu monólito modular (2020) |
+
+Sem ferramenta, um teste curto resolve o caso simples. Este, em Python, lê cada arquivo, procura as importações e falha se um módulo entrar em outro sem ser pela `api`:
+
+```
+import ast, pathlib
+
+def test_fronteiras_entre_modulos():
+    erros = []
+    for arquivo in pathlib.Path("modulos").rglob("*.py"):
+        dono = arquivo.parts[1]                      # modulos/<dono>/...
+        for no in ast.walk(ast.parse(arquivo.read_text())):
+            if isinstance(no, ast.ImportFrom) and (no.module or "").startswith("modulos."):
+                partes = no.module.split(".")       # ["modulos", "<outro>", "<arquivo>"]
+                if partes[1] != dono and partes[2:3] != ["api"]:
+                    erros.append(f"{arquivo}: importa {no.module}")
+    assert erros == [], erros
+```
+
+O exemplo cobre só a forma `from modulos.x.y import z`; uma versão completa trata também `import modulos.x.y`. Ele lê o código como árvore (`ast`), não como texto, para não confundir uma importação com um comentário.
+
+**Prove que a verificação funciona.** Quebre uma fronteira de propósito (importe `modulos.catalogo.repositorio` dentro de `pedidos`), rode e veja falhar. Depois desfaça. Uma verificação que nunca falhou pode não estar olhando nada.
+
+**Os dados também têm fronteira.** Cada módulo fica com a sua parte do banco, por exemplo um esquema por módulo no PostgreSQL (`pedidos.*`, `catalogo.*`). A regra é a mesma: `pedidos` não faz consulta nas tabelas de `catalogo`; se precisa de um dado de produto, chama a porta pública de `catalogo`. Dá para reforçar com permissão: um usuário de banco por módulo, com acesso só ao próprio esquema.
+
+### A2 — O preço da rede, em conta
+
+Duas contas mostram o que muda quando uma chamada entre módulos vira uma chamada entre serviços. Os valores são típicos, não medidos no seu sistema.
+
+**Tempo.** Uma chamada de função dentro do programa leva menos de um microssegundo. Uma chamada pela rede, dentro do mesmo data center, leva por volta de um milissegundo, contando a ida, a volta e a conversão do dado para texto ou binário e de volta. Chamadas **em sequência** somam: uma página que faz 15 chamadas internas, uma depois da outra, gasta menos de 15 µs dentro do programa e uns 15 ms pela rede. Chamadas **em paralelo** custam mais ou menos o tempo da mais lenta, mas aí o código precisa lidar com várias respostas e várias falhas.
+
+**Disponibilidade.** Em série, as disponibilidades se multiplicam (aula 7.3 §5). Uma página que depende de 8 serviços, cada um com 99,9%, fica com 0,999⁸ ≈ 99,2%. Num mês de 30 dias, 99,9% permite uns 43 minutos fora do ar; 99,2% permite cerca de 5 horas e 45 minutos (0,8% de 720 horas). E cada chamada pela rede pode precisar de tempo limite e de retentativa, que, mal configurada, multiplica a carga (aula 7.4).
+
+### A3 — Escalar por papel, sem quebrar o programa
+
+"No monólito não dá para escalar só os pagamentos" é falso. O jeito:
+
+1. **Um só artefato.** A mesma imagem do programa (construída uma vez, aula 7.7 §2) vai para todas as máquinas.
+2. **Uma configuração escolhe o papel.** Uma variável como `PAPEL=pagamentos` faz a máquina atender só as rotas de pagamento (ou só rodar os workers de pagamento); `PAPEL=site` atende o resto.
+3. **O balanceador separa pelo caminho.** Além de escolher entre cópias iguais (aula 6.5), o balanceador pode olhar o caminho do pedido: tudo que começa com `/pagamentos` vai para o grupo de pagamentos, o resto vai para o grupo do site.
+4. **Cada grupo cresce sozinho.** Na Black Friday, o grupo de pagamentos vai de 3 para 12 máquinas; o do site, de 4 para 6.
+
+O que continua junto: todos publicam a mesma versão ao mesmo tempo, e um defeito no código comum atinge os dois grupos. Se esses dois pontos virarem problema medido (o time de pagamentos precisa publicar no seu ritmo, ou uma falha do site não pode tocar os pagamentos), aí é sinal para extrair, pela §5.

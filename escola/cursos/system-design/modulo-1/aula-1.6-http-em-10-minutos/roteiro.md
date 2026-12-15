@@ -10,9 +10,9 @@
 | Pré-requisito | Aula 1.5 |
 | Fontes (internas, não narradas) | S3 L03 (fase 1, tópicos 11 e 13: HTTP, métodos, famílias de status) · S3 insights I1-30, I1-32, I1-39, I1-110 · RFC 9110 (semântica do HTTP: métodos, propriedades seguro e idempotente, status) · RFC 9111 (cache HTTP: `Cache-Control`, validação com `ETag` e `304`) · RFC 6585 (`429`) · MDN, "HTTP" · E1, vídeo `E1:V27` [06:01–07:31] e [44:30–47:00] (201, Location, 301 × 302 no encurtador) · E1, vídeo `E1:V11` [09:00–11:00] (101 e resposta em fluxo) · E1, vídeo `E1:V20` [11:15–15:15] e `E1:V15` [13:30–16:31] (upload grande: 413, 408, tempo esgotado) · versões precisas: o argumento do 302 é medição e controle (expirar, editar, derrubar abuso), não desempenho; `Cache-Control` ajusta o cache de 301 e 302; 307 e 308 existem e preservam o método (RFC 9110 §15.4); 504 vem de um intermediário (gateway ou balanceador), 408 do próprio servidor (RFC 9110 §15.5.9, §15.6.5); WebSocket: RFC 6455 (upgrade com 101); SSE: especificação HTML (`text/event-stream`) · RFC 9110 §9.2.2 (idempotência é sobre o efeito, não sobre a resposta) · RFC 9111 §5.2.2.6–7 (`private`, `no-store`) · incidente público de cache da Steam (Valve, 25/12/2015: páginas de conta servidas a outros usuários por configuração de cache) · caixa de ferramentas #9 (credencial nunca no endereço) · OWASP (status 404 × 403 para não revelar existência) |
 | Aplicação de referência | a API pública de um app de vídeos (ex.: a lista de vídeos de um canal no YouTube), real · encurtador de links (301 × 302) e upload de arquivo grande (413/408/504), simulados; a requisição na tela é genérica, com domínio de exemplo (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma aponta a seção que a ensina. Banco completo (15 perguntas, com mapa do assunto, objetivos e gabarito): `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): título "HTTP: ler uma requisição e uma resposta"; nova seção "Três respostas que mudam o desenho" (301 × 302 no encurtador, 101 e fluxo, 413/408/504 no upload grande); 201 com Location · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): idempotência é sobre o estado, não sobre a resposta (o segundo DELETE); "O que você abre mão" ganha o cache compartilhado servindo dado de outra pessoa (`private` / `no-store`, caso público da Steam, 2015); bloco novo "Com a IA" (200 com erro no corpo, dado pessoal sem cache privado, credencial no endereço); teste reescrito com cenários; exercício ganha a conferência do `Cache-Control` da própria conta |
+| Mudanças | v1 (2026-12-04): título "HTTP: ler uma requisição e uma resposta"; nova seção "Três respostas que mudam o desenho" (301 × 302 no encurtador, 101 e fluxo, 413/408/504 no upload grande); 201 com Location · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): idempotência é sobre o estado, não sobre a resposta (o segundo DELETE); "O que você abre mão" ganha o cache compartilhado servindo dado de outra pessoa (`private` / `no-store`, caso público da Steam, 2015); bloco novo "Com a IA" (200 com erro no corpo, dado pessoal sem cache privado, credencial no endereço); teste reescrito com cenários; exercício ganha a conferência do `Cache-Control` da própria conta · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" A1–A5 (ler a aba Rede; texto × binário no HTTP/2 e /3; 401 × 403 × 404 e o 404 que esconde; `no-cache` × `no-store` × `private`, `Last-Modified`; repetir ou não, com `Retry-After` e espera crescente); abertura diz "um pedido parecido com este" em vez de "um texto" (no HTTP/2 e /3 o pedido não viaja como texto); teste com ponteiros; banco de perguntas em `banco-de-perguntas.md` |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -32,8 +32,8 @@
 Ao lado, um celular mostra a lista de vídeos de um canal.
 
 **NARRAÇÃO:**
-Toda vez que um app mostra os vídeos de um canal, ele manda para um servidor um texto parecido com este. E recebe outro texto de volta.
-Esse texto segue regras: o **HTTP**, o protocolo que navegadores, apps e servidores usam para conversar. Saber lê-lo é saber o que está acontecendo de verdade.
+Toda vez que um app mostra os vídeos de um canal, ele manda para um servidor um pedido parecido com este. E recebe uma resposta de volta.
+Os dois seguem regras: o **HTTP**, o protocolo que navegadores, apps e servidores usam para conversar. Saber lê-lo é saber o que está acontecendo de verdade.
 
 ### 2. A requisição: método, caminho, cabeçalhos e corpo (≈ 55 s)
 
@@ -119,16 +119,18 @@ Na próxima aula: por que, mesmo com tudo certo, cada ida e volta custa tempo, e
 ## Teste da aula (opcional, para se autoavaliar)
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
+>
+> Banco completo (15 perguntas, com gabarito): `banco-de-perguntas.md`.
 
-1. Uma pessoa logada tenta abrir o pedido de outra pessoa. A API deve responder 401, 403 ou 404? E se a pessoa nem enviou credencial?
-2. Um app chama `POST /pagamentos`, a conexão cai antes da resposta e o app repete o pedido automaticamente. O que pode dar errado? E se fosse `GET /pagamentos/123`?
-3. A rota `GET /minha-conta` responde com `Cache-Control: public, max-age=300`, e há uma CDN na frente da API. O que pode acontecer, e qual é a correção?
+1. Uma pessoa logada tenta abrir o pedido de outra pessoa. A API deve responder 401, 403 ou 404? E se a pessoa nem enviou credencial? (→ §3, A3)
+2. Um app chama `POST /pagamentos`, a conexão cai antes da resposta e o app repete o pedido automaticamente. O que pode dar errado? E se fosse `GET /pagamentos/123`? (→ §2, A5)
+3. A rota `GET /minha-conta` responde com `Cache-Control: public, max-age=300`, e há uma CDN na frente da API. O que pode acontecer, e qual é a correção? (→ §6, A4)
 
 <details><summary>Respostas</summary>
 
-1. Sem credencial: 401 (não sei quem você é). Com credencial, mas sem permissão: 403 (sei quem você é, mas você não pode). Muitas APIs preferem 404 nesse caso, para não confirmar que o pedido existe; as duas escolhas são defensáveis, desde que a API seja coerente.
-2. O POST não é idempotente: repetir pode cobrar duas vezes. O GET só lê, e repetir não muda nada. Como tornar uma repetição de POST segura é a aula 7.5.
-3. A CDN pode guardar a página de conta de uma pessoa e entregá-la a outra por até 5 minutos. Resposta com dado pessoal sai com `Cache-Control: private` (ou `no-store`), e a CDN não deve guardá-la.
+1. Sem credencial: 401 (não sei quem você é). Com credencial, mas sem permissão: 403 (sei quem você é, mas você não pode). Muitas APIs preferem 404 nesse caso, para não confirmar que o pedido existe; as duas escolhas são defensáveis, desde que a API seja coerente (§3, A3).
+2. O POST não é idempotente: repetir pode cobrar duas vezes. O GET só lê, e repetir não muda nada. Se a resposta não chegou, o pagamento pode ter sido feito: é o "não sei" da aula 1.4. Como tornar uma repetição de POST segura é a aula 7.5 (§2, A5).
+3. A CDN pode guardar a página de conta de uma pessoa e entregá-la a outra por até 5 minutos. Resposta com dado pessoal sai com `Cache-Control: private` (ou `no-store`), e a CDN não deve guardá-la (§6, A4).
 </details>
 
 ---
@@ -136,7 +138,7 @@ Na próxima aula: por que, mesmo com tudo certo, cada ida e volta custa tempo, e
 ## Exercício (≈ 10 min, fora do vídeo)
 
 1. Abra as ferramentas de desenvolvedor do navegador (aba "Rede" ou "Network") e abra a página de um canal num site de vídeos.
-2. Escolha uma requisição e anote: método, caminho, código de status, três cabeçalhos da resposta e se há cabeçalhos de cache (`Cache-Control`, `ETag`).
+2. Escolha uma requisição e anote (o "Para aprofundar" A1 mostra onde fica cada coisa): método, caminho, código de status, três cabeçalhos da resposta e se há cabeçalhos de cache (`Cache-Control`, `ETag`).
 3. Recarregue a página. Alguma requisição voltou com 304, ou veio do cache sem sair do aparelho?
 4. Cole os cabeçalhos dessa resposta na IA que você usa (no piloto, o Claude Code) e peça que ela explique cada um. Confira pelo menos um deles no MDN.
 5. Abra uma página da sua conta, logado, e procure o `Cache-Control` da resposta. Ela está marcada como `private` ou `no-store`?
@@ -166,3 +168,59 @@ Na próxima aula: por que, mesmo com tudo certo, cada ida e volta custa tempo, e
 | Cache compartilhado | um cache no meio do caminho (como uma CDN) que serve a mesma cópia a muitas pessoas |
 | `private` e `no-store` | "só o aparelho da própria pessoa guarda" e "ninguém guarda"; obrigatórios em respostas com dado pessoal |
 | Sem estado (*stateless*) | o servidor não guarda memória entre uma requisição e outra |
+| `no-cache` | "pode guardar, mas pergunte ao servidor antes de usar"; não quer dizer "não guarde" (A4) |
+| `Retry-After` | cabeçalho que diz quanto esperar antes de tentar de novo (429, 503) (A5) |
+| Aba Rede (*Network*) | a parte das ferramentas do navegador que lista cada requisição, com status, tamanho e cabeçalhos (A1) |
+| HTTP/1.1, HTTP/2, HTTP/3 | as versões do protocolo: as partes são as mesmas, muda o formato no fio (texto × binário) (A2) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura para depois do vídeo. Tudo aqui é conteúdo da aula: o teste e o banco de perguntas podem cobrar.
+
+### A1 · Como ler a aba "Rede" do navegador
+
+Abra as ferramentas de desenvolvedor (no Chrome e no Edge, F12 ou Ctrl+Shift+I; no Mac, Cmd+Option+I) e clique na aba **Rede** (*Network*). Recarregue a página: cada linha é uma requisição. Os nomes das colunas mudam um pouco de navegador para navegador; as que importam:
+
+- **Nome / caminho**: o que foi pedido.
+- **Status**: o código da resposta (200, 304, 404…).
+- **Método**: GET, POST… (se a coluna não aparecer, clique com o botão direito no cabeçalho da tabela e ative).
+- **Tamanho**: quanto veio pela rede. No Chrome, `(memory cache)` ou `(disk cache)` no lugar do tamanho quer dizer que a resposta **veio do cache e nem saiu do aparelho**; um `304` com poucos bytes quer dizer que o navegador **perguntou** e o servidor respondeu "não mudou".
+- **Tempo**: quanto a requisição levou.
+
+Clique numa linha e abra a aba **Cabeçalhos** (*Headers*): em cima, os da resposta (*Response Headers*), como `cache-control` e `etag`; embaixo, os do pedido (*Request Headers*). A caixa **Desativar cache** (*Disable cache*) faz o navegador ignorar o cache enquanto as ferramentas estão abertas: desmarque para ver o cache funcionando.
+
+### A2 · Texto na aula, binário no fio
+
+A requisição da abertura está no formato do **HTTP/1.1**, que viaja como texto. O **HTTP/2** e o **HTTP/3** (aula 1.5) mandam as mesmas partes, método, caminho, cabeçalhos, corpo e status, num formato binário e compactado, mais rápido de processar. O significado não muda; muda o embrulho. Por isso as ferramentas mostram a mesma tabela em qualquer versão, e duas diferenças aparecem: no HTTP/2 e no HTTP/3 os nomes dos cabeçalhos vêm sempre em minúsculas (`content-type`), e não existe a frase depois do número (`200 OK` vira só `200`).
+
+### A3 · 401, 403 ou 404?
+
+- **401** responde "não sei quem você é": faltou a credencial, ou ela é inválida ou venceu. O certo é o cliente se identificar (fazer login de novo) e repetir.
+- **403** responde "sei quem você é, mas você não pode": a credencial é boa, a permissão não existe. Repetir não adianta.
+- **404** responde "isso não existe".
+
+Há um caso em que 403 e 404 competem: a pessoa A, logada, pede o pedido 9.120, que é da pessoa B. O 403 é a resposta literal ("existe, mas não é seu"). Muitas APIs preferem o **404**, para não confirmar a quem está fuçando que o pedido 9.120 existe. As duas escolhas são defensáveis; o que não é defensável é a API responder de jeitos diferentes em rotas parecidas, nem devolver o pedido. Quem decide se a pessoa pode é o servidor, a partir da credencial verificada (aula 1.4 §3).
+
+### A4 · Os cabeçalhos de cache, um por um
+
+- `Cache-Control: max-age=60`: a cópia vale por 60 segundos. Dentro do prazo, o navegador usa a cópia sem perguntar. Conta: se uma pessoa abre a mesma lista 10 vezes num minuto, só a primeira chega ao servidor.
+- `ETag: "v7"`: a etiqueta da versão. Vencido o prazo, o navegador pergunta com `If-None-Match: "v7"`; se nada mudou, volta `304` sem corpo. Existe um par mais antigo com a mesma ideia, por data: `Last-Modified` na resposta e `If-Modified-Since` na pergunta.
+- `no-cache`: **pode guardar**, mas precisa perguntar ao servidor (revalidar) **toda vez** antes de usar. O nome engana: não quer dizer "não guarde".
+- `no-store`: **ninguém guarda**, nem o navegador, nem caches no caminho. É o de respostas com dado sensível.
+- `private`: só o aparelho da própria pessoa pode guardar; caches compartilhados, como a CDN, não. `public`: qualquer cache pode guardar.
+
+Para respostas com dado de uma pessoa: `private` (pode ficar no aparelho dela) ou `no-store` (nem lá).
+
+### A5 · Repetir ou não repetir?
+
+O status e o método decidem juntos:
+
+| Situação | Repetir? |
+|---|---|
+| 400, 401, 403, 404 | Não igual: corrija o pedido (no 401, identifique-se de novo) |
+| 429 "requisições demais" | Sim, **depois de esperar**. Se a resposta trouxer `Retry-After: 30`, espere 30 segundos |
+| 503 "indisponível" | Pode, com calma; também pode vir com `Retry-After` |
+| 500, 502, 504, ou a resposta não chegou, num **GET** | Pode: o GET só lê |
+| 500, 502, 504, ou a resposta não chegou, num **POST** | Cuidado: é o resultado "não sei" da aula 1.4 §5. O pedido pode ter sido feito; repetir pode duplicar |
+
+"Com calma" quer dizer esperar cada vez mais entre as tentativas (por exemplo, 1 s, depois 2 s, depois 4 s) e parar depois de algumas. Mil clientes repetindo na hora, todos juntos, derrubam de novo o servidor que estava voltando. Como tornar a repetição de um POST segura é assunto de uma aula própria, no módulo 7.

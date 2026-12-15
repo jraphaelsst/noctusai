@@ -10,9 +10,9 @@
 | Pré-requisito | Aula 8.2 (wide-column ≠ colunar) · Aula 8.3 (log e CDC) |
 | Fontes (internas, não narradas) | DDIA cap. 3 (OLTP × OLAP; data warehouse; ETL; esquema estrela; armazenamento orientado a colunas e compressão) · documentação do PostgreSQL (réplica de leitura / hot standby) · E1, vídeo `E1:V04` [12:01–13:30] (o painel de BI que trava o banco do e-commerce; réplica de leitura não é CQRS) · documentação do PostgreSQL (hot standby: cancelamento por conflito com a recuperação; `hot_standby_feedback` e inchaço no primário; visões materializadas) · caixa de ferramentas (privada) item 33 (analytics fora do OLTP) |
 | Aplicação de referência | iFood: o pedido (operação) × o relatório do restaurante e o painel da diretoria (análise), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (14 perguntas, com gabarito) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (a tabela de resumo em SQL; achar a consulta que pesa com `pg_stat_activity`, `pg_stat_statements` e o `rows=` do EXPLAIN; réplica na prática: atraso, cancelamento e `hot_standby_feedback`; a conta do colunar); corrigido o exercício passo 3, que dizia o contrário da regra ("leria a fonte da verdade para decidir? Se sim, o desenho está errado"); ponteiros no teste; narração sem mudança |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -93,15 +93,15 @@ Na próxima aula: como escolher um banco.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. O painel da diretoria soma 30 milhões de pedidos a cada abertura e é aberto 200 vezes por dia. O time propõe uma réplica maior. Qual degrau mais barato resolve de verdade, quantas linhas o painel passaria a ler (90 dias, 50 cidades, 20 categorias) e que atraso o dado passa a ter?
-2. Por que um banco colunar responde a "soma de todos os valores por cidade" mais rápido do que um banco que guarda por linha?
-3. O sistema precisa decidir se ainda há estoque antes de aceitar uma compra. Ele pode ler essa informação do armazém analítico? Por quê?
+1. O painel da diretoria soma 30 milhões de pedidos a cada abertura e é aberto 200 vezes por dia. O time propõe uma réplica maior. Qual degrau mais barato resolve de verdade, quantas linhas o painel passaria a ler (90 dias, 50 cidades, 20 categorias) e que atraso o dado passa a ter? *(→ §3, §5, A1)*
+2. Por que um banco colunar responde a "soma de todos os valores por cidade" mais rápido do que um banco que guarda por linha? *(→ §3, A4)*
+3. O sistema precisa decidir se ainda há estoque antes de aceitar uma compra. Ele pode ler essa informação do armazém analítico? Por quê? *(→ §4)*
 
 <details><summary>Respostas</summary>
 
-1. A tabela de resumo: um processo soma os pedidos uma vez por hora em "vendas por dia × cidade × categoria", e o painel lê 90 × 50 × 20 = 90.000 linhas em vez de 30 milhões, 200 vezes por dia. O dado passa a ter até uma hora de atraso, o que serve para um painel de diretoria. Uma réplica maior só deixaria a mesma soma enorme rodando 200 vezes por dia, em outra máquina.
-2. Porque ele lê só as colunas usadas (cidade e valor), em vez de linhas inteiras, e valores parecidos guardados juntos se comprimem muito, então há bem menos dado para ler.
-3. Não. O armazém é uma cópia atrasada. Decisão lê a fonte da verdade, no banco de operação.
+1. A tabela de resumo: um processo soma os pedidos uma vez por hora em "vendas por dia × cidade × categoria", e o painel lê 90 × 50 × 20 = 90.000 linhas em vez de 30 milhões, 200 vezes por dia. O dado passa a ter até uma hora de atraso, o que serve para um painel de diretoria. Uma réplica maior só deixaria a mesma soma enorme rodando 200 vezes por dia, em outra máquina, e consulta longa na réplica ainda pode ser cancelada ou inchar o primário (§3, §5; o SQL do resumo está em A1).
+2. Porque ele lê só as colunas usadas (cidade e valor), em vez de linhas inteiras, e valores parecidos guardados juntos se comprimem muito, então há bem menos dado para ler (§3; a conta está em A4).
+3. Não. O armazém é uma cópia atrasada. Decisão lê a fonte da verdade, no banco de operação (§4).
 </details>
 
 ---
@@ -110,7 +110,7 @@ Na próxima aula: como escolher um banco.
 
 1. No seu projeto (ou num app que você conhece), liste três consultas de operação e duas de análise.
 2. Para cada consulta de análise, diga onde ela deveria rodar hoje: no banco principal, numa réplica ou num armazém. Justifique com um número de exemplo (linhas varridas, frequência).
-3. Com a sua IA: peça ao Claude Code, ou à IA que você usa, para escrever uma consulta de relatório para o seu projeto e para explicar o plano dela com `EXPLAIN`. Antes de aceitar, responda: quantas linhas ela varre, e ela leria a fonte da verdade para tomar alguma decisão? Se sim, o desenho está errado.
+3. Com a sua IA: peça ao Claude Code, ou à IA que você usa, para escrever uma consulta de relatório para o seu projeto e para explicar o plano dela com `EXPLAIN`. Antes de aceitar, responda: quantas linhas ela varre (o número `rows=` do plano; veja o item A2 do "Para aprofundar") e onde ela vai rodar? E, se o resultado for usado para alguma decisão do sistema, ele está lendo a fonte da verdade, e não uma cópia? Se uma decisão lê a cópia, o desenho está errado.
 
 ## Frase-resumo
 
@@ -128,3 +128,41 @@ Na próxima aula: como escolher um banco.
 | Banco colunar | guarda cada coluna junta, para ler só as colunas usadas e comprimir bem (ex.: BigQuery, ClickHouse) |
 | Fonte da verdade | o lugar onde mora o dado original, que as decisões consultam |
 | Agregado pré-calculado (tabela de resumo, *rollup*) | o resultado de uma soma grande, calculado de tempos em tempos e guardado numa tabela pequena para o painel ler |
+| Visão materializada | no PostgreSQL, uma consulta cujo resultado fica guardado como tabela e é recalculado quando você manda (`REFRESH`) |
+| `pg_stat_activity` | visão do PostgreSQL com as consultas rodando agora, e há quanto tempo |
+| `pg_stat_statements` | extensão do PostgreSQL que soma, por consulta, quantas vezes rodou e quanto tempo gastou no total |
+| Atraso da réplica (*replication lag*) | quanto tempo a réplica está atrás do primário |
+| Compressão | guardar o dado em menos bytes, aproveitando repetições; no colunar, valores parecidos lado a lado comprimem muito |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+**A1 · A tabela de resumo em SQL.** O jeito mais curto no PostgreSQL é uma **visão materializada**: uma consulta cujo resultado fica guardado.
+
+```sql
+CREATE MATERIALIZED VIEW vendas_dia_cidade_categoria AS
+SELECT date_trunc('day', criado_em) AS dia, cidade, categoria,
+       count(*) AS pedidos, sum(valor) AS faturamento
+FROM pedidos
+GROUP BY 1, 2, 3;
+
+CREATE UNIQUE INDEX ON vendas_dia_cidade_categoria (dia, cidade, categoria);
+
+-- a cada hora (por um agendador): recalcula sem bloquear quem está lendo
+REFRESH MATERIALIZED VIEW CONCURRENTLY vendas_dia_cidade_categoria;
+```
+
+O `CONCURRENTLY` deixa o painel continuar lendo durante o recálculo, e exige o índice único. O custo: cada `REFRESH` refaz a soma inteira sobre todos os pedidos. Quando isso ficar pesado, troca-se por uma tabela comum que um worker atualiza só com os pedidos novos desde a última vez (somando com `INSERT … ON CONFLICT … DO UPDATE`). A ideia é a mesma do §3: a conta grande roda uma vez, não a cada clique.
+
+**A2 · Achar a consulta que pesa.** Três lugares, do agora para o histórico:
+- **O que está rodando agora:** `SELECT pid, now() - query_start AS duracao, state, query FROM pg_stat_activity WHERE state <> 'idle' ORDER BY duracao DESC;` A consulta do painel da abertura apareceria no topo, com minutos de duração.
+- **O que pesou no total:** a extensão `pg_stat_statements` (precisa ser ligada) soma, por consulta, `calls` (quantas vezes rodou), `total_exec_time` (tempo total) e `rows` (linhas devolvidas). Ordene por `total_exec_time`: uma consulta de 3 s chamada 200 vezes por dia pesa mais que uma de 30 s chamada uma vez.
+- **Quantas linhas uma consulta varre:** no `EXPLAIN` (aula 8.1, A1), cada etapa mostra `rows=`, a estimativa de linhas. No `EXPLAIN ANALYZE` (aula 8.2, A1), aparece também `actual … rows=`, o número medido. Um `Seq Scan on pedidos … rows=30000000` no plano de um painel é o sinal do §3: hora da tabela de resumo.
+
+**A3 · A réplica na prática: atraso e cancelamento.** Na réplica do PostgreSQL, `SELECT now() - pg_last_xact_replay_timestamp();` mostra o atraso: há quanto tempo foi aplicada a última mudança vinda do primário (se o primário estiver parado, sem mudanças, esse número cresce mesmo sem atraso real). O cancelamento do §5 aparece como o erro `canceling statement due to conflict with recovery`: a réplica precisava aplicar uma mudança que apagava versões que a sua consulta ainda lia, esperou até o limite (`max_standby_streaming_delay`, 30 segundos por padrão) e cancelou a consulta. A opção `hot_standby_feedback = on` evita o cancelamento contando ao primário quais versões a réplica ainda usa; o primário então não limpa essas versões, e incha (o VACUUM da aula 8.3). Por isso a regra do §5: consulta longa e frequente pede resumo ou armazém.
+
+**A4 · A conta do colunar.** Uma tabela de pedidos com 100 milhões de linhas e 25 colunas, ~200 bytes por linha. A consulta "faturamento por cidade" usa 2 colunas.
+- Guardando por linha: o banco lê as linhas inteiras, ~100 milhões × 200 B = **~20 GB**.
+- Guardando por coluna: lê só "cidade" e "valor". Se as duas somam ~16 bytes por linha: 100 milhões × 16 B = **~1,6 GB**, antes da compressão.
+- Compressão: a coluna "cidade" tem poucas cidades diferentes repetidas milhões de vezes; guardada junta, ela comprime muitas vezes (a taxa real depende do dado). O volume lido cai mais ainda.
+
+O ganho vem de duas coisas que se multiplicam: ler menos colunas e comprimir melhor. Por isso o mesmo relatório que leva minutos no banco de operação leva segundos no armazém. O inverso também vale: buscar um pedido inteiro pela chave é ruim no colunar, porque as 25 colunas moram em 25 lugares diferentes.

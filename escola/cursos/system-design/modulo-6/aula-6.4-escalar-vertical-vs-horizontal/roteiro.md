@@ -10,9 +10,9 @@
 | Pré-requisito | Aula 6.3 (gargalos) · Aula 0.5 (KISS e YAGNI) · Aula 3.1 (onde mora o estado) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V13` [01:00–05:32] (vertical sempre primeiro; teto, custo e ponto único de falha) e [28:30–30:00] (manter o nó grande e somar réplicas menores, com peso) · `E1:V04` [08:00–09:30] (banco maior, consulta igual: a estrada larga com o mesmo caminhão) · `E1:V44` [02:31–03:01] (monólito escala na vertical e na horizontal) · `E1:V26` [04:02] (no banco, vertical primeiro também) · `E1:V48` [05:30] · DDIA cap. 1 ("Approaches for coping with load") · S3 L05; insight I2-48 · blog de engenharia do Instagram ("What Powers Instagram", 2011; "Sharding & IDs at Instagram") · tabelas públicas de preço de instâncias de nuvem (preço por vCPU quase linear dentro de uma família) · E1, vídeo `E1:V17` [15:01], [44:01] (sirva o recurso escasso, não a multidão; limite de entrada por usuário) · docs públicas de salas de espera virtuais de CDNs (controle de admissão na borda) |
 | Aplicação de referência | o crescimento do Instagram nos primeiros anos, real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro para a seção que ensina. Banco completo (15 perguntas com gabarito, mapa do assunto e objetivos) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" com A1 (processos × núcleos: conferir e ajustar), A2 (comparar preço na nuvem, que o exercício pede), A3 (a conta da sala de espera, caso Ticketmaster 2022) e A4 (réplica não aumenta a escrita; atraso de replicação); ponteiros no teste; narração sem mudança |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -112,15 +112,15 @@ Na próxima aula: o balanceador, e por que o servidor não deve guardar estado.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Você trocou o servidor do app de 4 para 16 núcleos, e a vazão não mudou. O painel mostra o processador da máquina em 7%. O que você verifica primeiro? E, a partir de que ponto, a vertical deixa de ser a resposta?
-2. Uma venda de ingressos tem 20 mil lugares e 800 mil pessoas esperando a abertura. Por que dobrar o número de servidores não resolve, e o que resolve?
-3. Por que é fácil fazer cópias do servidor do app e difícil fazer cópias do banco?
+1. Você trocou o servidor do app de 4 para 16 núcleos, e a vazão não mudou. O painel mostra o processador da máquina em 7%. O que você verifica primeiro? E, a partir de que ponto, a vertical deixa de ser a resposta? (→ §2; como conferir: A1)
+2. Uma venda de ingressos tem 20 mil lugares e 800 mil pessoas esperando a abertura. Por que dobrar o número de servidores não resolve, e o que resolve? (→ §5)
+3. Por que é fácil fazer cópias do servidor do app e difícil fazer cópias do banco? (→ §4)
 
 <details><summary>Respostas</summary>
 
-1. Se o app usa os núcleos novos: com o mesmo número de processos (às vezes um só), os núcleos extras ficam parados. Ajuste o número de processos. A vertical deixa de ser a resposta no teto (a maior máquina existe) e quando o sistema não pode parar se essa única máquina cair.
-2. Porque o recurso disputado (os lugares, as mesmas linhas no banco) não cresce com os servidores: mais servidores só levam mais gente ao mesmo gargalo. Resolve servir o recurso escasso: uma sala de espera na entrada que deixa entrar na compra só quantas pessoas o estoque e o pagamento aguentam (controle de admissão), mais um limite de pedidos por pessoa.
-3. Porque o servidor do app não guarda o estado: qualquer cópia atende qualquer pedido. O banco é o estado: copiar exige levar cada escrita a todas as cópias (e a réplica pode atrasar), e dividir exige saber onde cada dado mora.
+1. Se o app usa os núcleos novos: com o mesmo número de processos (às vezes um só), os núcleos extras ficam parados. Ajuste o número de processos (ver §2; o passo a passo está em A1). A vertical deixa de ser a resposta no teto (a maior máquina existe) e quando o sistema não pode parar se essa única máquina cair (§2, §3).
+2. Porque o recurso disputado (os lugares, as mesmas linhas no banco) não cresce com os servidores: mais servidores só levam mais gente ao mesmo gargalo. Resolve servir o recurso escasso: uma sala de espera na entrada que deixa entrar na compra só quantas pessoas o estoque e o pagamento aguentam (controle de admissão), mais um limite de pedidos por pessoa (ver §5).
+3. Porque o servidor do app não guarda o estado: qualquer cópia atende qualquer pedido. O banco é o estado: copiar exige levar cada escrita a todas as cópias (e a réplica pode atrasar), e dividir exige saber onde cada dado mora (ver §4).
 </details>
 
 ---
@@ -149,3 +149,54 @@ Na próxima aula: o balanceador, e por que o servidor não deve guardar estado.
 | Escalar automático (*autoscaling*) | subir e descer cópias conforme a carga; reage com alguns minutos de atraso |
 | Controle de admissão | deixar entrar só a quantidade de pedidos que o recurso escasso aguenta; o resto espera com uma posição ou é recusado com aviso |
 | Sala de espera (*waiting room*) | fila na entrada que dá a cada pessoa uma posição e libera a entrada num ritmo fixo |
+| Processo (aqui) | um programa do app em execução; em muitos servidores de aplicação, cada processo usa um núcleo de cada vez (A1) |
+| vCPU | o núcleo virtual que o provedor de nuvem vende; a unidade de tamanho das máquinas (A2) |
+| Ritmo de liberação | quantas pessoas por minuto a sala de espera deixa entrar: simultâneos que a compra aguenta ÷ tempo de cada compra (A3) |
+| Atraso de replicação | quanto a réplica de leitura está atrás do banco principal; quem acabou de escrever pode ler o valor antigo (A4) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional, para quem quer ir além do vídeo. Também é conteúdo da aula: as perguntas do banco podem apontar para estes itens.
+
+**A1 · Máquina maior, mesmo número de processos: como conferir e ajustar**
+
+Um **processo** é um programa em execução. Muitos servidores de aplicação usam, em cada processo, um núcleo do processador de cada vez: o Node.js roda o seu código JavaScript numa linha só, e o Python, por causa de uma trava interna do interpretador, também usa, na prática, um núcleo por processo para o código Python. Se a máquina tem dezesseis núcleos e o app roda um processo, quinze núcleos ficam sem nada para fazer.
+
+Como conferir, numa máquina Linux:
+1. `nproc` mostra quantos núcleos a máquina tem.
+2. `top` mostra o processador; aperte a tecla **1** e ele passa a mostrar **cada núcleo** numa linha (`%Cpu0`, `%Cpu1`…). O `htop` mostra uma barra por núcleo. O que procurar: um núcleo perto de 100% e os outros quase parados. É o mesmo cuidado da aula 6.3: a média da máquina esconde o núcleo cheio.
+3. `ps aux | grep <nome do app>` conta quantos processos do app estão rodando.
+
+Como ajustar: o número de processos é uma configuração do servidor de aplicação. No Gunicorn (Python), é a opção `--workers`; a documentação dele sugere começar com (2 × núcleos) + 1 e ajustar medindo. No Uvicorn, também `--workers`. No Node.js, o módulo `cluster` (ou um gerenciador como o PM2, com `-i max`) sobe um processo por núcleo. Depois de mudar, rode o teste de carga de novo: a vazão tem de subir; se não subiu, o gargalo é outro (o banco, por exemplo) e o halo desceu, como na aula 6.3.
+
+Um cuidado que liga com a aula 6.3: cada processo abre o seu grupo de conexões com o banco. Quatro processos com vinte conexões cada pedem oitenta conexões. Confira o limite do banco antes de multiplicar processos.
+
+**A2 · Comparar o preço de duas máquinas na nuvem**
+
+Os provedores de nuvem organizam as máquinas em **famílias** (uma mesma geração de processador, com a mesma proporção de memória por núcleo) e **tamanhos** dentro da família. Na AWS, por exemplo, a família m7i tem `m7i.large` (2 vCPU, 8 GiB), `m7i.xlarge` (4 vCPU, 16 GiB) e `m7i.2xlarge` (8 vCPU, 32 GiB): cada tamanho dobra o anterior. *vCPU* é o núcleo virtual que o provedor vende.
+
+Para comparar:
+1. Abra a página de preços do provedor e fixe a **mesma região** e o **mesmo sistema operacional** (o preço muda com os dois).
+2. Pegue dois tamanhos da **mesma família**.
+3. O preço vem por hora. Para o mês, multiplique por cerca de 730 horas (a média de horas de um mês).
+4. Divida o preço mensal pelo número de vCPU. Se o preço por vCPU é quase o mesmo nos dois tamanhos, a máquina maior não é "mais cara por unidade": o argumento contra a vertical é o teto e o ponto único de falha, como diz a aula.
+
+Comparar famílias diferentes (uma com mais memória por núcleo, outra com processador mais novo) mistura duas perguntas; faça primeiro a comparação dentro da família.
+
+**A3 · A conta da sala de espera**
+
+A sala de espera libera pessoas para a compra num **ritmo fixo**. Esse ritmo não se escolhe no chute: ele sai do que a parte escassa aguenta, com a Lei de Little da aula 6.1 usada ao contrário.
+
+- Quantas pessoas podem estar comprando ao mesmo tempo sem a compra ficar lenta (medido em teste de carga): digamos 6.000.
+- Quanto tempo uma compra leva, da entrada ao pagamento: digamos 3 minutos.
+- Ritmo de liberação = simultâneos ÷ tempo de cada um = 6.000 ÷ 3 min = **2.000 por minuto** (é o número da tela da aula; valores de exemplo).
+
+Com o ritmo, a sala consegue dizer a cada pessoa quanto falta: **espera ≈ posição ÷ ritmo**. Quem está na posição 100.000 espera uns 50 minutos. E ela consegue ser honesta sobre o estoque: com 30.000 lugares e uma compra por pessoa, os lugares acabam depois de uns 15 minutos de liberação; quem está muito atrás deve saber disso cedo, em vez de esperar uma hora por nada.
+
+Caso real: na pré-venda da turnê *Eras*, da Taylor Swift, nos Estados Unidos, em novembro de 2022, a Ticketmaster usou fila e cadastro prévio de fãs e mesmo assim teve falhas e filas paradas. No comunicado público que publicou na semana da venda, a empresa disse ter recebido cerca de 3,5 bilhões de requisições, quatro vezes o pico anterior dela [não verificado: número de memória, conferir no comunicado antes de gravar]. A lição para esta aula: a sala de espera protege o recurso escasso, mas o ritmo e o tamanho da sala precisam caber no pior caso, e o limite por pessoa (e contra robôs) é parte do desenho, não um detalhe.
+
+**A4 · Réplica de leitura não aumenta a escrita**
+
+Uma **réplica de leitura** é uma cópia do banco que recebe, do banco principal, cada mudança gravada nele. As leituras podem ir para a réplica; as **escritas continuam indo para o principal**, e depois cada uma é aplicada também em cada réplica. Por isso, duas réplicas aliviam as leituras, mas não aumentam a capacidade de escrita: cada escrita agora é feita três vezes (no principal e nas duas cópias).
+
+A réplica fica um pouco atrás do principal, o **atraso de replicação**, normalmente frações de segundo, às vezes mais sob carga. O efeito que o usuário vê: ele edita o próprio perfil, a próxima tela lê da réplica e mostra o perfil antigo. A correção comum é ler do principal logo depois de a pessoa escrever (por alguns segundos, ou só para quem escreveu). Por isso a réplica vem depois de índices, consultas e cache na escada do banco: ela resolve leitura e traz um problema novo.

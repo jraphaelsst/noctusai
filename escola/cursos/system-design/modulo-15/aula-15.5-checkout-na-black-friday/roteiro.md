@@ -10,9 +10,9 @@
 | Pré-requisito | Aula 15.1 · 5.4 (capacity planning) · 6.8 (trabalho assíncrono) · 7.4 e 7.5 (retry e idempotência) · 12.8 (saga) · 14.2 (auto-scaling) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V21` [11:31–15:30] (o pico multiplicado pelas chamadas síncronas; o atraso do auto-scaling) · `E1:V32` [33:30–35:31] (aceitar o pedido e confirmar o pagamento depois) · `E1:V01` [12:30–15:30] (compensável, pivô e reexecutável no checkout) · S3 insights I1-81 (pagamento confirmado de forma assíncrona), I2-42 ("dez instâncias e um balanceador" sem conta é chute), I2-59 (o botão "pagar" apertado várias vezes) · docs públicos do Stripe (requisições idempotentes) · mapa v2, decisão #11, regras §6.3 e §6.4, e flag da 13.5 (estoque consumido depois do pedido vende a mais) · revisão 2026-12-05: docs do Postgres (bloqueio de linha em `UPDATE` concorrente); caixa de ferramentas #26 (dinheiro nunca é float) |
 | Aplicação de referência | Mercado Livre e Amazon na Black Friday (reais); na tela, loja genérica (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: correção da amplificação (4 chamadas por pedido × 2.000 = ~8 mil chamadas internas/s, não 10 mil); "Para aprofundar" A1–A5 (a escrita condicional em SQL e o que a API responde com 0 linhas; a conta de instâncias com teto e folga; a caixa d'água em números; o estoque dividido da linha quente; o prazo da reserva e a devolução condicional, mais dinheiro em centavos); glossário +3; teste com ponteiros |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -33,10 +33,10 @@ Alguém sugere: dez servidores e um balanceador, como no ano passado. Isso não 
 
 ### 2. Decisão um: capacidade, com conta (≈ 1 min 10 s)
 
-**TELA:** guardanapo (valores de exemplo): "pico: 2.000 pedidos/s" · "cada pedido chama estoque, pagamento, nota fiscal, aviso → ~10 mil chamadas/s se tudo for síncrono" · "1 instância: 250 pedidos/s a 70% de uso → 8 instâncias; com margem, 10". Depois, uma linha do tempo do auto-scaling: o pico chega às 00:00, as instâncias novas ficam prontas às 00:04 (faixa vermelha "4 min de erro"). Por fim, a mesma linha com "pré-escalar às 23:30" e a faixa vermelha some. Acima da linha de capacidade, as requisições que sobram recebem "503 + Retry-After" em vez de esperar.
+**TELA:** guardanapo (valores de exemplo): "pico: 2.000 pedidos/s" · "cada pedido chama estoque, pagamento, nota fiscal, aviso → ~8 mil chamadas internas/s se tudo for síncrono" · "1 instância: 250 pedidos/s a 70% de uso → 8 instâncias; com margem, 10". Depois, uma linha do tempo do auto-scaling: o pico chega às 00:00, as instâncias novas ficam prontas às 00:04 (faixa vermelha "4 min de erro"). Por fim, a mesma linha com "pré-escalar às 23:30" e a faixa vermelha some. Acima da linha de capacidade, as requisições que sobram recebem "503 + Retry-After" em vez de esperar.
 
 **NARRAÇÃO:**
-Primeiro, a conta. Digamos que o pico seja de dois mil pedidos por segundo. Se cada pedido chama, na hora, estoque, pagamento, nota fiscal e aviso, esses dois mil viram umas **dez mil chamadas por segundo** espalhadas pelo sistema. O pico se multiplica.
+Primeiro, a conta. Digamos que o pico seja de dois mil pedidos por segundo. Se cada pedido chama, na hora, estoque, pagamento, nota fiscal e aviso, esses dois mil viram umas **oito mil chamadas internas por segundo** espalhadas pelo sistema. O pico se multiplica.
 Se uma instância aguenta duzentos e cinquenta pedidos por segundo com folga, o pico pede oito. Com margem, dez. Agora o número tem justificativa.
 E o auto-scaling? Ele ajuda, mas **tem atraso**. Até perceber a carga e subir máquinas novas, passam minutos, e são justamente os minutos mais valiosos do ano.
 Para um pico com hora marcada, a regra é **pré-escalar**: subir a capacidade antes da meia-noite. O auto-scaling fica para o imprevisto.
@@ -114,15 +114,15 @@ Na próxima aula: a venda de ingressos, onde todos querem o mesmo assento.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. O time propõe, para a Black Friday, só ligar o auto-scaling: "sobe máquina quando a CPU passar de 70%". O que você responde?
-2. Por que a reserva do estoque fica dentro da requisição, e não no worker da fila?
-3. A nota fiscal falhou depois do pagamento aprovado. O pedido deve ser cancelado? Por quê?
+1. O time propõe, para a Black Friday, só ligar o auto-scaling: "sobe máquina quando a CPU passar de 70%". O que você responde? (→ §2, A2)
+2. Por que a reserva do estoque fica dentro da requisição, e não no worker da fila? (→ §3, A1)
+3. A nota fiscal falhou depois do pagamento aprovado. O pedido deve ser cancelado? Por quê? (→ §5)
 
 <details><summary>Respostas</summary>
 
-1. Que ele tem atraso: até perceber a carga e subir máquinas, passam minutos, e o pico tem hora marcada. Faça a conta das instâncias do pico, pré-escale antes da meia-noite e deixe o auto-scaling para o imprevisto; o excedente recebe "tente daqui a pouco".
-2. Porque a correção mora no banco: uma escrita condicional ("diminua um se houver pelo menos um") impede vender mais do que existe. No worker, a loja aceitaria pedidos sem estoque.
-3. Não. O pagamento é o pivô: depois dele, os passos são reexecutáveis. Tenta de novo e, se insistir, vai para tratamento manual.
+1. (§2, A2) Que ele tem atraso: até perceber a carga e subir máquinas, passam minutos, e o pico tem hora marcada. Faça a conta das instâncias do pico, pré-escale antes da meia-noite e deixe o auto-scaling para o imprevisto; o excedente recebe "tente daqui a pouco".
+2. (§3, A1) Porque a correção mora no banco: uma escrita condicional ("diminua um se houver pelo menos um") impede vender mais do que existe. No worker, a loja aceitaria pedidos sem estoque.
+3. (§5) Não. O pagamento é o pivô: depois dele, os passos são reexecutáveis. Tenta de novo e, se insistir, vai para tratamento manual.
 </details>
 
 ---
@@ -151,3 +151,39 @@ Na próxima aula: a venda de ingressos, onde todos querem o mesmo assento.
 | Pivô | o passo depois do qual não se desfaz mais; só se reexecuta |
 | Consistência eventual | o estado fica certo depois de um tempo, não no mesmo instante |
 | Linha quente | uma linha do banco que muitas requisições querem alterar ao mesmo tempo; cada uma espera a anterior |
+| Amplificação | um pedido que vira várias chamadas internas; o pico de dentro é o pico de fora vezes o número de chamadas |
+| Linhas alteradas | o número que o banco devolve depois de um `UPDATE`; 0 numa escrita condicional quer dizer "a condição não valia mais" |
+| Estoque dividido | o estoque de um item quente repartido em várias linhas, para as escritas não esperarem umas pelas outras |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+**A1. A escrita condicional, escrita de verdade.** No Postgres (e, com a mesma ideia, em qualquer banco relacional):
+
+```sql
+UPDATE estoque
+   SET quantidade = quantidade - 1
+ WHERE produto_id = 7
+   AND quantidade >= 1;
+```
+
+O banco responde quantas linhas mudou (no `psql`, a linha `UPDATE 1` ou `UPDATE 0`; no código, o "número de linhas afetadas" do driver). **1** quer dizer que a reserva valeu: grave o pedido como pendente, na mesma transação. **0** quer dizer que não havia estoque: nada foi gravado, e a API responde que o produto esgotou (por exemplo, `409 Conflict` com a mensagem "esgotou enquanto você comprava"), em vez de aceitar o pedido. Como na aula 12.1 §4, vale uma segunda barreira: a restrição `CHECK (quantidade >= 0)` na tabela recusa o erro no dia em que algum código esquecer a condição.
+O jeito errado, que a IA costuma escrever, são dois comandos: `SELECT quantidade …` e, se for maior que zero, `UPDATE … SET quantidade = quantidade - 1`. Entre os dois, outro pedido passa, e no nível de isolamento padrão do Postgres a transação em volta não impede isso.
+
+**A2. A conta de instâncias, com teto e folga.** A narração usou números redondos. A conta completa (aula 5.4 §3 e §4) tem quatro passos:
+1. **Capacidade de uma instância**, medida por teste de carga, já no teto de utilização (60 a 70%), nunca a 100%.
+2. **Instâncias = pico ÷ capacidade de uma**, arredondado para cima.
+3. **+1** (ou mais), para continuar de pé quando uma cair.
+4. **A conta de trás:** pico × chamadas internas por pedido (a amplificação) dá a carga de cada serviço de trás e do banco, que precisam da própria conta.
+Exemplo: pico de 2.000 pedidos/s, 250 por instância a 70% → 8; +1 → 9; arredondando a margem, 10. E a pré-escala: com o auto-scaling levando uns 4 minutos para aprontar uma máquina (valor de exemplo), um degrau à meia-noite dá 4 minutos de erro. Por isso o mínimo do dia sobe **antes**, por agendamento (aula 14.2 §3).
+
+**A3. A caixa d'água em números.** A fila do pagamento enche quando entra mais do que sai, e esvazia quando sai mais do que entra:
+- **acúmulo** = (taxa de entrada − taxa de saída) × duração do pico;
+- **tempo para esvaziar** = acúmulo ÷ (taxa de saída − taxa de entrada depois do pico).
+Exemplo (valores de exemplo): entram 600 pagamentos/s por 10 minutos e o provedor aceita 300/s. Acúmulo = 300/s × 600 s = 180.000 mensagens. Se depois do pico entram 100/s, a fila esvazia a 200/s: 180.000 ÷ 200 = 900 s = 15 minutos. Esse número decide duas coisas: o que a tela diz ao cliente ("confirmando, pode levar alguns minutos") e se o prazo da reserva (A5) é maior que a espera na fila. Se a fila demora mais que o prazo, o estoque volta para a prateleira antes de o pagamento ser processado.
+O sinal para escalar os workers é o **tamanho da fila** (ou a idade da mensagem mais velha), não a CPU (aula 6.8 §3), e o teto é o que o provedor aceita: mais workers do que isso só geram recusas.
+
+**A4. A linha quente, por dentro.** No Postgres, um `UPDATE` trava a linha até a transação terminar; o próximo `UPDATE` da mesma linha espera. Se cada transação segura a linha por **t** segundos, o teto daquela linha é perto de **1 ÷ t** alterações por segundo: 1 ms → ~1.000/s; 4 ms → ~250/s. Por isso a transação da reserva é curta: só a escrita condicional e o pedido pendente, sem chamada externa no meio.
+O estoque dividido (o sufixo da aula 11.6 §3, aplicado ao estoque) funciona assim: o item 7 com 1.000 unidades vira 10 linhas (`item 7, parte 0` … `parte 9`) de 100. Cada pedido sorteia uma parte e tenta a escrita condicional nela; se der **0 linhas**, tenta outra parte. "Esgotado" só é verdade quando todas as partes derem 0. O preço: o total exibido é a soma das partes, e o fim do estoque fica mais caro (várias tentativas quando sobram poucas unidades espalhadas).
+
+**A5. O prazo da reserva, e o dinheiro.** A reserva que espera o pagamento tem prazo (15 minutos na aula). O job que devolve a unidade **também é uma escrita condicional**: "devolva só se a reserva deste pedido ainda estiver pendente". Sem a condição, o job pode devolver o estoque de um pedido que acabou de ser pago. E o caso contrário, o pagamento que confirma depois de o prazo vencer, é a corrida da aula 12.8 §3: confirmar a venda é "vendido, **se** a reserva ainda for deste pedido"; com 0 linhas, tenta outra unidade ou estorna automaticamente.
+Dinheiro nunca em ponto flutuante: em binário, 0,1 não tem representação exata, e numa linguagem como JavaScript ou Python `0.1 + 0.2` dá `0.30000000000000004`. Guarde valores como decimal (`numeric` no Postgres) ou como inteiro em centavos (R$ 19,90 → `1990`).

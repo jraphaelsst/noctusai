@@ -10,9 +10,9 @@
 | Pré-requisito | Aulas 0.1 a 0.4 |
 | Fontes (internas, não narradas) | DDIA cap. 1 (p. 8, cortar caminho com consciência; p. 16, produto inicial e carga hipotética) · S3 insights I1-56, I1-62, I1-63, I2-10, I2-31 · Martin Fowler, "Yagni" (2015): vale para capacidade especulativa, não para deixar o código difícil de mudar · E1, vídeo `E1:V47` [00:01–05:00] (todos os meios de pagamento no dia 1; origem do YAGNI no XP) · `E1:V58` [05:30–06:30] (portão antes do muro) · `E1:V36` [13:54–19:00] (excesso × falta de engenharia) · `E1:V15` [06:01–06:32] (3 milhões de envios/dia ≈ 35 gravações/s; fator de pico nosso) · `E1:V44` [06:31–07:31] (MVP primeiro, microsserviços custam infraestrutura) · regra "IO que não controlamos + 2 implementações hoje (o Fake conta)": decisão #37 do mapa de necessidades. Não usados, por precisão: a técnica "refatore só quando necessário" (contraria Fowler), a sigla "SINE" (não existe; "simples ≠ fácil" é de Rich Hickey) e a frase atribuída a Da Vinci (atribuição falsa) |
 | Aplicação de referência | pagamento só com cartão que nasce com 8 meios de pagamento (simulado) · serviço de arquivos com 3 milhões de envios/dia (caso de entrevista) · agenda de uma clínica pequena, simulada, no exercício (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. São as perguntas P1, P2 e P3 do banco (`banco-de-perguntas.md`, 14 perguntas com gabarito), cada uma com o ponteiro da seção que a responde |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): YAGNI na versão do Fowler, régua excesso × falta, 8 meios de pagamento com a regra das 2 implementações, conta de carga com pico; sai o exemplo dos dois times · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): a conta de carga ganha a dimensão que importa nesse caso (bytes: ≈ 3 TB/dia no armazenamento de arquivos, não gravações no banco); nova seção 7 "Com a IA" (a IA escreve camadas de graça e exagera; pedir a versão mais simples e o que ficou de fora); teste reescrito em cenários (função de 300 linhas; a proposta da IA para a clínica); glossário: KISS com a sigla completa; marcadores de tempo recontados |
+| Mudanças | v1 (2026-12-04): YAGNI na versão do Fowler, régua excesso × falta, 8 meios de pagamento com a regra das 2 implementações, conta de carga com pico; sai o exemplo dos dois times · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): a conta de carga ganha a dimensão que importa nesse caso (bytes: ≈ 3 TB/dia no armazenamento de arquivos, não gravações no banco); nova seção 7 "Com a IA" (a IA escreve camadas de graça e exagera; pedir a versão mais simples e o que ficou de fora); teste reescrito em cenários (função de 300 linhas; a proposta da IA para a clínica); glossário: KISS com a sigla completa; marcadores de tempo recontados · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O8 e banco de 14 perguntas em `banco-de-perguntas.md`; narração sem mudança (776 palavras); nova seção "Para aprofundar" (A1 de onde vem o fator de pico; A2 a conta completa com unidades; A3 o registro de decisão; A4 os quatro custos de construir antes e como achar uma capacidade especulativa no código, que o exercício pedia); teste com ponteiros; glossário ganha "ADR" |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -101,15 +101,15 @@ Com isso, você fecha o Módulo 0. No próximo módulo, a gente desce para a bas
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Um colega se recusa a quebrar uma função de 300 linhas que todo mundo tem medo de mexer, e justifica: "YAGNI". Ele está usando o princípio certo? Por quê?
-2. Um sistema vai receber 2 milhões de pedidos por dia. Quantas gravações por segundo isso dá, em média, e o que essa conta diz sobre a escolha do banco?
-3. Para a agenda de uma clínica com 3 profissionais, a IA propôs uma interface de "provedor de calendário" com quatro implementações e um barramento de eventos. Pela regra da aula, o que fica, o que sai e o que você escreve sobre o que saiu?
+1. Um colega se recusa a quebrar uma função de 300 linhas que todo mundo tem medo de mexer, e justifica: "YAGNI". Ele está usando o princípio certo? Por quê? *(→ §2)*
+2. Um sistema vai receber 2 milhões de pedidos por dia. Quantas gravações por segundo isso dá, em média, e o que essa conta diz sobre a escolha do banco? *(→ §4; A2)*
+3. Para a agenda de uma clínica com 3 profissionais, a IA propôs uma interface de "provedor de calendário" com quatro implementações e um barramento de eventos. Pela regra da aula, o que fica, o que sai e o que você escreve sobre o que saiu? *(→ §3; §5)*
 
 <details><summary>Respostas</summary>
 
-1. Não. O YAGNI vale para capacidade especulativa (funcionalidades e estruturas para um futuro imaginado). Refatorar um código confuso que já é usado hoje não é especulação: é manter o código fácil de mudar, e é isso que permite adiar o resto com segurança.
-2. 2.000.000 ÷ 86.400 ≈ 23 por segundo; com pico de 10×, uns 230. Um banco comum, bem configurado, dá conta: não há motivo, por essa carga, para um banco distribuído.
-3. A interface só fica se embrulha algo que você não controla (o calendário externo) **e** já tem duas implementações hoje: a real e uma falsa para os testes. As outras implementações e o barramento saem. Sobre o que saiu, escreva o registro: o que ficou de fora, por quê, e qual sinal faz rever (por exemplo, "uma segunda clínica pedindo outro calendário").
+1. Não. O YAGNI vale para capacidade especulativa (funcionalidades e estruturas para um futuro imaginado). Refatorar um código confuso que já é usado hoje não é especulação: é manter o código fácil de mudar, e é isso que permite adiar o resto com segurança. (§2)
+2. 2.000.000 ÷ 86.400 ≈ 23 por segundo; com pico de 10×, uns 230. Um banco comum, bem configurado, dá conta: não há motivo, por essa carga, para um banco distribuído. (§4; A2)
+3. A interface só fica se embrulha algo que você não controla (o calendário externo) **e** já tem duas implementações hoje: a real e uma falsa para os testes. As outras implementações e o barramento saem. Sobre o que saiu, escreva o registro: o que ficou de fora, por quê, e qual sinal faz rever (por exemplo, "uma segunda clínica pedindo outro calendário"). (§3; §5)
 </details>
 
 ---
@@ -150,3 +150,77 @@ Peça à IA que você usa (no curso, o Claude Code serve de exemplo) para critic
 | Monólito modular | um sistema único, organizado por dentro em módulos separados por assunto |
 | Microsserviços | o sistema dividido em vários serviços independentes, cada um com seu deploy |
 | Registro de decisão | anotação do que foi decidido, por quê e quando rever |
+| ADR | sigla em inglês para registro de decisão de arquitetura (*Architecture Decision Record*) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura curta, para quem quiser ir além do vídeo. Também é conteúdo da aula: algumas
+> perguntas do teste apontam para estes itens.
+
+### A1 · De onde vem o fator de pico
+
+A aula usou "pico de dez vezes" como exemplo. O seu número sai de um destes dois caminhos:
+
+**Com dados.** Pegue a hora mais cheia e compare com a hora média. Exemplo (valores de
+exemplo): 12.000 pedidos num dia dão 12.000 ÷ 24 = 500 por hora, em média. Na hora mais cheia
+foram 2.000. O fator de pico é 2.000 ÷ 500 = **4**.
+
+**Sem dados.** Pense em quando as pessoas usam. Se quase todo o uso cabe em 8 horas do dia, a
+média dentro dessas horas já é 24 ÷ 8 = **3 vezes** a média do dia inteiro. Some uma margem
+para o minuto mais cheio dentro da hora mais cheia, e anote que é estimativa.
+
+O Módulo 5 aprofunda (fator de pico, tráfego de fundo e a confiança de uma estimativa).
+
+### A2 · A conta completa, passo a passo, com unidades
+
+1. **Por dia → por segundo:** divida por 86.400 (24 × 60 × 60).
+2. **Média → pico:** multiplique pelo fator de pico.
+3. **Bytes:** quantidade × tamanho de cada item; depois, por mês (× 30).
+4. **Leituras também:** se cada item é visto muitas vezes, a leitura pode pesar mais que a
+   gravação.
+
+Exemplo (valores de exemplo): um app recebe 500 mil fotos por dia, de 2 MB cada, e cada foto é
+vista 50 vezes.
+
+- gravações: 500.000 ÷ 86.400 ≈ **6 por segundo**; com pico de 10×, ≈ 60;
+- bytes: 500.000 × 2 MB = 1.000.000 MB = **1 TB por dia**, ≈ **30 TB por mês**;
+- leituras: 500.000 × 50 = 25 milhões por dia ≈ **290 por segundo** em média.
+
+Unidades: aqui, 1 TB = 1.000 GB = 1.000.000 MB. (Há também as unidades de base 2, como o TiB,
+cerca de 10% maiores; para estimar, tanto faz.)
+
+### A3 · O registro de decisão
+
+O registro da seção 5 tem nome: em inglês, **ADR** (*Architecture Decision Record*), um formato
+proposto por Michael Nygard em 2011. Cada decisão vira um arquivo curto, numerado, guardado junto
+do código (por exemplo, `docs/decisoes/0003-sem-replica-do-banco.md`), com:
+
+- **o que foi decidido** (e o que ficou de fora);
+- **por quê**, com o número que sustentou a decisão;
+- **quando rever:** o sinal concreto que reabre a decisão.
+
+Exemplo: "Sem réplica de leitura do banco. Por quê: pico medido de 40 consultas por segundo; o
+banco fica abaixo de 30% de processador. Rever quando: o processador do banco passar de 70% no
+pico, ou o produto passar de 10 mil usuários."
+
+Uma decisão revista não apaga o registro antigo: escreve-se um novo, que diz qual substitui.
+
+### A4 · Os quatro custos de construir antes, e como achar o que sobrou
+
+No texto "Yagni" (2015), Martin Fowler separa o que custa construir uma capacidade antes da
+hora. Com os oito meios de pagamento da seção 3:
+
+1. **Custo de construir:** os dias gastos com as camadas e os sete meios que ninguém usa.
+2. **Custo do atraso:** o que deixou de ser entregue nesses dias.
+3. **Custo de carregar:** toda mudança no pagamento atravessa as camadas extras, para sempre.
+4. **Custo de consertar:** quando o Pix chegar de verdade, as regras dele podem ser diferentes do
+   que foi adivinhado, e a camada pronta precisa ser refeita.
+
+Mesmo quem adivinha certo paga os três primeiros. Por isso a aposta quase nunca compensa.
+
+**Como achar uma capacidade especulativa no código** (o exercício pede uma):
+
+- código que nenhum caminho chama, ou uma opção de configuração que ninguém liga;
+- uma interface com uma única implementação, e nenhuma falsa para testes;
+- uma tabela ou coluna sempre vazia;
+- comentários como "para quando precisarmos" ou "para escalar no futuro".

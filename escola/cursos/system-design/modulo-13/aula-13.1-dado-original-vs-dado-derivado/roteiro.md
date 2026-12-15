@@ -10,9 +10,9 @@
 | Pré-requisito | Aula 0.2 (onde o original × derivado apareceu pela primeira vez); ajudam 3.4 (índices), 6.6 (cache) e 11.2 (réplicas) |
 | Fontes (internas, não narradas) | DDIA cap. 10–12 (sistemas de registro × dados derivados; captura de mudanças; o banco "desagregado") · S2 K9 · E1, vídeo `E1:V04` [21:30–24:30] (banco de escrita como fonte da verdade; banco de leitura descartável e trocável; CDC lendo o log do banco) · `E1:V03` [32:31] (várias projeções dos mesmos fatos) · `E1:V12` [37:00] (consumidor que monta o estado pronto para leitura) · LGPD, Lei 13.709/2018, art. 18, VI (direito à eliminação dos dados) e art. 16 (conservação só nas hipóteses da lei) · documentação do PostgreSQL (WAL e replicação lógica) para a parte de CDC · documentação do Debezium (eventos de exclusão e *tombstones*) · padrão de arquitetura orientada a eventos da casa (evento com nome de intenção × mudança de linha) |
 | Aplicação de referência | pedido de uma loja online (original) × cache, índice de busca, relatório e tela (derivados), real · sincronização de arquivos com a nuvem (LOCAL × REMOTO), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (15 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A6 (medir a idade da cópia, custo de reconstruir, slot de replicação, arquivo enviado é fonte, caso GitLab 2017, exclusão × backup); ponteiros no teste; narração inalterada |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -96,15 +96,15 @@ Na próxima aula: a mesma peça, a fila, usada para dois propósitos bem diferen
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Um colega propõe parar de fazer backup do índice de busca para economizar disco, e também da tabela de pedidos, "porque o índice já tem tudo". O que você aceita e o que você recusa, e com que teste?
-2. O time de dados quer saber quantos pedidos foram cancelados **por fraude**. Alimentar o relatório com o CDC da tabela de pedidos basta? Por quê?
-3. Um cliente pediu a exclusão da conta. Uma semana depois, ele ainda aparece na busca da loja. O que provavelmente falhou, e qual é a correção?
+1. Um colega propõe parar de fazer backup do índice de busca para economizar disco, e também da tabela de pedidos, "porque o índice já tem tudo". O que você aceita e o que você recusa, e com que teste? (→ §2, §3)
+2. O time de dados quer saber quantos pedidos foram cancelados **por fraude**. Alimentar o relatório com o CDC da tabela de pedidos basta? Por quê? (→ §2)
+3. Um cliente pediu a exclusão da conta. Uma semana depois, ele ainda aparece na busca da loja. O que provavelmente falhou, e qual é a correção? (→ §5, A6)
 
 <details><summary>Respostas</summary>
 
-1. Aceita para o índice e recusa para os pedidos. O teste é "se eu apagar, consigo reconstruir a partir de outro lugar?": o índice se reconstrói lendo o banco (é derivado); os pedidos não têm de onde ser refeitos (são a fonte) e precisam de backup.
-2. Só se o motivo estiver numa coluna. O CDC diz o que mudou na linha ("pago → cancelado"), não por quê. Se o motivo só existe no código que cancelou, esse código precisa gravar um evento com a intenção ("cancelado por fraude").
-3. A exclusão não chegou à cópia: o consumidor que alimenta a busca só trata linhas novas e alteradas. A correção é a exclusão viajar como mudança (marca de exclusão) e o consumidor apagar o item; e conferir as outras cópias da lista (logs, backups pelo prazo de retenção).
+1. Aceita para o índice e recusa para os pedidos. O teste é "se eu apagar, consigo reconstruir a partir de outro lugar?": o índice se reconstrói lendo o banco (é derivado); os pedidos não têm de onde ser refeitos (são a fonte) e precisam de backup (§2, §3; e o backup precisa ser restaurado em teste, A5).
+2. Só se o motivo estiver numa coluna. O CDC diz o que mudou na linha ("pago → cancelado"), não por quê. Se o motivo só existe no código que cancelou, esse código precisa gravar um evento com a intenção ("cancelado por fraude") (§2).
+3. A exclusão não chegou à cópia: o consumidor que alimenta a busca só trata linhas novas e alteradas. A correção é a exclusão viajar como mudança (marca de exclusão) e o consumidor apagar o item; e conferir as outras cópias da lista (logs, backups pelo prazo de retenção) (§5; a restauração de backup reaplica a lista de exclusões, A6).
 </details>
 
 ---
@@ -136,3 +136,25 @@ Escolha um app que você usa (ou o seu projeto do curso) e um dado importante de
 | Replicação lógica | o jeito de o banco entregar o WAL como mudanças por linha (o que mudou em qual tabela), que o CDC consome |
 | Idade da cópia | há quanto tempo a cópia reflete a fonte; o atraso medido, que deve ser vigiado |
 | Marca de exclusão (*tombstone*) | registro de que algo foi apagado, enviado às cópias para que também apaguem |
+| Slot de replicação | marcador, guardado no banco, de até onde um consumidor de CDC já leu o WAL; enquanto ele não avança, o banco guarda o WAL (A3) |
+| Batida (*heartbeat*) | linha atualizada na fonte a cada poucos segundos só para medir a idade da cópia mesmo sem escritas (A1) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura para depois do vídeo. Cada item ensina algo que o teste e o banco de perguntas podem cobrar.
+
+**A1 · Como medir a idade de uma cópia.** A idade é "agora menos a hora da última mudança da fonte que a cópia já aplicou". Para medir, cada mudança que viaja até a cópia leva a hora em que aconteceu na fonte (um campo como `fonte_atualizada_em`). A cópia guarda o maior valor que já aplicou, e a conta é `idade = agora − esse valor`. Exemplo: são 14:00:30 e o índice de busca aplicou por último uma mudança das 14:00:05; a idade é 25 segundos.
+Numa réplica do PostgreSQL (aula 11.2) existe uma consulta pronta, rodada na própria réplica: `SELECT now() - pg_last_xact_replay_timestamp();`. Ela devolve há quanto tempo foi gravada a última transação que a réplica já aplicou. Cuidado com a leitura: se a fonte ficou um tempo sem nenhuma escrita (de madrugada, por exemplo), esse número cresce mesmo sem atraso nenhum, porque não há nada novo para aplicar. Por isso, quem mede a idade a sério grava uma "batida" periódica na fonte (uma linha atualizada a cada poucos segundos) e mede a idade dela na cópia.
+O alarme vem da tabela do exercício: para cada cópia, o atraso aceitável. Se a busca aceita 1 minuto, o alarme toca quando a idade passa de 1 minuto, e não quando "algo dá erro", porque a cópia parada não dá erro (§4).
+
+**A2 · Quanto custa reconstruir.** "Dá para reconstruir" não quer dizer "é de graça". A conta é `tempo ≈ quantidade de linhas ÷ vazão da reconstrução`. Exemplo: um índice com 30 milhões de pedidos, reconstruído a 5 mil pedidos por segundo, leva 30.000.000 ÷ 5.000 = 6.000 s, cerca de 1 h 40 min. Durante esse tempo a reconstrução também lê a fonte, e essa leitura disputa o banco com os clientes; por isso ela costuma ler uma réplica (aula 11.2) ou rodar fora do horário de pico.
+Duas consequências. Primeira: a cópia não precisa de backup, mas precisa de um **procedimento de reconstrução** testado, com o tempo medido. Segunda: se a busca não pode ficar 1 h 40 min fora do ar, monte o índice novo **ao lado** do antigo e troque os dois no fim; a aula 13.3 mostra esse truque.
+
+**A3 · Onde o CDC lê no PostgreSQL, e a armadilha do slot.** Para o CDC funcionar, o banco precisa estar com `wal_level = logical` e o consumidor (o Debezium, por exemplo) cria um **slot de replicação**: um marcador, guardado no banco, de até onde aquele consumidor já leu o WAL. O banco só descarta um trecho do WAL depois que todos os slots passaram dele. Isso garante que o consumidor não perde nada se cair por uma hora. O outro lado: se o consumidor morre e ninguém percebe, o slot continua lá, o WAL se acumula e o **disco do banco principal enche**, derrubando a fonte por causa de uma cópia.
+Onde olhar: `SELECT slot_name, active, pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), confirmed_flush_lsn)) AS retido FROM pg_replication_slots;`. Lê-se assim: `active = f` (falso) diz que ninguém está consumindo; `retido` diz quanto WAL o banco guarda por causa daquele slot. Um slot inativo com o número crescendo é alarme. Desde o PostgreSQL 13, o parâmetro `max_slot_wal_keep_size` põe um teto: passado o teto, o banco abandona o slot e preserva o disco; aí a cópia precisa ser reconstruída do zero (A2).
+
+**A4 · Nem tudo que está fora do banco é derivado.** O teste da §2 vale para qualquer coisa, não só para o banco principal. Um arquivo que o cliente enviou (a foto do documento, o PDF assinado) e que só existe no armazenamento de arquivos **é fonte**: nada o reconstrói. O mesmo vale para um log de auditoria que é o único registro de quem fez o quê. O erro comum é pensar "fonte é o banco, o resto é cópia" e deixar sem backup o que só existe num lugar. Aplique o teste item a item.
+
+**A5 · Caso real: a fonte que quase não tinha de onde voltar (GitLab, 31/01/2017).** Durante um incidente, um engenheiro apagou por engano o diretório de dados do banco principal do GitLab.com, achando que estava no servidor secundário. A empresa descobriu que, dos vários mecanismos de backup e replicação que tinha, nenhum estava funcionando de forma confiável; a restauração veio de uma cópia feita cerca de 6 horas antes para um ambiente de testes, e as escritas desse intervalo (projetos, comentários, issues) se perderam. A empresa publicou o relatório do incidente, inclusive transmitindo a recuperação ao vivo. A lição para esta aula: o banco de escrita é a única coisa que não se reconstrói, então o backup dele precisa ser **restaurado de verdade, em teste, de tempos em tempos**. Backup que nunca foi restaurado é uma suposição.
+
+**A6 · Exclusão, backup e a LGPD.** A LGPD (Lei 13.709/2018) dá ao titular o direito de pedir a eliminação dos dados tratados com o consentimento dele (art. 18, VI), com exceções, como a guarda exigida por lei (art. 16). Na prática, o backup raramente é editado linha a linha; o que se faz é: (1) o backup tem prazo de retenção e sai sozinho; (2) existe uma **lista de exclusões** feitas, guardada fora do backup; (3) quem restaurar um backup antigo reaplica essa lista antes de liberar o sistema. Se você restaurar sem reaplicar, o cliente excluído "volta à vida". A decisão de quanto tempo guardar, e o que a lei obriga a guardar, é do jurídico, não do desenvolvedor.

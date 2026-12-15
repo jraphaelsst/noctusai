@@ -10,9 +10,9 @@
 | Pré-requisito | Aula 1.6 (HTTP: métodos e cabeçalhos) · Aulas 4.1 a 4.3 |
 | Fontes (internas, não narradas) | S3 L03 52:00 · S3 insights I1-37, I1-111 (CORS como pergunta clássica), I2-69 (segurança como requisito) · WHATWG Fetch Standard (seção CORS: requisição simples, preflight, credenciais) · RFC 6454 (conceito de origem) · MDN "Cross-Origin Resource Sharing (CORS)" e "Same-origin policy" · OWASP API Security Top 10 2023 · sem material do especialista (E1) neste tema: o "Da prática" é experiência nossa · WHATWG Fetch Standard e MDN (pedidos simples saem sem pré-voo; origem refletida com credenciais) · RFC 6265bis e MDN (`SameSite`) · OWASP (CSRF Prevention e SQL Injection Prevention Cheat Sheets) |
 | Aplicação de referência | o front-end do clone chamando a API em outro domínio, real (clone) (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (14 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "Da prática" marcado como experiência nossa; exercício fecha o módulo com a capacidade nova do projeto-espinha · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): seção nova "o que a regra não impede: o pedido sai" (CSRF; `SameSite`; nada de mudança de estado em GET; código anti-CSRF); fronteira de confiança ganha validação no servidor e injeção de SQL × consulta parametrizada; bloco novo "Com a IA" (origem refletida com credenciais; a origem `null`), com a frase sobre IA saindo do "Da prática"; teste 2 virou cenário de CSRF; projeto-espinha ganha `SameSite` e consultas parametrizadas |
+| Mudanças | v1 (2026-12-04): "Da prática" marcado como experiência nossa; exercício fecha o módulo com a capacidade nova do projeto-espinha · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): seção nova "o que a regra não impede: o pedido sai" (CSRF; `SameSite`; nada de mudança de estado em GET; código anti-CSRF); fronteira de confiança ganha validação no servidor e injeção de SQL × consulta parametrizada; bloco novo "Com a IA" (origem refletida com credenciais; a origem `null`), com a frase sobre IA saindo do "Da prática"; teste 2 virou cenário de CSRF; projeto-espinha ganha `SameSite` e consultas parametrizadas · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 14 perguntas em `banco-de-perguntas.md`; "Para aprofundar" A1 (pedido simples × pré-voo: por que o formulário passa), A2 (os cabeçalhos do CORS; simular e ler um pré-voo com `curl`; aba Network), A3 (custo do pré-voo e `Max-Age`), A4 (origem × site; `Strict`, `Lax`, `None`; código anti-CSRF), A5 (injeção de SQL passo a passo; consulta parametrizada; nome de coluna por lista fixa), A6 (o que validar na fronteira); ponteiros no teste; exercício aponta para A2; narração sem mudança |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -109,15 +109,15 @@ Com isso, fecha o nível de fundamentos. O próximo passo é a prova do nível: 
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. "https://app.clone.exemplo" e "https://api.clone.exemplo" são a mesma origem? Por quê?
-2. Você configurou o CORS da sua API para aceitar só o seu front-end, e o login é por cookie. Um site malicioso consegue fazer o navegador de um cliente logado **mudar** o e-mail da conta? O que protege a API nesse caso?
-3. Por que liberar "qualquer origem" para tirar o erro de CORS é uma má ideia?
+1. "https://app.clone.exemplo" e "https://api.clone.exemplo" são a mesma origem? Por quê? `→ §2`
+2. Você configurou o CORS da sua API para aceitar só o seu front-end, e o login é por cookie. Um site malicioso consegue fazer o navegador de um cliente logado **mudar** o e-mail da conta? O que protege a API nesse caso? `→ §4, §5, A1, A4`
+3. Por que liberar "qualquer origem" para tirar o erro de CORS é uma má ideia? `→ §7, §8`
 
 <details><summary>Respostas</summary>
 
-1. Não. A origem é esquema, domínio e porta; os domínios são diferentes (app e api), então são origens diferentes.
-2. Pode conseguir: o CORS impede a leitura da resposta, mas um formulário de outro site pode sair com o cookie anexado (CSRF). Protegem: o cookie com `SameSite`, nenhuma mudança de estado em GET e, onde for preciso, um código anti-CSRF. E, pelo terminal, ninguém é barrado pelo CORS: a API se protege sozinha, com autenticação, autorização e validação na fronteira de confiança.
-3. Porque o aviso some sem que você saiba quem passou a poder ler as respostas no navegador. E, com login por cookie, o padrão nem aceita "qualquer origem" junto com credenciais.
+1. Não. A origem é esquema, domínio e porta; os domínios são diferentes (app e api), então são origens diferentes (§2). São, porém, o mesmo site (A4).
+2. Pode conseguir: o CORS impede a leitura da resposta, mas um formulário de outro site pode sair com o cookie anexado (CSRF). Protegem: o cookie com `SameSite`, nenhuma mudança de estado em GET e, onde for preciso, um código anti-CSRF. E, pelo terminal, ninguém é barrado pelo CORS: a API se protege sozinha, com autenticação, autorização e validação na fronteira de confiança (§4, §5, A1, A4).
+3. Porque o aviso some sem que você saiba quem passou a poder ler as respostas no navegador. E, com login por cookie, o padrão nem aceita "qualquer origem" junto com credenciais (§7, §8).
 </details>
 
 ---
@@ -126,7 +126,7 @@ Com isso, fecha o nível de fundamentos. O próximo passo é a prova do nível: 
 
 1. Para o clone, escreva a **lista de origens** que a API deve aceitar: produção, testes e o endereço do seu computador (ex.: "http://localhost:5173", valor de exemplo).
 2. Desenhe a **fronteira de confiança** do clone: o que fica fora (o que você não controla) e o que fica dentro. Em cima da linha, escreva as três checagens que a API faz em todo pedido.
-3. Com a sua IA: provoque um erro de CORS de propósito (chame a API a partir de uma origem que não está na lista) e cole a mensagem do console no Claude Code, ou na IA que você usa. Peça para ela explicar **por que** o navegador bloqueou. Depois corrija a configuração você mesmo, sem liberar qualquer origem.
+3. Com a sua IA: provoque um erro de CORS de propósito (chame a API a partir de uma origem que não está na lista) e cole a mensagem do console no Claude Code, ou na IA que você usa. Peça para ela explicar **por que** o navegador bloqueou. Onde olhar e como ler os cabeçalhos: item A2 do "Para aprofundar". Depois corrija a configuração você mesmo, sem liberar qualquer origem.
 4. **Projeto-espinha (fecha o módulo 4):** dê à sua loja, ou ao seu projeto, a capacidade nova do módulo: **login seguro de ponta a ponta**. Senha com Argon2id, sessão em cookie `Secure`, `HttpOnly` e `SameSite`, toda rota conferindo que o recurso é de quem pede, consultas parametrizadas, HTTPS e uma lista explícita de origens. Anote, numa linha cada, as quatro perguntas do módulo e como a sua loja responde a elas.
 
 ## Frase-resumo
@@ -149,3 +149,76 @@ Com isso, fecha o nível de fundamentos. O próximo passo é a prova do nível: 
 | `SameSite` | atributo do cookie que faz o navegador não enviá-lo em pedidos vindos de outro site (`Lax` ou `Strict`) |
 | Injeção de SQL | o texto vindo de fora, colado numa consulta, vira parte do SQL e é executado |
 | Consulta parametrizada | consulta em que os valores vão separados do SQL, sempre tratados como dado |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional, para quem quer ir além do vídeo. É conteúdo da aula: o banco de perguntas pode apontar para estes itens.
+
+### A1 · Pedido simples × pedido com pré-voo
+
+O navegador manda direto, **sem pré-voo**, o pedido que um formulário HTML comum já conseguia mandar antes de existir o CORS. É o chamado **pedido simples**:
+- método `GET`, `HEAD` ou `POST`;
+- sem cabeçalhos próprios (só os de uma lista curta, como `Accept` e `Content-Type`);
+- se tiver corpo, com `Content-Type` de formulário (`application/x-www-form-urlencoded`, `multipart/form-data`) ou `text/plain`.
+Todo o resto passa antes pelo pré-voo: `PUT`, `DELETE`, `PATCH`, corpo em `application/json`, cabeçalho `Authorization` ou qualquer cabeçalho inventado pela API. É por isso que o CSRF da §4 funciona com um formulário: o `POST` de formulário é um pedido simples, sai sem perguntar, e o servidor executa antes de o navegador decidir se a página pode ler a resposta.
+
+### A2 · Os cabeçalhos do CORS e como ler um pré-voo
+
+O navegador põe no pedido o cabeçalho `Origin`, com a origem da página. No pré-voo, ele pergunta com `OPTIONS` e diz o que pretende fazer. Dá para simular o pré-voo no terminal, com `curl` (valores de exemplo):
+
+```
+curl -i -X OPTIONS https://api.clone.exemplo/posts/7 \
+  -H "Origin: https://app.clone.exemplo" \
+  -H "Access-Control-Request-Method: DELETE"
+
+HTTP/1.1 204 No Content
+Access-Control-Allow-Origin: https://app.clone.exemplo
+Access-Control-Allow-Methods: GET, POST, DELETE
+Access-Control-Allow-Headers: Content-Type, Authorization
+Access-Control-Allow-Credentials: true
+Access-Control-Max-Age: 600
+Vary: Origin
+```
+
+Como ler: `Allow-Origin` diz qual origem pode ler (uma origem exata, ou `*`); `Allow-Methods` e `Allow-Headers` dizem o que pode ser mandado; `Allow-Credentials: true` permite cookies e cabeçalhos de login, e **não** funciona junto com `*`; `Max-Age` diz por quantos segundos o navegador pode guardar esta resposta e não repetir o pré-voo; `Vary: Origin` avisa aos caches do caminho que a resposta muda conforme a origem (aula 1.6, cache do HTTP), para não entregar a uma origem a resposta feita para outra.
+O `Allow-Origin` aceita **uma** origem por resposta. Com várias origens permitidas (produção, testes, o seu computador), o servidor confere a origem do pedido contra a lista fixa e devolve essa origem **só se ela estiver na lista**; fora dela, não devolve o cabeçalho. É a versão certa do erro da §8, em que a origem é devolvida sem conferir.
+No navegador, a mesma conversa aparece nas ferramentas do desenvolvedor (F12) → aba *Network* (*Rede*): a linha `OPTIONS` antes do pedido de verdade, com os cabeçalhos de cada um; e o motivo do bloqueio aparece na aba *Console*. Lembre que o `curl` não é navegador: ele mostra os cabeçalhos, mas não bloqueia nada.
+
+### A3 · Quanto custa o pré-voo
+
+Cada pré-voo é uma ida e volta a mais antes do pedido de verdade. Com 80 ms de ida e volta (valor de exemplo) e uma tela que faz 10 pedidos `DELETE` seguidos para o mesmo endereço, sem guardar a resposta do pré-voo: 10 × 80 = 800 ms só de pré-voo. Com `Access-Control-Max-Age`, o navegador guarda a resposta do pré-voo daquele endereço e daquele método e não pergunta de novo até o prazo vencer: 1 pré-voo, 80 ms. Os navegadores limitam esse prazo, cada um com o seu teto (em geral de minutos a horas) [os tetos de cada navegador não foram verificados nesta revisão]. E servir front e API na mesma origem (§6) zera esse custo.
+
+### A4 · Origem × site, e os três valores do `SameSite`
+
+- **Origem** é esquema + domínio + porta (§2). **Site** é mais largo: o domínio "registrável" e tudo abaixo dele. `app.clone.exemplo` e `api.clone.exemplo` são **origens diferentes**, mas o **mesmo site** (`clone.exemplo`). O `SameSite` olha o site. Então ele não protege de um subdomínio do próprio site: se `blog.clone.exemplo` for invadido, os pedidos dele contam como "do mesmo site".
+- **`Strict`:** o cookie nunca vai em pedido que começou em outro site, nem quando a pessoa clica num link para o seu site. Mais seguro; o preço é a pessoa chegar por um link e parecer deslogada na primeira página.
+- **`Lax`:** o cookie vai quando a pessoa **navega** para o seu site vindo de outro (clicou num link: um `GET` de página inteira), mas não vai em formulário `POST`, em `fetch` nem em imagem vindos de outro site. Por isso a regra "nenhuma mudança de estado em GET": com `Lax`, um `GET` que apaga algo ainda poderia ser disparado por um link.
+- **`None`:** o cookie vai sempre; exige `Secure`. Só para quem precisa mesmo ser usado dentro de outros sites.
+- **Declare o valor.** Os navegadores tratam o cookie sem `SameSite` de formas diferentes (alguns assumem `Lax`, outros não). Não dependa do padrão do navegador.
+O **código anti-CSRF** completa a defesa onde é preciso: o servidor gera um valor aleatório ligado à sessão, a página o devolve num campo escondido ou num cabeçalho, e o servidor recusa o pedido que chega sem ele. Outro site não consegue ler esse valor, por causa da política de mesma origem.
+
+### A5 · Injeção de SQL, passo a passo
+
+Uma rota de login monta a consulta colando o texto digitado:
+
+```
+consulta = "SELECT * FROM usuarios WHERE email = '" + email + "'"
+```
+
+Se alguém digita `x' OR '1'='1` no campo e-mail, a consulta vira `SELECT * FROM usuarios WHERE email = 'x' OR '1'='1'`. Como `'1'='1'` é sempre verdade, ela devolve **todas** as linhas. Com outros textos, dá para ler outras tabelas ou apagar dados.
+A defesa é a **consulta parametrizada**: o SQL vai com um marcador, e o valor vai separado:
+
+```
+cursor.execute("SELECT * FROM usuarios WHERE email = %s", (email,))
+```
+
+(o marcador muda com a biblioteca: `%s`, `?` ou `$1`). O banco recebe o valor como **dado**; o que quer que ele contenha nunca vira comando. Três cuidados: ORM também deixa escrever SQL à mão, e aí vale a mesma regra; "escapar as aspas na mão" não é a defesa; e nome de tabela ou de coluna não pode ser parâmetro, então, se ele vem de fora (ex.: "ordenar por"), aceite só valores de uma lista fixa. Você viu a consulta com `WHERE` na aula 3.2.
+
+### A6 · Validar na fronteira: o que conferir
+
+Validação é conferir, no servidor, que o dado tem o formato e os valores esperados antes de usá-lo:
+- **tipo e formato:** quantidade é número inteiro; e-mail tem forma de e-mail; data é data;
+- **faixa:** quantidade entre 1 e 99; texto com no máximo 500 caracteres;
+- **lista fixa** quando os valores são poucos: status só pode ser `aberto` ou `fechado`;
+- **campos que não deviam vir:** um corpo com `"preco": 1` ou `"dono": 99` é recusado ou ignorado; o preço vem do banco e o dono vem do token (aula 4.1).
+A validação da tela continua útil, porque avisa a pessoa na hora; a do servidor é a que conta.

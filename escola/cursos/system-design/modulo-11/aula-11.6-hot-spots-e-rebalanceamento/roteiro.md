@@ -11,9 +11,9 @@
 | Fontes (internas, não narradas) | E1, vídeo `E1:V26` [15:30–18:01] (partição por ano: o pedaço do ano corrente pega fogo; baixa cardinalidade) e [18:01–20:00] (faixa por id de usuário: os usuários mais novos são os mais ativos) e [28:31–30:31] (mudar de 3 para 5 partições obriga a redistribuir; anel de hashing consistente; não implementar na mão) e [30:31–32:31] (a celebridade e a partição dedicada) · DDIA cap. 6 (*skew* e *hot spots*; sufixo aleatório na chave quente; rebalanceamento: por que não `hash % N`, número fixo de partições, partição dinâmica por faixa, rebalanceamento automático × manual) · Karger et al. (1997), hashing consistente · documentação pública do Cassandra (anel com nós virtuais), do MongoDB (divisão de faixas e balanceador) e do Elasticsearch (número fixo de *shards* primários) · blog público do Instagram (2012): milhares de shards lógicos em poucas máquinas · S1 (de passagem) · DeCandia et al., "Dynamo" (SOSP 2007), nós virtuais · documentação pública do Citus (inquilino grande isolado num pedaço próprio) e guias públicos de arquitetura multi-tenant dos provedores de nuvem (vizinho barulhento, cotas por inquilino) |
 | Aplicação de referência | post de uma celebridade (usuário-estrela genérico) · produto da Black Friday, reais (ver `../../APLICACOES-DE-REFERENCIA.md`). A celebridade é um tile genérico de "usuário-estrela"; nada de pessoa real na tela. |
 | Precisão (METODOLOGIA §4) | (1) hashing consistente não é "como todo banco NoSQL faz": bancos no estilo Dynamo usam o anel; outros dividem faixas automaticamente ou usam um número fixo de partições e movem partições inteiras; (2) além da partição dedicada (o conselho da prática), a aula ensina o sufixo aleatório na chave quente, com leitura que junta os pedaços, e a regra de quando usar cada um; (3) a conta de `% 3 → % 5`: só 3 de cada 15 chaves ficam onde estavam (80% se movem). |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (14 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): seção "a celebridade do SaaS: o cliente gigante" (vizinho barulhento; pedaço dedicado + chave composta + cota por cliente); nós virtuais no anel; bloco "Com a IA"; pergunta 1 virou o cenário do cliente gigante |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): seção "a celebridade do SaaS: o cliente gigante" (vizinho barulhento; pedaço dedicado + chave composta + cota por cliente); nós virtuais no anel; bloco "Com a IA"; pergunta 1 virou o cenário do cliente gigante · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (achar o ponto quente: carga por pedaço ÷ média e as chaves mais frequentes contadas no terminal; a conta do sufixo: N mínimo e o custo da leitura; quanto se move ao crescer em cada esquema: resto, anel com nós virtuais, partições fixas; que banco usa qual esquema e a cota por cliente com resposta 429); teste com ponteiros; narração sem mudança (968 palavras) |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -112,17 +112,19 @@ Isso fecha o módulo. No próximo, a pergunta difícil: com tantas cópias e ped
 
 ## Teste da aula (opcional, para se autoavaliar)
 
+> Banco completo (14 perguntas, com gabarito): `banco-de-perguntas.md`.
+
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. O seu SaaS particiona por empresa. Um cliente novo, uma rede de lojas, passa a gerar 40% do tráfego, e os outros clientes do mesmo pedaço reclamam de lentidão (valores de exemplo). O que está acontecendo, e o que você faz?
-2. A página de um produto recebe milhões de visitas na Black Friday. Sufixo aleatório na chave é a melhor saída? O que você usaria?
-3. Por que trocar `hash % 3` por `hash % 5` é tão caro, e o que o anel de hashing consistente muda nisso?
+1. O seu SaaS particiona por empresa. Um cliente novo, uma rede de lojas, passa a gerar 40% do tráfego, e os outros clientes do mesmo pedaço reclamam de lentidão (valores de exemplo). O que está acontecendo, e o que você faz? (→ §4, A4)
+2. A página de um produto recebe milhões de visitas na Black Friday. Sufixo aleatório na chave é a melhor saída? O que você usaria? (→ §3)
+3. Por que trocar `hash % 3` por `hash % 5` é tão caro, e o que o anel de hashing consistente muda nisso? (→ §5, A3)
 
 <details><summary>Respostas</summary>
 
-1. Um ponto quente causado por um cliente gigante, com vizinhos barulhentos no mesmo pedaço. Respostas: um pedaço dedicado para o gigante; chave composta (empresa mais loja) nas tabelas enormes dele, para espalhá-las; e uma cota de requisições por cliente, para nenhum derrubar os vizinhos.
-2. Não. O calor é de leitura: cache e réplicas resolvem antes. O sufixo serve para escrita quente em poucas chaves, e cobra na leitura (ler todos os pedaços e juntar).
-3. Porque o resto da divisão muda para quase todas as chaves (só 3 de cada 15 ficam no lugar), e os dados precisam mudar de máquina. No anel, cada chave vai ao próximo servidor no sentido do relógio; um servidor novo só pega parte das chaves do vizinho.
+1. Um ponto quente causado por um cliente gigante, com vizinhos barulhentos no mesmo pedaço. Respostas: um pedaço dedicado para o gigante; chave composta (empresa mais loja) nas tabelas enormes dele, para espalhá-las; e uma cota de requisições por cliente, para nenhum derrubar os vizinhos (§4; a cota na prática em A4).
+2. Não. O calor é de leitura: cache e réplicas resolvem antes. O sufixo serve para escrita quente em poucas chaves, e cobra na leitura (ler todos os pedaços e juntar) (§3).
+3. Porque o resto da divisão muda para quase todas as chaves (só 3 de cada 15 ficam no lugar), e os dados precisam mudar de máquina. No anel, cada chave vai ao próximo servidor no sentido do relógio; um servidor novo só pega parte das chaves do vizinho (§5; as contas de quanto se move em A3).
 </details>
 
 ---
@@ -158,3 +160,52 @@ Este exercício dá ao seu **projeto-espinha** a capacidade nova do módulo 11: 
 | Vizinho barulhento (*noisy neighbor*) | cliente que, dividindo recursos com outros, consome tanto que os outros ficam lentos |
 | Cota (por cliente) | limite de requisições ou de recursos que cada cliente pode usar num período |
 | Chave composta | chave de partição formada por mais de uma coluna (empresa + loja) |
+| Fator de desequilíbrio | carga de um pedaço dividida pela carga média dos pedaços; 1 é a parte justa |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional, para depois do vídeo. Também é conteúdo da aula: o banco de perguntas pode apontar para estes itens (A1 a A4).
+
+### A1 · Achar o ponto quente: duas medidas
+
+O "Com a IA" (§8) pede métricas por pedaço e por chave. Como obtê-las e lê-las:
+
+**1. Carga por pedaço, comparada com a média.** Some as requisições (ou o uso de processador) de cada pedaço num intervalo e divida pela média. Com quatro pedaços, a parte justa de cada um é 25%. Um pedaço com 40% está com **40 ÷ 25 = 1,6 vez** a parte dele. Acima de 1,5 a 2 vezes, de forma persistente, vale investigar (valores de exemplo; o limite certo é o que o seu pedaço aguenta).
+
+**2. As chaves que mais aparecem.** Se o log de acesso tem a chave numa coluna, a contagem sai no terminal. Com a chave na quinta coluna, separada por espaços:
+
+```bash
+cut -d' ' -f5 acesso.log | sort | uniq -c | sort -rn | head
+```
+
+`cut` pega a coluna, `sort` agrupa os iguais, `uniq -c` conta cada um, `sort -rn` ordena do maior para o menor, `head` mostra os dez primeiros. Alguns bancos gerenciados mostram isso prontos (no DynamoDB, o recurso Contributor Insights lista as chaves mais acessadas).
+
+**Como ler as duas juntas:** pedaço quente com **uma** chave dominando = chave quente (sufixo, pedaço dedicado ou cache). Pedaço quente com carga espalhada entre muitas chaves = faixa ou distribuição ruim (rever a chave de partição ou dividir o pedaço). E sempre a pergunta: o calor é de **leitura** ou de **escrita** (§3)?
+
+### A2 · A conta do sufixo aleatório
+
+O sufixo espalha a escrita de uma chave por N pedaços e multiplica a leitura por N (§3). Como escolher N (valores de exemplo):
+
+- a chave quente recebe **18.000 escritas por segundo**;
+- cada pedaço aguenta, com folga, **5.000 por segundo** para uma chave;
+- N mínimo = 18.000 ÷ 5.000 = 3,6 → **4**; com margem para o pico crescer, 8.
+
+O preço: toda leitura do total dessa chave passa a ler N pedaços e somar. Com N = 8 e 2.000 leituras por segundo do total, são 16.000 leituras por segundo nos pedaços. Se essa conta pesa, guarde o total num cache, recalculado a cada poucos segundos.
+
+Duas regras práticas: aplique só às chaves medidas como quentes (uma lista explícita), e escolha o sufixo de um jeito que a leitura saiba quais existem (`#0` a `#7`), nunca um número sem limite.
+
+### A3 · Quanto se move em cada esquema, ao crescer
+
+- **Resto da divisão, de N para N + 1 pedaços:** só fica no lugar cerca de 1 chave em cada N + 1. De 4 para 5, ficam 20% e **movem 80%**; de 9 para 10, movem 90%. Quanto maior o sistema, pior.
+- **Anel com nós virtuais, de N para N + 1 servidores:** o servidor novo recebe mais ou menos a parte justa dele, 1 ÷ (N + 1) das chaves, um pouco de cada vizinho. De 3 para 4 servidores, movem **cerca de 25%**; de 9 para 10, cerca de 10%. É a conta que o exercício pede para conferir.
+- **Partições fixas, de M para M + 1 máquinas:** as chaves nunca mudam de partição; só partições inteiras mudam de máquina. Com 1.000 partições em 4 máquinas (250 em cada), uma quinta máquina fica com 200, tiradas 50 de cada: movem **200 de 1.000 = 20%** dos dados, em blocos inteiros. O limite do esquema: o número de partições é a quantidade máxima de máquinas, então ele precisa nascer grande.
+
+### A4 · Qual banco usa qual esquema, e a cota por cliente
+
+Exemplos públicos do "ajuste de precisão" de §7 (confira a versão que você usa):
+
+- **anel com nós virtuais:** o Cassandra (cada nó tem vários *tokens* no anel; o número padrão caiu de 256 para 16 na versão 4.0);
+- **número fixo de partições:** o Elasticsearch (o número de pedaços primários de um índice é escolhido na criação; mudá-lo exige recriar ou dividir o índice) e o Couchbase (1.024 pedaços fixos, chamados *vBuckets*);
+- **faixas que se dividem sozinhas:** o MongoDB e o HBase (pedaços de faixa que se partem ao crescer) e o DynamoDB (divide partições automaticamente).
+
+**A cota por cliente (§4), na prática:** conte as requisições de cada cliente por janela de tempo (por exemplo, por minuto) num contador rápido, como um cache. Passou do limite do plano dele, a API responde **429** ("muitas requisições") e informa quando tentar de novo. O limite vem do contrato e da medida: um cliente gigante pode ter um limite maior, desde que esteja no pedaço dedicado dele.

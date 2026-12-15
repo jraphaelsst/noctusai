@@ -10,9 +10,9 @@
 | Pré-requisito | Aulas 0.1 a 0.3 |
 | Fontes (internas, não narradas) | DDIA cap. 1 (Twitter, pp. 9–11) · IEEE 754 (ponto flutuante binário) · Amazon, carta aos acionistas de 2015 (decisões de "porta de mão dupla") · S2 K6, K7 · S3 insights I2-47, I2-58 · E1, vídeo `E1:V34` [17:01–19:00] (triângulo de ferro; qualidade no centro, sacrificada quando os três vértices travam) · `E1:V58` [03:30–05:01] (todo padrão de projeto tem desvantagens) · `E1:V35` [11:01–11:40] (precisão exata × velocidade) · `E1:V05` [11:00–12:30] ("melhores para quê?") · `E1:V19` (hash lento de propósito, detalhado na 4.3). Não usado, por precisão: "trava pessimista ou otimista destrói a vazão" (otimista quase não custa com pouca contenção) |
 | Aplicação de referência | Twitter/X (feed pré-calculado vs na hora), real · dinheiro em tipo exato e hash de senha lento, como trocas pequenas (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. São as perguntas P3, P5 e P10 do banco (`banco-de-perguntas.md`, 14 perguntas com gabarito), cada uma com o ponteiro da seção que a responde |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "Da prática" trocado pelo triângulo de ferro e pela pergunta "melhores para quê?"; nova seção com trocas pequenas (dinheiro exato, hash lento, padrões com desvantagens) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): precisão no dinheiro (o problema do ponto flutuante é representar centavos, não só a velocidade; ensina os dois caminhos, decimal exato e centavos inteiros); o pico do Twitter (acima de 12 mil/s) ao lado da média; decisão reversível × difícil de desfazer; nova seção 7 "Com a IA" (só vantagens; `float` para preço); teste reescrito em cenários (mural interno, `preco: float`); exercício ganha a comparação com a IA; glossário ganha ponto flutuante e decisão reversível; marcadores de tempo recontados |
+| Mudanças | v1 (2026-12-04): "Da prática" trocado pelo triângulo de ferro e pela pergunta "melhores para quê?"; nova seção com trocas pequenas (dinheiro exato, hash lento, padrões com desvantagens) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): precisão no dinheiro (o problema do ponto flutuante é representar centavos, não só a velocidade; ensina os dois caminhos, decimal exato e centavos inteiros); o pico do Twitter (acima de 12 mil/s) ao lado da média; decisão reversível × difícil de desfazer; nova seção 7 "Com a IA" (só vantagens; `float` para preço); teste reescrito em cenários (mural interno, `preco: float`); exercício ganha a comparação com a IA; glossário ganha ponto flutuante e decisão reversível; marcadores de tempo recontados · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O7 e banco de 14 perguntas em `banco-de-perguntas.md`; narração sem mudança (876 palavras); nova seção "Para aprofundar" (A1 a conta do Twitter: proporção e fan-out; A2 ver o ponto flutuante errar, o decimal certo e as parcelas em centavos; A3 o cartão de uma escolha; A4 portas de mão dupla e de mão única); teste com ponteiros; glossário ganha "proporção leitura/escrita" |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -112,15 +112,15 @@ Na próxima aula: o erro oposto, que é construir o que você ainda não precisa
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Um mural interno de uma empresa de 200 pessoas: todo mundo posta muito, e quase ninguém abre o mural. Você monta o mural na leitura ou na escrita? Por quê?
-2. A IA gerou, no modelo do produto da loja, o campo `preco: float`. O que está errado, e quais são as duas correções possíveis?
-3. Num projeto, alguém fixou escopo, prazo e custo ao mesmo tempo. O que acaba cedendo, e como isso aparece depois?
+1. Um mural interno de uma empresa de 200 pessoas: todo mundo posta muito, e quase ninguém abre o mural. Você monta o mural na leitura ou na escrita? Por quê? *(→ §3; A1)*
+2. A IA gerou, no modelo do produto da loja, o campo `preco: float`. O que está errado, e quais são as duas correções possíveis? *(→ §5; §7; A2)*
+3. Num projeto, alguém fixou escopo, prazo e custo ao mesmo tempo. O que acaba cedendo, e como isso aparece depois? *(→ §6)*
 
 <details><summary>Respostas</summary>
 
-1. Na leitura. Aqui a operação mais frequente é postar, e montar na escrita copiaria cada post para todos sem que quase ninguém leia. É o caso contrário ao do Twitter, e os números do problema decidem.
-2. Ponto flutuante não guarda centavos exatamente, e a soma de preços erra. Correções: um tipo decimal exato, ou guardar o valor em centavos como número inteiro.
-3. A qualidade, que fica no centro do triângulo de ferro: testes não escritos, refatoração adiada, código sem revisão. Aparece depois como defeito e retrabalho.
+1. Na leitura. Aqui a operação mais frequente é postar, e montar na escrita copiaria cada post para todos sem que quase ninguém leia. É o caso contrário ao do Twitter, e os números do problema decidem. (§3; A1)
+2. Ponto flutuante não guarda centavos exatamente, e a soma de preços erra. Correções: um tipo decimal exato, ou guardar o valor em centavos como número inteiro. (§5; A2)
+3. A qualidade, que fica no centro do triângulo de ferro: testes não escritos, refatoração adiada, código sem revisão. Aparece depois como defeito e retrabalho. (§6)
 </details>
 
 ---
@@ -153,3 +153,90 @@ Com a IA: peça ao Claude Code, ou à IA que você usa, o ganho e o custo dos qu
 | Ponto flutuante | o número com vírgula comum do processador: rápido, mas aproximado; nunca para dinheiro |
 | Decisão reversível | escolha fácil de desfazer; merece menos análise do que uma difícil de voltar atrás |
 | Triângulo de ferro | escopo, prazo e custo: fixe dois e o terceiro cede; travar os três sacrifica a qualidade |
+| Proporção leitura/escrita | quantas leituras acontecem para cada escrita; decide se vale trabalhar na escrita |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura curta, para quem quiser ir além do vídeo. Também é conteúdo da aula: algumas
+> perguntas do teste apontam para estes itens.
+
+### A1 · A conta do Twitter: proporção e fan-out
+
+Os números de 2012 (citados no livro *Designing Data-Intensive Applications*, cap. 1) permitem
+duas contas que decidem o caso:
+
+1. **Proporção leitura/escrita:** 300.000 aberturas do feed por segundo ÷ 4.600 tweets por
+   segundo ≈ **65 leituras para cada tweet**. Com tanta leitura, vale pagar na escrita para
+   a leitura ficar barata.
+2. **O custo da escrita (fan-out):** em média, cada tweet ia para cerca de 75 seguidores.
+   4.600 × 75 ≈ **345.000 gravações por segundo** nas caixas de entrada. Alto, mas possível.
+   Para uma conta com 30 milhões de seguidores, um tweet sozinho vira 30 milhões de gravações:
+   aí está a exceção.
+
+A regra que sai das contas: **muita leitura por escrita → trabalhe na escrita; quem tem
+seguidores demais → trabalhe na leitura.** O Twitter fez os dois, cada um onde a conta pedia.
+A aula 5.6 aprofunda.
+
+### A2 · Veja o ponto flutuante errar (e o jeito certo)
+
+Abra o console do Python (ou o do navegador, em JavaScript) e digite:
+
+```
+>>> 0.1 + 0.2
+0.30000000000000004
+```
+
+O número com vírgula comum guarda uma aproximação em base 2, e 0,1 não tem representação exata
+em base 2, assim como 1/3 não tem em base 10.
+
+**Caminho 1: decimal exato.** No Python:
+
+```
+>>> from decimal import Decimal
+>>> Decimal("0.10") + Decimal("0.20")
+Decimal('0.30')
+```
+
+Cuidado: crie o decimal **a partir de texto** (`Decimal("0.10")`). `Decimal(0.1)`, sem aspas,
+copia a aproximação do ponto flutuante:
+`Decimal('0.1000000000000000055511151231257827021181583404541015625')`.
+
+**Caminho 2: centavos inteiros.** R$ 19,90 vira `1990`. Somar e subtrair inteiros é exato. O
+cuidado é na divisão. Exemplo: R$ 100,00 em 3 parcelas são 10.000 centavos ÷ 3 = 3.333, com
+sobra de 1 centavo. As parcelas ficam 3.333, 3.333 e **3.334**: a sobra vai para uma delas, e a
+soma fecha os R$ 100,00.
+
+**No banco de dados**, o tipo também importa. No PostgreSQL, `numeric` (por exemplo,
+`numeric(12,2)`) é exato; `real` e `double precision` são ponto flutuante. Para conferir uma
+tabela, abra o arquivo que a cria (a migração) ou, no `psql`, digite `\d nome_da_tabela`: a
+lista mostra o tipo de cada coluna.
+
+### A3 · O cartão de uma escolha
+
+Para não esquecer metade da balança, escreva toda escolha importante em seis linhas:
+
+| Linha | Exemplo: contador de curtidas separado |
+|---|---|
+| **Decisão** | guardar o número de curtidas num contador, em vez de contar toda vez |
+| **O que ganho** | o post abre rápido, sem contar milhares de linhas |
+| **O que pago** | uma cópia que pode ficar diferente do original (aula 0.2) e o trabalho de mantê-la certa |
+| **Por que vale aqui** | o post é aberto muito mais vezes do que é curtido |
+| **Que número mudaria a escolha** | se contar as curtidas na hora levasse poucos milissegundos, o contador não pagaria o custo |
+| **Fácil de desfazer?** | sim: dá para apagar o contador e voltar a contar |
+
+Se a linha "o que pago" ficar vazia, a análise não acabou.
+
+### A4 · Portas de mão dupla e de mão única
+
+Na carta aos acionistas de 2015, a Amazon separou as decisões em dois tipos. As de **mão
+única** são difíceis ou impossíveis de desfazer: merecem calma, conta e conversa. As de **mão
+dupla** se desfazem com pouco custo: devem ser tomadas rápido, por poucas pessoas.
+
+Os dois erros são simétricos:
+
+- tratar tudo como mão única deixa o time lento, discutindo a cor de um botão por uma semana;
+- tratar uma mão única como mão dupla gera o erro caro: escolher às pressas o formato do
+  número do pedido que vai impresso em notas e mensagens aos clientes, e descobrir depois que
+  ele não pode mais mudar.
+
+A pergunta que separa: **se eu errar, quanto custa voltar atrás?**

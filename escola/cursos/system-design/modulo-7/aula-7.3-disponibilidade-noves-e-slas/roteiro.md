@@ -11,8 +11,8 @@
 | Fontes (internas, não narradas) | E1, vídeo `E1:V31` [23:01–24:01] (a cláusula de 99,5% no contrato; o que conta como fora do ar) · Google, *Site Reliability Engineering* (2016), cap. 3 (orçamento de erro, 100% é o alvo errado) e cap. 4 (SLI, SLO, SLA) · DDIA cap. 1 · S3 insights I2-61 (noves como orçamento; quatro noves < 9 s por dia), I2-62 (banco não pode parar dias), I2-64 (deploy consome o orçamento) · Google, *The Site Reliability Workbook* (2018), cap. 2 (SLO como documento, política do orçamento de erro) e cap. 5 (alerta por velocidade de gasto; 14,4× em 1 h ≈ 2% do orçamento de 30 dias) · caixa de ferramentas (privada) item 36 (SLO como cláusula) |
 | Precisão (⚠) | 99,5% dá **432 s = 7 min 12 s por dia**, não "18 s por dia" (SOLUC [23:31]); o número mensal do vídeo (~3 h 39 min) está certo para o mês médio de 30,4 dias. Na narração, a conta aparece em uma frase. Tabela (mês médio de 30,4 dias): 99% → 14 min 24 s/dia, ~7 h 18 min/mês · 99,5% → 7 min 12 s, ~3 h 39 min · 99,9% → 1 min 26 s, ~43 min 50 s · 99,99% → 8,6 s, ~4 min 23 s · 99,999% → 0,86 s, ~26 s. Composição em série: 0,999³ ≈ 0,997. Em paralelo, 1 − (1 − a)², **só se as cópias forem independentes** (ponte com o modo comum da 7.2). |
 | Aplicação de referência | página de status de um serviço de nuvem · contrato com SLA, reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (13 perguntas, com gabarito) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; "Para aprofundar" A1–A4 (por tempo × por pedidos e conta inversa, conta da velocidade de gasto, SLI a partir dos logs e sonda externa, série e paralelo); ponteiros no teste; resposta 2 sem cobrar o canário (aula posterior); narração sem mudança |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida |
 
@@ -107,15 +107,15 @@ Na próxima aula: como perder uma parte do sistema sem perder o todo.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Um fornecedor oferece 99,95% de disponibilidade mensal. O seu deploy de hoje para o sistema por 15 minutos, uma vez por semana. Esse ritmo de deploy cabe no orçamento? Mostre a conta (mês de 30 dias).
-2. O seu SLO é 99,9% em 30 dias. Na primeira semana, uma queda gastou 35 dos ~43 minutos do mês. O time quer subir uma migração grande amanhã. O que o orçamento de erro diz, e o que precisava estar combinado antes?
-3. Seu serviço depende, ao mesmo tempo, de duas peças com 99,9% cada. O time propõe prometer 99,9% no contrato e medir só nos logs do próprio servidor. Aponte os problemas.
+1. Um fornecedor oferece 99,95% de disponibilidade mensal. O seu deploy de hoje para o sistema por 15 minutos, uma vez por semana. Esse ritmo de deploy cabe no orçamento? Mostre a conta (mês de 30 dias). *(→ §2, §3)*
+2. O seu SLO é 99,9% em 30 dias. Na primeira semana, uma queda gastou 35 dos ~43 minutos do mês. O time quer subir uma migração grande amanhã. O que o orçamento de erro diz, e o que precisava estar combinado antes? *(→ §3, §7)*
+3. Seu serviço depende, ao mesmo tempo, de duas peças com 99,9% cada. O time propõe prometer 99,9% no contrato e medir só nos logs do próprio servidor. Aponte os problemas. *(→ §3, §4, §5)*
 
 <details><summary>Respostas</summary>
 
-1. Não cabe. 0,05% de 30 dias = 0,0005 × 43.200 min ≈ 21,6 min por mês. Quatro deploys de 15 min somam 60 min: quase três vezes o orçamento, antes de qualquer queda de verdade. O caminho é o deploy sem parada (aula 7.7), não aceitar um número menor.
-2. Sobram ~8 min no mês: a mudança arriscada espera, ou sai de um jeito que gaste quase nada (canário com rollback rápido). Quem decide é a política do orçamento, combinada antes, por escrito, entre engenharia e produto; sem ela, a discussão acontece no pior momento.
-3. Primeiro: com as duas em série, o máximo é 0,999 × 0,999 ≈ 99,8%, abaixo do prometido; só promete mais quem funciona sem uma delas (degradação) ou tem cópias independentes. Segundo: medir só no servidor não vê o pedido que falhou antes de chegar (DNS, rede, balanceador); falta uma sonda externa ou a medida do balanceador. Terceiro: o SLA do contrato deveria ficar abaixo do SLO interno, não igual a ele.
+1. Não cabe. 0,05% de 30 dias = 0,0005 × 43.200 min ≈ 21,6 min por mês. Quatro deploys de 15 min somam 60 min: quase três vezes o orçamento, antes de qualquer queda de verdade. O caminho é o deploy sem parada (aula 7.7), não aceitar um número menor (§2, §3).
+2. Sobram ~8 min no mês: a mudança arriscada espera, ou sai de um jeito que gaste quase nada (entregar aos poucos, com volta rápida, é assunto da aula 7.7). Quem decide é a política do orçamento, combinada antes, por escrito, entre engenharia e produto; sem ela, a discussão acontece no pior momento (§3, §7).
+3. Primeiro: com as duas em série, o máximo é 0,999 × 0,999 ≈ 99,8%, abaixo do prometido; só promete mais quem funciona sem uma delas (degradação) ou tem cópias independentes. Segundo: medir só no servidor não vê o pedido que falhou antes de chegar (DNS, rede, balanceador); falta uma sonda externa ou a medida do balanceador. Terceiro: o SLA do contrato deveria ficar abaixo do SLO interno, não igual a ele (§5, §4, §3).
 </details>
 
 ---
@@ -145,3 +145,52 @@ Na próxima aula: como perder uma parte do sistema sem perder o todo.
 | Dependência em série | peça sem a qual o serviço não responde; as indisponibilidades se somam |
 | Velocidade de gasto (*burn rate*) | quantas vezes mais rápido que o normal o orçamento de erro está sendo gasto; é a base do alarme do SLO |
 | Política do orçamento de erro | o acordo escrito do que acontece quando o orçamento acaba (por exemplo, só correções até ele voltar) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+**A1 · Por tempo ou por pedidos, e a conta de volta.** Disponibilidade pode ser medida de dois jeitos:
+- **por tempo:** minutos em que o sistema estava bom ÷ minutos da janela;
+- **por pedidos:** pedidos bons ÷ pedidos válidos (é o SLI da §3).
+
+Eles contam histórias diferentes. Uma queda de 20 minutos às 3 da manhã, com quase ninguém usando, pesa igual a uma queda de 20 minutos às 20h na conta por tempo, mas quase nada na conta por pedidos. E um sistema que falha 2% dos pedidos o dia inteiro parece "de pé" na conta por tempo e está ruim na conta por pedidos. Por pedidos costuma refletir melhor o que o usuário sentiu; por tempo é mais fácil de escrever em contrato.
+
+As duas contas que você mais vai fazer:
+- **do número para o tempo:** tempo permitido = (1 − SLO) × tempo da janela. Ex.: 99,9% em 30 dias = 0,001 × 43.200 min = 43,2 min.
+- **do tempo para o número:** disponibilidade = 1 − tempo fora ÷ tempo da janela. Ex.: 90 min fora num mês de 30 dias = 1 − 90 ÷ 43.200 ≈ 99,79%.
+
+O mês muda o resultado um pouco: 30 dias dão 43.200 min, o mês médio (30,4 dias) dá ~43.800 min, 31 dias dão 44.640 min. Por isso a cláusula diz a janela ("30 dias corridos" ou "mês do calendário").
+
+**A2 · A conta da velocidade de gasto.** A **velocidade de gasto** compara o ritmo atual com o ritmo que gastaria o orçamento exatamente no fim da janela:
+
+**velocidade = fração de pedidos ruins agora ÷ (1 − SLO)**
+
+Com SLO de 99,9%, o permitido é 0,1%. Se, na última hora, 1,44% dos pedidos foram ruins: 1,44 ÷ 0,1 = **14,4×**. E **dias até zerar = janela ÷ velocidade**: 30 ÷ 14,4 ≈ 2,1 dias. Quanto uma hora nesse ritmo gasta: 14,4 × 1 h ÷ 720 h (30 dias) = **2% do orçamento**.
+
+O livro de prática de SRE do Google (*The Site Reliability Workbook*, 2018, cap. 5) sugere três alarmes, cada um olhando uma janela:
+
+| Ritmo | Por quanto tempo | Gasta do orçamento de 30 dias | O que faz |
+|---|---|---|---|
+| 14,4× | 1 hora | 2% | acorda alguém |
+| 6× | 6 horas | 5% | acorda alguém |
+| 1× | 3 dias | 10% | abre um chamado para o horário de trabalho |
+
+A ideia: quanto mais rápido o gasto, mais cedo o alarme toca; um ritmo lento espera o horário comercial. E o contrário também é informação: se o mês termina com o orçamento quase intacto, dá para arriscar mais, ou o SLO está frouxo para o que o negócio precisa.
+
+**A3 · Como calcular o SLI a partir dos logs.** A receita tem três passos:
+1. **Escolha a fonte.** O log do **balanceador** registra cada pedido com status e tempo de resposta, inclusive os que ele mesmo devolveu porque o servidor não respondeu (504). O log da aplicação perde esses.
+2. **Separe os válidos.** Tire os pedidos que a cláusula diz que não contam (erros do cliente, 4xx). O que sobra é o denominador.
+3. **Conte os bons.** Bons = válidos que deram certo **e** responderam dentro do tempo da cláusula.
+
+Com os logs numa tabela `requisicoes(rota, status, duracao_ms, momento)`, a consulta fica assim (PostgreSQL):
+```sql
+SELECT
+  count(*) FILTER (WHERE status < 400 AND duracao_ms <= 1000)::numeric
+  / count(*) AS sli
+FROM requisicoes
+WHERE rota = 'POST /pedidos'
+  AND momento >= now() - interval '30 days'
+  AND status NOT BETWEEN 400 AND 499;   -- erro do cliente não conta
+```
+Os logs não veem o pedido que nem chegou (DNS errado, certificado vencido, rede). Para esse, use uma **sonda externa**: um programa rodando **fora** da sua infraestrutura (outro provedor, outra região) que faz o pedido a cada minuto e registra se deu certo. Muitos serviços de monitoramento oferecem isso pronto.
+
+**A4 · Série e paralelo, com o que entra na conta.** **Em série** (o serviço precisa de todas ao mesmo tempo): multiplique. 0,999 × 0,999 × 0,999 ≈ 0,997, ou seja, ~99,7%. Um atalho que funciona para números altos: some as indisponibilidades (0,1% + 0,1% + 0,1% = 0,3%). **Em paralelo** (qualquer cópia serve): a chance de todas caírem juntas é o produto das indisponibilidades, 1 − (1 − a)ⁿ. Duas cópias de 99%: 1 − 0,01 × 0,01 = 99,99%. Mas essa conta supõe que as cópias caem de forma **independente**; com o modo comum da aula 7.2, ela é otimista demais. E só entra na conta em série a dependência sem a qual o serviço **não responde**: se o serviço sabe funcionar sem ela, de outro jeito, ela sai da multiplicação. Como fazer isso é o assunto da próxima aula.

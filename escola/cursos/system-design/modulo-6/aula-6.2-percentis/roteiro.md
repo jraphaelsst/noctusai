@@ -10,9 +10,9 @@
 | Pré-requisito | Aula 6.1 (throughput e latência) |
 | Fontes (internas, não narradas) | O especialista não cobre o tema: aula com fonte substituta (mapa §1). DDIA cap. 1 ("Describing performance": percentis, cauda, amplificação da cauda, médias de percentis) · Google SRE book (cap. 6, monitoramento: percentis e histogramas) · Dean e Barroso, "The Tail at Scale" (CACM, 2013) · S2 K5. O "Da prática" é experiência nossa, marcado assim na narração. · Gil Tene, "How NOT to Measure Latency" (omissão coordenada; geradores de ritmo fixo, como wrk2) · Google SRE workbook, cap. 2 (SLI como razão de eventos bons ÷ válidos) |
 | Aplicação de referência | o tempo de abertura do app do iFood, real; o aluno mede o p95 no clone (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; correspondem a P1, P8 e P6 do banco `banco-de-perguntas.md` (15 perguntas com gabarito e ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" A1 (percentil com a mão: lista e histograma), A2 (ritmo fixo no k6/wrk2), A3 (a conta 1 − (1 − p)ⁿ), A4 (meta como contagem, passo a passo); glossário +1 (modelo fechado); TELA do §4 corrigida ("três cartões" → "quatro"); exercício aponta para A1 e A2; narração sem mudança (883 palavras) |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -55,7 +55,7 @@ Os percentis altos medem a **latência de cauda**. E quem cai na cauda, muitas v
 
 ### 4. Quatro regras para medir (≈ 2 min)
 
-**TELA:** três cartões entram, um por vez.
+**TELA:** quatro cartões entram, um por vez.
 - Cartão 1, "meça do lado de quem espera": a linha do tempo de um pedido, com um trecho "fila de entrada + rede" antes do trecho "servidor". O cronômetro do servidor só cobre o segundo trecho; o cronômetro do Cliente cobre os dois.
 - Cartão 2, "a cauda se multiplica": um pedido da tela inicial se abre em cem setas para cem peças **Servidor (API)** pequenas. Uma delas acende na cor de alerta. Um contador mostra "1 − 0,99¹⁰⁰ ≈ 63%".
 - Cartão 3, "nunca tire média de percentis": dois cartões "p99 = 1 s" e "p99 = 3 s" com um "= 2 s?" riscado; ao lado, dois histogramas que se somam num só.
@@ -108,23 +108,23 @@ Na próxima aula: como achar o recurso que trava primeiro.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. O p95 de uma rota é 800 ms. O que essa frase diz, em palavras?
-2. Seu teste de carga usa 50 usuários virtuais, e cada um só manda o próximo pedido quando o anterior volta. Durante o teste, o servidor trava por 3 segundos, e o p99 do relatório continua ótimo. Por que esse número não é confiável, e o que você muda no teste?
-3. Dois servidores têm p99 de 1 s e de 3 s. Por que você não pode dizer que o p99 do conjunto é 2 s?
+1. O p95 de uma rota é 800 ms. O que essa frase diz, em palavras? (→ §3)
+2. Seu teste de carga usa 50 usuários virtuais, e cada um só manda o próximo pedido quando o anterior volta. Durante o teste, o servidor trava por 3 segundos, e o p99 do relatório continua ótimo. Por que esse número não é confiável, e o que você muda no teste? (→ §4, A2)
+3. Dois servidores têm p99 de 1 s e de 3 s. Por que você não pode dizer que o p99 do conjunto é 2 s? (→ §4, A1)
 
 <details><summary>Respostas</summary>
 
-1. Que 95% dos pedidos dessa rota terminaram em até 800 ms e 5% demoraram mais.
-2. Porque, durante a trava, o gerador também parou de mandar pedidos: registrou 50 pedidos lentos em vez das centenas que usuários reais teriam mandado nesses 3 segundos (omissão coordenada). Para medir latência, use um gerador de ritmo fixo, que manda pedidos no relógio, responda o servidor ou não.
-3. Porque percentil não se soma nem se divide: o p99 do conjunto depende de quantos pedidos cada servidor atendeu. É preciso juntar os dados brutos ou os histogramas e calcular de novo.
+1. Que 95% dos pedidos dessa rota terminaram em até 800 ms e 5% demoraram mais. (ver §3)
+2. Porque, durante a trava, o gerador também parou de mandar pedidos: registrou 50 pedidos lentos em vez das centenas que usuários reais teriam mandado nesses 3 segundos (omissão coordenada). Para medir latência, use um gerador de ritmo fixo, que manda pedidos no relógio, responda o servidor ou não (ver §4 e A2).
+3. Porque percentil não se soma nem se divide: o p99 do conjunto depende de quantos pedidos cada servidor atendeu. É preciso juntar os dados brutos ou os histogramas e calcular de novo. (ver §4 e A1)
 </details>
 
 ---
 
 ## Exercício (≈ 15 min, fora do vídeo)
 
-1. Rode de novo o teste de carga da aula 6.1 no clone, agora num **ritmo fixo** (pedidos por segundo, não usuários que esperam a resposta), abaixo do ponto em que a latência dispara.
-2. Com a sua IA: peça ao Claude Code, ou à IA que você usa, para calcular p50, p95, p99 e a média a partir dos tempos que o teste gravou, e para desenhar o histograma. Confira um dos percentis você mesmo, ordenando os tempos.
+1. Rode de novo o teste de carga da aula 6.1 no clone, agora num **ritmo fixo** (pedidos por segundo, não usuários que esperam a resposta; como configurar: A2), abaixo do ponto em que a latência dispara.
+2. Com a sua IA: peça ao Claude Code, ou à IA que você usa, para calcular p50, p95, p99 e a média a partir dos tempos que o teste gravou, e para desenhar o histograma. Confira um dos percentis você mesmo, ordenando os tempos (método da posição: A1).
 3. Responda: a média ficou perto de qual percentil? Quantas vezes o p99 é maior que o p50?
 4. Escreva a meta de desempenho dessa rota no formato da aula: percentil, lugar de medida e janela. Depois, reescreva a mesma meta como contagem (pedidos abaixo do limite ÷ total).
 
@@ -145,3 +145,24 @@ Na próxima aula: como achar o recurso que trava primeiro.
 | Meta de desempenho (SLO, aqui) | percentil + lugar de medida + janela de tempo; melhor escrita como contagem (pedidos abaixo do limite ÷ total); aprofundada na aula 7.3 |
 | Omissão coordenada (*coordinated omission*) | o gerador de carga que espera a resposta para mandar o próximo pedido deixa de medir justamente a espera durante uma trava; a cauda sai bonita demais |
 | Gerador de ritmo fixo (modelo aberto) | manda pedidos num ritmo marcado pelo relógio, sem esperar as respostas; é o que mede a latência como o usuário a sente |
+| Modelo fechado (aqui) | gerador de carga com um número fixo de usuários virtuais, cada um esperando a resposta antes de mandar o próximo pedido; é o modo que sofre de omissão coordenada |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+**A1 · Calcular um percentil com a mão: lista e histograma**
+
+*Com a lista de tempos.* Ponha os tempos em ordem crescente. Para o percentil *p* de *n* medidas, a posição é *p* % de *n*, arredondada para cima. Com 20 tempos, o p95 é o 19º (95% de 20 = 19); o p50 é o 10º. Esse é o **método da posição** (em inglês, *nearest rank*). Planilhas e bibliotecas costumam **interpolar** entre duas posições vizinhas, então o número delas pode sair um pouco diferente do seu; com muitas medidas, a diferença some. Com poucas medidas, o p99 quase não tem significado: com 50 tempos, o p99 é simplesmente o mais lento.
+
+*Com um histograma.* As ferramentas de monitoramento não guardam cada tempo: guardam quantos pedidos caíram em cada faixa. Para achar o p95, some as contagens da esquerda para a direita até passar de 95% do total; o p95 está dentro da faixa em que isso aconteceu. Exemplo (valores de exemplo): 1.000 pedidos; até 100 ms, 700; até 250 ms, 900; até 500 ms, 960; até 1 s, 995; acima, 5. O p95 (o 950º pedido) está entre 250 e 500 ms. A ferramenta estima um valor dentro da faixa (costuma supor que os pedidos se espalham por igual dentro dela), por isso o percentil de um histograma é **aproximado**, e o erro depende da largura das faixas. Por isso juntar servidores é fácil: soma-se a contagem de cada faixa e calcula-se de novo.
+
+**A2 · Rodar o teste em ritmo fixo**
+
+No modo comum, o gerador tem um número fixo de usuários virtuais, e cada um espera a resposta para mandar o próximo pedido (**modelo fechado**). No **ritmo fixo** (**modelo aberto**), você diz quantos pedidos por segundo quer, e o gerador manda nesse ritmo, responda o servidor ou não. No k6, isso é o executor `constant-arrival-rate` (você dá a taxa, a unidade de tempo e um estoque de usuários virtuais para ele usar); no wrk2, é a opção `-R` (pedidos por segundo). Um sinal de que o teste não aguentou o ritmo: o k6 avisa quando faltam usuários virtuais para manter a taxa (pedidos que não saíram). Se isso aparecer, o servidor já estava saturado, ou o estoque de usuários virtuais estava pequeno.
+
+**A3 · A conta da cauda que se multiplica**
+
+Se cada serviço é lento numa fração *p* das vezes e a tela espera *n* serviços independentes, a chance de a tela ser lenta é **1 − (1 − p)ⁿ**. Com p = 1% e n = 100: 1 − 0,99¹⁰⁰ ≈ 63%. Com n = 10: 1 − 0,99¹⁰ ≈ 9,6%. Com n = 3: ≈ 3%. Por isso, quanto mais serviços uma tela chama em paralelo, mais importa o p99 de **cada** um, e não a média deles. A conta supõe que as lentidões são independentes; quando várias vêm da mesma causa (o mesmo banco lento), elas andam juntas e a conta muda.
+
+**A4 · Meta como contagem, passo a passo**
+
+A meta "p95 abaixo de 1 s" vira: **pedidos que terminaram em menos de 1 s ÷ todos os pedidos válidos ≥ 95%**. Para juntar dois servidores ou dois dias, some os numeradores e some os denominadores, e só então divida. Exemplo (valores de exemplo): segunda, 47.000 bons de 50.000; terça, 18.600 de 20.000. Juntos: 65.600 ÷ 70.000 = 93,7%, abaixo da meta, embora a terça sozinha (93%) e a segunda sozinha (94%) pareçam "quase lá". Média das porcentagens daria 93,5%, um número que não corresponde a nada. "Válido" exclui o que não deve contar contra você (por exemplo, pedidos malformados), e essa regra tem de estar escrita. A aula 7.3 aprofunda esse formato.

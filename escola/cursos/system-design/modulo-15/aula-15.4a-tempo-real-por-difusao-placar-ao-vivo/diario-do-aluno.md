@@ -13,4 +13,5 @@
 | A aula ficou longa, curta ou no ponto? | |
 | Resposta do exercício (número de nós + o que aconteceu com o Last-Event-ID + os três casos do dia a dia) | |
 | A IA discordou de alguma decisão sua? Qual, e o que você decidiu? | |
+| Leu o "Para aprofundar"? Algum item ficou confuso? | |
 | Uma frase: o que você leva desta aula? | |

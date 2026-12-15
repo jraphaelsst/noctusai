@@ -10,10 +10,10 @@
 | Pré-requisito | Aula 2.4 (versionamento de API) · Aula 1.1 (o número que não cabe) · Aula 7.7 (deploy sem parar o sistema) |
 | Fontes (internas, não narradas) | DDIA cap. 4 (o dado vive mais que o código; compatibilidade para trás e para frente; implantação gradual; Protocol Buffers, Thrift e Avro: números de campo, campos opcionais, valores padrão) · documentação do Protocol Buffers (regras de atualização: não reusar número de campo, `reserved`; campos desconhecidos preservados ao regravar) · especificação do Avro (resolução entre o esquema de escrita e o de leitura, pelo nome) · DDIA cap. 4 (o código antigo que lê, altera e regrava pode apagar o campo novo) · padrão "expand and contract" / *parallel change* (Danilo Sato, no site de Martin Fowler, 2014) · relatório do comitê de investigação do voo 501 do Ariane 5 (J.-L. Lions, 1996) · E1, vídeo `E1:V30` [09:32–11:30] (a conversão para inteiro de 16 bits) e [38:00–39:01] (software do Ariane 4 reaproveitado; dados do Ariane 5 fora dos testes) |
 | Aplicação de referência | app antigo no celular falando com a API nova · o Ariane 5 (1996), reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 14 perguntas, com ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): correção de precisão: JSON, Protocol Buffers e Avro não seguem "as mesmas regras" de mecanismo (número de campo × nome com esquema de escrita e de leitura × sem esquema), só os mesmos princípios; bibliotecas que rejeitam campo desconhecido por padrão; armadilhas do código antigo que regrava e apaga o campo novo e do valor novo numa lista fechada; bloco novo "Com a IA"; teste reescrito com cenários |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): correção de precisão: JSON, Protocol Buffers e Avro não seguem "as mesmas regras" de mecanismo (número de campo × nome com esquema de escrita e de leitura × sem esquema), só os mesmos princípios; bibliotecas que rejeitam campo desconhecido por padrão; armadilhas do código antigo que regrava e apaga o campo novo e do valor novo numa lista fechada; bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (como Protocol Buffers, Avro e JSON aplicam as regras, com o padrão das bibliotecas; mudar o banco sem travar a tabela, que o exercício já pedia e nenhuma aula ensinava; achar e conferir premissas de faixa, com a conta do tempo até o teto; a ordem das publicações: quem lê antes de quem escreve); teste da aula com ponteiros, pergunta 3 trocada por uma de interpretar (migração da IA); glossário: esquema de escrita/leitura, bloqueio, preenchimento em lotes; narração sem mudança |
 
 ---
 
@@ -102,15 +102,15 @@ Na próxima aula: dívida técnica e sistemas legados.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Você acrescentou o campo `apelido` ao perfil. O app antigo, que não conhece o campo, abre o perfil, muda o nome e grava o perfil inteiro de volta. O que pode acontecer com o apelido, e qual regra evita isso?
-2. Você precisa trocar a coluna `telefone` (texto livre) por `telefone_e164` (formato padronizado). Descreva as três etapas.
-3. Qual é a lição do Ariane 5 para quem reaproveita um componente?
+1. Você acrescentou o campo `apelido` ao perfil. O app antigo, que não conhece o campo, abre o perfil, muda o nome e grava o perfil inteiro de volta. O que pode acontecer com o apelido, e qual regra evita isso? *(→ §3, §2)*
+2. Você precisa trocar a coluna `telefone` (texto livre) por `telefone_e164` (formato padronizado), numa tabela de 50 milhões de linhas. Descreva as três etapas e diga onde entra a coluna obrigatória. *(→ §3, A2)*
+3. A IA entregou esta migração para ir junto com o código novo: `ALTER TABLE clientes RENAME COLUMN telefone TO telefone_e164;` e, em seguida, `ALTER TABLE clientes ALTER COLUMN telefone_e164 SET NOT NULL;`. O que dá errado durante a publicação gradual? *(→ §3, §7, A2)*
 
 <details><summary>Respostas</summary>
 
-1. O apelido pode sumir: o código antigo regrava o registro sem o campo que não conhecia. A regra é preservar o que não se entende (ou gravar só os campos alterados). É um caso de compatibilidade para frente: o código antigo precisa conviver com o dado novo sem estragá-lo. Para trás é o inverso: o código novo lê o dado antigo.
-2. Expandir: criar `telefone_e164` e passar a escrever nas duas colunas. Migrar: preencher `telefone_e164` nas linhas antigas. Contrair: remover `telefone` quando nenhuma versão do código ler mais dela.
-3. O contrato inclui faixas de valor e premissas, não só nomes e tipos. Ao reusar um componente num lugar novo, teste com a faixa de entrada do lugar novo.
+1. O apelido pode sumir: o código antigo regrava o registro sem o campo que não conhecia. A regra é preservar o que não se entende (ou gravar só os campos alterados) (§3). É um caso de compatibilidade para frente: o código antigo precisa conviver com o dado novo sem estragá-lo. Para trás é o inverso: o código novo lê o dado antigo (§2).
+2. Expandir: criar `telefone_e164` aceitando vazio e passar a escrever nas duas colunas. Migrar: preencher `telefone_e164` nas linhas antigas, em lotes. Contrair: remover `telefone` quando nenhuma versão do código ler mais dela (§3). A obrigatoriedade (`NOT NULL`) só entra depois do preenchimento, porque conferir 50 milhões de linhas trava a tabela (A2).
+3. Renomear na mesma publicação quebra a metade dos servidores que ainda roda o código antigo e procura `telefone` (§3, §7). E tornar a coluna obrigatória numa tabela grande trava a tabela enquanto o banco confere todas as linhas, e falha se alguma linha antiga estiver vazia (A2). O certo é expandir, migrar em lotes e contrair.
 </details>
 
 ---
@@ -138,3 +138,54 @@ Na próxima aula: dívida técnica e sistemas legados.
 | Expandir e contrair | mudar o banco em etapas: cria o novo, migra, remove o velho quando ninguém mais usa (definido na aula 7.7; aqui é retomado) |
 | Estouro (*overflow*) | valor grande demais para o tipo que deveria guardá-lo |
 | Premissa | algo que o código supõe sobre o dado sem conferir ("nunca passa de cem") |
+| Esquema de escrita / esquema de leitura | no Avro, o esquema com que o dado foi gravado e o esquema que o código que lê espera; o leitor compara os dois pelo nome dos campos |
+| Bloqueio (*lock*) | trava que o banco põe numa tabela durante uma operação; enquanto ela dura, outras leituras ou escritas esperam na fila |
+| Preenchimento em lotes (*backfill*) | copiar ou calcular o dado antigo para a coluna nova aos poucos, um pedaço por vez, em vez de numa transação gigante |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+### A1 — Como cada formato aplica as regras
+
+Os princípios da §3 são os mesmos; o jeito de cada formato cumpri-los muda.
+
+| | Protocol Buffers | Avro | JSON |
+|---|---|---|---|
+| Como identifica o campo | pelo **número** declarado no esquema (`string apelido = 4;`); o nome não vai no dado | pelo **nome**, comparando o esquema de escrita (guardado junto do arquivo ou num registro de esquemas) com o de leitura | pelo nome que está no próprio texto; não há esquema obrigatório |
+| Campo novo | entra com número novo; quem não conhece o número o ignora | precisa de **valor padrão** no esquema de leitura, senão o código novo não consegue ler o dado antigo que não tem o campo | entra no texto; quem lê precisa tratar a ausência (dado antigo) |
+| Campo removido | o número e o nome vão para a lista `reserved`, para ninguém reusar | só se ele tinha valor padrão; quem ainda lê com o esquema antigo usa o padrão | o combinado do time decide; o código antigo que exige o campo quebra |
+| Campo desconhecido | ignorado na leitura e, nas versões atuais da biblioteca, preservado quando a mensagem é relida e regravada | o que só existe no esquema de escrita é ignorado pelo leitor | depende da biblioteca: algumas **rejeitam** por padrão (o Jackson, de Java, falha com campo desconhecido se ninguém mudar a configuração); outras ignoram (o Pydantic, de Python, ignora por padrão) |
+
+Lista fechada (*enum*) segue a mesma ideia: o código antigo precisa de um caminho para o valor que não conhece, como mostrar "em processamento" em vez de travar. Escreva esse caminho **antes** de precisar dele (aula 2.4 §2).
+
+### A2 — Mudar o banco sem travar a tabela
+
+Toda mudança de estrutura pede ao banco um **bloqueio** na tabela. Se ele dura milissegundos, ninguém percebe. Se dura minutos numa tabela de 50 milhões de linhas, todo pedido que precisa daquela tabela espera, e o site para, mesmo com o código certo. Os exemplos abaixo são do PostgreSQL; outros bancos têm regras parecidas, mas confira a documentação do seu.
+
+- **Coluna nova que aceita vazio:** rápida, só muda a definição da tabela.
+- **Coluna nova com valor padrão fixo:** rápida a partir do PostgreSQL 11; em versões antigas, o banco reescrevia a tabela inteira.
+- **Tornar uma coluna obrigatória (`NOT NULL`) numa tabela grande:** o banco precisa ler todas as linhas para conferir, com a tabela travada. Por isso a obrigatoriedade vem no fim, depois que o dado antigo foi preenchido.
+- **Mudar o tipo de uma coluna:** em geral reescreve a tabela inteira. É mais um motivo para tratar mudança de tipo como coluna nova (§3).
+- **Índice novo:** o `CREATE INDEX` comum bloqueia as escritas enquanto o índice é montado; o `CREATE INDEX CONCURRENTLY` monta sem bloquear as escritas, mais devagar.
+- **Preencher o dado antigo:** em **lotes** (por exemplo, dez mil linhas por vez), não num único comando sobre a tabela toda, que seguraria bloqueios e uma transação enorme.
+- **Proteção extra:** um limite de espera pelo bloqueio (`lock_timeout`) faz a migração desistir, em vez de ficar na fila e fazer todos os pedidos esperarem atrás dela.
+
+A pergunta do exercício, "a migração trava a tabela por muito tempo?", se responde com esta lista: para cada comando, qual bloqueio ele pede e se ele lê ou reescreve a tabela inteira.
+
+### A3 — Como achar e conferir uma premissa de faixa
+
+Uma premissa de faixa é um número que o código supõe sem conferir. Três lugares para procurar:
+
+1. **O tipo da coluna ou do campo.** No PostgreSQL, `\d pedidos` (no `psql`) mostra se o `id` é `integer` (32 bits, até 2.147.483.647, aula 1.1 §5) ou `bigint` (64 bits).
+2. **O valor atual e a velocidade.** `SELECT max(id) FROM pedidos;` hoje e daqui a uma semana. A conta de quanto tempo falta é: (teto − valor atual) ÷ crescimento por dia. Exemplo: `id` em 2.000.000.000, crescendo 1 milhão por dia → (2.147.483.647 − 2.000.000.000) ÷ 1.000.000 ≈ 147 dias.
+3. **As regras escritas no código:** campos de texto com tamanho fixo, validações que "nunca passam de 100", contadores de 8 ou 16 bits.
+
+Para cada premissa achada: escreva-a (um comentário, um teste ou uma validação na entrada que recusa o valor fora da faixa com mensagem clara) e ponha um alerta antes do teto, não no teto. Foi isso que faltou nas três conversões sem proteção do Ariane 5: a premissa existia, mas não estava escrita em lugar nenhum.
+
+### A4 — A ordem das publicações
+
+Quando uma mudança tem um lado que **escreve** o dado novo e um lado que **lê**, a ordem importa:
+
+- **primeiro publique quem lê**, já preparado para o valor ou o campo novo (e ainda funcionando com o antigo);
+- **depois publique quem escreve** o valor novo.
+
+Se a ordem for inversa, o dado novo chega a leitores antigos. É o caso do "devolvido" da §3: se o serviço de pedidos começa a gravar "devolvido" antes de os apps e os consumidores da fila saberem lidar com ele, cada leitor antigo vira um ponto de falha. Num app de celular, "quem lê" inclui as versões que o usuário não atualizou; por isso o caminho para o valor desconhecido precisa existir desde a primeira versão (aula 2.4 §2).

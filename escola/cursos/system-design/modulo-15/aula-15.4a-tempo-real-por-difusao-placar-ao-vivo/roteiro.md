@@ -10,9 +10,9 @@
 | Pré-requisito | Aula 15.1 · 1.6 (HTTP, 101) · 6.5 (balanceador) · 6.6 (cache) · 7.5 (idempotência) · 13.2 (fila × log) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V11` [01:31–11:30] (os quatro transportes) e [33:31–35:01] (uma conexão com o Pub/Sub por processo, não por cliente) · `E1:V12` [00:31–01:30], [16:01–16:30], [40:31–46:00] (placar: estado completo no cache, Pub/Sub por partida, mapa de conexões na memória do servidor) · MDN, "Using server-sent events" e `EventSource` (formato `data:`/`event:`/`id:`/`retry:`, `Last-Event-ID`, limite de 6 conexões por origem no HTTP/1.1) · WHATWG HTML Living Standard, seção Server-sent events · RFC 6455 (WebSocket, `101 Switching Protocols`) · docs do Redis Pub/Sub (entrega no máximo uma vez) · docs do nginx (`X-Accel-Buffering`) · mapa v2, decisões #1, #36 e flags da 15.4 · revisão 2026-12-05: caixa de ferramentas #44 (SSE que vira polling sem querer); conta de banda do gol nossa |
 | Aplicação de referência | placar ao vivo de uma Copa do Mundo (real); na tela, placar genérico "Time A × Time B", sem marcas (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" A1–A5 (anatomia do stream SSE e como olhar com `curl -N` e DevTools; o que o `Last-Event-ID` faz e não faz, `204` encerra; a conta de cada degrau e do reconectar; abertura do WebSocket pela RFC 6455 e o proxy; buffer, tempo de silêncio e batimento); glossário +5; teste com ponteiros; narração sem mudança |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -106,15 +106,15 @@ Na próxima aula: o chat, onde perder uma mensagem não é tolerável.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Um app só precisa mostrar o status do pedido mudando, e a equipe quer WebSocket "porque é mais rápido". O que você responde?
-2. Por que o placar pode usar um Pub/Sub sem retenção mesmo sabendo que uma tela desconectada perde a mensagem?
-3. Por que não colocar o token de acesso na URL da conexão SSE?
+1. Um app só precisa mostrar o status do pedido mudando, e a equipe quer WebSocket "porque é mais rápido". O que você responde? (→ §2)
+2. Por que o placar pode usar um Pub/Sub sem retenção mesmo sabendo que uma tela desconectada perde a mensagem? (→ §3)
+3. Por que não colocar o token de acesso na URL da conexão SSE? (→ §4, §7, A1)
 
 <details><summary>Respostas</summary>
 
-1. Com a conexão aberta, a latência dos dois é parecida; a diferença é a direção. Aqui só o servidor fala, então SSE resolve com menos infraestrutura. WebSocket entra quando os dois lados falam o tempo todo.
-2. Porque cada mensagem é o placar completo, com versão (e um Pub/Sub sem retenção, como o do Redis, não guarda nada para quem está fora): a próxima mensagem conserta a perdida, e quem reconecta lê o placar do cache.
-3. Porque a URL vaza em logs, no histórico e em cabeçalhos de referência; quem tem o token age como o usuário. Use cookie seguro, ticket curto de uso único ou cabeçalho.
+1. (§2) Com a conexão aberta, a latência dos dois é parecida; a diferença é a direção. Aqui só o servidor fala, então SSE resolve com menos infraestrutura. WebSocket entra quando os dois lados falam o tempo todo.
+2. (§3) Porque cada mensagem é o placar completo, com versão (e um Pub/Sub sem retenção, como o do Redis, não guarda nada para quem está fora): a próxima mensagem conserta a perdida, e quem reconecta lê o placar do cache.
+3. (§4, §7; A1 explica por que o `EventSource` não manda cabeçalho) Porque a URL vaza em logs, no histórico e em cabeçalhos de referência; quem tem o token age como o usuário. Use cookie seguro, ticket curto de uso único ou cabeçalho.
 </details>
 
 ---
@@ -145,3 +145,53 @@ Na próxima aula: o chat, onde perder uma mensagem não é tolerável.
 | `Last-Event-ID` | o número do último evento recebido, enviado pelo navegador ao reconectar |
 | Batimento (*heartbeat*) | mensagem vazia periódica que mantém a conexão viva |
 | Polling sem querer | SSE cortado e reaberto em sequência; no log, muitas requisições curtas no lugar de uma longa |
+| `text/event-stream` | o tipo de conteúdo da resposta SSE; sem ele, o navegador não trata a resposta como stream |
+| `retry:` | campo do SSE que diz ao navegador quantos milissegundos esperar antes de reconectar |
+| Comentário SSE (`: ping`) | linha que começa com dois-pontos; o navegador ignora, e ela serve de batimento |
+| `Upgrade` | cabeçalho com que o cliente pede para trocar de protocolo (de HTTP para WebSocket); o proxy precisa repassá-lo |
+| *Jitter* | sorteio somado à espera antes de tentar de novo, para que milhares de clientes não voltem no mesmo instante (aula 7.4) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+**A1. Por dentro de um stream SSE, e como olhar um.** A resposta SSE é texto puro. O servidor responde `200` com o cabeçalho `Content-Type: text/event-stream` (e, em geral, `Cache-Control: no-cache`) e não fecha mais a resposta. Cada evento são algumas linhas `campo: valor`, e uma **linha em branco** encerra o evento:
+
+```
+retry: 5000
+id: 7
+event: placar
+data: {"versao":7,"timeA":2,"timeB":1,"minuto":63}
+
+: ping
+
+```
+
+- `data:` é o conteúdo (pode haver várias linhas `data:`; o navegador junta com quebra de linha);
+- `event:` dá um nome ao evento (no navegador, `fonte.addEventListener('placar', …)`; sem nome, cai em `onmessage`);
+- `id:` numera o evento; o navegador guarda o último;
+- `retry:` diz quantos milissegundos esperar antes de reconectar;
+- linha que começa com `:` é **comentário**: o navegador ignora, e por isso ela serve de batimento.
+
+No navegador, o objeto é o `EventSource`: `new EventSource('/stream')`. Ele só faz `GET` e **não deixa você pôr cabeçalhos** (por isso a tentação do token na URL); cookies vão junto (em outra origem, com `withCredentials: true`).
+
+**Como olhar:** no terminal, `curl -N https://seu-servidor/stream` (o `-N` desliga o buffer do curl, e os eventos aparecem à medida que chegam). No Chrome, abra as ferramentas do desenvolvedor, aba **Network**, clique na requisição do stream: a aba **EventStream** lista cada evento com id, tipo e dado. Duas coisas para conferir: o `Content-Type` certo e a requisição continuar **pendente** (aberta). Se ela termina em segundos e reaparece, é o "polling sem querer" do §6.
+
+**A2. O que o `Last-Event-ID` faz, e o que ele não faz.** Quando a conexão cai, o navegador espera o tempo do `retry:` (ou um padrão dele) e reabre a requisição, mandando o cabeçalho `Last-Event-ID` com o último `id:` que recebeu. **E só.** Quem decide o que reenviar é o servidor:
+- no placar, o servidor ignora o número e manda o estado completo atual: nada a reenviar, porque o estado novo já contém o velho;
+- num stream de **mudanças** (cada evento é diferente, como uma lista de lances), o servidor precisa ter guardado os eventos recentes, num log com retenção (aula 13.2 §3), para reenviar do id seguinte em diante. Sem esse buffer, o `Last-Event-ID` chega e não serve para nada.
+Dois detalhes do padrão: se o servidor responder `204 No Content`, o navegador **para** de reconectar (é o jeito de encerrar o stream); e uma resposta com erro ou com outro `Content-Type` também faz o `EventSource` desistir.
+
+**A3. A conta de cada degrau, e a do reconectar.** Com valores de exemplo de 1 milhão de telas:
+- **polling** a cada 10 s: 1.000.000 ÷ 10 = **100 mil requisições por segundo**, quase todas respondendo "nada novo", com cabeçalhos inteiros em cada uma;
+- **SSE**: 1 milhão de conexões abertas e **uma mensagem por tela por evento**; entre os gols, só o batimento;
+- **reconectar em massa**: um nó com 50 mil conexões cai. Se todas voltam no mesmo segundo, são 50 mil conexões novas e 50 mil leituras do placar nesse segundo. Com espera aleatória (*jitter*, aula 7.4 §3) espalhada por 20 s: 50.000 ÷ 20 = **2.500 por segundo**. E a leitura do placar, igual para todos, pode vir da CDN (aula 6.7).
+A conta mostra por que o polling serve para poucos e por que a reconexão precisa ser espalhada.
+
+**A4. Como o WebSocket abre, e o que ele pede da infraestrutura (RFC 6455).** O cliente manda um `GET` com os cabeçalhos `Upgrade: websocket`, `Connection: Upgrade`, `Sec-WebSocket-Key` (um valor sorteado) e `Sec-WebSocket-Version: 13`. O servidor responde `101 Switching Protocols` com `Sec-WebSocket-Accept` (calculado a partir da chave, para provar que entendeu o pedido). Dali em diante, não é mais HTTP: são quadros (*frames*) de texto ou binário nos dois sentidos. O que isso pede:
+- o **proxy** precisa repassar `Upgrade` e `Connection`; no nginx, `proxy_set_header Upgrade $http_upgrade;` e `proxy_set_header Connection "upgrade";`. Sem isso, o servidor recebe um `GET` comum e responde erro (muitas vezes `400`), e o WebSocket funciona direto no servidor mas falha atrás do proxy;
+- a API `WebSocket` do navegador também **não deixa pôr cabeçalhos** próprios: a autenticação segue a mesma regra do SSE (cookie ou ticket curto, nunca token na URL);
+- para olhar: Chrome, aba **Network**, filtro **WS**, aba **Messages** da conexão.
+
+**A5. Buffer e tempo de silêncio: por que o batimento existe.** Entre o servidor e o navegador há proxies e balanceadores. Dois comportamentos padrão quebram o SSE:
+- **buffer**: o proxy junta a resposta antes de repassar, e os eventos chegam atrasados ou em blocos. No nginx, desligue na rota do stream com `proxy_buffering off;` ou mandando, da aplicação, o cabeçalho `X-Accel-Buffering: no`;
+- **tempo de silêncio**: conexão sem nenhum byte por um tempo é cortada. No nginx, o `proxy_read_timeout` padrão é 60 s; o balanceador de aplicação da AWS também corta, por padrão, depois de 60 s ocioso. Um comentário `: ping` a cada 15 s fica bem abaixo disso.
+O sintoma no log de acesso: requisições do stream terminando todas com a **mesma duração** (por exemplo, 60 s). Duração redonda e repetida é o tempo limite de alguém no caminho.

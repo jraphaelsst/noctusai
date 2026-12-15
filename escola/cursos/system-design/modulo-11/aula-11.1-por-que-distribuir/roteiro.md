@@ -11,9 +11,9 @@
 | Fontes (internas, não narradas) | E1, vídeo `E1:V26` [04:02–07:01] (a escada antes de fatiar o banco) e [05:01] (réplica escala leitura) · DDIA cap. 5 (motivos para replicar: distância, disponibilidade, vazão de leitura) e cap. 6 (motivos para particionar: volume e vazão de escrita) · S3 insights I2-48 (o banco é o primeiro a quebrar depois de escalar a aplicação) e I2-51 (sharding é um salto de complexidade) · blog público de engenharia do Instagram, "Sharding & IDs at Instagram" (2012): PostgreSQL, milhares de shards lógicos mapeados em poucas máquinas físicas · catálogos públicos de instâncias dos provedores de nuvem (centenas de núcleos e terabytes de memória numa máquina só) · documentação oficial do PostgreSQL (particionamento declarativo de tabelas) e do MySQL (partitioning) · ordem de grandeza de escritas por segundo num banco relacional: valores típicos de benchmarks públicos (pgbench) em hardware atual, apresentados como faixa, não como promessa |
 | Aplicação de referência | Instagram passando de um banco só para vários, real (ver `../../APLICACOES-DE-REFERENCIA.md`). Só o que o blog público deles conta; números com "valores de exemplo" onde não vêm de lá. |
 | Precisão (METODOLOGIA §4) | A escada vem da prática (vertical → índices e consultas → cache → réplicas → partição na mesma máquina → sharding; a mesma ordem na TELA, na narração e nas respostas), mas sem números na fonte: a aula completa com os três sinais do livro e diz que réplica escala **leitura** na horizontal, não escrita nem armazenamento. |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (14 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): a escada ganhou o degrau "partição na mesma máquina" antes do sharding (particionamento declarativo do PostgreSQL/MySQL) e ordens de grandeza (valores típicos); o conselho de IA saiu do "Da prática" e virou o bloco "Com a IA"; pergunta 2 virou cenário |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): a escada ganhou o degrau "partição na mesma máquina" antes do sharding (particionamento declarativo do PostgreSQL/MySQL) e ordens de grandeza (valores típicos); o conselho de IA saiu do "Da prática" e virou o bloco "Com a IA"; pergunta 2 virou cenário · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (onde olhar os números no PostgreSQL: `pg_stat_statements`, escritas por segundo a partir de `pg_stat_database`, tamanho; contas de bolso: meses até encher, tempo de restaurar, escritas no pico; partição declarativa no PostgreSQL com as três armadilhas; o Instagram com esquemas como pedaços lógicos); teste com ponteiros; narração sem mudança (983 palavras) |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -105,17 +105,19 @@ Na próxima aula: as réplicas de leitura e o dado velho que elas trazem.
 
 ## Teste da aula (opcional, para se autoavaliar)
 
+> Banco completo (14 perguntas, com gabarito): `banco-de-perguntas.md`.
+
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. O seu banco está no limite de **escritas** por segundo. Adicionar réplicas de leitura resolve? Por quê?
-2. A tabela de eventos de um app tem 2 TB e cresce todo mês. Quase toda consulta olha só os últimos 30 dias, e o job que apaga dados com mais de um ano trava o banco toda madrugada. A escrita está em 20% da capacidade (valores de exemplo). Qual degrau você usa, e por que ainda não é sharding?
-3. Qual a diferença entre replicar e particionar?
+1. O seu banco está no limite de **escritas** por segundo. Adicionar réplicas de leitura resolve? Por quê? (→ §2, §3)
+2. A tabela de eventos de um app tem 2 TB e cresce todo mês. Quase toda consulta olha só os últimos 30 dias, e o job que apaga dados com mais de um ano trava o banco toda madrugada. A escrita está em 20% da capacidade (valores de exemplo). Qual degrau você usa, e por que ainda não é sharding? (→ §2, §3, A3)
+3. Qual a diferença entre replicar e particionar? (→ §3)
 
 <details><summary>Respostas</summary>
 
-1. Não. Toda escrita continua indo para um banco só, e cada réplica precisa aplicar todas as escritas também. Limite de escrita pede partição (depois de ajustar as consultas e usar a maior máquina razoável).
-2. Partição na mesma máquina, por mês: as consultas do período recente olham uma partição pequena, e apagar um mês antigo vira soltar uma partição inteira, sem apagar linha por linha. Não é sharding porque a escrita está longe do limite e o total ainda cabe numa máquina. A escada: máquina maior → índices e consultas → cache → réplicas → partição na mesma máquina → sharding.
-3. Replicar é guardar cópias do mesmo dado em várias máquinas (ajuda leitura, disponibilidade e distância). Particionar é dividir o dado entre máquinas, cada uma com um pedaço (ajuda escrita e tamanho).
+1. Não. Toda escrita continua indo para um banco só, e cada réplica precisa aplicar todas as escritas também (§2, §3). Limite de escrita pede partição (depois de ajustar as consultas e usar a maior máquina razoável).
+2. Partição na mesma máquina, por mês: as consultas do período recente olham uma partição pequena, e apagar um mês antigo vira soltar uma partição inteira, sem apagar linha por linha (§2; como fazer no PostgreSQL em A3). Não é sharding porque a escrita está longe do limite e o total ainda cabe numa máquina (§3). A escada: máquina maior → índices e consultas → cache → réplicas → partição na mesma máquina → sharding.
+3. Replicar é guardar cópias do mesmo dado em várias máquinas (ajuda leitura, disponibilidade e distância). Particionar é dividir o dado entre máquinas, cada uma com um pedaço (ajuda escrita e tamanho) (§3).
 </details>
 
 ---
@@ -145,3 +147,60 @@ Um app de pedidos tem estes números (valores de exemplo): 3.000 leituras por se
 | Particionamento entre máquinas (*sharding*) | dividir os dados entre máquinas, cada uma guardando só um pedaço |
 | Shard lógico | pedaço pequeno dos dados que pode morar junto com outros numa máquina e ser movido inteiro |
 | Ponto único de falha | peça que, se cair, derruba o sistema inteiro |
+| Poda de partição | o banco olhar só as partições que o filtro da consulta pode atingir; só acontece quando a consulta filtra pela coluna da partição |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional, para depois do vídeo. Também é conteúdo da aula: o banco de perguntas pode apontar para estes itens (A1 a A4).
+
+### A1 · Onde olhar os números do banco (PostgreSQL)
+
+"Decida com números" (§6) pede saber onde eles estão. No PostgreSQL, quatro consultas respondem quase tudo:
+
+- **As piores consultas** (degrau 2): a extensão `pg_stat_statements` guarda, para cada consulta, quantas vezes rodou e quanto tempo gastou no total. `SELECT query, calls, total_exec_time FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 10;` mostra as dez que mais pesam. Para cada uma, o `EXPLAIN ANALYZE` da aula 3.4 §5 diz se falta índice.
+- **Escritas por segundo** (sinal 1): a visão `pg_stat_database` tem contadores que só sobem: `tup_inserted`, `tup_updated` e `tup_deleted` (linhas inseridas, alteradas e apagadas). Leia a soma duas vezes, com 60 segundos de intervalo, e divida a diferença por 60: o resultado é **linhas alteradas por segundo** naquele minuto. Faça no pico.
+- **Tamanho** (sinal 2): `SELECT pg_size_pretty(pg_database_size(current_database()));` para o banco inteiro e `pg_total_relation_size('pedidos')` para uma tabela com os índices dela.
+- **Uso da máquina:** processador, memória e disco vêm do painel do servidor ou do serviço de nuvem, não do banco.
+
+Anote os quatro números com a data. Um número solto diz pouco; a série mostra em quantos meses o degrau acaba (A2).
+
+### A2 · Contas de bolso para saber quanto falta
+
+Três contas, todas com **valores de exemplo**:
+
+- **Meses até encher:** (capacidade − tamanho atual) ÷ crescimento por mês. Disco de 1 TB, 400 GB usados, crescendo 20 GB por mês: (1.000 − 400) ÷ 20 = **30 meses**. Se o crescimento dobra a cada ano, a conta encurta; refaça todo trimestre.
+- **Tempo para restaurar uma cópia:** tamanho ÷ velocidade de cópia. 2 TB a 200 MB/s = 2.000.000 MB ÷ 200 = 10.000 s ≈ **2,8 horas**, só para copiar; reaplicar o log das últimas mudanças soma mais tempo. É esse número que o sinal 2 (§3) chama de "operação de rotina longa demais".
+- **Escritas por segundo no pico, a partir do dia:** escritas por dia ÷ 86.400 × fator de pico (a conta da aula 0.5 §4). 6 milhões de escritas por dia ÷ 86.400 ≈ 69 por segundo na média; com fator de pico 5, ≈ **350 por segundo**. Compare com o que o seu banco aguenta, medido (A1), não com o valor típico do vídeo.
+
+### A3 · A partição na mesma máquina, no PostgreSQL
+
+O PostgreSQL tem particionamento declarativo desde a versão 10 (2017). A tabela "mãe" não guarda linhas; cada partição guarda uma faixa:
+
+```sql
+CREATE TABLE pedidos (
+  id          bigint,
+  criado_em   timestamptz NOT NULL,
+  cliente_id  bigint,
+  total_centavos bigint,
+  PRIMARY KEY (id, criado_em)            -- a chave precisa incluir a coluna da partição
+) PARTITION BY RANGE (criado_em);
+
+CREATE TABLE pedidos_2026_12 PARTITION OF pedidos
+  FOR VALUES FROM ('2026-12-01') TO ('2027-01-01');
+
+-- apagar um mês antigo: soltar a partição inteira, em vez de DELETE linha por linha
+ALTER TABLE pedidos DETACH PARTITION pedidos_2025_12;
+DROP TABLE pedidos_2025_12;
+```
+
+Três armadilhas que pegam quem começa:
+
+1. **Chave primária e `UNIQUE` precisam incluir a coluna da partição** (por isso `PRIMARY KEY (id, criado_em)`). Um `UNIQUE` só no e-mail, numa tabela partida por data, não é aceito.
+2. **Só filtra partição quem filtra pela coluna** (isso se chama **poda de partição**). `WHERE criado_em >= '2026-12-01'` olha uma partição; `WHERE cliente_id = 42` olha todas. O `EXPLAIN` mostra quais partições a consulta visitou.
+3. **A partição do mês que vem precisa existir antes do mês chegar.** Sem ela, a inserção falha. Crie com antecedência (um job mensal) ou use uma extensão que faça isso, como a `pg_partman`.
+
+O código que consulta `pedidos` não muda: ele continua vendo uma tabela só (§2).
+
+### A4 · O Instagram, com um pouco mais de detalhe
+
+Segundo o post público do blog de engenharia do Instagram (2012) sobre como dividiram os dados: eles criaram **alguns milhares de pedaços lógicos**, cada um um **esquema** do PostgreSQL (o agrupamento de tabelas que você viu na aula 10.2), e puseram muitos pedaços em cada servidor físico. Quando um servidor enche, um pedaço inteiro vai para outro servidor, e nenhuma linha precisa ser recalculada. No mesmo post, eles contam como geravam os identificadores sem o contador do banco, com o número do pedaço dentro do id: é o assunto da aula 11.5. A ideia dos pedaços lógicos volta na 11.6, no rebalanceamento.

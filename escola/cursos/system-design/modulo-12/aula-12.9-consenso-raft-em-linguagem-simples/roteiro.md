@@ -11,9 +11,9 @@
 | Fontes (internas, não narradas) | **Lacuna do especialista** (E1, vídeo `E1:V28` [39:00–39:31] só cita o Raft e aponta uma animação externa, que não é reproduzida). Núcleo: Ongaro e Ousterhout, *In Search of an Understandable Consensus Algorithm (Extended Version)*, USENIX ATC 2014 (papéis, mandatos, eleição com tempo aleatório, replicação do log, restrição de voto) · Ongaro, tese *Consensus: Bridging Theory and Practice*, 2014, cap. 6 (leituras: ReadIndex e leases) · raft.github.io (referência de estudo) · DDIA cap. 9 (consenso tolerante a falhas; usar um serviço de coordenação pronto em vez de implementar) · docs do etcd (FAQ: por que número ímpar de membros; tolerância a falhas) · docs do Kubernetes, *Operating etcd clusters for Kubernetes* · Ongaro e Ousterhout (2014) §5.6 (*broadcastTime ≪ electionTimeout ≪ MTBF*) · docs do etcd (revisão e *lease*; trava com revisão como token de cerca) |
 | Precisão ensinada (⚠) | consenso não é "todos concordam": é a **maioria** que decide, e a maioria de quaisquer duas votações sempre tem uma máquina em comum; o lado minoritário de uma partição para de confirmar escritas (o Raft escolhe consistência, no sentido do CAP), mas um líder antigo pode servir leituras velhas, a menos que as leituras passem por ReadIndex (confirmar com a maioria) ou por leases; o Raft é **um dos** mais usados, não "o mais usado" (Paxos/Multi-Paxos no Spanner e no Chubby; o ZooKeeper usa ZAB); número par de máquinas não aumenta a tolerância (4 tolera 1, como 3); o líder antigo que volta descobre um mandato maior e deixa de ser líder; o "Da prática" desta aula é nosso e da literatura, não do especialista |
 | Aplicação de referência | etcd, o armazenamento do estado de um cluster Kubernetes (real) · eleição num cluster de 3 nós (simulada, visual) — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro. Mapa do assunto, objetivos e banco completo (15 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): regra do tempo de espera da eleição (≫ ida e volta, ≪ intervalo entre falhas); revisão do etcd como token de cerca; custo da distância; bloco novo "Com a IA"; teste 2 vira cenário · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): regra do tempo de espera da eleição (≫ ida e volta, ≪ intervalo entre falhas); revisão do etcd como token de cerca; custo da distância; bloco novo "Com a IA"; teste 2 vira cenário · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" com A1 (tabela maioria/tolerância; duas maiorias se cruzam), A2 (latência da escrita pela posição das máquinas; disco), A3 (espera da eleição em números: padrões do etcd, tempo sem líder), A4 (ReadIndex, *lease*, `--consistency=l/s`), A5 (ler `etcdctl endpoint status`), A6 (revisão como token de cerca em SQL); glossário + 2 termos; teste 3 ganha a pergunta da leitura; ponteiros no teste; narração sem mudança |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -104,15 +104,15 @@ Com isso fechamos o módulo. No próximo, o mesmo dado em várias formas: lote, 
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Num grupo de três máquinas, quantos votos um candidato precisa para virar líder? E quantas máquinas podem cair sem parar o grupo?
-2. Um colega propõe um grupo de consenso com 4 máquinas, "mais seguro que 3". Outro quer espalhar as 3 máquinas por três continentes, "para sobreviver a qualquer desastre". O que você responde a cada um?
-3. O líder antigo ficou do lado minoritário de uma partição. O que acontece com as escritas que ele recebe, e o que ele faz quando a rede volta?
+1. Num grupo de três máquinas, quantos votos um candidato precisa para virar líder? E quantas máquinas podem cair sem parar o grupo? *(→ §2, §4, A1)*
+2. Um colega propõe um grupo de consenso com 4 máquinas, "mais seguro que 3". Outro quer espalhar as 3 máquinas por três continentes, "para sobreviver a qualquer desastre". O que você responde a cada um? *(→ §4, §6, A2)*
+3. O líder antigo ficou do lado minoritário de uma partição. O que acontece com as escritas que ele recebe, o que acontece com as leituras, e o que ele faz quando a rede volta? *(→ §4, A4)*
 
 <details><summary>Respostas</summary>
 
-1. Dois votos (a maioria de três). Uma máquina pode cair.
-2. Ao primeiro: 4 máquinas toleram só 1 falha, como 3, porque a maioria de 4 é 3; e cada escrita espera mais respostas. Melhor 3 ou 5. Ao segundo: a escrita só é confirmada quando a maioria guardou, então cada escrita pagaria uma viagem entre continentes (100 ms ou mais). Só vale se o negócio precisa mesmo sobreviver à perda de uma região inteira e aceita essa latência.
-3. Nenhuma é confirmada, porque ele não consegue maioria. Quando a rede volta, ele vê um mandato maior, deixa de ser líder e descarta o que não foi confirmado.
+1. Dois votos (a maioria de três). Uma máquina pode cair (§2, §4; a tabela em A1).
+2. Ao primeiro: 4 máquinas toleram só 1 falha, como 3, porque a maioria de 4 é 3; e cada escrita espera mais respostas. Melhor 3 ou 5. Ao segundo: a escrita só é confirmada quando a maioria guardou, então cada escrita pagaria uma viagem entre continentes (100 ms ou mais). Só vale se o negócio precisa mesmo sobreviver à perda de uma região inteira e aceita essa latência (§4, §6; a conta em A2).
+3. Nenhuma é confirmada, porque ele não consegue maioria. Leituras, ele ainda pode responder com dado velho, a menos que confira com a maioria antes (ReadIndex) ou use um prazo de liderança. Quando a rede volta, ele vê um mandato maior, deixa de ser líder e descarta o que não foi confirmado (§4; leituras em A4).
 </details>
 
 ---
@@ -150,3 +150,59 @@ No diário de arquitetura do projeto, registre **uma frase de decisão com um n�
 | etcd | armazenamento chave-valor com Raft por baixo; guarda o estado de um cluster Kubernetes |
 | Tempo de espera da eleição (*election timeout*) | quanto um seguidor espera o sinal do líder antes de se candidatar; bem maior que uma ida e volta na rede, bem menor que o intervalo entre falhas |
 | Revisão | número que cresce a cada mudança no etcd; serve como token de cerca para uma trava |
+| Leitura linearizável × serializável (etcd) | a primeira confere com a maioria antes de responder e nunca é velha; a segunda é respondida por qualquer membro, mais rápida e pode ser velha |
+| ReadIndex · *lease* | duas formas de o líder servir leitura sem risco de ser velha: confirmar com a maioria que ainda é líder (ReadIndex) ou confiar num prazo de liderança (*lease*), que depende dos relógios |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional. Não entra no vídeo, mas é conteúdo da aula: o banco de perguntas pode apontar para estes itens.
+
+**A1 · A conta da maioria e por que duas maiorias sempre se encontram.**
+Com N máquinas, a **maioria** é a metade arredondada para baixo, mais um. As falhas toleradas são o que sobra: N menos a maioria.
+
+| N | maioria | tolera |
+|---|---|---|
+| 1 | 1 | 0 |
+| 2 | 2 | 0 |
+| 3 | 2 | 1 |
+| 4 | 3 | 1 |
+| 5 | 3 | 2 |
+| 6 | 4 | 2 |
+| 7 | 4 | 3 |
+
+Repare: passar de ímpar para o par seguinte não aumenta a tolerância, só aumenta quantas respostas cada escrita espera.
+Por que nada confirmado se perde: duas maiorias do mesmo grupo somam mais que N (com 5 máquinas, 3 + 3 = 6 > 5), então têm pelo menos **uma máquina em comum**. A maioria que guardou a escrita e a maioria que elege o próximo líder se cruzam; com a regra de voto do §3 ("só voto em quem tem o log pelo menos tão atualizado quanto o meu"), o eleito tem a escrita. É a mesma ideia da conta R + W > RF da aula 11.4.
+
+**A2 · Quanto custa uma escrita: a conta pela posição das máquinas.**
+O líder confirma quando a maioria guardou, contando ele mesmo. Com 3 máquinas, basta o líder e **o seguidor mais rápido**. Então o tempo de uma escrita é, mais ou menos, a ida e volta até o seguidor mais rápido que completa a maioria, mais o tempo de gravar no disco.
+- 3 máquinas na mesma região (ida e volta ~1 ms): a escrita leva poucos milissegundos.
+- Líder e um seguidor em São Paulo, o terceiro nos EUA (ida e volta, digamos, ~120 ms, valor de exemplo): a maioria é o líder mais o seguidor de São Paulo, então a escrita continua rápida. Mas, se o seguidor de São Paulo cair, cada escrita passa a esperar os EUA.
+- 3 máquinas em 3 continentes: toda escrita paga pelo menos uma viagem longa.
+
+O disco também entra na conta: cada máquina grava a escrita no disco antes de responder, e um disco lento atrasa tudo. Por isso os guias do etcd pedem disco rápido (SSD).
+
+**A3 · O tempo de espera da eleição, em números.**
+O §2 deu a régua: ida e volta ≪ espera da eleição ≪ tempo entre falhas. Os valores do artigo do Raft (150–300 ms) são de exemplo. O etcd vem com o sinal de vida a cada **100 ms** e a espera da eleição em **1.000 ms** (valores padrão do etcd; confira a versão que você usa). A documentação de ajuste do etcd recomenda uma espera de pelo menos cerca de 10 vezes a ida e volta entre as máquinas [não verificado o fator exato na versão atual].
+Uma conta: com máquinas em regiões diferentes e ida e volta de 150 ms, uma espera de 1,5 s ou mais. Quanto o grupo fica sem líder quando o líder cai? Cerca de uma espera da eleição (até alguém desconfiar) mais uma rodada de votos: algo como 1,5 a 2 s nesse exemplo. Durante esse tempo, nenhuma escrita é confirmada. Espera curta demais: eleições à toa a cada atraso comum. Espera longa demais: buraco maior a cada falha real.
+
+**A4 · Leituras: por que o líder antigo pode responder velho, e as duas saídas.**
+No §4, o líder antigo, isolado, não confirma escritas, mas ainda pode responder leituras com o que tem, e o que ele tem pode já estar velho. Saídas:
+- **ReadIndex:** antes de responder, o líder confirma com a maioria que ainda é líder. Custa uma ida e volta, e a resposta nunca é velha.
+- ***Lease* (prazo de liderança):** o líder responde sozinho enquanto um prazo não vence, supondo que ninguém mais foi eleito nesse prazo. É mais rápido, mas depende de os relógios das máquinas andarem parecido (o problema dos relógios da aula 12.3).
+
+No etcd, isso aparece como uma escolha por leitura: `etcdctl get chave --consistency=l` (linearizável, o padrão: passa pela maioria) ou `--consistency=s` (serializável: qualquer membro responde com o que tem, mais rápido e possivelmente velho). Use a primeira para decidir (quem é o dono da trava) e a segunda só para exibir, a mesma regra da aula 12.4.
+
+**A5 · Como olhar um grupo de verdade.**
+`etcdctl endpoint status --cluster -w table` mostra uma linha por membro. Saída ilustrativa (colunas do etcd 3.5, encurtadas):
+
+```
+ENDPOINT          | IS LEADER | RAFT TERM | RAFT INDEX | RAFT APPLIED INDEX
+https://10.0.0.1  | false     | 7         | 48211      | 48211
+https://10.0.0.2  | true      | 7         | 48211      | 48211
+https://10.0.0.3  | false     | 7         | 48190      | 48190
+```
+
+Como ler: **um** líder só (`IS LEADER = true` numa linha); o **mesmo mandato** (`RAFT TERM`) em todas; o `RAFT INDEX` (posição no log) igual ou quase igual. Um membro com índice um pouco atrás está só alcançando; um membro que fica cada vez mais para trás está lento ou isolado. Um mandato que sobe a toda hora (7, 8, 9… em minutos) quer dizer eleições à toa: espera da eleição curta demais para a rede, ou máquinas sobrecarregadas. `etcdctl endpoint health --cluster` responde, por membro, se ele está saudável.
+
+**A6 · A revisão do etcd como token de cerca, no banco.**
+A aula 12.3 ensinou o token de cerca: cada novo dono recebe um número maior, e o banco recusa escrita com número velho. Com o etcd, o número vem pronto: a trava devolve a **revisão** em que foi pega (por exemplo, 1043). O recurso protegido guarda a maior revisão que já viu e aceita só escritas com revisão maior ou igual: `UPDATE agenda SET … , ultima_revisao = 1043 WHERE id = 5 AND ultima_revisao <= 1043`. Um dono antigo que acorda de uma pausa com a revisão 1041 muda 0 linhas. É a escrita condicional da aula 12.1, com a revisão como condição.

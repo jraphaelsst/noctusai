@@ -12,9 +12,9 @@
 | Precisão ensinada (⚠) | compensar não é desfazer: é uma operação nova e visível (estorno, devolução), e ela também precisa ser idempotente; a saga não tem o "I": outros enxergam o estado do meio, e a contramedida é um estado "pendente" explícito; orquestração × coreografia e síncrono × assíncrono são **dois eixos** diferentes; a transação distribuída existe (2PC) e é a alternativa rejeitada, por travar e acoplar; o orquestrador não é ponto único de falha inerente: motores duráveis gravam o estado e retomam |
 | Decisão "os dois + regra" | **saga dentro da requisição** (o handler orquestra e grava o estado de cada passo no banco) × **orquestrador durável** (motor que grava o cursor e retoma depois de uma queda). Regra: se a saga pode durar mais que uma requisição (espera um Pix, tenta por horas, precisa sobreviver a uma queda), use o orquestrador durável; se ela cabe numa requisição, orquestre no código, mas grave o estado de cada passo. Nos dois casos, passos e compensações idempotentes |
 | Aplicação de referência | checkout de e-commerce: pedido → estoque → pagamento (pivô) → nota fiscal → aviso (real; desenho genérico); a viagem voo + hotel + carro fica como visual opcional — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro. Mapa do assunto, objetivos e banco completo (15 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): pivô o mais tarde possível; reserva com prazo × pagamento que chega depois (confirmação condicional, outra unidade ou estorno automático); bloco novo "Com a IA"; teste 2 vira cenário; exercício ganha o caminho prazo × pagamento |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): pivô o mais tarde possível; reserva com prazo × pagamento que chega depois (confirmação condicional, outra unidade ou estorno automático); bloco novo "Com a IA"; teste 2 vira cenário; exercício ganha o caminho prazo × pagamento · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" com A1 (tabela de passos, rotina das sagas presas, compensação reexecutável), A2 (conta das tentativas com espera crescente até a fila manual), A3 (alinhar prazo da cobrança e da reserva; medir a cauda), A4 (orquestração × coreografia: quando cada uma; orquestradores duráveis), A5 (estados do meio como máquina de estados com escrita condicional); glossário + 2 termos; ponteiros no teste; narração sem mudança |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -110,15 +110,15 @@ Na próxima aula: como várias máquinas concordam sobre um valor. O consenso, c
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. No checkout pedido → estoque → pagamento → nota fiscal → aviso, qual é o pivô, quais passos são compensáveis e quais são reexecutáveis?
-2. A reserva do estoque vale 10 minutos. O Pix do cliente confirma no minuto 11, e o último item já foi vendido para outra pessoa. O que o sistema faz, e onde isso precisa estar desenhado?
-3. Por que cada passo e cada compensação precisam ser idempotentes, mesmo com um orquestrador que grava onde parou?
+1. No checkout pedido → estoque → pagamento → nota fiscal → aviso, qual é o pivô, quais passos são compensáveis e quais são reexecutáveis? *(→ §3)*
+2. A reserva do estoque vale 10 minutos. O Pix do cliente confirma no minuto 11, e o último item já foi vendido para outra pessoa. O que o sistema faz, e onde isso precisa estar desenhado? *(→ §3, A3)*
+3. Por que cada passo e cada compensação precisam ser idempotentes, mesmo com um orquestrador que grava onde parou? *(→ §4, A1)*
 
 <details><summary>Respostas</summary>
 
-1. Pivô: o pagamento aprovado. Compensáveis: pedido e estoque (antes do pivô). Reexecutáveis: nota fiscal e aviso (depois do pivô).
-2. A confirmação da venda é uma escrita condicional ("vendido, se a reserva ainda for deste pedido") e muda zero linhas. O sistema segue o caminho escrito de antemão: tenta reservar outra unidade; se não houver, estorna o pagamento automaticamente e avisa o cliente. Esse caminho precisa estar no desenho da saga antes de ir para produção, porque a corrida entre o prazo e o pagamento acontece todo dia. (E, se fosse a nota fiscal falhando depois do pivô, a saga não cancelaria: tentaria de novo e, no limite, iria para a fila manual.)
-3. Porque o processo pode executar um passo e cair antes de anotar que executou. Ao voltar, ele repete o passo; se o passo não for idempotente, cobra ou devolve duas vezes.
+1. Pivô: o pagamento aprovado. Compensáveis: pedido e estoque (antes do pivô). Reexecutáveis: nota fiscal e aviso (depois do pivô) (§3).
+2. A confirmação da venda é uma escrita condicional ("vendido, se a reserva ainda for deste pedido") e muda zero linhas. O sistema segue o caminho escrito de antemão: tenta reservar outra unidade; se não houver, estorna o pagamento automaticamente e avisa o cliente. Esse caminho precisa estar no desenho da saga antes de ir para produção, porque a corrida entre o prazo e o pagamento acontece todo dia. (E, se fosse a nota fiscal falhando depois do pivô, a saga não cancelaria: tentaria de novo e, no limite, iria para a fila manual.) (§3; prazos em A3)
+3. Porque o processo pode executar um passo e cair antes de anotar que executou. Ao voltar, ele repete o passo; se o passo não for idempotente, cobra ou devolve duas vezes (§4; a rotina que retoma as sagas presas em A1).
 </details>
 
 ---
@@ -150,3 +150,44 @@ Na próxima aula: como várias máquinas concordam sobre um valor. O consenso, c
 | Coreografia | não há coordenador; cada serviço reage ao evento do anterior |
 | Orquestrador durável | coordenador que grava onde parou e retoma depois de uma queda |
 | Transação distribuída (2PC) | confirmação em duas fases entre vários bancos; trava todos enquanto espera |
+| Fila manual | lista de passos que esgotaram as tentativas automáticas e esperam uma pessoa; precisa de dono e de alarme |
+| Saga presa | saga cujo estado ficou "em andamento" além do prazo esperado, em geral porque o processo caiu no meio; uma rotina a encontra e a retoma |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional. Não entra no vídeo, mas é conteúdo da aula: o banco de perguntas pode apontar para estes itens.
+
+**A1 · A tabela de passos: o estado da saga gravado no banco.**
+"Grave o estado de cada passo" (§4) vira, na prática, uma tabela como esta:
+
+```sql
+CREATE TABLE saga_passos (
+  pedido_id     bigint NOT NULL,
+  passo         text   NOT NULL,   -- 'reservar_estoque', 'cobrar', 'emitir_nota', 'avisar'
+  situacao      text   NOT NULL,   -- 'pendente', 'em_andamento', 'feito', 'falhou', 'compensado', 'manual'
+  tentativas    int    NOT NULL DEFAULT 0,
+  proxima_em    timestamptz,       -- quando tentar de novo
+  atualizado_em timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (pedido_id, passo)
+);
+```
+
+Antes de chamar um serviço, o código grava "em_andamento"; quando a resposta volta, grava "feito" ou "falhou". Uma **rotina** roda de tempos em tempos e procura as sagas presas: `SELECT … WHERE situacao = 'em_andamento' AND atualizado_em < now() - interval '5 minutes'`. Para cada uma, ela repete o passo, e isso só é seguro porque o passo é idempotente (a chamada ao pagamento leva o id do pedido como chave, aula 7.5).
+E a compensação também pode falhar (o serviço de estoque está fora na hora de devolver o item). Ela é tratada como um passo **reexecutável**: tenta de novo, com espera crescente, e, no limite, vai para a fila manual. Uma compensação nunca "desiste".
+
+**A2 · A conta das tentativas antes da fila manual.**
+Com espera crescente (aula 7.4), cada espera é o dobro da anterior. Começando em 1 minuto e tentando 8 vezes, as esperas são 1, 2, 4, 8, 16, 32, 64 e 128 minutos. A soma é 255 minutos, cerca de 4 h 15 min, até o passo cair na fila manual. A soma de uma sequência que dobra é sempre **o dobro da última espera menos a primeira** (2 × 128 − 1 = 255), o que facilita a conta.
+Escolha esses números pela pergunta de negócio: "quanto tempo a venda pode ficar sem nota antes de uma pessoa olhar?". Se a resposta é "uma manhã", 8 tentativas a partir de 1 minuto servem; se é "10 minutos", não.
+Depois do pivô, o "tente de novo" é para a dependência que caiu (a SEFAZ fora do ar). Um erro que nunca vai passar sozinho (um dado da nota inválido) não deve consumir as tentativas: ele vai direto para a fila manual.
+
+**A3 · O prazo da reserva e o prazo do pagamento.**
+A corrida do §3 acontece porque o prazo da reserva (10 minutos no exemplo) é menor que o tempo em que o pagamento ainda pode chegar. Duas medidas reduzem a corrida, e nenhuma dispensa o caminho escrito do estorno:
+- **alinhar os prazos:** a cobrança por Pix pode ser criada com validade (a cobrança tem um campo de expiração); faça a validade da cobrança terminar **antes** do fim da reserva, com folga. Se um pagamento ainda assim chegar depois (por atraso de confirmação ou outro meio de pagamento), o caminho do estorno continua valendo. [não verificado: como cada provedor de pagamento trata um Pix pago depois da expiração da cobrança]
+- **medir:** registre o tempo entre "cobrança criada" e "pagamento confirmado" e veja a cauda (o p99, aula 12.3). O prazo da reserva escolhido pelo número medido é a frase de decisão que o exercício da 12.9 pede.
+
+**A4 · Orquestração ou coreografia: quando cada uma.**
+É opinião nossa, apoiada na literatura: a **coreografia** funciona bem com poucos passos e times independentes (o pedido publica "pedido pago", e a logística e o e-mail reagem sozinhos). Ela fica difícil de seguir quando há muitos passos e compensações, porque o fluxo não está escrito em lugar nenhum: está espalhado pelas reações. A **orquestração** põe o fluxo num lugar só, onde dá para ver "em que passo está o pedido 512" e escrever as compensações em ordem. Uma regra prática: com compensações, prefira um orquestrador.
+Orquestradores duráveis prontos existem (o Temporal e o AWS Step Functions são exemplos conhecidos, citados aqui como exemplo, não como recomendação): eles gravam cada passo concluído e, depois de uma queda, retomam do ponto em que pararam. Por isso o orquestrador não é, por natureza, um ponto único de falha: o estado dele está gravado.
+
+**A5 · Os estados do meio, escritos como máquina de estados.**
+Escreva os estados permitidos e as passagens permitidas, e recuse as outras. Exemplo do pedido: `aguardando_pagamento → pago → faturado → entregue`, com as saídas `aguardando_pagamento → cancelado` (compensação antes do pivô) e `pago → estornado` (o caminho do §3). Uma passagem que não está na lista ("cancelado → pago") é um defeito, e o banco pode recusá-la com uma escrita condicional (`UPDATE pedidos SET situacao = 'pago' WHERE id = … AND situacao = 'aguardando_pagamento'`), igual à aula 12.1. Isso é também o que deixa a compensação idempotente: a segunda tentativa de cancelar muda 0 linhas.

@@ -10,9 +10,9 @@
 | Pré-requisito | Aula 15.5 · 6.6 (cache e TTL) · 7.2 (redundância e failover) · 7.5 (idempotência) · 12.1 (corrida e a camada do banco) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V17` (inteiro; em especial [33:31–39:00] reserva com TTL de 7 min no cache, [39:00–42:30] e se o cache cair, [42:31–43:00] confirmação por webhook, [43:31–47:31] sala de espera, lotes e sorteio) · `E1:V31` [07:31–08:31] (o pico da abertura de vendas: de milhares de visitas por hora a um milhão de pessoas ao mesmo tempo) · docs do Redis: `SET` com `NX` e `PX`, liberação condicional ao dono com script atômico, Sentinel (failover) × Cluster (sharding) · docs do Postgres (`UPDATE … WHERE … RETURNING`) · mapa v2, decisão #13 e flags da 15.6 · revisão 2026-12-05: caixa de ferramentas #46 (sirva o recurso escasso, não a multidão; limite de entrada por usuário) e #19 (holds com TTL + escrita condicional + estorno); conta da sala de espera nossa |
 | Aplicação de referência | Sympla (o app) e a abertura de vendas de grandes shows (a estrutura do caso); na tela, mapa de assentos genérico (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: valor da trava na tela passa de `usuario-7` para um valor único por reserva (`reserva-7f3a`), como pede a documentação do Redis; "Para aprofundar" A1–A5 (lei de Little no portão e o custo do prazo; a ficha assinada e a página da fila na CDN; a trava comando por comando, com o script de liberação e a leitura do `redis-cli`; a venda no banco com restrição e estorno idempotente; Sentinel × Cluster e a trava perdida no failover); glossário +2; teste com ponteiros; narração sem mudança |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -45,7 +45,7 @@ E lá dentro valem dois limites por pessoa: quantos ingressos cada conta compra,
 
 ### 3. Segurar o assento fora do banco, com prazo (≈ 1 min 15 s)
 
-**TELA:** o mapa de assentos. Uma pessoa toca no assento A12. Primeiro, o jeito ingênuo: o **Banco de dados** marca "indisponível"; a pessoa fecha o app; o assento fica cinza para sempre (✗ "abandonado"). Depois, o jeito certo: a peça **Cache** recebe `SET assento:A12 usuario-7 NX PX 420000`; um anel de contagem regressiva (P21) de 7 min aparece em volta do assento. Uma segunda pessoa toca no A12 no mesmo instante: o `NX` recusa. Quando o anel zera, o assento volta a ficar livre sozinho. Por fim, o mapa que os outros veem: "livres no banco − seguros no cache".
+**TELA:** o mapa de assentos. Uma pessoa toca no assento A12. Primeiro, o jeito ingênuo: o **Banco de dados** marca "indisponível"; a pessoa fecha o app; o assento fica cinza para sempre (✗ "abandonado"). Depois, o jeito certo: a peça **Cache** recebe `SET assento:A12 reserva-7f3a NX PX 420000`; um anel de contagem regressiva (P21) de 7 min aparece em volta do assento. Uma segunda pessoa toca no A12 no mesmo instante: o `NX` recusa. Quando o anel zera, o assento volta a ficar livre sozinho. Por fim, o mapa que os outros veem: "livres no banco − seguros no cache".
 
 **NARRAÇÃO:**
 Agora, o assento. Você toca no A doze, e ele precisa sumir para os outros enquanto você paga.
@@ -105,15 +105,15 @@ Na próxima aula: uma plataforma de vídeo, com arquivos de duzentos e cinquenta
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Um colega grava a trava com dois comandos: primeiro um `GET` para ver se o assento está livre, depois um `SET` com prazo. O que dá errado às 10:00 do dia da abertura?
-2. Por que liberar a trava exige conferir o dono?
-3. A trava da Ana expirou, o Bruno comprou, e o pagamento da Ana chegou depois. O que impede a venda dupla, e o que acontece com a Ana?
+1. Um colega grava a trava com dois comandos: primeiro um `GET` para ver se o assento está livre, depois um `SET` com prazo. O que dá errado às 10:00 do dia da abertura? (→ §3, A3)
+2. Por que liberar a trava exige conferir o dono? (→ §3, A3)
+3. A trava da Ana expirou, o Bruno comprou, e o pagamento da Ana chegou depois. O que impede a venda dupla, e o que acontece com a Ana? (→ §4, A4)
 
 <details><summary>Respostas</summary>
 
-1. Duas pessoas fazem o `GET` no mesmo instante, as duas veem o assento livre e as duas gravam: as duas acham que seguram o assento. A trava precisa ser uma operação só, que grava só se ninguém tiver o assento (`SET … NX PX`).
-2. Porque a sua trava pode ter expirado e outra pessoa ter pego o assento; sem conferir o dono, você apagaria a trava dela.
-3. A escrita condicional no banco ("vendido, só se ainda disponível") não altera nenhuma linha para a Ana; o sistema estorna o pagamento dela.
+1. (§3, A3) Duas pessoas fazem o `GET` no mesmo instante, as duas veem o assento livre e as duas gravam: as duas acham que seguram o assento. A trava precisa ser uma operação só, que grava só se ninguém tiver o assento (`SET … NX PX`).
+2. (§3, A3) Porque a sua trava pode ter expirado e outra pessoa ter pego o assento; sem conferir o dono, você apagaria a trava dela.
+3. (§4, A4) A escrita condicional no banco ("vendido, só se ainda disponível") não altera nenhuma linha para a Ana; o sistema estorna o pagamento dela.
 </details>
 
 ---
@@ -143,3 +143,44 @@ Na próxima aula: uma plataforma de vídeo, com arquivos de duzentos e cinquenta
 | Sentinel × Cluster | failover entre primário e réplica × dados divididos entre máquinas, com failover próprio |
 | Ficha assinada | prova de que a vez da pessoa chegou, assinada pelo servidor e conferida sem consultar o banco |
 | Controle de admissão | deixar entrar só o que a capacidade de dentro aguenta; o resto espera fora |
+| Lei de Little | pessoas lá dentro = ritmo de entrada × tempo que cada uma fica; vira o ritmo do portão (aula 5.4) |
+| Valor da trava | o identificador único da reserva gravado na chave; é ele que prova quem é o dono |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+**A1. O ritmo do portão é a lei de Little (e o prazo da trava também).** A lei de Little (aula 5.4 §2) diz: **quantos estão lá dentro = ritmo de entrada × tempo que cada um fica**. Na sala de espera, você conhece os outros dois números e calcula o ritmo:
+- **ritmo do portão** = compras simultâneas que o sistema aguenta ÷ tempo de uma compra. Na narração: 2.000 ÷ 3 min ≈ 670 pessoas/min.
+- **tempo para esgotar** = pessoas que precisam comprar ÷ ritmo. Com 50.000 ingressos e 1 por pessoa: 50.000 ÷ 670 ≈ 75 min. Se cada pessoa compra em média 2, bastam 25.000 compradores: ≈ 37 min.
+- **carga da sala de espera** = pessoas esperando ÷ intervalo entre perguntas. 10 milhões ÷ 20 s = 500 mil req/s.
+A mesma lei mede o **custo do prazo da trava**: assentos parados por travas abandonadas ≈ travas abandonadas por minuto × prazo. Exemplo (valores de exemplo): 500 travas/min, 20% abandonadas, prazo de 7 min → 500 × 0,2 × 7 = **700 assentos** presos, em média, sem ninguém pagar. Prazo menor libera assento mais cedo, mas corta quem paga devagar (Pix, 3-D Secure). É um trade-off com número.
+
+**A2. A sala de espera barata: página estática, um número público e a ficha assinada.** Como dez milhões de telas perguntam "é a minha vez?" sem chegar ao seu servidor:
+1. A página da fila é **estática** e sai da CDN (aula 6.7).
+2. Cada pessoa recebe, ao entrar, uma **ficha assinada** com a posição sorteada, o identificador da conta e um prazo de validade. "Assinada" quer dizer: o servidor calcula um código a partir do conteúdo e de um segredo que só ele tem (por exemplo, um HMAC). Quem alterar a posição na ficha não consegue refazer o código sem o segredo.
+3. O portão publica **um único número**: "admitindo até a posição N". Esse número é o mesmo para todos, então a CDN o guarda por alguns segundos, e a página compara com a posição da própria ficha. Dez milhões de perguntas viram leituras de um arquivo em cache. *(Desenho nosso, para ensinar a ideia; cada fornecedor de sala de espera implementa à sua maneira.)*
+4. Na vez da pessoa, o portão confere a assinatura e o prazo da ficha **sem consultar o banco** e deixa entrar. A ficha presa à conta e com prazo curto não serve para revender a vez nem para ser usada duas vezes.
+
+**A3. A trava no Redis, comando por comando.** Para segurar:
+```
+SET assento:A12 reserva-7f3a NX PX 420000
+```
+`NX` = só grava se a chave não existir; `PX 420000` = expira em 420.000 ms (7 min). No `redis-cli`, a resposta é `OK` (você segurou) ou `(nil)` (alguém já tem o assento). O valor é um **identificador único da reserva**, não só o da pessoa: a mesma pessoa pode ter duas abas ou uma tentativa velha ainda em voo, e é o valor que prova qual reserva é a dona. `PTTL assento:A12` mostra quantos milissegundos faltam (`-2` se a chave não existe mais).
+Para soltar, o script que a documentação do Redis recomenda, rodado de forma atômica pelo próprio Redis:
+```
+EVAL "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end" 1 assento:A12 reserva-7f3a
+```
+Devolve `1` se apagou (a trava era sua) e `0` se não (expirou, ou já é de outra reserva). Um `GET` seguido de `DEL` no seu código **não** serve: entre os dois, a trava pode expirar e outra pessoa pegar o assento, e o `DEL` apagaria a trava dela.
+
+**A4. A venda no banco: condição, restrição e estorno idempotente.**
+```sql
+UPDATE assentos
+   SET status = 'vendido', pedido_id = 123
+ WHERE evento_id = 9 AND assento = 'A12' AND status = 'disponivel';
+```
+`UPDATE 1`: vendido para este pedido. `UPDATE 0`: alguém comprou antes, e começa o caminho escrito de antemão (aula 12.8 §3): estornar o pagamento e avisar "o assento foi vendido enquanto seu pagamento era confirmado". Segunda barreira, como na aula 12.1 §4: uma restrição de unicidade numa tabela de vendas, `UNIQUE (evento_id, assento)`, recusa a segunda venda mesmo que algum código esqueça a condição.
+O estorno também é idempotente (aula 7.5 §3–§4): a confirmação do pagamento pode chegar duas vezes, e o estorno usa o identificador do pagamento como chave, para nunca devolver o dinheiro duas vezes.
+
+**A5. Sentinel × Cluster, e por que a trava pode sumir.** Os dois são formas de rodar o Redis com mais de uma máquina, e resolvem problemas diferentes:
+- **Sentinel**: um primário com réplicas, e processos que vigiam o primário; se ele cai, promovem uma réplica (failover). Os dados não são divididos: cada réplica tem tudo.
+- **Cluster**: os dados são **divididos** entre vários primários (cada chave cai num pedaço), cada um com suas réplicas, e o próprio cluster faz o failover.
+Nos dois, a réplica recebe as escritas de forma **assíncrona** (aula 11.3): o primário responde `OK` ao cliente antes de a réplica ter a escrita. Se ele cai nesse intervalo, a réplica promovida não tem a trava recém-criada, e outra pessoa consegue o mesmo assento no cache. O comando `WAIT` reduz essa janela, mas a documentação do Redis diz que ele não torna o Redis fortemente consistente. Por isso o desenho não tenta deixar o cache perfeito: a garantia é a escrita condicional no banco (A4).

@@ -10,9 +10,9 @@
 | Pré-requisito | Aula 3.1 |
 | Fontes (internas, não narradas) | S3 L03 (bancos relacionais: CRUD, relacionamentos e cardinalidade; insights I1-26, I1-28, I1-46, I1-47) · DDIA cap. 2 (modelo relacional, SQL declarativo, joins, relacional vs documento) · conhecimento de livro-texto: chaves primária e estrangeira, normalização, migrações de esquema · IEEE 754 (0,1 sem representação binária exata) · documentação do PostgreSQL (`numeric`; tipos inteiros de 8 bytes; o tipo `money` depende da configuração de localidade e não guarda a moeda) · E1, vídeo `E1:V35` [00:01–01:31], [05:01–05:30], [08:31–11:30] (float × dinheiro; centavos inteiros; bibliotecas decimais; precisão × velocidade). Versões precisas ensinadas: decimal é inteiro + escala em base 10, não texto; float64 e int64 têm os mesmos 8 bytes (o ganho do float é velocidade de hardware); construir decimal a partir de texto; arredondamento definido; moeda junto; `numeric` ou centavos `bigint`, nunca `money`; dinheiro em JSON como texto ou centavos · documentação do PostgreSQL (restrições `NOT NULL`, `UNIQUE`, `CHECK`) · ITU-T E.164 (telefone com código do país) · E1, caixa de ferramentas (privada): tipos de identificador (vídeo de primitivos [07:30–12:31]) |
 | Aplicação de referência | pedidos do iFood (cliente, restaurante, itens), real (ver `../../APLICACOES-DE-REFERENCIA.md`). A consulta mostrada é ilustrativa; não afirma nada sobre o banco interno do app. Dinheiro: R$ 10,99 → 1099 centavos, genérico. |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo (16 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "Da prática" trocado pelo tipo da coluna do dinheiro (ponto flutuante × centavos × decimal, com a versão precisa); o conselho do ORM e do SQLite foi para o exercício. · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): restrições no esquema (`NOT NULL`, `UNIQUE`, `CHECK`) valem para todo código; identificadores (CPF, CEP, telefone) como texto numa forma canônica, convertidos num lugar só; bloco novo "Com a IA" (float no dinheiro, identificador como número, regra só no código); teste reescrito com cenários (cópia do nome × fato do passado, telefone duplicado, soma em float) |
+| Mudanças | v1 (2026-12-04): "Da prática" trocado pelo tipo da coluna do dinheiro (ponto flutuante × centavos × decimal, com a versão precisa); o conselho do ORM e do SQLite foi para o exercício. · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): restrições no esquema (`NOT NULL`, `UNIQUE`, `CHECK`) valem para todo código; identificadores (CPF, CEP, telefone) como texto numa forma canônica, convertidos num lugar só; bloco novo "Com a IA" (float no dinheiro, identificador como número, regra só no código); teste reescrito com cenários (cópia do nome × fato do passado, telefone duplicado, soma em float) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 16 perguntas (`banco-de-perguntas.md`); "Para aprofundar" A1 (SQL por partes: `CREATE TABLE` com restrições, mensagens de erro, JOIN de muitos para muitos, `GROUP BY`; SQLite com `PRAGMA` e `STRICT`; normalização) e A2 (dinheiro: limite de 32 bits em centavos, `numeric(p,s)`, dividir sem perder centavo, regra de arredondamento, `Decimal` de float, índice de Vancouver 1982–83); correção de precisão: "um texto não entra" vale para o PostgreSQL, não para o SQLite sem `STRICT` (exercício avisado); 3 termos no glossário; ponteiros no teste; narração sem mudança |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -106,16 +106,18 @@ Na próxima aula: o que fazer quando duas operações precisam dar certo juntas,
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Um colega quer guardar o nome do restaurante dentro de cada pedido "para economizar um JOIN". O restaurante muda de nome. O que acontece na tela "meus pedidos"? Existe algum caso em que guardar a cópia é a escolha certa?
-2. A base mostra o mesmo cliente duas vezes: uma com o telefone "11987654321", outra com "+55 (11) 98765-4321" (valores de exemplo). Qual é a causa, e onde se corrige?
-3. Um relatório soma um milhão de pagamentos de R$ 0,10 guardados em ponto flutuante, e o total não bate com o extrato do banco. Por quê? Qual tipo de coluna você usaria, e que três cuidados vêm junto?
+1. Um colega quer guardar o nome do restaurante dentro de cada pedido "para economizar um JOIN". O restaurante muda de nome. O que acontece na tela "meus pedidos"? Existe algum caso em que guardar a cópia é a escolha certa? *(→ §2; aula 3.1 §3)*
+2. A base mostra o mesmo cliente duas vezes: uma com o telefone "11987654321", outra com "+55 (11) 98765-4321" (valores de exemplo). Qual é a causa, e onde se corrige? *(→ §3)*
+3. Um relatório soma um milhão de pagamentos de R$ 0,10 guardados em ponto flutuante, e o total não bate com o extrato do banco. Por quê? Qual tipo de coluna você usaria, e que três cuidados vêm junto? *(→ §5)*
 
 <details><summary>Respostas</summary>
 
-1. Os pedidos antigos continuam com o nome velho, e alguém precisa caçar todas as cópias. Com a chave estrangeira, o nome mora num lugar só e muda numa linha. A exceção é quando o pedido precisa registrar o nome **daquele momento**, como o preço na aula 3.1: aí a cópia é um fato do passado, guardada de propósito.
-2. O telefone entra sem forma canônica: cada tela grava do seu jeito. Corrige-se guardando como texto numa forma só (com o código do país) e convertendo num lugar só, na entrada; uma restrição `UNIQUE` sobre a forma canônica impede o duplicado.
-3. Porque 0,1 não cabe exato em binário e os restos se acumulam nas somas. Saídas: centavos em inteiro (R$ 10,99 → 1099) ou tipo decimal (`numeric` no PostgreSQL). Cuidados: criar o decimal a partir de texto, definir a regra de arredondamento e guardar a moeda junto.
+1. Os pedidos antigos continuam com o nome velho, e alguém precisa caçar todas as cópias. Com a chave estrangeira, o nome mora num lugar só e muda numa linha. A exceção é quando o pedido precisa registrar o nome **daquele momento**, como o preço na aula 3.1: aí a cópia é um fato do passado, guardada de propósito. (§2; aula 3.1 §3)
+2. O telefone entra sem forma canônica: cada tela grava do seu jeito. Corrige-se guardando como texto numa forma só (com o código do país) e convertendo num lugar só, na entrada; uma restrição `UNIQUE` sobre a forma canônica impede o duplicado. (§3)
+3. Porque 0,1 não cabe exato em binário e os restos se acumulam nas somas. Saídas: centavos em inteiro (R$ 10,99 → 1099) ou tipo decimal (`numeric` no PostgreSQL). Cuidados: criar o decimal a partir de texto, definir a regra de arredondamento e guardar a moeda junto. (§5)
 </details>
+
+> Mais perguntas, com gabarito comentado, no banco da aula: `banco-de-perguntas.md`.
 
 ---
 
@@ -126,9 +128,9 @@ Modele os pedidos de um app de delivery (ou de outro app que você usa).
 1. No papel, liste as **tabelas**, as colunas principais de cada uma, a **chave primária** e as **chaves estrangeiras**.
 2. Ao lado de cada ligação, escreva a **cardinalidade**: um para muitos ou muitos para muitos.
 3. Peça à IA que você usa (no curso, o Claude Code serve de exemplo) para transformar o seu modelo em comandos SQL para **SQLite** e escrever duas consultas: "os pedidos de um cliente, com o nome do restaurante" e "os restaurantes com mais pedidos".
-4. Revise o que a IA escreveu: algum nome está repetido em duas tabelas? Toda ligação tem chave estrangeira? Se você tiver como rodar, tente inserir um pedido para um restaurante que não existe e veja o banco recusar. Atenção: no SQLite, a checagem de chave estrangeira vem desligada e precisa do comando `PRAGMA foreign_keys = ON;`. Se a IA não mencionou isso, pergunte por quê.
+4. Revise o que a IA escreveu: algum nome está repetido em duas tabelas? Toda ligação tem chave estrangeira? Se você tiver como rodar, tente inserir um pedido para um restaurante que não existe e veja o banco recusar. Atenção: no SQLite, a checagem de chave estrangeira vem desligada e precisa do comando `PRAGMA foreign_keys = ON;`. Se a IA não mencionou isso, pergunte por quê. No SQLite, peça também tabelas `STRICT`: sem elas, ele aceita texto numa coluna de número ("Para aprofundar", A1).
 5. **Dinheiro e identificadores:** confira o tipo que a IA deu à coluna do total. Se for ponto flutuante (`REAL`, `FLOAT`), troque por centavos em inteiro e explique a troca com as suas palavras. Na linguagem que você usa, rode `0.1 + 0.2` e veja o resultado. Confira também o telefone do cliente: é texto, numa forma só? Há uma restrição `UNIQUE` no e-mail?
-6. Uma dica de quem trabalha com isso: frameworks geram o SQL por você (o ORM), mas é em SQL que uma consulta lenta é investigada. Escreva as duas consultas do passo 3 à mão antes de comparar com as da IA. O SQLite, que fica num único arquivo, basta para isso.
+6. Uma dica de quem trabalha com isso: frameworks geram o SQL por você (o ORM), mas é em SQL que uma consulta lenta é investigada. Escreva as duas consultas do passo 3 à mão antes de comparar com as da IA (o `JOIN` e o `GROUP BY` estão explicados no "Para aprofundar", A1). O SQLite, que fica num único arquivo, basta para isso.
 
 ## Frase-resumo
 
@@ -153,3 +155,63 @@ Modele os pedidos de um app de delivery (ou de outro app que você usa).
 | Decimal (`numeric`) | número guardado como inteiro mais uma escala em base dez; exato, mais lento |
 | Centavos em inteiro | guardar dinheiro como número inteiro de centavos (R$ 10,99 → 1099) |
 | ORM | camada do framework que transforma tabelas em objetos do código e gera o SQL por baixo |
+| `GROUP BY` | junta as linhas que têm o mesmo valor numa coluna, para contar ou somar por grupo |
+| Tabela `STRICT` (SQLite) | tabela do SQLite que recusa valor do tipo errado na coluna; sem ela, o SQLite aceita texto numa coluna de número |
+| Arredondamento "meio para o par" | regra que arredonda o 5 para o dígito par mais próximo (2,5 → 2; 3,5 → 4); evita que os arredondamentos puxem sempre para cima |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional, para quem quer ir além do vídeo. Também é conteúdo da aula: o banco de perguntas pode apontar para cá.
+
+### A1 · O SQL da aula, por partes, e como rodar no SQLite
+
+O **SQLite** é um banco que mora num único arquivo e não precisa de servidor. No terminal, `sqlite3 delivery.db` abre (ou cria) o arquivo. Dentro dele, `.tables` lista as tabelas e `.schema pedidos` mostra como a tabela `pedidos` foi criada de verdade, com as regras. Logo ao abrir, rode `PRAGMA foreign_keys = ON;`: no SQLite a checagem de chave estrangeira vem **desligada**, e o comando vale para aquela conexão (cada vez que você abre o banco, liga de novo). `PRAGMA foreign_keys;` responde `1` se está ligada e `0` se não está.
+
+Criar uma tabela com as regras da aula:
+```sql
+CREATE TABLE clientes (
+  id       INTEGER PRIMARY KEY,
+  nome     TEXT NOT NULL,
+  email    TEXT NOT NULL UNIQUE,
+  telefone TEXT NOT NULL            -- texto, na forma canônica: '+5511987654321'
+) STRICT;
+
+CREATE TABLE pedidos (
+  id             INTEGER PRIMARY KEY,
+  cliente_id     INTEGER NOT NULL REFERENCES clientes(id),
+  restaurante_id INTEGER NOT NULL REFERENCES restaurantes(id),
+  total_centavos INTEGER NOT NULL CHECK (total_centavos >= 0)
+) STRICT;
+```
+`REFERENCES` declara a chave estrangeira. O `STRICT` no fim é do SQLite (versão 3.37, de 2021, em diante): sem ele, o SQLite **aceita** um texto numa coluna `INTEGER`. No PostgreSQL, o tipo é sempre conferido, e o texto não entra.
+
+Quando uma regra é violada, o banco recusa e diz qual. No SQLite as mensagens têm esta cara: `FOREIGN KEY constraint failed` (apontou para o que não existe), `UNIQUE constraint failed: clientes.email` (o e-mail já existe), `NOT NULL constraint failed: pedidos.cliente_id` (faltou o valor), `CHECK constraint failed: ...` (a condição deu falso). Ler a mensagem é saber qual regra o código tentou quebrar.
+
+A relação de muitos para muitos pede **dois** JOINs, um de cada lado da tabela do meio:
+```sql
+SELECT pratos.nome, itens_do_pedido.quantidade
+FROM itens_do_pedido
+JOIN pratos ON pratos.id = itens_do_pedido.prato_id
+WHERE itens_do_pedido.pedido_id = 7;
+```
+E a pergunta "os restaurantes com mais pedidos" usa quatro peças novas:
+```sql
+SELECT restaurantes.nome, COUNT(*) AS qtd_pedidos
+FROM pedidos
+JOIN restaurantes ON restaurantes.id = pedidos.restaurante_id
+GROUP BY restaurantes.id
+ORDER BY qtd_pedidos DESC
+LIMIT 10;
+```
+`GROUP BY` junta as linhas do mesmo restaurante num grupo; `COUNT(*)` conta as linhas de cada grupo; `ORDER BY ... DESC` ordena do maior para o menor; `LIMIT 10` fica com os dez primeiros. Leia sempre nessa ordem: de onde vêm as linhas, como se agrupam, o que se conta, em que ordem, quantas.
+
+Por fim, o nome da ideia central da aula: guardar cada dado num lugar só, ligado por chaves, chama-se **normalização**. A cópia de propósito (o preço ou o endereço daquele momento, aula 3.1 §3) é a exceção consciente.
+
+### A2 · Dinheiro: as contas que faltaram no vídeo
+
+- **O tamanho do inteiro.** A aula 1.1 §5 mostrou que um inteiro de 32 bits com sinal vai até 2.147.483.647. Em centavos, isso é **R$ 21.474.836,47**. Parece muito para um pedido, mas o faturamento do mês de uma loja média passa disso. Coluna de dinheiro em centavos nasce com 64 bits (`BIGINT` no PostgreSQL; no SQLite, `INTEGER` já guarda até 64 bits).
+- **A precisão do decimal.** No PostgreSQL, `numeric(12,2)` quer dizer: até 12 dígitos no total, 2 depois da vírgula. O maior valor é 9.999.999.999,99. Por dentro, R$ 10,99 é o inteiro 1099 com escala 2. Não é texto.
+- **Dividir sem perder centavo.** R$ 100,00 em 3 parcelas: 10.000 centavos ÷ 3 = 3.333, com resto 1. Se cada parcela for 3.333, a soma dá 9.999: sumiu um centavo. A regra: calcule em centavos, e o resto vai para uma das parcelas (3.333 + 3.333 + 3.334 = 10.000). **A soma das partes tem de dar o total.**
+- **Qual arredondamento.** "Meio para cima" (2,5 → 3) é o da escola. "Meio para o par" (2,5 → 2; 3,5 → 4) é o padrão de várias linguagens: em Python, `round(2.5)` dá `2`. Nenhum dos dois é errado; errado é não escolher e deixar cada parte do código arredondar de um jeito.
+- **Decimal criado de ponto flutuante já nasce errado.** Em Python, `Decimal(0.1)` mostra `0.1000000000000000055511151231257827021181583404541015625`, porque o `0.1` virou ponto flutuante antes de chegar ao decimal. `Decimal("0.1")` é exatamente 0,1.
+- **Um caso real de arredondamento sem regra.** Em janeiro de 1982, a Bolsa de Vancouver lançou um índice que começou em 1.000. A cada atualização, o valor era **truncado** (cortado) na terceira casa, em vez de arredondado. Cortes pequenos, milhares de vezes por dia, sempre para baixo: em novembro de 1983 o índice marcava cerca de 524, e o valor recalculado direito era cerca de 1.098 (números dos relatos da época [não verificado]). Por quase dois anos, o índice mostrou um número errado, e a causa era só a falta de uma regra de arredondamento.

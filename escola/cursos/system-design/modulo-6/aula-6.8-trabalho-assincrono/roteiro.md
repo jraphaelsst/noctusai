@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 6 · Desempenho |
-| Duração-alvo | ~5,1 min de narração (≈ 892 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~5,1 min de narração (≈ 897 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno tira o trabalho lento de dentro da requisição com fila e worker (aceitar com `202`, devolver um recibo, processar depois, avisar ou deixar consultar o estado), usa a fila como amortecedor de pico, sabe quando não usar e fecha o padrão com a regra do curso: quem consome é idempotente; escala os workers pela profundidade da fila (e pela idade da mensagem mais antiga), não pelo processador, separa uma fila por tipo de trabalho e manda para uma fila de falhas a mensagem que falha sempre. |
 | Pré-requisito | Aulas 6.1, 6.3 e 6.5 · Aula 1.6 (códigos HTTP) · Aula 2.2 (REST) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V32` [33:00–35:31] (relatório pesado e pagamento tirados da requisição: fila, consumidor em outro servidor, aviso depois) · `E1:V21` [31:00–32:30] (a fila como amortecedor; cada consumidor no próprio ritmo; o escalar automático reage atrasado; a fila que enche mostra onde está o gargalo) · `E1:V20` [33:02] (fila + consumidor para transcodificar vídeo) · ponte `E1:V53` [07:31–08:02] (o Pix só confirma depois, pelo aviso do gateway) · S3 L04 (G7); insights I1-80 a I1-84 · RFC 9110 §15.3.3 (`202 Accepted`) · regra do curso: todo padrão assíncrono termina com "quem consome é idempotente" (mapa §6, regra 3) · E1, vídeo `E1:V21` [32:00–33:00] (profundidade da fila por tipo de job como alarme e sinal de escala) · KEDA e docs de escalar automático por métrica de fila dos provedores de nuvem · docs do RabbitMQ e do SQS (confirmação depois do trabalho; dead-letter queue) |
 | Precisão (⚠ do mapa e do curso) | o especialista não fala da entrega "pelo menos uma vez" nem do consumidor idempotente: a aula fecha com essa regra · escalar automático reage com atraso: a fila segura o pico enquanto ele reage · a fila desta aula serve para aliviar carga; a mesma ferramenta serve, depois, para eventos (aula 13.2), com outro propósito |
 | Aplicação de referência | o e-mail de confirmação do pedido · o relatório em PDF · o processamento de vídeo no YouTube, reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; são as perguntas P10, P14 e P15 do banco `banco-de-perguntas.md`, que tem 16 perguntas com gabarito |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 16 perguntas; correção de precisão no §4 (o registro na mesma transação só vale quando o efeito é no banco; e-mail e cobrança vão para o A2); Para aprofundar A1 (confirmação e prazo de invisibilidade), A2 (idempotência com efeito fora do banco), A3 (recibo, rota de estado e aviso), A4 (contas da fila e onde olhar), A5 (como provar a idempotência); glossário ganha confirmação, prazo de invisibilidade e chave de idempotência; ponteiros no teste; narração 892 → 897 palavras |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -63,7 +63,7 @@ Um cuidado: o escalar automático demora alguns minutos para subir máquinas nov
 Agora o detalhe que separa um sistema que funciona de um que cobra duas vezes.
 Quase toda fila entrega cada mensagem **pelo menos uma vez**. O worker pode fazer o trabalho e cair antes de avisar a fila que terminou. A fila, sem saber, entrega a mesma mensagem de novo.
 O mesmo vale para avisos que chegam de fora. A confirmação de um Pix chega do gateway de pagamento depois, e pode chegar repetida.
-Por isso a regra do curso: **todo padrão assíncrono termina com "e quem consome é idempotente"**. Idempotente quer dizer que fazer duas vezes dá o mesmo resultado que fazer uma. O jeito mais comum é guardar o identificador de cada mensagem já processada e, se ela voltar, só confirmar. Esse registro entra na mesma transação do efeito; senão, o worker pode cair entre um e outro.
+Por isso a regra do curso: **todo padrão assíncrono termina com "e quem consome é idempotente"**. Idempotente quer dizer que fazer duas vezes dá o mesmo resultado que fazer uma. O jeito mais comum é guardar o identificador de cada mensagem já processada e, se ela voltar, só confirmar. Quando o efeito é gravar no banco, esse registro entra na mesma transação; senão, o worker pode cair entre um e outro.
 A aula sete ponto cinco aprofunda a idempotência.
 
 ### 5. O que você abre mão, e quando não usar (≈ 35 s)
@@ -105,15 +105,15 @@ Na próxima aula: os anti-padrões de desempenho, um por cena.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Um mesmo grupo de workers atende uma única fila com "converter vídeo" (minutos cada) e "e-mail de recuperação de senha". Usuários reclamam que o e-mail de senha leva vinte minutos para chegar. Por quê, e o que você muda?
-2. A fila de e-mails tem 12.000 mensagens, e os workers processam 40 por segundo. O processador deles está em 5%, e o escalar automático, configurado pelo processador, não disparou. Quanto atraso o usuário sente, e qual sinal o escalar automático deveria olhar?
-3. O worker enviou o e-mail e caiu antes de confirmar a mensagem. O que acontece, e como o worker deve se proteger?
+1. Um mesmo grupo de workers atende uma única fila com "converter vídeo" (minutos cada) e "e-mail de recuperação de senha". Usuários reclamam que o e-mail de senha leva vinte minutos para chegar. Por quê, e o que você muda? (→ §3)
+2. A fila de e-mails tem 12.000 mensagens, e os workers processam 40 por segundo. O processador deles está em 5%, e o escalar automático, configurado pelo processador, não disparou. Quanto atraso o usuário sente, e qual sinal o escalar automático deveria olhar? (→ §3, A4)
+3. O worker enviou o e-mail e caiu antes de confirmar a mensagem. O que acontece, e como o worker deve se proteger? (→ §4, A2)
 
 <details><summary>Respostas</summary>
 
-1. Porque o e-mail espera na mesma fila, atrás das conversões de vídeo. Separe uma fila por tipo de trabalho, cada uma com os seus workers e a sua escala.
-2. Cerca de 5 minutos (12.000 ÷ 40 = 300 s), pela Lei de Little. O worker passa o tempo esperando o provedor, então o processador não sobe. O sinal certo é a profundidade da fila, ou a idade da mensagem mais antiga: ela mostra a diferença entre o que entra e o que sai.
-3. A fila entrega a mensagem de novo e outro worker envia um segundo e-mail. O worker deve ser idempotente: guardar o identificador das mensagens já processadas e, se a mesma voltar, só confirmar.
+1. Porque o e-mail espera na mesma fila, atrás das conversões de vídeo. Separe uma fila por tipo de trabalho, cada uma com os seus workers e a sua escala (ver §3).
+2. Cerca de 5 minutos (12.000 ÷ 40 = 300 s), pela Lei de Little. O worker passa o tempo esperando o provedor, então o processador não sobe. O sinal certo é a profundidade da fila, ou a idade da mensagem mais antiga: ela mostra a diferença entre o que entra e o que sai (ver §3 e A4).
+3. A fila entrega a mensagem de novo e outro worker envia um segundo e-mail. O worker deve ser idempotente: guardar o identificador das mensagens já processadas e, se a mesma voltar, só confirmar (ver §4). Como o efeito é um e-mail, fora do banco, o registro não entra numa transação com o envio: se o provedor aceita uma chave de idempotência, use; senão, um e-mail repetido raro é o lado aceitável do erro (ver A2).
 </details>
 
 ---
@@ -143,3 +143,68 @@ Na próxima aula: os anti-padrões de desempenho, um por cena.
 | Fila de falhas (*dead-letter queue*) | para onde vai a mensagem que falhou depois de algumas tentativas, para alguém olhar |
 | Entrega pelo menos uma vez | a fila garante entregar, mas pode entregar a mesma mensagem mais de uma vez |
 | Idempotente | fazer duas vezes dá o mesmo resultado que fazer uma; aprofundado na aula 7.5 |
+| Confirmação (*ack*) | o aviso do worker à fila de que terminou; só depois dele a fila apaga a mensagem |
+| Prazo de invisibilidade (*visibility timeout*) | tempo em que a mensagem entregue fica escondida dos outros workers; se a confirmação não chega nesse prazo, ela volta para a fila |
+| Chave de idempotência | identificador único que o worker manda junto com um pedido a um serviço externo, para que o serviço reconheça e ignore a repetição |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+**A1 · Por que a mesma mensagem chega duas vezes: confirmação e prazo de invisibilidade**
+
+Quando um worker tira uma mensagem da fila, a fila ainda não a apaga. Ela espera a **confirmação** (*ack*), o aviso de "terminei". Só então apaga. Se a confirmação não chega, a fila entrega a mensagem de novo. Há dois jeitos de isso acontecer:
+
+1. **O worker cai.** Em filas como o RabbitMQ, se a conexão do worker fecha sem confirmar, a mensagem volta para a fila e vai para outro worker.
+2. **O worker demora demais.** Em filas como o Amazon SQS, a mensagem entregue fica escondida dos outros workers por um **prazo de invisibilidade** (*visibility timeout*), que por padrão é de 30 segundos. Se o worker não confirma nesse prazo, a mensagem reaparece e outro worker a pega, **mesmo que o primeiro continue trabalhando**. Um trabalho que leva 45 segundos com um prazo de 30 é feito duas vezes, sem nenhuma queda.
+
+Daí as duas regras do bloco "Com a IA":
+- **Confirme depois do trabalho.** Confirmar antes troca "pelo menos uma vez" por "no máximo uma vez": se o worker cair no meio, a mensagem some e o trabalho nunca acontece.
+- **O prazo de invisibilidade tem de ser maior que o trabalho mais demorado**, com folga. E, mesmo assim, o worker precisa ser idempotente, porque o worker pode cair.
+
+**A2 · Idempotência quando o efeito está fora do banco**
+
+Na aula, o worker guarda o identificador da mensagem na **mesma transação** do efeito. Isso funciona quando o efeito é gravar no seu banco: ou os dois ficam gravados, ou nenhum.
+
+Mas enviar um e-mail ou cobrar um cartão acontece em **outro** sistema, e uma transação do seu banco não desfaz um e-mail enviado. Há sempre um instante entre "o efeito aconteceu lá fora" e "eu anotei aqui", e o worker pode cair nele. As saídas:
+
+- **Se o serviço externo aceita uma chave de idempotência, use.** Vários gateways de pagamento aceitam um identificador único junto com o pedido (a Stripe, por exemplo, pelo cabeçalho `Idempotency-Key`): se o mesmo identificador chega duas vezes, a segunda cobrança não acontece e o serviço devolve o resultado da primeira. Use um identificador estável, como "pedido 81 · cobrança", nunca um gerado na hora.
+- **Se não aceita, escolha de que lado errar.** Anote "enviando" antes, "enviado" depois. Se o worker cair no meio, você não sabe se o e-mail saiu. Para um e-mail de confirmação, um repetido raro é aceitável: reenvie. Para uma cobrança, não é: pare e deixe a mensagem para alguém conferir (a fila de falhas).
+
+A aula 7.5 aprofunda a idempotência.
+
+**A3 · O recibo, por dentro: `202`, rota de estado e aviso**
+
+A resposta `202` deve dizer ao cliente onde acompanhar o pedido. O jeito comum é devolver, no corpo ou no cabeçalho `Location`, o endereço de uma **rota de estado**:
+
+```
+POST /relatorios            →  202 Accepted
+                               Location: /relatorios/81
+GET  /relatorios/81         →  200 {"estado": "pendente"}
+GET  /relatorios/81         →  200 {"estado": "pronto", "arquivo": "/relatorios/81.pdf"}
+```
+
+O pedido passa por estados com nome: **pendente** (na fila), **processando** (um worker pegou), **pronto** e **falhou** (com o motivo que o usuário entende). Cada estado é uma linha gravada no banco, com data, para que dê para medir quanto tempo cada pedido ficou em cada um.
+
+Como o cliente fica sabendo que terminou:
+- **consulta de tempos em tempos** (a tela pergunta a cada poucos segundos): simples, serve para relatório e upload;
+- **aviso** por e-mail, notificação no app, ou uma chamada do seu servidor a um endereço do cliente (para sistemas que integram com o seu).
+
+**A4 · As contas da fila**
+
+Três contas resolvem quase tudo, todas com a Lei de Little da aula 6.1:
+
+1. **Atraso de quem acabou de entrar** ≈ mensagens na fila ÷ mensagens processadas por segundo. Ex.: 9.000 mensagens saindo a 30 por segundo → 300 s, 5 minutos.
+2. **A fila cresce** quando entra mais do que sai: crescimento por segundo = entrada − saída. Ex.: entram 70 por segundo e saem 50: a fila cresce 20 por segundo, 1.200 por minuto. Enquanto isso durar, o atraso só aumenta; com a fila crescendo, a conta 1 é só uma estimativa do momento.
+3. **Quantos workers** = mensagens que entram por segundo × segundos de trabalho por mensagem (cada worker faz uma por vez). Ex.: 20 mensagens por segundo, 0,5 s cada → 10 workers ocupados o tempo todo; com folga, 13 ou 14.
+
+**Onde olhar.** Toda fila mostra a profundidade e, quase todas, a idade da mensagem mais antiga. No Amazon SQS, por exemplo, as métricas se chamam `ApproximateNumberOfMessagesVisible` (profundidade) e `ApproximateAgeOfOldestMessage` (idade). No RabbitMQ, a tela de administração mostra, por fila, as mensagens prontas (*ready*) e as entregues sem confirmação (*unacked*). Se a sua fila é outra, procure esses dois números no painel dela.
+
+**A5 · Como provar que o worker é idempotente**
+
+O exercício pede a prova. O jeito mais simples:
+
+1. Publique a **mesma** mensagem duas vezes na fila, com o mesmo identificador (no código do teste, chame a função de publicar duas vezes com o mesmo conteúdo).
+2. Deixe o worker processar as duas.
+3. Conte o efeito: quantas linhas foram gravadas, quantos e-mails o **provedor falso** recebeu (no teste, o envio de e-mail é trocado por um falso que só conta), quantas cobranças o gateway de teste registrou.
+4. O teste passa se o efeito aconteceu **uma** vez e a segunda mensagem foi só confirmada.
+
+Faça também a versão "cai no meio": faça o worker gerar um erro depois do efeito e antes da confirmação, deixe a mensagem voltar e confira que o efeito não se repetiu.

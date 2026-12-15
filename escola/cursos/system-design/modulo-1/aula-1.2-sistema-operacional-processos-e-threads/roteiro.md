@@ -10,9 +10,9 @@
 | Pré-requisito | Aula 1.1 |
 | Fontes (internas, não narradas) | S3 L03 (fase 1, tópicos 2 a 4; lacuna G5) · S3 insights I1-18, I1-21 · conhecimento consolidado de sistemas operacionais (processo, thread, escalonador, troca de contexto, descritores de arquivo) · documentação do PostgreSQL (um processo por conexão; `max_connections` padrão 100) · documentação do Linux (`ulimit -n`, limite flexível padrão comum de 1.024) · E1, vídeo `E1:V11` [33:31–35:01] (uma conexão com o Redis por requisição × uma conexão compartilhada pelo processo) · versão precisa: a instância única dona da raiz de composição, sem estado mutável por requisição, é certa; o acesso global é o problema (o vídeo chama de Singleton) · documentação do Redis (multiplexação de clientes) · documentação do PostgreSQL (`max_connections`, padrão 100) e do PgBouncer · lei de Little (L = λ × W) como conta do pool, sem o nome narrado · caixa de ferramentas #5 (instância compartilhada sem estado por requisição) |
 | Aplicação de referência | servidor web local recebendo muitas conexões, simulado; o aluno mede no próprio computador · tela de tempo real que abre uma conexão com o cache por usuário, simulada (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. Banco completo (14 perguntas com gabarito, mapa do assunto e objetivos) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "Da prática" trocado para "uma conexão por processo, não por cliente", com a regra da instância única; o container foi para a seção 2 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): seção nova "A conta do pool" (requisições × tempo por consulta; cada cópia do servidor traz o seu pool; intermediário de conexões); bloco novo "Com a IA" (conexão aberta por requisição, transação aberta durante chamada externa); teste reescrito com cenários |
+| Mudanças | v1 (2026-12-04): "Da prática" trocado para "uma conexão por processo, não por cliente", com a regra da instância única; o container foi para a seção 2 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): seção nova "A conta do pool" (requisições × tempo por consulta; cada cópia do servidor traz o seu pool; intermediário de conexões); bloco novo "Com a IA" (conexão aberta por requisição, transação aberta durante chamada externa); teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (a conta do pool com pico, folga e conexões reservadas; onde olhar: `ulimit -n`, monitor, `max_connections`, `pg_stat_activity`; container × máquina virtual e o Docker no Mac/Windows; onde o limite de portas existe de verdade); teste com ponteiros; exercício aponta para A2; narração sem mudança (962 palavras) |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -110,17 +110,19 @@ Na próxima aula: como um servidor atende milhares de pessoas "ao mesmo tempo", 
 
 ## Teste da aula (opcional, para se autoavaliar)
 
+> Banco completo (14 perguntas, com gabarito): `banco-de-perguntas.md`.
+
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Um gerador de relatórios faz contas pesadas e, de vez em quando, estoura a memória e cai. Você o roda como uma thread dentro do servidor da API ou como um processo separado? Por quê?
-2. A API roda em 3 cópias, cada uma com um pool de 30 conexões, e o banco aceita no máximo 100. Na promoção, o sistema sobe automaticamente para 5 cópias. O que acontece, e quais são duas saídas? (valores de exemplo)
-3. Verdadeiro ou falso: um servidor não aceita mais de 65 mil conexões porque esse é o número de portas que existem.
+1. Um gerador de relatórios faz contas pesadas e, de vez em quando, estoura a memória e cai. Você o roda como uma thread dentro do servidor da API ou como um processo separado? Por quê? (→ §2, §6)
+2. A API roda em 3 cópias, cada uma com um pool de 30 conexões, e o banco aceita no máximo 100. Na promoção, o sistema sobe automaticamente para 5 cópias. O que acontece, e quais são duas saídas? (valores de exemplo) (→ §5, A1)
+3. Verdadeiro ou falso: um servidor não aceita mais de 65 mil conexões porque esse é o número de portas que existem. (→ §3, A4)
 
 <details><summary>Respostas</summary>
 
-1. Processo separado. As threads de um processo dividem a mesma memória: se o relatório derrubar o processo, a API cai junto. Num processo próprio, ele cai sozinho e a API continua atendendo. Paga-se mais memória e uma conversa mais cara entre os dois.
-2. Cinco cópias × 30 = 150 pedidos de conexão contra um teto de 100: as cópias novas recebem erro ao conectar, e escalar piorou o sistema. Saídas: dimensionar o pool pela conta (requisições por segundo × tempo de cada consulta), que quase sempre dá bem menos que 30, e somar todas as cópias no pior caso; ou pôr um intermediário de conexões, como o PgBouncer, na frente do banco.
-3. Falso. Todas as conexões chegam na mesma porta do servidor; o que distingue cada uma é o endereço e a porta de quem conectou. Os limites reais são arquivos abertos, memória e processador.
+1. Processo separado. As threads de um processo dividem a mesma memória: se o relatório derrubar o processo, a API cai junto. Num processo próprio, ele cai sozinho e a API continua atendendo. Paga-se mais memória e uma conversa mais cara entre os dois. (§2, §6)
+2. Cinco cópias × 30 = 150 pedidos de conexão contra um teto de 100: as cópias novas recebem erro ao conectar, e escalar piorou o sistema. Saídas: dimensionar o pool pela conta (requisições por segundo × tempo de cada consulta), que quase sempre dá bem menos que 30, e somar todas as cópias no pior caso; ou pôr um intermediário de conexões, como o PgBouncer, na frente do banco. (§5; a conta com pico e folga: A1)
+3. Falso. Todas as conexões chegam na mesma porta do servidor; o que distingue cada uma é o endereço e a porta de quem conectou. Os limites reais são arquivos abertos, memória e processador. (§3; onde o limite de portas existe de verdade: A4)
 </details>
 
 ---
@@ -131,10 +133,10 @@ Veja o limite acontecer no seu computador.
 
 1. Peça à IA que você usa (no piloto, o Claude Code) duas coisas: um servidor web mínimo que atende cada conexão numa thread, e um script que abre N conexões ao mesmo tempo contra ele.
 2. Rode com N = 10, 100 e 1.000. Em cada rodada, olhe no monitor de atividade quantas threads e quanta memória o servidor usa.
-3. No terminal, rode `ulimit -n`. Qual é o teto de arquivos abertos na sua máquina?
+3. No terminal, rode `ulimit -n`. Qual é o teto de arquivos abertos na sua máquina? (Como ler a resposta: A2.)
 4. Escreva **com as suas palavras** por que o servidor começou a sofrer. Depois peça à IA para revisar a sua explicação, não para escrever outra.
 
-Bônus: procure na documentação oficial do PostgreSQL o parâmetro `max_connections`. Qual é o padrão? Com ele, faça a conta do pool para um servidor seu com 2 cópias e confira se a soma cabe.
+Bônus: procure na documentação oficial do PostgreSQL o parâmetro `max_connections`. Qual é o padrão? Com ele, faça a conta do pool para um servidor seu com 2 cópias e confira se a soma cabe (a conta completa, com pico e folga, está em A1).
 
 ## Frase-resumo
 
@@ -154,3 +156,41 @@ Bônus: procure na documentação oficial do PostgreSQL o parâmetro `max_connec
 | Container | um processo isolado pelo sistema operacional para parecer sozinho na máquina |
 | Intermediário de conexões (*connection pooler*) | um serviço na frente do banco que reparte poucas conexões reais entre muitos clientes; no PostgreSQL, o PgBouncer |
 | Instância única | um só objeto (uma conexão, por exemplo) criado na partida e entregue a quem precisa; não guarda dado de nenhuma requisição |
+| Folga | a margem acima da conta média, para aguentar picos (A1) |
+| Máquina virtual | um computador inteiro simulado, com o seu próprio sistema operacional, rodando sobre outro (A3) |
+| Porta de origem | o número de porta que o lado que conecta usa na sua ponta da conexão; vem de uma faixa limitada (A4) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional, para quem quer ir além do vídeo. O teste e o banco de perguntas podem apontar para estes itens.
+
+### A1 · A conta do pool por inteiro: média, pico e folga
+
+A conta do vídeo (requisições por segundo × tempo que cada uma segura a conexão) dá **quantas conexões estão ocupadas, em média**. Para dimensionar de verdade, faça três ajustes.
+
+1. **Use o pico, não a média.** Se a média do dia é 200 requisições por segundo, mas a promoção chega a 800, a conta é com 800. E use o tempo de consulta dos dias ruins, não o dos bons.
+2. **Dê folga.** A conta é uma média: em alguns instantes chegam mais pedidos juntos. Uma regra prática é deixar o dobro do resultado (valor de exemplo; ajuste medindo). 800 × 0,01 s = 8 conexões ocupadas → pool de ~16.
+3. **Some todas as cópias e compare com o teto que sobra.** O teto do banco não é todo seu: o PostgreSQL reserva algumas conexões para o administrador (por padrão, 3 das 100), e ferramentas de migração, painéis e tarefas agendadas também conectam. Exemplo: 4 cópias × 16 = 64, mais 10 para as outras ferramentas = 74, abaixo de 97: cabe.
+
+O que acontece quando o pool está cheio? Em geral, a requisição **espera numa fila** até uma conexão vagar; se passar do tempo máximo de espera configurado, recebe erro. Por isso um pool cheio aparece primeiro como lentidão, depois como erro.
+
+E o pool grande demais também atrapalha: no PostgreSQL, cada conexão é um processo, e cem processos disputando poucos núcleos passam a gastar tempo trocando de contexto (§2). Mais conexões não aceleram um banco que já está com o processador cheio.
+
+### A2 · Onde olhar: os números de verdade na sua máquina e no banco
+
+- **Teto de arquivos abertos:** no terminal (Linux e macOS), `ulimit -n`. A resposta é o limite por processo do terminal atual. Em muitos Linux aparece 1024; no macOS é comum aparecer 256. Um servidor em produção costuma ter esse limite aumentado na configuração do serviço.
+- **Threads e memória de um programa:** no monitor de atividade (macOS: Monitor de Atividade, coluna "Threads"; Windows: Gerenciador de Tarefas, aba Detalhes; Linux: `top` ou `htop`). Rode o exercício e veja o número de threads do servidor subir com as conexões.
+- **Teto de conexões do PostgreSQL:** conectado ao banco, `SHOW max_connections;`. O padrão é 100.
+- **Quantas conexões estão abertas agora:** `SELECT count(*) FROM pg_stat_activity;`. A mesma visão tem a coluna `state`: `active` está executando uma consulta; `idle` está parada no pool; **`idle in transaction`** é uma conexão com transação aberta e ninguém usando, o sintoma do segundo erro do "Com a IA" (transação aberta esperando um serviço externo).
+
+### A3 · Container, máquina virtual e o Docker no seu computador
+
+Uma **máquina virtual** simula um computador inteiro, com o seu próprio sistema operacional completo, rodando sobre outro. Um **container** não: é um processo comum do sistema operacional que já está rodando, isolado para enxergar só os seus arquivos, a sua rede e os seus processos. Por isso um container sobe em segundos e gasta menos memória que uma máquina virtual.
+
+Um detalhe que confunde: os containers do Docker usam o núcleo do Linux. Num servidor Linux, eles são processos da própria máquina. No Mac e no Windows, o Docker Desktop cria **uma** máquina virtual Linux pequena e roda os containers dentro dela. Então, no seu notebook, existe uma máquina virtual no caminho; no servidor Linux, não.
+
+### A4 · Portas: onde o limite existe de verdade
+
+Do lado do **servidor**, o mito não vale: todas as conexões chegam na mesma porta (a 443, por exemplo), e cada conexão é identificada por quatro números juntos: endereço e porta de quem conectou, endereço e porta do servidor.
+
+Do lado de **quem conecta**, existe um limite parecido com o do mito. Cada conexão que sai usa uma **porta de origem**, tirada de uma faixa. No Linux, a faixa padrão vai de 32.768 a 60.999, umas 28 mil portas. Um único servidor que abre conexões **para o mesmo destino** (o mesmo banco, a mesma API) não consegue ter mais que isso abertas ao mesmo tempo. É mais um motivo para reaproveitar conexões num pool, em vez de abrir uma nova a cada pedido.

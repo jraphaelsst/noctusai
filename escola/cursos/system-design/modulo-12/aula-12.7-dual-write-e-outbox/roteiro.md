@@ -11,9 +11,9 @@
 | Fontes (internas, não narradas) | E1, vídeo `E1:V07` [00:01–01:30] (o cadastro com e-mail de boas-vindas), [07:00–13:01] (as duas ordens falham), [13:30–15:00] (os outros destinos: cache, busca, serviço de terceiros), [15:31–22:00] (a outbox e o relay), [22:30–23:30] (CDC) · E1, vídeo `E1:V05` [07:01–08:00] (a IA escreve o fluxo ingênuo e o teste passa) · DDIA cap. 11 (dual write, CDC) · docs do Postgres (`SELECT … FOR UPDATE SKIP LOCKED`; sequências não seguem a ordem do commit) · microservices.io (Transactional outbox; Polling publisher) · docs do Kafka (ordem garantida só dentro de uma partição) · caixa de ferramentas do estudo privado, item "checklist de dual write + enfileirar na mesma transação" (síntese nossa) · DDIA cap. 11 (deduplicação por id do evento) |
 | Precisão ensinada (⚠) | a outbox entrega **pelo menos uma vez**, nunca "exatamente uma vez": o consumidor é idempotente e deduplica pelo id do evento; o id sequencial é dado no INSERT, não no COMMIT, então "ordenar por id" não é a ordem real entre transações; a ordem por entidade exige um relay por partição de entidade (hash do id) e o intermediário particionado pela mesma chave, ou a regra "só o evento pendente mais antigo de cada entidade"; vários relays com `FOR UPDATE SKIP LOCKED` sem essa regra não prometem ordem nenhuma; uma outbox genérica (tipo e id da entidade, tipo do evento, conteúdo), sem chave estrangeira para cada tabela; 2PC existe e é a alternativa rejeitada |
 | Aplicação de referência | cadastro com e-mail de boas-vindas (real, genérico) · avisos do checkout da loja do aluno — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro. Mapa do assunto, objetivos e banco completo (14 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): a armadilha do relay que busca "id maior que o último" (perde a linha que confirmou atrasada); lista de revisão do dual write (fila, cache, busca, e-mail/pagamento/WhatsApp) e enfileirar na mesma transação pela mesma conexão; deduplicação com restrição de unicidade na transação do efeito; bloco novo "Com a IA" (o fluxo ingênuo da IA saiu do "Da prática" para ele); teste 2 vira cenário · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): a armadilha do relay que busca "id maior que o último" (perde a linha que confirmou atrasada); lista de revisão do dual write (fila, cache, busca, e-mail/pagamento/WhatsApp) e enfileirar na mesma transação pela mesma conexão; deduplicação com restrição de unicidade na transação do efeito; bloco novo "Com a IA" (o fluxo ingênuo da IA saiu do "Da prática" para ele); teste 2 vira cenário · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" com A1 (outbox em SQL: tabela genérica, gravação, relay com `SKIP LOCKED`, regra do mais antigo por entidade), A2 (consumidor com `ON CONFLICT DO NOTHING`; efeito fora do banco), A3 (atraso, tamanho e saúde: idade da mais antiga pendente), A4 (apagar × atualizar o cache), A5 (o que a CDC lê); glossário + 2 termos; ponteiros no teste; narração sem mudança |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -104,15 +104,15 @@ Na próxima aula: quando a operação atravessa vários serviços. A saga.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Por que colocar "gravar no banco" e "publicar na fila" dentro da mesma transação do banco não resolve o dual write?
-2. O relay guarda "último id publicado = 42" e, na volta seguinte, busca as linhas com id maior que 42. A linha 41 confirmou depois da 42. O que acontece com ela, e como corrigir? E, mesmo corrigido, a outbox entrega cada mensagem exatamente uma vez?
-3. Por que "ordenar a outbox pelo id" não garante a ordem real em que as transações confirmaram?
+1. Por que colocar "gravar no banco" e "publicar na fila" dentro da mesma transação do banco não resolve o dual write? *(→ §2)*
+2. O relay guarda "último id publicado = 42" e, na volta seguinte, busca as linhas com id maior que 42. A linha 41 confirmou depois da 42. O que acontece com ela, e como corrigir? E, mesmo corrigido, a outbox entrega cada mensagem exatamente uma vez? *(→ §4, A1, A2)*
+3. Por que "ordenar a outbox pelo id" não garante a ordem real em que as transações confirmaram? *(→ §4)*
 
 <details><summary>Respostas</summary>
 
-1. Porque a fila não participa da transação do banco. A mensagem sai na hora da publicação; se o commit falhar depois, o banco desfaz o dado, mas a mensagem já foi.
-2. A linha 41 nunca é publicada: a mensagem se perde em silêncio. O relay deve buscar pela situação ("pendente"), não pelo maior id já visto. E não: a entrega é pelo menos uma vez, porque o relay pode publicar e cair antes de marcar como enviada. Quem consome precisa ser idempotente: grava o id de cada evento com restrição de unicidade, na mesma transação do efeito, e ignora repetidos.
-3. Porque o id sequencial é dado no INSERT, não no COMMIT. Uma transação que pegou um id menor pode confirmar depois de outra com id maior. A ordem que dá para garantir é por entidade, e só quando cada entidade tem um único relay e uma única partição na fila, escolhidos pelo id dela.
+1. Porque a fila não participa da transação do banco. A mensagem sai na hora da publicação; se o commit falhar depois, o banco desfaz o dado, mas a mensagem já foi (§2).
+2. A linha 41 nunca é publicada: a mensagem se perde em silêncio. O relay deve buscar pela situação ("pendente"), não pelo maior id já visto. E não: a entrega é pelo menos uma vez, porque o relay pode publicar e cair antes de marcar como enviada. Quem consome precisa ser idempotente: grava o id de cada evento com restrição de unicidade, na mesma transação do efeito, e ignora repetidos (§4; o SQL em A1 e A2).
+3. Porque o id sequencial é dado no INSERT, não no COMMIT. Uma transação que pegou um id menor pode confirmar depois de outra com id maior. A ordem que dá para garantir é por entidade, e só quando cada entidade tem um único relay e uma única partição na fila, escolhidos pelo id dela (§4).
 </details>
 
 ---
@@ -145,3 +145,77 @@ Na próxima aula: quando a operação atravessa vários serviços. A saga.
 | Captura de mudanças (CDC) | ler o log do próprio banco para publicar o que mudou, sem consultar a tabela |
 | Enfileirar na mesma transação | quando a fila de tarefas mora no mesmo banco, gravar a tarefa junto com o dado, pela mesma conexão; é a outbox sem relay |
 | 2PC (confirmação em duas fases) | protocolo que coordena uma transação entre dois sistemas; existe, mas acopla e trava, por isso costuma ser evitado |
+| Idade da mais antiga pendente | há quanto tempo a linha pendente mais velha da outbox espera; o melhor sinal de que o relay ou o intermediário parou |
+| `ON CONFLICT DO NOTHING` | forma do Postgres de tentar gravar uma linha e, se a chave única já existe, não fazer nada (0 linhas afetadas) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional. Não entra no vídeo, mas é conteúdo da aula: o banco de perguntas pode apontar para estes itens.
+
+**A1 · A outbox em SQL: a tabela, a gravação e o relay.**
+Uma outbox genérica serve para qualquer entidade, sem chave estrangeira para cada tabela:
+
+```sql
+CREATE TABLE outbox (
+  id            bigserial PRIMARY KEY,            -- só para buscar as mais antigas primeiro
+  evento_id     uuid NOT NULL UNIQUE,             -- o id que o consumidor usa para deduplicar
+  entidade_tipo text NOT NULL,                    -- 'usuario', 'pedido'…
+  entidade_id   text NOT NULL,
+  evento_tipo   text NOT NULL,                    -- 'usuario_cadastrado'
+  conteudo      jsonb NOT NULL,
+  situacao      text NOT NULL DEFAULT 'pendente', -- 'pendente' ou 'enviada'
+  criado_em     timestamptz NOT NULL DEFAULT now(),
+  enviado_em    timestamptz
+);
+```
+
+**Gravar** o dado e a mensagem na mesma transação, pela mesma conexão:
+
+```sql
+BEGIN;
+INSERT INTO usuarios (id, nome, email) VALUES (…);
+INSERT INTO outbox (evento_id, entidade_tipo, entidade_id, evento_tipo, conteudo)
+  VALUES (gen_random_uuid(), 'usuario', '…', 'usuario_cadastrado', '{…}');
+COMMIT;
+```
+
+**O relay**, a cada volta:
+
+```sql
+BEGIN;
+SELECT id, evento_id, evento_tipo, conteudo FROM outbox
+ WHERE situacao = 'pendente'
+ ORDER BY id LIMIT 100
+ FOR UPDATE SKIP LOCKED;   -- pula as linhas que outro relay já pegou
+-- publica cada linha no intermediário de mensagens
+UPDATE outbox SET situacao = 'enviada', enviado_em = now() WHERE id = ANY(…);
+COMMIT;
+```
+
+Três observações. O `ORDER BY id` aqui só pega as mais antigas primeiro; ele **não** promete ordem (§4). Se o relay cair entre publicar e o `COMMIT`, as linhas continuam pendentes e saem de novo: é o "pelo menos uma vez". E, quando a ordem por entidade importa e você não pode dar um relay por entidade, existe uma regra alternativa: o relay só publica, de cada entidade, **o evento pendente mais antigo**; o seguinte só sai depois que o anterior foi marcado como enviado.
+
+**A2 · O consumidor idempotente em SQL.**
+
+```sql
+BEGIN;
+INSERT INTO eventos_processados (evento_id) VALUES ($1)
+  ON CONFLICT (evento_id) DO NOTHING;
+-- 0 linhas afetadas: já processado. COMMIT e confirma a mensagem.
+-- 1 linha afetada: aplica o efeito AQUI, na mesma transação.
+COMMIT;
+-- só depois do COMMIT, confirma a mensagem para o intermediário
+```
+
+Por que não "`SELECT` para ver se já existe e depois `INSERT`"? Porque é o ler, checar e escrever da aula 12.1: dois consumidores recebendo a mesma mensagem passam juntos pelo `SELECT`. Com a restrição de unicidade, o segundo espera o primeiro e recebe 0 linhas.
+Um limite honesto: quando o efeito fica **fora do banco** (mandar o e-mail, chamar um parceiro), ele não cabe na mesma transação. Aí use a técnica da aula 7.5: passe o `evento_id` como chave de idempotência, se o serviço de fora aceitar uma; se não aceitar, um efeito repetido raro (um e-mail de boas-vindas em dobro) precisa ser aceitável, e isso é uma decisão escrita, não um acidente.
+
+**A3 · Os números da outbox: atraso, tamanho e saúde.**
+- **Atraso.** Se o relay consulta a tabela a cada T segundos, a mensagem espera em média T ÷ 2 e, no pior caso, T, mais o tempo de publicar. Com T = 1 s, cerca de meio segundo a mais em média.
+- **Tamanho.** Linhas por dia × tamanho de cada linha × dias guardados. Exemplo: 200.000 eventos por dia × ~1 KB ≈ 200 MB por dia; guardando as enviadas por 7 dias, ≈ 1,4 GB. Por isso a limpeza é parte do desenho: `DELETE FROM outbox WHERE situacao = 'enviada' AND enviado_em < now() - interval '7 days'`, rodado em lotes.
+- **Saúde.** Dois números, numa consulta só: `SELECT count(*), now() - min(criado_em) FROM outbox WHERE situacao = 'pendente';`. O primeiro é quantas esperam; o segundo, a **idade da mais antiga**. Um pico de cadastros sobe a contagem por alguns segundos e a idade continua pequena: normal. A idade **crescendo sem parar** quer dizer que nada está saindo: o relay parou ou o intermediário está fora. O alarme vai na idade, não na contagem.
+
+**A4 · Por que o cache se apaga, e não se atualiza, depois do commit.**
+Dois pedidos mudam o preço de um produto: A grava 10 e confirma, depois B grava 12 e confirma. O banco termina em 12. Se cada um **atualizar** o cache depois do commit, as atualizações podem chegar fora de ordem (B primeiro, A depois), e o cache fica em 10 para sempre, errado. Se cada um **apagar** a entrada, a próxima leitura busca no banco o valor atual. O apagar também pode falhar (o processo morre logo depois do commit); por isso o prazo de validade da entrada é a rede de segurança: no pior caso, o valor velho dura até o prazo vencer.
+
+**A5 · Captura de mudanças (CDC): o que ela lê.**
+Todo banco relacional grava cada mudança num log antes de aplicá-la, para se recuperar de uma queda e alimentar as réplicas (no Postgres, esse log se chama WAL). Uma ferramenta de captura de mudanças (o Debezium é um exemplo conhecido, de código aberto) lê esse log e publica cada mudança, na ordem em que as transações confirmaram, sem o relay precisar consultar a tabela. Ganha-se atraso menor e nenhuma consulta repetida; paga-se com mais uma peça para operar. Uma combinação comum: a captura lê **só a tabela outbox**, e assim publica eventos de negócio escritos por você, e não cada linha mudada em qualquer tabela.

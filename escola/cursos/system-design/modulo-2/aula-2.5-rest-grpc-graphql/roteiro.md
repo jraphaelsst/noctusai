@@ -10,9 +10,9 @@
 | Pré-requisito | Aulas 2.1 a 2.4 |
 | Fontes (internas, não narradas) | S3 L03 (coluna 13: gRPC, GraphQL, HTTP/3 como itens opcionais para quem já tem experiência) · S3 insights I1-44, I1-111 · documentação oficial do GraphQL (graphql.org: esquema tipado, consultas que escolhem campos; criado no Facebook, aberto em 2015) · documentação oficial do gRPC (grpc.io: Protocol Buffers, HTTP/2, geração de código, streaming; gRPC-Web para navegadores; aberto pelo Google em 2015) · documentação pública do GitHub (API REST e API GraphQL lado a lado) · especificação GraphQL (seção "Response": `data` e `errors`, falha parcial) · documentação de segurança do GraphQL (limite de profundidade e de custo da consulta) · padrão *Backend for Frontend* (S. Newman) como o degrau intermediário dentro do REST |
 | Aplicação de referência | GitHub (REST + GraphQL) · comunicação interna entre serviços (gRPC), reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. Banco completo (15 perguntas, com mapa do assunto, objetivos e gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "Da prática" marcado como experiência nossa (o material do especialista não cobre a aula; fonte substituta: docs oficiais do gRPC, especificação GraphQL e APIs REST e GraphQL do GitHub) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): degrau do REST antes de trocar de estilo (incluir relacionados, endpoint sob medida para a tela); GraphQL responde 200 com falha parcial (monitorar a lista de erros); bloco novo "Com a IA" (moda sem medida, GraphQL sem limite de custo, N+1 nos relacionados); teste reescrito com cenários |
+| Mudanças | v1 (2026-12-04): "Da prática" marcado como experiência nossa (o material do especialista não cobre a aula; fonte substituta: docs oficiais do gRPC, especificação GraphQL e APIs REST e GraphQL do GitHub) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): degrau do REST antes de trocar de estilo (incluir relacionados, endpoint sob medida para a tela); GraphQL responde 200 com falha parcial (monitorar a lista de erros); bloco novo "Com a IA" (moda sem medida, GraphQL sem limite de custo, N+1 nos relacionados); teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" com A1 (o mesmo pedido em REST, GraphQL e gRPC; `data`/`errors`/`path`; `.proto` e o número do campo), A2 (N+1 e a busca em lote, DataLoader), A3 (limitar uma consulta GraphQL: profundidade, custo, listas, consultas permitidas; limites públicos do GitHub) e A4 (medir antes de trocar: aba Rede, cascata, rede lenta); teste com ponteiros; narração sem mudança (904 palavras) |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -106,17 +106,19 @@ E assim fechamos o módulo dois. No próximo: os dados, o básico que ninguém p
 
 ## Teste da aula (opcional, para se autoavaliar)
 
+> Banco completo (15 perguntas, com gabarito): `banco-de-perguntas.md`.
+
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. A tela de perfil do seu app faz 12 pedidos e leva 1,4 s no 4G (valores de exemplo). O time propõe migrar a API inteira para GraphQL. Qual degrau você tentaria antes, e quando o GraphQL passaria a valer o preço?
-2. Por que o gRPC costuma ficar entre serviços internos e não de frente para o navegador?
-3. Depois de adotar GraphQL, o painel de monitoramento mostra 100% de sucesso, mas os usuários reclamam de telas incompletas. O que pode estar acontecendo?
+1. A tela de perfil do seu app faz 12 pedidos e leva 1,4 s no 4G (valores de exemplo). O time propõe migrar a API inteira para GraphQL. Qual degrau você tentaria antes, e quando o GraphQL passaria a valer o preço? (→ §5, A4)
+2. Por que o gRPC costuma ficar entre serviços internos e não de frente para o navegador? (→ §4)
+3. Depois de adotar GraphQL, o painel de monitoramento mostra 100% de sucesso, mas os usuários reclamam de telas incompletas. O que pode estar acontecendo? (→ §3, A1)
 
 <details><summary>Respostas</summary>
 
-1. O degrau do próprio REST: um parâmetro para incluir os relacionados ou um endpoint feito para a tela de perfil, que junta tudo no servidor numa ida e volta. O GraphQL passa a valer quando há muitas telas variadas, que mudam com frequência e juntam dados relacionados de formas diferentes, e o time controla esses apps; aí criar um endpoint por tela vira trabalho sem fim.
-2. Porque o navegador não fala gRPC diretamente (precisa de uma camada de tradução) e as mensagens binárias são difíceis de inspecionar; entre serviços internos, os tipos rígidos e as mensagens pequenas compensam.
-3. O GraphQL costuma responder 200 mesmo quando parte da consulta falhou, com os erros numa lista dentro do corpo. Se o monitoramento conta só o código de status, conta essas falhas como sucesso. É preciso medir a lista de erros.
+1. O degrau do próprio REST: um parâmetro para incluir os relacionados ou um endpoint feito para a tela de perfil, que junta tudo no servidor numa ida e volta. O GraphQL passa a valer quando há muitas telas variadas, que mudam com frequência e juntam dados relacionados de formas diferentes, e o time controla esses apps; aí criar um endpoint por tela vira trabalho sem fim (§5; como medir em A4).
+2. Porque o navegador não fala gRPC diretamente (precisa de uma camada de tradução) e as mensagens binárias são difíceis de inspecionar; entre serviços internos, os tipos rígidos e as mensagens pequenas compensam (§4).
+3. O GraphQL costuma responder 200 mesmo quando parte da consulta falhou, com os erros numa lista dentro do corpo. Se o monitoramento conta só o código de status, conta essas falhas como sucesso. É preciso medir a lista de erros (§3; o formato da resposta em A1).
 </details>
 
 ---
@@ -161,3 +163,87 @@ Peça à IA que você usa (no curso, o Claude Code serve de exemplo) para escrev
 | Protocol Buffers | o formato binário e tipado que o gRPC usa para descrever e enviar mensagens |
 | Endpoint sob medida para a tela | rota REST que junta, no servidor, tudo o que uma tela precisa; resolve muita falta de dados sem trocar de estilo |
 | Borda | a parte do sistema de frente para os apps e para o mundo de fora |
+| N+1 | uma consulta para a lista e mais uma para cada item; a saída é buscar em lote (A2; aula 1.7) |
+| Consultas permitidas (*persisted queries*) | o servidor GraphQL só aceita consultas registradas antes pelos apps (A3) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional, para depois do vídeo. Também é conteúdo da aula: o banco de perguntas pode apontar para estes itens (A1, A2, A3, A4).
+
+### A1 · O mesmo pedido nos três estilos
+
+A tela de perfil, escrita de três jeitos (valores de exemplo).
+
+**REST**, com o degrau do endpoint que inclui os relacionados:
+
+```
+GET /usuarios/7?incluir=posts&limite_posts=10
+```
+
+**GraphQL**: um único endereço (em geral `POST /graphql`), e no corpo uma consulta que tem a forma da resposta desejada:
+
+```graphql
+query {
+  usuario(id: 7) {
+    nome
+    foto
+    posts(primeiros: 10) {
+      texto
+      curtidas
+    }
+  }
+}
+```
+
+A resposta tem exatamente essa forma, dentro de `data`. Se uma parte falhar, ela vem como `null` e o motivo aparece em `errors`, com o status HTTP ainda 200:
+
+```json
+{
+  "data": { "usuario": { "nome": "Ana", "foto": "…", "posts": null } },
+  "errors": [ { "message": "serviço de posts indisponível", "path": ["usuario", "posts"] } ]
+}
+```
+
+O campo `path` diz **onde** na resposta está o buraco. É essa lista que o monitoramento precisa contar.
+
+**gRPC**: o contrato fica num arquivo `.proto`, que descreve as funções do serviço e as mensagens:
+
+```proto
+service Estoque {
+  rpc Reservar (PedidoDeReserva) returns (ResultadoDaReserva);
+}
+
+message PedidoDeReserva {
+  string produto_id = 1;
+  int32 quantidade = 2;
+}
+```
+
+Os números (`= 1`, `= 2`) identificam cada campo na mensagem binária; é por eles, e não pelo nome, que o outro lado reconhece o campo. Por isso, num `.proto`, o número de um campo nunca é reaproveitado para outra coisa: seria a mudança de significado da aula 2.4, escondida.
+
+### A2 · O problema N+1, e a saída
+
+Você viu na aula 1.7 §7 a consulta ao banco dentro de um laço. No GraphQL ela aparece sozinha: o servidor resolve a consulta campo a campo. Para "dez posts e as curtidas de cada um", uma implementação ingênua faz **1** consulta para os posts e mais **1 por post** para as curtidas: 1 + 10 = 11 idas ao banco. Com 100 posts, 101. Daí o nome: N itens, N + 1 consultas.
+
+A saída é **juntar em lote**: o servidor espera até saber todos os posts da resposta e busca as curtidas de todos numa consulta só ("as curtidas dos posts 1, 2, …, 10"). Assim, são 2 consultas, quantos posts houver. No mundo GraphQL, a ferramenta mais conhecida para isso se chama *DataLoader*, criada no próprio Facebook. No REST, o endpoint sob medida para a tela faz a mesma coisa, escrito à mão. A aula 3.5 volta ao assunto com o banco de dados.
+
+### A3 · Como limitar uma consulta GraphQL
+
+Como é o cliente quem monta a consulta, o servidor precisa de regras para recusar o que for caro demais antes de executar:
+
+1. **Limite de profundidade**: recusar consultas muito aninhadas, como "usuário → seguidores → seguidores → seguidores → posts…".
+2. **Limite de custo**: cada campo tem um custo; o servidor soma antes de executar e recusa acima do teto.
+3. **Toda lista com tamanho**: como na aula 2.3, nenhum campo de lista sem limite.
+4. **Consultas permitidas** (em inglês, *persisted queries*): quando o time controla os apps, o servidor pode aceitar só as consultas que os apps registraram antes.
+
+Exemplo público: a API GraphQL do GitHub exige `first` ou `last` (de 1 a 100) em toda lista, recusa consultas que pediriam mais de 500 mil itens no total e calcula, para cada consulta, um custo em pontos, descontado de um orçamento por hora.
+
+### A4 · Medir antes de trocar de estilo
+
+"Problema medido" quer dizer um número, tirado do lado de quem usa. No navegador, abra as ferramentas de desenvolvedor (tecla F12), aba **Rede** (*Network*), e recarregue a tela. Anote três coisas:
+
+1. **Quantos pedidos** a tela faz à sua API.
+2. **Quais esperam pelos outros**: no gráfico em cascata da aba, pedidos um embaixo do outro, cada um começando quando o anterior termina, estão em sequência e somam; pedidos que começam juntos vão ao mesmo tempo e custam o do mais lento (aula 1.7 §3 e §6).
+3. **Quanto tempo** até a tela ficar pronta, de preferência com a rede limitada a uma conexão de celular (a própria aba deixa simular uma rede mais lenta).
+
+Com isso, a decisão vira conta: 12 pedidos em sequência, a 100 ms cada, são 1,2 s só de viagens; um endpoint sob medida para a tela faz 1 viagem. Se depois do degrau do REST o número ficou bom, não há problema medido para trocar de estilo.

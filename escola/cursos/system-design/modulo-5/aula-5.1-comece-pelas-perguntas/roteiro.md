@@ -10,10 +10,10 @@
 | Pré-requisito | Nível 1 completo (módulos 0 a 4) |
 | Fontes (internas, não narradas) | S2 K4 (arquitetura começa por perguntas) · S3 L05 (G22; insights I2-71, I2-74: cada resposta muda a arquitetura, um usuário × cinco milhões) · E1, vídeo `E1:V27` [11:01–11:30] (em entrevista, pergunte o tráfego e a proporção) · E1, vídeo `E1:V15` [42:30–43:01] (descobrir o foco do desafio) · `MAPA-DE-NECESSIDADES.md` decisão #35 (entrevista × cliente real) e passo 0 da decisão #6 |
 | Aplicação de referência | Uber (real: o que faz × quão rápido precisa achar o motorista) · armazenamento de arquivos na nuvem (real, como o Google Drive: o foco é a funcionalidade, não a escala) — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 14 perguntas, com ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): escopo explícito ("o que fica de fora"); bloco novo "Com a IA"; teste reescrito com cenários |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): escopo explícito ("o que fica de fora"); bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1 (prancheta como registro: origem e dono da suposição), A2 (quanto perguntar e quando parar) e A3 (que parte do desenho cada pergunta move); ponteiros no teste; narração sem mudança |
 
 ---
 
@@ -114,15 +114,15 @@ Na próxima aula: como transformar essas respostas em requisitos, separando o qu
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Você recebe o enunciado "projete a venda de ingressos de um grande show". Qual é a resposta provável da pergunta zero, e qual pergunta você faria primeiro por causa dela?
-2. No app de corridas, que pergunta revelou a maior carga do sistema, e qual era essa carga?
-3. Numa entrevista, o enunciado já traz quase todos os números, mas não diz quanto tempo um arquivo fica guardado. O que você faz, e o que muda se a sua suposição estiver errada?
+1. Você recebe o enunciado "projete a venda de ingressos de um grande show". Qual é a resposta provável da pergunta zero, e qual pergunta você faria primeiro por causa dela? *(→ §2)*
+2. No app de corridas, que pergunta revelou a maior carga do sistema, e qual era essa carga? *(→ §3)*
+3. Numa entrevista, o enunciado já traz quase todos os números, mas não diz quanto tempo um arquivo fica guardado. O que você faz, e o que muda se a sua suposição estiver errada? *(→ §4, §5)*
 
 <details><summary>Respostas</summary>
 
-1. O difícil não é listar shows: é não vender o mesmo assento duas vezes com muita gente tentando comprar no mesmo minuto. Por isso, a primeira pergunta é sobre esse momento: quantas pessoas entram na abertura das vendas, e para quantos assentos. A pergunta zero diz onde está a dificuldade e evita gastar tempo no que não importa.
-2. A pergunta sobre o comportamento: a cada quantos segundos o celular do motorista manda a posição. Com muitos motoristas, isso vira dezenas de milhares de escritas por segundo, bem mais que os pedidos de corrida.
-3. Pergunta só o que falta; se não houver resposta, assume um valor, diz em voz alta e anota ("suposição: guardado por 5 anos"). Se estiver errado, muda o volume guardado e, com ele, quantos bancos ou discos o desenho pede; por isso a suposição fica visível, para ser corrigida.
+1. O difícil não é listar shows: é não vender o mesmo assento duas vezes com muita gente tentando comprar no mesmo minuto. Por isso, a primeira pergunta é sobre esse momento: quantas pessoas entram na abertura das vendas, e para quantos assentos. A pergunta zero diz onde está a dificuldade e evita gastar tempo no que não importa (§2).
+2. A pergunta sobre o comportamento: a cada quantos segundos o celular do motorista manda a posição. Com muitos motoristas, isso vira dezenas de milhares de escritas por segundo, bem mais que os pedidos de corrida (§3).
+3. Pergunta só o que falta; se não houver resposta, assume um valor, diz em voz alta e anota ("suposição: guardado por 5 anos"). Se estiver errado, muda o volume guardado e, com ele, quantos bancos ou discos o desenho pede; por isso a suposição fica visível, para ser corrigida (§4, §5; o registro com origem e dono está em A1).
 </details>
 
 ---
@@ -148,3 +148,51 @@ Na próxima aula: como transformar essas respostas em requisitos, separando o qu
 | Funções do núcleo | as duas ou três funções sem as quais o produto não existe |
 | Fora do escopo | o que a versão combinada não faz, escrito para ninguém presumir o contrário |
 | Entrevista de system design | entrevista em que se projeta um sistema no quadro, a partir de um enunciado |
+| Origem da resposta | de onde veio um número da prancheta: cliente, enunciado ou suposição (A1) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+### A1 — A prancheta como registro: pergunta, resposta, origem, impacto
+
+A prancheta do vídeo vira, no papel, uma tabela de quatro colunas:
+
+| Pergunta | Resposta | Origem | Se a resposta mudar, o que muda no desenho |
+|---|---|---|---|
+| Quem usa, e quantos? | 3.000 pedidos por dia, quase todos entre 11 h e 14 h | cliente (dono da lanchonete) | número de servidores; se precisa de balanceador |
+| Pode ficar fora do ar? | "no almoço, não" | cliente | se precisa de uma segunda máquina pronta para assumir |
+| Quanto dado guarda? | suposição: 2 anos de pedidos (confirmar com o contador) | suposição | tamanho do banco; quanto custa guardar |
+
+*(valores de exemplo)*
+
+Três regras para preencher:
+1. **Toda resposta tem origem.** "Cliente", "enunciado" ou "suposição". Quem lê a tabela sabe na hora em que número pode confiar.
+2. **Suposição tem dono e prazo.** Escreva quem confirma ("confirmar com o contador") e, se puder, até quando. Suposição sem dono nunca é confirmada.
+3. **A última coluna decide a ordem.** As perguntas cuja resposta muda o desenho (escala, fora do ar, atraso aceitável) são confirmadas primeiro. As que não mudam nada podem esperar.
+
+A linha "fica de fora" entra no fim da mesma folha, com o motivo: "nesta versão não tem pagamento parcelado (decidido com o cliente em 15/12)".
+
+### A2 — Quanto perguntar, e quando parar
+
+A pergunta zero vem primeiro, porque ela diz onde gastar o tempo. Depois, as funções do núcleo. Depois, as perguntas cuja resposta muda o desenho (veja A3). O resto pode virar suposição.
+
+**Quando parar:** quando as respostas que faltam não mudariam o desenho, ou quando ninguém tem a resposta agora. Nesse ponto, faça a suposição explícita e siga.
+
+**Numa entrevista**, o tempo é curto. Os livros de preparação costumam sugerir algo entre 3 e 10 minutos para entender o problema e fechar o escopo, numa entrevista de cerca de 45 minutos. Passou disso sem desenhar nada, o risco do §5 apareceu: você não saiu das perguntas.
+
+**Com cliente real**, o tempo é maior, mas a regra é a mesma: as respostas que mudam o desenho primeiro, por escrito.
+
+### A3 — Que parte do desenho cada pergunta move
+
+| Pergunta da prancheta | O que a resposta decide (exemplos) | Aula que aprofunda |
+|---|---|---|
+| 0. O que este problema testa? | onde você gasta o tempo: volume, tempo real ou uma funcionalidade delicada | esta aula |
+| 1. Quem usa, e quantos? | uma máquina ou várias, e se precisa de balanceador | 5.3, 5.4 |
+| 2. Funções do núcleo | quais peças existem no desenho | 5.2 |
+| 3. Quanto se lê e quanto se escreve? | muita leitura pede cache e cópias para leitura; muita escrita pede dividir o banco | 5.6 |
+| 4. Quanto dado, de que tamanho? | um banco basta ou é preciso dividir; arquivos grandes vão para um armazenamento de arquivos | 5.5 |
+| 5. Quão rápido responder? | o que fica na requisição e o que vai para uma fila, para ser feito depois | módulo 6 |
+| 6. Pode mostrar dado atrasado? | se sim, cache e cópias ajudam; se não, a leitura vai ao dado mais novo | módulos 6, 11 e 12 |
+| 7. Pode ficar fora do ar? | se precisa de máquina reserva e troca automática | módulo 7 |
+| 8. Quanto cresce em um ano? | quanta folga deixar desde o começo | 5.4, 5.5 |
+
+Você não precisa saber ainda **como** fazer cada coisa da segunda coluna: as aulas da terceira coluna ensinam. O que esta aula pede é saber **que** a resposta mexe naquela parte, para perguntar primeiro.

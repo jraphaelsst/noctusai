@@ -10,9 +10,9 @@
 | Pré-requisito | Aulas 2.1 e 2.2 |
 | Fontes (internas, não narradas) | S3 L03 (coluna 13: paginação, filtro/ordenação; exemplo do marketplace) · S3 insights I1-41, I1-42 · conhecimento consolidado sobre paginação por deslocamento (OFFSET/LIMIT) vs por chave/cursor (*keyset pagination*): custo de percorrer e descartar linhas, deslocamento de itens com inserções, desempate por chave única · documentação pública de APIs com paginação por cursor (ex.: GitHub, Stripe) · 2º exemplo do "Da prática" (sincronização por horário do cliente), corrigido: E1, vídeo `E1:V15` [38:00–40:00] (o agente local pergunta "o que mudou desde" com o horário do último arquivo). Versão precisa ensinada: relógio do cliente diverge do servidor, horários iguais empatam e uma gravação confirmada depois de um horário já lido fica invisível; o cursor é um número crescente emitido pelo servidor na ordem de confirmação (log de mudanças, com exclusões como lápides), como nos cursores de mudança de APIs públicas de arquivos · guias públicos de paginação de APIs (cursores opacos: documentação de paginação do Stripe e do GitHub) · PostgreSQL: valores de sequência atribuídos na inserção, não na confirmação (documentação de `nextval`), base do alerta "número automático como cursor de mudanças" · caixa de ferramentas #23 (feed de mudanças com cursor do servidor; exclusões como eventos) |
 | Aplicação de referência | feed infinito do Instagram (cursor) · lista de produtos do Mercado Livre (páginas numeradas, filtro e ordenação), reais · sincronização de arquivos de um drive na nuvem (simulado, 2º exemplo) (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. Banco completo (14 perguntas, com mapa do assunto, objetivos e gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "Da prática" mantido e ganha o 2º exemplo, a sincronização por horário do cliente corrigida para um cursor emitido pelo servidor · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): cursor entregue fechado (opaco); a revisão com IA sai do "Da prática" para o bloco novo "Com a IA" (desempate, teto de limite, número automático da tabela confirma fora de ordem, ponte para o módulo 13); teste reescrito com cenários (painel que precisa saltar páginas fica no deslocamento) |
+| Mudanças | v1 (2026-12-04): "Da prática" mantido e ganha o 2º exemplo, a sincronização por horário do cliente corrigida para um cursor emitido pelo servidor · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): cursor entregue fechado (opaco); a revisão com IA sai do "Da prática" para o bloco novo "Com a IA" (desempate, teto de limite, número automático da tabela confirma fora de ordem, ponte para o módulo 13); teste reescrito com cenários (painel que precisa saltar páginas fica no deslocamento) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" com A1 (as duas paginações em SQL, lidas linha por linha, e a conta do custo do deslocamento), A2 (a resposta paginada no contrato: próximo cursor, fim da lista, teto; Stripe e GitHub; base64 não é segredo) e A3 (páginas numeradas numa lista enorme: limite de profundidade, filtros, índice, total aproximado); o teste 1 cobrava "limite de profundidade" sem a aula ensinar (agora em A3); teste com ponteiros; narração sem mudança (940 palavras) |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -116,17 +116,19 @@ Na próxima aula: como mudar uma API sem quebrar quem já usa.
 
 ## Teste da aula (opcional, para se autoavaliar)
 
+> Banco completo (14 perguntas, com gabarito): `banco-de-perguntas.md`.
+
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. A lista de pedidos do painel de uma loja usa `?pagina=N&tamanho=20` e fica lenta só para quem vai muito fundo. O painel precisa mostrar "página 3 de 40" e permitir saltar. Você troca para cursor? O que mais pode fazer?
-2. Um feed ordena por "data de publicação" e usa como cursor só essa data. Às vezes um post some da rolagem. Por quê, e qual é a correção?
-3. Um cliente pede `GET /produtos?limite=50000` e a API devolve os 50 mil. O que estava faltando no servidor, e por que esse erro só aparece meses depois do lançamento?
+1. A lista de pedidos do painel de uma loja usa `?pagina=N&tamanho=20` e fica lenta só para quem vai muito fundo. O painel precisa mostrar "página 3 de 40" e permitir saltar. Você troca para cursor? O que mais pode fazer? (→ §3, §4, A3)
+2. Um feed ordena por "data de publicação" e usa como cursor só essa data. Às vezes um post some da rolagem. Por quê, e qual é a correção? (→ §4, A1)
+3. Um cliente pede `GET /produtos?limite=50000` e a API devolve os 50 mil. O que estava faltando no servidor, e por que esse erro só aparece meses depois do lançamento? (→ §2, §7, A2)
 
 <details><summary>Respostas</summary>
 
-1. Não necessariamente: o painel precisa saltar páginas, e isso é o ponto forte do deslocamento. Dá para manter o deslocamento com um limite de profundidade (por exemplo, só as primeiras 50 páginas), mais filtros para a pessoa chegar perto do que quer (data, status) e índices na ordem usada. Cursor é para quem só rola para frente.
-2. Dois posts com a mesma data: o cursor "depois desta data" pula o segundo. A ordem precisa ser única: data e identificador juntos, com o identificador como desempate, e o cursor guarda os dois.
-3. Faltava o tamanho máximo de página imposto pelo servidor, mesmo que o cliente peça mais. Com poucos produtos no lançamento, a lista inteira cabia; conforme a coleção cresce, a mesma chamada passa a ler, montar e enviar dezenas de milhares de itens.
+1. Não necessariamente: o painel precisa saltar páginas, e isso é o ponto forte do deslocamento. Dá para manter o deslocamento com um limite de profundidade (por exemplo, só as primeiras 50 páginas), mais filtros para a pessoa chegar perto do que quer (data, status) e índices na ordem usada. Cursor é para quem só rola para frente (§3, §4; as defesas do deslocamento em A3).
+2. Dois posts com a mesma data: o cursor "depois desta data" pula o segundo. A ordem precisa ser única: data e identificador juntos, com o identificador como desempate, e o cursor guarda os dois (§4; o pedido ao banco em A1).
+3. Faltava o tamanho máximo de página imposto pelo servidor, mesmo que o cliente peça mais. Com poucos produtos no lançamento, a lista inteira cabia; conforme a coleção cresce, a mesma chamada passa a ler, montar e enviar dezenas de milhares de itens (§2, §7; o teto no contrato em A2).
 </details>
 
 ---
@@ -139,7 +141,7 @@ Pense em duas telas de apps que você usa: uma com **páginas numeradas** (por e
 2. Para a tela com páginas, escreva o endereço de um pedido com **um filtro** e **uma ordenação**.
 3. Para a tela com rolagem infinita, escreva o que o cursor precisaria guardar para a ordem ser única.
 
-Bônus com IA: peça a uma IA (o Claude Code ou a que você usa) para escrever o pedido ao banco de dados das duas paginações. Confira se a versão com cursor tem um desempate pelo identificador.
+Bônus com IA: peça a uma IA (o Claude Code ou a que você usa) para escrever o pedido ao banco de dados das duas paginações. Confira se a versão com cursor tem um desempate pelo identificador (como ler os dois pedidos: A1).
 
 ## Frase-resumo
 
@@ -158,3 +160,67 @@ Bônus com IA: peça a uma IA (o Claude Code ou a que você usa) para escrever o
 | Cursor emitido pelo servidor | número crescente que o servidor dá a cada mudança, na ordem em que ela é confirmada; o cliente só devolve o que recebeu |
 | Cursor fechado (opaco) | cursor entregue como um código que o cliente só guarda e devolve; o servidor pode mudar o conteúdo sem quebrar o contrato |
 | Filtro e ordenação | escolher e ordenar os itens no servidor, usando os índices do banco |
+| Limite de profundidade | deixar navegar só até certa página (ex.: as primeiras 50), para o deslocamento não ficar caro no fundo (A3) |
+| Base64 | jeito de escrever bytes só com letras e números; não é segredo, qualquer um decodifica (A2) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional, para depois do vídeo. Também é conteúdo da aula: o banco de perguntas pode apontar para estes itens (A1, A2, A3).
+
+### A1 · As duas paginações escritas para o banco
+
+O pedido ao banco é escrito em SQL, a linguagem dos bancos relacionais (aula própria no módulo 3). Aqui basta ler linha por linha. Uma lista de posts, do mais novo para o mais antigo, 20 por página (valores de exemplo):
+
+**Deslocamento**, página 3:
+
+```sql
+SELECT id, criado_em, texto
+FROM posts
+ORDER BY criado_em DESC, id DESC
+LIMIT 20 OFFSET 40;
+```
+
+`ORDER BY` diz a ordem (mais novo primeiro, e o `id` desempata). `LIMIT 20` é o tamanho da página. `OFFSET 40` é o "pule 40". A conta do custo: para a página *p* com *t* itens por página, o banco percorre (*p* − 1) × *t* linhas que joga fora, mais as *t* que entrega. Na página 3, 40 + 20 = 60 linhas; na página 2.000, 39.980 + 20 = 40.000 linhas para entregar 20.
+
+**Cursor**, a página seguinte à que terminou no post 981, criado às 14:03:
+
+```sql
+SELECT id, criado_em, texto
+FROM posts
+WHERE (criado_em, id) < ('2026-12-15 14:03:00', 981)
+ORDER BY criado_em DESC, id DESC
+LIMIT 20;
+```
+
+A linha nova é o `WHERE`: "só os que vêm depois do último entregue, na mesma ordem". A comparação usa o **par** (data, identificador): se dois posts têm a mesma hora, o identificador decide quem vem antes. Com um índice sobre (`criado_em`, `id`), o banco vai direto ao ponto e lê só as 20 linhas, em qualquer profundidade. Repare que a ordem do `ORDER BY` e a do `WHERE` são as mesmas; se forem diferentes, o cursor pula ou repete itens.
+
+### A2 · Como a resposta paginada fica no contrato
+
+O contrato precisa dizer três coisas: como pedir a próxima página, como saber que a lista acabou e qual é o tamanho máximo. Uma resposta por cursor costuma vir assim (valores de exemplo):
+
+```json
+{
+  "itens": [ { "id": 981, "texto": "…" }, "… mais 19 …" ],
+  "proximo_cursor": "eyJ0IjoiMjAyNi0xMi0xNVQxNDowMyIsImlkIjo5ODF9",
+  "tem_mais": true
+}
+```
+
+O cliente manda `?cursor=<proximo_cursor>` no pedido seguinte. Quando `tem_mais` é `false` (ou `proximo_cursor` vem vazio), a lista acabou.
+
+Exemplos públicos do mesmo desenho: nas listas da API do Stripe, o `limit` vai de 1 a 100 (padrão 10), o cliente pede a próxima página com `starting_after=<id do último>` e a resposta traz `has_more`. Na API REST do GitHub, `per_page` vai até 100 e o endereço da próxima página vem pronto no cabeçalho `Link`, com `rel="next"`.
+
+**O teto.** Defina um padrão (por exemplo, 20) e um máximo (por exemplo, 100). Se o cliente pedir 50.000, ou o servidor entrega 100, ou recusa com 400 dizendo o máximo; as duas são aceitáveis, desde que estejam escritas no contrato.
+
+**O cursor fechado.** Aquele texto estranho é a informação do cursor (data e identificador) codificada em *base64*, um jeito de escrever bytes só com letras e números. Base64 **não é segredo**: qualquer um decodifica. "Fechado" quer dizer que o contrato manda o cliente só guardar e devolver; se o cliente montar o cursor à mão, ele passa a depender do formato de dentro, e o servidor perde a liberdade de mudá-lo. Se for importante impedir cursor adulterado, o servidor pode assiná-lo e recusar o que não reconhecer.
+
+### A3 · Quando a tela precisa de páginas numeradas e a lista é enorme
+
+Às vezes o cursor não serve: o painel precisa mostrar "página 3 de 40" e deixar saltar. Saídas comuns, que podem ser combinadas:
+
+1. **Limite de profundidade.** Só deixe navegar até um ponto: por exemplo, as primeiras 50 páginas. É o que muitas buscas públicas fazem: a busca da API do GitHub devolve no máximo os primeiros 1.000 resultados de cada pesquisa. Quem precisa de algo lá no fundo refina a busca.
+2. **Filtros que estreitam.** Período, status, categoria: em vez de ir à página 900, a pessoa filtra "pedidos de novembro, não entregues" e cai numa lista curta.
+3. **Índice na ordem usada.** Não elimina o custo de pular linhas, mas deixa cada linha pulada mais barata.
+4. **Total aproximado.** Contar milhões de linhas a cada pedido também custa: mostre "mais de 1.000" ou uma estimativa, e o número exato só quando a lista é pequena.
+
+A regra de decisão da aula continua valendo: **a tela decide**. Saltar páginas → deslocamento, com as defesas acima. Só rolar para frente → cursor.

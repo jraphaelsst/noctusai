@@ -11,8 +11,8 @@
 | Fontes (internas, não narradas) | E1, vídeo `E1:V30` (vídeo inteiro; [11:30–15:00] a conversão sem proteção e a decisão sem justificativa; [36:02] o código reaproveitado do Ariane 4) · E1, vídeo `E1:V22` (vídeo inteiro; [08:00–09:00] a segurança que passou do hardware para o software) · E1, vídeo `E1:V35` [06:02–07:30] (Patriot) · DDIA cap. 1, "Reliability" (pp. 5–8: defeito × falha, hardware / software / humano, dez mil discos) · Relatório da comissão de inquérito do voo 501 do Ariane 5 (J. L. Lions, 1996) · Leveson e Turner, "An Investigation of the Therac-25 Accidents" (IEEE Computer, 1993) · GAO/IMTEC-92-26 (1992), Patriot em Dhahran · Avizienis et al. (2004), cadeia defeito → erro → falha · S3 insights: nenhum específico · Leveson e Turner (1993) também para a condição de corrida do Therac-25 (edição da prescrição em ~8 s) · caixa de ferramentas (privada) itens 17 e 43 (teste de concorrência em paralelo; conversão estreitando) |
 | Precisão (⚠) | Números refeitos das investigações oficiais, não do vídeo: Therac-25 com 6 acidentes conhecidos e 3 mortes; Patriot com registrador de **ponto fixo de 24 bits** (não "float"), deriva de ~0,34 s em 100 h e janela de rastreio deslocada ~687 m, 28 mortos; Ariane 5: o estouro foi o defeito, mas quem transformou o erro em falha foi a política de tratamento de exceção (desligar a unidade) e a interface (o computador de bordo leu o diagnóstico como dado de voo) |
 | Aplicação de referência | Ariane 5 · Therac-25 · Patriot, reais (o mapa v2 substitui as "quedas públicas" genéricas; ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (13 perguntas, com gabarito) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; "Para aprofundar" A1–A4 (conta dos discos, conta do Patriot, achar o tratamento que engole o erro, onde cortar a cadeia); ponteiros no teste; narração sem mudança |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida |
 
@@ -97,15 +97,15 @@ Na próxima aula: redundância, e o dia em que ela falha junto.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. A função que lê o saldo de um cliente dá timeout no banco. O código captura a exceção e devolve saldo zero, e a tela mostra "R$ 0,00". Qual é o defeito, qual é o erro e qual é a falha? Onde a cadeia deveria ter sido cortada?
-2. Você tem três servidores idênticos e um deles começa a responder errado por causa de um bug que depende da data. Os outros dois salvam o sistema? Compare com um disco que queima num deles.
-3. Um teste clica "confirmar" duas vezes, uma depois da outra, e passa. Em produção, dois cliques quase simultâneos criam dois registros. Que tipo de defeito é esse, e como o teste deveria ter sido escrito?
+1. A função que lê o saldo de um cliente dá timeout no banco. O código captura a exceção e devolve saldo zero, e a tela mostra "R$ 0,00". Qual é o defeito, qual é o erro e qual é a falha? Onde a cadeia deveria ter sido cortada? *(→ §2, §6)*
+2. Você tem três servidores idênticos e um deles começa a responder errado por causa de um bug que depende da data. Os outros dois salvam o sistema? Compare com um disco que queima num deles. *(→ §3)*
+3. Um teste clica "confirmar" duas vezes, uma depois da outra, e passa. Em produção, dois cliques quase simultâneos criam dois registros. Que tipo de defeito é esse, e como o teste deveria ter sido escrito? *(→ §5)*
 
 <details><summary>Respostas</summary>
 
-1. Defeito: o tratamento que transforma "não sei o saldo" em "saldo zero" (e, por trás, a causa do timeout). Erro: o valor zero, falso, dentro do sistema. Falha: o cliente vê um saldo errado, o que é pior do que ver "não foi possível carregar". A cadeia deveria ter sido cortada no tratamento: mostrar a falha como falha, sem inventar dado. É o mesmo desenho do Ariane, em que o diagnóstico foi lido como dado de voo.
-2. Não com segurança: o bug é de software, sistemático, e está nas três cópias; quando a data chegar para um, chega para todos. O disco queimado é defeito de hardware, em geral independente, e aí as outras duas cópias assumem.
-3. Software: uma condição de corrida, que só aparece quando as duas operações se cruzam no tempo. O teste deveria disparar as duas ao mesmo tempo (em paralelo) e conferir que existe um registro só, como no caso do Therac-25.
+1. Defeito: o tratamento que transforma "não sei o saldo" em "saldo zero" (e, por trás, a causa do timeout). Erro: o valor zero, falso, dentro do sistema. Falha: o cliente vê um saldo errado, o que é pior do que ver "não foi possível carregar". A cadeia deveria ter sido cortada no tratamento: mostrar a falha como falha, sem inventar dado. É o mesmo desenho do Ariane, em que o diagnóstico foi lido como dado de voo (§2, §6).
+2. Não com segurança: o bug é de software, sistemático, e está nas três cópias; quando a data chegar para um, chega para todos. O disco queimado é defeito de hardware, em geral independente, e aí as outras duas cópias assumem (§3).
+3. Software: uma condição de corrida, que só aparece quando as duas operações se cruzam no tempo. O teste deveria disparar as duas ao mesmo tempo (em paralelo) e conferir que existe um registro só, como no caso do Therac-25 (§5).
 </details>
 
 ---
@@ -134,3 +134,24 @@ Na próxima aula: redundância, e o dia em que ela falha junto.
 | Estouro (*overflow*) | valor grande demais para o espaço reservado a ele |
 | Exceção | sinal de que algo deu errado durante a execução, que o programa precisa tratar |
 | Condição de corrida (*race condition*) | duas partes do programa mexem no mesmo dado ao mesmo tempo, e o resultado depende de quem chega primeiro |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+**A1 · A conta dos discos: quantos defeitos de hardware esperar.** O fabricante informa o **MTTF** (*mean time to failure*, tempo médio até a falha) de um disco: em média, quanto tempo um disco dura. O livro de referência do curso cita discos com MTTF de 10 a 50 anos. Parece muito, mas é a média de **um** disco. Com muitos, a conta é: **defeitos por dia ≈ número de discos ÷ MTTF em dias**. Com 10.000 discos e MTTF de 27 anos (≈ 10.000 dias): 10.000 ÷ 10.000 = **um disco por dia**. É daí que vem o "algum queima praticamente todo dia" da narração. A mesma conta vale para memória, fonte e servidor inteiro. Lição: em escala, defeito de hardware não é exceção, é rotina, e a troca precisa ser automática.
+
+**A2 · A conta do Patriot, e por que reiniciar ajudava.** O relógio do sistema contava o tempo em **décimos de segundo**. Para converter em segundos, multiplicava por 0,1. Só que 0,1 não tem representação exata em binário: é uma dízima (0,0001100110011…), como 1/3 em decimal. O registrador de **ponto fixo de 24 bits** cortava a dízima, e cada décimo carregava um erro de cerca de **0,000000095 s**. A conta do relatório oficial (GAO, 1992): 100 horas = 360.000 s = **3.600.000 décimos**; 3.600.000 × 0,000000095 ≈ **0,34 s** de atraso. Um míssil Scud anda mais de 1.600 metros por segundo, e a investigação calculou que a janela onde o radar procurava o alvo se deslocou **687 metros**: o alvo ficou fora dela. Como o erro cresce com o tempo ligado, **reiniciar zera o relógio**. O relatório registra que o problema já tinha sido percebido depois de 8 horas seguidas de operação, que a recomendação de reiniciar "periodicamente" não dizia de quanto em quanto tempo, e que o software corrigido chegou a Dhahran no dia seguinte ao ataque. Um detalhe que circula errado: não era "float" (ponto flutuante), era ponto fixo.
+
+**A3 · Como achar o tratamento que engole o erro.** "Engolir o erro" é capturar a exceção e seguir como se nada tivesse acontecido. As formas mais comuns:
+- Python: `except: pass`, ou `except Exception: return 0` (ou `[]`, `None`, `{}`);
+- JavaScript/TypeScript: `catch (e) {}`, `catch { return 0 }`, `.catch(() => [])`;
+- Java/C#: `catch (Exception e) {}`.
+
+Para achar, busque os tratamentos de exceção no código, por exemplo com `grep -rnE "except|catch" src/` (ou a busca do seu editor), e leia as linhas logo depois de cada um. Para cada trecho, três perguntas: (1) o erro fica **registrado**, com o contexto (qual pedido, qual cliente)? (2) **quem chamou fica sabendo** que deu errado? (3) o trecho **inventa um valor** (zero, lista vazia) que segue adiante como dado de verdade? Se a resposta da 3 é sim, o usuário vai ver um dado falso, como o "R$ 0,00" do teste da aula. O conserto é deixar o erro subir até quem sabe o que fazer, ou devolver um estado "indisponível" que a tela mostra como tal. Registrar bem o erro é assunto da aula de observabilidade.
+
+**A4 · Onde cortar a cadeia.** Entre o defeito e a falha há quatro lugares para agir:
+1. **Prevenir o defeito:** revisão, tipos certos (um inteiro grande o bastante), testes com os dados do cenário novo.
+2. **Conter o erro onde ele nasce:** conferir a faixa antes de converter; ao receber um valor impossível, recusar aquele item com motivo, em vez de cortar o valor ou travar tudo.
+3. **Fazer a falha ser honesta e pequena:** falhar só a parte afetada, com mensagem clara ("não foi possível carregar"), nunca com dado inventado. Uma falha que se anuncia é fácil de tolerar; uma resposta errada em silêncio, não.
+4. **Recuperar:** reiniciar o processo, trocar pela cópia, voltar a versão anterior.
+
+No Ariane 5, havia chance em todos os quatro. O relatório oficial mostra ainda um detalhe que dói: a função onde o número estourou (o alinhamento das unidades de navegação) **não tinha utilidade depois da decolagem**; ela continuava rodando por cerca de 40 segundos por herança do Ariane 4. Um defeito numa parte dispensável derrubou o todo porque a regra era "deu exceção, desligue a unidade inteira".

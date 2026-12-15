@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 00 · Antes de começar: como estudar este curso |
-| Duração-alvo | ~5,5 min de narração (≈ 967 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~5,6 min de narração (≈ 978 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe como o curso está organizado (o Módulo 00 de abertura e dezessete módulos em três níveis, uma aula por conceito, com o bloco "Com a IA" em cada aula), usa o teste opcional, a prova de nível e o mapa, escolhe o seu **projeto-espinha** e sabe que acompanha o curso com qualquer IA. |
 | Pré-requisito | nenhum (é a primeira aula) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V05` [11:00–14:01] (o valor sai da execução e vai para o julgamento; "melhores práticas para quê?") · E1, vídeo `E1:V08` [14:31–19:30] (um projeto único que cresce e fabrica os próprios problemas) · S3 insights I1-02, I1-13, I2-79 · `../../GRADE.md` (níveis, provas) · `../../../../METODOLOGIA.md` §0–§3 · mapa de necessidades v2, decisão #9 e G14 |
 | Aplicação de referência | o próprio curso e a escola (real); o projeto-espinha do aluno, com "loja (exemplo)", a loja do aluno, como exemplo na tela (simulado) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. São as perguntas P5, P6 e P8 do banco (`banco-de-perguntas.md`, 10 perguntas com gabarito), cada uma com o ponteiro da seção que a responde |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | v0.1 (2026-12-04): exemplo do projeto-espinha trocado de "agenda de clínica" para "loja (exemplo)", o padrão do curso (O1, aplicada por recomendação (dono avalia)); a narração muda numa frase da seção 4 e foi recontada: 847 palavras · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): correção da contagem de módulos (dezessete nos três níveis, mais o 00; a narração dizia "dezessete, contando este"); o formato da aula na seção 3 ganha o bloco "Com a IA"; nova seção 8 "Com a IA" (a IA infla o projeto e concorda com você); teste reescrito em cenários; glossário ganha "Com a IA"; marcadores de tempo recontados |
+| Mudanças | v0.1 (2026-12-04): exemplo do projeto-espinha trocado de "agenda de clínica" para "loja (exemplo)", o padrão do curso (O1, aplicada por recomendação (dono avalia)); a narração muda numa frase da seção 4 e foi recontada: 847 palavras · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): correção da contagem de módulos (dezessete nos três níveis, mais o 00; a narração dizia "dezessete, contando este"); o formato da aula na seção 3 ganha o bloco "Com a IA"; nova seção 8 "Com a IA" (a IA infla o projeto e concorda com você); teste reescrito em cenários; glossário ganha "Com a IA"; marcadores de tempo recontados · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 10 perguntas em `banco-de-perguntas.md`; a seção 3 ganha uma frase sobre os ponteiros do teste (967 → 978 palavras); nova seção "Para aprofundar" (A1 teste, ponteiros e prova de nível; A2 fabricar o problema com número; A3 o tamanho certo do projeto-espinha); teste com ponteiros; glossário ganha "ponteiro" e "fabricar o problema" |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -54,7 +54,7 @@ Aí entra a **Da prática**: o que quem já fez isso no trabalho sabe e o livro 
 Depois, **Com a IA**: o que pedir à sua IA sobre aquele assunto e os erros que ela costuma cometer nele, para você pegar antes que entrem no seu projeto.
 E a aula fecha com uma frase-resumo.
 Em alguns pontos, a tela para e pergunta se está fazendo sentido. Se tiver dúvida, pergunte ali mesmo: o tutor responde, e a aula continua.
-No fim, há um **teste de três perguntas**. Ele é opcional: não bloqueia nada e não dá nota. Serve para você ver o que ficou. Depois vem um **exercício curto**, aplicado a um sistema de verdade, e um glossário com os termos da aula.
+No fim, há um **teste de três perguntas**. Ele é opcional: não bloqueia nada e não dá nota. Serve para você ver o que ficou. Cada pergunta diz em que trecho da aula está a resposta. Depois vem um **exercício curto**, aplicado a um sistema de verdade, e um glossário com os termos da aula.
 
 ### 4. O projeto-espinha (≈ 1 min 10 s)
 
@@ -116,15 +116,15 @@ Na próxima aula: como estudar sem travar.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Você trabalha há três anos com APIs e bancos de dados. Faz sentido assistir ao Nível 1 inteiro? O que o curso oferece para o seu caso?
-2. No Módulo 2, você tem vontade de pôr uma fila para os e-mails da loja, mas nenhum e-mail está lento ainda. O que a regra do projeto-espinha manda fazer?
-3. Para a sua loja, que ainda não tem cliente, a IA sugere microsserviços e três servidores. Antes de aceitar, que pergunta você faz para cada peça?
+1. Você trabalha há três anos com APIs e bancos de dados. Faz sentido assistir ao Nível 1 inteiro? O que o curso oferece para o seu caso? *(→ §2; A1)*
+2. No Módulo 2, você tem vontade de pôr uma fila para os e-mails da loja, mas nenhum e-mail está lento ainda. O que a regra do projeto-espinha manda fazer? *(→ §4; A2)*
+3. Para a sua loja, que ainda não tem cliente, a IA sugere microsserviços e três servidores. Antes de aceitar, que pergunta você faz para cada peça? *(→ §8; §4)*
 
 <details><summary>Respostas</summary>
 
-1. Não precisa. Faça a prova do Nível 1: se você já domina os fundamentos, ela mostra isso e você segue para o Nível 2. Se errar uma parte, volte só às aulas dela.
-2. Não colocar a fila ainda. Ou você espera ter o problema, ou o fabrica (por exemplo, dispara mil e-mails de teste e mede quanto o pedido demora) e coloca a fila com o número que a justifica.
-3. Que problema esta peça resolve, e que número mostra que eu já tenho esse problema? Sem resposta, a peça fica de fora por enquanto.
+1. Não precisa. Faça a prova do Nível 1: se você já domina os fundamentos, ela mostra isso e você segue para o Nível 2. Se errar uma parte, volte só às aulas dela. (§2; A1)
+2. Não colocar a fila ainda. Ou você espera ter o problema, ou o fabrica (por exemplo, dispara mil e-mails de teste e mede quanto o pedido demora) e coloca a fila com o número que a justifica. (§4; A2)
+3. Que problema esta peça resolve, e que número mostra que eu já tenho esse problema? Sem resposta, a peça fica de fora por enquanto. (§8; §4)
 </details>
 
 ---
@@ -158,3 +158,75 @@ Bônus, com a sua IA: cole a ficha no Claude Code, ou na IA que você usa, e pe�
 | Da prática | trecho da aula com o que quem já fez aquilo no trabalho sabe e o livro não conta |
 | Projeto-espinha | o sistema do aluno que atravessa o curso e ganha uma capacidade nova a cada módulo |
 | Assistente de IA | ferramenta que ajuda a escrever e explorar; quem pergunta, decide e revisa é você |
+| Ponteiro | a indicação, ao lado de cada pergunta, de onde a resposta foi ensinada: `→ §3` (seção desta aula), `→ A2` (item da leitura), `→ aula X.Y §n` (seção n de uma aula anterior) |
+| Fabricar o problema | criar de propósito a situação que uma peça resolve (carga de teste, registros fictícios, instância derrubada) para medir um número antes de pôr a peça |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura curta, para quem quiser ir além do vídeo. Também é conteúdo da aula: algumas
+> perguntas do teste apontam para estes itens.
+
+### A1 · O teste, os ponteiros e a prova de nível
+
+Três coisas parecidas, com funções diferentes:
+
+| | Quando aparece | Para que serve | Bloqueia? |
+|---|---|---|---|
+| **Checagem** | no meio da aula, numa pausa | ver se o trecho fez sentido; o tutor responde a dúvida na hora | não |
+| **Teste da aula** | no fim de cada aula, 3 perguntas | você ver o que ficou | não, nem dá nota |
+| **Prova de nível** | no fim de cada um dos três níveis | quem já trabalha na área: mostrar que domina e pular o nível; quem está estudando: ver se o nível se juntou | não bloqueia o curso; diz por onde seguir |
+
+**O ponteiro.** Ao lado de cada pergunta há uma indicação de onde a resposta foi ensinada:
+
+- `→ §3` é a seção 3 desta aula (as seções do roteiro são numeradas: 1. Abertura, 2. …);
+- `→ A2` é o item A2 desta leitura;
+- `→ aula X.Y §n` é a seção n de uma aula anterior. Por exemplo, num teste do Módulo 1,
+  "aula 0.3, seção 4" aponta para uma aula do Módulo 0, que você já terá visto.
+
+O ponteiro aponta sempre para algo que você **já viu**: esta aula ou uma anterior. Nenhuma
+pergunta cobra o que ainda não foi ensinado.
+
+**Errou?** Vá ao ponteiro e releia só aquele trecho. Depois feche o material e tente
+responder de novo, sem olhar. A próxima aula mostra por que fechar o material ajuda tanto.
+
+**A prova de nível, para quem já trabalha.** Ela serve para decidir onde começar. Quem
+passa na prova do Nível 1 começa no Nível 2. Quem erra uma parte volta só às aulas daquela
+parte, não ao nível inteiro.
+
+### A2 · Fabricar o problema: três jeitos e o número que cada um dá
+
+A regra do projeto-espinha é: uma peça só entra quando você tem o problema que ela resolve.
+Num projeto de estudo, quase nunca há usuários de verdade para criar o problema. Então você
+cria o problema de propósito e mede.
+
+| Jeito | O que você faz | O número que sai |
+|---|---|---|
+| **Carga de teste** | um programa dispara muitos pedidos ao mesmo tempo contra o seu sistema (ferramentas como k6 ou JMeter fazem isso) | quanto tempo cada pedido demora e quantos pedidos por segundo ele aguenta antes de começar a errar |
+| **Registros fictícios** | um script insere, por exemplo, um milhão de produtos inventados no banco | quanto a busca ou a listagem demora com mil registros e com um milhão |
+| **Instância derrubada** | você para de propósito uma parte do sistema (o servidor, o processo que manda e-mail) | quantos pedidos falharam e quanto tempo levou para voltar |
+
+Exemplo (valores de exemplo): a loja manda o e-mail de confirmação dentro do pedido. Você
+dispara mil pedidos de teste e mede: o pedido demora 0,3 s sem e-mail e 4 s com o e-mail
+dentro. Agora a fila tem um número que a justifica: ela tira 3,7 s da espera do cliente.
+
+Você não precisa saber usar essas ferramentas agora. Os Módulos 5, 6 e 7 ensinam a medir
+carga, tempo e falha. Por enquanto, guarde a ideia: **sem número, a peça espera.**
+
+### A3 · O tamanho certo do projeto-espinha
+
+Quatro perguntas para conferir a sua escolha:
+
+1. **Dá para explicar em um minuto?** Se não dá, está grande demais para começar.
+2. **Ele guarda dados que mudam?** Pedidos, horários, mensagens, estoque. Um sistema que não
+   guarda nada quase não tem o que projetar: não há dado para crescer, para perder ou para
+   ficar diferente entre duas cópias.
+3. **Tem uma ação principal que não pode falhar?** Fechar um pedido, marcar um horário,
+   enviar uma mensagem. É nela que os módulos vão fazer as perguntas difíceis.
+4. **Tem dois ou três tipos de usuário?** Cliente e atendente, por exemplo. Isso já cria
+   perguntas de quem pode ver e fazer o quê.
+
+Pequeno demais: uma calculadora que não guarda nada (falha na pergunta 2). Grande demais: o
+clone completo de um marketplace, com vendedores, vídeo e logística, desde o primeiro dia
+(falha na pergunta 1). No meio: a agenda de um salão, com clientes, profissionais e um
+lembrete antes do horário. A ambição pode ser grande; o projeto **começa** pequeno e cresce
+um módulo por vez.

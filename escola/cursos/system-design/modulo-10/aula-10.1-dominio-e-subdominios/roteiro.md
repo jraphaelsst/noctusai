@@ -10,9 +10,9 @@
 | Pré-requisito | Aula 0.3 (gastar esforço onde o erro custa caro) · Módulo 9 (monólito modular × microsserviços) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V44` [09:00–11:31] (domínio ainda sendo descoberto; o e-commerce cortado errado) · E1, vídeo `E1:V10` [15:00–15:30] (o churn como pergunta de negócio antes da técnica) · S3 L05 0:16:30–0:19:30 (insights I2-10, I2-11, I2-12) · Khononov, *Learning Domain-Driven Design* (O'Reilly, 2021), cap. 1 (tipos de subdomínio e como cada um é tratado) e cap. 10 (heurísticas: o tipo de subdomínio escolhe o padrão da lógica de negócio) |
 | Aplicação de referência | iFood: pedido e entrega (core), pagamento (genérico), cadastro de restaurante e cardápio (suporte), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (14 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): comprar ≠ esquecer (conciliação); a classificação decide o estilo do código (Khononov, cap. 10); bloco "Com a IA"; perguntas do teste viraram cenários |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): comprar ≠ esquecer (conciliação); a classificação decide o estilo do código (Khononov, cap. 10); bloco "Com a IA"; perguntas do teste viraram cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (tabela das quatro perguntas para classificar, conta de construir × comprar, conciliação na prática com `metadata`/`external_reference`, subdomínio × contexto × serviço); teste com ponteiros; narração sem mudança (875 palavras) |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -113,17 +113,19 @@ Na próxima aula: por que a mesma palavra, como "pedido", pode querer dizer cois
 
 ## Teste da aula (opcional, para se autoavaliar)
 
+> Banco completo (14 perguntas, com gabarito): `banco-de-perguntas.md`.
+
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. O pagamento é crítico para um app de delivery. Isso faz dele um subdomínio core? Por quê?
-2. Uma startup de agendamento para clínicas tem quatro pessoas no time. Duas estão construindo um sistema de login próprio, e o motor que encaixa consultas na agenda dos médicos, o que os clientes elogiam, está atrasado. O que você recomenda, e por quê?
-3. Uma loja virtual e uma empresa que vende maquininhas de cartão usam pagamento. Para qual delas o pagamento é core? O que muda no código de cada uma?
+1. O pagamento é crítico para um app de delivery. Isso faz dele um subdomínio core? Por quê? (→ §3)
+2. Uma startup de agendamento para clínicas tem quatro pessoas no time. Duas estão construindo um sistema de login próprio, e o motor que encaixa consultas na agenda dos médicos, o que os clientes elogiam, está atrasado. O que você recomenda, e por quê? (→ §3, §6, A2)
+3. Uma loja virtual e uma empresa que vende maquininhas de cartão usam pagamento. Para qual delas o pagamento é core? O que muda no código de cada uma? (→ §4, §5, A3)
 
 <details><summary>Respostas</summary>
 
-1. Não. Crítico quer dizer que, se falhar, o negócio para; core quer dizer que é ali que a empresa ganha a disputa. O pagamento de um app de delivery é crítico e genérico: existe solução pronta, e ninguém escolhe o app por causa dele.
-2. Login é genérico: compre ou integre um serviço pronto e leve as duas pessoas para o motor de agenda, que é o core (é ali que os clientes escolhem o produto). Login feito à mão queima meses que o core precisa.
-3. Para a empresa de maquininhas, pagamento é o core: modelo rico, testes de cada regra, histórico dos eventos. Para a loja, é genérico: integra um fornecedor, com um tradutor na porta e a conciliação diária. A mesma parte troca de tipo conforme a estratégia.
+1. Não. Crítico quer dizer que, se falhar, o negócio para; core quer dizer que é ali que a empresa ganha a disputa. O pagamento de um app de delivery é crítico e genérico: existe solução pronta, e ninguém escolhe o app por causa dele (§3).
+2. Login é genérico: compre ou integre um serviço pronto e leve as duas pessoas para o motor de agenda, que é o core (é ali que os clientes escolhem o produto). Login feito à mão queima meses que o core precisa (§3, §6); a conta de construir × comprar está em A2.
+3. Para a empresa de maquininhas, pagamento é o core: modelo rico, testes de cada regra, histórico dos eventos (§4, §5). Para a loja, é genérico: integra um fornecedor, com um tradutor na porta e a conciliação diária (§3, A3). A mesma parte troca de tipo conforme a estratégia.
 </details>
 
 ---
@@ -153,3 +155,63 @@ Use o seu projeto-espinha (ou a loja do aluno, o padrão do curso).
 | DDD (*Domain-Driven Design*) | design orientado a domínio: o modelo do software segue o negócio |
 | Churn | taxa de cancelamento de clientes num período |
 | Conciliação | conferência periódica entre o que o fornecedor registrou (cobranças) e o que o seu sistema registrou (pedidos) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional, para depois do vídeo. Também é conteúdo da aula: o banco de perguntas pode apontar para estes itens (A1 a A4).
+
+### A1 · Classificar, passo a passo: a tabela das quatro perguntas
+
+As duas perguntas do vídeo (§4) acham o core. Para classificar **todas** as partes, faça quatro perguntas a cada uma e anote sim ou não:
+
+| Pergunta | Core | Suporte | Genérico |
+|---|---|---|---|
+| 1. Dá vantagem sobre o concorrente? (se ele copiasse amanhã, perderíamos clientes?) | sim | não | não |
+| 2. Existe pronto (serviço, biblioteca, código aberto) que resolve o **nosso** caso? | não | não, ou só em parte | sim |
+| 3. As regras são complexas? | sim | não, quase sempre simples | pode ser (criptografia, imposto), mas outro já resolveu |
+| 4. As regras mudam com frequência do nosso lado? | sim, toda semana | pouco | pouco; quem muda é o fornecedor |
+
+Como ler a tabela:
+
+- **A pergunta 1 separa o core do resto.** As outras ajudam a confirmar.
+- **A pergunta 2 separa suporte de genérico.** Os dois não dão vantagem. A diferença é que o genérico já existe pronto, igual para todo mundo, e o suporte é específico do seu negócio, mas simples o bastante para fazer você mesmo.
+- **Um teste rápido para a pergunta 2:** procure fornecedores. Se três ou mais empresas vendem aquilo como produto (login, envio de e-mail, emissão de nota fiscal, pagamento), é forte sinal de genérico.
+- **Core não é a parte com mais código.** Uma biblioteca de login tem milhares de linhas e é genérica. O motor que encaixa consultas na agenda pode ter poucas centenas de linhas e ser o core, porque é ali que o cliente escolhe o produto.
+
+Exemplo com uma clínica que vende software de agenda para outras clínicas: motor de encaixe de consultas (sim, não, sim, sim → **core**); cadastro de convênios (não, não, não, pouco → **suporte**); login e emissão de nota fiscal de serviço (não, sim, sim, pouco → **genérico**).
+
+### A2 · A conta de construir × comprar (valores de exemplo)
+
+A decisão "comprar o genérico" fica mais clara com uma conta. Todos os números abaixo são **valores de exemplo**; os seus vêm do seu time e dos preços do fornecedor.
+
+- **Construir o login:** 2 pessoas × 3 meses = 6 pessoa-mês. A R$ 20 mil por pessoa-mês (salário mais encargos), dá **R$ 120 mil**. Depois, manutenção: recuperação de senha, segundo fator, correções de segurança. Conte uns 20% do custo inicial por ano: **R$ 24 mil por ano**.
+- **Comprar:** um serviço pronto a R$ 1.500 por mês = **R$ 18 mil por ano**, mais a integração (digamos meio pessoa-mês, R$ 10 mil, uma vez só).
+- **Em dois anos:** construir ≈ 120 + 24 + 24 = **R$ 168 mil**; comprar ≈ 10 + 18 + 18 = **R$ 46 mil**.
+
+E a conta ainda esconde o custo maior, o **custo de oportunidade**: os 6 pessoa-mês que não foram para o core. Para o core, a conta se inverte: comprar pronto entrega a vantagem a um fornecedor, que vende a mesma coisa ao concorrente (§6).
+
+A fórmula, para usar com os seus números: **custo de construir = pessoa-mês × custo do pessoa-mês + manutenção por ano × anos**; **custo de comprar = integração + mensalidade × 12 × anos + o trabalho de conciliar (A3)**.
+
+### A3 · Conciliação, na prática
+
+Conciliar é conferir, todo dia, se o que o fornecedor registrou bate com o que o seu sistema registrou. O jeito de fazer:
+
+1. **Ligue cada cobrança ao seu pedido desde o início.** Ao criar a cobrança, mande o identificador do **seu** pedido junto. Os gateways têm um campo para isso: no Stripe, o `metadata`; no Mercado Pago, o `external_reference`. Sem essa ligação, a conciliação vira adivinhação.
+2. **Baixe a lista do fornecedor.** No fim do dia, pegue as cobranças do dia pelo painel do gateway (exportação em planilha) ou pela API de listagem dele.
+3. **Pegue a sua lista.** Os pedidos que o seu sistema marcou como pagos no mesmo dia.
+4. **Junte as duas pelo identificador do pedido** e procure três tipos de divergência:
+   - **cobrado sem pedido pago**: o cliente pagou, mas o seu sistema não registrou (muitas vezes, um aviso do gateway que se perdeu). Investigue e corrija o pedido;
+   - **pedido pago sem cobrança**: o seu sistema acha que recebeu, mas o fornecedor não cobrou. Não entregue antes de entender;
+   - **valor diferente**: os dois existem, mas os valores não batem (desconto aplicado de um lado só, centavos arredondados).
+
+Exemplo (valores de exemplo): 1.200 pedidos pagos no seu sistema, 1.198 cobranças no gateway, e duas linhas com valor diferente. São quatro casos para alguém olhar hoje, não no fim do mês. Uma divergência por dia é rotina; cem é sinal de defeito na integração.
+
+### A4 · Subdomínio, contexto e serviço não são a mesma coisa
+
+Três palavras que o iniciante mistura:
+
+- **Subdomínio** é uma parte do **problema**: existe no negócio, mesmo sem software. "Entrega" existia antes do app. Você **descobre** os subdomínios.
+- **Contexto delimitado** é uma fronteira que você **desenha** no software, onde cada palavra tem um sentido só. É o assunto da próxima aula, 10.2. Um subdomínio pode virar um contexto, ou mais de um.
+- **Serviço** é uma unidade de publicação: um programa que roda e é publicado separado. É uma decisão de time e de carga, como você viu na aula 9.4.
+
+Por isso "um microsserviço por subdomínio" pula duas decisões. O recorte começa como módulo de um monólito modular (aula 9.4 §3), e só vira serviço quando um time ou um número pede (aula 9.4 §5).

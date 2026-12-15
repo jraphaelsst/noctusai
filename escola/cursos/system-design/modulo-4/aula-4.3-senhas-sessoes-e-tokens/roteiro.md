@@ -10,9 +10,9 @@
 | Pré-requisito | Aula 4.1 (autenticação) · Aula 4.2 (HTTPS) · Aula 3.1 (onde mora o estado) |
 | Fontes (internas, não narradas) | S3 L03 51:00–51:30 · S3 insight I1-35 · E1, vídeo `E1:V19` [02:02–37:00] (a escada de ataque inteira: texto puro, hash rápido, mesma senha na mesma linha, tabela pré-calculada de senhas vazadas, sal, fator de custo, GPU, Argon2id com custo de memória, pepper) · E1, vídeo `E1:V11` [35:31–36:00] (token na URL, usado aqui como anti-exemplo) · OWASP Password Storage Cheat Sheet (ordem: Argon2id; scrypt; bcrypt com custo ≥ 10 em legado; PBKDF2 quando FIPS é exigido; pepper por HMAC ou cifra do hash, chave num cofre de segredos; refazer o hash no login quando os parâmetros mudam) · OWASP Authentication Cheat Sheet (comparação em tempo constante, limite de tentativas, MFA) · formato PHC de string de hash (Argon2) e formato modular do bcrypt (`$2b$`, 22 caracteres de sal, 31 de hash; lê no máximo 72 bytes da entrada) · Oechslin (2003) (rainbow table: cadeias com funções de redução, diferente de uma tabela de consulta simples) · RFC 9106 (Argon2) · OWASP Session Management Cheat Sheet · RFC 6265 (cookies: HttpOnly, Secure) · RFC 7519 (JWT) · OpenID Connect Core 1.0 (ID token) · RFC 6749 (OAuth 2.0) · OWASP Password Storage Cheat Sheet (piso para Argon2id: 19 MiB, 2 passadas, paralelismo 1) · OWASP Session Management e Authentication Cheat Sheets (novo identificador de sessão no login, fixação de sessão; mensagem de erro genérica, enumeração de contas) |
 | Aplicação de referência | uma base vazada com senhas em MD5 (genérica, sem marca) · "Entrar com Google" · o login do clone (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (14 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): reescrita sobre a escada de ataque (texto puro → hash rápido → sal → custo → Argon2id + pepper), com bcrypt aceitável, pepper como HMAC num cofre e token na URL como anti-exemplo; continua uma aula só (G5 não aplicada) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): precisão ortográfica ("criptografia" minúsculo); piso de parâmetros da OWASP na tela; sessão: número novo a cada login (fixação) e apagar sessões ao sair ou trocar a senha; "Da prática" ganha a mensagem única de login (enumeração de contas); bloco novo "Com a IA" (hash rápido ou sal fixo, comparação com `==`, senha no log); checklist do exercício com log e mensagem de erro |
+| Mudanças | v1 (2026-12-04): reescrita sobre a escada de ataque (texto puro → hash rápido → sal → custo → Argon2id + pepper), com bcrypt aceitável, pepper como HMAC num cofre e token na URL como anti-exemplo; continua uma aula só (G5 não aplicada) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): precisão ortográfica ("criptografia" minúsculo); piso de parâmetros da OWASP na tela; sessão: número novo a cada login (fixação) e apagar sessões ao sair ou trocar a senha; "Da prática" ganha a mensagem única de login (enumeração de contas); bloco novo "Com a IA" (hash rápido ou sal fixo, comparação com `==`, senha no log); checklist do exercício com log e mensagem de erro · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 14 perguntas em `banco-de-perguntas.md`; "Para aprofundar" A1 (a conta do atacante, com e sem sal, rápido × lento), A2 (ler a coluna de senha pelo formato), A3 (as três funções da biblioteca, refazer o hash), A4 (ler um JWT: base64url, `exp` em tempo Unix, `alg` fixado pelo servidor), A5 (revogar: janela de exposição, rotação do token de renovação), A6 (ver o cookie no navegador; `HttpOnly` × `document.cookie`), A7 (OAuth 2.0 × OpenID Connect, ID token); ponteiros no teste; narração sem mudança |
 | Versões precisas ensinadas | tabela de consulta ≠ rainbow table · bcrypt continua aceitável (custo ≥ 10) onde já existe; a conta de GPU da fonte é ilustrativa, não medida · pepper aplicado como chave de HMAC, guardado num cofre (concatenar pode passar dos 72 bytes que o bcrypt lê) · hash ≠ criptografia · JWT é credencial de portador: "não é segredo" vale para o conteúdo, não para o token |
 | Produção (vídeo) | não produzida |
 
@@ -110,15 +110,15 @@ Na próxima aula: quem pode chamar a sua API, e de onde.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Um banco vazou com as senhas em MD5, sem sal. Por que o atacante descobre a maior parte delas rápido, se o hash não tem volta?
-2. O sal não é segredo e fica guardado ao lado do hash. Então para que ele serve? E por que ele sozinho não basta?
-3. Um colega quer mandar o JWT no endereço de uma rota de eventos ("o JWT não é segredo"). O que está certo e o que está errado nessa frase?
+1. Um banco vazou com as senhas em MD5, sem sal. Por que o atacante descobre a maior parte delas rápido, se o hash não tem volta? `→ §2, A1`
+2. O sal não é segredo e fica guardado ao lado do hash. Então para que ele serve? E por que ele sozinho não basta? `→ §3, A1`
+3. Um colega quer mandar o JWT no endereço de uma rota de eventos ("o JWT não é segredo"). O que está certo e o que está errado nessa frase? `→ §5, A4`
 
 <details><summary>Respostas</summary>
 
-1. Porque o MD5 é rápido e sem sal a mesma senha dá sempre o mesmo hash: ele calcula uma vez o hash de bilhões de senhas vazadas (tabela de consulta) e procura os hashes do banco nela.
-2. Faz senhas iguais terem hashes diferentes e inutiliza tabelas pré-calculadas, obrigando a atacar linha por linha. Sozinho não basta porque, com hash rápido, testar linha por linha ainda é rápido: falta o custo (hash lento, como Argon2id).
-3. Certo: o conteúdo do JWT é só assinado, não cifrado, então não se põe segredo dentro. Errado: o token é uma credencial de portador, e o endereço vaza em logs, histórico e Referer. Use cookie HttpOnly, um ticket curto de uso único ou o cabeçalho de autorização.
+1. Porque o MD5 é rápido e sem sal a mesma senha dá sempre o mesmo hash: ele calcula uma vez o hash de bilhões de senhas vazadas (tabela de consulta) e procura os hashes do banco nela (§2, A1).
+2. Faz senhas iguais terem hashes diferentes e inutiliza tabelas pré-calculadas, obrigando a atacar linha por linha. Sozinho não basta porque, com hash rápido, testar linha por linha ainda é rápido: falta o custo (hash lento, como Argon2id) (§3, §4, A1).
+3. Certo: o conteúdo do JWT é só assinado, não cifrado, então não se põe segredo dentro. Errado: o token é uma credencial de portador, e o endereço vaza em logs, histórico e Referer. Use cookie HttpOnly, um ticket curto de uso único ou o cabeçalho de autorização (§5, A4).
 </details>
 
 ---
@@ -169,3 +169,57 @@ Atenção: se abrir um JWT num decodificador on-line, use um token de teste, nun
 | Token de renovação (*refresh token*) | token de vida longa, cancelável pelo servidor, usado para pegar novos tokens curtos |
 | OAuth 2.0 / OpenID Connect | padrões abertos para delegar o login a outro provedor (ex.: "Entrar com Google") |
 | Provedor de identidade | o serviço que faz a autenticação no lugar do seu app |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional, para quem quer ir além do vídeo. É conteúdo da aula: o banco de perguntas pode apontar para estes itens.
+
+### A1 · A conta do atacante
+
+Quebrar senha é uma conta de divisão: **tempo = número de palpites ÷ palpites por segundo**. Os números abaixo são **valores de exemplo**, só para mostrar a ordem de grandeza; a velocidade real depende da placa de vídeo e dos parâmetros.
+- Lista de palpites: 100 milhões de senhas reais, vindas de vazamentos antigos.
+- **MD5 sem sal**, a 10 bilhões de palpites por segundo: 100.000.000 ÷ 10.000.000.000 = 0,01 s. E essa conta vale **para o banco inteiro de uma vez**: cada hash calculado é comparado com todas as linhas, porque senhas iguais têm hashes iguais.
+- **MD5 com sal:** cada linha tem o seu sal, então a conta se repete por usuário: 0,01 s × 1 milhão de usuários = 10.000 s, quase 3 horas. O sal multiplicou o trabalho pelo número de usuários.
+- **bcrypt com custo 12**, a mil palpites por segundo: 100.000.000 ÷ 1.000 = 100.000 s, umas 28 horas **por usuário**. Para 1 milhão de usuários, uns 3 mil anos. Custo 13 dobra: 56 horas por usuário.
+- **Força bruta pura**, sem lista: uma senha de 8 letras minúsculas tem 26⁸ ≈ 2,1 × 10¹¹ combinações. A 10 bilhões por segundo (MD5), 21 segundos. Por isso o hash lento importa, e senha longa também.
+
+### A2 · Ler a coluna de senha: o que o formato conta
+
+Olhando só o texto guardado, dá para saber muito:
+- 32 caracteres de 0–9 e a–f (ex.: `e10adc39…`): quase certamente **MD5**, sem custo. Se duas linhas são iguais, também não há sal.
+- 64 caracteres de 0–9 e a–f: provavelmente **SHA-256**, também rápido.
+- `$2b$12$` + 53 caracteres: **bcrypt**, custo 12; os 22 primeiros depois do custo são o sal.
+- `$argon2id$v=19$m=19456,t=2,p=1$…$…`: **Argon2id**, versão 19, 19.456 KiB (19 MiB) de memória, 2 passadas, paralelismo 1, depois o sal e o hash. É o piso de referência da OWASP.
+Como a string traz o algoritmo e os parâmetros, a biblioteca sabe conferir hashes antigos e novos ao mesmo tempo, e sabe quando um hash precisa ser refeito.
+
+### A3 · O que a biblioteca faz por você
+
+Uma biblioteca de hash de senha oferece três funções; o código do app só chama as três. Em Python, com a biblioteca `argon2-cffi`, por exemplo:
+- `ph.hash(senha)`: gera o sal, aplica o Argon2id com os parâmetros configurados e devolve a string completa, para gravar;
+- `ph.verify(hash_guardado, senha_digitada)`: confere, levando o mesmo tempo para acertar ou errar;
+- `ph.check_needs_rehash(hash_guardado)`: diz se a string foi feita com parâmetros mais fracos que os atuais. Se sim, logo depois de um login certo (quando a senha aberta está na mão), grave um hash novo.
+Outras linguagens têm funções equivalentes. Se o código gera o sal na mão, monta a string na mão ou compara com `==`, ele está refazendo o trabalho da biblioteca, e com risco.
+
+### A4 · Ler um JWT
+
+Um JWT são três pedaços separados por pontos: `cabeçalho.conteúdo.assinatura`. Os dois primeiros são JSON escrito em **base64url**, uma forma de transformar bytes em letras que qualquer um desfaz: não é cifra. Um exemplo decodificado:
+- cabeçalho: `{"alg": "HS256", "typ": "JWT"}` (o algoritmo da assinatura);
+- conteúdo: `{"sub": "42", "exp": 1767225600}`: `sub` é de quem é o token; `exp` é quando vence, em **tempo Unix** (segundos desde 1º de janeiro de 1970, em UTC). 1767225600 é 1º de janeiro de 2026, 00:00 UTC.
+O servidor confere a assinatura **com o algoritmo que ele espera**, nunca com o que o token diz: um token que chega com `"alg": "none"` (sem assinatura) é recusado. Depois confere `exp`. Para decodificar e estudar, use só tokens de teste.
+
+### A5 · Revogar na prática: a janela de exposição
+
+- **Sessão:** apagar a linha corta o acesso no próximo pedido. A janela é praticamente zero.
+- **Token assinado:** um token roubado vale até `exp`. Se o token de acesso dura 15 minutos, quem o roubou tem até 15 minutos. Por isso ele dura pouco, e o **token de renovação** (que o servidor guarda e pode cancelar) é trocado por um novo a cada uso: se um token de renovação antigo aparecer de novo, é sinal de roubo, e o servidor cancela a família inteira.
+- **Precisa cortar na hora, com token?** Só com uma lista de tokens cancelados consultada a cada pedido. Aí o token volta a ter o custo da sessão: uma consulta por pedido.
+
+### A6 · Ver o cookie de sessão no navegador
+
+O servidor cria o cookie com o cabeçalho de resposta `Set-Cookie: sessao=k7Qm2xV9…; Secure; HttpOnly; Path=/` (valor de exemplo). Para conferir, abra as ferramentas do desenvolvedor do navegador (tecla F12) → aba *Application* (Chrome) ou *Armazenamento* (Firefox) → *Cookies*. Cada cookie aparece numa linha, com as colunas *HttpOnly* e *Secure* marcadas ou não (a coluna *SameSite* é assunto da aula 4.4). Um teste rápido: no console da página, `document.cookie` **não** mostra os cookies `HttpOnly`. Se o cookie de sessão aparece ali, o JavaScript da página consegue lê-lo, e um script malicioso também.
+
+### A7 · OAuth 2.0 × OpenID Connect, com precisão
+
+São dois padrões que andam juntos, mas respondem a perguntas diferentes.
+- **OAuth 2.0** é sobre **autorização delegada**: você autoriza um app a usar uma API em seu nome (ex.: "deixar este app ler a minha agenda"), e o app recebe um **token de acesso** para aquela API. O OAuth sozinho não diz ao app quem você é.
+- **OpenID Connect** é uma camada por cima do OAuth 2.0 que acrescenta a **autenticação**: o app recebe também um **ID token**, um JWT que diz quem fez login (`sub`), quem emitiu (`iss`), para qual app é (`aud`) e até quando vale (`exp`). O "Entrar com Google" usa o OpenID Connect.
+- O app confere o ID token: assinatura, emissor, destinatário (`aud` precisa ser o seu app) e validade. E depois a autorização continua sendo sua (aula 4.1).

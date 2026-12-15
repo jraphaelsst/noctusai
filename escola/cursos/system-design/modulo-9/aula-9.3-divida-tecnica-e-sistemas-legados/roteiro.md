@@ -10,10 +10,10 @@
 | Pré-requisito | Aula 0.5 (registrar atalhos) · Aula 9.1 (os quatro sintomas) |
 | Fontes (internas, não narradas) | Ward Cunningham, relato no OOPSLA 1992 (a metáfora da dívida) · Michael Feathers, *Working Effectively with Legacy Code* (2004: testes de caracterização, costuras) · Martin Fowler, "StranglerFigApplication" (2004) · relatório do comitê de investigação do Ariane 5 (Lions, 1996, seção 2.2: sete conversões em risco, quatro protegidas, sem justificativa registrada no código para as outras três) · E1, vídeo `E1:V46` (núcleo: os sintomas e as saídas: testes nas áreas sensíveis, redesenho com estrangulamento, reescrita só com plano) [04:30–10:00] · E1, vídeo `E1:V24` [06:30–09:00] (legado é o que já fatura) · E1, vídeo `E1:V30` [13:31–14:30] (as variáveis protegidas e as não protegidas) · S3 insights I1-71 a I1-73 · Ward Cunningham, vídeo "Debt Metaphor" (2009: a metáfora não é licença para código mal feito) · Adam Tornhill, *Your Code as a Crime Scene* (2015: pontos quentes = frequência de mudança × complexidade) · lacuna G9 |
 | Aplicação de referência | o sistema central antigo de um banco convivendo com o app novo, real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 14 perguntas, com ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): precisão sobre a metáfora original de Cunningham (lançar com o entendimento do momento e reorganizar ao aprender; não é licença para código mal feito); priorizar a dívida que cobra juros (frequência de mudança × complexidade); bloco novo "Com a IA"; teste reescrito com cenários |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): precisão sobre a metáfora original de Cunningham (lançar com o entendimento do momento e reorganizar ao aprender; não é licença para código mal feito); priorizar a dívida que cobra juros (frequência de mudança × complexidade); bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (achar pontos quentes com o histórico de versões e a conta dos juros; criar uma costura por parâmetro, com código; os quatro tipos de dívida de Fowler e o registro que faltou no Ariane, com a meta de 80% de carga do processador citada no relatório; estrangulamento passo a passo com execução em paralelo, e o caso Netscape contra a reescrita); teste da aula com ponteiros, pergunta 2 trocada por uma de interpretar (tabela de pontos quentes); glossário: juros, execução em paralelo; narração sem mudança |
 
 ---
 
@@ -101,15 +101,15 @@ Na próxima aula: monólito, monólito modular e microsserviços.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Há dois anos, o time lançou um cálculo de frete fixo "só por enquanto", sem registrar nada. Hoje o frete aparece em metade das entregas e cada ajuste quebra algo. Isso começou como que tipo de dívida, o que faltou, e por que agora ela é prioridade?
-2. O que um teste de caracterização garante, e o que ele não garante?
-3. Você quer reaproveitar o cálculo de impostos que está preso no legado. Qual é o primeiro passo, e quando ele viraria um serviço separado?
+1. Há dois anos, o time lançou um cálculo de frete fixo "só por enquanto", sem registrar nada. Hoje o frete aparece em metade das entregas e cada ajuste quebra algo. Isso começou como que tipo de dívida, o que faltou, e por que agora ela é prioridade? *(→ §2, §6)*
+2. O levantamento do último ano mostra quatro arquivos: `comissao.py` (mudou 48 vezes, 2.100 linhas), `relatorio_legado.py` (2 vezes, 4.800 linhas), `checkout.py` (35 vezes, 300 linhas) e `config.py` (60 vezes, 80 linhas). Por qual você começa a pagar a dívida, e por que não pelo maior? *(→ §6, A1)*
+3. Você quer reaproveitar o cálculo de impostos que está preso no legado. Qual é o primeiro passo, e quando ele viraria um serviço separado? *(→ §4)*
 
 <details><summary>Respostas</summary>
 
-1. Começou como uma escolha, mas sem registro (o atalho, o porquê, o gatilho), então ninguém sabia quando pagar, e ela virou apodrecimento, visível pelos sintomas (fragilidade). Agora é prioridade porque cobra juros: o código muda muito e é complicado. Dívida intencional é decidida e registrada; apodrecimento se acumula sem decisão.
-2. Garante que você percebe quando mudou o comportamento atual sem querer. Não garante que o comportamento atual está certo.
-3. Extrair como módulo ou biblioteca, com testes de caracterização antes. Ele só viraria serviço se precisasse rodar separado (escala, time ou isolamento diferentes).
+1. Começou como uma escolha, mas sem registro (o atalho, o porquê, o gatilho), então ninguém sabia quando pagar, e ela virou apodrecimento, visível pelos sintomas (fragilidade) (§2). Agora é prioridade porque cobra juros: o código muda muito e é complicado (§6). Dívida intencional é decidida e registrada; apodrecimento se acumula sem decisão (§2).
+2. Por `comissao.py`: muda muito **e** é grande, então cobra juros em quase toda entrega (§6, A1). `relatorio_legado.py` é o maior, mas quase não muda: é "feio, mas parado", com juros baixos. `config.py` muda muito mas é pequeno e simples; `checkout.py` vem logo depois de `comissao.py`.
+3. Extrair como módulo ou biblioteca, com testes de caracterização antes. Ele só viraria serviço se precisasse rodar separado (escala, time ou isolamento diferentes) (§4).
 </details>
 
 ---
@@ -136,3 +136,72 @@ Na próxima aula: monólito, monólito modular e microsserviços.
 | Teste de caracterização | teste que fotografa o comportamento atual antes de mexer |
 | Costura (*seam*) | ponto onde dá para trocar um comportamento sem editar o resto do código |
 | Estrangulamento (*strangler fig*) | substituir o legado aos poucos, com uma camada na frente que desvia cada funcionalidade para o novo |
+| Juros (da dívida) | o tempo extra que cada mudança custa por causa do atalho; só existe onde o código muda |
+| Execução em paralelo | rodar o código velho e o novo com a mesma entrada e comparar as respostas, antes de desviar o tráfego de verdade para o novo |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+### A1 — Como achar os pontos quentes e fazer a conta dos juros
+
+Ponto quente é o arquivo que **muda muito** e é **complicado**. As duas medidas saem do que você já tem.
+
+1. **Quantas vezes cada arquivo mudou no último ano**, pelo histórico de versões:
+
+   ```
+   git log --since="1 year ago" --format=format: --name-only | grep -v '^$' | sort | uniq -c | sort -rn | head -20
+   ```
+
+   O comando lista os arquivos de cada commit do último ano, conta quantas vezes cada um aparece e mostra os vinte primeiros.
+2. **O quanto ele é complicado.** A medida mais simples é o número de linhas (`wc -l arquivo`). É grosseira, mas costuma andar junto com medidas mais finas. Ferramentas de análise de código dão a complexidade por função, se você quiser mais precisão.
+3. **Cruze as duas.** O arquivo que está no topo das duas listas é onde a dívida cobra juros todo dia. O que é enorme mas não mudou no ano é "feio, mas parado".
+
+A conta dos juros, com números de exemplo: se um arquivo muda 30 vezes por ano e cada mudança leva 2 horas a mais por causa da bagunça, os juros são 30 × 2 = **60 horas por ano**. Se um módulo feio muda 2 vezes por ano, com 5 horas extras cada, são 10 horas por ano. Arrumar o primeiro se paga muito antes, mesmo que o segundo seja mais feio.
+
+### A2 — Como achar e criar uma costura
+
+Uma costura é um ponto onde dá para trocar um comportamento **sem editar** o trecho que você quer proteger. A mais comum para quem começa é o **parâmetro**.
+
+Antes, sem costura: a função de frete chama a transportadora direto lá dentro.
+
+```
+def calcula_frete(pedido):
+    cotacao = api_transportadora.cotar(pedido.cep, pedido.peso)  # chamada real, dentro da função
+    return cotacao.valor + taxa_de_embalagem(pedido)
+```
+
+Para testar, você teria de chamar a transportadora de verdade. Depois, com costura: quem chama passa o cotador.
+
+```
+def calcula_frete(pedido, cotador=api_transportadora):
+    cotacao = cotador.cotar(pedido.cep, pedido.peso)
+    return cotacao.valor + taxa_de_embalagem(pedido)
+```
+
+O código de produção continua igual (usa o padrão), e o teste passa um cotador falso que devolve um valor fixo. A mudança é pequena e mecânica, o que reduz o risco de mexer num código ainda sem testes. Depois dela, você escreve os testes de caracterização com o cotador falso.
+
+Outras costuras: uma interface com duas implementações (a real e a de teste, a regra da aula 9.1 §5), um adaptador na frente de uma biblioteca, uma configuração que escolhe o comportamento.
+
+### A3 — Os quatro tipos de dívida, e o registro que faltou no Ariane
+
+Martin Fowler organizou a dívida em dois eixos (2009): **deliberada ou sem perceber**, e **prudente ou imprudente**.
+
+| | Imprudente | Prudente |
+|---|---|---|
+| **Deliberada** | "não temos tempo para pensar no desenho" | "lançamos agora e pagamos quando passar de 10 lojas" (registrada, com gatilho) |
+| **Sem perceber** | "o que é separar em camadas?" | "agora que lançamos, entendemos como devia ter sido" |
+
+A dívida intencional da §2 é a **deliberada e prudente**. O apodrecimento costuma vir da **imprudente sem perceber** e de atalhos deliberados que nunca foram registrados. O canto **sem perceber e prudente** é exatamente a metáfora original de Cunningham: você só aprende o desenho certo depois de construir, e reorganiza.
+
+O registro que faltou no Ariane 5, no formato da §2: segundo o relatório de investigação, nem todas as conversões foram protegidas porque havia uma meta de usar no máximo 80% da capacidade do processador da unidade de navegação. Um registro mínimo seria: **atalho:** três conversões sem proteção; **por quê:** meta de 80% de carga do processador; **premissa:** no Ariane 4, esses valores ficam bem abaixo de 32.767; **gatilho:** reconferir ao reusar este software em qualquer trajetória nova. Com essa linha no código, quem levou o software para o Ariane 5 teria uma premissa para conferir.
+
+### A4 — Estrangulamento, passo a passo, e por que não reescrever do zero
+
+1. **Ponha a camada na frente** do legado, sem mudar nada: ela só repassa todos os pedidos (um proxy, um gateway de API ou um módulo de roteamento).
+2. **Escolha uma funcionalidade**: de preferência um ponto quente (A1) ou algo de que o negócio precisa mudar logo.
+3. **Caracterize** o comportamento atual dela com testes (§4).
+4. **Escreva o código novo** para essa funcionalidade.
+5. **Compare antes de trocar:** rode os dois com a mesma entrada e compare as respostas, sem mostrar a do novo ao usuário (**execução em paralelo**; o GitHub publicou uma biblioteca para isso, a Scientist, em 2016). Diferença encontrada = regra do legado que ninguém tinha documentado.
+6. **Desvie aos poucos:** 5% dos pedidos dessa funcionalidade, depois todos, com um interruptor que volta atrás (a feature flag da aula 7.7 §5).
+7. **Repita** até o legado não receber mais nada, e só então desligue.
+
+Por que não reescrever do zero: o legado guarda regras que ninguém documentou, e uma reescrita fica meses sem entregar nada novo enquanto o concorrente entrega. O caso clássico é o do navegador Netscape: a empresa decidiu reescrever o código do zero, e passaram cerca de três anos entre a versão 4.0 e a 6.0, só com atualizações da linha 4 no meio (Joel Spolsky, "Things You Should Never Do", 2000). Reescrever pode valer a pena, mas só com plano, como o último degrau da escada da §6.

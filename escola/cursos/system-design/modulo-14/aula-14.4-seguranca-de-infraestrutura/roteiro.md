@@ -10,9 +10,9 @@
 | Pré-requisito | Módulo 4 (segurança básica; em especial 4.2, o que o TLS não protege, e 4.4, fronteira de confiança) · Aulas 6.5 (balanceador) e 14.1 |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V13` [06:31–07:10] (IP público só no balanceador; servidores numa rede privada) · E1, vídeo `E1:V17` [45:01–47:31] (sala de espera virtual: lotes, posição aleatória, robôs e vantagem geográfica) · E1, vídeo `E1:V19` [35:02–36:01] (segredo fora do banco) · seção 5 é exemplo genérico nosso (exclusão de conta e cópias derivadas no servidor) · S3 L05 1:43:30 (insight I2-69) · LGPD, Lei 13.709/2018, art. 6º, III (princípio da necessidade) · GitHub Engineering, "February 28th DDoS Incident Report" (2018) · docs públicas de mitigação de DDoS (Cloudflare Learning Center; AWS Shield) · OWASP (WAF e Top 10) · caixa de ferramentas do estudo privado, itens "ameaça AFU (a criptografia em repouso não protege o serviço rodando)" e "inventário de cópias derivadas por categoria de dado" (síntese nossa) · LGPD art. 16 (eliminação ao fim do tratamento) |
 | Aplicação de referência | sala de espera de venda de ingressos (real, caso dos ingressos) · ataque DDoS público ao GitHub em 2018 (real) (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (16 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · exemplo trocado por um genérico (decisão do dono), 2026-12-04: seção 5 virou um exemplo genérico de servidor (conta excluída, cópias derivadas, minimização e prazo de retenção) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): o que protege o servidor rodando (credencial por serviço, vida curta, acesso por linha, cifra de campo) e a chave de serviço vazada; inventário de cópias por categoria de dado, eventos com identificador e backup que vence e reaplica exclusões; bloco novo "Com a IA"; teste 3 vira cenário; exercício 3 por categoria |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · exemplo trocado por um genérico (decisão do dono), 2026-12-04: seção 5 virou um exemplo genérico de servidor (conta excluída, cópias derivadas, minimização e prazo de retenção) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): o que protege o servidor rodando (credencial por serviço, vida curta, acesso por linha, cifra de campo) e a chave de serviço vazada; inventário de cópias por categoria de dado, eventos com identificador e backup que vence e reaplica exclusões; bloco novo "Com a IA"; teste 3 vira cenário; exercício 3 por categoria · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O7 e banco de 16 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A6 (conferir a exposição do banco e ler `0.0.0.0/0`, ler uma permissão com asterisco e credencial de papel, segredo vazado no git se troca, caso Capital One 2019, conta da amplificação no ataque ao GitHub 2018, inventário por categoria com a conta do prazo); ponteiros no teste; narração inalterada |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -107,15 +107,15 @@ Na próxima aula: as peças que todo desenho de microsserviços tem.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. No desenho do clone, que peça deve ter endereço público? E o banco, aceita conexão de quem?
-2. O banco é cifrado em repouso. Um invasor entra no servidor da API, que está rodando. A criptografia em repouso protege os dados nesse caso? Por quê?
-3. Um cliente pede a exclusão da conta e você apaga a linha dele no banco. Onde o dado dele provavelmente continua, o que você faz com cada lugar (inclusive o backup), e o que teria evitado parte do problema desde o começo?
+1. No desenho do clone, que peça deve ter endereço público? E o banco, aceita conexão de quem? (→ §2, A1)
+2. O banco é cifrado em repouso. Um invasor entra no servidor da API, que está rodando. A criptografia em repouso protege os dados nesse caso? Por quê? (→ §4, A4)
+3. Um cliente pede a exclusão da conta e você apaga a linha dele no banco. Onde o dado dele provavelmente continua, o que você faz com cada lugar (inclusive o backup), e o que teria evitado parte do problema desde o começo? (→ §5, A6)
 
 <details><summary>Respostas</summary>
 
-1. Só o balanceador. O banco aceita conexão apenas dos servidores da API, e só na porta do banco; servidores e banco ficam numa rede privada, sem endereço público.
-2. Não. Com o sistema rodando, a chave está carregada e o dado é legível para quem está dentro. A criptografia em repouso protege disco roubado, backup vazado e mídia descartada. Contra o invasor dentro do servidor ligado, valem outras camadas: credencial própria por serviço com só o necessário, credenciais de vida curta, regras de acesso por linha no banco e cifra nos campos mais sensíveis, com a chave num serviço que registra cada uso.
-3. Continua nas cópias derivadas: logs, cache, índice de busca, exportações para análise, payloads de eventos e backups. Pelo inventário por categoria de dado, cada lugar tem um caminho: apagar no índice e no cache, esperar o prazo curto dos logs (ou apagar), pedir a exclusão na ferramenta de análise; o backup não se edita, vence pelo prazo de retenção, e quem restaurar reaplica a lista de exclusões. Desde o começo: minimização (LGPD, art. 6º, III, coletar só o necessário) e eventos e logs com identificadores, não com o conteúdo. A proliferação de cópias derivadas é o problema; a minimização e o inventário são as defesas.
+1. Só o balanceador. O banco aceita conexão apenas dos servidores da API, e só na porta do banco; servidores e banco ficam numa rede privada, sem endereço público (§2; como conferir, A1).
+2. Não. Com o sistema rodando, a chave está carregada e o dado é legível para quem está dentro. A criptografia em repouso protege disco roubado, backup vazado e mídia descartada. Contra o invasor dentro do servidor ligado, valem outras camadas: credencial própria por serviço com só o necessário, credenciais de vida curta, regras de acesso por linha no banco e cifra nos campos mais sensíveis, com a chave num serviço que registra cada uso (§4; o caso Capital One, A4).
+3. Continua nas cópias derivadas: logs, cache, índice de busca, exportações para análise, payloads de eventos e backups. Pelo inventário por categoria de dado, cada lugar tem um caminho: apagar no índice e no cache, esperar o prazo curto dos logs (ou apagar), pedir a exclusão na ferramenta de análise; o backup não se edita, vence pelo prazo de retenção, e quem restaurar reaplica a lista de exclusões. Desde o começo: minimização (LGPD, art. 6º, III, coletar só o necessário) e eventos e logs com identificadores, não com o conteúdo. A proliferação de cópias derivadas é o problema; a minimização e o inventário são as defesas (§5; o inventário de exemplo e a conta do prazo, A6).
 </details>
 
 ---
@@ -151,3 +151,44 @@ Use o desenho do seu projeto-espinha (ou da loja do aluno).
 | Inventário de cópias por categoria | lista, para cada categoria de dado (contato, documento, financeiro, sensível), de onde ela é copiada, por quanto tempo e como se apaga |
 | Credencial de vida curta | credencial que vence sozinha em minutos ou horas, para que um vazamento valha pouco |
 | Cifra de campo | um campo sensível cifrado pela aplicação, com a chave fora do banco; continua protegido mesmo com o banco aberto |
+| `0.0.0.0/0` | origem que quer dizer "qualquer endereço IPv4 da internet" numa regra de acesso (A1) |
+| Papel (*role*) | identidade que um serviço assume para receber credenciais temporárias, em vez de guardar uma chave fixa (A2) |
+| Amplificação | ataque em que pedidos pequenos a servidores de terceiros viram respostas grandes enviadas à vítima (A5) |
+| Trocar o segredo (rotacionar) | gerar senha ou chave nova e invalidar a antiga; a resposta a um segredo vazado (A3) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura para depois do vídeo. Cada item ensina algo que o teste, o exercício e o banco de perguntas podem cobrar.
+
+**A1 · Como conferir se o banco está exposto.** Três lugares, do mais rápido ao mais completo.
+- **A regra de acesso da peça.** Na AWS, o grupo de segurança do banco tem regras de entrada (*inbound*) com três campos: protocolo/porta, origem e descrição. Leia cada linha. `TCP 5432 · origem sg-api` (o grupo dos servidores da API) está certo. `TCP 5432 · origem 0.0.0.0/0` quer dizer **qualquer endereço da internet**: é a porta aberta da abertura da aula. (`::/0` é o mesmo para endereços IPv6.)
+- **A opção de acesso público do banco gerenciado.** No RDS, a opção *Publicly accessible* diz se o banco recebe um endereço público. Para o banco da aplicação, ela fica desligada.
+- **O teste de fora.** De uma rede de fora (a sua casa), tente conectar no endereço do banco: `psql -h <endereço> -U app`. O resultado certo é **não conseguir nem chegar** (tempo esgotado), e não "senha incorreta". "Senha incorreta" quer dizer que a porta está aberta e só a senha está segurando.
+
+**A2 · Ler uma permissão: o asterisco.** Na nuvem, as permissões são documentos com "quem pode fazer o quê, em qual recurso". Compare:
+```json
+{"Effect": "Allow", "Action": "s3:*", "Resource": "*"}
+{"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject"], "Resource": "arn:aws:s3:::loja-fotos/miniaturas/*"}
+```
+O primeiro deixa o serviço fazer **qualquer** ação (`s3:*`, inclusive apagar e mudar permissões) em **qualquer** balde da conta (`"*"`). O segundo deixa só ler e gravar arquivos dentro de `miniaturas/` de um balde. Se a credencial do serviço vazar, o primeiro entrega a conta inteira; o segundo, uma pasta. O menor privilégio se lê nesses dois campos: `Action` e `Resource`.
+Credencial de vida curta, na prática: em vez de uma chave fixa guardada no servidor, o serviço assume um **papel** (*role*) e recebe credenciais temporárias, que vencem sozinhas (na AWS, por padrão em uma hora) e são renovadas automaticamente.
+
+**A3 · Segredos: onde ficam e o que fazer quando vazam.** Os cofres de segredos dos provedores são o AWS Secrets Manager, o Google Secret Manager e o Azure Key Vault; os serviços de chaves de criptografia são o AWS KMS, o Cloud KMS e, de novo, o Key Vault. A aplicação busca o segredo no cofre quando liga, com a própria credencial, e o acesso fica registrado.
+Se um segredo foi parar no repositório, apagar o arquivo **não resolve**: ele continua no histórico do git, em toda cópia que alguém já baixou. A resposta certa é **trocar o segredo** (gerar uma senha ou chave nova e invalidar a antiga) e, só depois, limpar o histórico se for o caso. Existem ferramentas que procuram segredos no código e no histórico (o *gitleaks*, por exemplo), que podem rodar antes de cada envio.
+
+**A4 · Caso real: o servidor rodando e a permissão larga (Capital One, 2019).** Em julho de 2019, o banco americano Capital One divulgou que uma invasora havia copiado dados de cerca de 100 milhões de pessoas nos Estados Unidos e 6 milhões no Canadá, guardados em baldes de armazenamento na nuvem [números segundo a empresa]. Pelo que foi tornado público no processo, o caminho combinou duas falhas desta aula: um WAF mal configurado permitiu que um pedido de fora fizesse o servidor buscar, por dentro, as credenciais temporárias do papel daquele servidor; e esse papel tinha permissão para listar e ler muito mais baldes do que precisava. Os dados estavam cifrados em repouso, e isso não ajudou: quem lia com a credencial do servidor lia como o próprio sistema (§4). A lição tem duas partes: menor privilégio na permissão (A2) e a criptografia em repouso não protege o servidor rodando.
+
+**A5 · A conta do DDoS por amplificação (GitHub, 28/02/2018).** O ataque ao GitHub chegou a cerca de 1,35 terabits por segundo e usou **amplificação**: o atacante manda um pedido pequeno a servidores mal configurados da internet (no caso, servidores *memcached* abertos), fingindo ser o endereço da vítima, e esses servidores mandam respostas muito maiores para a vítima. Pesquisadores da Cloudflare mediram, naquele ano, fatores de amplificação de até cerca de 51 mil vezes com *memcached*. A conta mostra por que ninguém aguenta sozinho: com fator de 10 mil, um atacante que envia 100 megabits por segundo de pedidos gera 100 × 10.000 = 1.000.000 megabits por segundo, 1 terabit por segundo. O GitHub ficou fora por poucos minutos, até o tráfego ser desviado para o serviço de mitigação que contratava, segundo o relatório público da empresa.
+
+**A6 · O inventário por categoria, com a conta do prazo.** Um exemplo para a categoria "contato" (e-mail e telefone) da loja:
+
+| Onde é copiada | Por quanto tempo | Como se apaga dali |
+|---|---|---|
+| banco (fonte) | enquanto a conta existir | apagar a linha |
+| cache | 1 hora | vence sozinho (ou apagar a chave) |
+| índice de busca de clientes | até ser apagado | marca de exclusão no consumidor (aula 13.1) |
+| logs da aplicação | 15 dias | vence sozinho; melhor: não gravar o e-mail |
+| exportação para análise | 90 dias | pedido de exclusão na ferramenta |
+| backup | 30 dias | vence; ao restaurar, reaplicar exclusões |
+
+A pergunta "quando a exclusão está completa?" tem uma conta: é o **maior prazo** entre as cópias que não se apagam na hora. Aqui, 90 dias, por causa da exportação. Se o prazo prometido ao cliente é menor, ou a exportação passa a levar só identificadores, ou ela ganha um caminho de exclusão imediato. O prazo de guarda que a lei exige para cada categoria é decisão do jurídico (LGPD, art. 16).

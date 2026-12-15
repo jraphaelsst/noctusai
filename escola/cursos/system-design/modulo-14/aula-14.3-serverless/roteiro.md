@@ -10,9 +10,9 @@
 | Pré-requisito | Aulas 14.1 e 14.2 · Aula 6.8 (fila e worker) · Aula 7.5 (idempotência) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V20` [39:02–40:01] (a função como retorno do conversor de vídeo, que atualiza o status no banco), [47:01–47:30] (função "fácil, barata e rápida" que escala muito) · S3 L05 (lacuna G21) · docs da AWS Lambda (cotas: tempo máximo de 15 min, memória até 10.240 MB, concorrência padrão por região; modelo de preço por requisição e por duração; invocação assíncrona com novas tentativas; aviso de invocação recursiva com gatilho do S3) · docs do Amazon S3 (notificações de evento podem chegar mais de uma vez) · caso Prime Video, ver aula 9.4 · página de preços do AWS Lambda (por requisição e por GB-segundo; reconferir antes da produção) · docs do Lambda (destinos e fila de mensagens mortas para invocações assíncronas) |
 | Aplicação de referência | gerar miniatura quando uma foto é enviada, simulado · retorno do conversor de vídeo, real (caso da plataforma de vídeo) (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (15 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): fila de eventos que falharam; conta do ponto de empate função × contêiner; bloco novo "Com a IA"; teste 1 vira cenário com números |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): fila de eventos que falharam; conta do ponto de empate função × contêiner; bloco novo "Com a IA"; teste 1 vira cenário com números · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A5 (conta do GB-segundo e do ponto de empate, ler a linha `REPORT` e o `Init Duration`, três defesas de conexão com o banco, filtro de prefixo, nome determinístico e tentativas assíncronas, trabalho longo); preços de exemplo marcados como não verificados em 2026-12; ponteiros no teste; narração inalterada |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -106,15 +106,15 @@ Na próxima aula: como proteger a infraestrutura inteira, da rede ao disco.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Uma API recebe cerca de 50 pedidos por segundo, o dia inteiro, todos os dias. Alguém propõe migrar tudo para funções "para economizar". O que você calcula antes de responder, e qual resposta é provável? E em que caso do mesmo sistema a função seria a peça certa?
-2. Por que a função que gera miniaturas precisa ser idempotente?
-3. Mil cópias de uma função começam a rodar ao mesmo tempo. Que problema isso pode causar no banco, e o que ajuda?
+1. Uma API recebe cerca de 50 pedidos por segundo, o dia inteiro, todos os dias. Alguém propõe migrar tudo para funções "para economizar". O que você calcula antes de responder, e qual resposta é provável? E em que caso do mesmo sistema a função seria a peça certa? (→ §5, A1)
+2. Por que a função que gera miniaturas precisa ser idempotente? (→ §3, A4)
+3. Mil cópias de uma função começam a rodar ao mesmo tempo. Que problema isso pode causar no banco, e o que ajuda? (→ §4, A3)
 
 <details><summary>Respostas</summary>
 
-1. O custo por mês nos dois modelos: chamadas × (preço por chamada + memória × duração) contra servidores sempre ligados, com os preços atuais. 50 pedidos por segundo constantes são uns 130 milhões de chamadas por mês, muito acima do ponto de empate do exemplo da aula (~16 milhões): o contêiner tende a sair mais barato. A função é a peça certa para o trabalho curto, por evento e irregular do mesmo sistema: a miniatura quando uma foto chega, o retorno de um serviço externo, uma tarefa diária curta.
-2. Porque o evento pode chegar mais de uma vez e o provedor repete a chamada quando ela falha. Processar duas vezes precisa dar o mesmo resultado (a mesma miniatura, com o mesmo nome).
-3. Cada cópia abre a sua conexão e o banco esgota o limite de conexões. Um intermediário de conexões, que reaproveita poucas conexões para muitas funções, ajuda; limitar a concorrência da função também.
+1. O custo por mês nos dois modelos: chamadas × (preço por chamada + memória × duração) contra servidores sempre ligados, com os preços atuais. 50 pedidos por segundo constantes são uns 130 milhões de chamadas por mês, muito acima do ponto de empate do exemplo da aula (~16 milhões): o contêiner tende a sair mais barato. A função é a peça certa para o trabalho curto, por evento e irregular do mesmo sistema: a miniatura quando uma foto chega, o retorno de um serviço externo, uma tarefa diária curta (§5; a conta em A1).
+2. Porque o evento pode chegar mais de uma vez e o provedor repete a chamada quando ela falha. Processar duas vezes precisa dar o mesmo resultado (a mesma miniatura, com o mesmo nome) (§3; o nome determinístico em A4).
+3. Cada cópia abre a sua conexão e o banco esgota o limite de conexões. Um intermediário de conexões, que reaproveita poucas conexões para muitas funções, ajuda; limitar a concorrência da função também (§4; as três defesas em A3).
 </details>
 
 ---
@@ -126,7 +126,7 @@ Use o seu projeto-espinha (ou a loja do aluno).
 1. Liste os trabalhos do projeto que são **disparados por evento** (arquivo enviado, pagamento confirmado, horário).
 2. Para cada um, decida: função, worker consumindo uma fila, ou dentro da própria API. Justifique pelo volume, pela duração e pela latência que o usuário tolera.
 3. Para a função que você escolheu, escreva como ela fica idempotente (qual chave ou nome garante que processar duas vezes não estraga nada).
-4. Com a sua IA: peça ao Claude Code, ou à IA que você usa, o volume a partir do qual um servidor pequeno sai mais barato que a função, com os preços atuais do provedor. Refaça a conta na calculadora oficial.
+4. Com a sua IA: peça ao Claude Code, ou à IA que você usa, o volume a partir do qual um servidor pequeno sai mais barato que a função, com os preços atuais do provedor. Refaça a conta na calculadora oficial (a conta passo a passo está em A1 do "Para aprofundar"; a calculadora, na aula 14.1, A2).
 
 ## Frase-resumo
 
@@ -146,3 +146,29 @@ Use o seu projeto-espinha (ou a loja do aluno).
 | Idempotente | processar a mesma coisa duas vezes dá o mesmo resultado que processar uma |
 | Fila de eventos que falharam (*dead-letter queue*) | destino dos eventos que falharam em todas as tentativas, para alguém analisar, em vez de sumirem |
 | Ponto de empate | volume a partir do qual um servidor sempre ligado sai mais barato que a função |
+| GB-segundo | unidade de cobrança da função: memória escolhida (GB) × duração (s) (A1) |
+| Concorrência reservada | teto de cópias simultâneas de uma função; protege o banco e a conta (A3) |
+| Linha `REPORT` | linha de log que o Lambda grava ao fim de cada chamada, com duração, memória usada e, no início a frio, `Init Duration` (A2) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura para depois do vídeo. Cada item ensina algo que o teste, o exercício e o banco de perguntas podem cobrar. Os preços são **de exemplo** (ordem de grandeza da tabela pública do AWS Lambda conhecida até 2025, sem a camada gratuita); confira sempre a tabela atual.
+
+**A1 · A conta da função, passo a passo.** A função cobra duas coisas: cada **chamada** e o **GB-segundo** (memória escolhida, em GB, × duração, em segundos). Com preços de exemplo de US$ 0,20 por milhão de chamadas e US$ 0,0000166667 por GB-segundo:
+- uma chamada de 0,5 GB que dura 0,2 s usa 0,5 × 0,2 = 0,1 GB-s;
+- um milhão delas: 100.000 GB-s × 0,0000166667 ≈ US$ 1,67, mais US$ 0,20 das chamadas ≈ **US$ 1,87** (o "perto de dois dólares" da §5).
+O **ponto de empate** com um servidor sempre ligado: `custo mensal do servidor ÷ custo por milhão de chamadas`. Com o contêiner de US$ 30: 30 ÷ 1,87 ≈ 16 milhões de chamadas por mês. Para traduzir em chamadas por segundo, divida pelos segundos de um mês (≈ 2,63 milhões): ≈ 6 por segundo. Repare que a duração e a memória entram na conta: a mesma função com 1 GB e 1 s custa 10 vezes mais por chamada (1 GB-s em vez de 0,1), e o ponto de empate cai para perto de 1,7 milhão de chamadas.
+[Preços de exemplo; não verificados em 2026-12.]
+
+**A2 · Onde ver o início a frio e a memória usada.** No AWS Lambda, cada chamada termina com uma linha `REPORT` no log (CloudWatch Logs), por exemplo:
+`REPORT RequestId: … Duration: 182.4 ms Billed Duration: 183 ms Memory Size: 512 MB Max Memory Used: 141 MB Init Duration: 612.3 ms`.
+Leia assim: `Duration` é quanto o seu código rodou; `Billed Duration` é o que foi cobrado; `Memory Size` é a memória escolhida e `Max Memory Used`, a que a chamada usou de fato (aqui, menos de um terço: dá para testar menos memória, lembrando que, no Lambda, menos memória também quer dizer menos processador); `Init Duration` só aparece quando houve **início a frio**: é o tempo que o ambiente levou para ligar antes do seu código. Contar quantas linhas têm `Init Duration` diz com que frequência os usuários pegam o início a frio.
+
+**A3 · Conexões com o banco: três defesas.** (1) **Crie o cliente do banco fora da função principal** (o *handler*). O código fora dela roda uma vez quando o ambiente liga, e as chamadas seguintes naquele ambiente reaproveitam a conexão; dentro dela, cada chamada abre uma conexão nova. (2) **Limite as cópias simultâneas.** Cada cópia ativa segura pelo menos uma conexão; a concorrência reservada (no Lambda, *reserved concurrency*) põe um teto no número de cópias daquela função. Se o banco aceita 100 conexões e você reserva 20 para a API, a função não pode passar de umas 60 cópias. (3) **Passe por um intermediário de conexões** (no PostgreSQL, PgBouncer; na AWS, o RDS Proxy), que reparte poucas conexões reais entre muitas cópias. O limite de conexões do banco se confere com `SHOW max_connections;` (aula 6.3).
+
+**A4 · Laço, repetição e o evento que falha, na configuração.**
+- **Laço:** grave a saída num lugar que **não** dispara a função: outro balde, ou outra pasta com o gatilho filtrado por prefixo. As notificações de evento do S3 aceitam filtro de prefixo e de sufixo (por exemplo, disparar só para `originais/` e `.jpg`).
+- **Idempotência pelo nome:** a miniatura de `originais/abc123.jpg` é sempre `miniaturas/abc123.jpg`. Gerar duas vezes sobrescreve o mesmo arquivo com o mesmo conteúdo: nenhum estrago. Já uma função que **soma** ou **cobra** precisa da tabela de processados com unicidade (aula 7.5).
+- **Tentativas:** quando a função é chamada de forma assíncrona (por um evento do armazenamento, por exemplo) e falha, o Lambda tenta de novo, por padrão, mais duas vezes. Depois disso, o evento vai para o destino de falha configurado (uma fila de mensagens mortas ou um destino *on-failure*); sem destino, ele é descartado.
+
+**A5 · Trabalho longo: dividir ou trocar de peça.** Se o trabalho passa do tempo máximo (15 minutos no Lambda), há duas saídas. **Dividir:** a primeira função quebra o trabalho em pedaços e põe cada pedaço numa fila; outras chamadas processam um pedaço cada (bom quando os pedaços são independentes, como páginas de um PDF). **Trocar de peça:** um worker em contêiner consumindo uma fila (aula 6.8), sem limite de tempo por tarefa. Converter um vídeo inteiro de uma hora costuma ficar na segunda; a função entra só no aviso de "terminou" (§3).

@@ -10,10 +10,10 @@
 | Pré-requisito | Aulas 5.1 a 5.4 |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V27` [09:32–10:30] (proporção 10:1), [12:01–14:32] (a estimativa completa do encurtador: 100 milhões por dia, 10:1, 10 anos, 100 bytes) e [17:00–20:01] (tamanho do código, 62⁷) · E1, vídeo `E1:V15` [05:01–06:32] (3 milhões de uploads por dia ≈ 35 escritas/s; "qualquer banco mediano resolve") · E1, vídeo `E1:V20` [04:01–05:00] (visualizações por dia; armazenamento pelo tamanho máximo do upload) · E1, vídeo `E1:V34` [03:30–09:30] (estimativa de prazo é probabilidade; falácia do planejamento), como contraste · caixa de ferramentas do estudo do especialista, itens 15 (tráfego de fundo: pollers, tarefas agendadas, webhooks, atualização automática do front) e 34 (prazo em P50/P90) · S3 L05 §4 (estimativa a partir do tamanho máximo de arquivo; I2-74) · DDIA cap. 1 (média × extremos) · contas nossas: tráfego de fundo do armazenamento de arquivos (10 milhões de agentes ÷ 30 s ≈ 333 mil req/s); visualizações por segundo (500 milhões ÷ 86.400 ≈ 5,8 mil/s); banda como hipótese (≈ 1,7 milhão de espectadores simultâneos supondo 5 min por visualização × 3 Mbps ≈ 5 Tbps) |
 | Aplicação de referência | encurtador de URL (caso de entrevista, como o Bitly; estimativa completa) · YouTube (armazenamento e banda, real) · armazenamento de arquivos na nuvem (real, como o Google Drive; tráfego de fundo) — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 15 perguntas, com ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): correção de redação ("três vezes acima da média" → "três vezes a média"); tráfego de fundo do próprio front-end (painel que se atualiza sozinho), tarefas agendadas e webhooks; prazo em P50 e P90; bloco novo "Com a IA" (bits × bytes); teste reescrito com cenários |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): correção de redação ("três vezes acima da média" → "três vezes a média"); tráfego de fundo do próprio front-end (painel que se atualiza sozinho), tarefas agendadas e webhooks; prazo em P50 e P90; bloco novo "Com a IA" (bits × bytes); teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" A1–A5 (unidades e atalhos; concorrência e banda pela lei de Little; cópias, índices e crescimento no volume; onde achar o tráfego de fundo num sistema que existe; como montar P50/P90); ponteiros no teste; narração sem mudança |
 
 ---
 
@@ -107,15 +107,15 @@ Na próxima aula: o que fazer quando a leitura pesa muito mais que a escrita.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Um app recebe 50 milhões de pedidos por dia. Quantos por segundo em média, mais ou menos? E no pico, com fator 4?
-2. A sua loja tem um painel de pedidos que se atualiza sozinho a cada 15 segundos, com 4 chamadas, e fica aberto em 20.000 abas no dia da promoção. Quantas requisições por segundo isso gera sem nenhum clique, e como se chama esse tipo de carga?
-3. A sua estimativa diz 2.000 leituras por segundo; a medição depois mostra 4.500. A estimativa falhou? E por que, quando alguém pede o prazo de uma tarefa, a resposta deve vir em faixa (P50 e P90)?
+1. Um app recebe 50 milhões de pedidos por dia. Quantos por segundo em média, mais ou menos? E no pico, com fator 4? *(→ §2, §4)*
+2. A sua loja tem um painel de pedidos que se atualiza sozinho a cada 15 segundos, com 4 chamadas, e fica aberto em 20.000 abas no dia da promoção. Quantas requisições por segundo isso gera sem nenhum clique, e como se chama esse tipo de carga? *(→ §4)*
+3. A sua estimativa diz 2.000 leituras por segundo; a medição depois mostra 4.500. A estimativa falhou? E por que, quando alguém pede o prazo de uma tarefa, a resposta deve vir em faixa (P50 e P90)? *(→ §5, A5)*
 
 <details><summary>Respostas</summary>
 
-1. Uns 580 por segundo (50 milhões ÷ 86.400); no pico, uns 2.300 por segundo.
-2. Umas 5.300 por segundo (20.000 × 4 ÷ 15). É **tráfego de fundo**: requisições que nenhuma pessoa clicou, mas que o sistema recebe mesmo assim, como a sincronização perguntando "mudou algo?", tarefas agendadas, webhooks, robôs e verificações de saúde.
-3. Não falhou, se a classe de solução continua a mesma: a estimativa de capacidade só precisa acertar a ordem de grandeza, e conta coisas contáveis. O prazo é uma probabilidade afetada por incertezas e pelo otimismo de quem estima; o P50 e o P90 dizem isso com honestidade, e a distância entre eles mostra o tamanho das incógnitas.
+1. Uns 580 por segundo (50 milhões ÷ 86.400); no pico, uns 2.300 por segundo (§2, §4).
+2. Umas 5.300 por segundo (20.000 × 4 ÷ 15). É **tráfego de fundo**: requisições que nenhuma pessoa clicou, mas que o sistema recebe mesmo assim, como a sincronização perguntando "mudou algo?", tarefas agendadas, webhooks, robôs e verificações de saúde (§4).
+3. Não falhou, se a classe de solução continua a mesma: a estimativa de capacidade só precisa acertar a ordem de grandeza, e conta coisas contáveis. O prazo é uma probabilidade afetada por incertezas e pelo otimismo de quem estima; o P50 e o P90 dizem isso com honestidade, e a distância entre eles mostra o tamanho das incógnitas (§5, A5).
 </details>
 
 ---
@@ -127,7 +127,7 @@ Estimativa de guardanapo de um YouTube simplificado (valores de exemplo do enunc
 
 1. Visualizações por segundo, em média e no pico (escolha e justifique o fator).
 2. Armazenamento novo por dia, pela média. Compare com o teto (1 milhão × 256 GB): quantas vezes maior é o teto?
-3. Banda: suponha que cada visualização dura 5 minutos em média, a 3 Mbps. Quantas pessoas assistem ao mesmo tempo, e quantos bits por segundo saem? (Dica: visualizações por dia × minutos ÷ 1.440 minutos do dia.)
+3. Banda: suponha que cada visualização dura 5 minutos em média, a 3 Mbps. Quantas pessoas assistem ao mesmo tempo, e quantos bits por segundo saem? (Dica: visualizações por dia × minutos ÷ 1.440 minutos do dia; a conta está explicada no A2.)
 4. Tráfego de fundo: liste duas fontes de requisições que ninguém clica nesse sistema.
 5. Peça à IA que você usa para refazer as contas. Onde vocês divergem, quem errou e por quê?
 
@@ -152,3 +152,61 @@ Respostas de referência: ~5.800 visualizações/s em média; 500 TB/dia pela m�
 | P50 / P90 | o prazo que se cumpre metade das vezes / nove de cada dez; a distância entre os dois mostra as incógnitas |
 | Webhook | aviso que outro sistema manda para o seu, por conta própria; também é tráfego de fundo |
 | Falácia do planejamento | a tendência de imaginar a tarefa sem imprevistos e estimar prazo curto demais |
+| Fator de replicação | quantas cópias de cada dado o sistema guarda (ex.: 3); multiplica o volume |
+| Bit / byte | a menor unidade de informação / um grupo de 8 bits; rede em bits por segundo, arquivo em bytes |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+### A1 — Unidades e atalhos que cabem no guardanapo
+
+O guardanapo só funciona se você não se perder nas unidades. Quatro atalhos resolvem quase tudo:
+
+- **Tempo.** Um dia tem 86.400 segundos; arredonde para 100.000 (10⁵) quando só a ordem de grandeza importa. O erro é de uns 15%, irrelevante para uma estimativa que pode errar em 10×. Um mês tem uns 2,6 milhões de segundos; um ano, uns 31,5 milhões.
+- **Prefixos.** Na conta de guardanapo, cada prefixo é mil vezes o anterior: 1 KB = 1.000 bytes, 1 MB = 1.000 KB, 1 GB = 1.000 MB, 1 TB = 1.000 GB, 1 PB = 1.000 TB. (Sistemas operacionais às vezes contam de 1.024 em 1.024 e escrevem KiB, MiB, GiB; a diferença é de poucos por cento e não muda a decisão.)
+- **Bits e bytes.** Um byte tem 8 bits. Velocidade de rede vem em **bits** por segundo (Mbps, Gbps, com "b" minúsculo); tamanho de arquivo vem em **bytes** (MB, GB, com "B" maiúsculo). Para passar de Mbps a MB/s, divida por 8: uma conexão de 100 Mbps carrega até ~12,5 MB por segundo.
+- **Escreva a unidade em cada linha.** "1.160" não diz nada; "1.160 escritas/s" diz. Quando as unidades de uma linha não fecham (por exemplo, você somou "por dia" com "por segundo"), a conta está errada antes de qualquer número.
+
+Exemplo: 20 milhões de fotos por dia, 2 MB cada. Por segundo: 20.000.000 ÷ 100.000 ≈ 200 fotos/s. Volume por dia: 20.000.000 × 2 MB = 40.000.000 MB = 40 TB por dia.
+
+### A2 — Quantos ao mesmo tempo, e quanta banda
+
+Duas perguntas aparecem em quase todo sistema de mídia ou de conexão aberta: quantas pessoas estão usando **ao mesmo tempo**, e quantos bits saem por segundo.
+
+A primeira é a lei de Little da aula 5.4: **em andamento = chegadas por unidade de tempo × quanto tempo cada uma dura**. Só que aqui o "em andamento" é gente assistindo, e as unidades precisam ser as mesmas. Se você tem visualizações **por dia**, use a duração **em dias**, ou, o que dá no mesmo, multiplique pelos minutos de cada visualização e divida pelos 1.440 minutos do dia.
+
+Exemplo: 72 milhões de músicas tocadas por dia, cada uma com 3 minutos. Ao mesmo tempo: 72.000.000 × 3 ÷ 1.440 = 150.000 pessoas ouvindo, em média.
+
+A segunda é multiplicação: **banda = pessoas ao mesmo tempo × taxa de cada uma**. Se cada música sai a 160 kbps (quilobits por segundo): 150.000 × 160.000 bits/s = 24.000.000.000 bits/s = 24 Gbps em média. E, como tudo no guardanapo, o pico leva o fator de pico (§4).
+
+Cuidado: essa é a média do dia. Se metade das pessoas ouve nas mesmas 4 horas, o "ao mesmo tempo" dessas horas é bem maior que a média.
+
+### A3 — O que a conta de volume ainda não contou
+
+A conta "itens × tamanho × tempo" (§2, §3) dá o volume **de dados úteis**. O disco que você compra é maior, por três motivos:
+
+1. **Cópias.** Bancos e serviços de armazenamento guardam o mesmo dado em mais de um lugar para não perder nada se uma máquina quebrar. Se o sistema guarda 3 cópias (um **fator de replicação** de 3, valor comum, mas confirme o do seu banco), os 36,5 TB do encurtador viram uns 110 TB. Backup é mais uma cópia, à parte.
+2. **Índices e sobras.** Índices (a estrutura que acha uma linha sem ler a tabela toda, aula 3.4) e o espaço interno do próprio banco ocupam mais. Na dúvida, some uma margem e escreva que é suposição.
+3. **Crescimento.** "100 milhões por dia, durante 10 anos" supõe que o ritmo não muda. Se o uso cresce todo ano, o volume do décimo ano é maior que o do primeiro. Escreva a suposição de crescimento (pergunta 8 da prancheta da aula 5.1).
+
+Nada disso muda a ordem de grandeza do encurtador (dezenas a centenas de terabytes, mais do que cabe com folga num banco só), mas muda a fatura (aula 5.7).
+
+### A4 — Onde achar o tráfego de fundo num sistema que já existe
+
+No guardanapo você **imagina** o tráfego de fundo. Num sistema que já está no ar, dá para **encontrá-lo**:
+
+1. **No navegador.** Abra a página que fica aberta o dia todo (um painel, uma caixa de entrada), aperte F12 para abrir as ferramentas do desenvolvedor, vá à aba **Rede** (Network) e não clique em nada por um minuto. Cada linha que aparece sozinha é tráfego de fundo. Conte quantas chamadas aparecem por minuto e multiplique pelo número de abas abertas ao mesmo tempo.
+2. **No log de acesso do servidor.** O log tem uma linha por requisição, com a rota (o endereço chamado) e o horário. Agrupe por rota e veja quais rotas recebem pedidos num ritmo constante, inclusive de madrugada: quase sempre são sincronização, verificação de saúde ou robôs.
+3. **Na lista de tarefas agendadas.** Toda tarefa que roda "a cada X minutos" (num cron ou num agendador do seu provedor) é carga que ninguém clicou. Anote a frequência e quanto trabalho cada execução faz.
+4. **No painel dos fornecedores.** Serviços que mandam webhooks para você (pagamento, mensagens) costumam mostrar quantos avisos enviaram. Esse número entra na conta.
+
+### A5 — Como montar um prazo em P50 e P90
+
+Prazo é probabilidade (§5). Três passos dão uma faixa honesta:
+
+1. **Abra o código e quebre a tarefa** em partes pequenas o bastante para você já ter feito algo parecido.
+2. **Compare com o passado.** Quanto tempo tarefas parecidas levaram de verdade (não quanto você achou que levariam)? Esse histórico vale mais que a intuição.
+3. **Dê dois números.** O P50: o prazo que você cumpre metade das vezes. O P90: o que você cumpre nove de cada dez. Ao lado, escreva as incógnitas que separam um do outro ("não sei se a API do fornecedor aceita lote").
+
+Por que não um número só: a mente imagina o caminho sem imprevistos. Os psicólogos Daniel Kahneman e Amos Tversky chamaram isso de **falácia do planejamento** (1979). Um caso clássico é a Ópera de Sydney: prevista para ficar pronta em 1963 por uns 7 milhões de dólares australianos, foi inaugurada em 1973, custando uns 102 milhões.
+
+A diferença com a capacidade: na capacidade, o número que você estima existe e pode ser contado (pessoas, bytes); errar dentro de 10× não muda a classe da solução. No prazo, o próprio trabalho ainda vai revelar o que você não sabe; por isso a faixa.

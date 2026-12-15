@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 0 · Como pensar em sistemas |
-| Duração-alvo | ~5,7 min de narração (≈ 1.005 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~5,9 min de narração (≈ 1.033 palavras a ~175 palavras/min), mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe o que é system design, o que não é, e quais são as 3 perguntas que um arquiteto faz sobre qualquer sistema. |
 | Pré-requisito | nenhum |
 | Fontes (internas, não narradas) | DDIA cap. 1 (pp. 1–4, 20) · vídeo S2 (K1, K4, K8) · S3 L05 (encerramento do arquiteto de soluções) · S3 insight I2-38 · E1, vídeo `E1:V36` [01:34–12:54] (por que a disciplina existe) · relatório da conferência de engenharia de software da OTAN (Garmisch, 1968) |
 | Aplicação de referência | iFood (app de delivery), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. São as perguntas P1, P8 e P6 do banco (`banco-de-perguntas.md`, 13 perguntas com gabarito), cada uma com o ponteiro da seção que a responde |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): entra a seção 3 "De onde vem essa disciplina" (a crise do software, 4 marcos, que estava pendente para a re-produção); "mostrar pode atrasar, cobrar não" no custo do cache; ordem das seções alinhada à METODOLOGIA §3 (as três perguntas antes do Da prática, que agora fecha apontando para elas); nova seção 9 "Com a IA"; a TELA do Da prática troca "logos genéricos" por tiles sem logo (linha de design, lista "evitar"); teste reescrito em cenários; exercício ganha o passo 5 com a IA; glossário ganha "crise do software"; duração recontada a ~175 palavras/min (a ficha usava 140). **A narração mudou: a v3 produzida ficou fora do roteiro e precisa de nova produção com TTS** |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): entra a seção 3 "De onde vem essa disciplina" (a crise do software, 4 marcos, que estava pendente para a re-produção); "mostrar pode atrasar, cobrar não" no custo do cache; ordem das seções alinhada à METODOLOGIA §3 (as três perguntas antes do Da prática, que agora fecha apontando para elas); nova seção 9 "Com a IA"; a TELA do Da prática troca "logos genéricos" por tiles sem logo (linha de design, lista "evitar"); teste reescrito em cenários; exercício ganha o passo 5 com a IA; glossário ganha "crise do software"; duração recontada a ~175 palavras/min (a ficha usava 140). **A narração mudou: a v3 produzida ficou fora do roteiro e precisa de nova produção com TTS** · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O8 e banco de 13 perguntas em `banco-de-perguntas.md`; a seção 6 ganha uma frase com os dois jeitos de manter o cache certo (a seção 9 mandava perguntar "como fica certo" sem ensinar a resposta): 1.005 → 1.033 palavras; nova seção "Para aprofundar" (A1 reconhecer as cinco peças de fora do app; A2 validade e apagar na mudança, com a conta do atraso); teste com ponteiros; glossário ganha "validade (TTL)" e "invalidar" |
 | Produção (vídeo) | **v3 (2026-12-04), kit do curso, linha v1.2:** 4:20, 180,7 ppm (voz 1,10×, pausas aparadas), −16,0 LUFS / −1,8 dBTP, 0 violações de legenda em 79 (legendas sincronizadas por palavra), 0 quadros com legenda sobre o desenho (eram 3.034 na v2). Aguardando o dono. Histórico: v2 5:59 (pausas inseridas, abandonada). Arquivos fora do git: `_private-studies/system-design/producao/aula-0.1/`. |
 | Pendente para a próxima re-produção | aplicado em 2026-12-05: a crise do software (E1, vídeo `E1:V36` [01:34–12:54]; conferência de engenharia de software da OTAN, 1968) entrou na seção 3. A aula continua sem citar SOLID (se um dia citar: princípios reunidos por Robert Martin, sigla de Michael Feathers). **Re-produzir a aula inteira (nova narração)** |
 
@@ -84,14 +84,14 @@ Logo depois, uma mensagem entrou numa **fila**: avisar o restaurante, mandar a n
 E de madrugada, um **processamento em lote** junta todos os pedidos do dia para gerar o relatório de vendas do restaurante.
 Cinco peças, um toque. É assim que um sistema de verdade se parece por baixo.
 
-### 6. O que você abre mão (≈ 50 s)
+### 6. O que você abre mão (≈ 1 min)
 
 **TELA:** o preço da pizza muda no banco: R$ 50 → R$ 55. No cache, continua R$ 50. Um halo de alerta pisca entre os dois. Depois, duas setas saem do pedido: "mostrar o cardápio" aponta para o Cache, com a etiqueta "pode atrasar"; "cobrar" aponta para o Banco de dados, com a etiqueta "lê a fonte da verdade".
 
 **NARRAÇÃO:**
 Agora o lado que ninguém conta: cada peça nova tem um preço.
 O restaurante mudou o preço da pizza de cinquenta para cinquenta e cinco reais. O banco já sabe. Mas o cache ainda mostra cinquenta.
-Quem garante que os dois vão concordar? Nenhuma ferramenta faz isso por você. Essa garantia agora é sua.
+Quem garante que os dois vão concordar? Nenhuma ferramenta faz isso por você. Essa garantia agora é sua. Há dois jeitos básicos de cumprir: a cópia no cache vale só por alguns segundos e expira, ou o sistema apaga a cópia sempre que o banco muda.
 Essa é a primeira lição de arquitetura: **toda peça que você adiciona resolve um problema e cria uma responsabilidade.** Ganhar velocidade com um cache custa o trabalho de manter o cache certo. Não existe peça de graça.
 Na prática, a saída comum é separar mostrar de cobrar. O cardápio pode vir do cache, com alguns segundos de atraso. Na hora de fechar o pedido, o preço é lido do banco, e se mudou, o cliente vê o preço novo antes de confirmar. Mostrar pode atrasar. Cobrar, não.
 
@@ -139,15 +139,15 @@ Na próxima aula, a gente olha para qualquer aplicação de um jeito novo: como 
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Um colega diz: "o system design do nosso app é ótimo, a gente usa o framework mais moderno e as telas ficaram lindas". O que ele está confundindo?
-2. No app de delivery, o serviço que manda as notificações cai por dez minutos. Qual das três perguntas isso testa, e o que um bom desenho garante ao cliente nesse tempo?
-3. O cardápio mostra a pizza a R$ 50 (vindo do cache), mas o banco já tem R$ 55. O cliente toca em "fazer pedido". De onde o preço cobrado deve ser lido, e o que o cliente vê?
+1. Um colega diz: "o system design do nosso app é ótimo, a gente usa o framework mais moderno e as telas ficaram lindas". O que ele está confundindo? *(→ §2; §4)*
+2. No app de delivery, o serviço que manda as notificações cai por dez minutos. Qual das três perguntas isso testa, e o que um bom desenho garante ao cliente nesse tempo? *(→ §7; §5)*
+3. O cardápio mostra a pizza a R$ 50 (vindo do cache), mas o banco já tem R$ 55. O cliente toca em "fazer pedido". De onde o preço cobrado deve ser lido, e o que o cliente vê? *(→ §6)*
 
 <details><summary>Respostas</summary>
 
-1. Telas são design de interface, e framework é ferramenta. System design é escolher as peças por trás das telas, ligá-las e saber o que acontece quando o sistema falha, cresce e muda.
-2. "O que acontece quando ele **falha**?" (confiabilidade). O pedido continua sendo aceito e gravado no banco; a notificação espera na fila e chega quando o serviço voltar.
-3. Do banco de dados, a fonte da verdade. Como o preço mudou, o cliente vê R$ 55 antes de confirmar. Mostrar pode atrasar; cobrar, não.
+1. Telas são design de interface, e framework é ferramenta. System design é escolher as peças por trás das telas, ligá-las e saber o que acontece quando o sistema falha, cresce e muda. (§2; §4)
+2. "O que acontece quando ele **falha**?" (confiabilidade). O pedido continua sendo aceito e gravado no banco; a notificação espera na fila e chega quando o serviço voltar. (§7; §5)
+3. Do banco de dados, a fonte da verdade. Como o preço mudou, o cliente vê R$ 55 antes de confirmar. Mostrar pode atrasar; cobrar, não. (§6)
 </details>
 
 ---
@@ -181,3 +181,48 @@ Não existe resposta exata: o objetivo é treinar o olhar.
 | Escalabilidade | ter como lidar com o crescimento |
 | Manutenibilidade | continuar fácil de entender e mudar com o passar do tempo |
 | Crise do software | nome dado, no fim dos anos 1960, a projetos de software que atrasavam, estouravam o custo e saíam cheios de defeitos |
+| Validade (TTL) | por quanto tempo uma cópia no cache vale; passou, ela é descartada e buscada de novo (do inglês *time to live*) |
+| Invalidar | apagar a cópia do cache quando o dado original muda, para a próxima leitura buscar o valor novo |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura curta, para quem quiser ir além do vídeo. Também é conteúdo da aula: algumas
+> perguntas do teste apontam para estes itens.
+
+### A1 · Como reconhecer as cinco peças de fora do app
+
+Você não vê o código de um app, mas vê o comportamento dele. Cada peça deixa um sinal:
+
+| Peça | O sinal, de fora | Exemplo |
+|---|---|---|
+| Banco de dados | o que continua lá quando você troca de celular, sai e entra de novo | seus pedidos antigos, seu endereço |
+| Cache | aparece na hora ao abrir; às vezes mostra algo um pouco desatualizado, que muda quando você atualiza a tela | o cardápio; um contador que "pula" ao recarregar |
+| Índice de busca | a busca aceita erro de digitação, sugere enquanto você digita, filtra por várias coisas ao mesmo tempo | "calabreza" acha "calabresa" |
+| Fila | algo chega segundos ou minutos **depois** da ação, e a ação não esperou por ele | o e-mail de confirmação; "o restaurante aceitou o seu pedido" |
+| Processamento em lote | algo que aparece de tempos em tempos, calculado sobre muitos dados | o resumo da semana; a retrospectiva do ano |
+
+Um cuidado: de fora, isso é **hipótese**, não certeza. Um app pode guardar uma cópia no
+próprio celular, e aí o que aparece na hora vem do aparelho, não de um cache no servidor. O
+exercício pede "provavelmente" por isso.
+
+### A2 · Como o cache fica certo: validade e apagar na mudança
+
+A aula disse que manter o cache certo é responsabilidade sua. Os dois jeitos básicos:
+
+**1. Validade (TTL).** Cada cópia vale por um tempo, por exemplo 30 segundos. Passou, o cache
+descarta a cópia e a próxima leitura busca de novo no banco. É simples. O atraso máximo é a
+própria validade.
+
+A conta do atraso (valores de exemplo): a cópia do cardápio foi feita às 12:00:00, com validade
+de 30 s, e vale até 12:00:30. O preço mudou no banco às 12:00:10. Das 12:00:10 às 12:00:30, quem
+abre o cardápio vê o preço velho: 20 segundos. O pior caso é a mudança acontecer logo depois da
+cópia: quase 30 segundos de preço velho.
+
+**2. Apagar na mudança (invalidar).** Quando o banco muda, o código apaga a cópia do cache. A
+próxima leitura busca o valor novo. O atraso fica perto de zero. O custo: **todo** lugar do
+código que grava aquele dado precisa lembrar de apagar a cópia. Se um esquecer, a cópia velha
+fica.
+
+Por isso é comum usar os dois juntos: apagar na mudança e, como rede de segurança, uma validade.
+E, seja qual for o jeito, a regra da aula continua: **cobrar lê o banco.** O Módulo 6 aprofunda
+o cache.

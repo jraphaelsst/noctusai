@@ -10,9 +10,9 @@
 | Pré-requisito | Módulo 0 (aula 0.2) · aula 1.4 (cliente e servidor) |
 | Fontes (internas, não narradas) | DDIA cap. 1 (pp. 1–3, fig. 1-1: banco, cache e código da aplicação como um sistema de dados) · S3 L04 (cache-aside; insights I1-78, I1-79) · S3 L05 (camada sem estado, `s3-expert-course-part2.md`) · conhecimento de livro-texto: sessão em memória vs armazenamento compartilhado, serviços sem estado, preço registrado no pedido · E1, vídeo `E1:V03` [07:31–08:31] (o saldo como reflexo do extrato: estado derivado) · exemplo genérico nosso (mensagem de chat apagada que sobrevive na notificação, no índice de busca e no backup) · LGPD, Lei 13.709/2018, art. 6º, III (necessidade/minimização). Versão precisa ensinada: o fenômeno é proliferação de cópias derivadas; minimização é coletar só o necessário · E1, caixa de ferramentas (privada): "decisão lê a fonte da verdade; tela lê cópia" (ES [24:30–26:00]) · conhecimento de livro-texto: dado derivado guardado (saldo materializado) atualizado na mesma transação; estado na memória do processo |
 | Aplicação de referência | carrinho do Mercado Livre (banco, sessão, cache), real (ver `../../APLICACOES-DE-REFERENCIA.md`). Só comportamento observável pelo usuário; nada sobre a arquitetura interna do app. Extrato bancário (saldo como soma das linhas), genérico. Mensagem de chat apagada que deixa rastro, genérico. |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo (15 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): saldo como reflexo do extrato (estado derivado) e "toda cópia tem vida própria" (proliferação de cópias derivadas, minimização) no "Da prática"; saiu o conselho do preço em cache. · exemplo trocado por um genérico (decisão do dono), 2026-12-04: "toda cópia tem vida própria" usa uma mensagem de chat apagada (notificação, índice de busca, backup). · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): dado derivado guardado (saldo) com a fonte clara e na mesma transação; "a tela lê cópia, a decisão lê a fonte"; bloco novo "Com a IA" (estado na memória do processo; decisão lida do cache); teste reescrito com cenários; exercício ganha o passo da decisão |
+| Mudanças | v1 (2026-12-04): saldo como reflexo do extrato (estado derivado) e "toda cópia tem vida própria" (proliferação de cópias derivadas, minimização) no "Da prática"; saiu o conselho do preço em cache. · exemplo trocado por um genérico (decisão do dono), 2026-12-04: "toda cópia tem vida própria" usa uma mensagem de chat apagada (notificação, índice de busca, backup). · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): dado derivado guardado (saldo) com a fonte clara e na mesma transação; "a tela lê cópia, a decisão lê a fonte"; bloco novo "Com a IA" (estado na memória do processo; decisão lida do cache); teste reescrito com cenários; exercício ganha o passo da decisão · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas (`banco-de-perguntas.md`); "Para aprofundar" A1–A4 (conta de guardar × recalcular e conferência; cache × derivado guardado e validade; como descobrir onde mora um dado; estado no aparelho); 2 termos no glossário; ponteiros no teste; exercício aponta para A3; narração sem mudança |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -100,16 +100,18 @@ Na próxima aula: onde mora quase tudo que é guardado, o banco relacional.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. O app roda em dois servidores e, de vez em quando, um usuário é deslogado sozinho no meio da compra. Qual é a causa provável, e onde a sessão deveria morar?
-2. Ana comprou um produto ontem por R$ 50 (valores de exemplo). Hoje ele custa R$ 60, e o relatório de vendas de ontem mostra R$ 60 na compra dela. Que erro de modelagem explica isso?
-3. A página do produto mostra "restam 3 unidades", lido de um cache. Na hora de fechar a venda, de onde deve vir o número, e o que acontece se o cache for apagado?
+1. O app roda em dois servidores e, de vez em quando, um usuário é deslogado sozinho no meio da compra. Qual é a causa provável, e onde a sessão deveria morar? *(→ §3, §5)*
+2. Ana comprou um produto ontem por R$ 50 (valores de exemplo). Hoje ele custa R$ 60, e o relatório de vendas de ontem mostra R$ 60 na compra dela. Que erro de modelagem explica isso? *(→ §3)*
+3. A página do produto mostra "restam 3 unidades", lido de um cache. Na hora de fechar a venda, de onde deve vir o número, e o que acontece se o cache for apagado? *(→ §4)*
 
 <details><summary>Respostas</summary>
 
-1. A sessão mora na memória de um servidor só; quando a requisição cai no outro (ou o servidor reinicia), ela não existe. A sessão deveria morar fora do servidor: num banco ou cache compartilhado, ou num token que viaja com a requisição. O servidor fica sem estado.
-2. O total do pedido está sendo calculado com o preço atual, em vez de guardado. O preço daquele momento é um fato do passado e precisa ser registrado no pedido.
-3. Do banco, que é a fonte da verdade: a tela pode ler uma cópia, a decisão lê a fonte. Se o cache for apagado, a página só fica um pouco mais lenta; a venda continua certa.
+1. A sessão mora na memória de um servidor só; quando a requisição cai no outro (ou o servidor reinicia), ela não existe. A sessão deveria morar fora do servidor: num banco ou cache compartilhado, ou num token que viaja com a requisição. O servidor fica sem estado. (§3 e §5)
+2. O total do pedido está sendo calculado com o preço atual, em vez de guardado. O preço daquele momento é um fato do passado e precisa ser registrado no pedido. (§3)
+3. Do banco, que é a fonte da verdade: a tela pode ler uma cópia, a decisão lê a fonte. Se o cache for apagado, a página só fica um pouco mais lenta; a venda continua certa. (§4)
 </details>
+
+> Mais perguntas, com gabarito comentado, no banco da aula: `banco-de-perguntas.md`.
 
 ---
 
@@ -118,7 +120,7 @@ Na próxima aula: onde mora quase tudo que é guardado, o banco relacional.
 Escolha um app que você usa todo dia (de música, de banco, de mensagens, ou o mesmo das aulas anteriores).
 
 1. Liste **seis informações** que aparecem numa tela desse app (por exemplo: a playlist, a música tocando agora, o número de seguidores, quem está logado).
-2. Classifique cada uma: **guardada**, **calculada** ou **temporária**. Para decidir, responda por escrito: "se sumir agora, o que se perde?".
+2. Classifique cada uma: **guardada**, **calculada** ou **temporária**. Para decidir, responda por escrito: "se sumir agora, o que se perde?". Na dúvida, use os testes do "Para aprofundar", A3 (outro aparelho, sair e entrar, modo avião, o tempo).
 3. Ache pelo menos uma informação que é calculada enquanto você usa e **passa a ser guardada** num certo momento, como o total do carrinho que vira o total do pedido.
 4. Marque a informação que **decide** alguma coisa (o saldo antes de pagar, o estoque antes de vender) e escreva de onde a decisão deveria ler: da fonte ou de uma cópia.
 5. Peça à IA que você usa (no curso, o Claude Code serve de exemplo) a mesma classificação para o mesmo app. Onde ela discordar de você, aplique a pergunta "se sumir, o que se perde?" e decida quem está certo, com as suas palavras. Se ela sugerir guardar algo "na memória do servidor", pergunte o que acontece quando houver dois servidores.
@@ -142,3 +144,45 @@ Escolha um app que você usa todo dia (de música, de banco, de mensagens, ou o 
 | Cache | cópia temporária e rápida de um dado; perdê-la custa tempo, não informação |
 | Dado derivado guardado | dado que dá para calcular, mas que se guarda para não recalcular (ex.: o saldo); a fonte continua sendo a original, e os dois mudam juntos |
 | Estado na memória do processo | dado guardado numa variável do próprio servidor; some no reinício e não existe nos outros servidores |
+| Validade do cache (TTL) | por quanto tempo o cache pode servir a cópia sem conferir a fonte; é o atraso máximo que você aceitou |
+| Conferência (reconciliação) | comparar o dado derivado guardado com a fonte (o saldo com a soma do extrato); quando discordam, vale a fonte |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional, para quem quer ir além do vídeo. Também é conteúdo da aula: o banco de perguntas pode apontar para cá.
+
+### A1 · Guardar ou recalcular? Faça a conta
+
+O vídeo disse que somar o extrato inteiro a cada abertura do app "sai caro". Dá para medir quanto. Imagine um banco digital com 2 milhões de clientes (valores de exemplo). Cada cliente tem, em média, 3.000 linhas de extrato e abre o app 4 vezes por dia.
+- **Recalculando sempre:** 2.000.000 × 4 × 3.000 = **24 bilhões de linhas** lidas e somadas por dia, só para mostrar o saldo.
+- **Com o saldo guardado:** 2.000.000 × 4 = **8 milhões de leituras de uma linha só**.
+O preço do saldo guardado aparece na escrita: cada lançamento passa a gravar duas coisas, a linha do extrato e o saldo novo, e as duas precisam mudar juntas, na mesma transação (aula 3.3).
+A regra de decisão: **guarde o dado derivado quando ele é lido muito mais vezes do que muda e recalcular custa caro.** Calcule na hora quando a conta é pequena (o total de um carrinho com 5 itens é somar 5 números) ou quando o dado muda o tempo todo. E escreva, em algum lugar que o time leia, **quem é a fonte**. Com isso, dá para fazer uma **conferência** (também chamada de reconciliação): de tempos em tempos, somar o extrato e comparar com o saldo guardado. Se os dois discordarem, vale o extrato, o saldo é refeito a partir dele, e alguém procura o caminho do código que mudou um sem o outro.
+
+### A2 · Cache e dado derivado guardado: duas cópias, dois contratos
+
+Os dois são cópias de algo que dá para refazer. A diferença está no que cada um promete:
+
+| | Cache | Dado derivado guardado (ex.: saldo na tabela de contas) |
+|---|---|---|
+| Onde mora | na memória (de um serviço de cache ou do próprio servidor) | no banco, em disco |
+| Pode sumir? | sim: reinício, memória cheia, validade vencida | não: sobrevive como qualquer dado guardado |
+| Pode estar velho? | sim, até a validade acabar | não, se muda na mesma transação que a fonte |
+| Como fica em dia | expira, ou alguém o apaga quando a fonte muda | muda junto com a fonte, na mesma transação |
+| Pode decidir? | não: só serve para mostrar | pode, porque mora no banco e muda junto com a fonte (a aula 3.3 mostra como) |
+
+A **validade** do cache (em inglês, *TTL*, *time to live*; a mesma ideia da validade do DNS, aula 1.5) é por quanto tempo ele serve a cópia sem perguntar à fonte. Ela conta a partir do momento em que **a cópia foi feita**, não do momento em que a fonte mudou. Exemplo: validade de 60 s, cópia feita às 9:00:00, preço mudou às 9:00:20. A página pode mostrar o preço velho até 9:01:00, ou seja, por 40 s depois da mudança. No pior caso (a fonte muda logo depois da cópia), o atraso chega à validade inteira. Escolher a validade é escolher quanto atraso você aceita na tela.
+Cópia também erra de outro jeito: entregando o dado para a pessoa errada. É o caso público da Steam, em 2015, visto na aula 1.6 §6: um cache compartilhado serviu páginas de conta de um usuário para outros.
+
+### A3 · Como descobrir onde mora um dado
+
+Sem ver o código, use quatro testes num app real:
+1. **Outro aparelho:** entre na mesma conta em outro celular ou navegador. O dado apareceu? Então ele mora do lado do servidor (guardado). Não apareceu? Ele mora só no aparelho, e se perde quando você troca de aparelho.
+2. **Sair e entrar:** saia da conta e entre de novo, ou abra uma janela anônima. O que some era do aparelho ou da sessão.
+3. **Modo avião:** o que o app ainda mostra sem internet é uma cópia guardada no aparelho; o que não completa (pagar, enviar) depende do servidor.
+4. **O tempo:** compare de um dia para o outro. Mudou sozinho quando a regra mudou (o total do carrinho com o preço novo)? É calculado. Ficou congelado (o valor do pedido de ontem)? É guardado.
+No código (o seu ou o que a IA escreveu), procure variáveis no topo de um arquivo do servidor que acumulam dados de usuários: `carrinhos = {}`, `sessoes = {}`, uma lista global. Isso é estado na memória do processo. A prova é simples: **reinicie o servidor** e repita a ação. O que sumiu morava na memória.
+
+### A4 · O aparelho também guarda estado, e nunca é a fonte
+
+O celular e o navegador guardam coisas: o rascunho de uma mensagem, suas preferências, às vezes o carrinho de quem ainda não entrou na conta. Tudo isso é cópia ou temporário: o usuário pode apagar, trocar de aparelho, e pode **alterar** o que está ali. Por isso o servidor nunca aceita do aparelho um preço ou um total: ele recebe os itens e as quantidades, lê os preços do banco e calcula. O módulo 4 volta a esse ponto, com segurança.

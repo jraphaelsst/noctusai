@@ -10,9 +10,9 @@
 | Pré-requisito | Aula 00.1 |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V08` [07:31–13:59] (necessidade antes do estudo), [14:31–19:00] (projeto que fabrica problemas), [23:01–23:31] (descanso) · E1, vídeo `E1:V24` [12:30–16:30] (maturação; direção antes de velocidade; plano) · E1, vídeo `E1:V23` [01:31–02:30] (ninguém acompanha tudo; fundamentos) · E1, vídeo `E1:V58` [02:01–03:00] (ninguém aprende o princípio pelo princípio; faça o melhor com o que sabe hoje) · E1, vídeo `E1:V02` [08:01] e [16:00–16:31] (aprender ensinando; refazer com as próprias palavras) · E1, vídeo `E1:V36` [24:30–28:31] (só o ponto de não aceitar sem entender; as opiniões dele sobre IA não entram) · S3 insights I1-01, I1-03, I1-04, I1-06 a I1-10, I2-79 · Bjork (1994) e Koriat e Bjork (2005), dificuldades desejáveis e ilusão de fluência · Roediger e Karpicke (2006), efeito do teste · Cepeda et al. (2006), prática distribuída · Dunlosky et al. (2013), revisão de técnicas de estudo · `../../../../METODOLOGIA.md` §0 e §4 · mapa de necessidades v2, decisão #40 |
 | Aplicação de referência | o aluno estudando com uma IA tutora, aplicado ao próprio projeto-espinha (simulado) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. São as perguntas P6, P5 e P7 do banco (`banco-de-perguntas.md`, 10 perguntas com gabarito), cada uma com o ponteiro da seção que a responde |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): "ilusão de fluência" na seção 4; escolher o material pelo momento (insight I1-03) na seção 5; nova seção 8 "Com a IA" (três pedidos de tutora; a IA entrega a resposta pronta e afirma sem fonte); teste reescrito em cenários; exercício 2 usa a IA como tutora com conferência no roteiro; glossário ganha "ilusão de fluência"; marcadores de tempo recontados |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): "ilusão de fluência" na seção 4; escolher o material pelo momento (insight I1-03) na seção 5; nova seção 8 "Com a IA" (três pedidos de tutora; a IA entrega a resposta pronta e afirma sem fonte); teste reescrito em cenários; exercício 2 usa a IA como tutora com conferência no roteiro; glossário ganha "ilusão de fluência"; marcadores de tempo recontados · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O7 e banco de 10 perguntas em `banco-de-perguntas.md`; narração sem mudança (939 palavras); nova seção "Para aprofundar" (A1 o experimento reler × lembrar; A2 montar a revisão espaçada; A3 o roteiro para quando travar; A4 conferir na documentação oficial); teste com ponteiros; glossário ganha "bilhete da dúvida" |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -113,15 +113,15 @@ Na próxima aula: quem decide o quê num sistema, do dev ao arquiteto.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Faltam dois dias para você usar filas no projeto. Plano A: reler as anotações três vezes. Plano B: fechar as anotações, escrever de memória o que sabe e só depois conferir. Qual rende mais, e por que o plano A parece melhor na hora?
-2. Você travou na aula de concorrência depois de duas tentativas e pediu ajuda à IA. O que pedir a ela, e o que fazer com a aula?
-3. A IA escreveu um trecho de código para o seu projeto e justificou com "é a configuração recomendada pela documentação". O que você faz antes de aceitar?
+1. Faltam dois dias para você usar filas no projeto. Plano A: reler as anotações três vezes. Plano B: fechar as anotações, escrever de memória o que sabe e só depois conferir. Qual rende mais, e por que o plano A parece melhor na hora? *(→ §4; A1)*
+2. Você travou na aula de concorrência depois de duas tentativas e pediu ajuda à IA. O que pedir a ela, e o que fazer com a aula? *(→ §8; §3; A3)*
+3. A IA escreveu um trecho de código para o seu projeto e justificou com "é a configuração recomendada pela documentação". O que você faz antes de aceitar? *(→ §5; A4)*
 
 <details><summary>Respostas</summary>
 
-1. O plano B: é a prática de recuperação. O plano A parece melhor porque o texto fica familiar e reconhecer parece saber (a ilusão de fluência). Melhor ainda: repetir o B em dias diferentes (repetição espaçada).
-2. Pedir uma pista, não a resposta pronta. E, se ainda assim não fizer sentido, marcar a dúvida, seguir para a próxima aula e voltar depois.
-3. Duas coisas. Explicar antes de aceitar: dizer com as próprias palavras por que cada decisão está ali e prever o que acontece se ela for tirada. E conferir a afirmação na documentação oficial, porque a IA pode citar uma recomendação que não existe.
+1. O plano B: é a prática de recuperação. O plano A parece melhor porque o texto fica familiar e reconhecer parece saber (a ilusão de fluência). Melhor ainda: repetir o B em dias diferentes (repetição espaçada). (§4; A1)
+2. Pedir uma pista, não a resposta pronta. E, se ainda assim não fizer sentido, marcar a dúvida, seguir para a próxima aula e voltar depois. (§8; §3; A3)
+3. Duas coisas. Explicar antes de aceitar: dizer com as próprias palavras por que cada decisão está ali e prever o que acontece se ela for tirada. E conferir a afirmação na documentação oficial, porque a IA pode citar uma recomendação que não existe. (§5; A4)
 </details>
 
 ---
@@ -149,3 +149,80 @@ Na próxima aula: quem decide o quê num sistema, do dev ao arquiteto.
 | IA tutora | usar a IA para explicar, dar exemplo e criar exercício, conferindo o que importa na fonte |
 | Explique antes de aceitar | regra do curso: só entra no projeto o que você sabe justificar e cujo efeito sabe prever |
 | Fundamentos | o que fica por baixo de toda ferramenta: memória, disco, rede, dados, concorrência |
+| Bilhete da dúvida | uma frase com o que você entendeu e o que não fecha, escrita antes de seguir em frente, para reler quando voltar |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura curta, para quem quiser ir além do vídeo. Também é conteúdo da aula: algumas
+> perguntas do teste apontam para estes itens.
+
+### A1 · O que a pesquisa mediu: reler × tentar lembrar
+
+Em 2006, dois pesquisadores de psicologia, Henry Roediger e Jeffrey Karpicke, fizeram um
+experimento com estudantes e textos curtos de ciência. Um grupo leu o texto duas vezes. O
+outro leu uma vez e, na segunda rodada, fechou o texto e escreveu tudo o que lembrava, sem
+ninguém corrigir. Depois, mediram quanto cada grupo lembrava.
+
+| Quando mediram | Leu duas vezes | Leu uma vez e tentou lembrar |
+|---|---|---|
+| 5 minutos depois | 81% | 75% |
+| 2 dias depois | 54% | 68% |
+| 1 semana depois | 42% | 56% |
+
+*[não verificado: percentuais citados de memória do artigo de 2006; conferir no artigo antes da gravação.]*
+
+Repare na primeira linha: **cinco minutos depois, reler ganha**. É por isso que reler parece
+funcionar: no momento, você lembra mais. Uma semana depois, a ordem se inverte. Num segundo
+experimento do mesmo artigo, quem só releu também **achava** que ia lembrar mais. É a ilusão
+de fluência, medida.
+
+Uma revisão grande de 2013 (Dunlosky e colegas) comparou dez técnicas de estudo. Só duas
+receberam a nota mais alta de utilidade: **fazer testes de prática** (a prática de
+recuperação) e **espaçar o estudo** (a repetição espaçada). Reler e grifar ficaram com nota
+baixa.
+
+### A2 · Como montar a sua revisão espaçada
+
+1. No fim de cada aula, escreva três perguntas, ou use o teste da aula.
+2. Marque revisões em intervalos que crescem. Um exemplo: 1, 3, 7 e 21 dias depois. Não é um
+   número mágico: o que a pesquisa mostra é que espaçar rende mais do que concentrar, e que
+   o intervalo bom cresce com o tempo que você quer lembrar.
+3. Exemplo: você termina a aula no dia 10. As revisões caem nos dias 11, 13, 17 e 31.
+4. Na revisão, responda **sem olhar** e só depois confira.
+   - **Acertou:** segue para o próximo intervalo.
+   - **Errou:** vá ao ponteiro da pergunta, releia o trecho e reveja no dia seguinte. O
+     intervalo daquela pergunta volta ao começo.
+
+Ferramenta: serve papel. Um método antigo é a caixa de cartões de Leitner: o cartão que você
+acerta passa para uma caixa revisada com menos frequência; o que você erra volta para a
+primeira caixa. Aplicativos de cartões com repetição espaçada (o Anki é um deles) fazem essa
+conta sozinhos.
+
+### A3 · Quando travar: um roteiro curto
+
+Isto é uma recomendação do curso, não um resultado de pesquisa.
+
+1. **Mude o ângulo.** Volte ao trecho do ponteiro, procure outro exemplo, faça um desenho.
+2. **Peça uma pista à IA,** não a resposta (seção 8).
+3. **Escreva o bilhete da dúvida:** uma frase com o que você entendeu e o que não fecha. Ex.:
+   "entendi que a fila guarda a tarefa; não entendi quem tira a tarefa da fila".
+4. **Siga em frente** e marque para voltar umas duas aulas depois. Releia o bilhete: muitas
+   vezes o assunto seguinte já respondeu.
+
+Travar faz parte. Parar o curso por causa de uma dúvida é que custa caro.
+
+### A4 · Conferir na documentação oficial: como fazer
+
+Quando a IA afirmar algo importante sobre uma ferramenta ("essa opção existe", "esse é o
+valor recomendado"):
+
+1. **Ache o site de quem mantém a ferramenta.** Ex.: `docs.python.org` para o Python,
+   `postgresql.org/docs` para o PostgreSQL. Desconfie de sites que só copiam a documentação.
+2. **Escolha a versão que você usa.** Opções mudam, aparecem e somem entre versões.
+3. **Procure o nome exato** que a IA citou (a busca do site, ou Ctrl+F na página).
+4. **Leia três coisas:** o que aquilo faz, qual o valor padrão e os avisos da página.
+5. **Não achou?** Pode ter sido inventado, ou ser de outra versão ou de outra ferramenta.
+   Pergunte à IA de onde veio e não aceite até achar.
+
+E o material pelo momento: a documentação é ótima para "como se usa". Para "por que funciona
+assim", os livros e os blogs de engenharia rendem mais, quando você já tiver base.

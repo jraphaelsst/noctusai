@@ -10,10 +10,10 @@
 | Pré-requisito | Aula 5.1 |
 | Fontes (internas, não narradas) | DDIA cap. 1 (vocabulário de requisitos; confiabilidade, escalabilidade, manutenibilidade) · S3 L05 (insight I2-01: funcional guia o desenho de baixo nível, não funcional guia o de alto nível) · E1, vídeo `E1:V31` [06:01–09:01] (exemplos de não funcionais; o caso da venda de ingressos que caiu no pico) e [23:01–24:01] (disponibilidade como cláusula de contrato) · E1, vídeo `E1:V20` [01:31–02:00] (em entrevista, os requisitos vêm dados) · E1, vídeo `E1:V17` [01:00–06:00] (requisitos do caso de ingressos) · caixa de ferramentas do estudo do especialista, item 50 (relatório × modelagem; YouTube `E1:V55` [06:00–07:31]) · conta própria: 0,5% × 86.400 s = 432 s ≈ 7 min 12 s por dia; 0,5% × 730,5 h ≈ 3 h 39 min por mês |
 | Aplicação de referência | Uber (real: o que faz × quão rápido) · venda de ingressos para grandes shows (real, como Ticketmaster e Sympla) — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 15 perguntas, com ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): percentil (p95) no lugar da média; correção de precisão: "dez minutos estouram o dia" só vale com janela diária (o contrato diz a janela); janela de medida apontando para a 7.3 (SLI · SLO · SLA ficam lá, sem repetir aqui); "se não dá para tirar o relatório, o dado não foi modelado"; bloco novo "Com a IA"; teste reescrito com cenários |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): percentil (p95) no lugar da média; correção de precisão: "dez minutos estouram o dia" só vale com janela diária (o contrato diz a janela); janela de medida apontando para a 7.3 (SLI · SLO · SLA ficam lá, sem repetir aqui); "se não dá para tirar o relatório, o dado não foi modelado"; bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" A1 (achar o p95 numa lista e o que ele ainda esconde), A2 (tabela dos noves por dia e por mês), A3 (modelo de requisito não funcional: limite, fração, onde se mede, janela, o que conta como fora do ar), A4 (caso real: abertura de vendas de novembro de 2022); corrigido o exemplo numérico da resposta 2 do teste (90 rápidas + 10 de 5 s não dão média baixa); ponteiros no teste; narração sem mudança |
 
 ---
 
@@ -100,15 +100,15 @@ Na próxima aula: quando alguém diz "precisa escalar", a pergunta que vem antes
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. "O usuário pode cancelar um pedido" e "o cancelamento responde em menos de um segundo". Qual é funcional e qual é não funcional?
-2. Alguém propõe o requisito "tempo médio de resposta abaixo de 300 ms". O que falta nele, e como você o reescreveria?
-3. Um contrato pede 99,5% de disponibilidade, medida por mês. Ontem o sistema ficou 20 minutos fora do ar. O contrato foi descumprido?
+1. "O usuário pode cancelar um pedido" e "o cancelamento responde em menos de um segundo". Qual é funcional e qual é não funcional? *(→ §2)*
+2. Alguém propõe o requisito "tempo médio de resposta abaixo de 300 ms". O que falta nele, e como você o reescreveria? *(→ §2, A3)*
+3. Um contrato pede 99,5% de disponibilidade, medida por mês. Ontem o sistema ficou 20 minutos fora do ar. O contrato foi descumprido? *(→ §5, A2)*
 
 <details><summary>Respostas</summary>
 
-1. Cancelar é funcional (o que o sistema faz). Responder em menos de um segundo é não funcional (como ele se comporta).
-2. A média esconde quem esperou muito: 90 respostas rápidas e 10 de cinco segundos ainda podem dar uma média aceitável. Melhor um percentil com o lugar e a janela de medida: "p95 abaixo de 300 ms, medido no servidor, por dia". Um bom requisito diz quanto, para quantos e com que medida.
-3. Ainda não. Medida por mês, a folga é de umas 3 horas e 39 minutos (0,5% de ~730 horas); os 20 minutos gastam cerca de 9% dela. Se o contrato medisse por dia (≈ 7 min 12 s), teria sido descumprido. Por isso a janela de medida faz parte do requisito.
+1. Cancelar é funcional (o que o sistema faz). Responder em menos de um segundo é não funcional (como ele se comporta) (§2).
+2. A média esconde quem esperou muito: 97 respostas de 100 ms e 3 de 5 segundos dão média de cerca de 250 ms, dentro da meta, com 3 de cada 100 pessoas esperando 5 s. Melhor um percentil com o lugar e a janela de medida: "p95 abaixo de 300 ms, medido no servidor, por dia". Um bom requisito diz quanto, para quantos e com que medida (§2; modelo em A3; o que o p95 ainda esconde, em A1).
+3. Ainda não. Medida por mês, a folga é de umas 3 horas e 39 minutos (0,5% de ~730 horas); os 20 minutos gastam cerca de 9% dela. Se o contrato medisse por dia (≈ 7 min 12 s), teria sido descumprido. Por isso a janela de medida faz parte do requisito (§5; tabela em A2).
 </details>
 
 ---
@@ -136,3 +136,65 @@ Use o app que você escolheu na aula 5.1.
 | Disponibilidade | a fração do tempo em que o sistema funciona para quem usa (99,5% ≈ 7 min 12 s fora do ar por dia) |
 | SLA | acordo de nível de serviço: o contrato que fixa números como a disponibilidade, e a multa se não forem cumpridos |
 | Percentil (p95) | o valor abaixo do qual ficam 95 de cada 100 medidas; mostra o que a média esconde |
+| p99 | o valor abaixo do qual ficam 99 de cada 100 medidas; mostra o que o p95 ainda esconde (A1) |
+| Janela de medida | o período sobre o qual o número é calculado: por dia, por mês (A2, A3) |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+### A1 — Como achar o p95 numa lista de medidas, e o que ele ainda esconde
+
+Você mediu o tempo de 20 buscas, em milissegundos (ms), e já pôs em ordem crescente:
+
+`90 · 95 · 97 · 98 · 99 · 100 · 101 · 102 · 105 · 108 · 110 · 112 · 115 · 118 · 120 · 125 · 130 · 140 · 150 · 3000`
+
+*(valores de exemplo)*
+
+1. **Ordene** as medidas, da menor para a maior.
+2. **Ache a posição:** 95% de 20 = 19. O p95 é a medida na posição 19: **150 ms**. (Se a conta der número quebrado, arredonde para cima.)
+3. Do mesmo jeito, o **p50** (a mediana, "a busca do meio") é a posição 10: **108 ms**.
+4. Compare com a **média**: some tudo e divida por 20 ≈ **256 ms**.
+
+O que os números dizem: a média sugere que "todo mundo espera um quarto de segundo", mas 19 das 20 buscas levaram 150 ms ou menos, e **uma** levou 3 segundos. A média mistura as duas coisas e não descreve nenhuma pessoa real.
+
+E repare: o p95 (150 ms) também **não mostra** a busca de 3 s. Ele mostra até onde chegam 95 de cada 100; os 5 piores ficam de fora. Quando esses 5 importam (o pagamento, por exemplo), use o **p99** (99 de cada 100). Com 20 medidas, o p99 é a última; por isso o p99 só faz sentido com muitas medidas (centenas ou milhares).
+
+Ferramentas de monitoramento usam variações dessa regra de posição; com muitas medidas a diferença some. A aula 6.2 aprofunda.
+
+### A2 — Tabela dos noves: quanto tempo fora do ar cada alvo permite
+
+Conta: tempo fora do ar = (100% − alvo) × tamanho da janela. Um dia tem 86.400 s; um mês médio tem ~730,5 h (365,25 dias ÷ 12).
+
+| Alvo | Por dia | Por mês (~730,5 h) |
+|---|---|---|
+| 99% | 864 s ≈ 14 min 24 s | ≈ 7 h 18 min |
+| 99,5% | 432 s ≈ 7 min 12 s | ≈ 3 h 39 min |
+| 99,9% | 86,4 s ≈ 1 min 26 s | ≈ 43 min 50 s |
+| 99,99% | 8,64 s | ≈ 4 min 23 s |
+
+Duas leituras práticas:
+- **Cada nove a mais divide a folga por 10.** Ir de 99,9% para 99,99% tira 39 minutos de folga por mês, e isso custa máquinas reserva, troca automática e gente de plantão.
+- **Quanto do orçamento uma queda gasta:** queda ÷ folga da janela. 30 min de queda num mês a 99,9% = 30 ÷ 43,8 ≈ 68% do mês, de uma vez.
+
+### A3 — Modelo para escrever um requisito não funcional
+
+Um requisito não funcional bem escrito responde a cinco perguntas:
+
+| Parte | Pergunta | Exemplo |
+|---|---|---|
+| o quê | qual comportamento? | tempo de resposta da busca |
+| limite | qual número? | menos de 500 ms |
+| fração | para quantos? | 95 de cada 100 buscas (p95) |
+| onde se mede | no servidor ou no cliente? | no servidor |
+| janela | em que período? | por dia |
+
+Resultado: "**p95 do tempo de resposta da busca abaixo de 500 ms, medido no servidor, por dia.**"
+
+Sobre **onde se mede**: medido **no servidor**, o número conta só o tempo dentro do sistema. Medido **no cliente** (no celular ou no navegador), ele inclui a rede e o aparelho da pessoa, e por isso costuma ser maior; é o que a pessoa sente. Os dois são úteis, mas o requisito precisa dizer qual. A aula 6.2 volta a isso.
+
+Para **disponibilidade**, a parte "o quê" inclui **o que conta como fora do ar**: por exemplo, "pedido que falha ou demora mais de 5 s conta como fora do ar". Sem isso, um sistema lento demais para usar pode ser contado como "no ar".
+
+### A4 — Caso real: quando o pico vira o requisito que faltava
+
+Em novembro de 2022, a pré-venda de ingressos de uma grande turnê nos Estados Unidos sobrecarregou o sistema do Ticketmaster: filas de horas, erros e a venda ao público geral cancelada. Em comunicado público, a empresa disse que o sistema recebeu cerca de **3,5 bilhões de pedidos**, por volta de **4 vezes o maior pico anterior** [números do comunicado da empresa, não verificados de forma independente nesta revisão].
+
+O que o caso ensina, no vocabulário desta aula: as funções existiam (listar, entrar na fila, comprar). O que faltou foi o comportamento no pico, o requisito não funcional "aguentar N pessoas ao mesmo tempo na abertura", com o N certo. É o mesmo enredo do §1.

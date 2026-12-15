@@ -11,9 +11,9 @@
 | Fontes (internas, não narradas) | **Lacuna do especialista** (ele só nomeia as letras do ACID); gancho: E1, vídeo `E1:V17` [11:01] (a confusão entre o "C" e o "I"). Núcleo: DDIA cap. 7 (read committed, snapshot isolation, atualização perdida, *write skew*, o caso dos médicos de plantão, fantasmas e materializar o conflito, SSI vs. 2PL) · docs do Postgres, *Transaction Isolation* (padrão READ COMMITTED; REPEATABLE READ implementado como snapshot; SERIALIZABLE com SSI e erro de serialização) · Berenson et al., *A Critique of ANSI SQL Isolation Levels*, 1995 (os nomes do padrão são ambíguos) · docs do Postgres, *Appendix A. PostgreSQL Error Codes* (40001 serialization_failure, 40P01 deadlock_detected) e a recomendação de refazer a transação inteira |
 | Precisão ensinada (⚠) | o nome do nível não diz o comportamento: o mesmo nome significa coisas diferentes em bancos diferentes (o REPEATABLE READ do Postgres é snapshot; o "serializable" de alguns bancos também é); o *write skew* passa até pelo snapshot, porque cada transação escreve numa linha diferente |
 | Aplicação de referência | carteira digital com duas contas (simulada) · escala de plantão médico, o *write skew* (simulada) — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro. Mapa do assunto, objetivos e banco completo (14 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): o laço de nova tentativa com regras (transação inteira, poucas tentativas, só erro de serialização ou impasse, nada externo dentro); bloco novo "Com a IA"; teste 3 vira cenário |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): o laço de nova tentativa com regras (transação inteira, poucas tentativas, só erro de serialização ou impasse, nada externo dentro); bloco novo "Com a IA"; teste 3 vira cenário · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" com A1 (descobrir e mudar o nível; leitura suja), A2 (mesmo nome, comportamentos diferentes: Postgres, MySQL, Oracle), A3 (o plantão em duas sessões, com as mensagens do erro `40001`), A4 (linhas que ainda não existem: contador com escrita atômica), A5 (o laço em pseudocódigo e a conta p^N); glossário + 2 termos; teste 1 trocado por um de interpretar; ponteiros no teste; narração sem mudança |
 | Produção (vídeo) | não produzida |
 
 ---
@@ -107,15 +107,15 @@ Na próxima aula: saímos de uma máquina só. O que dá errado quando o sistema
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Um relatório soma as duas contas de um cliente e, às vezes, mostra cem reais a menos. Que anomalia é essa e qual nível a resolve?
-2. Por que o caso do plantão passa até pelo snapshot?
-3. Você subiu a transação "sair do plantão" para serializável. Agora, de vez em quando, um médico vê a mensagem "erro de serialização" na tela. O que falta no código, e que cuidados esse código precisa ter?
+1. Duas sessões do `psql`, as duas em `BEGIN ISOLATION LEVEL REPEATABLE READ`, contam `2` médicos de plantão, cada uma tira um médico diferente e as duas dão `COMMIT` sem erro; no fim, a contagem dá `0`. Que anomalia é essa, por que o snapshot não pegou, e o que você muda para que uma das duas receba o erro `40001`? *(→ §4, A3)*
+2. Um relatório soma as duas contas de um cliente e, às vezes, mostra cem reais a menos. Que anomalia é essa e qual nível a resolve? *(→ §3)*
+3. Você subiu a transação "sair do plantão" para serializável. Agora, de vez em quando, um médico vê a mensagem "erro de serialização" na tela. O que falta no código, e que cuidados esse código precisa ter? *(→ §5, A5)*
 
 <details><summary>Respostas</summary>
 
-1. Leitura torta (*read skew*): o relatório leu cada conta em um momento diferente. O snapshot resolve, porque o relatório inteiro lê a mesma foto.
-2. Porque cada transação escreve numa linha diferente; nenhuma linha é escrita duas vezes. A regra quebrada vale para o conjunto ("pelo menos um de plantão"). Só o serializável, ou travar as linhas lidas, pega o caso. Travar as linhas lidas só serve porque elas existem; se a regra conta linhas que ainda vão ser inseridas, é preciso travar uma linha de contador, usar o serializável ou uma restrição.
-3. Falta o laço de nova tentativa: quando não consegue garantir a ordem, o banco cancela uma transação (ou, em bancos que travam, faz uma esperar e às vezes cancela por impasse), e a aplicação precisa refazê-la. Cuidados: refazer a transação inteira, desde a primeira leitura; poucas tentativas, com espera curta e sorteada; reagir só ao erro de serialização ou de impasse; e não disparar nada fora do banco (e-mail, chamada a outro serviço) dentro da transação que pode ser refeita.
+1. *Write skew* (§4): cada transação escreveu numa linha diferente, então nenhuma linha foi escrita duas vezes e o snapshot não vê conflito; a regra quebrada vale para o conjunto ("pelo menos um de plantão"). Trocando para `BEGIN ISOLATION LEVEL SERIALIZABLE` nas duas, uma delas recebe `could not serialize access…` com o código `40001` (A3). A outra saída é travar as linhas lidas (`FOR UPDATE`), que aqui existem; se a regra contasse linhas ainda por inserir, seria uma linha de contador ou uma restrição (A4).
+2. Leitura torta (*read skew*): o relatório leu cada conta em um momento diferente. O snapshot resolve, porque o relatório inteiro lê a mesma foto (§3).
+3. Falta o laço de nova tentativa: quando não consegue garantir a ordem, o banco cancela uma transação (ou, em bancos que travam, faz uma esperar e às vezes cancela por impasse), e a aplicação precisa refazê-la. Cuidados: refazer a transação inteira, desde a primeira leitura; poucas tentativas, com espera curta e sorteada; reagir só ao erro de serialização ou de impasse; e não disparar nada fora do banco (e-mail, chamada a outro serviço) dentro da transação que pode ser refeita (§5; o laço em pseudocódigo, A5).
 </details>
 
 ---
@@ -144,3 +144,56 @@ Na próxima aula: saímos de uma máquina só. O que dá errado quando o sistema
 | Laço de nova tentativa | código que refaz a transação inteira quando o banco a cancela por conflito; poucas tentativas, só para erro de serialização ou impasse |
 | Erro de serialização | aviso do banco de que não conseguiu garantir o resultado serializável e cancelou a transação (no Postgres, código `40001`) |
 | Impasse (*deadlock*) | duas transações esperando uma pela outra; o banco cancela uma delas |
+| Leitura suja (*dirty read*) | ler um dado que outra transação gravou mas ainda não confirmou (e que pode desaparecer num cancelamento); o read committed já impede |
+| Linha de contador | linha criada só para ser travada ou atualizada por todas as transações de um mesmo conjunto (ex.: `reservados` por horário), para transformar uma regra de conjunto numa disputa por uma linha |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+> Leitura opcional. Não entra no vídeo, mas é conteúdo da aula: o banco de perguntas pode apontar para estes itens.
+
+**A1 · Como descobrir e escolher o nível no seu banco.**
+- **Postgres:** `SHOW default_transaction_isolation;` responde o padrão do servidor (em geral `read committed`). `SHOW transaction_isolation;` responde o nível da transação em que você está.
+- **MySQL (motor InnoDB):** `SELECT @@transaction_isolation;` (o padrão do InnoDB é `REPEATABLE-READ`).
+- **Subir o nível só numa transação** (o que a aula recomenda): no Postgres, `BEGIN ISOLATION LEVEL SERIALIZABLE;` no lugar de `BEGIN;`, ou `SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;` como primeiro comando da transação. O resto do sistema continua no padrão.
+- **O degrau abaixo do primeiro:** existe um nível chamado *read uncommitted*, que permite a **leitura suja**: ler o que outra transação gravou e ainda não confirmou (e que pode sumir se ela for cancelada). O Postgres aceita o nome, mas se comporta como read committed. Na prática, ninguém precisa dele.
+
+**A2 · O mesmo nome, comportamentos diferentes.**
+O padrão SQL define os níveis por nome, mas a definição é ambígua (Berenson et al., 1995), e cada banco implementou do seu jeito. Três exemplos documentados:
+
+| Banco | Nível padrão | O que o nome esconde |
+|---|---|---|
+| Postgres | read committed | o *repeatable read* é snapshot e **detecta** a atualização perdida (cancela uma das duas com erro `40001`) |
+| MySQL (InnoDB) | repeatable read | também lê de uma foto, mas **não detecta** a atualização perdida da forma read-modify-write (DDIA cap. 7) |
+| Oracle | read committed | o nível chamado *serializable* é, na verdade, snapshot: o *write skew* passa (DDIA cap. 7) |
+
+Por isso a aula diz: leia a documentação do **seu** banco e teste com duas sessões (A3). Copiar o nome de um banco para outro não copia o comportamento.
+
+**A3 · Como reproduzir o plantão com duas sessões.**
+Abra dois terminais `psql` no mesmo banco (sessão 1 e sessão 2). Tabela: `plantao(medico text, de_plantao bool)`, com Carla e Davi de plantão.
+1. Sessão 1: `BEGIN ISOLATION LEVEL REPEATABLE READ;` e `SELECT count(*) FROM plantao WHERE de_plantao;` → `2`.
+2. Sessão 2: o mesmo `BEGIN` e o mesmo `SELECT` → `2`.
+3. Sessão 1: `UPDATE plantao SET de_plantao = false WHERE medico = 'carla';` e `COMMIT;`
+4. Sessão 2: `UPDATE plantao SET de_plantao = false WHERE medico = 'davi';` e `COMMIT;`
+5. Em qualquer sessão: `SELECT count(*) FROM plantao WHERE de_plantao;` → `0`. O snapshot deixou passar.
+
+Refaça com `BEGIN ISOLATION LEVEL SERIALIZABLE;` nas duas. Agora uma das duas (em geral a que tenta confirmar por último) recebe `ERROR: could not serialize access due to read/write dependencies among transactions`, com o código **`40001`**. Essa é a transação que o laço (A5) refaz: na segunda tentativa, ela conta `1` e recusa a saída.
+Para comparar com a atualização perdida: no *repeatable read* do Postgres, quando as duas sessões mudam a **mesma** linha, a segunda recebe `could not serialize access due to concurrent update`, também `40001`.
+
+**A4 · Quando a regra conta linhas que ainda não existem.**
+"No máximo 10 pedidos por horário de retirada": o 11º pedido é uma linha nova, então não há linha para `FOR UPDATE` travar. Duas saídas práticas:
+- **linha de contador + escrita atômica (aula 12.1):** uma tabela `horarios` com a coluna `reservados`. Todo pedido faz, na mesma transação do `INSERT` do pedido, `UPDATE horarios SET reservados = reservados + 1 WHERE id = 7 AND reservados < 10;`. `UPDATE 0` = horário cheio, e a transação é cancelada. A regra de conjunto virou disputa por uma linha, que o read committed já resolve;
+- **serializável** na transação do pedido, com o laço (A5).
+
+**A5 · O laço de nova tentativa, em forma de código, e a conta das tentativas.**
+```
+para tentativa de 1 até 3:
+    abra a transação (nível serializável)
+    leia, decida, escreva          ← tudo de novo, desde a primeira leitura
+    tente confirmar
+    deu certo? saia do laço
+    erro 40001 ou 40P01? cancele, espere um tempo curto e sorteado (ex.: 10 a 50 ms), repita
+    outro erro? cancele e devolva o erro (não repita)
+esgotou as tentativas? devolva "tente de novo em instantes"
+depois do laço, e só se confirmou: e-mail, chamada a outro serviço
+```
+Por que poucas tentativas bastam: se a chance de conflito numa tentativa é **p** e as tentativas são mais ou menos independentes, a chance de as **N** falharem é cerca de **p elevado a N**. Com p = 10% e 3 tentativas: 0,1 × 0,1 × 0,1 = 0,001, uma em mil. Se o conflito passa de uns 30% das tentativas, o problema não é o número de tentativas: a disputa está alta demais, e vale trocar por uma escrita atômica ou uma linha de contador. A espera é **sorteada** para que as duas transações que brigaram não voltem no mesmo instante e briguem de novo.

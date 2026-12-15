@@ -11,8 +11,8 @@
 | Fontes (internas, não narradas) | **Sem material do especialista** (mapa v2 §1: 7.6, hoje 7.7, segue com fonte nossa; o vídeo `E1:V32` só cita CI/CD). Google, *Site Reliability Engineering* (2016), cap. 1 (cerca de 70% das quedas vêm de mudanças num sistema em produção; rollout gradual, detectar rápido, voltar atrás com segurança) e cap. 8 (engenharia de release) · Forsgren, Humble e Kim, *Accelerate* (2018): as quatro métricas DORA · documentação do Kubernetes: Deployment com rolling update e readiness probe · documentação da Apple (App Store Connect, lançamento em fases de 7 dias para atualizações automáticas) e do Google Play (lançamento gradual por porcentagem) · S3 insights I1-88 (container acaba com o "funciona na minha máquina"), I1-93 (CI/CD: push → teste → build → imagem → registro → deploy), I2-64 (deploy consome o orçamento de disponibilidade) · lacuna G4 · relatório Lions (Ariane 5) e aula 7.2 para o modo comum aplicado a deploy · Google SRE cap. 8 e *SRE Workbook* cap. 16 (canário: tamanho da fatia e tempo de observação; configuração como código) · caixa de ferramentas (privada) item 28 |
 | Precisão (⚠) | Durante o rollout as duas versões rodam juntas: o código novo precisa aceitar o dado do velho e o velho precisa aguentar o dado do novo. Migração de banco em duas fases (expandir, depois contrair), para o rollback não quebrar. Deploy ≠ lançamento: a feature flag separa os dois. O "Da prática" é **experiência nossa** (e das pesquisas DORA), marcado como tal. |
 | Aplicação de referência | lançamento gradual de recurso em app grande (lojas de aplicativo com lançamento em fases), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (15 perguntas, com gabarito) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 15 perguntas em `banco-de-perguntas.md`; "Para aprofundar" A1–A6 (prontidão e saída limpa no rolling, conta do canário, expandir e contrair passo a passo com preenchimento em lotes, flag por porcentagem grudenta, as quatro métricas medidas, imagem única pelo digest e segredos fora do arquivo); ponteiros no teste; narração sem mudança |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida |
 
@@ -107,15 +107,15 @@ Na próxima aula: quebrar o sistema de propósito, para confiar nele.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Você tem quatro servidores e faz rolling update de todos em dois minutos. A versão nova passa na checagem de saúde, mas tem um defeito que só aparece com pedidos reais depois de alguns minutos. A redundância protegeu? O que teria protegido?
-2. A v2 renomeia a coluna `nome` para `nome_completo` numa única migração, aplicada antes do rollout. O que quebra durante o rollout, e o que quebra se você precisar voltar para a v1? Escreva as fases certas.
-3. O time quer lançar um checkout novo, mas o marketing só anuncia na sexta. Hoje é segunda. Como entregar o código hoje sem que ninguém veja o checkout novo antes da hora, e como desligar se ele der problema no sábado?
+1. Você tem quatro servidores e faz rolling update de todos em dois minutos. A versão nova passa na checagem de saúde, mas tem um defeito que só aparece com pedidos reais depois de alguns minutos. A redundância protegeu? O que teria protegido? *(→ §4, §3)*
+2. A v2 renomeia a coluna `nome` para `nome_completo` numa única migração, aplicada antes do rollout. O que quebra durante o rollout, e o que quebra se você precisar voltar para a v1? Escreva as fases certas. *(→ §5, A3)*
+3. O time quer lançar um checkout novo, mas o marketing só anuncia na sexta. Hoje é segunda. Como entregar o código hoje sem que ninguém veja o checkout novo antes da hora, e como desligar se ele der problema no sábado? *(→ §5, A4)*
 
 <details><summary>Respostas</summary>
 
-1. Não: os quatro rodam a mesma imagem, e um defeito da versão é um modo comum; trocar todos depressa só garantiu que caíssem juntos. Protegeria um canário com tempo de observação suficiente, comparando erros e latência com a versão velha, e um rollback automático.
-2. Durante o rollout, a v1, ainda rodando, procura `nome` e não acha: erro. No rollback, a v1 volta e a coluna continua sem `nome`: erro de novo. Fases: (1) expandir: adicionar `nome_completo`, com o código gravando nas duas e copiando o que já existe; (2) a v2 passa a ler `nome_completo`; (3) contrair: só quando não houver mais volta para a v1, remover `nome`.
-3. Deploy hoje, com o checkout novo atrás de uma feature flag desligada; na sexta, ligar a flag (de preferência aos poucos). No sábado, se der problema, desligar a flag, sem deploy. Depois de estável, apagar a flag e o código velho.
+1. Não: os quatro rodam a mesma imagem, e um defeito da versão é um modo comum; trocar todos depressa só garantiu que caíssem juntos. Protegeria um canário com tempo de observação suficiente, comparando erros e latência com a versão velha, e um rollback automático. (§4, §3)
+2. Durante o rollout, a v1, ainda rodando, procura `nome` e não acha: erro. No rollback, a v1 volta e a coluna continua sem `nome`: erro de novo. Fases: (1) expandir: adicionar `nome_completo`, com o código gravando nas duas e copiando o que já existe; (2) a v2 passa a ler `nome_completo`; (3) contrair: só quando não houver mais volta para a v1, remover `nome`. (§5, A3)
+3. Deploy hoje, com o checkout novo atrás de uma feature flag desligada; na sexta, ligar a flag (de preferência aos poucos). No sábado, se der problema, desligar a flag, sem deploy. Depois de estável, apagar a flag e o código velho. (§5, A4)
 </details>
 
 ---
@@ -145,3 +145,29 @@ Na próxima aula: quebrar o sistema de propósito, para confiar nele.
 | Rollback | voltar para a versão anterior |
 | Expandir e contrair | mudar o banco em duas fases, para que as duas versões do código convivam |
 | Feature flag | interruptor que liga ou desliga um recurso sem novo deploy |
+| Checagem de prontidão | pergunta que o balanceador faz à instância nova: "já pode receber pedidos?" |
+| Drenagem | parar de mandar pedidos novos a uma instância e deixá-la terminar os que já está atendendo antes de desligar |
+| Preenchimento (*backfill*) | copiar o dado antigo para a coluna nova, em lotes, durante a fase de expandir |
+| Digest | a impressão digital (`sha256:…`) de uma imagem; mesma imagem, mesmo digest |
+| Métricas DORA | frequência de deploy, tempo até produção, taxa de mudanças com falha e tempo para restaurar |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+**A1 · Rolling sem derrubar ninguém: entrar pronto, sair limpo.** O rolling da §3 tem duas pontas. **Na entrada**, a instância nova só recebe tráfego depois de passar na **checagem de prontidão**: "já carreguei a configuração, conectei ao banco, posso atender?" (a checagem de saúde certa é a da aula 7.2 A6). **Na saída**, a instância velha não pode simplesmente ser desligada: os pedidos que ela está atendendo cairiam. Ela é **drenada**: o balanceador para de mandar pedidos novos, ela termina os que estão em curso e só então desliga. No Kubernetes, isso aparece assim: o processo recebe o sinal de término (`SIGTERM`) e tem um prazo de encerramento (30 s por padrão) para terminar; e o Deployment controla quantas instâncias podem ficar fora ou sobrar durante a troca (`maxUnavailable` e `maxSurge`, 25% cada por padrão). Um app que ignora o `SIGTERM` e morre na hora derruba pedidos a cada deploy, mesmo com rolling.
+
+**A2 · A conta do canário.** Antes de confiar no canário, conte quantos pedidos e quantos erros a fatia vai ver. **Pedidos na fatia = pedidos por segundo × fatia × segundos de observação.** **Erros esperados = pedidos na fatia × taxa de erro normal.** Exemplo: 20 pedidos/s, fatia de 5%, 15 minutos → 20 × 0,05 × 900 = 900 pedidos. Com taxa de erro normal de 0,5%, espera-se ~4,5 erros. Se a versão nova dobrar os erros, você veria ~9 em vez de ~4,5, uma diferença que o acaso também produz. Regra prática nossa (não é um teste estatístico formal): observe até a fatia acumular dezenas de erros esperados na taxa normal, ou aumente a fatia. E compare a versão nova com a velha **no mesmo período**, lado a lado, nunca com "ontem": o tráfego de ontem era outro.
+
+**A3 · Expandir e contrair, passo a passo.** Renomear `nome` para `nome_completo` sem quebrar nada leva seis passos, cada um com o próprio deploy:
+1. **Expandir o banco:** adicionar `nome_completo`, aceitando vazio. A v1 nem sabe que ela existe.
+2. **Gravar nas duas:** uma versão do código passa a gravar em `nome` e em `nome_completo`.
+3. **Preencher:** copiar `nome` para `nome_completo` nas linhas antigas, **em lotes** (por exemplo, mil linhas por vez), para não travar a tabela inteira numa transação gigante.
+4. **Ler a nova:** a v2 passa a ler `nome_completo` (e continua gravando nas duas).
+5. **Parar de gravar na velha:** só quando você não vai mais voltar para uma versão que lê `nome`.
+6. **Contrair:** remover `nome`.
+Até o passo 4, voltar para a versão anterior é seguro, porque as duas colunas estão cheias e certas. Depois do passo 6, não há mais volta para a v1: por isso ele vem por último, e só depois de dias estável.
+
+**A4 · Feature flag por porcentagem.** "Ligar para 5%" precisa ser **grudento**: o mesmo usuário vê sempre o mesmo lado, senão o checkout muda de cara a cada clique. O jeito comum é calcular, a partir do id do usuário, um número de 0 a 99 que nunca muda para aquele usuário (um *hash* do id), e ligar o recurso para quem cair abaixo de 5. Para subir para 20%, basta trocar o limite: quem já via continua vendo. Três cuidados: a flag tem um dono e uma data para ser apagada; o código velho sai junto com ela; e a mudança do valor da flag passa por registro e revisão, porque ela muda produção sem deploy (o conselho da §7 sobre configuração vale para flags).
+
+**A5 · As quatro métricas, medidas.** As pesquisas DORA (Forsgren, Humble e Kim, *Accelerate*, 2018) usam quatro números: **frequência de deploy** (quantos por dia ou semana); **tempo até produção** (do commit aprovado até rodar em produção); **taxa de mudanças com falha** (deploys que causaram incidente, rollback ou correção urgente ÷ total de deploys); e **tempo para restaurar** (do início do incidente até o serviço normal). Exemplo: num mês, 40 deploys, 6 causaram rollback ou correção urgente → taxa de 15%. Os quatro saem do histórico do pipeline e do registro de incidentes; não precisam de ferramenta nova, só de anotar.
+
+**A6 · Como conferir que a imagem foi construída uma vez, e onde ficam os segredos.** Toda imagem tem um **digest**, a impressão digital do conteúdo, no formato `sha256:…`. Etiquetas como `v42` ou `latest` podem ser movidas para outra imagem; o digest não. O pipeline certo constrói a imagem uma vez, etiqueta com o commit e **promove o mesmo digest** de ambiente em ambiente. Para conferir, compare o digest da imagem que roda no teste com o que roda em produção (o registro e o comando `docker inspect` mostram): se diferem, o que você testou não é o que está no ar. Os **segredos** (senhas de banco, chaves de API) nunca ficam dentro da imagem nem do arquivo do pipeline, que vão para o repositório: ficam no cofre de segredos do serviço de CI ou da nuvem e entram como variáveis na hora de rodar.

@@ -10,10 +10,10 @@
 | Pré-requisito | Aulas 5.3 a 5.5; a aula 0.4 apresentou o caso como trade-off |
 | Fontes (internas, não narradas) | DDIA cap. 1, "Describing load" (Twitter, nov. 2012: ~4,6 mil tweets/s em média, mais de 12 mil no pico; ~300 mil leituras de timeline/s; ~75 seguidores em média → ~345 mil entregas/s; contas com mais de 30 milhões de seguidores; meta de entrega em 5 s; solução híbrida) · S2 K3 · E1, vídeo `E1:V04` [03:00–07:31] (assimetria de leitura e escrita; ⚠ abre dizendo que a maioria dos sistemas reais tem mais escrita, e no mesmo trecho mostra o contrário; a aula ensina "a maioria dos sistemas para usuário é de leitura pesada: meça") · E1, vídeo `E1:V27` [09:32–10:30] (10 leituras para 1 escrita) · E1, vídeo `E1:V17` [04:31–05:30] (100 para 1) · apresentações públicas da engenharia do Twitter (2013: linhas do tempo pré-montadas mantidas só para contas ativas), como fonte do desperdício com inativos |
 | Aplicação de referência | Twitter/X (o caso clássico do fan-out, real) · encurtador de URL (10:1) — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 14 perguntas, com ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): o desperdício de entregar para inativos; medir a proporção por tabela, não só pelo sistema; bloco novo "Com a IA"; teste reescrito com cenários |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): o desperdício de entregar para inativos; medir a proporção por tabela, não só pelo sistema; bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (como medir a proporção no banco e na API; as três contas do fan-out; onde pôr o corte da saída híbrida e como a leitura junta os dois lados; pré-calcular × cache); teste: perguntas 2 e 3 (de memória) trocadas por uma de interpretar (estatísticas por tabela) e uma de decidir (inativos), com ponteiros; o exercício 3 passa a apontar o A1; narração sem mudança |
 
 ---
 
@@ -107,15 +107,15 @@ Na próxima aula: o requisito que quase sempre fica de fora da lista. O custo.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Um app de grupos de estudo entrega cada mensagem na caixa de cada membro do grupo. A média é de 20 membros, mas o maior grupo tem 50.000. Onde está o fan-out, e o que você faria com o grupo gigante?
-2. Com 300 mil leituras por segundo contra 4.600 postagens, por que o Twitter passou a trabalhar na escrita?
-3. Por que as contas com dezenas de milhões de seguidores ficaram fora da entrega na escrita?
+1. Um app de grupos de estudo entrega cada mensagem na caixa de cada membro do grupo. A média é de 20 membros, mas o maior grupo tem 50.000. Onde está o fan-out, e o que você faria com o grupo gigante? *(→ §2, §3)*
+2. A consulta às estatísticas do seu banco devolve, para a última semana: `produtos`: 2.000.000 leituras e 10.000 linhas escritas; `carrinho`: 300.000 leituras e 250.000 linhas escritas; `eventos_de_clique`: 0 leituras e 4.000.000 linhas escritas. Em qual tabela vale pré-calcular na escrita, e em qual o desenho deve manter a escrita barata? *(→ §5, A1)*
+3. Um app de notícias entrega cada manchete na caixa de 2 milhões de assinantes. Você mede que 70% deles não abrem o app há mais de 30 dias. O que você muda, e quanto trabalho de entrega isso corta? *(→ §4, A2)*
 
 <details><summary>Respostas</summary>
 
-1. O fan-out é a mensagem que vira uma entrega por membro (uma escrita, muitas operações). Para quase todos os grupos, entregar na escrita é barato (20 entregas). O grupo de 50.000 é o usuário-estrela: cada mensagem dele vira 50.000 entregas. Solução híbrida: esse grupo fica fora da entrega e é lido na hora em que alguém abre a conversa.
-2. Porque as leituras eram muito mais frequentes (umas 65 vezes); pagar na escrita, com entregas baratas, deixou cada leitura barata.
-3. Por causa da distribuição: uma única postagem dessas contas viraria dezenas de milhões de entregas, longe da meta de poucos segundos. Elas são juntadas na hora da leitura (solução híbrida).
+1. O fan-out é a mensagem que vira uma entrega por membro (uma escrita, muitas operações). Para quase todos os grupos, entregar na escrita é barato (20 entregas). O grupo de 50.000 é o usuário-estrela: cada mensagem dele vira 50.000 entregas. Solução híbrida: esse grupo fica fora da entrega e é lido na hora em que alguém abre a conversa (§2, §3).
+2. `produtos` lê 200 vezes mais do que escreve: vale pré-calcular na escrita (o que a vitrine mostra, pronto). `eventos_de_clique` só recebe escritas: mantenha a escrita barata (só acrescentar) e não pré-calcule nada para ela. `carrinho` fica perto de 1:1: comece pelo simples, trabalhar na leitura, e meça. Lembre que leituras servidas por um cache não chegam ao banco (§5, A1).
+3. Pare de entregar para os inativos e monte a caixa deles na hora, se voltarem. Os 2 milhões de entregas por manchete caem para 600 mil, um corte de 70% do trabalho da entrega, que era pago sem ninguém ler (§4, A2).
 </details>
 
 ---
@@ -124,7 +124,7 @@ Na próxima aula: o requisito que quase sempre fica de fora da lista. O custo.
 
 1. Para cada sistema, diga se ele lê mais ou escreve mais, e estime a proporção: a vitrine de uma loja online; o registro de batimentos de um relógio inteligente; o placar ao vivo de um jogo de futebol; o app que você escolheu na aula 5.1.
 2. Escolha o que lê mais. Qual dado você pré-calcularia na escrita para deixar a leitura barata? Qual seria o "usuário-estrela" (o caso extremo) desse sistema?
-3. Se você tem um banco com dados reais, peça à IA que você usa uma consulta às estatísticas do banco que mostre leituras e escritas por tabela. Antes de rodar, explique o que a consulta faz. A proporção bateu com o seu palpite?
+3. Se você tem um banco com dados reais, peça à IA que você usa uma consulta às estatísticas do banco que mostre leituras e escritas por tabela (o A1 mostra a consulta e como ler o resultado). Antes de rodar, explique o que a consulta faz. A proporção bateu com o seu palpite?
 
 ## Frase-resumo
 
@@ -141,3 +141,57 @@ Na próxima aula: o requisito que quase sempre fica de fora da lista. O custo.
 | Distribuição | como a carga se espalha entre os casos; os extremos (a conta gigante) podem dominar |
 | Usuário inativo | quem não acessa há muito tempo; entregar na caixa dele é trabalho que ninguém lê |
 | Solução híbrida | usar um jeito para a maioria dos casos e outro para as exceções |
+| Estatísticas do banco | contadores que o próprio banco mantém, por tabela, de quantas leituras e escritas recebeu |
+| Corte (limiar) | o número de seguidores a partir do qual uma conta sai da entrega na escrita |
+
+## Para aprofundar (leitura, fora do vídeo)
+
+### A1 — Como medir a proporção leitura : escrita
+
+"Meça, não presuma" (§5) pede um como fazer. Há dois lugares para olhar.
+
+**No banco.** Os bancos mais usados guardam contadores por tabela. No PostgreSQL, eles ficam numa visão chamada `pg_stat_user_tables` (uma "visão" é uma consulta salva que se lê como uma tabela):
+
+```sql
+SELECT relname                                AS tabela,
+       seq_scan + COALESCE(idx_scan, 0)       AS leituras,
+       n_tup_ins + n_tup_upd + n_tup_del      AS linhas_escritas
+FROM pg_stat_user_tables
+ORDER BY leituras DESC;
+```
+
+- `seq_scan` conta as vezes que o banco leu a tabela inteira; `idx_scan`, as vezes que ele achou linhas por um índice (aula 3.4). Somadas, dão quantas vezes a tabela foi lida.
+- `n_tup_ins`, `n_tup_upd` e `n_tup_del` contam as linhas inseridas, alteradas e apagadas.
+- No MySQL, a tabela equivalente é `performance_schema.table_io_waits_summary_by_table`, com as colunas `COUNT_READ` e `COUNT_WRITE`.
+
+Três cuidados ao ler o resultado:
+1. **Os contadores acumulam** desde a última vez que foram zerados. Para ter "a última semana", salve o resultado hoje, rode de novo daqui a uma semana e subtraia.
+2. **As unidades não são iguais:** leituras contam varreduras (uma leitura pode trazer mil linhas), escritas contam linhas. A proporção sai aproximada; serve para a ordem de grandeza (10:1 ou 1.000:1), não para a casa decimal.
+3. **O que o cache serve não chega ao banco.** Se a vitrine já tem cache, o banco vê poucas leituras dela; a proporção real, pedida pelas pessoas, é maior.
+
+**Na API.** O log de acesso tem uma linha por requisição, com o método (aula 2.2 §3). Conte as linhas com `GET` (leitura) e as com `POST`, `PUT`, `PATCH` ou `DELETE` (escrita), por rota. Aqui a unidade é a mesma dos dois lados: uma requisição.
+
+### A2 — Quanto custa o fan-out: três contas
+
+Antes de escolher trabalhar na escrita, faça três contas (valores de exemplo):
+
+1. **Entregas por segundo** = escritas por segundo × seguidores em média. Com 200 postagens/s e 150 seguidores: 30.000 entregas/s.
+2. **Tempo do caso extremo** = seguidores da maior conta ÷ entregas por segundo que o sistema faz. Se ele faz 30.000 entregas/s e a maior conta tem 3 milhões de seguidores, uma postagem dela leva uns 100 segundos para chegar a todos, e trava a fila das outras nesse tempo. Se a meta é 5 s, essa conta não cabe na entrega.
+3. **Espaço** = entregas por dia × tamanho de cada item da caixa. Por isso a caixa costuma guardar só o **identificador** da postagem (uns poucos bytes), não a postagem inteira: 30.000/s × 86.400 s ≈ 2,6 bilhões de itens por dia; a 8 bytes cada, uns 21 GB por dia, contra muito mais se cada cópia levasse o texto e a foto.
+
+E um ajuste que corta as três contas: **não entregue para inativos** (§4). Se 60% dos seguidores não entram há um mês, as entregas caem 60%.
+
+### A3 — Onde pôr o corte, e como a leitura junta os dois lados
+
+Na saída híbrida (§3), as contas grandes ficam fora da entrega. Duas perguntas práticas:
+
+- **Onde fica o corte?** Use a conta 2 do A2: o corte é o número de seguidores a partir do qual a entrega estoura a meta de tempo (ou ocupa a fila demais). Com 30.000 entregas/s e meta de 5 s, contas acima de ~150.000 seguidores já não cabem. O número exato que o Twitter usava não foi publicado na fonte desta aula [não verificado]; o que importa é que o corte sai da conta, não de um palpite.
+- **Como a leitura fica?** Quando alguém abre a linha do tempo, o sistema faz duas coisas e junta o resultado por data: (1) abre a caixa pronta, com o que foi entregue; (2) busca, na hora, as postagens recentes das poucas contas gigantes que essa pessoa segue. Como são poucas contas por pessoa, essa busca é pequena. A leitura ficou um pouco mais cara, e muito mais barata que buscar tudo.
+
+### A4 — Pré-calcular não é o mesmo que cache
+
+As duas ideias deixam a leitura barata, mas funcionam ao contrário:
+- **cache** (módulo 6) guarda o resultado **depois** de uma leitura, para a próxima; a primeira leitura paga o preço, e o dado pode ficar velho até expirar;
+- **pré-calcular** (esta aula) monta o resultado **na hora da escrita**, antes de alguém pedir; nenhuma leitura paga o preço, e cada escrita paga.
+
+As duas produzem **dado derivado**: se a caixa ou o cache se perder, dá para refazer a partir das postagens originais (aula 0.2). Por isso a fonte da verdade continua sendo a postagem, nunca a caixa.
