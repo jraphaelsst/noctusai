@@ -3,9 +3,9 @@
     resultado = await executar_sob_orcamento(orcamento, org_id, lambda: registry.extrair(...))
 
 What it adds around the run, and nothing else:
-- asks the budget first; a spent budget runs the SAME callable inside `sem_leitura_paga()` -- the free text layer still
-  answers, no vision / LLM call is made (the ladder returns `orcamento_esgotado`, which the product's job runner records
-  as "pending, waiting for budget");
+- asks the budget first. Spending past the limit only notifies the owner, the run pays as usual. Only an UNREADABLE meter
+  (`orcamento_indisponivel`) runs the SAME callable inside `sem_leitura_paga()` -- the free text layer still answers, no
+  vision / LLM call is made (the ladder returns `orcamento_esgotado`, which the product's job runner records as pending);
 - attributes every LLM call the run makes to `FEATURE_EXTRACAO` + the org, so the central ledger can answer "what did
   reading documents cost this org this month";
 - re-checks (fresh) after the run, so the 100 % notice goes out right after the read that crossed it instead of at the next
@@ -43,7 +43,7 @@ async def executar_sob_orcamento(
         if veredito.permitido:
             resultado = await rodar()
         else:
-            logger.info("document_extraction: paid reads paused for org=%s (%s)", org, veredito.motivo)
+            logger.info("document_extraction: paid reads refused for org=%s (%s)", org, veredito.motivo)
             with sem_leitura_paga():
                 resultado = await rodar()
         try:

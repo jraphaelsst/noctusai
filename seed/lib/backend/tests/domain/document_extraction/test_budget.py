@@ -1,5 +1,5 @@
-"""The per-org monthly extraction budget: thresholds, once-per-month notices, the pause at 100 %, fail-closed on an unknown
-meter, and the one-meter rule (spend comes from the ledger reader, never counted here). Synthetic ids only."""
+"""The per-org monthly extraction budget: thresholds, once-per-month notices, the limit that only notifies (paid reads go on at and
+above 100 %), fail-closed on an unknown meter, and the one-meter rule (spend comes from the ledger reader, never counted here). Synthetic ids only."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -62,14 +62,17 @@ async def test_each_threshold_notifies_once_and_still_allows_paid_reads(gasto, l
 
 
 @pytest.mark.asyncio
-async def test_hundred_percent_pauses_paid_reads_and_says_so_once():
+@pytest.mark.parametrize("gasto", [200.0, 200.01, 950.0])
+async def test_at_and_above_the_limit_paid_reads_go_on_and_the_owner_is_told_once_in_the_month(gasto):
     m = _Mundo()
-    m.spend.gasto[ORG] = 200.0
+    m.spend.gasto[ORG] = gasto
     v = await m.orcamento.verificar(ORG)
-    assert not v.permitido and v.motivo == "orcamento_esgotado" and v.limiar == 100
+    assert v.permitido and v.motivo is None and v.limiar == 100
     assert [l for _, l, *_ in m.notifier.enviados] == [100]
-    await m.orcamento.verificar(ORG, fresco=True)
-    assert len(m.notifier.enviados) == 1
+    m.spend.gasto[ORG] = gasto + 500.0
+    m.agora = datetime(2026, 12, 31, 23, 0, tzinfo=timezone.utc)
+    assert (await m.orcamento.verificar(ORG, fresco=True)).permitido
+    assert len(m.notifier.enviados) == 1, "no second 100 % notice in the same month"
 
 
 @pytest.mark.asyncio
@@ -119,10 +122,10 @@ async def test_a_new_month_starts_the_meter_and_the_notices_over():
 
 
 @pytest.mark.asyncio
-async def test_raising_the_limit_reopens_paid_reads_immediately():
+async def test_raising_the_limit_takes_effect_on_the_next_verdict():
     m = _Mundo()
     m.spend.gasto[ORG] = 200.0
-    assert not (await m.orcamento.verificar(ORG)).permitido
+    assert (await m.orcamento.verificar(ORG)).limiar == 100
     await m.orcamento.definir(ORG, 400.0, por="00000000-0000-0000-0000-0000000000b1")
     v = await m.orcamento.verificar(ORG)
     assert v.permitido and v.orcamento_brl == 400.0 and v.limiar is None
@@ -183,10 +186,19 @@ async def test_estado_is_what_a_screen_needs():
     assert e["leitura_paga_permitida"] is True and e["limiares"] == [80, 90, 95, 100]
     await m.orcamento.definir(ORG, 300.0)
     assert (await m.orcamento.estado(ORG))["padrao"] is False
+    m.spend.gasto[ORG] = 450.0
+    e = await m.orcamento.estado(ORG)
+    assert e["limiar_atual"] == 100 and e["uso_percentual"] == 150.0 and e["leitura_paga_permitida"] is True
 
 
-def test_the_message_carries_figures_and_a_threshold_only():
-    texto = mensagem_alerta(100, 200.0, 200.0)
-    assert "100%" in texto and "R$ 200,00" in texto
-    assert "próximo mês" in texto
-    assert "80%" in mensagem_alerta(80, 160.0, 200.0)
+def test_the_limit_message_says_it_was_passed_and_that_reading_goes_on():
+    texto = mensagem_alerta(100, 1250.5, 200.0)
+    assert "passou de 100%" in texto and "(R$ 1.250,50 de R$ 200,00). " in texto
+    assert "continua" in texto and "paus" not in texto
+
+
+@pytest.mark.parametrize("limiar", [80, 90, 95])
+def test_the_earlier_messages_carry_the_figures_and_announce_no_pause(limiar):
+    texto = mensagem_alerta(limiar, 160.0, 200.0)
+    assert f"{limiar}%" in texto and texto.endswith("(R$ 160,00 de R$ 200,00).")
+    assert "paus" not in texto
