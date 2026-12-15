@@ -22,8 +22,13 @@ Unmapped tokens are kept raw (`origem_raw`, `atendente_raw`) and listed in the i
 
 * **Web (existing, extended):** `/api/leads/*` (org session). New: `/api/leads/atendentes` (CRUD + `/aliases`), import `?anos=2025&anos=2026` / `?todos_os_anos=true`.
 * **Assistant BFF (new):** `/api/assistant/leads/*`, tier `service`, same two-hop door as pre-venda (product token + signed user assertion). Reads need the `read`
-  scope, commands the `write` scope. Report **config and reconciliation are owner-only** (`403 papel_insuficiente` otherwise).
-* Envelope `{data: ...}`; errors `{detail, code}`; money in **centavos** (integers); dates ISO; timezone of the org is America/Sao_Paulo.
+  scope, commands the `write` scope. The whole door is for the module's **team** (`dono`, `admin`, `coordenacao`, `gerencia`: the people who see every case);
+  a member with no role gets `403 papel_insuficiente`, because these routes carry the name and phone of every lead. Report **config, reconciliation and the
+  canais / atendentes admin are owner-only** (same 403).
+* **Browser door:** the assistant BFF exposes the same paths at `/api/leads/*` (tier `org`, closed path list, `products/assistant/backend/app/routers/leads_router.py`).
+* Goldens (captured from the real routers, invented data): `products/social-wiring/projects/leads-relatorios-goldens/*.json`, kept in date by
+  `tests/modules/leads/test_goldens_porta_assistente.py`; the assistant screens are tested against copies of them.
+* Envelope `{data: ...}`; errors `{detail, code}`, plus `campo` when the refusal is about one field (`codigo_imovel`, `emails`, `nome`, `ate`, ...); money in **centavos** (integers); dates ISO; timezone of the org is America/Sao_Paulo.
 
 ## 3. The Leads table (month / week / free)
 
@@ -32,13 +37,34 @@ Unmapped tokens are kept raw (`origem_raw`, `atendente_raw`) and listed in the i
 `livre` requires `de` and `ate`. Repeatable params: `origem_id`, `atendente_id`, `corretor_id`, `imovel`.
 
 `Lead` (same shape as `GET /api/leads/{id}`, plus the new keys): `id, data_entrada, codigo_imovel, origem{id,label,slug}, atendente{id,nome}|null, atendente_raw,
-transacao, tipo_lead, nome, contato, corretor{id,nome}, anuncio_tier (plano), temperatura, observacoes, needs_review, ...`.
+transacao, tipo_lead, cliente_nome, contato, corretor{id,nome}, anuncio_tier (plano), temperatura, observacoes, needs_review, ...`.
 
 ### Quick add
 
-`POST /api/assistant/leads` (same steps as `POST /api/leads`). Body: `data_entrada` (default today), **`codigo_imovel` (required, must be a known imóvel — rule D2)**,
-`transacao`, `origem_id` (canal), `atendente_id`, `tipo_lead`, `nome`, `contato`, `corretor_id`, `anuncio_tier`, `temperatura`, `observacoes`. Everything but the código has a default
-(`tipo_lead` desconhecido, the rest empty). `201 {data: Lead + atendimento_id, imoveis}`.
+`POST /api/assistant/leads` (same steps as `POST /api/leads`). Body: **`data_entrada` (required)**, **`codigo_imovel` (required, must be a known imóvel — rule D2)**,
+`transacao`, `origem_id` (canal), `atendente_id`, `tipo_lead`, `cliente_nome`, `contato`, `corretor_id`, `anuncio_tier`, `temperatura`, `observacoes`. Everything but the date and the código has a default
+(`tipo_lead` desconhecido, the rest empty). `201 {data: Lead + atendimento_id, imoveis}`. An unknown código is `422 imovel_nao_encontrado` (`campo: codigo_imovel`).
+
+### Row edit
+
+`PATCH /api/assistant/leads/{id}` — only the keys sent change, `null` clears one (`data_entrada` cannot be cleared). Same body and service as `PATCH /api/leads/{id}`; the canal,
+atendente and corretor sent must be of the org (`422`, `campo`). → `{data: Lead}`.
+
+### Options of the filters and forms
+
+`GET /api/assistant/leads/opcoes` → `{data: {canais, atendentes, corretores}}`, each `[{id, label, ativo}]`. The ones switched off come too (old leads still carry them).
+
+### Canais and atendentes (owner only)
+
+Both dimensions answer alike: an item is `{id, nome, ativo, apelidos: [{id, texto}]}`.
+
+| Route (`canais` or `atendentes`) | Effect |
+|---|---|
+| `GET /canais` | `{data: [item], nao_reconhecidos: [{texto, leads}]}`: the spellings of the old spreadsheet that point to nothing yet, most frequent first |
+| `POST /canais` `{nome}` | `201 {data: item}`; repeated name `409 ja_existe` (`campo: nome`) |
+| `PATCH /canais/{id}` `{nome?, ativo?}` | rename or switch on/off. There is no delete: switching off keeps the history |
+| `POST /canais/apelidos` `{texto, item_id}` | `201 {data: item, leads_ligados}`: the leads typed with that spelling are linked at once |
+| `DELETE /canais/apelidos/{id}` | `{data: item}`; leads already linked keep their canal |
 
 ## 4. Reports
 
@@ -61,7 +87,7 @@ Scheduled: **weekly** Monday 07:00 (previous Mon–Sun), **monthly** day 1, 07:0
 `periodo{kind,de,ate,rotulo}`, `filtros`, `comparativos{anterior{de,ate}, ano_anterior{de,ate}}` (previous period = previous calendar month when the period is a whole month, else
 an equal window; same period last year), and:
 
-* `leads`: `total, novos, retornos, sem_tipo, anterior, ano_anterior, var_anterior_pct, var_ano_pct` (null when the base is 0), `por_canal|por_corretor|por_atendente [{id,label,total,share_pct,anterior,var_anterior_pct,ano_anterior,var_ano_pct}]`, `temperatura{frio,morno,quente,sem_info}`, `transacao{venda,locacao,sem_info}`, `plano{...}`, `top_imoveis[{codigo,total}]`.
+* `leads`: `total, novos, retornos, sem_tipo, anterior, ano_anterior, var_anterior_pct, var_ano_pct` (null when the base is 0), `por_canal|por_corretor|por_atendente [{id,label,total,share_pct,anterior,var_anterior_pct,ano_anterior,var_ano_pct}]`, `temperatura{frio,morno,quente,sem_informacao}`, `transacao{venda,locacao,sem_informacao}`, `plano{...}`, `top_imoveis[{codigo,total}]`.
 * `funil`: `total` and `por_canal|por_corretor [{id,label,leads,visitas,propostas,vendas,conv_visita_pct,conv_proposta_pct,conv_venda_pct,conv_lead_venda_pct}]` — over the leads of the period (lead → visita → proposta → venda).
 * `vendas` (the **fechamento**): `vendas, valor_centavos` (VGV), `anterior{..., var_vendas_pct, var_valor_pct}`, `ano_anterior{...}`, `por_canal|por_corretor|por_transacao [{id,label,vendas,valor_centavos,imoveis[],dias_ate_venda{n,media,mediana}}]`, `dias_ate_venda`, `por_fonte{processo,historico}`, `lista[{encerrado_em,imovel_codigo,valor_centavos,canal,corretor,transacao,temperatura,imovel_origem,fonte,dias_ate_venda}]` (≤300, `lista_truncada`).
 * `campanhas`: `{disponivel, por_canal[{label,investimento_centavos,leads,cpl_centavos}]}` from the manually entered `lead_campanhas`; `disponivel:false` carries a note (seam `NOC-REMEDIATE[leads-campanhas-meta]`: live Meta spend/CPL is not wired here).
@@ -82,8 +108,8 @@ Known limit: the tabs' per-sale listing is not imported (`NOC-REMEDIATE[leads-ve
 
 ## 6. Delivery and configuration
 
-* `GET/PUT /api/assistant/leads/relatorios/configuracao` (**owner only**): `{semanal_ativo, mensal_ativo, entregar_whatsapp, entregar_email, emails[], configurado, atualizado_em}`. PUT is partial; turning e-mail on needs ≥1 valid address (≤20). Every change is an event listing WHICH switches moved, never the addresses.
-* **WhatsApp** (short summary + link) goes through the staff line of the processos notices — to the org owner(s); while anyone holds the grant `processos.avisos_implantacao`, **only they** receive it, prefixed `[Implantação · para: dono]`. In dry-run (`PROCESSOS_AVISOS_MODE` ≠ real) the event says `simulado`. **Never a customer.**
+* `GET/PUT /api/assistant/leads/relatorios/configuracao` (**owner only**): `{semanal_ativo, mensal_ativo, entregar_whatsapp, entregar_email, emails[], configurado, atualizado_em}` in `data`, plus `entrega: {whatsapp: {estado: real|simulado, implantacao, destinatarios, sem_telefone}, email: {estado: configurado|nao_configurado}}` — read from the same seams the delivery uses, so the owner sees a dry run or a missing provider BEFORE anything is sent (`null` = the recipients could not be read). PUT is partial; turning e-mail on needs ≥1 valid address (≤20). Every change is an event listing WHICH switches moved, never the addresses.
+* **WhatsApp** (short summary + link) (full address: `<assistant>/leads/relatorios/{id}`) goes through the staff line of the processos notices — to the org owner(s); while anyone holds the grant `processos.avisos_implantacao`, **only they** receive it, prefixed `[Implantação · para: dono]`. In dry-run (`PROCESSOS_AVISOS_MODE` ≠ real) the event says `simulado`. **Never a customer.**
 * **E-mail** goes to the configured list with the same summary; when the provider is not configured the event says `nao_configurado` (named seam, never a fake success).
 * Event results: `enviado | simulado | sem_destinatario | sem_telefone | nao_configurado | <error label>`; types `relatorio_gerado, entrega_whatsapp, entrega_email, entrega_ignorada, entrega_falhou, config_alterada`.
 
@@ -100,7 +126,7 @@ OLX and ImovelWeb portal leads already project into `leads` idempotently by exte
 
 ## 9. What the frontend builds
 
-1. **Leads table** (section 3): month/week toggle, the filters, quick add, row edit via `PATCH /api/leads/{id}` (existing).
+1. **Leads table** (section 3): month/week toggle, the filters, quick add, row edit (`PATCH`, section 3).
 2. **Relatórios tab**: list (section 4), open a run (payload), "Gerar personalizado" (filters), export xlsx/pdf, the delivery history of a run (`eventos`).
 3. **Config screen** (owner): the switches + e-mail list; show the seam states (`nao_configurado`, dry-run).
-4. **Canais/Atendentes admin**: `/api/leads/atendentes` + aliases; the import preview's "unmapped" lists link here.
+4. **Canais/Atendentes admin**: section 3, "Canais and atendentes"; the import preview's "unmapped" lists link here.

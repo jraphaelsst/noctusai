@@ -21,6 +21,8 @@ vi.mock("@noctusai/lib/design-system", async (orig) => ({
 import Configuracoes from "../Configuracoes";
 import { setPreVendaApi } from "@/leads/api";
 import { adaptador as adaptadorLeads, dados as dadosLeads, golden as goldenLeads } from "@/leads/testing/goldens";
+import { setPlanilhaApi } from "@/leads/planilha/api";
+import { adaptador as adaptadorPlanilha } from "@/leads/planilha/testing/goldens";
 import { setProcessosApi } from "@/processos/api";
 import { adaptador as adaptadorProcessos } from "@/processos/testing/goldens";
 import { cliente } from "@/processos/testing/montar";
@@ -71,6 +73,7 @@ function montar(path: string, { donoLeads = true, donoProcessos = true } = {}) {
 afterEach(() => {
   cleanup();
   setPreVendaApi(null);
+  setPlanilhaApi(null);
   setProcessosApi(null);
   setConfiguracoesApi(null);
 });
@@ -90,6 +93,21 @@ describe("Configuracoes", () => {
     expect(await screen.findByTestId("section-panel-conta")).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: /Leads/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: /Processos/ })).not.toBeInTheDocument();
+  });
+
+  it("Relatórios and Canais e atendentes are the owner's too", async () => {
+    await Promise.all([import("@/configuracoes/RelatoriosLeadsConfig"), import("@/configuracoes/CadastrosLeadsConfig")]); // the first load of a lazy tab is not what is timed here
+    configApi();
+    setPlanilhaApi(adaptadorPlanilha().api);
+    montar("/configuracoes/relatorios", { donoLeads: false });
+    expect(await screen.findByTestId("section-panel-conta")).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /Relatórios|Canais/ })).not.toBeInTheDocument();
+    cleanup();
+    montar("/configuracoes/relatorios");
+    expect(await screen.findByRole("switch", { name: "Relatório do mês" })).toBeInTheDocument();
+    cleanup();
+    montar("/configuracoes/cadastros");
+    expect(await screen.findByTestId("cadastro-atendentes")).toBeInTheDocument();
   });
 
   it("Leads: a team switch saves at once with the person's roles", async () => {

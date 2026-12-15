@@ -19,7 +19,9 @@ from app.processos.assertion import AssertionSigner
 
 SW_BASE_PATH = "/api/assistant/processos"
 SW_PRE_VENDA_BASE_PATH = "/api/assistant/pre-venda"
+SW_LEADS_BASE_PATH = "/api/assistant/leads"
 PASS_HEADERS = ("idempotent-replayed", "retry-after")
+FILE_HEADERS = ("content-disposition",)  # only on the answer of a file call
 
 
 @dataclass
@@ -27,6 +29,8 @@ class SwResponse:
     status: int
     body: Any
     headers: dict[str, str] = field(default_factory=dict)
+    content: bytes | None = None  # the raw file of a successful `arquivo` call; `body` is then None
+    media_type: str | None = None
 
 
 @dataclass
@@ -42,6 +46,7 @@ class SwCall:
     aal: int = 1
     base: str = SW_BASE_PATH  # which SW module: processos (default) or pre-venda; same two-hop door
     content_type: str | None = None  # only the raw file PUT (`documentos/{id}/conteudo`) carries one; everything else is JSON
+    arquivo: bool = False  # the answer is a file (the report export): its bytes, type and name are kept instead of parsed as JSON
 
 
 class SwClient(Protocol):
@@ -49,7 +54,8 @@ class SwClient(Protocol):
 
 
 def target_of(call: SwCall) -> str:
-    path = f"{call.base}/{call.path}"  # the collection is `{base}/` (trailing slash: no 307 on SW)
+    # the collection is `{base}/` (trailing slash: no 307 on SW), except leads, whose SW router registers it as the bare base
+    path = call.base if call.base == SW_LEADS_BASE_PATH and not call.path else f"{call.base}/{call.path}"
     return f"{path}?{call.query}" if call.query else path
 
 
@@ -110,7 +116,7 @@ class HttpSwClient:
         headers = {
             "Authorization": f"Bearer {self._token}",
             "X-Noctus-User-Assertion": assertion,
-            "Accept": "application/json",
+            "Accept": "*/*" if call.arquivo else "application/json",
         }
         if call.body:
             headers["Content-Type"] = call.content_type or "application/json"
@@ -133,6 +139,9 @@ class HttpSwClient:
                 raise HTTPException(status_code=503, detail={
                     "detail": "Serviço indisponível. Tente novamente.", "code": "servico_indisponivel"}) from None
         assert resp is not None
+        if call.arquivo and resp.is_success:
+            nome = {h: v for h, v in resp.headers.items() if h.lower() in FILE_HEADERS}
+            return SwResponse(status=resp.status_code, body=None, headers=nome, content=resp.content, media_type=resp.headers.get("content-type"))
         try:
             body: Any = resp.json() if resp.content else None
         except json.JSONDecodeError:

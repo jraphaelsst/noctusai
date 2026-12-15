@@ -1,0 +1,16 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/leads/relatorios"
+  },
+  "response": {
+    "body": {
+      "data": [],
+      "limit": 20,
+      "offset": 0,
+      "total": 0
+    },
+    "status": 200
+  }
+}

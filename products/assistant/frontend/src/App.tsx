@@ -44,6 +44,7 @@ const NovaPropostaRota = lazy(() => import("@/pages/processos/NovaPropostaRota")
 // Leads (pre-venda): the module (tabs = URLs) and one lead (tabs = URLs). The sidebar link is for the staff of this module only.
 const LeadsLista = lazy(() => import("@/pages/leads/LeadsLista"));
 const LeadFicha = lazy(() => import("@/pages/leads/LeadFicha"));
+const RelatorioLeads = lazy(() => import("@/pages/leads/RelatorioLeads"));
 const IrParaProcessos = lazy(() => Promise.resolve({ default: () => <Navigate to="/processos" replace /> }));
 
 // Nav: the module's own group (label beside the icon, the sidebar opens expanded) for everyone; the platform's group for staff.
@@ -158,6 +159,8 @@ export default createProductApp({
     { path: "/leads", component: LeadsLista },
     // Each tab of the module is a static route: a lead id (`/leads/:id`) can never be mistaken for a tab.
     ...ABAS_LEADS.map((aba) => ({ path: `/leads/${aba}`, component: LeadsLista })),
+    // One report of the leads: the link of the WhatsApp / e-mail notice. Static first segment, so it wins over a lead id.
+    { path: "/leads/relatorios/:id", component: RelatorioLeads },
     { path: "/leads/:id/*", component: LeadFicha },
     { path: "/painel", component: Dashboard },
     { path: "/processos/:id/*", component: ProcessoFicha },

@@ -18,6 +18,8 @@ from dataclasses import dataclass
 from typing import Any, Callable, Optional, Protocol
 from uuid import UUID
 
+from noctusai_lib.config.product_urls import canonical_prod_url, resolve_product_url
+
 from app.modules.leads.relatorios import exportar, servico
 
 logger = logging.getLogger(__name__)
@@ -62,6 +64,34 @@ class DestinatariosProcessos:
         return [{"user_id": u, "telefone": (pessoas.get(u) or {}).get("telefone")} for u in ids], implantacao
 
 
+def link_dos_relatorios() -> str:
+    """The full address of the Relatórios screen (the assistant): a relative path in a WhatsApp message or an e-mail opens nothing."""
+    try:
+        return f"{resolve_product_url('assistant')}/leads/relatorios"
+    except ValueError:
+        logger.warning("leads relatorio: the assistant address is not configured (PRODUCT_URL_ASSISTANT / PRODUCT_URL_PATTERN): using the canonical host")
+        return f"{canonical_prod_url('assistant')}/leads/relatorios"
+
+
+def estado_dos_canais(org_id: UUID, deps: EntregaDeps) -> dict[str, Any]:
+    """Whether each channel would REALLY send now, read from the same seams the delivery uses (so the config screen cannot disagree with the
+    event the run will record): `simulado` = the staff line is in dry run, `nao_configurado` = no e-mail provider. Counts only, no phones."""
+    pessoas: Optional[list[dict[str, Any]]] = None
+    implantacao: Optional[bool] = None
+    try:
+        pessoas, implantacao = deps.destinatarios.whatsapp(str(org_id))
+    except Exception as exc:  # noqa: BLE001 -- said on the screen as unknown (null), and logged
+        logger.error("leads relatorio: recipients lookup failed org=%s (%s)", org_id, type(exc).__name__)
+    return {
+        "whatsapp": {
+            "estado": "simulado" if getattr(deps.staff_sender, "simulado", False) else "real", "implantacao": implantacao,
+            "destinatarios": None if pessoas is None else len(pessoas),
+            "sem_telefone": None if pessoas is None else sum(1 for p in pessoas if not p.get("telefone")),
+        },
+        "email": {"estado": "nao_configurado" if deps.email_sender_factory() is None else "configurado"},
+    }
+
+
 def entrega_padrao() -> EntregaDeps:
     """Production wiring: the processos service's sender / identity / permission stores + the Resend sender (None when unconfigured)."""
     from app.config import settings
@@ -73,6 +103,7 @@ def entrega_padrao() -> EntregaDeps:
         staff_sender=svc.avisos.sender,
         destinatarios=DestinatariosProcessos(svc.identidade, svc.repo),
         email_sender_factory=lambda: build_confirmation_sender(settings),
+        link_base=link_dos_relatorios(),
     )
 
 
@@ -145,4 +176,4 @@ async def entregar(client: Any, org_id: UUID, run: dict[str, Any], config: dict[
             logger.exception("leads relatorio: email delivery crashed org=%s", org_id)
 
 
-__all__ = ["EntregaDeps", "DestinatariosProcessos", "entrega_padrao", "entregar", "PREFIXO_IMPLANTACAO"]
+__all__ = ["EntregaDeps", "DestinatariosProcessos", "entrega_padrao", "estado_dos_canais", "link_dos_relatorios", "entregar", "PREFIXO_IMPLANTACAO"]

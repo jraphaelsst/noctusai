@@ -19,10 +19,12 @@ from noctusai_lib.testing import MockSupabaseClient
 from app.modules.leads.deps import get_leads_client
 from app.modules.leads.relatorios import router as rel
 from app.modules.leads.relatorios import servico
+from app.modules.leads.relatorios.entrega import EntregaDeps
 from app.modules.leads.relatorios.fonte import FonteSupabase
 from app.modules.leads.services import dimensions_service
 from app.modules.pre_venda.deps import ESCREVER, LER, guarda_hop1
 from app.modules.pre_venda.domain import Caller
+from app.modules.processos.avisos import DryRunStaffLineSender
 from fastapi import HTTPException
 
 ORG = "00000000-0000-4000-8000-0000000000a1"
@@ -54,6 +56,11 @@ def test_every_new_route_refuses_the_unauthenticated_with_401(http_client, metod
     assert resp.status_code == 401, (metodo, caminho, resp.status_code)
 
 
+class _SemDestinatarios:
+    def whatsapp(self, org_id):
+        return [], False
+
+
 def _app(papeis=frozenset({"dono"})):
     db = MockSupabaseClient().schema("social_wiring")
     dimensions_service.ensure_default_dimensions(db, UUID(ORG))
@@ -73,6 +80,8 @@ def _app(papeis=frozenset({"dono"})):
     app.dependency_overrides[ESCREVER] = _caller
     app.dependency_overrides[guarda_hop1] = _guard
     app.dependency_overrides[get_leads_client] = lambda: db
+    app.dependency_overrides[rel.get_entrega] = lambda: EntregaDeps(
+        staff_sender=DryRunStaffLineSender(), destinatarios=_SemDestinatarios(), email_sender_factory=lambda: None)
     return TestClient(app), db
 
 

@@ -1,0 +1,32 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/leads/relatorios/configuracao"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "atualizado_em": null,
+        "configurado": false,
+        "emails": [],
+        "entregar_email": false,
+        "entregar_whatsapp": true,
+        "mensal_ativo": false,
+        "semanal_ativo": false
+      },
+      "entrega": {
+        "email": {
+          "estado": "nao_configurado"
+        },
+        "whatsapp": {
+          "destinatarios": 1,
+          "estado": "simulado",
+          "implantacao": false,
+          "sem_telefone": 0
+        }
+      }
+    },
+    "status": 200
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "request": {
+    "body": {
+      "item_id": "00000000-0000-4000-8000-000000000022",
+      "texto": "BEATRIZ"
+    },
+    "method": "POST",
+    "path": "/api/assistant/leads/atendentes/apelidos"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "apelidos": [
+          {
+            "id": "00000000-0000-4000-9000-000000000001",
+            "texto": "BEATRIZ"
+          }
+        ],
+        "ativo": true,
+        "id": "00000000-0000-4000-8000-000000000022",
+        "nome": "Bia Teste"
+      },
+      "leads_ligados": 2
+    },
+    "status": 201
+  }
+}

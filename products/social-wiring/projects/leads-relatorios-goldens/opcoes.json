@@ -1,0 +1,60 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/leads/opcoes"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "atendentes": [
+          {
+            "ativo": true,
+            "id": "00000000-0000-4000-8000-000000000021",
+            "label": "Ana Teste"
+          },
+          {
+            "ativo": true,
+            "id": "00000000-0000-4000-8000-000000000022",
+            "label": "Bia Teste"
+          }
+        ],
+        "canais": [
+          {
+            "ativo": true,
+            "id": "00000000-0000-4000-8000-000000000011",
+            "label": "Tráfego pago"
+          },
+          {
+            "ativo": true,
+            "id": "00000000-0000-4000-8000-000000000012",
+            "label": "Site"
+          },
+          {
+            "ativo": true,
+            "id": "00000000-0000-4000-8000-000000000013",
+            "label": "Portal Exemplo"
+          },
+          {
+            "ativo": false,
+            "id": "00000000-0000-4000-8000-000000000014",
+            "label": "Canal antigo"
+          }
+        ],
+        "corretores": [
+          {
+            "ativo": true,
+            "id": "00000000-0000-4000-8000-000000000031",
+            "label": "Corretor A"
+          },
+          {
+            "ativo": true,
+            "id": "00000000-0000-4000-8000-000000000032",
+            "label": "Corretor B"
+          }
+        ]
+      }
+    },
+    "status": 200
+  }
+}

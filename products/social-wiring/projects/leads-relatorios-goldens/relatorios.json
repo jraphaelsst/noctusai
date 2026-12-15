@@ -1,0 +1,109 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/leads/relatorios"
+  },
+  "response": {
+    "body": {
+      "data": [
+        {
+          "filtros": {
+            "canal_id": [
+              "00000000-0000-4000-8000-000000000011"
+            ],
+            "transacao": "venda"
+          },
+          "gerado_em": "2026-12-01T12:00:00+00:00",
+          "gerado_por": "00000000-0000-4000-9000-000000000002",
+          "id": "00000000-0000-4000-9000-000000000001",
+          "kind": "personalizado",
+          "org_id": "00000000-0000-4000-8000-0000000000a1",
+          "origem": "manual",
+          "payload_versao": 1,
+          "periodo_fim": "2026-11-15",
+          "periodo_inicio": "2026-11-01"
+        },
+        {
+          "eventos": [
+            {
+              "actor_id": null,
+              "actor_kind": "sistema",
+              "canal": null,
+              "data": {
+                "kind": "mensal",
+                "leads": 5,
+                "origem": "agendado",
+                "periodo": [
+                  "2026-11-01",
+                  "2026-11-30"
+                ],
+                "vendas": 1
+              },
+              "event_type": "relatorio_gerado",
+              "id": "00000000-0000-4000-9000-000000000004",
+              "occurred_at": "2026-12-01T12:00:02+00:00",
+              "org_id": "00000000-0000-4000-8000-0000000000a1",
+              "resultado": null,
+              "run_id": "00000000-0000-4000-9000-000000000003"
+            },
+            {
+              "actor_id": null,
+              "actor_kind": "sistema",
+              "canal": "whatsapp",
+              "data": {
+                "implantacao": false
+              },
+              "event_type": "entrega_whatsapp",
+              "id": "00000000-0000-4000-9000-000000000005",
+              "occurred_at": "2026-12-01T12:00:03+00:00",
+              "org_id": "00000000-0000-4000-8000-0000000000a1",
+              "resultado": "simulado",
+              "run_id": "00000000-0000-4000-9000-000000000003"
+            },
+            {
+              "actor_id": null,
+              "actor_kind": "sistema",
+              "canal": "email",
+              "data": {},
+              "event_type": "entrega_ignorada",
+              "id": "00000000-0000-4000-9000-000000000006",
+              "occurred_at": "2026-12-01T12:00:04+00:00",
+              "org_id": "00000000-0000-4000-8000-0000000000a1",
+              "resultado": "nao_configurado",
+              "run_id": "00000000-0000-4000-9000-000000000003"
+            },
+            {
+              "actor_id": null,
+              "actor_kind": "sistema",
+              "canal": "whatsapp",
+              "data": {
+                "implantacao": true
+              },
+              "event_type": "entrega_falhou",
+              "id": "00000000-0000-4000-9000-000000000007",
+              "occurred_at": "2026-12-01T12:00:05+00:00",
+              "org_id": "00000000-0000-4000-8000-0000000000a1",
+              "resultado": "excecao: TimeoutError",
+              "run_id": "00000000-0000-4000-9000-000000000003"
+            }
+          ],
+          "filtros": {},
+          "gerado_em": "2026-12-01T12:00:01+00:00",
+          "gerado_por": null,
+          "id": "00000000-0000-4000-9000-000000000003",
+          "kind": "mensal",
+          "org_id": "00000000-0000-4000-8000-0000000000a1",
+          "origem": "agendado",
+          "payload_versao": 1,
+          "periodo_fim": "2026-11-30",
+          "periodo_inicio": "2026-11-01"
+        }
+      ],
+      "limit": 20,
+      "offset": 0,
+      "total": 2
+    },
+    "status": 200
+  }
+}
