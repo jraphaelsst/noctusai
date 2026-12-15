@@ -92,6 +92,15 @@ KINDS: tuple[NotificationKind, ...] = (
         audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
+        kind="video_youtube_vista_falhou",
+        titulo="Vídeo do imóvel não chegou ao Vista",
+        descricao="O link do vídeo do YouTube de um imóvel ficou salvo no NoctusAI, mas o Vista recusou a alteração; mostra o "
+                  "código do imóvel e o motivo dado pelo Vista (ex.: imóvel não publicado, duplicidade de cadastro).",
+        gatilho="O envio do vídeo do YouTube ao Vista falha de forma definitiva: o Vista recusou (4xx), o imóvel não está "
+                "publicado, ou o Vista seguiu indisponível depois de todas as novas tentativas automáticas.",
+        audiencia=AUDIENCIA_CLIENTE,
+    ),
+    NotificationKind(
         kind="imoveis_vista_listar_vazio",
         titulo="Vista não está listando imóveis",
         descricao="O Vista parou de responder à listagem; a atualização segue imóvel a imóvel e imóveis novos só "

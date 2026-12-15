@@ -52,10 +52,15 @@ const SUMMARY: Record<string, (p: HistoricoPayload) => string> = {
     if (p.status === "recusada") return `Aprovação recusada (Vista mantido) — ${mudanca(p)}`;
     return `Aprovação decidida (${p.status === "pendente" ? "aberta" : "aprovada"}) — ${mudanca(p)}`;
   },
-  vista_envio: (p) =>
-    p.acao === "envio_vista_falhou"
-      ? `Falha ao enviar ao Vista — ${mudanca(p)}${p.detalhe ? ` (${p.detalhe})` : ""}`
-      : `Enviado ao Vista — ${mudanca(p)}${p.detalhe ? ` (${p.detalhe})` : ""}`,
+  vista_envio: (p) => {
+    const rotulo =
+      p.acao === "envio_vista_falhou"
+        ? "Falha ao enviar ao Vista"
+        : p.acao === "envio_vista_reagendado"
+          ? "Vista indisponível, nova tentativa agendada"
+          : "Enviado ao Vista";
+    return `${rotulo} — ${mudanca(p)}${p.detalhe ? ` (${p.detalhe})` : ""}`;
+  },
   alteracao: (p) => `Alteração — ${mudanca(p)}`,
   preco: (p) => `Preço — ${mudanca(p)}`,
 };
