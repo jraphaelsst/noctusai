@@ -42,6 +42,14 @@ base de cada tela. As pausas de seção do vídeo são os lugares das checagens 
   da aula, só para consolidar e para o aluno se autoavaliar, se quiser. Responder ou
   acertar nunca é obrigatório e não bloqueia o avanço. Não existe teste no início para
   pular a aula. Por enquanto, nenhum teste barra ninguém.
+- **Só se cobra o que foi ensinado (decisão do dono, 2026-12-15):** toda pergunta de
+  checagem, quiz, exercício ou prova aponta onde o conteúdo foi ensinado: a seção desta
+  aula (`→ §2`) ou uma aula anterior (`→ M6 §3`). Vale também para o **como fazer**: um
+  exercício que pede "abra o relatório no Fundos.NET" só existe depois que alguma aula
+  ensinou a achar e ler esse relatório. Pergunta sem ponteiro, ou com ponteiro para aula
+  ainda não escrita, **não vai para o aluno**: ou se escreve o conteúdo antes, ou a pergunta
+  espera. Antes de fechar uma aula, confira a lista de perguntas contra o conteúdo, item a
+  item.
 
 ## 3 · Formato da aula
 

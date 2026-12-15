@@ -28,7 +28,7 @@ O dono estuda e o engenheiro aprende **junto, módulo a módulo**, na trilha `08
 
 ## Modo de trabalho: carteira primeiro, curso em paralelo (dono, 2026-12-15)
 
-A ordem é a da **carteira** (o que ela pede agora: ativo sólido, métricas, tese…), não a do mapa do curso. **Toda conversa alimenta, na mesma hora, a aula correspondente** em `project-history/investimentos/caderno/M<n>-*.md` (escrita para quem parte do zero: objetivo, conceito, caso real, crença errada, exercício, checagem, decisões do dono). Ao falar de métricas → M7; de solidez → M8; de tese → M10; e assim por diante.
+A ordem é a da **carteira** (o que ela pede agora: ativo sólido, métricas, tese…), não a do mapa do curso. **Toda conversa alimenta, na mesma hora, a aula correspondente** em `project-history/investimentos/caderno/M<n>-*.md` (escrita para quem parte do zero: objetivo, conceito, caso real, crença errada, exercício, checagem, decisões do dono). Ao falar de métricas → M7; de solidez → M8; de tese → M10; e assim por diante. **Só se cobra o que foi ensinado** (`escola/METODOLOGIA.md` §2): toda pergunta de exercício ou checagem leva o ponteiro da seção que a ensina, inclusive o *como fazer*; sem conteúdo escrito, a pergunta não entra. Ao fechar a aula, confira pergunta por pergunta.
 
 ## Memória — seis camadas (desenho: `04-agente-analista.md` §2)
 
