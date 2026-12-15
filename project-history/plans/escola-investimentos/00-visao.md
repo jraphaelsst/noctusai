@@ -36,6 +36,7 @@
 | `08-trilha-do-curso.md` | currículos oficiais comparados; **mapa M0–M17** (proposta a aprovar); M8 ativo sólido; certificações por etapa; princípios de ensino | ⏳ aguarda aprovação do dono |
 | `09-analise-fundamentalista.md` | 16 ementas comparadas (CVM/APIMEC, ANBIMA, CFA, USP, UFRGS, Damodaran); núcleo comum; **trilha AF1–AF8** (proposta) | ⏳ aguarda aprovação do dono |
 | `10-benchmarks-premio-papel.md` | retrato de 15/12/2026: 16 FIIs de papel, prêmio sobre o CDI líquido, série 2023–2026, faixas por perfil | ✅ (retrato datado) |
+| `11-distribuicao-x-resultado.md` | distribuição acima do resultado: regra CVM (semestral e acumulada), como o mercado mede, casos KNIP11 × XPML11, opções de régua | ✅ pesquisa · ⏳ decisão do dono |
 
 **Dados pessoais do dono** (posições, valores, extratos, renda-alvo) **nunca entram no repositório**: ficam em `~/.noctusai/private/investimentos/`.
 

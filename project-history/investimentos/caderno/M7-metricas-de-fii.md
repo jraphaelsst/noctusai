@@ -27,7 +27,7 @@ M3 (o Tesouro e o CDI como régua) · M6 (o que é FII, tijolo × papel).
 
 ## 2. Resultado × distribuição — a renda vai continuar?
 - **Resultado** é o que o fundo ganhou no mês (aluguéis ou juros, menos despesas). **Distribuição** é o que ele pagou a você. Os dois aparecem no relatório gerencial (§0).
-- Por lei, o FII distribui no mínimo 95% do lucro em caixa **a cada semestre** (Lei 8.668 art. 10). Pagar todo mês é costume, não obrigação.
+- Por lei, o FII distribui no mínimo 95% do lucro em caixa, apurado **por semestre** (Lei 8.668 art. 10). Desde 2024, a CVM mede esse mínimo **somando tudo desde o início do fundo**. Pagar todo mês é costume, não obrigação. Num mês o fundo pode pagar mais do que ganhou, usando a reserva. O que a lei proíbe é **adiantar renda que ainda não entrou** (art. 12).
 - Se o fundo paga **mais do que lucra** por vários meses, está gastando a reserva → **corte à vista**.
 - **Caso real:** o MXRF11 pagou R$ 0,095 por cota em out/2026, com resultado de R$ 0,098. Mas de julho a outubro distribuiu R$ 213,8 mi contra R$ 207,3 mi de resultado, com uma reserva de só R$ 0,018 por cota. O provento já tinha caído de R$ 0,10 para R$ 0,095.
 
@@ -45,7 +45,15 @@ Contar meses sozinho engana: dois meses pagando muito acima sem reserva é pior 
 - **MXRF11 (out/2026):** reserva ~R$ 0,018; diferença ~R$ 0,001 a 0,002 por mês → **9 a 18 meses de fôlego**. Isso é **atenção**, não fragilidade. E o corte para R$ 0,095 deixou a distribuição abaixo do resultado: a reserva voltou a crescer.
 - **Fundo hipotético:** reserva de R$ 0,01 e diferença de R$ 0,02 por mês → **meio mês**. O corte é questão de semanas.
 - O que acompanhar mês a mês: a diferença está **diminuindo** (o gestor está ajustando) ou **crescendo** (a renda está piorando)?
-- **Em estudo:** quantos meses de fôlego o dono vai exigir ainda não foi decidido (M8). Está sendo pesquisado o que a regra da CVM, as casas de análise e os casos reais dizem.
+- 🔴 **A régua sozinha também engana.** O que importa é **de onde vem o buraco e o que enche a reserva de volta**:
+  - **Buraco cíclico** (IPCA baixo num mês, carência de um CRI) passa: o KNIP11 pagou acima do resultado em 4 de 6 meses (set/24–fev/25), tinha reserva de ~10× o buraco e se recuperou **sem corte**.
+  - **Buraco estrutural** (a renda recorrente ficou menor que o provento) acaba em corte. O XPML11 pagou acima do recorrente por **29 meses**, enchendo a reserva com **venda de imóveis**, que não se repete. Cortou de R$ 0,92 para R$ 0,80 em nov/2026, mesmo com ~2,4 meses de fôlego.
+  - **Emissão de cotas dilui a reserva:** mais cotas dividindo a mesma reserva.
+- **Por isso, a leitura completa tem três camadas:**
+  1. **Payout de 12 meses** (distribuído ÷ resultado **recorrente**, sem ganho de venda): acima de 100% acende o alerta.
+  2. **Meses de fôlego:** quanto tempo a reserva aguenta.
+  3. **Origem:** inflação ou carência são toleráveis; vacância, calote ou dependência de vendas não são.
+- **Em estudo:** os números de corte, como o máximo de payout e o mínimo de meses de fôlego, ainda não foram decididos (M8). O mercado não tem régua pronta; pesquisa completa em `project-history/plans/escola-investimentos/11-distribuicao-x-resultado.md`.
 
 ## 3. P/VP — preço × valor do patrimônio
 - **VP/cota:** o patrimônio do fundo dividido pelo número de cotas (MXRF11: R$ 9,16). Está no informe mensal (§0).
@@ -110,7 +118,7 @@ Pegue o último relatório gerencial de um FII de papel no Fundos.NET (→ §0) 
 
 ## Checagem (≥ 80%)
 1. Por que um DY de 18% pode ser um mau sinal? (→ §1)
-2. O que acontece com um fundo que distribui acima do resultado por 6 meses? E por que a resposta depende da reserva? (→ §2, §2.2)
+2. O que acontece com um fundo que distribui acima do resultado por 6 meses? Por que a resposta depende da reserva **e** da origem do buraco? (→ §2, §2.2)
 3. Por que comparar o FII com o CDI **líquido** e não com o bruto? (→ §4)
 4. Num fundo IPCA+, por que parte do provento não é renda de verdade? (→ §6)
 5. Uma cota caiu 5% num dia. Que três coisas você confere antes de concluir que o fundo piorou? (→ §7)
