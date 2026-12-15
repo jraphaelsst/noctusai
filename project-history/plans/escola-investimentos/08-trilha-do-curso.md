@@ -40,6 +40,8 @@
 
 **Decisão do dono (2026-12-15):** o curso tem uma **trilha de Análise Fundamentalista** própria (números e fundamentos — inclui hoje M7, M8, M11, M13) e, separado, um **módulo de Análise Técnica** (gráficos). **Prioridade agora: fundamentos.** A técnica fica para depois (ponteiro: certificação CNPI-T da APIMEC). Ementas de referência de análise fundamentalista em pesquisa → vira `09-analise-fundamentalista.md` e reordena este mapa.
 
+**Modo de trabalho (dono, 2026-12-15):** **carteira primeiro; o curso é construído em paralelo** — cada conversa sobre a carteira alimenta na hora a aula do módulo correspondente em `project-history/investimentos/caderno/` (M7 e M8 já abertos).
+
 **Onde estamos:** o que estudamos hoje com o MXRF11 já é material de **M6–M8** e da tese (**M10**) — o dono pulou para a prática por causa da carteira. Os módulos anteriores (M0–M5) precisam ser cobertos para a escola e para o engenheiro ter a base completa.
 
 ## 3 · M8 — "o que é um ativo sólido" (material de partida)
