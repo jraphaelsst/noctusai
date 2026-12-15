@@ -110,7 +110,10 @@ describe("O contrato espera a documentação completa", () => {
       <Arquivos processoId={PID} etapaAtual="contrato" comContrato />
     </>);
     const [falta] = incompleta.documentos_faltando;
-    const item = await screen.findByRole("button", { name: falta.rotulo });
+    // the button needs documentos + minuta + prontidão loaded in turn: under the
+    // full suite's load that chain outlives the 1s default (red on run 49673981521,
+    // green alone on 49674509538), so it gets the suite's 3s chain budget.
+    const item = await screen.findByRole("button", { name: falta.rotulo }, { timeout: 3000 });
     await waitFor(() => expect(lidas).toBe(1));
     ator.click(item);
     expect(document.activeElement).toHaveAttribute("data-chave", falta.chave);                 // it leads to the row of the checklist
