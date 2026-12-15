@@ -154,9 +154,15 @@ Você pediu à IA "deixe o sistema mais rápido". Ela ligou uma opção do frame
 - *Gabarito:* conferir as leituras de decisão (estoque no checkout, saldo, permissão) e as leituras logo depois de uma escrita na mesma requisição: com a configuração geral, todas foram para a réplica. Pedir a separação por leitura: telas na réplica; decisões, e o resto da requisição que já escreveu, na principal.
 - *Erro típico:* aceitar porque o ganho é real. O ganho é real nas telas; o risco está nas decisões que foram junto.
 
+**P16 · O4 · interpretar · → §7, A1, A4**
+Você pediu à IA para acelerar o checkout. A proposta dela: "guardar o estoque num cache com prazo de 60 s e conferir o cache antes de cobrar". A loja recebe 3 tentativas de compra por segundo no produto mais vendido. No pior caso, quantas vendas sem estoque essa proposta permite quando o produto esgota, e o que você pede no lugar?
+- *Gabarito:* 3 × 60 = até **180** vendas de um produto que já acabou (a conta usa a pior janela). No lugar: o cache fica para a vitrine; a decisão é uma escrita condicional na fonte, `UPDATE produtos SET estoque = estoque - 1 WHERE id = … AND estoque >= 1`, com `UPDATE 0` = esgotado.
+- *Erro típico:* baixar o prazo do cache para 5 s. Ainda são até 15 vendas sem estoque, e a cópia continua decidindo.
+
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa feito; lacunas fechadas na leitura (narração sem mudança, 860 palavras): A1 (a conta taxa × pior janela, que faltava para "quanto pode atrasar"), A2 (o "como medir" do atraso e de "ler o que eu escrevi" pela posição no log no Postgres, que o exercício e o §5 supõem), A3 (como pedir leitura forte por operação em três bancos), A4 (a escrita condicional em SQL). Glossário + "posição no log (LSN)" e "leitura forte por operação". Teste da aula mantido (cenário, classificação e garantia do meio), com ponteiros.
 - **Lacunas que ficaram:** não há caso real datado e público nesta aula (os casos são genéricos); um incidente público de decisão sobre réplica atrasada seria bom, se o dono quiser [não verificado: nenhum caso escolhido]. O "custo em dobro" da leitura forte do DynamoDB foi conferido na documentação da AWS em 2026-12-15 (1 unidade × meia unidade por leitura de até 4 KB; fonte na ficha).
 - **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§6, ≈ 3 min 20 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.
 - 2026-12-15 — checagem de fatos: 1 confirmados, 0 corrigidos, 1 sem fonte (mantidos marcados) — leitura forte do DynamoDB custa o dobro; segue sem caso real datado (nenhum escolhido, mantido marcado)
+- **2026-12-15 (Com a IA como demonstração):** a ordem da aula passou a ser Da prática → Aprofundando → Com a IA; o Com a IA (§7) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos da seção antiga mantidos em IA2. Os ponteiros `→ §7` continuam valendo. Nova P16 (interpretar a saída da IA, → §7).

@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 00 · Antes de começar: como estudar este curso |
-| Duração-alvo | ~9,5 min de narração (≈ 1.655 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
+| Duração-alvo | ~10,5 min de narração (≈ 1.844 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
 | Objetivo | Ao final, o aluno estuda a partir de uma necessidade, segue em frente quando trava e volta depois, fixa o que aprendeu com prática de recuperação e repetição espaçada, sabe em que ordem procurar as fontes e usa a IA como tutora com a regra "explique antes de aceitar". |
 | Pré-requisito | Aula 00.1 |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V08` [07:31–13:59] (necessidade antes do estudo), [14:31–19:00] (projeto que fabrica problemas), [23:01–23:31] (descanso) · E1, vídeo `E1:V24` [12:30–16:30] (maturação; direção antes de velocidade; plano) · E1, vídeo `E1:V23` [01:31–02:30] (ninguém acompanha tudo; fundamentos) · E1, vídeo `E1:V58` [02:01–03:00] (ninguém aprende o princípio pelo princípio; faça o melhor com o que sabe hoje) · E1, vídeo `E1:V02` [08:01] e [16:00–16:31] (aprender ensinando; refazer com as próprias palavras) · E1, vídeo `E1:V36` [24:30–28:31] (só o ponto de não aceitar sem entender; as opiniões dele sobre IA não entram) · S3 insights I1-01, I1-03, I1-04, I1-06 a I1-10, I2-79 · Bjork (1994) e Koriat e Bjork (2005), dificuldades desejáveis e ilusão de fluência · Roediger e Karpicke (2006), efeito do teste · Cepeda et al. (2006), prática distribuída · Dunlosky et al. (2013), revisão de técnicas de estudo · `../../../../METODOLOGIA.md` §0 e §4 · mapa de necessidades v2, decisão #40 · checagem de fatos 2026-12-15: Roediger e Karpicke (2006), Exp. 1: 81% × 75% (5 min), 54% × 68% (2 dias), 42% × 56% (1 semana); Exp. 2: quem releu previa lembrar mais, https://psychology.ecu.edu/wp-content/pv-uploads/sites/216/2019/03/Roediger-Karpicke-2006.pdf (lido 2026-12-15) · Dunlosky et al. (2013): 10 técnicas, só teste de prática e prática distribuída com utilidade alta, reler e grifar baixa, https://www.kent.edu/kent/news/success/all-study-strategies-not-created-equal-according-kent-state-researchers (lido 2026-12-15) |
 | Aplicação de referência | o aluno estudando com uma IA tutora, aplicado ao próprio projeto-espinha (simulado) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. São as perguntas P6, P5 e P7 do banco (`banco-de-perguntas.md`, 10 perguntas com gabarito), cada uma com o ponteiro da seção que a responde |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): "ilusão de fluência" na seção 4; escolher o material pelo momento (insight I1-03) na seção 5; nova seção 8 "Com a IA" (três pedidos de tutora; a IA entrega a resposta pronta e afirma sem fonte); teste reescrito em cenários; exercício 2 usa a IA como tutora com conferência no roteiro; glossário ganha "ilusão de fluência"; marcadores de tempo recontados · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O7 e banco de 10 perguntas em `banco-de-perguntas.md`; narração sem mudança (939 palavras); nova seção "Para aprofundar" (A1 o experimento reler × lembrar; A2 montar a revisão espaçada; A3 o roteiro para quando travar; A4 conferir na documentação oficial); teste com ponteiros; glossário ganha "bilhete da dúvida" · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): "ilusão de fluência" na seção 4; escolher o material pelo momento (insight I1-03) na seção 5; nova seção 8 "Com a IA" (três pedidos de tutora; a IA entrega a resposta pronta e afirma sem fonte); teste reescrito em cenários; exercício 2 usa a IA como tutora com conferência no roteiro; glossário ganha "ilusão de fluência"; marcadores de tempo recontados · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O7 e banco de 10 perguntas em `banco-de-perguntas.md`; narração sem mudança (939 palavras); nova seção "Para aprofundar" (A1 o experimento reler × lembrar; A2 montar a revisão espaçada; A3 o roteiro para quando travar; A4 conferir na documentação oficial); teste com ponteiros; glossário ganha "bilhete da dúvida" · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -147,7 +147,7 @@ Aplicativos de cartões com repetição espaçada, como o Anki, fazem essa conta
 **NARRAÇÃO:**
 Agora, um roteiro curto para quando você travar. Isto é uma recomendação do curso, não um resultado de pesquisa.
 Um: mude o ângulo. Volte ao trecho do ponteiro, procure outro exemplo, faça um desenho.
-Dois: peça uma pista à IA, não a resposta. Daqui a pouco, no Com a IA, você vê como pedir.
+Dois: peça uma pista à IA, não a resposta. Por exemplo: "travei neste ponto; me dê só uma pista, sem a solução".
 Três: escreva o bilhete da dúvida. Uma frase com o que você entendeu e o que não fecha. Por exemplo: "entendi que a fila guarda a tarefa; não entendi quem tira a tarefa da fila".
 Quatro: siga em frente e marque para voltar umas duas aulas depois. Releia o bilhete. Muitas vezes, o assunto seguinte já respondeu.
 Travar faz parte. Parar o curso por causa de uma dúvida é que custa caro.
@@ -169,14 +169,27 @@ Cinco: não achou? Pode ter sido inventado, ou ser de outra versão, ou de outra
 **NARRAÇÃO:**
 E lembre de escolher o material pelo momento. A documentação é ótima para "como se usa". Para "por que funciona assim", os livros e os blogs de engenharia rendem mais, quando você já tiver base.
 
-### 9. Com a IA (≈ 40 s)
+### 9. Com a IA (≈ 1 min 40 s)
 
-**TELA:** três balões de pedido, um por vez, saindo do aluno para o tile neutro "IA tutora": "me faça 3 perguntas, uma por vez, sem as respostas" · "travei: me dê só uma pista" · "vou explicar; aponte o que está errado ou faltando". Depois, dois cartões de alerta, na cor de alerta: "entregou a resposta pronta" e "afirmou com segurança, sem fonte". Embaixo do segundo, a seta para a escada de fontes: "confere".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code (ou a IA que você usa), com o selo "demonstração · a IA executa, você julga". O tile neutro ganha o rótulo "IA tutora". O pedido: "Me faça três perguntas sobre a aula de hoje (prática de recuperação, repetição espaçada, ilusão de fluência), uma de cada vez, sem as respostas." A resposta (exemplo): "Pergunta 1: o que é a ilusão de fluência? Resposta: é achar que sabe porque o texto ficou familiar…". A palavra "Resposta" ganha o halo de alerta: "entregou a resposta pronta". Depois, três balões de pedido, um por vez: "sem a resposta, por favor" · "vou explicar; aponte o que está errado ou faltando" · "travei: me dê só uma pista".
 
 **NARRAÇÃO:**
-Para usar a IA como tutora, três pedidos funcionam bem. "Me faça três perguntas sobre isto, uma de cada vez, sem as respostas." "Travei: me dê só uma pista." "Vou explicar o conceito; aponte o que está errado ou faltando."
-E dois erros dela que você precisa pegar. Primeiro, ela tende a entregar a resposta pronta, e aí o esforço de lembrar some. Peça a pista, não a solução.
-Segundo, ela afirma com a mesma segurança o que é certo e o que é inventado: um número, uma opção de configuração, o autor de uma frase. E costuma concordar com você mesmo quando você erra. Se for importante, confira na fonte.
+Agora, a aula feita com a IA, usada como tutora. Aqui, o Claude Code; o pedido é o mesmo na IA que você usa.
+O básico: pedir que ela faça você lembrar, sem olhar. "Me faça três perguntas sobre a aula de hoje, uma de cada vez, sem as respostas."
+Repare no que voltou: a pergunta, e logo embaixo a resposta. É o primeiro erro típico: ela tende a entregar a resposta pronta, e aí o esforço de lembrar some. Peça de novo, sem a resposta, e responda sem olhar.
+Depois, mais dois pedidos que funcionam bem. "Vou explicar o conceito; aponte o que está errado ou faltando." E, quando travar: "me dê só uma pista". A pista, não a solução.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o pedido: "Terminei a aula no dia 10. Monte as minhas revisões em +1, +3, +7 e +21 dias." A resposta (exemplo): "dias 11, 14, 21 e 42". Ao lado, a conta do A2: "10 + 1 = 11 · 10 + 3 = 13 · 10 + 7 = 17 · 10 + 21 = 31"; a resposta ganha a etiqueta "? contou cada intervalo a partir da revisão anterior". Depois, um segundo balão da IA: "segundo a pirâmide de aprendizagem, você retém 90% do que ensina". Ele ganha ✗: "sem base em pesquisa (§4) · fonte?". Por último, o aluno explica um conceito errado de propósito; a IA responde "perfeito!", e o balão ganha ✗: "concordou".
+
+**NARRAÇÃO:**
+Agora, aprofundando com a IA. Peça que ela monte a sua revisão espaçada: aula terminada no dia dez, revisões em mais um, três, sete e vinte e um dias.
+Ela devolve onze, catorze, vinte e um e quarenta e dois. Confira com a conta do A dois: os intervalos contam a partir do fim da aula, e as revisões caem nos dias onze, treze, dezessete e trinta e um. Ela contou cada intervalo a partir da revisão anterior. Não é absurdo, mas não é o que você pediu, e quem confere é você.
+O segundo erro típico: ela afirma com a mesma segurança o que é certo e o que é inventado: um número, uma opção de configuração, o autor de uma frase. Aqui, ela cita a pirâmide dos noventa por cento, que você já sabe que não tem base. Peça a fonte e confira, como no A quatro.
+E o terceiro: ela costuma concordar com você mesmo quando você erra. Explique algo errado de propósito e veja se ela aponta. Se for importante, confira na fonte.
 
 ### 10. Fechamento (≈ 15 s)
 

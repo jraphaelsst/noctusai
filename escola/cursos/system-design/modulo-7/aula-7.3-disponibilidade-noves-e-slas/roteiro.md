@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 7 · Confiabilidade e operação |
-| Duração-alvo | ~9,9 min de narração (≈ 1738 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
+| Duração-alvo | ~11,0 min de narração (≈ 1918 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno converte uma porcentagem de disponibilidade (99,9%) em minutos de indisponibilidade por dia e por mês, separa SLI, SLO e SLA e escreve um SLO medível como cláusula (o que conta como ruim, o que não conta, onde se mede), com alarme pela velocidade de gasto do orçamento e política combinada para quando ele acaba. |
 | Pré-requisito | Aula 7.2 (redundância) · Aula 6.2 (percentis) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V31` [23:01–24:01] (a cláusula de 99,5% no contrato; o que conta como fora do ar) · Google, *Site Reliability Engineering* (2016), cap. 3 (orçamento de erro, 100% é o alvo errado) e cap. 4 (SLI, SLO, SLA) · DDIA cap. 1 · S3 insights I2-61 (noves como orçamento; quatro noves < 9 s por dia), I2-62 (banco não pode parar dias), I2-64 (deploy consome o orçamento) · Google, *The Site Reliability Workbook* (2018), cap. 2 (SLO como documento, política do orçamento de erro) e cap. 5 (alerta por velocidade de gasto; 14,4× em 1 h ≈ 2% do orçamento de 30 dias) · caixa de ferramentas (privada) item 36 (SLO como cláusula) · **Checagem de fatos 2026-12-15:** SRE Workbook, cap. 5, tabela 5-6: 2% em 1 h → 14,4 (page); 5% em 6 h → 6 (page); 10% em 3 dias → 1 (ticket): https://sre.google/workbook/alerting-on-slos/ (lido 2026-12-15) |
 | Precisão (⚠) | 99,5% dá **432 s = 7 min 12 s por dia**, não "18 s por dia" (SOLUC [23:31]); o número mensal do vídeo (~3 h 39 min) está certo para o mês médio de 30,4 dias. Na narração, a conta aparece em uma frase. Tabela (mês médio de 30,4 dias): 99% → 14 min 24 s/dia, ~7 h 18 min/mês · 99,5% → 7 min 12 s, ~3 h 39 min · 99,9% → 1 min 26 s, ~43 min 50 s · 99,99% → 8,6 s, ~4 min 23 s · 99,999% → 0,86 s, ~26 s. Composição em série: 0,999³ ≈ 0,997. Em paralelo, 1 − (1 − a)², **só se as cópias forem independentes** (ponte com o modo comum da 7.2). |
 | Aplicação de referência | página de status de um serviço de nuvem · contrato com SLA, reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (13 perguntas, com gabarito) |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; "Para aprofundar" A1–A4 (por tempo × por pedidos e conta inversa, conta da velocidade de gasto, SLI a partir dos logs e sonda externa, série e paralelo); ponteiros no teste; resposta 2 sem cobrar o canário (aula posterior); narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (14 perguntas, com gabarito) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; "Para aprofundar" A1–A4 (por tempo × por pedidos e conta inversa, conta da velocidade de gasto, SLI a partir dos logs e sonda externa, série e paralelo); ponteiros no teste; resposta 2 sem cobrar o canário (aula posterior); narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
@@ -160,12 +160,26 @@ Por fim, a conta das dependências.
 Mas essa conta supõe que as cópias caem de forma **independente**. Com o modo comum da aula sete ponto dois, ela é otimista demais.
 E só entra na conta em série a dependência sem a qual o serviço **não responde**. Se o serviço sabe funcionar sem ela, de outro jeito, ela sai da multiplicação. Como fazer isso é o assunto da próxima aula.
 
-### 9. Com a IA (≈ 30 s)
+### 9. Com a IA (≈ 1 min 30 s)
 
-**TELA:** uma conversa genérica com uma IA. O pedido: "escreva a consulta do SLI de criar pedido a partir dos logs". A resposta mostra "média da latência < 300 ms"; a palavra "média" ganha um ✗ na cor de alerta e é trocada por "fração de pedidos bons". Uma segunda linha, "medido no servidor", ganha a etiqueta "e quem nem chegou?".
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal de um assistente de IA (o exemplo é o Claude Code; qualquer assistente serve). O pedido: "Monte a tabela de noves (99%, 99,5%, 99,9%, 99,99%) com o tempo fora permitido por dia e por mês de 30 dias. E diga, no meu caso, qual é o SLI, qual é o SLO e qual é o SLA." A resposta é uma tabela; a linha "99,5% · por dia: 18 s · por mês: 3 h 36 min" fica em destaque. Ao lado, um cartão "confira": a conta refeita à mão, "0,005 × 1.440 min = 7,2 min = 7 min 12 s por dia" e "0,005 × 43.200 min = 216 min = 3 h 36 min"; o "18 s" ganha ✗ e o "3 h 36 min" ganha ✓. Embaixo, três etiquetas da resposta: "SLI: a medida ✓", "SLO: a meta interna ✓", "SLA: a meta interna com multa ✗ (é o contrato, com folga abaixo do SLO)". Carimbo no canto: "a IA executa, você julga".
 
 **NARRAÇÃO:**
-Com a IA, peça a consulta que calcula o seu SLI a partir dos logs, e a tabela de noves. Depois confira dois erros comuns. O primeiro é medir a média da latência em vez da fração de pedidos bons: a média esconde a cauda, como você viu na aula de percentis. O segundo é contar só o que o servidor registrou, e esquecer o pedido que nem chegou. E refaça uma linha da tabela de noves: conta de porcentagem é onde a resposta errada parece mais confiante.
+Agora, a aula feita com uma IA. O exemplo é o Claude Code, mas vale para qualquer assistente.
+O básico: peça a tabela de noves, com o tempo fora por dia e por mês, e peça para ela separar SLI, SLO e SLA no seu caso.
+Depois refaça uma linha da tabela. Aqui, noventa e nove e meio por cento por mês está certo: três horas e trinta e seis minutos. Mas por dia ela escreveu dezoito segundos. A conta é meio por cento de mil quatrocentos e quarenta minutos: sete minutos e doze segundos. Conta de porcentagem é onde a resposta errada parece mais confiante.
+E confira as três siglas. O SLA não é "o SLO com multa": é o contrato, e fica abaixo do SLO, com folga.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um novo pedido: "Escreva a consulta do SLI de `POST /pedidos` a partir dos logs, e o alarme de velocidade de gasto para SLO de 99,9%." A resposta mostra "`SELECT avg(duracao_ms) FROM log_aplicacao ...` → SLI ok se a média < 300 ms"; a palavra "avg" ganha ✗ na cor de alerta e é trocada por "fração de pedidos bons", como na consulta da A3. "log_aplicacao" ganha a etiqueta "e quem nem chegou?" e uma seta para "log do balanceador + sonda externa". Depois, o alarme: "alerte se a taxa de erro passar de 0,1% em 5 minutos"; ao lado, a tabela da A2 com as três janelas (14,4× em 1 h, 6× em 6 h, 1× em 3 dias), e o rótulo "0,1% em 5 min: toca à toa, e não diz quanto do orçamento foi".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça à IA a consulta do SLI da parte três, e o alarme da parte dois.
+Na consulta, confira dois erros comuns. O primeiro é medir a média da latência em vez da fração de pedidos bons: a média esconde a cauda, como você viu na aula de percentis. O segundo é contar só o que a aplicação registrou, e esquecer o pedido que nem chegou. A fonte certa é o log do balanceador, com uma sonda externa para o que nem entra.
+No alarme, a IA costuma propor "taxa de erro acima do SLO em cinco minutos". Isso toca a cada soluço e não diz quanto do orçamento foi gasto. Peça as três janelas da velocidade de gasto, e confira um dos números: catorze vírgula quatro vezes, por uma hora, gasta dois por cento do mês.
 
 ### 10. Fechamento (≈ 15 s)
 

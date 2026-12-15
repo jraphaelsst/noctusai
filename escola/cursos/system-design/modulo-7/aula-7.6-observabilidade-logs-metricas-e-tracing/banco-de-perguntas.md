@@ -142,14 +142,20 @@ Por que se diz que observabilidade é responder perguntas novas "sem subir códi
 - *Gabarito:* se, para saber onde o tempo vai, você precisa acrescentar logs e fazer deploy, a resposta chega horas depois e o problema pode ter passado. Exemplo: "os pedidos lentos de hoje gastam o tempo em que etapa?" se responde abrindo traces já guardados; sem trace e sem id nos logs, só com código novo.
 - *Erro típico:* "observabilidade é ter um painel". Painel responde perguntas que você já previu.
 
+**P16 · O5 · interpretar · → §8, A2**
+O trace de "criar pedido" termina na publicação da mensagem, e o worker aparece como um trace separado. Você pede ajuda à IA, que responde: "No worker, chame `start_trace()` no começo do consumo e grave o `id_rastreio` novo em cada log. Assim você consegue seguir o pedido." Isso resolve? O que você pede no lugar?
+- *Gabarito:* não resolve: o worker continua com um trace novo, sem ligação com o da API; os logs ficam com um id diferente do pedido original, e o caminho de ponta a ponta continua partido. O certo (A2): quem publica põe o `traceparent` (id do rastreio + id do trecho pai) nos atributos da mensagem; o worker lê de lá e cria os próprios trechos como filhos daquele pai, e grava o mesmo id do rastreio nos logs.
+- *Erro típico:* aceitar porque "agora o worker tem trace e log com id". Ter um id não é ter **o mesmo** id do começo ao fim.
+
 ### Conferência nos dois sentidos
 
-- **Todo objetivo tem pergunta:** O1: P1, P15 · O2: P2, P13 · O3: P4, P5 · O4: P3, P6 · O5: P7, P8 · O6: P9, P10, P11 · O7: P12, P14.
+- **Todo objetivo tem pergunta:** O1: P1, P15 · O2: P2, P13 · O3: P4, P5 · O4: P3, P6 · O5: P7, P8, P16 · O6: P9, P10, P11 · O7: P12, P14.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** ler o trace e o caminho crítico → A1; `traceparent` e atributo da mensagem → A2; conta de séries → A3; escoamento da fila → A4; head × tail sampling → A5; `jq` e níveis → A6; alerta por SLO → aula 7.3 §4 (anterior).
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 2 (P1, P15) · calcular 2 (P4, P5) · achar 2 (P7, P8) · diferenciar 1 (P2) · decidir 3 (P9, P10, P11) · refutar 2 (P12, P13) · interpretar 3 (P3, P6, P14). **Total: 15.**
+- **Contagem por tipo:** explicar 2 (P1, P15) · calcular 2 (P4, P5) · achar 2 (P7, P8) · diferenciar 1 (P2) · decidir 3 (P9, P10, P11) · refutar 2 (P12, P13) · interpretar 4 (P3, P6, P14, P16). **Total: 16.**
 
 ## Revisão
 
 - 2026-12-15 (revisão 2): mapa em 7 camadas, objetivos O1–O7 e banco de 15 perguntas. Lacunas viraram leitura: A1 (ler um trace, trecho pai e filho, caminho crítico; o exercício pedia "meça e compare" sem ensinar a ler), A2 (`traceparent` e o id nos atributos da mensagem; a resposta 3 do teste cobrava isso), A3 (conta de cardinalidade), A4 (conta da fila: profundidade × idade × taxas), A5 (amostragem na entrada × no fim), A6 (filtrar log estruturado com `jq`; níveis). Glossário: trecho, caminho crítico, `traceparent`, amostragem. Narração sem mudança (800 palavras). Lacunas que ficaram: escolha de ferramenta (Prometheus, Grafana, fornecedores) não é ensinada nem cobrada; exemplos de consulta de métrica (PromQL) ficaram de fora de propósito.
 - 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§7), com A1–A6 narrados em TELA/NARRAÇÃO (871 palavras, ≈ 5 min); sem teto de tempo; narração total 1671 palavras (~9,5 min). Ponteiros `→ An` mantidos.
+- 2026-12-15: ordem Da prática → Aprofundando → Com a IA; o "Com a IA" virou demonstração (IA1 o básico com a IA, IA2 aprofundando com a IA), com os erros típicos antigos mantidos na IA2. Ponteiros `→ §n` do Com a IA continuam válidos. Pergunta nova: P16 (interpretar a saída da IA sobre o trace partido na fila, → §8, A2). Total 16.

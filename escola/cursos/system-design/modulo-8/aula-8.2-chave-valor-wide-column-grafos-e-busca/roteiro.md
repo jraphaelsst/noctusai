@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 8 · Modelos de dados e armazenamento |
-| Duração-alvo | ~10,6 min de narração (≈ 1848 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
+| Duração-alvo | ~11,5 min de narração (≈ 2013 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno reconhece o problema que cada tipo de banco resolve (chave-valor, wide-column, grafo) e sobe a escada da busca na ordem certa: LIKE → busca de texto do próprio banco (com `pg_trgm` e `unaccent`) → motor de busca como projeção, alimentado por CDC; e monta a receita do segundo degrau em português (configuração `portuguese` dos dois lados, pesos por campo, `websearch_to_tsquery`, `unaccent` por função imutável). |
 | Pré-requisito | Aula 3.4 (índices) · Aula 8.1 (relacional × documento) |
 | Fontes (internas, não narradas) | DDIA cap. 2 (modelos de grafo) e cap. 3 (índice invertido; famílias de colunas do Bigtable/Cassandra × armazenamento colunar analítico) · documentação do PostgreSQL (busca de texto: `tsvector`, `to_tsquery`, `ts_rank`, coluna gerada, índice GIN; extensões `pg_trgm` e `unaccent`) · documentação do Debezium (CDC lendo o WAL) · documentação do PostgreSQL (*replication slots*: o slot lógico retém WAL enquanto o consumidor atrasa; consumidor parado pode encher o disco da principal; `pg_trgm` com GIN indexa `LIKE '%x%'`; stemmer Snowball do português: "correndo"/"correr" → mesmo radical) · E1, vídeo `E1:V09` (núcleo da busca; tabela LIKE × FTS em [32:31–34:30]) · E1, vídeo `E1:V17` [23:01–32:31] (LIKE em escala, índice invertido, motor de busca alimentado por CDC na venda de ingressos) · E1, vídeo `E1:V04` [17:00–18:00] (limites do FTS levando ao motor de busca) · E1, vídeo `E1:V03` [32:31–33:30] (projeção para o motor de busca) · E1, vídeo `E1:V31` [16:30] (chave-valor; o rótulo "colunar" corrigido) · documentação do PostgreSQL (configurações de busca de texto, `setweight`, `websearch_to_tsquery`; colunas geradas exigem expressão imutável; `unaccent` não é imutável) · caixa de ferramentas (privada) item 8 (receita de busca pt-BR) |
 | Aplicação de referência | sessão de login (chave-valor) · "pessoas que você talvez conheça" (grafo) · busca de produto num marketplace como o Mercado Livre · venda de ingressos de um show grande (o degrau de escala), reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (15 perguntas, com gabarito) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (16 perguntas, com gabarito) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" A1–A4 (a receita da busca em SQL e a leitura do `EXPLAIN ANALYZE`; `pg_trgm` na prática; o mesmo formato no relacional antes de um banco novo; CDC na prática e o leitor parado); precisão: "a busca volta vazia" → "perde resultados" (configuração diferente nos dois lados nem sempre zera o resultado); ponteiros no teste; narração 998 → 998 palavras · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" A1–A4 (a receita da busca em SQL e a leitura do `EXPLAIN ANALYZE`; `pg_trgm` na prática; o mesmo formato no relacional antes de um banco novo; CDC na prática e o leitor parado); precisão: "a busca volta vazia" → "perde resultados" (configuração diferente nos dois lados nem sempre zera o resultado); ponteiros no teste; narração 998 → 998 palavras · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -173,11 +173,27 @@ Primeiro: **a mesma mudança pode chegar duas vezes**, por exemplo se o worker c
 Segundo: **leitor parado enche o disco**. Se o worker para, o slot não anda, e o banco guarda o log desde aquele ponto. A consulta da tela mostra cada slot e quantos bytes de log ele está segurando. Alerte quando esse número crescer.
 E, desde o PostgreSQL treze, existe um teto para isso. Passado o teto, o banco descarta o log e o slot fica inválido. O leitor precisa recomeçar do zero, mas o disco do banco principal fica salvo.
 
-### 8. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 1 min 30 s)
 
-**TELA:** uma conversa genérica com uma IA. O pedido: "busca de produtos em português, sem acento, com relevância". A resposta mostra uma coluna gerada com "unaccent" dentro; um ✗ na cor de alerta acende com o erro do banco "a função precisa ser imutável". Uma segunda linha, "to_tsquery(texto do usuário)", ganha a etiqueta "quebra com aspas". Por fim, "EXPLAIN ANALYZE" acende ao lado, com "índice usado? ✓".
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal de um assistente de IA (o exemplo é o Claude Code; qualquer assistente serve). O pedido: "Na minha loja tenho: o carrinho de cada sessão, a leitura de 2.000 sensores de temperatura por minuto, 'clientes que compraram isto também compraram' e a busca de produtos (50 mil itens). Que forma de banco serve para cada pergunta?" A resposta, em quatro linhas: "carrinho: chave-valor (Redis)"; "sensores: wide-column (Cassandra)"; "recomendação: grafo (Neo4j)"; "busca: Elasticsearch". Ao lado, um cartão "confira": "a forma de cada pergunta ✓"; "precisa de um banco novo para cada uma? 2.000 por minuto, 50 mil itens: o PostgreSQL que você já tem dá conta? ✗ — a escada, degrau a degrau". Carimbo no canto: "a IA executa, você julga".
+
 **NARRAÇÃO:**
-A IA conhece essa receita, mas costuma errar em pontos previsíveis. Ela põe o unaccent direto na coluna gerada, e o banco recusa, porque a coluna gerada só aceita funções que dão sempre o mesmo resultado, e o unaccent não é declarado assim; a saída comum é uma função própria que embrulha o unaccent com o dicionário fixo. Ela passa o texto do usuário para uma função que quebra com aspas. E esquece de conferir o plano. Rode o EXPLAIN ANALYZE, com dados de verdade, e veja o índice sendo usado.
+Agora, a aula feita com uma IA. O exemplo é o Claude Code, mas vale para qualquer assistente.
+O básico: liste as perguntas que o seu sistema faz e peça a forma de banco que serve para cada uma.
+A IA costuma acertar a forma: chave-valor para o carrinho, wide-column para sensores, grafo para recomendação, motor de busca para a busca. O erro está no salto. Ela põe um banco novo para cada pergunta, sem olhar os números. Dois mil sensores por minuto e cinquenta mil produtos cabem, com folga, no banco que você já tem. Peça a escada: qual degrau o seu volume pede hoje, e que número faria subir.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um novo pedido: "Monte a busca de produtos em português, sem acento, com relevância, no PostgreSQL, e o CDC para o motor de busca quando precisar." A resposta mostra uma coluna gerada com `unaccent(...)` dentro; um ✗ na cor de alerta acende com o erro do banco "a função precisa ser imutável", e ao lado aparece a função `sem_acento` da A1. Uma segunda linha, `to_tsquery('portuguese', texto_do_usuario)`, ganha a etiqueta "quebra com aspas" e é trocada por `websearch_to_tsquery`. Um "EXPLAIN ANALYZE" acende, com "índice usado? ✓" e "Execution Time". Depois, o desenho do CDC proposto: "Debezium → fila → worker"; um cartão "e se o worker parar?" fica vazio na resposta, e o aluno escreve: "alerta nos bytes que o slot segura · teto `max_slot_wal_keep_size`".
+
+**NARRAÇÃO:**
+Agora, aprofundando. A IA conhece a receita da parte um, mas costuma errar em pontos previsíveis.
+Ela põe o unaccent direto na coluna gerada, e o banco recusa, porque a coluna gerada só aceita funções que dão sempre o mesmo resultado, e o unaccent não é declarado assim. A saída comum é a da receita: uma função própria que embrulha o unaccent com o dicionário fixo.
+Ela passa o texto do usuário para uma função que quebra com aspas. A da receita, websearch to tsquery, aceita o texto como o usuário digita.
+E esquece de conferir o plano. Rode o EXPLAIN ANALYZE, com dados de verdade, e veja o índice sendo usado.
+Se pedir o CDC, confira o perigo da parte quatro: o que acontece se o leitor parar. Se a resposta não fala do slot segurando log e enchendo o disco, ela está incompleta.
 
 ### 9. Fechamento (≈ 15 s)
 

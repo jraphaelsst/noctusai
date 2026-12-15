@@ -144,8 +144,24 @@ Descreva, passo a passo, como provar com duas sessões que o seu banco deixa pas
 - *Gabarito:* tabela com duas contas (ex.: 300 e 300). Sessão 1: `BEGIN;` (padrão) e lê a conta A. Sessão 2: transfere 100 de B para A e dá `COMMIT`. Sessão 1: lê a conta B (200) e soma 300 + 200 = 500 ≠ 600: leitura torta. Repetir com `BEGIN ISOLATION LEVEL REPEATABLE READ;` na sessão 1: ela lê B = 300 (a foto do começo), total 600.
 - *Erro típico:* rodar tudo numa sessão só, um comando depois do outro. Sem duas transações abertas ao mesmo tempo, não há anomalia de isolamento para ver.
 
+**P15 · O7 · interpretar · → §8, A5**
+Você pediu à IA o laço de nova tentativa para "sair do plantão" em serializável. Ela devolveu:
+```
+while True:
+    try:
+        cur.execute("UPDATE plantao SET de_plantao = false WHERE medico = %s", (m,))
+        conn.commit()
+        break
+    except Exception:
+        conn.rollback()
+```
+Liste o que está errado e diga como fica o laço certo.
+- *Gabarito:* (1) tenta para sempre: o certo é poucas tentativas (ex.: 3) e depois "tente de novo em instantes"; (2) captura qualquer erro: só `40001` (serialização) ou `40P01` (impasse) se repetem, o resto é devolvido; (3) refaz só o `UPDATE`: a transação inteira precisa ser refeita, abrindo em serializável, contando quem está de plantão e decidindo de novo, porque a decisão foi tomada sobre dados que mudaram; (4) não há espera curta e sorteada entre as tentativas. E-mail ou aviso, só depois do laço e se confirmou.
+- *Erro típico:* trocar só o `while True` por "até 3 vezes". O laço continua repetindo uma escrita sem a leitura que a justificava, e continua engolindo qualquer erro.
+
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa feito; narração sem mudança (859 palavras). Lacunas fechadas na leitura: A1 (descobrir e mudar o nível, leitura suja e *read uncommitted*), A2 (mesmo nome, comportamentos diferentes, com Postgres, MySQL/InnoDB e Oracle), A3 (o plantão em duas sessões e as mensagens `40001`; o exercício pedia isso sem ensinar), A4 (linhas que não existem: contador com escrita atômica), A5 (o laço em pseudocódigo; a conta p^N). Glossário: "leitura suja" e "linha de contador". Teste: a pergunta 2 (memória: "por que passa pelo snapshot") virou interpretar (saída de duas sessões) e foi para o topo; ponteiros em todas.
 - **Lacunas que ficaram:** SQL Server e o *read committed snapshot* não entram (comportamento depende da instalação). Restrições de exclusão do Postgres (`EXCLUDE`, para horários sobrepostos) ficam fora; podem entrar se um aluno pedir. A taxa "~30% de conflito" de A5 é regra de bolso nossa, não número de fonte.
 - **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§7, ≈ 4 min 50 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.
+- **2026-12-15 (Com a IA como demonstração):** a ordem da aula passou a ser Da prática → Aprofundando → Com a IA; o Com a IA (§8) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos da seção antiga mantidos em IA2. Os ponteiros `→ §8` continuam valendo. Nova P15 (interpretar a saída da IA, → §8).

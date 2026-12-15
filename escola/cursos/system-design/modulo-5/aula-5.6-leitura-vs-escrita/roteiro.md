@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 5 · Requisitos e estimativas: decidir com números |
-| Duração-alvo | ~8,9 min de narração (≈ 1563 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
+| Duração-alvo | ~9,6 min de narração (≈ 1687 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
 | Objetivo | Ao final, o aluno decide se o trabalho é feito na leitura ou na escrita, a partir da proporção entre leituras e escritas e da distribuição (os casos extremos). |
 | Pré-requisito | Aulas 5.3 a 5.5; a aula 0.4 apresentou o caso como trade-off |
 | Fontes (internas, não narradas) | DDIA cap. 1, "Describing load" (Twitter, nov. 2012: ~4,6 mil tweets/s em média, mais de 12 mil no pico; ~300 mil leituras de timeline/s; ~75 seguidores em média → ~345 mil entregas/s; contas com mais de 30 milhões de seguidores; meta de entrega em 5 s; solução híbrida) · S2 K3 · E1, vídeo `E1:V04` [03:00–07:31] (assimetria de leitura e escrita; ⚠ abre dizendo que a maioria dos sistemas reais tem mais escrita, e no mesmo trecho mostra o contrário; a aula ensina "a maioria dos sistemas para usuário é de leitura pesada: meça") · E1, vídeo `E1:V27` [09:32–10:30] (10 leituras para 1 escrita) · E1, vídeo `E1:V17` [04:31–05:30] (100 para 1) · apresentações públicas da engenharia do Twitter (2013: linhas do tempo pré-montadas mantidas só para contas ativas), como fonte do desperdício com inativos · **Checagem de fatos 2026-12-15:** inativos fora da entrega e meta de 5 s: High Scalability, "The Architecture Twitter Uses to Deal with 150M Active Users…", 08/07/2013, resumo da palestra "Timelines at Scale" (T3, resumo de terceiro): https://highscalability.com/the-architecture-twitter-uses-to-deal-with-150m-active-users/ (lido 2026-12-15); o texto cita uma conta com 31 milhões de seguidores como exemplo, sem corte numérico, que segue [não verificado] |
 | Aplicação de referência | Twitter/X (o caso clássico do fan-out, real) · encurtador de URL (10:1) — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 14 perguntas, com ponteiro) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 15 perguntas, com ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): o desperdício de entregar para inativos; medir a proporção por tabela, não só pelo sistema; bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (como medir a proporção no banco e na API; as três contas do fan-out; onde pôr o corte da saída híbrida e como a leitura junta os dois lados; pré-calcular × cache); teste: perguntas 2 e 3 (de memória) trocadas por uma de interpretar (estatísticas por tabela) e uma de decidir (inativos), com ponteiros; o exercício 3 passa a apontar o A1; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): o desperdício de entregar para inativos; medir a proporção por tabela, não só pelo sistema; bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (como medir a proporção no banco e na API; as três contas do fan-out; onde pôr o corte da saída híbrida e como a leitura junta os dois lados; pré-calcular × cache); teste: perguntas 2 e 3 (de memória) trocadas por uma de interpretar (estatísticas por tabela) e uma de decidir (inativos), com ponteiros; o exercício 3 passa a apontar o A1; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 
 ---
 
@@ -162,13 +162,27 @@ O cache, que é o assunto do módulo 6, guarda o resultado **depois** de uma lei
 Pré-calcular monta o resultado **na hora da escrita**, antes de alguém pedir. Nenhuma leitura paga o preço; cada escrita paga.
 As duas produzem dado derivado: se a caixa ou o cache se perder, dá para refazer a partir das postagens originais, como você viu na aula 0.2. Por isso a fonte da verdade continua sendo a postagem, nunca a caixa.
 
-### 7. Com a IA (≈ 35 s)
+### 7. Com a IA (≈ 1 min)
 
-**TELA:** um cartão "peça à IA": "calcule as entregas por segundo com a média de seguidores e com o caso extremo". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "pré-calcular tudo na escrita, sem olhar o caso extremo? ✗" e "'sistemas são de leitura pesada' sem nenhuma medição? ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal com o Claude Code aberto (exemplo; qualquer assistente de IA serve). O pedido aparece em texto: "Minha rede social tem 200 postagens por segundo e 20.000 leituras da linha do tempo por segundo. Devo trabalhar na leitura ou na escrita? Justifique pela proporção, e diga o que eu abro mão." A resposta entra, curta (exemplo plausível): "A leitura ganha por 100 para 1: vale pagar na escrita e entregar na caixa de cada seguidor. Você abre mão de espaço, de alguns segundos de atraso na entrega, e de simplicidade." Ao lado, um cartão "confira" com três itens que ganham ✓ um a um: "decidiu pela proporção", "fez a conta (20.000 ÷ 200 = 100)", "disse o que se abre mão".
 
 **NARRAÇÃO:**
-Com a IA, peça a conta do fan-out duas vezes: com a média e com o caso extremo. A diferença entre as duas é o tamanho do problema.
-E confira dois erros comuns. Propor entrega na escrita para todo mundo, sem perguntar pelo usuário-estrela. E afirmar a proporção de memória, para qualquer lado. Proporção se mede.
+Agora, a aula feita com um assistente de IA. No curso, o exemplo é o Claude Code; qualquer assistente serve. A IA executa; quem julga é você.
+Primeiro, o básico. Dê as escritas e as leituras por segundo e pergunte de que lado trabalhar, com o que se abre mão.
+Confira com a aula. Ela decidiu pela proporção, cem leituras para cada escrita, e não por gosto. E disse o preço: espaço, atraso na entrega e mais complexidade.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. Novo pedido: "Faça a conta do fan-out duas vezes, com a média de 150 seguidores e com a maior conta, de 3 milhões, a 30.000 entregas por segundo. Diga onde pôr o corte da saída híbrida para uma meta de 5 s. E escreva a consulta que mede a proporção por tabela no PostgreSQL." A resposta (exemplo) entra; três trechos ganham ✗, com a correção ao lado:
+- "entregue na escrita para todos os usuários" ✗ "e a conta de 3 milhões? 3.000.000 ÷ 30.000 = 100 s, acima da meta (A2, A3)"
+- "sistemas sociais escrevem mais do que leem" ✗ "proporção afirmada de memória; meça (§5, A1)"
+- "leituras = n_tup_ins + n_tup_upd" ✗ "essas colunas contam escritas; leituras são seq_scan + idx_scan (A1)"
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça a conta do fan-out duas vezes: com a média e com o caso extremo. A diferença entre as duas é o tamanho do problema. Peça também o corte da saída híbrida e a consulta que mede a proporção.
+Na revisão, três erros típicos. Primeiro, entrega na escrita para todo mundo, sem perguntar pelo usuário-estrela: três milhões de seguidores levam cem segundos, e a meta era cinco. Segundo, a proporção afirmada de memória, para qualquer lado. Proporção se mede. Terceiro, a consulta com as colunas trocadas, contando escritas como leituras. Rode a consulta e veja se o número faz sentido.
 
 ### 8. Fechamento (≈ 20 s)
 

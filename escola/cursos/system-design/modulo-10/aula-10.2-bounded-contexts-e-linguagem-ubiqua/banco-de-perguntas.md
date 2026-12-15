@@ -134,15 +134,21 @@ A IA analisou o código e sugere: "as classes `Comanda`, `Corrida` e `PedidoDoCl
 - *Gabarito:* "a palavra quer dizer a mesma coisa nos três lugares?". Não quer: compra, comanda e corrida. Campos parecidos (id, itens) não fazem regras iguais; a fusão desfaz a fronteira.
 - *Erro típico:* aceitar pelo percentual de campos iguais. A medida certa é o sentido e as regras, não a sobreposição de nomes.
 
+**P14 · O5 · interpretar · → §9, A1, A3**
+Num marketplace, você pediu à IA a tabela de campos de "produto" nos módulos Catálogo, Estoque e Frete. Ela devolveu: Catálogo escreve nome, descrição e fotos; Estoque escreve a quantidade por armazém; Frete só lê peso e dimensões, que o Catálogo escreve. E propôs: "como os três usam produto, crie uma classe Produto única, com todos os campos e um método update(dados) para qualquer mudança". O que a tabela mostra, e o que você faz com a proposta?
+- *Gabarito:* a tabela mostra três sentidos de "produto": cada módulo escreve e lê um pedaço diferente, e a única ligação obrigatória é o id do produto (A1). A classe única é a fusão que desfaz a fronteira (§9), e o `update(dados)` é o método genérico que esconde ações diferentes do negócio; cada ação ganha o próprio nome, como "dar entrada no estoque" ou "mudar as dimensões" (A3).
+- *Erro típico:* aceitar a classe única "para evitar duplicação". Campos parecidos não querem dizer o mesmo modelo.
+
 ### Conferência nos dois sentidos (2026-12-15)
 
 - Toda pergunta aponta seção existente desta aula (§2–§9, A1–A3); nenhuma aponta aula posterior. A2 cita a 10.3 só como "a próxima aula mostra"; nenhuma pergunta depende disso.
-- Objetivos cobertos: O1 (P1, P10), O2 (P2, P3, P4), O3 (P5, P6, P12), O4 (P7, P8, P9), O5 (P11, P13).
-- Tipos: explicar (P1), calcular (P3), achar (P2, P9), diferenciar (P5), decidir (P7, P8, P12), refutar (P6, P10, P13), interpretar (P4, P11).
-- Exercício: os passos 2 e 3 usam A1 (tabela de campos); o passo 4 usa §7 e A3.
+- Objetivos cobertos: O1 (P1, P10), O2 (P2, P3, P4), O3 (P5, P6, P12), O4 (P7, P8, P9), O5 (P11, P13, P14).
+- Tipos: explicar (P1), calcular (P3), achar (P2, P9), diferenciar (P5), decidir (P7, P8, P12), refutar (P6, P10, P13), interpretar (P4, P11, P14).
+- Exercício: os passos 2 e 3 usam A1 (tabela de campos); o passo 4 usa §9 (Com a IA) e A3.
 
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O5 e 13 perguntas. A aula ganhou as partes A1 (entrevista de três perguntas e tabela de campos), A2 (tirar uma ligação escondida: porta pública, dados na passagem, cópia local; provar com ferramenta de importações e com permissão por esquema no PostgreSQL) e A3 (linguagem ubíqua é por contexto; modelo canônico; métodos genéricos). Teste com ponteiros; a resposta 2 deixou de citar "evento" como saída (o conceito só chega na 10.3) e passou a apontar A2. Narração sem mudança (850 palavras).
 - **2026-12-15 (Aprofundando narrado, decisão do dono):** a antiga leitura "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (TELA + NARRAÇÃO, partes A1, A2… com os mesmos números); sem teto de tempo. Os ponteiros `→ An` continuam válidos; nenhuma pergunta mudou.
 - **Lacunas que ficaram:** nenhum caso real datado com fonte pública de "modelo único inchado"; os exemplos seguem ilustrativos.
+- **2026-12-15 (ordem nova; Com a IA como demonstração, decisão do dono):** a seção Com a IA (§9) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA); os erros típicos antigos continuam nela. Nova pergunta P14 (interpretar a saída da IA no nível aprofundado). Banco com 14 perguntas; os ponteiros antigos para a seção Com a IA continuam válidos.

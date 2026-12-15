@@ -147,15 +147,23 @@ A IA entregou: "se a chave está no cache, devolve a resposta; senão, cobra e g
 - *Gabarito:* (1) a verificação no cache não tem unicidade: dois pedidos simultâneos passam; (2) a chave não inclui a loja: duas lojas podem gerar a mesma chave; a unicidade é (loja, chave); (3) não há "em andamento" antes da cobrança nem impressão do pedido: se cair entre cobrar e gravar, ou se a chave voltar com outro valor, o desenho falha. (Se a cobrança estiver dentro de uma transação aberta, é um quarto problema.)
 - *Erro típico:* aceitar porque "funciona no teste manual", que nunca dispara pedidos em paralelo.
 
+**P17 · O6 · interpretar · → §8, A2**
+A IA escreveu o consumidor do webhook de confirmação de pagamento:
+`cur.execute("UPDATE pedidos SET situacao='pago' WHERE id=%s AND situacao='aguardando'", [id])` · `if cur.rowcount == 0: raise RuntimeError("pedido não atualizado")`.
+No log de produção aparece a mesma mensagem sendo reprocessada dezenas de vezes, sempre com esse erro. O que está acontecendo, e qual é o conserto?
+- *Gabarito:* a mensagem foi entregue de novo (ou duas vezes), e a escrita condicional funcionou: a segunda entrega encontrou o pedido já "pago", mudou zero linhas e não repetiu o efeito. O defeito é o código tratar `rowcount == 0` como falha: a exceção impede a confirmação, a fila entrega outra vez, e o ciclo não acaba. O conserto: zero linhas afetadas quer dizer "já aplicada" (ou o pedido está noutra situação, que vale registrar); o consumidor confirma a mensagem e segue.
+- *Erro típico:* "tirar a condição `AND situacao='aguardando'` para o UPDATE sempre mudar uma linha". Isso mata a idempotência: a segunda entrega reaplicaria o efeito.
+
 ### Conferência nos dois sentidos
 
-- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3 · O3: P4, P5, P6, P15 · O4: P7, P8 · O5: P10, P11 · O6: P12, P13, P14 · O7: P9, P16.
+- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3 · O3: P4, P5, P6, P15 · O4: P7, P8 · O5: P10, P11 · O6: P12, P13, P14, P17 · O7: P9, P16.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** o `INSERT … ON CONFLICT`, o `UPDATE 0/1` e o mapeamento 409/422 estão em A2; o teste em paralelo, em A4; o prazo da chave presa e a guarda, em A5; o livro de lançamentos, em A3. Ponteiros para aulas anteriores: 2.2 §3–§4, 3.3 §6, 6.8 §4, 7.4 §2–§3.
 - **Todo item do mapa tem seção:** sim; módulos 12, 13 e 15 só são citados como "para onde vai", sem pergunta.
-- **Contagem por tipo:** explicar 1 (P1) · calcular 1 (P10) · achar 2 (P14, P15) · diferenciar 2 (P2, P3) · decidir 5 (P4, P5, P6, P7, P11) · refutar 3 (P8, P9, P16) · interpretar 2 (P12, P13). **Total: 16.**
+- **Contagem por tipo:** explicar 1 (P1) · calcular 1 (P10) · achar 2 (P14, P15) · diferenciar 2 (P2, P3) · decidir 5 (P4, P5, P6, P7, P11) · refutar 3 (P8, P9, P16) · interpretar 3 (P12, P13, P17). **Total: 17.**
 
 ## Revisão
 
 - 2026-12-15 (revisão 2): mapa em 7 camadas, objetivos O1–O7 e banco de 16 perguntas. Lacunas viraram leitura: A1 (gerar e guardar a chave; conta de disco), A2 (`UNIQUE (loja_id, chave)`, `ON CONFLICT DO NOTHING RETURNING`, 409/422/resposta salva, leitura de `UPDATE 0/1`), A3 (livro de lançamentos, que a resposta 3(b) do teste já cobrava sem ensinar), A4 (como escrever o teste em paralelo, que o exercício pedia), A5 (prazo da chave presa e limpeza). Narração sem mudança (943 palavras). Ficha corrigida: o fio "quem consome é idempotente" foi aberto na 6.8 §4; esta aula o aprofunda. Lacunas que ficaram: prazo concreto da chave presa (depende do gateway; não demos número), grupo de consumidores não deduplica (está só na ficha, não narrado nem cobrado), comportamento exato do gateway Stripe com chave em processamento (cobrado só como desenho, não como fato do produto).
 - 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§7), com A1–A5 narrados em TELA/NARRAÇÃO (834 palavras, ≈ 4 min 45 s); sem teto de tempo; narração total 1777 palavras (~10,2 min). Ponteiros `→ An` mantidos.
 - 2026-12-15 — checagem de fatos: 2 confirmados (`Idempotency-Key`; chave guardada por pelo menos 24 h, na API v1 da Stripe), 0 corrigidos, 0 sem fonte
+- 2026-12-15: ordem Da prática → Aprofundando → Com a IA; o "Com a IA" virou demonstração (IA1 o básico com a IA, IA2 aprofundando com a IA), com os erros típicos antigos mantidos na IA2. Ponteiros `→ §n` do Com a IA continuam válidos. Pergunta nova: P17 (interpretar o consumidor que a IA escreveu: UPDATE 0 tratado como erro, → §8, A2). Total 17.

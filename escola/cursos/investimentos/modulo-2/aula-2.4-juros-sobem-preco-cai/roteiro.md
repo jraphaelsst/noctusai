@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 2 · Risco × retorno e o sistema financeiro |
-| Duração-alvo | ~9,1 min de narração (≈ 1595 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
+| Duração-alvo | ~10,5 min de narração (≈ 1829 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
 | Objetivo | Ao final, o aluno explica por que o preço de um ativo que paga uma renda fixada cai quando os juros sobem (e sobe quando caem), calcula o novo preço com o valor presente e com a conta da renda perpétua (preço = renda ÷ taxa), mostra que quanto mais longo o prazo maior a oscilação, explica por que o pós-fixado quase não oscila, estende a ideia a outros ativos de renda, e sabe que a oscilação só vira perda realizada para quem vende. |
 | Pré-requisito | Aulas 2.2 (a Selic e o Copom, → aula 2.2 §2, A3) e 1.5 (valor presente e taxa de desconto, → aula 1.5 A1, §3); usa pós × pré da aula 2.3 (→ aula 2.3 A3) |
 | Fontes (internas, não narradas) | Caderno `M3-renda-fixa-e-tesouro.md` §5 (regra "a taxa sobe, o preço cai"; caso da eleição de 2026, preço e taxa de resgate do Tesouro Transparente: Prefixado 2031 R$ 603,15 → R$ 542,58, 12,94% → 15,87%, −10,0%; IPCA+ 2035 R$ 2.710,07 → R$ 2.454,10, 6,88% → 8,14%, −9,4%; Selic 2031 R$ 20.055,44 → R$ 20.065,45, +0,05%; IPCA+ 2035 comprado em 26/10 a 8,02% por R$ 2.478,28 e vendável em 14/12 por R$ 2.594,04, +4,7%; crença "Tesouro não perde"; "quem leva até o vencimento recebe a taxa combinada") · aula 1.5 §3 (o PU do Prefixado 2031 como valor presente) e §4 ("se houver risco de não chegar, a taxa precisa ser maior… o módulo dois volta a esse ponto") · aula 1.2 §3 (o salto de 2,93 pontos na taxa do Prefixado 2031) · aula 0.6 §3 (mesmo título, dois prazos) · GRADE: "base de 3.6 e 7.6" · contas de preço por prazo e da renda perpétua: [conta nossa] (R$ 1.000 em 1, 3, 5, 10 e 30 anos a 12% e a 14%; R$ 1.200 por ano a 10%, 12% e 15%) · extensão a FIIs e ações: [análise] (o M7 ensina com dados) |
 | Caso real | O fim de semana da eleição de 2026 (23 → 26/10/2026, Tesouro Transparente): Prefixado 2031 −10,0% e IPCA+ 2035 −9,4% num dia, com as taxas subindo 2,9 e 1,3 pontos; Tesouro Selic 2031 +0,05%. E a volta: o IPCA+ 2035 comprado em 26/10 valia 4,7% a mais em 14/12, com a taxa caindo. |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho |
-| Mudanças | v1 (2026-12-15): primeira versão, "a escrever" na GRADE (base de 3.6 e 7.6). Usa o caso da eleição do caderno M3 §5 só para mostrar o fenômeno; marcação a mercado e "levar ao vencimento" em detalhe ficam na 3.6, a duration na 3.7, o P/VP do FII na 7.6 e o ciclo de juros em papel × tijolo na 7.13. Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). |
+| Mudanças | v1 (2026-12-15): primeira versão, "a escrever" na GRADE (base de 3.6 e 7.6). Usa o caso da eleição do caderno M3 §5 só para mostrar o fenômeno; marcação a mercado e "levar ao vencimento" em detalhe ficam na 3.6, a duration na 3.7, o P/VP do FII na 7.6 e o ciclo de juros em papel × tijolo na 7.13. Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção | não produzida (fase de conteúdo, sem mídia) |
 
 ---
@@ -124,15 +124,26 @@ Quatro crenças erradas.
 "O preço caiu, então o emissor está mal." Nem sempre. No caso da eleição, o devedor era o mesmo governo de três dias antes. O preço caiu porque a taxa exigida subiu. Às vezes a taxa sobe porque o risco do emissor piorou, e esse é outro assunto, o risco de crédito.
 "Juros subindo é sempre bom para mim." É bom para o que você ainda vai aplicar e para o pós-fixado. É ruim para o preço do que você já tem travado. Quem tem as duas coisas sente os dois efeitos.
 
-### 7. Com a IA (≈ 25 s)
+### 7. Com a IA (≈ 1 min 40 s)
 
-**TELA:** um cartão "peça à IA": "se a taxa de um título que paga R$ 1.000 em 6 anos subir de 11% para 13%, quanto cai o preço? Mostre a conta". Um cartão "confira", com três itens que ganham ✗: "disse que o preço sobe com a taxa", "usou a mesma queda para qualquer prazo", "disse que o Tesouro Selic oscila como o prefixado".
+#### IA1 — o básico com a IA
+
+**TELA:** um cartão "peça à IA": "Um título paga R$ 1.000 daqui a 5 anos. Se a taxa do mercado sobe de 12% para 14% ao ano, o que acontece com o preço dele hoje, e por quê? Mostre a conta." Um cartão "a IA devolveu" (exemplo): "O preço sobe, porque o título passa a render mais." Um cartão "confira": "sentido invertido ✗: a renda está fixada; o preço cai até render o mesmo que a alternativa (R$ 567,43 → R$ 519,37, −8,5%)".
 
 **NARRAÇÃO:**
-A IA faz bem essa conta, se você pedir para mostrar. Confira três erros comuns.
-Ela pode inverter o sentido e dizer que taxa maior aumenta o preço, porque "rende mais".
-Ela pode aplicar a mesma queda a títulos de prazos diferentes.
-E ela pode dizer que o Tesouro Selic oscila como os prefixados. Ele quase não oscila.
+Agora, a aula feita com um assistente de IA. Primeiro, o básico. Peça: "um título paga mil reais daqui a cinco anos. Se a taxa do mercado sobe de doze para catorze por cento, o que acontece com o preço dele hoje, e por quê? Mostre a conta".
+Uma resposta típica, às vezes, inverte o sentido: "o preço sobe, porque o título passa a render mais".
+Confira com a seção dois. A renda do título está fixada: mil reais. Se a alternativa passa a pagar catorze, ninguém paga o preço antigo por ele. O preço cai até render o mesmo que a alternativa. Com a conta: de quinhentos e sessenta e sete para quinhentos e dezenove, oito e meio por cento a menos. É por isso que vale pedir que ela mostre a conta.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um cartão "peça à IA": "A taxa sobe de 12% para 14%. Calcule a queda de preço de títulos que pagam R$ 1.000 em 1, 5 e 30 anos; o preço de uma renda de R$ 1.200 por ano para sempre; e diga o que acontece com o Tesouro Selic." Resposta de exemplo: "Os três caem 2%, a diferença das taxas. Perpetuidade: 1.200 ÷ 0,14 = R$ 8.571. O Tesouro Selic cai como os prefixados." Marcas: "mesma queda para prazos diferentes ✗ (−1,8%, −8,5%, −41%)"; "perpetuidade ✓"; "Tesouro Selic é pós-fixado ✗: quase não oscila".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Aplique as partes A um a A três: com a taxa subindo de doze para catorze, peça a queda de preço de títulos que pagam mil reais em um, cinco e trinta anos; o preço de uma renda de mil e duzentos por ano, para sempre; e o que acontece com o Tesouro Selic.
+Os erros típicos deste nível. Ela aplica a mesma queda a títulos de prazos diferentes, e ainda confunde pontos de taxa com queda de preço: "os três caem dois por cento". Pela parte A dois, quanto mais longe o dinheiro, mais ele balança: um vírgula oito, oito e meio e quarenta e um por cento.
+E ela diz que o Tesouro Selic cai como os prefixados. Ele é pós-fixado: passa a render a taxa nova no dia seguinte, e quase não oscila.
+A perpetuidade, oito mil quinhentos e setenta e um reais, ela acertou. Peça sempre a conta de cada prazo.
 
 ### 8. Fechamento (≈ 25 s)
 

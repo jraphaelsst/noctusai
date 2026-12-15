@@ -140,9 +140,14 @@ A prancheta de um colega para uma rede social de fotos tem: "quantos usuários: 
 - *Gabarito:* "leitura × escrita" (ou "dado atrasado"; as duas mexem no desenho). Pela A3, a proporção decide se o peso vai para cache e cópias de leitura ou para dividir as escritas; o atraso aceitável decide se cache e cópias podem ser usados. O idioma já respondido não muda o desenho.
 - *Erro típico:* "está bom, já tem o número de usuários". O número de usuários sozinho não diz onde está o peso.
 
+**P15 · O6 · interpretar · → §8**
+Você pediu à IA a prancheta da lanchonete como tabela, com as perguntas que mais mudam o desenho no topo, e recebeu, nesta ordem: "1. Idioma do app: português (cliente) · 2. Cor da marca: verde (cliente) · 3. Pedidos por dia: 1 milhão · 4. Pode ficar fora do ar no almoço?: (vazio)". O que você aponta na revisão?
+- *Gabarito:* (1) "1 milhão" não tem origem: é suposição e não diz, e precisa da etiqueta e de um dono para confirmar (para uma lanchonete, o número ainda parece alto demais); (2) a ordem está invertida: idioma e cor não mudam o desenho; pedidos por dia e fora do ar no almoço mudam (quantas máquinas, se precisa de uma segunda pronta), então vêm primeiro; (3) a pergunta de fora do ar está sem resposta: é a primeira a levar ao dono.
+- *Erro típico:* corrigir só o número e aceitar a tabela. A ordem também é saída da IA, e a coluna "o que muda no desenho" decide o que se confirma primeiro (A1).
+
 ### Conferência nos dois sentidos
-- **Todo objetivo tem pergunta:** O1: P1, P2, P11 · O2: P3 · O3: P4, P5, P12 · O4: P6, P7 · O5: P8, P9, P10 · O6: P13, P14.
-- **Contagem por tipo:** explicar 2 (P1, P2) · calcular 2 (P4, P5) · achar 1 (P8) · diferenciar 2 (P6, P10) · decidir 3 (P3, P7, P9) · refutar 2 (P11, P12) · interpretar 2 (P13, P14). **Total: 14.**
+- **Todo objetivo tem pergunta:** O1: P1, P2, P11 · O2: P3 · O3: P4, P5, P12 · O4: P6, P7 · O5: P8, P9, P10 · O6: P13, P14, P15.
+- **Contagem por tipo:** explicar 2 (P1, P2) · calcular 2 (P4, P5) · achar 1 (P8) · diferenciar 2 (P6, P10) · decidir 3 (P3, P7, P9) · refutar 2 (P11, P12) · interpretar 3 (P13, P14, P15). **Total: 15.**
 - **Ponteiros:** todos apontam para §2–§8, A1–A3 ou o glossário desta aula; nenhum aponta para aula posterior. A3 cita aulas posteriores só como "aula que aprofunda", e as perguntas cobram apenas **que** a resposta mexe naquela parte, o que A3 ensina.
 - **Números das perguntas ≠ exemplos:** P4/P5 usam 30.000 entregadores a 5 s e 1 s (o exemplo é 100.000 a 4 s; P12 retoma o exemplo de propósito, porque refuta a crença sobre o caso da aula).
 - **Releitura como aluno:** P4 dá os pedidos já em "por segundo", porque a conversão de "por dia" para "por segundo" só é ensinada na 5.5. P7 depende do tempo de entrevista, que está em A2.
@@ -152,3 +157,4 @@ A prancheta de um colega para uma rede social de fotos tem: "quantos usuários: 
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa do assunto em 7 camadas; objetivos O1–O6; banco de 14 perguntas com os 7 tipos. Conteúdo novo só como leitura: A1 (prancheta como registro, origem e dono da suposição, linha "fica de fora" com motivo), A2 (ordem das perguntas, quando parar, tempo de entrevista), A3 (que parte do desenho cada pergunta move). Glossário: "origem da resposta". Narração sem mudança (741 palavras). Nenhum erro de precisão encontrado no conteúdo existente. Lacuna: nenhum caso real datado com número público (o app de corridas segue com valores de exemplo).
 - **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.
+- **2026-12-15 (ordem nova da aula):** o Com a IA (§8) vem depois do Aprofundando e vira demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA); os ponteiros → §8 continuam válidos. Pergunta nova P15 (interpretar a saída da IA no IA2, → §8). Nenhuma parte A usava algo que só o Com a IA antigo apresentava.

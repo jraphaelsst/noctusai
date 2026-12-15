@@ -140,9 +140,14 @@ Você colou as métricas na IA, e ela respondeu: "aumente o grupo de conexões p
 - *Gabarito:* pergunte qual medida mostra que esse é o gargalo: há fila de conexões? há fila de processador no app? Sem a tabela de utilização, saturação e erros por recurso, é receita pronta. E as duas mudanças podem piorar: mais conexões disputam o banco, e mais servidores pedem ainda mais conexões.
 - *Erro típico:* aplicar porque "a IA leu as métricas". A IA propõe; a medida decide.
 
+**P16 · O5 · interpretar · → §8, A1, A3**
+A IA leu as saídas do teste de carga: `pg_stat_activity` com "active 8 · idle in transaction 60 · idle 2", `max_connections` = 70, e o erro `sorry, too many clients already` no registro do app. Ela concluiu: "o gargalo são as conexões; suba `max_connections` para 200". O app faz 800 consultas/s de 10 ms cada. O que está certo e o que você responde?
+- *Gabarito:* o gargalo (conexões) está certo. A correção é a receita pronta: subir o limite costuma piorar (mais conexões disputando os mesmos núcleos e disco). A causa está na saída: 60 conexões paradas dentro de uma transação, presas por uma transação que o app abre e não fecha. Pela Lei de Little, 800/s × 0,01 s = 8 conexões em uso bastariam. Corrija o código que deixa a transação aberta.
+- *Erro típico:* aumentar o limite porque "o erro diz que faltam conexões". O erro diz que acabaram, não por quê.
+
 ### Conferência nos dois sentidos
-- Objetivo → perguntas: O1: P1, P2, P9 · O2: P3, P4, P15 · O3: P5 · O4: P7, P8 · O5: P10, P11, P12 · O6: P6, P13 · O7: P14
-- Tipo → perguntas: explicar P1, P11, P13 · calcular P5, P10 · achar P3 · diferenciar P2 · decidir P6, P12, P14 · refutar P7, P15 · interpretar P4, P8, P9 · **Total: 15**
+- Objetivo → perguntas: O1: P1, P2, P9 · O2: P3, P4, P15 · O3: P5 · O4: P7, P8 · O5: P10, P11, P12, P16 · O6: P6, P13 · O7: P14
+- Tipo → perguntas: explicar P1, P11, P13 · calcular P5, P10 · achar P3 · diferenciar P2 · decidir P6, P12, P14 · refutar P7, P15 · interpretar P4, P8, P9, P16 · **Total: 16**
 - Ponteiros externos: nenhum na coluna de ponteiro; o `EXPLAIN ANALYZE` do exercício aponta para a aula 3.4 §5, que existe e ensina o comando.
 - Teste da aula = P9, P6, P12.
 - Releitura como aluno: P3, P4, P8 exigem A1; P5 e P14 exigem A2; P10 exige A3.
@@ -151,3 +156,4 @@ Você colou as métricas na IA, e ela respondeu: "aumente o grupo de conexões p
 
 - 2026-12-15 (revisão 2, destrinchar antes de perguntar): "Para aprofundar" com A1 (onde olhar cada recurso: comandos do Linux, Docker e PostgreSQL e o que ler em cada saída), A2 (espera na fila × tempo de resposta, que reconcilia o "50% → 1×" desta aula com o "50% → 2×" da 5.4), A3 (conexões em uso pela Lei de Little, ponto de partida do PostgreSQL, intermediário); glossário +2 (fila de execução, troca com o disco); exercício aponta para A1; teste com ponteiros. Narração sem mudança (848 palavras). Lacuna que fica: nenhum caso real datado de empresa (a aula usa o clone); aceita.
 - 2026-12-15 ("Aprofundando"): "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (sem teto de tempo, decisão do dono); os itens A1… viraram partes `#### An` com TELA e NARRAÇÃO, sem perder conteúdo; os ponteiros `→ An` continuam valendo. Narração da aula: 1.557 palavras (Aprofundando: 709).
+- 2026-12-15 (Com a IA como demonstração): a seção §8 (Com a IA) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos antigos mantidos; os ponteiros para §8 continuam valendo; +1 pergunta de interpretar a saída da IA (P16, → §8).

@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 1 · Juros, inflação e tempo |
-| Duração-alvo | ~11,0 min de narração (≈ 1928 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
+| Duração-alvo | ~12,4 min de narração (≈ 2177 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
 | Objetivo | Ao final, o aluno converte uma taxa de um período para outro com a fórmula das taxas equivalentes (mês ↔ ano, ano → dia útil), diferencia taxa proporcional de equivalente e taxa nominal de efetiva, calcula a variação percentual de um valor e diferencia "subiu 2 pontos percentuais" de "subiu 2%", com pontos-base, usando a planilha. |
 | Pré-requisito | Aula 1.1 (juros compostos, VF = VP × (1 + i)ⁿ) |
 | Fontes (internas, não narradas) | Caderno `M3-renda-fixa-e-tesouro.md` §0 (item "ponto percentual": de 12,94% para 15,87% a taxa subiu 2,93 pontos, não 2,93%) e §5 (a mesma alta, no Prefixado 2031, de 23/10 para 26/10/2026, Tesouro Transparente) · aula 0.6 §3 (o mesmo caso, pelo preço: −10,0%) · ANBIMA C-Pro I v1.2, item 1.7 (via `08` §1) · CFA Investment Foundations (valor do dinheiro no tempo; `08` §1) · **base de 252 dias úteis**: B3, "Taxas de juros", programa de treinamento DI, https://www.b3.com.br/pt_br/produtos-e-servicos/negociacao/juros/programa-de-treinamento-di/02-taxas-de-juros.htm (lido 2026-12-15: "taxas de juros são baseadas em um ano de 252 dias úteis composto por 12 meses de 21 dias úteis… Este formato se aplica à taxa Selic e a taxa DI") · **Selic meta 14,75% → 15,00% em 19/06/2025**: BCB/SGS série 432, https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados?formato=json&dataInicial=15/06/2025&dataFinal=20/06/2025 (lido 2026-12-15) · Selic 13,75% (Copom 283, 09/12/2026) e CDI 13,65% (`02` §0) · **IPCA 12 meses**: 4,26% em dez/2025 e 4,82% em nov/2026, BCB/SGS série 13522, https://api.bcb.gov.br/dados/serie/bcdata.sgs.13522/dados?formato=json&dataInicial=01/01/2025&dataFinal=31/12/2026 (lido 2026-12-15) · regra de capitalização "nominal × efetiva": matemática financeira padrão [análise] · dias úteis de out/2026 (21) e nov/2026 (19, feriados nacionais de 02/11 e 20/11) contados no calendário [conta nossa] |
 | Caso real | Três variações reais, cada uma lida em ponto e em por cento: a Selic de 15% (jun/2025) para 13,75% (dez/2026): −1,25 ponto, −8,3%; a taxa do Prefixado 2031 de 12,94% para 15,87% num fim de semana de eleição (23→26/10/2026): +2,93 pontos, +22,6%; o IPCA em 12 meses de 4,26% (dez/2025) para 4,82% (nov/2026): +0,56 ponto, +13,1%. |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho |
-| Mudanças | v1 (2026-12-15): primeira versão. Traz o item "ponto percentual" do caderno M3 §0 (12,94% → 15,87%, 2,93 pontos). A leitura de "% do CDI" fica para a aula 2.3 (GRADE). Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). |
+| Mudanças | v1 (2026-12-15): primeira versão. Traz o item "ponto percentual" do caderno M3 §0 (12,94% → 15,87%, 2,93 pontos). A leitura de "% do CDI" fica para a aula 2.3 (GRADE). Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção | não produzida (fase de conteúdo, sem mídia) |
 
 ---
@@ -135,14 +135,27 @@ E as três crenças erradas desta aula.
 "A Selic subiu meio por cento." Quando uma taxa muda, a mudança se diz em pontos: subiu meio ponto, ou cinquenta pontos-base.
 "Subiu dez e caiu dez, fiquei igual." Ficou um por cento abaixo. As variações se multiplicam.
 
-### 7. Com a IA (≈ 25 s)
+### 7. Com a IA (≈ 1 min 50 s)
 
-**TELA:** um cartão "peça à IA": "converta 1,8% ao mês para ao ano e 15% ao ano para ao mês, com juros compostos, mostrando a conta". Um cartão "confira", com três itens que ganham ✗: "1,8% × 12 = 21,6%", "15% ÷ 12 = 1,25%", "a taxa subiu 2% (quando subiu 2 pontos)".
+#### IA1 — o básico com a IA
+
+**TELA:** um cartão "peça à IA": "Converta 1% ao mês para ao ano e explique a diferença entre taxa proporcional e equivalente. E: a Selic foi de 15% para 13,75% ao ano; quanto ela caiu?" Um cartão "a IA devolveu" (exemplo): "1% ao mês equivale a 12,68% ao ano (1,01¹² − 1); a proporcional seria 12%. A Selic caiu 1,25%." Um cartão "confira": "conversão com potência ✓"; "'caiu 1,25%' ✗: caiu 1,25 ponto percentual, ou ≈ 8,3%".
 
 **NARRAÇÃO:**
-A IA converte taxas sem esforço, mas confira três erros.
-Ela pode multiplicar a taxa mensal por doze, ou dividir a anual por doze: taxa proporcional no lugar da equivalente.
-E ela pode escrever "subiu dois por cento" quando quer dizer "subiu dois pontos". Num texto sobre juros, essa troca muda o sentido. Peça que ela diga a mudança das duas formas, em pontos e em por cento.
+Agora, a aula feita com um assistente de IA. Primeiro, o básico. Peça que a IA converta um por cento ao mês para ao ano, explique a diferença entre taxa proporcional e equivalente, e diga quanto a Selic caiu de quinze para treze vírgula setenta e cinco.
+Uma resposta típica: doze vírgula sessenta e oito por cento ao ano, porque se eleva a doze; os doze por cento seriam a proporcional. Confira com a seção dois: certo.
+E depois: "a Selic caiu um vírgula vinte e cinco por cento". Aqui ela trocou as unidades. Mudança de taxa se diz em pontos: caiu um vírgula vinte e cinco ponto percentual. Em por cento, caiu uns oito vírgula três. Num texto sobre juros, essa troca muda o sentido. Peça que ela diga a mudança das duas formas, em pontos e em por cento.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um cartão "peça à IA": "Converta o CDI de 13,65% ao ano para ao mês e por dia útil, e calcule a taxa efetiva de '12% ao ano, capitalizada mensalmente'." Resposta de exemplo: "13,65% ÷ 12 = 1,14% ao mês; ÷ 365 = 0,037% ao dia. Taxa efetiva: 12% ao ano." Três erros que ganham ✗: "dividiu por 12: taxa proporcional (certo: 1,1365^(1/12) − 1 ≈ 1,07%)", "contou 365 dias corridos (o CDI usa 252 dias úteis: ≈ 0,05% por dia útil)", "efetiva = nominal (certo: 1,01¹² − 1 = 12,68%)".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Aplique as partes A um a A três: peça o CDI de treze vírgula sessenta e cinco por cento ao ano convertido para ao mês e por dia útil, e a taxa efetiva de "doze por cento ao ano, capitalizada mensalmente".
+Os erros típicos deste nível. Ela divide a taxa anual por doze, um vírgula catorze ao mês: a taxa proporcional no lugar da equivalente. O certo é elevar a um doze avos: um vírgula zero sete. Ela também pode fazer o contrário, multiplicar a mensal por doze.
+Ela divide por trezentos e sessenta e cinco dias corridos, quando a Selic e o CDI contam duzentos e cinquenta e dois dias úteis: uns zero vírgula zero cinco por cento por dia útil.
+E ela diz que a efetiva é a própria nominal, doze por cento. Pela parte A três, um por cento ao mês, capitalizado, dá doze vírgula sessenta e oito ao ano.
+Use o teste da parte A um: a anual equivalente é sempre um pouco maior que a mensal vezes doze.
 
 ### 8. Fechamento (≈ 25 s)
 

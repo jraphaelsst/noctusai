@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 5 · Requisitos e estimativas: decidir com números |
-| Duração-alvo | ~9,1 min de narração (≈ 1600 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
+| Duração-alvo | ~10,1 min de narração (≈ 1761 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
 | Objetivo | Ao final, o aluno calcula requisições por segundo, concorrência, utilização, saturação e quantas instâncias o pico pede, contando a amplificação das chamadas internas. |
 | Pré-requisito | Aulas 5.1 a 5.3 |
 | Fontes (internas, não narradas) | S3 L05, trilha B §3 #1 (capacity planning primeiro; utilização 1 GB de 2 GB = 50%; 6.000 por minuto = 100 por segundo; cenário Black Friday de 100 mil requisições simultâneas; insights I2-41 a I2-44: taxa de erro, utilização e saturação) · lei de Little (L = λ·W), conhecimento de livro-texto · modelo de fila M/M/1 (tempo de resposta ≈ tempo de serviço ÷ (1 − utilização)), usado só como intuição · E1, vídeo `E1:V21` [11:31–12:30] (um pedido vira cinco chamadas: 100 mil viram meio milhão) · E1, vídeo `E1:V17` [47:00–47:31] (sala de espera que admite em lotes; a taxa de admissão é conta nossa) · caixa de ferramentas do estudo do especialista, item 15 (amplificação por fan-out síncrono) · *Release It!* (Nygard, 2.ª ed., 2018: retentativas que multiplicam carga) · **Checagem de fatos 2026-12-15:** documentação do k6: opção `--summary-trend-stats`, padrão `avg,min,med,max,p(90),p(95)`, e `stages`: https://grafana.com/docs/k6/latest/using-k6/k6-options/reference/ (lido 2026-12-15); métricas `http_reqs`, `http_req_duration`, `http_req_failed`: https://grafana.com/docs/k6/latest/using-k6/metrics/reference/ (lido 2026-12-15); resumo de fim de teste (modos compact/full; `legacy` removido na v2.0.0): https://grafana.com/docs/k6/latest/results-output/end-of-test/ (lido 2026-12-15) |
 | Aplicação de referência | checkout de e-commerce na Black Friday (real, como Mercado Livre e Amazon; números da aula são valores de exemplo) · sala de espera de venda de ingressos no "Da prática" — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 16 perguntas, com ponteiro) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 17 perguntas, com ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): o teste de carga mede no teto e com o p99 dentro da meta; retentativas como amplificação (3 camadas × 3 tentativas = 27); bloco novo "Com a IA"; teste reescrito com cenários · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 16 perguntas; "Para aprofundar" A1 (teste de carga na prática: script k6 com carga em degraus, o que ler na saída, onde olhar o processador, como achar a vazão no teto), A2 (a lei de Little em três lugares: serviço, pool do banco da aula 1.2, sala de espera), A3 (a conta por serviço, com vazão útil, amplificação e retentativas, dizendo o que é camada e tentativa × nova tentativa); §6 e sua TELA deixam explícito que as 27 são chamadas ao serviço do fundo, com três camadas acima dele fazendo até 3 tentativas cada (a primeira e mais duas), alinhado à 6.9; exercício aponta para A1; ponteiros no teste; narração 805 → 811 palavras · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): o teste de carga mede no teto e com o p99 dentro da meta; retentativas como amplificação (3 camadas × 3 tentativas = 27); bloco novo "Com a IA"; teste reescrito com cenários · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 16 perguntas; "Para aprofundar" A1 (teste de carga na prática: script k6 com carga em degraus, o que ler na saída, onde olhar o processador, como achar a vazão no teto), A2 (a lei de Little em três lugares: serviço, pool do banco da aula 1.2, sala de espera), A3 (a conta por serviço, com vazão útil, amplificação e retentativas, dizendo o que é camada e tentativa × nova tentativa); §6 e sua TELA deixam explícito que as 27 são chamadas ao serviço do fundo, com três camadas acima dele fazendo até 3 tentativas cada (a primeira e mais duas), alinhado à 6.9; exercício aponta para A1; ponteiros no teste; narração 805 → 811 palavras · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 ---
 
 
@@ -193,13 +193,30 @@ E atenção à palavra "tentativa": ela conta a primeira chamada. "Até três te
 Se várias camadas tentam de novo, as tentativas se multiplicam. O app chama A, que chama B, que chama C. Se o app, A e B fazem até três tentativas cada, C pode receber três vezes três vezes três: vinte e sete chamadas por pedido. Com "tenta de novo até três vezes", seriam sessenta e quatro. Se só uma camada tenta de novo, o pior caso cai para três.
 Na conta de capacidade, reserve folga para as retentativas do serviço que tenta de novo.
 
-### 8. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 1 min 15 s)
 
-**TELA:** um cartão "peça à IA": "monte a tabela de capacidade: vazão no pico, concorrência pela lei de Little, instâncias com teto e folga, e a conta de cada serviço de trás". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "dividiu pela capacidade máxima, sem teto e sem a instância de folga? ✗" e "parou na porta de entrada, sem amplificação nem retentativas no banco? ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal com o Claude Code aberto (exemplo; qualquer assistente de IA serve). O pedido aparece em texto: "No pico, meu checkout recebe 3.000 requisições por segundo e cada uma leva 0,2 s. No teste de carga, uma instância aguentou 400 por segundo no teto. Quantas estão em andamento, e quantas instâncias eu preciso? Mostre a conta." A resposta entra, curta (exemplo plausível):
+- "Em andamento: 3.000 × 0,2 = 600 (lei de Little)."
+- "Instâncias: 3.000 ÷ 400 = 7,5 → 8, mais 1 de folga = 9."
+Ao lado, um cartão "confira" com três itens que ganham ✓ um a um: "usou a lei de Little", "arredondou para cima", "somou a instância de folga".
 
 **NARRAÇÃO:**
-Com a IA, peça a tabela de capacidade completa, linha por linha, e refaça a concorrência pela lei de Little para conferir.
-Os dois erros mais comuns: dividir a vazão pelo máximo que uma instância aguenta, sem teto de utilização e sem a instância de folga; e parar a conta na porta de entrada, esquecendo a amplificação e as retentativas que chegam ao banco.
+Agora, a aula feita com um assistente de IA. No curso, o exemplo é o Claude Code; qualquer assistente serve. A IA executa; quem julga é você.
+Primeiro, o básico. Dê os números do checkout e peça a conta: quantas em andamento e quantas instâncias.
+Confira com a aula. A concorrência saiu da lei de Little: três mil vezes dois décimos, seiscentas. A divisão usou o que a instância aguenta no teto, não no máximo. Arredondou para cima. E somou uma instância de folga. Refaça a conta de cabeça: é curta.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. Novo pedido: "Leia este resumo do k6 por degrau e me diga a capacidade de uma instância. Depois, monte a tabela por serviço (checkout, estoque, pagamento), com amplificação, vazão útil e retentativas, e a conta de conexões com o banco." A resposta (exemplo) entra; três trechos ganham ✗, com a correção ao lado:
+- "Capacidade: 450/s (degrau de 100 VUs)" ✗ "nesse degrau o p99 e o erro estouraram; vale o último degrau dentro (A1)"
+- "Estoque: 3.000/s ÷ 1.500 = 2 instâncias" ✗ "sem amplificação nem folga: são 2 chamadas por compra (A3)"
+- "Banco: 9 instâncias, sem conta de conexões" ✗ "9 × pool de 20 = 180 > limite padrão de 100 (A2)"
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça que ela leia o resultado do teste de carga por degrau, monte a tabela por serviço e faça a conta das conexões com o banco. E refaça a concorrência pela lei de Little para conferir.
+Na revisão, três erros típicos. Primeiro, tomar como capacidade o degrau em que a vazão foi mais alta, mesmo com o p99 e o erro fora da meta. A capacidade é a do último degrau em que tudo estava dentro. Segundo, dividir pelo máximo de uma instância, sem teto e sem a instância de folga, e parar a conta na porta de entrada, esquecendo a amplificação e as retentativas que chegam aos serviços de trás. Terceiro, esquecer o banco: nove instâncias com pool de vinte são cento e oitenta conexões, acima do limite padrão de cem.
 
 ### 9. Fechamento (≈ 20 s)
 

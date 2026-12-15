@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 2 · Risco × retorno e o sistema financeiro |
-| Duração-alvo | ~10,6 min de narração (≈ 1862 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
+| Duração-alvo | ~11,8 min de narração (≈ 2058 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
 | Objetivo | Ao final, o aluno explica o sistema financeiro em três camadas (quem faz a regra, quem fiscaliza, quem opera), diz o papel do CMN, do Banco Central, da CVM, da B3, da ANBIMA, dos bancos e das corretoras, sabe que regulador fiscaliza mas não garante resultado, e confere se uma instituição ou um profissional tem registro. |
 | Pré-requisito | Aula 1.3 (a meta de inflação, fixada pelo CMN, → aula 1.3 A4); usa a aula 0.1 (a CVM e quem pode recomendar, → aula 0.1 A5; as fontes em níveis, → aula 0.1 A2) e o caso Master da aula 0.4 (→ aula 0.4 §3) |
 | Fontes (internas, não narradas) | `08-trilha-do-curso.md` §1 (CPA 1: sistema financeiro e política econômica) e §2 (linha M2) · aula 0.1 A2 e A5 · aula 0.4 §3 (caso Master, com as fontes do caderno M3 §7.3: comunicado do FGC de 17/01/2026 e Agência Brasil de 18/11/2025) · aula 1.3 A4 (meta 3% ± 1,5 p.p., Res. CMN 5.141/2024) · **BCB, composição do SFN**, https://www.bcb.gov.br/pre/composicao/composicao.asp?frame=1 (lido 2026-12-15): ramos moeda/crédito/capitais/câmbio (normativo CMN; supervisores BCB e CVM; operadores bancos e caixas, cooperativas de crédito, corretoras e distribuidoras, bolsa de valores, bolsa de mercadorias e futuros…), seguros privados (CNSP; Susep), previdência fechada (CNPC; Previc) · **Lei 4.595/1964**, arts. 1º, 2º e 10, https://www.planalto.gov.br/ccivil_03/leis/l4595.htm (lido 2026-12-15): CMN para "formular a política da moeda e do crédito"; BCB emite moeda e fiscaliza instituições financeiras · **Lei 9.069/1995**, art. 8º (redação da Lei 14.600/2023), https://www.planalto.gov.br/ccivil_03/leis/l9069.htm (lido 2026-12-15): CMN = ministro da Fazenda (preside), ministro do Planejamento e Orçamento, presidente do BCB · **LC 179/2021**, arts. 1º, 4º e 6º, https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp179.htm (lido 2026-12-15): objetivo fundamental "assegurar a estabilidade de preços"; secundários, entre eles "zelar pela estabilidade e pela eficiência do sistema financeiro", suavizar a atividade e fomentar o pleno emprego; mandato de 4 anos do presidente, início em 1º de janeiro do 3º ano do mandato do presidente da República; autarquia sem vinculação a ministério · **Lei 6.385/1976**, arts. 5º e 8º, https://www.planalto.gov.br/ccivil_03/leis/l6385.htm (lido 2026-12-15): CVM, "entidade autárquica em regime especial, vinculada ao Ministério da Fazenda"; regulamenta e fiscaliza o mercado de valores mobiliários · **Res. CVM 175**, art. 59, texto consolidado, https://conteudo.cvm.gov.br/cvm_institucional/export/sites/cvm/legislacao/resolucoes/anexos/100/resol175consolid.pdf (lido 2026-12-15): material de fundo com rentabilidade passada deve advertir que ela "não representa garantia de resultados futuros" e que fundos não são garantidos pelo administrador, pelo gestor, por seguro nem pelo FGC · **ANBIMA**, https://www.anbima.com.br/pt_br/institucional/a-anbima.htm (lido 2026-12-15): associados são "instituições que atuam nos mercados financeiro e de capitais"; autorregulação por códigos, certificações (CPA, CGE), dados e índices · **B3**, Taxa DI, https://b3.com.br/pt_br/market-data-e-indices/indices/indices-de-segmentos-e-setoriais/di/metodologia-de-apuracao-da-taxa/ (lido 2026-12-15) e Tesouro Direto, informações técnicas, https://b3.com.br/pt_br/produtos-e-servicos/tesouro-direto/informacoes-tecnicas.htm (lido 2026-12-15) · **CVM, consulta de participantes**, https://www.gov.br/pt-br/servicos/consultar-participantes-cvm (lido 2026-12-15): Cadastro Geral em http://sistemas.cvm.gov.br/?CadGeral · busca de instituições autorizadas no site do BCB: **[não verificado: a página "Encontre uma instituição" do BCB não abriu na leitura automática; o caminho narrado é genérico]** · Copom 283, membros votantes: ata em https://www.bcb.gov.br/content/copom/atascopom/Copom283-not20261209283.pdf (lido 2026-12-15) |
 | Caso real | O caso Master visto de cima (18/11/2025 → 17/01/2026): o Banco Central fiscaliza e decreta a liquidação; o FGC, privado, paga a garantia; a corretora e o banco são operadores; o investidor fica entre eles. E um dia comum, 15/12/2026: a ata do Copom sai no site do Banco Central, a B3 apura o CDI de 13,65%, e a CVM mantém o cadastro de quem pode recomendar. |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho |
-| Mudanças | v1 (2026-12-15): primeira versão, "a escrever" na GRADE (CPA 1). O FGC aparece só como peça do mapa (garantia em detalhe: aula 2.8). Selic e Copom são só apresentados como "o comitê do BC que decide os juros" (aula 2.2). Susep e Previc só citadas (previdência: módulo 16). Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). |
+| Mudanças | v1 (2026-12-15): primeira versão, "a escrever" na GRADE (CPA 1). O FGC aparece só como peça do mapa (garantia em detalhe: aula 2.8). Selic e Copom são só apresentados como "o comitê do BC que decide os juros" (aula 2.2). Susep e Previc só citadas (previdência: módulo 16). Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção | não produzida (fase de conteúdo, sem mídia) |
 
 ---
@@ -131,15 +131,27 @@ E as crenças erradas.
 "A ANBIMA é do governo." Não, é uma associação privada do mercado. As regras dela valem para quem aderiu.
 "Se é regulado, não tem risco." Regulado quer dizer que há regra e fiscal. O risco continua lá.
 
-### 7. Com a IA (≈ 25 s)
+### 7. Com a IA (≈ 1 min 30 s)
 
-**TELA:** um cartão "peça à IA": "para este investimento [nome e emissor], quem é o devedor, quem fiscaliza e se há garantia do FGC; cite a norma". Um cartão "confira", com três itens que ganham ✗: "composição antiga do CMN", "disse que o Banco Central garante depósitos", "confundiu a corretora com o emissor".
+#### IA1 — o básico com a IA
+
+**TELA:** um cartão "peça à IA": "Explique o sistema financeiro brasileiro em três camadas: quem faz a regra, quem fiscaliza e quem opera, com exemplos." Um cartão "a IA devolveu" (exemplo): "Regra: o CMN. Fiscalização: o Banco Central e a CVM. Operação: bancos, corretoras e a B3. Como tudo é fiscalizado, o seu dinheiro está garantido." Um cartão "confira": "as três camadas ✓"; "'fiscalizado, então garantido' ✗: regulado não é garantido".
 
 **NARRAÇÃO:**
-A IA explica bem o desenho do sistema, mas confira três erros comuns.
-Ela pode trazer composições antigas: o CMN já teve outros membros, e a lei mudou mais de uma vez.
-Ela pode dizer que o Banco Central "garante" depósitos. Quem garante é o FGC, até o limite.
-E ela pode tratar a corretora como devedora de um CDB que só passou por ela. Pergunte sempre: quem é o emissor?
+Agora, a aula feita com um assistente de IA. Primeiro, o básico. Peça: "explique o sistema financeiro brasileiro em três camadas, quem faz a regra, quem fiscaliza e quem opera, com exemplos".
+Uma resposta típica acerta o desenho: o CMN faz a regra; o Banco Central e a CVM fiscalizam; bancos, corretoras e a B3 operam. Confira com a seção dois: certo.
+Mas ela fecha com uma frase tranquilizadora: "como tudo é fiscalizado, o seu dinheiro está garantido". É a crença que a aula desmontou. Estar regulado quer dizer que há regra e fiscal. Não quer dizer que o resultado está garantido, como o caso Master mostrou.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um cartão "peça à IA": "Quem compõe o CMN hoje? Comprei um CDB do Banco Y pelo aplicativo da Corretora Z (exemplo inventado): quem é o devedor, quem fiscaliza e quem garante? E como confiro se um 'consultor' tem registro?" Resposta de exemplo: "O CMN reúne o ministro da Fazenda, o do Planejamento, o presidente do Banco Central e outros membros do governo. O CDB é garantido pelo Banco Central, e a Corretora Z responde por ele. Para checar o consultor, veja um site de reclamações." Quatro erros que ganham ✗: "composição antiga (hoje: 3 membros)", "o Banco Central fiscaliza, não garante (garantia: FGC, privado, até o limite)", "a corretora não é a devedora (devedor: o emissor, Banco Y)", "registro se confere no Cadastro Geral da CVM".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Aplique as partes A um, A três e A cinco: pergunte quem compõe o CMN hoje; quem é o devedor, quem fiscaliza e quem garante um CDB do Banco Y comprado pelo aplicativo da Corretora Z; e como conferir se um "consultor" tem registro.
+Os erros típicos deste nível. Ela traz uma composição antiga do CMN, com mais membros: o conselho já teve outros, e a lei mudou mais de uma vez. Hoje são três.
+Ela diz que o Banco Central garante o CDB. O Banco Central fiscaliza; quem garante, até o limite, é o FGC, uma entidade privada.
+Ela trata a corretora como devedora de um CDB que só passou por ela. O devedor é o emissor, o Banco Y, cujo nome está na tela da oferta.
+E ela manda checar o consultor num site de reclamações. A fonte é o Cadastro Geral da CVM. Pergunte sempre: quem é o emissor, e onde está o registro?
 
 ### 8. Fechamento (≈ 25 s)
 

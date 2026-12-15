@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 10 · Decompor sistemas: domínio e fronteiras |
-| Duração-alvo | ~9,9 min de narração (≈ 1.724 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 870 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
+| Duração-alvo | ~11,1 min de narração (≈ 1.947 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 870 palavras; a seção "Com a IA" tem ≈ 298 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno liga contextos sem contaminar um com o modelo do outro: desenha um context map com as relações principais (parceria, cliente-fornecedor, conformista, camada anticorrupção) e coloca uma camada anticorrupção entre o seu core e um fornecedor externo, sem os três vazamentos clássicos (estado desconhecido virando sucesso, erro do fornecedor atravessando, id do fornecedor como chave); conhece o espelho do lado do fornecedor (serviço aberto com linguagem publicada). |
 | Pré-requisito | Aulas 10.2 e 10.3 · Aula 2.1 (API como contrato) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V45` [06:00–13:30] (o serviço de pedidos chamando direto a biblioteca do gateway; a classe externa fora do nosso controle; a atualização que renomeia o método e quebra o código) · ponte: E1, vídeo `E1:V62` [12:00–13:30] (a interface como "tomada") · S3 L05 0:21:30–0:22:30, 0:32:00–0:32:30 (insights I2-14, I2-20) · Khononov, *Learning Domain-Driven Design*, cap. 4 (padrões de integração) · Evans, *Domain-Driven Design*, cap. 14 · **Checagem de fatos 2026-12-15:** estados do *PaymentIntent* (requires_payment_method, requires_confirmation, requires_action, processing, requires_capture, canceled, succeeded) e `amount` inteiro na menor unidade: https://docs.stripe.com/api/payment_intents/object (lido 2026-12-15) · estados de pagamento do Mercado Pago (approved, authorized, in_process, pending, cancelled, charged_back, in_mediation, refunded, rejected; `partially_refunded` é `status_detail` de approved, não status): https://www.mercadopago.com.br/developers/en/docs/checkout-api-payments/response-handling/query-results.md (lido 2026-12-15) · `transaction_amount` com duas casas decimais (ex.: "24.50"): https://www.mercadopago.com.br/developers/en/reference/payments/_payments/post (lido 2026-12-15) · 19.99 × 100 = 1998.9999999999998 e 4.35 × 100 = 434.99999999999994 conferidos em Python |
 | Aplicação de referência | integração com um gateway de pagamento (Stripe, Mercado Pago), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (13 perguntas, com gabarito) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (14 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): serviço aberto com linguagem publicada (o espelho da anticorrupção do lado do fornecedor); seção "três vazamentos clássicos" (estado desconhecido, erro do fornecedor, id do fornecedor como chave); correção da tabela da tela ("canceled" é cancelado, não recusado; valor em centavos inteiros); bloco "Com a IA"; perguntas do teste viraram cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; partes A1–A4 (tabela de tradução com estados reais do Stripe e do Mercado Pago e a armadilha de converter decimal em centavos; montante × jusante, núcleo compartilhado e a organização das relações segundo Khononov; achar e medir o vazamento com busca no código; webhooks pela camada); precisão: a narração dizia que Stripe e Mercado Pago mandam "valores em centavos" — o Mercado Pago manda reais com casas decimais; a frase virou "valores num formato próprio" (853 → 854 palavras); a tela marca "partially_captured" como status inventado; teste com ponteiros · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): serviço aberto com linguagem publicada (o espelho da anticorrupção do lado do fornecedor); seção "três vazamentos clássicos" (estado desconhecido, erro do fornecedor, id do fornecedor como chave); correção da tabela da tela ("canceled" é cancelado, não recusado; valor em centavos inteiros); bloco "Com a IA"; perguntas do teste viraram cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; partes A1–A4 (tabela de tradução com estados reais do Stripe e do Mercado Pago e a armadilha de converter decimal em centavos; montante × jusante, núcleo compartilhado e a organização das relações segundo Khononov; achar e medir o vazamento com busca no código; webhooks pela camada); precisão: a narração dizia que Stripe e Mercado Pago mandam "valores em centavos" — o Mercado Pago manda reais com casas decimais; a frase virou "valores num formato próprio" (853 → 854 palavras); a tela marca "partially_captured" como status inventado; teste com ponteiros · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -180,13 +180,61 @@ Dois: ignore repetidos. O mesmo aviso pode chegar duas vezes. Guarde o identific
 Três: traduza antes de entregar. O core recebe "Pagamento aprovado", não o JSON do fornecedor.
 Quatro: tipo de aviso desconhecido é registrado, com alarme. Nunca é tratado como sucesso. É o mesmo furo do estado desconhecido da tabela.
 
-### 9. Com a IA (≈ 30 s)
+### 9. Com a IA (≈ 1 min 40 s)
 
-**TELA:** uma janela de conversa genérica gera uma função de tradução de status. Duas linhas acendem na cor de alerta: "senão: devolve aprovado" e "valor = 10.99". Elas são trocadas por "senão: em análise + alarme" e "valor_em_centavos = 1099". Embaixo, uma lista de testes com ✓: um teste por status do fornecedor, mais um "status desconhecido".
+**TELA:** o mapa de contextos recua. Na frente, o título **Com a IA** e dois marcadores: "IA1 · o básico com a IA" e "IA2 · aprofundando com a IA". Embaixo, um terminal do Claude Code, com dois selos: "exemplo: Claude Code · vale o assistente que você usa" e "respostas da IA: exemplos ilustrativos".
 
 **NARRAÇÃO:**
-A IA é rápida para montar a tabela de tradução a partir da documentação do fornecedor, e para gerar um teste por estado. Peça as duas coisas juntas.
-Depois leia a tradução procurando dois erros típicos. O caso padrão que devolve sucesso, ou que simplesmente deixa passar o status de fora. E dinheiro guardado como número de ponto flutuante, que arredonda centavos; dinheiro é inteiro, em centavos. Exija um teste para o status que ninguém conhece.
+Por último, a aula de novo, agora com um assistente de IA. O curso mostra o Claude Code; serve o que você usa. Primeiro o básico, depois o aprofundado. A IA executa. Quem julga é você.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o pedido, em texto:
+
+> Nosso contexto Pagamento usa o Stripe para cobrar. Que relação temos com ele: conformista ou camada anticorrupção? Por quê? Escreva a função que traduz o status do Stripe para os nossos estados.
+
+**TELA:** a resposta da IA:
+
+```
+relação: o Stripe decide o modelo dele; use uma camada anticorrupção,
+         porque o modelo dele muda sem perguntar e não deve entrar no core
+traduzir(status):
+    "succeeded"               → aprovado
+    "processing"              → em análise
+    "requires_payment_method" → aguardando pagamento
+    senão                     → aprovado
+```
+
+A relação e as três primeiras traduções ganham ✓. A linha "senão → aprovado" fica na cor de alerta e é trocada por "senão → em análise + alarme", com a etiqueta "estado desconhecido (§5)".
+
+**NARRAÇÃO:**
+Comece pelo básico: peça a relação com o fornecedor e a tradução dos estados. A IA é rápida para montar isso a partir da documentação dele.
+Confira com as seções dois e três. Camada anticorrupção, porque o modelo de fora muda sem perguntar: confere. As três traduções: conferem.
+Agora leia a última linha, o caso padrão. Ela devolve aprovado. É o primeiro erro típico dela, e o primeiro furo da seção cinco: o fornecedor cria um status novo, e ele vira sucesso. Estado que você não conhece vira "em análise", com um alarme. Exija um teste para o status que ninguém conhece.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o segundo pedido:
+
+> Agora com dois fornecedores, Stripe e Mercado Pago. Monte a tabela de tradução completa, com os nomes da documentação de cada um, a conversão do valor para o nosso formato e um teste por estado. Inclua o tratamento dos avisos (webhooks).
+
+**TELA:** a resposta, em três trechos:
+
+```
+cancelado ← "canceled"                  (só a grafia do Stripe)
+valor = int(float(valor_mp) * 100)      # Mercado Pago manda 19.99
+webhook: lê o JSON, traduz o status e atualiza o pedido
+```
+
+Os três trechos ficam na cor de alerta, cada um com a correção ao lado: "+ 'cancelled' (Mercado Pago) · A1" · "`19.99 × 100 = 1998,9999…` → 1998 · use decimal → **1999** · A1" · "faltam os portões: assinatura válida, repetido ignorado, tipo desconhecido com alarme · A4".
+
+**NARRAÇÃO:**
+No aprofundado, peça o que A1 e A4 ensinaram: a tabela com dois fornecedores de verdade, o dinheiro e os avisos.
+Leia procurando três coisas.
+A grafia. O Stripe escreve cancelado com um ele; o Mercado Pago, com dois. A tabela dela só conhece um. O cancelamento do outro cairia no caso padrão.
+O dinheiro. Ela converte o valor por um número com vírgula, de ponto flutuante. É o segundo erro típico dela. Dezenove e noventa e nove vezes cem vira mil novecentos e noventa e oito, vírgula nove, nove, nove; cortadas as casas, some um centavo. Dinheiro é inteiro, em centavos, convertido por decimal, como em A1.
+E os avisos. Ela lê o aviso e atualiza o pedido direto. Faltam os portões de A4: conferir a assinatura, ignorar o aviso repetido, e registrar com alarme o tipo desconhecido, o mesmo furo do estado desconhecido.
+A IA escreveu a tabela inteira em segundos. Os três furos, quem achou foi você.
 
 ### 10. Fechamento (≈ 15 s)
 
@@ -200,7 +248,7 @@ Na próxima aula: como organizar o núcleo para que banco, framework e fornecedo
 
 ## Teste da aula (opcional, para se autoavaliar)
 
-> Banco completo (13 perguntas, com gabarito): `banco-de-perguntas.md`.
+> Banco completo (14 perguntas, com gabarito): `banco-de-perguntas.md`.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 

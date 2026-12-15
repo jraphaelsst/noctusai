@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 7 · Confiabilidade e operação |
-| Duração-alvo | ~9,5 min de narração (≈ 1671 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
+| Duração-alvo | ~10,6 min de narração (≈ 1863 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno prova que o sistema está bem e acha onde ele não está: métricas (os quatro sinais de ouro) para saber se está bem, logs estruturados para saber o que aconteceu, e tracing para achar onde um pedido demorou ou falhou, tudo ligado por um identificador que viaja com o pedido. |
 | Pré-requisito | Aula 7.3 (SLO) · Aula 6.2 (percentis) · Aula 6.8 (fila e worker) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V21` [32:00–33:00] (a profundidade da fila mostra onde está o gargalo) · exemplo genérico nosso (logs de um servidor só, um relógio só, se alinham pelo horário; entre máquinas, não) · E1, vídeo `E1:V22` [10:24] (a mensagem "Malfunction 54" e o operador apertando P) · E1, vídeo `E1:V07` [14:30–15:30] (a inconsistência invisível: o código parece certo e o dado diverge) · Google, *Site Reliability Engineering* (2016), cap. 6 (os quatro sinais de ouro; alertar por sintoma) · OpenTelemetry (documentação: sinais, contexto propagado) · W3C Trace Context (cabeçalho `traceparent`) · Leveson e Turner (1993) · S3 insight I2-68 · lacuna G19 · Google SRE cap. 6 (latência de sucesso × de erro; alerta acionável) · documentação do Prometheus, "Metric and label naming" e boas práticas de cardinalidade · AWS Builders' Library (idade da mensagem mais velha como sinal de fila) · caixa de ferramentas (privada) item 21 |
 | Precisão (⚠) | (1) "Com fila é só olhar o tópico" (EDA [32:30]): a profundidade da fila é ótimo sinal de saturação, mas rastrear um pedido de ponta a ponta fica **mais difícil** numa arquitetura de eventos, não mais fácil: o identificador precisa viajar dentro da mensagem. (2) Correlacionar por horário funciona dentro de um servidor (um relógio só); entre máquinas, os relógios divergem, e quem liga os registros é um identificador propagado, não o horário. |
 | Aplicação de referência | logs e métricas do clone (real, clone) · Therac-25 (real) — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (15 perguntas, com gabarito) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (16 perguntas, com gabarito) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | exemplo trocado por um genérico (decisão do dono), 2026-12-04: a correlação por horário usa os logs de um servidor só · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 15 perguntas em `banco-de-perguntas.md`; "Para aprofundar" A1–A6 (ler um trace e o caminho crítico, `traceparent` e o id dentro da mensagem, conta de cardinalidade, conta da fila, amostragem, filtrar log estruturado); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | exemplo trocado por um genérico (decisão do dono), 2026-12-04: a correlação por horário usa os logs de um servidor só · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 15 perguntas em `banco-de-perguntas.md`; "Para aprofundar" A1–A6 (ler um trace e o caminho crítico, `traceparent` e o id dentro da mensagem, conta de cardinalidade, conta da fila, amostragem, filtrar log estruturado); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -162,11 +162,27 @@ Como os campos têm nome, dá para perguntar, em vez de ler. No terminal, a ferr
 As ferramentas de log fazem o mesmo filtro por campo.
 E os **níveis** ajudam a separar. Erro: algo falhou, e alguém pode precisar agir. Aviso: estranho, mas seguiu. Info: os marcos normais. E debug: o detalhe, em geral desligado em produção.
 
-### 8. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 1 min 30 s)
 
-**TELA:** uma conversa genérica com uma IA. O pedido: "adicione logs e métricas na rota criar pedido". A resposta mostra um log com o pedido inteiro, e três etiquetas acendem na cor de alerta: "CPF e token no log", "id do pedido como etiqueta de métrica", "texto solto, sem campos". Ao lado, um carimbo "você julga".
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal de um assistente de IA (o exemplo é o Claude Code; qualquer assistente serve), com a rota "criar pedido" aberta. O pedido: "Adicione nesta rota os quatro sinais de ouro, log estruturado e a propagação do identificador de rastreio." A resposta mostra o código instrumentado; três trechos acendem na cor de alerta: `log.info(f"pedido criado: {pedido}")` com a etiqueta "texto solto, sem campos" e, saindo dele, "CPF, token e endereço no log"; e `latencia.labels(rota=..., pedido_id=pedido.id)` com a etiqueta "id do pedido como etiqueta de métrica". Ao lado, um cartão "confira": "latência e erros ✓", "tráfego ✓", "saturação: a idade da fila? ✗ (não mediu)". Carimbo no canto: "a IA executa, você julga".
+
 **NARRAÇÃO:**
-A IA instrumenta uma rota inteira em minutos. Peça os quatro sinais, o log estruturado e a propagação do identificador de rastreio. E confira três erros comuns. O log que grava o pedido inteiro, levando junto documento, token ou endereço do cliente. O identificador usado como etiqueta de métrica. E a frase solta no lugar dos campos com nome, que ninguém consegue filtrar depois.
+Agora, a aula feita com uma IA. O exemplo é o Claude Code, mas vale para qualquer assistente.
+O básico: a IA instrumenta uma rota inteira em minutos. Peça os quatro sinais de ouro, o log estruturado e a propagação do identificador de rastreio.
+E confira três erros comuns. O log que grava o pedido inteiro, levando junto documento, token ou endereço do cliente. O identificador do pedido usado como etiqueta de métrica. E a frase solta no lugar dos campos com nome, que ninguém consegue filtrar depois.
+Confira também se os quatro sinais estão lá. Aqui ela mediu latência, tráfego e erros, e esqueceu a saturação, que nesta rota é a idade da fila.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um novo pedido: "Esta rota publica numa fila e o worker não aparece no mesmo trace. E quantas séries a métrica `latencia` vai ter?" A resposta: "Gere um novo trace no worker, com `start_trace()`, e copie o id para o log" e "a métrica tem 3 etiquetas, então 3 séries". O primeiro trecho ganha ✗ e uma seta para a A2: "o publicador põe o `traceparent` nos atributos da mensagem; o worker continua o trace a partir dele". O segundo ganha ✗ e a conta da A3 aparece ao lado: "rota (20) × status (5) × região (3) = 300 séries" e, com "pedido_id (200.000)", "60 milhões". Por fim, o pedido "me dê o comando para achar os erros deste pedido no log", a resposta `grep "7f3a" app.log` e, ao lado, a versão da A6: `jq 'select(.id_rastreio == "7f3a…" and .nivel == "erro")' app.log`.
+
+**NARRAÇÃO:**
+Agora, aprofundando. Use a IA nas partes dois, três e seis.
+Peça para ligar o worker da fila ao mesmo trace. O erro típico: ela começa um trace novo no worker e só copia o id para o log. Aí o trace continua partido. O certo é o da parte dois: quem publica põe o traceparent nos atributos da mensagem, e o worker continua o trace a partir dele.
+Peça a conta das séries, e refaça. Ela costuma contar as etiquetas, três, em vez de multiplicar os valores de cada uma: trezentas séries. E com o id do pedido, sessenta milhões.
+E peça o comando para achar os erros de um pedido. Se ela devolver uma busca de texto, peça o filtro por campo, com o jq. A busca de texto também acha o id onde ele não é o pedido.
 
 ### 9. Fechamento (≈ 15 s)
 

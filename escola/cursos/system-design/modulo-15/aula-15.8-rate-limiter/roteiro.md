@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 15 · Projetando sistemas de ponta a ponta |
-| Duração-alvo | ~12,4 min de narração (≈ 2.168 palavras a ~175 palavras/min; sem teto de tempo, decisão do dono 2026-12-15), mais as pausas de interação; inclui a seção "Aprofundando" (≈ 1.272 palavras) |
+| Duração-alvo | ~13,5 min de narração (≈ 2.363 palavras a ~175 palavras/min; sem teto de tempo, decisão do dono 2026-12-15), mais as pausas de interação; inclui a seção "Aprofundando" (≈ 1.285 palavras) e a seção "Com a IA" (≈ 275 palavras) |
 | Objetivo | Ao final, o aluno protege um serviço de abuso e de picos: escolhe entre janela fixa, janela deslizante e balde de fichas, responde 429 com `Retry-After` e os cabeçalhos de limite, guarda o contador num lugar compartilhado e atômico, escolhe a chave com cuidado (IP atrás de CGNAT, IP do proxy de confiança, conta-alvo no login), decide o que fazer quando o limitador cai e mede o limite no próprio projeto. |
 | Pré-requisito | Aula 15.1 · 1.6 (429) · 6.5 (balanceador) · 7.4 (retry com backoff) · 14.5 (gateway) |
 | Fontes (internas, não narradas) | Lacuna: o especialista só cita o limite no gateway (`E1:V17` [15:01–16:00]; `E1:V13` [23:30–24:30]); o núcleo vem de fonte substituta: RFC 6585 §4 (429 Too Many Requests) · RFC 9110 §10.2.3 (`Retry-After`) · rascunho IETF "RateLimit header fields for HTTP" (httpapi) · docs da API REST do GitHub, "Rate limits for the REST API" (5.000/h autenticado, 60/h sem autenticação, cabeçalhos `x-ratelimit-*`, resposta 403 ou 429 ao estourar) · blog público do Stripe, "Scaling your API with rate limiters" (2017: balde de fichas, limitador de concorrência, descarte de carga que reserva capacidade para o tráfego crítico) · blog público da Cloudflare sobre limite de taxa em escala (2017: janela deslizante aproximada com dois contadores) · docs do Redis (`INCR`, `EXPIRE`, scripts atômicos) · "Da prática" com fonte pública, marcado como tal · revisão 2026-12-05: OWASP, "Credential Stuffing Prevention" e "Blocking Brute Force Attacks" (limite por conta-alvo); RFC 7239 e docs de proxies sobre `X-Forwarded-For` (só confiar no proxy próprio); CGNAT como fato de rede móvel · checagem de fatos 2026-12-15: rascunho IETF: https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/ (versão 12, 20/11/2026; Internet-Draft ativo; campos `RateLimit-Policy`, `RateLimit`, `RateLimit-Partition`) · GitHub: https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api (60/h sem autenticação, 5.000/h autenticado, cinco `x-ratelimit-*`, 403 ou 429, `retry-after` nos secundários) · IPv6: sem fonte primária sobre o prefixo ideal; todos lido 2026-12-15 |
 | Aplicação de referência | limite da API REST do GitHub (real) e o caso próprio: o limite da API do projeto-espinha, medido (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: partes A1–A5 (balde de fichas por dentro e o cálculo do `Retry-After`; os dois formatos do `Retry-After` e os cabeçalhos `x-ratelimit-*` do GitHub lidos com `curl -i`; o script atômico no Redis; a chave certa com `X-Forwarded-For` lido da direita; medir e provar o limite); glossário: a alternativa `SET NX EX` + `INCR` trocada por `MULTI`/`EXEC` com `EXPIRE … NX` (a anterior ainda podia deixar a chave sem TTL); glossário +3; teste com ponteiros; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · checagem de fatos, 2026-12-15: rascunho IETF nomeado (`RateLimit`, `RateLimit-Policy`, versão 12) na TELA e na narração do A2 |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: partes A1–A5 (balde de fichas por dentro e o cálculo do `Retry-After`; os dois formatos do `Retry-After` e os cabeçalhos `x-ratelimit-*` do GitHub lidos com `curl -i`; o script atômico no Redis; a chave certa com `X-Forwarded-For` lido da direita; medir e provar o limite); glossário: a alternativa `SET NX EX` + `INCR` trocada por `MULTI`/`EXEC` com `EXPIRE … NX` (a anterior ainda podia deixar a chave sem TTL); glossário +3; teste com ponteiros; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · checagem de fatos, 2026-12-15: rascunho IETF nomeado (`RateLimit`, `RateLimit-Policy`, versão 12) na TELA e na narração do A2 · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -188,14 +188,27 @@ O primeiro prova o quatrocentos e vinte e nove. Faça o limite mais cinco chamad
 O segundo prova o total entre instâncias. Suba duas instâncias apontando para o mesmo Redis e alterne as chamadas entre elas. O total aceito tem de ser o limite, não o dobro. E mande parte das chamadas **em paralelo**: é assim que um contador que não é atômico aparece.
 O terceiro prova a queda. Derrube o Redis no teste e confira que a rota comum deixa passar e o login recusa, como você decidiu.
 
-### 8. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 1 min 35 s)
 
-**TELA:** uma janela de chat genérica, sem marca, devolve um limitador. Três pontos ganham marca de falha (P14), um por vez: "contador num dicionário na memória do processo" · "IP lido do `X-Forwarded-For`" · "cliente repete na hora, sem espera". Ao lado, as correções: "contador compartilhado e atômico" · "IP do proxy de confiança" · "espera crescente com aleatoriedade, respeitando o `Retry-After`".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code, o exemplo do curso, com a etiqueta "qualquer assistente serve". O pedido, em texto: "Preciso de um rate limiter para a minha API: 100 requisições por minuto por usuário. Onde ele fica, que algoritmo usar e o que responder quando o limite estoura?" A resposta da IA, curta: "no gateway ou no balanceador, antes do trabalho caro · chave: o usuário; sem login, o IP · balde de fichas: aceita rajada, mantém a média · ao estourar: 403 Forbidden". Ao lado, o cartão "confira": "fica na entrada? ✓" · "limita por chave, com cuidado no IP? ✓" · "403? ✗ é 429, com `Retry-After`".
 
 **NARRAÇÃO:**
-Peça à IA que você usa o limitador e o cliente que chama a API, e revise três pontos.
+Agora, a aula inteira feita com uma IA. O exemplo do curso é o Claude Code, mas qualquer assistente serve. A IA executa; quem julga é você.
+Primeiro, o básico. Peça onde o limitador fica, que algoritmo usar e o que responder quando o limite estoura.
+Ela devolve: no gateway, antes do trabalho caro; por usuário, e por IP quando não há login; balde de fichas, que aceita rajada e mantém a média. E, ao estourar, quatrocentos e três.
+Confira com a aula. O lugar, a chave e o algoritmo estão certos. A resposta não: quatrocentos e três diz "proibido", não "espere". O certo é **quatrocentos e vinte e nove**, com o Retry-After dizendo quanto esperar.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. O pedido: "Agora escreva, em Python com Redis, o limitador atrás de três instâncias, e o cliente que chama a API." A resposta da IA aparece, e quatro trechos ganham marca de falha (P14), um por vez, cada um com a correção ao lado: "contador num dicionário na memória do processo" → "contador compartilhado e atômico no Redis (A3)" · "`INCR` e, num comando separado, `EXPIRE`" → "script Lua, ou `MULTI`/`EXEC` com `EXPIRE … NX` (A3)" · "IP = primeiro valor do `X-Forwarded-For`" → "IP do proxy de confiança, lido da direita (A4)" · "cliente repete na hora, sem espera" → "espera crescente com aleatoriedade, respeitando o `Retry-After`".
+
+**NARRAÇÃO:**
+Agora, o aprofundado. Peça o limitador atrás de três instâncias e o cliente que chama a API. Revise com as partes do Aprofundando. Quatro erros típicos aparecem nesse nível.
 Ela costuma guardar o contador num dicionário na memória do processo. Passa no teste com uma instância e falha com três.
-Ela costuma ler o IP de um cabeçalho que o cliente escreve: o robô troca de "IP" a cada chamada.
+Quando usa o Redis, ela costuma mandar o INCR e, separado, o prazo de validade. Se o app cair entre os dois, a chave fica sem validade, e o usuário fica bloqueado para sempre. Use o script da parte A3.
+Ela costuma ler o IP do primeiro valor do X-Forwarded-For, que o cliente escreve: o robô troca de "IP" a cada chamada. Pela parte A4, leia da direita, ou use a configuração de proxies de confiança.
 E, no cliente, costuma repetir na hora quando recebe quatrocentos e vinte e nove. Mil clientes repetindo juntos viram o próximo pico. Respeite o Retry-After, com espera crescente e um pouco de aleatoriedade.
 
 ### 9. Fechamento (≈ 20 s)

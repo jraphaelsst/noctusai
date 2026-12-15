@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 2 · Risco × retorno e o sistema financeiro |
-| Duração-alvo | ~9,8 min de narração (≈ 1716 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
+| Duração-alvo | ~11,0 min de narração (≈ 1919 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
 | Objetivo | Ao final, o aluno diferencia risco de mercado, de crédito, de liquidez, de inflação e de concentração, com um caso real de cada; explica que retorno maior é o preço de risco maior (prêmio de risco) e que rentabilidade passada não garante a futura; identifica os riscos de um investimento a partir da tela da oferta e do termo de ciência de risco de um fundo; e reconhece quando um risco vira outro. |
 | Pré-requisito | Aulas 2.4 (juros sobem, preço cai, → aula 2.4 §3, A2) e 2.5 (o triângulo, → aula 2.5 A1, A2, A4); usa o caso de 2021 da aula 1.4 (→ aula 1.4 §3) e o caso Master da aula 0.4 (→ aula 0.4 §3) |
 | Fontes (internas, não narradas) | `08-trilha-do-curso.md` §2 (M2: "tipos de risco") · caderno `M3-renda-fixa-e-tesouro.md` §7.3 (risco de crédito: "taxa alta é preço de risco" [análise]; caso Master), §7.4 (liquidez), §5 (caso da eleição); mapa do caderno: ANBIMA CPA v1.2, item 1.2.7 (riscos de liquidez, crédito e mercado), https://www.anbima.com.br/data/files/6A/52/6F/A1/BED73910B07B2739B82BA2A8/Programa-Detalhado-CPA-ANBIMA.pdf (lido para o caderno em 15/12/2026) · aula 1.4 §3 (2021: CDI 4,44%, poupança 2,99%, IPCA 10,06%; reais −5,11% e −6,42%) · aula 2.4 §3 (Prefixado 2031 −10,0%) · aula 0.4 §3 (Master: 18/11/2025 → 17/01/2026) · **Ibovespa, variação mensal**, BCB/SGS série 7832, https://api.bcb.gov.br/dados/serie/bcdata.sgs.7832/dados?formato=json&dataInicial=01/01/2018&dataFinal=31/12/2019 (lido 2026-12-15): 2018 — jan +11,14%, fev +0,52%, mar +0,01%, abr +0,88%, mai −10,87%, jun −5,20%, jul +8,88%, ago −3,21%, set +3,48%, out +10,19%, nov +2,38%, dez −1,81%; ano composto ≈ +15,0% [conta nossa]; a série no SGS termina em 2019 · **Res. CVM 175**, art. 29 (termo de adesão e ciência de risco: ciência "dos fatores de risco"; "não há qualquer garantia contra eventuais perdas"; o registro na CVM não implica garantia nem "julgamento sobre a qualidade do fundo"; até 5 principais fatores de risco) e art. 59 (aviso sobre rentabilidade passada), https://conteudo.cvm.gov.br/cvm_institucional/export/sites/cvm/legislacao/resolucoes/anexos/100/resol175consolid.pdf (lido 2026-12-15) · BCB, *Caderno de Educação Financeira* 2026, módulo 5.3 ("rentabilidade passada não é garantia de rentabilidade futura"; lido para a aula 2.5) · FGC, regulamento, art. 2º, § 2º (R$ 250 mil por pessoa por instituição ou conglomerado), https://fgc.org.br/documents/d/asset-library-52554/regulamento-fgc (lido 2026-12-15) |
 | Caso real | Cinco riscos, cinco casos: mercado — o Prefixado 2031 −10% num dia (26/10/2026) e o Ibovespa −10,87% em maio de 2018; crédito — o Banco Master liquidado (18/11/2025); liquidez — o dinheiro do Master parado quase dois meses; inflação — 2021, CDI −5,11% e poupança −6,42% reais; concentração — o que passava de R$ 250 mil num mesmo conglomerado ficou sem garantia. |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho |
-| Mudanças | v1 (2026-12-15): primeira versão, "a escrever" na GRADE (CPA 1–2; C-Pro I 4). Usa o caso Master do caderno M3 §7.3 como caso de risco de crédito, de liquidez e de concentração; a análise do risco de crédito de CDB/LCI/LCA fica na 3.9, e a garantia em detalhe na 2.8. Crença "rentabilidade passada garante a futura" (GRADE L1, [análise]) atacada com o Ibovespa de 2018 e as normas do BCB e da CVM. Diversificação e risco sistemático × específico só mencionados (→ 17.6, 17.8, GRADE v1: estratégia de carteira só no M17). Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). |
+| Mudanças | v1 (2026-12-15): primeira versão, "a escrever" na GRADE (CPA 1–2; C-Pro I 4). Usa o caso Master do caderno M3 §7.3 como caso de risco de crédito, de liquidez e de concentração; a análise do risco de crédito de CDB/LCI/LCA fica na 3.9, e a garantia em detalhe na 2.8. Crença "rentabilidade passada garante a futura" (GRADE L1, [análise]) atacada com o Ibovespa de 2018 e as normas do BCB e da CVM. Diversificação e risco sistemático × específico só mencionados (→ 17.6, 17.8, GRADE v1: estratégia de carteira só no M17). Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção | não produzida (fase de conteúdo, sem mídia) |
 
 ---
@@ -129,15 +129,26 @@ E as crenças erradas.
 "Se o extrato não mostra número negativo, não perdi." O risco de inflação e o de crédito não aparecem no extrato até o dia em que aparecem.
 "Investimento seguro não tem risco." Tem, só que menor, ou de outro tipo. A poupança tem risco de inflação. O Tesouro tem risco de mercado para quem vende antes.
 
-### 7. Com a IA (≈ 25 s)
+### 7. Com a IA (≈ 1 min 30 s)
 
-**TELA:** um cartão "peça à IA": "liste os riscos de mercado, crédito, liquidez, inflação e concentração deste investimento [campos da oferta], com o pior caso de cada um". Um cartão "confira", com três itens que ganham ✗: "disse 'risco baixo' sem dizer de qual risco", "esqueceu o risco de inflação", "tratou o FGC como fim do risco de crédito".
+#### IA1 — o básico com a IA
+
+**TELA:** um cartão "peça à IA": "Liste os cinco tipos de risco de um investimento, com um exemplo real de cada (com data e fonte), e explique o prêmio de risco." Um cartão "a IA devolveu" (exemplo): "Mercado, crédito, liquidez, inflação e concentração. Quem aceita mais risco pede mais retorno: é o prêmio de risco. Por isso, o CDB de um banco grande tem risco baixo." Um cartão "confira": "os cinco riscos ✓"; "prêmio de risco ✓"; "'risco baixo' de qual dos cinco? ✗".
 
 **NARRAÇÃO:**
-A IA ajuda a montar a lista dos cinco riscos. Confira três erros comuns.
-Ela pode dizer "risco baixo" sem dizer de qual dos cinco.
-Ela pode esquecer o risco de inflação, que não aparece em nenhum campo da oferta.
-E ela pode tratar o FGC como o fim do risco de crédito, esquecendo o limite e o tempo até o pagamento.
+Agora, a aula feita com um assistente de IA. Primeiro, o básico. Peça a lista dos cinco riscos, com um exemplo real de cada, com data e fonte, e a ideia do prêmio de risco.
+Uma resposta típica acerta os nomes, mercado, crédito, liquidez, inflação e concentração, e explica que quem aceita mais risco pede mais retorno. Confira com a seção dois: certo.
+Mas repare numa frase comum no fim: "o CDB de um banco grande tem risco baixo". Risco baixo de qual dos cinco? De crédito, talvez. Mas, se ele for prefixado e longo, tem risco de mercado; se render menos que a inflação, risco de inflação. Peça sempre o risco pelo nome.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um cartão "peça à IA": "Campos de uma oferta (exemplo inventado): CDB do Banco Y · prefixado a 14% ao ano · vencimento em 5 anos · sem resgate antes do vencimento · FGC. Vou aplicar R$ 400 mil. Liste os riscos, um por um, e diga em que campo cada um aparece." Resposta de exemplo: "Crédito: coberto pelo FGC, risco zero. Liquidez: o dinheiro fica preso até o vencimento. Mercado: baixo." Marcas: "liquidez ✓"; "FGC como fim do risco de crédito ✗ (limite de R$ 250 mil: R$ 150 mil sem garantia; e o tempo até o pagamento)"; "esqueceu o risco de inflação ✗ (taxa fixa em reais)"; "esqueceu a concentração ✗"; "mercado 'baixo' num prefixado de 5 anos ✗".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Aplique as partes A dois a A cinco: dê os campos de uma oferta inventada, um CDB prefixado de cinco anos, sem resgate antes do vencimento, onde você vai pôr quatrocentos mil reais, e peça os riscos um por um, com o campo onde cada um aparece.
+Os erros típicos deste nível. Ela trata o FGC como o fim do risco de crédito. Esquece o limite: dos quatrocentos mil, cento e cinquenta ficam sem garantia, o que também é risco de concentração. E esquece o tempo até o pagamento, quase dois meses no caso Master.
+Ela esquece o risco de inflação, que não aparece em nenhum campo da oferta: uma taxa fixa em reais pode render menos que a inflação.
+E ela chama de baixo o risco de mercado de um prefixado de cinco anos. O seu trabalho é a pergunta de sempre: qual risco está sendo pago?
 
 ### 8. Fechamento (≈ 25 s)
 

@@ -162,11 +162,16 @@ Qual a diferença entre consistência (C) e isolamento (I)? Dê um caso em que s
 - *Gabarito:* C: as regras da aplicação valem depois da transação (ex.: uma transação sozinha grava estoque −1 porque ninguém declarou `CHECK (estoque >= 0)`). I: transações simultâneas não se atrapalham (ex.: duas vendas leem estoque 1 ao mesmo tempo e as duas vendem; cada uma, sozinha, estaria certa).
 - *Erro típico:* "consistência é o banco não ter dados corrompidos". Em ACID, é a aplicação que define as regras; o banco ajuda a garantir as que foram declaradas.
 
+**P16 · O4 · interpretar · → §8, A2**
+Você pediu à IA o teste "dois pedidos ao mesmo tempo" para a transferência de R$ 80 de uma conta com R$ 100. Ela mostra a saída: "pedido 1: UPDATE 1 · pedido 2: UPDATE 1 · saldo final de A: −60 · teste passou". O que essa saída diz?
+- *Gabarito:* os dois débitos passaram (UPDATE 1 nos dois) e o saldo ficou negativo: a corrida aconteceu, a checagem não está dentro da escrita (ou a linha não foi travada). O teste "passou" porque não confere o resultado: devia exigir um UPDATE 1 e um UPDATE 0, e o saldo final 20. Peça a atualização condicional (`... AND saldo >= 80`) ou a trava com `FOR UPDATE`, e o teste com essa afirmação.
+- *Erro típico:* confiar no "teste passou". Um teste sem a afirmação certa passa com o erro que ele devia pegar.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1 · O2: P2, P15 · O3: P3, P4, P15 · O4: P5, P6, P7 · O5: P8, P9 · O6: P10, P11 · O7: P12 · O8: P13, P14.
+- **Todo objetivo tem pergunta:** O1: P1 · O2: P2, P15 · O3: P3, P4, P15 · O4: P5, P6, P7, P16 · O5: P8, P9 · O6: P10, P11 · O7: P12 · O8: P13, P14.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** ler `UPDATE 1/0` no PostgreSQL vem da aula 1.3 A3 (anterior) e de A2; `.changes on`, `FOR UPDATE` e a escolha trava × condicional, de A2; o teto 1 ÷ tempo da trava, de A3; o comportamento depois de um erro no SQLite, de A1.
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 2 · calcular 2 · achar 1 · diferenciar 1 · decidir 3 · refutar 3 · interpretar 3. **Total: 15.**
+- **Contagem por tipo:** explicar 2 · calcular 2 · achar 1 · diferenciar 1 · decidir 3 · refutar 3 · interpretar 4. **Total: 16.**
 
 ## Revisão
 
@@ -175,3 +180,4 @@ Qual a diferença entre consistência (C) e isolamento (I)? Dê um caso em que s
 - **Lacunas e pontos não verificados:** o número de bitcoins da Flexcoin (896) vem do comunicado da empresa; conferido em 2026-12-15 na cópia arquivada do comunicado (fonte na ficha), e a narração passou a dizer o número. Níveis de isolamento por nome ficam para a aula 12.2 e não são cobrados aqui.
 - **2026-12-15 (decisão do dono: sem leitura fora do vídeo, sem teto de tempo):** o "Para aprofundar" do roteiro virou a seção narrada "Aprofundando" (NARRAÇÃO + TELA), com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo e agora apontam para conteúdo narrado na aula. Nenhuma pergunta mudou.
 - 2026-12-15 — checagem de fatos: 1 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados). A narração passou de "algumas centenas" para o número do comunicado (896). Fontes com URL na ficha do roteiro.
+- 2026-12-15 — ordem nova (Da prática → Aprofundando → Com a IA): o Com a IA (§8) vira demonstração em IA1 (básico) e IA2 (aprofundando, com A1, A2 e A3); os ponteiros §8 continuam valendo; nova P16 (interpretar a saída da IA, → §8, A2).

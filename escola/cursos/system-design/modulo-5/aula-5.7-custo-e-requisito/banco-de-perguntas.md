@@ -150,13 +150,18 @@ Para caber no teto de custo, alguém propõe cortar a instância de folga do che
 - *Gabarito:* cortar a folga reduz a conta e também a disponibilidade: se uma instância cair no pico, as restantes passam do teto de utilização. Antes de cortar, procure o que não encolhe (registros, saída, capacidade esquecida) e o compromisso para a base. Se ainda assim faltar dinheiro, a troca de disponibilidade por custo é uma decisão de requisito, escrita, não um corte silencioso.
 - *Erro típico:* tratar custo como o único requisito. Economizar demais derruba outro.
 
+**P15 · O7 · interpretar · → §7**
+A IA entregou: "Custo mensal da loja: 2 instâncias × 730 h × R$ 0,50 = R$ 730. Recomendo compromisso de 1 ano para as 7 instâncias, incluindo as 5 da Black Friday, com 40% de desconto." Aponte três problemas.
+- *Gabarito:* (1) só a hora de máquina: faltam tráfego de saída, armazenamento, o mínimo do banco gerenciado e o custo de guardar registros e métricas (§5, A1); (2) preço sem fonte nem data: a tabela muda, e a IA pode estar lembrando uma antiga; (3) compromisso nas 5 extras: elas são necessárias uns 10% do mês, e com 40% de desconto o compromisso só vence se u > 60% (A2). Base com compromisso, morro sob demanda.
+- *Erro típico:* discutir só se R$ 0,50 é caro ou barato. O erro maior está no que a conta não contou.
+
 ### Conferência nos dois sentidos
 
-- **Todo objetivo tem pergunta:** O1: P1, P2, P14 · O2: P3 · O3: P4, P5 · O4: P6 · O5: P7, P8 · O6: P9, P10, P13 · O7: P11, P12.
+- **Todo objetivo tem pergunta:** O1: P1, P2, P14 · O2: P3 · O3: P4, P5 · O4: P6 · O5: P7, P8 · O6: P9, P10, P13 · O7: P11, P12, P15.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** o "como fazer" de P9 e P10 está no A1 (relatório por serviço e por hora, etiquetas, alerta); a conta de P4 no A2; a de P7 no A3; a de P13 no A4. P14 usa a instância de folga da aula 5.4 §4 (anterior), retomada no §4 desta aula.
 - **Todo item do mapa tem seção:** sim; o valor do Dropbox foi conferido no S-1 em 2026-12-15 e não é cobrado em pergunta.
 - **Ponteiros para outras aulas:** só aula 5.4 (anterior).
-- **Contagem por tipo:** explicar 1 (P1) · calcular 5 (P2, P3, P4, P7, P13) · achar 1 (P9) · diferenciar 1 (P8) · decidir 3 (P5, P6, P14) · refutar 2 (P11, P12) · interpretar 1 (P10). **Total: 14.**
+- **Contagem por tipo:** explicar 1 (P1) · calcular 5 (P2, P3, P4, P7, P13) · achar 1 (P9) · diferenciar 1 (P8) · decidir 3 (P5, P6, P14) · refutar 2 (P11, P12) · interpretar 2 (P10, P15). **Total: 15.**
 - **Teste da aula no roteiro:** mantidas as 3 perguntas (custo por unidade, carga estável, o que não encolhe), com ponteiros (§2, A1 · §3, A2 · §5, §7, A1).
 - **Exercício (ficha de números):** cada passo usa uma aula anterior do módulo (5.1 a 5.6) ou esta; o passo 7 agora aponta as contas do A1–A3.
 
@@ -166,3 +171,4 @@ Para caber no teto de custo, alguém propõe cortar a instância de folga do che
 - Lacunas que ficaram: ver acima (preços reais, preço por byte da CDN).
 - **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.
 - 2026-12-15 — checagem de fatos: 3 confirmados (Dropbox 2015–2016; Dropbox ≈ US$ 75 mi em dois anos no S-1, agora narrado; AWS "até 72%"), 1 corrigido ("em planos de 3 anos" → "com compromisso de 1 ou 3 anos", com mês da leitura, porque a página não liga o 72% a um prazo), 0 sem fonte
+- **2026-12-15 (ordem nova da aula):** o Com a IA (§7) vem depois do Aprofundando e vira demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA); os ponteiros → §7 continuam válidos. Pergunta nova P15 (interpretar a saída da IA no IA2, → §7). Dependência corrigida: a TELA do A2 citava "(§7)" (o Com a IA) como fonte da regra "consulte a tabela do dia, com fonte e data"; o ponteiro saiu, porque o próprio A2 ensina isso.

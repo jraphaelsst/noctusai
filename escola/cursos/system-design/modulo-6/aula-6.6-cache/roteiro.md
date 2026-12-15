@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 6 · Desempenho |
-| Duração-alvo | ~10,4 min de narração (≈ 1.824 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação; antes da seção "Aprofundando": 840 palavras |
+| Duração-alvo | ~11,6 min de narração (≈ 2.034 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação; por bloco: básico, Da prática e fechamento 775 · Aprofundando 984 · Com a IA 275 |
 | Objetivo | Ao final, o aluno usa cache-aside, sabe o que é write-through e TTL, e escreve o contrato de cada entrada do cache: quanto atraso ela aceita e que evento a invalida; protege o banco contra a avalanche; põe o tenant (`org_id`) em toda chave; e sabe que perder uma chave do cache pode custar experiência, nunca correção. |
 | Pré-requisito | Aulas 6.3 e 6.5 · Aula 1.1 (memória × disco) · Aula 3.3 (transações) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V33` (vídeo inteiro, vira o laboratório do exercício: o fluxo em três passos [08:31–11:02], o dado velho [12:32–14:31], o TTL [24:00–26:32], os três testes antes de cachear [27:31–29:31]) · `E1:V17` [19:30–21:01] (cache na frente da página do evento) · `E1:V27` [43:00–44:30] (os links mais acessados em cache) · ponte `E1:V49` [08:00–17:01] (cache de relatório por um proxy, chave sem tenant) · S3 L04, L05 (G6); insights I1-78, I1-79 · docs do Redis (`SET` com `EX`, despejo `allkeys-lru`/`allkeys-lfu`) · RFC 5861 (`stale-while-revalidate`) · Nishtala et al., *Scaling Memcache at Facebook*, NSDI 2013 (a corrida do apagar e os *leases*) |
@@ -13,7 +13,7 @@
 | Aplicação de referência | vitrine de e-commerce na Black Friday (as "categorias em destaque") · perfil de uma conta muito seguida, reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro para a seção que ensina. Banco completo (16 perguntas com gabarito, mapa do assunto e objetivos) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 16 perguntas; "Para aprofundar" com A1 (a conta da taxa de acerto), A2 (comandos do Redis que o exercício pede; apagar depois do commit no código), A3 (voo único com trava, conta da avalanche, servir o velho; caso do Facebook, NSDI 2013) e A4 (cache-aside × write-through); glossário: LFU corrigido (frequência, não total); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 16 perguntas; "Para aprofundar" com A1 (a conta da taxa de acerto), A2 (comandos do Redis que o exercício pede; apagar depois do commit no código), A3 (voo único com trava, conta da avalanche, servir o velho; caso do Facebook, NSDI 2013) e A4 (cache-aside × write-through); glossário: LFU corrigido (frequência, não total); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -198,14 +198,62 @@ Mas ele custa. Grava no cache coisas que talvez ninguém leia, ocupando memória
 E ele não dispensa o TTL nem a invalidação. Um dado mudado por outro caminho, um script ou outro serviço, não passa pelo write-through.
 A regra prática: comece com cache-aside, TTL e apagar no evento. Acrescente write-through só nas entradas em que ler logo depois de escrever é o caso comum.
 
-### 9. Com a IA (≈ 30 s)
+### 9. Com a IA (≈ 1 min 35 s)
 
-**TELA:** um cartão "peça à IA" com o pedido: "implemente cache-aside nesta rota, com este contrato". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "chave sem o identificador do cliente? ✗" e "apaga a chave antes do commit, ou dentro da transação? ✗".
+**TELA:** o título "Com a IA" entra com dois cartões: "IA1 · o básico com a IA" e "IA2 · aprofundando com a IA". No canto, um lembrete fixo: "a IA executa, você julga".
 
 **NARRAÇÃO:**
-Com a IA, entregue o contrato escrito e peça o cache-aside a partir dele. Ela escreve os três passos sem dificuldade. Confira duas coisas, que ela erra com frequência.
-Primeiro, a chave: falta o identificador do cliente com mais frequência do que parece.
-Segundo, o momento de apagar: muitas vezes vem antes do commit, ou dentro da transação. Leve o apagar para depois da confirmação.
+Agora, a aula de novo, desta vez feita com um assistente de IA. Aqui, o Claude Code; serve o que você usa.
+A IA executa. Quem julga o que ela devolve é você.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal do Claude Code. O pedido aparece digitado:
+
+```
+> Quero pôr cache na vitrine de destaques e no saldo da conta do cliente.
+> Explique o cache-aside, quanto ele ganha e como evitar dado velho.
+```
+
+A resposta entra (exemplo plausível, resumido):
+
+```
+Cache-aside: procure no cache; se não houver, busque no banco e grave a cópia.
+Ganho: o cache é memória, milhares de vezes mais rápido que o banco.
+Dado velho: use a política LRU, que tira as entradas antigas.
+O saldo também pode ir para o cache, com TTL de 1 minuto.
+```
+
+O cartão "confira" marca: a primeira linha com ✓; a segunda com ✗ na cor de alerta, "≈ 10×: o cache fica do outro lado da rede (§2)"; a terceira com ✗, "LRU é despejo, não invalidação (§3)"; a quarta com ✗, "o saldo não aceita atraso: experiência, nunca correção (§4)".
+
+**NARRAÇÃO:**
+Comece pelo básico. Peça o cache-aside, o ganho e como evitar dado velho, para a vitrine e para o saldo.
+Os três passos estão certos.
+O ganho está exagerado. O cache fica do outro lado da rede: o ganho é da ordem de dez vezes, e o maior é o banco parar de repetir trabalho.
+A terceira linha confunde as famílias. LRU decide o que sai quando a memória enche. O que tira o dado velho é o TTL e o apagar no evento.
+E o saldo reprova no teste do atraso. Ninguém aceita ver o saldo antigo depois de um Pix. O cache serve para mostrar; decisões leem a fonte da verdade.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um segundo pedido, com o contrato colado: "atraso aceito: 5 min · invalida em: relatório alterado · sistema com várias organizações". "> Implemente o cache-aside desta rota com Redis." A resposta (trecho):
+
+```
+chave = f"relatorio:{relatorio_id}"
+cache.set(chave, json.dumps(dados))
+
+with db.transaction():
+    salvar(relatorio)
+    cache.delete(chave)
+```
+
+O cartão "confira" acende três itens, um de cada vez: "chave sem o identificador do cliente? ✗ → `org:{org_id}:relatorio:{id}` (§4)"; "`set` sem `EX` → `TTL` = −1, nunca vence (A2)"; "apaga dentro da transação? ✗ → depois do commit, no gancho do framework (A2)". Embaixo, o terminal do `redis-cli` confirma o segundo item: `TTL relatorio:42` → `(integer) -1`.
+
+**NARRAÇÃO:**
+Agora, o Aprofundando. Entregue o contrato escrito e peça o código. Ela escreve os três passos sem dificuldade. Confira três coisas, que ela erra com frequência.
+A chave. Falta o identificador do cliente com mais frequência do que parece. Assim, o relatório quarenta e dois de uma empresa pode ser servido a outra.
+O TTL. O contrato pedia cinco minutos, e a gravação saiu sem o `EX`. No `redis-cli`, o comando `TTL` devolve menos um: a chave nunca vence sozinha.
+E o momento de apagar: aqui, dentro da transação. Se ela for desfeita, a chave sumiu à toa; e outro pedido pode reler o valor antigo antes da confirmação. Leve o apagar para depois do commit.
+A IA escreveu o cache em segundos. Quem conferiu o contrato foi você.
 
 ### 10. Fechamento (≈ 15 s)
 

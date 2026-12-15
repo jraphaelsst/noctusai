@@ -159,9 +159,14 @@ No clone, você quer saber (a) quanto falta para a chave `org:1:destaques` vence
 - *Gabarito:* (a) `TTL org:1:destaques` → segundos que faltam (`-2` se não existe). (b) `INFO stats` → `keyspace_hits ÷ (keyspace_hits + keyspace_misses)`. (c) `CONFIG GET maxmemory-policy` → por exemplo `allkeys-lru`. `-1` significa que a chave **não tem** TTL: nunca vence sozinha, e o dado velho só sai por evento ou despejo; é um contrato faltando.
 - *Erro típico:* ler `-1` como "venceu". Vencida/inexistente é `-2`.
 
+**P17 · O3 · interpretar · → §9, A2**
+O contrato da entrada diz "atraso aceito: 2 min · invalida em: pedido alterado · sistema com várias organizações". A IA escreveu `cache.set(f"pedidos:{cliente_id}", dados)` e, ao salvar, `with db.transaction(): salvar(pedido); cache.delete(chave)`. No `redis-cli`, `TTL pedidos:42` devolve `-1`. Quais são os três erros?
+- *Gabarito:* (1) a chave não tem o identificador da organização: `org:{org_id}:pedidos:{cliente_id}`, senão o dado de uma organização pode ser servido a outra; (2) a gravação saiu sem TTL (`TTL` = −1, a chave nunca vence): faltou `EX 120`; (3) o apagar está dentro da transação: vai para depois do commit (no gancho do framework), senão um rollback apaga à toa e outro pedido pode reler o valor antigo antes da confirmação.
+- *Erro típico:* conferir só se o cache "funciona" (acerta) e não se cumpre o contrato.
+
 ### Conferência nos dois sentidos
-- Objetivo → perguntas: O1: P1, P2 · O2: P3, P4 · O3: P5, P6, P7 · O4: P8, P9, P10 · O5: P11, P12, P13 · O6: P14, P15 · O7: P16 (e P4).
-- Tipo → perguntas: explicar P1, P7, P13 · calcular P3, P14 · achar P16 · diferenciar P8, P10 · decidir P5, P11, P12, P15 · refutar P2, P9 · interpretar P4, P6. Total: 16.
+- Objetivo → perguntas: O1: P1, P2 · O2: P3, P4 · O3: P5, P6, P7, P17 · O4: P8, P9, P10 · O5: P11, P12, P13 · O6: P14, P15 · O7: P16 (e P4).
+- Tipo → perguntas: explicar P1, P7, P13 · calcular P3, P14 · achar P16 · diferenciar P8, P10 · decidir P5, P11, P12, P15 · refutar P2, P9 · interpretar P4, P6, P17. Total: 17.
 - Ponteiros externos: aula 1.1 §3 (memória ~100 ns × SSD × HD; conferida). Anterior à 6.6. A 6.2 (cauda) é citada no A1 como ligação, sem cobrança.
 - Teste da aula: mantidas as 3 perguntas do roteiro, agora com ponteiro (→ §3; → §3; → §4); equivalem a P6, P9 e P13.
 - Item do mapa sem seção: nenhum. Releitura como aluno: P3, P4 dependem de A1; P14 de A3 (conta ensinada com outros números); P16 de A2.
@@ -170,3 +175,4 @@ No clone, você quer saber (a) quanto falta para a chave `org:1:destaques` vence
 
 - 2026-12-15 (revisão 2, destrinchar antes de perguntar): narração sem mudança (840 palavras antes e depois). Criado o "Para aprofundar" com A1 (taxa de acerto: carga no banco, tempo médio, por que fica baixa), A2 (comandos do Redis; apagar depois do commit no código), A3 (conta da avalanche, voo único por processo × trava no Redis, servir o velho; caso do Facebook, NSDI 2013) e A4 (cache-aside × write-through). Correção de precisão: glossário dizia que o LFU tira "o menos usado no total"; agora "o usado com menos frequência (no Redis, contagem que decai com o tempo)". Glossário com taxa de acerto, trava de voo único e *lease*. Teste da aula com ponteiros. Lacunas que ficaram: gravação com versão (§3) é só nomeada, sem o como fazer; não é cobrada além do nome (destino: módulo 13, fonte e idade das cópias, se o dono quiser aprofundar).
 - 2026-12-15 ("Aprofundando"): "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (sem teto de tempo, decisão do dono); os itens A1… viraram partes `#### An` com TELA e NARRAÇÃO, sem perder conteúdo; os ponteiros `→ An` continuam valendo. Narração da aula: 1.824 palavras (Aprofundando: 984).
+- 2026-12-15 (Com a IA como demonstração): a seção §9 (Com a IA) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos antigos mantidos; os ponteiros para §9 continuam valendo; +1 pergunta de interpretar a saída da IA (P17, → §9).

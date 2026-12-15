@@ -155,9 +155,14 @@ Um colega diz: "o processador está a 30%, então cabem pelo menos três vezes m
 - *Gabarito:* o teto pode ser outro recurso. Um grupo de 20 conexões com consultas de 0,5 s passa só 40 consultas por segundo, com o processador sobrando. Antes de prometer o triplo, faça a conta de Little ao contrário para cada limite de simultâneos (pool, processos) e veja quem tem o menor teto.
 - *Erro típico:* tratar o processador como o único recurso que limita.
 
+**P17 · O2 · interpretar · → §8, A2**
+Você deu à IA: vazão de pico 200 pedidos/s, latência média 40 ms, pool de 10 conexões, 12 processos. Ela devolveu: "Em andamento: 200 × 40 = 8.000. Teto do pool: 10 ÷ 0,04 s = 250/s. Teto dos processos: 12 ÷ 0,04 s = 300/s. Os processos são o gargalo, porque são o maior número." O que está certo e o que você corrige?
+- *Gabarito:* os dois tetos estão certos. A primeira linha erra a unidade: 40 ms = 0,04 s, então 200 × 0,04 = 8 pedidos em andamento, não 8.000. A conclusão também está errada: quem tem o **menor** teto manda, e o menor é o do pool (250/s); o pico de 200/s já usa 80% dele.
+- *Erro típico:* aceitar a conclusão porque as contas dos tetos estão certas. A IA executa; a leitura do resultado é do aluno.
+
 ### Conferência nos dois sentidos
-- Objetivo → perguntas: O1: P1, P2, P3 · O2: P4, P5, P6, P16 · O3: P7, P8 · O4: P10, P11, P12 · O5: P9, P15 · O6: P13 · O7: P14
-- Tipo → perguntas: explicar P1, P2, P7, P10 · calcular P4, P5, P6, P12 · achar P15 · diferenciar P3 · decidir P11, P13 · refutar P14, P16 · interpretar P8, P9 · **Total: 16**
+- Objetivo → perguntas: O1: P1, P2, P3 · O2: P4, P5, P6, P16, P17 · O3: P7, P8 · O4: P10, P11, P12 · O5: P9, P15 · O6: P13 · O7: P14
+- Tipo → perguntas: explicar P1, P2, P7, P10 · calcular P4, P5, P6, P12 · achar P15 · diferenciar P3 · decidir P11, P13 · refutar P14, P16 · interpretar P8, P9, P17 · **Total: 17**
 - Ponteiros externos: só aula 5.4 §3 (P8), anterior; a seção existe e ensina a folga do teto.
 - Teste da aula = P2, P5, P10.
 - Releitura como aluno: P6 exige o "menor teto manda" (A2, último parágrafo antes de "Onde achar"); P9 exige ler a saída (A1) e a vazão útil (§4); P15 exige A2 "Onde achar o tamanho do grupo de conexões".
@@ -167,3 +172,4 @@ Um colega diz: "o processador está a 30%, então cabem pelo menos três vezes m
 - 2026-12-15 (revisão 2, destrinchar antes de perguntar): "Para aprofundar" com A1 (ler a saída de um teste de carga, degraus), A2 (unidades, sistema estável, o menor teto manda, onde achar o tamanho do pool), A3 (custo do lote em latência); glossário +3 (teste de carga, usuário virtual, sistema estável); exercício passo 3 aponta para A1; teste da aula com ponteiros. Narração sem mudança (912 palavras). Nenhum erro de precisão encontrado no conteúdo existente. Lacuna que fica: caso real com número público datado (aceita; a aula não cobra número de caso real).
 - 2026-12-15 ("Aprofundando"): "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (sem teto de tempo, decisão do dono); os itens A1… viraram partes `#### An` com TELA e NARRAÇÃO, sem perder conteúdo; os ponteiros `→ An` continuam valendo. Narração da aula: 1.594 palavras (Aprofundando: 682).
 - 2026-12-15 — checagem de fatos: 1 confirmado (k6 conta falha fora de 200–399, ou seja, 400 ou mais na prática), 0 corrigidos, 0 sem fonte
+- 2026-12-15 (Com a IA como demonstração): a seção §8 (Com a IA) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos antigos mantidos; os ponteiros para §8 continuam valendo; +1 pergunta de interpretar a saída da IA (P17, → §8).

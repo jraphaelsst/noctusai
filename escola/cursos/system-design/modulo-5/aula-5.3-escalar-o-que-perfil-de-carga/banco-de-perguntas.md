@@ -144,9 +144,14 @@ Ficha de perfil de carga de um colega: "parâmetro que manda: usuários · hoje:
 - *Gabarito:* "usuários" não é parâmetro de carga (precisa virar req/s, conexões, volume ou banda); "hoje" sem dizer se é medido; "pico" igual a "hoje" mostra que não foi medido nem suposto; "escalável" é adjetivo, não número.
 - *Erro típico:* corrigir só o "escalável". O erro de base está na primeira linha: o parâmetro escolhido não é carga.
 
+**P15 · O3, O5 · interpretar · → §8**
+A IA respondeu sobre o seu app de vídeo: "Com 1 milhão de cadastrados, são 1 milhão de requisições por segundo. Com 3.000 pessoas vendo a 5 Mb/s, a banda é de 15 GB/s. Solução: use microsserviços." O que você aponta?
+- *Gabarito:* (1) cadastrado não é requisição por segundo: falta passar pela fração de ativos e pelas ações por dia, e dividir por 86.400 (A1); (2) bit trocado por byte: 3.000 × 5 Mb/s = 15.000 Mb/s = 15 Gb/s, uns 1,9 GB/s (A2); (3) "microsserviços" não diz qual mostrador desce; aqui o que manda é a banda, e a solução precisa dizer como ela a move.
+- *Erro típico:* corrigir as contas e aceitar a solução. Toda solução da IA precisa vir com o mostrador que ela faz descer.
+
 ### Conferência nos dois sentidos
-- **Todo objetivo tem pergunta:** O1: P1, P13 · O2: P2, P3 · O3: P4, P5, P12 · O4: P6, P14 · O5: P7, P8 · O6: P10, P11 · O7: P9.
-- **Contagem por tipo:** explicar 2 (P1, P9) · calcular 4 (P2, P3, P4, P5) · achar 2 (P10, P11) · diferenciar 1 (P6) · decidir 2 (P7, P8) · refutar 2 (P12, P13) · interpretar 1 (P14). **Total: 14.**
+- **Todo objetivo tem pergunta:** O1: P1, P13 · O2: P2, P3 · O3: P4, P5, P12, P15 · O4: P6, P14 · O5: P7, P8, P15 · O6: P10, P11 · O7: P9.
+- **Contagem por tipo:** explicar 2 (P1, P9) · calcular 4 (P2, P3, P4, P5) · achar 2 (P10, P11) · diferenciar 1 (P6) · decidir 2 (P7, P8) · refutar 2 (P12, P13) · interpretar 2 (P14, P15). **Total: 15.**
 - **Ponteiros:** só §2–§8 e A1–A3 desta aula; o "método HTTP" de P10 está explicado em A3 (com ligação à aula 1.6, anterior).
 - **Números das perguntas ≠ exemplos:** frações, ações e tamanhos diferentes dos da aula; P13 retoma o Twitter de propósito, para refutar.
 - **Releitura como aluno:** P5 pede conversão KB → GB com a aproximação dada no enunciado; P11 depende do comando, que está escrito em A3.
@@ -157,3 +162,4 @@ Ficha de perfil de carga de um colega: "parâmetro que manda: usuários · hoje:
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa do assunto em 7 camadas; objetivos O1–O7; banco de 14 perguntas com os 7 tipos. "Para aprofundar": A1 (cadastro → ativos → ações → req/s, leitura × escrita), A2 (contas de conexões, volume e banda; bit × byte), A3 (onde medir cada mostrador em produção; tamanho do banco no PostgreSQL; gráfico por minuto). Exercício passa a apontar A1–A3. Glossário: bit e byte, log de acesso. Narração sem mudança (747 palavras). Números do Twitter (2012) e do WhatsApp (2012) conferidos contra as fontes da ficha (DDIA cap. 1; blog do WhatsApp). Nenhum erro de precisão encontrado.
 - **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.
 - 2026-12-15 — checagem de fatos: 1 confirmado (WhatsApp, mais de 2 milhões de conexões num servidor, jan/2012), 0 corrigidos, 0 sem fonte
+- **2026-12-15 (ordem nova da aula):** o Com a IA (§8) vem depois do Aprofundando e vira demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA); os ponteiros → §8 continuam válidos. Pergunta nova P15 (interpretar a saída da IA no IA2, → §8). Nenhuma parte A usava algo que só o Com a IA antigo apresentava.

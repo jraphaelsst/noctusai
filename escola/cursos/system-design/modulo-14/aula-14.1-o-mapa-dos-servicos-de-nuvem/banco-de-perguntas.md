@@ -143,12 +143,17 @@ O worker que converte vídeos roda 10 minutos a cada upload e os uploads chegam 
 - *Gabarito:* contêiner gerenciado: você entrega a imagem e o provedor roda e substitui; a máquina virtual só se justifica se o trabalho precisar de algo que o contêiner gerenciado não dá (um hardware específico, por exemplo). Menos operação pelo mesmo resultado.
 - *Erro típico:* máquina virtual "para ter controle". Controle que você não usa é operação que você paga.
 
+**P16 · O6 · interpretar · → §8, A1, A3**
+A estimativa da IA para o clone: contêineres, banco com réplica, cache e 2 TB de armazenamento, total de US$ 480 por mês, e a sugestão "compre compromisso de três anos para aguentar o pico da Black Friday". O app entrega 4 TB por mês para a internet. O que falta na conta, e o que você recusa?
+- *Gabarito:* falta a saída para a internet (4 TB × US$ 0,09 ≈ US$ 360, a preço de exemplo, provavelmente mais do que guardar), além do NAT, do tráfego entre zonas, dos logs e do backup (§4, A1); cada preço é refeito na calculadora oficial (A2). Recusa o compromisso para o pico: compromisso só para a base que roda o ano todo; o pico fica sob demanda (A3). Revisar a estimativa da IA é o passo da §8.
+- *Erro típico:* conferir só a soma das linhas que estão lá. O erro típico da estimativa é a linha que não está.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1, P2, P15 · O2: P3, P4 · O3: P5, P6, P7, P14 · O4: P8, P9 · O5: P10, P11, P12 · O6: P13.
+- **Todo objetivo tem pergunta:** O1: P1, P2, P15 · O2: P3, P4 · O3: P5, P6, P7, P14 · O4: P8, P9 · O5: P10, P11, P12 · O6: P13, P16.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** 730 h e as contas em §4 e A1; onde fica a calculadora e o alerta, e que ele não desliga, em A2; desconto por compromisso em A3; 37signals em A4; nomes que mudaram em A5.
 - **Exercício:** o passo 4 (conferir na calculadora oficial) passa a apontar para A2.
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 1 (P1) · calcular 3 (P5, P6, P14) · achar 1 (P8) · diferenciar 1 (P3) · decidir 4 (P2, P10, P12, P15) · refutar 3 (P4, P9, P11) · interpretar 2 (P7, P13). **Total: 15.**
+- **Contagem por tipo:** explicar 1 (P1) · calcular 3 (P5, P6, P14) · achar 1 (P8) · diferenciar 1 (P3) · decidir 4 (P2, P10, P12, P15) · refutar 3 (P4, P9, P11) · interpretar 3 (P7, P13, P16). **Total: 16.**
 
 ## Revisão
 
@@ -157,3 +162,4 @@ O worker que converte vídeos roda 10 minutos a cada upload e os uploads chegam 
 - **Lacunas que ficaram:** custo de suporte pago e de licenças não é ensinado nem cobrado.
 - **2026-12-15 (decisão do dono):** "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2… (os ponteiros `→ An` continuam valendo); sem teto de tempo. Narração: 1629 palavras, 791 delas na seção nova.
 - **2026-12-15 — checagem de fatos:** 8 confirmados (US$ 0,09/GB de saída, US$ 0,01/GB entre zonas, US$ 0,034/h do nó de cache, NAT US$ 0,045/h e /GB, 37signals US$ 3,2 mi em 2022 e ~US$ 7 mi em 5 anos, Cloud Run functions em 2024, aposentadoria do Azure Cache for Redis), 0 corrigidos, 0 sem fonte.
+- **2026-12-15 (Com a IA vira demonstração):** a ordem passou a ser Da prática → Aprofundando → Com a IA; a §8 "Com a IA" agora tem IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos da versão anterior mantidos. P16 acrescentada (interpretar a saída da IA, → §8, A1, A3); total 16. Ponteiros `→ §8` existentes continuam válidos. Narração: 1.782 palavras (245 no Com a IA, antes 92).

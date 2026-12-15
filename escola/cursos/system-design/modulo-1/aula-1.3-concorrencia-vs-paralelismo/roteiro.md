@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 1 · Como o computador e a rede funcionam |
-| Duração-alvo | ~9,0 min de narração (≈ 1.580 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
+| Duração-alvo | ~10,0 min de narração (≈ 1.758 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
 | Objetivo | Ao final, o aluno diferencia concorrência de paralelismo e reconhece onde cada um aparece num servidor: concorrência para esperar muitas coisas, paralelismo para calcular mais rápido. |
 | Pré-requisito | Aula 1.2 |
 | Fontes (internas, não narradas) | S3 L04 (tópico 8c; lacuna G5) · S3 insight I1-22 · conhecimento consolidado de sistemas operacionais e programação concorrente (núcleos, laço de eventos, condição de corrida, lei de Amdahl) · documentação do Node.js (laço de eventos) · relato público da equipe do WhatsApp (2012: mais de 2 milhões de conexões TCP simultâneas num servidor, com Erlang) · E1, vídeo `E1:V19` [22:06–26:32] (paralelismo de CPU e GPU como arma de quem quebra senhas; a conta de tentativas do vídeo é ilustrativa, não medida, e não ensinamos que o bcrypt "deixou de ser seguro": ver 4.3) · versão precisa: trava otimista quase não custa com pouca contenção · OWASP Password Storage Cheat Sheet (funções que exigem memória, como Argon2id, limitam o ataque paralelo) · documentação do Node.js "Don't Block the Event Loop" · lei de Amdahl (1967) com conta de exemplo · atualização condicional como correção da corrida (caixa de ferramentas, flag 1.3/12.1) e #17 (testes de concorrência disparam em paralelo) · checagem de fatos 2026-12-15: WhatsApp, "1 million is so 2011", 6/1/2012: mais de 2 milhões de conexões TCP num servidor, Erlang em FreeBSD, https://blog.whatsapp.com/1-million-is-so-2011 (lido 2026-12-15) |
 | Aplicação de referência | WhatsApp (milhões de conexões abertas), real · quebra de uma base de senhas vazada (sem marca), simulada (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. Banco completo (14 perguntas com gabarito, mapa do assunto e objetivos) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "Da prática" ganha o paralelismo do atacante (núcleos e placa de vídeo testando senhas); proteção contra corrida "quase não custa com pouca disputa" · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): regra do laço de eventos (nunca segurar a thread); correção da corrida em um passo (gravação condicional); Amdahl com número (10% sequencial ⇒ ≤ 10×); núcleos de um processador comum corrigidos para 8–16; bloco novo "Com a IA"; teste e exercício bônus de corrida em paralelo · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (a conta da espera: quanto a concorrência rende e soma × maior; Amdahl com qualquer número de núcleos; a gravação condicional em SQL e como ler `UPDATE 0`; tirar conta pesada do laço de eventos e threads no Python); exercício aponta para A1 e A3; teste com ponteiros; narração sem mudança (890 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | v1 (2026-12-04): "Da prática" ganha o paralelismo do atacante (núcleos e placa de vídeo testando senhas); proteção contra corrida "quase não custa com pouca disputa" · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): regra do laço de eventos (nunca segurar a thread); correção da corrida em um passo (gravação condicional); Amdahl com número (10% sequencial ⇒ ≤ 10×); núcleos de um processador comum corrigidos para 8–16; bloco novo "Com a IA"; teste e exercício bônus de corrida em paralelo · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (a conta da espera: quanto a concorrência rende e soma × maior; Amdahl com qualquer número de núcleos; a gravação condicional em SQL e como ler `UPDATE 0`; tirar conta pesada do laço de eventos e threads no Python); exercício aponta para A1 e A3; teste com ponteiros; narração sem mudança (890 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -160,15 +160,26 @@ E um cuidado com o Python. No Python padrão, o CPython, uma trava chamada **GIL
 Threads ajudam quando o programa espera, por rede ou disco. Mas não deixam conta pesada mais rápida. Para conta pesada em paralelo, o caminho é usar vários processos, com o módulo multiprocessing.
 Versões recentes do Python oferecem uma variante sem essa trava, ainda opcional.
 
-### 8. Com a IA (≈ 25 s)
+### 8. Com a IA (≈ 1 min 30 s)
 
-**TELA:** um cartão "peça à IA": "este trabalho é mais espera ou mais cálculo? escreva a versão concorrente". Ao lado, um cartão "confira" com três itens que se acendem um de cada vez: "chamada que bloqueia dentro de código assíncrono ✗", "ler, decidir e gravar em três passos ✗" e "teste de corrida com dois pedidos em sequência ✗ (dispare em paralelo)".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code (ou a IA que você usa), com o selo "demonstração · a IA executa, você julga". O pedido: "Classifique cada trabalho como espera ou cálculo: (a) buscar o frete numa API, (b) gerar a miniatura de uma foto, (c) ler o pedido no banco. Depois, escreva em Python assíncrono a rota que faz (a) e (c)." A resposta (exemplo): "(a) espera ✓ · (b) cálculo ✓ · (c) espera ✓" e o código "async def rota(): frete = requests.get(url_frete) …". O trecho `requests.get` ganha o halo de alerta: "chamada que bloqueia dentro do código assíncrono → segura o laço de eventos".
 
 **NARRAÇÃO:**
-Com a IA, peça para classificar o trabalho, espera ou cálculo, e para escrever a versão concorrente. Depois confira três erros comuns.
-Uma chamada que bloqueia no meio do código assíncrono, que trava o laço de eventos sem ninguém perceber.
-O estoque lido, decidido e gravado em três passos.
-E o teste de corrida que manda dois pedidos um depois do outro. Em sequência, a corrida nunca aparece. O teste precisa disparar os dois ao mesmo tempo.
+Agora, a aula feita com uma IA. Aqui, o Claude Code; o pedido é o mesmo na IA que você usa.
+O básico: peça que ela classifique cada trabalho, espera ou cálculo, e escreva a versão concorrente de uma rota.
+A classificação veio certa: buscar o frete e ler o banco são espera; gerar a miniatura é cálculo. Mas olhe o código. Dentro da função assíncrona, ela usou uma chamada que bloqueia para buscar o frete. É o primeiro erro típico: essa chamada trava o laço de eventos sem ninguém perceber, porque com um usuário só tudo funciona. Lembre a regra de ouro da aula: nunca segure a thread. Peça a versão que não bloqueia.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o pedido: "Escreva a venda do último item do produto 7 e um teste que prove que dois compradores não levam o mesmo item." A resposta (exemplo): "1 · SELECT estoque … → 1 · 2 · se estoque > 0 · 3 · UPDATE … SET estoque = 0" e o teste "comprar(); comprar(); verificar estoque == 0". Marcas em tinta: "ler, decidir e gravar em 3 passos → um UPDATE com `AND estoque > 0`, e ler as linhas afetadas (A3)" · "teste em sequência: a corrida nunca aparece → disparar os dois ao mesmo tempo". Depois, um terceiro balão da IA: "para gerar os PDFs mais rápido, use threads no Python". Ele ganha ✗: "conta pesada + GIL → processos ou fila (A4)".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça a venda do último item e um teste que prove que dois compradores não levam o mesmo item.
+Dois erros típicos. O estoque lido, decidido e gravado em três passos: é a condição de corrida. A correção é a do A três: um update só, com a condição estoque maior que zero, e ler quantas linhas mudaram. Update um, vendeu; update zero, esgotado.
+E o teste manda os dois pedidos um depois do outro. Em sequência, a corrida nunca aparece, e o teste passa com o código errado. O teste precisa disparar os dois ao mesmo tempo.
+Por último, ela sugere threads no Python para gerar PDFs mais rápido. Gerar PDF é conta pesada, e, pelo A quatro, a trava do Python padrão não deixa threads fazerem conta em paralelo. O caminho é usar vários processos, ou uma fila.
 
 ### 9. Fechamento (≈ 15 s)
 

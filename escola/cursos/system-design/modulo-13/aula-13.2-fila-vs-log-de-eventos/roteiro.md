@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 13 · Dados derivados: lote, fluxo e eventos |
-| Duração-alvo | ~10,0 min de narração (≈ 1.742 palavras a ~175 palavras/min, das quais 885 na seção "Aprofundando"), sem teto de tempo, mais as pausas de interação |
+| Duração-alvo | ~11,0 min de narração (≈ 1.933 palavras a ~175 palavras/min, das quais 885 na seção "Aprofundando" e 260 na seção "Com a IA"), sem teto de tempo, mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe que a mesma peça serve a dois propósitos de design diferentes: a **fila**, que entrega cada mensagem a um consumidor e a apaga quando ele confirma, para aliviar carga; e o **log**, que guarda os eventos em ordem e deixa cada leitor andar com o próprio ponteiro e voltar para reprocessar. Sabe também que nos dois a entrega padrão é "pelo menos uma vez", então quem consome é idempotente; escolhe a chave de partição pela entidade cuja ordem importa; sabe que o replay só alcança a retenção; e distingue os dois do "publicar e esquecer" (Pub/Sub simples). |
 | Pré-requisito | Aulas 6.8 (trabalho assíncrono com fila e worker), 7.5 (idempotência) e 13.1 |
 | Fontes (internas, não narradas) | S3 L04 (insights I1-83, I1-84: começar mensageria pela fila; log é outro propósito) · E1, vídeo `E1:V12` [22:00–28:58] (tópico como fileira de offsets; replay de um consumidor novo desde o início; grupo de consumidores; ordem por partição) · `E1:V21` [20:31] (escolha de serviço de fila para eventos) · DDIA cap. 11 (filas de mensagens × logs particionados; offsets; replay) · documentação do Apache Kafka (grupos de consumidores, commit de offset, semântica de entrega) e do RabbitMQ (confirmação e reentrega) · E1, `E1:V12` [40:31] (Pub/Sub usado no placar; a precisão "publicar e esquecer só serve quando cada mensagem é o estado completo" é nossa) · documentação do Redis (Pub/Sub sem entrega a assinante desconectado) · documentação do Apache Kafka (chave de partição, `retention.ms`) · checagem de fatos 2026-12-15: caso NYT conferido em https://www.confluent.io/blog/publishing-apache-kafka-new-york-times/ (6/9/2017; tudo desde 1851 no log, retido para sempre; tópico de uma partição; consumidores podem começar do início), lido 2026-12-15 |
 | Flags de precisão ensinadas | o grupo de consumidores **distribui trabalho, não deduplica**; a entrega padrão continua "pelo menos uma vez" (caiu antes do commit → reentrega); o commit do offset registra progresso, não trava a entrega da próxima mensagem (consumidores buscam lotes); "este serviço de fila não serve para eventos" é uma questão de **topologia** (fila ponto a ponto × tópico com várias filas), não de qualidade; filas FIFO com grupos de mensagens (ex.: SQS FIFO, `MessageGroupId`) mantêm a ordem por grupo mesmo com vários workers; "um consumidor por partição" vale para o grupo de consumidores **clássico**: os *share groups* do Kafka (KIP-932) permitem mais consumidores que partições |
 | Aplicação de referência | fila de e-mails de confirmação de uma loja · placar ao vivo de uma partida de futebol (histórico de lances), reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (15 perguntas) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (16 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A7 (esvaziar a fila com chegada, ver o LAG e a fila no RabbitMQ, custo da retenção, replay e efeitos externos, mensagem envenenada, mudar partições, caso NYT 2017); ponteiros no teste; narração inalterada · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A7 (esvaziar a fila com chegada, ver o LAG e a fila no RabbitMQ, custo da retenção, replay e efeitos externos, mensagem envenenada, mudar partições, caso NYT 2017); ponteiros no teste; narração inalterada · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -163,14 +163,29 @@ Um caso real. Em dois mil e dezessete, a equipe de engenharia do The New York Ti
 Um serviço novo, uma busca ou uma página de seção, começa lendo do offset zero e monta a própria cópia.
 É o replay da seção três usado como desenho principal. E é o custo de disco aceito de propósito: o volume de texto de um jornal cabe com folga. Não seria verdade para, por exemplo, os cliques de todos os leitores.
 
-### 7. Com a IA (≈ 30 s)
+### 7. Com a IA (≈ 1 min 30 s)
 
-**TELA:** um cartão "peça à IA" com dois pedidos: "escreva o consumidor desta fila, idempotente" e "qual chave de partição para os eventos do pedido?". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "confirma a mensagem antes de processar? ✗" e "detecta duplicata pela hora ou pelo conteúdo, e não pelo id do evento? ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code (o assistente de exemplo do curso; vale qualquer um), com o selo "a IA executa, você julga". O pedido: "Uma loja precisa mandar e-mails de confirmação sem travar o checkout. Um app de placar precisa guardar cada lance e mostrar ao vivo. Para cada caso: fila ou log? Por quê?" A resposta (exemplo plausível): "E-mails: fila; cada mensagem vai para um worker e sai quando ele confirma. Placar: log; guarda os lances em ordem e deixa reler (replay). Nos dois, o grupo de consumidores evita duplicatas." Cartão "confira": "e-mail → fila ✓" · "placar → log ✓" · "grupo evita duplicata ✗ → o grupo distribui; quem evita é o consumidor idempotente (§5)".
 
 **NARRAÇÃO:**
-Com a IA, peça o consumidor já idempotente e a chave de partição dos seus eventos. E confira duas coisas.
+Agora, a aula inteira com um assistente de IA. No curso, o Claude Code serve de exemplo; vale qualquer um. A regra não muda: a IA executa, você julga.
+Primeiro, o básico. Descreva os dois casos da abertura e peça a escolha, com o motivo.
+A resposta típica acerta: fila para os e-mails, que entrega e apaga; log para o placar, que guarda, mantém a ordem e deixa reler. Confira com a pergunta da aula: depois da leitura, eu preciso esquecer a mensagem, ou lembrar dela?
+Agora, a última frase: "o grupo de consumidores evita duplicatas". É o erro que o Da prática avisou que costuma ser ensinado. O grupo distribui o trabalho. Quem impede o gol em dobro é o consumidor idempotente.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. Novo pedido: "Escreva o consumidor Kafka dos eventos do pedido, idempotente. Diga a chave de partição, quantas partições para um pico de 2.400 eventos por s com consumidores de 300 por s, e o que fazer com a mensagem que sempre falha." A resposta traz "chave: id do pedido ✓" e "2.400 ÷ 300 = 8 → com folga, 12 ✓ (A6)". No código, três marcas se acendem: `enable.auto.commit=true`: "confirma antes de terminar ✗"; a duplicata detectada comparando `timestamp` e conteúdo: "✗ → guarde o id do evento"; um `retry` sem limite: "mensagem envenenada trava a partição ✗ → fila de mensagens mortas depois de 3 a 5 tentativas (A5)".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça o consumidor já idempotente, a chave de partição dos seus eventos, o número de partições e o destino da mensagem que sempre falha.
+A conta e a chave, ela costuma acertar. Id do pedido como chave, para manter a ordem. E partições pela vazão desejada dividida pela de um consumidor, com folga, como na A6.
+No código, confira três coisas.
 Primeiro, quando ele confirma. Um erro comum é confirmar a mensagem, ou deixar a confirmação automática, antes de terminar o trabalho. Se ele cai depois disso, a mensagem se perde.
 Segundo, como ele reconhece a repetição. Comparar hora ou conteúdo falha; o certo é guardar o identificador do evento.
+Terceiro, a mensagem envenenada. Se ele tenta de novo para sempre, a partição para. Conte as tentativas e mande para a fila de mensagens mortas.
 
 ### 8. Fechamento (≈ 20 s)
 

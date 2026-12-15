@@ -160,9 +160,14 @@ A IA escreveu no seu documento: "3 milhões de pedidos por dia exigem um banco d
 - *Gabarito:* a IA trocou dia por segundo, um erro de 86.400 vezes. 3.000.000 ÷ 86.400 ≈ **35 escritas por segundo**; com um pico de 10×, ≈ 350. Um banco relacional comum, bem indexado, faz milhares de escritas simples por segundo. Sharding vai para "não entrou", com gatilho.
 - *Erro típico:* corrigir só a unidade e manter o sharding "por segurança". Sem número que o justifique, ele só soma custo e operação (aula 0.5 §4).
 
+**P17 · O5, O7 · interpretar · → §9**
+A IA, revisando o seu projeto da clínica, escreveu: "Estimativa: 100 mil agendamentos/dia ÷ 86.400 = 1,2 por segundo, que é o pico. Lembretes: Kafka com microsserviço de notificações. Não entrou: cache, talvez no futuro." Aponte os três problemas.
+- *Gabarito:* (1) dividir pelo dia inteiro esconde a noite vazia e o pico: no horário comercial são uns 2,8 por segundo, e às 8 h uns 12 (A1); (2) Kafka e um microsserviço novo sem número que os justifique: com um time só, o primeiro degrau é uma fila no próprio banco, com consumidor idempotente; o broker vai para "não entrou", com gatilho (A3); (3) "cache, talvez no futuro" não tem número de hoje nem gatilho: é lista de desejos (A3).
+- *Erro típico:* corrigir só a conta. As outras duas falhas são o mesmo erro da aula: peça sem número.
+
 ### Conferência nos dois sentidos
-- Objetivo → perguntas: O1: P1, P2 · O2: P2, P3, P4 · O3: P5, P6, P7, P8 · O4: P9, P10, P11 · O5: P12, P13 · O6: P14, P15 · O7: P16.
-- Tipo → perguntas: explicar P1, P15 · calcular P2, P3, P4, P11 · achar P13 · diferenciar P9 · decidir P5, P8, P12, P14 · refutar P6, P16 · interpretar P7, P10 · **Total: 16**.
+- Objetivo → perguntas: O1: P1, P2 · O2: P2, P3, P4 · O3: P5, P6, P7, P8 · O4: P9, P10, P11 · O5: P12, P13, P17 · O6: P14, P15 · O7: P16, P17.
+- Tipo → perguntas: explicar P1, P15 · calcular P2, P3, P4, P11 · achar P13 · diferenciar P9 · decidir P5, P8, P12, P14 · refutar P6, P16 · interpretar P7, P10, P17 · **Total: 17**.
 - Integração do curso (cada uma com ponteiro para a aula de origem): perfil de carga e estimativa (P2, P4, P16 → 5.5, 15.1), Lei de Little (P3 → 6.1 §3), percentis e medição (P10 → 6.2 §3, 7.6 §2), cache (P6 → 6.6 §3), fila e idempotência (P7, P14 → 6.8 §3, 7.5 §4), consistência (P6, P14 → 12.4 §3), disputa (P5 → 12.1 §4), saga (P8 → 12.8 §3), cópia e evento (P9 → 13.1 §2, 13.5 §2), custo (P11 → 5.7 §2).
 - Ponteiros externos: todos para aulas anteriores (a mais recente é 16.1, A5 e §7); cada seção citada foi aberta e ensina aquilo. P10 usa também a regra "conte como erro a resposta que chegou tarde demais", da aula 6.1 §4.
 - Releitura como aluno: P3 pede separar "pedidos em andamento" de "teto do grupo de conexões", as duas direções da Lei de Little, ensinadas juntas na aula 6.1 §3. P13 (b) depende do A1 da aula 13.1, que já está escrito.
@@ -174,3 +179,4 @@ A IA escreveu no seu documento: "3 milhões de pedidos por dia exigem um banco d
 - Lacunas que ficaram: a "prova do Nível 3" e a rubrica do Módulo 15 não são cobradas aqui (destino: a própria prova). O A4 diz que a retrospectiva antecipada faz achar "mais causas"; o tamanho do efeito citado por Klein (pesquisa de 1989) foi conferido em 2026-12-15 no texto do artigo e entrou na narração do A4, atribuído a Klein.
 - **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.
 - 2026-12-15 — checagem de fatos: 2 confirmados (Klein, HBR 2007; pesquisa de 1989 com +30%), 0 corrigidos, 0 sem fonte. Narração do A4 ganhou uma frase com o número, atribuído a Klein.
+- **2026-12-15 (ordem nova da aula):** o Com a IA (§9) vem depois do Aprofundando e vira demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA); os ponteiros → §9 continuam válidos. Pergunta nova P17 (interpretar a saída da IA no IA2, → §9). Nenhuma parte A usava algo que só o Com a IA antigo apresentava.

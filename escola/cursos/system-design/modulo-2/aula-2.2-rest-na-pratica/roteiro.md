@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 2 · APIs: o contrato do sistema |
-| Duração-alvo | ~10,5 min de narração (≈ 1831 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
+| Duração-alvo | ~11,1 min de narração (≈ 1944 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
 | Objetivo | Ao final, o aluno modela recursos, verbos e status corretos para um caso real (o clone de Twitter): nomeia recursos com substantivos, escolhe o método HTTP pelo efeito (seguro, idempotente) e devolve o código de status que diz ao cliente o que fazer. |
 | Pré-requisito | Aula 2.1 · Aula 1.6 (HTTP: ler uma requisição e uma resposta) |
 | Fontes (internas, não narradas) | S3 L03 (coluna 13: REST vs RESTful, métodos, famílias de status, HATEOAS; lacuna G1) · S3 insights I1-39, I1-40, I1-111 · RFC 9110 (HTTP Semantics: métodos seguros e idempotentes, §9.2; códigos de status, §15) · R. Fielding, tese de doutorado (2000), cap. 5 (o estilo REST) · cartões de endpoint dos casos, refeitos com substantivos: E1, vídeo `E1:V27` [06:01–07:31] (encurtador: criar e redirecionar, 201) · E1, vídeo `E1:V17` [12:31–14:00] (ingressos: ver e buscar evento) · E1, vídeo `E1:V15` [09:30–11:30] (arquivos: pastas com pai, envio, download, mudanças) · RFC 9110 §15.5.10 (409) e §15.5.21 (422) · OWASP API Security Top 10 (2023), API1: Broken Object Level Authorization · caixa de ferramentas #10 (identificador não enumerável não substitui autorização) · checagem de fatos 2026-12-15: OWASP API Security Top 10 2023, API1:2023 Broken Object Level Authorization, https://owasp.org/API-Security/editions/2023/en/0x11-t10/ (lido 2026-12-15) |
 | Aplicação de referência | API do clone de Twitter do curso (posts, seguidores), real/clone; primeiro contato com o clone · encurtador, venda de ingressos e serviço de arquivos como cartões de endpoint (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. Banco completo (15 perguntas, com mapa do assunto, objetivos e gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): entram três cartões de endpoint dos casos de entrevista (encurtador, ingressos, arquivos), com recursos nomeados por substantivos · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): 409 (conflito) e 422 (regra recusou) com a regra de coerência e código de erro fixo; bloco novo "Com a IA" (verbo no endereço, erro com 200 e, o principal, rota por número sem conferir o dono: autorização por objeto); teste reescrito com cenários; checklist do exercício ganha a pergunta do dono · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" com A1 (do caso de uso à tabela de endpoints, exemplo resolvido das quadras; ação que vira recurso), A2 (PUT × PATCH × POST; PATCH não é idempotente por garantia; tabela seguro × idempotente) e A3 (como conferir o dono: credencial, busca filtrada pelo dono, 401 × 403 × 404; OWASP API1:2023); precisões: 409 "conflita com" o estado atual (era "bate com", ambíguo) e o exercício tem quatro perguntas de revisão (dizia três); teste com ponteiros; narração 953 → 953 palavras · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | v1 (2026-12-04): entram três cartões de endpoint dos casos de entrevista (encurtador, ingressos, arquivos), com recursos nomeados por substantivos · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): 409 (conflito) e 422 (regra recusou) com a regra de coerência e código de erro fixo; bloco novo "Com a IA" (verbo no endereço, erro com 200 e, o principal, rota por número sem conferir o dono: autorização por objeto); teste reescrito com cenários; checklist do exercício ganha a pergunta do dono · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" com A1 (do caso de uso à tabela de endpoints, exemplo resolvido das quadras; ação que vira recurso), A2 (PUT × PATCH × POST; PATCH não é idempotente por garantia; tabela seguro × idempotente) e A3 (como conferir o dono: credencial, busca filtrada pelo dono, 401 × 403 × 404; OWASP API1:2023); precisões: 409 "conflita com" o estado atual (era "bate com", ambíguo) e o exercício tem quatro perguntas de revisão (dizia três); teste com ponteiros; narração 953 → 953 palavras · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -177,15 +177,25 @@ Três: responda sem revelar. Sem credencial, quatrocentos e um. Com credencial, 
 E isso vale para **toda** rota com um identificador: ler, editar, apagar, baixar o anexo. Basta uma esquecida.
 Trocar números sequenciais por códigos aleatórios dificulta adivinhar, mas não protege. Endereços vazam em histórico do navegador, em prints, em registros. A proteção é a regra dois.
 
-### 8. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 1 min 15 s)
 
-**TELA:** um cartão "peça à IA": "proponha a tabela de endpoints: método, endereço, status de sucesso e de erro". Ao lado, um cartão "confira" com três itens que se acendem um de cada vez: "verbo no endereço ou POST para tudo ✗", "`GET /pedidos/{id}` sem conferir o dono ✗" e "erro devolvido com 200 ✗". No segundo item, um ponto de dado troca `/pedidos/1001` por `/pedidos/1002` e abre o pedido de outra pessoa, com uma marca de falha.
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal com o Claude Code, como exemplo de assistente. O pedido, em texto: "Um app de pedidos de uma loja. Proponha a tabela de endpoints: recurso, método, endereço, status de sucesso e um status de erro. Use substantivos nos endereços." A resposta, curta, em tabela: `GET /pedidos` 200 · `GET /pedidos/{id}` 200 / 404 · `POST /pedidos` 201 / 422 · `POST /pedidos/{id}/cancelar` 200. Um cartão "confira" com as perguntas do básico: "o endereço é substantivo?", "o método bate com o efeito?", "o status diz o que fazer?". A última linha ganha um ponto de interrogação.
 
 **NARRAÇÃO:**
-Com a IA, peça a tabela de endpoints e revise item por item, como no exercício. Ela acerta muito do formato. Confira três coisas.
-Verbo no endereço, ou POST para tudo.
-O erro devolvido com duzentos.
-E o mais grave: a rota que busca um pedido pelo número e devolve sem conferir se ele é de quem pediu. Basta trocar mil e um por mil e dois no endereço para ver o pedido de outra pessoa. É o erro de segurança mais comum em APIs. O endereço não é segredo: a cada pedido, o servidor confere o dono. A aula quatro ponto um volta a isso.
+Agora, a aula feita com um assistente de IA. Aqui, o Claude Code, como exemplo. Peça a tabela de endpoints de um app de pedidos e revise linha por linha, com as perguntas do básico: o endereço é um substantivo? O método bate com o efeito? O status diz ao cliente o que fazer?
+Ela acerta muito do formato. Mas olhe a última linha: "barra cancelar" é um verbo no endereço. Você já sabe o que fazer: o cancelamento vira um recurso, ou um DELETE, se não precisar de histórico.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o pedido: "Para cada endpoint com um número no endereço, escreva quem pode ver ou mudar o item, e escreva o teste de duas contas." Depois: "Troque o PUT de editar o endereço de entrega por um PATCH e diga se ele é idempotente." Três itens que ganham ✗ um de cada vez: "POST para tudo, ou erro devolvido com 200", "`GET /pedidos/{id}` busca pelo número e só depois olha o dono, ou nem olha", "'o PATCH é sempre idempotente'". No segundo item, um ponto de dado troca `/pedidos/1001` por `/pedidos/1002` e abre o pedido de outra pessoa, com uma marca de falha.
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça a regra do dono para cada endereço com um número, e o PATCH no lugar do PUT. Confira três coisas.
+Primeiro, POST para tudo, ou o erro devolvido com duzentos.
+Segundo, e o mais grave: a rota que busca um pedido pelo número e devolve sem conferir se ele é de quem pediu. Basta trocar mil e um por mil e dois no endereço para ver o pedido de outra pessoa. É a falha de autorização no nível do objeto, a primeira da lista da OWASP. A correção é a regra dois: a busca já filtra pelo dono. A aula quatro ponto um volta a isso.
+Terceiro, a IA às vezes afirma que o PATCH é sempre idempotente. Não é garantido: depende do que ele faz.
 
 ### 9. Fechamento (≈ 20 s)
 

@@ -139,13 +139,21 @@ Aponte o defeito, o erro e a falha, e o primeiro ponto em que a cadeia poderia t
 - *Gabarito:* defeito: disco cheio (e a falta de alerta de espaço). Erro: a gravação falhou e o processo seguiu num estado errado, confirmando sem gravar. Falha: pedidos confirmados que não existem. Primeiro corte: o tratamento das 10:03, que deveria recusar o pedido (falha honesta) ou tirar o servidor de serviço, em vez de responder "criado".
 - *Erro típico:* chamar de falha o disco cheio. O usuário não vê o disco; ele vê o pedido sumido.
 
+**P14 · O4 · interpretar · → §7, A3**
+Você pediu à IA que revisasse os tratamentos de exceção de um serviço. Um trecho da resposta:
+`buscar_frete(): except TimeoutError: return 0.0 — ok, trata o timeout do fornecedor` · `conserto sugerido para os demais: except Exception: return []`.
+O veredito e o conserto estão certos? O que o usuário veria, e o que você pede no lugar?
+- *Gabarito:* não. Devolver frete 0,00 no timeout inventa um valor que segue adiante como dado de verdade: o cliente vê "frete grátis" e o pedido fecha com frete errado. O conserto sugerido repete o erro com outro valor (lista vazia). No lugar: deixar o erro subir até quem sabe o que fazer, ou devolver um estado "frete indisponível" que a tela mostra como tal, registrando o erro com contexto.
+- *Erro típico:* aceitar o "ok, trata o timeout" porque o bloco existe. Capturar não é tratar; a terceira pergunta da A3 (inventa um valor?) reprova o trecho.
+
 ### Conferência nos dois sentidos
-- **Todo objetivo tem pergunta:** O1: P1, P2, P13 · O2: P3, P12 · O3: P4, P5 · O4: P6, P7 · O5: P8 · O6: P9, P10 · O7: P11.
+- **Todo objetivo tem pergunta:** O1: P1, P2, P13 · O2: P3, P12 · O3: P4, P5 · O4: P6, P7, P14 · O5: P8 · O6: P9, P10 · O7: P11.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** P4 usa a fórmula de A1; P5 a conta por tique de A2; P6 a busca e as três perguntas de A3; P8 os quatro pontos de corte de A4 (o limite de 32 bits vem dado na pergunta).
 - **Todo item do mapa tem seção:** sim; as ligações para aulas posteriores não são cobradas.
-- **Contagem por tipo:** explicar 2 (P1, P11) · calcular 2 (P4, P5) · achar 1 (P6) · diferenciar 2 (P2, P3) · decidir 2 (P8, P12) · refutar 2 (P9, P10) · interpretar 2 (P7, P13). **Total: 13.**
+- **Contagem por tipo:** explicar 2 (P1, P11) · calcular 2 (P4, P5) · achar 1 (P6) · diferenciar 2 (P2, P3) · decidir 2 (P8, P12) · refutar 2 (P9, P10) · interpretar 3 (P7, P13, P14). **Total: 14.**
 
 ## Revisão
 - 2026-12-15 (revisão 2): mapa em 7 camadas; objetivos O1–O7; "Para aprofundar" novo com A1 (a conta dos discos com MTTF), A2 (a conta do Patriot e o reinício periódico), A3 (como achar o tratamento que engole o erro: o passo 5 do exercício pedia isso sem ensinar o como) e A4 (onde cortar a cadeia, com o caso da função do Ariane que nem era necessária depois da decolagem). Narração sem mudança (900 palavras). Teste da aula mantido, com ponteiros. Lacunas que ficaram: a taxa de defeito de disco medida em campo (diferente do MTTF de fábrica) não é tratada; o "log com contexto" fica para a 7.6.
 - 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§6), com A1–A4 narrados em TELA/NARRAÇÃO (775 palavras, ≈ 4 min 25 s); sem teto de tempo; narração total 1675 palavras (~9,6 min). Ponteiros `→ An` mantidos.
 - 2026-12-15 — checagem de fatos: 9 confirmados (Patriot: data, 28 mortos, 100 h, 24 bits, 0,34 s, 687 m, 8 h, correção no dia seguinte; Ariane: 7 conversões/4 protegidas, ~40 s de alinhamento), 1 corrigido ("37 segundos depois [de subir]" → "37 segundos depois da ignição": a decolagem foi ~7 s depois de H0), 0 sem fonte; Therac-25 não reaberto nesta rodada
+- 2026-12-15: ordem Da prática → Aprofundando → Com a IA; o "Com a IA" virou demonstração (IA1 o básico com a IA, IA2 aprofundando com a IA), com os erros típicos antigos mantidos na IA2. Ponteiros `→ §n` do Com a IA continuam válidos. Pergunta nova: P14 (interpretar a saída da IA na IA2, → §7, A3). Total 14.

@@ -138,12 +138,18 @@ Uma IA resume a ata: "o Copom prometeu cortar a Selic na próxima reunião". Com
 - *Gabarito:* procura na ata a frase de compromisso; atas dão razões e sinal, raramente promessa; confere número da reunião e data.
 - *Erro típico:* repassar o resumo sem abrir o texto.
 
+**P16 · O8 · interpretar · → §7, A2**
+A IA escreveu: "a Selic está em 13,75%, que é a taxa que os bancos cobram entre si; a Selic real é 13,75 − 4,82 = 8,93%". Que dois erros você aponta?
+- *Gabarito:* (1) 13,75% é a meta; a taxa média entre bancos é a Selic efetiva (over), 13,65% em dez/2026; (2) a Selic real se calcula dividindo: 1,1375 ÷ 1,0482 − 1 ≈ 8,52%.
+- *Erro típico:* corrigir só a conta e manter a confusão entre meta e efetiva.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4 · O3: P5, P6, P7 · O4: P8, P9 · O5: P10, P11 · O6: P12 · O7: P13, P14 · O8: P15.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** mecanismo em §2; ciclo em §3; custo e reaplicação em §4; calendário, votos, comunicado/ata em A1; meta × efetiva × real e a conta em A2 (fórmula da aula 1.4 A1); ondas e horizonte em A3; ficha de leitura da ata em A4; fontes e crenças em A5; erros da IA em §7.
+- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4 · O3: P5, P6, P7 · O4: P8, P9 · O5: P10, P11 · O6: P12 · O7: P13, P14 · O8: P15, P16.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** mecanismo em §2; ciclo em §3; custo e reaplicação em §4; calendário, votos, comunicado/ata em A1; meta × efetiva × real e a conta em A2 (fórmula da aula 1.4 A1); ondas e horizonte em A3; ficha de leitura da ata em A4; fontes e crenças em A5; erros da IA em §7; demonstração com IA (IA1, IA2) e a saída da IA de P16 em §7.
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 4 · calcular 1 · achar 1 · diferenciar 2 · decidir 2 · refutar 2 · interpretar 3. **Total: 15.**
+- **Contagem por tipo:** explicar 4 · calcular 1 · achar 1 · diferenciar 2 · decidir 2 · refutar 2 · interpretar 4. **Total: 16.**
 
 ## Revisão
 
 - **2026-12-15 (v1):** primeira versão. Mapa em 7 camadas; objetivos O1–O8; banco de 15 perguntas. Traz do caderno M3 §0 o item "Selic". Fatos novos conferidos com a página aberta (lidos 2026-12-15): Res. BCB 61/2021 (regulamento do Copom), SGS 432 e 1178, comunicados 281–283 e ata da 283ª reunião (BCB).
+- **2026-12-15 (ordem nova):** a aula passa a seguir Da prática → Aprofundando → Com a IA; o §7 Com a IA vira demonstração (IA1 básico, IA2 aprofundando) e mantém os erros típicos da versão anterior, então as perguntas que apontam para §7 continuam válidas. Acrescentada P16 (O8, interpretar a saída da IA na IA2, → §7). Total: 16.

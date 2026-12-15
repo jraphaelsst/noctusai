@@ -153,9 +153,14 @@ Qual a diferença entre partição e *sharding*, e por que a aula põe a partiç
 - *Gabarito:* as duas dividem uma tabela em partes. A partição faz isso **na mesma máquina** (o banco ainda é um só, a transação continua simples); o *sharding* põe cada parte **numa máquina diferente**, e aí toda consulta precisa saber onde está o dado e operações que atravessam partes perdem a transação simples. A partição vem antes porque custa menos.
 - *Erro típico:* tratar os dois como sinônimos. O custo muda quando as partes saem da máquina.
 
+**P16 · O2 · interpretar · → §9, A1**
+Você vai trocar o servidor do app de 8 para 32 vCPU. A IA respondeu: "troque o tipo da instância e reinicie; nada muda no app". Você pediu o número de processos, e ela devolveu `gunicorn app:app --workers 65`. Cada processo abre um grupo de 10 conexões, e o banco aceita 100. O que você confere em cada resposta?
+- *Gabarito:* "nada muda no app" é o erro de máquina maior com o mesmo número de processos: os núcleos novos ficam parados e a vazão não sobe (confira com `top`, núcleo por núcleo). O `--workers 65` segue o ponto de partida do Gunicorn, (2 × 32) + 1, mas 65 processos × 10 conexões pedem 650 conexões, e o banco aceita 100. Ajuste o grupo por processo (ou o número de processos, ou ponha um intermediário de conexões) antes de subir.
+- *Erro típico:* aceitar a fórmula do Gunicorn sem fazer a conta das conexões.
+
 ### Conferência nos dois sentidos
-- Objetivo → perguntas: O1: P1 · O2: P3, P4 · O3: P5, P6 · O4: P7, P8, P15 · O5: P10, P11, P12 · O6: P2, P6 · O7: P9, P13, P14.
-- Tipo → perguntas: explicar P1, P7 · calcular P2, P6, P11 · achar P3 · diferenciar P10, P15 · decidir P5, P8, P12 · refutar P9, P13, P14 · interpretar P4. Total: 15.
+- Objetivo → perguntas: O1: P1 · O2: P3, P4, P16 · O3: P5, P6 · O4: P7, P8, P15 · O5: P10, P11, P12 · O6: P2, P6 · O7: P9, P13, P14.
+- Tipo → perguntas: explicar P1, P7 · calcular P2, P6, P11 · achar P3 · diferenciar P10, P15 · decidir P5, P8, P12 · refutar P9, P13, P14 · interpretar P4, P16. Total: 16.
 - Ponteiros externos: aula 6.3 §2 (média da máquina × núcleo a 100%; conferida), aula 5.4 §4 (conta de instâncias + 1; conferida), aula 3.4 §5 (medir com EXPLAIN; conferida), aula 6.1 §3 (Lei de Little ao contrário; conferida). Todos anteriores à 6.4.
 - Teste da aula: mantidas as 3 perguntas do roteiro, agora com ponteiro (→ §2 + A1; → §5; → §4); equivalem a P3, P12/P10 e P7.
 - Item do mapa sem seção: nenhum. Releitura como aluno: P3 e P4 dependem de A1 (comandos ensinados ali); P11 depende de A3 (a conta está ensinada, com números diferentes).
@@ -165,3 +170,4 @@ Qual a diferença entre partição e *sharding*, e por que a aula põe a partiç
 - 2026-12-15 (revisão 2, destrinchar antes de perguntar): narração sem mudança (951 palavras antes e depois). Criado o "Para aprofundar" com A1 (processos × núcleos: `nproc`, `top` + 1, `--workers`, PM2), A2 (comparar preço na nuvem, que o exercício já pedia), A3 (a conta da sala de espera, com o caso da pré-venda da Ticketmaster, nov/2022) e A4 (réplica não aumenta escrita; atraso de replicação). Glossário com processo, vCPU, ritmo de liberação e atraso de replicação. Teste da aula com ponteiros. Nenhum erro de precisão encontrado no conteúdo existente. Lacunas que ficaram: o número do comunicado da Ticketmaster (3,5 bilhões de requisições, 4× o pico anterior) é de memória do autor, sem a página aberta nesta revisão: conferir antes de gravar (destino: revisão do dono da 6.4); a data exata das réplicas e do particionamento do Instagram não é citada, de propósito.
 - 2026-12-15 ("Aprofundando"): "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (sem teto de tempo, decisão do dono); os itens A1… viraram partes `#### An` com TELA e NARRAÇÃO, sem perder conteúdo; os ponteiros `→ An` continuam valendo. Narração da aula: 1.891 palavras (Aprofundando: 940).
 - 2026-12-15 — checagem de fatos: 1 confirmado (Ticketmaster, 3,5 bilhões de requisições, 4× o pico; nota interna removida), 0 corrigidos, 0 sem fonte
+- 2026-12-15 (Com a IA como demonstração): a seção §9 (Com a IA) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos antigos mantidos; os ponteiros para §9 continuam valendo; +1 pergunta de interpretar a saída da IA (P16, → §9).

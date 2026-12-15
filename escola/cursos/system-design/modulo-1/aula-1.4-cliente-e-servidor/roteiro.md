@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 1 · Como o computador e a rede funcionam |
-| Duração-alvo | ~8,4 min de narração (≈ 1.477 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
+| Duração-alvo | ~9,3 min de narração (≈ 1.622 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
 | Objetivo | Ao final, o aluno desenha o caminho de um clique até o banco de dados e de volta (cliente, rede, servidor, banco, resposta) e diz quem decide o quê em cada etapa; sabe que uma chamada pela rede tem três resultados (certo, erro, não sei) e quando usar atualização otimista. |
 | Pré-requisito | Aulas 1.1 a 1.3 |
 | Fontes (internas, não narradas) | S3 L03 (fase 1, tópico 11: cliente e servidor) · S3 insight I1-26 · conhecimento consolidado de arquitetura web (modelo cliente e servidor, servidor sem confiança no cliente, atualização otimista) · as "falácias da computação distribuída" (L. P. Deutsch e outros), como referência para "a rede não é uma função local" · E1, vídeo `E1:V15` [10:30–11:30] (ponte: o dono do pedido vem do token, não do corpo da requisição; a checagem de dono é aprofundada na 4.1) · OWASP API Security Top 10 2023 (API1, BOLA) · MDN (modelo cliente-servidor) · Deutsch e outros, "falácias da computação distribuída" (a rede não é confiável; resultado desconhecido) · RFC 9110 §9.2.2 (operação que aguenta repetição; idempotência de negócio fica na 7.5) |
 | Aplicação de referência | o toque em "curtir" no Instagram, real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. Banco completo (13 perguntas com gabarito, mapa do assunto e objetivos) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): no passo 3, a ponte "quem pediu vem da credencial verificada, nunca do corpo da requisição" · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): o servidor que precisa avisar (conexão aberta ou notificação, ponte para o módulo 15); regra de quando usar atualização otimista (barato de desfazer; nunca em pagamento); "Da prática" ganha os três resultados de uma chamada (certo, erro, não sei) e a ação que aguenta repetição; bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; "Para aprofundar" A1–A3 (achar a requisição nas ferramentas de desenvolvedor do navegador, para o bônus do exercício; definir × somar e o que fazer com o "não sei"; quando a tela pode se adiantar, com o relógio do WhatsApp); teste com ponteiros; narração sem mudança (903 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | v1 (2026-12-04): no passo 3, a ponte "quem pediu vem da credencial verificada, nunca do corpo da requisição" · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): o servidor que precisa avisar (conexão aberta ou notificação, ponte para o módulo 15); regra de quando usar atualização otimista (barato de desfazer; nunca em pagamento); "Da prática" ganha os três resultados de uma chamada (certo, erro, não sei) e a ação que aguenta repetição; bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; "Para aprofundar" A1–A3 (achar a requisição nas ferramentas de desenvolvedor do navegador, para o bônus do exercício; definir × somar e o que fazer com o "não sei"; quando a tela pode se adiantar, com o relógio do WhatsApp); teste com ponteiros; narração sem mudança (903 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -141,13 +141,25 @@ Pagar, transferir, fechar pedido: não. A tela espera a resposta, porque um "deu
 O WhatsApp mostra esse meio-termo de forma visível. A mensagem aparece na hora com um reloginho, porque ainda não chegou ao servidor. Ganha um tique quando o servidor recebe, e dois quando chega ao outro celular.
 A tela se adianta, mas não mente sobre o estado.
 
-### 7. Com a IA (≈ 30 s)
+### 7. Com a IA (≈ 1 min 20 s)
 
-**TELA:** um cartão "peça à IA": "desenhe o caminho desta ação e marque onde cada passo pode falhar". Ao lado, um cartão "confira" com três itens que se acendem um de cada vez: "dono do pedido lido do corpo ✗ (vem da credencial)", "atualização otimista num pagamento ✗" e "repetir a chamada sem saber se a primeira foi gravada ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code (ou a IA que você usa), com o selo "demonstração · a IA executa, você julga". O pedido: "Desenhe o caminho da ação 'curtir uma foto' passo a passo, do toque à confirmação, e marque os pontos de falha." A resposta (exemplo): "1 · o app monta a requisição com {usuario_id: 7, foto_id: 42} · 2 · rede até o balanceador ⚡ · 3 · a API confere · 4 · o banco grava ⚡ · 5 · resposta 200". Marcas em tinta: "usuario_id no corpo → quem curtiu sai da credencial verificada" · "falta um ponto de falha: a resposta não chega → 'não sei'".
 
 **NARRAÇÃO:**
-Com a IA, peça o caminho da ação passo a passo, com os pontos de falha marcados. É um ótimo jeito de achar o que você esqueceu.
-No código que ela escrever, confira três coisas. Se o dono do pedido vem do corpo da requisição em vez da credencial. Se ela usou atualização otimista onde o erro custa caro, como num pagamento. E se ela repete a chamada quando a resposta não chega, sem a ação aguentar repetição. Essa última tem aula própria, a sete ponto cinco.
+Agora, a aula feita com uma IA. Aqui, o Claude Code; o pedido é o mesmo na IA que você usa.
+O básico: peça o caminho de uma ação passo a passo, com os pontos de falha marcados. É um ótimo jeito de achar o que você esqueceu, e o que ela esqueceu.
+Os cinco passos batem com a aula. Confira dois detalhes. No passo um, quem curtiu vai num campo do corpo da requisição. É um erro típico: o dono da ação sai da credencial verificada, nunca do corpo, que quem escreve é o cliente. E falta um ponto de falha: a resposta que não chega. Pelo Da prática, uma chamada pela rede tem três resultados: deu certo, deu erro e "não sei".
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o pedido: "Escreva a curtida e o pagamento do pedido, com a tela atualizando na hora e a chamada repetida se a resposta não chegar." A resposta (exemplo): "curtir: contador = contador + 1 · sem resposta em 5 s, repete" e "pagar: a tela mostra 'pago ✓' na hora e confirma depois". Marcas em tinta: "somar + repetir = duas curtidas → definir: uma linha por pessoa e foto, com unicidade (A2)" · "atualização otimista no pagamento ✗ → a tela espera a resposta (A3)".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça o código de duas ações, com a tela atualizando na hora e a chamada repetida quando a resposta não chega.
+Dois erros típicos. Ela repete a chamada sem a ação aguentar repetição: a curtida soma um ao contador, e, chegando duas vezes, conta duas. Pelo A dois, a ação define em vez de somar: uma linha por pessoa e foto, protegida por unicidade. Aí repetir é seguro.
+E ela usou atualização otimista onde o erro custa caro: no pagamento, a tela mostra "pago" antes da resposta. Pelo A três, pagar, transferir e fechar pedido esperam o servidor. Um "deu certo" falso custa dinheiro e confiança.
 
 ### 8. Fechamento (≈ 10 s)
 

@@ -145,11 +145,16 @@ O consumidor gerado pela IA faz: (1) recebe a mensagem; (2) confirma; (3) grava 
 - *Gabarito:* a mensagem já foi confirmada e sai da fila; a gravação nunca acontece: perda. A ordem certa é processar e só então confirmar, com checagem de id para a reentrega.
 - *Erro típico:* "não tem problema, a fila entrega de novo". Depois da confirmação, não entrega.
 
+**P16 · O6 · interpretar · → §7, A5**
+No consumidor que a IA escreveu: `enable.auto.commit=true`; a repetição é detectada comparando a hora e o conteúdo da mensagem; e todo erro de processamento cai num `retry` sem limite. Aponte os três problemas e a correção de cada um.
+- *Gabarito:* (1) a confirmação automática pode marcar a mensagem antes de o trabalho terminar: se o consumidor cai, ela se perde; confirme depois do trabalho (§7). (2) hora e conteúdo não identificam o evento: dois eventos iguais podem ser legítimos e uma reentrega pode vir com hora diferente; guarde o id do evento (§7, §5). (3) retry sem limite transforma uma mensagem malformada em mensagem envenenada, que trava a partição; conte as tentativas e desvie para a fila de mensagens mortas (A5).
+- *Erro típico:* achar que a confirmação automática "garante que nada se perde". Ela garante o contrário quando confirma cedo.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1, P13 · O2: P2, P3, P14 · O3: P4, P5 · O4: P6, P7 · O5: P8, P9, P10 · O6: P11, P12, P15.
+- **Todo objetivo tem pergunta:** O1: P1, P13 · O2: P2, P3, P14 · O3: P4, P5 · O4: P6, P7 · O5: P8, P9, P10 · O6: P11, P12, P15, P16.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** comandos e colunas em A2; reset de ponteiro e grupo novo em A4; contas em A1, A3, A6; mensagem envenenada (citada no gabarito de P9) em A5.
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 1 (P1) · calcular 3 (P5, P6, P7) · achar 1 (P8) · diferenciar 1 (P14) · decidir 4 (P2, P3, P4, P12) · refutar 2 (P11, P13) · interpretar 3 (P9, P10, P15). **Total: 15.**
+- **Contagem por tipo:** explicar 1 (P1) · calcular 3 (P5, P6, P7) · achar 1 (P8) · diferenciar 1 (P14) · decidir 4 (P2, P3, P4, P12) · refutar 2 (P11, P13) · interpretar 4 (P9, P10, P15, P16). **Total: 16.**
 
 ## Revisão
 
@@ -157,3 +162,4 @@ O consumidor gerado pela IA faz: (1) recebe a mensagem; (2) confirma; (3) grava 
 - **Lacunas que ficaram:** caso NYT conferido em 2026-12-15 (fonte na ficha); a semântica "exatamente uma vez" do Kafka (transações) não é ensinada e não é cobrada.
 - **2026-12-15 (decisão do dono):** "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2… (os ponteiros `→ An` continuam valendo); sem teto de tempo. Narração: 1742 palavras, 885 delas na seção nova.
 - **2026-12-15 — checagem de fatos:** 3 confirmados (2017, conteúdo desde 1851 retido sem prazo, consumidor novo lendo desde o início; e a configuração de uma partição, só na nota interna), 0 corrigidos, 0 sem fonte.
+- **2026-12-15 (Com a IA vira demonstração):** a ordem passou a ser Da prática → Aprofundando → Com a IA; a §7 "Com a IA" agora tem IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos da versão anterior mantidos. P16 acrescentada (interpretar a saída da IA, → §7, A5); total 16. Ponteiros `→ §7` existentes continuam válidos. Narração: 1.933 palavras (260 no Com a IA, antes 69).

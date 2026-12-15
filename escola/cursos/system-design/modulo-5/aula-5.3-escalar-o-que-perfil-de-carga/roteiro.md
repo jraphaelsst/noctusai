@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 5 · Requisitos e estimativas: decidir com números |
-| Duração-alvo | ~7,9 min de narração (≈ 1381 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
+| Duração-alvo | ~8,7 min de narração (≈ 1524 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
 | Objetivo | Ao final, o aluno nomeia o parâmetro de carga que importa num sistema (requisições por segundo, conexões abertas, volume guardado, banda) e lembra que o custo de cada requisição conta tanto quanto a quantidade. |
 | Pré-requisito | Aulas 5.1 e 5.2 |
 | Fontes (internas, não narradas) | DDIA cap. 1, "Describing load" (parâmetros de carga; números do Twitter de nov. 2012: ~4,6 mil tweets/s em média, mais de 12 mil no pico, ~300 mil leituras de timeline/s) · S2 K3 (escalabilidade é propriedade sob uma carga, não ferramenta; "escalar o quê?") · E1, vídeo `E1:V04` [03:00–07:31] (assimetria de volume e de custo na página de produto de um marketplace) · blog de engenharia do WhatsApp, jan. 2012 (mais de 2 milhões de conexões TCP num único servidor) · **Checagem de fatos 2026-12-15:** WhatsApp, "1 million is so 2011" (06/01/2012): "over 2 million tcp connections" num servidor: https://blog.whatsapp.com/1-million-is-so-2011 (lido 2026-12-15) |
 | Aplicação de referência | Twitter/X (leituras por segundo) · WhatsApp (conexões abertas) · YouTube (banda) — reais, um app por parâmetro (ver `../../APLICACOES-DE-REFERENCIA.md`); página de produto de um marketplace no "Da prática" |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 14 perguntas, com ponteiro) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 15 perguntas, com ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): "usuários" não é parâmetro de carga (pessoa ativa × ações por dia → requisições por segundo); bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1 (do cadastro à requisição por segundo, com a fração de ativos), A2 (as contas de conexões, volume e banda, com bits × bytes), A3 (onde medir cada mostrador em produção); exercício passa a apontar A2 e A3; ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): "usuários" não é parâmetro de carga (pessoa ativa × ações por dia → requisições por segundo); bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1 (do cadastro à requisição por segundo, com a fração de ativos), A2 (as contas de conexões, volume e banda, com bits × bytes), A3 (onde medir cada mostrador em produção); exercício passa a apontar A2 e A3; ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 
 ---
 
@@ -149,13 +149,28 @@ E a banda está no painel do provedor de nuvem ou do balanceador, como tráfego 
 Duas regras ao ler. **Olhe o gráfico por minuto, não o total do dia.** O total dividido por oitenta e seis mil e quatrocentos é a média; o pico só aparece no gráfico.
 E **medir não é supor**. Na ficha, marque cada número como "medido em tal data" ou como "suposição", igual à prancheta da aula 5.1.
 
-### 8. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 1 min 10 s)
 
-**TELA:** um cartão "peça à IA": "qual parâmetro de carga manda neste sistema, e o que cada solução proposta move?". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "'use cache, Kubernetes e microsserviços' sem dizer qual mostrador desce? ✗" e "usuários cadastrados tratados como requisições por segundo? ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal com o Claude Code aberto (exemplo; qualquer assistente de IA serve). O pedido aparece em texto: "Meu app é um mensageiro: as pessoas deixam o app aberto o dia todo e mandam algumas mensagens. Qual parâmetro de carga manda neste sistema, e por quê? Não proponha solução ainda." A resposta entra, curta (exemplo plausível): "Manda o número de conexões abertas: cada celular ligado mantém uma conexão, mesmo sem mandar mensagem. Requisições por segundo vêm em segundo lugar." Ao lado, um cartão "confira" com dois itens que ganham ✓ um a um: "nomeou um mostrador", "explicou pelo jeito de usar o app".
 
 **NARRAÇÃO:**
-Com a IA, peça que ela diga qual mostrador manda e, para cada solução que propuser, qual mostrador ela faz descer.
-E confira dois erros comuns. A receita genérica, cache, mais máquinas, microsserviços, sem dizer qual carga ela alivia. E usuário cadastrado tratado como requisição por segundo, sem passar pela pessoa ativa e pelas ações por dia.
+Agora, a aula feita com um assistente de IA. No curso, o exemplo é o Claude Code; qualquer assistente serve. A IA executa; quem julga é você.
+Primeiro, o básico. Descreva como o app é usado e pergunte qual mostrador de carga manda, antes de qualquer solução.
+Confira com a aula. Ela nomeou um mostrador, as conexões abertas, e explicou pelo jeito como o app é usado, e não com um adjetivo como "muito acesso". É o que você faria com a ficha do perfil de carga.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. Novo pedido: "Tenho 400.000 cadastrados. Faça a conta até requisições por segundo, passo a passo, separando leitura de escrita; faça também a conta de conexões abertas e de banda. Para cada solução que propuser, diga qual mostrador ela faz descer." A resposta (exemplo) entra; três trechos ganham ✗, com a correção ao lado:
+- "400.000 usuários → 400.000 requisições por segundo" ✗ "pulou a pessoa ativa e as ações por dia (A1)"
+- "Use cache, Kubernetes e microsserviços" ✗ "não diz qual mostrador desce"
+- "2.000 pessoas × 4 Mb/s = 8 GB/s" ✗ "bit trocado por byte: são 8 Gb/s = 1 GB/s (A2)"
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça a conta passo a passo, de cadastrados até requisições por segundo, separando leitura de escrita, e as contas de conexões e de banda. E peça que cada solução venha com o mostrador que ela faz descer.
+Na revisão, três erros típicos. Primeiro, usuário cadastrado tratado como requisição por segundo, sem passar pela pessoa ativa e pelas ações por dia. Segundo, a receita genérica, cache, mais máquinas, microsserviços, sem dizer qual carga ela alivia. Terceiro, bit trocado por byte: duas mil pessoas a quatro megabits por segundo são oito gigabits por segundo, um gigabyte, não oito.
+E lembre: a fração de ativos que a IA usou é suposição até alguém medir.
 
 ### 9. Fechamento (≈ 20 s)
 

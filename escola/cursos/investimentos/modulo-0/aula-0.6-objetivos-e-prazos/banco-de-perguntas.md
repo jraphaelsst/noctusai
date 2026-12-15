@@ -140,13 +140,19 @@ Você pediu à IA: "quero R$ 80.000 para um apartamento". Ela respondeu: "invist
 - *Gabarito:* (1) não perguntou a data, então não sabe o prazo nem se fundo de ações (que oscila) serve; (2) não corrigiu os R$ 80.000 pela inflação; (3) a conta mistura valor de hoje com valor futuro (80 × 1.000 = 80.000 sem inflação). Faltam também reserva e dívidas antes.
 - *Erro típico:* corrigir só a inflação e aceitar o produto sugerido sem a data.
 
+**P16 · O9 · interpretar · → §7, A2**
+A IA diz: "meta de R$ 50.000 em 5 anos: aporte de R$ 833 por mês. Com inflação de 4,82% × 5 = 24,1%, você vai precisar de R$ 62.050". O que está errado e qual é o aporte sem juros?
+- *Gabarito:* (1) a inflação é composta, não somada: 50.000 × 1,0482⁵ ≈ R$ 63.269; (2) o aporte foi calculado com o valor de hoje: o certo é 63.269 ÷ 60 ≈ R$ 1.054 por mês; (3) a inflação precisa de data e fonte (IPCA 12 meses, SGS 13522).
+- *Erro típico:* corrigir o valor da meta e manter o aporte de R$ 833.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3 · O3: P4, P5 · O4: P6, P7 · O5: P8, P9 · O6: P10 · O7: P11, P12, P13 · O8: P14 · O9: P15.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** o quê/quanto/quando, faixas, três motivos e ordem em §2; caso da eleição em §3 (a variação em % é a mesma conta mostrada na tela do §3, preço novo ÷ preço antigo − 1, com os preços de R$ 603,15 e R$ 542,58); lista, classificação e prioridade em A1; inflação, aporte, "não cabe" e série 13522 em A2; tipo por prazo e "FII é de longo prazo" em A3; meta que muda de faixa em A4 (P10 usa as faixas do §2 e a tabela da A3); Res. CVM 30 e as três crenças em A5; erros da IA em §7. P3 cita a ordem reserva/dívida da aula 0.5 A4, já escrita.
+- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3 · O3: P4, P5 · O4: P6, P7 · O5: P8, P9 · O6: P10 · O7: P11, P12, P13 · O8: P14 · O9: P15, P16.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** o quê/quanto/quando, faixas, três motivos e ordem em §2; caso da eleição em §3 (a variação em % é a mesma conta mostrada na tela do §3, preço novo ÷ preço antigo − 1, com os preços de R$ 603,15 e R$ 542,58); lista, classificação e prioridade em A1; inflação, aporte, "não cabe" e série 13522 em A2; tipo por prazo e "FII é de longo prazo" em A3; meta que muda de faixa em A4 (P10 usa as faixas do §2 e a tabela da A3); Res. CVM 30 e as três crenças em A5; erros da IA em §7. P3 cita a ordem reserva/dívida da aula 0.5 A4, já escrita; demonstração com IA (IA1, IA2) e a saída da IA de P16 em §7.
 - **Todo item do mapa tem seção:** sim; as faixas de prazo ficam como [análise]. A regra de migração saiu (estratégia, M17).
-- **Contagem por tipo:** explicar 2 · calcular 2 · achar 1 · diferenciar 1 · decidir 5 · refutar 2 · interpretar 2. **Total: 15.**
+- **Contagem por tipo:** explicar 2 · calcular 2 · achar 1 · diferenciar 1 · decidir 5 · refutar 2 · interpretar 3. **Total: 16.**
 
 ## Revisão
 
 - **2026-12-15 (v1):** primeira versão. Mapa em 7 camadas; objetivos O1–O9; banco de 15 perguntas. Roteiro com Aprofundando A1 (escrever e ordenar metas), A2 (inflação, aporte e "cabe?"), A3 (tipo por prazo), A4 (o prazo encurta), A5 (Res. CVM 30 e crenças). Decisão D5 aplicada por recomendação (perfil do investidor na 10.2). Fecha o módulo 0 com a ponte para o módulo 1.
 - **2026-12-15 (v1.1):** numeração da grade v1 (perfil do investidor 10.2 → 17.2; política de investimento M10 → 17.25). Regra do dono "estratégia só no M17": a A4 não ensina mais "migrar aos poucos uns dois anos antes"; ensina reclassificar a meta. P10 reescrita (cobra a reclassificação, não a regra de migração); O6 reescrito; teste 3 e exercício 5 ajustados no roteiro.
+- **2026-12-15 (ordem nova):** a aula passa a seguir Da prática → Aprofundando → Com a IA; o §7 Com a IA vira demonstração (IA1 básico, IA2 aprofundando) e mantém os erros típicos da versão anterior, então as perguntas que apontam para §7 continuam válidas. Acrescentada P16 (O9, interpretar a saída da IA na IA2, → §7). Total: 16.

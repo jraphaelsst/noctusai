@@ -136,12 +136,18 @@ Uma IA responde: "o CDB é garantido pelo Banco Central e pela sua corretora". C
 - *Gabarito:* a garantia é do FGC (privado), até o limite; a corretora só intermedia; o devedor é o banco emissor.
 - *Erro típico:* corrigir só uma das partes.
 
+**P16 · O7 · interpretar · → §7, A1, A5**
+A IA respondeu: "o CMN reúne o ministro da Fazenda, o do Planejamento, o presidente do Banco Central e outros membros do governo; para saber se um consultor é registrado, veja um site de reclamações". Corrija as duas partes.
+- *Gabarito:* (1) a composição é antiga: hoje o CMN tem três membros (o ministro da Fazenda, que preside, o do Planejamento e Orçamento e o presidente do Banco Central); (2) registro se confere no Cadastro Geral da CVM, pelo nome ou CNPJ.
+- *Erro típico:* aceitar a composição sem perguntar de quando é a regra.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1, P14 · O2: P2, P3, P4, P5, P13 · O3: P6 · O4: P7, P8 · O5: P9, P10 · O6: P11, P12 · O7: P15.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** três camadas em §2; CMN, composição e tipos de norma em A1; BC, autonomia, Copom e ata em A2; CVM e "emprestar × participar" em A3; B3, ANBIMA, corretora em A4; Cadastro Geral e crenças em A5; caso Master em §3; art. 59 em §4; erros da IA em §7. A P6 cita o FGC só como ponteiro para frente (não é cobrado aqui).
+- **Todo objetivo tem pergunta:** O1: P1, P14 · O2: P2, P3, P4, P5, P13 · O3: P6 · O4: P7, P8 · O5: P9, P10 · O6: P11, P12 · O7: P15, P16.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** três camadas em §2; CMN, composição e tipos de norma em A1; BC, autonomia, Copom e ata em A2; CVM e "emprestar × participar" em A3; B3, ANBIMA, corretora em A4; Cadastro Geral e crenças em A5; caso Master em §3; art. 59 em §4; erros da IA em §7. A P6 cita o FGC só como ponteiro para frente (não é cobrado aqui); demonstração com IA (IA1, IA2) e a saída da IA de P16 em §7.
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 5 · calcular 0 · achar 2 · diferenciar 2 · decidir 2 · refutar 3 · interpretar 1. **Total: 15.** (Aula sem conta: o tipo "calcular" não se aplica; registrado.)
+- **Contagem por tipo:** explicar 5 · calcular 0 · achar 2 · diferenciar 2 · decidir 2 · refutar 3 · interpretar 2. **Total: 16.** (Aula sem conta: o tipo "calcular" não se aplica; registrado.)
 
 ## Revisão
 
 - **2026-12-15 (v1):** primeira versão. Mapa em 7 camadas; objetivos O1–O7; banco de 15 perguntas. Fatos novos conferidos com a página aberta (lidos 2026-12-15): composição do SFN (BCB), Lei 4.595/1964, Lei 9.069/1995 art. 8º, LC 179/2021, Lei 6.385/1976, Res. CVM 175 art. 59, ANBIMA, B3, Cadastro Geral da CVM, ata do Copom 283. Sem verificar: endereço da busca de instituições do BC.
+- **2026-12-15 (ordem nova):** a aula passa a seguir Da prática → Aprofundando → Com a IA; o §7 Com a IA vira demonstração (IA1 básico, IA2 aprofundando) e mantém os erros típicos da versão anterior, então as perguntas que apontam para §7 continuam válidas. Acrescentada P16 (O7, interpretar a saída da IA na IA2, → §7). Total: 16.

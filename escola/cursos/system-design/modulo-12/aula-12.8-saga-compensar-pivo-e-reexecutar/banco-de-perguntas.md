@@ -161,9 +161,28 @@ Um arquiteto propõe usar transação distribuída em duas fases (2PC) entre os 
 - *Gabarito:* o bloqueio: se o coordenador cai no meio, os participantes ficam em dúvida e seguram as travas até ele voltar; pedido, estoque e pagamento ficam presos uns aos outros. Por isso a saga é a escolha comum: não trava ninguém, em troca do estado do meio visível e das compensações escritas.
 - *Erro típico:* rejeitar o 2PC "porque não existe". Ele existe; é rejeitado pelo custo.
 
+**P16 · O7 · interpretar · → §8, §3, A2**
+Você pediu à IA o passo da nota fiscal e a compensação do estoque. Ela devolveu:
+```
+def compensar_estoque(pedido):
+    db.execute("DELETE FROM reservas WHERE pedido_id = %s", (pedido,))
+
+def emitir_nota(pedido):
+    for _ in range(3):
+        try:
+            sefaz.emitir(pedido); return
+        except Exception:
+            sleep(60)
+    cancelar_venda(pedido)
+```
+Aponte o que contraria a aula.
+- *Gabarito:* (1) a compensação apaga a linha: compensar é registrar uma operação nova (a devolução, com estado), e de forma idempotente; (2) a nota vem **depois** do pivô: cancelar a venda paga está errado; esgotadas as tentativas, o passo vai para a fila manual; (3) a espera é fixa e qualquer erro é repetido: a espera deve crescer (a conta do A2 contra a pergunta de negócio), e um dado inválido na nota vai direto para a fila manual, sem gastar tentativas.
+- *Erro típico:* só aumentar de 3 para 10 tentativas. Continua cancelando uma venda paga no fim, e continua repetindo um erro que nunca vai passar.
+
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa feito; narração sem mudança (936 palavras pela contagem das linhas NARRAÇÃO; a ficha diz ≈ 942, diferença de método de contagem). Lacunas fechadas na leitura: A1 (a tabela de passos e a rotina das sagas presas: o "grave o estado" e o "rotina resolve depois" do §4 não tinham o como fazer; compensação que falha), A2 (a conta das tentativas até a fila manual), A3 (alinhar prazos e medir a cauda; prepara a frase de decisão do exercício da 12.9), A4 (quando orquestração e quando coreografia: o §4 definia, mas não dava o julgamento; exemplos de orquestrador durável), A5 (estados do meio como máquina de estados). Glossário + 2 termos. Teste da aula mantido, com ponteiros. Nenhum erro de precisão encontrado no conteúdo existente.
 - **Lacunas que ficaram:** A3: o campo de expiração e a regra geral foram conferidos no manual do Banco Central (fonte na ficha); segue [não verificado] o comportamento de cada provedor específico diante de um pagamento que chegue depois da expiração. A4 é opinião (marcada). O exemplo "boleto leva até 3 dias" em P9 é dado do enunciado, não fato ensinado.
 - **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§7, ≈ 4 min 35 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.
 - 2026-12-15 — checagem de fatos: 1 confirmados, 0 corrigidos, 1 sem fonte (mantidos marcados) — expiração da cobrança Pix (padrão 24 h; resposta a critério do PSP recebedor); o comportamento por provedor segue marcado
+- **2026-12-15 (Com a IA como demonstração):** a ordem da aula passou a ser Da prática → Aprofundando → Com a IA; o Com a IA (§8) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos da seção antiga mantidos em IA2. Os ponteiros `→ §8` continuam valendo. Nova P16 (interpretar a saída da IA, → §8).

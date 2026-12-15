@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 5 · Requisitos e estimativas: decidir com números |
-| Duração-alvo | ~9,6 min de narração (≈ 1672 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
+| Duração-alvo | ~10,5 min de narração (≈ 1839 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
 | Objetivo | Ao final, o aluno trata custo como requisito não funcional com número (por mês e por unidade) e compara nuvem × servidor próprio, elasticidade × capacidade fixa e serviço gerenciado × operado pelo time. |
 | Pré-requisito | Aulas 5.4 e 5.5 |
 | Fontes (internas, não narradas) | S3 L03 e L05 (lacunas G3 e G16; insight I1-90: nuvem paga por uso costuma sair mais barata, mas não sempre; insight I2-45: base, pico e margem, por exemplo 2, 5 e 7 instâncias, e desligar a capacidade de pico depois do evento) · E1, vídeo `E1:V31` [24:01–25:01] (controle de custo como o tema principal do arquiteto de soluções) · E1, vídeo `E1:V20` [45:01–46:30] (servir pedaços de vídeo direto do armazenamento de objetos, em grande escala, custa caro; CDN na frente) e [47:31–48:00] (banco distribuído operado pelo próprio time dá muito trabalho; versão gerenciada) · E1, vídeo `E1:V48` [06:31–07:00] (elasticidade e "pague só pelo que usa"; ⚠ simplificado: vale para carga que varia, e parte da conta não encolhe) · documentação pública de autoescalonamento dos grandes provedores (aumento agendado, tempo de aquecimento, limites de conta) · conta da aula: 7 × 730 h = 5.110 instância-hora × (2 × 730 + 5 × 72) = 1.820 instância-hora, ≈ 36% · **Checagem de fatos 2026-12-15:** Dropbox, Form S-1 (SEC, 23/02/2018), "Infrastructure Optimization": queda líquida de US$ 39,5 mi nos custos de infraestrutura em 2016 e de US$ 35,1 mi em 2017, migração concluída no 4º tri de 2016: https://www.sec.gov/Archives/edgar/data/1467623/000119312518055809/d451946ds1.htm (lido 2026-12-15); blog Dropbox, "Magic Pocket" (14/03/2016: início em 2015, mais de 90% dos dados em infraestrutura própria em out/2015): https://dropbox.tech/infrastructure/magic-pocket-infrastructure (lido 2026-12-15); AWS Savings Plans, "up to 72%" sobre On-Demand: https://aws.amazon.com/savingsplans/ e prazo de 1 ou 3 anos em https://aws.amazon.com/savingsplans/faq/ (lido 2026-12-15) |
 | Aplicação de referência | startup pequena na nuvem × servidor próprio (simulada; a loja do aluno) · plataforma de vídeo com CDN (real, como o YouTube) — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 14 perguntas, com ponteiro) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 15 perguntas, com ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): a elasticidade reage em minutos (aumento agendado antes de pico com hora marcada; limite de máquinas da conta); bloco novo "Com a IA" (a fatura além da hora de máquina; preço com fonte e data); teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (custo por unidade e onde achar os números da fatura, com alerta de orçamento; a conta de quando o compromisso vence a elasticidade; custo total de gerenciado × operado e de nuvem × servidor próprio, com o caso Dropbox; a CDN na conta, pela taxa de acerto); ponteiros no teste; exercício passo 7 aponta o A1–A3; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): a elasticidade reage em minutos (aumento agendado antes de pico com hora marcada; limite de máquinas da conta); bloco novo "Com a IA" (a fatura além da hora de máquina; preço com fonte e data); teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (custo por unidade e onde achar os números da fatura, com alerta de orçamento; a conta de quando o compromisso vence a elasticidade; custo total de gerenciado × operado e de nuvem × servidor próprio, com o caso Dropbox; a CDN na conta, pela taxa de acerto); ponteiros no teste; exercício passo 7 aponta o A1–A3; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 
 ---
 
@@ -108,7 +108,7 @@ E as unidades do negócio, pedidos ou usuários ativos, vêm do seu próprio ban
 **TELA:** duas linhas de conta:
 - "sob demanda (elástico): **u** × preço cheio"
 - "compromisso: **(1 − d)** × preço cheio, o mês inteiro"
-Legenda: "d = desconto do compromisso · u = fração das horas em que a máquina é necessária". A regra acende: "**compromisso vence quando u > 1 − d**" → "d = 40% (exemplo) → vence se u > 60%". Depois, a loja do §3: uma base de 2 instâncias (u = 100%, etiqueta "compromisso") e um morro de 5 instâncias extras na Black Friday (72 de 730 h, u ≈ 10%, etiqueta "sob demanda"). Rodapé: "descontos reais variam; em dez/2026, a página de Savings Plans da AWS anunciava 'até 72%' sobre o preço sob demanda, com compromisso de 1 ou 3 anos · consulte a tabela do dia, com fonte e data (§7)".
+Legenda: "d = desconto do compromisso · u = fração das horas em que a máquina é necessária". A regra acende: "**compromisso vence quando u > 1 − d**" → "d = 40% (exemplo) → vence se u > 60%". Depois, a loja do §3: uma base de 2 instâncias (u = 100%, etiqueta "compromisso") e um morro de 5 instâncias extras na Black Friday (72 de 730 h, u ≈ 10%, etiqueta "sob demanda"). Rodapé: "descontos reais variam; em dez/2026, a página de Savings Plans da AWS anunciava 'até 72%' sobre o preço sob demanda, com compromisso de 1 ou 3 anos · consulte a tabela do dia, com fonte e data".
 
 **NARRAÇÃO:**
 Na aula, a regra foi: carga estável pede capacidade fixa com desconto. A conta que decide é simples.
@@ -144,13 +144,31 @@ Um exemplo: dois bilhões de pedidos de pedaços de vídeo por mês. Sem CDN, os
 A CDN também cobra pelo que entrega. A economia vem dos pedidos e bytes que deixam de sair da origem, e de preços de entrega que, em grande volume, costumam ser negociados ou escalonados. Compare as tabelas do seu provedor, com data. E ela ainda deixa o vídeo mais perto de quem assiste.
 Para saber a taxa de acerto real, o painel do provedor de CDN mostra a proporção de acertos e de idas à origem. Conteúdo que muda o tempo todo, ou que cada pessoa vê diferente, tem taxa de acerto baixa, e aí a CDN ajuda pouco. A aula 6.7 aprofunda o que vai para a borda.
 
-### 7. Com a IA (≈ 35 s)
+### 7. Com a IA (≈ 1 min 10 s)
 
-**TELA:** um cartão "peça à IA": "monte a estimativa de custo mensal linha por linha: máquinas, banco, armazenamento, tráfego de saída, registros e monitoramento, com a fonte e a data de cada preço". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "só a hora de máquina sob demanda? ✗" e "preço sem fonte nem data? ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal com o Claude Code aberto (exemplo; qualquer assistente de IA serve). O pedido aparece em texto: "Minha loja usa 2 instâncias no dia a dia e 7 nos 3 dias da Black Friday. Compare capacidade fixa e elasticidade em instância-hora num mês de 730 h, e diga quando cada uma vence." A resposta entra, curta (exemplo plausível):
+- "Fixa: 7 × 730 = 5.110 instância-hora."
+- "Elástica: 2 × 730 + 5 × 72 = 1.820 instância-hora."
+- "Carga que varia pede elasticidade; carga alta e estável pede capacidade fixa com desconto."
+Ao lado, um cartão "confira" com três itens que ganham ✓ um a um: "custo com número", "conta refeita bate", "regra de decisão, não só um vencedor".
 
 **NARRAÇÃO:**
-Com a IA, peça a estimativa de custo linha por linha, com a fonte e a data de cada preço.
-E confira dois erros comuns. Contar só a hora de máquina, esquecendo tráfego de saída, armazenamento, o mínimo do banco gerenciado e o custo de guardar registros e métricas, que cresce em silêncio. E preço sem fonte: tabela de preço muda, e o assistente pode estar lembrando uma tabela antiga.
+Agora, a aula feita com um assistente de IA. No curso, o exemplo é o Claude Code; qualquer assistente serve. A IA executa; quem julga é você.
+Primeiro, o básico. Dê o uso da loja e peça a comparação entre capacidade fixa e elasticidade, em número.
+Confira com a aula. As duas contas batem com as suas: umas cinco mil e cem contra umas mil oitocentas e vinte instância-hora. E ela deu a regra, e não só um vencedor: carga que varia pede elasticidade; carga alta e estável pede capacidade fixa, comprada com desconto.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. Novo pedido: "Monte a estimativa de custo mensal da loja linha por linha, com a fonte e a data de cada preço. Diga o custo por pedido, com 30.000 pedidos no mês, e quais instâncias valem compromisso, com desconto de 40%." A resposta (exemplo) entra; três trechos ganham ✗, com a correção ao lado:
+- "custo = instâncias × horas × preço da hora" (só isso) ✗ "faltam tráfego de saída, armazenamento, o mínimo do banco e os registros (§5, A1)"
+- "preço da hora: R$ 0,40" (sem fonte nem data) ✗ "a tabela muda; a IA pode lembrar uma antiga"
+- "compromisso para as 7 instâncias" ✗ "as 5 extras são usadas ~10% do mês; só vence se u > 1 − d = 60% (A2)"
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça a estimativa de custo linha por linha, com a fonte e a data de cada preço, o custo por pedido e quais instâncias valem compromisso.
+Na revisão, três erros típicos. Primeiro, contar só a hora de máquina, esquecendo tráfego de saída, armazenamento, o mínimo do banco gerenciado e o custo de guardar registros e métricas, que cresce em silêncio. Segundo, preço sem fonte: tabela de preço muda, e o assistente pode estar lembrando uma tabela antiga. Terceiro, compromisso para tudo. As cinco instâncias extras ficam ligadas uns dez por cento do mês; com quarenta por cento de desconto, o compromisso só vence acima de sessenta.
 
 ### 8. Fechamento do módulo (≈ 25 s)
 

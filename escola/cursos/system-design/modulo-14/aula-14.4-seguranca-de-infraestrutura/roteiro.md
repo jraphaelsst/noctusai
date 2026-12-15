@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 14 · Nuvem, custo e segurança de arquitetura |
-| Duração-alvo | ~11,1 min de narração (≈ 1.936 palavras a ~175 palavras/min, das quais 967 na seção "Aprofundando"), sem teto de tempo, mais as pausas de interação |
+| Duração-alvo | ~12,1 min de narração (≈ 2.114 palavras a ~175 palavras/min, das quais 976 na seção "Aprofundando" e 241 na seção "Com a IA"), sem teto de tempo, mais as pausas de interação |
 | Objetivo | Ao final, o aluno usa rede privada (só o balanceador com IP público), regras de acesso entre peças, segredos num cofre, WAF e proteção contra DDoS na borda e criptografia em repouso; sabe o que a criptografia em repouso não protege e que camadas protegem o servidor rodando; e reduz o risco coletando só o necessário e mantendo o inventário de cópias derivadas por categoria de dado. |
 | Pré-requisito | Módulo 4 (segurança básica; em especial 4.2, o que o TLS não protege, e 4.4, fronteira de confiança) · Aulas 6.5 (balanceador) e 14.1 |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V13` [06:31–07:10] (IP público só no balanceador; servidores numa rede privada) · E1, vídeo `E1:V17` [45:01–47:31] (sala de espera virtual: lotes, posição aleatória, robôs e vantagem geográfica) · E1, vídeo `E1:V19` [35:02–36:01] (segredo fora do banco) · seção 5 é exemplo genérico nosso (exclusão de conta e cópias derivadas no servidor) · S3 L05 1:43:30 (insight I2-69) · LGPD, Lei 13.709/2018, art. 6º, III (princípio da necessidade) · GitHub Engineering, "February 28th DDoS Incident Report" (2018) · docs públicas de mitigação de DDoS (Cloudflare Learning Center; AWS Shield) · OWASP (WAF e Top 10) · caixa de ferramentas do estudo privado, itens "ameaça AFU (a criptografia em repouso não protege o serviço rodando)" e "inventário de cópias derivadas por categoria de dado" (síntese nossa) · LGPD art. 16 (eliminação ao fim do tratamento) · checagem de fatos 2026-12-15: Capital One: comunicado de 29/7/2019, https://www.capitalone.com/about/newsroom/capital-one-announces-data-security-incident/ (~100 milhões nos EUA, ~6 milhões no Canadá; "the unauthorized access also enabled the decrypting of data") e https://www.capitalone.com/digital/facts2019/; caminho WAF → metadados → papel com permissão larga: Krebs on Security, 2/8/2019, https://krebsonsecurity.com/2019/08/what-we-can-learn-from-the-capital-one-hack/ (secundária; a empresa só fala em "configuration vulnerability") · GitHub: https://blog.github.com/news-insights/company-news/ddos-incident-report/ (28/2/2018; pico de 1,35 Tbps; fora do ar 17:21–17:26 UTC e intermitente até 17:30; tráfego desviado para a Akamai) · Cloudflare: https://blog.cloudflare.com/memcrashed-major-amplification-attacks-from-port-11211/ (27/2/2018; 15 bytes → 750 kB, 51.200×); todos lido 2026-12-15 · regra §8: a pessoa que invadiu não é citada nem por nome nem por gênero |
 | Aplicação de referência | sala de espera de venda de ingressos (real, caso dos ingressos) · ataque DDoS público ao GitHub em 2018 (real) (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (16 perguntas) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (17 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · exemplo trocado por um genérico (decisão do dono), 2026-12-04: seção 5 virou um exemplo genérico de servidor (conta excluída, cópias derivadas, minimização e prazo de retenção) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): o que protege o servidor rodando (credencial por serviço, vida curta, acesso por linha, cifra de campo) e a chave de serviço vazada; inventário de cópias por categoria de dado, eventos com identificador e backup que vence e reaplica exclusões; bloco novo "Com a IA"; teste 3 vira cenário; exercício 3 por categoria · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O7 e banco de 16 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A6 (conferir a exposição do banco e ler `0.0.0.0/0`, ler uma permissão com asterisco e credencial de papel, segredo vazado no git se troca, caso Capital One 2019, conta da amplificação no ataque ao GitHub 2018, inventário por categoria com a conta do prazo); ponteiros no teste; narração inalterada · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · checagem de fatos, 2026-12-15: casos conferidos; "uma invasora" → "alguém de fora" (regra §8); "cifrados em repouso" → "cifrados; a empresa disse que o acesso também permitiu decifrá-los" |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · exemplo trocado por um genérico (decisão do dono), 2026-12-04: seção 5 virou um exemplo genérico de servidor (conta excluída, cópias derivadas, minimização e prazo de retenção) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): o que protege o servidor rodando (credencial por serviço, vida curta, acesso por linha, cifra de campo) e a chave de serviço vazada; inventário de cópias por categoria de dado, eventos com identificador e backup que vence e reaplica exclusões; bloco novo "Com a IA"; teste 3 vira cenário; exercício 3 por categoria · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O7 e banco de 16 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A6 (conferir a exposição do banco e ler `0.0.0.0/0`, ler uma permissão com asterisco e credencial de papel, segredo vazado no git se troca, caso Capital One 2019, conta da amplificação no ataque ao GitHub 2018, inventário por categoria com a conta do prazo); ponteiros no teste; narração inalterada · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · checagem de fatos, 2026-12-15: casos conferidos; "uma invasora" → "alguém de fora" (regra §8); "cifrados em repouso" → "cifrados; a empresa disse que o acesso também permitiu decifrá-los" · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -62,7 +62,15 @@ Ela protege contra o disco roubado, o backup que vazou, a mídia descartada.
 Mas repare no que ela **não** protege. Com o servidor rodando, a chave está carregada e o dado é legível. Quem invade o servidor ligado lê tudo, como o próprio sistema lê. E uma chave de serviço do banco que vaze lê tudo também: a cifra do disco não ajuda em nada.
 Então, o que protege o sistema rodando? Outras camadas. Cada serviço com uma credencial própria, que alcança só o que ele precisa: a API não usa a senha-mestra do banco. Credenciais de vida curta, que vencem sozinhas. Regras de acesso por linha, no próprio banco. E, para os campos mais sensíveis, cifra no próprio campo, com a chave num serviço de chaves que registra cada uso. Um invasor dentro da API passa a ver só o que a API podia ver, e deixa rastro.
 
-### 5. Da prática: a conta apagada que continua por aí (≈ 1 min 30 s)
+### 5. O que você abre mão (≈ 30 s)
+
+**TELA:** uma balança. Num prato, "acesso por VPN", "regras para manter", "WAF bloqueando um cliente legítimo". No outro, "banco invisível na internet", "ataque absorvido na borda", "disco roubado inútil".
+
+**NARRAÇÃO:**
+O custo: depurar fica mais trabalhoso, porque nada está aberto. As regras de rede precisam ser mantidas. O WAF às vezes barra um cliente legítimo e precisa de ajuste. E a mitigação de ataques grandes custa dinheiro.
+Em troca, a maior parte dos ataques nem chega a tocar no seu sistema.
+
+### 6. Da prática: a conta apagada que continua por aí (≈ 1 min 30 s)
 
 **TELA:** um tile de cliente com o botão "excluir conta". No **Banco de dados**, a linha do cliente some e fica tracejada. Em volta, cinco tiles continuam acesos, cada um com o mesmo e-mail de exemplo: **backup da noite**, **logs da aplicação**, **Cache**, **índice de busca** e **exportação para análise**. Depois, uma tabela simples ao lado, agora por categoria de dado: linhas "contato", "documento", "financeiro", "saúde (sensível)"; colunas "onde é copiado" · "por quanto tempo" · "como se apaga dali" (valores de exemplo: backup 30 dias, logs 15 dias, cache 1 hora). Dois cartões embaixo: um evento "pedido 8812 criado" com ✓ ao lado de um evento com nome e endereço do cliente com ✗; e um backup com o rótulo "vence pelo prazo · ao restaurar, reaplicar as exclusões".
 
@@ -75,7 +83,7 @@ E, para o que você precisa coletar, mantenha uma lista de onde cada dado é cop
 Faça essa lista por **categoria de dado**, não por tabela: contato, documento, financeiro e os dados sensíveis, como os de saúde. Para cada categoria: onde ela é copiada, por quanto tempo fica e como se apaga dali.
 Dois cuidados práticos. Eventos e logs carregam o identificador, não o conteúdo: "pedido oito mil oitocentos e doze criado", e não o nome e o endereço do cliente. E backup não se edita: ele vence pelo prazo de retenção, e quem restaura um backup antigo reaplica a lista de exclusões feitas depois dele.
 
-### 6. Aprofundando (≈ 5 min 30 s)
+### 7. Aprofundando (≈ 5 min 30 s)
 
 **TELA:** o desenho da loja com as camadas de defesa da aula: rede, permissões, segredos, criptografia e o inventário de dados. Seis etiquetas se acendem: "A1 banco exposto?", "A2 o asterisco", "A3 segredos", "A4 caso Capital One", "A5 caso GitHub", "A6 inventário e prazo".
 
@@ -184,23 +192,29 @@ Agora, a pergunta "quando a exclusão está completa?" tem uma conta. É o **mai
 Se o prazo que você prometeu ao cliente é menor, uma de duas coisas muda. Ou a exportação passa a levar só identificadores. Ou ela ganha um caminho de exclusão imediato.
 E o prazo de guarda que a lei exige para cada categoria é decisão do jurídico, não sua.
 
-### 7. O que você abre mão (≈ 30 s)
+### 8. Com a IA (≈ 1 min 25 s)
 
-**TELA:** uma balança. Num prato, "acesso por VPN", "regras para manter", "WAF bloqueando um cliente legítimo". No outro, "banco invisível na internet", "ataque absorvido na borda", "disco roubado inútil".
+#### IA1 — o básico com a IA
 
-**NARRAÇÃO:**
-O custo: depurar fica mais trabalhoso, porque nada está aberto. As regras de rede precisam ser mantidas. O WAF às vezes barra um cliente legítimo e precisa de ajuste. E a mitigação de ataques grandes custa dinheiro.
-Em troca, a maior parte dos ataques nem chega a tocar no seu sistema.
-
-### 8. Com a IA (≈ 30 s)
-
-**TELA:** um cartão "peça à IA": "monte o inventário de cópias por categoria de dado e revise as regras de rede". Ao lado, um cartão "confira", com três itens: "log com o pedido inteiro, dados pessoais e tokens? ✗" · "regra de rede aberta para qualquer endereço, 'só para testar'? ✗" · "permissão com asterisco, acesso a tudo? ✗".
+**TELA:** um terminal do Claude Code (o assistente de exemplo do curso; vale qualquer um), com o selo "a IA executa, você julga". O pedido: "Desenhe a rede do meu clone na nuvem: API, banco, cache e um painel de administração. O que fica público, quem fala com quem, e onde ficam as senhas?" A resposta (exemplo plausível): "rede privada; só o balanceador com endereço público; o banco aceita só a API; o servidor, só o balanceador; senhas num arquivo de configuração no repositório; painel de administração público, com senha forte." Cartão "confira": "rede privada e portão único ✓" · "regras de acesso ✓" · "senha no repositório ✗ → cofre de segredos (§2)" · "painel aberto na internet ✗ → porta separada, como VPN (§2)".
 
 **NARRAÇÃO:**
-Com a IA, peça o inventário de cópias por categoria de dado e uma revisão das regras de rede. E confira três erros frequentes no código e na configuração gerados.
+Agora, a aula inteira com um assistente de IA. No curso, o Claude Code serve de exemplo; vale qualquer um. A regra não muda: a IA executa, você julga.
+Primeiro, o básico. Peça a rede do clone: o que fica público, quem fala com quem, onde ficam as senhas.
+A resposta típica acerta a muralha: rede privada, um portão só, o banco aceitando apenas a API.
+Confira as duas portas laterais. Os segredos: aqui, num arquivo de configuração dentro do repositório. Eles vão para o cofre de segredos. E o painel de administração, aberto na internet "com senha forte". Quem administra entra por uma porta separada, como uma VPN.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. Novo pedido: "Revise estas regras de rede e a permissão do serviço de miniaturas, e monte o inventário de cópias da categoria 'contato', com o prazo de cada lugar." Três marcas se acendem no que a IA gerou junto: uma linha de log `pedido recebido {"email": …, "token": …}`: "log com o pedido inteiro ✗ (§6)"; a regra `5432 ← 0.0.0.0/0  # só para testar`: "✗ fica; teste de fora (A1)"; a permissão `"Action": "s3:*", "Resource": "*"`: "asterisco ✗ → ação e recurso mínimos (A2)". No inventário, a conclusão "exclusão completa em 30 dias (backup)" ganha um ✗ e é refeita: "maior prazo = 90 dias (exportação) (A6)".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça uma revisão das regras de rede e da permissão do serviço, e o inventário de cópias por categoria de dado, com o prazo de cada lugar.
+Confira três erros frequentes no código e na configuração gerados.
 O log que grava o pedido inteiro, com dados pessoais e tokens.
-A regra de rede aberta para qualquer endereço, "só para testar", que fica.
-E a permissão com asterisco, que dá ao serviço acesso a tudo, o contrário do menor privilégio.
+A regra de rede aberta para qualquer endereço, "só para testar", que fica. Confirme com o teste de fora, como na A1.
+E a permissão com asterisco, que dá ao serviço acesso a tudo, o contrário do menor privilégio. Leia a ação e o recurso.
+No inventário, refaça a conta do prazo. Se ela disser trinta dias, por causa do backup, e a exportação guarda noventa, a exclusão só está completa em noventa. É o maior prazo, não o do backup.
 
 ### 9. Fechamento (≈ 15 s)
 
@@ -218,13 +232,13 @@ Na próxima aula: as peças que todo desenho de microsserviços tem.
 
 1. No desenho do clone, que peça deve ter endereço público? E o banco, aceita conexão de quem? (→ §2, A1)
 2. O banco é cifrado em repouso. Um invasor entra no servidor da API, que está rodando. A criptografia em repouso protege os dados nesse caso? Por quê? (→ §4, A4)
-3. Um cliente pede a exclusão da conta e você apaga a linha dele no banco. Onde o dado dele provavelmente continua, o que você faz com cada lugar (inclusive o backup), e o que teria evitado parte do problema desde o começo? (→ §5, A6)
+3. Um cliente pede a exclusão da conta e você apaga a linha dele no banco. Onde o dado dele provavelmente continua, o que você faz com cada lugar (inclusive o backup), e o que teria evitado parte do problema desde o começo? (→ §6, A6)
 
 <details><summary>Respostas</summary>
 
 1. Só o balanceador. O banco aceita conexão apenas dos servidores da API, e só na porta do banco; servidores e banco ficam numa rede privada, sem endereço público (§2; como conferir, A1).
 2. Não. Com o sistema rodando, a chave está carregada e o dado é legível para quem está dentro. A criptografia em repouso protege disco roubado, backup vazado e mídia descartada. Contra o invasor dentro do servidor ligado, valem outras camadas: credencial própria por serviço com só o necessário, credenciais de vida curta, regras de acesso por linha no banco e cifra nos campos mais sensíveis, com a chave num serviço que registra cada uso (§4; o caso Capital One, A4).
-3. Continua nas cópias derivadas: logs, cache, índice de busca, exportações para análise, payloads de eventos e backups. Pelo inventário por categoria de dado, cada lugar tem um caminho: apagar no índice e no cache, esperar o prazo curto dos logs (ou apagar), pedir a exclusão na ferramenta de análise; o backup não se edita, vence pelo prazo de retenção, e quem restaurar reaplica a lista de exclusões. Desde o começo: minimização (LGPD, art. 6º, III, coletar só o necessário) e eventos e logs com identificadores, não com o conteúdo. A proliferação de cópias derivadas é o problema; a minimização e o inventário são as defesas (§5; o inventário de exemplo e a conta do prazo, A6).
+3. Continua nas cópias derivadas: logs, cache, índice de busca, exportações para análise, payloads de eventos e backups. Pelo inventário por categoria de dado, cada lugar tem um caminho: apagar no índice e no cache, esperar o prazo curto dos logs (ou apagar), pedir a exclusão na ferramenta de análise; o backup não se edita, vence pelo prazo de retenção, e quem restaurar reaplica a lista de exclusões. Desde o começo: minimização (LGPD, art. 6º, III, coletar só o necessário) e eventos e logs com identificadores, não com o conteúdo. A proliferação de cópias derivadas é o problema; a minimização e o inventário são as defesas (§6; o inventário de exemplo e a conta do prazo, A6).
 </details>
 
 ---

@@ -151,13 +151,18 @@ Para cada situação, diga qual das três perguntas ela testa e o nome da qualid
 - *Gabarito:* (a) cresce: escalabilidade. (b) muda: manutenibilidade. (c) falha: confiabilidade.
 - *Erro típico:* chamar (b) de escalabilidade "porque o app cresceu". Mudar a regra é sobre evoluir o código, não sobre aguentar mais carga.
 
+**P14 · O5, O8 · interpretar · → §10; A2**
+A IA mapeou o app de farmácia que você usa e escreveu, para o cache dos preços: "validade (TTL) de 2 minutos; o preço novo aparece imediatamente para todos". O que está certo, o que não fecha, e o que você pergunta?
+- *Gabarito:* a validade é um dos dois jeitos de manter o cache certo (A2). Mas, sozinha, ela deixa o preço velho por até quase 2 minutos, no pior caso: "imediatamente" não fecha. Para o preço novo aparecer quase na hora, o código precisa apagar a cópia na mudança, com a validade como rede de segurança. Pergunte: o código apaga a cópia quando o preço muda? E a cobrança lê o banco, não o cache?
+- *Erro típico:* aceitar o "imediatamente" porque 2 minutos parece pouco. O pior caso da validade é a própria validade.
+
 ### Conferência nos dois sentidos (2026-12-15)
 
-- **Todo objetivo tem pergunta:** O1: P1 · O2: P2, P3 · O3: P4 · O4: P6, P9 · O5: P5, P7, P9 · O6: P8, P13 · O7: P10 · O8: P11, P12.
+- **Todo objetivo tem pergunta:** O1: P1 · O2: P2, P3 · O3: P4 · O4: P6, P9 · O5: P5, P7, P9, P14 · O6: P8, P13 · O7: P10 · O8: P11, P12, P14.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** P4 usa a tabela de sinais do A1; P5 e P9 a conta com horários do A2; P7 o atraso e o risco de cada jeito (A2), com a frase nova do §6; P12 a regra da peça da aula 00.1 §4, anterior.
 - **Todo item do mapa tem seção:** sim.
 - **Releitura como aluno:** P2 (e) exige distinguir fila de lote: as duas definições estão no §4, e a diferença ("depois, sem esperar" × "de tempos em tempos, volume grande") também.
-- **Contagem por tipo:** refutar 2 (P1, P11) · diferenciar 3 (P2, P7, P13) · explicar 2 (P3, P10) · achar 1 (P4) · calcular 1 (P5) · decidir 3 (P6, P8, P12) · interpretar 1 (P9). **Total: 13.**
+- **Contagem por tipo:** refutar 2 (P1, P11) · diferenciar 3 (P2, P7, P13) · explicar 2 (P3, P10) · achar 1 (P4) · calcular 1 (P5) · decidir 3 (P6, P8, P12) · interpretar 2 (P9, P14). **Total: 14.**
 - **Teste da aula:** P1, P8 e P6 (perguntas 1, 2 e 3).
 
 ## Revisão
@@ -173,3 +178,4 @@ Para cada situação, diga qual das três perguntas ela testa e o nome da qualid
   este texto.
 - 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 1.033 → 1.541 palavras (~5,9 → ~8,8 min).
 - 2026-12-15 — checagem de fatos: 1 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados). Fontes com URL na ficha do roteiro.
+- 2026-12-15 (ordem nova e "Com a IA" como demonstração, decisão do dono): a aula segue Da prática → Aprofundando → Com a IA; o §10 "Com a IA" demonstra a aula com uma IA em duas partes, IA1 (o básico) e IA2 (aprofundando), com os erros típicos antigos mantidos no IA2 (ou no IA1, quando são do básico). As perguntas que apontam para §10 continuam valendo. Nova P14 (interpretar, → §10): ler a saída da IA no nível do Aprofundando, com números diferentes dos da demonstração. Narração 1.541 → 1.724 palavras.

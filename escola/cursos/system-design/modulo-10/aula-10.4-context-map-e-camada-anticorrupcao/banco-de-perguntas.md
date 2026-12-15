@@ -133,11 +133,28 @@ O gateway mandou o mesmo aviso "pagamento aprovado" duas vezes, com o mesmo iden
 - *Gabarito:* faltou ignorar repetidos: guardar o identificador do aviso e não processar de novo (idempotência, aula 7.5). Antes disso, conferir a assinatura do aviso (no Stripe, `Stripe-Signature`) e só então traduzir para o idioma do core.
 - *Erro típico:* "o gateway não deveria mandar duas vezes". Manda; avisos podem chegar repetidos, e quem recebe é que se protege.
 
+**P14 · O6 · interpretar · → §9, A1, A4, aula 7.5**
+A IA escreveu a tradução do Mercado Pago:
+
+```
+"approved"   → aprovado
+"in_process" → em análise
+"rejected"   → recusado
+"canceled"   → cancelado
+senão        → em análise + alarme
+valor_centavos = int(valor * 100)
+webhook: confere a assinatura, traduz e atualiza o pedido
+```
+
+O que está certo e o que você corrige?
+- *Gabarito:* certo: as três primeiras linhas e o caso padrão (estado desconhecido vira "em análise" com alarme), e a assinatura conferida. Corrigir: (1) o Mercado Pago escreve `cancelled`, com dois "l"; com `canceled`, todo cancelamento cairia no caso padrão (A1). (2) `int(valor * 100)` passa por ponto flutuante: 19.99 vira 1998; converta por decimal, e 19.99 vira 1999 centavos (A1). (3) falta ignorar o aviso repetido, guardando o id do aviso (A4; aula 7.5).
+- *Erro típico:* achar o `canceled` inofensivo "porque cai em análise". Cai, mas o cancelamento real nunca é tratado como cancelamento.
+
 ### Conferência nos dois sentidos (2026-12-15)
 
 - Toda pergunta aponta seção existente desta aula (§1–§9, A1–A4) ou a aula 7.5 (anterior); nenhuma aponta aula posterior.
-- Objetivos cobertos: O1 (P1, P10), O2 (P2, P11), O3 (P3, P9), O4 (P4, P5, P13), O5 (P6, P7), O6 (P8, P12).
-- Tipos: explicar (P1), calcular (P5), achar (P6), diferenciar (P2, P10), decidir (P3, P9, P13), refutar (P8, P11), interpretar (P4, P7, P12).
+- Objetivos cobertos: O1 (P1, P10), O2 (P2, P11), O3 (P3, P9), O4 (P4, P5, P13), O5 (P6, P7), O6 (P8, P12, P14).
+- Tipos: explicar (P1), calcular (P5), achar (P6), diferenciar (P2, P10), decidir (P3, P9, P13), refutar (P8, P11), interpretar (P4, P7, P12, P14).
 - Exercício: o passo 2 (tabela de tradução) tem o modelo em A1; o passo 3 (listar arquivos que importam) tem o "como" em A3.
 
 ## Revisão
@@ -147,3 +164,4 @@ O gateway mandou o mesmo aviso "pagamento aprovado" duas vezes, com o mesmo iden
 - **Erro de precisão corrigido:** a narração de §3 dizia que "um gateway como o Stripe ou o Mercado Pago" usa "valores em centavos"; o Mercado Pago usa reais com casas decimais (`transaction_amount`). A frase virou "valores num formato próprio" (853 → 854 palavras) e A1 explica a diferença. A tela de §5 marca "partially_captured" como status inventado para o exemplo.
 - **Lacunas que ficaram:** nenhuma; a tabela de A1 foi conferida na documentação do Stripe e do Mercado Pago em 2026-12-15 (fontes na ficha). A documentação muda: reconferir perto da gravação.
 - 2026-12-15 — checagem de fatos: 3 confirmados, 1 corrigidos, 0 sem fonte (mantidos marcados) — tabela de estados Stripe × Mercado Pago, valor inteiro × decimal, conta do ponto flutuante; corrigida a P4: o aviso `status: "partially_refunded"` não existe no Mercado Pago (é `status_detail` de approved) e virou o status inventado `partially_captured` do §5, com o erro típico ajustado
+- **2026-12-15 (ordem nova; Com a IA como demonstração, decisão do dono):** a seção Com a IA (§9) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA); os erros típicos antigos continuam nela. Nova pergunta P14 (interpretar a saída da IA no nível aprofundado). Banco com 14 perguntas; os ponteiros antigos para a seção Com a IA continuam válidos.

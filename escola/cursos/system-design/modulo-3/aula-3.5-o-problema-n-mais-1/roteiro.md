@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 3 · Dados: o básico que ninguém pode pular |
-| Duração-alvo | ~10,6 min de narração (≈ 1849 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
+| Duração-alvo | ~11,2 min de narração (≈ 1953 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
 | Objetivo | Ao final, o aluno reconhece o problema N+1 (uma consulta para a lista e mais uma por item) e o corrige com JOIN ou busca em lote, garantindo que o número de consultas não cresça com a lista. Sabe que a correção exige lista limitada (paginação) e reconhece o mesmo padrão entre o app e a API. |
 | Pré-requisito | Aulas 3.2 e 3.4 · aula 1.7 (latência e idas e voltas) |
 | Fontes (internas, não narradas) | S3 L04 (SQL tuning; N+1 corrigido com JOIN e chaves estrangeiras; insights I1-24, I1-28, I1-52, I1-53) · conhecimento de livro-texto e documentação de ORMs: carregamento preguiçoso vs antecipado, busca em lote com `IN`, contagem agregada, teste de número de consultas · "Da prática" com experiência nossa: o canal do especialista (E1) não cobre N+1 (mapa de necessidades v2, §1) · conhecimento de livro-texto: paginação; contador guardado (dado derivado, aula 3.1); N+1 entre cliente e API e em cache (busca em lote) · S3 L03 (insight I1-41: nunca devolver a coleção inteira) |
 | Aplicação de referência | tela de feed listando posts com autor e curtidas (clone de Instagram), real (clone) (ver `../../APLICACOES-DE-REFERENCIA.md`). No exercício, o aluno provoca e corrige o problema. |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo (15 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): correção só com lista limitada (paginação, I1-41); contagem cara vira contador guardado na mesma transação (liga à 3.1); "Da prática" ganha o N+1 fora do banco (app → API, cache) e a rota em lote; bloco novo "Com a IA" (acesso escondido em laço/serializador; "correção" com cache); teste com cenário de app → API · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas (`banco-de-perguntas.md`); "Para aprofundar" A1 (como ligar o log de consultas em `sqlite3`, SQLAlchemy, Django, Prisma e PostgreSQL), A2 (o teste que conta consultas: `assertNumQueries` e contador à mão), A3 (o nome da correção em cada ORM), A4 (as contas: consultas e espera, API pelo celular, paralelo não resolve, explosão de linhas do JOIN, lista limitada, contador guardado); pergunta 1 do teste trocada por uma de ler o log (antes era só contar); exercício aponta para A1–A3; 1 termo no glossário; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): correção só com lista limitada (paginação, I1-41); contagem cara vira contador guardado na mesma transação (liga à 3.1); "Da prática" ganha o N+1 fora do banco (app → API, cache) e a rota em lote; bloco novo "Com a IA" (acesso escondido em laço/serializador; "correção" com cache); teste com cenário de app → API · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas (`banco-de-perguntas.md`); "Para aprofundar" A1 (como ligar o log de consultas em `sqlite3`, SQLAlchemy, Django, Prisma e PostgreSQL), A2 (o teste que conta consultas: `assertNumQueries` e contador à mão), A3 (o nome da correção em cada ORM), A4 (as contas: consultas e espera, API pelo celular, paralelo não resolve, explosão de linhas do JOIN, lista limitada, contador guardado); pergunta 1 do teste trocada por uma de ler o log (antes era só contar); exercício aponta para A1–A3; 1 termo no glossário; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -100,7 +100,7 @@ E saiba que o N mais um não é só coisa de banco. O mesmo desenho aparece quan
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Quatro cartões: "A1 · ligar o log de consultas", "A2 · o teste que conta consultas", "A3 · o nome da correção no seu ORM", "A4 · as contas do N+1 e da correção".
 
 **NARRAÇÃO:**
-Até aqui, o básico: o que é o N mais um, como corrigir com JOIN ou com busca em lote, e o que isso custa. Agora, vamos aprofundar em quatro partes. No "Da prática", logo a seguir, o conselho vai ser: ligue o log de consultas e escreva um teste que conta. Aqui, você aprende a fazer as duas coisas. Depois, o nome da correção em cada ORM. E as contas do N mais um e da correção.
+Até aqui, o básico: o que é o N mais um, como corrigir com JOIN ou com busca em lote, e o que isso custa. Agora, vamos aprofundar em quatro partes. No "Da prática", o conselho foi: ligue o log de consultas e escreva um teste que conta. Agora, você aprende a fazer as duas coisas. Depois, o nome da correção em cada ORM. E as contas do N mais um e da correção.
 
 #### A1 — Como ligar o log de consultas
 
@@ -200,14 +200,24 @@ Com busca em lote: uma consulta para a lista, mais uma por relação. Três cons
 **A lista limitada.** A página pede só o que a tela mostra: o "limit vinte" que você viu. Como paginar uma lista longa sem ficar lento no fim, por deslocamento ou por cursor, está na aula 2.3.
 **O contador guardado.** Quando contar custa caro a cada leitura, a conta de guardar ou recalcular é a da aula 3.1. Guarde o total se ele é lido muito mais vezes do que muda. E mude o total na mesma transação da curtida, como na aula 3.3.
 
-### 7. Com a IA (≈ 30 s)
+### 7. Com a IA (≈ 1 min 5 s)
 
-**TELA:** um cartão "peça à IA" com o pedido "monte a tela do feed e me diga quantas consultas ela faz". Ao lado, um cartão "confira" com dois itens que ganham ✗ um de cada vez: "`post.autor.nome` dentro de um laço, num modelo de página ou num serializador" e "o N+1 'resolvido' com cache". Embaixo, o log de consultas com o contador "2".
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal com o Claude Code, como exemplo de assistente. O pedido, em texto: "Monte a tela do feed: os 20 posts mais novos, com o nome do autor de cada um. Diga quantas consultas ela faz." A resposta: um código curto, sem nenhum laço visível, e a frase "a tela faz 1 consulta". Um cartão "confira": "`post.autor.nome` dentro do modelo de página" com um ✗. Embaixo, o log de consultas rolando: `SELECT ... FROM posts`, depois `SELECT ... FROM usuarios WHERE id = 7`, `= 9`, `= 12`…, com o contador "21".
 
 **NARRAÇÃO:**
-A IA escreve código com N mais um com a mesma facilidade que nós, porque o código ingênuo parece limpo. O acesso ao dado relacionado se esconde num laço, num modelo de página ou na função que transforma o objeto em JSON.
-Peça a tela e pergunte quantas consultas ela faz. Depois confira no log, não na palavra dela.
-E desconfie de uma correção que põe um cache na frente: o cache esconde o problema até expirar. A correção de verdade é pedir em lote.
+Agora, a aula feita com um assistente de IA. Aqui, o Claude Code, como exemplo. A IA escreve código com N mais um com a mesma facilidade que nós, porque o código ingênuo parece limpo. Peça a tela do feed e pergunte quantas consultas ela faz.
+Ela diz: uma. E não há laço nenhum no código. Mas o acesso ao autor se esconde no modelo de página, ou na função que transforma o objeto em JSON. Confira no log, não na palavra dela: vinte e uma consultas, a mesma repetida, mudando só o número.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o pedido: "Corrija o N+1 com o nome certo do nosso ORM e escreva o teste que falha se o feed passar de 2 consultas." Duas respostas ganham ✗ uma de cada vez: "um cache na frente da busca do autor" e "o teste monta o feed com 1 post só". Depois, a correção pedida: `select_related("autor")`, o teste com 20 posts e o log com o contador "2" ✓.
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça a correção com o nome do seu ORM, da parte três, e o teste que conta consultas, da parte dois. Dois erros para pegar.
+Desconfie de uma correção que põe um cache na frente: o cache esconde o problema até expirar. A correção de verdade é pedir junto, com JOIN, ou em lote.
+E olhe a lista que o teste usa. Se o teste monta o feed com um post só, o N mais um faz duas consultas, e o teste passa. Peça vários itens. Depois, rode você o teste e veja o contador no log.
 
 ### 8. Fechamento (≈ 20 s)
 

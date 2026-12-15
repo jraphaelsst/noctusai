@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 0 · Dinheiro e você |
-| Duração-alvo | ~10,3 min de narração (≈ 1802 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
+| Duração-alvo | ~11,8 min de narração (≈ 2072 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
 | Objetivo | Ao final, o aluno escreve metas com o quê, quanto e quando; classifica-as em curto, médio e longo prazo; explica por que o prazo decide o tipo de investimento (oscilação, liquidez, inflação); corrige o valor de uma meta pela inflação e calcula o aporte mensal sem juros; casa cada prazo com o tipo de investimento e sabe que uma meta longa vira curta com o tempo. |
 | Pré-requisito | Aulas 0.4 e 0.5 |
 | Fontes (internas, não narradas) | BCB, *Caderno de Educação Financeira* (2ª ed. rev. 2026, T1; `08` §1: "consumo planejado → poupança e investimento") · ANBIMA CPA, item 3 (finanças pessoais e adequação; `08` §1) · OCDE (competência "planejar e gerir"; `08` §1) · `02` §1 (Res. CVM 30 art. 3: objetivo = prazo, preferência de risco, finalidade; situação financeira; conhecimento) · caderno `M3-renda-fixa-e-tesouro.md` §4.1 (qual régua para qual uso e prazo), §5 (caso da eleição de 2026: Prefixado 2031 R$ 603,15 → R$ 542,58, −10,0%; IPCA+ 2035 R$ 2.710,07 → R$ 2.454,10, −9,4%; Selic 2031 +0,05%; quem comprou o IPCA+ 2035 em 26/10 a 8,02% podia vender em 14/12 por +4,7%; levando até o vencimento recebe a taxa combinada; Tesouro Transparente) · IPCA 12m 4,82%, série SGS 13522 (`02` §0) · faixas de prazo (até 2 anos, 2 a 5, mais de 5): [análise], convenção sem fonte T1 ("migrar aos poucos ~2 anos antes" saiu na v1.1: estratégia, M17) |
 | Caso real | Eleição de 2026: em um dia, o Prefixado 2031 caiu 10,0% e o IPCA+ 2035 9,4%; o Tesouro Selic subiu 0,05%; em 7 semanas, o IPCA+ 2035 comprado no dia ruim subia 4,7%. O mesmo título é errado para o dinheiro do mês que vem e pode ser certo para uma meta de 2035. Exemplo da aula: as metas da Bia (inventada, continua as aulas 0.2–0.4). |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho |
-| Mudanças | v1 (2026-12-15): primeira versão. Decisões aplicadas por recomendação (dono avalia): D5 (o perfil do investidor, *suitability*, fica na aula 17.2, numeração da grade v1; aqui só se apresenta que a regra da CVM começa pelo objetivo e pelo prazo); D6 ("Com a IA"); D7 ("Da prática" [análise]). Os tipos de investimento por prazo são apresentados numa versão curta; os módulos 1, 3 e 6 aprofundam. v1.1 (2026-12-15): numeração da grade v1 (perfil → 17.2; política → 17.25); A4 deixa de ensinar a regra "migrar aos poucos uns dois anos antes" (estratégia de carteira, só no M17 pela regra do dono) e passa a ensinar só a reclassificação da meta, com ponteiro para o M17; teste 3, P10 e exercício 5 ajustados. |
+| Mudanças | v1 (2026-12-15): primeira versão. Decisões aplicadas por recomendação (dono avalia): D5 (o perfil do investidor, *suitability*, fica na aula 17.2, numeração da grade v1; aqui só se apresenta que a regra da CVM começa pelo objetivo e pelo prazo); D6 ("Com a IA"); D7 ("Da prática" [análise]). Os tipos de investimento por prazo são apresentados numa versão curta; os módulos 1, 3 e 6 aprofundam. v1.1 (2026-12-15): numeração da grade v1 (perfil → 17.2; política → 17.25); A4 deixa de ensinar a regra "migrar aos poucos uns dois anos antes" (estratégia de carteira, só no M17 pela regra do dono) e passa a ensinar só a reclassificação da meta, com ponteiro para o M17; teste 3, P10 e exercício 5 ajustados. · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção | não produzida (fase de conteúdo, sem mídia) |
 
 ---
@@ -137,15 +137,25 @@ E três crenças erradas.
 "Investimento seguro nunca perde." O título do governo é seguro quanto a pagar, mas o preço de venda oscila, como a eleição mostrou. Seguro para quem leva até o vencimento não é o mesmo que seguro para quem precisa vender amanhã.
 "Prazo é só quando eu quero sacar." Prazo é quando você **precisa** do dinheiro. Se uma emergência pode obrigar você a sacar antes, o prazo real é mais curto do que o planejado. É por isso que a reserva vem primeiro: ela protege o prazo das outras metas.
 
-### 7. Com a IA (≈ 24 s)
+### 7. Com a IA (≈ 1 min 50 s)
 
-**TELA:** um cartão "peça à IA": "para cada meta, com valor e data, corrija pela inflação e diga que tipo de investimento combina com o prazo". Um cartão "confira", com três itens que ganham ✗: "sugeriu produto sem perguntar a data", "esqueceu a inflação", "misturou valor de hoje e valor futuro".
+#### IA1 — o básico com a IA
+
+**TELA:** um cartão "peça à IA": "Quero R$ 6.000 para viajar em dez/2027 e R$ 50.000 de entrada num apartamento em dez/2031. Classifique cada meta pelo prazo e diga o que o prazo decide. Não recomende produto." Um cartão "a IA devolveu" (exemplo): "Viagem: curto prazo. Apartamento: longo prazo; pode ir para fundos imobiliários, que pagam todo mês." Um cartão "confira": "viagem: curto ✓"; "5 anos é longo? ✗ nas faixas da aula, médio"; "sugeriu produto que oscila para meta com data ✗".
 
 **NARRAÇÃO:**
-A IA ajuda a organizar as metas e fazer as contas. Confira três coisas.
-Se ela sugerir um investimento sem perguntar quando você precisa do dinheiro, falta o dado mais importante.
-Ela pode esquecer de corrigir a meta pela inflação, e o valor vai faltar na data.
-E ela pode misturar valor de hoje com valor futuro na mesma conta. Peça sempre que diga em que data está cada valor.
+Agora, as metas feitas com um assistente de IA. Primeiro, o básico. Passe a viagem de seis mil reais em dezembro de 2027 e a entrada de cinquenta mil em dezembro de 2031, e peça: "classifique cada meta pelo prazo e diga o que o prazo decide; não recomende produto".
+Uma resposta típica: viagem, curto prazo. Certo. Apartamento, longo prazo, e "pode ir para fundos imobiliários, que pagam todo mês".
+Confira com a seção dois. Cinco anos é médio prazo nas faixas da aula. E ela ignorou o seu pedido: sugeriu um produto de renda variável, que oscila, para uma meta com data marcada. A IA não tem registro para recomendar, e não sabe se você aguentaria vender no dia ruim. Se ela sugerir um investimento sem saber quando você precisa do dinheiro, falta o dado mais importante.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um cartão "peça à IA": "Corrija a meta de R$ 50.000 pela inflação de 4,82% ao ano até dez/2031, diga em que data está cada valor, calcule o aporte mensal sem juros e compare com a minha sobra de R$ 210." Resposta de exemplo: "Aporte: R$ 50.000 ÷ 60 = R$ 833 por mês. Com a inflação (4,82% × 5 = 24,1%), você vai precisar de R$ 62.050." Três erros que ganham ✗: "aporte calculado com o valor de hoje", "inflação somada, não composta (certo: 50.000 × 1,0482⁵ ≈ R$ 63.269 → ≈ R$ 1.054 por mês)", "inflação sem data nem fonte (SGS, série 13522)".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Aplique a parte A dois: peça que a IA corrija a meta do apartamento pela inflação, diga em que data está cada valor, calcule o aporte mensal sem juros e compare com a sobra de duzentos e dez reais.
+Os erros típicos deste nível. Ela calcula o aporte com os cinquenta mil de hoje, oitocentos e trinta e três por mês, e deixa a correção pela inflação numa linha à parte: misturou valor de hoje com valor futuro. Ela soma a inflação, quatro vírgula oitenta e dois vezes cinco, quando a inflação de cada ano entra na do seguinte. O certo é a potência: uns sessenta e três mil duzentos e sessenta e nove, e um aporte de uns mil e cinquenta e quatro. E ela usa uma inflação sem data. Confira a de hoje no SGS, série treze mil quinhentos e vinte e dois.
+Por fim, a pergunta da parte A dois: cabe? Para a Bia, não cabe. E quem decide se muda a data, o valor ou a sobra é ela, não a IA.
 
 ### 8. Fechamento (≈ 32 s)
 

@@ -140,12 +140,18 @@ Uma IA respondeu: "20% ao ano equivale a 1,67% ao mês (20 ÷ 12)". Está certo?
 - *Gabarito:* errado: é a taxa proporcional. A equivalente é 1,20^(1/12) − 1 ≈ **1,53% ao mês**.
 - *Erro típico:* aceitar porque "a conta de dividir está certa".
 
+**P16 · O7 · interpretar · → §7, A2**
+A IA escreveu: "o CDI de 13,65% ao ano rende 13,65 ÷ 365 = 0,037% por dia". Que dois erros há na conta?
+- *Gabarito:* (1) a base: o CDI conta 252 dias úteis, não 365 dias corridos; (2) a conta: dividir dá a taxa proporcional; o certo é a equivalente, 1,1365^(1/252) − 1 ≈ 0,05% por dia útil.
+- *Erro típico:* corrigir só a base (13,65 ÷ 252) e continuar dividindo.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1 · O2: P2, P3, P4, P5 · O3: P6, P7 · O4: P8, P9, P10 · O5: P11, P12 · O6: P13 (e P10) · O7: P14, P15.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** equivalência e proporcional em §2; regra geral, ida e volta e o teste em A1; base 252, dias úteis e o caso out/nov em A2; nominal, efetiva, capitalização e "compare a efetiva" em A3; pontos, pontos-base, variação e quedas em §2, §3 e A4; fórmulas e o "−1,25% que é ponto" em A5; o hábito de leitura em §5; erros da IA em §7.
+- **Todo objetivo tem pergunta:** O1: P1 · O2: P2, P3, P4, P5 · O3: P6, P7 · O4: P8, P9, P10 · O5: P11, P12 · O6: P13 (e P10) · O7: P14, P15, P16.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** equivalência e proporcional em §2; regra geral, ida e volta e o teste em A1; base 252, dias úteis e o caso out/nov em A2; nominal, efetiva, capitalização e "compare a efetiva" em A3; pontos, pontos-base, variação e quedas em §2, §3 e A4; fórmulas e o "−1,25% que é ponto" em A5; o hábito de leitura em §5; erros da IA em §7; demonstração com IA (IA1, IA2) e a saída da IA de P16 em §7.
 - **Todo item do mapa tem seção:** sim. "% do CDI" fica para a aula 2.3, como na GRADE.
-- **Contagem por tipo:** explicar 2 · calcular 5 · achar 2 · diferenciar 2 · decidir 1 · refutar 1 · interpretar 2. **Total: 15.**
+- **Contagem por tipo:** explicar 2 · calcular 5 · achar 2 · diferenciar 2 · decidir 1 · refutar 1 · interpretar 3. **Total: 16.**
 
 ## Revisão
 
 - **2026-12-15 (v1):** primeira versão. Mapa em 7 camadas; objetivos O1–O7; banco de 15 perguntas. Traz do caderno M3 §0 o item "ponto percentual" (12,94% → 15,87%). Fatos novos conferidos: base 252 (B3, lido 2026-12-15), Selic 15% em 19/06/2025 (SGS 432), IPCA 12m dez/2025 e nov/2026 (SGS 13522).
+- **2026-12-15 (ordem nova):** a aula passa a seguir Da prática → Aprofundando → Com a IA; o §7 Com a IA vira demonstração (IA1 básico, IA2 aprofundando) e mantém os erros típicos da versão anterior, então as perguntas que apontam para §7 continuam válidas. Acrescentada P16 (O7, interpretar a saída da IA na IA2, → §7). Total: 16.

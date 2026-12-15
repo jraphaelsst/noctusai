@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 11 · Dados distribuídos I: replicação e particionamento |
-| Duração-alvo | ~9,4 min de narração (≈ 1.644 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 808 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
+| Duração-alvo | ~10,7 min de narração (≈ 1.877 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 808 palavras; a seção "Com a IA" tem ≈ 302 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno escolhe entre replicação síncrona e assíncrona pela troca entre segurança do dado (durabilidade) e velocidade da escrita (latência), e sabe que a configuração usual é síncrona para uma réplica ou um quórum, assíncrona para o resto; traduz a escolha em RPO (quanto dado pode perder) e sabe que "gravou na réplica" não é "a réplica já mostra". |
 | Pré-requisito | Aulas 1.7 (latência), 7.2 (redundância e failover), 11.2 |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V28` [13:01–15:00] (síncrona durante uma falha de rede deixa a aplicação fora do ar; síncrona para muitas réplicas deixa tudo lento; assíncrona volta ao dado atrasado) · DDIA cap. 5 (síncrona, assíncrona e semissíncrona; perda de escritas confirmadas no failover assíncrono) · documentação do PostgreSQL (`synchronous_standby_names` com `ANY 1 (...)` e `FIRST n`; níveis de `synchronous_commit`, incluindo `remote_apply` e o ajuste por transação) · documentação do MySQL (replicação semissíncrona; `rpl_semi_sync_source_timeout`, padrão 10 s, depois volta a assíncrona) · S3 insight I2-55 (atualizar todas as cópias antes de confirmar falha se uma cópia cair) · documentação do PostgreSQL (`synchronous_commit`: `remote_write`, `on`, `remote_apply`; `synchronous_standby_names` com `ANY 1 (...)`) e do MySQL (`rpl_semi_sync_source_timeout`, padrão 10.000 ms) · **Checagem de fatos 2026-12-15:** caso do GitHub em 2012 conferido na fonte primária que o DDIA cita: "GitHub availability this week", 14/09/2012 (nó desatualizado assumiu como ativo; ids gerados pelo MySQL usados no Redis saíram de sincronia; eventos apareceram no painel de usuários errados), https://blog.github.com/news-insights/the-library/github-availability-this-week/ (lido 2026-12-15) · `rpl_semi_sync_source_timeout` padrão 10.000 ms e volta à replicação assíncrona; `rpl_semi_sync_source_wait_for_replica_count` padrão 1: https://dev.mysql.com/doc/refman/8.4/en/replication-options-source.html (lido 2026-12-15) |
 | Aplicação de referência | banco (síncrona) × contador de curtidas (assíncrona), real (ver `../../APLICACOES-DE-REFERENCIA.md`). Comportamento observável e configurações públicas; nada sobre o desenho interno de um banco específico. |
 | Precisão (METODOLOGIA §4) | A fonte mostra síncrona para **todas** as réplicas (vinte) e conclui que é lenta e frágil. Isso é verdade e é por isso que ninguém faz assim: a aula ensina síncrona para uma réplica ou um quórum, assíncrona para o resto. Também diz que síncrona garante que o dado existe em duas máquinas, não que toda réplica já o mostra. |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (14 perguntas, com gabarito) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (15 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): RPO e RTO nomeados (assíncrona = RPO do tamanho do atraso; síncrona = RPO zero para o confirmado); precisão "gravou no disco × aplicou" (níveis de `synchronous_commit`); bloco "Com a IA"; pergunta 2 virou cenário · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; partes A1–A4 (configurar e conferir no PostgreSQL: `synchronous_standby_names` fixo, `FIRST` e `ANY`, os níveis de `synchronous_commit`, escolha por transação, `sync_state`; o semissíncrono do MySQL e o `Rpl_semi_sync_source_status` que cai para `OFF` em silêncio; contas de latência, escritas por segundo e perda em escritas; o que dá errado na troca de primária assíncrona, com o caso do GitHub de 2012 contado no DDIA); teste com ponteiros; narração sem mudança (836 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): RPO e RTO nomeados (assíncrona = RPO do tamanho do atraso; síncrona = RPO zero para o confirmado); precisão "gravou no disco × aplicou" (níveis de `synchronous_commit`); bloco "Com a IA"; pergunta 2 virou cenário · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; partes A1–A4 (configurar e conferir no PostgreSQL: `synchronous_standby_names` fixo, `FIRST` e `ANY`, os níveis de `synchronous_commit`, escolha por transação, `sync_state`; o semissíncrono do MySQL e o `Rpl_semi_sync_source_status` que cai para `OFF` em silêncio; contas de latência, escritas por segundo e perda em escritas; o que dá errado na troca de primária assíncrona, com o caso do GitHub de 2012 contado no DDIA); teste com ponteiros; narração sem mudança (836 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -180,13 +180,61 @@ Uma réplica MySQL atrasada foi promovida. O contador automático de identificad
 Esses números também eram usados num outro sistema, um cache Redis. Resultado: dados de uns usuários apareceram para outros.
 A lição: identificador gerado por contador e troca de primária assíncrona combinam mal. É um motivo a mais para a aula onze ponto cinco discutir identificadores que não dependem do contador do banco.
 
-### 8. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 1 min 45 s)
 
-**TELA:** uma janela de conversa genérica responde "para não perder dados, ative replicação síncrona" com uma configuração que lista todas as réplicas como obrigatórias, na cor de alerta. Ao lado, o cartão "qualquer 1 de 3" com ✓ e um cartão "link da documentação oficial da sua versão".
+**TELA:** a carta registrada e a carta simples recuam. Na frente, o título **Com a IA** e dois marcadores: "IA1 · o básico com a IA" e "IA2 · aprofundando com a IA". Embaixo, um terminal do Claude Code, com dois selos: "exemplo: Claude Code · vale o assistente que você usa" e "respostas da IA: exemplos ilustrativos".
 
 **NARRAÇÃO:**
-Peça à IA a configuração para o seu banco e a sua versão, com o link da documentação oficial, e diga o RPO que cada dado exige.
-Dois erros comuns. Ela liga síncrona exigindo todas as réplicas, ou uma réplica fixa, e qualquer queda trava as escritas. E ela promete que síncrona deixa todas as réplicas atualizadas, o que não é verdade. Confira a resposta na documentação antes de aplicar.
+Por último, a aula de novo, agora com um assistente de IA. O curso mostra o Claude Code; serve o que você usa. Primeiro o básico, depois o aprofundado. A IA executa. Quem julga é você.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o pedido, em texto:
+
+> Temos um banco com uma primária e três réplicas. Uma transferência confirmada não pode sumir nunca (RPO zero). Uma curtida pode se perder numa queda rara. Replicação síncrona ou assíncrona? Para qual dado?
+
+**TELA:** a resposta da IA:
+
+```
+para não perder dados, ative a replicação síncrona para as três réplicas:
+assim todas ficam sempre atualizadas e nada se perde
+```
+
+As duas linhas ficam na cor de alerta. Ao lado, três cartões: "síncrona para todas → qualquer queda trava as escritas (§3, §4)" · "síncrona garante que o dado **existe** em duas máquinas, não que todas o **mostram** (§4)" · "decidir por dado: transferência síncrona, curtida assíncrona (§5)", com ✓ no último.
+
+**NARRAÇÃO:**
+Comece pelo básico: diga à IA quanto custa perder cada dado. É o RPO de cada um.
+A resposta traz os dois erros típicos dela.
+O primeiro: síncrona exigindo as três réplicas. Cada escrita espera a mais lenta, e qualquer réplica que caia trava todas as escritas, o problema da seção três. O que se usa é a versão da seção quatro: síncrona para qualquer uma de um grupo, assíncrona para as outras.
+O segundo: a promessa de que síncrona deixa todas as réplicas atualizadas. Não deixa. Síncrona garante que o dado existe em duas máquinas, não que toda réplica já o mostra. Decisão continua lendo da primária.
+E a resposta não decidiu por dado. A transferência paga a espera; a curtida, não.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o segundo pedido:
+
+> Escreva a configuração do PostgreSQL para: a transferência só confirma quando qualquer uma das três réplicas gravou no disco; a curtida não espera réplica. Inclua a consulta que confere o papel de cada réplica, e o link da documentação oficial da versão 16. Com 4 ms de tempo local e uma réplica noutra região a 80 ms de ida e volta, quantas escritas em sequência por segundo cabem numa conexão?
+
+**TELA:** a resposta:
+
+```
+synchronous_standby_names = 'FIRST 3 (r1, r2, r3)'
+synchronous_commit = remote_apply
+curtida: SET LOCAL synchronous_commit = off;
+conferir: SELECT application_name, sync_state FROM pg_stat_replication;
+noutra região: 1.000 ÷ 80 = 12,5 escritas/s
+documentação: postgresql.org/docs/16/runtime-config-replication.html
+```
+
+A curtida, a consulta e o link ganham ✓ ("A1"). Três linhas ficam na cor de alerta, com a correção ao lado: "espera as três → `ANY 1 (r1, r2, r3)`" · "`remote_apply` espera a réplica aplicar: mais lento do que o pedido → `on`, o padrão" · "1.000 ÷ (4 + 80) ≈ **12/s** (A3)".
+
+**NARRAÇÃO:**
+No aprofundado, peça o que A1 e A3 ensinaram: a configuração, a conferência e a conta. E peça o link da documentação oficial da sua versão, para conferir antes de aplicar.
+A curtida desligando a espera só para ela, e a consulta que mostra o papel de cada réplica: conferem com A1.
+A lista de réplicas, não. First três espera as três, e é o primeiro erro de novo, com outra roupa. O pedido era "qualquer uma": any um.
+O nível de confirmação também passou do pedido. Remote apply espera a réplica aplicar. O pedido era o disco da réplica, que é o padrão, on.
+E a conta esqueceu o tempo local. São quatro mais oitenta, oitenta e quatro milissegundos: perto de doze escritas por segundo, como em A3.
+A IA escreveu a configuração em segundos. Você leu cada palavra dela na documentação.
 
 ### 9. Fechamento (≈ 20 s)
 
@@ -200,7 +248,7 @@ Na próxima aula: e se mais de uma máquina puder receber escritas?
 
 ## Teste da aula (opcional, para se autoavaliar)
 
-> Banco completo (14 perguntas, com gabarito): `banco-de-perguntas.md`.
+> Banco completo (15 perguntas, com gabarito): `banco-de-perguntas.md`.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 

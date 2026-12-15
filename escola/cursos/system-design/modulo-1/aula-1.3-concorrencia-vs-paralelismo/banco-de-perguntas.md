@@ -141,6 +141,11 @@ Por que guardar senhas com uma função que exige muita memória por tentativa a
 - *Gabarito:* testar senhas é conta independente, perfeita para dividir entre os milhares de núcleos da placa. Se cada tentativa exige muita memória, a placa não tem memória para todos os núcleos tentarem ao mesmo tempo, e o paralelismo do atacante encolhe.
 - *Erro típico:* "porque a função é secreta". A função é pública; o que pesa é o custo por tentativa.
 
+**P15 · O4, O5 · interpretar · → §8; §3; A3**
+A IA escreveu a reserva da última vaga de um curso, dentro de uma função assíncrona: (1) `vagas = ler_vagas_bloqueando(curso)`; (2) `se vagas > 0:`; (3) `gravar_vagas(curso, vagas - 1)`. Aponte os dois problemas e a correção de cada um.
+- *Gabarito:* (a) uma chamada que bloqueia dentro do código assíncrono: segura o laço de eventos, e todas as requisições do processo esperam (§3); use a versão que não bloqueia. (b) ler, decidir e gravar em passos separados: dois alunos leem 1 e os dois reservam. Correção: um `UPDATE cursos SET vagas = vagas - 1 WHERE id = … AND vagas > 0` e ler as linhas afetadas: 1, reservou; 0, lotado (A3).
+- *Erro típico:* "testei e funcionou". Com um usuário de cada vez, nenhum dos dois erros aparece.
+
 ### Cobertura
 
 | Objetivo | Perguntas |
@@ -148,8 +153,8 @@ Por que guardar senhas com uma função que exige muita memória por tentativa a
 | O1 | P1, P2 |
 | O2 | P3 |
 | O3 | P4, P5, P6 |
-| O4 | P7, P8, P9 |
-| O5 | P10, P11 |
+| O4 | P7, P8, P9, P15 |
+| O5 | P10, P11, P15 |
 | O6 | P12, P13 |
 | O7 | P14 |
 
@@ -161,7 +166,7 @@ Por que guardar senhas com uma função que exige muita memória por tentativa a
 | diferenciar | P2 |
 | decidir | P3, P8, P12 |
 | refutar | P6, P9 |
-| interpretar | P11, P13 |
+| interpretar | P11, P13, P15 |
 
 Teste da aula (no roteiro): Teste 1 ≈ P7/P8 (decidir), Teste 2 ≈ P3 (decidir), Teste 3 ≈ P12 (refutar um teste), mantidos e com ponteiros.
 
@@ -178,3 +183,4 @@ Teste da aula (no roteiro): Teste 1 ≈ P7/P8 (decidir), Teste 2 ≈ P3 (decidir
 - **Lacunas que ficaram:** o GIL opcional nas versões recentes do Python é citado sem número de versão (variante "sem a trava", ainda opcional). O teste de corrida em paralelo é pedido à IA; a aula não ensina a escrever o teste à mão (fica para o módulo de concorrência).
 - 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 891 → 1.580 palavras (~5,1 → ~9,0 min).
 - 2026-12-15 — checagem de fatos: 1 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados). Fontes com URL na ficha do roteiro.
+- 2026-12-15 (ordem nova e "Com a IA" como demonstração, decisão do dono): a aula segue Da prática → Aprofundando → Com a IA; o §8 "Com a IA" demonstra a aula com uma IA em duas partes, IA1 (o básico) e IA2 (aprofundando), com os erros típicos antigos mantidos no IA2 (ou no IA1, quando são do básico). As perguntas que apontam para §8 continuam valendo. Nova P15 (interpretar, → §8): ler a saída da IA no nível do Aprofundando, com números diferentes dos da demonstração. Narração 1.578 → 1.758 palavras.

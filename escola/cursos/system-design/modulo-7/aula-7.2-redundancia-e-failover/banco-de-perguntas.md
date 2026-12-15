@@ -131,13 +131,19 @@ A regra do Ariane 5 era "deu exceção, desligue a unidade e passe para a reserv
 - *Gabarito:* para defeito de hardware (aleatório, independente), desligar a unidade com problema deixa a reserva sã assumir. O defeito era de software, presente nas duas: a reserva caiu pelo mesmo motivo, uma fração de segundo antes (um ciclo de dados). A regra só garantiu que as duas desligassem.
 - *Erro típico:* "a regra era ruim em qualquer caso". Ela é boa para defeitos independentes; o erro foi supor que todo defeito seria de hardware.
 
+**P14 · O2 · interpretar · → §8, A1**
+Você perguntou à IA se o seu serviço aguenta perder um servidor. A resposta: "Você tem 4 servidores a 85% de CPU no pico. Com 4 cópias você tem N+1, então está protegido contra a perda de um." O veredito está certo?
+- *Gabarito:* não. Com 4 cópias, o limite para perder uma é (4 − 1) ÷ 4 = 75%. A 85%, se uma cai, cada sobrevivente vai a 85% × 4 ÷ 3 ≈ 113%: a carga não cabe, e as três restantes ficam lentas ou caem em cascata. N+1 é capacidade de sobra, não número de caixas: ou baixa o uso para menos de 75% (com folga), ou põe um quinto servidor.
+- *Erro típico:* aceitar o "N+1" porque há mais de uma cópia. A conta da A1 é que diz se a perda de uma cabe.
+
 ### Conferência nos dois sentidos
-- **Todo objetivo tem pergunta:** O1: P1, P12 · O2: P2, P3 · O3: P4, P5 · O4: P6, P7 · O5: P8 · O6: P9, P10, P13 · O7: P11.
+- **Todo objetivo tem pergunta:** O1: P1, P12 · O2: P2, P3, P14 · O3: P4, P5 · O4: P6, P7 · O5: P8 · O6: P9, P10, P13 · O7: P11.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** P2 usa as fórmulas de A1; P3 a soma de A2; P6–P7 a leitura do `dig` de A5; P8 os limites de A6; P11 os jeitos de tirar o antigo de cena de A7.
 - **Todo item do mapa tem seção:** sim; as ligações para aulas posteriores não são cobradas.
-- **Contagem por tipo:** explicar 2 (P1, P13) · calcular 2 (P2, P3) · achar 1 (P6) · diferenciar 2 (P4, P5) · decidir 3 (P8, P10, P11) · refutar 2 (P9, P12) · interpretar 1 (P7). **Total: 13.**
+- **Contagem por tipo:** explicar 2 (P1, P13) · calcular 2 (P2, P3) · achar 1 (P6) · diferenciar 2 (P4, P5) · decidir 3 (P8, P10, P11) · refutar 2 (P9, P12) · interpretar 2 (P7, P14). **Total: 14.**
 
 ## Revisão
 - 2026-12-15 (revisão 2): mapa em 7 camadas; objetivos O1–O7; "Para aprofundar" novo com A1 (a conta da folga para qualquer N), A2 (quanto tempo leva um failover), A3 (replicação síncrona × assíncrona, e réplica × backup), A4 (zona × região), A5 (ler o TTL com `dig`), A6 (a checagem de saúde certa, com limites para tirar e devolver) e A7 (como tirar o principal antigo de cena). Narração sem mudança (912 palavras). Teste da aula mantido, com ponteiros. Lacunas que ficaram: tempos reais de promoção por ferramenta (dependem do produto, não citados) e consenso para decidir o failover (módulo 12).
 - 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§7), com A1–A7 narrados em TELA/NARRAÇÃO (1110 palavras, ≈ 6 min 20 s); sem teto de tempo; narração total 2022 palavras (~11,6 min). Ponteiros `→ An` mantidos.
 - 2026-12-15 — checagem de fatos: 2 confirmados (mesmo software nas duas unidades; tratamento de exceção pensado para defeito aleatório de hardware), 1 corrigido ("72 ms antes" → "um ciclo de dados antes, uma fração de segundo": 72 ms é o período do ciclo, e o próprio relatório fala em ~0,05 s), 0 sem fonte
+- 2026-12-15: ordem Da prática → Aprofundando → Com a IA; o "Com a IA" virou demonstração (IA1 o básico com a IA, IA2 aprofundando com a IA), com os erros típicos antigos mantidos na IA2. Ponteiros `→ §n` do Com a IA continuam válidos. Pergunta nova: P14 (interpretar a saída da IA na IA2: a conta da folga, → §8, A1). Total 14.

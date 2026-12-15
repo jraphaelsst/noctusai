@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 14 · Nuvem, custo e segurança de arquitetura |
-| Duração-alvo | ~9,3 min de narração (≈ 1.629 palavras a ~175 palavras/min, das quais 791 na seção "Aprofundando"), sem teto de tempo, mais as pausas de interação |
+| Duração-alvo | ~10,2 min de narração (≈ 1.782 palavras a ~175 palavras/min, das quais 791 na seção "Aprofundando" e 245 na seção "Com a IA"), sem teto de tempo, mais as pausas de interação |
 | Objetivo | Ao final, o aluno traduz as caixinhas do desenho em serviços reais de nuvem (computação, banco, cache, fila, armazenamento, balanceador, CDN, DNS), conceito primeiro, com a equivalência entre AWS, GCP e Azure; sabe como cada um cobra, inclusive as linhas que surpreendem, o que "gerenciado" troca por controle, e acompanha toda proposta do seu custo mensal. |
 | Pré-requisito | Módulos 6 (desempenho: balanceador, cache, CDN, fila) e 9 (evolução) · Aula 5.5 (estimativas) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V31` [19:31–21:00] (equivalências de banco, cache e fila na AWS; começar pela AWS; provisionar num projeto de brinquedo; arquitetar com experiência, não com o que ouviu falar) · E1, vídeo `E1:V20` [47:01–48:00] (armazenamento que "escala até o limite do cartão"; banco gerenciado pago pelo uso) · S3 L04 50:30–56:00 (insights I1-90, I1-91) · docs oficiais de preços e de produtos da AWS, do Google Cloud e do Azure (nomes dos serviços em 2026-12; conferir antes da produção) · modelo de responsabilidade compartilhada (docs da AWS) · página de preços da AWS (ElastiCache, NAT Gateway, transferência de dados entre zonas) e anúncio da Microsoft sobre a aposentadoria do Azure Cache for Redis em favor do Azure Managed Redis (reconferir antes da produção) · caixa de ferramentas do estudo privado, itens "qual o custo mensal desta mudança?" e "resumo de três linhas para quem aprova" (síntese nossa) · checagem de fatos 2026-12-15: lista de preços da AWS (API pública de preços, us-east-1, publicação 2026-12-10): https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDataTransfer/current/us-east-1/index.json e https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonElastiCache/current/us-east-1/index.json · NAT: https://aws.amazon.com/vpc/pricing/ · 37signals: David Heinemeier Hansson (CTO), "We stand to save $7m over five years from our cloud exit", 21/2/2023, https://world.hey.com/dhh/we-stand-to-save-7m-over-five-years-from-our-cloud-exit-53996caa (US$ 3,2 milhões em nuvem em 2022; ~US$ 7 milhões em cinco anos) · Cloud Run functions: https://cloud.google.com/blog/products/serverless/google-cloud-functions-is-now-cloud-run-functions (21/8/2024) · Azure Cache for Redis: https://learn.microsoft.com/en-us/azure/azure-cache-for-redis/retirement-faq (Basic/Standard/Premium aposentados em 30/9/2028; Enterprise em 31/3/2027; destino Azure Managed Redis); todos lido 2026-12-15 |
 | Aplicação de referência | o desenho do clone traduzido em serviços de nuvem, real (clone) (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (15 perguntas) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (16 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): Azure Cache for Redis → Managed Redis na tabela; custos que surpreendem (tráfego entre zonas, gateway NAT, logs); custo mensal de uma mudança em três linhas, com conta de exemplo; bloco novo "Com a IA"; teste 1 vira cenário; exercício ganha as três linhas · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A5 (as contas de hora/mês, saída, NAT e entre zonas; onde fica a calculadora e o alerta de orçamento, que avisa e não desliga; desconto por compromisso só para a base; caso 37signals 2022–2023; nomes que mudam e Pub/Sub × Cloud Tasks), que ensina o "como fazer" do exercício; preços de exemplo marcados como não verificados em 2026-12; ponteiros no teste; narração inalterada · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · checagem de fatos, 2026-12-15: preços de exemplo conferidos na lista oficial da AWS (dez. 2026), nota interna atualizada |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): Azure Cache for Redis → Managed Redis na tabela; custos que surpreendem (tráfego entre zonas, gateway NAT, logs); custo mensal de uma mudança em três linhas, com conta de exemplo; bloco novo "Com a IA"; teste 1 vira cenário; exercício ganha as três linhas · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A5 (as contas de hora/mês, saída, NAT e entre zonas; onde fica a calculadora e o alerta de orçamento, que avisa e não desliga; desconto por compromisso só para a base; caso 37signals 2022–2023; nomes que mudam e Pub/Sub × Cloud Tasks), que ensina o "como fazer" do exercício; preços de exemplo marcados como não verificados em 2026-12; ponteiros no teste; narração inalterada · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · checagem de fatos, 2026-12-15: preços de exemplo conferidos na lista oficial da AWS (dez. 2026), nota interna atualizada · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -162,14 +162,28 @@ Por isso o curso ensina a categoria primeiro. A categoria fica; o nome muda.
 Ao ler uma estimativa, sua ou da IA, confira na documentação oficial se o serviço citado ainda existe com aquele nome, e se o preço é da região certa.
 E um detalhe da tabela. No Google Cloud, o Pub/Sub é um serviço de tópicos e assinaturas, como na aula treze ponto dois. Ele funciona como fila quando os consumidores de uma assinatura repartem as mensagens. E, para tarefas agendadas com controle de ritmo, existe também o Cloud Tasks.
 
-### 8. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 1 min 25 s)
 
-**TELA:** um cartão "peça à IA": "estimativa mensal do desenho, linha por linha, com a fonte de cada preço". Ao lado, um cartão "confira", com dois itens: "preço ou nome de serviço desatualizado? ✗ (confira na página oficial)" e "conta sem saída para a internet, tráfego entre zonas, NAT, logs e backup? ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code (o assistente de exemplo do curso; vale qualquer um), com o selo "a IA executa, você julga". O pedido: "Traduza este desenho para serviços da AWS, com o equivalente no Google Cloud e no Azure, e diga como cada um cobra: API em contêiner com 2 cópias atrás de um balanceador, Postgres, Redis, fila com worker, fotos em armazenamento de objetos com CDN." A resposta (exemplo plausível) vem em tabela: categoria, AWS, Google Cloud, Azure, "cobra por". Numa linha, "Redis → … · Azure Cache for Redis". Cartão "confira": "categorias ✓" · "como cobra (hora ligada, GB guardado) ✓" · "nome aposentado ou renomeado? ✗ → confira na documentação oficial (A5)".
 
 **NARRAÇÃO:**
-Com a IA, peça a estimativa mensal do seu desenho, linha por linha, com a fonte de cada preço. E confira duas coisas.
-Primeiro, a data. A IA aprendeu com textos do passado e pode citar um preço antigo, ou um serviço que mudou de nome ou foi aposentado. Confira cada linha na página oficial do provedor.
-Segundo, o que ficou de fora. É comum a conta somar máquinas e banco e esquecer a saída para a internet, o tráfego entre zonas, o gateway NAT, os logs e as cópias de segurança.
+Agora, a aula inteira com um assistente de IA. No curso, o Claude Code serve de exemplo; vale qualquer um. A regra não muda: a IA executa, você julga.
+Primeiro, o básico. Peça a tradução do desenho do clone para os três provedores, e como cada peça cobra.
+A resposta típica acerta as categorias: contêiner gerenciado, banco relacional gerenciado, cache, fila, armazenamento de objetos com CDN. E acerta o jeito de cobrar: hora ligada, gigabyte guardado.
+Confira os nomes. A IA aprendeu com textos do passado e pode citar um serviço que mudou de nome ou foi aposentado, como o Azure Cache for Redis. A categoria, ela acerta; o nome, você confere na página oficial.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. Novo pedido: "Estime o custo mensal deste desenho, linha por linha, com a fonte de cada preço, na região de São Paulo. A carga é constante, 24 h por dia." A resposta lista contêineres, banco com réplica e cache (× 730 h), armazenamento, e um total. Três marcas se acendem: "preço de quando? ✗ → calculadora oficial, link salvo (A2)"; "faltam saída para a internet, tráfego entre zonas, NAT, logs e backup ✗ (§4, A1)"; a sugestão "compromisso de 3 anos para o pico da Black Friday": "✗ → compromisso só para a base (A3)". O aluno acrescenta uma linha: `4 TB × US$ 0,09 = US$ 360` (valores de exemplo) e um ✓.
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça a estimativa mensal do desenho, linha por linha, com a fonte de cada preço. E confira três coisas.
+Primeiro, a data. A IA pode citar um preço antigo. Refaça cada linha na calculadora oficial do provedor, na região certa, e salve o link junto da proposta.
+Segundo, o que ficou de fora. É comum a conta somar máquinas e banco e esquecer a saída para a internet, o tráfego entre zonas, o gateway NAT, os logs e as cópias de segurança. Acrescente cada uma, com as contas da A1.
+Terceiro, o compromisso. Se ela propuser compromisso para o pico, recuse: compromisso só para a base, a parte que roda o ano todo.
+E o alerta de orçamento, que a estimativa costuma esquecer, entra antes do primeiro recurso.
 
 ### 9. Fechamento (≈ 15 s)
 

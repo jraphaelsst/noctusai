@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 5 · Requisitos e estimativas: decidir com números |
-| Duração-alvo | ~9,2 min de narração (≈ 1608 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
+| Duração-alvo | ~10,0 min de narração (≈ 1745 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
 | Objetivo | Ao final, o aluno separa o que o sistema faz (requisito funcional) de como ele precisa se comportar (requisito não funcional), e escreve cada requisito não funcional com um número que dá para medir (percentil no lugar da média, com a janela de medida). |
 | Pré-requisito | Aula 5.1 |
 | Fontes (internas, não narradas) | DDIA cap. 1 (vocabulário de requisitos; confiabilidade, escalabilidade, manutenibilidade) · S3 L05 (insight I2-01: funcional guia o desenho de baixo nível, não funcional guia o de alto nível) · E1, vídeo `E1:V31` [06:01–09:01] (exemplos de não funcionais; o caso da venda de ingressos que caiu no pico) e [23:01–24:01] (disponibilidade como cláusula de contrato) · E1, vídeo `E1:V20` [01:31–02:00] (em entrevista, os requisitos vêm dados) · E1, vídeo `E1:V17` [01:00–06:00] (requisitos do caso de ingressos) · caixa de ferramentas do estudo do especialista, item 50 (relatório × modelagem; YouTube `E1:V55` [06:00–07:31]) · conta própria: 0,5% × 86.400 s = 432 s ≈ 7 min 12 s por dia; 0,5% × 730,5 h ≈ 3 h 39 min por mês · **Checagem de fatos 2026-12-15:** Ticketmaster, "Taylor Swift | The Eras Tour Onsale Explained", comunicado de 19/11/2022 (3,5 bilhões de requisições ao sistema, 4× o pico anterior; mais de 3,5 milhões de pré-cadastros; venda ao público geral cancelada): https://business.ticketmaster.com/press-release/taylor-swift-the-eras-tour-onsale-explained/ (lido 2026-12-15). Número da própria empresa, sem auditoria independente |
 | Aplicação de referência | Uber (real: o que faz × quão rápido) · venda de ingressos para grandes shows (real, como Ticketmaster e Sympla) — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 15 perguntas, com ponteiro) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 16 perguntas, com ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): percentil (p95) no lugar da média; correção de precisão: "dez minutos estouram o dia" só vale com janela diária (o contrato diz a janela); janela de medida apontando para a 7.3 (SLI · SLO · SLA ficam lá, sem repetir aqui); "se não dá para tirar o relatório, o dado não foi modelado"; bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" A1 (achar o p95 numa lista e o que ele ainda esconde), A2 (tabela dos noves por dia e por mês), A3 (modelo de requisito não funcional: limite, fração, onde se mede, janela, o que conta como fora do ar), A4 (caso real: abertura de vendas de novembro de 2022); corrigido o exemplo numérico da resposta 2 do teste (90 rápidas + 10 de 5 s não dão média baixa); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): percentil (p95) no lugar da média; correção de precisão: "dez minutos estouram o dia" só vale com janela diária (o contrato diz a janela); janela de medida apontando para a 7.3 (SLI · SLO · SLA ficam lá, sem repetir aqui); "se não dá para tirar o relatório, o dado não foi modelado"; bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" A1 (achar o p95 numa lista e o que ele ainda esconde), A2 (tabela dos noves por dia e por mês), A3 (modelo de requisito não funcional: limite, fração, onde se mede, janela, o que conta como fora do ar), A4 (caso real: abertura de vendas de novembro de 2022); corrigido o exemplo numérico da resposta 2 do teste (90 rápidas + 10 de 5 s não dão média baixa); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 
 ---
 
@@ -156,13 +156,30 @@ Para fechar, um caso real. Em novembro de dois mil e vinte e dois, a pré-venda 
 Em comunicado público, a empresa disse que recebeu cerca de três bilhões e meio de requisições ao sistema, quatro vezes o maior pico anterior. Esses números são da própria empresa.
 O que o caso ensina, no vocabulário desta aula? As funções existiam: listar, entrar na fila, comprar. O que faltou foi o comportamento no pico: o requisito não funcional "aguentar tantas pessoas ao mesmo tempo na abertura", com o número certo. É o mesmo enredo da abertura desta aula.
 
-### 7. Com a IA (≈ 35 s)
+### 7. Com a IA (≈ 1 min 10 s)
 
-**TELA:** um cartão "peça à IA": "transforme estes requisitos vagos em requisitos com número e jeito de medir". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "'alta disponibilidade, escalável, performático' sem número? ✗" e "'tempo médio de resposta' no lugar de um percentil, ou a conta dos noves errada? ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal com o Claude Code aberto (exemplo; qualquer assistente de IA serve). O pedido aparece em texto: "Estes são os requisitos do meu app de ingressos: 'o usuário compra o ingresso; o sistema tem que ser rápido e estar sempre no ar'. Separe o que o sistema faz do que ele precisa cumprir, e troque cada adjetivo por um número com o jeito de medir." A resposta entra, curta (exemplo plausível):
+- "Funcionais: listar shows, escolher assento, pagar."
+- "Não funcionais: p95 da compra abaixo de 2 s; disponibilidade de 99,9% por mês."
+Ao lado, um cartão "confira" com três itens que ganham ✓ um a um: "funções separadas do comportamento", "número no lugar de 'rápido'", "percentil, não média".
 
 **NARRAÇÃO:**
-Com a IA, peça que ela transforme a sua lista vaga em requisitos com número e com o jeito de medir. Ela é rápida nisso.
-E confira dois erros comuns. Primeiro, adjetivo no lugar de número: alta disponibilidade, escalável, performático. Segundo, média no lugar de percentil, ou a conta dos noves errada. Refaça a conta de cabeça: um dia tem oitenta e seis mil e quatrocentos segundos.
+Agora, a aula feita com um assistente de IA. No curso, o exemplo é o Claude Code; qualquer assistente serve. A IA executa; quem julga é você.
+Primeiro, o básico. Cole a sua lista vaga e peça que ela separe o que o sistema faz de como ele precisa se comportar, trocando cada adjetivo por um número com o jeito de medir. Ela é rápida nisso.
+Confira com a aula. As funções ficaram de um lado, o comportamento do outro. "Rápido" virou um número. E o número é um percentil, o p95, não uma média.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. Novo pedido: "Escreva cada requisito não funcional nas cinco partes: o quê, limite, fração, onde se mede e janela. E calcule quanto tempo fora do ar 99,9% permite por dia e por mês." A resposta (exemplo) entra; três trechos ganham ✗, com a correção ao lado:
+- "O sistema deve ter alta disponibilidade e ser escalável" ✗ "adjetivo sem limite nem janela (A3)"
+- "Tempo médio de resposta abaixo de 1 s, medido…" (sem dizer onde) ✗ "média no lugar de percentil; falta onde se mede (A1, A3)"
+- "99,9% = 8,6 s fora do ar por dia" ✗ "conta dos noves errada: 0,1% de 86.400 s = 86,4 s (A2)"
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça cada requisito não funcional escrito nas cinco partes do modelo, e a conta dos noves para o alvo que ela mesma propôs.
+Na revisão, três erros típicos. Primeiro, adjetivo no lugar de número: alta disponibilidade, escalável, performático, sem limite nem janela. Segundo, média no lugar de percentil. "Tempo médio abaixo de um segundo" esconde as buscas lentas; e um requisito sem dizer onde se mede, no servidor ou no cliente, ainda está incompleto. Terceiro, a conta dos noves errada. Refaça de cabeça: um dia tem oitenta e seis mil e quatrocentos segundos. Um décimo de por cento disso são oitenta e seis segundos, não oito.
 
 ### 8. Fechamento (≈ 20 s)
 

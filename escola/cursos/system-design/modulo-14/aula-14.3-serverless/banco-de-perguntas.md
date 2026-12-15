@@ -148,12 +148,17 @@ Diferencie uma função disparada por mensagem na fila de um worker em contêine
 - *Gabarito:* a função liga sob demanda, cobra por chamada, tem tempo máximo e início a frio, e escala sozinha; vence com volume baixo ou irregular e tarefas curtas. O worker fica ligado, cobra por hora, não tem tempo máximo e controla melhor conexões; vence com volume alto e constante ou tarefas longas.
 - *Erro típico:* "são iguais, os dois consomem a fila". O que muda é a cobrança e os limites.
 
+**P16 · O6 · interpretar · → §8, A3, A4**
+Função gerada pela IA: `def handler(event, ctx): conn = psycopg.connect(DSN) …`; o gatilho é "qualquer arquivo novo no balde `fotos`", e a miniatura é gravada em `fotos/miniaturas/`; não há destino de falha. Aponte os três problemas e a correção de cada um.
+- *Gabarito:* (1) conexão aberta dentro da função principal: cada chamada abre uma nova, e um pico esgota o banco; crie o cliente fora da função, limite as cópias com concorrência reservada e passe por um intermediário de conexões (A3). (2) a miniatura gravada no mesmo balde, sem filtro, dispara a função de novo: laço que só para na conta; filtre o gatilho por prefixo (`originais/`) e sufixo, ou grave em outro balde (A4). (3) sem destino de falha, depois das tentativas o evento é descartado em silêncio; configure uma fila de mensagens mortas (A4). Revisar a saída da IA é o passo da §8.
+- *Erro típico:* corrigir o laço mudando só o nome do arquivo de saída. Se ele continua no balde e no prefixo do gatilho, o laço continua.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1 · O2: P2, P15 · O3: P3, P4, P5 · O4: P6, P7 · O5: P8, P9, P10, P11 · O6: P12, P13, P14.
+- **Todo objetivo tem pergunta:** O1: P1 · O2: P2, P15 · O3: P3, P4, P5 · O4: P6, P7 · O5: P8, P9, P10, P11 · O6: P12, P13, P14, P16.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** contas em A1; linha `REPORT` em A2; conexões e concorrência reservada em A3 (limite do banco na 6.3); filtro de prefixo, nome determinístico e tentativas em A4 (tabela de processados na 7.5); trabalho longo em A5; Prime Video na §5 e na 9.4.
 - **Exercício:** o passo 4 aponta para A1 e para a calculadora da 14.1 A2.
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 1 (P1) · calcular 3 (P3, P4, P8) · achar 1 (P6) · diferenciar 1 (P15) · decidir 3 (P2, P9, P10) · refutar 2 (P13, P14) · interpretar 4 (P5, P7, P11, P12). **Total: 15.**
+- **Contagem por tipo:** explicar 1 (P1) · calcular 3 (P3, P4, P8) · achar 1 (P6) · diferenciar 1 (P15) · decidir 3 (P2, P9, P10) · refutar 2 (P13, P14) · interpretar 5 (P5, P7, P11, P12, P16). **Total: 16.**
 
 ## Revisão
 
@@ -162,3 +167,4 @@ Diferencie uma função disparada por mensagem na fila de um worker em contêine
 - **Lacunas que ficaram:** orquestradores de etapas (Step Functions e equivalentes) não são ensinados nem cobrados.
 - **2026-12-15 (decisão do dono):** "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2… (os ponteiros `→ An` continuam valendo); sem teto de tempo. Narração: 1589 palavras, 764 delas na seção nova.
 - **2026-12-15 — checagem de fatos:** 4 confirmados (US$ 0,20/milhão, US$ 0,0000166667/GB-s, memória até 10.240 MB, concorrência padrão 1.000), 1 corrigido (tempo máximo do Lambda: 15 → 30 min, na narração, na TELA, na ficha e no gabarito da P1), 0 sem fonte.
+- **2026-12-15 (Com a IA vira demonstração):** a ordem passou a ser Da prática → Aprofundando → Com a IA; a §8 "Com a IA" agora tem IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos da versão anterior mantidos. P16 acrescentada (interpretar a saída da IA, → §8, A3, A4); total 16. Ponteiros `→ §8` existentes continuam válidos. Narração: 1.755 palavras (222 no Com a IA, antes 68).

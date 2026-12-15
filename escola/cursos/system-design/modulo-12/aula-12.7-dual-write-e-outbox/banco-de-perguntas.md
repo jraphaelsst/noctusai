@@ -155,8 +155,21 @@ O time propõe três caminhos para avisar o sistema de estoque: (1) 2PC entre o 
 - *Gabarito:* (2). O 2PC prende banco e intermediário um ao outro e trava os dois enquanto espera, por isso quase ninguém o usa aqui. A captura de mudanças vale em volume alto, mas é mais uma peça para operar; com 50 eventos por minuto, o relay simples dá conta. Em qualquer caminho, o consumidor do estoque é idempotente.
 - *Erro típico:* escolher 2PC "porque garante atomicidade". Garante ao custo de prender e travar os dois lados enquanto espera (§2).
 
+**P15 · O5 · interpretar · → §8, §4, A1**
+Você pediu à IA o relay da outbox. Ela devolveu:
+```
+SELECT id, evento_id, conteudo FROM outbox
+ WHERE id > :ultimo_publicado
+ ORDER BY id LIMIT 100;
+-- publica cada linha; depois ultimo_publicado = max(id)
+```
+O que esse relay perde, em que situação, e como fica o certo?
+- *Gabarito:* perde, em silêncio e para sempre, a linha cuja transação pegou um id menor e confirmou **depois** de uma com id maior (ex.: a 41 confirma depois da 42; o relay já anotou "até 42" e nunca pede a 41). O certo busca pela situação: `WHERE situacao = 'pendente' ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED`, publica e marca `situacao = 'enviada'` na mesma transação.
+- *Erro típico:* "o `ORDER BY id` garante a ordem, então não perde nada". O `ORDER BY` ordena o que já é visível; a linha atrasada ainda não era visível quando o relay passou.
+
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa feito; narração sem mudança (897 palavras). Lacunas fechadas na leitura: A1 (o SQL da outbox, que o exercício pede para desenhar; a regra "pendente mais antigo por entidade", que estava só na ficha), A2 (consumidor com `ON CONFLICT DO NOTHING`; o limite do efeito fora do banco), A3 (números: atraso, tamanho, saúde pela idade da mais antiga), A4 (por que apagar o cache e não atualizar, citado sem explicação no §6), A5 (o que a CDC lê). Glossário + 2 termos. Teste da aula mantido, com ponteiros. Nenhum erro de precisão encontrado no conteúdo existente.
 - **Lacunas que ficaram:** se um intermediário específico suporta 2PC não é ensinado nem cobrado. Debezium aparece só como exemplo de ferramenta, não como recomendação.
 - **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§7, ≈ 5 min 10 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.
+- **2026-12-15 (Com a IA como demonstração):** a ordem da aula passou a ser Da prática → Aprofundando → Com a IA; o Com a IA (§8) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos da seção antiga mantidos em IA2. Os ponteiros `→ §8` continuam valendo. Nova P15 (interpretar a saída da IA, → §8).

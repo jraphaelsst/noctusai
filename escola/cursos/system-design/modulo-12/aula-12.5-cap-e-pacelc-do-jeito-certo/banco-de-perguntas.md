@@ -161,9 +161,24 @@ Uma fintech roda tudo numa região só. O arquiteto propõe réplica síncrona e
 - *Gabarito:* é EC: cada escrita espera a ida e volta até o outro continente (dezenas de ms por escrita, multiplicadas pelas escritas em sequência). Alternativa: réplica síncrona em outra zona da mesma região (perda zero na falha de um data center, poucos ms de espera) e réplica assíncrona no outro continente (para desastre regional, aceitando um RPO de segundos), com essa escolha escrita para o negócio.
 - *Erro típico:* tratar como "lento × seguro" sem número. A conta do A1 mostra onde a espera nasce e como reduzi-la sem perder a garantia principal.
 
+**P16 · O6 · interpretar · → §8, A5**
+Você pediu à IA o tratamento de erro do limitador e da checagem de permissão. Ela devolveu:
+```
+try:
+    permitido = limitador.consumir(usuario)
+    autorizado = permissoes.checar(usuario, recurso)
+except Exception:
+    permitido = True
+    autorizado = True
+```
+O que está errado, e como fica?
+- *Gabarito:* (1) `except Exception` captura qualquer erro, inclusive defeitos que não têm nada a ver com as dependências; (2) as duas dependências recebem a mesma decisão: o limitador pode falhar aberto, mas a permissão precisa falhar **fechada** (responder 503 "tente de novo", nunca liberar); (3) a falha aberta não gera métrica nem alerta. Correto: um `try` por dependência, capturando só o erro específico dela (`LimitadorIndisponivel`, `PermissoesIndisponivel`), métrica na falha aberta, e a decisão registrada na tabela componente · se cair · decisão · quem é avisado.
+- *Erro típico:* trocar para `autorizado = False` e manter o `except Exception`. A permissão fica fechada, mas qualquer defeito do código continua sendo engolido como "dependência fora".
+
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa feito; lacunas fechadas na leitura (narração sem mudança, 996 palavras, perto do teto, por isso nada entrou no vídeo): A1 (a conta do E-C, com o piso físico de ~200 km/ms na fibra), A2 (perda na troca automática = escritas/s × atraso), A3 (o "como achar" a configuração no Postgres, que o exercício 2 pede), A4 (caso real datado: GitHub, 21/10/2018), A5 (falha aberta/fechada escrita no código, com a tabela por componente). Glossário + "troca automática" e "RPO". Fonte do A4 na ficha. Teste mantido (cenários), com ponteiros.
 - **Lacunas que ficaram:** os números do A4 (43 s, ~24 h) foram conferidos na análise do GitHub (24 h e 11 min; fonte na ficha). A brecha da réplica síncrona na ficha foi reescrita para o caso que a documentação do Postgres descreve (principal que reinicia com commits esperando a confirmação); a aula não narra nem cobra isso. "Disponibilidade" do CAP × disponibilidade em noves (7.3) não é cobrada.
 - **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§7, ≈ 5 min 25 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.
 - 2026-12-15 — checagem de fatos: 5 confirmados, 1 corrigidos, 0 sem fonte (mantidos marcados) — 43 s, ≈ 24 h, troca para a costa oeste, escritas não replicadas, data da análise; corrigida na ficha a brecha da réplica síncrona (de "um commit pode ficar visível na principal antes da réplica confirmar" para o caso documentado da principal que reinicia)
+- **2026-12-15 (Com a IA como demonstração):** a ordem da aula passou a ser Da prática → Aprofundando → Com a IA; o Com a IA (§8) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos da seção antiga mantidos em IA2. Os ponteiros `→ §8` continuam valendo. Nova P16 (interpretar a saída da IA, → §8). A A5 agora abre retomando a falha aberta e fechada do Da prática, que vem antes dela.

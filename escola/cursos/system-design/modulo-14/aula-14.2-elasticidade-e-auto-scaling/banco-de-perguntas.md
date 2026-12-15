@@ -143,12 +143,17 @@ Configuração gerada pela IA: `min 2, max 50, alvo CPU 50%` para uma API que es
 - *Gabarito:* (1) métrica: CPU para uma API que espera o banco; usar pedidos por servidor. (2) máximo 50 sem conta de conexões: provavelmente derruba o banco. (3) sem encerramento gracioso: pedidos derrubados ao encolher.
 - *Erro típico:* achar só o máximo alto "por causa da conta". As três faltas são as que a aula manda conferir.
 
+**P16 · O6 · interpretar · → §7, A2, A3**
+A configuração da IA: mínimo 4, máximo 11, CPU média em 50%; 2 processos por servidor e grupo de 10 conexões; o banco aceita 100. Pré-escala: uma ação agendada para `2026-11-27T19:30:00Z` que sobe o mínimo para 11, e nenhuma outra ação. A abertura é às 20h de São Paulo. O que está errado?
+- *Gabarito:* no máximo, são 11 × 2 × 10 = 220 conexões num banco que aceita 100: o grupo derruba o banco no pico (A2). 19h30 em UTC são 16h30 em São Paulo: a pré-escala sobe três horas e meia antes do necessário; meia hora antes das 20h é 22h30 em UTC (A3). E falta a ação de volta: sem ela, os 11 servidores ficam ligados até alguém notar (A3). Se a API espera o banco, CPU também é a métrica errada (§2). Revisar a configuração da IA é o passo da §7.
+- *Erro típico:* conferir só mínimo e máximo pela conta de servidores. O máximo também precisa caber no banco.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4, P5 · O3: P6, P7 · O4: P8, P9 · O5: P10, P11, P12 · O6: P13, P14, P15.
+- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4, P5 · O3: P6, P7 · O4: P8, P9 · O5: P10, P11, P12 · O6: P13, P14, P15, P16.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** contas em §5 e A1; conexões em A2 (limite do banco na 6.3, tamanho do grupo na 6.1); ação agendada e UTC em A3 (fuso na 13.3 A2); `SIGTERM` e espera do balanceador em A4; gráfico em A5; acoplamento na §5 (desacoplar com eventos é da 13.5, anterior).
 - **Exercício:** o passo 4 aponta para A2 e para a 6.3.
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 1 (P1) · calcular 4 (P3, P4, P5, P8) · achar 1 (P10) · diferenciar 1 (P7) · decidir 4 (P2, P6, P11, P14) · refutar 1 (P13) · interpretar 3 (P9, P12, P15). **Total: 15.**
+- **Contagem por tipo:** explicar 1 (P1) · calcular 4 (P3, P4, P5, P8) · achar 1 (P10) · diferenciar 1 (P7) · decidir 4 (P2, P6, P11, P14) · refutar 1 (P13) · interpretar 4 (P9, P12, P15, P16). **Total: 16.**
 
 ## Revisão
 
@@ -156,3 +161,4 @@ Configuração gerada pela IA: `min 2, max 50, alvo CPU 50%` para uma API que es
 - **Lacunas que ficaram:** auto-scaling de contêineres no Kubernetes (HPA) não é ensinado nem cobrado; os valores padrão citados em A4 (300 s, 30 s) foram conferidos em 2026-12-15 nas documentações da AWS e do Kubernetes (fontes na ficha).
 - **2026-12-15 (decisão do dono):** "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2… (os ponteiros `→ An` continuam valendo); sem teto de tempo. Narração: 1597 palavras, 752 delas na seção nova.
 - **2026-12-15 — checagem de fatos:** 3 confirmados (300 s na AWS; 30 s no Kubernetes; 30 s no ECS), 0 corrigidos, 0 sem fonte.
+- **2026-12-15 (Com a IA vira demonstração):** a ordem passou a ser Da prática → Aprofundando → Com a IA; a §7 "Com a IA" agora tem IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos da versão anterior mantidos. P16 acrescentada (interpretar a saída da IA, → §7, A2, A3); total 16. Ponteiros `→ §7` existentes continuam válidos. Referência de seção corrigida à ordem nova: a A1 dizia "a conta da seção seis" (o Da prática é a §5). Narração: 1.772 palavras (238 no Com a IA, antes 63).

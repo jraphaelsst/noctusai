@@ -142,9 +142,14 @@ A IA montou o painel de latência com esta conta: "para cada servidor, calcular 
 - *Gabarito:* ele não é o p99 de nada: é a média de percentis, a terceira regra quebrada, e o servidor com pouco volume pesa tanto quanto o com muito. Correção: somar os histogramas (as contagens por faixa) de todos os servidores e calcular o p99 uma vez.
 - *Erro típico:* "a média ponderada pelo volume resolve". Ponderar ainda é média de percentis; o certo é juntar os histogramas.
 
+**P16 · O5 · interpretar · → §8, §4**
+A IA escreveu, para o painel de quatro servidores, a consulta `avg(histogram_quantile(0.95, rate(http_duracao_segundos_bucket[5m])))` e respondeu "o p95 geral da rota é 600 ms". O que há de errado no número, e como deveria ser a consulta?
+- *Gabarito:* a consulta calcula o p95 de cada servidor e tira a média deles, a terceira regra quebrada (nunca média de percentis): o resultado pode ser qualquer valor entre o menor e o maior p95, conforme quantos pedidos cada servidor atendeu. O certo é somar os histogramas de todos, faixa por faixa, e calcular uma vez: `histogram_quantile(0.95, sum by (le) (rate(http_duracao_segundos_bucket[5m])))`.
+- *Erro típico:* aceitar porque "a média dos quatro é razoável". Percentis não se somam nem se fazem média.
+
 ### Conferência nos dois sentidos
-- Objetivo → perguntas: O1: P1, P2, P13 · O2: P3, P4, P5 · O3: P10, P11 · O4: P12 (e P13) · O5: P6, P15 · O6: P8, P9 · O7: P7, P14
-- Tipo → perguntas: explicar P1, P11 · calcular P2, P3, P5, P7, P10 · achar P9 · diferenciar P12 · decidir P8, P13 · refutar P6, P14 · interpretar P4, P15 · **Total: 15**
+- Objetivo → perguntas: O1: P1, P2, P13 · O2: P3, P4, P5 · O3: P10, P11 · O4: P12 (e P13) · O5: P6, P15, P16 · O6: P8, P9 · O7: P7, P14
+- Tipo → perguntas: explicar P1, P11 · calcular P2, P3, P5, P7, P10 · achar P9 · diferenciar P12 · decidir P8, P13 · refutar P6, P14 · interpretar P4, P15, P16 · **Total: 16**
 - Ponteiros externos: nenhum (as ligações com 6.1 e 5.4 estão no mapa, sem cobrança).
 - Teste da aula = P1, P8, P6.
 - Releitura como aluno: P3 e P4 exigem A1; P9 exige A2; P10 exige A3; P7 e P14 exigem A4 (e §6).
@@ -154,3 +159,4 @@ A IA montou o painel de latência com esta conta: "para cada servidor, calcular 
 - 2026-12-15 (revisão 2, destrinchar antes de perguntar): "Para aprofundar" com A1 (percentil com a mão, lista e histograma), A2 (ritmo fixo no k6 e no wrk2), A3 (a conta 1 − (1 − p)ⁿ e a suposição de independência), A4 (meta como contagem, passo a passo); glossário +1 (modelo fechado); exercício aponta para A1 e A2; teste com ponteiros. Precisão: TELA do §4 dizia "três cartões" para quatro (corrigido). Narração sem mudança (883 palavras). Lacuna que fica: caso real datado com número público de cauda (a aula usa cena ilustrativa); aceita, a aula não cobra número de caso real.
 - 2026-12-15 ("Aprofundando"): "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (sem teto de tempo, decisão do dono); os itens A1… viraram partes `#### An` com TELA e NARRAÇÃO, sem perder conteúdo; os ponteiros `→ An` continuam valendo. Narração da aula: 1.609 palavras (Aprofundando: 726).
 - 2026-12-15 — checagem de fatos: 1 confirmado (opções do `constant-arrival-rate`), 1 corrigido ("o k6 avisa" → a métrica documentada `dropped_iterations`; o aviso em texto não aparece na documentação lida), 0 sem fonte
+- 2026-12-15 (Com a IA como demonstração): a seção §8 (Com a IA) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos antigos mantidos; os ponteiros para §8 continuam valendo; +1 pergunta de interpretar a saída da IA (P16, → §8).

@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 2 · Risco × retorno e o sistema financeiro |
-| Duração-alvo | ~10,5 min de narração (≈ 1844 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
+| Duração-alvo | ~12,0 min de narração (≈ 2105 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
 | Objetivo | Ao final, o aluno explica o que é o CDI (a taxa DI apurada pela B3), por que anda colado na Selic efetiva, lê "100% do CDI", "110% do CDI" e "CDI + 2%", calcula o rendimento de um percentual do CDI pela taxa diária, diferencia pós-fixado de prefixado, usa o CDI como régua para julgar o rendimento de 12 meses de qualquer aplicação, e acha o CDI em fonte oficial. |
 | Pré-requisito | Aula 2.2 (Selic, meta × efetiva, → aula 2.2 A2); usa juros compostos (→ aula 1.1 A1), o ano de 252 dias úteis (→ aula 1.2 A2) e o IR do CDB visto na aula de reserva (→ aula 0.4 A3) |
 | Fontes (internas, não narradas) | Caderno `M3-renda-fixa-e-tesouro.md` §0, item "CDI" ("a taxa dos empréstimos de um dia entre bancos; anda colada na Selic (dez/2026: 13,65%); é a referência de quase toda a renda fixa: 'esse CDB paga 100% do CDI'") · `02-metodo-de-analise-fii.md` §0 (CDI 13,65% em 14/12/2026, SGS 4389) · aula 1.1 §3 (CDI mês a mês em 2026, série 4391) · aula 1.2 A2 (base 252; 13,65% ao ano → 0,0508% por dia útil) · aula 0.4 A3 (CDB 100% do CDI por 1 ano: 11,26% líquido) · **B3, metodologia de apuração da Taxa DI**, https://b3.com.br/pt_br/market-data-e-indices/indices/indices-de-segmentos-e-setoriais/di/metodologia-de-apuracao-da-taxa/ (lido 2026-12-15): operações de Depósitos Interfinanceiros pré-fixadas, "pactuadas por um dia útil", entre instituições de conglomerados diferentes (extragrupo), registradas e liquidadas na B3; desde 01/10/2018, cálculo exige ≥ 100 operações e ≥ R$ 30 bilhões; se não, "a Taxa DI será igual à Taxa Selic Over divulgada no dia" · **BCB/SGS 4389 (CDI anualizado base 252)** e **1178 (Selic efetiva)**, https://api.bcb.gov.br/dados/serie/bcdata.sgs.4389/dados?formato=json&dataInicial=01/11/2026&dataFinal=15/12/2026 e …sgs.1178… mesmo período (lido 2026-12-15): ambos 13,65% de 03/11 a 14/12/2026; 4389 em 10–14/08/2020: 1,90% (meta 2,00%); em jun/2025: 14,65% (meta 14,75%), https://api.bcb.gov.br/dados/serie/bcdata.sgs.4389/dados?formato=json&dataInicial=10/08/2020&dataFinal=14/08/2020 e …&dataInicial=01/06/2025&dataFinal=30/06/2025 · **BCB/SGS 4391 (CDI no mês)** e **4390 (Selic no mês)**, dez/2025 a nov/2026, https://api.bcb.gov.br/dados/serie/bcdata.sgs.4391/dados?formato=json&dataInicial=01/12/2025&dataFinal=30/11/2026 (lido 2026-12-15): dez/2025 1,22%; jan–nov/2026 como na aula 1.1; as duas séries iguais mês a mês; acumulado de 12 meses **14,14%** [conta nossa, produto dos 12 meses] · contas de % do CDI pela taxa diária: [conta nossa] (110% → 15,11% ao ano; 90% → 12,21%; CDI + 2% → 15,92%) · Calculadora do Cidadão, aba CDI (lida para a aula 1.3, 2026-12-15) |
 | Caso real | Dezembro de 2026: meta Selic 13,75%, Selic efetiva 13,65%, CDI 13,65%. Em 12 meses (dez/2025 a nov/2026), o CDI e a Selic renderam a mesma coisa, mês a mês: 14,14%. E a distância de um décimo da meta, que se repete em 2020 (1,90% × 2,00%) e em 2025 (14,65% × 14,75%). |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho |
-| Mudanças | v1 (2026-12-15): primeira versão. Traz do caderno M3 §0 o item "CDI" inteiro (definição, 13,65%, "100% do CDI"), agora com a metodologia da B3, a conta do % do CDI e o CDI como régua. Também cumpre a promessa da aula 1.2 ("a leitura de '% do CDI' fica para a aula 2.3"). Imposto em detalhe: aula 3.2; LCI/LCA e isenção: aula 3.9; títulos pós, pré e híbridos em detalhe: 3.1 e 3.3. Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). |
+| Mudanças | v1 (2026-12-15): primeira versão. Traz do caderno M3 §0 o item "CDI" inteiro (definição, 13,65%, "100% do CDI"), agora com a metodologia da B3, a conta do % do CDI e o CDI como régua. Também cumpre a promessa da aula 1.2 ("a leitura de '% do CDI' fica para a aula 2.3"). Imposto em detalhe: aula 3.2; LCI/LCA e isenção: aula 3.9; títulos pós, pré e híbridos em detalhe: 3.1 e 3.3. Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção | não produzida (fase de conteúdo, sem mídia) |
 
 ---
@@ -127,15 +127,28 @@ As crenças erradas.
 "O CDI é a meta Selic." É a taxa dos empréstimos entre bancos, colada na Selic efetiva, em geral um décimo abaixo da meta.
 "Quanto maior o percentual do CDI, melhor." Um banco que paga cento e trinta por cento do CDI quando os outros pagam cem está dizendo algo sobre o risco dele. É o assunto das próximas aulas.
 
-### 7. Com a IA (≈ 25 s)
+### 7. Com a IA (≈ 1 min 50 s)
 
-**TELA:** um cartão "peça à IA": "quanto rende 112% do CDI em 12 meses, com o CDI de hoje? Mostre a conta pela taxa diária e cite de onde tirou o CDI". Um cartão "confira", com três itens que ganham ✗: "CDI de memória, antigo", "somou pontos em vez de multiplicar o percentual", "esqueceu o imposto ao comparar com algo isento".
+#### IA1 — o básico com a IA
+
+**TELA:** um cartão "peça à IA": "O que é o CDI, quem calcula, e o que quer dizer um CDB que paga 110% do CDI? Use o CDI de hoje, com a fonte e a data." Um cartão "a IA devolveu" (exemplo): "O CDI é a taxa média dos empréstimos de um dia entre bancos, calculada pela B3. 110% do CDI é o CDI mais 10 pontos: com o CDI a 13,65%, 23,65% ao ano." Um cartão "confira": "definição ✓"; "110% = CDI + 10 pontos ✗ (1,1 × CDI ≈ 15% na conta de bolso)"; "o CDI tem fonte e data?".
 
 **NARRAÇÃO:**
-A IA faz bem a conta do percentual do CDI. Confira três erros comuns.
-Ela pode usar um CDI de memória, de meses atrás. Peça a fonte e a data.
-Ela pode tratar cento e doze por cento como CDI mais doze pontos.
-E ela pode comparar um CDB com um investimento isento sem tirar o imposto do CDB.
+Agora, a aula feita com um assistente de IA. Primeiro, o básico. Peça: "o que é o CDI, quem calcula, e o que quer dizer um CDB que paga cento e dez por cento do CDI? Use o CDI de hoje, com a fonte e a data".
+Uma resposta típica acerta a definição: a taxa média dos empréstimos de um dia entre bancos, calculada pela B3. Confira com a seção dois: certo.
+Mas depois ela trata cento e dez por cento como o CDI mais dez pontos: vinte e três vírgula sessenta e cinco ao ano. Errado. Cento e dez por cento é um vírgula uma vez o CDI: uns quinze por cento, pela conta de bolso.
+E confira o CDI que ela usou: tem fonte e data? Se veio de memória, pode ser de meses atrás.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um cartão "peça à IA": "Pela conta diária de 252 dias úteis, quanto rendem no ano 110% do CDI e 'CDI + 2%', com o CDI a 13,65%? Depois compare um CDB de 100% do CDI por 1 ano com um investimento isento de IR que paga 90% do CDI." Resposta de exemplo: "110% do CDI: 15,02%. CDI + 2% = 102% do CDI = 13,92%. O CDB rende 13,65% e o isento, 12,29%: o CDB ganha." Marcas: "15,02% é a conta de bolso ✗ (diária: 15,11%)"; "CDI + 2% ≠ 102% do CDI ✗ (1,1365 × 1,02 − 1 = 15,92%)"; "bruto contra isento ✗ (CDB líquido em 1 ano: 11,26%: o isento ganha)". Embaixo: "CDI: SGS 4389, com a data".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Aplique as partes A dois e A quatro: peça, pela conta diária, quanto rendem cento e dez por cento do CDI e "CDI mais dois por cento"; e compare um CDB de cem por cento do CDI, por um ano, com um investimento isento de imposto que paga noventa por cento do CDI.
+Os erros típicos deste nível. Para o cento e dez, ela dá quinze vírgula zero dois: é a conta de bolso, perto do certo; a diária dá quinze vírgula onze. Peça a conta que você pediu.
+Ela trata "CDI mais dois" como cento e dois por cento do CDI. São coisas muito diferentes: o CDI inteiro mais dois por cento ao ano, compostos, dá quinze vírgula noventa e dois.
+E ela compara o CDB bruto com o isento e diz que o CDB ganha. Líquido com líquido: depois do imposto, o CDB rende onze vírgula vinte e seis, e o isento ganha.
+Confira também o CDI que ela usou, de memória ou não: a série quatro mil trezentos e oitenta e nove do SGS, com a data.
 
 ### 8. Fechamento (≈ 25 s)
 

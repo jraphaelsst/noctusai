@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 9 · Evolução: mudar sem quebrar |
-| Duração-alvo | ~9,3 min de narração (≈ 1635 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
+| Duração-alvo | ~10,1 min de narração (≈ 1766 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
 | Objetivo | Ao final, o aluno trata dívida como decisão registrada, não como acidente: separa dívida intencional (registrada, com gatilho para pagar) de apodrecimento (diagnosticado pelos quatro sintomas) e paga a dívida de um legado com técnicas que têm nome (testes de caracterização, costuras, estrangulamento), reusando por biblioteca antes de criar serviço. |
 | Pré-requisito | Aula 0.5 (registrar atalhos) · Aula 9.1 (os quatro sintomas) |
 | Fontes (internas, não narradas) | Ward Cunningham, relato no OOPSLA 1992 (a metáfora da dívida) · Michael Feathers, *Working Effectively with Legacy Code* (2004: testes de caracterização, costuras) · Martin Fowler, "StranglerFigApplication" (2004) · relatório do comitê de investigação do Ariane 5 (Lions, 1996, seção 2.2: sete conversões em risco, quatro protegidas, sem justificativa registrada no código para as outras três) · E1, vídeo `E1:V46` (núcleo: os sintomas e as saídas: testes nas áreas sensíveis, redesenho com estrangulamento, reescrita só com plano) [04:30–10:00] · E1, vídeo `E1:V24` [06:30–09:00] (legado é o que já fatura) · E1, vídeo `E1:V30` [13:31–14:30] (as variáveis protegidas e as não protegidas) · S3 insights I1-71 a I1-73 · Ward Cunningham, vídeo "Debt Metaphor" (2009: a metáfora não é licença para código mal feito) · Adam Tornhill, *Your Code as a Crime Scene* (2015: pontos quentes = frequência de mudança × complexidade) · lacuna G9 · **Checagem de fatos 2026-12-15:** Lions (1996) §2.2: "maximum workload target of 80%", sete variáveis em risco, quatro protegidas, sem justificativa no código: https://esamultimedia.esa.int/docs/esa-x-1819eng.pdf (lido 2026-12-15); Joel Spolsky, "Things You Should Never Do, Part I" (06/04/2000): 4.0 lançada quase três anos antes, nunca houve 5.0: https://www.joelonsoftware.com/2000/04/06/things-you-should-never-do-part-i/ (lido 2026-12-15) |
 | Aplicação de referência | o sistema central antigo de um banco convivendo com o app novo, real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 14 perguntas, com ponteiro) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 15 perguntas, com ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): precisão sobre a metáfora original de Cunningham (lançar com o entendimento do momento e reorganizar ao aprender; não é licença para código mal feito); priorizar a dívida que cobra juros (frequência de mudança × complexidade); bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (achar pontos quentes com o histórico de versões e a conta dos juros; criar uma costura por parâmetro, com código; os quatro tipos de dívida de Fowler e o registro que faltou no Ariane, com a meta de 80% de carga do processador citada no relatório; estrangulamento passo a passo com execução em paralelo, e o caso Netscape contra a reescrita); teste da aula com ponteiros, pergunta 2 trocada por uma de interpretar (tabela de pontos quentes); glossário: juros, execução em paralelo; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): precisão sobre a metáfora original de Cunningham (lançar com o entendimento do momento e reorganizar ao aprender; não é licença para código mal feito); priorizar a dívida que cobra juros (frequência de mudança × complexidade); bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (achar pontos quentes com o histórico de versões e a conta dos juros; criar uma costura por parâmetro, com código; os quatro tipos de dívida de Fowler e o registro que faltou no Ariane, com a meta de 80% de carga do processador citada no relatório; estrangulamento passo a passo com execução em paralelo, e o caso Netscape contra a reescrita); teste da aula com ponteiros, pergunta 2 trocada por uma de interpretar (tabela de pontos quentes); glossário: juros, execução em paralelo; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 
 ---
 
@@ -181,13 +181,32 @@ Sete: repita, até o legado não receber mais nada. Só então desligue.
 E por que não reescrever do zero? Porque o legado guarda regras que ninguém documentou. E uma reescrita fica meses sem entregar nada novo, enquanto o concorrente entrega.
 O caso clássico é o do navegador Netscape. A empresa decidiu reescrever o código do zero, e passaram cerca de três anos entre a versão quatro e a versão seis, só com atualizações da linha quatro no meio. Reescrever pode valer a pena, mas só com plano, como o último degrau da escada que você viu na aula.
 
-### 8. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 1 min 10 s)
 
-**TELA:** um cartão "peça à IA": "escreva testes de caracterização para este trecho: entradas e saídas como estão hoje, sem corrigir nada". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "teste que afirma o comportamento 'certo', e não o atual? ✗" e "'melhor reescrever do zero' como primeira sugestão? ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal com o Claude Code aberto, dentro do repositório da loja (exemplo; qualquer assistente de IA serve). O pedido aparece em texto: "Escreva testes de caracterização para `calcula_frete`: fotografe o que a função faz hoje, para estas cinco entradas, mesmo que alguma saída pareça errada. Não mude a função." A resposta entra, curta (exemplo plausível):
+```
+def test_frete_cep_vazio_hoje_devolve_zero():
+    assert calcula_frete(Pedido(cep="", peso=2)) == 0   # comportamento atual
+```
+Ao lado, um cartão "confira" com três itens que ganham ✓ um a um: "não mudou a função", "o valor esperado é o que ela devolve hoje", "o nome do teste diz 'hoje'".
 
 **NARRAÇÃO:**
-Com a IA, peça testes de caracterização e peça também o levantamento de quais arquivos mais mudam no histórico. As duas tarefas são rápidas para ela.
-E confira dois erros comuns. O assistente escreve o teste com o comportamento que ele acha certo, e não com o atual; aí o teste deixa de fotografar e passa a opinar. E propõe reescrever do zero logo de cara, sem conhecer as regras que o legado guarda.
+Agora, a aula feita com um assistente de IA. No curso, o exemplo é o Claude Code; qualquer assistente serve. A IA executa; quem julga é você.
+Primeiro, o básico. Peça testes de caracterização: fotografar o que a função faz hoje, sem mudar a função.
+Confira com a aula. Ela não mexeu no código. O valor esperado é o que a função devolve hoje, mesmo um frete zero para um CEP vazio, que parece errado. Rode os testes: eles precisam passar no código atual, sem nenhuma mudança. Se algum falhar, ele não está fotografando.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. Novo pedido: "Liste os 10 arquivos que mais mudaram no último ano, cruze com o tamanho, e diga onde a dívida cobra juros. Para o primeiro, crie uma costura para testar sem chamar a transportadora, e proponha o plano de troca." A resposta (exemplo) entra; três trechos ganham ✗, com a correção ao lado:
+- "`assert calcula_frete(Pedido(cep='', peso=2)) == None  # o certo seria recusar`" ✗ "o teste opina em vez de fotografar (§4)"
+- "comece pelo `legado/fiscal.py`, o mais complexo" ✗ "mudou 2 vezes no ano: feio, mas parado; os juros estão no ponto quente (A1)"
+- "plano: reescrever o módulo de frete do zero" ✗ "sem conhecer as regras que o legado guarda; estrangule (A4)"
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça o levantamento de quais arquivos mais mudam no histórico, cruzado com o tamanho, a costura no primeiro deles e o plano de troca. As tarefas são rápidas para ela.
+Na revisão, três erros típicos. Primeiro, o teste escrito com o comportamento que o assistente acha certo, e não com o atual. Aí o teste deixa de fotografar e passa a opinar. Segundo, começar pelo arquivo mais feio, e não pelo que cobra juros: o que quase não muda pode esperar. Terceiro, propor reescrever do zero logo de cara, sem conhecer as regras que o legado guarda. Peça o estrangulamento, com a execução em paralelo para achar essas regras.
 
 ### 9. Fechamento (≈ 15 s)
 

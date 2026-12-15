@@ -142,12 +142,18 @@ Uma IA respondeu: "R$ 20.000 em 3 anos, com um CDB de 12% bruto, valem hoje 20.0
 - *Gabarito:* multiplicou (capitalizou) em vez de dividir (descontar); e usou a taxa bruta, sem o IR. Com a taxa líquida (ganho de 3 anos × 0,85): (1,12³ − 1) × 0,85 ≈ 34,42% → VP ≈ 20.000 ÷ 1,3442 ≈ R$ 14.879.
 - *Erro típico:* corrigir só a direção e manter a taxa bruta.
 
+**P16 · O8 · interpretar · → §7, A3**
+A IA calculou: "para ter daqui a 5 anos o poder de compra de R$ 1.000 de hoje, aplique hoje 1.000 ÷ 1,1267⁵ ≈ R$ 550". O que está errado?
+- *Gabarito:* misturou um valor real (poder de compra de hoje) com uma taxa nominal (12,67%). Real com real: 1.000 ÷ 1,0749⁵ ≈ R$ 696,88. Ou nominal com nominal: os R$ 1.265 de daqui a 5 anos ÷ 1,1267⁵ ≈ R$ 697.
+- *Erro típico:* achar que a diferença é arredondamento; é a regra de ouro quebrada.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1 · O2: P2, P3 · O3: P4, P5, P6 · O4: P7, P8 · O5: P9, P10, P11 · O6: P12 · O7: P13, P14 · O8: P15.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** capitalizar, descontar, "um real hoje" e custo de oportunidade em §2; passos e conferência em A1; risco, prazo, líquida e o caso dos R$ 15.000 em A2 (a conta do IR sobre o ganho de 2 anos usa a tabela da aula 0.4 A3); dinheiro incerto em §4; real × nominal em A3 (com o caminho de volta da aula 1.4 A1); séries, Calculadora e depósito no início em A4; funções e sinal em A5; PU como valor presente em §3; erros da IA em §7.
+- **Todo objetivo tem pergunta:** O1: P1 · O2: P2, P3 · O3: P4, P5, P6 · O4: P7, P8 · O5: P9, P10, P11 · O6: P12 · O7: P13, P14 · O8: P15, P16.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** capitalizar, descontar, "um real hoje" e custo de oportunidade em §2; passos e conferência em A1; risco, prazo, líquida e o caso dos R$ 15.000 em A2 (a conta do IR sobre o ganho de 2 anos usa a tabela da aula 0.4 A3); dinheiro incerto em §4; real × nominal em A3 (com o caminho de volta da aula 1.4 A1); séries, Calculadora e depósito no início em A4; funções e sinal em A5; PU como valor presente em §3; erros da IA em §7; demonstração com IA (IA1, IA2) e a saída da IA de P16 em §7.
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 4 · calcular 4 · achar 1 · diferenciar 1 · decidir 2 · refutar 1 · interpretar 2. **Total: 15.**
+- **Contagem por tipo:** explicar 4 · calcular 4 · achar 1 · diferenciar 1 · decidir 2 · refutar 1 · interpretar 3. **Total: 16.**
 
 ## Revisão
 
 - **2026-12-15 (v1):** primeira versão. Mapa em 7 camadas; objetivos O1–O8; banco de 15 perguntas. Traz do caderno M3 o §1.1 (custo de oportunidade como taxa de desconto, R$ 696,88, regra de ouro) e usa os PUs do caso de 23→26/10/2026 (caderno M3 §6). Fato novo conferido: Calculadora do Cidadão, "Aplicação com depósitos regulares" (BCB, lido 2026-12-15).
+- **2026-12-15 (ordem nova):** a aula passa a seguir Da prática → Aprofundando → Com a IA; o §7 Com a IA vira demonstração (IA1 básico, IA2 aprofundando) e mantém os erros típicos da versão anterior, então as perguntas que apontam para §7 continuam válidas. Acrescentada P16 (O8, interpretar a saída da IA na IA2, → §7). Total: 16.

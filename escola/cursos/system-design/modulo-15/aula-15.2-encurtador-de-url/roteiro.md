@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 15 · Projetando sistemas de ponta a ponta |
-| Duração-alvo | ~13,3 min de narração (≈ 2.336 palavras a ~175 palavras/min; sem teto de tempo, decisão do dono 2026-12-15), mais as pausas de interação; inclui a seção "Aprofundando" (≈ 1.382 palavras) |
+| Duração-alvo | ~14,6 min de narração (≈ 2.563 palavras a ~175 palavras/min; sem teto de tempo, decisão do dono 2026-12-15), mais as pausas de interação; inclui a seção "Aprofundando" (≈ 1.382 palavras) e a seção "Com a IA" (≈ 315 palavras) |
 | Objetivo | Ao final, o aluno aplica o roteiro da 15.1 num caso simples: estima pelo que machuca (armazenamento), calcula o tamanho do código pela tabela 62ⁿ, escolhe entre contador em base 62 e código aleatório com insert condicional pela regra "link privado → aleatório", decide entre 301 e 302 (e conta cliques por evento, sem linha quente) e refaz a conta com 10× de volume. |
 | Pré-requisito | Aula 15.1 · 1.6 (301 × 302) · 5.5 (estimativas) · 6.6 (cache) · 11.5 (particionamento) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V27` (inteiro; em especial [11:01–14:32] perguntas e estimativas, [17:31–19:30] tabela 62ⁿ, [21:00–27:00] hash e colisão, [27:32–31:30] conversão de base, [32:31–37:00] enumeração e ofuscação, [40:31–43:00] contador central, [43:00–47:00] cache e 301 × 302) · RFC 9110 §15.4 (301, 302, 307, 308) · RFC 4648 §5 (base64 segura para URL) · docs do Postgres (`INSERT … ON CONFLICT DO NOTHING`, sequências) · documentação do Sqids (sucessor do Hashids, que avisa que a codificação não é segurança) · mapa v2, decisão #31 e flags da 15.2 · revisão 2026-12-05: caixa de ferramentas #31 (o redirecionamento mede: cada clique é um dado) e #10 (identificador público não enumerável); geradores criptográficos (Python `secrets`, Web Crypto `getRandomValues`) |
 | Aplicação de referência | Bitly (real); na tela, um domínio de exemplo `exe.mp/` (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: partes A1–A6 (base 62 ida e volta, paradoxo do aniversário com conta, código do caminho aleatório com `secrets` e `ON CONFLICT … RETURNING`, contador durável e blocos, 301/302/307/308 conferidos com `curl -I`, contas de banda, cache e cliques); glossário +3; teste com ponteiros; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: partes A1–A6 (base 62 ida e volta, paradoxo do aniversário com conta, código do caminho aleatório com `secrets` e `ON CONFLICT … RETURNING`, contador durável e blocos, 301/302/307/308 conferidos com `curl -I`, contas de banda, cache e cliques); glossário +3; teste com ponteiros; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -206,15 +206,28 @@ A banda. Uma resposta trezentos e dois tem uns quinhentos bytes, só cabeçalhos
 A memória do cache. Se um por cento dos trezentos e sessenta e cinco bilhões de links recebe quase todos os cliques, são três bilhões e seiscentos e cinquenta milhões de links, vezes cem bytes: uns trezentos e sessenta e cinco gigabytes. Cabe em poucas máquinas de cache. E o cache aprende sozinho quais são esses links, porque ele guarda o que foi pedido.
 Os cliques. Um link viral com cinco mil cliques por segundo faria cinco mil atualizações por segundo na **mesma linha**, cada uma esperando a trava da anterior. Com o evento na fila e um worker que soma por minuto, essa linha recebe **uma** atualização por minuto, somando trezentos mil de uma vez. E o evento bruto fica guardado para os relatórios.
 
-### 9. Com a IA (≈ 35 s)
+### 9. Com a IA (≈ 1 min 50 s)
 
-**TELA:** uma janela de chat genérica, sem marca, devolve um trecho de código. Três linhas ganham marca de falha (P14), uma por vez: "gerador aleatório comum (previsível)" · "SELECT para ver se existe, depois INSERT" · "redirect 301 'por desempenho'". Ao lado, as correções acendem: "gerador criptográfico" · "INSERT … ON CONFLICT DO NOTHING" · "302".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code, o exemplo do curso, com a etiqueta "qualquer assistente serve". O pedido, em texto: "Estou projetando um encurtador de URL: 100 milhões de links novos por dia, guardados por 10 anos, e alguns links são privados. Quantos caracteres o código precisa ter, contador ou aleatório, e 301 ou 302? Mostre as contas." A resposta da IA, curta: "100 milhões × 365 × 10 = 365 bilhões de links · 62⁶ ≈ 56,8 bilhões → não cabe · 62⁷ ≈ 3,52 trilhões → 7 caracteres · há link privado → código aleatório · 302, para ver cada clique". Ao lado, o cartão "confira": "a conta bate com a tabela 62ⁿ da §3? ✓" · "seguiu a regra 'link privado → aleatório'? ✓" · "o 302 veio com o motivo certo? ✓".
 
 **NARRAÇÃO:**
-Peça à IA que você usa o gerador de código e o redirecionamento, e revise três pontos.
-O sorteio: para link privado, o gerador precisa ser **criptográfico**. O aleatório comum da linguagem é previsível.
-A gravação: é comum a IA ler para ver se o código existe e só depois inserir. Entre as duas operações, outra requisição pode gravar o mesmo código. O insert condicional resolve numa operação só.
-E o redirecionamento: ela costuma escolher o trezentos e um "por desempenho". Pergunte se o produto precisa contar cliques.
+Agora, a aula inteira feita com uma IA. O exemplo do curso é o Claude Code, mas qualquer assistente serve. A IA executa; quem julga é você.
+Primeiro, o básico. Passe os números do caso e peça as três decisões da aula, com as contas: quantos caracteres, contador ou aleatório, trezentos e um ou trezentos e dois.
+Ela devolve: trezentos e sessenta e cinco bilhões de links em dez anos. Seis caracteres dão uns cinquenta e sete bilhões, não cabe. Sete dão uns três trilhões e meio, cabe. Como há link privado, código aleatório. E trezentos e dois, para ver cada clique.
+Confira com a aula: a conta bate com a tabela de potências de sessenta e dois; a escolha segue a regra "link privado, aleatório"; e o trezentos e dois vem com o motivo certo. Aqui ela acertou. O seu trabalho foi conferir, não acreditar.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. O pedido: "Agora escreva, em Python com Postgres, o caminho aleatório: o sorteio do código, a gravação sem duplicar e o redirecionamento. E converta 200.000 para base 62." A resposta da IA aparece, e quatro trechos ganham marca de falha (P14), um por vez, cada um com a correção ao lado: "`random.choice(ALFABETO)`" → "`secrets.choice` (A3)" · "`SELECT` para ver se existe, depois `INSERT`" → "`INSERT … ON CONFLICT (codigo) DO NOTHING RETURNING codigo` (A3)" · "`redirect(destino, 301)  # melhor desempenho`" → "302, se o produto conta cliques; confira com `curl -I` (A5)" · "200.000 → `o1q`" → "`q1o`: restos de baixo para cima; a volta de `o1q` dá 192.314 (A1)".
+
+**NARRAÇÃO:**
+Agora, o aprofundado. Peça o código do caminho aleatório, com o sorteio, a gravação e o redirecionamento, e a conversão de duzentos mil para base sessenta e dois. Revise com as partes do Aprofundando. Quatro erros típicos aparecem nesse nível.
+O sorteio: ela usa o aleatório comum da linguagem. Para link privado, o gerador precisa ser **criptográfico**, o secrets da parte A3. O aleatório comum é previsível.
+A gravação: é comum a IA ler para ver se o código existe e só depois inserir. Entre as duas operações, outra requisição pode gravar o mesmo código. O insert condicional resolve numa operação só; se não voltar nenhuma linha, sorteie outro.
+O redirecionamento: ela costuma escolher o trezentos e um "por desempenho". Pergunte se o produto precisa contar cliques, e confira com o curl o código que o servidor manda de verdade.
+E a conversão: ela devolve o, um, q. Leu os restos de cima para baixo. Faça a volta, como na parte A1: o, um, q não dá duzentos mil.
 
 ### 10. Fechamento (≈ 15 s)
 

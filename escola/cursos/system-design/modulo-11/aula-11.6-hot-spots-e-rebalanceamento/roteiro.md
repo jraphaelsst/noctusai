@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 11 · Dados distribuídos I: replicação e particionamento |
-| Duração-alvo | ~10,5 min de narração (≈ 1.843 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 875 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
+| Duração-alvo | ~11,9 min de narração (≈ 2.089 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 895 palavras; a seção "Com a IA" tem ≈ 304 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno prevê o que acontece quando uma partição recebe tudo (chave quente, faixa de tempo, usuários novos), escolhe o alívio certo (partição dedicada, sufixo aleatório na chave, cache e réplicas para leitura quente) e compara os jeitos de rebalancear (`% N` que move quase tudo, anel de hashing consistente, número fixo de partições maior que o de máquinas, com nós virtuais no anel); trata o cliente gigante de um SaaS (pedaço dedicado, chave composta, cota por cliente). |
 | Pré-requisito | Aulas 6.6 (cache), 11.2 e 11.5 |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V26` [15:30–18:01] (partição por ano: o pedaço do ano corrente pega fogo; baixa cardinalidade) e [18:01–20:00] (faixa por id de usuário: os usuários mais novos são os mais ativos) e [28:31–30:31] (mudar de 3 para 5 partições obriga a redistribuir; anel de hashing consistente; não implementar na mão) e [30:31–32:31] (a celebridade e a partição dedicada) · DDIA cap. 6 (*skew* e *hot spots*; sufixo aleatório na chave quente; rebalanceamento: por que não `hash % N`, número fixo de partições, partição dinâmica por faixa, rebalanceamento automático × manual) · Karger et al. (1997), hashing consistente · documentação pública do Cassandra (anel com nós virtuais), do MongoDB (divisão de faixas e balanceador) e do Elasticsearch (número fixo de *shards* primários) · blog público do Instagram (2012): milhares de shards lógicos em poucas máquinas · S1 (de passagem) · DeCandia et al., "Dynamo" (SOSP 2007), nós virtuais · documentação pública do Citus (inquilino grande isolado num pedaço próprio) e guias públicos de arquitetura multi-tenant dos provedores de nuvem (vizinho barulhento, cotas por inquilino) · **Checagem de fatos 2026-12-15:** `num_tokens` padrão de 256 para 16 no Cassandra 4.0: https://issues.apache.org/jira/browse/CASSANDRA-13701 e https://issues.apache.org/jira/browse/CASSANDRA-16979 (lido 2026-12-15) · vBuckets do Couchbase (1.024 com Couchstore no Linux/Windows; Magma 128 ou 1.024, escolhido na criação; 64 no macOS; versão 8.0): https://docs.couchbase.com/server/current/learn/buckets-memory-and-storage/vbuckets.html (lido 2026-12-15) · Contributor Insights do DynamoDB lista as chaves de partição mais acessadas e mais estranguladas: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/contributorinsights_HowItWorks.html (lido 2026-12-15) |
 | Aplicação de referência | post de uma celebridade (usuário-estrela genérico) · produto da Black Friday, reais (ver `../../APLICACOES-DE-REFERENCIA.md`). A celebridade é um tile genérico de "usuário-estrela"; nada de pessoa real na tela. |
 | Precisão (METODOLOGIA §4) | (1) hashing consistente não é "como todo banco NoSQL faz": bancos no estilo Dynamo usam o anel; outros dividem faixas automaticamente ou usam um número fixo de partições e movem partições inteiras; (2) além da partição dedicada (o conselho da prática), a aula ensina o sufixo aleatório na chave quente, com leitura que junta os pedaços, e a regra de quando usar cada um; (3) a conta de `% 3 → % 5`: só 3 de cada 15 chaves ficam onde estavam (80% se movem). |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (14 perguntas, com gabarito) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (15 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): seção "a celebridade do SaaS: o cliente gigante" (vizinho barulhento; pedaço dedicado + chave composta + cota por cliente); nós virtuais no anel; bloco "Com a IA"; pergunta 1 virou o cenário do cliente gigante · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; partes A1–A4 (achar o ponto quente: carga por pedaço ÷ média e as chaves mais frequentes contadas no terminal; a conta do sufixo: N mínimo e o custo da leitura; quanto se move ao crescer em cada esquema: resto, anel com nós virtuais, partições fixas; que banco usa qual esquema e a cota por cliente com resposta 429); teste com ponteiros; narração sem mudança (968 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): seção "a celebridade do SaaS: o cliente gigante" (vizinho barulhento; pedaço dedicado + chave composta + cota por cliente); nós virtuais no anel; bloco "Com a IA"; pergunta 1 virou o cenário do cliente gigante · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; partes A1–A4 (achar o ponto quente: carga por pedaço ÷ média e as chaves mais frequentes contadas no terminal; a conta do sufixo: N mínimo e o custo da leitura; quanto se move ao crescer em cada esquema: resto, anel com nós virtuais, partições fixas; que banco usa qual esquema e a cota por cliente com resposta 429); teste com ponteiros; narração sem mudança (968 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -92,7 +92,7 @@ De quem já viveu isso: a celebridade é um problema real, e a partição dedica
 Um ajuste de precisão: nem todo banco usa o anel. Uns dividem faixas automaticamente quando elas crescem. Outros usam um número fixo de partições e movem partições inteiras.
 E um cuidado: rebalanceamento totalmente automático, disparado por uma máquina que parece lenta, pode piorar tudo em cascata. Muitos times preferem que uma pessoa aprove a mudança.
 
-### 8. Aprofundando (≈ 5 min)
+### 8. Aprofundando (≈ 5 min 5 s)
 
 **TELA:** a partição que acende, da abertura, recua. Na frente, o título **Aprofundando** e quatro marcadores: "A1 · achar o ponto quente", "A2 · a conta do sufixo", "A3 · quanto se move", "A4 · qual banco usa o quê, e a cota".
 
@@ -104,7 +104,7 @@ Até aqui, o básico: de onde vem o ponto quente, como aliviar a chave quente, o
 **TELA:** quatro pedaços com barras de carga, com o selo "valores de exemplo". A linha "parte justa = 25%" corta as barras; um pedaço chega a 40%. A conta: 40 ÷ 25 = **1,6 vez** a parte dele. Uma faixa de alerta: "acima de 1,5 a 2 vezes, de forma persistente → investigar".
 
 **NARRAÇÃO:**
-O bloco "Com a IA", da seção nove, pede métricas por pedaço e por chave. Veja como obtê-las e lê-las.
+Antes de escolher entre as saídas da seção três, você precisa de dois números: a carga por pedaço e as chaves que mais aparecem. Veja como obtê-los e lê-los.
 A primeira medida é a carga por pedaço, comparada com a média. Some as requisições, ou o uso de processador, de cada pedaço num intervalo, e divida pela média.
 Com quatro pedaços, a parte justa de cada um é vinte e cinco por cento. Um pedaço com quarenta por cento está com uma vez e seis décimos a parte dele.
 Acima de uma vez e meia a duas vezes, de forma persistente, vale investigar. São valores de exemplo; o limite certo é o que o seu pedaço aguenta.
@@ -172,7 +172,7 @@ O limite desse esquema: o número de partições é a quantidade máxima de máq
 - **faixas que se dividem sozinhas:** MongoDB · HBase · DynamoDB
 
 **NARRAÇÃO:**
-Para fechar, exemplos públicos do ajuste de precisão da seção oito. Confira sempre a versão que você usa.
+Para fechar, exemplos públicos do ajuste de precisão da seção sete. Confira sempre a versão que você usa.
 O anel com nós virtuais é o do Cassandra. Cada nó tem vários pontos no anel, chamados *tokens*. O número padrão caiu de duzentos e cinquenta e seis para dezesseis na versão quatro.
 O número fixo de partições aparece no Elasticsearch, onde o número de pedaços principais de um índice é escolhido na criação, e mudá-lo exige recriar ou dividir o índice. E no Couchbase, com um número fixo de pedaços, escolhido quando se cria o balde: em geral, mil e vinte e quatro.
 As faixas que se dividem sozinhas, ao crescer, estão no MongoDB, no HBase e no DynamoDB.
@@ -184,13 +184,58 @@ E a cota por cliente, da seção quatro, na prática. Conte as requisições de 
 Passou do limite do plano dele, a API responde com o código quatrocentos e vinte e nove, "muitas requisições", e informa quando tentar de novo.
 O limite vem do contrato e da medida. Um cliente gigante pode ter um limite maior, desde que esteja no pedaço dedicado dele.
 
-### 9. Com a IA (≈ 30 s)
+### 9. Com a IA (≈ 1 min 45 s)
 
-**TELA:** uma janela de conversa genérica propõe "aplicar sufixo aleatório em todas as chaves" e "rebalancear automaticamente quando a CPU passar de 80%", os dois na cor de alerta. Ao lado, os cartões de conferência: "qual chave está quente? qual número?" e "uma pessoa aprova a mudança".
+**TELA:** a partição que acende recua. Na frente, o título **Com a IA** e dois marcadores: "IA1 · o básico com a IA" e "IA2 · aprofundando com a IA". Embaixo, um terminal do Claude Code, com dois selos: "exemplo: Claude Code · vale o assistente que você usa" e "respostas da IA: exemplos ilustrativos".
 
 **NARRAÇÃO:**
-Dê à IA as métricas por pedaço e por chave, e peça o diagnóstico: o calor é de leitura ou de escrita, de uma chave ou de uma faixa?
-Dois exageros comuns. Ela aplica o sufixo aleatório em todas as chaves, e toda leitura passa a juntar dez pedaços, para resolver um problema de três chaves. E ela propõe rebalanceamento automático disparado por uso de processador, a receita do efeito cascata. Alívio só onde a medida mostrou o calor.
+Por último, a aula de novo, agora com um assistente de IA. O curso mostra o Claude Code; serve o que você usa. Primeiro o básico, depois o aprofundado. A IA executa. Quem julga é você.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o pedido, em texto:
+
+> Um dos nossos quatro pedaços está muito mais carregado que os outros. O que fazer?
+
+**TELA:** a resposta da IA:
+
+```
+1. aplique um sufixo aleatório (#0 a #9) em todas as chaves
+2. rebalanceie automaticamente sempre que o processador de um pedaço passar de 80%
+```
+
+As duas linhas ficam na cor de alerta. Ao lado, os cartões de conferência: "qual chave está quente? qual número?" · "leitura ou escrita? (§3)" · "uma pessoa aprova a mudança (§7)".
+
+**NARRAÇÃO:**
+Comece pelo básico, e repare no pedido: ele não tem número nenhum. A resposta veio mesmo assim, com dois exageros comuns.
+O primeiro: sufixo aleatório em todas as chaves. Toda leitura passa a juntar dez pedaços, para resolver um problema que talvez seja de três chaves. E, se o calor for de leitura, a regra da seção três nem manda sufixo: manda cache e réplicas.
+O segundo: rebalanceamento automático disparado por uso de processador. É a receita do efeito cascata, da seção sete. Muitos times preferem que uma pessoa aprove a mudança.
+A correção começa pelas perguntas: o calor é de leitura ou de escrita? De uma chave, ou de uma faixa? Sem esses números, a IA só pode chutar.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o segundo pedido, com os números:
+
+> O pedaço 2 está com 40% da carga; os outros, perto de 20%. A contagem do log mostra a chave campanha-9 dominando, com 18.000 escritas por segundo. Cada pedaço aguenta 5.000 por segundo para uma chave, e o total da campanha é lido 2.000 vezes por segundo. Quantos sufixos? Qual o preço na leitura? E se em vez disso passarmos de 4 para 5 pedaços, com o resto da divisão, quanto se move?
+
+**TELA:** a resposta:
+
+```
+diagnóstico: pedaço 2 com 1,6 vez a parte justa (40 ÷ 25) · uma chave dominando → chave quente
+sufixos: 18.000 ÷ 5.000 = 3,6 → 3
+leitura: sem custo extra
+4 → 5 pedaços: movem 20% dos dados
+```
+
+O diagnóstico ganha ✓ ("A1"). As outras três linhas ficam na cor de alerta, com a correção: "3,6 → arredonda para **cima**: 4 · com margem, 8 (A2)" · "8 × 2.000 = **16.000 leituras/s** nos pedaços → total em cache (A2)" · "resto da divisão, 4 → 5: movem **80%**; 20% é o das partições fixas (A3)".
+
+**NARRAÇÃO:**
+No aprofundado, os números entram, e você pede o que A1, A2 e A3 ensinaram.
+O diagnóstico confere: quarenta sobre vinte e cinco, uma vez e seis décimos a parte justa, com uma chave dominando. É chave quente, e o sufixo vale só para ela.
+As contas, não. Três vírgula seis sufixos arredonda para cima: com três, cada pedaço receberia seis mil por segundo, acima do que aguenta. Quatro é o mínimo; com margem, oito.
+O preço na leitura existe. Com oito sufixos, cada leitura do total junta oito pedaços: dezesseis mil leituras por segundo. Se pesa, o total vai para um cache, recalculado a cada poucos segundos.
+E vinte por cento é o número das partições fixas. Com o resto da divisão, de quatro para cinco pedaços, movem oitenta por cento dos dados.
+A IA fez as contas em segundos. Três das quatro, quem acertou foi você.
 
 ### 10. Fechamento (≈ 25 s)
 
@@ -204,7 +249,7 @@ Isso fecha o módulo. No próximo, a pergunta difícil: com tantas cópias e ped
 
 ## Teste da aula (opcional, para se autoavaliar)
 
-> Banco completo (14 perguntas, com gabarito): `banco-de-perguntas.md`.
+> Banco completo (15 perguntas, com gabarito): `banco-de-perguntas.md`.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 

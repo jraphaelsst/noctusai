@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 2 · APIs: o contrato do sistema |
-| Duração-alvo | ~9,7 min de narração (≈ 1699 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
+| Duração-alvo | ~10,3 min de narração (≈ 1799 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
 | Objetivo | Ao final, o aluno decide como devolver listas grandes sem derrubar o servidor: põe limite em toda lista, escolhe entre paginação por deslocamento (offset) e por cursor pelo tipo de tela, sabe que o cursor é emitido pelo servidor (nunca o horário do cliente), e faz filtro e ordenação no servidor, só nos campos que o banco consegue atender bem. |
 | Pré-requisito | Aulas 2.1 e 2.2 |
 | Fontes (internas, não narradas) | S3 L03 (coluna 13: paginação, filtro/ordenação; exemplo do marketplace) · S3 insights I1-41, I1-42 · conhecimento consolidado sobre paginação por deslocamento (OFFSET/LIMIT) vs por chave/cursor (*keyset pagination*): custo de percorrer e descartar linhas, deslocamento de itens com inserções, desempate por chave única · documentação pública de APIs com paginação por cursor (ex.: GitHub, Stripe) · 2º exemplo do "Da prática" (sincronização por horário do cliente), corrigido: E1, vídeo `E1:V15` [38:00–40:00] (o agente local pergunta "o que mudou desde" com o horário do último arquivo). Versão precisa ensinada: relógio do cliente diverge do servidor, horários iguais empatam e uma gravação confirmada depois de um horário já lido fica invisível; o cursor é um número crescente emitido pelo servidor na ordem de confirmação (log de mudanças, com exclusões como lápides), como nos cursores de mudança de APIs públicas de arquivos · guias públicos de paginação de APIs (cursores opacos: documentação de paginação do Stripe e do GitHub) · PostgreSQL: valores de sequência atribuídos na inserção, não na confirmação (documentação de `nextval`), base do alerta "número automático como cursor de mudanças" · caixa de ferramentas #23 (feed de mudanças com cursor do servidor; exclusões como eventos) · checagem de fatos 2026-12-15: Stripe, paginação: `limit` de 1 a 100, padrão 10, https://docs.stripe.com/api/pagination (lido 2026-12-15) · GitHub REST, busca: "up to 1,000 results for each search", https://docs.github.com/en/rest/search/search (lido 2026-12-15) |
 | Aplicação de referência | feed infinito do Instagram (cursor) · lista de produtos do Mercado Livre (páginas numeradas, filtro e ordenação), reais · sincronização de arquivos de um drive na nuvem (simulado, 2º exemplo) (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. Banco completo (14 perguntas, com mapa do assunto, objetivos e gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "Da prática" mantido e ganha o 2º exemplo, a sincronização por horário do cliente corrigida para um cursor emitido pelo servidor · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): cursor entregue fechado (opaco); a revisão com IA sai do "Da prática" para o bloco novo "Com a IA" (desempate, teto de limite, número automático da tabela confirma fora de ordem, ponte para o módulo 13); teste reescrito com cenários (painel que precisa saltar páginas fica no deslocamento) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" com A1 (as duas paginações em SQL, lidas linha por linha, e a conta do custo do deslocamento), A2 (a resposta paginada no contrato: próximo cursor, fim da lista, teto; Stripe e GitHub; base64 não é segredo) e A3 (páginas numeradas numa lista enorme: limite de profundidade, filtros, índice, total aproximado); o teste 1 cobrava "limite de profundidade" sem a aula ensinar (agora em A3); teste com ponteiros; narração sem mudança (940 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | v1 (2026-12-04): "Da prática" mantido e ganha o 2º exemplo, a sincronização por horário do cliente corrigida para um cursor emitido pelo servidor · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): cursor entregue fechado (opaco); a revisão com IA sai do "Da prática" para o bloco novo "Com a IA" (desempate, teto de limite, número automático da tabela confirma fora de ordem, ponte para o módulo 13); teste reescrito com cenários (painel que precisa saltar páginas fica no deslocamento) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" com A1 (as duas paginações em SQL, lidas linha por linha, e a conta do custo do deslocamento), A2 (a resposta paginada no contrato: próximo cursor, fim da lista, teto; Stripe e GitHub; base64 não é segredo) e A3 (páginas numeradas numa lista enorme: limite de profundidade, filtros, índice, total aproximado); o teste 1 cobrava "limite de profundidade" sem a aula ensinar (agora em A3); teste com ponteiros; narração sem mudança (940 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -190,13 +190,24 @@ Quatro: total aproximado. Contar milhões de linhas a cada pedido também custa.
 **NARRAÇÃO:**
 E a regra de decisão da aula continua valendo: **a tela decide**. Se a tela salta páginas, deslocamento, com essas defesas. Se ela só rola para frente, cursor.
 
-### 9. Com a IA (≈ 35 s)
+### 9. Com a IA (≈ 1 min 5 s)
 
-**TELA:** um cartão "peça à IA": "quais destes endpoints devolvem listas sem limite?". Ao lado, um cartão "confira" com três itens que se acendem um de cada vez: "ordem só por data, sem desempate ✗", "limite pedido pelo cliente aceito sem teto (`?limite=100000`) ✗" e "número automático da tabela usado como cursor de mudanças ⚠".
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal com o Claude Code, como exemplo de assistente. O pedido, em texto: "Aqui estão os meus endpoints (lista colada). Quais devolvem listas sem limite? Para cada um, diga se filtra e ordena no servidor." A resposta, curta: "`GET /pedidos` devolve tudo, sem limite. `GET /produtos` tem `?pagina=` mas não diz o tamanho. `GET /clientes` filtra por cidade no servidor." Um cartão "confira": "abra o código de `GET /produtos`: qual é o tamanho da página quando o cliente não diz?".
 
 **NARRAÇÃO:**
-Com a IA, uma ótima revisão: mostre seus endpoints e pergunte quais devolvem listas sem limite.
-No código que ela escrever, confira três pontos. A ordem só pela data, sem o desempate. O limite que o cliente pede aceito sem teto: alguém pede cem mil e o limite deixou de existir.
+Agora, a aula feita com um assistente de IA. Aqui, o Claude Code, como exemplo. Uma ótima revisão: mostre seus endpoints e pergunte quais devolvem listas sem limite, e se o filtro e a ordem ficam no servidor.
+Ela aponta a lista de pedidos, sem limite: certo, é a história do Da prática. E diz que a de produtos "tem página". Confira no código: ter página não é ter limite. Se o tamanho não tem padrão, o cliente pode pedir a lista inteira.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o pedido: "Troque a paginação de `GET /posts` por cursor: escreva o SQL, a resposta com `proximo_cursor` e `tem_mais`, um tamanho padrão e um máximo." O SQL devolvido aparece, e três itens ganham ✗ um de cada vez: "`ORDER BY criado_em DESC`, sem o `id` para desempatar ✗", "`?limite=100000` aceito sem teto ✗" e, num quadro à parte, na sincronização, "número automático da tabela usado como cursor de mudanças ⚠".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça a troca para cursor, com o SQL e a resposta no contrato, como você leu nas partes um e dois. Na revisão, confira três pontos.
+A ordem só pela data, sem o desempate: dois posts na mesma hora e o cursor pula ou repete um deles.
+O limite que o cliente pede aceito sem teto: alguém pede cem mil e o limite deixou de existir.
 E, na sincronização, o número automático da tabela usado como cursor. Ele é dado quando a gravação começa, não quando é confirmada, e duas gravações ao mesmo tempo podem confirmar fora de ordem. Isso tem solução, e volta no módulo treze.
 
 ### 10. Fechamento (≈ 20 s)

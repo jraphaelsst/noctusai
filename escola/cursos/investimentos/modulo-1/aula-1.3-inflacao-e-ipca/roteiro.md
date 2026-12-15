@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 1 · Juros, inflação e tempo |
-| Duração-alvo | ~11,8 min de narração (≈ 2068 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
+| Duração-alvo | ~13,1 min de narração (≈ 2292 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
 | Objetivo | Ao final, o aluno explica o que é inflação e o que ela faz com o poder de compra, diz quem mede o IPCA e como (famílias, regiões, coleta, pesos), acumula a inflação de vários meses, calcula a perda de poder de compra, explica a meta de inflação e acha o IPCA do mês e dos 12 meses em fonte oficial, sabendo que a sua inflação pessoal pode ser diferente da média. |
 | Pré-requisito | Aula 1.1 (juros compostos: as variações se multiplicam) |
 | Fontes (internas, não narradas) | Caderno `M3-renda-fixa-e-tesouro.md` §0 (item "inflação (IPCA)": índice oficial, medido pelo IBGE; 4,82% em 12 meses até nov/2026) · `02-metodo-de-analise-fii.md` §0 (IPCA 12m 4,82%, SGS 13522) · aula 0.4 A3 (dinheiro parado perde poder de compra: 100 ÷ 1,0482) e aula 0.6 A2 (meta corrigida pela inflação; SGS 13522) · `08-trilha-do-curso.md` §1 (CPA 1; BCB, *Caderno de Educação Financeira*) · **IBGE**, *Indicadores IBGE — Sistema Nacional de Índices de Preços ao Consumidor, IPCA-INPC, junho de 2026*, https://ftp.ibge.gov.br/Precos_Indices_de_Precos_ao_Consumidor/INPC/Fasciculo_Indicadores_IBGE/ipca-inpc_202606caderno_20260710.pdf (lido 2026-12-15): população-objetivo do IPCA = famílias urbanas com rendimento de 1 a 40 salários mínimos, qualquer a fonte; INPC = 1 a 5 salários mínimos, pessoa de referência assalariada; abrangência = RMs de Rio de Janeiro, Porto Alegre, Belo Horizonte, Recife, São Paulo, Belém, Fortaleza, Salvador, Curitiba e Vitória, Distrito Federal e municípios de Goiânia, Campo Grande, Rio Branco, São Luís e Aracaju; coleta, em geral, do dia 1 ao 30 do mês; ~8 dias úteis entre coleta e divulgação; pesos da POF 2017-2018; junho/2026: índice 0,16%, Habitação 0,63% (impacto 0,10 p.p.), Alimentação e bebidas −0,24% (−0,05 p.p.), nove grupos · **IPCA mensal**, BCB/SGS série 433: 1993–1994 e 2026, https://api.bcb.gov.br/dados/serie/bcdata.sgs.433/dados?formato=json&dataInicial=01/07/1993&dataFinal=31/12/1994 e …&dataInicial=01/12/2025&dataFinal=30/11/2026 (lido 2026-12-15): jun/1994 47,43%; jul/1994 6,84%; dez/2025 0,33%; 2026: jan 0,33 · fev 0,70 · mar 0,88 · abr 0,67 · mai 0,58 · jun 0,16 · jul 0,07 · ago −0,32 · set 0,82 · out 0,14 · nov 0,36 · **IPCA 12 meses**, BCB/SGS série 13522, https://api.bcb.gov.br/dados/serie/bcdata.sgs.13522/dados?formato=json&dataInicial=01/06/1994&dataFinal=31/07/1995 e …&dataInicial=01/01/2025&dataFinal=30/11/2026 (lido 2026-12-15): jun/1994 4.922,60%; dez/2015 10,67%; dez/2021 10,06%; dez/2025 4,26%; jan–out/2025 acima de 4,5% (abr/2025 5,53%; jun/2025 5,35%); mai–jun/2026 4,72% e 4,64%; jul–ago/2026 4,44% e 4,22%; set/2026 4,58%, out 4,63%, nov 4,82% · **Decreto 12.079/2024**, https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2024/decreto/d12079.htm (lido 2026-12-15): meta contínua, apurada mês a mês em 12 meses, a partir de 1º/01/2025; descumprida após seis meses consecutivos fora do intervalo; carta aberta e nota no Relatório de Política Monetária · **BCB, Carta Aberta, Ofício 17431/2025-BCB/Gapre, 10/07/2025**, https://www.bcb.gov.br/content/controleinflacao/controleinflacao_docs/carta_aberta/OF_CIO_17431_2025_BCB_SECRE_01.pdf (lido 2026-12-15): meta de 3,00% com tolerância de ±1,50 p.p. (Res. CMN 5.141/2024), medida pelo IPCA; descumprimento por seis meses consecutivos · **BCB, Calculadora do Cidadão, Correção de valores**, https://www3.bcb.gov.br/CALCIDADAO/publico/exibirFormCorrecaoValores.do?method=exibirFormCorrecaoValores (lido 2026-12-15): abas Índices de preços, TR, Poupança, Selic, CDI, Taxa Legal; IPCA desde 01/1980, INPC desde 04/1979, IGP-M desde 06/1989, IPCA-E desde 01/1992, IPC-Fipe, IGP-DI, IPC-Brasil · Plano Real e a nova moeda em 1º/07/1994: fato histórico conhecido; a queda da inflação mensal de 47,43% (jun) para 6,84% (jul) está na série 433 |
 | Caso real | Junho de 1994: o IPCA subiu 47,43% num único mês e 4.922,60% em 12 meses; em julho, com o real, 6,84%. Comparado com 4,82% em 12 meses em novembro de 2026. E o detalhe de junho de 2026 (IBGE): o índice subiu 0,16%, mas a habitação subiu 0,63% e a comida caiu 0,24%. |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho |
-| Mudanças | v1 (2026-12-15): primeira versão. Traz o item "inflação (IPCA)" do caderno M3 §0. Selic e Copom como instrumento da meta são só menção (aula 2.2). Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). |
+| Mudanças | v1 (2026-12-15): primeira versão. Traz o item "inflação (IPCA)" do caderno M3 §0. Selic e Copom como instrumento da meta são só menção (aula 2.2). Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção | não produzida (fase de conteúdo, sem mídia) |
 
 ---
@@ -133,15 +133,27 @@ E as crenças erradas.
 "Dinheiro parado não perde nada." Perde poder de compra todo mês em que há inflação. O valor em reais fica igual; o que ele compra, não.
 "A inflação de dois meses é a soma." É o produto, como os juros compostos.
 
-### 7. Com a IA (≈ 25 s)
+### 7. Com a IA (≈ 1 min 40 s)
 
-**TELA:** um cartão "peça à IA": "qual foi o IPCA acumulado em 12 meses até o mês passado? Cite a fonte e a data". Um cartão "confira", com três itens que ganham ✗: "número de memória, desatualizado", "somou os meses em vez de multiplicar", "deu a inflação 'do ano' quando era a de 12 meses".
+#### IA1 — o básico com a IA
+
+**TELA:** um cartão "peça à IA": "O que é inflação, o que o IPCA mede, e qual é o IPCA acumulado em 12 meses hoje? Diga o mês e a fonte." Um cartão "a IA devolveu" (exemplo): "Inflação é o aumento geral e contínuo dos preços, que reduz o poder de compra. O índice oficial é o IPCA, do IBGE. O IPCA em 12 meses está em 3,5%." Um cartão "confira": "conceito ✓"; "IPCA do IBGE, índice oficial ✓"; "'3,5%' sem mês nem fonte ✗ (nov/2026: 4,82%, SGS 13522)".
 
 **NARRAÇÃO:**
-A IA ajuda a entender e a fazer as contas, mas confira três erros comuns.
-Ela pode dar um número de memória, de meses ou anos atrás. Inflação muda todo mês: confira no Banco Central ou no IBGE.
-Ela pode somar a inflação dos meses em vez de multiplicar.
-E ela pode confundir a inflação do ano fechado com a dos últimos doze meses. Pergunte sempre: de qual mês a qual mês?
+Agora, a aula feita com um assistente de IA. Primeiro, o básico. Peça: "o que é inflação, o que o IPCA mede, e qual é o IPCA acumulado em doze meses hoje? Diga o mês e a fonte".
+Uma resposta típica acerta o conceito: aumento geral e contínuo dos preços, que reduz o poder de compra, medido pelo IPCA, do IBGE. Confira com a seção dois: certo.
+Mas o número vem de memória: "três e meio por cento", sem mês e sem fonte, mesmo você tendo pedido. Inflação muda todo mês, e a IA pode dar um número de meses ou anos atrás. Em novembro de 2026, o acumulado em doze meses era de quatro vírgula oitenta e dois. Confira sempre no Banco Central ou no IBGE.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um cartão "peça à IA": "Calcule a inflação acumulada de jan a nov de 2026, diga se ela é a inflação do ano de 2026, e diga se o IPCA de 4,82% em 12 meses está dentro da meta." Resposta de exemplo: "Soma dos meses: 4,39%. Essa é a inflação de 2026. 4,82% está dentro da meta de 3%, com a tolerância." Três erros que ganham ✗: "somou os meses (certo: multiplicar → 4,47%)", "jan–nov não é o ano fechado; os 4,82% vão de dez/2025 a nov/2026", "4,82% está acima do teto de 4,5%". Embaixo: "confira: SGS 433 e 13522 · IBGE · Calculadora do Cidadão".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Aplique as partes A dois e A quatro: peça a inflação acumulada de janeiro a novembro de 2026, se ela é a inflação do ano, e se os quatro vírgula oitenta e dois por cento em doze meses estão dentro da meta.
+Três erros típicos. Ela soma a inflação dos meses, quatro vírgula trinta e nove, em vez de multiplicar: o certo é quatro vírgula quarenta e sete.
+Ela confunde a inflação do ano fechado com a dos últimos doze meses. De janeiro a novembro não é o ano, e os quatro vírgula oitenta e dois vão de dezembro de 2025 a novembro de 2026. Pergunte sempre: de qual mês a qual mês?
+E ela diz que está dentro da meta. A meta é de três por cento, com tolerância até quatro e meio: quatro vírgula oitenta e dois está acima do teto.
+Confira os números nos caminhos da parte A cinco: o SGS do Banco Central, o site do IBGE ou a Calculadora do Cidadão.
 
 ### 8. Fechamento (≈ 25 s)
 

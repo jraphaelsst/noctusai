@@ -132,13 +132,21 @@ Explique por que o alarme do SLO olha a velocidade de gasto do orçamento, e nã
 - *Gabarito:* erros isolados fazem parte do orçamento; acordar alguém para cada um gera alarmes que ninguém leva a sério. O que importa é se, no ritmo atual, o orçamento vai acabar antes da janela: um gasto 14 vezes mais rápido que o normal acaba com o mês em uns dois dias, e isso pede ação agora.
 - *Erro típico:* "alarme por erro é mais seguro". Mais alarme não é mais segurança: é mais ruído, e o alarme importante se perde.
 
+**P14 · O8 · interpretar · → §9, A3**
+Você pediu à IA o SLI de "buscar produto" (cláusula: responder com sucesso em até 500 ms). Ela devolveu:
+`SELECT avg(duracao_ms) FROM log_aplicacao WHERE rota = 'GET /produtos' AND momento >= now() - interval '30 days';` · resultado: `212` · "SLI: 212 ms, dentro do SLO de 500 ms".
+O que está errado na consulta e na leitura dela? Como fica o certo?
+- *Gabarito:* três coisas. (1) A média não é SLI: 212 ms de média cabem com 5% dos pedidos acima de 2 s; a cauda some. O SLI é a fração de pedidos válidos que deram certo **e** ficaram em até 500 ms. (2) Não filtra status: um erro rápido entra como "bom". (3) A fonte é o log da aplicação, que não vê o pedido que nem chegou (504 do balanceador, DNS, certificado). O certo: contar no log do balanceador `status < 400 AND duracao_ms <= 500`, dividir pelos válidos (sem os 4xx), e somar uma sonda externa.
+- *Erro típico:* corrigir só a média para o p99 e manter o resto. O p99 ainda não diz a fração de pedidos bons, nem vê o que não chegou ao servidor.
+
 ### Conferência nos dois sentidos
-- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4 · O3: P5 · O4: P6, P13 · O5: P7 · O6: P8, P9 · O7: P10 · O8: P11, P12.
+- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4 · O3: P5 · O4: P6, P13 · O5: P7 · O6: P8, P9 · O7: P10 · O8: P11, P12, P14.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** P2 usa a conta inversa de A1; P6 a fórmula e a tabela de A2; P8–P9 a receita de A3 (bons ÷ válidos, sonda externa); P12 também a aula 6.2 §2 (a média mente).
 - **Todo item do mapa tem seção:** sim; as ligações para aulas posteriores não são cobradas.
-- **Contagem por tipo:** explicar 2 (P4, P13) · calcular 4 (P1, P2, P6, P7) · achar 1 (P8) · diferenciar 1 (P3) · decidir 2 (P5, P10) · refutar 2 (P11, P12) · interpretar 1 (P9). **Total: 13.**
+- **Contagem por tipo:** explicar 2 (P4, P13) · calcular 4 (P1, P2, P6, P7) · achar 1 (P8) · diferenciar 1 (P3) · decidir 2 (P5, P10) · refutar 2 (P11, P12) · interpretar 2 (P9, P14). **Total: 14.**
 
 ## Revisão
 - 2026-12-15 (revisão 2): mapa em 7 camadas; objetivos O1–O8; "Para aprofundar" novo com A1 (por tempo × por pedidos, e a conta inversa), A2 (a conta da velocidade de gasto, com a tabela de alarmes do SRE Workbook), A3 (calcular o SLI a partir dos logs, com consulta de exemplo, e a sonda externa) e A4 (série e paralelo, com o que entra na conta). Narração sem mudança (862 palavras). Teste da aula mantido, com ponteiros. Lacunas que ficaram: SLO de latência por percentil (só a fração de bons é ensinada) e ferramentas de monitoramento (7.6).
 - 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§8), com A1–A4 narrados em TELA/NARRAÇÃO (876 palavras, ≈ 5 min); sem teto de tempo; narração total 1738 palavras (~9,9 min). Ponteiros `→ An` mantidos.
 - 2026-12-15 — checagem de fatos: 3 confirmados (as três linhas da tabela 14,4×/6×/1× do SRE Workbook), 0 corrigidos, 0 sem fonte
+- 2026-12-15: ordem Da prática → Aprofundando → Com a IA; o "Com a IA" virou demonstração (IA1 o básico com a IA, IA2 aprofundando com a IA), com os erros típicos antigos mantidos na IA2. Ponteiros `→ §n` do Com a IA continuam válidos. Pergunta nova: P14 (interpretar a consulta de SLI que a IA escreveu, → §9, A3). Total 14.

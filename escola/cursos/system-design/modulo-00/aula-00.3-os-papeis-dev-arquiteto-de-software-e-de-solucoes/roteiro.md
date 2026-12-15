@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 00 · Antes de começar: como estudar este curso |
-| Duração-alvo | ~10,5 min de narração (≈ 1.840 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
+| Duração-alvo | ~11,6 min de narração (≈ 2.038 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe o que cada papel decide (dev, arquiteto de software, arquiteto de soluções), separa design de baixo nível de design de alto nível e requisitos funcionais de não funcionais, e sabe questionar um conselho de especialista perguntando em que contexto ele vale. |
 | Pré-requisito | Aulas 00.1 e 00.2 |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V31` [01:30–09:30] (software × soluções; requisitos funcionais × não funcionais; o caso da venda de ingressos; o arquiteto híbrido) · E1, vídeo `E1:V48` [00:30–02:31] (o que o arquiteto faz), [07:31–08:30] (diagramas de alto e baixo nível), [09:00–11:01] (comunicação; a porcentagem citada ali é tratada como mito) · E1, vídeo `E1:V23` [13:31–14:30] (exposição prolongada a problema), [22:00–23:00] (mesma matéria em profundidades diferentes) · E1, vídeo `E1:V10` [10:31–11:32] (vagas sênior por indicação) · S3 L05 (G23) · S3 insights I2-01 a I2-07, I1-92 · mapa de necessidades v2 (⚠ da 00.3; decisão #41) · checagem de fatos 2026-12-15: Ticketmaster, 19/11/2022: "3.5 billion total system requests – 4x our previous peak", ataques de robôs, https://business.ticketmaster.com/press-release/taylor-swift-the-eras-tour-onsale-explained/ (lido 2026-12-15) · cancelamento da venda geral de 18/11/2022, anunciado em 17/11 ("extraordinarily high demands on ticketing systems and insufficient remaining ticket inventory"), https://www.cbsnews.com/news/ticketmaster-cancels-taylor-swift-eras-tour-ticket-sales (lido 2026-12-15) · ISO/IEC 25010:2023: entra *safety* (9 características), usabilidade → capacidade de interação, portabilidade → flexibilidade, https://quality.arc42.org/articles/iso-25010-update-2023 (lido 2026-12-15; iso.org bloqueou a leitura) · 85/15 "extrapolado" de Mann (1918), *A Study of Engineering Education*, segundo a própria Carnegie Foundation, https://carnegiefoundation.org/faqs/recently-read-somewhere-carnegie-foundation-report-said-85-persons-job-success-product-interpersonal-skills-15-success-result-technical-knowle (lido 2026-12-15) |
 | Aplicação de referência | o checkout de um e-commerce e a venda de ingressos de um show grande (real, desenhados com peças genéricas) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. São as perguntas P1, P6 e P7 do banco (`banco-de-perguntas.md`, 10 perguntas com gabarito), cada uma com o ponteiro da seção que a responde |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): "atributos de qualidade" como nome do não funcional; requisito não funcional só vale com número; a fila de espera virtual como resposta de arquitetura ao pico (não é só mais servidor); arquiteto de soluções também decide comprar × construir; nova seção 8 "Com a IA" (inventa números; confunde requisito com solução); teste reescrito em cenários; glossário ganha "fila de espera virtual"; marcadores de tempo recontados · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O7 e banco de 10 perguntas em `banco-de-perguntas.md`; narração sem mudança (905 palavras); nova seção "Para aprofundar" (A1 percentil; A2 disponibilidade em minutos; A3 a fila de espera virtual, a conta e o caso de 2022; A4 os atributos de qualidade; A5 comprar ou construir); teste com ponteiros; glossário ganha "percentil" e "disponibilidade" · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): "atributos de qualidade" como nome do não funcional; requisito não funcional só vale com número; a fila de espera virtual como resposta de arquitetura ao pico (não é só mais servidor); arquiteto de soluções também decide comprar × construir; nova seção 8 "Com a IA" (inventa números; confunde requisito com solução); teste reescrito em cenários; glossário ganha "fila de espera virtual"; marcadores de tempo recontados · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O7 e banco de 10 perguntas em `banco-de-perguntas.md`; narração sem mudança (905 palavras); nova seção "Para aprofundar" (A1 percentil; A2 disponibilidade em minutos; A3 a fila de espera virtual, a conta e o caso de 2022; A4 os atributos de qualidade; A5 comprar ou construir); teste com ponteiros; glossário ganha "percentil" e "disponibilidade" · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -181,13 +181,25 @@ O Módulo dez aprofunda como achar o coração do negócio, e o Módulo catorze,
 **NARRAÇÃO:**
 Uma nota lateral, porque essa pergunta aparece sempre: vale tirar uma certificação de nuvem? A de entrada é um sinal barato no currículo e pode valer a pena. Ela não substitui os fundamentos. A nuvem aparece no Módulo catorze, depois que as peças já fazem sentido.
 
-### 9. Com a IA (≈ 20 s)
+### 9. Com a IA (≈ 1 min 20 s)
 
-**TELA:** à esquerda, três cartões vagos do aluno: "rápido", "escalável", "seguro". Uma seta passa pelo tile neutro "IA" e volta com perguntas em tinta: "quantos usuários no pico?", "em quanto tempo?". Ao lado, dois cartões de alerta, na cor de alerta: "inventou o número" e "usar Kafka" com a etiqueta "isso é solução, não requisito".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code (ou a IA que você usa), com o selo "demonstração · a IA executa, você julga". O pedido: "Para o checkout da minha loja, separe os requisitos funcionais dos não funcionais. Se faltar algum número, me pergunte em vez de inventar." A resposta (exemplo), em duas colunas: "o que o sistema faz: ver o carrinho · pagar com cartão ou Pix · receber a confirmação" e "como se comporta: rápido · escalável · seguro". Um cartão "confira": "coluna 1 ✓" · "coluna 2 ? sem número, ainda não é requisito" · "não perguntou nada".
 
 **NARRAÇÃO:**
-Peça à IA para transformar os seus requisitos vagos em requisitos com número, e para perguntar a você o que faltar.
-Dois erros comuns. Ela inventa os números em vez de perguntar, e um número inventado parece decisão. E ela mistura requisito com solução: "usar uma fila", "usar microsserviços" não é requisito, é uma resposta. O requisito é o comportamento que essa resposta deveria garantir.
+Agora, a aula feita com a IA. Aqui, o Claude Code; o pedido é o mesmo na IA que você usa.
+O básico: peça que ela separe o que o checkout faz de como ele se comporta, e que pergunte quando faltar número.
+Os funcionais vieram certos: ver o carrinho, pagar, receber a confirmação. Os não funcionais vieram como palavras soltas: rápido, escalável, seguro. Você já sabe que isso ainda não é requisito: falta o número. E ela não perguntou nada. Responda você: quantas pessoas no pico, e em quanto tempo o pagamento precisa responder.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o pedido: "Com estes dados (pico de 2.000 compras por minuto; o pagamento hoje responde em 1,5 s), escreva os requisitos não funcionais pela lista de atributos de qualidade. Para a disponibilidade, diga quantos minutos fora do ar por mês." A resposta (exemplo): "Desempenho: tempo médio de pagamento de 2 s · Disponibilidade: 99,9% (≈ 8,7 h fora por mês) · Escalabilidade: 10.000 usuários simultâneos · Arquitetura: usar Kafka e microsserviços". Cada linha ganha uma marca em tinta: "média → p95 (A1)" · "8,7 h é por ano; no mês, ≈ 43 min (A2)" · "10.000: de onde veio? inventado" · "Kafka: solução, não requisito".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Dê à IA os números que você tem, o pico e o tempo de hoje, e peça os requisitos pela lista de atributos, com a disponibilidade em minutos.
+Leia linha por linha. O desempenho veio como tempo médio: o A um mostrou que a média esconde quem esperou muito; o requisito é um percentil, noventa e cinco por cento em até tanto. A disponibilidade de noventa e nove vírgula nove veio com "oito vírgula sete horas fora por mês". Pela conta do A dois, são uns quarenta e três minutos no mês; as oito vírgula sete horas são do ano.
+E os dois erros típicos. Dez mil usuários simultâneos: você não deu esse número. Ela inventou, e um número inventado parece decisão. E "usar Kafka e microsserviços" não é requisito, é uma solução. O requisito é o comportamento que essa solução deveria garantir.
 
 ### 10. Fechamento (≈ 15 s)
 

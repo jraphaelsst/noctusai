@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 13 · Dados derivados: lote, fluxo e eventos |
-| Duração-alvo | ~11,7 min de narração (≈ 2.050 palavras a ~175 palavras/min, das quais 1.007 na seção "Aprofundando"), sem teto de tempo, mais as pausas de interação |
+| Duração-alvo | ~12,9 min de narração (≈ 2.250 palavras a ~175 palavras/min, das quais 1.007 na seção "Aprofundando" e 274 na seção "Com a IA"), sem teto de tempo, mais as pausas de interação |
 | Objetivo | Ao final, o aluno desacopla serviços com eventos sabendo o custo: modela o evento como fato no passado com nome de intenção e o gatilho de cada serviço pela pré-condição dele (modelar o gatilho, não o produtor); decide o conteúdo do evento (id único, versão do formato, ids em vez de dados pessoais, fatos estáveis necessários); sobe a escada polling → Observer → despachante de eventos → evento gravado na mesma transação → outbox → broker → log só até o degrau que a carga e a organização pedem; sabe que as reações no mesmo processo recebem o evento gravado e só depois do commit; mantém o mapa da coreografia com um id de correlação; e termina todo fluxo com um consumidor idempotente. |
 | Pré-requisito | Aulas 12.7 (dual write e outbox), 13.1 e 13.2; ajudam 7.4 (timeouts e cascata) e 7.5 (idempotência) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V21` [06:30–15:30] (cadeia síncrona somando latência; cascata de timeouts; 100 mil pedidos viram meio milhão de chamadas; "escalar na horizontal só adia"), [21:31–27:01] (pedido criado → estoque, notificação, nota fiscal; expedição reage a "nota emitida"; evento no passado; o pedido não conhece os interessados), [31:00–33:00] (broker como amortecedor; cada consumidor no seu ritmo; fila crescendo mostra o gargalo) · ponte `E1:V59` [01:01–03:31] (Observer: em vez de perguntar, quem muda avisa) · `E1:V07` [11:01–13:01], [17:30–22:00] (dual write e outbox, retomados da 12.7) · `E1:V01` [17:30–24:30] (coreografia, só como leitura de apoio) · S3-P2 §2 #5; insights I2-16 a I2-18 · DDIA cap. 11 (eventos, logs, desacoplamento no tempo) · padrões *Transactional Outbox* e *Idempotent Consumer* (microservices.io) · S3 insights I2-16 (cadeia de fatos no passado revela a próxima pergunta) e I2-18 (efeitos colaterais encadeados no controlador) · padrão de arquitetura orientada a eventos da casa (nome de intenção, ids em vez de dados pessoais, versão do formato, entrega depois do commit) · CloudEvents 1.0 (atributos obrigatórios do envelope: id, source, type e specversion; `time` é opcional; corrigido na revisão 2, 2026-12-15) · Martin Fowler, "What do you mean by 'Event-Driven'?" (2017: notificação × transferência de estado no evento) · Portal da NF-e, SEFAZ (nota fiscal eletrônica de mercadoria autorizada pela SEFAZ do estado; a NFS-e da prefeitura é só para serviços) · checagem de fatos 2026-12-15: CloudEvents 1.0 conferido em https://github.com/cloudevents/spec/blob/v1.0.2/cloudevents/spec.md (obrigatórios `id`, `source`, `specversion`, `type`; `time` opcional; `source` + `id` únicos por evento; `data` à parte) · Martin Fowler, "What do you mean by 'Event-Driven'?", 7/2/2017, https://martinfowler.com/articles/201701-event-driven.html (Event Notification e Event-Carried State Transfer), lido 2026-12-15 |
 | Flags de precisão ensinadas | o Observer deixa o código **extensível**, não **escalável**: é síncrono e em memória, o ouvinte lento atrasa quem salvou e o aviso some numa queda · arquitetura orientada a eventos ≠ microsserviços com um broker no centro; um monólito modular gravando eventos na mesma transação já tem a maior parte do ganho · escalar na horizontal não "só adia": o auto-scaling chega atrasado, mas picos conhecidos se escalam antes e/ou se amortecem com fila · eventos criam problemas novos: duplicata (consumidor idempotente), ordem, mensagem envenenada (fila de mensagens mortas), versão do esquema do evento, rastreio entre saltos mais difícil, estoque baixado depois do pedido pode vender o que acabou |
 | Aplicação de referência | marketplace: "pedido pago" → estoque, notificação e nota fiscal; "nota emitida" → expedição, real (ver `../../APLICACOES-DE-REFERENCIA.md`; o mapa v2 troca o delivery do mapa de apps por este caso) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (16 perguntas) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (17 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O7 e banco de 16 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A7 (tempo soma e disponibilidade multiplica, "depois do commit" no código, evento magro × gordo, evento fora de ordem, versão do formato compatível × que quebra, envelope CloudEvents, id de correlação); fontes corrigidas: no CloudEvents 1.0 os obrigatórios são id, source, type e specversion (time é opcional); ponteiros no teste; narração inalterada (já no teto) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O7 e banco de 16 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A7 (tempo soma e disponibilidade multiplica, "depois do commit" no código, evento magro × gordo, evento fora de ordem, versão do formato compatível × que quebra, envelope CloudEvents, id de correlação); fontes corrigidas: no CloudEvents 1.0 os obrigatórios são id, source, type e specversion (time é opcional); ponteiros no teste; narração inalterada (já no teto) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -100,10 +100,10 @@ Na cadeia síncrona da seção um, o cliente espera a **soma** dos tempos: treze
 E o pedido só funciona se as três chamadas funcionarem. Então a disponibilidade é o **produto**, como na aula sete ponto três. Estoque a noventa e nove vírgula nove, notificação a noventa e nove e meio, SEFAZ a noventa e oito: o pedido fica em uns noventa e sete vírgula quatro por cento. Pior que a pior das três.
 Com eventos, o pedido depende só do próprio banco. Grava o pedido e o evento, e responde. As três reações acontecem depois. A SEFAZ fora do ar atrasa a nota, não o pedido.
 
-**TELA:** a conta da Black Friday da seção 7: `100.000 pedidos × 5 chamadas internas = 500.000 chamadas`, todas empilhadas no mesmo instante do pico. Depois, as mesmas 500 mil reações espalhadas no tempo, em cinco filas, cada uma esvaziando no ritmo do seu consumidor, com a nota "tempo de esvaziar: aula 13.2, A1".
+**TELA:** a conta da Black Friday da seção 6: `100.000 pedidos × 5 chamadas internas = 500.000 chamadas`, todas empilhadas no mesmo instante do pico. Depois, as mesmas 500 mil reações espalhadas no tempo, em cinco filas, cada uma esvaziando no ritmo do seu consumidor, com a nota "tempo de esvaziar: aula 13.2, A1".
 
 **NARRAÇÃO:**
-A conta da Black Friday, da seção sete, é a mesma multiplicação, em volume. Cem mil pedidos, vezes cinco chamadas internas: quinhentas mil chamadas, todas no momento do pico.
+A conta da Black Friday, da seção seis, é a mesma multiplicação, em volume. Cem mil pedidos, vezes cinco chamadas internas: quinhentas mil chamadas, todas no momento do pico.
 Com eventos, as quinhentas mil reações continuam existindo. Mas se espalham no tempo, cada fila no ritmo do seu consumidor. E o tempo para cada fila esvaziar você já sabe calcular, da aula treze ponto dois.
 
 #### A2 — "Só depois do commit", no código
@@ -171,14 +171,28 @@ O id de correlação nasce na **primeira** requisição do fluxo: o clique em "p
 Para seguir o pedido mil e quarenta e dois de ponta a ponta, você filtra os logs e as tabelas de eventos por esse id. A aula sete ponto seis mostrou como ele viaja dentro da mensagem.
 Sem ele, a única pista é o horário. E relógios de máquinas diferentes não concordam.
 
-### 8. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 1 min 35 s)
 
-**TELA:** um cartão "peça à IA" com dois pedidos: "liste os eventos do checkout, no passado, com a pré-condição de cada consumidor" e "monte o mapa: evento → quem reage → o que emite". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "grava no banco e publica no broker em sequência, sem outbox? ✗" e "e-mail ou CPF dentro do evento? ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code (o assistente de exemplo do curso; vale qualquer um), com o selo "a IA executa, você julga". O pedido: "No checkout de um marketplace, o pedido chama estoque, notificação e nota fiscal em sequência. Reescreva com eventos: liste os eventos, no passado, com a pré-condição de cada consumidor, e monte o mapa evento → quem reage → o que emite." A resposta (exemplo plausível) monta o mapa: "pedido pago → estoque (baixa) · notificação (e-mail) · nota fiscal (emite → 'nota emitida') · expedição (separa e envia)". Cartão "confira": "nomes no passado ✓" · "um fato por evento ✓" · "expedição reage a 'pedido pago' ✗ → mercadoria não sai sem nota: 'nota emitida' (§2)".
 
 **NARRAÇÃO:**
-Com a IA, peça a lista de eventos com a pré-condição de cada consumidor, e o mapa da coreografia. E confira duas coisas no código que ela gerar.
+Agora, a aula inteira com um assistente de IA. No curso, o Claude Code serve de exemplo; vale qualquer um. A regra não muda: a IA executa, você julga.
+Primeiro, o básico. Descreva a cadeia da abertura e peça a lista de eventos, no passado, com a pré-condição de cada consumidor, e o mapa da coreografia.
+A resposta típica acerta a forma: nomes no passado, um fato por evento, e o mapa com quem reage e o que emite.
+Agora confira a pré-condição de cada linha. Aqui, a IA pôs a expedição reagindo a "pedido pago". Pergunte o que precisa ter acontecido para ela agir: mercadoria não sai sem nota. O gatilho certo é "nota emitida". A IA tende a modelar pelo produtor, quem anuncia; você modela pelo gatilho, quem precisa.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. Novo pedido: "Implemente a gravação do 'pedido pago' e a reação que manda o e-mail ao cliente. E calcule a disponibilidade da cadeia síncrona antiga: 99,9% × 99,5% × 98%." A resposta traz "≈ 97,4% ✓ (A1)". No código, três marcas se acendem: `db.save(pedido)` seguido de `broker.publish(evento)`: "escrita dupla, sem outbox ✗ (módulo 12)"; o conteúdo `{"email": …, "cpf": …}`: "dado pessoal no evento ✗ → id do cliente (§3)"; `enviar_email(…)` chamado antes do `commit`: "reação antes do commit ✗ → gancho de 'ao confirmar' (A2)".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça a gravação do evento e a reação que manda o e-mail. E use a IA para a conta da cadeia síncrona, da A1: o produto das três disponibilidades. Ela costuma acertar, uns noventa e sete vírgula quatro por cento. Refaça você mesmo antes de usar o número.
+No código que ela gerar, confira três coisas.
 Primeiro, a escrita dupla, ou dual write: gravar no banco e publicar no broker em sequência, sem outbox. É o erro que você viu no módulo doze, e a IA o comete com frequência.
-Segundo, o conteúdo: dados pessoais copiados para dentro do evento sem necessidade.
+Segundo, o conteúdo: dados pessoais copiados para dentro do evento sem necessidade. O evento leva o id do cliente.
+Terceiro, quando a reação roda. Se o e-mail sai antes do commit, o cliente recebe o aviso de um pedido que pode ser desfeito. A reação vai no gancho de "ao confirmar".
 
 ### 9. Fechamento (≈ 20 s)
 

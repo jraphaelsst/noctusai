@@ -172,11 +172,16 @@ Aponte os problemas e a correção de cada um.
 - *Gabarito:* (1) `total REAL` é ponto flutuante: trocar por centavos em inteiro (ou decimal). (2) `telefone_cliente INTEGER`: telefone é texto numa forma canônica; e mora na tabela de clientes, não copiado no pedido. (3) `cliente_id` sem `NOT NULL` e sem `REFERENCES clientes(id)`: falta a chave estrangeira e a regra de não ficar vazio.
 - *Erro típico:* corrigir só o dinheiro. A IA costuma errar os três: dinheiro, identificador e regra só no código.
 
+**P17 · O6 · interpretar · → §7, A1, A2**
+A IA rodou o teste do esquema no SQLite e relatou: "inseri um pedido com `cliente_id = 999`, que não existe, e ele foi aceito; o banco está correto". Na mesma resposta, a função de parcelas devolve `[33.33, 33.33, 33.33]` para R$ 100,00. O que cada resultado diz?
+- *Gabarito:* o pedido aceito com um cliente que não existe mostra que a chave estrangeira não foi conferida: no SQLite ela vem desligada, e falta `PRAGMA foreign_keys = ON;` na conexão (o resultado certo era `FOREIGN KEY constraint failed`). As parcelas somam 99,99: um centavo sumiu. A conta deve ser em centavos (10.000 ÷ 3 = 3.333, resto 1), com o resto numa das parcelas: 3.333 + 3.333 + 3.334.
+- *Erro típico:* aceitar o "o banco está correto" da IA. Um pedido aceito apontando para o que não existe é a prova de que a regra não está valendo.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1 · O2: P2 · O3: P3, P4 · O4: P5, P6 · O5: P7, P8 · O6: P9, P10, P11, P12, P13 · O7: P14, P15 · O8: P16.
+- **Todo objetivo tem pergunta:** O1: P1 · O2: P2 · O3: P3, P4 · O4: P5, P6 · O5: P7, P8 · O6: P9, P10, P11, P12, P13, P17 · O7: P14, P15 · O8: P16.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** `.schema`, `PRAGMA`, `GROUP BY` e as mensagens de erro estão em A1; teto em centavos, parcelas e `Decimal` de float, em A2; o teto de 32 bits vem da aula 1.1 §5, anterior.
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 1 · calcular 3 · achar 1 · diferenciar 2 · decidir 3 · refutar 2 · interpretar 4. **Total: 16.**
+- **Contagem por tipo:** explicar 1 · calcular 3 · achar 1 · diferenciar 2 · decidir 3 · refutar 2 · interpretar 5. **Total: 17.**
 
 ## Revisão
 
@@ -185,3 +190,4 @@ Aponte os problemas e a correção de cada um.
 - **Lacunas que ficaram:** os números do índice de Vancouver (início 1.000, cerca de 524 em nov/1983, cerca de 1.098 recalculado) vêm de memória de relatos da imprensa da época. São muito citados; conferidos em 2026-12-15 em duas fontes secundárias que citam a imprensa de 1983 (o *Wall Street Journal* de 8/11/1983 e o *Toronto Star* de 29/11/1983, ambos sem acesso aberto); fontes na ficha.
 - **2026-12-15 (decisão do dono: sem leitura fora do vídeo, sem teto de tempo):** o "Para aprofundar" do roteiro virou a seção narrada "Aprofundando" (NARRAÇÃO + TELA), com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo e agora apontam para conteúdo narrado na aula. Nenhuma pergunta mudou.
 - 2026-12-15 — checagem de fatos: 2 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados). Nota interna e marca da TELA retiradas. Fontes com URL na ficha do roteiro.
+- 2026-12-15 — ordem nova (Da prática → Aprofundando → Com a IA): o Com a IA (§7) vira demonstração em IA1 (básico) e IA2 (aprofundando, com A1 e A2); a ponte de A2 que dizia que o "Da prática" vinha "logo a seguir" agora diz que ele já foi visto (§5 vem antes); os ponteiros §7 continuam valendo; nova P17 (interpretar a saída da IA, → §7, A1, A2).

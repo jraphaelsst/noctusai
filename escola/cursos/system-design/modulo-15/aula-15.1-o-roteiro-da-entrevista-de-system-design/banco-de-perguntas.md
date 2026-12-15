@@ -151,8 +151,14 @@ Você quer saber se o Postgres de homologação aguenta a ordem de grandeza da s
 - *Gabarito:* `pgbench`: `pgbench -i -s 10 banco` para criar as tabelas e `pgbench -c 10 -j 2 -T 60 banco` para rodar; leio `tps = …`. Cuidado: a transação padrão tem cinco comandos (três atualizações, uma leitura, uma inserção), então tps ≠ escritas simples por segundo; o número serve para ordem de grandeza e comparação, e o número de verdade vem do teste de carga com o meu padrão de acesso.
 - *Erro típico:* copiar o tps como "escritas por segundo" da estimativa, ou rodar o `redis-benchmark` na mesma máquina e tratar o resultado como o que a aplicação verá pela rede.
 
+**B17 · O6 · interpretar · → §8 (IA2), A1**
+Você pediu à IA, no papel de candidato, a banda de um app com páginas de 400 KB e pico de 250 req/s. Ela respondeu: "400 KB × 250 = 100 MB/s; cabe com folga num link de 1 Gbps". O que está errado, qual é a banda certa e o que muda no desenho?
+- *Gabarito:* Faltou o × 8: rede se mede em bits. 100 MB/s × 8 = 800 Mbps, quase todo o link de 1 Gbps, sem folga para o pico seguinte. A conta que pesa é a de banda, e ela puxa a CDN.
+- *Erro típico:* aceitar a conta porque a multiplicação está certa; o erro é de unidade, não de aritmética.
+
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar).** Narração sem mudança (1.013 palavras). Criado o "Para aprofundar" com A1 (cadeia vazão → armazenamento → banda, com bits × bytes), A2 (de onde vêm os números de bolso e como conferir com `pgbench` e `redis-benchmark`), A3 (teste da pergunta que muda o desenho; "você decide" → assumir e escrever o número), A4 (frase de trade-off em três partes). Glossário: QPS, banda, tráfego de fundo. Teste da aula mantido, agora com ponteiros. Nenhum erro de precisão encontrado no conteúdo existente.
 - **Lacunas que ficaram:** o caso do Drive vem do material E1 (interno), não de fonte pública datada; os números de bolso são ordens de grandeza típicas nossas (o A2 diz como medir). O limiar da prova (18/27) segue como proposta para o dono avaliar.
 - **2026-12-15 (decisão do dono: tudo dentro da aula).** O "Para aprofundar" (leitura fora do vídeo) virou a seção narrada §7 "Aprofundando", com as mesmas partes A1… (TELA + NARRAÇÃO, nada de conteúdo perdido); os ponteiros `→ An` continuam valendo e agora apontam para partes narradas. Sem teto de tempo: narração total 1.811 palavras (≈ 10,3 min), dos quais 797 na seção "Aprofundando".
+- **2026-12-15 (ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração).** A §8 "Com a IA" passou a IA1 (o básico com a IA: o pedido, a resposta e o que conferir) e IA2 (aprofundando com a IA: partes A1 e outras aplicadas com a IA, com os erros típicos de antes mantidos). Ponteiros `→ §8` continuam valendo. Nova pergunta B17 (interpretar a saída da IA, → §8 IA2). Narração total 1811 → 2045 palavras (330 na seção "Com a IA").

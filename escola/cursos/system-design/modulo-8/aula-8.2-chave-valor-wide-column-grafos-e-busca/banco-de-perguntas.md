@@ -149,12 +149,20 @@ Numa consulta à `pg_replication_slots`, o slot `cdc_busca` aparece com `active 
 - *Gabarito:* o leitor do CDC parou (slot inativo) e o banco está guardando o log por ele: +46 GB em um dia; no ritmo atual, o disco enche em cerca de um dia. Agora: religar o leitor (o worker). Se não der a tempo, remover o slot conscientemente, sabendo que o CDC terá de recarregar a busca do zero. Para o futuro: alerta no número de bytes e `max_slot_wal_keep_size` como teto.
 - *Erro típico:* aumentar o disco e esperar. Só adia: o slot parado segura o log para sempre.
 
+**P16 · O3 · interpretar · → §8, A1**
+A IA entregou a busca de produtos e diz que "está pronta". Você roda e vê:
+`ALTER TABLE produtos ADD COLUMN busca tsvector GENERATED ALWAYS AS (to_tsvector('portuguese', unaccent(nome))) STORED;` → `ERROR: generation expression is not immutable` · e, na consulta, `WHERE busca @@ to_tsquery('portuguese', $1)`, que falha quando o usuário digita `tênis "corrida"`.
+Explique os dois erros e o que você pede no lugar.
+- *Gabarito:* (1) a coluna gerada só aceita funções imutáveis (mesmo resultado para a mesma entrada), e o `unaccent` não é declarado assim, porque depende do dicionário configurado: a saída é a função `sem_acento`, que embrulha o `unaccent` com o dicionário fixo e é declarada `IMMUTABLE`. (2) `to_tsquery` espera a sintaxe dela (operadores `&`, `|`, `!`) e quebra com o texto livre do usuário, como aspas: usar `websearch_to_tsquery`, que aceita o texto como o usuário digita. E nos dois lados a mesma configuração (`portuguese`) e a mesma `sem_acento`. Por fim, conferir com `EXPLAIN ANALYZE` que o índice GIN foi usado.
+- *Erro típico:* "trocar a coluna gerada por um `unaccent` na consulta". Aí o lado da coluna fica sem tirar acento, os dois lados não batem, e "José" deixa de achar "Jose".
+
 ### Conferência nos dois sentidos
-- **Todo objetivo tem pergunta:** O1: P3, P7 · O2: P1, P2 · O3: P5, P13, P14 · O4: P8, P9 · O5: P6, P10, P15 · O6: P4, P11, P12.
+- **Todo objetivo tem pergunta:** O1: P3, P7 · O2: P1, P2 · O3: P5, P13, P14, P16 · O4: P8, P9 · O5: P6, P10, P15 · O6: P4, P11, P12.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** SQL da receita e leitura do `EXPLAIN ANALYZE` → A1 (criado nesta revisão); trigramas → A2; formatos no relacional → A3; slot, `pg_replication_slots`, `pg_wal_lsn_diff`, `max_slot_wal_keep_size` e o id do documento como idempotência → A4; idempotência como conceito → aula 7.5; conta de ordem de grandeza → aula 5.5.
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 2 (P1, P10) · calcular 1 (P2) · achar 2 (P5, P6) · diferenciar 2 (P3, P4) · decidir 3 (P7, P8, P9) · refutar 2 (P11, P12) · interpretar 3 (P13, P14, P15). **Total: 15.**
+- **Contagem por tipo:** explicar 2 (P1, P10) · calcular 1 (P2) · achar 2 (P5, P6) · diferenciar 2 (P3, P4) · decidir 3 (P7, P8, P9) · refutar 2 (P11, P12) · interpretar 4 (P13, P14, P15, P16). **Total: 16.**
 
 ## Revisão
 - 2026-12-15 (revisão 2): mapa do assunto em 7 camadas; objetivos O1–O6; "Para aprofundar" A1 (receita da busca em SQL + `EXPLAIN ANALYZE`), A2 (`pg_trgm` e similaridade), A3 (o mesmo formato no relacional, `WITH RECURSIVE`), A4 (CDC por slot de replicação, leitor parado, teto de log); glossário ganhou `@@`, `EXPLAIN ANALYZE`, função imutável, similaridade por trigramas, slot de replicação, `WITH RECURSIVE`. Precisão corrigida na narração: "a busca volta vazia" → "perde resultados" (998 → 998 palavras; a narração está a 52 palavras do teto e não recebe mais nada). O exercício pedia a receita e o `EXPLAIN ANALYZE` sem o SQL ter sido ensinado: agora aponta para A1. A resposta 1 do teste afirmava "relacional com duas junções" sem a aula ensinar: agora ensinado em A3. Lacunas que ficam: sinônimos (dicionário de sinônimos) e busca semântica são só nomeados, não cobrados além da diferença conceitual (P4).
 - 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§7), com A1–A4 narrados em TELA/NARRAÇÃO (850 palavras, ≈ 4 min 50 s); sem teto de tempo; narração total 1848 palavras (~10,6 min). Ponteiros `→ An` mantidos.
+- 2026-12-15: ordem Da prática → Aprofundando → Com a IA; o "Com a IA" virou demonstração (IA1 o básico com a IA, IA2 aprofundando com a IA), com os erros típicos antigos mantidos na IA2. Ponteiros `→ §n` do Com a IA continuam válidos. Pergunta nova: P16 (interpretar o erro do banco e a consulta que a IA escreveu, → §8, A1). Total 16.

@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 8 · Modelos de dados e armazenamento |
-| Duração-alvo | ~8,5 min de narração (≈ 1488 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
+| Duração-alvo | ~9,3 min de narração (≈ 1635 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno separa o banco que opera (OLTP: muitas consultas pequenas) do banco que responde relatórios (análise: poucas consultas que varrem muito), sobe a escada de separação (réplica de leitura → tabela de resumo → armazém colunar alimentado em lote ou por CDC, sabendo que a réplica não isola consultas longas) e sabe que relatório lê cópia e decisão lê a fonte. |
 | Pré-requisito | Aula 8.2 (wide-column ≠ colunar) · Aula 8.3 (log e CDC) |
 | Fontes (internas, não narradas) | DDIA cap. 3 (OLTP × OLAP; data warehouse; ETL; esquema estrela; armazenamento orientado a colunas e compressão) · documentação do PostgreSQL (réplica de leitura / hot standby) · E1, vídeo `E1:V04` [12:01–13:30] (o painel de BI que trava o banco do e-commerce; réplica de leitura não é CQRS) · documentação do PostgreSQL (hot standby: cancelamento por conflito com a recuperação; `hot_standby_feedback` e inchaço no primário; visões materializadas) · caixa de ferramentas (privada) item 33 (analytics fora do OLTP) · **Checagem de fatos 2026-12-15:** `max_standby_streaming_delay` "The default is 30 seconds"; `hot_standby_feedback` padrão `off`: https://www.postgresql.org/docs/current/runtime-config-replication.html (lido 2026-12-15) |
 | Aplicação de referência | iFood: o pedido (operação) × o relatório do restaurante e o painel da diretoria (análise), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (14 perguntas, com gabarito) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (15 perguntas, com gabarito) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (a tabela de resumo em SQL; achar a consulta que pesa com `pg_stat_activity`, `pg_stat_statements` e o `rows=` do EXPLAIN; réplica na prática: atraso, cancelamento e `hot_standby_feedback`; a conta do colunar); corrigido o exercício passo 3, que dizia o contrário da regra ("leria a fonte da verdade para decidir? Se sim, o desenho está errado"); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (a tabela de resumo em SQL; achar a consulta que pesa com `pg_stat_activity`, `pg_stat_statements` e o `rows=` do EXPLAIN; réplica na prática: atraso, cancelamento e `hot_standby_feedback`; a conta do colunar); corrigido o exercício passo 3, que dizia o contrário da regra ("leria a fonte da verdade para decidir? Se sim, o desenho está errado"); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -139,12 +139,26 @@ E tem a compressão. A coluna cidade tem poucas cidades diferentes, repetidas mi
 O ganho vem de duas coisas que se multiplicam: ler menos colunas e comprimir melhor. Por isso o mesmo relatório que leva minutos no banco de operação leva segundos no armazém.
 E o inverso também vale. Buscar um pedido inteiro pela chave é ruim no colunar, porque as vinte e cinco colunas moram em vinte e cinco lugares diferentes.
 
-### 7. Com a IA (≈ 30 s)
+### 7. Com a IA (≈ 1 min 15 s)
 
-**TELA:** uma conversa genérica com uma IA. O pedido: "faça o painel de faturamento por cidade dos últimos 90 dias". A resposta mostra uma consulta com várias junções apontada para o banco principal; o destino troca para "tabela de resumo". Uma segunda resposta, "conferir estoque na réplica", ganha um ✗ na cor de alerta e a regra "decisão lê a fonte".
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal de um assistente de IA (o exemplo é o Claude Code; qualquer assistente serve). O pedido: "Faça o painel de faturamento por cidade dos últimos 90 dias." A resposta mostra uma consulta com várias junções, apontada para a conexão `DATABASE_URL` do app, o banco principal; o destino troca, na mão do aluno, para "réplica ou tabela de resumo". Depois, o pedido "aproveite e alivie o principal", e uma segunda resposta: "mover para a réplica: o relatório de vendas e a conferência de estoque no checkout". A primeira ganha ✓; "conferência de estoque" ganha ✗ na cor de alerta e a regra "relatório lê a cópia · decisão lê a fonte". Carimbo no canto: "a IA executa, você julga".
 
 **NARRAÇÃO:**
-A IA escreve a consulta de relatório com facilidade, e quase sempre contra o banco principal, porque é a conexão que ela encontra no código. Confira onde a consulta roda e quantas linhas varre: se varre milhões a cada abertura do painel, peça a tabela de resumo. E confira o erro oposto: a IA às vezes manda uma leitura de decisão, como o estoque ou o saldo, para a réplica, para aliviar o principal. Decisão lê a fonte.
+Agora, a aula feita com uma IA. O exemplo é o Claude Code, mas vale para qualquer assistente.
+O básico: peça o painel de faturamento. A IA escreve a consulta de relatório com facilidade, e quase sempre contra o banco principal, porque é a conexão que ela encontra no código. Confira onde a consulta roda.
+E confira o erro oposto. Peça para aliviar o principal, e ela às vezes manda para a réplica também uma leitura de decisão, como o estoque no checkout ou o saldo. O relatório pode ir. O estoque, não. Relatório lê a cópia; decisão lê a fonte.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um novo pedido: "Ache a consulta que mais pesa no banco e faça a tabela de resumo do painel." A resposta mostra a consulta da lupa 1 da A2, `pg_stat_activity`, e a frase "a mais pesada é a do painel, que está rodando há 3 min"; ao lado, a lupa 2, `pg_stat_statements`, ordenada por `total_exec_time`, põe no topo outra consulta, "3 s × 200 por dia", e o carimbo "o que pesa no total". Depois, a visão materializada da A1 escrita pela IA, com `REFRESH MATERIALIZED VIEW CONCURRENTLY` e **sem** o índice único; o banco devolve um erro na cor de alerta, e o `CREATE UNIQUE INDEX` aparece no lugar certo. Por fim, um `EXPLAIN ANALYZE` do painel novo: "`Seq Scan on vendas_dia_cidade_categoria … rows=40000`" com ✓, "varre o resumo, não os 30 milhões".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça à IA para achar a consulta que pesa, e para montar a tabela de resumo da parte um.
+Na busca, confira qual lupa ela usou. O que está rodando agora mostra a consulta mais longa do momento. O que pesa no total é outra pergunta, e quem responde é o pg stat statements, ordenado pelo tempo total. Uma consulta curta, chamada duzentas vezes por dia, pode pesar mais que a do painel.
+Na visão materializada, o erro típico é pedir o recálculo "concurrently" sem criar o índice único. O banco recusa.
+E confira quantas linhas o painel novo varre, com o EXPLAIN ANALYZE. Ele deve ler o resumo, com milhares de linhas, não os trinta milhões de pedidos a cada abertura.
 
 ### 8. Fechamento (≈ 15 s)
 

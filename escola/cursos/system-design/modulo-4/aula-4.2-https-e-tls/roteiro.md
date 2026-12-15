@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 4 · Segurança básica (todo sistema precisa) |
-| Duração-alvo | ~10,5 min de narração (≈ 1833 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
+| Duração-alvo | ~11,1 min de narração (≈ 1948 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
 | Objetivo | Ao final, o aluno explica o que a criptografia em trânsito protege (sigilo, integridade e a identidade do servidor) e o que ela não protege (o dado antes e depois do caminho, os metadados e a honestidade do site). Sabe que a renovação do certificado precisa ser automática e que desligar a verificação derruba a garantia de identidade. |
 | Pré-requisito | Aula 1.5 (IP, DNS, TCP) e aula 1.6 (HTTP) · Aula 4.1 |
 | Fontes (internas, não narradas) | S3 L03 48:30–51:00 · S3 insight I1-34 · RFC 9110 (HTTP semântica, esquema https) · RFC 8446 (TLS 1.3: handshake de uma ida e volta, propriedades de segurança) · RFC 6797 (HSTS) · MDN "Transport Layer Security" e "Strict-Transport-Security" · fecho da seção 7: exemplo genérico nosso (notebook ou servidor com disco cifrado, desligado × ligado e desbloqueado; volta na 14.4) · CA/Browser Forum, Baseline Requirements (ballot SC-081: validade máxima de 200 dias a partir de 15/03/2026, 100 dias a partir de 15/03/2027, 47 dias a partir de 15/03/2029) · OWASP (certificate pinning: risco de quebra na rotação) · checagem de fatos 2026-12-15: CA/Browser Forum, ballot SC-081v3 aprovado em 11/04/2025 (de 398 a 47 dias, de mar./2026 a mar./2029), https://cabforum.org/2025/04/11/ballot-sc081v3-introduce-schedule-of-reducing-validity-and-data-reuse-periods/ (lido 2026-12-15); degraus 200 dias (15/03/2026), 100 (15/03/2027), 47 (15/03/2029), https://www.digicert.com/blog/tls-certificate-lifetimes-will-officially-reduce-to-47-days (lido 2026-12-15) · saída do `curl -v` conferida rodando curl 7.82.0 (OpenSSL 1.1.1n) em 2026-12-15: mesmas linhas `SSL connection using TLSv1.3 / TLS_AES_256_GCM_SHA384`, `subject`, `start date`, `expire date`, `subjectAltName … matched`, `issuer`; no curl atual a linha `SSL connection using` tem 4 campos · Let's Encrypt, primeiro certificado em 14/09/2015, https://letsencrypt.org/2015/09/14/our-first-cert/ (lido 2026-12-15) |
 | Aplicação de referência | app de banco no Wi-Fi público, real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (13 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): novo fecho de 30 s "e o dado parado?": a cifra do dado guardado só protege enquanto a chave não está carregada na memória (servidor desligado × rodando) · exemplo trocado por um genérico (decisão do dono), 2026-12-04: o fecho usa um notebook ou servidor genérico com disco cifrado · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): custo da fixação de certificado (quebra na troca); validade máxima caindo (200 → 100 → 47 dias) e renovação automática obrigatória; "Da prática" ganha o servidor como cliente (TLS também nas chamadas de saída); bloco novo "Com a IA" (desligar a verificação de certificado como "correção"); pergunta 1 virou cenário · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 13 perguntas em `banco-de-perguntas.md`; precisão: o HSTS só protege a partir da primeira visita (narração +3 palavras, 906 → 909; glossário); "Para aprofundar" A1 (ler o certificado no navegador e com `curl -v`), A2 (cadeia de confiança), A3 (a conta das idas e voltas, TLS 1.2 × 1.3, reúso da conexão), A4 (HSTS: `max-age`, primeira visita, pré-carga), A5 (o que fica visível: IP, DNS, SNI, tamanho), A6 (renovação automática por ACME, com monitoramento); ponteiros no teste · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | v1 (2026-12-04): novo fecho de 30 s "e o dado parado?": a cifra do dado guardado só protege enquanto a chave não está carregada na memória (servidor desligado × rodando) · exemplo trocado por um genérico (decisão do dono), 2026-12-04: o fecho usa um notebook ou servidor genérico com disco cifrado · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): custo da fixação de certificado (quebra na troca); validade máxima caindo (200 → 100 → 47 dias) e renovação automática obrigatória; "Da prática" ganha o servidor como cliente (TLS também nas chamadas de saída); bloco novo "Com a IA" (desligar a verificação de certificado como "correção"); pergunta 1 virou cenário · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 13 perguntas em `banco-de-perguntas.md`; precisão: o HSTS só protege a partir da primeira visita (narração +3 palavras, 906 → 909; glossário); "Para aprofundar" A1 (ler o certificado no navegador e com `curl -v`), A2 (cadeia de confiança), A3 (a conta das idas e voltas, TLS 1.2 × 1.3, reúso da conexão), A4 (HSTS: `max-age`, primeira visita, pré-carga), A5 (o que fica visível: IP, DNS, SNI, tamanho), A6 (renovação automática por ACME, com monitoramento); ponteiros no teste · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -83,7 +83,7 @@ Na nossa opinião, a regra mais segura é cifrar também por dentro, porque a re
 E lembre que o seu servidor também é cliente. Quando ele chama o gateway de pagamento, outra API ou o banco de dados em outra máquina, esse caminho também precisa de TLS, com o certificado conferido.
 Para sites, há um cabeçalho chamado **HSTS** que avisa ao navegador: "aqui, só HTTPS, sempre". Depois da primeira visita, ninguém consegue rebaixar a conexão para o HTTP puro.
 
-### 7. Aprofundando (≈ 5 min 15 s)
+### 7. Aprofundando (≈ 5 min 25 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Seis cartões: "A1 · ler um certificado", "A2 · a cadeia de confiança", "A3 · quanto tempo o HTTPS custa", "A4 · HSTS em detalhe", "A5 · o que quem está no caminho ainda vê", "A6 · renovação automática".
 
@@ -114,7 +114,7 @@ E a **validade**: de quando até quando.
 *  SSL certificate verify ok.
 ```
 
-Cada linha se acende conforme a narração. No fim, `curl -k` aparece com um ✗ e a seta "a mesma 'correção' perigosa do 'Com a IA' (§9)".
+Cada linha se acende conforme a narração. No fim, `curl -k` aparece com um ✗ e o rótulo "conferência de identidade desligada: aceita qualquer servidor".
 
 **NARRAÇÃO:**
 No terminal, "curl menos v", seguido do endereço, mostra a conversa de abertura. Uma saída típica está na tela, resumida.
@@ -124,7 +124,7 @@ A primeira linha diz a versão do TLS combinada, um ponto três, e o conjunto de
 "Issuer" é quem assinou.
 E "verify ok" quer dizer que a cadeia até uma autoridade confiável foi conferida.
 Quando algo falha, o curl para e diz o motivo. Por exemplo: um nome que não bate, ou um certificado vencido.
-Cuidado com a opção "menos k". Ela pula essa conferência. É a mesma "correção" perigosa que você vai ver no "Com a IA", no fim da aula.
+Cuidado com a opção "menos k". Ela pula essa conferência. A conexão continua cifrada, mas você passa a aceitar qualquer servidor, inclusive o homem no meio. É a "correção" perigosa mais comum para um erro de certificado. Não use, nem "só para testar", porque ela costuma ir para produção.
 
 #### A2 — A cadeia de confiança
 
@@ -134,7 +134,7 @@ Cuidado com a opção "menos k". Ela pula essa conferência. É a mesma "correç
 O certificado do site quase nunca é assinado direto pela autoridade em que o aparelho confia. Há uma **cadeia**.
 A **raiz**, que é a autoridade que já vem instalada no sistema ou no navegador, assina uma **intermediária**. E a intermediária assina o certificado do site, que se chama **folha**.
 O servidor precisa enviar a folha **e** as intermediárias. O aparelho completa com a raiz que já tem.
-Se o servidor esquece a intermediária, alguns clientes conseguem se virar, e outros não. Aí o erro aparece "só no celular", ou "só no servidor". Por isso, o "Com a IA" manda conferir se a cadeia está instalada, antes de pensar em desligar a verificação.
+Se o servidor esquece a intermediária, alguns clientes conseguem se virar, e outros não. Aí o erro aparece "só no celular", ou "só no servidor". Por isso, diante de um erro de certificado, confira se a cadeia está completa. Desligar a verificação nunca é a correção.
 E o relógio errado também quebra. Se a máquina acha que está em 2019, um certificado emitido em 2026 parece "ainda não válido".
 
 #### A3 — Quanto tempo o HTTPS custa: a conta das idas e voltas
@@ -153,7 +153,7 @@ E o processamento de cifrar? É pequeno nos processadores de hoje, que têm inst
 **TELA:** o cabeçalho `Strict-Transport-Security: max-age=31536000; includeSubDomains`. Rótulos: "`max-age`: por quantos segundos o navegador lembra (31.536.000 s = 365 dias)" e "`includeSubDomains`: vale para os subdomínios". Depois, uma linha do tempo: "1ª visita, digitando só 'loja.exemplo'" → cai no HTTP puro → um homem no meio aparece ali, em vermelho. Por fim, uma lista embutida no navegador, "lista de pré-carga (*preload*)": o site inscrito já começa em HTTPS na primeira visita.
 
 **NARRAÇÃO:**
-No "Da prática", logo a seguir, vai aparecer o **HSTS**: um cabeçalho que avisa ao navegador "aqui, só HTTPS, sempre". Aqui, ele em detalhe.
+No "Da prática", apareceu o **HSTS**: um cabeçalho que avisa ao navegador "aqui, só HTTPS, sempre". Aqui, ele em detalhe.
 O cabeçalho tem duas partes. "Max age" é por quantos segundos o navegador lembra a regra. Trinta e um milhões e meio de segundos são trezentos e sessenta e cinco dias. E "include sub domains" estende a regra aos subdomínios.
 O limite: o navegador só aprende a regra **na primeira visita** feita por HTTPS. Antes disso, quem digita só "loja ponto exemplo" pode cair primeiro no HTTP puro. E um homem no meio pode atacar justamente essa primeira vez.
 Para fechar essa porta, os navegadores mantêm uma **lista de pré-carga**, em inglês *preload*. Os sites inscritos nela usam HTTPS desde a primeira visita, porque a regra já vem dentro do navegador.
@@ -185,14 +185,23 @@ Com validades de quarenta e sete dias, um certificado renovado na mão vence ant
 Uma última fronteira. Cifrar o dado **guardado** também tem limite. Pense num notebook ou num servidor com o disco inteiro cifrado. Desligado, ele está protegido: quem rouba o disco só vê dados embaralhados.
 Mas, depois que ele é ligado e desbloqueado, a chave fica carregada na memória. Quem consegue entrar na máquina ligada lê os dados, como o próprio sistema lê. A cifra protege o disco roubado, não a máquina rodando. Isso volta no módulo catorze.
 
-### 9. Com a IA (≈ 30 s)
+### 9. Com a IA (≈ 1 min)
 
-**TELA:** um console genérico com o erro "certificado não confiável" na cor de alerta. Um cartão "sugestão da IA" mostra três formas genéricas da mesma ideia, cada uma com ✗: `verify=False`, `rejectUnauthorized: false`, `curl -k`, e o rótulo "conferência de identidade desligada". Ao lado, um cartão "confira" com o caminho certo, com ✓: "o nome bate com o certificado?", "a cadeia da autoridade está instalada?", "o relógio da máquina está certo?".
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal com o Claude Code, como exemplo de assistente. O pedido, em texto: "O meu site tem cadeado. Explique o que o HTTPS garante aqui e o que ele não protege." A resposta, curta: "Garante: ninguém no caminho lê, ninguém altera sem ser notado, e você fala com o dono do endereço. Não protege: o banco de dados se vazar, o aparelho infectado. E o cadeado garante que o site é confiável." A última frase ganha ✗. Um cartão "confira": "as três garantias?", "o que fica de fora?", "o cadeado = site honesto?".
 
 **NARRAÇÃO:**
-Quando aparece um erro de certificado, a correção mais rápida que a IA costuma sugerir é desligar a conferência. O erro some, e junto some uma das três garantias: você passa a aceitar qualquer servidor, inclusive o homem no meio.
-Não aceite essa correção, nem "só para testar", porque ela costuma ir para produção.
-Peça à IA a causa do erro: o nome que não bate, a autoridade que falta instalar, o relógio errado da máquina. E corrija a causa.
+Agora, a aula feita com um assistente de IA. Aqui, o Claude Code, como exemplo. Peça o que o HTTPS garante e o que ele não protege, e confira com a aula.
+As três garantias estão lá: sigilo, integridade e identidade. O que fica de fora também: o dado guardado e o aparelho. Mas a última frase escorregou. O cadeado não quer dizer que o site é honesto. Quer dizer só que você fala, de forma privada, com o dono daquele endereço.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um console genérico com o erro "certificado não confiável" na cor de alerta. O pedido: "Corrija este erro na chamada ao gateway." Um cartão "sugestão da IA" mostra três formas genéricas da mesma ideia, cada uma com ✗: `verify=False`, `rejectUnauthorized: false`, `curl -k`, e o rótulo "conferência de identidade desligada". Depois, o pedido refeito: "Leia esta saída de `curl -v` e diga a causa." Um cartão "confira" com o caminho certo, com ✓: "o nome bate com o certificado?", "a cadeia da autoridade está instalada?", "o relógio da máquina está certo?".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Quando aparece um erro de certificado, a correção mais rápida que a IA costuma sugerir é desligar a conferência. Você já sabe o que isso faz: o erro some, e junto some a identidade. Você passa a aceitar qualquer servidor, inclusive o homem no meio.
+Não aceite essa correção, nem "só para testar". Refaça o pedido: cole a saída do "curl menos v", como na parte um, e peça a causa. O nome que não bate, a intermediária que o servidor não envia, o relógio errado da máquina. E corrija a causa.
 
 ### 10. Fechamento (≈ 15 s)
 

@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 7 · Confiabilidade e operação |
-| Duração-alvo | ~10,0 min de narração (≈ 1752 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
+| Duração-alvo | ~11,0 min de narração (≈ 1920 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno entrega uma versão nova sem parar o sistema: artefato construído uma vez (container), pipeline de CI/CD, rollout gradual (rolling, blue-green, canário, feature flag) e rollback rápido, com o código e o banco compatíveis entre a versão velha e a nova; e sabe que réplicas da mesma imagem não protegem contra um deploy ruim (modo comum), o que exige canário com observação suficiente e rollback. |
 | Pré-requisito | Aula 7.2 (balanceador e checagem de saúde) · Aula 7.3 (orçamento de erro) · Aula 7.6 (métricas) |
 | Fontes (internas, não narradas) | **Sem material do especialista** (mapa v2 §1: 7.6, hoje 7.7, segue com fonte nossa; o vídeo `E1:V32` só cita CI/CD). Google, *Site Reliability Engineering* (2016), cap. 1 (cerca de 70% das quedas vêm de mudanças num sistema em produção; rollout gradual, detectar rápido, voltar atrás com segurança) e cap. 8 (engenharia de release) · Forsgren, Humble e Kim, *Accelerate* (2018): as quatro métricas DORA · documentação do Kubernetes: Deployment com rolling update e readiness probe · documentação da Apple (App Store Connect, lançamento em fases de 7 dias para atualizações automáticas) e do Google Play (lançamento gradual por porcentagem) · S3 insights I1-88 (container acaba com o "funciona na minha máquina"), I1-93 (CI/CD: push → teste → build → imagem → registro → deploy), I2-64 (deploy consome o orçamento de disponibilidade) · lacuna G4 · relatório Lions (Ariane 5) e aula 7.2 para o modo comum aplicado a deploy · Google SRE cap. 8 e *SRE Workbook* cap. 16 (canário: tamanho da fatia e tempo de observação; configuração como código) · caixa de ferramentas (privada) item 28 · **Checagem de fatos 2026-12-15:** "roughly 70% of outages are due to changes in a live system": https://sre.google/sre-book/introduction/ (lido 2026-12-15); Apple, lançamento em fases de 7 dias (1%, 2%, 5%, 10%, 20%, 50%, 100%; pausa de até 30 dias): https://developer.apple.com/help/app-store-connect/update-your-app/release-a-version-update-in-phases/ (lido 2026-12-15) |
 | Precisão (⚠) | Durante o rollout as duas versões rodam juntas: o código novo precisa aceitar o dado do velho e o velho precisa aguentar o dado do novo. Migração de banco em duas fases (expandir, depois contrair), para o rollback não quebrar. Deploy ≠ lançamento: a feature flag separa os dois. O "Da prática" é **experiência nossa** (e das pesquisas DORA), marcado como tal. |
 | Aplicação de referência | lançamento gradual de recurso em app grande (lojas de aplicativo com lançamento em fases), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (15 perguntas, com gabarito) |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 15 perguntas em `banco-de-perguntas.md`; "Para aprofundar" A1–A6 (prontidão e saída limpa no rolling, conta do canário, expandir e contrair passo a passo com preenchimento em lotes, flag por porcentagem grudenta, as quatro métricas medidas, imagem única pelo digest e segredos fora do arquivo); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (16 perguntas, com gabarito) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 15 perguntas em `banco-de-perguntas.md`; "Para aprofundar" A1–A6 (prontidão e saída limpa no rolling, conta do canário, expandir e contrair passo a passo com preenchimento em lotes, flag por porcentagem grudenta, as quatro métricas medidas, imagem única pelo digest e segredos fora do arquivo); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
@@ -162,11 +162,27 @@ O pipeline certo constrói a imagem uma vez, etiqueta com o commit e **promove o
 Para conferir, compare o digest da imagem que roda no teste com o da que roda em produção. O registro de imagens e o comando docker inspect mostram. Se diferem, o que você testou não é o que está no ar.
 E os **segredos**, como senhas de banco e chaves de API, nunca ficam dentro da imagem nem no arquivo do pipeline, que vão para o repositório. Eles ficam no cofre de segredos do serviço de CI ou da nuvem, e entram como variáveis na hora de rodar.
 
-### 9. Com a IA (≈ 30 s)
+### 9. Com a IA (≈ 1 min 20 s)
 
-**TELA:** uma conversa genérica com uma IA. O pedido: "renomeie a coluna nome para nome_completo". A resposta mostra uma única migração "renomear coluna", e um ✗ na cor de alerta aparece sobre a caixa "v1 ainda rodando". Ao lado, a versão em fases: "adicionar · copiar · v2 usa · remover depois".
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal de um assistente de IA (o exemplo é o Claude Code; qualquer assistente serve). O pedido: "Quero trocar o checkout por uma versão nova sem tirar o site do ar. Me proponha a estratégia de deploy e como voltar atrás se der errado." A resposta: "Use blue-green: suba a v2 inteira ao lado da v1 e vire todo o tráfego de uma vez. Se der errado, vire de volta. A migração do banco roda antes, renomeando a coluna `nome` para `nome_completo`." Ao lado, um cartão "confira": "blue-green: voltar é virar a chave ✓"; "virar 100% de uma vez: a v2 quebra todo mundo junto (modo comum) — por que não canário? ✗"; "renomear a coluna antes: a v1 que ainda roda quebra, e a volta também ✗". Carimbo no canto: "a IA executa, você julga".
+
 **NARRAÇÃO:**
-A IA escreve pipelines e migrações muito rápido. Confira duas coisas. A migração feita de um passo só, como renomear uma coluna: ela quebra a versão velha que ainda está rodando durante o rollout, e quebra o rollback. Peça sempre em fases, expandir e contrair. E o pipeline que constrói a imagem de novo para cada ambiente: aí o que você testou não é o que vai para a produção.
+Agora, a aula feita com uma IA. O exemplo é o Claude Code, mas vale para qualquer assistente.
+O básico: descreva a troca que você quer fazer e peça a estratégia de deploy e o plano para voltar atrás.
+A resposta tem uma parte certa: no blue-green, voltar é virar a chave de volta. Mas leia com a aula. Virar todo o tráfego de uma vez faz a versão nova falhar para todo mundo junto; pergunte por que não um canário.
+E olhe a migração. Renomear a coluna num passo só quebra a versão velha que ainda está rodando, e quebra o rollback. As duas versões precisam conviver.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um novo pedido: "Escreva a migração em fases para renomear a coluna, e o pipeline que leva a imagem do teste à produção." A resposta mostra uma lista: "1 adicionar `nome_completo` · 2 `UPDATE clientes SET nome_completo = nome;` · 3 v2 lê a nova · 4 remover `nome`". O passo 2 ganha ✗: "uma transação na tabela inteira → em lotes de mil (A3)"; entre 3 e 4 aparece o degrau que faltou, "parar de gravar na velha, e só remover depois de dias estável". Depois, o pipeline: dois estágios, "teste: `docker build`" e "produção: `docker build`", com ✗ na cor de alerta: "construiu de novo"; ao lado, a versão da A6: "construir uma vez → promover o mesmo digest `sha256:…`". Uma linha do pipeline, `DB_SENHA: "s3nh4"`, ganha um cadeado riscado: "segredo no arquivo do pipeline".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça a migração em fases da parte três e o pipeline da parte seis.
+Na migração, confira os seis passos. A IA costuma juntar dois deles e pular um. Aqui, ela preenche a coluna nova com um comando só, na tabela inteira; peça em lotes, para não travar. E ela remove a coluna velha logo depois de a versão dois ler a nova, sem parar de gravar nela antes, e sem esperar dias estável.
+No pipeline, o erro clássico: construir a imagem de novo para cada ambiente. Aí o que você testou não é o que vai para a produção. Peça para promover o mesmo digest, e confira comparando os dois.
+E procure segredos escritos no arquivo do pipeline. Eles vão para o cofre, não para o repositório.
 
 ### 10. Fechamento (≈ 15 s)
 

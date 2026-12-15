@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 11 · Dados distribuídos I: replicação e particionamento |
-| Duração-alvo | ~10,5 min de narração (≈ 1.832 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 939 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
+| Duração-alvo | ~11,6 min de narração (≈ 2.033 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 939 palavras; a seção "Com a IA" tem ≈ 281 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno reconhece quando cada modelo aparece: multi-líder (várias regiões, aparelhos que editam sem rede, edição colaborativa) com o custo dos conflitos; sem líder com quórum ajustável (ONE / QUORUM / ALL), sabendo fazer a conta R + W > RF e o que ela **não** garante. |
 | Pré-requisito | Aulas 11.2 e 11.3 |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V28` [28:00–37:31] (nós num anel, fator de replicação, maioria como RF/2 + 1, nível de consistência escolhido por operação no código, régua entre disponibilidade e consistência; Discord usando um banco wide-column por anos) · DDIA cap. 5 (multi-líder: vários data centers, clientes offline, edição colaborativa, conflitos e resolução; sem líder: quóruns, w + r > n, limites do quórum, *sloppy quorum*, reparo na leitura) · documentação do Apache Cassandra (níveis de consistência ONE, QUORUM, ALL; *lightweight transactions*, escritas condicionais com Paxos) · documentação pública do DynamoDB (leitura eventual × fortemente consistente), do Azure Cosmos DB (níveis de consistência) e do MongoDB (*read concern* e *write concern*) · blog público de engenharia do Discord sobre como guardam mensagens (2017, Cassandra; 2023, migração para ScyllaDB) · DeCandia et al., "Dynamo" (SOSP 2007) · DDIA cap. 5 (reparo na leitura, anti-entropia; CRDT e transformação operacional) · documentação pública do DynamoDB (replicação com líder por partição) · **Checagem de fatos 2026-12-15:** Discord: mensagens no Cassandra desde 2017 e troca para o ScyllaDB (mesma família) concluída em maio de 2022, post de 06/03/2023, https://discord.com/blog/how-discord-stores-trillions-of-messages (lido 2026-12-15) · DynamoDB com líder por partição (Multi-Paxos; só o líder atende escrita e leitura forte): Elhemali et al., USENIX ATC 2022, https://www.usenix.org/system/files/atc22-elhemali.pdf (lido 2026-12-15) |
 | Aplicação de referência | editor de documentos que funciona sem rede (estilo Google Docs offline) · banco wide-column guardando as mensagens do Discord, reais (ver `../../APLICACOES-DE-REFERENCIA.md`). Só o que é público; desenhos genéricos. |
 | Precisão (METODOLOGIA §4) | (1) exemplo com RF = 3 e QUORUM = 2, o caso mais comum (a fonte usa RF = 10); (2) R + W > RF garante que a leitura cruza com a última escrita confirmada no caso normal, mas **não** dá a garantia forte (linearizabilidade): escritas simultâneas se resolvem por relógio, e escritas que falharam pela metade podem ficar num nó; (3) ajustar a consistência por operação não é raro (DynamoDB, Cosmos DB e MongoDB também deixam). |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (14 perguntas, com gabarito) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (15 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): CRDT e transformação operacional nomeados; reparo na leitura e anti-entropia; precisão "artigo do Dynamo (2007) ≠ DynamoDB de hoje (líder por partição)"; Discord: a troca posterior de banco da mesma família; bloco "Com a IA"; pergunta 1 virou cenário · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; partes A1–A4 (a conta do quórum para qualquer fator: maioria, nós fora = RF − W, RF par não aguenta mais quedas, o quórum frouxo; Cassandra na prática: fator por espaço de chaves, `CONSISTENCY`, `LOCAL_QUORUM`, `nodetool repair`, escrita condicional; o último vence com relógios que discordam, com números; a régua no DynamoDB, MongoDB e Cosmos DB e um contador CRDT feito à mão); teste com ponteiros; narração sem mudança (893 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): CRDT e transformação operacional nomeados; reparo na leitura e anti-entropia; precisão "artigo do Dynamo (2007) ≠ DynamoDB de hoje (líder por partição)"; Discord: a troca posterior de banco da mesma família; bloco "Com a IA"; pergunta 1 virou cenário · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; partes A1–A4 (a conta do quórum para qualquer fator: maioria, nós fora = RF − W, RF par não aguenta mais quedas, o quórum frouxo; Cassandra na prática: fator por espaço de chaves, `CONSISTENCY`, `LOCAL_QUORUM`, `nodetool repair`, escrita condicional; o último vence com relógios que discordam, com números; a régua no DynamoDB, MongoDB e Cosmos DB e um contador CRDT feito à mão); teste com ponteiros; narração sem mudança (893 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -198,13 +198,56 @@ O celular viu três curtidas dele e uma do notebook. O notebook viu duas do celu
 Nenhum incremento se perde, e não há conflito para ninguém resolver.
 É por isso que CRDTs servem para contadores, listas e texto colaborativo. Mas não servem para "saldo não pode ficar negativo". Essa regra precisa de alguém que diga não.
 
-### 8. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 1 min 35 s)
 
-**TELA:** uma janela de conversa genérica sugere "use QUORUM e o saldo fica consistente" e, em outro trecho, "leia o saldo, some, grave o novo saldo", os dois na cor de alerta. Ao lado, o cartão "R + W > RF ≠ uma máquina só" e o cartão "escrita condicional ou um líder com transação".
+**TELA:** os nós recuam. Na frente, o título **Com a IA** e dois marcadores: "IA1 · o básico com a IA" e "IA2 · aprofundando com a IA". Embaixo, um terminal do Claude Code, com dois selos: "exemplo: Claude Code · vale o assistente que você usa" e "respostas da IA: exemplos ilustrativos".
 
 **NARRAÇÃO:**
-Peça à IA a tabela de W e R para o seu fator de replicação, com quantos nós podem cair em cada caso. Ela acerta essa conta.
-O erro aparece no passo seguinte. Ela trata QUORUM como se desse a garantia de uma máquina só, e propõe ler o saldo, somar e gravar de volta. Com duas escritas ao mesmo tempo, o último vence e uma some. Regra que não pode perder escrita pede escrita condicional ou um líder com transação.
+Por último, a aula de novo, agora com um assistente de IA. O curso mostra o Claude Code; serve o que você usa. Primeiro o básico, depois o aprofundado. A IA executa. Quem julga é você.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o pedido, em texto:
+
+> Usamos um banco sem líder, com fator de replicação 3. Que nível usar na escrita e na leitura do saldo da carteira? Quantos nós podem cair?
+
+**TELA:** a resposta da IA:
+
+```
+escrita QUORUM (2) + leitura QUORUM (2) = 4 > 3 → a leitura sempre encontra a última escrita
+com QUORUM, aguenta 1 nó fora
+→ o saldo fica consistente, como num banco de uma máquina só
+```
+
+As duas primeiras linhas ganham ✓. A terceira fica na cor de alerta, com o cartão "R + W > RF ≠ uma máquina só (§5)".
+
+**NARRAÇÃO:**
+Comece pelo básico: peça a régua da seção quatro para o seu fator de replicação. A IA acerta essa conta. Dois mais dois é maior que três; a leitura cruza com a escrita; e um nó pode cair.
+O erro aparece na última linha. Ela trata QUORUM como se desse a garantia de uma máquina só. Não dá. Escritas ao mesmo tempo costumam se resolver pelo relógio, e uma delas some. E uma escrita que falhou pode ter ficado num nó. É o que a seção cinco diz que você abre mão.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o segundo pedido:
+
+> Agora com fator de replicação 5. Monte a tabela de W e R, com quantos nós podem cair em cada caso. Depois escreva, no Cassandra, a operação "debitar 30 do saldo da carteira 7".
+
+**TELA:** a resposta:
+
+```
+RF 5 · maioria = 3 · QUORUM/QUORUM: 3 + 3 = 6 > 5 · escrita e leitura aguentam 2 fora
+debitar:
+  SELECT saldo FROM carteira WHERE id = 7;          -- 100
+  UPDATE carteira SET saldo = 70 WHERE id = 7;
+```
+
+A tabela ganha ✓ ("A1"). O par SELECT + UPDATE fica na cor de alerta: dois clientes leem 100 ao mesmo tempo, os dois gravam, e um débito some. Ao lado, a versão corrigida: `UPDATE carteira SET saldo = 70 WHERE id = 7 IF saldo = 100;`, com a etiqueta "escrita condicional (A2) ou um líder com transação".
+
+**NARRAÇÃO:**
+No aprofundado, peça o que A1 e A2 ensinaram: a tabela para outro fator de replicação e o comando no banco.
+A tabela confere. Maioria de cinco é três; três mais três é maior que cinco; e dois nós podem cair. São as fórmulas de A1.
+O comando, não. Ler o saldo, calcular e gravar de volta é o problema dos dois Pix ao mesmo tempo, sem um banco único para travar a linha. Com duas escritas juntas, o último vence e um débito some, como em A3. E repare: a IA escreveu isso logo depois de acertar a conta do quórum. A conta certa não protege a regra.
+Regra que não pode perder escrita pede a escrita condicional de A2, com o IF no fim do comando: muda para setenta só se ainda for cem. Ou um líder com transação.
+A IA acertou a aritmética. Você reconheceu onde a aritmética não basta.
 
 ### 9. Fechamento (≈ 20 s)
 
@@ -218,7 +261,7 @@ Na próxima aula: dividir os dados entre máquinas, o particionamento.
 
 ## Teste da aula (opcional, para se autoavaliar)
 
-> Banco completo (14 perguntas, com gabarito): `banco-de-perguntas.md`.
+> Banco completo (15 perguntas, com gabarito): `banco-de-perguntas.md`.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 

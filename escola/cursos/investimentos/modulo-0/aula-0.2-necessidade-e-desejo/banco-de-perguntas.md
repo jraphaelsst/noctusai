@@ -139,13 +139,19 @@ Antes de colar o extrato numa IA, o que você apaga?
 - *Gabarito:* nome, CPF, número da conta e número do cartão.
 - *Erro típico:* colar o PDF inteiro do banco, com todos os dados pessoais.
 
+**P16 · O7 · interpretar · → §7, A4**
+Uma IA escreve: "pela lei, a necessidade básica de uma pessoa é de R$ 600 por mês; use esse valor como meta do seu orçamento de necessidades". O que está errado?
+- *Gabarito:* os R$ 600 são o mínimo existencial (Decreto 11.567/2023, pela lei do superendividamento): um piso da renda protegido numa renegociação de dívidas, não um orçamento. As necessidades reais de uma casa costumam ser bem maiores (as da Bia passam de R$ 2.600); use as suas contas classificadas. E o valor pode mudar por decreto: confira o vigente.
+- *Erro típico:* tomar o piso legal como o quanto alguém precisa para viver.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4 · O3: P5, P6, P7 · O4: P8 · O5: P9, P10, P11 · O6: P12, P13 · O7: P14, P15.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** definição e teste das três perguntas em §2; divisão do misto e percentuais em §3 e A1; as três fontes de dados e por que a fatura é fonte separada (o cartão aparece como uma linha só no extrato) em A1; custo anual e em horas em A2; item de trabalho, necessidade inflada e aumento em A3; mínimo existencial em A4; IA e dados pessoais em §7.
+- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4 · O3: P5, P6, P7 · O4: P8 · O5: P9, P10, P11 · O6: P12, P13 · O7: P14, P15, P16.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** definição e teste das três perguntas em §2; divisão do misto e percentuais em §3 e A1; as três fontes de dados e por que a fatura é fonte separada (o cartão aparece como uma linha só no extrato) em A1; custo anual e em horas em A2; item de trabalho, necessidade inflada e aumento em A3; mínimo existencial em A4; IA e dados pessoais em §7; demonstração com IA (IA1, IA2) e a saída da IA de P16 em §7.
 - **Todo item do mapa tem seção:** sim; fica a lacuna de caso real de orçamento (POF na 0.3).
-- **Contagem por tipo:** explicar 1 · calcular 4 · achar 1 · diferenciar 1 · decidir 4 · refutar 2 · interpretar 2. **Total: 15.**
+- **Contagem por tipo:** explicar 1 · calcular 4 · achar 1 · diferenciar 1 · decidir 4 · refutar 2 · interpretar 3. **Total: 16.**
 
 ## Revisão
 
 - **2026-12-15 (v1):** primeira versão. Mapa em 7 camadas; objetivos O1–O7; banco de 15 perguntas. Roteiro com Aprofundando A1 (classificar as próprias contas), A2 (custo anual e em horas), A3 (casos difíceis), A4 (mínimo existencial). Fatos a conferir: valor vigente do mínimo existencial (Decreto 11.567/2023). Lacuna: caso real de orçamento classificado.
 - 2026-12-15 — checagem de fatos: 2 confirmados (Decreto 11.567/2023, R$ 600; Lei 14.181/2021 via CDC art. 104-A), 0 corrigidos, 0 sem fonte. O Caderno do BCB (versão 2026, 2ª ed. revisada) existe e tem a seção "1.5 Necessidade e desejo".
+- **2026-12-15 (ordem nova):** a aula passa a seguir Da prática → Aprofundando → Com a IA; o §7 Com a IA vira demonstração (IA1 básico, IA2 aprofundando) e mantém os erros típicos da versão anterior, então as perguntas que apontam para §7 continuam válidas. Acrescentada P16 (O7, interpretar a saída da IA na IA2, → §7). Total: 16.

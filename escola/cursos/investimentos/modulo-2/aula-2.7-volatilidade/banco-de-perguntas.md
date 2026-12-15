@@ -132,12 +132,18 @@ Uma IA diz: "desvio mensal de 3 pontos = volatilidade anual de 36%". Corrija.
 - *Gabarito:* anualiza-se por √12: 3 × 3,46 ≈ **10,4%**.
 - *Erro típico:* aceitar o × 12.
 
+**P16 · O7 · interpretar · → §7, A2**
+A IA calculou o desvio padrão dos 12 meses do Ibovespa de 2018 com a função DESVPAD.P e chegou a 6,20 pontos. O que você confere?
+- *Gabarito:* a função: a .P divide por n (população); para uma amostra de meses usa-se a DESVPAD.A, que divide por n − 1 e dá 6,48. A IA deveria dizer qual usou. Com só 12 meses, a diferença não some.
+- *Erro típico:* achar que tanto faz qual função; só em séries longas a diferença desaparece.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1 · O2: P2, P3, P4, P14 · O3: P5, P6, P7 · O4: P8, P9 · O5: P10, P11 · O6: P12, P13 · O7: P15.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** conceito em §2; cinco passos e n − 1 em A1; fórmulas em A2 (compor da aula 1.1 A1); faixa típica e √12 (nos dois sentidos) em A3; caso 2018 em §3; limites em §4 e A4; crenças em A5; teste de estresse em §5; IA em §7.
+- **Todo objetivo tem pergunta:** O1: P1 · O2: P2, P3, P4, P14 · O3: P5, P6, P7 · O4: P8, P9 · O5: P10, P11 · O6: P12, P13 · O7: P15, P16.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** conceito em §2; cinco passos e n − 1 em A1; fórmulas em A2 (compor da aula 1.1 A1); faixa típica e √12 (nos dois sentidos) em A3; caso 2018 em §3; limites em §4 e A4; crenças em A5; teste de estresse em §5; IA em §7; demonstração com IA (IA1, IA2) e a saída da IA de P16 em §7.
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 3 · calcular 4 · achar 1 · diferenciar 1 · decidir 1 · refutar 3 · interpretar 2. **Total: 15.**
+- **Contagem por tipo:** explicar 3 · calcular 4 · achar 1 · diferenciar 1 · decidir 1 · refutar 3 · interpretar 3. **Total: 16.**
 
 ## Revisão
 
 - **2026-12-15 (v1):** primeira versão. Mapa em 7 camadas; objetivos O1–O7; banco de 15 perguntas. Fatos novos conferidos com a página aberta (lidos 2026-12-15): Ibovespa mensal 2018 (BCB/SGS 7832) e CDI mensal 2018 (SGS 4391); estatísticas [conta nossa]. Sem verificar em página oficial: nomes das funções do Excel em português.
+- **2026-12-15 (ordem nova):** a aula passa a seguir Da prática → Aprofundando → Com a IA; o §7 Com a IA vira demonstração (IA1 básico, IA2 aprofundando) e mantém os erros típicos da versão anterior, então as perguntas que apontam para §7 continuam válidas. Acrescentada P16 (O7, interpretar a saída da IA na IA2, → §7). Total: 16.

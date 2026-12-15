@@ -139,9 +139,14 @@ A IA gerou o teste de caracterização `assert calcula_frete(peso=0) == 10.0  # 
 - *Gabarito:* o teste opinou: afirmou o comportamento que a IA acha certo, não o atual. Para caracterizar, o teste afirma `== 0` (o que o sistema faz hoje). Se frete zero é um defeito, isso vira uma decisão separada, registrada, depois que os testes protegem o resto.
 - *Erro típico:* corrigir o código para o teste passar. Aí você mudou o comportamento sem querer, exatamente o que a caracterização devia impedir.
 
+**P15 · O6 · interpretar · → §8**
+Você pediu testes de caracterização para `calcula_desconto`. Hoje, para um cliente novo, a função devolve 0. A IA entregou `assert calcula_desconto(cliente_novo, 100) == 10  # pela regra, o certo é 10%`, avisou que o teste falha e sugeriu "reescrever o módulo de descontos do zero, numa arquitetura nova". O que você faz?
+- *Gabarito:* o teste opina em vez de fotografar: o esperado é o que a função devolve hoje, 0. Um teste de caracterização que falha no código atual é o sinal do erro (§4). Se o 0 for mesmo um defeito, isso vira uma decisão separada, registrada. E reescrever do zero sem conhecer as regras do legado é o risco da aula: peça costura, caracterização e estrangulamento (A4).
+- *Erro típico:* mudar a função para o teste passar. Aí você mudou o comportamento sem querer, que é justamente o que o teste devia impedir.
+
 ### Conferência nos dois sentidos
-- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3 · O3: P4, P5 · O4: P6, P7, P8, P9 · O5: P10, P11, P12 · O6: P13, P14.
-- **Contagem por tipo:** explicar 1 (P1) · diferenciar 2 (P3, P6) · calcular 1 (P12) · achar 1 (P10) · decidir 4 (P4, P7, P8, P9) · refutar 2 (P2, P13) · interpretar 3 (P5, P11, P14). **Total: 14.**
+- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3 · O3: P4, P5 · O4: P6, P7, P8, P9 · O5: P10, P11, P12 · O6: P13, P14, P15.
+- **Contagem por tipo:** explicar 1 (P1) · diferenciar 2 (P3, P6) · calcular 1 (P12) · achar 1 (P10) · decidir 4 (P4, P7, P8, P9) · refutar 2 (P2, P13) · interpretar 4 (P5, P11, P14, P15). **Total: 15.**
 - **Ponteiros:** §1–§8 e A1–A4 desta aula. Nenhum aponta aula posterior (o mapa cita 9.4 só como ligação, nunca em pergunta).
 - **Como fazer ensinado:** achar pontos quentes → A1 (antes só "o histórico de versões mostra"); costura → A2 (antes só a definição); estrangulamento → A4. O exercício (registro de dívida, testes de caracterização que passam sem mudar o código) usa §2, §4 e §7.
 - **Todo item do mapa tem seção:** sim, exceto as "Lacunas que ficaram".
@@ -151,3 +156,4 @@ A IA gerou o teste de caracterização `assert calcula_frete(peso=0) == 10.0  # 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; objetivos O1–O6; "Para aprofundar" A1–A4 criado (pontos quentes com `git log` e a conta dos juros; costura por parâmetro com código; quatro tipos de dívida de Fowler, 2009, e o registro que faltou no Ariane com a meta de 80% de carga citada no relatório Lions; estrangulamento em sete passos com execução em paralelo e o caso Netscape). Teste da aula: ponteiros e pergunta 2 (memória) trocada por uma de interpretar (tabela de pontos quentes). Glossário: juros, execução em paralelo. Narração sem mudança (799 palavras). Conteúdo existente conferido: sem erro de precisão; a §3 diz "o processador era apertado", que a A3 agora detalha com o número do relatório.
 - **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.
 - 2026-12-15 — checagem de fatos: 3 confirmados (meta de 80% de carga; 7 conversões/4 protegidas; Netscape 4.0 → 6.0, ~3 anos), 0 corrigidos, 0 sem fonte
+- **2026-12-15 (ordem nova da aula):** o Com a IA (§8) vem depois do Aprofundando e vira demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA); os ponteiros → §8 continuam válidos. Pergunta nova P15 (interpretar a saída da IA no IA2, → §8). Nenhuma parte A usava algo que só o Com a IA antigo apresentava.

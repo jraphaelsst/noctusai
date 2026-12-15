@@ -14,8 +14,8 @@
 - sala de espera virtual: lotes, posição sorteada → §3
 - criptografia em repouso: o que protege e o que não protege → §4
 - camadas para o servidor rodando: credencial por serviço, vida curta, acesso por linha, cifra de campo → §4, A2
-- proliferação de cópias derivadas; minimização (LGPD art. 6º, III) → §5
-- inventário de cópias por categoria de dado; eventos e logs com identificador; backup vence e reaplica exclusões → §5, A6
+- proliferação de cópias derivadas; minimização (LGPD art. 6º, III) → §6
+- inventário de cópias por categoria de dado; eventos e logs com identificador; backup vence e reaplica exclusões → §6, A6
 - papel (*role*) e credenciais temporárias → A2
 - amplificação → A5
 
@@ -31,15 +31,15 @@
 - montar o inventário por categoria com prazo e caminho de exclusão → A6, exercício
 
 **4. Julgamento**
-- defesa em camadas: rede, borda, disco, servidor rodando, dados → §2–§5
-- o custo: depurar mais trabalhoso, regras para manter, falso positivo do WAF, mitigação paga → §7
+- defesa em camadas: rede, borda, disco, servidor rodando, dados → §2–§6
+- o custo: depurar mais trabalhoso, regras para manter, falso positivo do WAF, mitigação paga → §5
 - prazo de guarda legal é do jurídico → A6
 
 **5. Crenças erradas (e o que as refuta)**
 - "senha forte e HTTPS bastam" → refuta: robô acha a porta aberta e testa senhas (§1)
 - "criptografia em repouso protege de invasor" → refuta: servidor ligado lê tudo; Capital One 2019 (§4, A4)
 - "dá para aguentar DDoS com mais servidores" → refuta: 1,35 Tbps no GitHub; só a borda absorve (§3, A5)
-- "apaguei a linha, apaguei o cliente" → refuta: backup, logs, cache, índice, exportação (§5)
+- "apaguei a linha, apaguei o cliente" → refuta: backup, logs, cache, índice, exportação (§6)
 - "segredo apagado do arquivo está resolvido" → refuta: continua no histórico do git (A3)
 - "regra aberta só para testar não faz mal" → refuta: fica (§8)
 - "'senha incorreta' no teste de fora quer dizer que está protegido" → refuta: a porta está aberta (A1)
@@ -48,7 +48,7 @@
 - GitHub, 28/02/2018, DDoS de ~1,35 Tbps por amplificação → §3, A5
 - Capital One, 2019: WAF mal configurado + papel com permissão larga → A4
 - venda de ingressos de show grande: sala de espera → §3
-- conta excluída que continua nas cópias (exemplo genérico) → §5
+- conta excluída que continua nas cópias (exemplo genérico) → §6
 
 **7. Ligações**
 - vem de: 4.2 (o que o TLS não protege), 4.4 (fronteira de confiança), 6.5 (balanceador), 6.7 (CDN), 13.1 (marca de exclusão; restaurar backup reaplica exclusões), 13.5 (evento com ids, não dados pessoais), 14.1 (responsabilidade compartilhada)
@@ -130,12 +130,12 @@ Cópias da categoria "documento" (CPF): banco (apaga na hora), cache (2 h), logs
 - *Gabarito:* no maior prazo das cópias que não se apagam na hora: 12 meses, por causa da planilha. Mudar: a planilha leva identificador em vez do CPF (ou ganha caminho de exclusão), e os logs param de gravar o CPF; aí o prazo vira 35 dias (backup).
 - *Erro típico:* responder 35 dias (o backup). Esquece a exportação, que é a mais longa.
 
-**P13 · O6 · decidir · → §5**
+**P13 · O6 · decidir · → §6**
 O evento `cliente_cadastrado` leva nome, e-mail e CPF e é consumido por 4 serviços. O que você muda, e por quê?
 - *Gabarito:* o evento leva o id do cliente; quem precisar de dados pessoais consulta a fonte. Cada cópia em payload de evento é mais um lugar para vazar e para apagar (aula 13.5 §3).
 - *Erro típico:* cifrar o evento e manter os dados. Diminui o risco, mas mantém as cópias e o problema de exclusão.
 
-**P14 · O6 · diferenciar · → §5**
+**P14 · O6 · diferenciar · → §6**
 Diferencie minimização de inventário de cópias. Por que a aula pede os dois?
 - *Gabarito:* minimização é não coletar o que não precisa (o dado nem nasce); inventário é saber onde vai parar o que você coleta, por quanto tempo e como se apaga. Um reduz o volume do problema; o outro controla o que sobra.
 - *Erro típico:* "com inventário não preciso minimizar". Inventário de dado desnecessário é trabalho e risco à toa.
@@ -145,16 +145,21 @@ Linha de log gerada pelo código da IA: `INFO pedido recebido {"cliente": "Ana L
 - *Gabarito:* grava dados pessoais e um token no log, que é copiado, retido e lido por muita gente. Fica com identificadores e o mínimo para depurar: `pedido recebido {"pedido_id": 8812, "cliente_id": 77, "itens": 3}`.
 - *Erro típico:* mascarar só o e-mail. O token e o nome continuam.
 
-**P16 · O7 · decidir · → §7**
+**P16 · O7 · decidir · → §5**
 O WAF passou a bloquear clientes legítimos de uma empresa parceira que mandam pedidos grandes. Desligar o WAF?
 - *Gabarito:* não: ajustar a regra que gera o falso positivo (exceção para aquela rota ou origem, limite adequado), registrar o motivo e acompanhar. Falso positivo é um custo esperado do WAF, que se ajusta.
 - *Erro típico:* desligar "até resolver". Remove a camada para todos por causa de um ajuste.
 
+**P17 · O7 · interpretar · → §8, A1, A6**
+O inventário da IA para a categoria "contato": banco (enquanto a conta existir), cache 1 h, logs 15 dias, exportação para análise 90 dias, backup 30 dias; conclusão: "a exclusão fica completa em 30 dias". Na mesma resposta, ela sugere a regra `5432 ← 0.0.0.0/0` "só para testar a conexão". O que você corrige nos dois?
+- *Gabarito:* a exclusão só está completa no maior prazo entre as cópias que não se apagam na hora: 90 dias, por causa da exportação; para prometer menos, a exportação leva só identificadores ou ganha um caminho de exclusão imediato (A6). A regra abre o banco para qualquer endereço da internet; a origem é o grupo dos servidores da API, e a conferência é o teste de fora, que deve esgotar o tempo (A1). Revisar a saída da IA é o passo da §8.
+- *Erro típico:* usar o prazo do backup porque "é o que costuma demorar mais". A conta é o maior prazo da lista, qualquer que seja o lugar.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1 · O2: P2, P3, P4 · O3: P5, P6 · O4: P7, P8, P9 · O5: P10, P11 · O6: P12, P13, P14 · O7: P15, P16.
+- **Todo objetivo tem pergunta:** O1: P1 · O2: P2, P3, P4 · O3: P5, P6 · O4: P7, P8, P9 · O5: P10, P11 · O6: P12, P13, P14 · O7: P15, P16, P17.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** leitura de regra e teste de fora em A1; permissão e papel em A2; cofre e segredo vazado em A3; Capital One em A4; amplificação em A5; inventário e prazo em A6; evento com ids também na 13.5 §3 (anterior).
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 1 (P1) · calcular 2 (P10, P12) · achar 1 (P9) · diferenciar 2 (P5, P14) · decidir 5 (P2, P8, P11, P13, P16) · refutar 1 (P6) · interpretar 4 (P3, P4, P7, P15). **Total: 16.**
+- **Contagem por tipo:** explicar 1 (P1) · calcular 2 (P10, P12) · achar 1 (P9) · diferenciar 2 (P5, P14) · decidir 5 (P2, P8, P11, P13, P16) · refutar 1 (P6) · interpretar 5 (P3, P4, P7, P15, P17). **Total: 17.**
 
 ## Revisão
 
@@ -163,3 +168,4 @@ O WAF passou a bloquear clientes legítimos de uma empresa parceira que mandam p
 - **Lacunas que ficaram:** segurança de contêineres e da cadeia de suprimentos (imagens, dependências) não é ensinada nem cobrada aqui.
 - **2026-12-15 (decisão do dono):** "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2… (os ponteiros `→ An` continuam valendo); sem teto de tempo. Narração: 1936 palavras, 967 delas na seção nova.
 - **2026-12-15 — checagem de fatos:** 7 confirmados (Capital One: julho de 2019, ~100 mi EUA, ~6 mi Canadá, dados cifrados e decifrados pelo acesso; GitHub: 28/2/2018, 1,35 Tbps, minutos fora; Cloudflare ~51 mil×), 1 ajustado ("os dados estavam cifrados em repouso" → "cifrados; a empresa disse que o acesso também permitiu decifrá-los", como no comunicado), 0 sem fonte. O caminho WAF → credencial do papel vem de fonte secundária (Krebs), sem documento oficial lido. Regra §8: "uma invasora" → "alguém de fora" (roteiro) e "a invasora" → "quem invadiu" (P5).
+- **2026-12-15 (Com a IA vira demonstração):** a ordem passou a ser Da prática → Aprofundando → Com a IA; a §8 "Com a IA" agora tem IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos da versão anterior mantidos. P17 acrescentada (interpretar a saída da IA, → §8, A1, A6); total 17. Ponteiros `→ §8` existentes continuam válidos. Narração: 2.114 palavras (241 no Com a IA, antes 72).

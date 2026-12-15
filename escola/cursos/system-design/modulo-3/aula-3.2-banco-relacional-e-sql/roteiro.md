@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 3 · Dados: o básico que ninguém pode pular |
-| Duração-alvo | ~11,6 min de narração (≈ 2025 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
+| Duração-alvo | ~12,2 min de narração (≈ 2131 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe quando tabelas e relações são a escolha certa: dados ligados entre si, regras que o banco precisa garantir e perguntas que ainda não se conhecem; e escolhe o tipo de coluna certo para dinheiro (centavos inteiros ou decimal, nunca ponto flutuante). Declara restrições (`NOT NULL`, `UNIQUE`, `CHECK`) e guarda identificadores (CPF, telefone) como texto numa forma canônica. |
 | Pré-requisito | Aula 3.1 |
 | Fontes (internas, não narradas) | S3 L03 (bancos relacionais: CRUD, relacionamentos e cardinalidade; insights I1-26, I1-28, I1-46, I1-47) · DDIA cap. 2 (modelo relacional, SQL declarativo, joins, relacional vs documento) · conhecimento de livro-texto: chaves primária e estrangeira, normalização, migrações de esquema · IEEE 754 (0,1 sem representação binária exata) · documentação do PostgreSQL (`numeric`; tipos inteiros de 8 bytes; o tipo `money` depende da configuração de localidade e não guarda a moeda) · E1, vídeo `E1:V35` [00:01–01:31], [05:01–05:30], [08:31–11:30] (float × dinheiro; centavos inteiros; bibliotecas decimais; precisão × velocidade). Versões precisas ensinadas: decimal é inteiro + escala em base 10, não texto; float64 e int64 têm os mesmos 8 bytes (o ganho do float é velocidade de hardware); construir decimal a partir de texto; arredondamento definido; moeda junto; `numeric` ou centavos `bigint`, nunca `money`; dinheiro em JSON como texto ou centavos · documentação do PostgreSQL (restrições `NOT NULL`, `UNIQUE`, `CHECK`) · ITU-T E.164 (telefone com código do país) · E1, caixa de ferramentas (privada): tipos de identificador (vídeo de primitivos [07:30–12:31]) · checagem de fatos 2026-12-15: SQLite: tabelas STRICT desde a 3.37.0 (2021-11-27), https://www.sqlite.org/stricttables.html (lido 2026-12-15) · Bolsa de Vancouver: índice começou em 1.000 em jan./1982, truncado na 3ª casa, corrigido no fim de semana de 25–28/11/1983 de 524,811 para 1.098,892, https://en.wikipedia.org/wiki/Vancouver_Stock_Exchange (lido 2026-12-15; cita *WSJ* 8/11/1983 e *Toronto Star* 29/11/1983, sem acesso aberto) e R. W. Floyd (1985), citando o *Toronto Star*: "fell short by 574.081 points from the 1098.892", https://www.saildart.org/A112.TEX[106,RWF]1 (lido 2026-12-15) |
 | Aplicação de referência | pedidos do iFood (cliente, restaurante, itens), real (ver `../../APLICACOES-DE-REFERENCIA.md`). A consulta mostrada é ilustrativa; não afirma nada sobre o banco interno do app. Dinheiro: R$ 10,99 → 1099 centavos, genérico. |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo (16 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "Da prática" trocado pelo tipo da coluna do dinheiro (ponto flutuante × centavos × decimal, com a versão precisa); o conselho do ORM e do SQLite foi para o exercício. · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): restrições no esquema (`NOT NULL`, `UNIQUE`, `CHECK`) valem para todo código; identificadores (CPF, CEP, telefone) como texto numa forma canônica, convertidos num lugar só; bloco novo "Com a IA" (float no dinheiro, identificador como número, regra só no código); teste reescrito com cenários (cópia do nome × fato do passado, telefone duplicado, soma em float) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 16 perguntas (`banco-de-perguntas.md`); "Para aprofundar" A1 (SQL por partes: `CREATE TABLE` com restrições, mensagens de erro, JOIN de muitos para muitos, `GROUP BY`; SQLite com `PRAGMA` e `STRICT`; normalização) e A2 (dinheiro: limite de 32 bits em centavos, `numeric(p,s)`, dividir sem perder centavo, regra de arredondamento, `Decimal` de float, índice de Vancouver 1982–83); correção de precisão: "um texto não entra" vale para o PostgreSQL, não para o SQLite sem `STRICT` (exercício avisado); 3 termos no glossário; ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | v1 (2026-12-04): "Da prática" trocado pelo tipo da coluna do dinheiro (ponto flutuante × centavos × decimal, com a versão precisa); o conselho do ORM e do SQLite foi para o exercício. · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): restrições no esquema (`NOT NULL`, `UNIQUE`, `CHECK`) valem para todo código; identificadores (CPF, CEP, telefone) como texto numa forma canônica, convertidos num lugar só; bloco novo "Com a IA" (float no dinheiro, identificador como número, regra só no código); teste reescrito com cenários (cópia do nome × fato do passado, telefone duplicado, soma em float) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 16 perguntas (`banco-de-perguntas.md`); "Para aprofundar" A1 (SQL por partes: `CREATE TABLE` com restrições, mensagens de erro, JOIN de muitos para muitos, `GROUP BY`; SQLite com `PRAGMA` e `STRICT`; normalização) e A2 (dinheiro: limite de 32 bits em centavos, `numeric(p,s)`, dividir sem perder centavo, regra de arredondamento, `Decimal` de float, índice de Vancouver 1982–83); correção de precisão: "um texto não entra" vale para o PostgreSQL, não para o SQLite sem `STRICT` (exercício avisado); 3 termos no glossário; ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -170,10 +170,10 @@ Por fim, o nome da ideia central da aula. Guardar cada dado num lugar só, ligad
 
 #### A2 — Dinheiro: as contas
 
-**TELA:** uma ponte: "dinheiro = centavos num inteiro, ou tipo decimal exato · por que não ponto flutuante: no 'Da prática', logo a seguir". Depois, o cartão "o tamanho do inteiro": "32 bits com sinal: até 2.147.483.647 (aula 1.1 §5) → em centavos: R$ 21.474.836,47". Ao lado, o faturamento do mês de uma loja média passa da linha. Selo: "dinheiro em centavos nasce com 64 bits: `BIGINT` no PostgreSQL; no SQLite, `INTEGER` já vai até 64 bits".
+**TELA:** uma ponte: "dinheiro = centavos num inteiro, ou tipo decimal exato · por que não ponto flutuante: o 'Da prática', que você acabou de ver". Depois, o cartão "o tamanho do inteiro": "32 bits com sinal: até 2.147.483.647 (aula 1.1 §5) → em centavos: R$ 21.474.836,47". Ao lado, o faturamento do mês de uma loja média passa da linha. Selo: "dinheiro em centavos nasce com 64 bits: `BIGINT` no PostgreSQL; no SQLite, `INTEGER` já vai até 64 bits".
 
 **NARRAÇÃO:**
-Agora, o dinheiro. Ele se guarda em centavos, num número inteiro, ou num tipo decimal exato. O porquê, e por que não usar o número quebrado comum, você vê no "Da prática", logo a seguir. Aqui ficam as contas.
+Agora, o dinheiro. Ele se guarda em centavos, num número inteiro, ou num tipo decimal exato. O porquê, e por que não usar o número quebrado comum, você viu no "Da prática". Aqui ficam as contas.
 Primeira: **o tamanho do inteiro**. A aula 1.1 mostrou que um inteiro de trinta e dois bits, com sinal, vai até pouco mais de dois bilhões. Em centavos, isso dá uns vinte e um milhões de reais. Parece muito para um pedido. Mas o faturamento do mês de uma loja média passa disso. Coluna de dinheiro em centavos nasce com sessenta e quatro bits.
 
 **TELA:** o cartão "a precisão do decimal": "`numeric(12,2)` = até 12 dígitos no total, 2 depois da vírgula · maior valor: 9.999.999.999,99 · R$ 10,99 por dentro = inteiro 1099, escala 2 (não é texto)".
@@ -206,15 +206,26 @@ Cortes pequenos, milhares de vezes por dia, sempre para baixo. Em novembro de 19
 Por quase dois anos, o índice mostrou um número errado. E a causa era só a falta de uma regra de arredondamento.
 
 
-### 7. Com a IA (≈ 30 s)
+### 7. Com a IA (≈ 1 min 5 s)
 
-**TELA:** um cartão "peça à IA" com o pedido "transforme este modelo em tabelas, com chaves e restrições". Ao lado, um cartão "confira" com três itens que se acendem um de cada vez: "total REAL ou FLOAT? ✗", "telefone ou CPF como número? ✗", "a regra só no código, sem `UNIQUE`, `CHECK` ou chave estrangeira? ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal com o Claude Code, como exemplo de assistente. O pedido, em texto: "Transforme este modelo em tabelas, com chaves e restrições: clientes, restaurantes, pedidos e pratos de um app de delivery." O esquema devolvido rola na tela, e três itens de um cartão "confira" se acendem um de cada vez, cada um com a linha do esquema que o dispara: "`total REAL` ✗", "`telefone INTEGER` ✗", "`cliente_id INTEGER`, sem `NOT NULL` nem `REFERENCES` ✗".
 
 **NARRAÇÃO:**
-A IA escreve um esquema inteiro em segundos. Peça a ela o modelo com chaves e restrições, e revise três coisas que ela costuma errar.
-O tipo do dinheiro: se aparecer ponto flutuante, troque.
+Agora, a aula feita com um assistente de IA. Aqui, o Claude Code, como exemplo. A IA escreve um esquema inteiro em segundos. Peça o modelo com chaves e restrições, e revise três coisas que ela costuma errar.
+O tipo do dinheiro: se aparecer ponto flutuante, troque, como no "Da prática".
 O tipo dos identificadores: telefone e CPF como número perdem zeros e formatos.
 E onde a regra mora: é comum a IA validar só no código e esquecer a restrição no banco. A regra do código protege uma porta; a do banco protege todas.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o pedido: "Crie essas tabelas no SQLite e escreva a função que divide um pedido de R$ 100,00 em 3 parcelas." Dois trechos devolvidos ganham ✗ um de cada vez: o terminal sem `PRAGMA foreign_keys = ON;` e uma inserção com `cliente_id = 999` aceita sem erro; e a função `[round(100/3, 2)] * 3` → "33,33 + 33,33 + 33,33 = 99,99". Depois, a correção pedida: "3.333 + 3.333 + 3.334 = 10.000" ✓, e `Decimal("0.1")`, de texto, ao lado de `Decimal(0.1)` ✗.
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça para rodar as tabelas no SQLite e para dividir cem reais em três parcelas. Duas coisas para conferir.
+No SQLite, veja se ela ligou a checagem de chave estrangeira. Se não ligou, um pedido para um cliente que não existe entra sem erro, e o teste passa enganado.
+Na divisão, ela arredonda cada parcela e a soma dá noventa e nove e noventa e nove. Peça a conta em centavos, com o resto numa das parcelas, a regra de arredondamento escolhida, e o decimal criado a partir de texto.
 
 ### 8. Fechamento (≈ 20 s)
 

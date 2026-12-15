@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 15 · Projetando sistemas de ponta a ponta |
-| Duração-alvo | ~10,3 min de narração (≈ 1.800 palavras a ~175 palavras/min; sem teto de tempo, decisão do dono 2026-12-15), mais as pausas de interação; inclui a seção "Aprofundando" (≈ 901 palavras) |
+| Duração-alvo | ~11,5 min de narração (≈ 2.005 palavras a ~175 palavras/min; sem teto de tempo, decisão do dono 2026-12-15), mais as pausas de interação; inclui a seção "Aprofundando" (≈ 901 palavras) e a seção "Com a IA" (≈ 288 palavras) |
 | Objetivo | Ao final, o aluno lida com leitura pesada e o problema do fan-out: escolhe entre montar o feed na leitura ou na escrita pela proporção leitura/escrita e pela distribuição de seguidores, e usa o caminho híbrido para as contas com milhões de seguidores; confere se as listas cabem na memória e trata a lista como cópia derivada, remontável a partir dos posts. |
 | Pré-requisito | Aula 15.1 · 5.6 (leitura × escrita, o caso Twitter) · 6.6 (cache) · 11.5 e 11.6 (partição e hot spots) |
 | Fontes (internas, não narradas) | Fonte principal (o especialista só toca no assunto): DDIA cap. 1, "Describing Load" (números públicos do Twitter, 2012: 4,6 mil posts/s em média, mais de 12 mil no pico, 300 mil leituras de timeline/s, média de 75 seguidores, contas com mais de 30 milhões) · palestra pública da equipe do Twitter sobre timelines (2013) · Alex Xu, *System Design Interview* vol. 1, cap. "Design a news feed system" · E1, vídeo `E1:V26` [32:01–34:30] (a celebridade no próprio shard; top-N entre shards com cache) e `E1:V12` [45:00–46:00] (o mesmo problema em tempo real, para milhões de telas; a conta é nossa) · S1 "Describing load" · S2 K3 · revisão 2026-12-05: Alex Xu (cache de feed com ids, hidratação na leitura); conta de memória nossa · checagem de fatos 2026-12-15: limite do híbrido sem fonte: resumo público da palestra (High Scalability, 8/7/2013, https://highscalability.com/the-architecture-twitter-uses-to-deal-with-150m-active-users/) confirma o desenho híbrido e os 300 mil pedidos/s de leitura, sem número de corte, lido 2026-12-15 |
 | Aplicação de referência | Twitter/X e Instagram (reais); na tela, posts e perfis genéricos, a celebridade como um tile de "usuário-estrela" (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: §4 ganha a regra do limite do híbrido (tempo de entrega × atraso aceito, +38 palavras; 860 → 898); partes A1–A4 (as contas do feed com pico e réplicas, o limite do híbrido com conta, o caminho da leitura com comandos do Redis e cursor, remontar as listas no ritmo limitado); glossário +3; teste: pergunta 2 trocada por cenário de decisão, todas com ponteiro · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: §4 ganha a regra do limite do híbrido (tempo de entrega × atraso aceito, +38 palavras; 860 → 898); partes A1–A4 (as contas do feed com pico e réplicas, o limite do híbrido com conta, o caminho da leitura com comandos do Redis e cursor, remontar as listas no ritmo limitado); glossário +3; teste: pergunta 2 trocada por cenário de decisão, todas com ponteiro · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -154,13 +154,29 @@ Com ritmo limitado, por exemplo duas mil listas por segundo, cinco milhões leva
 E nesse meio-tempo? Quem abre o app recebe o feed montado na leitura. É mais lento, mas certo. E essa montagem já regrava a lista daquela pessoa.
 A prioridade também conta: primeiro quem está com o app aberto. Quem não entra há semanas nem precisa de lista, como você viu na variação da celebridade.
 
-### 8. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 1 min 40 s)
 
-**TELA:** uma janela de chat genérica, sem marca, propõe um desenho de feed. Três pontos ganham marca de falha (P14), um por vez: "copia para os seguidores dentro da requisição de publicar" · "lista guarda o post inteiro" · "página 2 = pular os 20 primeiros". Ao lado, as correções: "worker, fora da requisição" · "lista guarda ids" · "cursor".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code, o exemplo do curso, com a etiqueta "qualquer assistente serve". O pedido, em texto: "Projete o feed de uma rede social: 50 milhões de usuários ativos, 500 posts/s, 200 seguidores em média, e algumas contas com 30 milhões de seguidores. Fan-out na escrita ou na leitura? Justifique com contas." A resposta da IA, curta: "escritas nas listas: 500 × 200 = 100 mil/s → fan-out na escrita para a maioria · uma conta com 30 milhões = 30 milhões de escritas por post → essas contas ficam no caminho da leitura (híbrido)". Ao lado, o cartão "confira": "a conta do fan-out está certa? ✓" · "o híbrido veio pelo motivo certo, a celebridade? ✓" · "e a proporção leitura/escrita? ✗ faltou: peça".
 
 **NARRAÇÃO:**
-Peça à IA que você usa as contas do fan-out com os seus números e o limite do caminho híbrido. Depois, revise três erros comuns.
-Ela costuma fazer a cópia para os seguidores **dentro** da requisição de publicar: quem publica espera milhares de escritas. Ela costuma guardar o post inteiro na lista, e a memória multiplica. E costuma paginar o feed pulando os primeiros itens; com posts novos chegando, a página dois repete ou perde posts. Feed pede **cursor**, como na aula 2.3.
+Agora, a aula inteira feita com uma IA. O exemplo do curso é o Claude Code, mas qualquer assistente serve. A IA executa; quem julga é você.
+Primeiro, o básico. Passe os números da rede e peça a escolha entre fan-out na escrita e na leitura, com as contas.
+Ela devolve: quinhentos posts por segundo vezes duzentos seguidores, cem mil escritas por segundo nas listas, então fan-out na escrita para a maioria. E as contas gigantes ficam no caminho da leitura: o híbrido.
+Confira com a aula. A conta do fan-out está certa, e o híbrido veio pelo motivo certo, a celebridade. Mas falta o número que o conselho da prática manda perguntar: a **proporção entre leitura e escrita**. É ela que diz se compensa pagar o trabalho na escrita. Peça esse número antes de aceitar a resposta.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. O pedido: "Agora calcule a memória das listas (500 ids de 8 bytes por lista), o limite do híbrido com workers de 200 mil escritas/s, e escreva o caminho da leitura com Redis, com paginação." A resposta da IA aparece. Uma linha ganha ✓: "limite: 50 mil/s × 10 s = 500 mil seguidores". Quatro trechos ganham marca de falha (P14), um por vez, cada um com a correção ao lado: "memória: 500 × 8 B × 50 milhões = 200 GB" → "× cópias: com 2, 400 GB (A1)" · "o post é copiado para os seguidores dentro da requisição de publicar" → "worker, fora da requisição" · "a lista guarda o post inteiro" → "a lista guarda ids; hidrata com `MGET` (A3)" · "página 2 = pular os 20 primeiros" → "cursor: horário + id, com `(` = estritamente menor (A3)".
+
+**NARRAÇÃO:**
+Agora, o aprofundado. Peça a memória das listas, o limite do híbrido e o caminho da leitura com Redis. Revise com as partes do Aprofundando.
+O limite do híbrido ela acertou: cinquenta mil por segundo, por dez segundos, quinhentos mil seguidores. Agora, quatro erros típicos.
+Na memória, ela esquece as **cópias**. Duzentos gigabytes viram quatrocentos com duas cópias, como na parte A1.
+Ela costuma fazer a cópia para os seguidores **dentro** da requisição de publicar: quem publica espera milhares de escritas. Isso é trabalho de worker.
+Ela costuma guardar o post inteiro na lista, e a memória multiplica. A lista guarda identificadores, e a hidratação busca os posts de uma vez.
+E costuma paginar o feed pulando os primeiros itens. Com posts novos chegando, a página dois repete ou perde posts. Feed pede **cursor**, o horário e o identificador do último item, como na parte A3 e na aula 2.3.
 
 ### 9. Fechamento (≈ 15 s)
 

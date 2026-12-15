@@ -140,12 +140,17 @@ O fechamento lê o banco principal às 14:00 e as compras ficam lentas nesse hor
 - *Gabarito:* rodar contra uma réplica ou fora do pico; gravar numa tabela nova e trocar o nome no fim (ou `DELETE` + `INSERT` numa transação), para que uma queda não deixe meio relatório; e dividir por período.
 - *Erro típico:* só mudar o horário. Resolve a disputa com as compras, mas a queda no meio continua deixando meio relatório.
 
+**P15 · O6 · interpretar · → §7, A1, A2**
+O fechamento que a IA escreveu tem `INSERT INTO resumo_mensal SELECT …` e o filtro `data_venda::date BETWEEN '2026-10-01' AND '2026-10-31'`, rodando numa sessão em UTC. O que acontece se o job rodar duas vezes? E em que mês cai uma venda das 22h30 de 31/10 em São Paulo?
+- *Gabarito:* rodar duas vezes duplica outubro, porque a inserção só acrescenta; a correção é gravar numa tabela nova e trocar, ou apagar o mês e inserir na mesma transação (A1). A venda das 22h30 de 31/10 em São Paulo é 1h30 de 1/11 em UTC: sai de outubro e vai para novembro; o corte se escreve com o fuso do negócio, pelo nome da região (A2). Revisar a saída da IA é o passo da §7.
+- *Erro típico:* achar que o `::date` "resolve o fuso". Ele tira a data no fuso da sessão, que aqui é UTC.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1, P13 · O2: P2, P3 · O3: P4, P5, P14 · O4: P6, P7 · O5: P8, P9, P10 · O6: P11, P12.
+- **Todo objetivo tem pergunta:** O1: P1, P13 · O2: P2, P3 · O3: P4, P5, P14 · O4: P6, P7 · O5: P8, P9, P10 · O6: P11, P12, P15.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** o SQL do fechamento e a conferência em A1; o fuso, o agendador e o fim do horário de verão em A2; contas em A3; *salting* em A4; `EXPLAIN ANALYZE` é da 3.4 e é retomado em A5.
 - **Exercício:** o passo 2 pede o SQL com tabela nova e troca de nome; agora ensinado em A1 (antes só a ideia estava na §5).
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 1 (P1) · calcular 2 (P6, P8) · achar 1 (P5) · diferenciar 1 (P2) · decidir 4 (P3, P7, P10, P14) · refutar 2 (P11, P13) · interpretar 3 (P4, P9, P12). **Total: 14.**
+- **Contagem por tipo:** explicar 1 (P1) · calcular 2 (P6, P8) · achar 1 (P5) · diferenciar 1 (P2) · decidir 4 (P3, P7, P10, P14) · refutar 2 (P11, P13) · interpretar 4 (P4, P9, P12, P15). **Total: 15.**
 
 ## Revisão
 
@@ -153,3 +158,4 @@ O fechamento lê o banco principal às 14:00 e as compras ficam lentas nesse hor
 - **Lacunas que ficaram:** processamento incremental (só o que mudou) não é ensinado nem cobrado; fica como extensão natural da 13.4.
 - **2026-12-15 (decisão do dono):** "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2… (os ponteiros `→ An` continuam valendo); sem teto de tempo. Narração: 1578 palavras, 736 delas na seção nova.
 - **2026-12-15 — checagem de fatos:** 1 confirmado (horário de verão extinto em 2019, Decreto 9.772), 0 corrigidos, 0 sem fonte.
+- **2026-12-15 (Com a IA vira demonstração):** a ordem passou a ser Da prática → Aprofundando → Com a IA; a §7 "Com a IA" agora tem IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos da versão anterior mantidos. P15 acrescentada (interpretar a saída da IA, → §7, A1, A2); total 15. Ponteiros `→ §7` existentes continuam válidos. Referências de seção corrigidas à ordem nova (Da prática é a §5): TELA e narração da A1 e narração da A5 diziam "seção seis". Narração: 1.782 palavras (284 no Com a IA, antes 80).

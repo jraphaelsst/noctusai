@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 7 · Confiabilidade e operação |
-| Duração-alvo | ~11,6 min de narração (≈ 2022 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
+| Duração-alvo | ~12,4 min de narração (≈ 2162 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno mantém o sistema de pé quando uma máquina cai (redundância e failover, local e geográfico) e reconhece quando a redundância falha junto (modo comum), dimensiona a folga para perder uma cópia (N+1) e sabe que o failover do banco pode criar dois principais (cérebro dividido). (Objetivo novo, mudança G11 da grade.) |
 | Pré-requisito | Aula 7.1 (defeito × falha) · Aula 6.5 (balanceador e serviços sem estado) · Aula 1.5 (DNS) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V13` [04:02] (ponto único de falha) · E1, vídeo `E1:V32` [24:31] (o servidor de cache único também é ponto único de falha), [29:00–31:30] (data center inteiro fora, segunda região, replicação entre data centers) · E1, vídeo `E1:V12` [20:31–21:30] (escalar por disponibilidade, não por volume) · Relatório da comissão do voo 501 do Ariane 5 (Lions, 1996): as duas unidades de referência inercial com o mesmo software; a reserva falhou ~72 ms antes da principal; a especificação de tratamento de exceção supunha defeito aleatório de hardware · DDIA cap. 1 (hardware independente × software correlacionado) · S3 insights I2-63 (redundância local e geográfica), I2-65 (promoção de réplica) · Google, *Site Reliability Engineering* cap. 22 (capacidade N+1, checagem de saúde rasa × profunda) · DDIA cap. 8 e 9 (cérebro dividido, fencing) · caixa de ferramentas (privada) itens 28 e 45 · **Checagem de fatos 2026-12-15:** Lions (1996) §2.1: a reserva "had already ceased to function during the previous data cycle (72 milliseconds period)"; §3.1 (f): a principal falhou "approx. 0.05 seconds later": https://esamultimedia.esa.int/docs/esa-x-1819eng.pdf (lido 2026-12-15) |
 | Precisão (⚠) | (1) Failover entre data centers não é feito pelo balanceador de dentro do data center que caiu (ele caiu junto): é feito antes dele, por DNS ou balanceador global com checagem de saúde, e o TTL do DNS atrasa a troca. (2) Banco primário que cai exige **promoção** de uma réplica; com replicação assíncrona, as últimas escritas podem se perder. (3) O modo comum vem do relatório oficial do Ariane, não do vídeo, que não trata da redundância. |
 | Aplicação de referência | réplica do banco no clone (real, clone) · Ariane 5 (real) — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (13 perguntas, com gabarito) |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; "Para aprofundar" A1–A7 (folga para qualquer N, tempo de failover, síncrona × assíncrona, zona × região, TTL com `dig`, checagem de saúde certa, tirar o antigo de cena); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (14 perguntas, com gabarito) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; "Para aprofundar" A1–A7 (folga para qualquer N, tempo de failover, síncrona × assíncrona, zona × região, TTL com `dig`, checagem de saúde certa, tirar o antigo de cena); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
@@ -184,11 +184,25 @@ Dois: **desligar o antigo à força**, pelo painel do provedor ou pela energia. 
 Três: **número de mandato**. Cada principal recebe um número que só cresce, e o armazenamento recusa escritas de quem tem número antigo. Assim, mesmo que o antigo volte, ninguém aceita o que ele escreve.
 O módulo doze volta a isso, com consenso: como várias máquinas concordam sobre quem é o principal.
 
-### 8. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 1 min 15 s)
 
-**TELA:** uma conversa genérica com uma IA. O pedido: "revise meu desenho e ache os pontos únicos de falha". A resposta lista "adicione uma réplica" em cada peça; três peças ficam com a etiqueta "mesma região", "mesma versão" e "mesmo certificado", que a resposta não mencionou. Ao lado, um trecho "health: testa banco, cache e pagamento" com um ✗ na cor de alerta.
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal de um assistente de IA (o exemplo é o Claude Code; qualquer assistente serve), com o desenho do sistema colado em texto: "balanceador → 2 servidores de app → 1 cache → banco principal + réplica, tudo na zona A, mesma versão, um certificado". O pedido: "Ache os pontos únicos de falha deste desenho e diga como cada um faz failover." A resposta: "1. cache: adicione uma réplica"; "2. balanceador: adicione um segundo"; "3. banco: a réplica já cobre; promova-a se o principal cair". Ao lado, um cartão "confira": "cache e balanceador: pontos únicos ✓"; "o que as cópias compartilham? zona A, mesma versão, mesmo certificado: a resposta não citou ✗". Carimbo no canto: "a IA executa, você julga".
+
 **NARRAÇÃO:**
-A IA acha pontos únicos de falha bem, e costuma responder com "adicione uma cópia" para tudo. O seu trabalho é procurar o que ela não vê: o modo comum, que é o que as cópias compartilham, e a capacidade, se as cópias que sobram aguentam a carga. E se ela escrever a checagem de saúde, confira se ela não testa todas as dependências: esse é o jeito mais rápido de transformar um soluço do banco numa queda total.
+Agora, a aula feita com uma IA. O exemplo é o Claude Code, mas vale para qualquer assistente.
+O básico: cole o desenho do seu sistema e peça os pontos únicos de falha, e como cada um faz failover. A IA acha bem: o cache sozinho, o balanceador sozinho. E responde "adicione uma cópia" para tudo.
+O seu trabalho é procurar o que ela não vê: o **modo comum**, o que as cópias compartilham. Aqui, tudo está na mesma zona, roda a mesma versão e usa o mesmo certificado. Duas cópias que caem juntas valem uma.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um novo pedido: "Com 3 servidores rodando a 80% de CPU no pico, aguento perder um? E escreva a checagem de saúde de `/health`." A resposta: "Sim: com 3 cópias você tem redundância N+1." Uma conta aparece ao lado, a da A1: "limite com 3 = (3 − 1) ÷ 3 ≈ 66%" · "se uma cai: 80% × 3 ÷ 2 = 120%", e o "Sim" ganha ✗. Depois, o código sugerido: "`/health`: testa banco, cache e pagamento; se algum falhar, 500". Ele ganha ✗ na cor de alerta, com uma seta para a ficha "profunda demais" da A6: "o banco pisca e o balanceador tira todos". Por fim, a versão corrigida: "processo responde · pool com conexões livres · disco".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça à IA duas coisas da seção anterior: a conta da folga e a checagem de saúde.
+Na folga, ela diz "três cópias, então você tem N mais um". Faça você a conta da parte um. Com três cópias, o limite é uns sessenta e seis por cento. A oitenta, se uma cai, as outras duas vão a cento e vinte. Três caixas não garantem a folga; a carga é que garante.
+Na checagem de saúde, confira o erro típico: ela testa todas as dependências, banco, cache e pagamento. Esse é o jeito mais rápido de transformar um soluço do banco numa queda total. Peça a versão da parte seis: o processo responde, e os recursos dele estão bons.
 
 ### 9. Fechamento (≈ 15 s)
 

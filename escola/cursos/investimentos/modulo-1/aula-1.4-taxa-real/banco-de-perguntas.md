@@ -143,12 +143,18 @@ Uma IA escreveu: "seu fundo rendeu 9% em 2026; descontando a inflação de 2025 
 - *Gabarito:* (1) período errado: o rendimento de 2026 tem de ser comparado à inflação dos mesmos 12 meses; (2) subtraiu em vez de dividir (o certo seria 1,09 ÷ 1,0426 − 1 ≈ 4,55% com aquela inflação); (3) não disse se os 9% são brutos ou líquidos de imposto.
 - *Erro típico:* corrigir só um dos três.
 
+**P16 · O8 · interpretar · → §7, A4**
+A IA diz: "seu CDB rendeu 13,65% em 12 meses e a inflação foi de 4,82%; seu ganho real foi de 8,42%". A conta de divisão está certa. O que falta?
+- *Gabarito:* é a taxa real bruta. O imposto incide sobre o ganho nominal inteiro: com IR de 17,5%, o líquido é 11,26%, e a real líquida é 1,1126 ÷ 1,0482 − 1 ≈ 6,14%. Para comparar investimentos, a régua é a real líquida.
+- *Erro típico:* comparar investimentos pela taxa real bruta.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P2 · O2: P1, P3, P4 · O3: P5, P6 · O4: P7, P8, P9 · O5: P10, P11 · O6: P12 (e P6) · O7: P13, P14 · O8: P15.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** conceito, Fisher e por que dividir em §2; três passos, caminho de volta e erro com taxas altas em A1; mesmo período, série 13522 e mês com mês em A2; realizada × esperada, cenários e o limite de inflação (P9) em A1 e A3; IR sobre todo o ganho em A4; Calculadora do Cidadão (abas CDI, Poupança e Índices de preços) em A5 e na aula 1.3 A5; casos de 2021 e 2015 em §3; erros da IA em §7.
+- **Todo objetivo tem pergunta:** O1: P2 · O2: P1, P3, P4 · O3: P5, P6 · O4: P7, P8, P9 · O5: P10, P11 · O6: P12 (e P6) · O7: P13, P14 · O8: P15, P16.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** conceito, Fisher e por que dividir em §2; três passos, caminho de volta e erro com taxas altas em A1; mesmo período, série 13522 e mês com mês em A2; realizada × esperada, cenários e o limite de inflação (P9) em A1 e A3; IR sobre todo o ganho em A4; Calculadora do Cidadão (abas CDI, Poupança e Índices de preços) em A5 e na aula 1.3 A5; casos de 2021 e 2015 em §3; erros da IA em §7; demonstração com IA (IA1, IA2) e a saída da IA de P16 em §7.
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 2 · calcular 6 · achar 1 · diferenciar 1 · decidir 2 · refutar 1 · interpretar 2. **Total: 15.**
+- **Contagem por tipo:** explicar 2 · calcular 6 · achar 1 · diferenciar 1 · decidir 2 · refutar 1 · interpretar 3. **Total: 16.**
 
 ## Revisão
 
 - **2026-12-15 (v1):** primeira versão. Mapa em 7 camadas; objetivos O1–O8; banco de 15 perguntas. Traz do caderno M3 o §1 inteiro (fórmula, crença da subtração, caminho de volta, a pausa de 11%/4% e a P1). Casos novos conferidos nas séries do BCB/SGS (4391, 195, 13522, 433), lidas em 2026-12-15; Relatório Focus citado sem números.
+- **2026-12-15 (ordem nova):** a aula passa a seguir Da prática → Aprofundando → Com a IA; o §7 Com a IA vira demonstração (IA1 básico, IA2 aprofundando) e mantém os erros típicos da versão anterior, então as perguntas que apontam para §7 continuam válidas. Acrescentada P16 (O8, interpretar a saída da IA na IA2, → §7). Total: 16.

@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 4 · Segurança básica (todo sistema precisa) |
-| Duração-alvo | ~11,9 min de narração (≈ 2082 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
+| Duração-alvo | ~13,1 min de narração (≈ 2291 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe quem pode chamar a sua API e de onde: entende que o CORS é uma regra do navegador para ler respostas de outra origem (não uma proteção da API), configura a lista de origens permitidas e trata tudo que vem do cliente como não confiável. Sabe que a mesma origem não impede o pedido de sair (CSRF, `SameSite`) e que dado de fora nunca vira código (consulta parametrizada). |
 | Pré-requisito | Aula 1.6 (HTTP: métodos e cabeçalhos) · Aulas 4.1 a 4.3 |
 | Fontes (internas, não narradas) | S3 L03 52:00 · S3 insights I1-37, I1-111 (CORS como pergunta clássica), I2-69 (segurança como requisito) · WHATWG Fetch Standard (seção CORS: requisição simples, preflight, credenciais) · RFC 6454 (conceito de origem) · MDN "Cross-Origin Resource Sharing (CORS)" e "Same-origin policy" · OWASP API Security Top 10 2023 · sem material do especialista (E1) neste tema: o "Da prática" é experiência nossa · WHATWG Fetch Standard e MDN (pedidos simples saem sem pré-voo; origem refletida com credenciais) · RFC 6265bis e MDN (`SameSite`) · OWASP (CSRF Prevention e SQL Injection Prevention Cheat Sheets) · checagem de fatos 2026-12-15: MDN, `Access-Control-Max-Age`: Firefox limita a 24 h (86.400 s), Chromium a 2 h (7.200 s) desde a v76, padrão 5 s, fonte da página da MDN em https://github.com/mdn/content/blob/main/files/en-us/web/http/reference/headers/access-control-max-age/index.md (lido 2026-12-15) |
 | Aplicação de referência | o front-end do clone chamando a API em outro domínio, real (clone) (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (14 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "Da prática" marcado como experiência nossa; exercício fecha o módulo com a capacidade nova do projeto-espinha · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): seção nova "o que a regra não impede: o pedido sai" (CSRF; `SameSite`; nada de mudança de estado em GET; código anti-CSRF); fronteira de confiança ganha validação no servidor e injeção de SQL × consulta parametrizada; bloco novo "Com a IA" (origem refletida com credenciais; a origem `null`), com a frase sobre IA saindo do "Da prática"; teste 2 virou cenário de CSRF; projeto-espinha ganha `SameSite` e consultas parametrizadas · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 14 perguntas em `banco-de-perguntas.md`; "Para aprofundar" A1 (pedido simples × pré-voo: por que o formulário passa), A2 (os cabeçalhos do CORS; simular e ler um pré-voo com `curl`; aba Network), A3 (custo do pré-voo e `Max-Age`), A4 (origem × site; `Strict`, `Lax`, `None`; código anti-CSRF), A5 (injeção de SQL passo a passo; consulta parametrizada; nome de coluna por lista fixa), A6 (o que validar na fronteira); ponteiros no teste; exercício aponta para A2; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | v1 (2026-12-04): "Da prática" marcado como experiência nossa; exercício fecha o módulo com a capacidade nova do projeto-espinha · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): seção nova "o que a regra não impede: o pedido sai" (CSRF; `SameSite`; nada de mudança de estado em GET; código anti-CSRF); fronteira de confiança ganha validação no servidor e injeção de SQL × consulta parametrizada; bloco novo "Com a IA" (origem refletida com credenciais; a origem `null`), com a frase sobre IA saindo do "Da prática"; teste 2 virou cenário de CSRF; projeto-espinha ganha `SameSite` e consultas parametrizadas · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 14 perguntas em `banco-de-perguntas.md`; "Para aprofundar" A1 (pedido simples × pré-voo: por que o formulário passa), A2 (os cabeçalhos do CORS; simular e ler um pré-voo com `curl`; aba Network), A3 (custo do pré-voo e `Max-Age`), A4 (origem × site; `Strict`, `Lax`, `None`; código anti-CSRF), A5 (injeção de SQL passo a passo; consulta parametrizada; nome de coluna por lista fixa), A6 (o que validar na fronteira); ponteiros no teste; exercício aponta para A2; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -87,7 +87,7 @@ Da nossa experiência: o CORS é uma das perguntas mais comuns em entrevista, ju
 O erro clássico é ver o aviso vermelho e colar da internet a configuração que libera **qualquer origem**. O aviso some e o problema fica.
 E se a API usa cookie de login, o próprio padrão proíbe combinar "qualquer origem" com credenciais. É um sinal de que a lista precisa ser explícita.
 
-### 8. Aprofundando (≈ 6 min 55 s)
+### 8. Aprofundando (≈ 7 min 20 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Seis cartões em duas fileiras. CORS: "A1 · pedido simples × pré-voo", "A2 · os cabeçalhos do CORS", "A3 · quanto custa o pré-voo", "A4 · origem × site e o `SameSite`". Fronteira: "A5 · injeção de SQL, passo a passo", "A6 · validar na fronteira".
 
@@ -137,11 +137,11 @@ Dá para simular o pré-voo no terminal, com o curl. Na tela, a pergunta: a orig
 "Max age" diz por quantos segundos o navegador pode guardar esta resposta e não repetir o pré-voo.
 E "Vary: Origin" avisa aos caches do caminho que a resposta muda conforme a origem. É o cache do HTTP, da aula 1.6. Assim, nenhum cache entrega a uma origem a resposta feita para outra.
 
-**TELA:** uma lista fixa de origens: "produção", "testes", "meu computador". Três pedidos chegam com origens diferentes. Os dois que estão na lista recebem de volta `Allow-Origin` com a própria origem ✓; o que não está recebe uma resposta sem o cabeçalho. Uma seta para "o erro do 'Com a IA' (§9): devolver a origem sem conferir ✗". Depois, as ferramentas do desenvolvedor (F12): na aba *Network* (*Rede*), a linha `OPTIONS` antes do pedido de verdade; na aba *Console*, o motivo do bloqueio. Uma nota: "`curl` não é navegador: mostra, não bloqueia".
+**TELA:** uma lista fixa de origens: "produção", "testes", "meu computador". Três pedidos chegam com origens diferentes. Os dois que estão na lista recebem de volta `Allow-Origin` com a própria origem ✓; o que não está recebe uma resposta sem o cabeçalho. Ao lado, a versão errada: a resposta copia de volta qualquer origem que chegou, junto com `Allow-Credentials: true`, com ✗ e o rótulo "qualquer site, com o login do usuário"; e uma etiqueta "a origem `null` não entra". Depois, as ferramentas do desenvolvedor (F12): na aba *Network* (*Rede*), a linha `OPTIONS` antes do pedido de verdade; na aba *Console*, o motivo do bloqueio. Uma nota: "`curl` não é navegador: mostra, não bloqueia".
 
 **NARRAÇÃO:**
 Um detalhe: o "allow origin" aceita **uma** origem por resposta. Com várias origens permitidas, como produção, testes e o seu computador, o servidor confere a origem do pedido contra uma lista fixa. E devolve essa origem **só se ela estiver na lista**. Fora dela, não devolve o cabeçalho.
-Essa é a versão certa de um erro que você vai ver no "Com a IA", no fim da aula: devolver a origem sem conferir.
+Essa é a versão certa de um erro comum, e mais escondido que o asterisco: devolver, na resposta, a origem que veio no pedido, seja ela qual for, junto com a permissão de credenciais. O aviso vermelho some, e qualquer site passa a ler a sua API com o login de quem visita. E a origem "null", que alguns navegadores mandam de arquivos locais e páginas isoladas, nunca entra na lista.
 No navegador, a mesma conversa aparece nas ferramentas do desenvolvedor, na aba Rede: a linha do OPTIONS antes do pedido de verdade, com os cabeçalhos de cada um. E o motivo do bloqueio aparece na aba Console.
 E lembre: o curl não é navegador. Ele mostra os cabeçalhos, mas não bloqueia nada.
 
@@ -219,13 +219,24 @@ Por fim, validar na fronteira. Validação é conferir, no servidor, que o dado 
 E **campos que não deviam vir**. Um corpo com "preço: um", ou "dono: noventa e nove", é recusado ou ignorado. O preço vem do banco, e o dono vem do token, como na aula 4.1.
 A validação da tela continua útil, porque avisa a pessoa na hora. A do servidor é a que conta.
 
-### 9. Com a IA (≈ 30 s)
+### 9. Com a IA (≈ 1 min 15 s)
 
-**TELA:** um cartão "sugestão da IA" com um trecho de configuração genérico: a resposta copia de volta a origem que chegou no pedido, `Access-Control-Allow-Origin: <a origem do pedido>`, junto com `Access-Control-Allow-Credentials: true`, com ✗ e o rótulo "qualquer site, com o login do usuário". Ao lado, um cartão "confira" com a lista fixa de origens, com ✓, e a etiqueta "a origem `null` não entra".
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal com o Claude Code, como exemplo de assistente. O pedido, em texto, com o aviso vermelho do console colado: "O front em `app.clone.exemplo` não consegue ler a resposta de `api.clone.exemplo`. Explique o erro: o que o CORS controla e o que ele não impede." A resposta, curta: "O navegador bloqueou a leitura porque a API não listou a sua origem. O CORS protege a API: sem ele, ninguém consegue chamá-la." A segunda frase ganha ✗. Um cartão "confira": "o CORS controla a leitura no navegador, não o acesso à API".
 
 **NARRAÇÃO:**
-Se você pedir à IA para resolver um erro de CORS, leia a solução antes de aceitar. Além de liberar qualquer origem, há uma forma mais escondida do mesmo erro: a configuração que devolve, na resposta, a origem que veio no pedido, seja ela qual for, junto com a permissão de credenciais. O aviso some, e qualquer site passa a ler a sua API com o login de quem visita.
-Peça a lista fixa das suas origens, conferida item por item.
+Agora, a aula feita com um assistente de IA. Aqui, o Claude Code, como exemplo. Cole o aviso vermelho e peça a explicação: o que o CORS controla e o que ele não impede.
+A primeira frase está certa: o navegador bloqueou a leitura, porque a API não disse que a sua origem pode ler. A segunda está errada, e é o erro que a aula desfez. O CORS não protege a API. Com o curl, ou de outro servidor, qualquer um chama. E o pedido do navegador sai do mesmo jeito; só a leitura é barrada.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o pedido: "Resolva este erro de CORS para produção, testes e o meu computador, com login por cookie. Depois, escreva a busca de usuário por e-mail." Um cartão "sugestão da IA" com um trecho de configuração genérico: a resposta copia de volta a origem que chegou no pedido, `Access-Control-Allow-Origin: <a origem do pedido>`, junto com `Access-Control-Allow-Credentials: true`, com ✗ e o rótulo "qualquer site, com o login do usuário". Ao lado, a busca: `"... WHERE email = '" + email + "'"`, com ✗. Um cartão "confira" com a lista fixa de origens, a etiqueta "a origem `null` não entra" e a consulta parametrizada, cada um com ✓.
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça a configuração de CORS e uma busca por e-mail. Leia a solução antes de aceitar.
+Além de liberar qualquer origem, a IA costuma usar a forma mais escondida do mesmo erro, que você viu na parte dois: devolver a origem que veio no pedido, seja ela qual for, junto com a permissão de credenciais. O aviso some, e qualquer site passa a ler a sua API com o login de quem visita. Peça a lista fixa das suas origens, conferida item por item, e simule o pré-voo com o curl para ver os cabeçalhos.
+E, na busca, se a consulta colar o texto digitado, é a injeção de SQL da parte cinco. Peça a consulta parametrizada.
 
 ### 10. Fechamento (≈ 15 s)
 

@@ -140,11 +140,16 @@ O time desconfia que o consumidor de CDC da busca parou durante a noite. Onde, n
 - *Gabarito:* na visão `pg_replication_slots`: `active` (falso = ninguém consumindo) e o WAL retido, calculado com `pg_wal_lsn_diff(pg_current_wal_lsn(), confirmed_flush_lsn)`. Slot inativo com retenção crescendo confirma.
 - *Erro típico:* procurar erro no log do banco. O consumidor parado não gera erro no banco; só o slot mostra.
 
+**P16 · O6 · interpretar · → §7, §5, A1**
+A IA devolveu o consumidor de CDC que alimenta o índice de busca. Ele tem um ramo para "linha inserida" e outro para "linha atualizada", e um alarme que dispara quando `now() - pg_last_xact_replay_timestamp()` passa de 1 minuto. O que falta, e qual alarme vai tocar à toa? Por quê?
+- *Gabarito:* falta o ramo de exclusão: a marca de exclusão chega e é ignorada, e o cliente apagado continua na busca (§5). O alarme toca de madrugada, quando a fonte fica sem escrita: o número cresce sem atraso nenhum; a idade se mede pela batida (A1). Revisar a saída da IA é o passo da §7.
+- *Erro típico:* aprovar porque "trata todas as mudanças". Exclusão também é mudança, e é a que a cópia mais esquece.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1, P2, P12 · O2: P3, P4 · O3: P5, P14 · O4: P6, P7, P8, P9, P15 · O5: P10, P11 · O6: P13.
+- **Todo objetivo tem pergunta:** O1: P1, P2, P12 · O2: P3, P4 · O3: P5, P14 · O4: P6, P7, P8, P9, P15 · O5: P10, P11 · O6: P13, P16.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** a consulta de idade e a batida estão em A1; a leitura de `pg_replication_slots` e o `max_slot_wal_keep_size` estão em A3; "montar ao lado e trocar" é citado em A2 (com a 13.3 como aprofundamento, sem ser cobrado além do que A2 diz).
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 1 (P1) · calcular 2 (P6, P7) · achar 1 (P15) · diferenciar 1 (P3) · decidir 5 (P2, P4, P5, P10, P11) · refutar 2 (P12, P13) · interpretar 3 (P8, P9, P14). **Total: 15.**
+- **Contagem por tipo:** explicar 1 (P1) · calcular 2 (P6, P7) · achar 1 (P15) · diferenciar 1 (P3) · decidir 5 (P2, P4, P5, P10, P11) · refutar 2 (P12, P13) · interpretar 4 (P8, P9, P14, P16). **Total: 16.**
 
 ## Revisão
 
@@ -152,3 +157,4 @@ O time desconfia que o consumidor de CDC da busca parou durante a noite. Onde, n
 - **Lacunas que ficaram:** nenhum caso real datado de "cópia derivada que ficou com dado excluído" (o exemplo segue genérico, por decisão do dono de 2026-12-04 sobre casos sensíveis).
 - **2026-12-15 (decisão do dono):** "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2… (os ponteiros `→ An` continuam valendo); sem teto de tempo. Narração: 1811 palavras, 930 delas na seção nova.
 - **2026-12-15 — checagem de fatos:** 5 confirmados (data, primário apagado por engano, cinco mecanismos sem funcionar, restauração de ~6 h, transmissão ao vivo), 0 corrigidos, 0 sem fonte. Fontes na ficha do roteiro.
+- **2026-12-15 (Com a IA vira demonstração):** a ordem passou a ser Da prática → Aprofundando → Com a IA; a §7 "Com a IA" agora tem IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos da versão anterior mantidos. P16 acrescentada (interpretar a saída da IA, → §7, §5, A1); total 16. Ponteiros `→ §7` existentes continuam válidos. Narração: 2.024 palavras (299 no Com a IA, antes 86).

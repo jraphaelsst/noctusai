@@ -130,15 +130,20 @@ Qual a diferença entre o modelo cliente e servidor e o ponto a ponto? Qual o pr
 - *Gabarito:* no cliente e servidor, todos falam com um servidor, que guarda a verdade e protege as regras; no ponto a ponto, os aparelhos conversam direto (chamada de vídeo), quase sempre com um servidor só para apresentar as pontas. O preço do central: cada ação é uma viagem pela rede (tempo, falha no meio), e se o servidor cai, todos param.
 - *Erro típico:* "ponto a ponto não tem servidor nenhum". Quase sempre há um para apresentar as pontas.
 
+**P14 · O3, O5 · interpretar · → §7; §3; A2**
+A IA escreveu a rota "seguir um perfil": lê `quem_segue` do corpo da requisição e faz `seguidores = seguidores + 1`. No app, se a resposta não chega em 3 s, o pedido é repetido. O que acontece numa rede ruim, e o que você corrige?
+- *Gabarito:* (a) quem segue deve sair da credencial verificada, não do corpo: qualquer um escreve no corpo o número de outra pessoa (§3). (b) somar e repetir: se o primeiro pedido foi gravado e só a resposta se perdeu, a repetição conta dois seguidores. Defina em vez de somar: uma linha "A segue B", protegida por unicidade; o número de seguidores se calcula a partir dessas linhas (A2).
+- *Erro típico:* tirar a repetição e tratar "sem resposta" como falha. É o "não sei": o pedido pode ter sido gravado.
+
 ### Cobertura
 
 | Objetivo | Perguntas |
 |---|---|
 | O1 | P1, P2 |
 | O2 | P3, P12 |
-| O3 | P4, P5 |
+| O3 | P4, P5, P14 |
 | O4 | P6 |
-| O5 | P7, P8, P9, P10 |
+| O5 | P7, P8, P9, P10, P14 |
 | O6 | P11, P12 |
 | O7 | P13 |
 
@@ -150,7 +155,7 @@ Qual a diferença entre o modelo cliente e servidor e o ponto a ponto? Qual o pr
 | diferenciar | P2, P13 |
 | decidir | P3, P4, P6, P8 |
 | refutar | P5 |
-| interpretar | P12 |
+| interpretar | P12, P14 |
 
 Teste da aula (no roteiro): Teste 1 ≈ P2 (diferenciar papéis), Teste 2 ≈ P4 (decidir), Teste 3 ≈ P7/P8 (decidir com o "não sei"), mantidos e com ponteiros.
 
@@ -166,3 +171,4 @@ Teste da aula (no roteiro): Teste 1 ≈ P2 (diferenciar papéis), Teste 2 ≈ P4
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa do assunto, 7 objetivos e 13 perguntas. Lacunas viraram leitura: A1 (achar a requisição nas ferramentas de desenvolvedor: o bônus do exercício pedia isso e nenhuma aula ensinava), A2 (tempo limite, definir × somar, unicidade, repetir × perguntar o estado), A3 (tabela de quando a tela se adianta; o reloginho e os tiques do WhatsApp). Narração sem mudança (903 palavras).
 - **Lacunas que ficaram:** dinheiro que "soma" (saldo) precisa de outra ferramenta (chave de idempotência), com aula própria (7.5); aqui só é citado. A leitura detalhada da requisição (método, cabeçalhos, status) fica para a 1.6.
 - 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 903 → 1.477 palavras (~5,2 → ~8,4 min).
+- 2026-12-15 (ordem nova e "Com a IA" como demonstração, decisão do dono): a aula segue Da prática → Aprofundando → Com a IA; o §7 "Com a IA" demonstra a aula com uma IA em duas partes, IA1 (o básico) e IA2 (aprofundando), com os erros típicos antigos mantidos no IA2 (ou no IA1, quando são do básico). As perguntas que apontam para §7 continuam valendo. Nova P14 (interpretar, → §7): ler a saída da IA no nível do Aprofundando, com números diferentes dos da demonstração. Narração 1.477 → 1.622 palavras.

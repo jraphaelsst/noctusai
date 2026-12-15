@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 11 · Dados distribuídos I: replicação e particionamento |
-| Duração-alvo | ~9,4 min de narração (≈ 1.638 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 699 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
+| Duração-alvo | ~10,7 min de narração (≈ 1.877 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 699 palavras; a seção "Com a IA" tem ≈ 316 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno explica como funcionam a primária e as réplicas de leitura, de onde vem o dado "velho" (atraso de replicação) e separa **leitura de decisão** (vai à primária, dentro da transação) de **leitura de exibição** (pode ir à réplica); aplica "ler as próprias escritas" pela posição no log e mantém na primária a requisição que acabou de escrever. |
 | Pré-requisito | Aulas 3.3 (transações), 6.6 (cache) e 11.1 |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V04` [13:30–16:31] (réplica de leitura separa escrita e leitura no nível do banco; não é CQRS) · `E1:V28` [09:31–12:00] (saldo antigo numa réplica deixa transferir de novo) · `E1:V32` [14:00–18:32] (separar escrita e leitura é só configuração no ORM; o problema é a consistência) · `E1:V26` [05:01] (réplica escala leitura) · DDIA cap. 5 (log de replicação, atraso, ler as próprias escritas, leituras monotônicas) · S3-P2 §3 #2 · S3 insights I2-52 (a janela do atraso é a consistência eventual) e I2-54 (separar conexões é fácil; o raciocínio de consistência é o difícil) · DDIA cap. 5 (ler as próprias escritas lembrando a posição da última escrita no log) · documentação do PostgreSQL (`pg_current_wal_lsn`, `pg_last_wal_replay_lsn`) e do MySQL (`WAIT_FOR_EXECUTED_GTID_SET`) |
 | Aplicação de referência | "postei e não apareceu no meu perfil" no Instagram, real (ver `../../APLICACOES-DE-REFERENCIA.md`). Só comportamento observável; nada sobre o banco interno do app. |
 | Precisão (METODOLOGIA §4) | (1) primária e réplica, não os nomes antigos master/slave; (2) atraso normal é de milissegundos a poucos segundos, e cresce sob carga ou falha (a fonte fala em "horas ou dias", que é sintoma de problema, não o normal); (3) réplica escala leitura na horizontal, não escrita nem armazenamento; (4) a regra que falta na fonte: **nunca confira saldo numa réplica nem num cache**, decisão lê da primária dentro da transação. |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (14 perguntas, com gabarito) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (15 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): "ler as próprias escritas" pela posição no log (não por tempo); seção "a armadilha da mesma requisição" (criar e buscar cai na réplica; a requisição que escreveu fica na primária); bloco "Com a IA"; pergunta 2 virou cenário · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; partes A1–A4 (medir o atraso no PostgreSQL e no MySQL, com a armadilha da primária sem escrita e o `NULL` que não é zero; ler as próprias escritas pela posição no log, passo a passo; contas de dívida, tempo para alcançar e leitura somada; prender o usuário a uma réplica e réplica não é backup); teste com ponteiros; narração sem mudança (939 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): "ler as próprias escritas" pela posição no log (não por tempo); seção "a armadilha da mesma requisição" (criar e buscar cai na réplica; a requisição que escreveu fica na primária); bloco "Com a IA"; pergunta 2 virou cenário · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; partes A1–A4 (medir o atraso no PostgreSQL e no MySQL, com a armadilha da primária sem escrita e o `NULL` que não é zero; ler as próprias escritas pela posição no log, passo a passo; contas de dívida, tempo para alcançar e leitura somada; prender o usuário a uma réplica e réplica não é backup); teste com ponteiros; narração sem mudança (939 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -184,13 +184,57 @@ E uma coisa que a réplica não é: réplica não é backup.
 Um DELETE errado na primária chega às réplicas em milissegundos, como qualquer outra escrita.
 A réplica protege contra a máquina que cai. Contra o erro de quem escreve, só o backup, e a restauração que você cronometrou na aula sete ponto oito.
 
-### 9. Com a IA (≈ 30 s)
+### 9. Com a IA (≈ 1 min 50 s)
 
-**TELA:** uma janela de conversa genérica gera a configuração de "escrita: primária; leitura: réplicas" e um trecho de código. Duas linhas acendem na cor de alerta: "conferir saldo → conexão de leitura" e "criar e depois buscar → conexão de leitura". Um cartão de conferência ao lado: "esta leitura decide algo?" e "esta requisição já escreveu?".
+**TELA:** a primária e as réplicas recuam. Na frente, o título **Com a IA** e dois marcadores: "IA1 · o básico com a IA" e "IA2 · aprofundando com a IA". Embaixo, um terminal do Claude Code, com dois selos: "exemplo: Claude Code · vale o assistente que você usa" e "respostas da IA: exemplos ilustrativos".
 
 **NARRAÇÃO:**
-A IA monta a separação entre escrita e leitura em minutos. O que ela não sabe é qual leitura decide alguma coisa no seu negócio.
-Revise dois pontos. Ela costuma mandar para a réplica toda consulta de leitura, inclusive a que confere saldo, estoque ou permissão. E ela não prende na primária a requisição que acabou de escrever. Dê a ela a sua lista de leituras de decisão, e peça um teste que simule um segundo de atraso.
+Por último, a aula de novo, agora com um assistente de IA. O curso mostra o Claude Code; serve o que você usa. Primeiro o básico, depois o aprofundado. A IA executa. Quem julga é você.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o pedido, em texto:
+
+> Temos uma primária e duas réplicas. Separe as operações entre primária e réplica: mostrar o feed, mostrar o perfil, conferir o saldo antes de um Pix, listar o histórico de pedidos, e "publicar um post e mostrar o post publicado" na mesma requisição.
+
+**TELA:** a resposta da IA:
+
+```
+primária: todas as escritas
+réplica:  feed · perfil · histórico de pedidos · conferir saldo · mostrar o post publicado
+```
+
+Feed, perfil e histórico ganham ✓. "Conferir saldo" e "mostrar o post publicado" ficam na cor de alerta. Os cartões de conferência: "esta leitura decide algo? (§3)" e "esta requisição já escreveu? (§6)".
+
+**NARRAÇÃO:**
+Comece pelo básico: dê a lista de operações e peça a separação. A IA monta isso em minutos. O que ela não sabe é qual leitura decide alguma coisa no seu negócio.
+Confira com a regra da seção três. Feed, perfil e histórico são leituras de exibição: réplica serve.
+Conferir o saldo antes do Pix é leitura de decisão. É o primeiro erro típico dela: mandar para a réplica toda consulta de leitura, inclusive a que confere saldo, estoque ou permissão. Decisão lê da primária.
+E mostrar o post que a mesma requisição acabou de publicar é a armadilha da seção seis: a réplica ainda não tem o post, e o usuário vê "não encontrado". A requisição que escreveu fica presa à primária. É o segundo erro típico dela.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o segundo pedido:
+
+> No PostgreSQL, como meço o atraso de cada réplica, e como faço o usuário ler as próprias escritas sem ir sempre à primária? Uma réplica está 3 segundos atrás, com 500 escritas por segundo: quantas mudanças faltam? Escreva também um teste que simule um segundo de atraso.
+
+**TELA:** a resposta:
+
+```
+atraso: na réplica, SELECT now() - pg_last_xact_replay_timestamp();  alarme acima de 5 s
+ler as próprias escritas: depois de gravar, espere 2 s antes de ler da réplica
+mudanças devidas = 3 s × 500/s = 1.500
+teste: réplica falsa que aplica as escritas com 1 s de atraso
+```
+
+A conta e o teste ganham ✓ ("A3"). A linha do atraso fica na cor de alerta, com a etiqueta "de madrugada, sem escrita, o número sobe sozinho → compare posições no log, ou grave uma batida (A1)". A linha do "espere 2 s" fica em alerta: "posição no log (LSN), nunca um tempo chutado (A2)".
+
+**NARRAÇÃO:**
+No aprofundado, peça o que A1, A2 e A3 ensinaram: medir o atraso, ler as próprias escritas e fazer as contas.
+A conta confere: três segundos vezes quinhentos por segundo, mil e quinhentas mudanças devidas. E o teste com um segundo de atraso é exatamente o que você pediu.
+A medida do atraso confere pela metade. A consulta é a de A1, mas o alarme vai tocar de madrugada: sem nenhuma escrita na primária, esse número sobe sem parar com a réplica em dia. Compare também as posições no log, ou grave uma batida.
+E ler as próprias escritas esperando dois segundos é chutar um tempo. Num pico, o atraso passa de dois segundos e o erro volta. A versão precisa guarda a posição no log, o LSN, e compara antes de ler, como em A2.
+A IA escreveu as consultas. O que cada número quer dizer, quem sabe é você.
 
 ### 10. Fechamento (≈ 20 s)
 
@@ -204,7 +248,7 @@ Na próxima aula: esperar ou não esperar a réplica confirmar, a escolha entre 
 
 ## Teste da aula (opcional, para se autoavaliar)
 
-> Banco completo (14 perguntas, com gabarito): `banco-de-perguntas.md`.
+> Banco completo (15 perguntas, com gabarito): `banco-de-perguntas.md`.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 

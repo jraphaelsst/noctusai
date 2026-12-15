@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 10 · Decompor sistemas: domínio e fronteiras |
-| Duração-alvo | ~8,8 min de narração (≈ 1.542 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 692 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
+| Duração-alvo | ~10,0 min de narração (≈ 1.752 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 692 palavras; a seção "Com a IA" tem ≈ 284 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno usa a mesma palavra com sentidos diferentes como sinal de fronteira: delimita contextos (bounded contexts), cada um com o seu modelo e a sua linguagem ubíqua, e sabe que um contexto é uma fronteira de modelo, não obrigatoriamente um serviço; aplica o teste de prontidão para virar serviço (só a porta pública, tabelas só dele, nenhuma transação com outro módulo). |
 | Pré-requisito | Aula 10.1 · Aula 9.4 (monólito modular) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V44` [05:01–05:30] (times especialistas por serviço), [10:30–11:31] (contexto delimitado com modelo, regras e linguagem próprios), [13:31–14:31] (módulos de um monólito modular como contextos, com esquema próprio no mesmo banco) · ponte: E1, vídeo `E1:V42` [11:59–13:30] (o método genérico de alterar preço × a semântica do mundo real) · S3 L05 0:19:30–0:21:00 (insight I2-13, o "limite" que muda de sentido) · Khononov, *Learning Domain-Driven Design*, caps. 2 e 3 · Evans, *Domain-Driven Design* (2003), parte IV |
 | Aplicação de referência | iFood: "pedido" para o cliente, o restaurante e o entregador, real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (13 perguntas, com gabarito) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (14 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): teste de prontidão para virar serviço (porta pública verificada, tabelas só do módulo, nenhuma transação entre módulos); "três modelos não é a duplicação que o DRY condena"; bloco "Com a IA"; perguntas do teste viraram cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; partes A1–A3 (entrevista e tabela de campos para achar a palavra que muda; tirar e provar a ausência de uma ligação escondida: porta pública, dados na passagem, ferramentas de importação e permissão por esquema no PostgreSQL; linguagem ubíqua é por contexto, não da empresa); teste com ponteiros e resposta 2 sem citar eventos antes da 10.3; narração sem mudança (850 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): teste de prontidão para virar serviço (porta pública verificada, tabelas só do módulo, nenhuma transação entre módulos); "três modelos não é a duplicação que o DRY condena"; bloco "Com a IA"; perguntas do teste viraram cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; partes A1–A3 (entrevista e tabela de campos para achar a palavra que muda; tirar e provar a ausência de uma ligação escondida: porta pública, dados na passagem, ferramentas de importação e permissão por esquema no PostgreSQL; linguagem ubíqua é por contexto, não da empresa); teste com ponteiros e resposta 2 sem citar eventos antes da 10.3; narração sem mudança (850 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -158,16 +158,63 @@ Dois erros saem dessa confusão.
 
 **NARRAÇÃO:**
 O primeiro é o modelo canônico da empresa. Um comitê define o que é um cliente para todas as áreas. O resultado é o mesmo modelo inchado da seção dois, agora com aprovação oficial. O certo é cada contexto definir o seu cliente. Entre contextos, quem traduz é a fronteira, e a aula dez ponto quatro aprofunda isso.
-O segundo é o método genérico. Nomes como "definir preço", "set status" ou "update" escondem ações diferentes do negócio, como você viu na seção oito. O teste é simples: alguém do negócio diria esta frase? "Aplicar desconto de dez por cento", sim. "Definir preço" não diz por quê.
+O segundo é o método genérico. Nomes como "definir preço", "set status" ou "update" escondem ações diferentes do negócio, como você viu na seção sete. O teste é simples: alguém do negócio diria esta frase? "Aplicar desconto de dez por cento", sim. "Definir preço" não diz por quê.
 Um hábito resolve os dois: escreva um pequeno glossário por contexto, de cinco a dez termos, uma linha cada. E use esse glossário para dar nome ao código.
 
-### 9. Com a IA (≈ 30 s)
+### 9. Com a IA (≈ 1 min 35 s)
 
-**TELA:** uma janela de conversa genérica. A IA propõe uma refatoração: três classes, "PedidoDoCliente", "Comanda" e "Corrida", se fundem numa só, "Pedido", com o rótulo "remover duplicação", na cor de alerta. O aluno responde com um cartão: "sentidos diferentes, modelos diferentes". As três classes voltam a se separar, ligadas só pelo identificador do pedido.
+**TELA:** os três contextos recuam. Na frente, o título **Com a IA** e dois marcadores: "IA1 · o básico com a IA" e "IA2 · aprofundando com a IA". Embaixo, um terminal do Claude Code, com dois selos: "exemplo: Claude Code · vale o assistente que você usa" e "respostas da IA: exemplos ilustrativos".
 
 **NARRAÇÃO:**
-Peça à IA para listar as classes e tabelas que três ou mais módulos usam, e os campos que cada módulo realmente lê. É um bom detector de modelo único inchado.
-O erro típico dela vai no sentido oposto. Ela vê três classes parecidas e propõe juntar tudo numa só, para remover duplicação. Antes de aceitar, pergunte: a palavra quer dizer a mesma coisa nos três lugares? Se não quer, a junção desfaz a fronteira.
+Por último, a aula de novo, agora com um assistente de IA. O curso mostra o Claude Code; serve o que você usa. Primeiro o básico, depois o aprofundado. A IA executa. Quem julga é você.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o pedido, em texto:
+
+> No nosso app de delivery, a palavra "pedido" aparece para o cliente, na cozinha e na entrega. Para cada área, diga o que "pedido" quer dizer, o que se faz com ele e quando ele acaba. Onde estão as fronteiras, e o que liga um lado ao outro?
+
+**TELA:** a resposta da IA:
+
+```
+Pedidos: o que o cliente comprou e pagou · acaba quando chega
+Cozinha: a comanda: o que preparar e até quando · acaba quando sai pronta
+Entrega: a corrida: buscar e levar · acaba quando o entregador entrega e recebe
+fronteiras: três contextos, ligados pelo id do pedido
+sugestão: um microsserviço por contexto, já
+```
+
+As quatro primeiras linhas ganham ✓. A última fica na cor de alerta, com a etiqueta "fronteira não é serviço (§4) · teste de prontidão (§5)".
+
+**NARRAÇÃO:**
+Comece pelo básico: peça à IA o que cada área entende pela mesma palavra. São as perguntas que você faria às pessoas.
+Confira com a seção três. Pedido, comanda, corrida: três sentidos, três modelos. E a única ligação obrigatória é o identificador do pedido, como na seção dois. Até aqui, confere.
+A última linha, não. Ela transforma cada contexto num microsserviço logo de saída. Contexto é uma fronteira de modelo, não obrigatoriamente um serviço. Ele vira serviço quando passa no teste de prontidão da seção cinco, e quando um time ou a carga pedem.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o segundo pedido:
+
+> Leia o código dos módulos Pedidos, Cozinha e Entrega. Monte a tabela de campos de "pedido": quem escreve e quem lê cada campo. Liste as classes e tabelas usadas por três ou mais módulos, os JOINs entre tabelas de módulos diferentes e os métodos com nome genérico, como setStatus ou update. Proponha as correções.
+
+**TELA:** a resposta:
+
+```
+tabela de campos: 6 campos · Cozinha lê 4 dos 32 da classe Pedido
+usada por 3 módulos: classe Pedido (32 campos)
+ligação escondida: Cozinha faz JOIN em pedidos_itens
+método genérico: Pedido.setStatus("aceito" | "pronto" | "cancelado")
+correção 1: fundir PedidoDoCliente, Comanda e Corrida numa classe Pedido, para remover duplicação
+correção 2: um glossário oficial da empresa, com uma definição de "pedido"
+```
+
+As quatro primeiras linhas ganham ✓, cada uma com o ponteiro da parte que a resolve: "A1" · "A1" · "A2 + os dois cadeados" · "A3: uma ação de negócio por método". As duas correções ficam na cor de alerta: "a palavra quer dizer o mesmo nos três lugares?" e "a linguagem é de um contexto (A3)".
+
+**NARRAÇÃO:**
+No aprofundado, peça o que A1, A2 e A3 ensinaram: a tabela de campos, a ligação escondida e o método genérico. Aqui a IA rende muito: ler três módulos inteiros e listar quem usa o quê é trabalho braçal.
+O diagnóstico confere. A Cozinha lê quatro campos de trinta e dois: modelo único inchado. O JOIN escondido sai pelos degraus de A2, e os dois cadeados provam que ele sumiu. E o set status vira ações do negócio, como em A3.
+Os erros estão nas correções. O primeiro é o típico dela: ver três classes parecidas e propor fundir tudo, para remover duplicação. Antes de aceitar, pergunte: a palavra quer dizer a mesma coisa nos três lugares? Se não quer, a fusão desfaz a fronteira.
+O segundo: um glossário oficial da empresa inteira. É o comitê de A3, e o cartão que incha até ninguém ler. A linguagem ubíqua vale dentro de um contexto.
 
 ### 10. Fechamento (≈ 15 s)
 
@@ -181,7 +228,7 @@ Na próxima aula: como descobrir esses contextos numa sala, com o pessoal do neg
 
 ## Teste da aula (opcional, para se autoavaliar)
 
-> Banco completo (13 perguntas, com gabarito): `banco-de-perguntas.md`.
+> Banco completo (14 perguntas, com gabarito): `banco-de-perguntas.md`.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 

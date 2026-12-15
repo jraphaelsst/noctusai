@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 13 · Dados derivados: lote, fluxo e eventos |
-| Duração-alvo | ~8,7 min de narração (≈ 1.531 palavras a ~175 palavras/min, das quais 698 na seção "Aprofundando"), sem teto de tempo, mais as pausas de interação |
+| Duração-alvo | ~10,1 min de narração (≈ 1.765 palavras a ~175 palavras/min, das quais 698 na seção "Aprofundando" e 305 na seção "Com a IA"), sem teto de tempo, mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe quando processar na hora em que acontece: entrada sem fim, cada evento tratado ao chegar, janelas de tempo (fixa, deslizante, de sessão) para contar e somar, a diferença entre a hora do evento e a hora da chegada, a marca d'água com a tolerância escolhida pelo atraso medido (e a regra escrita para o evento atrasado), o custo de operar estado que precisa sobreviver a quedas e o atraso do consumidor como sinal de saúde. |
 | Pré-requisito | Aulas 13.2 (log de eventos) e 13.3 (lote) |
 | Fontes (internas, não narradas) | **Aula parcial no material do especialista:** ele mostra só o consumo de um log em tempo real, sem janelas nem agregação, em `E1:V12` [37:00–38:00] (um grupo de consumidores filtra gols, cartões e substituições e mantém o estado atual da partida num cache). Núcleo: DDIA cap. 11 (fluxos; hora do evento × hora do processamento; janelas fixas, deslizantes e de sessão; junção de fluxo com tabela; tolerância a falha com checkpoints; idempotência) · Akidau et al., *The Dataflow Model* (VLDB, 2015) (janelas, marcas d'água, eventos atrasados) · documentação do Apache Flink e do Kafka Streams (estado, checkpoints, a semântica "exatamente uma vez" dentro da ferramenta; marcas d'água e *allowed lateness*) · documentação do Apache Kafka (monitorar o atraso do consumidor) |
 | Flags de precisão ensinadas | a aprovação de uma compra no cartão é uma chamada síncrona de milissegundos; o fluxo **mantém pronto** o que essa decisão consulta (contagens recentes por cartão), não decide no lugar dela · "exatamente uma vez" de uma ferramenta de fluxo vale para o estado dentro dela e para destinos transacionais (transações do Kafka, *sinks* do Flink com confirmação em duas fases); efeitos externos (e-mail, cobrança) continuam pedindo idempotência |
 | Aplicação de referência | antifraude de cartão de crédito · posição do entregador num app de delivery, reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (15 perguntas) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (16 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A5 (medir o atraso real em percentis e o relógio do aparelho, cálculo da marca d'água, janelas por evento e tamanho do estado, consumidor de janela em pseudocódigo com checkpoint casado ao offset, atraso em segundos); ponteiros no teste; narração inalterada · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A5 (medir o atraso real em percentis e o relógio do aparelho, cálculo da marca d'água, janelas por evento e tamanho do estado, consumidor de janela em pseudocódigo com checkpoint casado ao offset, atraso em segundos); ponteiros no teste; narração inalterada · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -164,14 +164,30 @@ Na aula treze ponto dois você viu o lag, em número de eventos. Para o fluxo, o
 Se você só tiver o lag, dá para aproximar: o lag dividido pela vazão do consumidor. Vinte e quatro mil eventos atrás, processando quatrocentos por segundo: uns sessenta segundos.
 E o alarme é em segundos, porque é em segundos que a resposta perde valor.
 
-### 8. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 1 min 45 s)
 
-**TELA:** um cartão "peça à IA" com o pedido: "escreva um consumidor que conta pedidos por minuto, pela hora do evento, com tolerância de 2 min". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "usa a hora do relógio da máquina, e não a do evento? ✗" e "guarda a contagem só na memória, sem checkpoint? ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code (o assistente de exemplo do curso; vale qualquer um), com o selo "a IA executa, você julga". O pedido: "Um antifraude precisa saber se um cartão fez mais de três compras em cinco minutos. Isso é lote ou fluxo? O que é hora do evento e hora da chegada, e qual delas a janela usa?" A resposta (exemplo plausível): "Fluxo: a resposta perde valor a cada segundo. Janela deslizante de 5 min. Hora do evento: quando a compra aconteceu; hora da chegada: quando o processador recebeu. Use a hora da chegada, que é mais confiável." Cartão "confira": "fluxo ✓" · "janela de 5 min ✓" · "definições ✓" · "usar a chegada ✗ → a janela conta pela hora do evento (§3)".
 
 **NARRAÇÃO:**
-Com a IA, peça o consumidor com a janela, a hora do evento e a tolerância escritas no pedido. E confira duas coisas.
+Agora, a aula inteira com um assistente de IA. No curso, o Claude Code serve de exemplo; vale qualquer um. A regra não muda: a IA executa, você julga.
+Primeiro, o básico. Descreva o antifraude da abertura e peça: lote ou fluxo, as duas horas, e qual delas a janela usa.
+A resposta acerta o principal: é fluxo, porque o alerta perde valor a cada segundo; e propõe uma janela de cinco minutos. As definições das duas horas também estão certas.
+Mas veja a recomendação: "use a hora da chegada, que é mais confiável". Aqui ela erra o centro da aula. O celular que saiu do túnel manda às catorze e nove uma compra das catorze e três. Pela chegada, ela cai na janela errada. A janela conta pela hora do evento. O relógio errado do aparelho existe, mas se trata à parte, como você viu no Aprofundando.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. Novo pedido: "Escreva um consumidor que conta pedidos por minuto, pela hora do evento, com checkpoint. Escolha a tolerância a partir destes atrasos medidos: p99 = 1 min 50 s; p99,9 = 25 min." A resposta traz "tolerância: 2 min, pelo p99 ✓ (A1)". No código, três marcas se acendem: `janela = floor(time.time() / 60)`: "hora da máquina = hora da chegada ✗"; `contagens = {}`, nunca gravado: "estado só em memória ✗"; o offset gravado numa transação e as contagens em outra: "ponteiro e contagens separados ✗ → mesma transação (A4)". Embaixo, uma pergunta do aluno: "e se o fluxo parar de madrugada?" → "a marca d'água para junto (A2)".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça o consumidor com a janela, a hora do evento, a tolerância e o checkpoint escritos no pedido. E dê a ela os atrasos medidos, para escolher a tolerância.
+Na tolerância, ela costuma acertar: dois minutos, pelo p noventa e nove, e não vinte e cinco, pelo p noventa e nove vírgula nove. Confira com a A1.
+No código, confira três coisas.
 Primeiro, de onde vem a hora. É muito comum o código usar a hora do relógio da máquina, que é a hora da chegada, mesmo quando você pediu a do evento.
 Segundo, onde fica o estado. Uma contagem guardada só na memória do processo some na primeira reinicialização.
+Terceiro, se o checkpoint grava contagens e ponteiro juntos. Separados, uma queda no meio perde eventos ou conta em dobro.
+E pergunte o que acontece quando o fluxo para de madrugada. Se a resposta não falar da marca d'água parada, a última janela fica aberta.
 
 ### 9. Fechamento (≈ 20 s)
 

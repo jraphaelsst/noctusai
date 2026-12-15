@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 13 · Dados derivados: lote, fluxo e eventos |
-| Duração-alvo | ~9,0 min de narração (≈ 1.578 palavras a ~175 palavras/min, das quais 736 na seção "Aprofundando"), sem teto de tempo, mais as pausas de interação |
+| Duração-alvo | ~10,2 min de narração (≈ 1.782 palavras a ~175 palavras/min, das quais 736 na seção "Aprofundando" e 284 na seção "Com a IA"), sem teto de tempo, mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe quando processar depois, em volume: reconhece um job de lote (entrada limitada e imutável, saída derivada nova e inteira, vazão acima de latência, pode rodar de novo), entende a ideia de mapear, agrupar por chave e reduzir, distingue o lote do trabalho assíncrono por pedido (fila) e evita as três armadilhas clássicas: saída que só acrescenta (rodar de novo duplica), chave quente e o fuso do corte. |
 | Pré-requisito | Aulas 6.8 (trabalho assíncrono), 8.4 (OLTP vs análise), 13.1 e 13.2 |
 | Fontes (internas, não narradas) | **Lacuna do especialista (aula vazia no material dele, ver `../../MAPA-DE-NECESSIDADES.md` §1).** Núcleo: DDIA cap. 10 (lote; entradas imutáveis e saída substituída; tolerância a erro humano; MapReduce, ordenação e agrupamento por chave; fluxos de dados além do MapReduce) · Dean e Ghemawat, *MapReduce: Simplified Data Processing on Large Clusters* (OSDI, 2004) · documentação do Apache Spark (execução em memória entre etapas) · o que é público sobre a retrospectiva anual de um app de música (comunicados do próprio app; nenhuma afirmação sobre a tecnologia interna) · gancho de contraste: E1, vídeo `E1:V32` [32:15–33:45] (relatório pesado tirado da requisição para uma fila e um worker: trabalho assíncrono por pedido, que a aula separa do lote) · DDIA cap. 10 (desbalanceamento de chaves, *skew*, e saídas idempotentes) · "Da prática" desta aula é **experiência nossa**, marcada como tal · checagem de fatos 2026-12-15: fim do horário de verão no Brasil conferido no Decreto 9.772, de 25/4/2019, art. 1º ("Fica encerrada a hora de verão no território nacional"), https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2019/decreto/D9772.htm, lido 2026-12-15 |
 | Aplicação de referência | retrospectiva anual de um app de música (Spotify Wrapped), real · fechamento mensal de vendas de uma loja pequena, simulada (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (14 perguntas) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (15 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 14 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A5 (o fechamento em SQL com troca de nome, o fuso no código e no agendador, tempo do lote e chave quente, dividir a chave quente, medir antes de trocar de ferramenta), que ensina o "como fazer" pedido no exercício; ponteiros no teste; narração inalterada · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 14 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A5 (o fechamento em SQL com troca de nome, o fuso no código e no agendador, tempo do lote e chave quente, dividir a chave quente, medir antes de trocar de ferramenta), que ensina o "como fazer" pedido no exercício; ponteiros no teste; narração inalterada · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -75,7 +75,7 @@ Cluster e ferramenta de lote entram quando o volume, medido, não cabe mais numa
 
 ### 6. Aprofundando (≈ 4 min 10 s)
 
-**TELA:** o fechamento do mês da seção 6 volta ao quadro: entrada limitada → mapear → agrupar → reduzir → tabela de saída. Cinco etiquetas se acendem: "A1 fechamento em SQL", "A2 fuso", "A3 tempo e chave quente", "A4 dividir a chave", "A5 medir antes de trocar".
+**TELA:** o fechamento do mês da seção 5 volta ao quadro: entrada limitada → mapear → agrupar → reduzir → tabela de saída. Cinco etiquetas se acendem: "A1 fechamento em SQL", "A2 fuso", "A3 tempo e chave quente", "A4 dividir a chave", "A5 medir antes de trocar".
 
 **NARRAÇÃO:**
 Até aqui, o básico: entrada limitada, saída substituída, rodar de novo sem medo. Agora, como isso fica escrito, e as contas que dizem se o lote cabe na noite.
@@ -97,7 +97,7 @@ COMMIT;
 ```
 
 **NARRAÇÃO:**
-No Postgres, mudar a estrutura, criar, renomear ou apagar uma tabela, também entra numa transação. Então o "grava numa tabela nova e troca no fim", da seção seis, fica assim.
+No Postgres, mudar a estrutura, criar, renomear ou apagar uma tabela, também entra numa transação. Então o "grava numa tabela nova e troca no fim", da seção cinco, fica assim.
 Leia por partes. O "create table as select" calcula o mês inteiro numa tabela nova. O "drop" e o "rename" trocam a velha pela nova. E o "commit" faz a troca valer de uma vez.
 Se o job cai antes do commit, nada muda: a tabela antiga continua lá, inteira. E rodar duas vezes dá o mesmo resultado, porque cada rodada recalcula o mês todo e substitui.
 
@@ -149,19 +149,32 @@ Funciona para contas que se somam em partes: contagem, soma, máximo. Para a med
 **TELA:** três mostradores: "hoje: 40 min", "entrada cresce: 5% ao mês", "janela: 02:00–06:00 (4 h)" (valores de exemplo). Uma curva de crescimento do tempo do job, ainda bem abaixo da linha "4 h". Ao lado, um terminal com `EXPLAIN ANALYZE` sobre a consulta do fechamento e um nó do plano destacado; dois cartões de saída: "índice" e "tabela de resumo diária", antes de um cartão acinzentado "cluster".
 
 **NARRAÇÃO:**
-A regra da seção seis era: cluster quando o volume, medido, não cabe numa máquina. Medido com quê? Três números.
+A regra da seção cinco era: cluster quando o volume, medido, não cabe numa máquina. Medido com quê? Três números.
 Quanto tempo a consulta agendada leva hoje. Quanto a entrada cresce por mês. E qual é a janela disponível, por exemplo, das duas às seis da manhã.
 Se o job leva quarenta minutos e a entrada cresce cinco por cento ao mês, ele ainda cabe na janela de quatro horas por bastante tempo.
 E antes de trocar de ferramenta, olhe onde o tempo vai. No Postgres, o "explain analyze" na consulta do fechamento mostra isso; você aprendeu a ler o plano na aula três ponto quatro. Muitas vezes um índice, ou uma tabela de resumo diária, resolve antes de qualquer cluster.
 
-### 7. Com a IA (≈ 30 s)
+### 7. Com a IA (≈ 1 min 35 s)
 
-**TELA:** um cartão "peça à IA" com o pedido: "escreva o fechamento mensal: lê a réplica, grava numa tabela nova, troca o nome no fim". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "só acrescenta linhas, sem apagar o mês antes? ✗" e "agrupa pela data em UTC? ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code (o assistente de exemplo do curso; vale qualquer um), com o selo "a IA executa, você julga". O pedido: "Preciso do fechamento mensal de vendas da minha loja. Isso é lote ou fila? Quais são as marcas de um job de lote, e o que acontece se eu rodar duas vezes?" A resposta (exemplo plausível): "É lote: um job agendado que passa por todas as vendas do mês, sem ninguém esperando. Marcas: entrada limitada, saída derivada nova, vazão mais que latência. Rodar duas vezes: sem problema, lote é idempotente." Cartão "confira": "lote, não fila ✓" · "três marcas ✓" · "'sem problema' ✗ → só se a saída for substituída (§2)".
 
 **NARRAÇÃO:**
-Com a IA, peça o job de fechamento com as três regras da prática: ler a réplica, gravar numa tabela nova, trocar o nome no fim. E confira duas coisas.
-Primeiro, se rodar duas vezes dá o mesmo resultado. É comum a IA escrever uma inserção simples, que duplica o mês a cada nova execução.
-Segundo, o fuso. Pergunte em que fuso a data foi agrupada. A resposta certa é o fuso do negócio, dito em voz alta no código.
+Agora, a aula inteira com um assistente de IA. No curso, o Claude Code serve de exemplo; vale qualquer um. A regra não muda: a IA executa, você julga.
+Primeiro, o básico. Peça a classificação do fechamento mensal, as marcas de um job de lote e o que acontece se ele rodar duas vezes.
+A resposta típica acerta a classificação: é lote, um job agendado sobre o mês inteiro, sem ninguém esperando na frente. E acerta as três marcas: entrada limitada, saída derivada nova, vazão antes de latência.
+Confira a última frase. "Rodar duas vezes não tem problema" só é verdade se a saída for substituída inteira. Um job que só acrescenta linhas conta o mês em dobro. A IA afirmou a propriedade sem a condição; quem põe a condição é você.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. Novo pedido: "Escreva o fechamento de outubro em SQL para Postgres: lê a réplica, grava numa tabela nova, troca o nome no fim, com o corte no fuso de São Paulo. E estime o tempo para 2 bilhões de linhas em 40 máquinas a 50 mil por s." Três marcas se acendem: `INSERT INTO resumo_mensal SELECT …`, sem apagar o mês: "duplica ao rodar de novo ✗ → tabela nova e troca, ou apagar e inserir na mesma transação (A1)"; `WHERE data_venda::date BETWEEN '2026-10-01' AND '2026-10-31'` numa sessão em UTC: "agrupa pela data em UTC ✗ → corte em America/Sao_Paulo (A2)"; a estimativa "≈ 17 min", sem falar da chave: "e se uma chave tiver 30%? → o tempo é o da máquina mais carregada (A3)". Embaixo: "teste: rode duas vezes e compare o faturamento".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça o fechamento em SQL, com as três regras do Da prática: ler a réplica, gravar numa tabela nova, trocar o nome no fim. E o corte no fuso do negócio. Revise com três perguntas.
+Primeiro, se rodar duas vezes dá o mesmo resultado. É comum a IA escrever uma inserção simples, que duplica o mês a cada nova execução. Confira como na A1: rode duas vezes e compare o faturamento.
+Segundo, o fuso. Pergunte em que fuso a data foi agrupada. A resposta certa é o fuso do negócio, dito em voz alta no código, pelo nome da região. Agrupar pela data em UTC muda três horas de vendas de mês.
+Terceiro, a estimativa de tempo. Ela supõe trabalho dividido por igual. Se uma chave concentra trinta por cento dos registros, o tempo é o da máquina mais carregada. Pergunte qual é a chave, e se ela é quente.
 
 ### 8. Fechamento (≈ 20 s)
 

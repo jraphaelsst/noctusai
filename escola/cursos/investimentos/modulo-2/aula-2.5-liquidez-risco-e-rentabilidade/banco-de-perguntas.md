@@ -130,12 +130,18 @@ Uma IA diz: "LCA de 92% do CDI é pior que CDB de 100% do CDI, porque 92 < 100".
 - *Gabarito:* comparou isento com bruto; o certo é comparar líquido com líquido (o CDB paga IR). E não olhou liquidez e emissor.
 - *Erro típico:* aceitar a comparação direta.
 
+**P16 · O7 · interpretar · → §7, A1, A4**
+Você deu à IA os campos de um CDB a 118% do CDI, com resgate só no vencimento, em 3 anos, e ela respondeu: "liquidez boa, risco baixo e rentabilidade alta: os três cantos". O que você responde?
+- *Gabarito:* a liquidez é baixa: o dinheiro fica preso 3 anos (campo de resgate). "Os três no máximo" é justamente o sinal de alerta do triângulo. A pergunta certa é de qual canto vem a taxa alta: da liquidez que você entrega e do risco de crédito do emissor (o FGC cobre até o limite, com demora).
+- *Erro típico:* aceitar porque "tem FGC" e olhar só a taxa.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1 · O2: P2, P3, P14 · O3: P4, P5, P6 · O4: P7, P8 · O5: P9, P10 · O6: P11, P12, P13 · O7: P15.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** triângulo e trade-off em §2 e §4; D+N, tempo × preço, carência em A1; risco e "desde que" em A2; camadas da rentabilidade e aviso de passado em A3 (taxa real da aula 1.4 A1; IR de 17,5% da aula 0.4 A3); campos da tela e ficha em A4; crenças em A5; caso de 12 meses em §3; abertura e frase do BCB em §1; IA em §7. A P15 usa "líquido com líquido" da aula 2.3 A4.
+- **Todo objetivo tem pergunta:** O1: P1 · O2: P2, P3, P14 · O3: P4, P5, P6 · O4: P7, P8 · O5: P9, P10 · O6: P11, P12, P13 · O7: P15, P16.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** triângulo e trade-off em §2 e §4; D+N, tempo × preço, carência em A1; risco e "desde que" em A2; camadas da rentabilidade e aviso de passado em A3 (taxa real da aula 1.4 A1; IR de 17,5% da aula 0.4 A3); campos da tela e ficha em A4; crenças em A5; caso de 12 meses em §3; abertura e frase do BCB em §1; IA em §7. A P15 usa "líquido com líquido" da aula 2.3 A4; demonstração com IA (IA1, IA2) e a saída da IA de P16 em §7.
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 3 · calcular 2 · achar 1 · diferenciar 2 · decidir 2 · refutar 4 · interpretar 1. **Total: 15.**
+- **Contagem por tipo:** explicar 3 · calcular 2 · achar 1 · diferenciar 2 · decidir 2 · refutar 4 · interpretar 2. **Total: 16.**
 
 ## Revisão
 
 - **2026-12-15 (v1):** primeira versão. Mapa em 7 camadas; objetivos O1–O7; banco de 15 perguntas. Fatos novos conferidos com a página aberta (lidos 2026-12-15): *Caderno de Educação Financeira* do BCB (2026, módulo 5.3), SGS 195 (poupança), Lei 8.981/1995 art. 68, III, e o estado da MP 1.303/2025 (Planalto, Agência Brasil, Congresso Nacional): MP sem eficácia desde 08/10/2025; a isenção da poupança segue valendo.
+- **2026-12-15 (ordem nova):** a aula passa a seguir Da prática → Aprofundando → Com a IA; o §7 Com a IA vira demonstração (IA1 básico, IA2 aprofundando) e mantém os erros típicos da versão anterior, então as perguntas que apontam para §7 continuam válidas. Acrescentada P16 (O7, interpretar a saída da IA na IA2, → §7). Total: 16.

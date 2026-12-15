@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 15 · Projetando sistemas de ponta a ponta |
-| Duração-alvo | ~10,2 min de narração (≈ 1.791 palavras a ~175 palavras/min; sem teto de tempo, decisão do dono 2026-12-15), mais as pausas de interação; inclui a seção "Aprofundando" (≈ 933 palavras) |
+| Duração-alvo | ~11,2 min de narração (≈ 1.954 palavras a ~175 palavras/min; sem teto de tempo, decisão do dono 2026-12-15), mais as pausas de interação; inclui a seção "Aprofundando" (≈ 933 palavras) e a seção "Com a IA" (≈ 254 palavras) |
 | Objetivo | Ao final, o aluno combina capacity planning, fila e idempotência num checkout de pico: calcula as instâncias do pico e pré-escala, reserva o estoque com uma escrita condicional dentro da requisição, aceita o pedido e processa o pagamento por fila com consumidor idempotente, trata o estoque do produto da vitrine (linha quente) e organiza os passos como saga com um pivô. |
 | Pré-requisito | Aula 15.1 · 5.4 (capacity planning) · 6.8 (trabalho assíncrono) · 7.4 e 7.5 (retry e idempotência) · 12.8 (saga) · 14.2 (auto-scaling) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V21` [11:31–15:30] (o pico multiplicado pelas chamadas síncronas; o atraso do auto-scaling) · `E1:V32` [33:30–35:31] (aceitar o pedido e confirmar o pagamento depois) · `E1:V01` [12:30–15:30] (compensável, pivô e reexecutável no checkout) · S3 insights I1-81 (pagamento confirmado de forma assíncrona), I2-42 ("dez instâncias e um balanceador" sem conta é chute), I2-59 (o botão "pagar" apertado várias vezes) · docs públicos do Stripe (requisições idempotentes) · mapa v2, decisão #11, regras §6.3 e §6.4, e flag da 13.5 (estoque consumido depois do pedido vende a mais) · revisão 2026-12-05: docs do Postgres (bloqueio de linha em `UPDATE` concorrente); caixa de ferramentas #26 (dinheiro nunca é float) |
 | Aplicação de referência | Mercado Livre e Amazon na Black Friday (reais); na tela, loja genérica (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: correção da amplificação (4 chamadas por pedido × 2.000 = ~8 mil chamadas internas/s, não 10 mil); partes A1–A5 (a escrita condicional em SQL e o que a API responde com 0 linhas; a conta de instâncias com teto e folga; a caixa d'água em números; o estoque dividido da linha quente; o prazo da reserva e a devolução condicional, mais dinheiro em centavos); glossário +3; teste com ponteiros · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: correção da amplificação (4 chamadas por pedido × 2.000 = ~8 mil chamadas internas/s, não 10 mil); partes A1–A5 (a escrita condicional em SQL e o que a API responde com 0 linhas; a conta de instâncias com teto e folga; a caixa d'água em números; o estoque dividido da linha quente; o prazo da reserva e a devolução condicional, mais dinheiro em centavos); glossário +3; teste com ponteiros · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -168,15 +168,28 @@ E o caso contrário: o pagamento confirma depois de o prazo vencer. É uma corri
 E o dinheiro: nunca em ponto flutuante. Em binário, zero vírgula um não tem representação exata. Numa linguagem como JavaScript ou Python, zero vírgula um mais zero vírgula dois dá zero vírgula três, seguido de um monte de zeros e um quatro no final.
 Guarde valores como decimal, que no Postgres é o tipo numeric, ou como inteiro em centavos: dezenove reais e noventa vira mil novecentos e noventa.
 
-### 9. Com a IA (≈ 35 s)
+### 9. Com a IA (≈ 1 min 25 s)
 
-**TELA:** uma janela de chat genérica, sem marca, devolve o código do checkout. Três pontos ganham marca de falha (P14), um por vez: "SELECT estoque; se > 0, UPDATE" · "chave de idempotência nova a cada tentativa" · "preço em float". Ao lado, as correções: "UPDATE … WHERE estoque ≥ 1, e conferir as linhas alteradas" · "uma chave por compra, reusada nas tentativas" · "dinheiro em decimal ou em centavos".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code, o exemplo do curso, com a etiqueta "qualquer assistente serve". O pedido, em texto: "Checkout de e-commerce na Black Friday: pico de 2.000 pedidos/s, e cada pedido chama 4 serviços. Quais decisões de desenho você toma, e por quê?" A resposta da IA, curta: "pré-escalar antes da meia-noite · reservar o estoque no banco com escrita condicional · aceitar o pedido e cobrar por fila · chave de idempotência · saga com compensação". Ao lado, o cartão "confira": "as quatro decisões da aula estão lá? ✓" · "a amplificação? ✗ faltou: 2.000 × 4 ≈ 8 mil chamadas internas/s" · "o pivô: depois do pagamento aprovado, não se desfaz? peça".
 
 **NARRAÇÃO:**
-Peça à IA que você usa o código da reserva e do pagamento, e revise três pontos.
-Ela costuma ler o estoque e só depois diminuir. Entre as duas operações, outro pedido passa: é a venda a mais. A escrita condicional faz as duas numa só.
+Agora, a aula inteira feita com uma IA. O exemplo do curso é o Claude Code, mas qualquer assistente serve. A IA executa; quem julga é você.
+Primeiro, o básico. Passe o pico e as chamadas por pedido, e peça as decisões de desenho, com o porquê.
+Ela devolve uma lista boa: pré-escalar, reservar no banco, aceitar agora e cobrar pela fila, idempotência e saga.
+Confira com a aula. As quatro decisões estão lá. Mas falta a conta que explica por que a fila importa: a **amplificação**. Dois mil pedidos vezes quatro chamadas dão umas oito mil chamadas internas por segundo. E pergunte pelo pivô: depois do pagamento aprovado, a venda não se desfaz; se insiste.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. O pedido: "Agora escreva, em Python com Postgres, a reserva do estoque e a chamada ao provedor de pagamento, e calcule quantas instâncias para 2.000 pedidos/s, com 250 por instância a 70%." A resposta da IA aparece, e quatro trechos ganham marca de falha (P14), um por vez, cada um com a correção ao lado: "`SELECT estoque`; se > 0, `UPDATE`" → "`UPDATE … WHERE quantidade >= 1`, e conferir as linhas alteradas (A1)" · "chave de idempotência nova a cada tentativa" → "uma chave por compra, reusada nas tentativas" · "`preco: float`" → "decimal (`numeric`) ou inteiro em centavos (A5)" · "2.000 ÷ 250 = 8 instâncias" → "+1 para a queda de uma: 9; com margem, 10 (A2)".
+
+**NARRAÇÃO:**
+Agora, o aprofundado. Peça o código da reserva e do pagamento, e a conta das instâncias. Revise com as partes do Aprofundando. Quatro erros típicos aparecem nesse nível.
+Ela costuma ler o estoque e só depois diminuir. Entre as duas operações, outro pedido passa: é a venda a mais. A escrita condicional da parte A1 faz as duas numa só, e o número de linhas alteradas diz se valeu.
 Ela costuma gerar uma chave de idempotência **nova a cada tentativa**, o que anula a proteção. A chave nasce uma vez por compra e se repete nas tentativas.
-E às vezes guarda preço em número de ponto flutuante. Dinheiro é decimal, ou inteiro em centavos.
+Às vezes ela guarda preço em ponto flutuante. Pela parte A5, dinheiro é decimal, ou inteiro em centavos.
+E, na conta, ela para em oito instâncias. Falta a folga da parte A2: mais uma, para continuar de pé quando uma cair.
 
 ### 10. Fechamento (≈ 15 s)
 

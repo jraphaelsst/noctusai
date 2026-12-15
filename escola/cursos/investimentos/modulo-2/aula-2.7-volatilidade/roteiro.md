@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 2 · Risco × retorno e o sistema financeiro |
-| Duração-alvo | ~9,0 min de narração (≈ 1567 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
+| Duração-alvo | ~10,3 min de narração (≈ 1798 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
 | Objetivo | Ao final, o aluno calcula a média e o desvio padrão de uma série curta de retornos (à mão e na planilha), interpreta o desvio padrão como a "largura típica" do sobe e desce, transforma a volatilidade mensal em anual pela raiz do tempo, compara a volatilidade de dois investimentos com dados oficiais, e sabe o que a volatilidade não mede (crédito, inflação, o futuro). |
 | Pré-requisito | Aula 2.6 (risco de mercado, → aula 2.6 A1); usa a planilha da aula 1.1 (→ aula 1.1 A4) e o compor de retornos (→ aula 1.1 A1) |
 | Fontes (internas, não narradas) | GRADE: "base de 12.6 e 17.5" · ANBIMA C-Pro I, item 4 (risco e retorno; citado na GRADE) · **Ibovespa, variação mensal**, BCB/SGS série 7832, https://api.bcb.gov.br/dados/serie/bcdata.sgs.7832/dados?formato=json&dataInicial=01/01/2018&dataFinal=31/12/2019 (lido 2026-12-15): 2018 mês a mês (jan +11,14 … dez −1,81) · **CDI no mês**, BCB/SGS série 4391, https://api.bcb.gov.br/dados/serie/bcdata.sgs.4391/dados?formato=json&dataInicial=01/01/2018&dataFinal=31/12/2018 (lido 2026-12-15): 2018 — 0,58 · 0,46 · 0,53 · 0,52 · 0,52 · 0,52 · 0,54 · 0,57 · 0,47 · 0,54 · 0,49 · 0,49 · contas [conta nossa]: Ibovespa 2018 — média 1,37% ao mês, desvio padrão amostral 6,48 p.p., anualizado ×√12 ≈ 22,4%, ano composto ≈ +15,0%, meses dentro de média ± 1 desvio: 7 de 12, queda de abr a jun (mai × jun) ≈ −15,5%; CDI 2018 — média 0,52% ao mês, desvio 0,04 p.p. (≈ 0,13% ao ano), ano composto ≈ +6,41%; razão dos desvios ≈ 175 · regra "cerca de 2 em cada 3 resultados dentro de média ± 1 desvio" vale para a distribuição normal: aproximação, dita como tal · nomes das funções do Excel em português (MÉDIA, DESVPAD.A, DESVPAD.P, RAIZ): **[não verificado em página oficial nesta data; em outras planilhas os nomes podem mudar]** · caso Master (aula 0.4 §3) como exemplo de risco que a volatilidade não mostra · aula 2.6 A4 (2021, risco de inflação) |
 | Caso real | 2018, dados do Banco Central: o Ibovespa rendeu ≈ 15% no ano com desvio padrão de 6,48 pontos ao mês (≈ 22% ao ano); o CDI rendeu ≈ 6,4% com desvio de 0,04 ponto ao mês. A bolsa rendeu mais, e balançou cerca de 175 vezes mais. |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho |
-| Mudanças | v1 (2026-12-15): primeira versão, "a escrever" na GRADE (base de 12.6 e 17.5). O Ibovespa de 2018 é o caso porque é a série oficial mensal disponível no SGS (termina em 2019). Volatilidade de carteira, correlação e Sharpe não entram (17.5, 17.11; GRADE v1). Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). |
+| Mudanças | v1 (2026-12-15): primeira versão, "a escrever" na GRADE (base de 12.6 e 17.5). O Ibovespa de 2018 é o caso porque é a série oficial mensal disponível no SGS (termina em 2019). Volatilidade de carteira, correlação e Sharpe não entram (17.5, 17.11; GRADE v1). Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção | não produzida (fase de conteúdo, sem mídia) |
 
 ---
@@ -130,15 +130,27 @@ As crenças erradas.
 "A média diz tudo." Duas séries com a mesma média podem ter balanços muito diferentes, e o ano não é doze vezes a média.
 "A volatilidade de ontem é a de amanhã." É uma estimativa, não uma promessa.
 
-### 7. Com a IA (≈ 25 s)
+### 7. Com a IA (≈ 1 min 40 s)
 
-**TELA:** um cartão "peça à IA": "calcule a média, o desvio padrão amostral e a volatilidade anualizada destes 12 retornos mensais; mostre cada passo". Um cartão "confira", com três itens que ganham ✗: "multiplicou o desvio mensal por 12 em vez de √12", "usou desvio da população sem avisar", "disse que baixa volatilidade quer dizer baixo risco".
+#### IA1 — o básico com a IA
+
+**TELA:** um cartão "peça à IA": "Calcule a média e o desvio padrão destes retornos mensais, com os passos, e diga o que eles querem dizer: +2%, −1%, +3%, 0%, +1%." Um cartão "a IA devolveu" (exemplo): "Média: 1% ao mês. Desvio padrão: 1,58 ponto. Ou seja, o investimento oscila entre −1,58% e +1,58% todo mês." Um cartão "confira": "média e desvio ✓"; "leitura ✗: o desvio é o afastamento típico em torno da média (1%), não em torno de zero, e não é um limite".
 
 **NARRAÇÃO:**
-A IA faz a conta em segundos, mas confira três erros comuns.
-Ela pode anualizar multiplicando por doze, e não pela raiz de doze.
-Ela pode usar o desvio da população sem dizer.
-E ela pode concluir que baixa volatilidade é baixo risco, esquecendo crédito e inflação. Peça os passos, e refaça um na planilha.
+Agora, a aula feita com um assistente de IA. Primeiro, o básico. Passe os retornos do exemplo, mais dois, menos um, mais três, zero e mais um, e peça a média, o desvio padrão e o que eles querem dizer, com os passos.
+Uma resposta típica acerta as contas: média de um por cento ao mês, desvio de um vírgula cinquenta e oito ponto. Confira com a seção dois: certo.
+Mas a leitura sai torta: "o investimento oscila entre menos um vírgula cinquenta e oito e mais um vírgula cinquenta e oito todo mês". O desvio padrão é o tamanho típico do afastamento em torno da média, não em torno de zero, e não é um limite: o mês de mais três passou longe. Peça sempre a interpretação junto com o número.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um cartão "peça à IA": "Com os 12 retornos mensais do Ibovespa de 2018, calcule na planilha o desvio padrão mensal e o anual, e compare o risco com o de um CDB de um banco pequeno, que quase não oscila." Resposta de exemplo: "DESVPAD.P: 6,20 pontos ao mês. Anual: 6,20 × 12 = 74,4%. O CDB tem volatilidade quase zero: risco quase zero." Marcas: "desvio da população sem dizer ✗ (amostra, DESVPAD.A: 6,48)"; "anualizou × 12 ✗ (× √12 ≈ 3,46 → ≈ 22% ao ano)"; "baixa volatilidade = baixo risco ✗ (crédito: caso Master; inflação: 2021)".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Aplique as partes A dois a A quatro: com os doze meses do Ibovespa de 2018, peça à IA o desvio padrão mensal e o anual, na planilha, e a comparação com o CDB de um banco pequeno, que quase não oscila.
+Três erros típicos. Ela usa o desvio da população sem dizer: a função ponto P, que divide por n, e dá seis vírgula vinte. Para uma amostra, a ponto A: seis vírgula quarenta e oito.
+Ela anualiza multiplicando por doze, e chega a setenta e quatro por cento. O certo é a raiz de doze: uns vinte e dois por cento ao ano.
+E ela conclui que o CDB, de volatilidade quase zero, tem risco quase zero. A parte A quatro mostrou o que a volatilidade não mede: o risco de crédito, como no caso Master, e o de inflação.
+Peça os passos, e refaça um deles na planilha.
 
 ### 8. Fechamento (≈ 25 s)
 

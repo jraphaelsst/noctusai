@@ -146,12 +146,18 @@ No `psql` com `\timing`, a carga de 100.000 linhas mediu: "um INSERT por confirm
 - *Gabarito:* de 92,4 s para 6,1 s (~15×): saiu de 100.000 esperas pelo WAL no disco para uma só. De 6,1 s para 0,9 s (~7×): o `COPY` ainda evita o trabalho de interpretar 100.000 comandos separados e as idas e voltas de cada um. O dado gravado é o mesmo nos três.
 - *Erro típico:* "o `COPY` grava menos dados". Grava os mesmos; corta esperas e trabalho por comando.
 
+**P15 · O5 · interpretar · → §8, A2**
+A ingestão de pedidos e de leituras de sensor está lenta, e você pede ajuda à IA. Ela responde: "Medi com `\timing`: cada `INSERT` leva ~2 ms, e o código confirma linha a linha. Duas mudanças: (1) agrupar em lotes de mil; (2) `ALTER SYSTEM SET synchronous_commit = off;` para o banco não esperar o disco." O que você aceita e o que você recusa?
+- *Gabarito:* aceita (1): mil confirmações são mil esperas do WAL no disco; um lote de mil é uma espera só (e o `\copy`, se a carga vier de arquivo, é ainda mais rápido). Recusa (2) como está: `ALTER SYSTEM` desliga a espera no banco inteiro, inclusive nos pedidos; se a máquina cair, transações confirmadas nos últimos instantes podem se perder. Se quiser usar, só nas sessões ou transações das leituras de sensor (`SET synchronous_commit = off` ali), que se aceita perder um pouco; nunca para pedidos e dinheiro.
+- *Erro típico:* recusar o `synchronous_commit` dizendo que "corrompe o banco". Não corrompe; o risco é perder as últimas confirmações.
+
 ### Conferência nos dois sentidos
-- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4, P14 · O3: P7, P8 · O4: P5, P6, P13 · O5: P9, P10 · O6: P11, P12.
+- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4, P14 · O3: P7, P8 · O4: P5, P6, P13 · O5: P9, P10, P15 · O6: P11, P12.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** família do banco → A1; lotes, `COPY`, `\timing` → A2; `pg_stat_user_tables` → A3; "talvez" do Bloom → A4 (todos criados nesta revisão). P14 usa o fluxo único do `COPY` (sem um comando e uma resposta por linha), ensinado em A2.
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 2 (P1, P2) · calcular 2 (P3, P4) · achar 2 (P5, P6) · diferenciar 2 (P7, P8) · decidir 2 (P9, P10) · refutar 2 (P11, P12) · interpretar 2 (P13, P14). **Total: 14.**
+- **Contagem por tipo:** explicar 2 (P1, P2) · calcular 2 (P3, P4) · achar 2 (P5, P6) · diferenciar 2 (P7, P8) · decidir 2 (P9, P10) · refutar 2 (P11, P12) · interpretar 3 (P13, P14, P15). **Total: 15.**
 
 ## Revisão
 - 2026-12-15 (revisão 2): mapa do assunto em 7 camadas; objetivos O1–O6; "Para aprofundar" A1 (família de cada banco e palavras a procurar na documentação), A2 (lotes na prática: transação, `INSERT` múltiplo, `COPY`/`\copy`, `\timing`, `synchronous_commit = off` e o que se perde), A3 (`pg_stat_user_tables`, autovacuum, VACUUM não encolhe o arquivo), A4 (filtro de Bloom: "não" certo, "talvez" incerto); glossário ganhou confirmação, `COPY`, versão morta, autovacuum. O exercício pedia "descobrir a família na documentação" e "medir o tempo" sem ensinar onde e como: agora aponta para A1 e A2. Narração sem mudança (922 palavras). Nenhum erro de precisão encontrado no conteúdo existente; a conta "~80×" do §3 é simplificação (o PostgreSQL grava a página no checkpoint, não a cada mudança) e fica como ordem de grandeza. Lacuna que fica: HOT updates e `fillfactor` não são ensinados nem cobrados.
 - 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§7), com A1–A4 narrados em TELA/NARRAÇÃO (595 palavras, ≈ 3 min 25 s); sem teto de tempo; narração total 1517 palavras (~8,7 min). Ponteiros `→ An` mantidos.
+- 2026-12-15: ordem Da prática → Aprofundando → Com a IA; o "Com a IA" virou demonstração (IA1 o básico com a IA, IA2 aprofundando com a IA), com os erros típicos antigos mantidos na IA2. Ponteiros `→ §n` do Com a IA continuam válidos. Pergunta nova: P15 (interpretar a proposta da IA para acelerar a ingestão, → §8, A2). Total 15.

@@ -142,12 +142,17 @@ A IA propôs: gateway → pedidos → (síncrono) estoque → (síncrono) pagame
 - *Gabarito:* cadeia síncrona sem tempo limite (uma lentidão trava tudo); retry em todas as camadas (amplificação); e-mail na cadeia síncrona (é aviso; deveria ser assíncrono); `itens` compartilhada (monólito distribuído). Correções: tempo limite e prazo propagado, retry numa camada, e-mail por evento, tabela com um dono.
 - *Erro típico:* apontar só a falta de tempo limite. São os três erros da aula mais o e-mail na cadeia.
 
+**P16 · O6 · interpretar · → §8, A1, A5**
+A IA aprovou este desenho: gateway → pedidos → pagamento → antifraude, tudo síncrono; cada chamada com tempo limite fixo de 2 s e 3 tentativas; e os usuários de banco de pedidos e de entrega com permissão de `UPDATE` na tabela `pedidos`. Aponte os três problemas.
+- *Gabarito:* (1) tempo limite fixo de 2 s em cada salto não cabe no orçamento do gateway: o cliente desiste e a cadeia continua trabalhando para ninguém; passe o prazo adiante e dê a cada salto o que sobra (A1). (2) três tentativas em três camadas chegam a 27 chamadas no antifraude, justo quando ele sofre; tente de novo numa camada só (§4). (3) dois serviços escrevendo na mesma tabela é monólito distribuído; a tabela ganha um dono só, e o outro pede a mudança por chamada ou evento (A5). Revisar a saída da IA é o passo da §8.
+- *Erro típico:* achar que "tempo limite em todo salto" já resolve. Tempo limite igual em todos os saltos ignora o que sobrou do prazo.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1, P2, P3 · O2: P4 · O3: P5, P6, P7 · O4: P8, P9 · O5: P10, P11, P12, P13 · O6: P14, P15.
+- **Todo objetivo tem pergunta:** O1: P1, P2, P3 · O2: P4 · O3: P5, P6, P7 · O4: P8, P9 · O5: P10, P11, P12, P13 · O6: P14, P15, P16.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** orçamento de tempo e contas em A1 (tempo limite pelo p99 na 7.4 A1); rotas, 429 e autorização por recurso em A2 (4.1); saúde em A3; inventário em A4 (preço por hora na 14.1 A1); permissões de escrita em A5.
 - **Exercício:** o passo 5 aponta para A4; os passos 1–4 usam 14.1–14.4 (anteriores).
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 1 (P1) · calcular 3 (P5, P6, P8) · achar 1 (P10) · diferenciar 1 (P2) · decidir 5 (P3, P4, P7, P9, P12) · refutar 1 (P14) · interpretar 3 (P11, P13, P15). **Total: 15.**
+- **Contagem por tipo:** explicar 1 (P1) · calcular 3 (P5, P6, P8) · achar 1 (P10) · diferenciar 1 (P2) · decidir 5 (P3, P4, P7, P9, P12) · refutar 1 (P14) · interpretar 4 (P11, P13, P15, P16). **Total: 16.**
 
 ## Revisão
 
@@ -155,3 +160,4 @@ A IA propôs: gateway → pedidos → (síncrono) estoque → (síncrono) pagame
 - **Lacunas que ficaram:** malha de serviços (*service mesh*) e versionamento de contratos em detalhe não são ensinados nem cobrados (o versionamento de eventos está na 13.5 A5).
 - **2026-12-15 (decisão do dono):** "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2… (os ponteiros `→ An` continuam valendo); sem teto de tempo. Narração: 1766 palavras, 925 delas na seção nova.
 - **2026-12-15 — checagem de fatos:** 3 confirmados (Eureka em 2012, Zuul em 2013, Uber com ~2.200 microsserviços críticos agrupados por domínio em julho de 2020), 0 corrigidos, 0 sem fonte.
+- **2026-12-15 (Com a IA vira demonstração):** a ordem passou a ser Da prática → Aprofundando → Com a IA; a §8 "Com a IA" agora tem IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos da versão anterior mantidos. P16 acrescentada (interpretar a saída da IA, → §8, A1, A5); total 16. Ponteiros `→ §8` existentes continuam válidos. Narração: 1.938 palavras (247 no Com a IA, antes 75).

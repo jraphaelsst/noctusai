@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 6 · Desempenho |
-| Duração-alvo | ~10,9 min de narração (≈ 1.916 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação; antes da seção "Aprofundando": 897 palavras |
+| Duração-alvo | ~12,2 min de narração (≈ 2.137 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação; por bloco: básico, Da prática e fechamento 813 · Aprofundando 1.013 · Com a IA 311 |
 | Objetivo | Ao final, o aluno tira o trabalho lento de dentro da requisição com fila e worker (aceitar com `202`, devolver um recibo, processar depois, avisar ou deixar consultar o estado), usa a fila como amortecedor de pico, sabe quando não usar e fecha o padrão com a regra do curso: quem consome é idempotente; escala os workers pela profundidade da fila (e pela idade da mensagem mais antiga), não pelo processador, separa uma fila por tipo de trabalho e manda para uma fila de falhas a mensagem que falha sempre. |
 | Pré-requisito | Aulas 6.1, 6.3 e 6.5 · Aula 1.6 (códigos HTTP) · Aula 2.2 (REST) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V32` [33:00–35:31] (relatório pesado e pagamento tirados da requisição: fila, consumidor em outro servidor, aviso depois) · `E1:V21` [31:00–32:30] (a fila como amortecedor; cada consumidor no próprio ritmo; o escalar automático reage atrasado; a fila que enche mostra onde está o gargalo) · `E1:V20` [33:02] (fila + consumidor para transcodificar vídeo) · ponte `E1:V53` [07:31–08:02] (o Pix só confirma depois, pelo aviso do gateway) · S3 L04 (G7); insights I1-80 a I1-84 · RFC 9110 §15.3.3 (`202 Accepted`) · regra do curso: todo padrão assíncrono termina com "quem consome é idempotente" (mapa §6, regra 3) · E1, vídeo `E1:V21` [32:00–33:00] (profundidade da fila por tipo de job como alarme e sinal de escala) · KEDA e docs de escalar automático por métrica de fila dos provedores de nuvem · docs do RabbitMQ e do SQS (confirmação depois do trabalho; dead-letter queue) · **Checagem de fatos 2026-12-15:** Amazon SQS, prazo de invisibilidade padrão de 30 s (máximo 12 h): https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html (lido 2026-12-15); Stripe, cabeçalho `Idempotency-Key`, repetição devolve a resposta salva: https://docs.stripe.com/api/idempotent_requests (lido 2026-12-15) |
@@ -13,7 +13,7 @@
 | Aplicação de referência | o e-mail de confirmação do pedido · o relatório em PDF · o processamento de vídeo no YouTube, reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; são as perguntas P10, P14 e P15 do banco `banco-de-perguntas.md`, que tem 16 perguntas com gabarito |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 16 perguntas; correção de precisão no §4 (o registro na mesma transação só vale quando o efeito é no banco; e-mail e cobrança vão para o A2); Para aprofundar A1 (confirmação e prazo de invisibilidade), A2 (idempotência com efeito fora do banco), A3 (recibo, rota de estado e aviso), A4 (contas da fila e onde olhar), A5 (como provar a idempotência); glossário ganha confirmação, prazo de invisibilidade e chave de idempotência; ponteiros no teste; narração 892 → 897 palavras · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 16 perguntas; correção de precisão no §4 (o registro na mesma transação só vale quando o efeito é no banco; e-mail e cobrança vão para o A2); Para aprofundar A1 (confirmação e prazo de invisibilidade), A2 (idempotência com efeito fora do banco), A3 (recibo, rota de estado e aviso), A4 (contas da fila e onde olhar), A5 (como provar a idempotência); glossário ganha confirmação, prazo de invisibilidade e chave de idempotência; ponteiros no teste; narração 892 → 897 palavras · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -109,7 +109,7 @@ Um trabalho que leva quarenta e cinco segundos, com um prazo de trinta, é feito
 **TELA:** duas regras em cartões. "Confirme depois do trabalho" (confirmar antes: "no máximo uma vez" → a mensagem some se o worker cair). "Prazo de invisibilidade > trabalho mais demorado, com folga" + "e, mesmo assim, idempotente".
 
 **NARRAÇÃO:**
-Daí saem as duas regras do bloco "Com a IA".
+Daí saem duas regras.
 Confirme depois do trabalho. Confirmar antes troca "pelo menos uma vez" por "no máximo uma vez": se o worker cair no meio, a mensagem some, e o trabalho nunca acontece.
 E o prazo de invisibilidade tem de ser maior que o trabalho mais demorado, com folga. Mesmo assim, o worker precisa ser idempotente, porque ele ainda pode cair.
 
@@ -197,14 +197,66 @@ Três: conte o efeito. Quantas linhas foram gravadas. Quantos e-mails o **proved
 Quatro: o teste passa se o efeito aconteceu **uma** vez, e a segunda mensagem foi só confirmada.
 Faça também a versão "cai no meio". Faça o worker gerar um erro depois do efeito e antes da confirmação. Deixe a mensagem voltar. E confira que o efeito não se repetiu.
 
-### 8. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 1 min 45 s)
 
-**TELA:** um cartão "peça à IA" com o pedido: "implemente o worker desta fila, com resposta 202 e rota de estado". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "confirma a mensagem antes de fazer o trabalho? ✗" e "tenta de novo para sempre, sem fila de falhas? ✗".
+**TELA:** o título "Com a IA" entra com dois cartões: "IA1 · o básico com a IA" e "IA2 · aprofundando com a IA". No canto, um lembrete fixo: "a IA executa, você julga".
 
 **NARRAÇÃO:**
-Com a IA, peça o worker, a resposta dois zero dois e a rota de estado. Ela monta isso rápido. Confira duas coisas.
-Primeiro, a ordem: o worker deve fazer o trabalho e só então confirmar a mensagem. Se confirmar antes e cair no meio, a mensagem some e o trabalho nunca acontece.
-Segundo, o limite de tentativas. Sem ele, uma mensagem que sempre falha volta para sempre e ocupa os workers. E peça que o escalar automático olhe a fila, não o processador.
+Agora, a aula de novo, desta vez feita com um assistente de IA. Aqui, o Claude Code; serve o que você usa.
+A IA executa. Quem julga o que ela devolve é você.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal do Claude Code. O pedido aparece digitado:
+
+```
+> O botão "gerar relatório" leva 40 s e às vezes dá tempo esgotado.
+> O login leva 2 s. Como resolvo com trabalho assíncrono?
+```
+
+A resposta entra (exemplo plausível, resumido):
+
+```
+Relatório: ponha uma mensagem na fila e responda 202 com o número do pedido;
+um worker gera o arquivo e o cliente consulta o estado.
+Login: use a mesma fila, para a tela responder na hora.
+Escale os workers pelo uso de processador.
+A fila entrega cada mensagem exatamente uma vez.
+```
+
+O cartão "confira" marca: as duas primeiras linhas com ✓; "login na fila" com ✗ na cor de alerta, "a pessoa precisa da resposta para continuar (§5)"; "processador" com ✗, "profundidade da fila e idade da mais antiga (§3)"; "exatamente uma vez" com ✗, "pelo menos uma vez → quem consome é idempotente (§4)".
+
+**NARRAÇÃO:**
+Comece pelo básico. Descreva o relatório lento e o login, e pergunte como resolver.
+O recibo do relatório está certo: fila, dois zero dois, worker e consulta do estado.
+O login não vai para a fila. A pessoa precisa da resposta para continuar. Antes, confira se os dois segundos não são só uma consulta sem índice.
+Escalar pelo processador é o sinal errado. Um worker que espera o provedor fica em cinco por cento enquanto a fila cresce. O sinal é a profundidade da fila.
+E a última frase é a mais perigosa. Quase toda fila entrega **pelo menos** uma vez. Quem consome precisa ser idempotente.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um segundo pedido: "> Implemente o worker do relatório no SQS, com resposta 202, rota de estado e a cobrança do plano no gateway." A resposta (trecho):
+
+```
+fila = sqs.create_queue(QueueName="relatorios")          # prazo padrão: 30 s
+
+def worker(msg):
+    sqs.delete_message(msg)                               # confirma
+    gerar_relatorio(msg.pedido_id)                        # leva ~45 s
+    gateway.cobrar(valor, idempotency_key=str(uuid4()))
+    # em caso de erro: tenta de novo, sem limite
+```
+
+O cartão "confira" acende quatro itens, um de cada vez: "confirma antes do trabalho? ✗ → no máximo uma vez, a mensagem some (A1)"; "prazo de 30 s para trabalho de 45 s? ✗ → feito duas vezes, sem queda (A1)"; "chave gerada na hora? ✗ → `pedido-81-cobranca` (A2)"; "tenta para sempre? ✗ → limite de tentativas e fila de falhas (§5)".
+
+**NARRAÇÃO:**
+Agora, o Aprofundando. Peça o worker, a resposta dois zero dois, a rota de estado e a cobrança. Ela monta isso rápido. Confira quatro coisas.
+A ordem. O worker deve fazer o trabalho e só então confirmar a mensagem. Se confirmar antes e cair no meio, a mensagem some e o trabalho nunca acontece.
+O prazo. A fila foi criada com o prazo de invisibilidade padrão, trinta segundos, e o relatório leva quarenta e cinco. Ele é feito duas vezes, sem nenhuma queda.
+A chave da cobrança. Gerada na hora, ela muda a cada tentativa e não protege nada. Use uma estável, como "pedido oitenta e um, cobrança".
+E o limite de tentativas. Sem ele, uma mensagem que sempre falha volta para sempre e ocupa os workers. Depois de algumas, ela vai para a fila de falhas.
+Por fim, peça o teste que prova a idempotência: a mesma mensagem duas vezes, e o efeito uma vez só.
+A IA montou o worker em segundos. Quem achou a cobrança em dobro foi você.
 
 ### 9. Fechamento (≈ 15 s)
 

@@ -156,13 +156,18 @@ Você vai fazer o exercício 1 da aula num projeto da empresa. Que sinais procur
 - *Gabarito:* código que nenhum caminho chama, ou opção de configuração que ninguém liga; interface com uma única implementação e nenhuma falsa para testes; tabela ou coluna sempre vazia; comentários como "para quando precisarmos" ou "para escalar no futuro".
 - *Erro típico:* procurar "código feio" ou "arquivos grandes". Isso é sinal de falta de engenharia, não de capacidade especulativa.
 
+**P15 · O3, O5, O7 · interpretar · → §8; A2; A3**
+A IA estimou para o seu app de recibos: "1,2 milhão de recibos por dia ÷ 3.600 ≈ 333 por segundo; com pico de 3 vezes, 1.000 por segundo; recomendo fila e 4 servidores". E escreveu o registro: "Decisão: usar fila. Por quê: escalabilidade." O que está errado?
+- *Gabarito:* ela dividiu pelos segundos de uma hora. O dia tem 86.400 s: 1.200.000 ÷ 86.400 ≈ 14 por segundo; com pico de 3 vezes, ≈ 42 por segundo (A2). A recomendação foi feita sobre um número 24 vezes maior. E o registro não traz o número que sustenta a decisão ("escalabilidade" não é número) nem a terceira parte, quando rever (A3).
+- *Erro típico:* corrigir só a conta e manter a fila "por garantia". Com o número certo, a fila precisa de um problema medido para entrar.
+
 ### Conferência nos dois sentidos (2026-12-15)
 
-- **Todo objetivo tem pergunta:** O1: P1, P4 · O2: P5 · O3: P2, P6, P7, P8 · O4: P3, P13 · O5: P3, P9 · O6: P10 · O7: P11 · O8: P12, P14.
+- **Todo objetivo tem pergunta:** O1: P1, P4 · O2: P5 · O3: P2, P6, P7, P8, P15 · O4: P3, P13 · O5: P3, P9, P15 · O6: P10 · O7: P11, P15 · O8: P12, P14.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** P6 e P8 usam o fator de pico com dados do A1; P7 a conta de bytes do §4 e do A2; P9 o formato do A3; P12 e P14 os quatro custos e os sinais do A4. O exercício 1 ("ache uma peça construída para o futuro") agora tem o como fazer no A4.
 - **Todo item do mapa tem seção:** sim.
 - **Releitura como aluno:** P8 exige pesar as horas de cada faixa; a conta "média por hora = total do dia ÷ 24" está no A1. P9 aceita números de sinal diferentes do gabarito; a forma é o que se cobra.
-- **Contagem por tipo:** refutar 2 (P1, P11) · calcular 3 (P2, P6, P7) · decidir 3 (P3, P9, P10) · explicar 2 (P4, P12) · diferenciar 2 (P5, P13) · interpretar 1 (P8) · achar 1 (P14). **Total: 14.**
+- **Contagem por tipo:** refutar 2 (P1, P11) · calcular 3 (P2, P6, P7) · decidir 3 (P3, P9, P10) · explicar 2 (P4, P12) · diferenciar 2 (P5, P13) · interpretar 2 (P8, P15) · achar 1 (P14). **Total: 15.**
 - **Teste da aula:** P1, P2 e P3.
 
 ## Revisão
@@ -177,3 +182,4 @@ Você vai fazer o exercício 1 da aula num projeto da empresa. Que sinais procur
   suíte única no Fake e no real (aula 10.5).
 - 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 776 → 1.499 palavras (~4,4 → ~8,6 min).
 - 2026-12-15 — checagem de fatos: 2 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados). Fontes com URL na ficha do roteiro.
+- 2026-12-15 (ordem nova e "Com a IA" como demonstração, decisão do dono): a aula segue Da prática → Aprofundando → Com a IA; o §8 "Com a IA" demonstra a aula com uma IA em duas partes, IA1 (o básico) e IA2 (aprofundando), com os erros típicos antigos mantidos no IA2 (ou no IA1, quando são do básico). As perguntas que apontam para §8 continuam valendo. Nova P15 (interpretar, → §8): ler a saída da IA no nível do Aprofundando, com números diferentes dos da demonstração. Narração 1.499 → 1.668 palavras.

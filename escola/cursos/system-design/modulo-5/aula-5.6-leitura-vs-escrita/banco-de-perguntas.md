@@ -147,13 +147,18 @@ Um colega diz: "medi no banco: a tabela da vitrine tem só 5 leituras por escrit
 - *Gabarito:* as leituras servidas pelo cache nunca chegam ao banco, então o banco vê uma fração delas. Para a proporção pedida pelas pessoas, meça na API (requisições GET da vitrine × escritas) ou some os acertos do cache.
 - *Erro típico:* aceitar o número do banco como a proporção do sistema. O banco mede o que chega a ele.
 
+**P15 · O5 · interpretar · → §7**
+Você pediu à IA a proporção da tabela `postagens` e recebeu: "leituras = n_tup_ins + n_tup_upd = 9.000; escritas = seq_scan + idx_scan = 900.000. A tabela escreve 100 vezes mais do que lê: trabalhe na leitura." O que você faz?
+- *Gabarito:* as colunas estão trocadas. `seq_scan` + `idx_scan` contam leituras; `n_tup_ins`, `n_tup_upd` e `n_tup_del` contam linhas escritas (A1). A tabela lê na ordem de 100 vezes mais do que escreve, e a decisão se inverte: pagar na escrita pode valer, depois da conta do caso extremo. E lembre: as unidades não são iguais, e os contadores acumulam desde que foram zerados; a proporção serve para a ordem de grandeza.
+- *Erro típico:* aceitar a conclusão porque veio com consulta e número. A consulta é a parte que a IA executa; ler as colunas é a parte que você julga.
+
 ### Conferência nos dois sentidos
 
-- **Todo objetivo tem pergunta:** O1: P1, P13 · O2: P3, P4 · O3: P5, P12 · O4: P4, P6, P12 · O5: P7, P8, P14 · O6: P9, P10, P11, P14 · O7: P2.
+- **Todo objetivo tem pergunta:** O1: P1, P13 · O2: P3, P4 · O3: P5, P12 · O4: P4, P6, P12 · O5: P7, P8, P14, P15 · O6: P9, P10, P11, P14 · O7: P2.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** o "como fazer" de P7, P8 e P14 está no A1 (consulta, colunas, os três cuidados); as contas de P3, P4 e P11 estão no A2 e no A3, com outros números; P11 usa "dado derivado" do §2 e da A4.
 - **Todo item do mapa tem seção:** sim; o corte real do Twitter fica em "Lacunas que ficaram" e não é cobrado.
 - **Ponteiros para outras aulas:** nenhum nas perguntas; o mapa cita aulas anteriores (0.2, 0.4, 2.2, 3.4, 5.1, 5.5) como base e as posteriores só como ligação.
-- **Contagem por tipo:** explicar 2 (P1, P13) · calcular 3 (P3, P4, P11) · achar 1 (P7) · diferenciar 2 (P2, P12) · decidir 2 (P5, P6) · refutar 3 (P9, P10, P14) · interpretar 1 (P8). **Total: 14.**
+- **Contagem por tipo:** explicar 2 (P1, P13) · calcular 3 (P3, P4, P11) · achar 1 (P7) · diferenciar 2 (P2, P12) · decidir 2 (P5, P6) · refutar 3 (P9, P10, P14) · interpretar 2 (P8, P15). **Total: 15.**
 - **Teste da aula no roteiro:** pergunta 1 mantida (decidir, → §2, §3); perguntas 2 e 3 (que pediam lembrar o caso Twitter) trocadas por uma de interpretar (estatísticas por tabela, → §5, A1) e uma de decidir (inativos, → §4, A2), com números diferentes das do banco.
 
 ## Revisão
@@ -162,3 +167,4 @@ Um colega diz: "medi no banco: a tabela da vitrine tem só 5 leituras por escrit
 - Lacunas que ficaram: o corte real do Twitter [não verificado: o resumo da palestra de 2013 fala de contas grandes como exemplo, sem número de corte].
 - **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.
 - 2026-12-15 — checagem de fatos: 1 confirmado (inativos fora do cache: ativo = últimos 30 dias, resumo de 2013), 0 corrigidos, 1 sem fonte (o corte de seguidores do Twitter, mantido marcado e já dito como não publicado na narração)
+- **2026-12-15 (ordem nova da aula):** o Com a IA (§7) vem depois do Aprofundando e vira demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA); os ponteiros → §7 continuam válidos. Pergunta nova P15 (interpretar a saída da IA no IA2, → §7). Nenhuma parte A usava algo que só o Com a IA antigo apresentava.

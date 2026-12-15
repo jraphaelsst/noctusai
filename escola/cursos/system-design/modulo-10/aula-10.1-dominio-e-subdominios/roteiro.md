@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 10 · Decompor sistemas: domínio e fronteiras |
-| Duração-alvo | ~10,2 min de narração (≈ 1.788 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 913 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
+| Duração-alvo | ~11,6 min de narração (≈ 2.035 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 913 palavras; a seção "Com a IA" tem ≈ 321 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno acha o coração do negócio: separa o sistema em subdomínios, classifica cada um como core, suporte ou genérico, e decide onde construir com cuidado, onde fazer simples e onde comprar pronto. |
 | Pré-requisito | Aula 0.3 (gastar esforço onde o erro custa caro) · Módulo 9 (monólito modular × microsserviços) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V44` [09:00–11:31] (domínio ainda sendo descoberto; o e-commerce cortado errado) · E1, vídeo `E1:V10` [15:00–15:30] (o churn como pergunta de negócio antes da técnica) · S3 L05 0:16:30–0:19:30 (insights I2-10, I2-11, I2-12) · Khononov, *Learning Domain-Driven Design* (O'Reilly, 2021), cap. 1 (tipos de subdomínio e como cada um é tratado) e cap. 10 (heurísticas: o tipo de subdomínio escolhe o padrão da lógica de negócio) |
 | Aplicação de referência | iFood: pedido e entrega (core), pagamento (genérico), cadastro de restaurante e cardápio (suporte), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (14 perguntas, com gabarito) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (15 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): comprar ≠ esquecer (conciliação); a classificação decide o estilo do código (Khononov, cap. 10); bloco "Com a IA"; perguntas do teste viraram cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; partes A1–A4 (tabela das quatro perguntas para classificar, conta de construir × comprar, conciliação na prática com `metadata`/`external_reference`, subdomínio × contexto × serviço); teste com ponteiros; narração sem mudança (875 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): comprar ≠ esquecer (conciliação); a classificação decide o estilo do código (Khononov, cap. 10); bloco "Com a IA"; perguntas do teste viraram cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; partes A1–A4 (tabela das quatro perguntas para classificar, conta de construir × comprar, conciliação na prática com `metadata`/`external_reference`, subdomínio × contexto × serviço); teste com ponteiros; narração sem mudança (875 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -185,13 +185,59 @@ Para fechar, três palavras que o iniciante mistura.
 **Serviço** é uma unidade de publicação: um programa que roda e é publicado separado. É uma decisão de time e de carga, como você viu na aula nove ponto quatro.
 Por isso, "um microsserviço por subdomínio" pula duas decisões. O recorte começa como módulo de um monólito modular, e só vira serviço quando um time ou um número pede.
 
-### 9. Com a IA (≈ 30 s)
+### 9. Com a IA (≈ 1 min 50 s)
 
-**TELA:** uma janela de conversa genérica com o pedido "classifique os subdomínios deste negócio e discorde de mim". A resposta aparece com dois trechos marcados na cor de alerta: "pagamento: core (é crítico)" e "um microsserviço por subdomínio". Ao lado, dois cartões de conferência com ✓: "onde ganhamos a disputa?" e "módulo antes de serviço".
+**TELA:** as três ilhas recuam. Na frente, o título **Com a IA** e dois marcadores: "IA1 · o básico com a IA" e "IA2 · aprofundando com a IA". Embaixo, um terminal do Claude Code, com dois selos: "exemplo: Claude Code · vale o assistente que você usa" e "respostas da IA: exemplos ilustrativos".
 
 **NARRAÇÃO:**
-A IA é boa para esta tarefa se você der o contexto: o que a empresa vende, a quem, e contra quem disputa. Peça a classificação e peça que ela discorde de você.
-Dois erros dela aparecem muito. Ela confunde crítico com core, e marca pagamento ou login como core porque "não pode falhar". E ela transforma cada subdomínio num microsserviço logo de saída. Subdomínio é uma classificação de negócio; o recorte começa como módulo.
+Por último, a aula de novo, agora com um assistente de IA. O curso mostra o Claude Code; serve o que você usa. Primeiro o básico, depois o aprofundado. A IA executa. Quem julga é você.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o pedido, em texto:
+
+> Nosso negócio: um app de delivery de comida numa cidade média. Disputamos clientes com o iFood pelo tempo de entrega. Partes: login, cardápio, pagamento, entrega, avaliação, relatórios. Classifique cada parte como core, suporte ou genérico, com uma linha de porquê. Depois discorde de mim: acho que a avaliação é core.
+
+**TELA:** a resposta da IA aparece linha a linha:
+
+```
+core      entrega: é onde vocês disputam com o iFood
+core      pagamento: não pode falhar
+genérico  login
+suporte   cardápio, relatórios
+avaliação: discordo. É suporte: ninguém troca de app pela tela de nota.
+```
+
+Ao lado, os cartões de conferência: "entrega core" ✓ · "login genérico, cardápio suporte" ✓ · "discordou com argumento" ✓ · "pagamento core porque não pode falhar" na cor de alerta, com a etiqueta "crítico ≠ core (§3)".
+
+**NARRAÇÃO:**
+Comece pelo básico: dê o contexto e peça a classificação. O pedido da tela diz o que a empresa vende, contra quem disputa e quais são as partes. E termina pedindo que a IA discorde de você. Sem isso, ela tende a concordar.
+Agora leia a resposta com as duas perguntas da seção quatro. Entrega como core: confere, é ali que se ganha a disputa. Login genérico e cardápio de suporte: conferem. Ela discordou da avaliação com um argumento. Bom; e quem decide continua sendo você.
+Falta uma linha: pagamento como core, porque não pode falhar. É o erro típico dela neste tema: confundir crítico com core. Crítico quer dizer que, se falhar, o negócio para. Core quer dizer que é ali que a empresa ganha a disputa. Pagamento é crítico e genérico.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o segundo pedido:
+
+> Para cada parte, responda as quatro perguntas: dá vantagem? existe pronto? as regras são complexas? mudam com frequência do nosso lado? Depois, a conta de construir × comprar o login em 2 anos: construir são 6 pessoa-mês a R$ 20 mil, com manutenção de 20% ao ano; comprar custa R$ 1.500 por mês, com integração de meio pessoa-mês. Por fim, proponha a arquitetura.
+
+**TELA:** a resposta:
+
+```
+login: não · sim · sim · pouco  → genérico
+construir: 6 × 20 mil = R$ 120 mil
+comprar:   1.500 × 24 = R$ 36 mil
+arquitetura: um microsserviço por subdomínio, cada um com o seu banco
+```
+
+A tabela do login ganha ✓. As duas contas ficam na cor de alerta, com as etiquetas "faltou a manutenção: + 24 + 24" e "faltou a integração: + 10". Embaixo, a conta refeita pelas fórmulas de A2: **R$ 168 mil × R$ 46 mil**, e o cartão "+ custo de oportunidade". A última linha também fica em alerta: "subdomínio ≠ serviço (A4)".
+
+**NARRAÇÃO:**
+No aprofundado, peça o que as partes A1 e A2 ensinaram: a tabela das quatro perguntas, e a conta de construir ou comprar, com os seus números.
+A tabela do login confere: não, sim, sim, pouco. Genérico.
+A conta, não. Do lado de construir, ela esqueceu a manutenção, vinte e quatro mil por ano. Do lado de comprar, esqueceu a integração, dez mil. Refeita pelas fórmulas de A2, fica cento e sessenta e oito mil contra quarenta e seis mil. Aqui a decisão não muda. Numa conta apertada, mudaria. E o custo de oportunidade, que ela nem citou, você acrescenta.
+Por último, o outro erro típico: um microsserviço por subdomínio, cada um com o seu banco. Subdomínio é uma parte do problema; serviço é uma unidade de publicação, como você viu em A4. O recorte começa como módulo.
+A IA fez em segundos o trabalho braçal. As três correções vieram de você.
 
 ### 10. Fechamento (≈ 15 s)
 
@@ -205,7 +251,7 @@ Na próxima aula: por que a mesma palavra, como "pedido", pode querer dizer cois
 
 ## Teste da aula (opcional, para se autoavaliar)
 
-> Banco completo (14 perguntas, com gabarito): `banco-de-perguntas.md`.
+> Banco completo (15 perguntas, com gabarito): `banco-de-perguntas.md`.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 

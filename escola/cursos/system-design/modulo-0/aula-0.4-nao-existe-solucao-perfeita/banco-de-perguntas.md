@@ -168,13 +168,18 @@ Um colega diz: "o Twitter montava o feed na escrita, então essa é a arquitetur
 - *Gabarito:* o Twitter começou na leitura, mudou para a escrita porque lia muito mais do que escrevia, e no fim **misturou** os dois, por causa das contas com milhões de seguidores. A escolha veio dos números dele; com outros números, como os do mural interno, a resposta é outra.
 - *Erro típico:* "então o certo é sempre o híbrido". Também é uma resposta de números, não uma regra.
 
+**P15 · O3, O4, O7 · interpretar · → §8; A2; A4**
+A IA escreveu, para o seu sistema de passagens de ônibus, `total = 0.0` e `total += poltrona.preco` para cada poltrona. No cartão da escolha "código da reserva com 6 letras", escreveu: "Fácil de desfazer? sim". O código vai impresso no bilhete e no e-mail do passageiro. O que você corrige?
+- *Gabarito:* o total é dinheiro somado em ponto flutuante: trocar por decimal criado a partir de texto ou por centavos inteiros (A2). E o código da reserva, impresso em bilhetes e e-mails, não muda depois de emitido: é porta de mão única, merece calma e conta (A4). A linha "fácil de desfazer" está errada.
+- *Erro típico:* "nos testes o total deu certo". O erro do ponto flutuante aparece em somas e comparações com centavos; e "é só um campo" ignora onde o código já foi impresso.
+
 ### Conferência nos dois sentidos (2026-12-15)
 
-- **Todo objetivo tem pergunta:** O1: P1, P14 · O2: P2, P3, P4 · O3: P9 · O4: P5, P6, P7, P8, P11 · O5: P10 · O6: P12 · O7: P13.
+- **Todo objetivo tem pergunta:** O1: P1, P14 · O2: P2, P3, P4 · O3: P9, P15 · O4: P5, P6, P7, P8, P11, P15 · O5: P10 · O6: P12 · O7: P13, P15.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** P2 e P4 usam as duas contas e a regra do A1; P6, P7 e P11 o console, as parcelas e o `\d` do A2; P9 as portas do A4; P12 o cartão do A3 e o custo do cache da aula 0.1 §6 (anterior).
 - **Todo item do mapa tem seção:** sim.
 - **Releitura como aluno:** P13 pede custos de microsserviços que a aula não lista; o gabarito aceita qualquer custo plausível, e a parte cobrada é a balança sem custo e o "melhores para quê?" (§6, §8). Os custos de microsserviços em si não são cobrados aqui.
-- **Contagem por tipo:** explicar 1 (P1) · calcular 2 (P2, P7) · decidir 5 (P3, P4, P5, P9, P10) · interpretar 2 (P6, P12) · diferenciar 1 (P8) · achar 1 (P11) · refutar 2 (P13, P14). **Total: 14.**
+- **Contagem por tipo:** explicar 1 (P1) · calcular 2 (P2, P7) · decidir 5 (P3, P4, P5, P9, P10) · interpretar 3 (P6, P12, P15) · diferenciar 1 (P8) · achar 1 (P11) · refutar 2 (P13, P14). **Total: 15.**
 - **Teste da aula:** P3, P5 e P10.
 
 ## Revisão
@@ -191,3 +196,4 @@ Um colega diz: "o Twitter montava o feed na escrita, então essa é a arquitetur
   nome (ADR) fica para a 0.5 (A3) e o Módulo 9.
 - 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 876 → 1.684 palavras (~5,0 → ~9,6 min).
 - 2026-12-15 — checagem de fatos: 2 confirmados, 0 corrigidos, 1 sem fonte (mantidos marcados). Sem fonte (mantido marcado): 4.600 tweets/s de média e ~75 seguidores por tweet (DDIA cap. 1, não aberto). Fontes com URL na ficha do roteiro.
+- 2026-12-15 (ordem nova e "Com a IA" como demonstração, decisão do dono): a aula segue Da prática → Aprofundando → Com a IA; o §8 "Com a IA" demonstra a aula com uma IA em duas partes, IA1 (o básico) e IA2 (aprofundando), com os erros típicos antigos mantidos no IA2 (ou no IA1, quando são do básico). As perguntas que apontam para §8 continuam valendo. Nova P15 (interpretar, → §8): ler a saída da IA no nível do Aprofundando, com números diferentes dos da demonstração. Narração 1.684 → 1.815 palavras.

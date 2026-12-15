@@ -135,15 +135,21 @@ A IA gerou um script de caos com o alvo "qualquer servidor com o rótulo app=api
 - *Gabarito:* redundância igual duplica o problema: um defeito de software, de configuração ou de versão está nos dois, e os dois caem juntos (modo comum). Os experimentos mostram isso, junto com cascatas de latência e comportamentos que os testes automatizados não pegam.
 - *Erro típico:* "duas cópias, metade da chance de cair". Vale só para defeitos independentes, como hardware.
 
+**P15 · O6 · interpretar · → §7, A3**
+Você rodou um experimento de 20 minutos (atraso de 2 s no cache, em um servidor) e pediu à IA para ler o resultado. Ela respondeu: "Hipótese confirmada. Os pedidos concluídos por minuto ficaram em 1.180 durante o experimento, contra 1.200 ontem no mesmo horário: queda de menos de 2%, dentro do limite de 5%." Você aceita a conclusão? O que pede?
+- *Gabarito:* não ainda. A comparação é com "ontem", e o tráfego de ontem era outro: uma queda real no servidor do experimento pode ficar escondida (ou aparecer à toa) pela diferença de tráfego entre os dias. E o número é do sistema inteiro, enquanto o defeito estava em um servidor só: a média dilui o efeito. O que pedir: a mesma métrica, no mesmo horário, separada em grupo de controle (servidores sem o atraso) e grupo do experimento (o servidor com o atraso). A hipótese se confirma se o experimento ficar perto do controle.
+- *Erro típico:* aceitar porque "menos de 2% está dentro do limite". O limite só vale contra o controle, no mesmo período.
+
 ### Conferência nos dois sentidos
 
-- **Todo objetivo tem pergunta:** O1: P1, P14 · O2: P2, P3 · O3: P4, P5 · O4: P6, P7, P8 · O5: P9, P10 · O6: P11 · O7: P12, P13.
+- **Todo objetivo tem pergunta:** O1: P1, P14 · O2: P2, P3 · O3: P4, P5 · O4: P6, P7, P8 · O5: P9, P10 · O6: P11, P15 · O7: P12, P13.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** injetar lentidão e desfazer → A1; réplica × backup e PITR → A2 (a resposta 3 do teste cobrava "backup contínuo" sem ensinar); controle e parada automática → A3; ficha → A4; orçamento em minutos → aula 7.3 §2; modo comum → aula 7.2 §4; lista "toleramos" → aula 7.1 §4.
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 1 (P1) · calcular 1 (P4) · achar 2 (P9, P10) · diferenciar 2 (P2, P3) · decidir 3 (P6, P7, P8) · refutar 3 (P12, P13, P14) · interpretar 2 (P5, P11). **Total: 14.**
+- **Contagem por tipo:** explicar 1 (P1) · calcular 1 (P4) · achar 2 (P9, P10) · diferenciar 2 (P2, P3) · decidir 3 (P6, P7, P8) · refutar 3 (P12, P13, P14) · interpretar 3 (P5, P11, P15). **Total: 15.**
 
 ## Revisão
 
 - 2026-12-15 (revisão 2): mapa em 7 camadas, objetivos O1–O7 e banco de 14 perguntas. Lacunas viraram leitura: A1 (como injetar queda e lentidão: `docker stop`, Toxiproxy, `tc netem`, e o comando de desfazer; o exercício pedia "atrasar a dependência em 2 s" sem ensinar como), A2 (réplica não é backup; degraus de RPO; PITR), A3 (grupo de controle e parada automática), A4 (ficha do experimento, ligada à lista da 7.1 §4). Narração sem mudança (814 palavras). Lacunas que ficaram: ferramentas gerenciadas de caos (AWS FIS, Gremlin, Chaos Mesh) não são ensinadas nem cobradas; cálculo estatístico de significância do experimento fica de fora.
 - 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§6), com A1–A4 narrados em TELA/NARRAÇÃO (645 palavras, ≈ 3 min 40 s); sem teto de tempo; narração total 1459 palavras (~8,3 min). Ponteiros `→ An` mantidos.
 - 2026-12-15 — checagem de fatos: 1 confirmado (Chaos Monkey desliga instâncias de produção ao acaso), 1 corrigido ("por volta de 2010" → migração que começou em 2008), 1 sem fonte primária aberta ("em horário comercial": tirado da narração e do glossário; registrado como [não verificado] na ficha)
+- 2026-12-15: ordem Da prática → Aprofundando → Com a IA; o "Com a IA" virou demonstração (IA1 o básico com a IA, IA2 aprofundando com a IA), com os erros típicos antigos mantidos na IA2. Ponteiros `→ §n` do Com a IA continuam válidos. Pergunta nova: P15 (interpretar a leitura do resultado que a IA fez, sem controle, → §7, A3). Total 15.

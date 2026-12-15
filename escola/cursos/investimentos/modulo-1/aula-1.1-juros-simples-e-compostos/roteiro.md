@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 1 · Juros, inflação e tempo |
-| Duração-alvo | ~10,9 min de narração (≈ 1903 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
+| Duração-alvo | ~12,1 min de narração (≈ 2121 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
 | Objetivo | Ao final, o aluno explica a diferença entre juros simples e compostos, calcula o valor futuro com juro sobre juro (VF = VP × (1 + i)ⁿ, com taxa e prazo na mesma unidade), mostra por que 1% ao mês em 12 meses dá 12,68% e não 12%, estima o tempo para dobrar com a regra do 72, faz a conta numa planilha e reconhece que a mesma força que faz o investimento crescer faz a dívida crescer. |
 | Pré-requisito | Aula 0.5 (juros como preço do dinheiro; a conversão mensal → anual em versão curta, 0.5 A2) |
 | Fontes (internas, não narradas) | Caderno `M3-renda-fixa-e-tesouro.md` §0 (juros compostos: R$ 1.000 a 1% ao mês → R$ 1.010 → R$ 1.020,10; 12 meses = 12,68%) · `05-valuation-e-preco-justo.md` §1 (VP = VF ÷ (1 + r)ⁿ) e §6 item 1 · `08-trilha-do-curso.md` §1 (CFA Investment Foundations: valor do dinheiro no tempo; BCB, *Caderno de Educação Financeira*: juros e valor do dinheiro no tempo) e §5 · ANBIMA C-Pro I v1.2, item 1.7 (via `08` §1) · **CDI mensal de 2026**, BCB/SGS série 4391, https://api.bcb.gov.br/dados/serie/bcdata.sgs.4391/dados?formato=json&dataInicial=01/01/2026&dataFinal=30/11/2026 (lido 2026-12-15): jan 1,16 · fev 1,00 · mar 1,21 · abr 1,09 · mai 1,07 · jun 1,12 · jul 1,22 · ago 1,09 · set 1,08 · out 1,07 · nov 0,97 (% no mês); soma 12,08%, composto 12,77% [conta nossa sobre a série] · CDI 13,65% a.a. em 14/12/2026 (`02` §0) · regra do 72: aproximação matemática, conferida contra a fórmula exata (ln 2 ÷ ln(1 + i)) [análise] · funções de planilha VF/VP (Excel e Google Planilhas em português): conhecimento de uso, sem fonte externa |
 | Caso real | O CDI de janeiro a novembro de 2026, mês a mês (BCB/SGS 4391): somando os onze meses dá 12,08%; compondo, como o dinheiro de fato rende, dá 12,77%. A diferença de 0,69 ponto é juro sobre juro, em dado oficial. Exemplo de apoio: R$ 10.000 a 1% ao mês por 10 anos (R$ 22.000 nos simples × R$ 33.003,87 nos compostos). |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho |
-| Mudanças | v1 (2026-12-15): primeira versão. Traz o item "juros compostos" do caderno M3 §0 (exemplo dos R$ 1.000 a 1% e os 12,68%), que sai do M3 pela GRADE. Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). |
+| Mudanças | v1 (2026-12-15): primeira versão. Traz o item "juros compostos" do caderno M3 §0 (exemplo dos R$ 1.000 a 1% e os 12,68%), que sai do M3 pela GRADE. Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção | não produzida (fase de conteúdo, sem mídia) |
 
 ---
@@ -134,16 +134,28 @@ Três crenças erradas.
 "Juros compostos estão sempre a meu favor." Só quando você é quem recebe. Quando você deve, eles trabalham para o credor, com a mesma força. Foi por isso que, na aula de dívidas, oito por cento ao mês viraram quase cento e cinquenta e dois por cento ao ano.
 "A taxa é parecida, tanto faz." Num ano, dois pontos de diferença parecem pouco. Em vinte anos, viraram quase trinta mil reais de diferença em dez mil aplicados.
 
-### 7. Com a IA (≈ 25 s)
+### 7. Com a IA (≈ 1 min 40 s)
 
-**TELA:** um cartão "peça à IA": "calcule quanto R$ 8.000 viram em 3 anos a 1,1% ao mês, com juros compostos, e mostre a conta". Um cartão "confira", com três itens que ganham ✗: "usou juros simples (8.000 × 1,1% × 36)", "misturou taxa ao mês com prazo em anos (elevou a 3)", "multiplicou a taxa mensal por 12 para achar a anual".
+#### IA1 — o básico com a IA
+
+**TELA:** um cartão "peça à IA": "Explique a diferença entre juros simples e compostos para quem começa do zero, com R$ 1.000 a 1% ao mês por 12 meses. Mostre a conta escrita." Um cartão "a IA devolveu" (exemplo): "Simples: 1.000 × (1 + 0,01 × 12) = R$ 1.120. Compostos: os juros entram na base: 1.000 × 1,01¹² = R$ 1.126,83, ou 12,68% no ano." Um cartão "confira": "valor × (1 + taxa)^períodos ✓"; "taxa ao mês, prazo em meses ✓"; "12,68%, não 12% ✓".
 
 **NARRAÇÃO:**
-A IA faz essa conta bem e rápido, desde que você confira três erros comuns.
-Ela pode usar juros simples sem avisar: multiplicar a taxa pelo prazo, em vez de elevar.
-Ela pode misturar as unidades: taxa ao mês com prazo em anos, elevando a três em vez de a trinta e seis.
-E ela pode transformar taxa mensal em anual multiplicando por doze.
-Peça sempre a conta escrita, não só o resultado, e refaça na planilha.
+Agora, a aula feita com um assistente de IA. Primeiro, o básico. Peça: "explique a diferença entre juros simples e compostos para quem começa do zero, com mil reais a um por cento ao mês por doze meses, e mostre a conta escrita".
+Uma resposta típica: nos simples, mil cento e vinte; nos compostos, mil cento e vinte e seis e oitenta e três, doze vírgula sessenta e oito por cento no ano.
+Confira com a seção dois. A fórmula é a da aula: o valor de hoje vezes um mais a taxa, elevado ao número de períodos. A taxa é ao mês, e o prazo, em meses. Desta vez, está certo.
+Mas peça sempre a conta escrita, não só o resultado: é na conta que você vê se ela elevou ou multiplicou.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um cartão "peça à IA": "Calcule R$ 5.000 a 1% ao mês por 2 anos; diga em quanto tempo o dinheiro dobra a 12% ao ano, pela regra do 72 e pela conta exata; e escreva a fórmula da planilha." Resposta de exemplo: "5.000 × 1,01² = R$ 5.100,50. Dobra em 6 anos (exato: 6,1). Fórmula: =A1*(1+A2*A3). E 1% ao mês = 12% ao ano." Marcas: "taxa ao mês com prazo em anos ✗ (certo: 1,01²⁴ → R$ 6.348,67)"; "fórmula de juros simples na planilha ✗ (certo: =A1*(1+A2)^A3)"; "1% × 12 ✗ (12,68%)"; "regra do 72 ✓".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Aplique as partes A um, A três e A quatro: peça a conta de cinco mil reais a um por cento ao mês por dois anos, o tempo para dobrar a doze por cento ao ano, pela regra do setenta e dois e pela conta exata, e a fórmula da planilha.
+Três erros típicos aparecem. Ela mistura as unidades: taxa ao mês com prazo em anos, elevando a dois em vez de a vinte e quatro. O certo é seis mil trezentos e quarenta e oito e sessenta e sete.
+Ela usa juros simples sem avisar: escreve na planilha a fórmula que multiplica a taxa pelo prazo, em vez de elevar.
+E ela transforma a taxa mensal em anual multiplicando por doze: um por cento ao mês são doze vírgula sessenta e oito ao ano, não doze.
+A regra do setenta e dois, seis anos, ela acertou. Refaça na planilha, com o acento circunflexo, antes de usar o número.
 
 ### 8. Fechamento (≈ 30 s)
 

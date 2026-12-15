@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 15 · Projetando sistemas de ponta a ponta |
-| Duração-alvo | ~10,6 min de narração (≈ 1.861 palavras a ~175 palavras/min; sem teto de tempo, decisão do dono 2026-12-15), mais as pausas de interação; inclui a seção "Aprofundando" (≈ 1.012 palavras) |
+| Duração-alvo | ~11,7 min de narração (≈ 2.042 palavras a ~175 palavras/min; sem teto de tempo, decisão do dono 2026-12-15), mais as pausas de interação; inclui a seção "Aprofundando" (≈ 1.012 palavras) e a seção "Com a IA" (≈ 270 palavras) |
 | Objetivo | Ao final, o aluno lida com concorrência extrema: admite a multidão em lotes numa sala de espera, segura o assento fora do banco com uma trava atômica que expira (TTL) e só é liberada por quem a criou, calcula o custo da própria sala de espera e o ritmo do portão (controle de admissão), e deixa o banco como a barreira final, com escrita condicional e estorno para a corrida entre o fim da trava e o pagamento. |
 | Pré-requisito | Aula 15.5 · 6.6 (cache e TTL) · 7.2 (redundância e failover) · 7.5 (idempotência) · 12.1 (corrida e a camada do banco) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V17` (inteiro; em especial [33:31–39:00] reserva com TTL de 7 min no cache, [39:00–42:30] e se o cache cair, [42:31–43:00] confirmação por webhook, [43:31–47:31] sala de espera, lotes e sorteio) · `E1:V31` [07:31–08:31] (o pico da abertura de vendas: de milhares de visitas por hora a um milhão de pessoas ao mesmo tempo) · docs do Redis: `SET` com `NX` e `PX`, liberação condicional ao dono com script atômico, Sentinel (failover) × Cluster (sharding) · docs do Postgres (`UPDATE … WHERE … RETURNING`) · mapa v2, decisão #13 e flags da 15.6 · revisão 2026-12-05: caixa de ferramentas #46 (sirva o recurso escasso, não a multidão; limite de entrada por usuário) e #19 (holds com TTL + escrita condicional + estorno); conta da sala de espera nossa |
 | Aplicação de referência | Sympla (o app) e a abertura de vendas de grandes shows (a estrutura do caso); na tela, mapa de assentos genérico (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: valor da trava na tela passa de `usuario-7` para um valor único por reserva (`reserva-7f3a`), como pede a documentação do Redis; partes A1–A5 (lei de Little no portão e o custo do prazo; a ficha assinada e a página da fila na CDN; a trava comando por comando, com o script de liberação e a leitura do `redis-cli`; a venda no banco com restrição e estorno idempotente; Sentinel × Cluster e a trava perdida no failover); glossário +2; teste com ponteiros; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: valor da trava na tela passa de `usuario-7` para um valor único por reserva (`reserva-7f3a`), como pede a documentação do Redis; partes A1–A5 (lei de Little no portão e o custo do prazo; a ficha assinada e a página da fila na CDN; a trava comando por comando, com o script de liberação e a leitura do `redis-cli`; a venda no banco com restrição e estorno idempotente; Sentinel × Cluster e a trava perdida no failover); glossário +2; teste com ponteiros; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -176,15 +176,28 @@ Nos dois, a réplica recebe as escritas de forma **assíncrona**. O primário re
 Existe um comando, o WAIT, que espera as réplicas confirmarem e reduz essa janela. Mas a própria documentação do Redis diz que ele não torna o Redis fortemente consistente.
 Por isso o desenho não tenta deixar o cache perfeito. A garantia é a escrita condicional no banco.
 
-### 8. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 1 min 35 s)
 
-**TELA:** uma janela de chat genérica, sem marca, devolve o código da trava e da venda. Três pontos ganham marca de falha (P14), um por vez: "GET para ver se está livre, depois SET" · "liberar com DEL, sem conferir o dono" · "UPDATE … SET vendido sem `AND status='disponivel'`". Ao lado, as correções: "`SET … NX PX`" · "script que só apaga se o valor for o seu" · "condição no WHERE + conferir as linhas alteradas".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code, o exemplo do curso, com a etiqueta "qualquer assistente serve". O pedido, em texto: "Venda de ingressos de um show: 10 milhões de pessoas querem 50 mil ingressos. Qual é o desenho, e onde está a garantia de que ninguém compra o mesmo assento?" A resposta da IA, curta: "sala de espera que admite em lotes · trava do assento com prazo no Redis · venda confirmada no banco, com condição · mapa de assentos atualizado em tempo real, por WebSocket, para todas as telas". Ao lado, o cartão "confira": "serve o recurso escasso, não a multidão? ✓" · "a garantia está no banco, não na trava? ✓" · "mapa em tempo real para milhões de telas? ✗ tela lê cópia; a decisão lê a fonte".
 
 **NARRAÇÃO:**
-Peça à IA que você usa o código da trava e da venda, e revise três pontos, um por camada.
-Na trava, ela costuma consultar se o assento está livre e só depois gravar: duas pessoas passam pela consulta juntas. A gravação condicional faz as duas coisas numa só.
-Na liberação, ela costuma apagar a chave sem conferir o dono.
-E na venda, ela costuma marcar "vendido" sem a condição "só se ainda disponível", ou sem olhar quantas linhas mudaram. É ali que o estorno da Ana deveria começar.
+Agora, a aula inteira feita com uma IA. O exemplo do curso é o Claude Code, mas qualquer assistente serve. A IA executa; quem julga é você.
+Primeiro, o básico. Passe os números do show e peça o desenho, e onde está a garantia de que ninguém compra o mesmo assento.
+Ela devolve: sala de espera em lotes, trava com prazo no Redis, venda confirmada no banco com condição. E um extra: o mapa de assentos atualizado em tempo real para todas as telas.
+Confira com a aula. As três peças estão certas, e a garantia está no banco. Mas o extra custa caro e não protege nada. Lembre o conselho da prática: **decisão lê a fonte da verdade; tela lê cópia**.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. O pedido: "Agora escreva a trava e a liberação no Redis e a venda no Postgres, e calcule o ritmo do portão com 2.000 compras simultâneas de 3 minutos cada." A resposta da IA aparece, e quatro trechos ganham marca de falha (P14), um por vez, cada um com a correção ao lado: "`GET` para ver se está livre, depois `SET`" → "`SET assento:A12 reserva-7f3a NX PX 420000` (A3)" · "liberar com `DEL`, sem conferir o dono" → "script que só apaga se o valor for o seu (A3)" · "`UPDATE … SET status='vendido'` sem `AND status='disponivel'`" → "condição no `WHERE` + conferir as linhas alteradas (A4)" · "ritmo: 2.000 × 3 = 6.000 por minuto" → "2.000 ÷ 3 ≈ 670 por minuto (lei de Little, A1)".
+
+**NARRAÇÃO:**
+Agora, o aprofundado. Peça o código da trava e da venda, e a conta do portão. Revise com as partes do Aprofundando. Quatro erros típicos aparecem nesse nível, um por camada e um na conta.
+Na trava, ela costuma consultar se o assento está livre e só depois gravar: duas pessoas passam pela consulta juntas. O SET com NX e prazo, da parte A3, faz as duas coisas numa só.
+Na liberação, ela costuma apagar a chave sem conferir o dono. Use o script da parte A3.
+Na venda, ela costuma marcar "vendido" sem a condição "só se ainda disponível", ou sem olhar quantas linhas mudaram. É ali que o estorno da Ana deveria começar.
+E, na conta, ela multiplica em vez de dividir. Pela lei de Little, o ritmo é duas mil compras divididas por três minutos: umas seiscentas e setenta pessoas por minuto, não seis mil.
 
 ### 9. Fechamento (≈ 15 s)
 

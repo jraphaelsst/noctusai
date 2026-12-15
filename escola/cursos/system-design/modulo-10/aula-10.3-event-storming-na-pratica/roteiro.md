@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 10 · Decompor sistemas: domínio e fronteiras |
-| Duração-alvo | ~9,2 min de narração (≈ 1.611 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 787 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
+| Duração-alvo | ~10,4 min de narração (≈ 1.824 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 787 palavras; a seção "Com a IA" tem ≈ 294 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno conduz um Event Storming simples: descobre os eventos de domínio no passado, os comandos e quem os dispara, as políticas e os pontos de dúvida, e usa a mudança de linguagem na parede para propor os contextos. |
 | Pré-requisito | Aulas 10.1 e 10.2 |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V21` [37:01–40:30] (eventos precisam ser modelados; eventos são do domínio; sem conhecer o domínio, não dá para distribuir) · E1, vídeo `E1:V23` [24:01–24:31] (DDD e Event Storming como resposta para modelar) · S3 L05 0:15:30–0:16:00, 0:23:00–0:31:30 (insights I2-15, I2-16, I2-19, I2-21) · Brandolini, *Introducing EventStorming* (Leanpub) · **Checagem de fatos 2026-12-15:** Event Storming apresentado por Brandolini em 2013 (post "Introducing Event Storming", 18/11/2013, citado em https://en.wikipedia.org/wiki/Event_storming, lido 2026-12-15; a página original ziobrando.blogspot.com não abriu) · cores oficiais (evento laranja, comando azul, ator amarelo pequeno, política lilás, sistema rosa largo, ponto de dúvida rosa neon): https://github.com/ddd-crew/eventstorming-glossary-cheat-sheet (lido 2026-12-15) |
 | Aplicação de referência | workshop com o fluxo do delivery, simulado (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (13 perguntas, com gabarito) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (14 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): seção "o caminho infeliz, e o que a parede vira" (eventos de falha; cada evento vira uma linha gravada na mesma transação); bloco "Com a IA"; perguntas do teste viraram cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; partes A1–A4 (conduzir um workshop passo a passo, com preparação, eventos-marco e o depois; as cores do workshop real e o modelo de leitura; da parede à tabela de eventos e à primeira métrica, com tempo de aceite e taxa sem entregador; evento de domínio × técnico, três testes); teste com ponteiros; narração sem mudança (824 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): seção "o caminho infeliz, e o que a parede vira" (eventos de falha; cada evento vira uma linha gravada na mesma transação); bloco "Com a IA"; perguntas do teste viraram cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; partes A1–A4 (conduzir um workshop passo a passo, com preparação, eventos-marco e o depois; as cores do workshop real e o modelo de leitura; da parede à tabela de eventos e à primeira métrica, com tempo de aceite e taxa sem entregador; evento de domínio × técnico, três testes); teste com ponteiros; narração sem mudança (824 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -186,13 +186,59 @@ Primeiro: alguém do negócio diria esta frase? "O pedido foi atualizado", ningu
 Segundo: qual mudança, e por quê? "Status alterado" esconde várias transições. Cada uma vira um evento: "Pedido aceito", "Pedido recusado pelo restaurante", "Pedido cancelado pelo cliente".
 Terceiro: dá para medir? O evento de domínio responde uma pergunta do negócio, como as contas da parte anterior. "Pedido atualizado" não responde nenhuma.
 
-### 8. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 1 min 40 s)
 
-**TELA:** uma janela de conversa genérica devolve uma lista de eventos: "PedidoCriado", "PedidoAtualizado", "StatusAlterado", "PedidoEntregue". Os dois do meio ficam na cor de alerta. Um cartão de conferência aparece ao lado: "alguém do negócio diria esta frase?" e "e se não acontecer?". A lista ganha "Pagamento recusado" e "Nenhum entregador encontrado".
+**TELA:** a parede do delivery recua. Na frente, o título **Com a IA** e dois marcadores: "IA1 · o básico com a IA" e "IA2 · aprofundando com a IA". Embaixo, um terminal do Claude Code, com dois selos: "exemplo: Claude Code · vale o assistente que você usa" e "respostas da IA: exemplos ilustrativos".
 
 **NARRAÇÃO:**
-A IA ajuda a preparar o workshop: descreva o fluxo e peça os eventos no passado, os comandos e as políticas.
-Confira dois vícios. A lista vem com cara de banco de dados: pedido criado, pedido atualizado, status alterado. Troque cada um pelo fato do negócio. E vem só com o caminho feliz. Peça, de forma explícita, os eventos de falha, de prazo vencido e de cancelamento. E lembre: a lista dela é rascunho, a parede é de quem vive o negócio.
+Por último, a aula de novo, agora com um assistente de IA. O curso mostra o Claude Code; serve o que você usa. Primeiro o básico, depois o aprofundado. A IA executa. Quem julga é você.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o pedido, em texto:
+
+> Fluxo do nosso delivery: o cliente faz o pedido e paga, o restaurante aceita e prepara, um entregador busca e entrega. Liste os eventos em ordem, no passado, com os comandos e as políticas, para eu preparar um workshop de Event Storming.
+
+**TELA:** a resposta da IA:
+
+```
+eventos:   Pedido feito · Pagamento aprovado · Pedido aceito · Pedido pronto · Pedido entregue
+comandos:  Fazer pedido · Aceitar pedido · Marcar como pronto
+política:  sempre que o pagamento for aprovado, avise o restaurante
+```
+
+Eventos, comandos e política ganham ✓. Um cartão de conferência aparece ao lado: "e se não acontecer? (§4)". A lista ganha, em tinta: "Pagamento recusado" · "Restaurante recusou" · "Nenhum entregador encontrado" · "Cliente cancelou".
+
+**NARRAÇÃO:**
+Comece pelo básico: descreva o fluxo em um parágrafo e peça os eventos no passado, os comandos e as políticas. É um bom rascunho para levar ao workshop.
+Confira com a seção dois. Eventos no passado, comandos que causam os eventos, uma política com "sempre que". Confere.
+Agora a pergunta da seção quatro, em cada evento: e se não acontecer? A lista veio só com o caminho feliz. É o vício mais comum dela. Peça, de forma explícita, os eventos de falha, de prazo vencido e de cancelamento. É neles que moram as regras.
+E lembre: a lista dela é rascunho. A parede é de quem vive o negócio.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o segundo pedido, com a tabela de eventos de A3 colada embaixo:
+
+> Do nosso código saem estes eventos: PedidoCriado, PedidoAtualizado, StatusAlterado, PedidoEntregue. Reescreva-os como eventos de domínio. Depois, a partir da tabela abaixo, calcule o tempo de aceite do pedido 881 e a taxa de pedidos sem entregador do mês (30 "Nenhum entregador encontrado", 1.500 "Pedido pronto", 2.000 "Pedido feito"). Diga como gravar cada evento.
+
+**TELA:** a resposta:
+
+```
+PedidoAtualizado → removido
+StatusAlterado   → Pedido aceito · Pedido recusado pelo restaurante · Pedido cancelado pelo cliente
+tempo de aceite (881) = 19:06:40 − 19:02:10 = 4 min 30 s
+sem entregador = 30 ÷ 2.000 = 1,5%
+gravação: salve o pedido e, depois do commit, grave o evento
+```
+
+A reescrita de "StatusAlterado" ganha ✓ ("A4"). As três últimas linhas ficam na cor de alerta: "começa no Pagamento aprovado: 4 min 26 s" · "divide pelos Pedido pronto: 2%" · "na mesma transação (A3)".
+
+**NARRAÇÃO:**
+No aprofundado, peça o que A3 e A4 ensinaram: reescrever os eventos técnicos e transformar a tabela em métrica.
+A reescrita confere. Status alterado se partiu em três fatos do negócio, pelos testes de A4. É a segunda cara do vício dela: a lista com cara de banco de dados.
+As contas, não. O tempo de aceite começa no pagamento aprovado, não no pedido feito: quatro minutos e vinte e seis segundos. E a taxa sem entregador divide pelos pedidos prontos, não por todos os pedidos: dois por cento, não um e meio. Uma diferença pequena no número, e grande na decisão.
+E a gravação está errada: o evento vai na mesma transação que muda o pedido. Gravado depois, uma queda entre os dois deixa o histórico mentindo, como em A3.
+A IA montou o rascunho e as contas em segundos. Você conferiu o que cada número quer dizer.
 
 ### 9. Fechamento (≈ 20 s)
 
@@ -206,7 +252,7 @@ Na próxima aula: como esses contextos se relacionam, e como impedir que o model
 
 ## Teste da aula (opcional, para se autoavaliar)
 
-> Banco completo (13 perguntas, com gabarito): `banco-de-perguntas.md`.
+> Banco completo (14 perguntas, com gabarito): `banco-de-perguntas.md`.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 

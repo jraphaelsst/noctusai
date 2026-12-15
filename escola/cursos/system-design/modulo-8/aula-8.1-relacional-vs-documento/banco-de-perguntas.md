@@ -139,13 +139,21 @@ Um documento de pedido guarda: `{"cliente": {"nome": "...", "email": "..."}, "it
 - *Gabarito:* itens e entrega pertencem ao pedido (um-para-muitos, cabem na árvore). O cliente é muitos-para-um: muitos pedidos, um cliente. O e-mail copiado fica velho em todos os pedidos antigos; quem precisa do e-mail atual deve apontar para o cliente. (O nome no momento da compra pode ser foto certa, A2; o e-mail de contato, não.)
 - *Erro típico:* "o cliente pertence ao pedido". O cliente existe sem o pedido e aparece em muitos.
 
+**P15 · O6 · interpretar · → §8, §6**
+Você pediu à IA o desenho da tabela de operações de uma conta (depósito, saque, Pix). Ela respondeu:
+`CREATE TABLE operacoes (id bigint PRIMARY KEY, dados jsonb NOT NULL);` · exemplo de linha: `{"tipo": "pix", "valor": 150.1, "data": "2026-12-15", "conta": 42, "chave_pix": "…"}` · "Usei só JSONB porque as operações são consultadas com muita frequência e o JSON é mais rápido de ler."
+O que você aceita e o que você pede para mudar?
+- *Gabarito:* aceita a ideia de uma tabela só com os detalhes variáveis em JSONB. Pede para mudar: (1) valor, data, conta e tipo saem do JSON para colunas normais, com o valor em `numeric` (decimal exato) e regra (`NOT NULL`, `CHECK`); no JSON, muita biblioteca lê `150.1` como ponto flutuante e arredonda centavos; (2) o motivo está errado: frequência de acesso se resolve com índice e cache, em qualquer modelo; os motivos de verdade para o JSONB aqui são os detalhes que variam por tipo.
+- *Erro típico:* aceitar o desenho porque "funciona" no teste com poucos valores redondos. O arredondamento aparece em produção, na soma de muitos centavos.
+
 ### Conferência nos dois sentidos
-- **Todo objetivo tem pergunta:** O1: P1, P14 · O2: P2, P12 · O3: P6, P8, P9 · O4: P4, P5, P13 · O5: P3 · O6: P10, P11 · O7: P7.
+- **Todo objetivo tem pergunta:** O1: P1, P14 · O2: P2, P12 · O3: P6, P8, P9 · O4: P4, P5, P13 · O5: P3 · O6: P10, P11, P15 · O7: P7.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** `@>`, `->>`, índice de expressão e leitura do `EXPLAIN` → A1 (criado nesta revisão); "reescreve tudo" e TOAST → §4 + A1; `CHECK` no JSONB → A3; cópia de propósito → A2.
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 2 (P1, P2) · calcular 1 (P3) · achar 1 (P4) · diferenciar 2 (P6, P7) · decidir 3 (P8, P9, P12) · refutar 2 (P10, P11) · interpretar 3 (P5, P13, P14). **Total: 14.**
+- **Contagem por tipo:** explicar 2 (P1, P2) · calcular 1 (P3) · achar 1 (P4) · diferenciar 2 (P6, P7) · decidir 3 (P8, P9, P12) · refutar 2 (P10, P11) · interpretar 4 (P5, P13, P14, P15). **Total: 15.**
 
 ## Revisão
 - 2026-12-15 (revisão 2): mapa do assunto em 7 camadas; objetivos O1–O7; "Para aprofundar" com A1 (JSONB na prática: `@>`, `->`/`->>`, índice de expressão, leitura do `EXPLAIN`, TOAST), A2 (cópia de propósito × por engano) e A3 (regra dentro do JSONB); glossário ganhou `@>`, `->`/`->>`, índice de expressão, desnormalizar, TOAST; teste da aula com ponteiros; exercício passo 4 aponta para A1 (antes pedia conferir o índice sem ensinar a ler o `EXPLAIN`). Narração sem mudança (845 palavras). Nenhum erro de precisão encontrado no conteúdo existente. Lacuna que fica: muitos-para-muitos e as junções limitadas dos bancos de documento não são ensinadas; não são cobradas.
 - 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§7), com A1–A3 narrados em TELA/NARRAÇÃO (531 palavras, ≈ 3 min); sem teto de tempo; narração total 1376 palavras (~7,9 min). Ponteiros `→ An` mantidos.
 - 2026-12-15 — checagem de fatos: 1 confirmado (~2 kB), 1 corrigido (o limite é da linha, não do valor; o valor é comprimido antes de ir para fora da linha), 0 sem fonte
+- 2026-12-15: ordem Da prática → Aprofundando → Com a IA; o "Com a IA" virou demonstração (IA1 o básico com a IA, IA2 aprofundando com a IA), com os erros típicos antigos mantidos na IA2. Ponteiros `→ §n` do Com a IA continuam válidos. Pergunta nova: P15 (interpretar o desenho que a IA propôs, com dinheiro no JSON e motivo errado, → §8, §6). Total 15.

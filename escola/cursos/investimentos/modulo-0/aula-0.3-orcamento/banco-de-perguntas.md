@@ -145,13 +145,19 @@ Sua sobra planejada é de R$ 400, mas no fim de todo mês sobram uns R$ 50. O qu
 - *Gabarito:* pagar-se primeiro: transferir os R$ 400 automaticamente no dia do salário para uma conta separada, e viver com o que fica (sugestão marcada como análise na aula). Acompanhar a taxa de poupança mês a mês.
 - *Erro típico:* "tentar gastar menos" sem mudar o momento da poupança.
 
+**P16 · O8 · interpretar · → §7, A2, A3**
+Renda líquida R$ 4.000, sobra planejada de R$ 210. A IA lançou a geladeira de R$ 1.800 em 10 × R$ 180 inteira no mês da compra e concluiu: "falta de R$ 1.590, taxa de poupança negativa". Refaça.
+- *Gabarito:* o mês recebe só a parcela, R$ 180: a sobra vira R$ 30; a taxa de poupança, 30 ÷ 4.000 = 0,75%; o comprometido com parcelas, 180 ÷ 4.000 = 4,5%. E as nove parcelas seguintes entram na lista de parcelas futuras.
+- *Erro típico:* aceitar a "falta" e cortar gastos à toa; ou corrigir o mês e esquecer as parcelas dos meses seguintes.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1, P13 · O2: P2, P3, P15 · O3: P4, P5, P12 · O4: P6 · O5: P7, P8 · O6: P9, P10 · O7: P11 · O8: P14.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** grupos e sobra em §2; Bia com eventuais e POF em §3; constância em §4; planilha, aba de eventuais e grupo × pote em A1; cartão no mês da fatura, parcelas futuras e "sem juros" em A2; as três contas em A3; 50/30/20, envelopes e base zero em A4; renda variável e previsto × realizado em A5; pague-se primeiro em §5; erros da IA em §7.
+- **Todo objetivo tem pergunta:** O1: P1, P13 · O2: P2, P3, P15 · O3: P4, P5, P12 · O4: P6 · O5: P7, P8 · O6: P9, P10 · O7: P11 · O8: P14, P16.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** grupos e sobra em §2; Bia com eventuais e POF em §3; constância em §4; planilha, aba de eventuais e grupo × pote em A1; cartão no mês da fatura, parcelas futuras e "sem juros" em A2; as três contas em A3; 50/30/20, envelopes e base zero em A4; renda variável e previsto × realizado em A5; pague-se primeiro em §5; erros da IA em §7; demonstração com IA (IA1, IA2) e a saída da IA de P16 em §7.
 - **Todo item do mapa tem seção:** sim; fica a conferência dos números da POF.
-- **Contagem por tipo:** explicar 1 · calcular 3 · achar 1 · diferenciar 2 · decidir 3 · refutar 2 · interpretar 3. **Total: 15.**
+- **Contagem por tipo:** explicar 1 · calcular 3 · achar 1 · diferenciar 2 · decidir 3 · refutar 2 · interpretar 4. **Total: 16.**
 
 ## Revisão
 
 - **2026-12-15 (v1):** primeira versão. Mapa em 7 camadas; objetivos O1–O8; banco de 15 perguntas. Roteiro com Aprofundando A1 (planilha), A2 (cartão e parcelas), A3 (as contas), A4 (métodos prontos), A5 (renda variável e previsto × realizado). Fato [não verificado nesta pesquisa]: números da POF 2017-2018. O exercício desta aula é o exercício do módulo (orçamento real de um mês; a meta de reserva vem na 0.4).
 - 2026-12-15 — checagem de fatos: 4 confirmados (POF 2017-2018: habitação 36,6%, transporte 18,1%, alimentação 17,5%, soma 72,2%, na publicação do IBGE de 2019), 0 corrigidos, 0 sem fonte.
+- **2026-12-15 (ordem nova):** a aula passa a seguir Da prática → Aprofundando → Com a IA; o §7 Com a IA vira demonstração (IA1 básico, IA2 aprofundando) e mantém os erros típicos da versão anterior, então as perguntas que apontam para §7 continuam válidas. Acrescentada P16 (O8, interpretar a saída da IA na IA2, → §7). Total: 16.

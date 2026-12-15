@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 9 · Evolução: mudar sem quebrar |
-| Duração-alvo | ~10,0 min de narração (≈ 1745 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
+| Duração-alvo | ~10,7 min de narração (≈ 1876 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
 | Objetivo | Ao final, o aluno muda um schema sem derrubar quem ainda usa a versão antiga: garante compatibilidade para trás e para frente nos formatos de dados, muda o banco em etapas (expandir e contrair) e trata faixas de valor e premissas como parte do contrato. |
 | Pré-requisito | Aula 2.4 (versionamento de API) · Aula 1.1 (o número que não cabe) · Aula 7.7 (deploy sem parar o sistema) |
 | Fontes (internas, não narradas) | DDIA cap. 4 (o dado vive mais que o código; compatibilidade para trás e para frente; implantação gradual; Protocol Buffers, Thrift e Avro: números de campo, campos opcionais, valores padrão) · documentação do Protocol Buffers (regras de atualização: não reusar número de campo, `reserved`; campos desconhecidos preservados ao regravar) · especificação do Avro (resolução entre o esquema de escrita e o de leitura, pelo nome) · DDIA cap. 4 (o código antigo que lê, altera e regrava pode apagar o campo novo) · padrão "expand and contract" / *parallel change* (Danilo Sato, no site de Martin Fowler, 2014) · relatório do comitê de investigação do voo 501 do Ariane 5 (J.-L. Lions, 1996) · E1, vídeo `E1:V30` [09:32–11:30] (a conversão para inteiro de 16 bits) e [38:00–39:01] (software do Ariane 4 reaproveitado; dados do Ariane 5 fora dos testes) · **Checagem de fatos 2026-12-15:** Lions (1996) §3.1 (p): velocidade horizontal "five times more rapid than for Ariane 4"; §2.1: conversão de ponto flutuante de 64 bits para inteiro de 16 bits com sinal; §3.1 (r): trajetória do Ariane 5 fora da especificação e dos testes: https://esamultimedia.esa.int/docs/esa-x-1819eng.pdf (lido 2026-12-15) |
 | Aplicação de referência | app antigo no celular falando com a API nova · o Ariane 5 (1996), reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 14 perguntas, com ponteiro) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 15 perguntas, com ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): correção de precisão: JSON, Protocol Buffers e Avro não seguem "as mesmas regras" de mecanismo (número de campo × nome com esquema de escrita e de leitura × sem esquema), só os mesmos princípios; bibliotecas que rejeitam campo desconhecido por padrão; armadilhas do código antigo que regrava e apaga o campo novo e do valor novo numa lista fechada; bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (como Protocol Buffers, Avro e JSON aplicam as regras, com o padrão das bibliotecas; mudar o banco sem travar a tabela, que o exercício já pedia e nenhuma aula ensinava; achar e conferir premissas de faixa, com a conta do tempo até o teto; a ordem das publicações: quem lê antes de quem escreve); teste da aula com ponteiros, pergunta 3 trocada por uma de interpretar (migração da IA); glossário: esquema de escrita/leitura, bloqueio, preenchimento em lotes; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): correção de precisão: JSON, Protocol Buffers e Avro não seguem "as mesmas regras" de mecanismo (número de campo × nome com esquema de escrita e de leitura × sem esquema), só os mesmos princípios; bibliotecas que rejeitam campo desconhecido por padrão; armadilhas do código antigo que regrava e apaga o campo novo e do valor novo numa lista fechada; bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (como Protocol Buffers, Avro e JSON aplicam as regras, com o padrão das bibliotecas; mudar o banco sem travar a tabela, que o exercício já pedia e nenhuma aula ensinava; achar e conferir premissas de faixa, com a conta do tempo até o teto; a ordem das publicações: quem lê antes de quem escreve); teste da aula com ponteiros, pergunta 3 trocada por uma de interpretar (migração da IA); glossário: esquema de escrita/leitura, bloqueio, preenchimento em lotes; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 
 ---
 
@@ -157,13 +157,33 @@ Primeiro, publique quem lê: já preparado para o valor ou o campo novo, e ainda
 Se a ordem for inversa, o dado novo chega a leitores antigos. É o caso do "devolvido" que você viu na aula: se o serviço de pedidos começa a gravar "devolvido" antes de os apps e os consumidores da fila saberem lidar com ele, cada leitor antigo vira um ponto de falha.
 E num app de celular, "quem lê" inclui as versões que o usuário não atualizou. Por isso, o caminho para o valor desconhecido precisa existir desde a primeira versão.
 
-### 8. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 1 min 10 s)
 
-**TELA:** um cartão "peça à IA": "escreva esta mudança em etapas de expandir e contrair, e diga o que o código antigo faz em cada etapa". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "renomear ou apagar a coluna na mesma publicação do código novo? ✗" e "coluna obrigatória sem valor padrão numa tabela que o código antigo ainda grava? ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal com o Claude Code aberto (exemplo; qualquer assistente de IA serve). O pedido aparece em texto: "Quero trocar a coluna `telefone` (texto livre) por `telefone_formatado`. A API roda em vários servidores, com publicação gradual. Divida a mudança em etapas e diga, em cada uma, o que o código antigo faz." A resposta entra, curta (exemplo plausível):
+- "1. Expandir: criar `telefone_formatado`, aceitando vazio; o código novo escreve nas duas. Código antigo: lê e grava `telefone`, sem quebrar."
+- "2. Migrar o dado antigo."
+- "3. Contrair: remover `telefone` quando nenhuma versão ler mais dela."
+Ao lado, um cartão "confira" com três itens que ganham ✓ um a um: "expandir antes de contrair", "a coluna nova aceita vazio", "diz o que o código antigo faz em cada etapa".
 
 **NARRAÇÃO:**
-Com a IA, peça a mudança já dividida em etapas, e peça que ela diga o que o código antigo faz em cada uma.
-E confira dois erros comuns. Renomear ou apagar a coluna na mesma publicação do código novo: durante a publicação gradual, metade dos servidores ainda procura o nome antigo. E criar coluna obrigatória sem valor padrão, que faz o código antigo falhar ao gravar.
+Agora, a aula feita com um assistente de IA. No curso, o exemplo é o Claude Code; qualquer assistente serve. A IA executa; quem julga é você.
+Primeiro, o básico. Peça a mudança já dividida em etapas, e peça que ela diga o que o código antigo faz em cada uma.
+Confira com a aula. A ordem é expandir, migrar e só então contrair. A coluna nova aceita vazio, para o código antigo continuar gravando. E cada etapa diz o que acontece com a versão que ainda está rodando.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. Novo pedido: "Escreva os comandos de migração para o PostgreSQL, numa tabela de 50 milhões de linhas, sem travar a tabela. Inclua o índice, o preenchimento do dado antigo, e diga a ordem das publicações entre quem escreve e quem lê." A resposta (exemplo) entra; quatro trechos ganham ✗, com a correção ao lado:
+- "`ALTER TABLE clientes RENAME COLUMN telefone TO telefone_formatado;` junto com o código novo" ✗ "metade dos servidores ainda procura o nome antigo (§2, §3)"
+- "`ADD COLUMN telefone_formatado text NOT NULL;`" ✗ "obrigatória sem valor padrão: o código antigo falha ao gravar; a obrigatoriedade vem no fim (A2)"
+- "`UPDATE clientes SET telefone_formatado = …;`" (a tabela inteira de uma vez) ✗ "preencha em lotes (A2)"
+- "`CREATE INDEX …`" (sem `CONCURRENTLY`) ✗ "bloqueia as escritas enquanto monta (A2)"
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça os comandos para uma tabela grande, sem travá-la, e a ordem das publicações.
+Na revisão, os erros típicos. Renomear ou apagar a coluna na mesma publicação do código novo: durante a publicação gradual, metade dos servidores ainda procura o nome antigo. Criar coluna obrigatória sem valor padrão, que faz o código antigo falhar ao gravar. E, nos comandos, os que travam: preencher a tabela inteira num comando só, em vez de em lotes, e criar o índice sem a versão que não bloqueia as escritas.
+Para cada comando, faça a pergunta da lista: que bloqueio ele pede, e se ele lê ou reescreve a tabela inteira.
 
 ### 9. Fechamento (≈ 15 s)
 
@@ -180,13 +200,13 @@ Na próxima aula: dívida técnica e sistemas legados.
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
 1. Você acrescentou o campo `apelido` ao perfil. O app antigo, que não conhece o campo, abre o perfil, muda o nome e grava o perfil inteiro de volta. O que pode acontecer com o apelido, e qual regra evita isso? *(→ §3, §2)*
-2. Você precisa trocar a coluna `telefone` (texto livre) por `telefone_e164` (formato padronizado), numa tabela de 50 milhões de linhas. Descreva as três etapas e diga onde entra a coluna obrigatória. *(→ §3, A2)*
-3. A IA entregou esta migração para ir junto com o código novo: `ALTER TABLE clientes RENAME COLUMN telefone TO telefone_e164;` e, em seguida, `ALTER TABLE clientes ALTER COLUMN telefone_e164 SET NOT NULL;`. O que dá errado durante a publicação gradual? *(→ §3, §8, A2)*
+2. Você precisa trocar a coluna `telefone` (texto livre) por `telefone_formatado` (formato padronizado), numa tabela de 50 milhões de linhas. Descreva as três etapas e diga onde entra a coluna obrigatória. *(→ §3, A2)*
+3. A IA entregou esta migração para ir junto com o código novo: `ALTER TABLE clientes RENAME COLUMN telefone TO telefone_formatado;` e, em seguida, `ALTER TABLE clientes ALTER COLUMN telefone_formatado SET NOT NULL;`. O que dá errado durante a publicação gradual? *(→ §3, §8, A2)*
 
 <details><summary>Respostas</summary>
 
 1. O apelido pode sumir: o código antigo regrava o registro sem o campo que não conhecia. A regra é preservar o que não se entende (ou gravar só os campos alterados) (§3). É um caso de compatibilidade para frente: o código antigo precisa conviver com o dado novo sem estragá-lo. Para trás é o inverso: o código novo lê o dado antigo (§2).
-2. Expandir: criar `telefone_e164` aceitando vazio e passar a escrever nas duas colunas. Migrar: preencher `telefone_e164` nas linhas antigas, em lotes. Contrair: remover `telefone` quando nenhuma versão do código ler mais dela (§3). A obrigatoriedade (`NOT NULL`) só entra depois do preenchimento, porque conferir 50 milhões de linhas trava a tabela (A2).
+2. Expandir: criar `telefone_formatado` aceitando vazio e passar a escrever nas duas colunas. Migrar: preencher `telefone_formatado` nas linhas antigas, em lotes. Contrair: remover `telefone` quando nenhuma versão do código ler mais dela (§3). A obrigatoriedade (`NOT NULL`) só entra depois do preenchimento, porque conferir 50 milhões de linhas trava a tabela (A2).
 3. Renomear na mesma publicação quebra a metade dos servidores que ainda roda o código antigo e procura `telefone` (§3, §8). E tornar a coluna obrigatória numa tabela grande trava a tabela enquanto o banco confere todas as linhas, e falha se alguma linha antiga estiver vazia (A2). O certo é expandir, migrar em lotes e contrair.
 </details>
 

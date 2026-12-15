@@ -140,12 +140,18 @@ Uma IA respondeu: "R$ 4.000 a 0,9% ao mês por 2 anos: 4.000 × 1,009² = R$ 4.0
 - *Gabarito:* misturou unidades: a taxa é ao mês, então o prazo deve ir em meses (24). Certo: 4.000 × 1,009²⁴ ≈ **R$ 4.959,62**.
 - *Erro típico:* aceitar porque "a fórmula está certa"; a fórmula está, a unidade não.
 
+**P16 · O8 · interpretar · → §7, A1, A4**
+Para R$ 5.000 a 1% ao mês por 24 meses, a IA escreveu na planilha =A1*(1+A2*A3) e chegou a R$ 6.200. O que ela fez, e qual é a fórmula certa?
+- *Gabarito:* usou juros simples sem avisar: multiplicou a taxa pelo prazo. Nos compostos, eleva-se: =A1*(1+A2)^A3, que dá R$ 6.348,67 (o mesmo que a função VF).
+- *Erro típico:* aceitar porque o número "está perto"; a diferença cresce com o prazo.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1 · O2: P2, P3, P4 · O3: P5, P6, P7 · O4: P8, P9 · O5: P10, P11 · O6: P12 · O7: P13, P14 · O8: P15.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** simples × compostos e a fórmula em §2; passos, unidade e fórmula dos simples em A1; produto × soma com o CDI de 2026 em §3; SGS na aula 0.1 A2 (série 4391 citada em §3); tempo, taxa e custo composto em A2; regra do 72, "dobrar" e o erro com taxas altas em A3; fórmula, VF e sinal de menos em A4; crenças em A5; erros da IA (unidade misturada, simples, × 12) em §7. A P9 cobra o raciocínio de A2, não o conteúdo do módulo 5.
+- **Todo objetivo tem pergunta:** O1: P1 · O2: P2, P3, P4 · O3: P5, P6, P7 · O4: P8, P9 · O5: P10, P11 · O6: P12 · O7: P13, P14 · O8: P15, P16.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** simples × compostos e a fórmula em §2; passos, unidade e fórmula dos simples em A1; produto × soma com o CDI de 2026 em §3; SGS na aula 0.1 A2 (série 4391 citada em §3); tempo, taxa e custo composto em A2; regra do 72, "dobrar" e o erro com taxas altas em A3; fórmula, VF e sinal de menos em A4; crenças em A5; erros da IA (unidade misturada, simples, × 12) em §7. A P9 cobra o raciocínio de A2, não o conteúdo do módulo 5; demonstração com IA (IA1, IA2) e a saída da IA de P16 em §7.
 - **Todo item do mapa tem seção:** sim; fica a lacuna de um caso público de "promessa de dobrar".
-- **Contagem por tipo:** explicar 2 · calcular 4 · achar 2 · diferenciar 2 · decidir 1 · refutar 2 · interpretar 2. **Total: 15.**
+- **Contagem por tipo:** explicar 2 · calcular 4 · achar 2 · diferenciar 2 · decidir 1 · refutar 2 · interpretar 3. **Total: 16.**
 
 ## Revisão
 
 - **2026-12-15 (v1):** primeira versão. Mapa em 7 camadas; objetivos O1–O8; banco de 15 perguntas. Traz do caderno M3 §0 o item "juros compostos" (R$ 1.000 a 1%, 12,68%). Caso novo: CDI mensal de 2026 (BCB/SGS 4391, lido 2026-12-15). Regra do 72 conferida contra a conta exata.
+- **2026-12-15 (ordem nova):** a aula passa a seguir Da prática → Aprofundando → Com a IA; o §7 Com a IA vira demonstração (IA1 básico, IA2 aprofundando) e mantém os erros típicos da versão anterior, então as perguntas que apontam para §7 continuam válidas. Acrescentada P16 (O8, interpretar a saída da IA na IA2, → §7). Total: 16.

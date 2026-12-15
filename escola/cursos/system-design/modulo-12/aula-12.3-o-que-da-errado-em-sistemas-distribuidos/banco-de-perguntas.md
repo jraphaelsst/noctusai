@@ -156,6 +156,19 @@ Por que a aula diz que esse tipo de erro "não aparece lendo o código"?
 - *Gabarito:* porque o código descreve o caminho em que tudo responde; a falha parcial acontece entre as linhas (o processo morre entre dois efeitos, a resposta não volta, o relógio pula, o processo pausa). Cada linha parece certa sozinha. Só a pergunta "e se falhar aqui?" e o teste que provoca a falha mostram o estado pela metade.
 - *Erro típico:* "porque o código estava mal escrito". O código pode estar limpo e correto para o caminho feliz, e mesmo assim deixar o sistema pela metade.
 
+**P16 · O7 · interpretar · → §8, A2, A4**
+Você pediu à IA para proteger a cobrança. Ela devolveu:
+```
+inicio = time.time()
+if cache.set("lider-cobranca", eu, nx=True, px=10000):
+    cobra(pedido)            # repete 3x se der timeout
+if time.time() - inicio > 10:
+    alerta("cobrança lenta")
+```
+Aponte três problemas e a correção de cada um.
+- *Gabarito:* (1) a duração é medida com o relógio de parede (`time.time()`), que pode pular para trás: use o monotônico (`time.monotonic()`) (A2); (2) a trava com prazo no cache não tem token de cerca: um processo que pausa mais de 10 s volta e cobra junto com o novo dono; o banco precisa recusar escrita com token velho (A4); (3) repetir a cobrança depois do timeout sem chave de idempotência pode cobrar duas vezes, porque o timeout não diz se o pagamento foi feito (§2, aula 7.5).
+- *Erro típico:* "aumentar o prazo da trava para 60 s". A pausa pode durar mais que qualquer prazo; quem protege é o token, não o tamanho do prazo.
+
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa feito; narração sem mudança (852 palavras). Lacunas fechadas na leitura: A1 (lento × caído pela Lei de Little; o prazo pelo p99 com conta), A2 (relógio de parede × monotônico, com as funções em Python e JavaScript e a duração negativa), A3 (como funciona o cursor e a armadilha da transação que confirma atrasada), A4 (token de cerca em SQL), A5 (sequência durável, blocos, Snowflake, UUID), A6 (como injetar falha: morrer, atrasar, `kill -STOP`; o exercício e o §6 pediam sem ensinar). Glossário: sequência durável, bloco de IDs, ID estilo Snowflake. Teste: a pergunta 2 virou interpretar (com dado novo); ponteiros em todas.
@@ -163,3 +176,4 @@ Por que a aula diz que esse tipo de erro "não aparece lendo o código"?
 - **Lacunas que ficaram:** o valor típico de erro do NTP não foi dado (depende da rede; sem fonte firme aqui). Toxiproxy é citado como exemplo de ferramenta, não ensinado.
 - **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§7, ≈ 6 min 45 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.
 - 2026-12-15 — checagem de fatos: 1 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados) — layout do Snowflake
+- **2026-12-15 (Com a IA como demonstração):** a ordem da aula passou a ser Da prática → Aprofundando → Com a IA; o Com a IA (§8) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos da seção antiga mantidos em IA2. Os ponteiros `→ §8` continuam valendo. Nova P16 (interpretar a saída da IA, → §8).

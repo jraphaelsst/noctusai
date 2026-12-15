@@ -129,12 +129,17 @@ A IA devolveu para um fluxo de assinatura: "AssinaturaCriada, AssinaturaAtualiza
 - *Gabarito:* (1) cara de banco: "AssinaturaAtualizada" e "StatusAlterado" não dizem o fato; viram, por exemplo, "Plano trocado", "Assinatura cancelada pelo cliente". (2) só caminho feliz: faltam "Pagamento recusado", "Assinatura suspensa por falta de pagamento", "Período de teste encerrado sem conversão". "PagamentoProcessado" vira "Pagamento aprovado".
 - *Erro típico:* corrigir só os nomes e esquecer os eventos de falha.
 
+**P14 · O6 · interpretar · → §8, A3, A4**
+Numa clínica, a IA leu o código e devolveu: eventos "ConsultaSalva", "ConsultaAtualizada" e "StatusConsultaAlterado" (agendada → confirmada → realizada ou faltou); e a conta "taxa de faltas do mês = 45 faltas ÷ 1.200 consultas agendadas = 3,75%". A clínica quer a taxa de faltas entre as consultas cujo horário já passou (realizadas ou faltas): 900 no mês. Reescreva os eventos e corrija a conta.
+- *Gabarito:* eventos de domínio: "Consulta agendada", "Consulta confirmada pelo paciente", "Consulta realizada", "Paciente faltou"; "ConsultaSalva" e "ConsultaAtualizada" falam do registro e saem (A4: alguém do negócio diria a frase? qual mudança, e por quê?). Conta: 45 ÷ 900 = **5%**. O denominador é quem podia ter faltado, como a taxa sem entregador divide pelos "Pedido pronto" (A3).
+- *Erro típico:* aceitar os 3,75%, que dividem também por consultas futuras e canceladas e fazem a falta parecer menor.
+
 ### Conferência nos dois sentidos (2026-12-15)
 
 - Toda pergunta aponta seção existente desta aula (§2–§8, A1–A4) ou a aula 3.3 §2 (anterior); nenhuma aponta aula posterior.
-- Objetivos cobertos: O1 (P1, P11), O2 (P2, P3), O3 (P4, P5), O4 (P6, P7, P8), O5 (P9, P10), O6 (P12, P13).
-- Tipos: explicar (P1, P11), calcular (P6, P7), achar (P4), diferenciar (P2), decidir (P5, P9, P10), refutar (P3, P12), interpretar (P8, P13).
-- Exercício: os passos 2 a 4 têm o "como" em A1 (conduzir) e A2 (nomear); o passo 5 usa §7.
+- Objetivos cobertos: O1 (P1, P11), O2 (P2, P3), O3 (P4, P5), O4 (P6, P7, P8), O5 (P9, P10), O6 (P12, P13, P14).
+- Tipos: explicar (P1, P11), calcular (P6, P7), achar (P4), diferenciar (P2), decidir (P5, P9, P10), refutar (P3, P12), interpretar (P8, P13, P14).
+- Exercício: os passos 2 a 4 têm o "como" em A1 (conduzir) e A2 (nomear); o passo 5 usa §8 (Com a IA).
 
 ## Revisão
 
@@ -142,3 +147,4 @@ A IA devolveu para um fluxo de assinatura: "AssinaturaCriada, AssinaturaAtualiza
 - **2026-12-15 (Aprofundando narrado, decisão do dono):** a antiga leitura "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (TELA + NARRAÇÃO, partes A1, A2… com os mesmos números); sem teto de tempo. Os ponteiros `→ An` continuam válidos; nenhuma pergunta mudou.
 - **Lacunas que ficaram:** tamanho do grupo e tempos do A1 são valores de exemplo. O formato "desenho de software" (agregados) ficou fora de propósito.
 - 2026-12-15 — checagem de fatos: 2 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados) — data (2013) e cores do Brandolini; fontes na ficha
+- **2026-12-15 (ordem nova; Com a IA como demonstração, decisão do dono):** a seção Com a IA (§8) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA); os erros típicos antigos continuam nela. Nova pergunta P14 (interpretar a saída da IA no nível aprofundado). Banco com 14 perguntas; os ponteiros antigos para a seção Com a IA continuam válidos.

@@ -5,16 +5,16 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 13 · Dados derivados: lote, fluxo e eventos |
-| Duração-alvo | ~10,1 min de narração (≈ 1.759 palavras a ~175 palavras/min, das quais 839 na seção "Aprofundando"), sem teto de tempo, mais as pausas de interação |
+| Duração-alvo | ~11,1 min de narração (≈ 1.950 palavras a ~175 palavras/min, das quais 843 na seção "Aprofundando" e 254 na seção "Com a IA"), sem teto de tempo, mais as pausas de interação |
 | Objetivo | Ao final, o aluno guarda o histórico como eventos só onde dinheiro, passado ou contenção pagam, sabendo o custo: sobe a escada status em enum → tabela de transições com escrita condicional (comparar e trocar) → um evento por transição → event sourcing; e conhece os três cuidados do último degrau (concorrência otimista com versão esperada, snapshot como cache da aplicação, evento corretivo em vez de reescrever o passado); sabe tratar os dois custos que mais pesam (formato que muda: leitor tolerante e conversão na leitura; dado pessoal fora dos eventos, numa tabela que pode ser apagada) e reconcilia projeções refazendo-as do zero. |
 | Pré-requisito | Aulas 12.1 (condições de corrida), 13.1, 13.2, 13.5 e 13.6 |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V03` [05:00–08:31] (sobrescrever status perde a linha do tempo; o extrato: o saldo é reflexo dos fatos), [17:00–23:31] (stream por conta; projeção que muda a cada evento; leitura num banco separado), [24:30–29:00] (o "Pix infinito" lendo a projeção; a decisão lê a fonte; snapshot a cada N eventos), [30:01–33:00] (replay e a tarifa cobrada indevidamente; várias projeções dos mesmos eventos) · `E1:V12` [23:01–24:01] (consumidor novo reprocessando desde o primeiro evento) · ponte `E1:V61` [01:00–03:00] (status controlado por texto solto; transições que respeitam regras) · S3-P2 §2 #5, §8; insights I2-21, I2-58 · DDIA cap. 11 (event sourcing, imutabilidade, estado derivado do log) · documentação do EventStoreDB/KurrentDB (streams, `expectedRevision`) · documentação do PostgreSQL (`UPDATE … WHERE` como comparar e trocar; contagem de linhas afetadas) · Microsoft, padrão *Event Sourcing* (estratégias de versão: leitor tolerante, campo de versão, conversão na leitura) · Mathias Verraes, *Forgettable Payloads* e *Crypto-Shredding* (2019) · padrão de arquitetura orientada a eventos da casa §5.6 (dados pessoais por id; a suficiência jurídica do *crypto-shredding* não é consenso e a ANPD não se pronunciou) |
 | Flags de precisão ensinadas | validar o comando lendo os eventos só é seguro com **concorrência otimista** (gravar com versão esperada); sem ela, dois Pix leem o mesmo saldo e os dois passam · o snapshot é feito **pela aplicação** e é cache, nunca verdade (não é uma opção de configuração do banco) · replay **não reescreve o passado**: grava-se um evento corretivo, ou reconstrói-se a projeção com a regra nova · um log de integração não é automaticamente um event store: o event store precisa ler por stream e gravar com versão esperada · a tabela de histórico só de inserções, indexada por entidade e data, é barata; o motivo para subir ao event sourcing é o estado **nascer** dos fatos, não "as junções não escalam" · event sourcing e CQRS são independentes · o especialista apresenta ES sem "quando não usar"; a aula ensina o custo e a regra |
 | Aplicação de referência | extrato bancário (o saldo é o resultado dos lançamentos), real · status de um pedido na loja do aluno (a escada do histórico), simulada (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Projeto-espinha | o exercício desta aula fecha o módulo 13 com a capacidade nova: **linha do tempo do pedido** (transições guardadas, evento por transição na mesma transação, uma projeção e um consumidor idempotente) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (16 perguntas) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (17 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O7 e banco de 16 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A6 (degraus dois e três do pedido em SQL, versão esperada com chave primária `(conta_id, versao)`, conta do snapshot, estado em qualquer data, conversão na leitura com exemplo, reconciliação com `EXCEPT` nos dois sentidos), que ensina o "como fazer" do exercício; ponteiros no teste; narração inalterada · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O7 e banco de 16 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A6 (degraus dois e três do pedido em SQL, versão esperada com chave primária `(conta_id, versao)`, conta do snapshot, estado em qualquer data, conversão na leitura com exemplo, reconciliação com `EXCEPT` nos dois sentidos), que ensina o "como fazer" do exercício; ponteiros no teste; narração inalterada · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -138,7 +138,7 @@ Nos bancos feitos para isso, como o EventStoreDB, hoje chamado KurrentDB, a mesm
 **TELA:** o erro clássico: o segundo Pix grava com `versao = (SELECT max(versao) + 1 …)` calculado na hora. Os dois leram "saldo R$ 1.000 · versão 7"; o primeiro grava a 8; o segundo calcula `max + 1 = 9` e grava sem conflito. O segundo Pix ganha o halo de alerta: "decidiu sobre um saldo que já não existia". Uma regra aparece: "versão gravada = versão que você leu + 1; nunca recalculada na gravação".
 
 **NARRAÇÃO:**
-Agora, o erro clássico, o da seção sete.
+Agora, o erro clássico, que aparece muito em código escrito às pressas.
 Ler a versão, e depois gravar com "o maior número que existe, mais um", calculado **no momento da gravação**.
 Os dois Pix leram o saldo de mil reais na versão sete. O primeiro grava a versão oito. O segundo calcula "maior mais um", dá nove, e também grava. Sem conflito nenhum. Só que ele decidiu sobre um saldo que já não existia.
 A versão gravada tem de ser **a que você leu, mais um**. Nunca recalculada na hora de gravar.
@@ -197,14 +197,27 @@ Refaça a projeção numa tabela nova, relendo todos os eventos, ou a partir de 
 As duas vazias querem dizer que as projeções concordam. Qualquer linha que apareça é defeito: um evento que o consumidor pulou, uma regra aplicada diferente, uma edição à mão.
 Um cuidado: se a projeção no ar continua recebendo eventos enquanto você compara, compare as duas até a mesma versão, os mesmos eventos.
 
-### 7. Com a IA (≈ 30 s)
+### 7. Com a IA (≈ 1 min 25 s)
 
-**TELA:** um cartão "peça à IA" com o pedido: "implemente a gravação de eventos da conta, com versão esperada, e a projeção do saldo". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "acrescenta o evento sem conferir a versão? ✗" e "corrige um evento antigo com UPDATE? ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code (o assistente de exemplo do curso; vale qualquer um), com o selo "a IA executa, você julga". O pedido: "Para o status do pedido de uma loja e para o saldo de uma conta digital: qual degrau da escada do histórico cada um precisa? Event sourcing nos dois?" A resposta (exemplo plausível): "Pedido: degrau três, um evento por transição ao lado do status. Conta: degrau quatro, event sourcing; o saldo é calculado dos eventos. Recomendo event sourcing nos dois, por consistência." Cartão "confira": "pedido → degrau três ✓" · "conta → degrau quatro ✓ (dinheiro)" · "nos dois, por consistência ✗ → só onde paga: dinheiro, passado, contenção (§4)".
 
 **NARRAÇÃO:**
-Com a IA, peça a gravação dos eventos com versão esperada e a projeção do saldo. E confira duas coisas.
-Primeiro, se a versão é conferida de verdade, na gravação. É comum o código ler a versão e depois acrescentar o evento sem condição: os dois Pix passam.
+Agora, a aula inteira com um assistente de IA. No curso, o Claude Code serve de exemplo; vale qualquer um. A regra não muda: a IA executa, você julga.
+Primeiro, o básico. Peça o degrau da escada para dois casos: o status do pedido de uma loja e o saldo de uma conta digital.
+A resposta acerta o principal. Pedido: degrau três, um evento por transição, com a coluna valendo. Conta: degrau quatro, porque há dinheiro, e a pergunta "como estava na data tal?" vale muito.
+Mas leia a recomendação final: event sourcing nos dois, "por consistência". Uniformidade não é critério. O custo é real, e a regra é só onde paga. Para o pedido, o degrau três já dá a linha do tempo.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. Novo pedido: "Implemente num PostgreSQL a gravação dos eventos da conta, com versão esperada, a projeção do saldo e um snapshot a cada 500 eventos. Mostre como corrigir uma tarifa cobrada errado." Três marcas se acendem: `INSERT INTO eventos (conta, versao, …) VALUES (:conta, (SELECT max(versao) + 1 …), …)`: "versão recalculada na gravação ✗ → a que você leu, mais um (A2)"; `UPDATE eventos SET valor = 0 WHERE id = …`: "corrige evento antigo ✗ → evento novo 'tarifa estornada' (§3)"; a conta do snapshot "12.400 eventos → 1 foto + 400 ✓ (A3)". Embaixo, um cartão "peça também: a reconciliação nos dois sentidos (A6)".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça a gravação com versão esperada, a projeção do saldo e o snapshot. E pergunte como corrigir uma tarifa cobrada errado.
+Confira primeiro se a versão é conferida de verdade, na gravação. É comum o código ler a versão e depois acrescentar o evento sem condição, ou com "o maior número que existe, mais um", calculado na hora de gravar. Os dois Pix passam. A versão gravada é a que você leu, mais um, e a chave primária de conta e versão recusa a segunda.
 Segundo, como ele corrige erros. Se a sugestão for alterar um evento antigo, recuse: corrige-se com um evento novo.
+A conta do snapshot, refaça com a A3. E peça a consulta de reconciliação, nos dois sentidos, mas rode você, e leia o resultado.
 
 ### 8. Fechamento (≈ 25 s)
 

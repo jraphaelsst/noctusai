@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 14 · Nuvem, custo e segurança de arquitetura |
-| Duração-alvo | ~9,1 min de narração (≈ 1.597 palavras a ~175 palavras/min, das quais 752 na seção "Aprofundando"), sem teto de tempo, mais as pausas de interação |
+| Duração-alvo | ~10,1 min de narração (≈ 1.772 palavras a ~175 palavras/min, das quais 752 na seção "Aprofundando" e 238 na seção "Com a IA"), sem teto de tempo, mais as pausas de interação |
 | Objetivo | Ao final, o aluno paga pelo pico só enquanto ele dura: configura mínimo, máximo e métrica-alvo de um grupo com auto-scaling, sabe que a escala automática tem atraso e combina pré-escala agendada, margem e fila para os picos que chegam de uma vez. |
 | Pré-requisito | Aulas 6.4 (escalar na vertical e na horizontal) e 6.5 (serviço sem estado) · Aula 14.1 |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V32` [26:31–28:01] (elasticidade com mínimo 2 e máximo 7, alarme no máximo, pagar pelo uso) · E1, vídeo `E1:V21` [12:30–15:00] (na Black Friday o auto-scaling não responde a tempo; escalar tudo por causa de um serviço) · S3 L05 1:12:00–1:14:00 (insight I2-45: base, pico e margem) · docs da AWS EC2 Auto Scaling (políticas por métrica-alvo, agendada e preditiva; aquecimento da instância) · docs equivalentes do Google Cloud (grupos gerenciados de instâncias) e do Azure (conjuntos de escala) · docs da AWS EC2 Auto Scaling (métricas de *target tracking*: CPU, *ALBRequestCountPerTarget*, fila por instância; *cooldown* e redução mais lenta) · checagem de fatos 2026-12-15: *deregistration delay* padrão de 300 s: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html · `terminationGracePeriodSeconds` padrão de 30 s, TERM e depois KILL: https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/ · `stopTimeout` padrão de 30 s no ECS: https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definition_parameters.html; todos lido 2026-12-15 |
 | Aplicação de referência | e-commerce na Black Friday, real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (15 perguntas) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (16 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): métrica do gargalo (CPU × pedidos por servidor × fila por worker); encolher mais devagar; conta de horas de máquina (elástico ≈ um terço do fixo); bloco novo "Com a IA"; teste 1 vira cenário · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A5 (número de servidores e a conta proporcional da métrica-alvo, o máximo que o banco aguenta em conexões, pré-escala agendada em UTC e a ação de volta, encerramento gracioso com `SIGTERM` e espera do balanceador, ler o gráfico desejado × em serviço); §5 corrigida: "dez máquinas ligadas sem tráfego" → "cinco" (o exemplo é mínimo 2, máximo 7); ponteiros no teste; narração com a mesma contagem de palavras · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): métrica do gargalo (CPU × pedidos por servidor × fila por worker); encolher mais devagar; conta de horas de máquina (elástico ≈ um terço do fixo); bloco novo "Com a IA"; teste 1 vira cenário · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A5 (número de servidores e a conta proporcional da métrica-alvo, o máximo que o banco aguenta em conexões, pré-escala agendada em UTC e a ação de volta, encerramento gracioso com `SIGTERM` e espera do balanceador, ler o gráfico desejado × em serviço); §5 corrigida: "dez máquinas ligadas sem tráfego" → "cinco" (o exemplo é mínimo 2, máximo 7); ponteiros no teste; narração com a mesma contagem de palavras · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -90,7 +90,7 @@ Até aqui, o básico: o grupo cresce e encolhe sozinho, com mínimo, máximo e u
 **TELA:** um teste de carga (aula 5.4): a carga sobe em degraus contra um servidor só; o mostrador de CPU chega ao alvo e o p95 ainda está dentro do combinado em "120 pedidos/s" (valor de exemplo). Depois, a conta: `servidores = carga ÷ capacidade por servidor, arredondado para cima` → "dia normal: 400 ÷ 120 = 3,3 → 4" · "pico: 1.300 ÷ 120 = 10,8 → 11".
 
 **NARRAÇÃO:**
-A conta da seção seis usa dois números medidos.
+A conta da seção cinco usa dois números medidos.
 A carga, em pedidos por segundo, que você estimou no módulo cinco.
 E a capacidade de **um** servidor. Ela vem de um teste de carga, como na aula cinco ponto quatro: você aumenta a carga aos poucos e anota quantos pedidos por segundo um servidor aguenta com a CPU no alvo e o p noventa e cinco dentro do combinado.
 Daí: servidores, igual à carga dividida pela capacidade por servidor. Arredondado para cima.
@@ -158,15 +158,30 @@ A distância, no tempo, entre a métrica passar do alvo e "em serviço" subir, �
 Meça isso num teste, antes do evento. Se o atraso é de seis minutos, e um degrau leva o tráfego ao triplo em trinta segundos, o auto-scaling sozinho não serve. A pré-escala é obrigatória.
 E se "desejado" encosta no máximo e fica lá, o grupo está no teto. É a hora de o alarme chamar alguém.
 
-### 7. Com a IA (≈ 30 s)
+### 7. Com a IA (≈ 1 min 20 s)
 
-**TELA:** um cartão "peça à IA": "configuração do auto-scaling a partir dos meus números medidos". Ao lado, um cartão "confira", com três itens: "máximo que o banco aguenta em conexões?" · "métrica do gargalo, não CPU por hábito?" · "encerramento gracioso: para de aceitar e termina o que começou?".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code (o assistente de exemplo do curso; vale qualquer um), com o selo "a IA executa, você julga". O pedido: "Minha API passa a maior parte do tempo esperando o banco. Configure o auto-scaling: mínimo, máximo e métrica-alvo. A Black Friday abre às 20h." A resposta (exemplo plausível): "mínimo 2, máximo 7, CPU média em 50%. O auto-scaling absorve a Black Friday automaticamente." Cartão "confira": "mínimo, máximo e alvo ✓" · "CPU para uma API que espera o banco ✗ → pedidos por servidor (§2)" · "absorve o degrau sozinho ✗ → pré-escala, margem e fila (§3)".
 
 **NARRAÇÃO:**
-Com a IA, peça a configuração do auto-scaling a partir dos seus números medidos. E confira três coisas que costumam faltar.
-Um máximo que o banco aguenta em conexões.
-A métrica do gargalo, e não a CPU só por hábito.
-E o encerramento gracioso: o servidor que recebe o aviso de desligar para de aceitar pedidos novos e termina os que já começou.
+Agora, a aula inteira com um assistente de IA. No curso, o Claude Code serve de exemplo; vale qualquer um. A regra não muda: a IA executa, você julga.
+Primeiro, o básico. Peça as três peças da sanfona para uma API que passa o tempo esperando o banco, com a Black Friday abrindo às oito da noite.
+A resposta tem a forma certa: um mínimo, um máximo e uma métrica-alvo.
+Confira duas escolhas. A métrica: CPU, por hábito. Uma API que espera o banco fica sobrecarregada com a CPU baixa; a métrica do gargalo, para ela, é pedidos por servidor, e não a CPU só por hábito.
+E a promessa: "o auto-scaling absorve a Black Friday". Para um degrau, ele chega atrasado. Pré-escala, margem e fila.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. Novo pedido: "Números medidos: um servidor aguenta 120 pedidos por s no alvo; dia normal 400; pico 1.300; 2 processos por servidor e grupo de 10 conexões; o banco aceita 100 conexões. Gere a configuração e a pré-escala para as 20h de São Paulo." A resposta traz "mínimo 4, máximo 11 ✓ (A1)". Três marcas se acendem: "11 × 2 × 10 = 220 conexões > 100 ✗ (A2)"; a ação agendada `19:30` sem fuso e sem a ação de volta: "✗ o horário vai em UTC (22:30) e falta devolver o mínimo (A3)"; nenhum tratamento do sinal de desligar: "encerramento gracioso? ✗ (A4)".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Dê os números medidos e peça a configuração e a pré-escala.
+A conta dos servidores, ela costuma acertar: quatro no dia normal, onze no pico. Confira com a A1.
+Depois, confira o que costuma faltar.
+Um máximo que o banco aguenta em conexões. Onze servidores, vezes dois processos, vezes dez conexões, dão duzentas e vinte, num banco que aceita cem.
+O encerramento gracioso: o servidor que recebe o aviso de desligar para de aceitar pedidos novos e termina os que já começou.
+E, na pré-escala, o fuso do horário e a segunda ação, a que devolve o mínimo depois do pico. Sem ela, você paga onze servidores até alguém notar.
 
 ### 8. Fechamento (≈ 15 s)
 

@@ -158,13 +158,18 @@ Um encurtador interno vai guardar, no máximo, 10 bilhões de links. Com 62 sím
 - *Gabarito:* 62⁶ ≈ 57 bilhões é maior que 10 bilhões: **6 caracteres** bastam, com folga de ~5×. 62⁵ ≈ 916 milhões não basta.
 - *Erro típico:* copiar os 7 caracteres do exemplo da aula sem fazer a conta, ou usar 26 símbolos (só minúsculas), o que dá 26⁶ ≈ 309 milhões, pouco.
 
+**P16 · O8 · interpretar · → §8**
+A IA estimou um app de podcast: "36 milhões de episódios ouvidos por dia, 40 minutos cada, a 64 kbps. Ao mesmo tempo: 36.000.000 × 40 ÷ 1.440 = 1.000.000 de pessoas no pico. Banda: 1.000.000 × 64 kbps = 64 GB/s." O que está certo e o que está errado?
+- *Gabarito:* a conta de quantos ao mesmo tempo está certa, mas dá a **média** do dia, não o pico: falta o fator de pico (A2, §4). E a banda trocou bit por byte: 1.000.000 × 64 kbps = 64 Gbps, uns 8 GB/s (A1).
+- *Erro típico:* refazer a conta, achar o mesmo 1 milhão e aprovar. O número bate; o rótulo "no pico" é que está errado.
+
 ### Conferência nos dois sentidos
 
-- **Todo objetivo tem pergunta:** O1: P1, P12 · O2: P2, P15 · O3: P3, P4 · O4: P5, P6 · O5: P7, P12 · O6: P8, P9 · O7: P10, P11, P14 · O8: P13.
+- **Todo objetivo tem pergunta:** O1: P1, P12 · O2: P2, P15 · O3: P3, P4 · O4: P5, P6 · O5: P7, P12 · O6: P8, P9 · O7: P10, P11, P14 · O8: P13, P16.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** P4 (como achar) → A4, escrito nesta revisão; P5 usa a lei de Little da aula 5.4 §2 (anterior) e o A2; P6 → A1 (bits × bytes); P15 → §3 (62⁶, 62⁷; 62⁵ e 26⁶ são a mesma conta com outro expoente/base).
 - **Todo item do mapa tem seção:** sim; exceções em "Lacunas que ficaram" não são cobradas.
 - **Ponteiros para outras aulas:** só aula 5.4 (anterior). Menções a 5.6, 5.7, 6.7 e módulo 11 ficam no mapa (ligações), nunca em ponteiro de pergunta.
-- **Contagem por tipo:** explicar 1 (P6) · calcular 5 (P1, P2, P3, P5, P15) · achar 1 (P4) · diferenciar 2 (P7, P10) · decidir 3 (P8, P9, P11) · refutar 2 (P12, P14) · interpretar 1 (P13). **Total: 15.**
+- **Contagem por tipo:** explicar 1 (P6) · calcular 5 (P1, P2, P3, P5, P15) · achar 1 (P4) · diferenciar 2 (P7, P10) · decidir 3 (P8, P9, P11) · refutar 2 (P12, P14) · interpretar 2 (P13, P16). **Total: 16.**
 - **Teste da aula no roteiro:** mantidas as 3 perguntas (calcular/pico, tráfego de fundo, capacidade × prazo), agora com ponteiro (§2, §4, §5, A5).
 
 ## Revisão
@@ -172,3 +177,4 @@ Um encurtador interno vai guardar, no máximo, 10 bilhões de links. Com 62 sím
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; objetivos O1–O8; banco de 15 perguntas. "Para aprofundar" novo: A1 (unidades, prefixos, bits × bytes), A2 (pessoas ao mesmo tempo e banda, pela lei de Little), A3 (cópias, índices e crescimento no volume), A4 (onde achar o tráfego de fundo num sistema que existe), A5 (prazo em P50/P90; falácia do planejamento, Kahneman e Tversky, 1979; Ópera de Sydney). O exercício passou a apontar o A2 na dica de banda. Narração sem mudança (879 palavras). Contas conferidas: nenhum erro de precisão encontrado no conteúdo existente.
 - Lacunas que ficaram: tabela de ordens de grandeza de hardware (ver acima).
 - **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.
+- **2026-12-15 (ordem nova da aula):** o Com a IA (§8) vem depois do Aprofundando e vira demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA); os ponteiros → §8 continuam válidos. Pergunta nova P16 (interpretar a saída da IA no IA2, → §8). Nenhuma parte A usava algo que só o Com a IA antigo apresentava.

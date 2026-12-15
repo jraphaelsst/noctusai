@@ -13,7 +13,7 @@ README do Módulo 00.
 
 **1. Conceitos**
 - três níveis, dezessete módulos e o Módulo 00 de abertura; uma aula por conceito → §2
-- o formato da aula (pergunta, conceito, exemplo, o que você abre mão, Aprofundando, Da prática, Com a IA, resumo) → §3
+- o formato da aula (pergunta, conceito, exemplo, o que você abre mão, Da prática, Aprofundando, Com a IA por último, resumo) → §3
 - checagem × teste da aula × prova de nível → §2, §3, A1
 - ponteiro (onde a resposta foi ensinada) → §3, A1
 - projeto-espinha: uma capacidade nova por módulo; redesenho no Módulo 16 → §4
@@ -149,3 +149,4 @@ A IA devolveu esta lista para a sua loja, que ainda não tem cliente. O que fica
   decisão de produção); a ferramenta de carga (k6, JMeter) só é nomeada no A2, e o uso dela
   fica para os Módulos 5–7.
 - 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 978 → 1.804 palavras (~5,6 → ~10,3 min); o §3 ganhou o bloco "Aprofundando" no formato da aula.
+- 2026-12-15 (ordem nova e "Com a IA" como demonstração, decisão do dono): a aula segue Da prática → Aprofundando → Com a IA; o §9 "Com a IA" demonstra a aula com uma IA em duas partes, IA1 (o básico) e IA2 (aprofundando), com os erros típicos antigos mantidos no IA2 (ou no IA1, quando são do básico). As perguntas que apontam para §9 continuam valendo. Sem pergunta nova: o banco já tem uma pergunta de interpretar a saída da IA. Narração 1.804 → 1.977 palavras.

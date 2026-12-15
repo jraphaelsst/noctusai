@@ -143,15 +143,21 @@ A IA diz: "implementei CQRS: as consultas agora usam uma segunda conexão, apont
 - *Gabarito:* é o mesmo modelo, copiado: a consulta continua igual, só em outra máquina. Isso é separar o acesso, não o modelo. CQRS seria uma consulta lendo um modelo de leitura com a forma da tela.
 - *Erro típico:* aceitar porque "leitura e escrita estão separadas". Estão separadas as máquinas, não os modelos.
 
+**P16 · O5 · interpretar · → §9, §5, A4**
+O worker que a IA escreveu roda `SELECT * FROM eventos WHERE id > :cursor ORDER BY id`, atualiza a tabela de leitura e grava o novo cursor. Ele trata `produto_criado` e `preco_alterado`. Quais são as duas falhas, e o que o usuário vê por causa de cada uma?
+- *Gabarito:* (1) o número do evento é dado na inserção, e uma transação que pegou um número menor pode terminar depois: o worker já passou, e aquele evento nunca chega à leitura (o preço fica errado na página); a defesa é a janela de segurança com consumidor idempotente, ou ler só eventos anteriores à transação aberta mais antiga (§5, A4). (2) não há tratamento de exclusão: o produto removido continua aparecendo na página; falta a marca de exclusão (§5). Revisar o worker gerado é o passo da §9.
+- *Erro típico:* achar que `ORDER BY id` garante a ordem de chegada. Ele garante a ordem dos números, não a ordem em que as transações terminaram.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4 · O3: P5, P6 · O4: P7, P8, P9 · O5: P10, P11, P12 · O6: P13, P14, P15.
+- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4 · O3: P5, P6 · O4: P7, P8, P9 · O5: P10, P11, P12, P16 · O6: P13, P14, P15.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** onde medir em A1 (com 6.2, 3.4, 6.9); SQL do degrau dois e `CONCURRENTLY` em A2; fan-out em A3; as duas técnicas de cursor em A4; ler as próprias escritas em A5 (com a 11.2).
 - **Exercício:** o passo 3 pede o degrau dois; agora tem o modelo em A2 e o custo em A3.
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 1 (P1) · calcular 2 (P3, P8) · achar 1 (P4) · diferenciar 1 (P2) · decidir 6 (P5, P6, P9, P11, P13, P14) · refutar 1 (P15) · interpretar 3 (P7, P10, P12). **Total: 15.**
+- **Contagem por tipo:** explicar 1 (P1) · calcular 2 (P3, P8) · achar 1 (P4) · diferenciar 1 (P2) · decidir 6 (P5, P6, P9, P11, P13, P14) · refutar 1 (P15) · interpretar 4 (P7, P10, P12, P16). **Total: 16.**
 
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 15 perguntas. "Para aprofundar" novo: A1 (achar a tela pelos números; forma × capacidade), A2 (degrau dois em SQL: tabela na mesma transação, visão materializada, `REFRESH CONCURRENTLY` e o índice único), A3 (uma escrita vira muitas), A4 (cursor que não pula transações: janela de segurança e `pg_snapshot_xmin`), A5 (ler as próprias escritas na loja de leitura). Glossário: leituras por escrita, `REFRESH … CONCURRENTLY`, janela de segurança. Teste com ponteiros. Narração inalterada (934 palavras). Nenhum erro de precisão encontrado.
 - **Lacunas que ficaram:** nenhum caso real datado de CQRS em produção (o marketplace segue genérico).
 - **2026-12-15 (decisão do dono):** "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2… (os ponteiros `→ An` continuam valendo); sem teto de tempo. Narração: 1690 palavras, 756 delas na seção nova.
+- **2026-12-15 (Com a IA vira demonstração):** a ordem passou a ser Da prática → Aprofundando → Com a IA; a §9 "Com a IA" agora tem IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos da versão anterior mantidos. P16 acrescentada (interpretar a saída da IA, → §9, §5, A4); total 16. Ponteiros `→ §9` existentes continuam válidos. Narração: 1.871 palavras (251 no Com a IA, antes 70).

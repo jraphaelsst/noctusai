@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 4 · Segurança básica (todo sistema precisa) |
-| Duração-alvo | ~10,3 min de narração (≈ 1802 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
+| Duração-alvo | ~10,8 min de narração (≈ 1891 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
 | Objetivo | Ao final, o aluno separa "quem é você" (autenticação) de "o que você pode fazer" (autorização), sabe que a autorização é decidida no servidor a cada pedido (conferir que o recurso é daquele usuário, com a identidade tirada do token verificado e nunca do corpo do pedido) e reconhece o erro de checar só o login. Sabe que link público usa código aleatório e longo (identificador enumerável não é chave) e testa a autorização com códigos exatos. |
 | Pré-requisito | Módulo 1 (cliente e servidor, HTTP) e Módulo 2 (API como contrato) |
 | Fontes (internas, não narradas) | S3 L03 51:30–52:00 (G2) · S3 insight I1-36 · RFC 9110 §15.5.2 e §15.5.4 (401 e 403) · OWASP API Security Top 10 2023, API1 (BOLA) · central de ajuda do Google Drive (papéis de compartilhamento: leitor, comentarista, editor) · RFC 7519 (JWT: assinado; o conteúdo é legível) · E1, vídeo `E1:V23` [19:02–20:01] (segurança ofensiva como especialização; aqui virou a abertura "segurança de quem constrói") · E1, vídeo `E1:V15` [10:30–11:30] (o id do usuário vem do token, não do corpo do pedido; a conferência de dono é nossa). Versão precisa ensinada: o JWT é assinado, não cifrado, e a identidade do token não basta sem a conferência de dono · OWASP API Security Top 10 2023 (API1 BOLA: preferir identificadores aleatórios sem substituir a checagem; 404 para recurso alheio) · E1, caixa de ferramentas (privada): identificador público não enumerável; ofuscação não é proteção (URL [32:31–36:32]) |
 | Aplicação de referência | Google Drive: o login vs "quem pode ver este arquivo", real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (13 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): abertura "segurança de quem constrói"; Da prática com o dono vindo do token verificado + conferência de dono (BOLA); JWT assinado, não cifrado · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): precisão: a prova acontece no login, mas a credencial é conferida a cada pedido; link público como chave (identificador enumerável × código aleatório longo; embaralhar não protege); 404 no lugar de 403 para não confirmar existência; bloco novo "Com a IA" (dono vindo do cliente, busca sem o dono, teste "401 ou 404" como falso verde; testes no mesmo endereço com o do dono provando que a rota existe); teste e exercício ajustados · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 13 perguntas em `banco-de-perguntas.md`; "Para aprofundar" A1 (a conta do link aleatório e o gerador criptográfico), A2 (testar a conferência de dono com duas contas e `curl`), A3 (401 × 403 × 404, `WWW-Authenticate`), A4 (papéis × lista de acesso); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | v1 (2026-12-04): abertura "segurança de quem constrói"; Da prática com o dono vindo do token verificado + conferência de dono (BOLA); JWT assinado, não cifrado · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): precisão: a prova acontece no login, mas a credencial é conferida a cada pedido; link público como chave (identificador enumerável × código aleatório longo; embaralhar não protege); 404 no lugar de 403 para não confirmar existência; bloco novo "Com a IA" (dono vindo do cliente, busca sem o dono, teste "401 ou 404" como falso verde; testes no mesmo endereço com o do dono provando que a rota existe); teste e exercício ajustados · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 13 perguntas em `banco-de-perguntas.md`; "Para aprofundar" A1 (a conta do link aleatório e o gerador criptográfico), A2 (testar a conferência de dono com duas contas e `curl`), A3 (401 × 403 × 404, `WWW-Authenticate`), A4 (papéis × lista de acesso); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -133,7 +133,7 @@ HTTP/1.1 401 Unauthorized  ← sem credencial: "quem é você?"
 Nota: "endereços e valores de exemplo; `.exemplo` não é um domínio real". Depois, a segunda chamada é refeita numa API com defeito e devolve `200` com o pedido de A, em vermelho: "BOLA".
 
 **NARRAÇÃO:**
-A falha que a aula 2.2 anunciou, e que o "Da prática" desta aula vai contar de novo, é a falta da conferência de dono. E ela só aparece quando existem **duas** pessoas. O teste manual é este.
+A falha que a aula 2.2 anunciou, e que o "Da prática" desta aula contou de novo, é a falta da conferência de dono. E ela só aparece quando existem **duas** pessoas. O teste manual é este.
 Crie duas contas de teste, A e B. Com A, crie um pedido e anote o número. Depois, peça esse mesmo número três vezes, com a ferramenta de terminal "curl". A opção "menos i" mostra a linha de status e os cabeçalhos da resposta. E o cabeçalho Authorization leva a credencial, como na aula 1.6.
 Primeira chamada, com o token de A: duzentos. O dono vê o próprio pedido, e você sabe que a rota existe.
 Segunda, com o token de B: quatrocentos e quatro. Para B, o pedido não existe.
@@ -170,15 +170,25 @@ Por fim, dois nomes. No Drive, "editor", "comentarista" e "leitor" são **papéi
 A **lista de acesso** de cada arquivo diz qual papel cada pessoa tem **naquele** arquivo.
 Muitos sistemas usam só papéis globais, como "administrador" e "cliente". Isso responde "o que este tipo de pessoa pode fazer". Mas não responde "este pedido é dela?". Por isso, mesmo com papéis, a conferência de dono continua, em todo pedido.
 
-### 8. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 1 min)
 
-**TELA:** um cartão "peça à IA" com o pedido "escreva a rota que devolve um pedido pelo número, e o teste dela". Ao lado, um cartão "confira" com três itens que ganham ✗ um de cada vez: "`dono` lido do corpo ou do endereço", "busca só pelo número do pedido, sem o dono" e um teste com `assert status in (401, 404)`. No fim, aparecem os testes certos, no mesmo endereço: "sem login → 401", "A pede o seu pedido → 200" e "B pede o pedido de A → 404", cada um com ✓.
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal com o Claude Code, como exemplo de assistente. O pedido, em texto: "Escreva a rota que devolve um pedido pelo número. Só o dono do pedido pode ver." O código devolvido aparece, e um cartão "confira" com duas perguntas se acende, cada uma apontando uma linha: "de onde vem o usuário?" → `usuario_id = corpo["usuario_id"]` ✗; "a busca filtra pelo dono?" → `SELECT … WHERE id = :id` ✗. Depois, a correção pedida: `usuario_id` tirado do token verificado e `WHERE id = :id AND cliente_id = :usuario_id` ✓.
 
 **NARRAÇÃO:**
-A IA escreve rotas rápido, e costuma errar nos mesmos pontos. Confira três.
-De onde vem o usuário: do token verificado, ou de um campo que o cliente manda?
-A busca: ela filtra pelo número e pelo dono, ou só pelo número?
-E os testes, no mesmo endereço: sem login, exatamente quatrocentos e um; o dono recebe o pedido; outra pessoa recebe o código exato que a sua API escolheu. Um teste que aceita "quatrocentos e um ou quatrocentos e quatro" passa até quando a rota nem existe.
+Agora, a aula feita com um assistente de IA. Aqui, o Claude Code, como exemplo. A IA escreve rotas rápido, e costuma errar nos mesmos pontos. Peça a rota do pedido e confira duas perguntas da aula.
+De onde vem o usuário: do token verificado, ou de um campo que o cliente manda? Aqui, veio do corpo. O cliente pode mentir.
+A busca: ela filtra pelo número e pelo dono, ou só pelo número? Aqui, só pelo número. É a porta aberta para a autorização quebrada no nível do objeto.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o pedido: "Escreva os testes desta rota, com duas contas, A e B, e diga que código cada caso responde." A primeira versão devolvida: um teste só, `assert status in (401, 404)`, com ✗. Depois, os testes certos, no mesmo endereço: "sem login → 401", "A pede o seu pedido → 200" e "B pede o pedido de A → 404", cada um com ✓. Num canto, um cartão "link público?" com `random.choice(...)` riscado e `secrets.token_urlsafe(16)` aceso.
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça os testes, com as duas contas da parte dois. A primeira versão costuma vir com um teste só, que aceita "quatrocentos e um ou quatrocentos e quatro". Ele passa até quando a rota nem existe.
+Peça os três, no mesmo endereço: sem login, exatamente quatrocentos e um; o dono recebe o pedido; outra pessoa recebe o código exato que a sua API escolheu.
+E, se a IA gerar um link público, olhe o gerador: tem que ser o criptográfico da linguagem, não o "random" comum.
 
 ### 9. Fechamento (≈ 15 s)
 

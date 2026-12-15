@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 12 · Dados distribuídos II: consistência, transações e consenso |
-| Duração-alvo | ~9,0 min de narração (≈ 1572 palavras a ~175 palavras/min; sem teto, decisão do dono 2026-12-15), mais as pausas de interação |
+| Duração-alvo | ~10,2 min de narração (≈ 1782 palavras a ~175 palavras/min; sem teto, decisão do dono 2026-12-15), mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe o que cada modelo promete (ACID: tudo ou nada, regras, isolamento e durabilidade dentro de um banco; BASE: disponível, estado que muda sozinho, consistência eventual) e escolhe por operação, não por empresa. |
 | Pré-requisito | Aula 3.3 (transações e ACID) · Aulas 12.2 e 12.4 |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V01` [01:30–03:30] (o checkout do monólito numa transação só; a atomicidade) e [05:01–06:31] (o checkout dividido entre serviços perde o tudo-ou-nada) · S3 insights I1-23, I2-60 · DDIA cap. 7 (o significado de cada letra; o C é da aplicação; "ACID" varia entre bancos) · Pritchett, *BASE: An Acid Alternative*, ACM Queue, 2008 · Shapiro et al., *Conflict-free Replicated Data Types*, 2011 (contadores convergem com operações comutativas; G-Counter, A3) · Fox, Gribble, Chawathe, Brewer e Gauthier, *Cluster-Based Scalable Network Services*, SOSP 1997 (origem do nome BASE, A5) · docs do Postgres, *Asynchronous Commit* (janela de até 3 × `wal_writer_delay`, A2) · docs do Postgres, `synchronous_commit` · **Checagem de fatos 2026-12-15:** BASE em Fox, Gribble, Chawathe, Brewer e Gauthier, SOSP-16, Saint-Malo, outubro de 1997 ("BASE — Basically Available, Soft State, Eventual Consistency"): https://people.csail.mit.edu/ledlie/resources/papers/1997/fox97.pdf (lido 2026-12-15) · MongoDB 4.0 com transações ACID de vários documentos: anúncio de 15/02/2018 com entrega prevista para o meio de 2018, https://www.mongodb.com/press/mongodb-announces-multi-document-acid-transactions-in-release-40 (lido 2026-12-15), e lançamento noticiado em julho de 2018, https://www.infoq.com/news/2018/07/MongoDB-4.0-Released (lido 2026-12-15) · transações no DynamoDB, 27/11/2018: https://aws.amazon.com/about-aws/whats-new/2018/11/announcing-amazon-dynamodb-support-for-transactions/ (lido 2026-12-15) · janela de até 3 × `wal_writer_delay`: https://www.postgresql.org/docs/current/wal-async-commit.html; padrão 200 ms: https://www.postgresql.org/docs/current/runtime-config-wal.html (lido 2026-12-15) |
 | Precisão ensinada (⚠) | o "C" do ACID é uma propriedade da aplicação (o banco só garante as regras que estiverem escritas como restrição); o "I" do ACID quase nunca é serializável por padrão (aula 12.2); BASE não é um padrão nem uma garantia técnica, é uma postura de projeto; a escolha é por operação, e um mesmo sistema usa os dois |
 | Aplicação de referência | contador de curtidas (BASE serve) × transferência entre contas (ACID) — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro. Mapa do assunto, objetivos e banco completo (15 perguntas) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro. Mapa do assunto, objetivos e banco completo (16 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): o D depende da configuração; BASE só converge com operações comutativas (o contador que lê e grava o total perde curtidas); bloco novo "Com a IA"; testes 1 e 2 viram cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: ⚠ precisão na narração do §4 (o "mais um" só converge se for contado uma vez só, mesmo com mensagem repetida; 828 → 844 palavras); "Para aprofundar" com A1 (isolamento, durabilidade e restrições: onde ver no Postgres), A2 (`synchronous_commit = off`: janela de ~600 ms, conta, `SET LOCAL` por operação), A3 (contador que converge com mensagens repetidas), A4 (chamada externa e rollback), A5 (ACID/BASE ≠ relacional/NoSQL; origem do nome); glossário + 2 termos; ponteiros no teste · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): o D depende da configuração; BASE só converge com operações comutativas (o contador que lê e grava o total perde curtidas); bloco novo "Com a IA"; testes 1 e 2 viram cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: ⚠ precisão na narração do §4 (o "mais um" só converge se for contado uma vez só, mesmo com mensagem repetida; 828 → 844 palavras); "Para aprofundar" com A1 (isolamento, durabilidade e restrições: onde ver no Postgres), A2 (`synchronous_commit = off`: janela de ~600 ms, conta, `SET LOCAL` por operação), A3 (contador que converge com mensagens repetidas), A4 (chamada externa e rollback), A5 (ACID/BASE ≠ relacional/NoSQL; origem do nome); glossário + 2 termos; ponteiros no teste · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -147,14 +147,32 @@ Por último, de onde vêm esses nomes. O nome BASE aparece em mil novecentos e n
 Desde então, a fronteira ficou menos nítida. Vários bancos não relacionais passaram a oferecer transações ACID: o MongoDB, para vários documentos, desde a versão quatro, de dois mil e dezoito, e o DynamoDB também desde dois mil e dezoito. E um Postgres com réplicas assíncronas entrega leituras eventuais nas réplicas.
 Por isso a pergunta da aula é por **operação**: de que promessas esta operação precisa, e qual configuração as entrega?
 
-### 8. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 1 min 45 s)
 
-**TELA:** um cartão "peça à IA": "marque cada operação como ACID ou BASE, com o motivo". Ao lado, um cartão "confira", com dois itens: "chamada de pagamento ou e-mail dentro da transação, como se fosse desfeita junto? ✗" e "trocar de banco 'para escalar' uma operação de dinheiro? ✗". A moldura de transação aparece com o envelope do e-mail do lado de fora.
+**TELA:** o título "Com a IA" e os dois rótulos que vêm a seguir: IA1 o básico com a IA · IA2 aprofundando com a IA. Num canto, a etiqueta "a IA executa, você julga". O assistente aparece como um terminal genérico do Claude Code (exemplo; vale qualquer assistente).
 
 **NARRAÇÃO:**
-Com a IA, peça para ela marcar cada operação do seu sistema como ACID ou BASE, com o motivo. E confira dois erros comuns.
-O primeiro é a chamada externa dentro da transação: a IA abre a transação, grava, chama o pagamento ou manda o e-mail, e confirma, como se a chamada fosse desfeita junto se algo falhar. Não é. A moldura só cobre o banco.
-O segundo é sugerir trocar de banco "para escalar" uma operação de dinheiro. Antes de abrir mão do ACID, meça se o banco atual realmente não aguenta.
+Agora a aula de novo, com um assistente de IA. O exemplo aqui é o Claude Code, mas vale para qualquer assistente. A IA executa; quem julga é você, com o que acabou de aprender. E ela nem sempre acerta.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o pedido, em texto: "Marque cada operação como ACID ou BASE, com o motivo: curtir, contador de visualizações, transferir saldo, criar pedido + baixar estoque + registrar pagamento." Embaixo, uma resposta plausível: "curtir → BASE (atraso não prejudica ninguém)" · "visualizações → BASE, somando '+1'" · "transferência → ACID (tudo ou nada)" · "checkout num banco só → ACID, numa transação". Ao lado, o cartão "confira": "escolha por operação? ✓" · "'tem ACID, então não tem anomalia'? (se aparecer, ✗: isolamento padrão)" · "contador que lê o total, soma e grava? (se aparecer, ✗: não converge)".
+
+**NARRAÇÃO:**
+Primeiro o básico. Peça à IA para marcar cada operação do seu sistema como ACID ou BASE, com o motivo.
+Uma resposta boa escolhe por operação: curtidas e visualizações em BASE, somando "mais um"; a transferência de saldo e o checkout num sistema único, em ACID.
+Confira com a aula. O motivo é da operação, ou da empresa e do produto? Ela tratou "tem ACID" como "não tem anomalia"? O isolamento padrão quase nunca é o mais forte. E o contador em BASE soma "mais um", ou lê o total, soma e grava de volta? Só o primeiro converge.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** novo pedido: "Escreva o checkout com Postgres: gravar o pedido, cobrar no gateway e mandar o e-mail. E acelere as curtidas." O código devolvido, com trechos em alerta: `BEGIN` → `INSERT pedido` → `gateway.cobrar()` → `email.enviar()` → `COMMIT` · `ALTER SYSTEM SET synchronous_commit = off;` · a frase "se precisar escalar, migre para NoSQL, que é BASE". A moldura de transação aparece com o envelope do e-mail e o cartão cobrado do lado de fora. Quatro cartões "pegue na revisão": "chamada externa dentro da transação? ✗ (A4)" · "`synchronous_commit = off` no servidor inteiro? ✗ `SET LOCAL` só nas curtidas (A2)" · "`fsync = off`? ✗ pode corromper" · "trocar de banco para escalar dinheiro? ✗ meça antes · NoSQL ≠ BASE (A5)".
+
+**NARRAÇÃO:**
+Agora o aprofundando. Peça o checkout escrito em código, com o banco, o gateway e o e-mail, e peça para acelerar as curtidas.
+Erros típicos nesse nível.
+O primeiro é a chamada externa dentro da transação. A IA abre a transação, grava, chama o pagamento, manda o e-mail e confirma, como se a chamada fosse desfeita junto se algo falhar. Não é: a moldura só cobre o banco, como na parte A4.
+O segundo é desligar a confirmação no disco para o servidor inteiro, para acelerar as curtidas. A parte A2 mostrou a escolha por operação: desligue só na transação das curtidas, sabendo quanto pode perder. E, se ela sugerir desligar o `fsync`, recuse: isso pode corromper o banco.
+O terceiro é sugerir trocar de banco "para escalar" uma operação de dinheiro, às vezes com "NoSQL é BASE" como motivo. A parte A5 mostrou que a fronteira não é essa. Antes de abrir mão do ACID, meça se o banco atual realmente não aguenta.
 
 ### 9. Fechamento (≈ 15 s)
 

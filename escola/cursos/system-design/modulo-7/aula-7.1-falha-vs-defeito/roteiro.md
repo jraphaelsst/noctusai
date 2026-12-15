@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 7 · Confiabilidade e operação |
-| Duração-alvo | ~9,6 min de narração (≈ 1675 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
+| Duração-alvo | ~10,7 min de narração (≈ 1865 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno separa defeito, erro e falha, classifica um defeito como de hardware, de software ou humano e diz como cada tipo é tratado. |
 | Pré-requisito | Aula 0.3 (defeito × falha, primeira vez) · Aula 1.1 (bits e números no computador) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V30` (vídeo inteiro; [11:30–15:00] a conversão sem proteção e a decisão sem justificativa; [36:02] o código reaproveitado do Ariane 4) · E1, vídeo `E1:V22` (vídeo inteiro; [08:00–09:00] a segurança que passou do hardware para o software) · E1, vídeo `E1:V35` [06:02–07:30] (Patriot) · DDIA cap. 1, "Reliability" (pp. 5–8: defeito × falha, hardware / software / humano, dez mil discos) · Relatório da comissão de inquérito do voo 501 do Ariane 5 (J. L. Lions, 1996) · Leveson e Turner, "An Investigation of the Therac-25 Accidents" (IEEE Computer, 1993) · GAO/IMTEC-92-26 (1992), Patriot em Dhahran · Avizienis et al. (2004), cadeia defeito → erro → falha · S3 insights: nenhum específico · Leveson e Turner (1993) também para a condição de corrida do Therac-25 (edição da prescrição em ~8 s) · caixa de ferramentas (privada) itens 17 e 43 (teste de concorrência em paralelo; conversão estreitando) · **Checagem de fatos 2026-12-15:** GAO/IMTEC-92-26 (04/02/1992): 25/02/1991, 28 mortos, mais de 100 h ligado, problema visto com 8 h, registradores de 24 bits, software corrigido chegou em 26/02; apêndice II: 100 h → 0,3433 s e 687 m: https://www.gao.gov/assets/imtec-92-26.pdf (lido 2026-12-15); Relatório da comissão do voo 501 (Lions, 1996): voo normal até ~H0 + 37 s, desintegração em H0 + 39 s, perda de orientação "37 seconds after start of the main engine ignition sequence (30 seconds after lift-off)", alinhamento ativo ~40 s depois da decolagem, sete variáveis em risco e quatro protegidas: https://esamultimedia.esa.int/docs/esa-x-1819eng.pdf (lido 2026-12-15) |
 | Precisão (⚠) | Números refeitos das investigações oficiais, não do vídeo: Therac-25 com 6 acidentes conhecidos e 3 mortes; Patriot com registrador de **ponto fixo de 24 bits** (não "float"), deriva de ~0,34 s em 100 h e janela de rastreio deslocada ~687 m, 28 mortos; Ariane 5: o estouro foi o defeito, mas quem transformou o erro em falha foi a política de tratamento de exceção (desligar a unidade) e a interface (o computador de bordo leu o diagnóstico como dado de voo) |
 | Aplicação de referência | Ariane 5 · Therac-25 · Patriot, reais (o mapa v2 substitui as "quedas públicas" genéricas; ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (13 perguntas, com gabarito) |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; "Para aprofundar" A1–A4 (conta dos discos, conta do Patriot, achar o tratamento que engole o erro, onde cortar a cadeia); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (14 perguntas, com gabarito) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; "Para aprofundar" A1–A4 (conta dos discos, conta do Patriot, achar o tratamento que engole o erro, onde cortar a cadeia); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
@@ -131,13 +131,26 @@ Terceiro, **fazer a falha ser honesta e pequena**: falhar só a parte afetada, c
 Quarto, **recuperar**: reiniciar o processo, trocar pela cópia, voltar à versão anterior.
 No Ariane cinco, havia chance nos quatro. E o relatório oficial mostra um detalhe que dói. A função onde o número estourou, o alinhamento das unidades de navegação, não tinha utilidade depois da decolagem. Ela continuava rodando por uns quarenta segundos, por herança do Ariane quatro. Um defeito numa parte dispensável derrubou o todo, porque a regra era: deu exceção, desligue a unidade inteira.
 
-### 7. Com a IA (≈ 30 s)
+### 7. Com a IA (≈ 1 min 35 s)
 
-**TELA:** uma conversa genérica com uma IA. O pedido: "liste os modos de falha desta função e diga o que acontece em cada um". A resposta traz um trecho "except: devolve 0"; o "0" ganha um halo na cor de alerta e uma seta o leva até a caixa "relatório", com o rótulo "parece dado de verdade". Ao lado, um carimbo "você julga".
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal de um assistente de IA (o exemplo é o Claude Code; qualquer assistente serve). O pedido, em texto: "Nesta função `salvar_pedido`, liste os modos de falha. Para cada um, separe: o defeito (a causa), o erro (o estado errado lá dentro) e a falha (o que o usuário veria). Diga a origem: hardware, software ou humano." A resposta, em três linhas: "1. falha: banco fora do ar → exceção de conexão → 'erro ao salvar' (hardware)"; "2. defeito: quantidade negativa aceita → estoque negativo → pedido confirmado sem produto (software)"; "3. defeito: variável de ambiente com a senha errada → conexão recusada → 'erro ao salvar' (humano)". Ao lado, um cartão "confira": "item 1: 'banco fora do ar' é o defeito, não a falha ✗"; "item 2: causa, estado, o que o usuário vê ✓"; "item 3: configuração é origem humana ✓". Um carimbo no canto: "a IA executa, você julga".
 
 **NARRAÇÃO:**
-Com a IA, um bom pedido é: liste os modos de falha desta função e diga o que o usuário veria em cada um.
-E confira duas coisas na resposta. Primeiro, se ela engole o erro: capturar a exceção e devolver zero, ou uma lista vazia, transforma um erro visível num dado falso que segue adiante. Foi o que o Ariane fez com o diagnóstico. Segundo, se ela escolhe um tipo estreito demais para um número que cresce. É o mesmo defeito, em outra linguagem.
+Agora, a aula feita com uma IA. O exemplo aqui é o Claude Code, mas vale para qualquer assistente.
+Primeiro, o básico. Peça os modos de falha de uma função, cada um separado em defeito, erro e falha, com a origem. A IA devolve uma lista como esta, em segundos.
+Leia com a cadeia da aula na cabeça. O item dois está certo: a causa, o estado errado, o que o usuário vê. O item três também: senha errada na configuração é origem humana. Mas no item um ela chamou de falha o banco fora do ar. Isso é o defeito. A falha é o "erro ao salvar" que o cliente vê.
+Confira sempre as três palavras e a origem. A IA executa; quem julga é você.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um novo pedido: "Procure neste repositório os tratamentos de exceção que engolem o erro. Para cada um, responda: registra com contexto? quem chamou fica sabendo? inventa um valor que segue adiante?" A resposta lista três trechos. O terceiro: "`except Exception: return 0` em `saldo_cliente` — ok, trata o erro". O "0" ganha um halo na cor de alerta e uma seta o leva até a caixa "relatório", com o rótulo "parece dado de verdade"; o "ok" ganha ✗. Depois, o pedido "proponha o conserto" e a proposta da IA: "`except Exception: return []`" e, mais abaixo, "`total = int16(total_centavos)`". Os dois ganham ✗, com os rótulos "outro valor inventado" e "tipo estreito para um número que cresce". Por fim, as duas saídas certas da A3: "deixar o erro subir" e "devolver 'indisponível'".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça à IA a busca da parte três: os tratamentos que engolem o erro, com as três perguntas para cada trecho. Ela acha os blocos rápido, e esse é o ganho.
+Mas olhe o veredito. Aqui ela marcou como "ok, trata o erro" um trecho que captura a exceção e devolve zero. Não trata: transforma um erro visível num dado falso, que segue adiante. Foi o que o Ariane fez com o diagnóstico.
+Depois peça o conserto, e confira dois erros típicos da IA nesse nível. Primeiro, ela troca o zero por outro valor inventado, uma lista vazia, um padrão, em vez de deixar o erro subir ou devolver "indisponível". Segundo, ela escolhe um tipo estreito demais para um número que cresce, como um inteiro de dezesseis bits para um total em centavos. É o mesmo defeito do Ariane, em outra linguagem.
 
 ### 8. Fechamento (≈ 15 s)
 

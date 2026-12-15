@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 1 · Como o computador e a rede funcionam |
-| Duração-alvo | ~10,8 min de narração (≈ 1.894 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
+| Duração-alvo | ~11,7 min de narração (≈ 2.048 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
 | Objetivo | Ao final, o aluno lê uma requisição e uma resposta HTTP: método, caminho, cabeçalhos, corpo, código de status e o cache HTTP (validade e revalidação). |
 | Pré-requisito | Aula 1.5 |
 | Fontes (internas, não narradas) | S3 L03 (fase 1, tópicos 11 e 13: HTTP, métodos, famílias de status) · S3 insights I1-30, I1-32, I1-39, I1-110 · RFC 9110 (semântica do HTTP: métodos, propriedades seguro e idempotente, status) · RFC 9111 (cache HTTP: `Cache-Control`, validação com `ETag` e `304`) · RFC 6585 (`429`) · MDN, "HTTP" · E1, vídeo `E1:V27` [06:01–07:31] e [44:30–47:00] (201, Location, 301 × 302 no encurtador) · E1, vídeo `E1:V11` [09:00–11:00] (101 e resposta em fluxo) · E1, vídeo `E1:V20` [11:15–15:15] e `E1:V15` [13:30–16:31] (upload grande: 413, 408, tempo esgotado) · versões precisas: o argumento do 302 é medição e controle (expirar, editar, derrubar abuso), não desempenho; `Cache-Control` ajusta o cache de 301 e 302; 307 e 308 existem e preservam o método (RFC 9110 §15.4); 504 vem de um intermediário (gateway ou balanceador), 408 do próprio servidor (RFC 9110 §15.5.9, §15.6.5); WebSocket: RFC 6455 (upgrade com 101); SSE: especificação HTML (`text/event-stream`) · RFC 9110 §9.2.2 (idempotência é sobre o efeito, não sobre a resposta) · RFC 9111 §5.2.2.6–7 (`private`, `no-store`) · incidente público de cache da Steam (Valve, 25/12/2015: páginas de conta servidas a outros usuários por configuração de cache) · caixa de ferramentas #9 (credencial nunca no endereço) · OWASP (status 404 × 403 para não revelar existência) · checagem de fatos 2026-12-15: Valve, comunicado de 30/12/2015: em 25/12, entre 11h50 e 13h20 PST, configuração de cache errada fez cerca de 34 mil usuários terem páginas da loja vistas por outros, https://store.steampowered.com/news/19852/ (lido 2026-12-15) |
 | Aplicação de referência | a API pública de um app de vídeos (ex.: a lista de vídeos de um canal no YouTube), real · encurtador de links (301 × 302) e upload de arquivo grande (413/408/504), simulados; a requisição na tela é genérica, com domínio de exemplo (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma aponta a seção que a ensina. Banco completo (15 perguntas, com mapa do assunto, objetivos e gabarito): `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): título "HTTP: ler uma requisição e uma resposta"; nova seção "Três respostas que mudam o desenho" (301 × 302 no encurtador, 101 e fluxo, 413/408/504 no upload grande); 201 com Location · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): idempotência é sobre o estado, não sobre a resposta (o segundo DELETE); "O que você abre mão" ganha o cache compartilhado servindo dado de outra pessoa (`private` / `no-store`, caso público da Steam, 2015); bloco novo "Com a IA" (200 com erro no corpo, dado pessoal sem cache privado, credencial no endereço); teste reescrito com cenários; exercício ganha a conferência do `Cache-Control` da própria conta · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" A1–A5 (ler a aba Rede; texto × binário no HTTP/2 e /3; 401 × 403 × 404 e o 404 que esconde; `no-cache` × `no-store` × `private`, `Last-Modified`; repetir ou não, com `Retry-After` e espera crescente); abertura diz "um pedido parecido com este" em vez de "um texto" (no HTTP/2 e /3 o pedido não viaja como texto); teste com ponteiros; banco de perguntas em `banco-de-perguntas.md` · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | v1 (2026-12-04): título "HTTP: ler uma requisição e uma resposta"; nova seção "Três respostas que mudam o desenho" (301 × 302 no encurtador, 101 e fluxo, 413/408/504 no upload grande); 201 com Location · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): idempotência é sobre o estado, não sobre a resposta (o segundo DELETE); "O que você abre mão" ganha o cache compartilhado servindo dado de outra pessoa (`private` / `no-store`, caso público da Steam, 2015); bloco novo "Com a IA" (200 com erro no corpo, dado pessoal sem cache privado, credencial no endereço); teste reescrito com cenários; exercício ganha a conferência do `Cache-Control` da própria conta · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" A1–A5 (ler a aba Rede; texto × binário no HTTP/2 e /3; 401 × 403 × 404 e o 404 que esconde; `no-cache` × `no-store` × `private`, `Last-Modified`; repetir ou não, com `Retry-After` e espera crescente); abertura diz "um pedido parecido com este" em vez de "um texto" (no HTTP/2 e /3 o pedido não viaja como texto); teste com ponteiros; banco de perguntas em `banco-de-perguntas.md` · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -182,15 +182,27 @@ Os mesmos erros num POST: cuidado. É o resultado "não sei" da aula um ponto qu
 E "com calma" quer dizer esperar cada vez mais entre as tentativas, por exemplo um segundo, depois dois, depois quatro, e parar depois de algumas. Mil clientes repetindo na hora, todos juntos, derrubam de novo o servidor que estava voltando.
 Como tornar seguro repetir um POST é assunto de uma aula própria, no módulo sete.
 
-### 9. Com a IA (≈ 30 s)
+### 9. Com a IA (≈ 1 min 25 s)
 
-**TELA:** um cartão "peça à IA": "monte a tabela de rotas com método, caminho e status de sucesso e de erro". Ao lado, um cartão "confira" com três itens que se acendem um de cada vez: "200 com `{"erro": …}` no corpo ✗", "resposta com dado pessoal sem `Cache-Control: private` ✗" e "token de acesso no endereço (`?token=…`) ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code (ou a IA que você usa), com o selo "demonstração · a IA executa, você julga". O pedido: "Monte a tabela das rotas do carrinho: método, caminho, status de sucesso e status de erro." A resposta (exemplo), uma tabela: "GET /carrinho · 200 · 401" · "POST /carrinho/itens · 201 · 400, 401" · "POST /carrinho/finalizar · 200, com `{"erro": "sem estoque"}` no corpo quando falta estoque". As duas primeiras linhas ganham ✓. A última ganha o halo de alerta: "200 com erro no corpo → quem chama conta como sucesso".
 
 **NARRAÇÃO:**
-Com a IA, peça a tabela das rotas: método, caminho, o status de sucesso e os de erro. E confira três coisas.
-A primeira é a resposta que diz duzentos, "deu certo", e traz um erro escrito no corpo. Quem chama, e o monitoramento, vão contar isso como sucesso.
-A segunda é a resposta com dado pessoal sem cabeçalho de cache privado.
-A terceira é a credencial no endereço, depois do ponto de interrogação. Endereços ficam gravados em históricos e registros de servidor. Credencial vai no cabeçalho.
+Agora, a aula feita com uma IA. Aqui, o Claude Code; o pedido é o mesmo na IA que você usa.
+O básico: peça a tabela das rotas, com método, caminho, o status de sucesso e os de erro.
+As duas primeiras linhas fazem sentido: o GET lê, o POST cria e responde duzentos e um. Confira a terceira. Quando falta estoque, ela responde duzentos, "deu certo", com o erro escrito no corpo. É o primeiro erro típico. Quem chama, e o monitoramento, vão contar isso como sucesso. O erro precisa estar no código de status.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o pedido: "Escreva a rota que devolve um pedido, GET /pedidos/{id}, e o cliente que a chama, com cache e novas tentativas." A resposta (exemplo): "pedido de outra pessoa → 401" · "`Cache-Control: public, max-age=300`" · "`GET /pedidos/9120?token=abc123`" · "se vier 504, tenta de novo na hora, 3 vezes". Marcas em tinta: "credencial boa, sem permissão → 403 ou 404 (A3)" · "dado pessoal → `private` ou `no-store` (A4)" · "credencial no endereço → vai no cabeçalho" · "GET pode repetir, mas com calma: 1 s, 2 s, 4 s (A5)".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça a rota que devolve um pedido e o cliente que a chama, com cache e novas tentativas.
+Leia com as partes do Aprofundando. A pessoa logada pede o pedido de outra, e ela responde quatrocentos e um. Pelo A três, a credencial é boa; o que falta é permissão: quatrocentos e três, ou quatrocentos e quatro.
+A resposta, com dado pessoal, veio com cache público de cinco minutos. É o segundo erro típico: dado de uma pessoa leva private, ou no store, como no A quatro.
+A credencial foi no endereço, depois do ponto de interrogação. É o terceiro erro típico: endereços ficam gravados em históricos e registros de servidor. Credencial vai no cabeçalho.
+E, no quinhentos e quatro, ela repete na hora, três vezes. Num GET, repetir pode; mas, pelo A cinco, com calma, esperando cada vez mais entre as tentativas.
 
 ### 10. Fechamento (≈ 15 s)
 

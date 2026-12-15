@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 8 · Modelos de dados e armazenamento |
-| Duração-alvo | ~8,7 min de narração (≈ 1517 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
+| Duração-alvo | ~9,5 min de narração (≈ 1665 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno entende por que alguns bancos escrevem rápido e outros leem rápido: o log que só cresce, a árvore B que atualiza no lugar (com o WAL) e a árvore LSM que acumula e compacta; e sabe que a escolha se confirma medindo com a própria carga, depois de agrupar as escritas em lotes e conferir a amplificação de escrita e as versões velhas (VACUUM). |
 | Pré-requisito | Aula 3.4 (índices e árvore B) · Aula 8.2 (wide-column) |
 | Fontes (internas, não narradas) | **Lacuna do especialista (sem material dele no núcleo):** DDIA cap. 3 (log, índice hash, SSTable, LSM, árvore B, WAL, amplificação de escrita, compactação, filtro de Bloom; "meça com a sua carga") · documentação do PostgreSQL (índices B-tree; Write-Ahead Logging; a tabela é um *heap* e cada UPDATE grava uma nova versão da linha, MVCC; *replication slots* retêm WAL enquanto o consumidor de CDC atrasa) · documentação do MySQL/InnoDB (índice clusterizado em árvore B+; *undo log* e MVCC) · wiki do RocksDB (LSM, memtable, compactação) · O'Neil, Cheng, Gawlick e O'Neil, "The Log-Structured Merge-Tree" (1996) · gancho: E1, vídeo `E1:V17` [30:31–31:31] (o WAL lido por ferramenta de CDC sem abrir transação) · documentação do PostgreSQL (tamanho de página de 8 KB, MVCC e VACUUM, commit e WAL em disco) · DDIA cap. 3 (amplificação de escrita) · caixa de ferramentas (privada) item 43 |
 | Aplicação de referência | app que grava métricas de sensores (simulado; ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (14 perguntas, com gabarito) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (15 perguntas, com gabarito) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (qual família é o seu banco e onde confirmar; lotes na prática: transação, `INSERT` de várias linhas, `COPY`, `\timing`, `synchronous_commit`; ver as versões velhas em `pg_stat_user_tables`; filtro de Bloom e o "talvez"); ponteiros no teste; exercício aponta para A1 e A2; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (qual família é o seu banco e onde confirmar; lotes na prática: transação, `INSERT` de várias linhas, `COPY`, `\timing`, `synchronous_commit`; ver as versões velhas em `pg_stat_user_tables`; filtro de Bloom e o "talvez"); ponteiros no teste; exercício aponta para A1 e A2; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -166,11 +166,27 @@ No "talvez", o banco abre o arquivo e confere. Às vezes, a chave não está lá
 O que ele nunca faz é responder "não" para uma chave que está.
 Por isso, a leitura de uma chave que não existe fica barata. E a de uma chave que existe ainda pode precisar olhar mais de um arquivo.
 
-### 8. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 1 min 15 s)
 
-**TELA:** uma conversa genérica com uma IA. O pedido: "escreva a ingestão dos pontos dos sensores". A resposta mostra um laço com "inserir uma linha · confirmar" dentro; o "confirmar" ganha um halo na cor de alerta e sai do laço. Ao lado, uma tabela com sete índices, quatro deles riscados com a etiqueta "ninguém consulta por aqui".
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal de um assistente de IA (o exemplo é o Claude Code; qualquer assistente serve). O pedido: "Tenho 50 mil leituras de sensor por segundo para gravar. Explique o que acontece no disco numa árvore B e numa árvore LSM, e qual das duas serve para o meu caso." A resposta: "Árvore B: atualiza a página no lugar; cada escrita pequena regrava uma página inteira (amplificação de escrita). LSM: acumula em memória e grava em sequência, arrumando depois (compactação), o que favorece escrita e custa na leitura. Para 50 mil por segundo, troque para Cassandra." Ao lado, um cartão "confira": "árvore B × LSM ✓"; "WAL antes de qualquer uma das duas: não citou"; "'troque para Cassandra': qual número, medido? e as escritas estão em lote? ✗". Carimbo no canto: "a IA executa, você julga".
+
 **NARRAÇÃO:**
-Peça à IA o script de ingestão e o de carga de teste, e confira dois vícios comuns. A inserção linha a linha, com uma confirmação por linha, quando o caso pede lotes. E índices demais: a IA tende a indexar tudo o que aparece num filtro, e cada índice é mais uma árvore para atualizar em toda escrita. E se ela propuser trocar de banco, pergunte qual número, medido, justifica a troca.
+Agora, a aula feita com uma IA. O exemplo é o Claude Code, mas vale para qualquer assistente.
+O básico: descreva a sua carga de escrita e peça a explicação das duas famílias, e qual serve para o seu caso.
+A explicação costuma vir certa: a árvore B reescreve a página no lugar, e a LSM acumula e arruma depois. Confira se ela lembrou do log, que vem antes das duas. E desconfie do salto. "Troque de banco" sem um número medido é palpite. Pergunte primeiro como você grava hoje: uma confirmação por linha, ou em lotes?
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um novo pedido: "Escreva a ingestão dos pontos dos sensores no PostgreSQL e a tabela com os índices." A resposta mostra um laço com "inserir uma linha · confirmar" dentro; o "confirmar" ganha um halo na cor de alerta e sai do laço; ao lado, as três saídas da A2: "transação com mil inserções", "INSERT com várias linhas", "`\copy`", e o `\timing` mostrando o total de cada uma. Depois, a tabela com sete índices, quatro deles riscados com a etiqueta "ninguém consulta por aqui". Por fim, a sugestão da IA: "para ganhar velocidade, use `synchronous_commit = off` em todo o banco"; "em todo o banco" ganha ✗: "inclusive nos pagamentos?".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça à IA o script de ingestão e a tabela, e confira os vícios comuns.
+A inserção linha a linha, com uma confirmação por linha, quando o caso pede lotes. Peça os três jeitos da parte dois e meça você o tempo total de cada um, com o timing ligado.
+Índices demais: a IA tende a indexar tudo o que aparece num filtro, e cada índice é mais uma árvore para atualizar em toda escrita.
+E a chave que não espera o disco. A IA às vezes sugere desligar a espera no banco inteiro, para ganhar velocidade. Para leituras de sensor, pode servir. Para dinheiro, nunca.
+Se, depois disso, ela ainda propuser trocar de banco, pergunte qual número, medido, justifica a troca.
 
 ### 9. Fechamento (≈ 15 s)
 

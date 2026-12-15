@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 15 · Projetando sistemas de ponta a ponta |
-| Duração-alvo | ~10,3 min de narração (≈ 1.811 palavras a ~175 palavras/min; sem teto de tempo, decisão do dono 2026-12-15), mais as pausas de interação; inclui a seção "Aprofundando" (≈ 797 palavras) |
+| Duração-alvo | ~11,7 min de narração (≈ 2.045 palavras a ~175 palavras/min; sem teto de tempo, decisão do dono 2026-12-15), mais as pausas de interação; inclui a seção "Aprofundando" (≈ 797 palavras) e a seção "Com a IA" (≈ 330 palavras) |
 | Objetivo | Ao final, o aluno segue as etapas: o que este problema testa? → perguntas → estimativa do que pode machucar → entidades → API → um fluxo por requisito → aprofundar → trade-offs; com o desenho ingênuo primeiro, depois os problemas e as correções; estima com números de bolso, divide os 45 minutos entre as etapas e fecha cada trade-off com o número que o faria mudar de ideia. |
 | Pré-requisito | Módulos 5 a 14 (o módulo 15 aplica tudo) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V20` [01:31–11:31] (o roteiro aplicado a um caso) · `E1:V15` [04:30–07:30] (estimativa que desclassifica o banco distribuído) e [42:30–43:30] (o "faro" do desafio) · `E1:V27` [11:01–14:32] (perguntar o que falta; a cadeia de estimativas) · `E1:V12` [00:31], [16:01–16:30] (pular etapas; desenho ingênuo e a lista de problemas) · S3 L05 §4 e lacuna G22 (o roteiro de perguntas) · S3 insights I2-73 a I2-77 · decisão #6 e #33 do mapa v2 · revisão 2026-12-05: números de bolso e divisão do tempo como valores típicos nossos |
 | Aplicação de referência | qualquer app do catálogo; na aula, o YouTube, o Google Drive e o placar ao vivo como três "faros" diferentes (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: partes A1–A4 (cadeia vazão/armazenamento/banda, conferir números de bolso com `pgbench` e `redis-benchmark`, teste da pergunta que muda o desenho, frase de trade-off em três partes); glossário +3; teste com ponteiros; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: partes A1–A4 (cadeia vazão/armazenamento/banda, conferir números de bolso com `pgbench` e `redis-benchmark`, teste da pergunta que muda o desenho, frase de trade-off em três partes); glossário +3; teste com ponteiros; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -164,13 +164,29 @@ Por último, a frase de trade-off. Para tirar nota máxima na linha de trade-off
 Um exemplo: escolho um banco relacional comum porque a conta deu duzentas escritas por segundo no pico. Pago o limite de escrita de uma máquina. Particiono se as escritas passarem de alguns milhares por segundo.
 Sem o primeiro número, a escolha é gosto. Sem o último, ela não tem limite conhecido. Com os dois, o entrevistador vê que você sabe exatamente onde a sua decisão deixa de valer.
 
-### 8. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 1 min 55 s)
 
-**TELA:** uma janela de chat genérica, sem marca. A IA responde a "projete o Drive" com um quadro cheio de peças famosas: "fila · banco distribuído · microsserviços · orquestrador de contêineres", e um carimbo ✗ "nenhum número" (P14). Ao lado, a checklist do aluno, que acende item por item: "o que testa?" · "qual número justifica?" · "por dia ou por segundo?" · "GB ou Gb?".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code, o exemplo do curso, com a etiqueta "qualquer assistente serve". O pedido, em texto: "Quero treinar entrevista de system design. Seja o entrevistador do caso 'projete o Google Drive'. Não me dê o desenho: responda só ao que eu perguntar. Eu vou seguir as oito estações." A resposta da IA, curta: "Combinado. Pergunte." O aluno pergunta "quantos usuários por dia? tamanho máximo de arquivo? quantos envios por dia?" e a IA responde: "50 milhões · 50 GB · 3 milhões". Ao lado, o cartão "confira", que acende item por item: "ela não te deu o desenho? ✓" · "algum número muda o desenho? 50 GB → envio em partes ✓" · "a conta é sua: 3 milhões ÷ 86.400 ≈ 35 escritas/s → banco relacional comum ✓".
 
 **NARRAÇÃO:**
-Use a IA que você usa, no piloto o Claude Code, como entrevistador: peça um caso, peça que ela só responda ao que você perguntar e, no fim, uma nota por estação com a rubrica desta aula.
-Quando ela fizer o papel de candidato, desconfie de dois vícios. Primeiro: ela pula direto para o desenho final, cheio de peças famosas, sem um número que justifique nenhuma. Segundo: as contas parecem certas e trocam a unidade: por dia com por segundo, gigabyte com gigabit, que é oito vezes menor. As contas que mudam o desenho, refaça você.
+Agora, a aula inteira feita com uma IA. O exemplo do curso é o Claude Code, mas qualquer assistente serve. A IA executa; quem julga é você.
+Primeiro, o básico. Peça que ela seja o **entrevistador** do caso do Drive e que só responda ao que você perguntar. Assim, quem percorre as estações é você.
+Você pergunta o que muda o desenho, e ela responde: cinquenta milhões de usuários por dia, arquivos de até cinquenta gigabytes, três milhões de envios por dia.
+Agora confira com a aula. Ela não te deu o desenho pronto? Bom. Algum número muda o desenho? O tamanho máximo muda: arquivo grande pede envio em partes. E a conta é sua: três milhões por dia dá uns trinta e cinco por segundo, bem abaixo de milhares. O banco relacional comum serve.
+Se ela escorregar e despejar o desenho final, lembre o combinado: entrevistador não responde ao que você não perguntou.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. O pedido: "Agora troque de papel: seja o candidato no caso do app de receitas (2 milhões de visualizações/dia, página de 500 KB, pico 5×). Faça as contas de vazão, armazenamento e banda, desenhe e feche com uma frase de trade-off." A resposta da IA aparece, e três trechos ganham marca de falha (P14), um por vez: "quadro: fila · banco distribuído · microsserviços · orquestrador de contêineres" (✗ "nenhum número") · "banda: 500 KB × 115/s ≈ 57,5 MB/s → cabe com folga num link de 1 Gbps" (✗ "faltou o × 8: ≈ 460 Mbps") · "escolho um banco distribuído porque é robusto" (✗ "sem número: gosto"). Ao lado, a checklist do aluno: "o que testa?" · "qual número justifica?" · "por dia ou por segundo?" · "GB ou Gb?". No fim, o pedido final: "dê uma nota por estação, com esta rubrica" e a rubrica da aula colada.
+
+**NARRAÇÃO:**
+Agora, o aprofundado. Troque os papéis: a IA vira o candidato, com os números do app de receitas da parte A1, e fecha com uma frase de trade-off. Revise com o que você aprendeu. Três erros típicos aparecem nesse nível.
+Primeiro: ela pula direto para o desenho final, cheio de peças famosas, sem um número que justifique nenhuma. Pela sua conta da A1, um servidor comum dava conta da vazão.
+Segundo: as contas parecem certas e trocam a unidade. Ela escreve cinquenta e sete megabytes por segundo e diz que cabe com folga num link de um gigabit. Faltou o vezes oito: são uns quatrocentos e sessenta megabits, uma fatia grande do link. A outra troca comum é por dia com por segundo. As contas que mudam o desenho, refaça você.
+Terceiro: a frase de trade-off sem número, "escolho porque é robusto". Pela parte A4, sem o número, a escolha é gosto.
+Por fim, peça que ela dê uma nota por estação, com a rubrica desta aula, e confira se cada nota aponta a linha certa.
 
 ### 9. Fechamento (≈ 15 s)
 

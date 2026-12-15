@@ -143,15 +143,23 @@ A IA escreveu um pipeline com três tarefas: "build e deploy em teste", "build e
 - *Gabarito:* a entrega grande junta centenas de mudanças: quando quebra, é difícil achar qual foi, e voltar atrás desfaz tudo. Entregas pequenas e frequentes quebram menos de uma vez e, quando quebram, você sabe onde olhar. É a nossa experiência e o que as pesquisas DORA mostram.
 - *Erro típico:* "testar mais compensa". Teste reduz defeitos, mas não reduz o tamanho do que precisa ser investigado e desfeito.
 
+**P16 · O7 · interpretar · → §9, A3**
+A IA propôs esta migração para trocar a coluna `telefone` (texto livre) por `telefone_e164` (formato padronizado), com rolling de 4 instâncias:
+`deploy 1: ADD COLUMN telefone_e164; UPDATE clientes SET telefone_e164 = normalizar(telefone);` (2 milhões de linhas) · `deploy 2: v2 lê e grava só telefone_e164; DROP COLUMN telefone`.
+Aponte o que quebra e reescreva a sequência.
+- *Gabarito:* (1) o `UPDATE` de 2 milhões de linhas numa transação trava a tabela: preencher em lotes (ex.: mil por vez). (2) Entre o deploy 1 e o 2, a v1 continua gravando só em `telefone`: os clientes novos ficam sem `telefone_e164` (faltou "gravar nas duas"). (3) O deploy 2 remove a coluna velha no mesmo passo em que a v2 começa a ler a nova: durante o rolling, as instâncias v1 ainda rodando quebram, e o rollback para a v1 fica impossível. Sequência certa (A3): expandir (adicionar, aceitando vazio) → gravar nas duas → preencher em lotes → ler a nova (gravando nas duas) → parar de gravar na velha → contrair (remover), só depois de dias estável.
+- *Erro típico:* consertar só os lotes. O que quebra o rollback é juntar "ler a nova" e "remover a velha" no mesmo deploy.
+
 ### Conferência nos dois sentidos
 
-- **Todo objetivo tem pergunta:** O1: P1, P15 · O2: P3, P4 · O3: P2, P5, P6 · O4: P7, P8, P9 · O5: P10, P11 · O6: P12 · O7: P13, P14.
+- **Todo objetivo tem pergunta:** O1: P1, P15 · O2: P3, P4 · O3: P2, P5, P6 · O4: P7, P8, P9 · O5: P10, P11 · O6: P12 · O7: P13, P14, P16.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** conta do orçamento → aula 7.3 §2 (anterior); conta do canário → §4 e A2; DORA → A5; fases do renomear → A3; flag grudenta → A4; digest e segredos → A6; `SIGTERM` e drenagem → A1. O teste da aula 1 (réplicas × deploy) corresponde à P1 e P9.
 - **Todo item do mapa tem seção:** sim. O número "70%" do SRE está só na ficha; a narração diz "a maior parte", e nenhuma pergunta cobra o número.
-- **Contagem por tipo:** explicar 1 (P1) · calcular 3 (P2, P5, P6) · achar 2 (P10, P11) · diferenciar 2 (P3, P4) · decidir 3 (P7, P8, P9) · refutar 3 (P13, P14, P15) · interpretar 1 (P12). **Total: 15.**
+- **Contagem por tipo:** explicar 1 (P1) · calcular 3 (P2, P5, P6) · achar 2 (P10, P11) · diferenciar 2 (P3, P4) · decidir 3 (P7, P8, P9) · refutar 3 (P13, P14, P15) · interpretar 2 (P12, P16). **Total: 16.**
 
 ## Revisão
 
 - 2026-12-15 (revisão 2): mapa em 7 camadas, objetivos O1–O7 e banco de 15 perguntas. Lacunas viraram leitura: A1 (prontidão e drenagem; padrões do Kubernetes), A2 (conta do canário com erros esperados; regra prática marcada como nossa), A3 (renomear em seis passos, preenchimento em lotes), A4 (flag por porcentagem grudenta, dono e data), A5 (as quatro métricas DORA, medidas), A6 (digest e segredos; o exercício pedia "os segredos ficam fora do arquivo?" sem nenhuma aula ensinar onde eles ficam). Narração sem mudança (839 palavras). Lacunas que ficaram: teste estatístico do canário (só regra prática); orquestração além do Kubernetes; migração de esquema em profundidade (módulo 9).
 - 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§8), com A1–A6 narrados em TELA/NARRAÇÃO (913 palavras, ≈ 5 min 15 s); sem teto de tempo; narração total 1752 palavras (~10,0 min). Ponteiros `→ An` mantidos.
 - 2026-12-15 — checagem de fatos: 2 confirmados (~70% das quedas vêm de mudanças, livro de SRE; fases de 7 dias da Apple, com pausa), 0 corrigidos, 0 sem fonte
+- 2026-12-15: ordem Da prática → Aprofundando → Com a IA; o "Com a IA" virou demonstração (IA1 o básico com a IA, IA2 aprofundando com a IA), com os erros típicos antigos mantidos na IA2. Ponteiros `→ §n` do Com a IA continuam válidos. Pergunta nova: P16 (interpretar a migração que a IA propôs, → §9, A3). Total 16.

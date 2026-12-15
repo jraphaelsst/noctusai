@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 11 · Dados distribuídos I: replicação e particionamento |
-| Duração-alvo | ~10,2 min de narração (≈ 1.787 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 804 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
+| Duração-alvo | ~11,5 min de narração (≈ 2.008 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 804 palavras; a seção "Com a IA" tem ≈ 291 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno sabe o momento em que uma máquina não basta: sobe a escada antes de distribuir (máquina maior → índices e consultas → cache → réplicas → partição na mesma máquina → sharding), reconhece os três sinais que pedem distribuir (escrita, tamanho, disponibilidade e distância) e sabe qual degrau responde a qual sinal. |
 | Pré-requisito | Aulas 3.4 (índices), 3.5 (N+1), 6.4 (escalar na vertical primeiro), 6.6 (cache) e 7.2 (redundância) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V26` [04:02–07:01] (a escada antes de fatiar o banco) e [05:01] (réplica escala leitura) · DDIA cap. 5 (motivos para replicar: distância, disponibilidade, vazão de leitura) e cap. 6 (motivos para particionar: volume e vazão de escrita) · S3 insights I2-48 (o banco é o primeiro a quebrar depois de escalar a aplicação) e I2-51 (sharding é um salto de complexidade) · blog público de engenharia do Instagram, "Sharding & IDs at Instagram" (2012): PostgreSQL, milhares de shards lógicos mapeados em poucas máquinas físicas · catálogos públicos de instâncias dos provedores de nuvem (centenas de núcleos e terabytes de memória numa máquina só) · documentação oficial do PostgreSQL (particionamento declarativo de tabelas) e do MySQL (partitioning) · ordem de grandeza de escritas por segundo num banco relacional: valores típicos de benchmarks públicos (pgbench) em hardware atual, apresentados como faixa, não como promessa · **Checagem de fatos 2026-12-15:** Instagram, 2012: milhares de shards lógicos, cada um um esquema do PostgreSQL, mapeados em poucas máquinas; id de 41 + 13 + 10 bits: slides "Sharding @ Instagram", Mike Krieger, SFPUG, abril de 2012, https://media.postgresql.org/sfpug/instagram_sfpug.pdf (lido 2026-12-15; o post https://instagram-engineering.com/sharding-ids-at-instagram-1cf5a71e5a5c não respondeu) |
 | Aplicação de referência | Instagram passando de um banco só para vários, real (ver `../../APLICACOES-DE-REFERENCIA.md`). Só o que o blog público deles conta; números com "valores de exemplo" onde não vêm de lá. |
 | Precisão (METODOLOGIA §4) | A escada vem da prática (vertical → índices e consultas → cache → réplicas → partição na mesma máquina → sharding; a mesma ordem na TELA, na narração e nas respostas), mas sem números na fonte: a aula completa com os três sinais do livro e diz que réplica escala **leitura** na horizontal, não escrita nem armazenamento. |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (14 perguntas, com gabarito) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (15 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): a escada ganhou o degrau "partição na mesma máquina" antes do sharding (particionamento declarativo do PostgreSQL/MySQL) e ordens de grandeza (valores típicos); o conselho de IA saiu do "Da prática" e virou o bloco "Com a IA"; pergunta 2 virou cenário · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; partes A1–A4 (onde olhar os números no PostgreSQL: `pg_stat_statements`, escritas por segundo a partir de `pg_stat_database`, tamanho; contas de bolso: meses até encher, tempo de restaurar, escritas no pico; partição declarativa no PostgreSQL com as três armadilhas; o Instagram com esquemas como pedaços lógicos); teste com ponteiros; narração sem mudança (983 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): a escada ganhou o degrau "partição na mesma máquina" antes do sharding (particionamento declarativo do PostgreSQL/MySQL) e ordens de grandeza (valores típicos); o conselho de IA saiu do "Da prática" e virou o bloco "Com a IA"; pergunta 2 virou cenário · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; partes A1–A4 (onde olhar os números no PostgreSQL: `pg_stat_statements`, escritas por segundo a partir de `pg_stat_database`, tamanho; contas de bolso: meses até encher, tempo de restaurar, escritas no pico; partição declarativa no PostgreSQL com as três armadilhas; o Instagram com esquemas como pedaços lógicos); teste com ponteiros; narração sem mudança (983 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -107,7 +107,7 @@ ORDER BY total_exec_time DESC LIMIT 10;
 4. **Uso da máquina:** processador, memória e disco → painel do servidor ou da nuvem
 
 **NARRAÇÃO:**
-Na seção sete, o conselho foi decidir com números. Mas onde eles estão? No PostgreSQL, quatro lugares respondem quase tudo.
+Na seção seis, o conselho foi decidir com números. Mas onde eles estão? No PostgreSQL, quatro lugares respondem quase tudo.
 Um: as piores consultas, para o degrau dois. Uma extensão chamada pg stat statements guarda, para cada consulta, quantas vezes ela rodou e quanto tempo gastou no total. A consulta da tela mostra as dez que mais pesam. Para cada uma, o EXPLAIN ANALYZE da aula três ponto quatro diz se falta índice.
 Dois: as escritas por segundo, o primeiro sinal. Uma visão do banco, a pg stat database, tem contadores que só sobem: linhas inseridas, alteradas e apagadas. Leia a soma deles duas vezes, com sessenta segundos de intervalo. Divida a diferença por sessenta. O resultado é quantas linhas mudaram por segundo naquele minuto. Faça isso no pico.
 Três: o tamanho, o segundo sinal. Uma função dá o tamanho do banco inteiro; outra, o de uma tabela com os índices dela.
@@ -182,13 +182,56 @@ Para fechar, o Instagram com um pouco mais de detalhe. Segundo um post público 
 Quando um servidor enche, um pedaço inteiro vai para outro servidor. Nenhuma linha precisa ser recalculada.
 No mesmo post, eles contam como geravam os identificadores sem o contador do banco, com o número do pedaço dentro do id. Esse é o assunto da aula onze ponto cinco. E a ideia dos pedaços lógicos volta na onze ponto seis, no rebalanceamento.
 
-### 8. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 1 min 40 s)
 
-**TELA:** uma janela de conversa genérica recebe o painel de métricas e responde "use sharding com um banco distribuído", na cor de alerta. O aluno devolve três perguntas em cartões: "qual degrau acabou?", "qual número mostra isso?", "e no pico, com fator de pico?". A resposta é refeita e aponta "criar o índice que falta".
+**TELA:** a escada recua. Na frente, o título **Com a IA** e dois marcadores: "IA1 · o básico com a IA" e "IA2 · aprofundando com a IA". Embaixo, um terminal do Claude Code, com dois selos: "exemplo: Claude Code · vale o assistente que você usa" e "respostas da IA: exemplos ilustrativos".
 
 **NARRAÇÃO:**
-Cole as métricas na IA que você usa e peça o próximo degrau, com o número que justifica cada passo.
-Confira dois vícios. A IA tende a pular para o topo da escada: sharding ou um banco distribuído para números que cabem folgados numa máquina com um índice certo. E ela propõe réplicas para um problema de escrita, que réplica não resolve. Exija o degrau mais baixo que ainda não acabou.
+Por último, a aula de novo, agora com um assistente de IA. O curso mostra o Claude Code; serve o que você usa. Primeiro o básico, depois o aprofundado. A IA executa. Quem julga é você.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o pedido, em texto:
+
+> Nossa loja usa um PostgreSQL de 400 GB, num disco de 1.000 GB. No pico, o processador chega a 85% e a listagem de pedidos demora 4 segundos. Qual o próximo degrau da escada, e qual número justifica cada passo?
+
+**TELA:** a resposta da IA:
+
+```
+o banco não aguenta mais: migre para um banco distribuído, com sharding por cliente
+```
+
+A resposta fica inteira na cor de alerta. O aluno devolve três cartões: "qual degrau acabou?" · "qual número mostra isso?" · "e no pico?". A resposta refeita aponta para o degrau dois: "medir a consulta da listagem e criar o índice que falta (aula 3.4)", com ✓.
+
+**NARRAÇÃO:**
+Comece pelo básico: cole os números e peça o próximo degrau, com o número que justifica cada passo.
+A primeira resposta é o vício mais comum dela: pular para o topo da escada. Sharding, ou um banco distribuído, para números que cabem folgados numa máquina.
+Confira com as seções dois e três. Algum dos três sinais apareceu? A escrita passou do que a máquina aguenta? O tamanho passou do disco? Nada disso. O que está lento é uma leitura. E o degrau dos índices e consultas nem foi tentado: medir o plano da consulta e criar o índice certo costuma devolver mais fôlego do que qualquer máquina nova.
+Exija sempre o degrau mais baixo que ainda não acabou.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o segundo pedido:
+
+> Disco de 1.000 GB, com 400 GB usados, crescendo 20 GB por mês. Seis milhões de escritas por dia, com fator de pico 5. Em quantos meses o disco enche? Quantas escritas por segundo no pico? Como acompanho esses números no PostgreSQL? E se a escrita for o problema, o que fazer?
+
+**TELA:** a resposta:
+
+```
+meses até encher = 1.000 ÷ 20 = 50 meses
+escritas por segundo = 6.000.000 ÷ 86.400 ≈ 69/s
+acompanhar: pg_stat_statements (piores consultas) · pg_stat_database (contadores) · pg_database_size
+se a escrita for o problema: adicione duas réplicas de leitura
+```
+
+A linha de acompanhamento ganha ✓ ("A1"). As outras três ficam na cor de alerta: "(1.000 − 400) ÷ 20 = **30 meses** (A2)" · "× fator de pico 5 ≈ **350/s** (A2)" · "réplica não alivia escrita (§2)".
+
+**NARRAÇÃO:**
+No aprofundado, peça o que A1 e A2 ensinaram: onde estão os números, e as contas de bolso.
+Onde olhar confere: as piores consultas, os contadores de escrita e o tamanho, como em A1.
+As contas, não. Meses até encher começa da capacidade menos o que já está usado: seiscentos gigas, divididos por vinte, dão trinta meses, não cinquenta. E as escritas por segundo saíram na média do dia. No pico, multiplique pelo fator de pico: perto de trezentas e cinquenta por segundo.
+E a última linha é o segundo vício dela: propor réplicas para um problema de escrita. Réplica alivia a leitura, e só a leitura: toda escrita continua indo para um banco só, como na seção dois.
+A IA buscou os nomes das consultas em segundos. A conta e o degrau, quem conferiu foi você.
 
 ### 9. Fechamento (≈ 20 s)
 
@@ -202,7 +245,7 @@ Na próxima aula: as réplicas de leitura e o dado velho que elas trazem.
 
 ## Teste da aula (opcional, para se autoavaliar)
 
-> Banco completo (14 perguntas, com gabarito): `banco-de-perguntas.md`.
+> Banco completo (15 perguntas, com gabarito): `banco-de-perguntas.md`.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 

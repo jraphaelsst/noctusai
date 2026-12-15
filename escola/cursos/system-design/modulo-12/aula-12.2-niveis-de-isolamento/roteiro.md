@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 12 · Dados distribuídos II: consistência, transações e consenso |
-| Duração-alvo | ~9,8 min de narração (≈ 1711 palavras a ~175 palavras/min; sem teto, decisão do dono 2026-12-15), mais as pausas de interação |
+| Duração-alvo | ~11,2 min de narração (≈ 1964 palavras a ~175 palavras/min; sem teto, decisão do dono 2026-12-15), mais as pausas de interação |
 | Objetivo | Ao final, o aluno escolhe o isolamento certo para cada caso: sabe o que o nível padrão deixa passar (leitura torta, atualização perdida, *write skew*) e quando subir o nível de uma transação, aceitando refazê-la. |
 | Pré-requisito | Aula 12.1 (condição de corrida) · Aula 3.3 (transações e ACID) |
 | Fontes (internas, não narradas) | **Lacuna do especialista** (ele só nomeia as letras do ACID); gancho: E1, vídeo `E1:V17` [11:01] (a confusão entre o "C" e o "I"). Núcleo: DDIA cap. 7 (read committed, snapshot isolation, atualização perdida, *write skew*, o caso dos médicos de plantão, fantasmas e materializar o conflito, SSI vs. 2PL) · docs do Postgres, *Transaction Isolation* (padrão READ COMMITTED; REPEATABLE READ implementado como snapshot; SERIALIZABLE com SSI e erro de serialização) · Berenson et al., *A Critique of ANSI SQL Isolation Levels*, 1995 (os nomes do padrão são ambíguos) · docs do Postgres, *Appendix A. PostgreSQL Error Codes* (40001 serialization_failure, 40P01 deadlock_detected) e a recomendação de refazer a transação inteira |
 | Precisão ensinada (⚠) | o nome do nível não diz o comportamento: o mesmo nome significa coisas diferentes em bancos diferentes (o REPEATABLE READ do Postgres é snapshot; o "serializable" de alguns bancos também é); o *write skew* passa até pelo snapshot, porque cada transação escreve numa linha diferente |
 | Aplicação de referência | carteira digital com duas contas (simulada) · escala de plantão médico, o *write skew* (simulada) — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro. Mapa do assunto, objetivos e banco completo (14 perguntas) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro. Mapa do assunto, objetivos e banco completo (15 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): o laço de nova tentativa com regras (transação inteira, poucas tentativas, só erro de serialização ou impasse, nada externo dentro); bloco novo "Com a IA"; teste 3 vira cenário · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" com A1 (descobrir e mudar o nível; leitura suja), A2 (mesmo nome, comportamentos diferentes: Postgres, MySQL, Oracle), A3 (o plantão em duas sessões, com as mensagens do erro `40001`), A4 (linhas que ainda não existem: contador com escrita atômica), A5 (o laço em pseudocódigo e a conta p^N); glossário + 2 termos; teste 1 trocado por um de interpretar; ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): o laço de nova tentativa com regras (transação inteira, poucas tentativas, só erro de serialização ou impasse, nada externo dentro); bloco novo "Com a IA"; teste 3 vira cenário · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" com A1 (descobrir e mudar o nível; leitura suja), A2 (mesmo nome, comportamentos diferentes: Postgres, MySQL, Oracle), A3 (o plantão em duas sessões, com as mensagens do erro `40001`), A4 (linhas que ainda não existem: contador com escrita atômica), A5 (o laço em pseudocódigo e a conta p^N); glossário + 2 termos; teste 1 trocado por um de interpretar; ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -174,14 +174,35 @@ Por que poucas tentativas bastam? Se a chance de conflito numa tentativa é **p*
 Mas, se o conflito passa de uns trinta por cento das tentativas, o problema não é o número de tentativas. A disputa está alta demais, e vale trocar por uma escrita atômica ou por uma linha de contador.
 E a espera é **sorteada** por um motivo: para que as duas transações que brigaram não voltem no mesmo instante e briguem de novo.
 
-### 8. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 2 min)
 
-**TELA:** um cartão "peça à IA": "roteiro com duas sessões que reproduz o plantão no meu banco + o que cada nível faz nele". Ao lado, um cartão "confira", com dois itens: "isolamento serializável ligado para o banco inteiro? ✗ (só na transação da regra)" e "laço que refaz só o último comando, tenta para sempre ou pega qualquer erro? ✗".
+**TELA:** o título "Com a IA" e os dois rótulos que vêm a seguir: IA1 o básico com a IA · IA2 aprofundando com a IA. Num canto, a etiqueta "a IA executa, você julga". O assistente aparece como um terminal genérico do Claude Code (exemplo; vale qualquer assistente).
 
 **NARRAÇÃO:**
-Com a IA, peça o roteiro das duas sessões e peça para ela explicar, antes, o que o **seu** banco faz em cada nível. Depois confira duas coisas.
-Primeiro, se ela subiu o isolamento do banco inteiro para serializável, numa configuração global. A regra pede o nível alto só na transação que protege o conjunto.
-Segundo, o laço de nova tentativa. É comum a IA refazer só o último comando, tentar para sempre ou capturar qualquer erro. O certo é refazer a transação inteira, poucas vezes, e só para o erro de serialização ou de impasse.
+Agora a aula de novo, com um assistente de IA. O exemplo aqui é o Claude Code, mas vale para qualquer assistente. A IA executa; quem julga é você, com o que acabou de aprender. E ela nem sempre acerta.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o pedido, em texto: "Uso Postgres. Qual o nível de isolamento padrão, e o que cada nível deixa passar? Use o exemplo do plantão: pelo menos um médico de plantão." Embaixo, uma resposta plausível em três linhas: "padrão: read committed (deixa passar leitura torta e atualização perdida)" · "repeatable read (snapshot): segura essas; o plantão (*write skew*) passa" · "serializable: segura o plantão; cancela transações, que precisam ser refeitas". Ao lado, o cartão "confira": "padrão do **seu** banco? ✓" · "plantão só no serializável? ✓" · "'repeatable read é igual em todo banco'? (se aparecer, ✗)".
+
+**NARRAÇÃO:**
+Primeiro o básico. Você diz qual é o seu banco e pede a escada: qual o nível padrão e o que cada degrau deixa passar, usando o plantão como exemplo.
+Uma resposta boa diz: no Postgres, o padrão é read committed; o snapshot segura a leitura torta, mas o plantão passa; e o plantão só para no serializável, que pode cancelar transações e pede nova tentativa.
+Confira com a aula. Ela falou do **seu** banco, ou de um banco genérico? Ela disse que o plantão passa pelo snapshot? E, se a resposta disser que o repeatable read é igual em qualquer banco, desconfie: o nome não garante o comportamento. É o conselho do Da prática.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** novo pedido: "Escreva o roteiro de duas sessões `psql` que reproduz o plantão, e o laço de nova tentativa em Python para a transação de sair do plantão." Dois terminais rodam o roteiro: "repeatable read → 0 de plantão" e "serializable → `40001`" (✓, A3). Depois, o código devolvido, com quatro trechos em alerta: `ALTER DATABASE app SET default_transaction_isolation = 'serializable';` · `while True:` · `except Exception:` · o laço refazendo só o `UPDATE`. Quatro cartões "pegue na revisão": "serializável no banco inteiro? ✗ só na transação da regra (A1)" · "refaz só o último comando? ✗ a transação inteira (A5)" · "tenta para sempre? ✗ poucas vezes, espera sorteada (A5)" · "pega qualquer erro? ✗ só `40001` ou `40P01` (A5)". Por último, um envelope "e-mail" dentro do laço, barrado: "só depois do commit".
+
+**NARRAÇÃO:**
+Agora o aprofundando. Peça o roteiro das duas sessões da parte A3, e o laço de nova tentativa da parte A5 para a transação de sair do plantão.
+Primeiro, rode o roteiro. Ele precisa mostrar o zero de plantão no repeatable read e o erro quarenta mil e um no serializável. Se não mostrar, ou o roteiro está errado, ou o seu banco se comporta diferente, e isso você só descobre rodando.
+Depois, leia o código. Quatro erros típicos.
+Um: ela sobe o isolamento do banco inteiro para serializável, numa configuração global. A regra pede o nível alto só na transação que protege o conjunto.
+Dois: o laço refaz só o último comando. O certo é refazer a transação inteira, desde a primeira leitura, porque a decisão foi tomada sobre dados que mudaram.
+Três: o laço tenta para sempre. O certo é poucas vezes, com uma espera curta e sorteada.
+Quatro: o laço captura qualquer erro. O certo é repetir só no erro de serialização ou de impasse, e devolver os outros.
+E, se o e-mail de aviso estiver dentro do laço, ele pode sair duas vezes. Peça para mandar só depois da confirmação.
 
 ### 9. Fechamento (≈ 15 s)
 

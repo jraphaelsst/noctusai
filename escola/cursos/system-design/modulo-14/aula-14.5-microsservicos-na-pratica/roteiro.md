@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 14 · Nuvem, custo e segurança de arquitetura |
-| Duração-alvo | ~10,1 min de narração (≈ 1.766 palavras a ~175 palavras/min, das quais 925 na seção "Aprofundando"), sem teto de tempo, mais as pausas de interação |
+| Duração-alvo | ~11,1 min de narração (≈ 1.938 palavras a ~175 palavras/min, das quais 925 na seção "Aprofundando" e 247 na seção "Com a IA"), sem teto de tempo, mais as pausas de interação |
 | Objetivo | Ao final, o aluno monta as peças que todo desenho de microsserviços tem (gateway, descoberta de serviços, comunicação síncrona e assíncrona) e faz o inventário de custo de cada peça antes de decidir separar um serviço. |
 | Pré-requisito | Aula 9.4 (monólito modular primeiro) · Módulo 10 (contextos) · Aulas 7.4 (retry e circuit breaker), 7.5 (idempotência) e 6.8 (fila e worker) · Aulas 14.1 a 14.4 |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V01` [04:01–05:01] (gateway como porteiro que sabe o endereço de cada serviço) · E1, vídeo `E1:V44` [04:01–06:31] (banco próprio, escala e times independentes; a lista do que um microsserviço exige: comunicação, pipelines, versionamento, monitoramento, rastreio, logs, mensageria, time de operação) · E1, vídeo `E1:V17` [15:01–16:00] (gateway com roteamento, autenticação centralizada e limite de taxa) · S3 L05 0:47:30–0:53:30 (insights I2-34 a I2-40) · Netflix OSS (Zuul e Eureka, repositórios e blog de tecnologia públicos) · Uber Engineering, "Introducing Domain-Oriented Microservice Architecture" (2020) · Newman, *Building Microservices*, 2ª ed. (2021) · Google SRE Book, cap. 3 e 22 (disponibilidade em série; sobrecarga e amplificação de retry) · checagem de fatos 2026-12-15: Uber, "Introducing Domain-Oriented Microservice Architecture", 23/7/2020, https://www.uber.com/blog/microservice-architecture/ ("around 2,200 critical microservices"; gateway como ponto de entrada único de um domínio) · Netflix OSS: repositórios públicos https://github.com/Netflix/eureka (criado em 26/7/2012) e https://github.com/Netflix/zuul (criado em 13/3/2013), datas lidas pela API do GitHub; o blog da Netflix recusou a leitura automática; todos lido 2026-12-15 |
 | Aplicação de referência | Netflix (gateway e descoberta) · Uber (serviços agrupados por domínio), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (15 perguntas) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (16 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): disponibilidade em cadeia se multiplica (5 × 99,9% ≈ 99,5%); amplificação de retry (3 × 3 × 3 = 27); bloco novo "Com a IA" (monólito distribuído); teste 2 vira cenário · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A6 (orçamento de tempo na cadeia e as contas com outros números, gateway na prática com tabela de rotas e 429, descoberta por DNS interno e verificação de saúde, inventário de custo com números, achar o monólito distribuído pelas permissões de escrita, datas dos casos Netflix e Uber); ponteiros no teste; narração inalterada · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): disponibilidade em cadeia se multiplica (5 × 99,9% ≈ 99,5%); amplificação de retry (3 × 3 × 3 = 27); bloco novo "Com a IA" (monólito distribuído); teste 2 vira cenário · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A6 (orçamento de tempo na cadeia e as contas com outros números, gateway na prática com tabela de rotas e 429, descoberta por DNS interno e verificação de saúde, inventário de custo com números, achar o monólito distribuído pelas permissões de escrita, datas dos casos Netflix e Uber); ponteiros no teste; narração inalterada · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -193,12 +193,29 @@ A Netflix abriu o código do seu registro de serviços, o Eureka, em dois mil e 
 A Uber publicou, em julho de dois mil e vinte, um texto contando que tinha cerca de dois mil e duzentos microsserviços críticos. E que passou a agrupá-los por domínio, cada grupo atrás de um gateway próprio.
 O sentido dos dois casos é o mesmo da aula. Essas peças nasceram para resolver problemas de empresas com centenas de serviços e de times. O desenho que elas pedem só se paga com problemas desse tamanho.
 
-### 8. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 1 min 25 s)
 
-**TELA:** um cartão "peça à IA": "revise este desenho de serviços como um arquiteto cético". Ao lado, um cartão "confira", com três itens: "cadeia síncrona sem tempo limite? ✗" · "retry em todas as camadas? ✗" · "dois serviços gravando nas mesmas tabelas? ✗ (monólito distribuído)".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code (o assistente de exemplo do curso; vale qualquer um), com o selo "a IA executa, você julga". O pedido: "Meu app de celular fala com seis serviços. Que peças um desenho de microsserviços precisa, e como os serviços devem conversar?" A resposta (exemplo plausível): "gateway de API (um endereço, token, limite de taxa); descoberta de serviços (DNS interno); chamadas HTTP síncronas entre todos, que é mais simples; e a regra 'pedido acima de R$ 500 exige análise' no gateway, para valer para todos." Cartão "confira": "gateway ✓" · "descoberta ✓" · "síncrono para tudo ✗ → avisar um fato: assíncrono (§4)" · "regra de negócio no gateway ✗ (§2)".
 
 **NARRAÇÃO:**
-Com a IA, peça uma revisão do desenho de serviços. Muitas vezes ela vai propor separar mais do que a carga pede, então confira o inventário de custo. E procure três erros que aparecem muito em código gerado: a cadeia de chamadas síncronas sem tempo limite; o retry repetido em todas as camadas; e dois serviços lendo e gravando as mesmas tabelas. Isso não é microsserviço. É um monólito distribuído, com os custos dos dois.
+Agora, a aula inteira com um assistente de IA. No curso, o Claude Code serve de exemplo; vale qualquer um. A regra não muda: a IA executa, você julga.
+Primeiro, o básico. Peça as peças de que o app precisa e como os serviços devem conversar.
+A resposta acerta as duas primeiras peças: o gateway, com um endereço só, o token e o limite de taxa; e a descoberta, por DNS interno.
+Confira a terceira. "Use chamadas síncronas entre todos, é mais simples." A regra é outra: se você precisa da resposta para continuar, síncrono; se está avisando um fato, assíncrono.
+E repare na regra de negócio que ela pôs no gateway. Regra no gateway vira um monólito escondido na porta.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. Novo pedido: "Revise este desenho como um arquiteto cético: gateway → pedidos → pagamento → antifraude, tudo síncrono, 3 tentativas em cada camada. Avalie também separar o serviço de avaliações." A resposta propõe separar ainda avaliações, notificações e catálogo. Marcas se acendem: "separar mais do que a carga pede? → inventário de custo: ≈ US$ 243 por mês + 10 h de gente, por serviço (A4)"; "cadeia síncrona sem tempo limite ✗ → orçamento de tempo, prazo passado adiante (A1)"; "retry em todas as camadas ✗ → 3 × 3 × 3 = 27 chamadas no antifraude (§4)"; "pedidos e entrega gravando a tabela de pedidos ✗ → monólito distribuído (A5)".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça uma revisão do desenho de serviços, como um arquiteto cético. Muitas vezes ela vai propor separar mais do que a carga pede, então confira o inventário de custo, com a conta da A4: o que a separação paga em troca?
+E procure três erros que aparecem muito em código gerado.
+A cadeia de chamadas síncronas sem tempo limite. Cada salto tem de caber no que sobrou do prazo, como na A1.
+O retry repetido em todas as camadas. Três tentativas em três camadas são vinte e sete chamadas no último serviço.
+E dois serviços lendo e gravando as mesmas tabelas. Isso não é microsserviço. É um monólito distribuído, com os custos dos dois. A consulta de permissões da A5 mostra quem escreve onde.
 
 ### 9. Fechamento (≈ 15 s)
 

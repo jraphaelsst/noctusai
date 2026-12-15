@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 1 · Juros, inflação e tempo |
-| Duração-alvo | ~12,3 min de narração (≈ 2150 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
+| Duração-alvo | ~13,6 min de narração (≈ 2372 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
 | Objetivo | Ao final, o aluno explica como funcionam o rotativo e o parcelamento da fatura do cartão (e o limite de um ciclo do rotativo), calcula o custo do rotativo e do parcelamento ao mês, ao ano e em reais, aplica o teto legal de juros e encargos (até o valor original da dívida) sabendo o que ele cobre e o que não muda, compara a dívida com uma reserva aplicada em 12 e 120 meses, e decide entre pagar à vista e parcelar "sem juros" pela taxa implícita. |
 | Pré-requisito | Aula 1.5 (valor presente de parcelas, custo de oportunidade, funções da planilha) · aula 0.5 (CET, ordem das dívidas, direitos) |
 | Fontes (internas, não narradas) | Aula 0.5 §3 (tetos do cheque especial, 8% a.m., e do rotativo, 100% da dívida original; conferir a Res. CMN 4.765/2019 fica com o M0), A1 (a fatura mostra as taxas do rotativo e do parcelamento), A4 (quitar × investir × guardar), A5 (portabilidade, troca de dívida) · aula 0.4 A3 (CDB 100% do CDI por 1 ano: 11,26% líquido; tabela do IR) e A4 (usar e repor a reserva) · aula 1.5 A4–A5 (VP de parcelas, PGTO) · BCB, *Caderno de Educação Financeira* (crédito e dívidas; `08` §1) · ANBIMA CPA, item 3 (via GRADE) · **Lei 14.690/2023, art. 28, caput e §1º**, https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/lei/l14690.htm (lido 2026-12-15): se os limites não forem aprovados em 90 dias da publicação (03/10/2023), "o total cobrado em cada caso a título de juros e encargos financeiros não poderá exceder o valor original da dívida" · **Res. CMN 4.549/2017, texto consolidado com a Res. CMN 5.112/2023**, https://normativos.bcb.gov.br/Lists/Normativos/Attachments/50330/Res_4549_v2_L.pdf (lido 2026-12-15): art. 1º (rotativo só até o vencimento da fatura subsequente), art. 2º (depois, parcelamento em condições mais vantajosas; vedado voltar ao rotativo com valores já parcelados), art. 2º-A (juros = remuneratórios; encargos = multa, juros de mora, tarifas e comissões; valor original = saldo financiado; se o rotativo migra para o parcelamento, vale o montante inicial do rotativo e a contagem desde o início dele), art. 2º-B (valores detalhados na fatura), art. 2º-C (renegociação também limitada, descontados os juros e encargos já pagos), art. 2º-D (vale para operações feitas depois dos 90 dias do art. 28 da lei), art. 4º (não se aplica a cartões com pagamento consignado em folha) · **taxas médias**, BCB/SGS: série 22022, "Taxa média de juros das operações de crédito com recursos livres — Pessoas físicas — Cartão de crédito rotativo" (% a.a., mensal), https://dadosabertos.bcb.gov.br/dataset/22022-taxa-media-de-juros-das-operacoes-de-credito-com-recursos-livres---pessoas-fisicas---cartao-d e https://api.bcb.gov.br/dados/serie/bcdata.sgs.22022/dados/ultimos/3?formato=json (lido 2026-12-15): ago/2026 444,89% · set 451,57% · out 445,99%; série 22023, "… Cartão de crédito parcelado" (% a.a.), https://dadosabertos.bcb.gov.br/dataset/22023-taxa-media-de-juros-das-operacoes-de-credito-com-recursos-livres---pessoas-fisicas---cartao-d e https://api.bcb.gov.br/dados/serie/bcdata.sgs.22023/dados/ultimos/3?formato=json (lido 2026-12-15): ago 192,08% · set 193,01% · out 194,68% · conversões ao mês, prazos, tabelas e o caso da loja: [conta nossa] · hipótese de CDI constante em 13,65% por 10 anos: [análise], cenário, não previsão · ordem "fatura inteira → reserva → crédito mais barato": [análise] |
 | Caso real | As taxas médias do cartão no Brasil, out/2026 (Banco Central): rotativo 445,99% ao ano (≈ 15,2% ao mês), parcelamento da fatura 194,68% ao ano (≈ 9,4% ao mês). Com esse custo, uma fatura de R$ 2.000 no rotativo dobraria em menos de 5 meses; o teto legal (Lei 14.690/2023 e Res. CMN 5.112/2023) para os juros e encargos no valor original. Contra a mesma quantia numa reserva: R$ 2.225 em 12 meses. Exemplo da aula: a fatura e a compra parceladas são exemplos com valores inventados. |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho |
-| Mudanças | v1 (2026-12-15): primeira versão. Conteúdo "a escrever" na GRADE (BCB); não há texto do caderno destinado a esta aula. O exercício é o do módulo (GRADE: "rotativo do cartão × reserva aplicada em 12 e 120 meses"). A Lei 14.690/2023 e a Res. CMN 4.549/2017, citadas de memória na aula 0.5, foram conferidas aqui no texto oficial. Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). |
+| Mudanças | v1 (2026-12-15): primeira versão. Conteúdo "a escrever" na GRADE (BCB); não há texto do caderno destinado a esta aula. O exercício é o do módulo (GRADE: "rotativo do cartão × reserva aplicada em 12 e 120 meses"). A Lei 14.690/2023 e a Res. CMN 4.549/2017, citadas de memória na aula 0.5, foram conferidas aqui no texto oficial. Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção | não produzida (fase de conteúdo, sem mídia) |
 
 ---
@@ -137,15 +137,26 @@ E quatro crenças erradas.
 "Parcelado sem juros é sempre melhor." Só quando não há desconto à vista, ou quando a taxa implícita é menor do que o seu dinheiro rende. Faça a conta.
 "Não posso usar a reserva para pagar a fatura." Pode, e muitas vezes deve: ela existe para que um aperto não vire dívida cara.
 
-### 7. Com a IA (≈ 25 s)
+### 7. Com a IA (≈ 1 min 40 s)
 
-**TELA:** um cartão "peça à IA": "a taxa do rotativo do meu cartão é X% ao mês e a do parcelamento é Y% ao mês; tenho R$ Z de reserva; monte a comparação em reais para 1, 6 e 12 meses, considerando o teto legal". Um cartão "confira", com três itens que ganham ✗: "taxa anual ÷ 12", "ignorou o teto ou disse que ele limita a taxa", "comparou parcelado sem juros só pelo total, sem o desconto à vista".
+#### IA1 — o básico com a IA
+
+**TELA:** um cartão "peça à IA": "Minha fatura é de R$ 2.000 e não consigo pagar tudo. Compare entrar no rotativo, parcelar a fatura e usar a minha reserva. Não recomende banco nem produto." Um cartão "a IA devolveu" (exemplo): "Use a reserva: o rotativo e o parcelamento da fatura estão entre os créditos mais caros do país. Depois, reponha a reserva. Se não der, pague o mínimo: assim você não paga juros." Um cartão "confira": "a ordem ✓"; "'pague o mínimo e não paga juros' ✗: o que não for pago vira rotativo"; "taxa média ≠ a do seu cartão: veja a fatura".
 
 **NARRAÇÃO:**
-A IA monta bem essa comparação. Confira três erros comuns.
-Ela pode transformar a taxa anual em mensal dividindo por doze: com taxas desse tamanho, o erro é enorme.
-Ela pode ignorar o teto legal, ou descrevê-lo errado, como se ele limitasse a taxa.
-E, na compra parcelada, ela pode comparar só o total das parcelas com o preço, sem trazer as parcelas a valor presente nem considerar o desconto à vista.
+Agora, a aula feita com um assistente de IA. Primeiro, o básico. Peça: "a minha fatura é de dois mil reais e não consigo pagar tudo. Compare entrar no rotativo, parcelar a fatura e usar a reserva; não recomende banco nem produto".
+Uma resposta típica acerta a ordem: a reserva ganha, porque o rotativo e o parcelamento estão entre os créditos mais caros do país; depois, reponha a reserva. Confira com a seção dois: certo.
+Mas ela fecha com: "se não der, pague o mínimo, e assim você não paga juros". Errado: o que você não paga da fatura vira rotativo, com a taxa do rotativo. E as taxas que ela citar são médias, de alguma data. A do seu cartão está na sua fatura.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um cartão "peça à IA": "Converta o rotativo de 445,99% ao ano para ao mês; diga o que o teto legal limita; e compare R$ 3.000 em 10 × R$ 300 sem juros com R$ 2.700 à vista, com o meu dinheiro rendendo 0,92% ao mês." Resposta de exemplo: "445,99% ÷ 12 = 37,2% ao mês. A lei limita a taxa a 100% ao ano. Parcelado: 10 × R$ 300 = R$ 3.000, mais que R$ 2.700: pague à vista." Marcas: "dividiu por 12 ✗ (certo: 5,4599^(1/12) − 1 ≈ 15,19% ao mês)"; "teto como limite da taxa ✗ (limita o total de juros e encargos ao valor original)"; "comparou só o total ✗ (valor presente das parcelas: R$ 2.854; taxa implícita: 1,96% ao mês)".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Aplique as partes A dois a A quatro: peça a taxa do rotativo ao mês, o que o teto legal limita, e a comparação entre três mil reais em dez vezes sem juros e dois mil e setecentos à vista.
+Três erros típicos. Ela divide a taxa anual por doze: trinta e sete por cento ao mês. Com taxas desse tamanho, o erro é enorme; o certo, pela potência, é uns quinze vírgula dezenove.
+Ela ignora o teto legal, ou o descreve como se limitasse a taxa. Pela parte A três, ele limita o total de juros e encargos ao valor original da dívida; a taxa continua livre.
+E, na compra, ela compara só o total das parcelas com o preço à vista. Desta vez a conclusão bateu, mas por acaso. Traga as parcelas a valor presente, dois mil oitocentos e cinquenta e quatro, ou calcule a taxa implícita, um vírgula noventa e seis por cento ao mês. Com um desconto pequeno, a conta incompleta erraria.
 
 ### 8. Fechamento (≈ 35 s)
 

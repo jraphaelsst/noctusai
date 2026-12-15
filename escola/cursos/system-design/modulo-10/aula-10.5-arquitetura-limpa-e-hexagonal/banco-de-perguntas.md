@@ -143,11 +143,30 @@ No seu projeto, a fábrica tem `else: return PagamentosFake()` como caso padrão
 - *Gabarito:* a fábrica devolve o Fake em produção: os pedidos "são aprovados" sem cobrar ninguém. Ela deveria recusar valor desconhecido com erro na partida (`raise ValueError("PAGAMENTO desconhecido")`), para o problema aparecer antes do primeiro cliente.
 - *Erro típico:* "o Fake como padrão é mais seguro". Seguro para teste; em produção, é cobrança silenciosamente desligada.
 
+**P15 · O6 · interpretar · → §10, A1**
+Para a porta `Notificacoes` (contrato: número de telefone inválido → `Recusado`), a IA escreveu:
+
+```python
+class FakeNotificacoes:
+    def enviar(self, telefone, texto): return Enviado()
+
+def criar_notificacoes(config):
+    if config == "twilio": return TwilioNotificacoes()
+    return FakeNotificacoes()
+
+def test_enviar():
+    n = MagicMock(); confirmar_consulta(n); n.enviar.assert_called()
+```
+
+Aponte os três problemas e o conserto de cada um.
+- *Gabarito:* (1) o Fake sempre envia: precisa recusar o número inválido como o real recusa, senão o que passa no Fake falha em produção; a suíte de contrato pega isso (A1). (2) a fábrica devolve o Fake para qualquer configuração desconhecida: um erro de digitação em produção e nada é enviado, em silêncio; valor desconhecido é erro (A1). (3) o teste com *mock* só confere que `enviar` foi chamado; a suíte de contrato roda o mesmo teste de comportamento no Fake e no real, como "número inválido → Recusado" (§10, A1).
+- *Erro típico:* ver só o *mock*. O padrão silencioso da fábrica é o mais perigoso dos três, porque não aparece em teste nenhum.
+
 ### Conferência nos dois sentidos (2026-12-15)
 
 - Toda pergunta aponta seção existente desta aula (§2–§10, A1–A4) ou aulas anteriores (0.5, 3.2 §3); nenhuma aponta aula posterior.
-- Objetivos cobertos: O1 (P1, P2, P12), O2 (P3, P4), O3 (P5, P6, P13), O4 (P7, P8, P14), O5 (P9), O6 (P10, P11).
-- Tipos: explicar (P1), calcular (P9), achar (P7, P14), diferenciar (P3, P4), decidir (P5, P6, P8), refutar (P10, P13), interpretar (P2, P11, P12).
+- Objetivos cobertos: O1 (P1, P2, P12), O2 (P3, P4), O3 (P5, P6, P13), O4 (P7, P8, P14), O5 (P9), O6 (P10, P11, P15).
+- Tipos: explicar (P1), calcular (P9), achar (P7, P14), diferenciar (P3, P4), decidir (P5, P6, P8), refutar (P10, P13), interpretar (P2, P11, P12, P15).
 - Exercício: o passo 3 (real, Fake, fábrica e teste de contrato) tem o "como" em A1; o passo 4 (invariante e restrição) tem o "como" em A2.
 
 ## Revisão
@@ -156,3 +175,4 @@ No seu projeto, a fábrica tem `else: return PagamentosFake()` como caso padrão
 - **2026-12-15 (Aprofundando narrado, decisão do dono):** a antiga leitura "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (TELA + NARRAÇÃO, partes A1, A2… com os mesmos números); sem teto de tempo. Os ponteiros `→ An` continuam válidos; nenhuma pergunta mudou.
 - **Erro de precisão corrigido:** a resposta 3 do teste ("no banco, uma restrição ou uma função") deixava entender que um `CHECK` garante "pedido confirmado não muda de valor"; essa regra compara antes e depois e pede um gatilho. A resposta foi reescrita e aponta A2.
 - **Lacunas que ficaram:** o código de A1 é um esqueleto mostrado na tela (o adaptador real do Stripe não está escrito); o número exato do cartão de teste que recusa fica na documentação do fornecedor, não na aula.
+- **2026-12-15 (ordem nova; Com a IA como demonstração, decisão do dono):** a seção Com a IA (§10) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA); os erros típicos antigos continuam nela. Nova pergunta P15 (interpretar a saída da IA no nível aprofundado). Banco com 15 perguntas; os ponteiros antigos para a seção Com a IA continuam válidos.

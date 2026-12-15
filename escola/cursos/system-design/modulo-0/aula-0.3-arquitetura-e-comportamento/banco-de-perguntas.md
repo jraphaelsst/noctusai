@@ -156,13 +156,18 @@ Explique, com o caso do S3 em 2017, como um defeito num serviço virou falha par
 - *Gabarito:* um comando com um parâmetro digitado errado tirou de operação muito mais servidores do que devia; o S3 da região ficou fora por cerca de quatro horas. Os sistemas que dependiam dele sem plano B pararam junto. É a situação "falha", com a causa mais comum que a aula cita: uma configuração errada.
 - *Erro típico:* "foi falta de servidor (pressão)". Não houve pico: houve um erro humano numa peça de que muitos dependiam.
 
+**P14 · O3, O4, O8 · interpretar · → §8; A1; A2**
+A IA devolveu esta tabela para o seu app de agendamento de consultas: "confirmação por SMS · timeout de 20 s · plano B: parar (não agenda sem o SMS)" e "pagamento do sinal · sem timeout · plano B: degradar (agenda e cobra depois)". O SMS normalmente responde em 0,3 s. O que você corrige em cada linha?
+- *Gabarito:* SMS: 20 s é quase setenta vezes o tempo normal; o timeout fica um pouco acima dos 0,3 s (por exemplo, 1 s) (A1). E o plano B é esperar: o SMS pode sair depois, pela fila, sem prejuízo; recusar a consulta por falta de SMS é pior para quem usa (A2). Pagamento do sinal: sem timeout, uma lentidão prende cada pedido e derruba a capacidade (A1); precisa de timeout. E o plano é parar: agendar sem a cobrança que garante a vaga é pior do que pedir para tentar de novo (A2).
+- *Erro típico:* conferir só o que acontece quando cai. A tabela da IA não trata o "fica lenta", e é ele que pede o timeout.
+
 ### Conferência nos dois sentidos (2026-12-15)
 
-- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P13 · O3: P4, P5 · O4: P6 · O5: P7, P8 · O6: P9, P10 · O7: P11 · O8: P12.
+- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P13 · O3: P4, P5, P14 · O4: P6, P14 · O5: P7, P8 · O6: P9, P10 · O7: P11 · O8: P12, P14.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** P5 usa a fórmula e o efeito do timeout do A1; P6 a tabela do A2; P9 e P10 os sinais e o `top` do A3; P13 o caso do A4; P8 a frase do §4 ("as cópias aliviam as leituras; as gravações continuam indo todas para o banco principal").
 - **Todo item do mapa tem seção:** sim.
 - **Releitura como aluno:** P10 traz "se ele só consegue usar um núcleo, ele mesmo pode ser o gargalo" no gabarito; isso não está ensinado e não é cobrado: a pergunta cobra o significado de 100% (A3). O exercício (passo 5) pede "plano B (degradar, esperar ou parar)": agora ensinado no A2.
-- **Contagem por tipo:** diferenciar 2 (P1, P3) · explicar 2 (P2, P13) · decidir 5 (P4, P6, P7, P11, P12) · calcular 1 (P5) · refutar 1 (P8) · interpretar 1 (P9) · achar 1 (P10). **Total: 13.**
+- **Contagem por tipo:** diferenciar 2 (P1, P3) · explicar 2 (P2, P13) · decidir 5 (P4, P6, P7, P11, P12) · calcular 1 (P5) · refutar 1 (P8) · interpretar 2 (P9, P14) · achar 1 (P10). **Total: 14.**
 - **Teste da aula:** P4, P7 e P11.
 
 ## Revisão
@@ -179,3 +184,4 @@ Explique, com o caso do S3 em 2017, como um defeito num serviço virou falha par
   concorrência (aula 5.4) e de conexões (aula 1.2).
 - 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 808 → 1.653 palavras (~4,6 → ~9,4 min).
 - 2026-12-15 — checagem de fatos: 1 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados). Fontes com URL na ficha do roteiro.
+- 2026-12-15 (ordem nova e "Com a IA" como demonstração, decisão do dono): a aula segue Da prática → Aprofundando → Com a IA; o §8 "Com a IA" demonstra a aula com uma IA em duas partes, IA1 (o básico) e IA2 (aprofundando), com os erros típicos antigos mantidos no IA2 (ou no IA1, quando são do básico). As perguntas que apontam para §8 continuam valendo. Nova P14 (interpretar, → §8): ler a saída da IA no nível do Aprofundando, com números diferentes dos da demonstração. Narração 1.653 → 1.839 palavras.

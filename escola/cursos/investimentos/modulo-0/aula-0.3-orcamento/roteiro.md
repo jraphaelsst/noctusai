@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 0 · Dinheiro e você |
-| Duração-alvo | ~9,1 min de narração (≈ 1594 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
+| Duração-alvo | ~10,4 min de narração (≈ 1826 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
 | Objetivo | Ao final, o aluno monta o orçamento de um mês: renda líquida, gastos fixos, variáveis e eventuais (anuais ÷ 12), sobra e taxa de poupança; registra o cartão de crédito no mês em que o dinheiro sai e lista as parcelas futuras; compara previsto × realizado; e julga métodos prontos (50/30/20) e o orçamento com renda variável. |
 | Pré-requisito | Aula 0.2 |
 | Fontes (internas, não narradas) | BCB, *Caderno de Educação Financeira — Gestão de Finanças Pessoais* (2ª ed. rev. 2026, T1; `08` §1: "orçamento"), ementa citada pela GRADE como BCB M2 · ANBIMA CPA, item 3 (`08` §1) · IBGE, Pesquisa de Orçamentos Familiares (POF) 2017-2018, divulgada em 2019: habitação 36,6%, transporte 18,1% e alimentação 17,5% da despesa de consumo das famílias (confirmado: IBGE, *POF 2017-2018: primeiros resultados*, Rio de Janeiro, 2019, Tabela 5 e texto: habitação 36,6%, transporte 18,1%, alimentação 17,5%; os três somam 72,2% da despesa de consumo média mensal das famílias; https://biblioteca.ibge.gov.br/visualizacao/livros/liv101670.pdf, lido 2026-12-15) · regra 50/30/20: E. Warren e A. W. Tyagi, *All Your Worth* (2005) · exemplo da Bia (continuação da aula 0.2), renda variável e "pague-se primeiro": [análise] |
 | Caso real | POF 2017-2018 (IBGE): moradia, transporte e alimentação somam 72,2% da despesa de consumo das famílias brasileiras (IBGE, 2019). Exemplo da aula: o orçamento da Bia (inventado, valores de exemplo), que continua o da aula 0.2. |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho |
-| Mudanças | v1 (2026-12-15): primeira versão. Conteúdo do BCB reescrito a partir da ementa (`08` §1), sem leitura nova do PDF. Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). v1.1 (2026-12-15): checagem de fatos; números da POF conferidos na publicação do IBGE (2019). |
+| Mudanças | v1 (2026-12-15): primeira versão. Conteúdo do BCB reescrito a partir da ementa (`08` §1), sem leitura nova do PDF. Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). v1.1 (2026-12-15): checagem de fatos; números da POF conferidos na publicação do IBGE (2019). · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção | não produzida (fase de conteúdo, sem mídia) |
 
 ---
@@ -134,15 +134,27 @@ Quem é autônomo, comissionado ou tem renda que muda todo mês precisa de um cu
 Uma forma prudente, e isto é raciocínio nosso, é planejar o mês pela **renda dos meses fracos**, por exemplo a média dos três piores meses do último ano, e não pela média geral. Nos meses bons, o excesso vai para uma conta separada, de onde você tira o seu próprio "salário" nos meses fracos. Assim a casa vive com um valor estável, mesmo com a renda subindo e descendo.
 E para todo mundo vale o último passo: comparar o **previsto** com o **realizado**. No começo do mês, você escreve quanto espera gastar em cada categoria. No fim, anota quanto gastou de fato. A coluna da diferença mostra onde o plano errou. Se o mercado sempre estoura, o problema talvez seja o plano, não o mercado. Ajuste o previsto do mês seguinte com o que você aprendeu.
 
-### 7. Com a IA (≈ 25 s)
+### 7. Com a IA (≈ 1 min 45 s)
 
-**TELA:** um cartão "peça à IA": "monte uma planilha de orçamento com fixos, variáveis, eventuais ÷ 12 e sobra, com as fórmulas". Um cartão "confira", com três itens que ganham ✗: "parcelado somado inteiro no mês da compra", "renda bruta no lugar da líquida", "faltam os eventuais".
+#### IA1 — o básico com a IA
+
+**TELA:** um cartão "peça à IA": "Monte o meu orçamento do mês com fixos, variáveis e eventuais e mostre a sobra. Renda líquida R$ 4.000; fixos R$ 1.830; variáveis R$ 1.810; eventuais: presentes R$ 1.200 e óculos e dentista R$ 600 por ano." Um cartão "a IA devolveu" (exemplo): "R$ 4.000 − R$ 1.830 − R$ 1.810 = sobra de R$ 360." Um cartão "confira": "fixos e variáveis ✓"; "faltam os eventuais ÷ 12 ✗"; "a renda é a líquida? ✓".
 
 **NARRAÇÃO:**
-A IA é ótima para montar a planilha e escrever as fórmulas. Confira três erros comuns.
-Ela pode somar uma compra parcelada inteira no mês da compra, quando cada mês deveria receber só a parcela.
-Ela pode usar a renda bruta, antes dos descontos, quando o orçamento precisa da líquida.
-E ela muitas vezes esquece os gastos eventuais, se você não pedir. Peça sempre a linha "eventuais do ano dividido por doze".
+Agora, o orçamento feito com um assistente de IA. Primeiro, o básico. Passe a renda líquida e os gastos da Bia, inclusive os eventuais, e peça: "monte o orçamento do mês e mostre a sobra".
+Uma resposta típica: quatro mil, menos mil oitocentos e trinta, menos mil oitocentos e dez, sobra de trezentos e sessenta.
+Confira com a seção dois. Fixos e variáveis, certos. Mas a IA largou os eventuais pelo caminho, mesmo você tendo mandado. É o mesmo erro da Bia na aula anterior. Peça sempre a linha "eventuais do ano dividido por doze", e a sobra cai para duzentos e dez.
+Outra conferência: a renda que ela usou é a líquida, a que cai na conta? Se ela usar a bruta, antes dos descontos, a sobra sai inflada.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um cartão "peça à IA": "Monte a planilha com as colunas previsto e realizado e as fórmulas; calcule a taxa de poupança e o comprometido com parcelas. Inclua a geladeira de R$ 1.800 em 10 × R$ 180, comprada este mês." Resposta de exemplo: "Gastos do mês: R$ 3.790 + geladeira R$ 1.800. Falta de R$ 1.590. Taxa de poupança negativa. Sugestão: siga a regra 50/30/20." Marcas: "parcelado somado inteiro no mês da compra ✗ (o mês recebe R$ 180)"; "sobra R$ 30 · taxa de poupança 0,75% · comprometido 4,5% ✓"; "50/30/20 como obrigação ✗".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Aplique as partes A um a A três: peça a planilha com previsto e realizado, as fórmulas, a taxa de poupança e o comprometido com parcelas. E inclua a geladeira de mil e oitocentos em dez vezes de cento e oitenta.
+Aqui aparece o erro mais comum. A IA soma a geladeira inteira no mês da compra e diz que faltam mil quinhentos e noventa reais. Pela parte A dois, o mês recebe só a parcela, cento e oitenta. A sobra vira trinta reais, a taxa de poupança, zero vírgula setenta e cinco por cento, e o comprometido, quatro e meio por cento da renda.
+E ela fecha com "siga a regra cinquenta, trinta, vinte". A parte A quatro mostrou que a regra é um ponto de partida, não uma obrigação: as necessidades da Bia são uns sessenta e sete por cento, e o certo é o método que ela consegue manter.
+A IA monta a planilha rápido. Confira as fórmulas e os dados de cada linha antes de confiar no total.
 
 ### 8. Fechamento (≈ 21 s)
 

@@ -1,4 +1,10 @@
-# Grade do curso — System Design do zero ao profissional (v2.4)
+# Grade do curso — System Design do zero ao profissional (v2.5)
+
+> **v2.5, 2026-12-15 (decisão do dono): ordem nova e "Com a IA" demonstrado.** Cada aula segue
+> básico → O que você abre mão → Da prática → Aprofundando → **Com a IA por último**, que agora
+> demonstra a aula inteira com o assistente: **IA1** (o básico com a IA) e **IA2** (aprofundando com
+> a IA), cada uma com TELA + NARRAÇÃO e os erros típicos de antes. Cada banco ganhou uma pergunta de
+> interpretar a saída da IA. Narração total ≈ 19,9 h (209.244 palavras).
 
 > **v2.4, 2026-12-15 (decisão do dono): sem teto de tempo; o aprofundamento é narrado na aula.**
 > A leitura "Para aprofundar" da v2.3 virou a seção **"Aprofundando"** de cada roteiro (NARRAÇÃO + TELA,
@@ -371,6 +377,11 @@ ser revertidas uma a uma; a origem de cada uma está em `MAPA-DE-NECESSIDADES.md
 | 15.4 Chat | **15.4a** Difusão · **15.4b** Chat |
 
 **Contagem:** 102 → **105 aulas** (nível 1: 29 com o módulo 00 · nível 2: 33 · nível 3: 43).
+
+### v2.4 → v2.5 (2026-12-15): Com a IA por último, IA1 + IA2
+
+- Por script: "Da prática" e "Aprofundando" trocados de lugar (Da prática vem antes), seções renumeradas, ponteiros remapeados. Nas 6.7, 6.9 e 14.4, "O que você abre mão" voltou para antes de "Da prática".
+- Por aula: "Com a IA" reescrito como demonstração em duas partes (IA1, IA2); dependências que citavam o Com a IA antigo agora explicam na própria parte A; +1 pergunta "interpretar" por banco; ficha, README de cada módulo e duração atualizados. Conferido: 105 aulas com IA1/IA2, ordem certa, 0 ponteiro inválido.
 
 ### v2.3 → v2.4 (2026-12-15): "Aprofundando" narrado, sem teto
 

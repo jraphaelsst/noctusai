@@ -143,9 +143,14 @@ Numa revisão de código, você vê que a regra de frete foi copiada para `check
 - *Gabarito:* "Isto aumenta a rigidez: a regra de frete passa a viver em três lugares, e a próxima mudança vai precisar mexer nos três. Proposta: chamar a função que já existe em vez de copiar." Nomear o sintoma torna a crítica discutível.
 - *Erro típico:* "não gostei dessa mudança". Não diz o problema nem a saída, e vira questão de gosto.
 
+**P16 · O6 · interpretar · → §8**
+Você pediu à IA a regra "comissão em dobro no último dia do mês" e recebeu: "Criei `comissao_dobro.py` com `calcular_comissao_ultimo_dia()` e chamei a função em `api/vendas.py` e `relatorios/mensal.py`. Também criei a interface `IRegraDeComissao`, com a implementação `RegraDeComissaoPadrao`, para regras futuras." O que você aponta?
+- *Gabarito:* (1) a regra foi escrita num lugar novo, com mais pontos de chamada: a rigidez cresceu, em vez de a mudança entrar onde a regra de comissão já vive; (2) uma interface com uma implementação só, "para o futuro", é complexidade acidental: pela regra do curso, a abstração entra quando já há duas implementações hoje (o substituto de teste conta) (§5). O que pedir de volta: a lista de onde a regra vive hoje, e a mudança lá.
+- *Erro típico:* aprovar porque "ficou organizado num arquivo próprio". Arquivo novo não é organização se a regra agora vive em mais lugares.
+
 ### Conferência nos dois sentidos
-- **Todo objetivo tem pergunta:** O1: P1, P2, P12 · O2: P3, P4, P13 · O3: P7, P8 · O4: P5, P6, P14 · O5: P9 · O6: P10, P11, P15.
-- **Contagem por tipo:** explicar 1 (P1) · diferenciar 3 (P2, P3, P4) · calcular 2 (P5, P6) · achar 2 (P7, P8) · decidir 3 (P9, P10, P11) · refutar 2 (P12, P13) · interpretar 2 (P14, P15). **Total: 15.**
+- **Todo objetivo tem pergunta:** O1: P1, P2, P12 · O2: P3, P4, P13 · O3: P7, P8 · O4: P5, P6, P14 · O5: P9 · O6: P10, P11, P15, P16.
+- **Contagem por tipo:** explicar 1 (P1) · diferenciar 3 (P2, P3, P4) · calcular 2 (P5, P6) · achar 2 (P7, P8) · decidir 3 (P9, P10, P11) · refutar 2 (P12, P13) · interpretar 3 (P14, P15, P16). **Total: 16.**
 - **Ponteiros:** todos para §1–§8 e A1–A4 desta aula, e para a aula 0.5 (anterior). Nenhum aponta aula posterior.
 - **Como fazer ensinado:** medir números de entrega → A1; achar sintomas → A2; escrever requisito → A4. O exercício (sintomas, requisito, conferir a IA) usa A2, A4 e §7.
 - **Todo item do mapa tem seção:** sim, exceto o listado em "Lacunas que ficaram", que não é cobrado.
@@ -154,3 +159,4 @@ Numa revisão de código, você vê que a regra de frete foi copiada para `check
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; objetivos O1–O6; "Para aprofundar" A1–A4 criado (números de entrega com git e registro de publicações, incluindo a frequência de publicação, o quarto número DORA, e o achado de que velocidade e estabilidade andaram juntas; sinais para achar os sintomas; essencial × acidental, Brooks 1986; requisito em quatro partes). Teste da aula: ponteiros e a pergunta 2 trocada por uma de interpretar (P14). Glossário: complexidade essencial, frequência de publicação, mediana. Narração sem mudança (834 palavras). Nenhum erro de precisão encontrado no conteúdo existente; precisão acrescentada: a pesquisa DORA usa quatro números, não três (a aula diz "três bem conhecidos", o que continua certo). Lacunas: faixas DORA sem valores, de propósito.
 - **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.
+- **2026-12-15 (ordem nova da aula):** o Com a IA (§8) vem depois do Aprofundando e vira demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA); os ponteiros → §8 continuam válidos. Pergunta nova P16 (interpretar a saída da IA no IA2, → §8). Nenhuma parte A usava algo que só o Com a IA antigo apresentava.

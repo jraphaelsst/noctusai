@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 0 · Dinheiro e você |
-| Duração-alvo | ~11,0 min de narração (≈ 1918 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
+| Duração-alvo | ~12,3 min de narração (≈ 2153 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
 | Objetivo | Ao final, o aluno explica o que o curso ensina (critério, conta, documento oficial) e por que ele nunca diz "compre X"; diferencia método de dica; lê os ponteiros (`→ §2`, `→ A3`, `→ aula 0.3 §2`), as marcas [análise] e [não verificado] e o nível da fonte; usa o teste opcional e a revisão espaçada para não esquecer. |
 | Pré-requisito | nenhum (primeira aula do curso) |
 | Fontes (internas, não narradas) | `08-trilha-do-curso.md` §1 (currículos BCB, OCDE, ANBIMA, CFA), §5 (princípios de ensino: Rosenshine 2012; IES/WWC 2007; Kaiser & Menkhoff 2017; Fernandes, Lynch & Netemeyer 2014; três dimensões da OCDE) e §6 (linha regulatória) · `01-veiculo-regulatorio.md` §1 (escola × recomendação; Ofício-Circular CVM/SIN 13/2020, item 8; Lei 6.385 art. 23) e §3–§4 (Res. CVM 19, 20, 21, 178; Res. CVM 30) · `02-metodo-de-analise-fii.md` §0 (Selic, CDI, IPCA de 15/12/2026, séries SGS 432, 4389, 13522) e §1 ("bom investimento" é relativo: Res. CVM 30 art. 3) · `11-distribuicao-x-resultado.md` §4 (caso XPML11) · caderno `M7-metricas-de-fii.md` §2.2 · `GRADE.md` v1 (estrutura: 18 módulos, 0 a 17, em 5 partes; princípios; decisões D4, D6, D7) · `METODOLOGIA.md` §2–§4 |
 | Caso real | XPML11: ~29 meses distribuindo acima do resultado recorrente, reserva reposta por venda de imóveis, provento cortado de R$ 0,92 para R$ 0,80 em nov/2026, cota −6% na semana (`11` §4, relatório gerencial no Fundos.NET e Seu Dinheiro, lidos em 15/12/2026). Usado como caso de estudo, nunca como recomendação. |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho |
-| Mudanças | v1 (2026-12-15): primeira versão, escrita a partir da GRADE (linha 0.1) e dos documentos `00`–`11`. Decisões aplicadas por recomendação (dono avalia): D4 (a orientação do curso é a aula 0.1, dentro do M0, não um módulo 00 separado); D6 (bloco "Com a IA" ensina a analisar com IA e a revisar o que ela erra); D7 ("Da prática" sem fonte de especialista, marcado [análise]). v1.1 (2026-12-15): A3 com o mapa da grade v1 (18 módulos, 0 a 17, em 5 partes; estratégia só no M17); narração da A3 cresceu ~60 palavras, duração não recontada. |
+| Mudanças | v1 (2026-12-15): primeira versão, escrita a partir da GRADE (linha 0.1) e dos documentos `00`–`11`. Decisões aplicadas por recomendação (dono avalia): D4 (a orientação do curso é a aula 0.1, dentro do M0, não um módulo 00 separado); D6 (bloco "Com a IA" ensina a analisar com IA e a revisar o que ela erra); D7 ("Da prática" sem fonte de especialista, marcado [análise]). v1.1 (2026-12-15): A3 com o mapa da grade v1 (18 módulos, 0 a 17, em 5 partes; estratégia só no M17); narração da A3 cresceu ~60 palavras, duração não recontada. · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando); A1 passa a descrever a ordem nova |
 | Produção | não produzida (fase de conteúdo, sem mídia) |
 
 ---
@@ -79,7 +79,7 @@ E às vezes ele termina em "não sei". Quando um dado não está disponível, o 
 Um conselho, e ele é raciocínio nosso, sem fonte de especialista por trás: diante de qualquer dica, faça uma pergunta. "Como você chegou nisso?"
 Quem tem método mostra o critério, a conta e o documento. Quem não mostra o caminho está te vendendo uma conclusão. E conclusão sem caminho você não consegue conferir, nem saber quando ela deixou de valer.
 
-### 6. Aprofundando (≈ 6 min 5 s)
+### 6. Aprofundando (≈ 6 min 30 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Cinco cartões: "A1 · como cada aula é montada", "A2 · de onde vêm os números", "A3 · o mapa do curso", "A4 · como estudar para não esquecer", "A5 · quem pode recomendar".
 
@@ -88,11 +88,11 @@ Até aqui, o básico: o curso ensina método e nunca dica. Agora, vamos aprofund
 
 #### A1 — Como cada aula é montada
 
-**TELA:** uma linha do tempo de aula, com as etapas: "pergunta de abertura", "o básico", "exemplo real", "o que você abre mão", "aprofundando", "da prática", "com a IA", "fechamento", "teste opcional", "exercício", "glossário". Depois, três etiquetas de ponteiro: "→ §2", "→ A3", "→ aula 0.3 §2", cada uma com uma seta para o lugar que indica.
+**TELA:** uma linha do tempo de aula, com as etapas: "pergunta de abertura", "o básico", "exemplo real", "o que você abre mão", "da prática", "aprofundando", "com a IA", "fechamento", "teste opcional", "exercício", "glossário". Depois, três etiquetas de ponteiro: "→ §2", "→ A3", "→ aula 0.3 §2", cada uma com uma seta para o lugar que indica.
 
 **NARRAÇÃO:**
-Toda aula tem a mesma ordem. Abre com uma pergunta. Ensina o básico. Mostra um exemplo real. Diz o que você abre mão, porque toda escolha tem um custo. Depois vem o **Aprofundando**, com as contas, o passo a passo e as exceções, em partes numeradas: A1, A2, A3.
-Em seguida, **Da prática**: um conselho de quem já viveu aquilo. Quando esse conselho for raciocínio nosso, sem uma fonte por trás, ele vem marcado como análise. Depois, **Com a IA**: o que pedir a um assistente de inteligência artificial sobre o tema e que erros ele costuma cometer.
+Toda aula tem a mesma ordem. Abre com uma pergunta. Ensina o básico. Mostra um exemplo real. Diz o que você abre mão, porque toda escolha tem um custo. Depois vem **Da prática**: um conselho de quem já viveu aquilo. Quando esse conselho for raciocínio nosso, sem uma fonte por trás, ele vem marcado como análise.
+Em seguida, o **Aprofundando**, com as contas, o passo a passo e as exceções, em partes numeradas: A1, A2, A3. Por último, antes do fechamento, **Com a IA**: a aula feita com um assistente de inteligência artificial, primeiro o básico, depois o aprofundado, com os erros que ele costuma cometer e que você aprende a pegar.
 No fim há um teste de três perguntas. Ele é **opcional**. Serve para você se autoavaliar, nunca bloqueia a próxima aula.
 Cada pergunta traz um **ponteiro**, que diz onde a resposta foi ensinada. "Seta, parágrafo dois" é a seção dois desta aula. "Seta, A três" é a terceira parte do Aprofundando. "Seta, aula zero ponto três, parágrafo dois" é a seção dois de uma aula anterior.
 E uma regra que vale para o curso inteiro: **só se cobra o que foi ensinado**. Nenhuma pergunta aponta para uma aula que você ainda não viu. Se você errar, o ponteiro diz exatamente onde reler.
@@ -146,13 +146,27 @@ Uma escola pode ensinar o método livremente. O que exige registro é recomendar
 Duas consequências para você. Desconfie de quem recomenda compra sem registro. E desconfie de quem mostra a própria rentabilidade para vender curso: a CVM já alertou que mostrar resultado irreal para atrair aluno pode ser propaganda enganosa.
 Como checar o registro de alguém, e como reconhecer um golpe, é assunto do módulo de regulação. Aqui basta guardar a linha: ensinar é uma coisa, recomendar é outra.
 
-### 7. Com a IA (≈ 35 s)
+### 7. Com a IA (≈ 1 min 35 s)
 
-**TELA:** um cartão "peça à IA" com três pedidos: "explique este conceito para quem começa do zero", "faça esta conta passo a passo", "onde está o documento oficial deste dado?". Ao lado, um cartão "confira", com três itens que ganham ✗: "número sem fonte e sem data", "regra antiga contada como atual", "sugestão de compra sem saber o seu objetivo".
+#### IA1 — o básico com a IA
+
+**TELA:** um cartão "peça à IA": "Explique a diferença entre dica e método de investimento para quem começa do zero. Não recomende nenhum investimento." Um cartão "a IA devolveu" (exemplo): "Dica é uma conclusão pronta, como 'compre X'. Método é o caminho: o critério, a conta e a fonte. Exemplo: com a Selic em 10,5% ao ano, a renda fixa paga bem." Um cartão "confira": "as três peças: critério, conta, documento ✓"; "'Selic em 10,5%': de quando? conferido onde? ✗".
 
 **NARRAÇÃO:**
-Você pode, e deve, estudar com a ajuda de uma IA. Peça que ela explique um conceito, faça uma conta passo a passo, ou diga em que documento oficial está um dado.
-Mas confira três coisas. Primeiro: número sem fonte e sem data não vale. Peça sempre as duas. Segundo: a IA pode contar uma regra antiga como se fosse atual, porque ela aprendeu com textos do passado. Confira na fonte do nível um. Terceiro: se ela sugerir o que comprar sem perguntar seu objetivo e seu prazo, ela está dando dica, não método. A IA executa. Quem julga é você.
+Agora, a aula inteira feita com um assistente de IA. Qualquer assistente serve: o que importa é o pedido e a conferência.
+Primeiro, o básico. Peça: "explique a diferença entre dica e método de investimento para quem começa do zero, e não recomende nenhum investimento".
+Uma resposta típica acerta o centro: dica é conclusão pronta, método é critério, conta e documento. Confira com a seção dois: as três peças estão lá? Estão.
+Mas repare no exemplo que ela inventou: "com a Selic em dez e meio por cento". De quando? Conferido onde? Número sem fonte e sem data não vale, nem quando vem de uma IA.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um cartão "peça à IA": "Qual é a Selic hoje? Diga o valor, a data, a fonte e o nível da fonte (T1 a T4)." Resposta de exemplo: "10,5% ao ano, segundo um portal de notícias (2024)." Um segundo pedido: "Onde deixo a minha reserva?" Resposta de exemplo: "No fundo Z, que rende 1,1% ao mês." Três erros que ganham ✗: "número antigo contado como atual", "fonte de nível 4 no lugar do Banco Central", "sugestão de compra sem perguntar objetivo e prazo". Embaixo: "a IA não tem registro na CVM: o que ela diz nunca é recomendação".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Aplique a parte A dois: peça a Selic de hoje, com o valor, a data, a fonte e o nível da fonte.
+É aqui que aparecem os erros típicos. A IA pode contar uma regra ou um número antigo como se fosse atual, porque aprendeu com textos do passado: dez e meio por cento, de 2024. E pode citar um portal de notícias, que é nível quatro, no lugar do Banco Central. Confira na fonte do nível um: a página inicial do Banco Central, ou a série quatrocentos e trinta e dois do SGS. Se o número for diferente do da aula, vale o de hoje.
+Depois, a parte A cinco. Pergunte "onde deixo a minha reserva?". Se ela responder com o nome de um fundo, sem perguntar o seu objetivo e o seu prazo, ela deu dica, não método. E nenhuma IA tem registro na CVM: o que ela diz nunca é recomendação de investimento.
+A IA executa. Quem julga é você.
 
 ### 8. Fechamento (≈ 23 s)
 

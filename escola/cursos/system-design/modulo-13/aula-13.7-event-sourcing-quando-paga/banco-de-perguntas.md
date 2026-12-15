@@ -156,15 +156,21 @@ A tela de Pix lê o saldo da projeção (que atrasa até 2 s) e, se houver saldo
 - *Gabarito:* um event store precisa ler os eventos de uma conta específica e gravar com versão esperada. Um log de integração particionado não oferece nenhum dos dois de forma direta: ler uma conta exigiria varrer a partição, e a gravação não confere versão.
 - *Erro típico:* tratar "guarda eventos em ordem" como suficiente.
 
+**P17 · O7 · interpretar · → §7, A2, §3**
+A IA grava os eventos com `INSERT INTO eventos (conta, versao, …) VALUES (:conta, (SELECT max(versao) + 1 FROM eventos WHERE conta = :conta), …)` e propõe corrigir uma tarifa indevida com `UPDATE eventos SET valor = 0 WHERE id = :id`. O que acontece com dois Pix simultâneos que leram a versão 7? E qual é a correção da tarifa?
+- *Gabarito:* os dois Pix gravam, um como versão 8 e o outro como 9, sem conflito, e o segundo decidiu sobre um saldo que já não existia; a versão gravada tem de ser a lida mais um (8), e a chave primária (conta, versão) recusa o segundo, que relê e decide de novo (A2). A tarifa não se corrige editando o passado: acrescenta-se o evento "tarifa estornada" (§3). Revisar o código gerado é o passo da §7.
+- *Erro típico:* achar que o `max(versao) + 1` "já é a versão esperada". Ele é calculado na gravação, não a partir do que foi lido.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1, P16 · O2: P2, P3 · O3: P4, P5, P6 · O4: P7, P8, P9 · O5: P10, P11 · O6: P12, P13 · O7: P14, P15.
+- **Todo objetivo tem pergunta:** O1: P1, P16 · O2: P2, P3 · O3: P4, P5, P6 · O4: P7, P8, P9 · O5: P10, P11 · O6: P12, P13 · O7: P14, P15, P17.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** SQL dos degraus 2 e 3 em A1 (com 12.1 A2); chave primária e 23505 em A2 (com 12.1 A2); snapshot em A3; estado numa data em A4 (fuso na 13.3 A2); conversão em A5; `EXCEPT` em A6.
 - **Exercício:** itens 1 e 2 apontam para A1; o teste do item 6 aponta para 12.1 A4 e 7.5 A4 (aulas anteriores).
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 1 (P4) · calcular 1 (P7) · achar 1 (P9) · diferenciar 1 (P1) · decidir 6 (P3, P8, P10, P11, P12, P15) · refutar 3 (P6, P13, P16) · interpretar 3 (P2, P5, P14). **Total: 16.**
+- **Contagem por tipo:** explicar 1 (P4) · calcular 1 (P7) · achar 1 (P9) · diferenciar 1 (P1) · decidir 6 (P3, P8, P10, P11, P12, P15) · refutar 3 (P6, P13, P16) · interpretar 4 (P2, P5, P14, P17). **Total: 17.**
 
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O7 e 16 perguntas. "Para aprofundar" novo: A1 (degraus dois e três do pedido em SQL), A2 (versão esperada com `PRIMARY KEY (conta_id, versao)` e o erro do `max + 1`), A3 (conta do snapshot), A4 (estado numa data), A5 (conversão na leitura com exemplo), A6 (reconciliação com `EXCEPT` nos dois sentidos). Exercício passa a apontar para A1, 12.1 A4 e 7.5 A4. Glossário: código 23505. Teste com ponteiros. Narração inalterada (920 palavras). Nenhum erro de precisão encontrado.
 - **Lacunas que ficaram:** nenhum caso real datado e público de event sourcing em produção (o banco segue como exemplo genérico, por decisão do dono sobre casos sensíveis). O *crypto-shredding* continua só citado, com a decisão no jurídico.
 - **2026-12-15 (decisão do dono):** "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2… (os ponteiros `→ An` continuam valendo); sem teto de tempo. Narração: 1759 palavras, 839 delas na seção nova.
+- **2026-12-15 (Com a IA vira demonstração):** a ordem passou a ser Da prática → Aprofundando → Com a IA; a §7 "Com a IA" agora tem IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos da versão anterior mantidos. P17 acrescentada (interpretar a saída da IA, → §7, A2, §3); total 17. Ponteiros `→ §7` existentes continuam válidos. Dependência corrigida: a A2 citava "o erro clássico, o da seção sete" (o Com a IA, que agora vem depois); a A2 já explica o erro sozinha, e a frase virou "o erro clássico, que aparece muito em código escrito às pressas". Narração: 1.950 palavras (254 no Com a IA, antes 67).

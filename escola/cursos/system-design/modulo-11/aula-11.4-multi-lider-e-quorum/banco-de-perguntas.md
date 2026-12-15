@@ -136,11 +136,16 @@ Com RF = 3 e W = 2, uma escrita recebeu confirmação de um nó só, e o cliente
 - *Gabarito:* o nó que recebeu gravou o valor e não desfaz; a escrita "falhou" só no quórum. A leitura com R = 1 caiu justamente nele (ou o valor se espalhou por reparo). "Falhou" quer dizer "não sei se ficou", não "não aconteceu": a escrita deve ser idempotente para poder ser repetida com segurança.
 - *Erro típico:* "falhou é falhou, o banco desfaz". Bancos sem líder não desfazem a escrita parcial.
 
+**P15 · O6 · interpretar · → §8, A1, A2**
+Para o estoque, num banco sem líder com fator de replicação 3, a IA propôs: "escrita ONE e leitura ONE: é rápido e consistente, porque o dado chega a todos os nós em milissegundos". E, para reservar uma unidade: `SELECT qtd FROM produtos WHERE id = 5;` (10) seguido de `UPDATE produtos SET qtd = 9 WHERE id = 5;`. Corrija as duas partes.
+- *Gabarito:* ONE + ONE: R + W = 2, que não é maior que 3; a leitura pode não cruzar com a última escrita, e "chega em milissegundos" é o caso comum, não uma garantia (A1). A reserva lê, calcula e grava: duas reservas ao mesmo tempo leem 10, as duas gravam 9 e uma some. Use a escrita condicional: `UPDATE produtos SET qtd = 9 WHERE id = 5 IF qtd = 10;` (A2), ou um líder com transação.
+- *Erro típico:* trocar só para QUORUM e achar que a reserva ficou certa. QUORUM não impede duas escritas ao mesmo tempo.
+
 ### Conferência nos dois sentidos (2026-12-15)
 
 - Toda pergunta aponta seção existente desta aula (§1–§8, A1–A4) ou a aula 7.5 (anterior); nenhuma aponta aula posterior.
-- Objetivos cobertos: O1 (P1, P14), O2 (P2, P5, P12), O3 (P3, P4), O4 (P6, P7, P13), O5 (P8, P9), O6 (P10, P11).
-- Tipos: explicar (P1, P12), calcular (P3, P4), achar (P8, P9), diferenciar (P2, P5), decidir (P6, P13), refutar (P10, P11), interpretar (P7, P14).
+- Objetivos cobertos: O1 (P1, P14), O2 (P2, P5, P12), O3 (P3, P4), O4 (P6, P7, P13), O5 (P8, P9), O6 (P10, P11, P15).
+- Tipos: explicar (P1, P12), calcular (P3, P4), achar (P8, P9), diferenciar (P2, P5), decidir (P6, P13), refutar (P10, P11), interpretar (P7, P14, P15).
 - Exercício: o passo 1 (tabela para RF 3 e 5) tem as fórmulas em A1, com a linha de RF 3 de exemplo; o passo 3 (simulação do último vence) tem o raciocínio em A3.
 
 ## Revisão
@@ -149,3 +154,4 @@ Com RF = 3 e W = 2, uma escrita recebeu confirmação de um nó só, e o cliente
 - **2026-12-15 (Aprofundando narrado, decisão do dono):** a antiga leitura "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (TELA + NARRAÇÃO, partes A1, A2… com os mesmos números); sem teto de tempo. Os ponteiros `→ An` continuam válidos; nenhuma pergunta mudou.
 - **Lacunas que ficaram:** nenhuma de conteúdo. A P14 apoia-se também na aula 7.5 (idempotência), apontada no ponteiro.
 - 2026-12-15 — checagem de fatos: 2 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados) — Discord no Cassandra e depois no ScyllaDB; líder por partição no DynamoDB
+- **2026-12-15 (ordem nova; Com a IA como demonstração, decisão do dono):** a seção Com a IA (§8) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA); os erros típicos antigos continuam nela. Nova pergunta P15 (interpretar a saída da IA no nível aprofundado). Banco com 15 perguntas; os ponteiros antigos para a seção Com a IA continuam válidos.

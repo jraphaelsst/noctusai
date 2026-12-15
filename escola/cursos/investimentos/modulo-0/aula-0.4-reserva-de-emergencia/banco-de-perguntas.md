@@ -147,13 +147,19 @@ Você deu à IA a sua renda de R$ 7.000 e pediu "minha reserva". Ela respondeu: 
 - *Gabarito:* (1) calculou pela renda, não pelo custo essencial; (2) escolheu 6 meses sem perguntar a estabilidade da renda; (3) sugeriu aplicação com carência, que falha na liquidez, e pôs a taxa antes da segurança. Também vale conferir se as taxas que ela usou são de hoje.
 - *Erro típico:* corrigir só a carência e aceitar o valor de R$ 42.000.
 
+**P16 · O8 · interpretar · → §7, A2, A3**
+Para a reserva, a IA respondeu: "CDI de 10,4% ao ano: o CDB rende 8,6% líquidos (IR de 17,5%). Poupança: 6,17%. Melhor opção: CDB de 120% do CDI, com carência de 2 anos". O que está certo e o que conferir?
+- *Gabarito:* certo: a alíquota de 17,5% para um ano e a conta 10,4 × (1 − 0,175). Conferir: o CDI não tem data e está velho (dez/2026: 13,65%); a poupança está sem a TR; e a "melhor opção" tem carência, o que falha na liquidez: a ordem é liquidez, baixo risco e só depois rendimento.
+- *Erro típico:* escolher pela maior taxa e só depois perceber que o dinheiro fica preso.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4 · O3: P5 · O4: P6, P7, P8 · O5: P9, P10 · O6: P11, P12, P13 · O7: P14 · O8: P15.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** definição, ordem das três qualidades e imprevisto × eventual em §2; Master e eleição em §3; passo a passo do custo essencial e fatores dos meses em A1; as quatro opções, garantias, poupança no aniversário e o que conferir num CDB (liquidez diária, FGC, ≥ 100% do CDI, banco sólido) em A2; tabela do IR, conta de 1 ano, inflação na conta corrente, prazo e etapa em A3; quando usar, repor primeiro e a pergunta "viraria dívida cara?" em A4; FII, limite, FGC e poupança em A5; erros da IA em §7. P8 usa a conta de divisão da A3 com inflação nova.
+- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4 · O3: P5 · O4: P6, P7, P8 · O5: P9, P10 · O6: P11, P12, P13 · O7: P14 · O8: P15, P16.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** definição, ordem das três qualidades e imprevisto × eventual em §2; Master e eleição em §3; passo a passo do custo essencial e fatores dos meses em A1; as quatro opções, garantias, poupança no aniversário e o que conferir num CDB (liquidez diária, FGC, ≥ 100% do CDI, banco sólido) em A2; tabela do IR, conta de 1 ano, inflação na conta corrente, prazo e etapa em A3; quando usar, repor primeiro e a pergunta "viraria dívida cara?" em A4; FII, limite, FGC e poupança em A5; erros da IA em §7. P8 usa a conta de divisão da A3 com inflação nova; demonstração com IA (IA1, IA2) e a saída da IA de P16 em §7.
 - **Todo item do mapa tem seção:** sim; TR, horário do Tesouro e custódia conferidos em 2026-12-15; o número de meses fica como regra prática.
-- **Contagem por tipo:** explicar 1 · calcular 4 · achar 1 · diferenciar 2 · decidir 3 · refutar 3 · interpretar 1. **Total: 15.**
+- **Contagem por tipo:** explicar 1 · calcular 4 · achar 1 · diferenciar 2 · decidir 3 · refutar 3 · interpretar 2. **Total: 16.**
 
 ## Revisão
 
 - **2026-12-15 (v1):** primeira versão. Mapa em 7 camadas; objetivos O1–O8; banco de 15 perguntas. Roteiro com Aprofundando A1 (tamanho), A2 (onde guardar), A3 (rendimento e prazo), A4 (usar e repor), A5 (crenças erradas). Fatos de renda fixa trazidos do caderno M3 (§0, §2, §2.1, §3, §6, §7.2–§7.4), explicados na hora; o módulo 3 aprofunda. [não verificado]: convenção de 3–6 / 6–12 meses em fonte T1; TR de dez/2026; horário de resgate do Tesouro Direto; base da custódia acima de R$ 10 mil.
 - 2026-12-15 — checagem de fatos: 5 confirmados (poupança pela Lei 8.177/12.703, isenção de IR, custódia 0,20% a.a., horário de resgate D+0 até 13h, Caderno do BCB 2026 2ª ed.), 2 corrigidos/completados (custódia acima de R$ 10 mil incide só sobre o excedente; TR de dez/2026 ~0,17% a.m., que leva a poupança a ~8,4% no ano, antes narrada só como "6,17% + TR"), 1 sem fonte (meses da reserva: regra prática, dito assim na narração).
+- **2026-12-15 (ordem nova):** a aula passa a seguir Da prática → Aprofundando → Com a IA; o §7 Com a IA vira demonstração (IA1 básico, IA2 aprofundando) e mantém os erros típicos da versão anterior, então as perguntas que apontam para §7 continuam válidas. Acrescentada P16 (O8, interpretar a saída da IA na IA2, → §7). Total: 16.

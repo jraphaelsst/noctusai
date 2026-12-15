@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 9 · Evolução: mudar sem quebrar |
-| Duração-alvo | ~10,3 min de narração (≈ 1806 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
+| Duração-alvo | ~11,2 min de narração (≈ 1959 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
 | Objetivo | Ao final, o aluno explica por que simplicidade e capacidade de evoluir também são requisitos: separa os três pilares da manutenibilidade (operar, simplificar, evoluir), reconhece os quatro sintomas de um código apodrecendo e escreve um requisito de manutenibilidade que dá para medir (incluindo tempo de entrega da mudança e taxa de falha de mudança). |
 | Pré-requisito | Aula 0.5 (KISS e YAGNI) · Aula 5.2 (requisitos funcionais e não funcionais) |
 | Fontes (internas, não narradas) | DDIA cap. 1 ("Maintainability": operabilidade, simplicidade, evolutividade; complexidade acidental; a maior parte do custo de software está na manutenção) · Robert C. Martin, "Design Principles and Design Patterns" (2000: rigidez, fragilidade, imobilidade, viscosidade) · E1, vídeo `E1:V46` [01:00–07:31] (os quatro sintomas com exemplos de desconto, frete e impostos) · E1, vídeo `E1:V45` [03:01–03:31] (flexibilidade como o oposto da rigidez) · S3 insight I1-57 · pesquisa DORA / *Accelerate* (Forsgren, Humble e Kim, 2018: tempo de entrega da mudança, taxa de falha de mudança, tempo para restaurar) · caixa de ferramentas do estudo do especialista, item 38 (vocabulário de apodrecimento para revisão; curar viscosidade tornando o caminho certo o barato) · decisão §2 #37 do mapa (abstrair quando há IO que não controlamos e duas implementações hoje) |
 | Aplicação de referência | o sistema interno de comissões de uma empresa, que ninguém quer tocar (simulado; ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 15 perguntas, com ponteiro) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 16 perguntas, com ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): viscosidade do desenho × do ambiente (como no texto de Martin); três números de entrega (tempo de entrega da mudança, taxa de falha de mudança, tempo para restaurar); os sintomas como vocabulário de revisão; curar a viscosidade deixando o caminho certo barato; bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" A1–A4 (medir os números de entrega com git e registro de publicações, incluindo o quarto número DORA, a frequência de publicação; sinais para achar os quatro sintomas; complexidade essencial × acidental; as quatro partes do requisito de manutenibilidade); teste da aula com ponteiros, pergunta 2 trocada por uma de interpretar; glossário: complexidade essencial, frequência de publicação, mediana; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): viscosidade do desenho × do ambiente (como no texto de Martin); três números de entrega (tempo de entrega da mudança, taxa de falha de mudança, tempo para restaurar); os sintomas como vocabulário de revisão; curar a viscosidade deixando o caminho certo barato; bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" A1–A4 (medir os números de entrega com git e registro de publicações, incluindo o quarto número DORA, a frequência de publicação; sinais para achar os quatro sintomas; complexidade essencial × acidental; as quatro partes do requisito de manutenibilidade); teste da aula com ponteiros, pergunta 2 trocada por uma de interpretar; glossário: complexidade essencial, frequência de publicação, mediana; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 
 ---
 
@@ -159,13 +159,32 @@ E três versões que **não** servem.
 "Mudanças em até dois dias": não diz quais mudanças, nem como se mede. Uma mudança rápida num mês ruim já "cumpre".
 "Cem por cento das publicações sem falha": é um número que ninguém consegue cumprir, e que leva o time a esconder falha.
 
-### 8. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 1 min 20 s)
 
-**TELA:** um cartão "peça à IA": "antes de mudar esta regra, liste todos os lugares onde ela vive hoje". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "a regra copiada para um sétimo lugar, em vez de reusar a que existe? ✗" e "interface e fábrica com uma implementação só, 'para o futuro'? ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal com o Claude Code aberto, dentro do repositório do sistema de comissões (exemplo; qualquer assistente de IA serve). O pedido aparece em texto: "Antes de mudar qualquer coisa: liste todos os lugares onde a regra de comissão vive hoje, com arquivo e linha. Não edite nada." A resposta entra, curta (exemplo plausível):
+- "`comissao/calculo.py:42` · `relatorios/mensal.py:118` · `api/vendas.py:77` · `emails/resumo.py:30`"
+- "A mesma regra aparece em 4 arquivos; mudar o percentual exige editar os 4."
+Ao lado, um cartão "confira" com três itens que ganham ✓ um a um: "não editou nada", "listou com arquivo e linha", "chamou o espalhamento de rigidez". Um quarto item, "você abriu dois dos arquivos para confirmar", fica piscando.
 
 **NARRAÇÃO:**
-Com a IA, antes de pedir a mudança, peça a lista de todos os lugares onde a regra vive hoje. É a medida da rigidez, e evita a cópia nova.
-E confira dois erros comuns. O assistente escreve a regra de novo num lugar novo, em vez de reusar a que existe, e a rigidez cresce. Ou faz o contrário: cria camadas e interfaces com uma implementação só, para um futuro que talvez não venha.
+Agora, a aula feita com um assistente de IA. No curso, o exemplo é o Claude Code; qualquer assistente serve. A IA executa; quem julga é você.
+Primeiro, o básico. Antes de pedir a mudança, peça a lista de todos os lugares onde a regra vive hoje, sem editar nada. É a medida da rigidez, e evita a cópia nova.
+Confira com a aula. Ela não mexeu no código. Deu arquivo e linha. E disse o que isso significa: a mesma regra em quatro lugares é rigidez. Abra dois desses arquivos e confirme. A lista dela é um ponto de partida, não prova.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. Novo pedido: "Calcule, pelo histórico do git e pelo registro de publicações, a mediana do tempo entre o merge e a produção no último mês e a taxa de falha de mudança. Depois, escreva o requisito de manutenibilidade nas quatro partes, e faça a mudança da regra de comissão num lugar só." A resposta (exemplo) entra; quatro trechos ganham ✗, com a correção ao lado:
+- "tempo de entrega médio: 4,2 dias" ✗ "média puxada por uma mudança parada; use a mediana (A1)"
+- "requisito: o sistema deve ser fácil de manter" ✗ "adjetivo sem número nem jeito de medir (A4)"
+- "nova função `calcular_comissao_v2()` em `api/vendas.py`" ✗ "regra escrita de novo num lugar novo: a rigidez cresceu"
+- "nova interface `IEstrategiaComissao` com uma implementação" ✗ "camada para um futuro que talvez não venha (§5)"
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça os números de entrega tirados do histórico, o requisito nas quatro partes e a mudança da regra num lugar só.
+Na revisão, os erros típicos. Nos números: média no lugar da mediana, puxada por uma mudança que ficou parada duas semanas. No requisito: o adjetivo de sempre, "fácil de manter", sem limite nem jeito de medir.
+E na mudança, dois erros opostos. O assistente escreve a regra de novo num lugar novo, em vez de reusar a que existe, e a rigidez cresce. Ou faz o contrário: cria camadas e interfaces com uma implementação só, para um futuro que talvez não venha. Rode de novo a lista do início: depois da mudança, a regra precisa viver em menos lugares, não em mais.
 
 ### 9. Fechamento (≈ 15 s)
 

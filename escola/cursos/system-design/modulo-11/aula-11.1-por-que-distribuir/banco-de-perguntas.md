@@ -132,11 +132,24 @@ Um colega diz: "se um dia precisarmos particionar, cortamos em quatro pedaços e
 - *Gabarito:* com poucos pedaços grandes, mudar o número de pedaços obriga a recalcular onde mora cada linha. O Instagram cortou em milhares de pedaços lógicos e pôs vários por máquina: quando uma máquina enche, move-se um pedaço inteiro, sem recalcular linha nenhuma.
 - *Erro típico:* "milhares de pedaços são milhares de máquinas". Os pedaços lógicos moram juntos em poucas máquinas físicas.
 
+**P15 · O6 · interpretar · → §8, A2, §2**
+A IA analisou o banco e respondeu:
+
+```
+disco 2.000 GB, 1.200 GB usados, cresce 40 GB/mês → 2.000 ÷ 40 = 50 meses até encher
+3.000.000 escritas por dia → 35 escritas/s
+conclusão: a escrita vai ser o gargalo; adicione réplicas
+```
+
+O fator de pico medido é 4. Refaça as contas e diga o que muda na conclusão.
+- *Gabarito:* meses até encher = (2.000 − 1.200) ÷ 40 = **20 meses**; escritas no pico = 3.000.000 ÷ 86.400 ≈ 35/s × 4 ≈ **140/s** (A2). 140 escritas por segundo cabem folgadas numa máquina bem ajustada, que costuma aguentar milhares (§2). E réplica não alivia escrita: toda escrita continua indo para um banco só (§2). O sinal mais perto é o tamanho, com 20 meses de folga: acompanhe a série e planeje o degrau antes.
+- *Erro típico:* corrigir só os 50 meses e aceitar as réplicas. A ferramenta errada para o sinal é o erro maior.
+
 ### Conferência nos dois sentidos (2026-12-15)
 
 - Toda pergunta aponta seção existente desta aula (§1–§8, A1–A4) ou aulas anteriores (0.5 §4, 3.4 §5); nenhuma aponta aula posterior.
-- Objetivos cobertos: O1 (P1, P2), O2 (P3, P12), O3 (P4, P5), O4 (P6, P7), O5 (P8, P9, P10, P11), O6 (P13, P14).
-- Tipos: explicar (P1, P2), calcular (P6, P7), achar (P8, P10), diferenciar (P3), decidir (P4, P5), refutar (P12, P14), interpretar (P9, P11, P13).
+- Objetivos cobertos: O1 (P1, P2), O2 (P3, P12), O3 (P4, P5), O4 (P6, P7), O5 (P8, P9, P10, P11), O6 (P13, P14, P15).
+- Tipos: explicar (P1, P2), calcular (P6, P7), achar (P8, P10), diferenciar (P3), decidir (P4, P5), refutar (P12, P14), interpretar (P9, P11, P13, P15).
 - Exercício: os passos 1 a 3 usam §2–§3; quem quiser os números do próprio banco tem o "como" em A1.
 
 ## Revisão
@@ -145,3 +158,4 @@ Um colega diz: "se um dia precisarmos particionar, cortamos em quatro pedaços e
 - **2026-12-15 (Aprofundando narrado, decisão do dono):** a antiga leitura "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (TELA + NARRAÇÃO, partes A1, A2… com os mesmos números); sem teto de tempo. Os ponteiros `→ An` continuam válidos; nenhuma pergunta mudou.
 - **Lacunas que ficaram:** os valores de A2 são de exemplo. Os detalhes do Instagram em A4 foram conferidos nos slides da própria empresa (SFPUG, abril de 2012; fonte na ficha).
 - 2026-12-15 — checagem de fatos: 3 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados) — milhares de pedaços lógicos, um esquema do PostgreSQL por pedaço, poucas máquinas físicas
+- **2026-12-15 (ordem nova; Com a IA como demonstração, decisão do dono):** a seção Com a IA (§8) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA); os erros típicos antigos continuam nela. Nova pergunta P15 (interpretar a saída da IA no nível aprofundado). Banco com 15 perguntas; os ponteiros antigos para a seção Com a IA continuam válidos.

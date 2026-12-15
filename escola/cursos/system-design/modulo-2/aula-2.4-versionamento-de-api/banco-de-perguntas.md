@@ -144,6 +144,11 @@ Um app de banco tem 8% dos usuários numa versão de 3 anos atrás, que não sup
 - *Gabarito:* é o último recurso, porque obriga a pessoa a atualizar antes de continuar. Antes, tentar manter a compatibilidade para essa versão (aditiva) e medir. Se a quebra for inevitável (ou houver motivo de segurança), exigir a versão mínima com aviso antecipado e mensagem clara.
 - *Erro típico:* exigir de imediato "porque é só atualizar". Para 8% dos usuários, é o app parar de funcionar de um dia para o outro.
 
+**P16 · O6 · interpretar · → §8, A1, A2**
+A IA comparou dois contratos e devolveu: "1. `telefone` passou a ser opcional na resposta: compatível, aceitar mais é seguro. 2. `descricao` no pedido passou a aceitar até 100 caracteres, antes 500: compatível, só ficou mais rigoroso. 3. `endereco_detalhado` acrescentado na resposta, `endereco` mantido: compatível." Em qual item ela acerta e em quais erra, e por quê?
+- *Gabarito:* acerta no 3: é o passo "expandir", aditivo, e o campo antigo continua. Erra no 1: "aceitar mais é seguro" vale no pedido; na resposta, um campo que pode faltar quebra o cliente que contava com ele. Erra no 2: validar mais forte no pedido é incompatível, porque um pedido que passava passa a ser recusado.
+- *Erro típico:* aceitar a regra "aceitar mais é seguro" para os dois lados. A direção importa: o servidor recebe o pedido e manda a resposta.
+
 ### Cobertura
 
 | Objetivo | Perguntas |
@@ -153,7 +158,7 @@ Um app de banco tem 8% dos usuários numa versão de 3 anos atrás, que não sup
 | O3 | P5, P6 |
 | O4 | P7, P8, P11, P15 |
 | O5 | P9, P10 |
-| O6 | P12, P13, P14 |
+| O6 | P12, P13, P14, P16 |
 
 | Tipo | Perguntas |
 |---|---|
@@ -163,7 +168,7 @@ Um app de banco tem 8% dos usuários numa versão de 3 anos atrás, que não sup
 | diferenciar | P1, P2 |
 | decidir | P3, P5, P7, P14, P15 |
 | refutar | P6, P12 |
-| interpretar | P9, P10 |
+| interpretar | P9, P10, P16 |
 
 Teste da aula (no roteiro): T1 ≈ P1/P3 (§2, A1); T2 ≈ P9 (§3, A3); T3 ≈ P8 (§5, A2).
 
@@ -181,3 +186,4 @@ Teste da aula (no roteiro): T1 ≈ P1/P3 (§2, A1); T2 ≈ P9 (§3, A3); T3 ≈ 
 - Lacunas que ficaram: migração de esquema do banco com expandir e contrair é do módulo 3/9; versionamento de eventos e mensagens, do módulo 13.
 - **2026-12-15 (decisão do dono: sem leitura fora do vídeo, sem teto de tempo):** o "Para aprofundar" do roteiro virou a seção narrada "Aprofundando" (NARRAÇÃO + TELA), com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo e agora apontam para conteúdo narrado na aula. Nenhuma pergunta mudou.
 - 2026-12-15 — checagem de fatos: 4 confirmados, 2 corrigidos, 0 sem fonte (mantidos marcados). Corrigidos: o Stripe só trata valor novo como compatível em lista marcada como aberta (a narração dizia "listas fechadas"); sem o cabeçalho, vale primeiro a versão da biblioteca oficial. Fontes com URL na ficha do roteiro.
+- 2026-12-15 — ordem nova (Da prática → Aprofundando → Com a IA): o Com a IA (§8) vira demonstração em IA1 (básico) e IA2 (aprofundando, com A1, A2 e A3); os ponteiros §8 continuam valendo; nova P16 (interpretar a saída da IA, → §8, A1, A2).

@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 6 · Desempenho |
-| Duração-alvo | ~9,2 min de narração (≈ 1.608 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação; antes da seção "Aprofundando": 900 palavras |
+| Duração-alvo | ~10,2 min de narração (≈ 1.788 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação; por bloco: básico, Da prática e fechamento 804 · Aprofundando 708 · Com a IA 276 |
 | Objetivo | Ao final, o aluno distribui carga com um balanceador, escolhe o algoritmo pelo tipo de pedido (cinco algoritmos no mesmo molde) e explica por que guardar estado no servidor atrapalha: serviço sem estado é o alvo; afinidade de sessão é ponte para sistema legado, com as falhas conhecidas; com conexões longas, prefere menos conexões, recicla as conexões antigas e manda sinal de vida dentro do tempo ocioso do balanceador; escreve a checagem de saúde sem depender do banco. |
 | Pré-requisito | Aula 6.4 · Aula 1.5 (IP, TCP) · Aula 3.1 (onde mora o estado) · Aula 4.3 (sessão e token) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V13` (vídeo inteiro: tipos de balanceador, camadas 4 e 7 [12:30–24:31], os algoritmos na prática [25:00–35:30]) · `E1:V32` [10:01–11:31] (IP público só no balanceador, servidores na rede privada) · `E1:V48` [04:31] · S3 L05; insight I2-46 (montar um balanceador com as próprias mãos) · docs do nginx (módulo upstream: `least_conn`, `ip_hash`, `hash`; `least_time` e `sticky` só no NGINX Plus) · docs do HAProxy (algoritmos `roundrobin`, `leastconn`, `source`) · E1, vídeo `E1:V13` [17:00], [30:31] (`least_conn` e conexões longas) · docs do nginx (`proxy_read_timeout`, padrão 60 s) e dos balanceadores gerenciados de nuvem (tempo ocioso padrão de 60 s) · Google SRE workbook e docs do Kubernetes (checagem de prontidão × de vida; checagem profunda derruba todas as cópias) |
@@ -13,7 +13,7 @@
 | Aplicação de referência | qualquer app grande com várias instâncias, real; o clone com três cópias da API atrás de um balanceador (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro para a seção que ensina. Banco completo (16 perguntas com gabarito, mapa do assunto e objetivos) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 16 perguntas; "Para aprofundar" com A1 (tempo para tirar um servidor: intervalo × falhas; checagem passiva do nginx aberto), A2 (ler a configuração do nginx e do HAProxy, que o exercício pede) e A3 (checagem rasa × profunda; vivo × pronto); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 16 perguntas; "Para aprofundar" com A1 (tempo para tirar um servidor: intervalo × falhas; checagem passiva do nginx aberto), A2 (ler a configuração do nginx e do HAProxy, que o exercício pede) e A3 (checagem rasa × profunda; vivo × pronto); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -199,14 +199,69 @@ Se ela consultar o banco ou um serviço de fora, vira uma checagem **profunda**.
 Pior: um processo que reinicia por causa do banco não conserta o banco.
 O estado do banco e dos serviços de fora é útil, mas vai para outro lugar: um painel e um alerta, ou uma rota de diagnóstico que nenhum balanceador usa para decidir tráfego.
 
-### 9. Com a IA (≈ 35 s)
+### 9. Com a IA (≈ 1 min 35 s)
 
-**TELA:** um cartão "peça à IA" com o pedido: "configure o balanceador e a rota de saúde da API". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "a rota de saúde consulta o banco e os serviços de fora? ✗ (um banco lento tira todas as cópias de uma vez)" e "sessão guardada na memória do servidor? ✗".
+**TELA:** o título "Com a IA" entra com dois cartões: "IA1 · o básico com a IA" e "IA2 · aprofundando com a IA". No canto, um lembrete fixo: "a IA executa, você julga".
 
 **NARRAÇÃO:**
-Com a IA, peça a configuração do balanceador e a rota de saúde da API, e explique você cada linha. Confira duas coisas.
-Primeiro, a rota de saúde. É comum a IA fazer essa rota consultar o banco e os serviços de fora. Parece cuidadoso, mas, se o banco fica lento por um instante, todas as cópias falham a checagem ao mesmo tempo, e o balanceador tira todas de uma vez. A checagem que decide o tráfego deve olhar o próprio processo.
-Segundo, procure estado escondido no servidor: sessão, arquivos enviados ou um contador em memória.
+Agora, a aula de novo, desta vez feita com um assistente de IA. Aqui, o Claude Code; serve o que você usa.
+A IA executa. Quem julga o que ela devolve é você.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal do Claude Code. O pedido aparece digitado:
+
+```
+> Vou pôr três cópias da minha API atrás de um balanceador. Alguns pedidos são
+> relatórios de 30 s, o resto é rápido. Qual algoritmo uso? E o login, que guarda
+> a sessão na memória do servidor?
+```
+
+A resposta entra (exemplo plausível, resumido):
+
+```
+O balanceador recebe os pedidos e distribui entre as cópias, e tira da lista
+as que não respondem à checagem de saúde.
+Algoritmo: rodízio, o padrão, que divide igualmente.
+Login: ative a afinidade de sessão (sticky) e o problema desaparece.
+```
+
+O cartão "confira" marca: a primeira linha com ✓; a segunda com ✗ na cor de alerta, "custo desigual → menos conexões ou fila (§3)"; a terceira com ✗, "afinidade é ponte: carga desigual, sessão perdida, servidor novo vazio (§4)".
+
+**NARRAÇÃO:**
+Comece pelo básico. Descreva as cópias, o tipo de pedido e o login, e peça o algoritmo.
+A primeira parte bate com a aula: distribuir e conferir a saúde.
+O rodízio não serve aqui. Com relatórios de trinta segundos misturados a pedidos rápidos, o custo é desigual. A regra da aula é menos conexões, ou tirar o relatório da requisição.
+E a afinidade não faz o problema desaparecer. Ela cobra três preços: carga desigual, sessão perdida quando o servidor cai, e o servidor novo sem usuários. É ponte. O alvo é tirar a sessão do servidor.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um segundo pedido: "> Escreva a configuração do nginx (código aberto) para as três cópias e a rota de saúde da API." A resposta (trecho):
+
+```
+upstream api {
+    least_conn;
+    server api1:8000;  server api2:8000;  server api3:8000;
+}
+location / { proxy_pass http://api;  health_check interval=5; }
+
+@app.get("/saude")
+def saude():
+    db.execute("SELECT 1"); pagamentos.ping()
+    return {"ok": True}
+
+sessoes = {}   # sessão do usuário, em memória
+```
+
+O cartão "confira" acende três itens, um de cada vez: `least_conn` e `proxy_pass` com ✓ ("A2"); `health_check` com ✗ na cor de alerta, "diretiva do NGINX Plus; o de código aberto só tem checagem passiva (A1)"; a rota `/saude` com ✗, "consulta o banco e o serviço de fora: banco lento → todas as cópias saem (A3)"; `sessoes = {}` com ✗, "estado escondido no servidor (§4)".
+
+**NARRAÇÃO:**
+Agora, o Aprofundando. Peça a configuração do nginx e a rota de saúde, e leia cada linha antes de rodar.
+O grupo, o algoritmo e o `proxy_pass` estão certos.
+A linha `health_check` não existe no nginx de código aberto. É da versão paga. O de código aberto só faz a checagem passiva, e a configuração nem carrega com essa linha.
+A rota de saúde é o erro mais comum dela: consulta o banco e o serviço de pagamentos. Parece cuidadoso. Mas, se o banco fica lento por um instante, todas as cópias falham juntas, e o balanceador tira todas de uma vez. A checagem que decide o tráfego olha só o próprio processo.
+E procure estado escondido: aqui, um dicionário de sessões em memória. Pode ser também arquivos enviados, ou um contador.
+A IA escreveu a configuração em segundos. Quem achou o que derrubaria tudo foi você.
 
 ### 10. Fechamento (≈ 15 s)
 

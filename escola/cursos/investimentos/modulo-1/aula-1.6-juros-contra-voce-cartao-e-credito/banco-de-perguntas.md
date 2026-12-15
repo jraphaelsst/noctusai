@@ -149,12 +149,18 @@ Uma IA respondeu: "rotativo de 420% ao ano = 35% ao mês; graças à lei, a taxa
 - *Gabarito:* (1) dividiu por 12: o certo é 5,20^(1/12) − 1 ≈ 14,7% ao mês; (2) a lei não limita a taxa: limita o total de juros e encargos ao valor original da dívida.
 - *Erro típico:* corrigir só a conversão.
 
+**P17 · O8 · interpretar · → §7, A4**
+Seu dinheiro rende 0,92% ao mês. A IA comparou "R$ 3.000 em 10 × R$ 300 sem juros" com "R$ 2.850 à vista": "as parcelas somam R$ 3.000, mais que R$ 2.850; pague à vista". Avalie.
+- *Gabarito:* comparou só o total das parcelas. Trazidas a valor presente a 0,92% ao mês, as parcelas valem ≈ R$ 2.854, quase o preço à vista; a taxa implícita é ≈ 0,94% ao mês, praticamente o que o dinheiro rende. Nas contas, tanto faz; decide o orçamento (as parcelas cabem? você controla as parcelas futuras?).
+- *Erro típico:* aceitar a conclusão porque "R$ 3.000 é mais que R$ 2.850".
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4, P5 · O3: P6, P7, P8, P9 · O4: P10, P11 · O5: P12, P13 · O6: P14 (e P9) · O7: P15 (e P8) · O8: P16.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** rotativo de um ciclo e parcelamento em §2 e A1; total, mínimo e "sem juros × parcelar a fatura" em A1; conversões, juros do mês, PGTO e médias do SGS em A2 (conversão da aula 1.2 A1; PGTO da aula 1.5 A5); teto, encargos, valor original, migração, vigência e exceção do consignado em A3; tabela 1/12/120 meses e a leitura dos primeiros meses em §3; usar e repor a reserva em §4 e A5 (repor: aula 0.4 A4); VP, TAXA e as três situações do desconto em A4; crenças em A5; erros da IA em §7.
+- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4, P5 · O3: P6, P7, P8, P9 · O4: P10, P11 · O5: P12, P13 · O6: P14 (e P9) · O7: P15 (e P8) · O8: P16, P17.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** rotativo de um ciclo e parcelamento em §2 e A1; total, mínimo e "sem juros × parcelar a fatura" em A1; conversões, juros do mês, PGTO e médias do SGS em A2 (conversão da aula 1.2 A1; PGTO da aula 1.5 A5); teto, encargos, valor original, migração, vigência e exceção do consignado em A3; tabela 1/12/120 meses e a leitura dos primeiros meses em §3; usar e repor a reserva em §4 e A5 (repor: aula 0.4 A4); VP, TAXA e as três situações do desconto em A4; crenças em A5; erros da IA em §7; demonstração com IA (IA1, IA2) e a saída da IA de P17 em §7.
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 2 · calcular 4 · achar 2 · diferenciar 1 · decidir 3 · refutar 2 · interpretar 2. **Total: 16.**
+- **Contagem por tipo:** explicar 2 · calcular 4 · achar 2 · diferenciar 1 · decidir 3 · refutar 2 · interpretar 3. **Total: 17.**
 
 ## Revisão
 
 - **2026-12-15 (v1):** primeira versão. Mapa em 7 camadas; objetivos O1–O8; banco de 16 perguntas. Fatos conferidos com a página aberta (lidos 2026-12-15): Lei 14.690/2023, art. 28 (Planalto); Res. CMN 4.549/2017 consolidada com a Res. CMN 5.112/2023 (BCB, normativos); taxas médias do rotativo e do parcelado (BCB/SGS 22022 e 22023). O exercício é o do módulo.
+- **2026-12-15 (ordem nova):** a aula passa a seguir Da prática → Aprofundando → Com a IA; o §7 Com a IA vira demonstração (IA1 básico, IA2 aprofundando) e mantém os erros típicos da versão anterior, então as perguntas que apontam para §7 continuam válidas. Acrescentada P17 (O8, interpretar a saída da IA na IA2, → §7). Total: 17.

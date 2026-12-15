@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 0 · Como pensar em sistemas |
-| Duração-alvo | ~8,8 min de narração (≈ 1.541 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
+| Duração-alvo | ~9,9 min de narração (≈ 1.724 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe o que é system design, o que não é, e quais são as 3 perguntas que um arquiteto faz sobre qualquer sistema. |
 | Pré-requisito | nenhum |
 | Fontes (internas, não narradas) | DDIA cap. 1 (pp. 1–4, 20) · vídeo S2 (K1, K4, K8) · S3 L05 (encerramento do arquiteto de soluções) · S3 insight I2-38 · E1, vídeo `E1:V36` [01:34–12:54] (por que a disciplina existe) · relatório da conferência de engenharia de software da OTAN (Garmisch, 1968) · checagem de fatos 2026-12-15: conferência da OTAN em Garmisch, 7–11/10/1968, com o debate sobre a "software crisis" (relatório Naur e Randell), http://homepages.cs.ncl.ac.uk/brian.randell/NATO/nato1968.PDF (lido 2026-12-15) |
 | Aplicação de referência | iFood (app de delivery), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. São as perguntas P1, P8 e P6 do banco (`banco-de-perguntas.md`, 13 perguntas com gabarito), cada uma com o ponteiro da seção que a responde |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): entra a seção 3 "De onde vem essa disciplina" (a crise do software, 4 marcos, que estava pendente para a re-produção); "mostrar pode atrasar, cobrar não" no custo do cache; ordem das seções alinhada à METODOLOGIA §3 (as três perguntas antes do Da prática, que agora fecha apontando para elas); nova seção 9 "Com a IA"; a TELA do Da prática troca "logos genéricos" por tiles sem logo (linha de design, lista "evitar"); teste reescrito em cenários; exercício ganha o passo 5 com a IA; glossário ganha "crise do software"; duração recontada a ~175 palavras/min (a ficha usava 140). **A narração mudou: a v3 produzida ficou fora do roteiro e precisa de nova produção com TTS** · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O8 e banco de 13 perguntas em `banco-de-perguntas.md`; a seção 6 ganha uma frase com os dois jeitos de manter o cache certo (a seção 9 mandava perguntar "como fica certo" sem ensinar a resposta): 1.005 → 1.033 palavras; nova seção "Para aprofundar" (A1 reconhecer as cinco peças de fora do app; A2 validade e apagar na mudança, com a conta do atraso); teste com ponteiros; glossário ganha "validade (TTL)" e "invalidar" · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): entra a seção 3 "De onde vem essa disciplina" (a crise do software, 4 marcos, que estava pendente para a re-produção); "mostrar pode atrasar, cobrar não" no custo do cache; ordem das seções alinhada à METODOLOGIA §3 (as três perguntas antes do Da prática, que agora fecha apontando para elas); nova seção 9 "Com a IA"; a TELA do Da prática troca "logos genéricos" por tiles sem logo (linha de design, lista "evitar"); teste reescrito em cenários; exercício ganha o passo 5 com a IA; glossário ganha "crise do software"; duração recontada a ~175 palavras/min (a ficha usava 140). **A narração mudou: a v3 produzida ficou fora do roteiro e precisa de nova produção com TTS** · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O8 e banco de 13 perguntas em `banco-de-perguntas.md`; a seção 6 ganha uma frase com os dois jeitos de manter o cache certo (a seção 9 mandava perguntar "como fica certo" sem ensinar a resposta): 1.005 → 1.033 palavras; nova seção "Para aprofundar" (A1 reconhecer as cinco peças de fora do app; A2 validade e apagar na mudança, com a conta do atraso); teste com ponteiros; glossário ganha "validade (TTL)" e "invalidar" · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) · versão anterior, fora do roteiro atual: **v3 (2026-12-04), kit do curso, linha v1.2:** 4:20, 180,7 ppm (voz 1,10×, pausas aparadas), −16,0 LUFS / −1,8 dBTP, 0 violações de legenda em 79 (legendas sincronizadas por palavra), 0 quadros com legenda sobre o desenho (eram 3.034 na v2). Aguardando o dono. Histórico: v2 5:59 (pausas inseridas, abandonada). Arquivos fora do git: `_private-studies/system-design/producao/aula-0.1/`. |
 | Pendente para a próxima re-produção | aplicado em 2026-12-05: a crise do software (E1, vídeo `E1:V36` [01:34–12:54]; conferência de engenharia de software da OTAN, 1968) entrou na seção 3. A aula continua sem citar SOLID (se um dia citar: princípios reunidos por Robert Martin, sigla de Michael Feathers). **Re-produzir a aula inteira (nova narração)** |
 
@@ -172,13 +172,26 @@ O custo: todo lugar do código que grava aquele dado precisa lembrar de apagar a
 Por isso é comum usar os dois juntos: apagar na mudança e, como rede de segurança, uma validade. Se alguém esquecer de apagar, a cópia velha vence sozinha.
 E, seja qual for o jeito, a regra da aula continua: cobrar lê o banco. O cache volta com calma no módulo seis.
 
-### 10. Com a IA (≈ 25 s)
+### 10. Com a IA (≈ 1 min 25 s)
 
-**TELA:** o tile neutro "IA" devolve um diagrama com as cinco peças acesas de uma vez. Uma a uma, cada peça ganha duas etiquetas em tinta: "resolve o quê?" e "cria que responsabilidade?". O Cache fica com a segunda etiqueta em branco e ganha o halo de alerta.
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code (ou a IA que você usa), com o selo "demonstração · a IA executa, você julga". O pedido: "Mapeie o app de delivery que eu uso nas cinco peças (banco de dados, cache, índice de busca, fila, processamento em lote) e responda às três perguntas: o que acontece quando ele falha, quando cresce e quando muda." A resposta (exemplo): um diagrama com as cinco peças acesas de uma vez e, só no fim, três linhas: "falha: use réplicas · cresce: use mais servidores · muda: use microsserviços". Uma a uma, cada peça ganha duas etiquetas em tinta: "resolve o quê?" e "cria que responsabilidade?". O Cache fica com a segunda etiqueta em branco e ganha o halo de alerta.
 
 **NARRAÇÃO:**
-Peça à IA para mapear um app que você usa nas cinco peças e responder às três perguntas.
-Repare em dois erros comuns. Ela desenha as caixinhas antes das perguntas: devolve todas as peças, sem dizer que problema cada uma resolve. E ela põe o cache sem dizer como ele fica certo quando o banco muda. Para cada peça, pergunte: resolve o quê, e cria que responsabilidade?
+Agora, a aula feita com uma IA. Aqui, o Claude Code; o pedido é o mesmo na IA que você usa.
+O básico: peça que ela mapeie um app que você usa nas cinco peças e responda às três perguntas.
+Repare na ordem do que voltou. Primeiro o desenho, com as cinco peças acesas; as perguntas só no fim, e respondidas com mais peças. É o erro típico deste assunto: as caixinhas antes das perguntas, sem dizer que problema cada peça resolve. Faça você o trabalho de julgar. Para cada peça, pergunte: resolve o quê, e cria que responsabilidade? No cache, a segunda pergunta fica sem resposta.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o pedido: "Para cada peça, diga o sinal, visto de fora, de que o app a usa. Para o cache do cardápio, diga como ele fica certo quando o preço muda e quanto tempo de preço velho, no pior caso." A resposta (exemplo): "Cache: o cardápio abre na hora, então o app usa Redis · validade de 5 min · pior caso: o cliente vê o preço novo na hora". Três marcas em tinta: "sinal de fora = hipótese, não certeza (A1)" · "validade de 5 min → pior caso ≈ 5 min de preço velho (A2)" · "e quem cobra? → lê o banco".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça o sinal de fora de cada peça e, para o cache do cardápio, como ele fica certo e quanto tempo de preço velho no pior caso.
+Confira três pontos. "O cardápio abre na hora, então o app usa Redis": olhando de fora, isso é hipótese, não certeza. Pode ser uma cópia no próprio celular, como você viu no A um.
+"Validade de cinco minutos, e o cliente vê o preço novo na hora": não fecha. Pela conta do A dois, com validade de cinco minutos, o pior caso é quase cinco minutos de preço velho. Para ser quase na hora, é preciso apagar na mudança. E esse é o outro erro típico: ela põe o cache sem dizer como ele fica certo quando o banco muda.
+Por último, lembre a regra da aula: cobrar lê o banco, nunca a cópia.
 
 ### 11. Fechamento (≈ 15 s)
 

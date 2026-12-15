@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 16 · Projeto final |
-| Duração-alvo | ~11,9 min de narração (≈ 2075 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
+| Duração-alvo | ~12,8 min de narração (≈ 2232 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
 | Objetivo | Ao final, o aluno redesenha o seu projeto-espinha de ponta a ponta seguindo o roteiro da 15.1 (o que o problema testa → perguntas → estimativa do que pode machucar → entidades → API → um fluxo por requisito → desenho ingênuo, problemas e correções → trade-offs), com cada peça justificada por um número, os fios do curso conferidos (inclusive a fonte e a idade de cada cópia, o evento com nome de intenção por mudança de estado e o custo por mês de cada peça), um pré-mortem e as decisões em ADRs abertas pelo resumo de três linhas para quem decide. |
 | Pré-requisito | Aula 16.1 e Módulo 15 (em especial 15.1) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V08` [14:31–19:30] (o projeto que cresce e conta a história da sua evolução) · E1, vídeo `E1:V02` [03:01–04:30] (repositório cheio de projetos feitos por IA prova pouco; aqui a posição é nossa: publicar o raciocínio) · E1, vídeo `E1:V20` [01:31–11:31] e `E1:V15` (o roteiro de entrevista, via 15.1) · S3 insights I2-03, I2-71, I2-74, I2-76 · mapa de necessidades v2: G8, G14, decisões #6 e #9, §2.6 (clones publicados com ADR, números e trade-offs), regras §6.1–§6.4 · Gary Klein, "Performing a Project Premortem" (*Harvard Business Review*, 2007) · checagem de fatos 2026-12-15: Gary Klein, "Performing a Project Premortem", *HBR*, set. 2007, https://hbr.org/2007/09/performing-a-project-premortem (página com paywall; texto lido na cópia em PDF https://comprobo24.github.io/assignments/performing_a_project_premortem.pdf): "Research conducted in 1989 by Deborah J. Mitchell […], Jay Russo […] and Nancy Pennington […] found that prospective hindsight […] increases the ability to correctly identify reasons for future outcomes by 30%" (pesquisadores são autores públicos), lido 2026-12-15 |
 | Aplicação de referência | o projeto-espinha do aluno; na tela, a agenda de uma rede de clínicas como exemplo trabalhado (simulado) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do banco `banco-de-perguntas.md` (P2, P8, P12), que tem 16 perguntas com gabarito |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do banco `banco-de-perguntas.md` (P2, P8, P12), que tem 17 perguntas com gabarito |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O7 e banco de 16 perguntas em `banco-de-perguntas.md`, muitas integrando o curso (perfil de carga, Little, percentis, cache, fila e idempotência, consistência, custo) com ponteiro para a aula de origem; "Para aprofundar" A1–A5 (a conta da clínica passo a passo, de onde vem cada fio, como escrever "não entrou, e por quê", o pré-mortem passo a passo, seis perguntas para achar os problemas do desenho ingênuo); teste 1 vira conta com dado novo (academias); ponteiros no teste; glossário + 3 termos; narração inalterada (883 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · checagem de fatos, 2026-12-15: +1 frase no A4 com a pesquisa de 1989 citada por Klein (+30%) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O7 e banco de 16 perguntas em `banco-de-perguntas.md`, muitas integrando o curso (perfil de carga, Little, percentis, cache, fila e idempotência, consistência, custo) com ponteiro para a aula de origem; "Para aprofundar" A1–A5 (a conta da clínica passo a passo, de onde vem cada fio, como escrever "não entrou, e por quê", o pré-mortem passo a passo, seis perguntas para achar os problemas do desenho ingênuo); teste 1 vira conta com dado novo (academias); ponteiros no teste; glossário + 3 termos; narração inalterada (883 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · checagem de fatos, 2026-12-15: +1 frase no A4 com a pesquisa de 1989 citada por Klein (+30%) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -206,14 +206,31 @@ Cinco: se uma peça cair, tudo cai? Redundância, com servidor sem estado atrás
 Seis: algum número cresce sem limite, como dados, arquivos ou conexões? Faça a conta de crescimento, e decida se entra uma peça ou um gatilho.
 Se nenhuma pergunta der "sim" para um fluxo, ele fica ingênuo. E está certo assim.
 
-### 9. Com a IA (≈ 30 s)
+### 9. Com a IA (≈ 1 min 15 s)
 
-**TELA:** um cartão "peça à IA" com dois pedidos: "refaça a minha estimativa e mostre as unidades em cada passo" e "aja como entrevistador: uma pergunta por vez". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "broker, microsserviços ou sharding para 3 pedidos/s? ✗" e "pedidos por dia tratados como por segundo? ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal com o Claude Code aberto (exemplo; qualquer assistente de IA serve). O pedido aparece em texto: "Refaça a minha estimativa da agenda de clínicas, mostrando a unidade em cada passo: 2 mil clínicas, 50 consultas por clínica por dia, 10 horas de horário comercial. Depois, diga o que este problema testa." A resposta entra, curta (exemplo plausível):
+- "2.000 clínicas × 50 consultas/dia = 100.000 agendamentos/dia"
+- "100.000 ÷ 36.000 s ≈ 2,8 agendamentos/s no horário comercial"
+- "Volume pequeno: um banco aguenta. O que testa: dois pacientes disputando o mesmo horário."
+Ao lado, um cartão "confira" com três itens que ganham ✓ um a um: "unidade em cada linha", "dividiu pelo horário comercial", "o que testa não é o volume".
 
 **NARRAÇÃO:**
-Com a IA, peça que ela refaça a sua estimativa mostrando as unidades, e que faça o papel de entrevistador. E confira duas coisas.
-Primeiro, o tamanho da resposta. Peça "uma arquitetura escalável" e ela tende a propor broker, microsserviços e sharding para três pedidos por segundo. Cada peça precisa do seu número; sem número, ela vai para a lista do que não entrou.
-Segundo, as unidades. Por dia e por segundo trocados mudam a conta em oitenta e seis mil e quatrocentas vezes, o número de segundos de um dia.
+Agora, a aula feita com um assistente de IA. No curso, o exemplo é o Claude Code; qualquer assistente serve. A IA executa; quem julga é você.
+Primeiro, o básico. Peça que ela refaça a sua estimativa mostrando as unidades, e diga o que o problema testa.
+Confira com a aula. Cada linha tem a unidade: por dia, por segundo. A divisão foi pelo horário comercial, não pelo dia inteiro. E a conclusão bate com a sua: o volume é pequeno, e o que o problema testa é a disputa pelo mesmo horário.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. Novo pedido: "Aja como entrevistador, uma pergunta por vez, sobre o meu desenho. Depois, passe o fluxo 'agendar consulta' pelas seis perguntas, escreva a lista do que não entrou com os quatro campos, e faça um pré-mortem com três causas." A resposta (exemplo) entra; três trechos ganham ✗, com a correção ao lado:
+- "para escalar, adicione Kafka, microsserviços e sharding" ✗ "para 3 pedidos por segundo? cada peça precisa do seu número (A1)"
+- "100.000 agendamentos/dia = 100.000 escritas/s no banco" ✗ "por dia tratado como por segundo (A1)"
+- "não entrou: WebSocket · talvez no futuro" ✗ "sem número de hoje nem gatilho: lista de desejos (A3)"
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça que ela faça o papel de entrevistador, uma pergunta por vez. Depois, as seis perguntas no fluxo de agendar, a lista do que não entrou e um pré-mortem.
+Na revisão, três erros típicos. Primeiro, o tamanho da resposta. Peça "uma arquitetura escalável" e ela tende a propor broker, microsserviços e sharding para três pedidos por segundo. Cada peça precisa do seu número; sem número, ela vai para a lista do que não entrou. Segundo, as unidades. Por dia e por segundo trocados mudam a conta em oitenta e seis mil e quatrocentas vezes, o número de segundos de um dia. Terceiro, a linha do que não entrou sem número de hoje e sem gatilho. Isso é lista de desejos, não decisão.
 
 ### 10. Fechamento (≈ 20 s)
 

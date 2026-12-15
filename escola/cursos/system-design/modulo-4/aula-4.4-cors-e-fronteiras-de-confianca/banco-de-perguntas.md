@@ -19,7 +19,7 @@ Comparado com a linha 4.4 da `GRADE.md` ("quem pode chamar sua API, e de onde; C
 - validação no servidor × na tela → §5, A6
 - injeção de SQL × consulta parametrizada → §5, A5
 - credenciais; "qualquer origem" não combina com credenciais → §7, A2
-- origem refletida com credenciais; a origem `null` → §9
+- origem refletida com credenciais; a origem `null` → A2, §9
 
 **2. Números e contas**
 - custo do pré-voo: 1 ida e volta a mais por pedido não simples; `Max-Age` reduz a 1 por prazo → §6, A3
@@ -45,7 +45,7 @@ Comparado com a linha 4.4 da `GRADE.md` ("quem pode chamar sua API, e de onde; C
 - "CORS protege a minha API" → o terminal chama normalmente (§1, §3, §5)
 - "se a página não lê a resposta, o ataque não funciona" → CSRF muda o e-mail sem ler nada (§4)
 - "`Access-Control-Allow-Origin: *` resolve" → o aviso some e o problema fica; com credenciais, o padrão nem aceita (§7)
-- "devolver a origem do pedido é uma lista dinâmica, então é seguro" → qualquer site lê com o login de quem visita (§9)
+- "devolver a origem do pedido é uma lista dinâmica, então é seguro" → qualquer site lê com o login de quem visita (A2, §9)
 - "app.x e api.x são a mesma origem porque o domínio principal é o mesmo" → mudou o domínio, mudou a origem (§2)
 - "SameSite resolve qualquer CSRF, inclusive de subdomínio" → o SameSite olha o site, não a origem (A4)
 - "validar no front basta" → quem chama a API direto pula a tela (§5)
@@ -164,10 +164,16 @@ O que ele faz na prática, e o que você pede no lugar?
 - *Gabarito:* devolve a origem do pedido, seja ela qual for, com permissão de credenciais: qualquer site passa a ler a sua API com o login de quem visita. É o "qualquer origem" disfarçado, e pior, porque com credenciais. Pedir: lista fixa de origens; devolver a origem só se estiver na lista; a origem `null` nunca entra.
 - *Erro típico:* aceitar "porque não usa o `*`". O efeito é o mesmo de liberar tudo, com o login junto.
 
+**B15 · O3 · interpretar · → §9, A2**
+Depois da correção da IA, você simula o pré-voo com `curl -i -X OPTIONS ... -H "Origin: https://site-qualquer.exemplo"` e recebe `Access-Control-Allow-Origin: https://site-qualquer.exemplo`, `Access-Control-Allow-Credentials: true` e nenhum `Vary`. O que essa resposta mostra?
+- *Gabarito:* a API devolve a origem que chegou, qualquer que seja, com credenciais: a correção não usa lista fixa, é a origem refletida, e qualquer site lê a API com o login de quem visita. Uma origem fora da lista não devia receber o cabeçalho. E falta `Vary: Origin`: um cache do caminho pode entregar a uma origem a resposta feita para outra. Pedir: lista fixa conferida item por item, sem `null`, e `Vary: Origin`.
+- *Erro típico:* achar que "o curl recebeu o cabeçalho, então o CORS está funcionando". O teste certo é mandar uma origem que não está na lista e ver o cabeçalho sumir.
+
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; objetivos O1–O6; banco com 14 perguntas, todos os 7 tipos (diferenciar B1, B4 · explicar B2, B5 · refutar B3, B7 · decidir B6, B11, B13 · interpretar B8, B12, B14 · achar B9 · calcular B10). Conteúdo novo na leitura: A1 (pedido simples × pré-voo), A2 (cabeçalhos do CORS; pré-voo com `curl`; aba Network), A3 (custo do pré-voo; `Max-Age`), A4 (origem × site; `Strict`/`Lax`/`None`; código anti-CSRF), A5 (injeção de SQL passo a passo), A6 (o que validar). Narração sem mudança (871 palavras nas linhas NARRAÇÃO). O exercício (item 3, provocar o erro) aponta para A2, que ensina onde olhar. Teste da aula mantido, com ponteiros; a resposta 1 ganhou "mesmo site" (A4).
-- **Conferência nos dois sentidos:** O1: B1, B2, B3 · O2: B4, B5, B6, B7 · O3: B8, B9, B10 · O4: B11 · O5: B12, B13 · O6: B14. Ponteiros de outras aulas: só anteriores (1.6, 3.2, 4.1, 4.2, 4.3). Todo item do mapa tem seção ou A-item.
+- **Conferência nos dois sentidos:** O1: B1, B2, B3 · O2: B4, B5, B6, B7 · O3: B8, B9, B10, B15 · O4: B11 · O5: B12, B13 · O6: B14. Ponteiros de outras aulas: só anteriores (1.6, 3.2, 4.1, 4.2, 4.3). Todo item do mapa tem seção ou A-item.
 - **Lacunas que ficaram:** os tetos de `Access-Control-Max-Age` foram conferidos em 2026-12-15 na MDN (Chromium 2 h desde a v76, Firefox 24 h, padrão 5 s) e agora são narrados no A3; nenhuma pergunta cobra o número. O padrão de cada navegador para cookie sem `SameSite` também não é cobrado (A4 manda declarar). XSS (código injetado na própria página, que anula `SameSite` e o código anti-CSRF) não é ensinado no Nível 1 e não é cobrado.
 - **2026-12-15 (decisão do dono: sem leitura fora do vídeo, sem teto de tempo):** o "Para aprofundar" do roteiro virou a seção narrada "Aprofundando" (NARRAÇÃO + TELA), com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo e agora apontam para conteúdo narrado na aula. Nenhuma pergunta mudou.
 - 2026-12-15 — checagem de fatos: 1 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados). A narração passou a dizer os tetos (Chrome 2 h, Firefox 24 h, padrão 5 s). Fontes com URL na ficha do roteiro.
+- 2026-12-15 — ordem nova (Da prática → Aprofundando → Com a IA): o Com a IA (§9) vira demonstração em IA1 (básico) e IA2 (aprofundando, com A2 e A5). Dependência corrigida: A2 dizia que a origem refletida era "um erro que você vai ver no Com a IA, no fim da aula" e agora o ensina ali mesmo (origem devolvida sem conferir + credenciais, e a origem `null` fora da lista); o mapa do assunto aponta esses itens também para A2. Os ponteiros §9 continuam valendo; nova B15 (interpretar a saída da IA, → §9, A2).

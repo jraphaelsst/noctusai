@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 0 · Dinheiro e você |
-| Duração-alvo | ~11,3 min de narração (≈ 1971 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
+| Duração-alvo | ~13,1 min de narração (≈ 2294 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
 | Objetivo | Ao final, o aluno calcula o tamanho da reserva em meses de custo essencial, escolhe o número de meses pela estabilidade da renda, diz o que a reserva precisa ter (liquidez, baixo risco, e só depois rendimento), compara onde guardá-la (conta, poupança, CDB de liquidez diária, Tesouro Selic) com contas de rendimento líquido, calcula o prazo para montá-la e sabe quando usá-la e como repor. |
 | Pré-requisito | Aula 0.3 (e 0.2 para o custo das necessidades) |
 | Fontes (internas, não narradas) | BCB, *Caderno de Educação Financeira* (2ª ed. rev. 2026, T1; `08` §1: "poupança e investimento: liquidez, risco, rentabilidade"), ementa citada pela GRADE como BCB M3 · ANBIMA CPA, item 3 · caderno `M3-renda-fixa-e-tesouro.md` §0 (Selic e CDI), §2 (IR regressivo, Lei 11.033 art. 1; IOF nos primeiros 30 dias), §2.1 (custódia de 0,20% a.a.; Tesouro Selic isento até R$ 10 mil), §3 (Tesouro Selic: Selic + 0,11%, taxa de compra de 14/12/2026, Tesouro Transparente), §5 (caso da eleição de 2026: Selic 2031 +0,05% × Prefixado 2031 −10,0% de 23/10 para 26/10), §7.2 (FGC: R$ 250 mil por CPF por instituição, teto de R$ 1 milhão a cada 4 anos), §7.3 (caso Banco Master: liquidação em 18/11/2025, Atos do Presidente do BC 1.369, 1.371, 1.372, 1.373; FGC começou a pagar em 17/01/2026, ~800 mil credores, R$ 40,6 bi; comunicado do FGC e Agência Brasil), §7.4 (liquidez) · `02` §0 (Selic 13,75%, CDI 13,65%, IPCA 12m 4,82%, BCB/SGS) · poupança: Lei 8.177/1991 art. 12, com a redação da Lei 12.703/2012 (TR + 0,5% ao mês enquanto a meta da Selic estiver acima de 8,5% a.a., senão 70% da Selic; crédito no aniversário mensal para pessoa física), https://www.planalto.gov.br/ccivil_03/leis/l8177.htm e https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2012/lei/l12703.htm, lido 2026-12-15; isenção de IR da poupança da pessoa física: Lei 8.981/1995 art. 68, III, https://www.planalto.gov.br/ccivil_03/leis/l8981.htm, lido 2026-12-15 (o Planalto marca o art. 68 com "vigência encerrada" ligada à MP 1.303/2025; conferir se a nota ainda vale antes de gravar) · TR: 0,1705% ao mês para o período iniciado em 01/12/2026 (SGS 7811), https://api.bcb.gov.br/dados/serie/bcdata.sgs.7811/dados/ultimos/4?formato=json, lido 2026-12-15 · tamanho em meses (3 a 6 para renda estável, 6 a 12 para instável): **regra prática de mercado, sem fonte institucional**; o *Caderno de Educação Financeira* do BCB (versão 2026, 2ª ed. revisada) recomenda a reserva "em um investimento de alta liquidez e baixo risco" mas não fixa número de meses, https://www.bcb.gov.br/content/cidadaniafinanceira/documentos_cidadania/Cuidando_do_seu_dinheiro_Gestao_de_Financas_Pessoais/caderno_cidadania_financeira.pdf, lido 2026-12-15; ANBIMA e CVM: nenhuma recomendação de meses achada · resgate do Tesouro Direto: pedido até 13h em dia útil liquida no mesmo dia (D+0), depois disso no dia útil seguinte (B3, notícia de 13/09/2021), https://www.b3.com.br/pt_br/noticias/liquidacao-do-tesouro-direto-passa-a-ser-em-d-0.htm, lido 2026-12-15; pedidos em fim de semana e feriado usam o preço de abertura do dia útil seguinte, https://b3.com.br/pt_br/produtos-e-servicos/tesouro-direto/informacoes-tecnicas.htm, lido 2026-12-15 · custódia: 0,20% a.a.; Tesouro Selic sem taxa até R$ 10.000 por CPF e, acima disso, "cobrada apenas sobre o excedente" (B3), https://www.b3.com.br/pt_br/produtos-e-servicos/tarifas/tarifas-de-tesouro-direto/, lido 2026-12-15 |
 | Caso real | Banco Master (liquidação em 18/11/2025; FGC começou a pagar em 17/01/2026, quase dois meses depois). Eleição de 2026: Tesouro Selic 2031 +0,05% num dia, Prefixado 2031 −10,0%. Exemplo da aula: a reserva da Bia (inventada, continua as aulas 0.2 e 0.3). |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho |
-| Mudanças | v1 (2026-12-15): primeira versão. Os fatos de renda fixa vêm do caderno M3 (que será reescrito como módulo 3); aqui são explicados na hora, numa versão curta, e o módulo 3 aprofunda. Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). v1.1 (2026-12-15): checagem de fatos; custódia acima de R$ 10 mil só sobre o excedente; resgate D+0 até 13h; TR de dez/2026 (~0,17% a.m.) entra na conta da poupança (~8,4% no ano, antes "6,17% + TR"); meses da reserva narrados como regra prática; duração não recontada. |
+| Mudanças | v1 (2026-12-15): primeira versão. Os fatos de renda fixa vêm do caderno M3 (que será reescrito como módulo 3); aqui são explicados na hora, numa versão curta, e o módulo 3 aprofunda. Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). v1.1 (2026-12-15): checagem de fatos; custódia acima de R$ 10 mil só sobre o excedente; resgate D+0 até 13h; TR de dez/2026 (~0,17% a.m.) entra na conta da poupança (~8,4% no ano, antes "6,17% + TR"); meses da reserva narrados como regra prática; duração não recontada. · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção | não produzida (fase de conteúdo, sem mídia) |
 
 ---
@@ -138,15 +138,26 @@ Quatro crenças erradas, com a resposta de cada uma.
 "Com FGC, o risco é zero." O caso Master mostrou: o FGC cobre até o limite, mas o dinheiro pode ficar parado por semanas. E acima de duzentos e cinquenta mil reais por instituição, não há garantia.
 "A poupança é o lugar mais seguro, e pronto." Ela é segura e líquida, mas, com os juros de hoje, rende bem menos que um CDB de cem por cento do CDI, mesmo depois do imposto: uns oito vírgula quatro por cento com a TR de dezembro de 2026, contra onze vírgula vinte e seis em um ano. E perde o rendimento do mês se você tira antes do aniversário. É uma opção aceitável, não a melhor. Essa comparação é análise nossa sobre os números de hoje: se a Selic cair muito, ela muda.
 
-### 7. Com a IA (≈ 29 s)
+### 7. Com a IA (≈ 1 min 40 s)
 
-**TELA:** um cartão "peça à IA": "calcule a minha reserva a partir destes gastos essenciais e compare onde guardar, com o rendimento líquido de 1 ano". Um cartão "confira", com três itens que ganham ✗: "6 meses sem perguntar a estabilidade da renda", "calculou pela renda e não pelo custo essencial", "sugeriu a maior taxa, com carência".
+#### IA1 — o básico com a IA
+
+**TELA:** um cartão "peça à IA": "Meu custo essencial é de R$ 2.730 por mês. De quanto deve ser a minha reserva de emergência, e que qualidades o lugar onde ela fica precisa ter? Não recomende produto." Um cartão "a IA devolveu" (exemplo): "Recomenda-se seis meses de despesas: R$ 16.380. O lugar precisa de liquidez, segurança e rendimento." Um cartão "confira": "conta pelo custo essencial ✓"; "as três qualidades ✓"; "seis meses sem perguntar a estabilidade da renda ✗".
 
 **NARRAÇÃO:**
-A IA faz bem essas contas. Confira três coisas.
-Ela costuma responder "seis meses" sem perguntar se a sua renda é estável. Diga a ela.
-Ela pode calcular pela renda inteira, e não pelo custo essencial. Peça a conta com as necessidades.
-E ela pode sugerir a aplicação de maior taxa, às vezes com carência, ou de um banco pequeno. Lembre da ordem: liquidez, baixo risco, e só depois rendimento. E confira as taxas do dia, porque as que ela conhece podem ser antigas.
+Agora, a reserva feita com um assistente de IA. Primeiro, o básico. Passe o custo essencial da Bia e peça: "de quanto deve ser a minha reserva, e que qualidades o lugar onde ela fica precisa ter? Não recomende produto".
+Uma resposta típica: seis meses, dezesseis mil trezentos e oitenta reais, num lugar com liquidez, segurança e rendimento.
+Confira com a seção dois. As três qualidades estão lá, e a conta usou o custo essencial. Mas repare: ela respondeu "seis meses" sem perguntar se a sua renda é estável ou se você tem dependentes. Diga a ela, e a resposta muda.
+E se você passar a renda inteira, ela costuma calcular pela renda, e não pelo custo essencial. A meta sobe à toa. Peça a conta com as necessidades.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um cartão "peça à IA": "Compare, para um ano: poupança, CDB de liquidez diária a 100% do CDI e Tesouro Selic. Rendimento líquido de imposto, com a fonte e a data de cada taxa. E em quanto tempo junto R$ 16.380 guardando R$ 210 por mês?" Resposta de exemplo: "CDI de 10,4% ao ano: o CDB rende 8,6% líquidos (IR de 17,5%). Poupança: 6,17% ao ano. Melhor opção: CDB de 120% do CDI, com carência de 2 anos, de um banco pequeno. Prazo: 78 meses." Marcas: "CDI sem data, antigo ✗ (dez/2026: 13,65%)"; "poupança sem a TR ✗"; "maior taxa com carência ✗: a reserva fica presa"; "IR de 17,5% em 1 ano ✓"; "78 meses ✓".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Aplique as partes A dois e A três: peça a comparação entre poupança, CDB de liquidez diária e Tesouro Selic, com o rendimento líquido de um ano, a fonte e a data de cada taxa, e o prazo para montar a reserva.
+Três erros típicos para pegar na revisão. Ela usa um CDI antigo, de dez vírgula quatro por cento, sem data; o de dezembro de 2026 é treze vírgula sessenta e cinco. Confira as taxas do dia, porque as que ela conhece podem ser velhas. Ela calcula a poupança sem a TR. E ela aponta como melhor o CDB de maior taxa, com carência de dois anos, de um banco pequeno. Lembre da ordem: liquidez, baixo risco, e só depois rendimento. Uma reserva presa por dois anos não é reserva.
+O que ela acertou: a alíquota de dezessete e meio por cento para um ano, e os setenta e oito meses. Quem escolhe onde guardar é você.
 
 ### 8. Fechamento (≈ 23 s)
 

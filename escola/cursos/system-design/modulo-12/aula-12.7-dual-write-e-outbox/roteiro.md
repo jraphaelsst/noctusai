@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 12 · Dados distribuídos II: consistência, transações e consenso |
-| Duração-alvo | ~10,3 min de narração (≈ 1797 palavras a ~175 palavras/min; sem teto, decisão do dono 2026-12-15), mais as pausas de interação |
+| Duração-alvo | ~11,3 min de narração (≈ 1971 palavras a ~175 palavras/min; sem teto, decisão do dono 2026-12-15), mais as pausas de interação |
 | Objetivo | Ao final, o aluno grava no banco e avisa outro sistema sem perder nem inventar mensagens: explica por que o dual write falha nas duas ordens e como a outbox resolve, com consumidor idempotente. |
 | Pré-requisito | Aula 12.6 (a moldura da transação) · Aula 12.3 (o processo que morre entre dois efeitos) · Aula 7.5 (idempotência) · Aula 6.8 (filas) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V07` [00:01–01:30] (o cadastro com e-mail de boas-vindas), [07:00–13:01] (as duas ordens falham), [13:30–15:00] (os outros destinos: cache, busca, serviço de terceiros), [15:31–22:00] (a outbox e o relay), [22:30–23:30] (CDC) · E1, vídeo `E1:V05` [07:01–08:00] (a IA escreve o fluxo ingênuo e o teste passa) · DDIA cap. 11 (dual write, CDC) · docs do Postgres (`SELECT … FOR UPDATE SKIP LOCKED`; sequências não seguem a ordem do commit) · microservices.io (Transactional outbox; Polling publisher) · docs do Kafka (ordem garantida só dentro de uma partição) · caixa de ferramentas do estudo privado, item "checklist de dual write + enfileirar na mesma transação" (síntese nossa) · DDIA cap. 11 (deduplicação por id do evento) |
 | Precisão ensinada (⚠) | a outbox entrega **pelo menos uma vez**, nunca "exatamente uma vez": o consumidor é idempotente e deduplica pelo id do evento; o id sequencial é dado no INSERT, não no COMMIT, então "ordenar por id" não é a ordem real entre transações; a ordem por entidade exige um relay por partição de entidade (hash do id) e o intermediário particionado pela mesma chave, ou a regra "só o evento pendente mais antigo de cada entidade"; vários relays com `FOR UPDATE SKIP LOCKED` sem essa regra não prometem ordem nenhuma; uma outbox genérica (tipo e id da entidade, tipo do evento, conteúdo), sem chave estrangeira para cada tabela; 2PC existe e é a alternativa rejeitada |
 | Aplicação de referência | cadastro com e-mail de boas-vindas (real, genérico) · avisos do checkout da loja do aluno — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro. Mapa do assunto, objetivos e banco completo (14 perguntas) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro. Mapa do assunto, objetivos e banco completo (15 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): a armadilha do relay que busca "id maior que o último" (perde a linha que confirmou atrasada); lista de revisão do dual write (fila, cache, busca, e-mail/pagamento/WhatsApp) e enfileirar na mesma transação pela mesma conexão; deduplicação com restrição de unicidade na transação do efeito; bloco novo "Com a IA" (o fluxo ingênuo da IA saiu do "Da prática" para ele); teste 2 vira cenário · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" com A1 (outbox em SQL: tabela genérica, gravação, relay com `SKIP LOCKED`, regra do mais antigo por entidade), A2 (consumidor com `ON CONFLICT DO NOTHING`; efeito fora do banco), A3 (atraso, tamanho e saúde: idade da mais antiga pendente), A4 (apagar × atualizar o cache), A5 (o que a CDC lê); glossário + 2 termos; ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): a armadilha do relay que busca "id maior que o último" (perde a linha que confirmou atrasada); lista de revisão do dual write (fila, cache, busca, e-mail/pagamento/WhatsApp) e enfileirar na mesma transação pela mesma conexão; deduplicação com restrição de unicidade na transação do efeito; bloco novo "Com a IA" (o fluxo ingênuo da IA saiu do "Da prática" para ele); teste 2 vira cenário · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" com A1 (outbox em SQL: tabela genérica, gravação, relay com `SKIP LOCKED`, regra do mais antigo por entidade), A2 (consumidor com `ON CONFLICT DO NOTHING`; efeito fora do banco), A3 (atraso, tamanho e saúde: idade da mais antiga pendente), A4 (apagar × atualizar o cache), A5 (o que a CDC lê); glossário + 2 termos; ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -191,13 +191,31 @@ Uma ferramenta de **captura de mudanças**, em inglês CDC, lê esse log e publi
 Você ganha atraso menor e nenhuma consulta repetida. E paga com mais uma peça para operar.
 Uma combinação comum: a captura lê **só a tabela outbox**. Assim ela publica eventos de negócio escritos por você, e não cada linha mudada em qualquer tabela.
 
-### 8. Com a IA (≈ 40 s)
+### 8. Com a IA (≈ 1 min 35 s)
 
-**TELA:** uma tela de editor genérica onde uma IA gera o fluxo "grava e publica"; um teste fica verde. Um balão por cima: "e se o processo morrer aqui?". Depois, um cartão "confira", com dois itens: "relay que busca 'ids maiores que o último'? ✗" e "consumidor que confere se o id existe e só depois grava, sem restrição de unicidade? ✗".
+**TELA:** o título "Com a IA" e os dois rótulos que vêm a seguir: IA1 o básico com a IA · IA2 aprofundando com a IA. Num canto, a etiqueta "a IA executa, você julga". O assistente aparece como um terminal genérico do Claude Code (exemplo; vale qualquer assistente).
 
 **NARRAÇÃO:**
-Com a IA, peça esse cadastro e ela vai escrever o fluxo ingênuo. Roda, o teste passa, a resposta volta como criado. **O teste não mata o processo no meio.** Quem faz essa pergunta é você.
-Depois, peça a outbox completa e confira dois detalhes que costumam sair errados. O relay que busca "maiores que o último id", e perde o que confirmou atrasado. E o consumidor que deduplica conferindo primeiro se o id já existe e só depois gravando: dois consumidores ao mesmo tempo passam juntos, a corrida da aula um. O id do evento precisa de uma restrição de unicidade, gravada na mesma transação do efeito.
+Agora a aula de novo, com um assistente de IA. O exemplo aqui é o Claude Code, mas vale para qualquer assistente. A IA executa; quem julga é você, com o que acabou de aprender. E ela nem sempre acerta.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o pedido, em texto: "Escreva o cadastro: grava o usuário no banco e publica 'usuario_cadastrado' na fila." Embaixo, uma resposta plausível e ingênua: `INSERT INTO usuarios …; COMMIT;` → `fila.publicar("usuario_cadastrado", …)`, e um teste verde. Um balão por cima, entre as duas linhas: "e se o processo morrer aqui?". Ao lado, o cartão "confira": "duas escritas em dois lugares? ✗ escrita dupla" · "o teste mata o processo no meio? ✗". No último quadro, o pedido de novo, "com outbox", e a resposta certa: `INSERT usuarios` + `INSERT outbox` entre o mesmo `BEGIN` e o mesmo `COMMIT` ✓.
+
+**NARRAÇÃO:**
+Primeiro o básico. Peça o cadastro que grava o usuário e publica o evento na fila. Muitas vezes ela escreve o fluxo ingênuo: grava, confirma e publica. Roda, o teste passa, a resposta volta como criado. **O teste não mata o processo no meio.** Quem faz essa pergunta é você.
+Confira com a aula: são duas escritas, em dois lugares, e o processo pode morrer entre elas. Peça de novo, com outbox. A resposta certa grava o usuário e a linha da outbox na mesma transação, pela mesma conexão.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** novo pedido: "Agora a outbox completa em SQL: a tabela, o relay e o consumidor idempotente." O código devolvido, com trechos em alerta: relay `SELECT … FROM outbox WHERE id > :ultimo ORDER BY id` · consumidor `SELECT 1 FROM eventos_processados WHERE evento_id = $1` → `if not existe: INSERT …` · "confirma a mensagem" antes do `COMMIT`. Quatro cartões "pegue na revisão": "relay por 'id maior que o último'? ✗ busca por situação, com `SKIP LOCKED` (§4, A1)" · "consumidor confere e depois grava? ✗ `ON CONFLICT DO NOTHING` na transação do efeito (A2)" · "confirma a mensagem antes do `COMMIT`? ✗ (A2)" · "limpeza das enviadas e alarme na idade da mais antiga? (A3)".
+
+**NARRAÇÃO:**
+Agora o aprofundando. Peça a outbox completa, em SQL: a tabela, o relay e o consumidor, como nas partes A1 e A2. E confira os detalhes que costumam sair errados.
+O relay que busca "maiores que o último id" perde para sempre a linha que confirmou atrasada. O certo é buscar pela situação, pendente, travando e pulando as já travadas.
+O consumidor que deduplica conferindo primeiro se o id já existe e só depois gravando: dois consumidores ao mesmo tempo passam juntos, a corrida da aula um. O id do evento precisa de uma restrição de unicidade, gravada na mesma transação do efeito.
+O consumidor que confirma a mensagem para o intermediário antes de confirmar no banco. Se ele cair no meio, o efeito se perde e a mensagem não volta.
+E pergunte o que ela esqueceu: a limpeza das enviadas e o alarme na idade da mais antiga pendente, da parte A3.
 
 ### 9. Fechamento (≈ 15 s)
 

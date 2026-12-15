@@ -137,12 +137,18 @@ Uma IA diz: "R$ 300 mil num banco: o FGC cobre tudo, o limite é por produto". O
 - *Gabarito:* o limite é por pessoa (CPF) por instituição ou conglomerado, somando todos os produtos cobertos: R$ 250 mil; R$ 50 mil sem garantia.
 - *Erro típico:* aceitar "por produto".
 
+**P17 · O7 · interpretar · → §7, A2**
+A IA respondeu: "R$ 300 mil no Banco A e R$ 200 mil na Financeira B, do mesmo conglomerado: o FGC cobre R$ 450 mil". Corrija.
+- *Gabarito:* o FGC soma tudo o que você tem no conglomerado: R$ 500 mil no grupo, cobertura de R$ 250 mil; R$ 250 mil ficam sem garantia.
+- *Erro típico:* tratar cada instituição do mesmo grupo como se tivesse o próprio limite.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4 · O3: P5, P6, P7 · O4: P8, P9, P10 · O5: P11, P12 · O6: P13, P14, P15 · O7: P16.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** FGC privado e limite em §2; Master com limite, tempo, rendimento e quem pagou em §3; lista em A1; contas em A2; pagamento, rendimento e fusão em A3; Tesouro e 1990 em A4; passos e crenças em A5; reserva em §4 e §5; IA em §7.
+- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4 · O3: P5, P6, P7 · O4: P8, P9, P10 · O5: P11, P12 · O6: P13, P14, P15 · O7: P16, P17.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** FGC privado e limite em §2; Master com limite, tempo, rendimento e quem pagou em §3; lista em A1; contas em A2; pagamento, rendimento e fusão em A3; Tesouro e 1990 em A4; passos e crenças em A5; reserva em §4 e §5; IA em §7; demonstração com IA (IA1, IA2) e a saída da IA de P17 em §7.
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 4 · calcular 3 · achar 1 · diferenciar 1 · decidir 1 · refutar 4 · interpretar 2. **Total: 16.**
+- **Contagem por tipo:** explicar 4 · calcular 3 · achar 1 · diferenciar 1 · decidir 1 · refutar 4 · interpretar 3. **Total: 17.**
 
 ## Revisão
 
 - **2026-12-15 (v1):** primeira versão. Mapa em 7 camadas; objetivos O1–O7; banco de 16 perguntas (adapta P21–P23 e a pausa do caderno, com números novos). Fatos novos conferidos com a página aberta (lidos 2026-12-15): regulamento do FGC (art. 2º, §§ 1º a 4º e 11), material do FGC para corretoras (dez/2025), Lei 8.024/1990.
+- **2026-12-15 (ordem nova):** a aula passa a seguir Da prática → Aprofundando → Com a IA; o §7 Com a IA vira demonstração (IA1 básico, IA2 aprofundando) e mantém os erros típicos da versão anterior, então as perguntas que apontam para §7 continuam válidas. Acrescentada P17 (O7, interpretar a saída da IA na IA2, → §7). Total: 17.

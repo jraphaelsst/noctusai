@@ -141,9 +141,14 @@ A verificação de fronteiras falhou com: `modulos/pedidos/servico.py: importa m
 - *Gabarito:* o módulo `pedidos` importou algo de dentro de `catalogo` (o repositório, que é interno), furando a porta pública. Corrige-se chamando a função equivalente em `modulos.catalogo.api` (ou acrescentando-a à porta, se não existir). Não se corrige liberando a regra.
 - *Erro típico:* mudar a regra para aceitar a importação "só desta vez". É assim que a fronteira apodrece em silêncio.
 
+**P15 · O3, O4 · interpretar · → §9**
+Para o cadastro de alunos de uma escola (time de 4 pessoas, uns 2.000 alunos), a IA propôs 7 microsserviços e escreveu: "Como cada serviço tem 99,9% de disponibilidade, o sistema fica com 99,9%. O tempo extra de rede é desprezível." A página de matrícula chama 5 deles em série. Responda com as contas.
+- *Gabarito:* (1) nenhum serviço veio com o sinal que o justifica: um time só e carga pequena pedem monólito modular (§3, §5); (2) em série, as disponibilidades se multiplicam: 0,999⁵ ≈ 99,5%, não 99,9% (A2); (3) a rede não é desprezível: 5 chamadas em série custam uns 5 ms, contra menos de 5 µs dentro do programa, e cada uma pode falhar (A2).
+- *Erro típico:* aceitar o 99,9% porque cada serviço tem 99,9%. A página depende de todos ao mesmo tempo.
+
 ### Conferência nos dois sentidos
-- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4 · O3: P5, P6 · O4: P7, P8, P9, P10 · O5: P11, P12 · O6: P13, P14.
-- **Contagem por tipo:** explicar 1 (P3) · diferenciar 2 (P1, P12) · calcular 2 (P5, P6) · achar 1 (P13) · decidir 4 (P7, P8, P9, P10) · refutar 2 (P4, P11) · interpretar 2 (P2, P14). **Total: 14.**
+- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4 · O3: P5, P6, P15 · O4: P7, P8, P9, P10, P15 · O5: P11, P12 · O6: P13, P14.
+- **Contagem por tipo:** explicar 1 (P3) · diferenciar 2 (P1, P12) · calcular 2 (P5, P6) · achar 1 (P13) · decidir 4 (P7, P8, P9, P10) · refutar 2 (P4, P11) · interpretar 3 (P2, P14, P15). **Total: 15.**
 - **Ponteiros:** §1–§10 e A1–A3 desta aula; aulas anteriores 7.3 §5 e 9.3 §4. P2 cita a aula 9.2 só como saída, no gabarito. Nenhum aponta aula posterior.
 - **Como fazer ensinado:** o exercício pedia "uma verificação automática que falhe quando um módulo importar algo de dentro de outro", sem nenhuma aula ensinar a montar uma → agora A1. Escalar por papel era só afirmado na §3 → agora A3.
 - **Todo item do mapa tem seção:** sim, exceto as "Lacunas que ficaram", que são de módulos posteriores e não são cobradas.
@@ -153,3 +158,4 @@ A verificação de fronteiras falhou com: `modulos/pedidos/servico.py: importa m
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; objetivos O1–O6; "Para aprofundar" A1–A3 criado (verificação de fronteiras: import-linter, ESLint `no-restricted-imports`, dependency-cruiser, ArchUnit, Packwerk e um teste com `ast`, mais a fronteira dos dados por esquema; o preço da rede em conta, com minutos por mês; escalar por papel em quatro passos). Teste da aula: ponteiros; pergunta 3 (memória do Prime Video) trocada por uma de decidir (P8 adaptada). Glossário: verificação de fronteiras, escalar por papel. Narração sem mudança (929 palavras). Conteúdo existente conferido (Fowler 2015, Prime Video 2023 com custo −90%, 0,999¹⁰ ≈ 99,0%, ~10× mais falha): sem erro.
 - **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.
 - 2026-12-15 — checagem de fatos: 3 confirmados (Packwerk 2020; Netflix 2008–2016; Prime Video ~90% por cobertura secundária), 1 corrigido ("mais de 90%" → "uns 90%, segundo a equipe": o original saiu do ar e a fonte lida diz 90%), 0 sem fonte
+- **2026-12-15 (ordem nova da aula):** o Com a IA (§9) vem depois do Aprofundando e vira demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA); os ponteiros → §9 continuam válidos. Pergunta nova P15 (interpretar a saída da IA no IA2, → §9). Nenhuma parte A usava algo que só o Com a IA antigo apresentava.

@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 2 · APIs: o contrato do sistema |
-| Duração-alvo | ~10,0 min de narração (≈ 1756 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
+| Duração-alvo | ~10,5 min de narração (≈ 1845 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
 | Objetivo | Ao final, o aluno escolhe o estilo de API pelo problema, não pela moda: sabe o que REST, GraphQL e gRPC resolvem e o que cada um cobra, e justifica a escolha pelo tipo de cliente, pelo formato dos dados da tela e pelo volume de chamadas. |
 | Pré-requisito | Aulas 2.1 a 2.4 |
 | Fontes (internas, não narradas) | S3 L03 (coluna 13: gRPC, GraphQL, HTTP/3 como itens opcionais para quem já tem experiência) · S3 insights I1-44, I1-111 · documentação oficial do GraphQL (graphql.org: esquema tipado, consultas que escolhem campos; criado no Facebook, aberto em 2015) · documentação oficial do gRPC (grpc.io: Protocol Buffers, HTTP/2, geração de código, streaming; gRPC-Web para navegadores; aberto pelo Google em 2015) · documentação pública do GitHub (API REST e API GraphQL lado a lado) · especificação GraphQL (seção "Response": `data` e `errors`, falha parcial) · documentação de segurança do GraphQL (limite de profundidade e de custo da consulta) · padrão *Backend for Frontend* (S. Newman) como o degrau intermediário dentro do REST · checagem de fatos 2026-12-15: GitHub GraphQL: `first`/`last` de 1 a 100, máximo de 500.000 nós por chamada, custo em pontos (5.000 por hora por usuário), https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api (lido 2026-12-15) · gRPC aberto pelo Google em 2015, https://grpc.io/about/ (lido 2026-12-15) · GraphQL aberto pelo Facebook em 14/09/2015, https://engineering.fb.com/2015/09/14/core-infra/graphql-a-data-query-language/ (lido 2026-12-15) · DataLoader, porte do "Loader" criado no Facebook, https://github.com/graphql/dataloader (lido 2026-12-15) |
 | Aplicação de referência | GitHub (REST + GraphQL) · comunicação interna entre serviços (gRPC), reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. Banco completo (15 perguntas, com mapa do assunto, objetivos e gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "Da prática" marcado como experiência nossa (o material do especialista não cobre a aula; fonte substituta: docs oficiais do gRPC, especificação GraphQL e APIs REST e GraphQL do GitHub) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): degrau do REST antes de trocar de estilo (incluir relacionados, endpoint sob medida para a tela); GraphQL responde 200 com falha parcial (monitorar a lista de erros); bloco novo "Com a IA" (moda sem medida, GraphQL sem limite de custo, N+1 nos relacionados); teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" com A1 (o mesmo pedido em REST, GraphQL e gRPC; `data`/`errors`/`path`; `.proto` e o número do campo), A2 (N+1 e a busca em lote, DataLoader), A3 (limitar uma consulta GraphQL: profundidade, custo, listas, consultas permitidas; limites públicos do GitHub) e A4 (medir antes de trocar: aba Rede, cascata, rede lenta); teste com ponteiros; narração sem mudança (904 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | v1 (2026-12-04): "Da prática" marcado como experiência nossa (o material do especialista não cobre a aula; fonte substituta: docs oficiais do gRPC, especificação GraphQL e APIs REST e GraphQL do GitHub) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): degrau do REST antes de trocar de estilo (incluir relacionados, endpoint sob medida para a tela); GraphQL responde 200 com falha parcial (monitorar a lista de erros); bloco novo "Com a IA" (moda sem medida, GraphQL sem limite de custo, N+1 nos relacionados); teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" com A1 (o mesmo pedido em REST, GraphQL e gRPC; `data`/`errors`/`path`; `.proto` e o número do campo), A2 (N+1 e a busca em lote, DataLoader), A3 (limitar uma consulta GraphQL: profundidade, custo, listas, consultas permitidas; limites públicos do GitHub) e A4 (medir antes de trocar: aba Rede, cascata, rede lenta); teste com ponteiros; narração sem mudança (904 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -200,13 +200,23 @@ Três: **quanto tempo** até a tela ficar pronta. De preferência com a rede lim
 Com isso, a decisão vira conta. Doze pedidos em sequência, a cem milissegundos cada, são um segundo e dois décimos só de viagens. Um endpoint sob medida para a tela faz uma viagem.
 E se, depois do degrau do REST, o número ficou bom, não há problema medido para trocar de estilo.
 
-### 9. Com a IA (≈ 30 s)
+### 9. Com a IA (≈ 1 min)
 
-**TELA:** um cartão "peça à IA": "defenda o estilo oposto ao que escolhi, com números". Ao lado, um cartão "confira" com três itens que se acendem um de cada vez: "estilo novo sem um problema medido ✗", "GraphQL sem limite de custo da consulta ✗" e "um acesso ao banco por item da lista ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal com o Claude Code, como exemplo de assistente. O pedido, em texto: "Meu app de delivery tem um REST simples e pensei em trocar por GraphQL. Defenda o estilo oposto ao que escolhi, ficar no REST, com números." A resposta, curta: "Ficar no REST: cache de HTTP de graça, ferramentas que todo mundo conhece, nenhuma camada nova. Trocar vale se a tela faz muitos pedidos no celular." Um cartão "confira": "algum número?" com um ✗ ao lado: "nenhum".
 
 **NARRAÇÃO:**
-Com a IA, um uso muito bom é pedir que ela defenda o estilo oposto ao seu, com números. Se o argumento dela não tem medida, o seu também pode não ter.
-E fique atento a três coisas. A IA costuma sugerir o estilo da moda para um sistema pequeno, sem nenhum problema medido. Monta um GraphQL sem limite de profundidade e de custo da consulta. E escreve a busca dos campos relacionados com um acesso ao banco por item da lista, o N mais um de novo.
+Agora, a aula feita com um assistente de IA. Aqui, o Claude Code, como exemplo. Um uso muito bom é pedir que ela defenda o estilo oposto ao seu, com números.
+Ela devolve argumentos razoáveis: o REST tem o cache do HTTP, ferramentas conhecidas, nenhuma camada a mais. Mas confira o que você pediu: números. Não veio nenhum. Se o argumento dela não tem medida, o seu também pode não ter. E a IA costuma sugerir o estilo da moda para um sistema pequeno, sem nenhum problema medido.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um painel com a medição da aba Rede: "tela de perfil: 12 pedidos em sequência, 1,4 s no 4G" (valores de exemplo). O pedido: "Com esta medição, escreva o servidor GraphQL para a tela de perfil: posts e curtidas de cada um." O código devolvido aparece, e dois trechos ganham ✗ um de cada vez: "o resolvedor de `curtidas` consulta o banco uma vez por post ✗" e "nenhum limite de profundidade, de custo ou de tamanho de lista ✗".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Antes de pedir qualquer código, faça a medição da parte quatro e entregue o número à IA: doze pedidos em sequência, um segundo e quatro décimos. Agora a troca tem um problema medido.
+Ela escreve o servidor GraphQL. Confira dois erros comuns. A busca das curtidas com um acesso ao banco por item da lista: o N mais um de novo. Peça a junção em lote. E nenhum limite de profundidade e de custo da consulta, nem tamanho nas listas. Peça as quatro regras da parte três.
 
 ### 10. Fechamento (≈ 20 s)
 

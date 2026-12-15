@@ -5,13 +5,13 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 8 · Modelos de dados e armazenamento |
-| Duração-alvo | ~7,9 min de narração (≈ 1376 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
+| Duração-alvo | ~8,8 min de narração (≈ 1544 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno sabe quando um documento inteiro faz mais sentido que várias tabelas (dado em árvore, lido inteiro, com esquema que varia) e quando o relacional vence (dado que se liga a outros), e usa o JSONB como meio-termo, sabendo o que nunca vai para dentro dele (o que se filtra, liga, soma ou garante, como preço e data) e conferindo com EXPLAIN se o índice serve à consulta. |
 | Pré-requisito | Aula 3.2 (banco relacional e SQL) · Aula 3.4 (índices) |
 | Fontes (internas, não narradas) | DDIA cap. 2 (o currículo do LinkedIn como documento; localidade; um-para-muitos × muitos-para-um; esquema na escrita × esquema na leitura) · documentação do PostgreSQL (tipos JSON e JSONB, índice GIN sobre JSONB) · E1, vídeo `E1:V31` [15:01–16:30] (atributos variados de catálogo levando a banco de documento) · E1, vídeo `E1:V03` [10:00–11:01] (muitos tipos de operação com dados diferentes, uma tabela por tipo seria um pesadelo) · documentação do PostgreSQL (operadores e classes de operador GIN para JSONB: `jsonb_ops` atende `@>`, não `->>` com igualdade; TOAST e reescrita do valor inteiro) · RFC 8259 §6 (números JSON e precisão de ponto flutuante) · caixa de ferramentas (privada) item 26 (dinheiro nunca é float) · **Checagem de fatos 2026-12-15:** TOAST age quando a linha passa de `TOAST_TUPLE_THRESHOLD` ("normally 2 kB"), comprimindo e/ou movendo valores para fora da linha: https://www.postgresql.org/docs/current/storage-toast.html (lido 2026-12-15) |
 | Aplicação de referência | perfil do LinkedIn (o currículo como documento) · catálogo de loja com atributos variados (notebook × camiseta), reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (14 perguntas, com gabarito) |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A3 (JSONB na prática com `@>`, índice de expressão e leitura do EXPLAIN; cópia de propósito × cópia por engano; regra no JSONB); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (15 perguntas, com gabarito) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A3 (JSONB na prática com `@>`, índice de expressão e leitura do EXPLAIN; cópia de propósito × cópia por engano; regra no JSONB); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
@@ -142,11 +142,25 @@ No PostgreSQL, um "check" pode olhar dentro do JSONB. O da tela confere que a me
 Bancos de documento, como o MongoDB, também têm validação de esquema opcional na coleção.
 Então a escolha não é "regra ou liberdade". É **onde** a regra mora, e em quem você confia para cumpri-la. Regra só no código funciona enquanto todo código que grava lembrar dela.
 
-### 8. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 1 min 20 s)
 
-**TELA:** uma conversa genérica com uma IA. O pedido: "crie a tabela de produtos com atributos variáveis e a busca por memória". A resposta mostra a consulta "atributos → 'memoria' = '16'" e um "índice GIN" embaixo; um balão sai do índice: "não fui usado". Ao lado, a palavra "EXPLAIN" acende e mostra "varredura da tabela inteira".
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal de um assistente de IA (o exemplo é o Claude Code; qualquer assistente serve). O pedido: "Tenho perfis de usuário com empresa, cargos e formação, e um catálogo de loja com atributos que mudam por categoria. Para cada um, relacional ou documento? Justifique." A resposta: "Perfis: documento, porque são acessados com muita frequência." · "Catálogo: relacional com JSONB para os atributos, porque o esquema varia de verdade e o preço e o estoque precisam de regra." Ao lado, um cartão "confira": "catálogo: esquema que varia + colunas com regra ✓"; "perfis: 'acessados com frequência' não é motivo (índice e cache resolvem) ✗ — a empresa se liga a muitos perfis?". Carimbo no canto: "a IA executa, você julga".
+
 **NARRAÇÃO:**
-A IA monta essa tabela num instante. Confira duas coisas. Se ela pôs dentro do JSONB algo que deveria ser coluna, como o preço. E se o índice criado serve para a consulta escrita: o índice GIN comum atende a pergunta "este documento contém isto?", mas não uma comparação de um campo extraído como texto. O jeito de saber é pedir ao banco o plano da consulta, com o comando EXPLAIN, e ver se o índice aparece.
+Agora, a aula feita com uma IA. O exemplo é o Claude Code, mas vale para qualquer assistente.
+O básico: descreva os seus dados e peça a escolha entre relacional e documento, com o motivo.
+Leia o motivo, não só a escolha. No catálogo, a resposta está certa: o esquema varia de verdade, e o preço e o estoque ficam em colunas com regra. Nos perfis, ela escolheu documento porque o dado é acessado com frequência. Esse motivo não serve: frequência se resolve com índice e cache, em qualquer modelo. Pergunte o que decide: a leitura acontece no formato da árvore, ou a empresa se liga a muitos perfis?
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um novo pedido: "Crie a tabela de produtos com atributos variáveis e a busca por memória de 16 GB." A resposta mostra a tabela, com `preco` **dentro** do JSONB e um ✗ na cor de alerta: "dinheiro solto no JSON". Embaixo, a consulta `WHERE atributos->>'memoria_gb' = '16'` e um "índice GIN" em `atributos`; um balão sai do índice: "não fui usado". O terminal roda `EXPLAIN` antes da consulta e mostra `Seq Scan on produtos`. Ao lado, as duas saídas da A1: "trocar a consulta por `atributos @> '{"memoria_gb": 16}'`" ou "criar o índice de expressão sobre `(atributos->>'memoria_gb')`", e o `EXPLAIN` de novo, agora com `Bitmap Index Scan on produtos_atributos_gin`. Nota no canto: "teste com volume real".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça à IA a tabela e a busca da parte um, e confira duas coisas.
+Se ela pôs dentro do JSONB algo que deveria ser coluna, como o preço. Dinheiro vai numa coluna de decimal exato, com regra.
+E se o índice criado serve para a consulta escrita. O índice GIN comum atende a pergunta "este documento contém isto?", mas não uma comparação de um campo extraído como texto. Não aceite a palavra dela: peça ao banco o plano, com o EXPLAIN, e procure o nome do índice. Aqui deu "Seq Scan": o índice não foi usado. Troque a consulta pelo "contém", ou crie o índice de expressão, e rode o EXPLAIN de novo, numa tabela com volume parecido com o real.
 
 ### 9. Fechamento (≈ 15 s)
 

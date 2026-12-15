@@ -140,15 +140,29 @@ Para "ganhar tempo", a diretoria quer comprar de um fornecedor o motor de recome
 - *Gabarito:* comprar o core entrega a vantagem ao fornecedor: os concorrentes recebem a mesma coisa, e a sua diferença some. Além disso, você fica preso ao ritmo dele para mudar a regra que mais muda. O tempo deve vir de comprar os genéricos e simplificar o suporte.
 - *Erro típico:* "comprar é sempre mais barato". É mais barato no genérico; no core, o preço é a vantagem.
 
+**P15 · O6 · interpretar · → §9, A1, A2**
+A IA devolveu esta resposta para "construir × comprar a emissão de nota fiscal da loja, em 3 anos" (construir: 4 pessoa-mês a R$ 15 mil, manutenção de 20% ao ano; comprar: R$ 800 por mês, integração de meio pessoa-mês):
+
+```
+construir: 4 × 15 mil = R$ 60 mil
+comprar:   800 × 36 = R$ 28,8 mil
+conclusão: construir custa só o dobro; e a nota é core, porque as regras são complexas e mudam com a lei
+```
+
+Aponte o que falta nas contas e o erro de classificação.
+- *Gabarito:* construir = 60 + 3 × 12 = **R$ 96 mil** (faltou a manutenção); comprar = 7,5 + 28,8 = **R$ 36,3 mil** (faltou a integração): perto de 2,6 vezes, fora o custo de oportunidade de 4 pessoa-mês tirados do core (A2). A classificação está errada: complexidade não faz core; vários fornecedores vendem emissão de nota, ninguém escolhe a loja por ela e quem acompanha a lei é o fornecedor. É genérico (A1).
+- *Erro típico:* corrigir só as contas e aceitar "core porque é complexo". A pergunta que separa o core é a vantagem sobre o concorrente.
+
 ### Conferência nos dois sentidos (2026-12-15)
 
 - Toda pergunta aponta seção existente desta aula (§2–§9, A1–A4); nenhuma aponta aula posterior.
-- Objetivos cobertos: O1 (P1, P10), O2 (P2, P3, P13), O3 (P4, P5, P14), O4 (P6), O5 (P7, P8, P9), O6 (P11, P12).
-- Tipos: explicar (P1, P10), calcular (P6), achar (P7, P9), diferenciar (P2, P13), decidir (P4, P5), refutar (P3, P11, P14), interpretar (P8, P12).
-- Exercício: o passo 3 ("o que você usaria pronto") agora tem o "como" em A1 (procurar fornecedores); o passo 4 usa §8.
+- Objetivos cobertos: O1 (P1, P10), O2 (P2, P3, P13), O3 (P4, P5, P14), O4 (P6), O5 (P7, P8, P9), O6 (P11, P12, P15).
+- Tipos: explicar (P1, P10), calcular (P6), achar (P7, P9), diferenciar (P2, P13), decidir (P4, P5), refutar (P3, P11, P14), interpretar (P8, P12, P15).
+- Exercício: o passo 3 ("o que você usaria pronto") agora tem o "como" em A1 (procurar fornecedores); o passo 4 usa §9 (Com a IA).
 
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 14 perguntas. A aula ganhou as partes A1 (tabela das quatro perguntas; "core não é onde tem mais código"), A2 (conta de construir × comprar, com custo de oportunidade), A3 (conciliação na prática: `metadata` do Stripe, `external_reference` do Mercado Pago, três divergências) e A4 (subdomínio × contexto × serviço). Teste da aula com ponteiros. Narração sem mudança (875 palavras). Nenhum erro de precisão encontrado no conteúdo existente.
 - **2026-12-15 (Aprofundando narrado, decisão do dono):** a antiga leitura "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (TELA + NARRAÇÃO, partes A1, A2… com os mesmos números); sem teto de tempo. Os ponteiros `→ An` continuam válidos; nenhuma pergunta mudou.
 - **Lacunas que ficaram:** nenhum caso real datado e com fonte pública de "core comprado" ou "genérico construído à mão"; os exemplos seguem ilustrativos (iFood só pelo comportamento público). Os valores de A2 são de exemplo.
+- **2026-12-15 (ordem nova; Com a IA como demonstração, decisão do dono):** a seção Com a IA (§9) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA); os erros típicos antigos continuam nela. Nova pergunta P15 (interpretar a saída da IA no nível aprofundado). Banco com 15 perguntas; os ponteiros antigos para a seção Com a IA continuam válidos.

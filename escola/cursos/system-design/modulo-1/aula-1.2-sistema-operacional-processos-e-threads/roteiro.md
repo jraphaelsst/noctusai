@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 1 · Como o computador e a rede funcionam |
-| Duração-alvo | ~10,1 min de narração (≈ 1.776 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
+| Duração-alvo | ~11,1 min de narração (≈ 1.947 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe o que é um processo e o que é uma thread, e explica por que o número de conexões que um servidor ou um banco aceita tem limite; e dimensiona um pool pela conta (requisições por segundo × tempo de cada consulta), somando todas as cópias do servidor. |
 | Pré-requisito | Aula 1.1 |
 | Fontes (internas, não narradas) | S3 L03 (fase 1, tópicos 2 a 4; lacuna G5) · S3 insights I1-18, I1-21 · conhecimento consolidado de sistemas operacionais (processo, thread, escalonador, troca de contexto, descritores de arquivo) · documentação do PostgreSQL (um processo por conexão; `max_connections` padrão 100) · documentação do Linux (`ulimit -n`, limite flexível padrão comum de 1.024) · E1, vídeo `E1:V11` [33:31–35:01] (uma conexão com o Redis por requisição × uma conexão compartilhada pelo processo) · versão precisa: a instância única dona da raiz de composição, sem estado mutável por requisição, é certa; o acesso global é o problema (o vídeo chama de Singleton) · documentação do Redis (multiplexação de clientes) · documentação do PostgreSQL (`max_connections`, padrão 100) e do PgBouncer · lei de Little (L = λ × W) como conta do pool, sem o nome narrado · caixa de ferramentas #5 (instância compartilhada sem estado por requisição) · checagem de fatos 2026-12-15: padrão de arquivos abertos no Linux com systemd: `DefaultLimitNOFILE=` 1024:524288, https://www.freedesktop.org/software/systemd/man/latest/systemd-system.conf.html (lido 2026-12-15) · macOS: limite flexível 256 (`launchctl limit maxfiles`, conferido numa máquina com macOS em 2026-12-15) · PostgreSQL `max_connections` "typically 100", https://www.postgresql.org/docs/current/runtime-config-connection.html (lido 2026-12-15) |
 | Aplicação de referência | servidor web local recebendo muitas conexões, simulado; o aluno mede no próprio computador · tela de tempo real que abre uma conexão com o cache por usuário, simulada (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. Banco completo (14 perguntas com gabarito, mapa do assunto e objetivos) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "Da prática" trocado para "uma conexão por processo, não por cliente", com a regra da instância única; o container foi para a seção 2 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): seção nova "A conta do pool" (requisições × tempo por consulta; cada cópia do servidor traz o seu pool; intermediário de conexões); bloco novo "Com a IA" (conexão aberta por requisição, transação aberta durante chamada externa); teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (a conta do pool com pico, folga e conexões reservadas; onde olhar: `ulimit -n`, monitor, `max_connections`, `pg_stat_activity`; container × máquina virtual e o Docker no Mac/Windows; onde o limite de portas existe de verdade); teste com ponteiros; exercício aponta para A2; narração sem mudança (962 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | v1 (2026-12-04): "Da prática" trocado para "uma conexão por processo, não por cliente", com a regra da instância única; o container foi para a seção 2 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): seção nova "A conta do pool" (requisições × tempo por consulta; cada cópia do servidor traz o seu pool; intermediário de conexões); bloco novo "Com a IA" (conexão aberta por requisição, transação aberta durante chamada externa); teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A4 (a conta do pool com pico, folga e conexões reservadas; onde olhar: `ulimit -n`, monitor, `max_connections`, `pg_stat_activity`; container × máquina virtual e o Docker no Mac/Windows; onde o limite de portas existe de verdade); teste com ponteiros; exercício aponta para A2; narração sem mudança (962 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -89,7 +89,7 @@ Um erro clássico de quem trabalha com isso aparece em telas de tempo real. Cada
 A correção é inverter a conta: **uma conexão por processo, não uma por cliente**. O processo abre a conexão na partida e todas as requisições passam por ela, ou por um pool pequeno. Ferramentas como o Redis foram feitas para muitos pedidos dividirem a mesma conexão.
 Um cuidado de nome: isso é uma instância única, criada na partida e entregue a quem precisa. Ela é certa enquanto não guarda nada de uma requisição específica. O que dá problema é o objeto global, que qualquer parte do código acessa e altera.
 
-### 8. Aprofundando (≈ 4 min 39 s)
+### 8. Aprofundando (≈ 4 min 44 s)
 
 **TELA:** a conta da seção 5 volta pequena no canto: "500 requisições/s × 0,01 s = ~5 conexões ocupadas". Uma etiqueta em tinta: "Aprofundando".
 
@@ -135,7 +135,7 @@ Depois, a coluna `state` com três valores: "`active` · executando" · "`idle` 
 **NARRAÇÃO:**
 No PostgreSQL, conectado ao banco, o comando show max connections mostra o teto de conexões. O padrão é cem.
 Para saber quantas conexões estão abertas agora, conte as linhas da visão pg stat activity, como está na tela. Essa mesma visão tem uma coluna de estado. Active quer dizer que a conexão está executando uma consulta. Idle, que está parada no pool. E idle in transaction é uma conexão com uma transação aberta e ninguém usando.
-Guarde esse último: é o sintoma do segundo erro que o Com a IA vai mostrar daqui a pouco, a transação aberta esperando um serviço externo.
+Guarde esse último. A causa mais comum é abrir a transação e, no meio dela, esperar um serviço externo, como o de pagamento. Se ele demora dois segundos, a conexão fica presa esses dois segundos, e o pool esvazia.
 
 #### A3 — Container, máquina virtual e o Docker no seu computador
 
@@ -164,14 +164,25 @@ Por último, as portas. Do lado do servidor, o mito não vale. Todas as conexõe
 Do lado de quem conecta, existe um limite parecido com o do mito. Cada conexão que sai usa uma **porta de origem**, tirada de uma faixa. No Linux, a faixa padrão vai de trinta e dois mil setecentos e sessenta e oito a sessenta mil novecentos e noventa e nove: umas vinte e oito mil portas.
 Um único servidor que abre conexões para o mesmo destino, o mesmo banco ou a mesma API, não consegue ter mais que isso abertas ao mesmo tempo. É mais um motivo para reaproveitar conexões num pool, em vez de abrir uma nova a cada pedido.
 
-### 9. Com a IA (≈ 30 s)
+### 9. Com a IA (≈ 1 min 25 s)
 
-**TELA:** um cartão "peça à IA": "calcule o tamanho do pool para esta carga e some todas as cópias do servidor". Ao lado, um cartão "confira" com dois trechos de código desenhados por nós, cada um com uma marca de falha: "conexão aberta dentro do tratamento de cada requisição ✗" e "transação aberta enquanto chama um serviço externo ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code (ou a IA que você usa), com o selo "demonstração · a IA executa, você julga". O pedido: "Meu servidor recebe 500 requisições por segundo, e cada consulta segura a conexão por 10 ms. Quantas conexões o pool precisa? Vou rodar 6 cópias; o banco aceita 100." A resposta (exemplo): "500 × 0,010 s = 5 conexões ocupadas em média; um pool de 20 é confortável ✓". Marcas em tinta: "conta de uma cópia ✓" · "e as 6 cópias? 6 × 20 = 120 > 100" com o halo de alerta.
 
 **NARRAÇÃO:**
-Com a IA, peça a conta do pool somando todas as cópias do servidor, não só uma. E, ao revisar o código que ela gerar, procure dois erros comuns.
-O primeiro é abrir uma conexão nova dentro do tratamento de cada requisição, o mesmo erro do cache que você acabou de ver.
-O segundo é segurar uma conexão do banco, com a transação aberta, enquanto se espera um serviço externo, como o de pagamento. Se ele demorar dois segundos, a conexão fica presa esses dois segundos, e o pool esvazia.
+Agora, a aula feita com uma IA. Aqui, o Claude Code; o pedido é o mesmo na IA que você usa.
+O básico: peça a conta do pool, dizendo quantas cópias do servidor vão rodar e qual é o teto do banco.
+A conta de uma cópia está certa: quinhentas vezes dez milissegundos, cinco conexões ocupadas, em média. Mas ela parou ali e sugeriu um pool de vinte. É o erro típico: a conta de uma cópia só. Some todas: seis cópias com vinte conexões cada são cento e vinte, para um teto de cem. Escalar o servidor derrubaria o banco. Peça sempre a conta somando todas as cópias.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o pedido: "Escreva o tratamento da rota 'fechar pedido': grava o pedido no banco e cobra no serviço de pagamento." A resposta (exemplo), um trecho de código genérico: "ao receber a requisição: conexao = abrir_conexao(banco) · iniciar transação · gravar pedido · chamar pagamento (≈ 2 s) · confirmar transação". Marcas em tinta: "conexão nova a cada requisição → uma por processo, ou o pool (Da prática)" · "transação aberta esperando o pagamento → aparece como `idle in transaction` (A2)". Embaixo, a conta do A1 refeita: "pico 800/s × 2 s = 1.600 conexões ocupadas · teto 100".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça o código de uma rota que grava o pedido e cobra no serviço de pagamento.
+Ao revisar, procure os dois erros típicos. O primeiro é abrir uma conexão nova dentro do tratamento de cada requisição. É o mesmo erro do cache que você viu no Da prática: a conexão é uma por processo, ou vem do pool.
+O segundo é segurar a conexão do banco, com a transação aberta, enquanto espera o pagamento. É o sintoma que você aprendeu a ver no A dois: a conexão aparece como idle in transaction. E faça a conta do A um com esse tempo. No pico de oitocentas requisições por segundo, cada uma segurando a conexão por dois segundos, são mil e seiscentas conexões ocupadas, contra um teto de cem. O certo é chamar o pagamento fora da transação.
 
 ### 10. Fechamento (≈ 15 s)
 

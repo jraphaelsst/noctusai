@@ -162,9 +162,14 @@ Que algoritmo ele usa? Que parte dos pedidos vai para `api1`? Onde você escreve
 - *Gabarito:* nenhuma linha de algoritmo → rodízio (com peso). `api1` recebe 2/3 dos pedidos. A troca é a linha `least_conn;` dentro do bloco `upstream`. Para confirmar, a API devolve um cabeçalho com o nome da máquina (ou o nginx devolve `$upstream_addr` com `add_header`), visto nas ferramentas do navegador.
 - *Erro típico:* achar que, sem linha de algoritmo, "ele escolhe aleatório" ou que o peso 2 significa "2 pedidos por segundo".
 
+**P17 · O6 · interpretar · → §9, A1, A3**
+A IA entregou, para um nginx de código aberto, um `upstream` com `least_conn`, um `location` com `proxy_pass http://api; health_check interval=5;` e uma rota `/saude` que roda `SELECT 1` no banco e consulta o Redis. Aponte o que está certo e os dois problemas.
+- *Gabarito:* o grupo, o algoritmo e o `proxy_pass` estão certos. `health_check` é diretiva do NGINX Plus: o nginx de código aberto só faz checagem passiva (e a configuração nem carrega com essa linha). E a rota de saúde é profunda: se o banco ou o Redis ficam lentos, todas as cópias falham juntas e o balanceador tira todas de uma vez. A checagem que decide o tráfego olha só o próprio processo; o estado do banco vai para um painel e um alerta.
+- *Erro típico:* achar que checar o banco na rota de saúde é "mais cuidadoso".
+
 ### Conferência nos dois sentidos
-- Objetivo → perguntas: O1: P1 · O2: P2, P3 · O3: P4, P5, P6 · O4: P7, P8, P9 · O5: P10, P11 · O6: P12, P13, P14 · O7: P15 · O8: P16 (e P3).
-- Tipo → perguntas: explicar P1, P7 · calcular P4, P12 · achar P16 · diferenciar P2, P6, P14 · decidir P5, P9, P10, P13 · refutar P8, P15 · interpretar P3, P11. Total: 16.
+- Objetivo → perguntas: O1: P1 · O2: P2, P3 · O3: P4, P5, P6 · O4: P7, P8, P9 · O5: P10, P11 · O6: P12, P13, P14, P17 · O7: P15 · O8: P16 (e P3).
+- Tipo → perguntas: explicar P1, P7 · calcular P4, P12 · achar P16 · diferenciar P2, P6, P14 · decidir P5, P9, P10, P13 · refutar P8, P15 · interpretar P3, P11, P17. Total: 17.
 - Ponteiros externos: aula 3.1 §3 (sessão na memória do servidor; conferida), aula 4.3 §5 (sessão × token, corte de acesso; conferida). Ambas anteriores à 6.5. Menções à 6.8 e à 7.5 ficam só como "aprofunda depois", sem cobrança.
 - Teste da aula: mantidas as 3 perguntas do roteiro, agora com ponteiro (→ §3; → §5; → §2); equivalem a P5, P11 e P3.
 - Item do mapa sem seção: nenhum. Releitura como aluno: P12 depende de A1 (conta e padrões ensinados ali); P16 depende de A2.
@@ -173,3 +178,4 @@ Que algoritmo ele usa? Que parte dos pedidos vai para `api1`? Onde você escreve
 
 - 2026-12-15 (revisão 2, destrinchar antes de perguntar): narração sem mudança (900 palavras antes e depois). Criado o "Para aprofundar" com A1 (tempo para tirar um servidor: intervalo × falhas, padrões do HAProxy, checagem passiva do nginx aberto, tentativa no próximo servidor), A2 (ler a configuração do nginx e do HAProxy; mostrar qual cópia atendeu) e A3 (checagem rasa × profunda; vivo × pronto). Glossário com checagem passiva, rasa × profunda e vivo × pronto. Teste da aula com ponteiros. Nenhum erro de precisão encontrado no conteúdo existente. Lacuna que ficou: o par de balanceadores com endereço compartilhado (§6) é só nomeado, sem o como fazer (VRRP/keepalived); não é cobrado além do conceito (destino: módulo 7, confiabilidade, se o dono quiser o como fazer).
 - 2026-12-15 ("Aprofundando"): "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (sem teto de tempo, decisão do dono); os itens A1… viraram partes `#### An` com TELA e NARRAÇÃO, sem perder conteúdo; os ponteiros `→ An` continuam valendo. Narração da aula: 1.608 palavras (Aprofundando: 708).
+- 2026-12-15 (Com a IA como demonstração): a seção §9 (Com a IA) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos antigos mantidos; os ponteiros para §9 continuam valendo; +1 pergunta de interpretar a saída da IA (P17, → §9).

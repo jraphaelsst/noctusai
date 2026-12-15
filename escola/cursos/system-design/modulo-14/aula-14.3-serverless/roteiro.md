@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 14 · Nuvem, custo e segurança de arquitetura |
-| Duração-alvo | ~9,1 min de narração (≈ 1.589 palavras a ~175 palavras/min, das quais 764 na seção "Aprofundando"), sem teto de tempo, mais as pausas de interação |
+| Duração-alvo | ~10,0 min de narração (≈ 1.755 palavras a ~175 palavras/min, das quais 764 na seção "Aprofundando" e 222 na seção "Com a IA"), sem teto de tempo, mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe quando funções sob demanda são a peça certa: trabalho curto disparado por evento, carga esporádica ou imprevisível, cola entre serviços; conhece os limites (tempo máximo, início a frio, sem estado, conexões com o banco) e sabe que a função consumidora precisa ser idempotente. |
 | Pré-requisito | Aulas 14.1 e 14.2 · Aula 6.8 (fila e worker) · Aula 7.5 (idempotência) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V20` [39:02–40:01] (a função como retorno do conversor de vídeo, que atualiza o status no banco), [47:01–47:30] (função "fácil, barata e rápida" que escala muito) · S3 L05 (lacuna G21) · docs da AWS Lambda (cotas: tempo máximo de 30 min em dez. 2026 — antes eram 15 —, memória até 10.240 MB, concorrência padrão por região; modelo de preço por requisição e por duração; invocação assíncrona com novas tentativas; aviso de invocação recursiva com gatilho do S3) · docs do Amazon S3 (notificações de evento podem chegar mais de uma vez) · caso Prime Video, ver aula 9.4 · página de preços do AWS Lambda (por requisição e por GB-segundo; reconferir antes da produção) · docs do Lambda (destinos e fila de mensagens mortas para invocações assíncronas) · checagem de fatos 2026-12-15: tempo máximo do Lambda **corrigido de 15 para 30 min**: "up to a maximum value of 1,800 seconds (30 minutes)", https://docs.aws.amazon.com/lambda/latest/dg/configuration-timeout.html e https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html (também: memória 128 a 10.240 MB; concorrência padrão 1.000 por região) · preços: https://aws.amazon.com/lambda/pricing/; todos lido 2026-12-15 |
 | Aplicação de referência | gerar miniatura quando uma foto é enviada, simulado · retorno do conversor de vídeo, real (caso da plataforma de vídeo) (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (15 perguntas) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (16 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): fila de eventos que falharam; conta do ponto de empate função × contêiner; bloco novo "Com a IA"; teste 1 vira cenário com números · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A5 (conta do GB-segundo e do ponto de empate, ler a linha `REPORT` e o `Init Duration`, três defesas de conexão com o banco, filtro de prefixo, nome determinístico e tentativas assíncronas, trabalho longo); preços de exemplo marcados como não verificados em 2026-12; ponteiros no teste; narração inalterada · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · checagem de fatos, 2026-12-15: preços conferidos; tempo máximo do Lambda corrigido de 15 para 30 min (narração §4 e A5, TELA, ficha) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): fila de eventos que falharam; conta do ponto de empate função × contêiner; bloco novo "Com a IA"; teste 1 vira cenário com números · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A5 (conta do GB-segundo e do ponto de empate, ler a linha `REPORT` e o `Init Duration`, três defesas de conexão com o banco, filtro de prefixo, nome determinístico e tentativas assíncronas, trabalho longo); preços de exemplo marcados como não verificados em 2026-12; ponteiros no teste; narração inalterada · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · checagem de fatos, 2026-12-15: preços conferidos; tempo máximo do Lambda corrigido de 15 para 30 min (narração §4 e A5, TELA, ficha) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -158,15 +158,29 @@ E se o trabalho passa do tempo máximo, que no Lambda é de trinta minutos? Duas
 **Trocar de peça.** Um worker em contêiner, consumindo uma fila, como na aula seis ponto oito. Sem limite de tempo por tarefa.
 Converter um vídeo inteiro de uma hora costuma ficar na segunda saída. A função entra só no aviso de "terminou", como na seção três.
 
-### 8. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 1 min 15 s)
 
-**TELA:** um cartão "peça à IA": "a função da miniatura + a configuração do gatilho". Ao lado, um cartão "confira", com três itens: "conexão nova com o banco a cada chamada? ✗" · "grava a saída no mesmo lugar que dispara a função? ✗" · "sem destino para os eventos que falham? ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code (o assistente de exemplo do curso; vale qualquer um), com o selo "a IA executa, você julga". O pedido: "Trezentas fotos por dia precisam de miniatura, meio segundo cada. Função, worker de fila ou servidor ligado? Por quê, e como cada um é cobrado?" A resposta (exemplo plausível): "Função: trabalho curto, disparado por evento, carga irregular. Cobra por chamada e por tempo × memória; aqui, centavos por mês. Funções são sempre mais baratas que servidores." Cartão "confira": "função ✓" · "cobrança ✓" · "sempre mais baratas ✗ → volume alto e constante: o contêiner ganha (§5)".
 
 **NARRAÇÃO:**
-Com a IA, peça a função e a configuração do gatilho. E confira três erros comuns.
+Agora, a aula inteira com um assistente de IA. No curso, o Claude Code serve de exemplo; vale qualquer um. A regra não muda: a IA executa, você julga.
+Primeiro, o básico. Descreva as miniaturas da abertura e peça a peça certa e como ela cobra.
+A resposta acerta a peça: trabalho curto, disparado por evento, com carga irregular, é o caso da função. E acerta a cobrança: por chamada e por tempo, vezes a memória.
+Mas a frase final generaliza: "funções são sempre mais baratas". Não são. Com volume alto e constante, a conta por chamada passa a de um servidor sempre ligado. Peça a conta, não a conclusão.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. Novo pedido: "Escreva a função da miniatura para o AWS Lambda e a configuração do gatilho do armazenamento. Calcule o ponto de empate com um contêiner de US$ 30 por mês, para 0,5 GB e 200 ms." A resposta traz "≈ 16 milhões de chamadas por mês ✓ (A1)". Três marcas se acendem: `conn = psycopg.connect(…)` dentro da função principal: "conexão nova a cada chamada ✗ → fora da função e intermediário de conexões (A3)"; o gatilho no balde inteiro, com a saída em `miniaturas/` no mesmo balde: "laço ✗ → filtro de prefixo e sufixo (A4)"; nenhum destino de falha: "✗ evento descartado em silêncio (A4)".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça a função, a configuração do gatilho e a conta do ponto de empate.
+A conta, ela costuma acertar: perto de dezesseis milhões de chamadas por mês. Refaça com a A1.
+No código e na configuração, confira três erros comuns.
 Abrir uma conexão nova com o banco dentro de cada chamada, em vez de reaproveitá-la entre chamadas e passar por um intermediário de conexões.
-Gravar a saída no mesmo lugar que dispara a função: o laço da conta infinita.
-E não configurar o destino dos eventos que falham em todas as tentativas.
+Gravar a saída no mesmo lugar que dispara a função: o laço da conta infinita. Confira o filtro de prefixo e de sufixo do gatilho.
+E não configurar o destino dos eventos que falham em todas as tentativas. Sem ele, o evento é descartado em silêncio.
 
 ### 9. Fechamento (≈ 15 s)
 

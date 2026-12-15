@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 6 · Desempenho |
-| Duração-alvo | ~10,8 min de narração (≈ 1.891 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação; antes da seção "Aprofundando": 951 palavras |
+| Duração-alvo | ~11,9 min de narração (≈ 2.088 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação; por bloco: básico, Da prática e fechamento 884 · Aprofundando 940 · Com a IA 264 |
 | Objetivo | Ao final, o aluno escala primeiro na vertical, sabe quando a horizontal entra (teto, queda de uma máquina, pico curto) e explica por que o banco é o último a escalar; ajusta o número de processos junto com a máquina maior e reconhece o caso em que escalar não resolve (recurso finito): serve o recurso escasso com controle de admissão e limite por pessoa. *(objetivo novo, G9; ampliado na revisão de 2026-12-05)* |
 | Pré-requisito | Aula 6.3 (gargalos) · Aula 0.5 (KISS e YAGNI) · Aula 3.1 (onde mora o estado) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V13` [01:00–05:32] (vertical sempre primeiro; teto, custo e ponto único de falha) e [28:30–30:00] (manter o nó grande e somar réplicas menores, com peso) · `E1:V04` [08:00–09:30] (banco maior, consulta igual: a estrada larga com o mesmo caminhão) · `E1:V44` [02:31–03:01] (monólito escala na vertical e na horizontal) · `E1:V26` [04:02] (no banco, vertical primeiro também) · `E1:V48` [05:30] · DDIA cap. 1 ("Approaches for coping with load") · S3 L05; insight I2-48 · blog de engenharia do Instagram ("What Powers Instagram", 2011; "Sharding & IDs at Instagram") · tabelas públicas de preço de instâncias de nuvem (preço por vCPU quase linear dentro de uma família) · E1, vídeo `E1:V17` [15:01], [44:01] (sirva o recurso escasso, não a multidão; limite de entrada por usuário) · docs públicas de salas de espera virtuais de CDNs (controle de admissão na borda) · **Checagem de fatos 2026-12-15:** Ticketmaster, comunicado de 19/11/2022 ("3.5 billion total system requests – 4x our previous peak"; pré-cadastro Verified Fan com mais de 3,5 milhões de pessoas): https://business.ticketmaster.com/press-release/taylor-swift-the-eras-tour-onsale-explained/ (lido 2026-12-15) |
 | Aplicação de referência | o crescimento do Instagram nos primeiros anos, real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro para a seção que ensina. Banco completo (15 perguntas com gabarito, mapa do assunto e objetivos) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" com A1 (processos × núcleos: conferir e ajustar), A2 (comparar preço na nuvem, que o exercício pede), A3 (a conta da sala de espera, caso Ticketmaster 2022) e A4 (réplica não aumenta a escrita; atraso de replicação); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" com A1 (processos × núcleos: conferir e ajustar), A2 (comparar preço na nuvem, que o exercício pede), A3 (a conta da sala de espera, caso Ticketmaster 2022) e A4 (réplica não aumenta a escrita; atraso de replicação); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -188,14 +188,62 @@ O efeito que o usuário vê: ele edita o próprio perfil, a próxima tela lê da
 A correção comum é ler do principal logo depois de a pessoa escrever, por alguns segundos, ou só para quem escreveu.
 Por isso a réplica vem depois de índices, consultas e cache, na escada do banco. Ela resolve leitura, e traz um problema novo.
 
-### 9. Com a IA (≈ 30 s)
+### 9. Com a IA (≈ 1 min 30 s)
 
-**TELA:** um cartão "peça à IA" com o pedido: "o servidor do app é o gargalo (medido); qual é o próximo passo?". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "Kubernetes, microsserviços e escalar automático já no primeiro passo? ✗" e "máquina maior com o mesmo número de processos? ✗".
+**TELA:** o título "Com a IA" entra com dois cartões: "IA1 · o básico com a IA" e "IA2 · aprofundando com a IA". No canto, um lembrete fixo: "a IA executa, você julga".
 
 **NARRAÇÃO:**
-Com a IA, descreva o gargalo que você mediu e peça o próximo passo, com o custo dele. Confira duas coisas.
-É comum a IA pular direto para a horizontal: orquestrador de contêineres, microsserviços, escalar automático. Peça que ela comece pelo degrau vertical e diga o que mudaria a resposta.
-E, se ela sugerir a máquina maior, confira se ajustou também o número de processos do app.
+Agora, a aula de novo, desta vez feita com um assistente de IA. Aqui, o Claude Code; serve o que você usa.
+A IA executa. Quem julga o que ela devolve é você.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal do Claude Code. O pedido aparece digitado:
+
+```
+> O servidor do meu app (4 vCPU, um monólito) é o gargalo: medi o processador
+> no limite no teste de carga. Qual é o próximo passo, e quanto ele custa?
+```
+
+A resposta entra (exemplo plausível, resumido):
+
+```
+1. Migre para Kubernetes com escalar automático horizontal.
+2. Separe o monólito em microsserviços para escalar cada parte.
+3. Evite máquinas grandes: o preço cresce mais rápido que o tamanho.
+```
+
+O cartão "confira" marca: a linha 1 com ✗ na cor de alerta, "pulou o degrau vertical (§2)"; a linha 2 com ✗, "monólito escala nas duas direções (§7)"; a linha 3 com ✗, "na mesma família, preço por vCPU quase linear (§2)". Embaixo, o pedido de volta: "> Comece pelo degrau vertical e diga o que mudaria a sua resposta."
+
+**NARRAÇÃO:**
+Comece pelo básico. Descreva o gargalo que você mediu e peça o próximo passo, com o custo.
+É comum a IA pular direto para a horizontal: orquestrador de contêineres, escalar automático, microsserviços. Nenhum dos três é o primeiro passo.
+Um monólito escala nas duas direções, sem ser quebrado. E a terceira linha repete um mito: dentro da mesma família, o preço por processador cresce quase em linha com o tamanho.
+Peça que ela comece pelo degrau vertical, e diga o que mudaria a resposta. A horizontal entra no teto, na queda de uma máquina ou no pico curto.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um segundo pedido: "> Vou passar de m7i.xlarge para m7i.4xlarge (16 vCPU). O que mais muda? O app roda com Gunicorn." A resposta (trecho):
+
+```
+Troque o tipo da instância e reinicie. Nada muda no app.
+Preço: m7i.4xlarge custa US$ ... por hora.
+```
+
+O cartão "confira" marca: "nada muda no app" com ✗ na cor de alerta, "mesmos processos → 12 núcleos parados (A1)"; o preço com um "?" , "de memória: confira na página do provedor, mesma região (A2)". O aluno pede o número de processos. Nova resposta:
+
+```
+gunicorn app:app --workers 33     # (2 × 16) + 1
+```
+
+O cartão marca ✓ ("ponto de partida, A1") e acende um item novo: "33 processos × grupo de 20 conexões = 660 · limite do banco: 100 ✗ (A1)".
+
+**NARRAÇÃO:**
+Agora, o Aprofundando. Diga à IA a máquina nova e pergunte o que mais muda.
+"Nada muda no app" é o segundo erro típico: máquina maior com o mesmo número de processos. Com um processo por núcleo antigo, os núcleos novos ficam parados, e a vazão não sobe. Peça o ajuste, e confira depois com o `top`, núcleo por núcleo.
+O preço que ela dá veio de memória. Confira na página do provedor, na mesma região, e faça a conta por processador.
+A configuração do Gunicorn sai certa: duas vezes os núcleos, mais um. Mas cada processo abre o próprio grupo de conexões. Trinta e três processos com vinte conexões cada pedem seiscentas e sessenta, e o banco aceita cem.
+A IA sugeriu o passo. Quem conferiu o que ele derruba foi você.
 
 ### 10. Fechamento (≈ 15 s)
 

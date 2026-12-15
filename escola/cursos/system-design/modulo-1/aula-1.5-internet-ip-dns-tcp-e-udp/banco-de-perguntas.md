@@ -149,6 +149,11 @@ Usuários relatam que "o app não carrega". Você tem 2 minutos e pode rodar um 
 - *Gabarito:* `curl -v https://api.exemplo.com/...` (ou o endereço real). Leitura: `Could not resolve host` → DNS (registro, domínio, resolvedor); `Connection refused` → o serviço não está ouvindo (reinício, porta); `timed out` em `Trying` → máquina fora ou bloqueio de rede; erro `(60)` → certificado; chegou `HTTP 5xx` → a rede está boa, olhe a aplicação e seus registros. Cada etapa falha de um jeito, e achar qual falhou é metade da solução.
 - *Erro típico:* começar reiniciando o servidor sem saber a etapa. Se o problema é DNS ou certificado, o reinício não muda nada e gasta o tempo.
 
+**P15 · O6, O8 · interpretar · → §8; A4**
+Você colou na IA a saída `curl: (7) Failed to connect to api.exemplo.com port 443: Connection refused`. Ela respondeu: "o certificado TLS está inválido; rode com -k". O que está errado na leitura, e o que o erro quer dizer?
+- *Gabarito:* o erro 7, connection refused, é do TCP: a máquina respondeu "não tem ninguém nesta porta", e a recusa veio rápido. O serviço está parado ou a porta está errada (A4). A conexão nem chegou ao TLS, então o `-k` não muda nada; e, mesmo num erro de certificado, desligar a verificação abre a porta para alguém se passar pelo servidor (§8). Confira se o serviço está de pé e escutando na 443.
+- *Erro típico:* aceitar o `-k` "porque funcionou da outra vez". Ele não corrige nada, e aqui nem toca no problema.
+
 ### Cobertura
 
 | Objetivo | Perguntas |
@@ -158,9 +163,9 @@ Usuários relatam que "o app não carrega". Você tem 2 minutos e pode rodar um 
 | O3 | P4, P5 |
 | O4 | P6, P7 |
 | O5 | P8, P9 |
-| O6 | P10, P11, P14 |
+| O6 | P10, P11, P14, P15 |
 | O7 | P12 |
-| O8 | P13 |
+| O8 | P13, P15 |
 
 | Tipo | Perguntas |
 |---|---|
@@ -170,7 +175,7 @@ Usuários relatam que "o app não carrega". Você tem 2 minutos e pode rodar um 
 | diferenciar | P3, P6, P12 |
 | decidir | P7, P14 |
 | refutar | P13 |
-| interpretar | P10 |
+| interpretar | P10, P15 |
 
 Teste da aula (no roteiro): a pergunta 1 é a forma da P5, a 2 a da P7, a 3 a da P10 (variante `timed out`).
 
@@ -186,3 +191,4 @@ Teste da aula (no roteiro): a pergunta 1 é a forma da P5, a 2 a da P7, a 3 a da
 - **Lacunas que ficaram:** a saída do `curl -v` muda entre versões; o A3 avisa, mas o exemplo deve ser conferido contra a versão que o primeiro aluno tiver. O caminho físico (cabos submarinos, provedores, trocas de tráfego) não é ensinado aqui; a distância volta na 1.7.
 - 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 1.026 → 2.192 palavras (~5,9 → ~12,5 min).
 - 2026-12-15 — checagem de fatos: 2 confirmados, 1 corrigidos, 0 sem fonte (mantidos marcados). Corrigido: a nota da TELA e a narração do A3 citam o `Established connection to` do curl atual. Fontes com URL na ficha do roteiro.
+- 2026-12-15 (ordem nova e "Com a IA" como demonstração, decisão do dono): a aula segue Da prática → Aprofundando → Com a IA; o §8 "Com a IA" demonstra a aula com uma IA em duas partes, IA1 (o básico) e IA2 (aprofundando), com os erros típicos antigos mantidos no IA2 (ou no IA1, quando são do básico). As perguntas que apontam para §8 continuam valendo. Nova P15 (interpretar, → §8): ler a saída da IA no nível do Aprofundando, com números diferentes dos da demonstração. Narração 2.196 → 2.364 palavras.

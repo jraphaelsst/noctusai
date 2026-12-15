@@ -148,12 +148,18 @@ Uma IA respondeu: "a inflação de janeiro a março foi 0,33 + 0,70 + 0,88 = 1,9
 - *Gabarito:* (1) somou em vez de multiplicar: 1,0033 × 1,0070 × 1,0088 − 1 ≈ 1,92% (pouco diferente aqui, mas o método está errado); (2) o número de 12 meses pode ser de memória e desatualizado: conferir no SGS (série 13522) ou no IBGE, com a data (em nov/2026 era 4,82%).
 - *Erro típico:* aceitar o número "porque a IA citou com segurança".
 
+**P17 · O8 · interpretar · → §7, A4**
+A IA afirma: "o IPCA em 12 meses de 4,82% (nov/2026) está dentro da meta de inflação, que é de 3%". O que está errado?
+- *Gabarito:* a meta é 3% com tolerância de 1,5 ponto: a faixa vai de 1,5% a 4,5%. 4,82% está acima do teto. Pela meta contínua, se ficar fora da faixa por seis meses seguidos, a meta é descumprida e o Banco Central publica uma carta aberta.
+- *Erro típico:* olhar só o centro da meta, ou tratar a tolerância como se não tivesse teto.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1 · O2: P2, P3 · O3: P4, P5, P6, P7 · O4: P8, P9 · O5: P10, P11 · O6: P12, P13 · O7: P14, P15 · O8: P16.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** conceito e poder de compra em §2; população, áreas, INPC e IGP-M em A1; produto, 12 meses × ano, perda e correção em A2; tabela por grupo, impacto e inflação pessoal em A3 e §4; meta, faixa, seis meses seguidos e carta aberta em A4; SGS 433/13522, IBGE e Calculadora do Cidadão em A5; 1994 em §3; erros da IA em §7. A P15 usa a conversão mensal → anual da aula 1.2 §2.
+- **Todo objetivo tem pergunta:** O1: P1 · O2: P2, P3 · O3: P4, P5, P6, P7 · O4: P8, P9 · O5: P10, P11 · O6: P12, P13 · O7: P14, P15 · O8: P16, P17.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** conceito e poder de compra em §2; população, áreas, INPC e IGP-M em A1; produto, 12 meses × ano, perda e correção em A2; tabela por grupo, impacto e inflação pessoal em A3 e §4; meta, faixa, seis meses seguidos e carta aberta em A4; SGS 433/13522, IBGE e Calculadora do Cidadão em A5; 1994 em §3; erros da IA em §7. A P15 usa a conversão mensal → anual da aula 1.2 §2; demonstração com IA (IA1, IA2) e a saída da IA de P17 em §7.
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 3 · calcular 3 · achar 2 · diferenciar 2 · decidir 1 · refutar 2 · interpretar 3. **Total: 16.**
+- **Contagem por tipo:** explicar 3 · calcular 3 · achar 2 · diferenciar 2 · decidir 1 · refutar 2 · interpretar 4. **Total: 17.**
 
 ## Revisão
 
 - **2026-12-15 (v1):** primeira versão. Mapa em 7 camadas; objetivos O1–O8; banco de 16 perguntas. Traz do caderno M3 §0 o item "inflação (IPCA)". Fatos novos conferidos com a página aberta (lidos 2026-12-15): método do IPCA (IBGE, caderno de junho/2026), séries 433 e 13522 (BCB/SGS), Decreto 12.079/2024 (Planalto), carta aberta de 10/07/2025 (BCB), Calculadora do Cidadão (BCB).
+- **2026-12-15 (ordem nova):** a aula passa a seguir Da prática → Aprofundando → Com a IA; o §7 Com a IA vira demonstração (IA1 básico, IA2 aprofundando) e mantém os erros típicos da versão anterior, então as perguntas que apontam para §7 continuam válidas. Acrescentada P17 (O8, interpretar a saída da IA na IA2, → §7). Total: 17.

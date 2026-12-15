@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 1 · Como o computador e a rede funcionam |
-| Duração-alvo | ~12,5 min de narração (≈ 2.192 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
+| Duração-alvo | ~13,5 min de narração (≈ 2.364 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
 | Objetivo | Ao final, o aluno explica o que acontece entre digitar um endereço e a página chegar: DNS, endereço IP, porta, conexão TCP (e quando UDP), criptografia e o pedido HTTP. |
 | Pré-requisito | Aula 1.4 |
 | Fontes (internas, não narradas) | S3 L03 (fase 1, tópico 11: internet, DNS, URL, portas, TCP/UDP) · S3 insights I1-30, I1-31, I1-33, I1-45 · RFC 791 (IP), RFC 9293 (TCP), RFC 768 (UDP), RFC 1034/1035 (DNS), RFC 9000 (QUIC), RFC 9114 (HTTP/3), RFC 8446 (TLS 1.3) · MDN, "How the web works". Endereços IP de exemplo tirados das faixas reservadas para documentação (RFC 5737). · E1, vídeo `E1:V13` [13:30–16:01] (camadas 4 e 7 aplicadas ao balanceador) · versão precisa: o TLS fica acima do TCP (não na camada 4, como o vídeo agrupa); o ganho do L4 é não abrir o conteúdo, e o L7 precisa terminar o TLS para ler o HTTP · documentação do nginx e do HAProxy (modos TCP e HTTP) · RFC 1035 e RFC 2181 (TTL do DNS) e prática de migração (baixar a validade antes da troca) · RFC 9000 §2 (fluxos independentes; fim do bloqueio de cabeça de fila entre fluxos) · RFC 6125 / RFC 9525 (verificação do nome do certificado) · checagem de fatos 2026-12-15: formato do `curl -v` conferido no código-fonte do curl (master, lido 2026-12-15): `Host %s:%u was resolved.` e `  Trying %s:%d...` batem; a linha de conexão é `Established connection to …` (o `Connected to …` ficou só no modo de rastreio), https://github.com/curl/curl/tree/master/lib |
 | Aplicação de referência | abrir youtube.com · uma chamada de vídeo (UDP), reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma aponta a seção que a ensina. Banco completo (14 perguntas, com mapa do assunto, objetivos e gabarito): `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "Da prática" ganha o gancho do balanceador de camada 4 × camada 7, com o TLS no lugar certo (acima do TCP) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): QUIC sem bloqueio de cabeça de fila entre fluxos; seção 2 ganha a validade do DNS na migração (baixar antes, servidor antigo de pé até zerar); bloco novo "Com a IA" (não desligar a verificação do TLS); teste reescrito com cenários; exercício ganha a leitura da validade no `dig` · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" A1–A6 (IPv4 × IPv6 e portas; ler o `dig`/`nslookup`; ler o `curl -v`; a mensagem de erro de cada etapa; a conta da migração de DNS; quantas idas e voltas até o primeiro byte); teste com ponteiros e a pergunta 3 alinhada à saída real do `curl`; narração sem mudança; banco de perguntas em `banco-de-perguntas.md` · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | v1 (2026-12-04): "Da prática" ganha o gancho do balanceador de camada 4 × camada 7, com o TLS no lugar certo (acima do TCP) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): QUIC sem bloqueio de cabeça de fila entre fluxos; seção 2 ganha a validade do DNS na migração (baixar antes, servidor antigo de pé até zerar); bloco novo "Com a IA" (não desligar a verificação do TLS); teste reescrito com cenários; exercício ganha a leitura da validade no `dig` · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" A1–A6 (IPv4 × IPv6 e portas; ler o `dig`/`nslookup`; ler o `curl -v`; a mensagem de erro de cada etapa; a conta da migração de DNS; quantas idas e voltas até o primeiro byte); teste com ponteiros e a pergunta 3 alinhada à saída real do `curl`; narração sem mudança; banco de perguntas em `banco-de-perguntas.md` · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -199,14 +199,25 @@ E o HTTP, uma ida e volta para o pedido e o começo da resposta.
 Somando, com o DNS em cache e o TLS um ponto três: três idas e voltas. Com o QUIC, do HTTP três, a conexão e a criptografia vêm num aperto de mão só: duas.
 E numa conexão que já está aberta, cada pedido novo custa uma. É por isso que o navegador reaproveita conexões.
 
-### 8. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 1 min 30 s)
 
-**TELA:** um cartão "peça à IA": "marque nesta saída do `curl -v` onde está cada etapa, e onde ela parou". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "erro de certificado resolvido desligando a verificação ✗" e "troca de servidor só pelo DNS, sem olhar a validade ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code (ou a IA que você usa), com o selo "demonstração · a IA executa, você julga". O pedido: "Explique, em passos numerados, o que acontece entre eu digitar youtube.com, apertar Enter e a página começar a chegar." A resposta (exemplo): "1 · o navegador abre a conexão TCP com youtube.com · 2 · pergunta o IP ao DNS · 3 · faz o aperto de mão TLS · 4 · manda o pedido HTTP". Os passos 1 e 2 ganham o halo de alerta e uma seta que os troca de lugar: "sem o IP, não há com quem abrir a conexão → DNS, TCP, TLS, HTTP".
 
 **NARRAÇÃO:**
-Com a IA, cole a saída de um comando como o `curl` e peça que ela marque cada etapa e onde a conexão parou. Ela é boa nisso.
-Agora, dois erros comuns. Diante de um erro de certificado, é frequente a IA sugerir desligar a verificação do TLS para "fazer funcionar". Isso some com o erro e abre a porta para alguém se passar pelo servidor. O certo é achar a causa: o certificado venceu, o nome não bate, falta a cadeia.
-E, numa migração, confira se o plano baixa a validade do DNS antes da troca.
+Agora, a aula feita com uma IA. Aqui, o Claude Code; o pedido é o mesmo na IA que você usa.
+O básico: peça que ela explique, em passos, o que acontece depois do Enter. É a pergunta clássica do Da prática.
+Ela nomeou as quatro etapas certas, mas trocou a ordem das duas primeiras: abriu a conexão antes de perguntar o endereço ao DNS. Sem o IP, não há com quem abrir a conexão. A ordem da aula é DNS, TCP, TLS e HTTP. Parece um erro pequeno, mas, num diagnóstico, é a ordem que diz onde a conexão parou.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** colada no terminal, a saída de um `curl -v` que para em "`* SSL certificate problem: certificate has expired`" e "`curl: (60)`", com o pedido: "Marque cada etapa e diga onde a conexão parou." A resposta (exemplo): "DNS ✓ · TCP ✓ · TLS ✗: o certificado venceu. Para fazer funcionar, use `curl -k`, que ignora a verificação". A primeira parte ganha ✓. "`curl -k`" ganha ✗ e a etiqueta "some com o erro e deixa alguém se passar pelo servidor → renove o certificado". Depois, um segundo balão: "plano de migração: 1 · subir o servidor novo · 2 · trocar o IP no DNS e baixar a validade para 5 min". Ele ganha ✗: "baixe a validade antes, pelo menos uma validade antiga antes da troca (A5)".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Cole a saída do curl traço v de uma conexão que falhou e peça que ela marque cada etapa e onde parou. Ela é boa nisso: o DNS e o TCP deram certo, e a conexão parou no TLS, com o erro sessenta do A quatro, certificado vencido.
+Mas veja a sugestão: "use o curl traço k". O traço k desliga a verificação do certificado. É um erro típico: diante de um erro de certificado, ela sugere desligar a verificação para "fazer funcionar". Isso some com o erro e abre a porta para alguém se passar pelo servidor. O certo é achar a causa: o certificado venceu, o nome não bate ou falta parte da cadeia. Aqui, renovar o certificado.
+E, num plano de migração, confira a ordem. Ela baixa a validade do DNS na hora da troca. Pela conta do A cinco, quem guardou a resposta antiga guarda pela validade antiga. Baixe antes, pelo menos uma validade antiga antes da troca.
 
 ### 9. Fechamento (≈ 15 s)
 

@@ -132,12 +132,18 @@ Uma IA diz: "este CDB é de risco baixo porque tem FGC". O que está incompleto?
 - *Gabarito:* de qual risco? O FGC reduz o crédito até R$ 250 mil, com demora; não trata liquidez (carência, vencimento), inflação nem concentração acima do limite.
 - *Erro típico:* aceitar "risco baixo" genérico.
 
+**P16 · O7 · interpretar · → §7, A4, A5**
+Para R$ 400 mil num CDB prefixado de 5 anos do Banco Y, sem resgate antes do vencimento, a IA listou só "risco de liquidez". Que riscos faltam, e onde aparecem?
+- *Gabarito:* crédito (o emissor; o FGC cobre R$ 250 mil, R$ 150 mil ficam sem garantia, e há o tempo até o pagamento); concentração (R$ 400 mil num só banco); mercado (prefixado e longo, se precisar vender antes); inflação (taxa fixa em reais, que não aparece em nenhum campo).
+- *Erro típico:* esquecer o risco de inflação, o único que não está escrito na tela.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1, P2, P3 · O2: P4, P5 · O3: P6, P7 · O4: P8, P9 · O5: P10, P11 · O6: P12, P13, P14 · O7: P15.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** cinco riscos em §2 e A1–A4; prêmio em §2 e §4; encadeamento em §3 e A3; limite de R$ 250 mil e perda real em A4 (fórmula da aula 1.4); tela e termo da CVM em A5; Ibovespa 2018 em A1 e A5; erros da IA em §7.
+- **Todo objetivo tem pergunta:** O1: P1, P2, P3 · O2: P4, P5 · O3: P6, P7 · O4: P8, P9 · O5: P10, P11 · O6: P12, P13, P14 · O7: P15, P16.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** cinco riscos em §2 e A1–A4; prêmio em §2 e §4; encadeamento em §3 e A3; limite de R$ 250 mil e perda real em A4 (fórmula da aula 1.4); tela e termo da CVM em A5; Ibovespa 2018 em A1 e A5; erros da IA em §7; demonstração com IA (IA1, IA2) e a saída da IA de P16 em §7.
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 3 · calcular 2 · achar 1 · diferenciar 1 · decidir 2 · refutar 4 · interpretar 2. **Total: 15.**
+- **Contagem por tipo:** explicar 3 · calcular 2 · achar 1 · diferenciar 1 · decidir 2 · refutar 4 · interpretar 3. **Total: 16.**
 
 ## Revisão
 
 - **2026-12-15 (v1):** primeira versão. Mapa em 7 camadas; objetivos O1–O7; banco de 15 perguntas. Fatos novos conferidos com a página aberta (lidos 2026-12-15): Ibovespa mensal 2018 (BCB/SGS 7832), Res. CVM 175 arts. 29 e 59, regulamento do FGC art. 2º § 2º.
+- **2026-12-15 (ordem nova):** a aula passa a seguir Da prática → Aprofundando → Com a IA; o §7 Com a IA vira demonstração (IA1 básico, IA2 aprofundando) e mantém os erros típicos da versão anterior, então as perguntas que apontam para §7 continuam válidas. Acrescentada P16 (O7, interpretar a saída da IA na IA2, → §7). Total: 16.

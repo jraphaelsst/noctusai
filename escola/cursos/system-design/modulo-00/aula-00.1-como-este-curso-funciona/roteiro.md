@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 00 · Antes de começar: como estudar este curso |
-| Duração-alvo | ~10,3 min de narração (≈ 1.804 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
+| Duração-alvo | ~11,3 min de narração (≈ 1.977 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe como o curso está organizado (o Módulo 00 de abertura e dezessete módulos em três níveis, uma aula por conceito, com o bloco "Com a IA" em cada aula), usa o teste opcional, a prova de nível e o mapa, escolhe o seu **projeto-espinha** e sabe que acompanha o curso com qualquer IA. |
 | Pré-requisito | nenhum (é a primeira aula) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V05` [11:00–14:01] (o valor sai da execução e vai para o julgamento; "melhores práticas para quê?") · E1, vídeo `E1:V08` [14:31–19:30] (um projeto único que cresce e fabrica os próprios problemas) · S3 insights I1-02, I1-13, I2-79 · `../../GRADE.md` (níveis, provas) · `../../../../METODOLOGIA.md` §0–§3 · mapa de necessidades v2, decisão #9 e G14 |
 | Aplicação de referência | o próprio curso e a escola (real); o projeto-espinha do aluno, com "loja (exemplo)", a loja do aluno, como exemplo na tela (simulado) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. São as perguntas P5, P6 e P8 do banco (`banco-de-perguntas.md`, 10 perguntas com gabarito), cada uma com o ponteiro da seção que a responde |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | v0.1 (2026-12-04): exemplo do projeto-espinha trocado de "agenda de clínica" para "loja (exemplo)", o padrão do curso (O1, aplicada por recomendação (dono avalia)); a narração muda numa frase da seção 4 e foi recontada: 847 palavras · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): correção da contagem de módulos (dezessete nos três níveis, mais o 00; a narração dizia "dezessete, contando este"); o formato da aula na seção 3 ganha o bloco "Com a IA"; nova seção 8 "Com a IA" (a IA infla o projeto e concorda com você); teste reescrito em cenários; glossário ganha "Com a IA"; marcadores de tempo recontados · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 10 perguntas em `banco-de-perguntas.md`; a seção 3 ganha uma frase sobre os ponteiros do teste (967 → 978 palavras); nova seção "Para aprofundar" (A1 teste, ponteiros e prova de nível; A2 fabricar o problema com número; A3 o tamanho certo do projeto-espinha); teste com ponteiros; glossário ganha "ponteiro" e "fabricar o problema" · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo); o §3 ganha o bloco "Aprofundando" no formato da aula (TELA e uma frase), e "aulas curtas" vira "aulas" |
+| Mudanças | v0.1 (2026-12-04): exemplo do projeto-espinha trocado de "agenda de clínica" para "loja (exemplo)", o padrão do curso (O1, aplicada por recomendação (dono avalia)); a narração muda numa frase da seção 4 e foi recontada: 847 palavras · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): correção da contagem de módulos (dezessete nos três níveis, mais o 00; a narração dizia "dezessete, contando este"); o formato da aula na seção 3 ganha o bloco "Com a IA"; nova seção 8 "Com a IA" (a IA infla o projeto e concorda com você); teste reescrito em cenários; glossário ganha "Com a IA"; marcadores de tempo recontados · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 10 perguntas em `banco-de-perguntas.md`; a seção 3 ganha uma frase sobre os ponteiros do teste (967 → 978 palavras); nova seção "Para aprofundar" (A1 teste, ponteiros e prova de nível; A2 fabricar o problema com número; A3 o tamanho certo do projeto-espinha); teste com ponteiros; glossário ganha "ponteiro" e "fabricar o problema" · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo); o §3 ganha o bloco "Aprofundando" no formato da aula (TELA e uma frase), e "aulas curtas" vira "aulas" · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -42,17 +42,17 @@ O **Nível três, Arquiteto**, é para quem projeta: fronteiras de domínio, dad
 São dezessete módulos nos três níveis, mais este de abertura, e pouco mais de cem aulas. Cada aula ensina **um conceito só**.
 No fim de cada nível existe uma **prova de nível**. Ela serve para quem já trabalha na área: se você já domina os fundamentos, faz a prova do Nível um e pula direto para o dois. Para quem está começando, a prova fecha o nível e mostra se o conhecimento se juntou.
 
-### 3. Como cada aula funciona (≈ 1 min 20 s)
+### 3. Como cada aula funciona (≈ 1 min 25 s)
 
-**TELA:** uma aula em miniatura, como uma faixa de blocos em ordem: "pergunta" → "conceito" → "exemplo real" → "o que você abre mão" → "aprofundando" → "da prática" → "com a IA" → "resumo". Entre alguns blocos, um pequeno marcador com o rótulo "checagem". Abaixo da faixa, três caixas menores: "teste (opcional)", "exercício", "glossário". A caixa do teste tem um cadeado aberto.
+**TELA:** uma aula em miniatura, como uma faixa de blocos em ordem: "pergunta" → "conceito" → "exemplo real" → "o que você abre mão" → "da prática" → "aprofundando" → "com a IA" → "resumo". Entre alguns blocos, um pequeno marcador com o rótulo "checagem". Abaixo da faixa, três caixas menores: "teste (opcional)", "exercício", "glossário". A caixa do teste tem um cadeado aberto.
 
 **NARRAÇÃO:**
 Toda aula segue a mesma ordem, para você não gastar energia descobrindo o formato.
 Começa com uma **pergunta**. Vem o **conceito** e, logo depois, um **exemplo real**, quase sempre um aplicativo que você conhece.
 Depois, **o que você abre mão**. Em arquitetura, toda ideia tem um custo, e a aula diz qual é.
-Em seguida, o **Aprofundando**: tudo o que vai além do básico, como as contas, os casos e o como fazer, narrado na própria aula, em partes com nome, A um, A dois, e assim por diante. Nada fica para ler depois.
 Aí entra a **Da prática**: o que quem já fez isso no trabalho sabe e o livro não conta. Quando for opinião, a aula avisa que é opinião.
-Depois, **Com a IA**: o que pedir à sua IA sobre aquele assunto e os erros que ela costuma cometer nele, para você pegar antes que entrem no seu projeto.
+Em seguida, o **Aprofundando**: tudo o que vai além do básico, como as contas, os casos e o como fazer, narrado na própria aula, em partes com nome, A um, A dois, e assim por diante. Nada fica para ler depois.
+Por último, o **Com a IA**: a aula feita com uma IA, na sua frente. Primeiro o básico, depois o aprofundamento, com os erros que ela costuma cometer, para você pegar antes que entrem no seu projeto.
 E a aula fecha com uma frase-resumo.
 Em alguns pontos, a tela para e pergunta se está fazendo sentido. Se tiver dúvida, pergunte ali mesmo: o tutor responde, e a aula continua.
 No fim, há um **teste de três perguntas**. Ele é opcional: não bloqueia nada e não dá nota. Serve para você ver o que ficou. Cada pergunta diz em que trecho da aula está a resposta. Depois vem um **exercício curto**, aplicado a um sistema de verdade, e um glossário com os termos da aula.
@@ -166,14 +166,25 @@ Grande demais: o clone completo de um marketplace, com vendedores, vídeo e log�
 No meio: a agenda de um salão, com clientes, profissionais e um lembrete antes do horário.
 A ambição pode ser grande. O projeto começa pequeno e cresce um módulo por vez.
 
-### 9. Com a IA (≈ 30 s)
+### 9. Com a IA (≈ 1 min 25 s)
 
-**TELA:** o tile do projeto, na cor de acento, com o rótulo "loja (exemplo)". Ao lado, um tile neutro "IA" despeja peças em volta dele: Fila, Cache, Busca e três cópias do Servidor (API). Cada peça ganha uma etiqueta em tinta, "que problema?". As peças sem resposta ficam apagadas, em cinza; o tile do projeto continua pequeno.
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code (ou a IA que você usa), com um selo pequeno no canto: "demonstração · a IA executa, você julga". O pedido, digitado: "Este é o meu projeto-espinha: 'loja do aluno: clientes veem os produtos, fazem o pedido e pagam'. Não me dê a resposta: faça três perguntas que me ajudem a ver se o tamanho está certo." A resposta da IA, num balão neutro (exemplo): "1 · Quem usa a loja? · 2 · Qual ação não pode falhar? · 3 · Você já pensou em usar microsserviços para escalar desde o começo?". Um cartão "confira": "1 e 2 ✓ são perguntas" · "3 ✗ é uma peça disfarçada de pergunta: que problema ela resolve?".
 
 **NARRAÇÃO:**
-No exercício desta aula, use a IA para testar o tamanho do projeto: peça que ela faça perguntas sobre ele, em vez de dar a resposta.
-E fique atento a dois erros comuns. O primeiro: a IA tende a inflar. Para uma loja que ainda não tem cliente, ela sugere microsserviços, filas e vários servidores. O segundo: ela tende a concordar com o que você propõe.
-Para os dois, vale a regra do projeto: cada peça sugerida precisa vir com o problema que ela resolve.
+Agora, uma demonstração do que esta aula ensinou, feita com uma IA. Aqui, o Claude Code; o pedido é o mesmo na IA que você usa.
+Primeiro, o básico. Cole a frase do seu projeto e peça perguntas, não respostas: "faça três perguntas que me ajudem a ver se o tamanho está certo".
+Leia o que voltou. As duas primeiras são boas: quem usa, e qual ação não pode falhar. A terceira parece pergunta, mas traz uma peça pronta: microsserviços desde o começo. Aplique a regra do projeto: que problema essa peça resolve? A sua loja ainda não tem cliente. A peça espera.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o pedido: "Confira a minha loja nas quatro perguntas de tamanho. Para cada peça que você sugerir, diga o problema que ela resolve e como eu fabrico esse problema para medir." A resposta (exemplo): "✓ explica em 1 min · ✓ guarda pedidos · ✓ fechar o pedido não pode falhar · ✓ cliente e atendente. Sugiro também: fila (escalabilidade futura), cache (boas práticas), 3 servidores (alta disponibilidade)." O tile do projeto, na cor de acento, fica pequeno; as três peças sugeridas caem em volta dele, ganham o halo de alerta e a etiqueta "que problema? que número?". Depois, o aluno escreve: "acho que preciso de microsserviços"; a IA responde: "ótima ideia!". O balão ganha ✗: "concordou sem perguntar o problema".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça que a IA confira o projeto nas quatro perguntas de tamanho, e que cada peça sugerida venha com o problema que resolve e o jeito de fabricar esse problema.
+As quatro respostas estão certas, e você confere uma por uma com a lista do A três. Mas repare no fim: fila, cache e três servidores, com motivos como "escalabilidade futura" e "boas práticas". É o primeiro erro típico: a IA tende a inflar. Nenhum motivo traz um problema que existe hoje, nem um número. Se quiser testar uma dessas peças, fabrique o problema, como no A dois, com carga de teste ou derrubando o servidor, e decida com o número.
+O segundo erro: ela tende a concordar com o que você propõe. Diga "acho que preciso de microsserviços", e ela elogia. Concordar não é conferir. A pergunta continua sendo sua: que problema, e que número?
 
 ### 10. Fechamento (≈ 10 s)
 
@@ -227,7 +238,7 @@ Bônus, com a sua IA: cole a ficha no Claude Code, ou na IA que você usa, e pe�
 | Prova de nível | avaliação no fim de cada nível; quem já domina o conteúdo usa para pular o nível |
 | Teste da aula | três perguntas opcionais no fim da aula, só para autoavaliação; nunca bloqueia |
 | Checagem | pausa dentro da aula em que a tela pergunta se está fazendo sentido e o tutor responde dúvidas |
-| Com a IA | trecho da aula com o que pedir à IA sobre o assunto e os erros que ela costuma cometer nele |
+| Com a IA | último trecho da aula, que a demonstra com uma IA: o básico (IA1) e o aprofundamento (IA2), com os erros que ela costuma cometer e que você pega na revisão |
 | Da prática | trecho da aula com o que quem já fez aquilo no trabalho sabe e o livro não conta |
 | Projeto-espinha | o sistema do aluno que atravessa o curso e ganha uma capacidade nova a cada módulo |
 | Assistente de IA | ferramenta que ajuda a escrever e explorar; quem pergunta, decide e revisa é você |

@@ -152,9 +152,26 @@ Um colega escreveu um teste de concorrência: um laço que chama o endpoint de c
 - *Gabarito:* não prova a corrida: chamadas em sequência nunca caem na mesma janela, e um teste que passa antes e depois da correção não está testando o defeito. Reescrita: 20 tarefas seguras numa barreira e soltas juntas; conferir no banco 1 venda e estoque 0, e nas respostas 1 sucesso e 19 "esgotado", sem 500; rodar algumas vezes; ele precisa falhar no código antigo.
 - *Erro típico:* aumentar de 20 para 2.000 chamadas em sequência. Mais chamadas em fila continuam sem se cruzar.
 
+**P15 · O7 · interpretar · → §8, A2, A4**
+Você pediu à IA o teste de concorrência e o tratamento de erro do endpoint de compra. Ela devolveu:
+```
+def test_ultimo_item():
+    for i in range(50):
+        comprar("A12")
+    assert contar_vendas("A12") == 1
+
+# no endpoint
+except Exception:
+    return 500
+```
+O teste está verde. O que você aponta antes de aceitar?
+- *Gabarito:* dois problemas. O teste chama o endpoint em sequência, sem barreira: os pedidos nunca caem na mesma janela, e ele passaria também no código com corrida (um teste que passa antes e depois da correção não testa a corrida); o certo são tarefas soltas juntas por uma barreira, conferindo 1 venda, estoque 0, 1 sucesso e 49 "esgotado", sem 500. E o `except Exception` transforma o `23505` (alguém foi antes) em erro 500: ele deve virar 409 "alguém foi mais rápido", e só os outros erros continuam 500.
+- *Erro típico:* aceitar porque o teste ficou verde. Verde num teste que não cruza os pedidos não prova nada.
+
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa feito; lacunas fechadas na leitura (narração sem mudança, 907 palavras): A1 (frequência da corrida, λ × w), A2 (as ferramentas em SQL, linhas afetadas, `RETURNING`, SQLSTATE `23505`/`23514`, resposta 409), A3 (atualização perdida, que estava só no glossário), A4 (teste com barreira, o "como fazer" que o exercício pede). Glossário ganhou "linhas afetadas" e "SQLSTATE". Teste da aula mantido (são cenários), com ponteiros.
 - **Lacunas que ficaram:** a confusão idempotência × corrida não é cobrada (a 7.5 ensina idempotência; a ligação não está escrita aqui). O código HTTP 409 é convenção comum, não regra.
 - **2026-12-15 (Aprofundando narrado):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro (§7, ≈ 4 min 50 s), em partes A1, A2… com os mesmos números; os ponteiros `→ An` continuam valendo. Decisão do dono: tudo narrado na aula, sem teto de tempo.
 - 2026-12-15 — checagem de fatos: 3 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados) — Therac-25: 6 acidentes (1985–1987), janela de ≈ 8 s, 3 mortes
+- **2026-12-15 (Com a IA como demonstração):** a ordem da aula passou a ser Da prática → Aprofundando → Com a IA; o Com a IA (§8) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos da seção antiga mantidos em IA2. Os ponteiros `→ §8` continuam valendo. Nova P15 (interpretar a saída da IA, → §8).

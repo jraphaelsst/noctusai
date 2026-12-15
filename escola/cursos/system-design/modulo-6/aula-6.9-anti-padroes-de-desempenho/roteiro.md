@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 6 · Desempenho |
-| Duração-alvo | ~9,5 min de narração (≈ 1.656 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação; antes da seção "Aprofundando": 806 palavras |
+| Duração-alvo | ~10,5 min de narração (≈ 1.843 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação; por bloco: básico, Da prática e fechamento 720 · Aprofundando 850 · Com a IA 273 |
 | Objetivo | Ao final, o aluno reconhece seis anti-padrões de desempenho (Busy Database, No Caching, Chatty I/O, Improper Instantiation, Noisy Neighbor, Retry Storm), liga cada um à correção que o módulo ensinou e usa a lista como revisão do próprio projeto; sabe que as novas tentativas se multiplicam numa cadeia (só uma camada tenta de novo) e que toda chamada para fora tem tempo-limite. |
 | Pré-requisito | Aulas 6.1 a 6.8 · Aula 3.5 (o problema N+1) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V04` [12:01–13:02] (a consulta monstruosa do painel da diretoria no banco que atende o app) · `E1:V33` [03:30–05:00] (sem cache, o banco repete o mesmo trabalho) · `E1:V11` [17:01–17:30] (o que parecia tempo real era consulta repetida) e [33:31–34:30] (uma conexão nova com o cache para cada usuário) · `E1:V21` [08:30–09:30] (um serviço fora do ar derrubando os outros em cascata) · catálogo de anti-padrões de desempenho do Azure Architecture Center (Busy Database, No Caching, Chatty I/O, Improper Instantiation, Noisy Neighbor, Retry Storm) · S3 L05 + board (G17); insights I2-49, I2-50 · Google SRE book, cap. 22 ("Addressing Cascading Failures": amplificação de novas tentativas entre camadas) e cap. 21 ("Handling Overload": orçamento de tentativas de 10% por cliente) · Google SRE book, cap. 21 ("Handling Overload": orçamento de tentativas por cliente, ~10% das chamadas; usado no A1) · docs do Postgres (`pg_stat_statements`, `pg_stat_activity`) e do Redis (`INFO clients`), usados no A3 · docs da biblioteca `requests` do Python (sem tempo-limite por padrão) · **Checagem de fatos 2026-12-15:** orçamento por cliente "below 10%" e até três tentativas por pedido: Google SRE book, cap. 21 "Handling Overload": https://sre.google/sre-book/handling-overload/ (lido 2026-12-15) |
@@ -14,7 +14,7 @@
 | Projeto-espinha (G14) | capacidade nova do módulo 6 no projeto do aluno: **orçamento de desempenho** da rota principal (meta em percentil, gargalo medido, uma correção do módulo aplicada e a revisão dos seis anti-padrões) — ver o Exercício |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; são as perguntas P14, P15 e P10 do banco `banco-de-perguntas.md`, que tem 16 perguntas com gabarito |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 16 perguntas; correção de precisão na conta das tentativas (§4, TELA e teste: as três camadas que tentam ficam acima do serviço que recebe as 27; "até 3 tentativas" = a primeira e mais duas); Improper Instantiation sem o exagero "cem conexões, até o cache recusar"; Para aprofundar A1 (contar tentativas sem errar; orçamento de tentativas), A2 (tempo-limite em cadeia), A3 (como achar cada anti-padrão), A4 (os outros quatro do catálogo); glossário ganha tentativa × nova tentativa e orçamento de tentativas; ponteiros no teste; narração 798 → 806 palavras · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 16 perguntas; correção de precisão na conta das tentativas (§4, TELA e teste: as três camadas que tentam ficam acima do serviço que recebe as 27; "até 3 tentativas" = a primeira e mais duas); Improper Instantiation sem o exagero "cem conexões, até o cache recusar"; Para aprofundar A1 (contar tentativas sem errar; orçamento de tentativas), A2 (tempo-limite em cadeia), A3 (como achar cada anti-padrão), A4 (os outros quatro do catálogo); glossário ganha tentativa × nova tentativa e orçamento de tentativas; ponteiros no teste; narração 798 → 806 palavras · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -63,7 +63,15 @@ Sexto, o **Retry Storm**, a tempestade de novas tentativas. Um serviço fica len
 A correção: tentar de novo com esperas que crescem a cada vez, com um pouco de acaso para os clientes não voltarem todos juntos, e com um limite de tentativas. A aula sete ponto quatro mostra como.
 E, como você viu na conta de capacidade da aula cinco ponto quatro, as tentativas se multiplicam em cadeia. Se três camadas, uma chamando a outra, fazem até três tentativas cada, o serviço lá no fundo recebe até vinte e sete chamadas para cada pedido do usuário. Por isso, numa cadeia, só uma camada deve tentar de novo.
 
-### 5. Da prática (≈ 50 s)
+### 5. O que você abre mão (≈ 25 s)
+
+**TELA:** os seis cartões virados para cima, em grade. Embaixo de cada um, o preço da correção em tinta: "réplica atrasa", "dado velho", "consulta maior", "estado compartilhado", "limite incomoda", "falha demora a aparecer".
+
+**NARRAÇÃO:**
+Cada correção cobra o seu preço: a réplica atrasa, o cache envelhece, o limite incomoda o cliente grande.
+Por isso a lista não é para decorar. É para **revisar**: antes de escalar, passe o seu desenho pelos seis e veja se você não está pagando máquina por um erro.
+
+### 6. Da prática (≈ 50 s)
 
 **TELA:** uma cadeia de serviços: Pedido → Estoque → Aviso → Nota fiscal. A Nota fiscal cai com um ✗. O ✗ pula para trás, serviço por serviço, até o Pedido (P14).
 
@@ -72,7 +80,7 @@ Um conselho de quem trabalha com isso: os anti-padrões andam juntos. Uma cadeia
 E muitas bibliotecas de chamada HTTP vêm, por padrão, sem tempo-limite nenhum: esperam para sempre. Toda chamada para fora precisa de um tempo-limite escrito, e menor que o de quem está esperando por você.
 Repare que a fila e o recibo da aula passada cortam essa corrente.
 
-### 6. Aprofundando (≈ 4 min 50 s)
+### 7. Aprofundando (≈ 4 min 50 s)
 
 **TELA:** o título "Aprofundando" entra, com quatro cartões numerados: "A1 · contar tentativas numa cadeia", "A2 · tempo-limite em cadeia", "A3 · como achar cada um", "A4 · os outros quatro do catálogo".
 
@@ -161,22 +169,65 @@ O catálogo de anti-padrões de desempenho do Azure Architecture Center tem dez.
 **Monolithic Persistence**: guardar no mesmo banco dados com usos muito diferentes, como pedidos, registros de log e arquivos, que disputam o mesmo recurso.
 E **Synchronous I/O**: o processo fica parado esperando a rede ou o disco, quando poderia atender outro pedido nesse tempo.
 
-### 7. O que você abre mão (≈ 25 s)
+### 8. Com a IA (≈ 1 min 35 s)
 
-**TELA:** os seis cartões virados para cima, em grade. Embaixo de cada um, o preço da correção em tinta: "réplica atrasa", "dado velho", "consulta maior", "estado compartilhado", "limite incomoda", "falha demora a aparecer".
-
-**NARRAÇÃO:**
-Cada correção cobra o seu preço: a réplica atrasa, o cache envelhece, o limite incomoda o cliente grande.
-Por isso a lista não é para decorar. É para **revisar**: antes de escalar, passe o seu desenho pelos seis e veja se você não está pagando máquina por um erro.
-
-### 8. Com a IA (≈ 35 s)
-
-**TELA:** um cartão "peça à IA" com o pedido: "procure os seis anti-padrões nesta rota". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "chamada para fora sem tempo-limite, com novas tentativas em laço? ✗" e "consulta dentro do laço, escondida pela biblioteca do banco? ✗".
+**TELA:** o título "Com a IA" entra com dois cartões: "IA1 · o básico com a IA" e "IA2 · aprofundando com a IA". No canto, um lembrete fixo: "a IA executa, você julga".
 
 **NARRAÇÃO:**
-Com a IA, use a lista como revisão: mostre o código da rota e peça que ela procure os seis. Ela é boa nisso. Mas o código que ela mesma escreve costuma trazer dois deles.
-Primeiro, a chamada para fora sem tempo-limite, com novas tentativas em laço, sem espera e sem limite.
-Segundo, o N mais um escondido: a biblioteca do banco busca o cliente de cada pedido, um por um, sem que a consulta apareça no código. Conte as consultas no log, não no código.
+Agora, a aula de novo, desta vez feita com um assistente de IA. Aqui, o Claude Code; serve o que você usa.
+A IA executa. Quem julga o que ela devolve é você.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal do Claude Code. O pedido aparece digitado, com o código da rota do painel anexado:
+
+```
+> O painel de pedidos está lento e o processador do banco fica em 90%.
+> Procure os seis anti-padrões nesta rota. Devo pôr uma máquina maior?
+```
+
+A resposta entra (exemplo plausível, resumido):
+
+```
+Chatty I/O: a rota busca o cliente de cada pedido numa consulta separada (N+1).
+No Caching: a lista de categorias é lida do banco a cada pedido.
+Máquina maior: sim, dobre o banco agora; depois revise o código.
+Para a chamada ao frete, ponha novas tentativas em cada camada: mais confiável.
+```
+
+O cartão "confira" marca: as duas primeiras linhas com ✓; a terceira com ✗ na cor de alerta, "revise antes de comprar máquina (§5)"; a quarta com ✗, "tentativas se multiplicam: só uma camada tenta (§4)".
+
+**NARRAÇÃO:**
+Comece pelo básico. Use a lista como revisão: mostre o código da rota e peça que ela procure os seis. Ela é boa nisso.
+As duas primeiras linhas estão certas: a conversa picada e a falta de cache.
+A terceira inverte a ordem da aula. Antes de escalar, passe o desenho pelos seis, para não pagar máquina por um erro.
+E a quarta é uma tempestade esperando para acontecer. Se cada camada tenta de novo, as tentativas se multiplicam na cadeia. Só uma camada deve tentar.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um segundo pedido: "> Corrija a rota e escreva a chamada ao serviço de frete." A resposta (trecho):
+
+```
+pedidos = Pedido.objects.filter(org_id=org)
+for p in pedidos:
+    linhas.append((p.id, p.cliente.nome))     # sem consulta aparente
+
+for tentativa in range(5):
+    try:
+        r = requests.get(URL_FRETE)
+        break
+    except Exception:
+        continue
+```
+
+O cartão "confira" acende dois itens, um de cada vez: "consulta dentro do laço, escondida pela biblioteca do banco? ✗ → conte as consultas no log, não no código (A3)"; "chamada sem tempo-limite, com novas tentativas em laço, sem espera? ✗ (A2, A1)". O aluno pede o tempo-limite; a IA devolve `requests.get(URL_FRETE, timeout=15)`, e uma barra mostra "app desiste em 10 s · frete 15 s" com a sobra na cor de alerta: "menor que o de quem espera (A2)".
+
+**NARRAÇÃO:**
+Agora, o Aprofundando. Peça a correção e a chamada ao frete. O código que ela mesma escreve costuma trazer dois anti-padrões.
+O primeiro é o N mais um escondido. A linha que lê o nome do cliente não tem consulta aparente, mas a biblioteca do banco busca o cliente de cada pedido, um por um. Conte as consultas no log, uma requisição de cada vez, não no código.
+O segundo é a chamada para fora sem tempo-limite, com novas tentativas em laço, sem espera e sem limite. A `requests` espera para sempre. E cinco tentativas por camada, numa cadeia de três, viram até cento e vinte e cinco chamadas no fundo.
+Peça o tempo-limite, e confira o número. Ela pôs quinze segundos, mas o app desiste em dez. O tempo-limite de cada camada tem de ser menor que o de quem espera por ela.
+A IA revisou rápido. Quem conferiu as contas foi você.
 
 ### 9. Fechamento (≈ 20 s)
 
@@ -199,7 +250,7 @@ E assim fecha o módulo de desempenho. No próximo, confiabilidade: o que fazer 
 <details><summary>Respostas</summary>
 
 1. Chatty I/O (o problema N+1): 201 idas ao banco. A correção é uma consulta só, que traz as cidades de todos de uma vez (ver §3).
-2. Até 27 (3 × 3 × 3: o app manda até 3 para A, cada uma vira até 3 para B, e cada uma dessas vira até 3 para C): cada tentativa é carga nova em cima de um serviço que já não dá conta, e a cadeia multiplica. Só uma camada deve tentar de novo; as tentativas esperam cada vez mais, com um pouco de acaso, e param depois de um limite. E toda chamada tem um tempo-limite (ver §4, §5 e A1).
+2. Até 27 (3 × 3 × 3: o app manda até 3 para A, cada uma vira até 3 para B, e cada uma dessas vira até 3 para C): cada tentativa é carga nova em cima de um serviço que já não dá conta, e a cadeia multiplica. Só uma camada deve tentar de novo; as tentativas esperam cada vez mais, com um pouco de acaso, e param depois de um limite. E toda chamada tem um tempo-limite (ver §4, §6 e A1).
 3. Busy Database. O relatório vai para uma réplica de leitura ou é calculado antes, em lote, longe do banco que atende o app (ver §2).
 </details>
 

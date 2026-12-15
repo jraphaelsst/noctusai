@@ -147,6 +147,11 @@ Uma pessoa logada pede `GET /pedidos/5521`, que é de outra pessoa. Outra pessoa
 - *Gabarito:* sem credencial: **401**. Logada, item de outra pessoa: **403** ou **404** (o 404 não confirma que o pedido existe); os dois são defensáveis. Cuidado: escolher um e ser coerente em todas as rotas, e nunca devolver o conteúdo.
 - *Erro típico:* 401 para a pessoa logada. 401 é "não sei quem você é"; aqui o servidor sabe.
 
+**P16 · O6 · interpretar · → §8, A3**
+A IA escreveu a rota de "ver pedido" assim: busca o pedido pelo número; se não achar, responde 404; se achar, confere se o `usuario_id` do corpo do pedido é igual ao dono, e responde 403 se não for. O que está certo e o que está errado nesse trecho?
+- *Gabarito:* a ideia de conferir o dono está certa, mas de dois jeitos errados. Quem pede vem do corpo, que o cliente escreve; tem que vir da credencial verificada (regra um). E a busca deveria já filtrar pelo dono (regra dois): buscar primeiro e responder 404 para um número e 403 para outro também conta a quem testa números quais pedidos existem.
+- *Erro típico:* aprovar porque "tem conferência de dono". Conferir contra um dado que o cliente manda é o mesmo que não conferir.
+
 ### Cobertura
 
 | Objetivo | Perguntas |
@@ -156,7 +161,7 @@ Uma pessoa logada pede `GET /pedidos/5521`, que é de outra pessoa. Outra pessoa
 | O3 | P7, P8 |
 | O4 | P9, P10 |
 | O5 | P11, P12 |
-| O6 | P13, P14, P15 |
+| O6 | P13, P14, P15, P16 |
 
 | Tipo | Perguntas |
 |---|---|
@@ -166,7 +171,7 @@ Uma pessoa logada pede `GET /pedidos/5521`, que é de outra pessoa. Outra pessoa
 | diferenciar | P5, P6 |
 | decidir | P1, P7, P11, P12, P15 |
 | refutar | P2, P8, P14 |
-| interpretar | P9, P10 |
+| interpretar | P9, P10, P16 |
 
 Teste da aula (no roteiro): T1 ≈ P7 (§4); T2 ≈ P3 (§3, A2); T3 ≈ P14 (§8, A3).
 
@@ -183,3 +188,4 @@ Teste da aula (no roteiro): T1 ≈ P7 (§4); T2 ≈ P3 (§3, A2); T3 ≈ P14 (§
 - Lacunas que ficaram: idempotência de negócio (o botão pagar) é da aula 7.5; autorização em profundidade (papéis, permissões) é da 4.1; nenhuma pergunta cobra esses dois.
 - **2026-12-15 (decisão do dono: sem leitura fora do vídeo, sem teto de tempo):** o "Para aprofundar" do roteiro virou a seção narrada "Aprofundando" (NARRAÇÃO + TELA), com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo e agora apontam para conteúdo narrado na aula. Nenhuma pergunta mudou.
 - 2026-12-15 — checagem de fatos: 1 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados). Fontes com URL na ficha do roteiro.
+- 2026-12-15 — ordem nova (Da prática → Aprofundando → Com a IA): o Com a IA (§8) vira demonstração em IA1 (básico) e IA2 (aprofundando, com A2 e A3); os ponteiros §8 continuam valendo; nova P16 (interpretar a saída da IA, → §8, A3).

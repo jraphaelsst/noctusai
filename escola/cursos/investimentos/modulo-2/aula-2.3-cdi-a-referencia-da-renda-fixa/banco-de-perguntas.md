@@ -141,12 +141,18 @@ Uma IA calcula: "115% do CDI com CDI a 10% = 25% ao ano". Corrija e diga o erro.
 - *Gabarito:* tratou o percentual como pontos somados; o certo é ~1,15 × 10% ≈ 11,5% (bolso), um pouco mais pela diária.
 - *Erro típico:* corrigir só o número sem ver o raciocínio.
 
+**P17 · O7 · interpretar · → §7, A2**
+Com o CDI a 13,65%, a IA escreveu: "CDI + 2% = 102% do CDI = 13,92% ao ano". Está certo?
+- *Gabarito:* não. "CDI + 2%" é o CDI inteiro mais 2% ao ano, compostos: 1,1365 × 1,02 − 1 ≈ 15,92%. 102% do CDI é outra coisa, perto de 13,9%. A diferença passa de dois pontos.
+- *Erro típico:* achar que "mais 2" e "102%" são o mesmo.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1, P2, P3 · O2: P4, P5 · O3: P6, P7 · O4: P8, P9, P10 · O5: P11, P12 · O6: P13, P14, P15 · O7: P16.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** conceito em §2; metodologia e extragrupo em A1; conta diária, bolso e CDI + x% em A2 (base 252 da aula 1.2 A2); três formas e aposta em A3; régua, mesmo período, líquido em A4 (IR da aula 0.4 A3); séries e calculadora em A5; caso 2020–2026 em §3 e §4; erros da IA em §7.
+- **Todo objetivo tem pergunta:** O1: P1, P2, P3 · O2: P4, P5 · O3: P6, P7 · O4: P8, P9, P10 · O5: P11, P12 · O6: P13, P14, P15 · O7: P16, P17.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** conceito em §2; metodologia e extragrupo em A1; conta diária, bolso e CDI + x% em A2 (base 252 da aula 1.2 A2); três formas e aposta em A3; régua, mesmo período, líquido em A4 (IR da aula 0.4 A3); séries e calculadora em A5; caso 2020–2026 em §3 e §4; erros da IA em §7; demonstração com IA (IA1, IA2) e a saída da IA de P17 em §7.
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 3 · calcular 4 · achar 1 · diferenciar 2 · decidir 2 · refutar 3 · interpretar 1. **Total: 16.**
+- **Contagem por tipo:** explicar 3 · calcular 4 · achar 1 · diferenciar 2 · decidir 2 · refutar 3 · interpretar 2. **Total: 17.**
 
 ## Revisão
 
 - **2026-12-15 (v1):** primeira versão. Mapa em 7 camadas; objetivos O1–O7; banco de 16 perguntas. Traz do caderno M3 §0 o item "CDI". Fatos novos conferidos com a página aberta (lidos 2026-12-15): metodologia da Taxa DI (B3), SGS 4389, 1178, 4390 e 4391 (BCB).
+- **2026-12-15 (ordem nova):** a aula passa a seguir Da prática → Aprofundando → Com a IA; o §7 Com a IA vira demonstração (IA1 básico, IA2 aprofundando) e mantém os erros típicos da versão anterior, então as perguntas que apontam para §7 continuam válidas. Acrescentada P17 (O7, interpretar a saída da IA na IA2, → §7). Total: 17.

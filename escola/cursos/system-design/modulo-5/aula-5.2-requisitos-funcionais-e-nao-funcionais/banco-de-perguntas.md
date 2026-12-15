@@ -151,9 +151,14 @@ Um gerente diz: "nosso site de ingressos caiu na abertura porque faltou alguma f
 - *Gabarito:* o sistema fazia tudo o que devia (listar, reservar, cobrar); o que faltou foi um comportamento, o requisito não funcional de aguentar o pico de abertura, com número. A A4 mostra o mesmo enredo na pré-venda de novembro de 2022.
 - *Erro típico:* procurar uma função a mais. Mais funções não fazem o sistema aguentar mais gente.
 
+**P16 · O7 · interpretar · → §7**
+A IA devolveu: "Requisito: tempo médio de resposta do pagamento abaixo de 800 ms. Disponibilidade de 99,99%, o que permite cerca de 4 min 23 s fora do ar por dia." Aponte os erros.
+- *Gabarito:* (1) média no lugar de percentil: no pagamento, os piores importam, então p95 ou p99; (2) faltam onde se mede (servidor ou cliente) e a janela, duas das cinco partes do modelo (A3); (3) a conta dos noves está na coluna errada: 99,99% permite 8,64 s por dia; uns 4 min 23 s é por mês (A2).
+- *Erro típico:* aceitar o "4 min 23 s" porque o número aparece na tabela dos noves. Ele aparece, mas na coluna do mês.
+
 ### Conferência nos dois sentidos
-- **Todo objetivo tem pergunta:** O1: P1, P2, P15 · O2: P3, P9 · O3: P4, P5, P13 · O4: P6, P7, P8 · O5: P10, P11 · O6: P12 · O7: P14.
-- **Contagem por tipo:** explicar 2 (P2, P11) · calcular 2 (P4, P5) · achar 1 (P6) · diferenciar 2 (P1, P9) · decidir 3 (P3, P10, P12) · refutar 3 (P8, P13, P15) · interpretar 2 (P7, P14). **Total: 15.**
+- **Todo objetivo tem pergunta:** O1: P1, P2, P15 · O2: P3, P9 · O3: P4, P5, P13 · O4: P6, P7, P8 · O5: P10, P11 · O6: P12 · O7: P14, P16.
+- **Contagem por tipo:** explicar 2 (P2, P11) · calcular 2 (P4, P5) · achar 1 (P6) · diferenciar 2 (P1, P9) · decidir 3 (P3, P10, P12) · refutar 3 (P8, P13, P15) · interpretar 3 (P7, P14, P16). **Total: 16.**
 - **Ponteiros:** só §1–§7 e A1–A4 desta aula; nenhum para aula posterior (6.2 e 7.3 aparecem só como "aprofunda" no conteúdo).
 - **Números das perguntas ≠ exemplos:** 99,9% e 99% (o exemplo da narração é 99,5%; P13 repete 99,5% de propósito, para refutar a crença), lista de 20 cargas diferente da lista da A1.
 - **Releitura como aluno:** P14 usa ano (8.766 h = 365,25 × 24); a conta é a mesma da A2 com outra janela, e o ponto cobrado (falta de janela, média, adjetivo) não depende dela.
@@ -164,3 +169,4 @@ Um gerente diz: "nosso site de ingressos caiu na abertura porque faltou alguma f
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa do assunto em 7 camadas; objetivos O1–O7; banco de 15 perguntas com os 7 tipos. "Para aprofundar": A1 (achar p50/p95 numa lista; o que média e p95 escondem; quando usar p99), A2 (tabela dos noves por dia e mês; fração do orçamento), A3 (modelo de 5 partes; servidor × cliente; o que conta como fora do ar), A4 (caso real de novembro de 2022). Glossário: p99, janela de medida. **Erro de precisão corrigido:** a resposta 2 do teste dizia que "90 respostas rápidas e 10 de cinco segundos ainda podem dar uma média aceitável"; isso dá média de ~590 ms, acima da meta de 300 ms. Trocado por 97 de 100 ms + 3 de 5 s (média ~250 ms). Narração sem mudança (847 palavras). Pendente: conferir os números do comunicado da A4 na fonte original.
 - **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.
 - 2026-12-15 — checagem de fatos: 1 confirmado (Ticketmaster: 3,5 bilhões de requisições, 4× o pico, comunicado de 19/11/2022; "pedidos" virou "requisições ao sistema", como no comunicado), 0 corrigidos, 0 sem fonte
+- **2026-12-15 (ordem nova da aula):** o Com a IA (§7) vem depois do Aprofundando e vira demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA); os ponteiros → §7 continuam válidos. Pergunta nova P16 (interpretar a saída da IA no IA2, → §7). Nenhuma parte A usava algo que só o Com a IA antigo apresentava.

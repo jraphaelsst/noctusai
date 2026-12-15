@@ -136,11 +136,16 @@ Um colega diz: "com réplicas de leitura já estamos fazendo CQRS". Responda.
 - *Gabarito:* réplica é o mesmo modelo de dados copiado. CQRS separa modelos diferentes para escrever e para ler (assunto do módulo 13). A réplica é só a porta de entrada da ideia.
 - *Erro típico:* concordar porque "leitura e escrita estão separadas". Separar máquinas não é separar modelos.
 
+**P15 · O6 · interpretar · → §9, A1, A2**
+A IA configurou: "na réplica, alarme quando `now() - pg_last_xact_replay_timestamp()` passar de 10 s" e "depois de salvar um pedido, espere 1 s e leia da réplica". Na primeira semana, o alarme tocou toda madrugada, entre 3h e 5h, quando quase não há pedidos; e, numa tarde de pico, clientes viram "pedido não encontrado" logo depois de comprar. Explique os dois sintomas e corrija.
+- *Gabarito:* madrugada: sem escrita na primária, esse número sobe sem parar com a réplica em dia; é falso alarme. Compare as posições no log, ou grave uma batida na primária a cada poucos segundos (A1). Pico: esperar 1 s é chutar um tempo; no pico o atraso passou de 1 s. Guarde o LSN depois de gravar e só leia da réplica que já passou dele; se não passou, outra réplica ou a primária (A2).
+- *Erro típico:* subir o limite do alarme para uma hora. O alarme deixa de tocar de madrugada e também deixa de avisar o atraso de verdade.
+
 ### Conferência nos dois sentidos (2026-12-15)
 
 - Toda pergunta aponta seção existente desta aula (§2–§9, A1–A4); nenhuma aponta aula posterior. P14 cita o módulo 13 só como "onde aprofunda"; a resposta se apoia em §7.
-- Objetivos cobertos: O1 (P1), O2 (P2, P5, P12), O3 (P3, P4, P11), O4 (P6, P7, P8), O5 (P9, P10), O6 (P13, P14).
-- Tipos: explicar (P1), calcular (P9, P10), achar (P6, P11), diferenciar (P2, P5), decidir (P3, P4), refutar (P12, P14), interpretar (P7, P8, P13).
+- Objetivos cobertos: O1 (P1), O2 (P2, P5, P12), O3 (P3, P4, P11), O4 (P6, P7, P8), O5 (P9, P10), O6 (P13, P14, P15).
+- Tipos: explicar (P1), calcular (P9, P10), achar (P6, P11), diferenciar (P2, P5), decidir (P3, P4), refutar (P12, P14), interpretar (P7, P8, P13, P15).
 - Exercício: os passos 1 a 3 usam §3–§4 (e A2 para o "como" de ler as próprias escritas); o passo 4 é simulação guiada pela IA.
 
 ## Revisão
@@ -148,3 +153,4 @@ Um colega diz: "com réplicas de leitura já estamos fazendo CQRS". Responda.
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 14 perguntas. A aula ganhou as partes A1 (medir o atraso: `pg_stat_replication`, `pg_last_xact_replay_timestamp()` e a armadilha sem escrita, `Seconds_Behind_Source` e o `NULL`), A2 (ler as próprias escritas pela posição no log, com `pg_current_wal_lsn()` e `pg_last_wal_replay_lsn()`), A3 (contas: dívida, tempo para alcançar, leitura somada) e A4 (réplica fixa por usuário; réplica não é backup). Glossário: LSN, batida. Teste com ponteiros; a resposta 3 passou a mencionar a posição no log, como §4 ensina. Narração sem mudança (939 palavras). Nenhum erro de precisão encontrado no conteúdo existente.
 - **2026-12-15 (Aprofundando narrado, decisão do dono):** a antiga leitura "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (TELA + NARRAÇÃO, partes A1, A2… com os mesmos números); sem teto de tempo. Os ponteiros `→ An` continuam válidos; nenhuma pergunta mudou.
 - **Lacunas que ficaram:** nenhuma.
+- **2026-12-15 (ordem nova; Com a IA como demonstração, decisão do dono):** a seção Com a IA (§9) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA); os erros típicos antigos continuam nela. Nova pergunta P15 (interpretar a saída da IA no nível aprofundado). Banco com 15 perguntas; os ponteiros antigos para a seção Com a IA continuam válidos.

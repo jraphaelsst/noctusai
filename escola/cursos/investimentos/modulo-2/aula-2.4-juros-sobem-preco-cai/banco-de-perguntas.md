@@ -134,12 +134,18 @@ A IA diz: "a taxa de um título de 6 anos subiu de 11% para 13%, então o preço
 - *Gabarito:* 1.000 ÷ 1,11⁶ ≈ 534,64; ÷ 1,13⁶ ≈ 480,32; queda ≈ **10,2%**. A IA confundiu pontos de taxa com queda de preço e ignorou o prazo.
 - *Erro típico:* aceitar "2%".
 
+**P16 · O8 · interpretar · → §7, A3**
+A IA afirma: "com os juros subindo, o Tesouro Selic vai cair tanto quanto o Tesouro Prefixado". Corrija.
+- *Gabarito:* o Tesouro Selic é pós-fixado: rende a Selic de cada dia e passa a render a taxa nova no dia seguinte, então ninguém precisa de desconto no preço para comprá-lo; ele quase não oscila. Quem cai é o prefixado, e mais quanto mais longo.
+- *Erro típico:* tratar todo título público como se balançasse igual.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1, P14 · O2: P2, P3 · O3: P4, P5 · O4: P6 · O5: P7, P8 · O6: P9, P10 · O7: P11, P12, P13 · O8: P15.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** lógica da alternativa em §2; VP e perpetuidade em A1 (VP da aula 1.5 A1); prazo em A2; pós-fixado em A3; FII/imóvel/ação em A4 (marcado [análise]); crenças em A5; caso em §3; venda × vencimento em §4; conselho em §5; erros da IA em §7.
+- **Todo objetivo tem pergunta:** O1: P1, P14 · O2: P2, P3 · O3: P4, P5 · O4: P6 · O5: P7, P8 · O6: P9, P10 · O7: P11, P12, P13 · O8: P15, P16.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** lógica da alternativa em §2; VP e perpetuidade em A1 (VP da aula 1.5 A1); prazo em A2; pós-fixado em A3; FII/imóvel/ação em A4 (marcado [análise]); crenças em A5; caso em §3; venda × vencimento em §4; conselho em §5; erros da IA em §7; demonstração com IA (IA1, IA2) e a saída da IA de P16 em §7.
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 3 · calcular 3 · achar 0 · diferenciar 1 · decidir 3 · refutar 3 · interpretar 2. **Total: 15.** Sem pergunta de "achar": a fonte da taxa do dia é ensinada na aula 3.8; aqui o "como fazer" é a conta na planilha (exercício).
+- **Contagem por tipo:** explicar 3 · calcular 3 · achar 0 · diferenciar 1 · decidir 3 · refutar 3 · interpretar 3. **Total: 16.** Sem pergunta de "achar": a fonte da taxa do dia é ensinada na aula 3.8; aqui o "como fazer" é a conta na planilha (exercício).
 
 ## Revisão
 
 - **2026-12-15 (v1):** primeira versão. Mapa em 7 camadas; objetivos O1–O8; banco de 15 perguntas. Usa o caso da eleição do caderno M3 §6 (Tesouro Transparente, lido para o caderno em 15/12/2026); contas de preço [conta nossa]; extensão a FII/ação [análise]. Nenhum fato novo de fonte externa.
+- **2026-12-15 (ordem nova):** a aula passa a seguir Da prática → Aprofundando → Com a IA; o §7 Com a IA vira demonstração (IA1 básico, IA2 aprofundando) e mantém os erros típicos da versão anterior, então as perguntas que apontam para §7 continuam válidas. Acrescentada P16 (O8, interpretar a saída da IA na IA2, → §7). Total: 16.

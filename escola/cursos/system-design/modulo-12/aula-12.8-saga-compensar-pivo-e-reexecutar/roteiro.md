@@ -5,16 +5,16 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 12 · Dados distribuídos II: consistência, transações e consenso |
-| Duração-alvo | ~9,9 min de narração (≈ 1731 palavras a ~175 palavras/min; sem teto, decisão do dono 2026-12-15), mais as pausas de interação |
+| Duração-alvo | ~11,1 min de narração (≈ 1940 palavras a ~175 palavras/min; sem teto, decisão do dono 2026-12-15), mais as pausas de interação |
 | Objetivo | Ao final, o aluno coordena uma operação que atravessa serviços com passos compensáveis, um pivô (o mais tarde possível) e passos reexecutáveis; desenha a corrida entre o prazo da reserva e o pagamento; e escolhe entre a saga dentro da requisição e o orquestrador durável pela regra: quem sobrevive a uma requisição grava o cursor e tem passos idempotentes. |
 | Pré-requisito | Aula 12.6 (o tudo ou nada acaba entre bancos) · Aula 12.7 (outbox) · Aula 7.4 (retry) · Aula 7.5 (idempotência) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V01` [04:01–07:31] (o checkout dividido; a ação compensatória), [05:30–06:31] (cancelar × "pagamento pendente"), [12:30–15:30] (compensável, pivô, reexecutável no checkout), [16:00–17:00] (o orquestrador grava onde parou), [17:30–27:30] (coreografia; orquestração × coreografia) · E1, vídeo `E1:V26` [34:30–37:02] (a transferência entre dois bancos) · Garcia-Molina e Salem, *Sagas*, 1987 · DDIA cap. 7 e 9 (2PC e os seus custos: participantes em dúvida seguram travas enquanto o coordenador está fora) · Portal da NF-e, SEFAZ (a NF-e de mercadoria é autorizada pela SEFAZ do estado; a NFS-e, da prefeitura, é só para serviços) · Richardson, *Microservices Patterns*, cap. 4 (tipos de transação na saga; contramedidas para a falta de isolamento) · E1, vídeo `E1:V17` [34:31–42:00] (reserva com prazo; a corrida prazo × pagamento corrigida por nós) · caixa de ferramentas do estudo privado, itens "saga: pivô o mais tarde possível" e "holds e reservas" (síntese nossa) · **Checagem de fatos 2026-12-15:** Pix, expiração da cobrança imediata (padrão 86.400 s) e resposta para cobrança expirada a critério do PSP recebedor (§2.7.3): https://www.bcb.gov.br/content/estabilidadefinanceira/pix/Regulamento_Pix/II_ManualdePadroesparaIniciacaodoPix.pdf (lido 2026-12-15) |
 | Precisão ensinada (⚠) | compensar não é desfazer: é uma operação nova e visível (estorno, devolução), e ela também precisa ser idempotente; a saga não tem o "I": outros enxergam o estado do meio, e a contramedida é um estado "pendente" explícito; orquestração × coreografia e síncrono × assíncrono são **dois eixos** diferentes; a transação distribuída existe (2PC) e é a alternativa rejeitada, por travar e acoplar; o orquestrador não é ponto único de falha inerente: motores duráveis gravam o estado e retomam |
 | Decisão "os dois + regra" | **saga dentro da requisição** (o handler orquestra e grava o estado de cada passo no banco) × **orquestrador durável** (motor que grava o cursor e retoma depois de uma queda). Regra: se a saga pode durar mais que uma requisição (espera um Pix, tenta por horas, precisa sobreviver a uma queda), use o orquestrador durável; se ela cabe numa requisição, orquestre no código, mas grave o estado de cada passo. Nos dois casos, passos e compensações idempotentes |
 | Aplicação de referência | checkout de e-commerce: pedido → estoque → pagamento (pivô) → nota fiscal → aviso (real; desenho genérico); a viagem voo + hotel + carro fica como visual opcional — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro. Mapa do assunto, objetivos e banco completo (15 perguntas) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro. Mapa do assunto, objetivos e banco completo (16 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): pivô o mais tarde possível; reserva com prazo × pagamento que chega depois (confirmação condicional, outra unidade ou estorno automático); bloco novo "Com a IA"; teste 2 vira cenário; exercício ganha o caminho prazo × pagamento · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" com A1 (tabela de passos, rotina das sagas presas, compensação reexecutável), A2 (conta das tentativas com espera crescente até a fila manual), A3 (alinhar prazo da cobrança e da reserva; medir a cauda), A4 (orquestração × coreografia: quando cada uma; orquestradores duráveis), A5 (estados do meio como máquina de estados com escrita condicional); glossário + 2 termos; ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): pivô o mais tarde possível; reserva com prazo × pagamento que chega depois (confirmação condicional, outra unidade ou estorno automático); bloco novo "Com a IA"; teste 2 vira cenário; exercício ganha o caminho prazo × pagamento · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" com A1 (tabela de passos, rotina das sagas presas, compensação reexecutável), A2 (conta das tentativas com espera crescente até a fila manual), A3 (alinhar prazo da cobrança e da reserva; medir a cauda), A4 (orquestração × coreografia: quando cada uma; orquestradores duráveis), A5 (estados do meio como máquina de estados com escrita condicional); glossário + 2 termos; ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -166,15 +166,34 @@ No pedido: aguardando pagamento, pago, faturado, entregue. Com duas saídas: de 
 Uma passagem que não está na lista, como de cancelado para pago, é um defeito. E o banco pode recusá-la com uma escrita condicional, igual à da aula doze ponto um: marque como pago **só se** ainda estiver aguardando pagamento.
 Isso também deixa a compensação idempotente. A segunda tentativa de cancelar muda zero linhas.
 
-### 8. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 1 min 40 s)
 
-**TELA:** um cartão "peça à IA": "a saga do checkout, com a tabela de passos, o estado de cada um e as compensações". Ao lado, um cartão "confira", com três itens: "compensação que apaga a linha? ✗" · "chamada ao pagamento sem chave de idempotência (use o id do pedido)? ✗" · "nota fiscal falhou → cancela a venda? ✗".
+**TELA:** o título "Com a IA" e os dois rótulos que vêm a seguir: IA1 o básico com a IA · IA2 aprofundando com a IA. Num canto, a etiqueta "a IA executa, você julga". O assistente aparece como um terminal genérico do Claude Code (exemplo; vale qualquer assistente).
 
 **NARRAÇÃO:**
-Com a IA, peça a saga com a tabela de passos, o estado de cada passo e as compensações. Depois confira três erros comuns.
+Agora a aula de novo, com um assistente de IA. O exemplo aqui é o Claude Code, mas vale para qualquer assistente. A IA executa; quem julga é você, com o que acabou de aprender. E ela nem sempre acerta.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o pedido, em texto: "Desenhe a saga do checkout: pedido, estoque, pagamento, nota fiscal, aviso. O que fazer se cada passo falhar?" Embaixo, uma resposta plausível em tabela: "pedido → compensar: cancelar" · "estoque → compensar: devolver o item" · "pagamento → pivô" · "nota fiscal → tentar de novo; no limite, fila manual" · "aviso → tentar de novo". Ao lado, o cartão "confira": "pivô marcado? ✓" · "'se algo falhar, desfaz tudo'? (se aparecer, ✗)" · "compensar = operação nova, como o estorno, não apagar? confira".
+
+**NARRAÇÃO:**
+Primeiro o básico. Peça à IA a saga do checkout, com os cinco passos, e o que fazer se cada um falhar.
+Uma resposta boa diz onde está o pivô, o pagamento aprovado; compensa os passos antes dele; e, depois dele, tenta de novo e, no limite, manda para a fila manual.
+Confira com a aula. Se a resposta disser "se algo falhar, desfaz tudo", ela não conhece o pivô: é o erro de entrevista do Da prática. E confira como ela compensa: compensar é registrar uma operação nova, como o estorno, não apagar a linha.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** novo pedido: "Implemente com a tabela de passos, a rotina que destrava sagas presas e as tentativas da nota fiscal." O código devolvido, com trechos em alerta: `DELETE FROM reservas WHERE pedido_id = …` como compensação · `gateway.cobrar(valor)` sem chave · `except Exception: sleep(60)` três vezes e depois `cancelar_venda(pedido)`. Cinco cartões "pegue na revisão": "compensação que apaga? ✗" · "pagamento sem chave de idempotência? ✗ id do pedido (A1)" · "nota falhou → cancela a venda? ✗ tenta de novo, fila manual (§3)" · "espera fixa, qualquer erro? ✗ espera que dobra, conta do A2; dado inválido vai direto para a fila manual" · "Pix depois do prazo da reserva? caminho do estorno (A3)".
+
+**NARRAÇÃO:**
+Agora o aprofundando. Peça a implementação com a tabela de passos da parte A1, a rotina que destrava as sagas presas e as tentativas da nota fiscal.
+Erros típicos.
 A compensação que **apaga** a linha, em vez de registrar uma operação nova, como o estorno.
-A chamada ao pagamento sem chave de idempotência. Use o id do pedido como chave, para que uma repetição depois de uma queda não cobre duas vezes.
-E a reação "cancela tudo" quando a nota fiscal falha. Depois do pivô, a resposta é tentar de novo, não desfazer.
+A chamada ao pagamento sem chave de idempotência. Use o id do pedido como chave, para que a rotina que repete o passo não cobre duas vezes.
+A reação "cancela tudo" quando a nota fiscal falha. Depois do pivô, a resposta é tentar de novo, não desfazer.
+E as tentativas: confira se a espera cresce, e faça a conta da parte A2 contra a pergunta de negócio. Confira também se um dado inválido na nota vai direto para a fila manual, em vez de gastar as tentativas.
+Por último, pergunte: e se o Pix confirmar depois do prazo da reserva? Se a resposta não tiver o caminho escrito do estorno, falta o caso da parte A3.
 
 ### 9. Fechamento (≈ 15 s)
 

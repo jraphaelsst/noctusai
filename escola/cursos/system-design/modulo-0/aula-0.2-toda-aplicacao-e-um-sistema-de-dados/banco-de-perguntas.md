@@ -145,13 +145,18 @@ Para cada número, quanto atraso em relação ao original você aceita: (a) o n�
 - *Gabarito:* (a) segundos ou minutos: ninguém decide nada sério com ele. (b) minutos ou mais: muda devagar e é só informação. (c) nenhum: aprovar o Pix é uma decisão, e lê o original.
 - *Erro típico:* tratar (c) como (a) "porque o saldo é calculado". Calculado ou não, quando o número decide dinheiro, a decisão lê o original.
 
+**P14 · O6 · interpretar · → §8; A1**
+A IA escreveu, para a venda de um livro na sua loja: `cache.definir("estoque_livro_15", estoque - 1)` e, na linha seguinte, `banco.gravar(venda)`. O que pode dar errado, e como fica a ordem certa?
+- *Gabarito:* a cópia é gravada antes do original. Se a gravação da venda falhar, o cache mostra um estoque menor de um livro que não foi vendido, e só o banco serve para corrigir. A ordem segura é o original primeiro: grava a venda; depois atualiza ou apaga a cópia, que se refaz a partir do banco. E a decisão de vender lê o estoque no banco, não no cache.
+- *Erro típico:* "é só gravar os dois ao mesmo tempo". Entre dois lugares não existe "ao mesmo tempo" sem uma ferramenta própria (Módulos 3 e 13); por isso a ordem importa.
+
 ### Conferência nos dois sentidos (2026-12-15)
 
-- **Todo objetivo tem pergunta:** O1: P2 · O2: P3, P5, P11, P12 · O3: P4, P7 · O4: P5, P6, P13 · O5: P8 · O6: P9, P10 · O7: P1.
+- **Todo objetivo tem pergunta:** O1: P2 · O2: P3, P5, P11, P12 · O3: P4, P7 · O4: P5, P6, P13 · O5: P8 · O6: P9, P10, P14 · O7: P1.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** P7 usa a conta do A2; P8 as quatro perguntas do A3; P9 a ordem do A1 e a frase nova do §8; P12 o caso do "sistema que guarda só o saldo" do A2.
 - **Todo item do mapa tem seção:** sim.
 - **Releitura como aluno:** P1 pede um exemplo de sistema limitado pelo processador; a aula não dá um. O gabarito aceita qualquer exemplo plausível, e a parte cobrada é a ressalva "nos aplicativos do dia a dia" (§2). P9 lê pseudocódigo de duas linhas, com os nomes em português.
-- **Contagem por tipo:** explicar 2 (P1, P2) · diferenciar 2 (P3, P12) · calcular 2 (P4, P7) · decidir 3 (P5, P6, P13) · achar 1 (P8) · interpretar 1 (P9) · refutar 2 (P10, P11). **Total: 13.**
+- **Contagem por tipo:** explicar 2 (P1, P2) · diferenciar 2 (P3, P12) · calcular 2 (P4, P7) · decidir 3 (P5, P6, P13) · achar 1 (P8) · interpretar 2 (P9, P14) · refutar 2 (P10, P11). **Total: 14.**
 - **Teste da aula:** P3, P5 e P6.
 
 ## Revisão
@@ -167,3 +172,4 @@ Para cada número, quanto atraso em relação ao original você aceita: (a) o n�
   eventos a partir do original) ficam para os Módulos 3 e 13. A narração mudou de novo: a
   re-produção da 0.2, já pendente, deve usar este texto.
 - 2026-12-15 ("Aprofundando"): decisão do dono, sem leitura fora do vídeo e sem teto de 6 min. O "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo. Narração 732 → 1.182 palavras (~4,2 → ~6,8 min).
+- 2026-12-15 (ordem nova e "Com a IA" como demonstração, decisão do dono): a aula segue Da prática → Aprofundando → Com a IA; o §8 "Com a IA" demonstra a aula com uma IA em duas partes, IA1 (o básico) e IA2 (aprofundando), com os erros típicos antigos mantidos no IA2 (ou no IA1, quando são do básico). As perguntas que apontam para §8 continuam valendo. Nova P14 (interpretar, → §8): ler a saída da IA no nível do Aprofundando, com números diferentes dos da demonstração. Narração 1.182 → 1.327 palavras.

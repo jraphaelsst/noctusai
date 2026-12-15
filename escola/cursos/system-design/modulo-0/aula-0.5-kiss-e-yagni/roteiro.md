@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 0 · Como pensar em sistemas |
-| Duração-alvo | ~8,6 min de narração (≈ 1.499 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
+| Duração-alvo | ~9,5 min de narração (≈ 1.668 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
 | Objetivo | Ao final, o aluno reconhece over-engineering (e o erro oposto, a falta de engenharia), projeta para a carga real medida e registra conscientemente os atalhos que toma. |
 | Pré-requisito | Aulas 0.1 a 0.4 |
 | Fontes (internas, não narradas) | DDIA cap. 1 (p. 8, cortar caminho com consciência; p. 16, produto inicial e carga hipotética) · S3 insights I1-56, I1-62, I1-63, I2-10, I2-31 · Martin Fowler, "Yagni" (2015): vale para capacidade especulativa, não para deixar o código difícil de mudar · E1, vídeo `E1:V47` [00:01–05:00] (todos os meios de pagamento no dia 1; origem do YAGNI no XP) · `E1:V58` [05:30–06:30] (portão antes do muro) · `E1:V36` [13:54–19:00] (excesso × falta de engenharia) · `E1:V15` [06:01–06:32] (3 milhões de envios/dia ≈ 35 gravações/s; fator de pico nosso) · `E1:V44` [06:31–07:31] (MVP primeiro, microsserviços custam infraestrutura) · regra "IO que não controlamos + 2 implementações hoje (o Fake conta)": decisão #37 do mapa de necessidades. Não usados, por precisão: a técnica "refatore só quando necessário" (contraria Fowler), a sigla "SINE" (não existe; "simples ≠ fácil" é de Rich Hickey) e a frase atribuída a Da Vinci (atribuição falsa) · checagem de fatos 2026-12-15: M. Nygard, "Documenting Architecture Decisions", 15/11/2011, https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions (lido 2026-12-15) · M. Fowler, "Yagni", 26/05/2015 (quatro custos; não vale para refatorar), https://martinfowler.com/bliki/Yagni.html (lido 2026-12-15) |
 | Aplicação de referência | pagamento só com cartão que nasce com 8 meios de pagamento (simulado) · serviço de arquivos com 3 milhões de envios/dia (caso de entrevista) · agenda de uma clínica pequena, simulada, no exercício (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. São as perguntas P1, P2 e P3 do banco (`banco-de-perguntas.md`, 14 perguntas com gabarito), cada uma com o ponteiro da seção que a responde |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): YAGNI na versão do Fowler, régua excesso × falta, 8 meios de pagamento com a regra das 2 implementações, conta de carga com pico; sai o exemplo dos dois times · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): a conta de carga ganha a dimensão que importa nesse caso (bytes: ≈ 3 TB/dia no armazenamento de arquivos, não gravações no banco); nova seção 7 "Com a IA" (a IA escreve camadas de graça e exagera; pedir a versão mais simples e o que ficou de fora); teste reescrito em cenários (função de 300 linhas; a proposta da IA para a clínica); glossário: KISS com a sigla completa; marcadores de tempo recontados · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O8 e banco de 14 perguntas em `banco-de-perguntas.md`; narração sem mudança (776 palavras); nova seção "Para aprofundar" (A1 de onde vem o fator de pico; A2 a conta completa com unidades; A3 o registro de decisão; A4 os quatro custos de construir antes e como achar uma capacidade especulativa no código, que o exercício pedia); teste com ponteiros; glossário ganha "ADR" · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | v1 (2026-12-04): YAGNI na versão do Fowler, régua excesso × falta, 8 meios de pagamento com a regra das 2 implementações, conta de carga com pico; sai o exemplo dos dois times · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): a conta de carga ganha a dimensão que importa nesse caso (bytes: ≈ 3 TB/dia no armazenamento de arquivos, não gravações no banco); nova seção 7 "Com a IA" (a IA escreve camadas de graça e exagera; pedir a versão mais simples e o que ficou de fora); teste reescrito em cenários (função de 300 linhas; a proposta da IA para a clínica); glossário: KISS com a sigla completa; marcadores de tempo recontados · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O8 e banco de 14 perguntas em `banco-de-perguntas.md`; narração sem mudança (776 palavras); nova seção "Para aprofundar" (A1 de onde vem o fator de pico; A2 a conta completa com unidades; A3 o registro de decisão; A4 os quatro custos de construir antes e como achar uma capacidade especulativa no código, que o exercício pedia); teste com ponteiros; glossário ganha "ADR" · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -155,13 +155,26 @@ Uma interface com uma única implementação, e nenhuma versão falsa para os te
 Uma tabela ou coluna sempre vazia.
 E comentários como "para quando precisarmos" ou "para escalar no futuro".
 
-### 8. Com a IA (≈ 25 s)
+### 8. Com a IA (≈ 1 min 25 s)
 
-**TELA:** o pedido "cadastro de clientes" entra no tile neutro "IA" e sai como uma torre de camadas: "interface", "fábrica", "serviço", "repositório", "evento". Uma tesoura em tinta corta as camadas sem uso, e sobra um bloco pequeno com uma nota ao lado: "não entrou · por quê · que número faria entrar".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code (ou a IA que você usa), com o selo "demonstração · a IA executa, você julga". O pedido: "Faça a versão mais simples do cadastro de clientes que resolve hoje. Liste o que você deixou de fora e o número que faria cada coisa entrar." A resposta (exemplo): "um formulário e uma tabela 'clientes'. Deixei de fora: cache (entra quando houver muitos acessos) · fila de e-mails (entra quando o sistema crescer)". As palavras "muitos" e "crescer" ganham o halo de alerta e a etiqueta "qual número?".
 
 **NARRAÇÃO:**
-A IA escreve camadas de graça, e é justamente por isso que ela exagera. Peça uma tela de cadastro e ela pode devolver interface, fábrica, serviço e repositório, tudo "para escalar no futuro".
-Peça o contrário: "faça a versão mais simples que resolve, e liste o que você deixou de fora e o número que faria isso entrar". E, para cada camada que ela insistir em manter, pergunte: isso tem duas implementações hoje? Se não tem, é aposta.
+Agora, a aula feita com uma IA. Aqui, o Claude Code; o pedido é o mesmo na IA que você usa.
+O básico: peça a versão mais simples que resolve, com a lista do que ficou de fora e o número que faria cada coisa entrar.
+A versão veio simples, e isso é bom. Mas olhe a lista: o cache entra "quando houver muitos acessos", a fila "quando o sistema crescer". Muitos quantos? Crescer quanto? Sem número, ninguém sabe quando reabrir a decisão. Peça o número, medido: por exemplo, quantas consultas por segundo no pico.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o pedido: "São 200 mil cadastros por dia, com pico de 4 vezes. Quantos por segundo no pico? Escreva o registro de decisão de não usar fila." A resposta (exemplo): "200.000 ÷ 3.600 ≈ 56 por segundo; no pico, ≈ 222" e um registro com só duas partes, "decisão" e "por quê". Depois, o código do cadastro sai do tile neutro "IA" como uma torre de camadas: "interface", "fábrica", "serviço", "repositório", com o comentário "para escalar no futuro". Marcas em tinta: "um dia = 86.400 s → ≈ 2,3 por segundo; pico ≈ 9 (A2)" · "falta 'quando rever' (A3)" · "interface com uma implementação só + 'para escalar no futuro' (A4)". Uma tesoura corta as camadas sem uso.
+
+**NARRAÇÃO:**
+Agora, aprofundando. Dê à IA um volume e o fator de pico, e peça a conta por segundo e o registro de decisão.
+A conta veio errada na unidade: ela dividiu por três mil e seiscentos, os segundos de uma hora. Pelo A dois, um dia tem oitenta e seis mil e quatrocentos segundos: duzentos mil por dia dão uns dois vírgula três por segundo, e uns nove no pico. Não duzentos e vinte e dois.
+O registro veio com duas partes. Falta a terceira do A três: quando rever, com o sinal concreto que reabre a decisão.
+E o erro típico deste assunto: a IA escreve camadas de graça, e é justamente por isso que exagera. Interface, fábrica, serviço e repositório, tudo "para escalar no futuro". São dois sinais do A quatro. Para cada camada que ela insistir em manter, pergunte: isso tem duas implementações hoje? Se não tem, é aposta.
 
 ### 9. Fechamento (≈ 20 s)
 

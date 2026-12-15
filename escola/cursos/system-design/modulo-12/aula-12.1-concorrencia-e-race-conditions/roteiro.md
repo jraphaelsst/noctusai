@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 12 · Dados distribuídos II: consistência, transações e consenso |
-| Duração-alvo | ~10,0 min de narração (≈ 1752 palavras a ~175 palavras/min; sem teto, decisão do dono 2026-12-15), mais as pausas de interação |
+| Duração-alvo | ~11,3 min de narração (≈ 1983 palavras a ~175 palavras/min; sem teto, decisão do dono 2026-12-15), mais as pausas de interação |
 | Objetivo | Ao final, o aluno reconhece uma condição de corrida num fluxo real (do Therac-25 a dois compradores e um ingresso) e a impede com isolamento mais uma restrição ou uma escrita atômica. |
 | Pré-requisito | Aula 3.3 (transações e ACID) · Aula 1.3 (processos e concorrência) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V22` [20:01–23:01] (Therac-25: a janela de edição rápida) · E1, vídeo `E1:V17` [11:01], [33:31–42:00] (reserva de assento em duas camadas) · Leveson e Turner, *An Investigation of the Therac-25 Accidents*, IEEE Computer, 1993 (6 acidentes conhecidos, 3 mortes; mecanismo da edição dentro da janela) · DDIA cap. 7 (atualização perdida, escrita atômica, trava explícita) · docs do Postgres (Transaction Isolation; `SELECT … FOR UPDATE`; `UPDATE … RETURNING`) · **Checagem de fatos 2026-12-15:** Therac-25: seis acidentes conhecidos entre junho de 1985 e janeiro de 1987 (Leveson e Turner, reimpressão em https://web.mit.edu/6.033/2004/wwwdocs/papers/Therac_1.html, lido 2026-12-15); "Setting the bending magnets takes about 8 seconds" e as edições nesse intervalo não eram percebidas (https://web.mit.edu/6.033/2004/wwwdocs/papers/Therac_2.html, lido 2026-12-15); três pacientes morreram em decorrência da dose (https://en.wikipedia.org/wiki/Therac-25, lido 2026-12-15; o artigo descreve as mortes caso a caso) |
 | Precisão ensinada (⚠) | quem impede a venda dupla não é o "C" do ACID, e sim o isolamento junto com uma restrição ou uma escrita atômica; no READ COMMITTED, ler, checar no código e depois atualizar ainda é corrida. Therac-25: 6 acidentes conhecidos e 3 mortes (não "a primeira paciente morreu"); a edição rápida mudava a tela, não o estado da máquina |
 | Aplicação de referência | Therac-25 (caso histórico, real) · Sympla, o último ingresso de um show (real; desenho genérico) — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro. Mapa do assunto, objetivos e banco completo (14 perguntas) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro. Mapa do assunto, objetivos e banco completo (15 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): escrita atômica sem condição e o `CHECK` como segunda barreira; regra de bolso para escolher a ferramenta; bloco novo "Com a IA" (a trava em memória que falha com duas máquinas); teste reescrito com cenários · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" com A1 (conta λ × w da janela), A2 (as três ferramentas em SQL, linhas afetadas, SQLSTATE 23505/23514, resposta 409), A3 (atualização perdida no contador), A4 (teste com barreira); glossário + 2 termos; ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): escrita atômica sem condição e o `CHECK` como segunda barreira; regra de bolso para escolher a ferramenta; bloco novo "Com a IA" (a trava em memória que falha com duas máquinas); teste reescrito com cenários · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" com A1 (conta λ × w da janela), A2 (as três ferramentas em SQL, linhas afetadas, SQLSTATE 23505/23514, resposta 409), A3 (atualização perdida no contador), A4 (teste com barreira); glossário + 2 termos; ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -143,14 +143,34 @@ Prepare o banco de teste com **um** item em estoque. Crie, por exemplo, vinte ta
 Solte todas juntas. E confira em dois lugares. No banco: existe exatamente uma venda, e o estoque é zero. Nas respostas: um sucesso, dezenove "esgotado" e nenhum erro quinhentos.
 Rode o teste algumas vezes, porque uma corrida pode não aparecer numa rodada só. O teste precisa **falhar** no código que lê, checa e escreve, e passar depois da correção. Um teste que passa antes e depois não está testando a corrida.
 
-### 8. Com a IA (≈ 40 s)
+### 8. Com a IA (≈ 2 min)
 
-**TELA:** um cartão "peça à IA": "endpoint 'comprar o último item' + teste com 50 pedidos ao mesmo tempo, exigindo exatamente 1 venda" (valor de exemplo). Ao lado, um cartão "confira", com três itens que acendem um de cada vez: "lê e depois grava em dois comandos? ✗" · "trava na memória do processo, com a API em 2 máquinas? ✗" · "confere quantas linhas mudaram? ✓". No último quadro, duas peças **Servidor (API)**, cada uma com o seu cadeado próprio, as duas gravando no mesmo assento, em alerta.
+**TELA:** o título "Com a IA" e os dois rótulos que vêm a seguir: IA1 o básico com a IA · IA2 aprofundando com a IA. Num canto, a etiqueta "a IA executa, você julga". O assistente aparece como um terminal genérico do Claude Code (exemplo; vale qualquer assistente).
 
 **NARRAÇÃO:**
-Com a IA, peça o endpoint de compra **junto** com o teste em paralelo da aula sete ponto um: por exemplo, cinquenta pedidos ao mesmo tempo para o último item, exigindo exatamente uma venda. Depois confira duas coisas.
-Primeiro, se ela escreveu ler, checar e gravar em dois comandos, às vezes dentro de uma transação, como se a transação sozinha resolvesse. No nível padrão, não resolve.
-Segundo, se ela resolveu com uma trava na memória do próprio processo. Funciona no seu computador e falha no dia em que a API roda em duas máquinas, porque cada uma tem a sua trava. A barreira precisa ficar no banco, que todas as máquinas compartilham.
+Agora a aula de novo, com um assistente de IA. O exemplo aqui é o Claude Code, mas vale para qualquer assistente. A IA executa; quem julga é você, com o que acabou de aprender. E ela nem sempre acerta.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o pedido, em texto: "Tenho a tabela `ingressos (id, status)`. Escreva a compra do assento A12 sem deixar duas pessoas comprarem o mesmo lugar." Embaixo, uma resposta plausível: `UPDATE ingressos SET status = 'vendido' WHERE id = 'A12' AND status = 'disponivel';` e a linha "0 linhas → responder 'já vendido'". Ao lado, o cartão "confira", com três itens que acendem um de cada vez: "condição dentro do comando? ✓" · "confere as linhas afetadas? ✓" · "lê num comando e grava em outro? (aqui não; se aparecer, ✗)".
+
+**NARRAÇÃO:**
+Primeiro o básico. Você descreve a tabela de ingressos e pede a compra do assento A doze, sem deixar duas pessoas comprarem o mesmo lugar.
+Uma resposta boa se parece com esta: um comando só, "mude para vendido onde o assento é o A doze e o status ainda é disponível", e, se o banco responder zero linhas, "já vendido".
+Agora confira com a aula. A condição está dentro do comando? Está. O código olha quantas linhas mudaram? Está. Se a resposta tivesse lido o assento num comando e gravado em outro, seria a corrida da aula, com outra roupa. Nem toda resposta vem assim; por isso você confere.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** novo pedido: "Agora o teste: 1 item em estoque, 50 pedidos ao mesmo tempo, exatamente 1 venda. E trate o erro de assento duplicado." A resposta plausível tem quatro trechos marcados em alerta: um laço `for i in range(50): comprar('A12')` · `except Exception: return 500` · `BEGIN; SELECT status …; UPDATE …; COMMIT;` "a transação resolve" · uma trava `threading.Lock()` no processo. Quatro cartões "pegue na revisão" acendem: "chamadas em fila, sem barreira? ✗ (A4)" · "`23505` virando 500? ✗ é 409 (A2)" · "ler e gravar dentro da transação, no nível padrão? ✗" · "trava na memória do processo? ✗". No último quadro, duas peças **Servidor (API)**, cada uma com o seu cadeado próprio, as duas gravando no mesmo assento, em alerta.
+
+**NARRAÇÃO:**
+Agora o aprofundando. Peça o teste da parte A4: um item em estoque, cinquenta pedidos ao mesmo tempo, exatamente uma venda. E peça para tratar o erro de assento duplicado, da parte A2.
+É aqui que a IA mais erra, e quem pega é você. Quatro erros típicos.
+Um: o teste chama o endpoint cinquenta vezes num laço, uma depois da outra. Sem barreira, os pedidos nunca se cruzam, e o teste passa antes e depois da correção.
+Dois: o vinte e três quinhentos e cinco cai no mesmo tratamento de qualquer erro e vira erro quinhentos. É o banco dizendo "alguém foi antes"; a resposta é o quatrocentos e nove.
+Três: ler, checar e gravar em dois comandos dentro de uma transação, como se a transação sozinha resolvesse. No nível padrão, não resolve.
+Quatro: uma trava na memória do próprio processo. Funciona no seu computador e falha no dia em que a API roda em duas máquinas, porque cada uma tem a sua trava. A barreira precisa ficar no banco, que todas as máquinas compartilham.
+Peça a correção, rode o teste e confira que ele falha no código antigo e passa no novo.
 
 ### 9. Fechamento (≈ 15 s)
 

@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 0 · Dinheiro e você |
-| Duração-alvo | ~8,2 min de narração (≈ 1435 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
+| Duração-alvo | ~9,3 min de narração (≈ 1623 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
 | Objetivo | Ao final, o aluno separa gastos de necessidade e de desejo nas próprias contas, usando o teste das três perguntas; divide gastos mistos em parte básica e excedente; calcula o custo anual e em horas de trabalho de um desejo; e explica por que o desejo não é o problema, e sim o desejo não escolhido. |
 | Pré-requisito | Aula 0.1 |
 | Fontes (internas, não narradas) | BCB, *Caderno de Educação Financeira — Gestão de Finanças Pessoais* (2ª ed. rev. 2026, T1; `08` §1: "relação com o dinheiro → orçamento"), módulo 1 (a relação com o dinheiro; necessidades × desejos), ementa citada pela GRADE como BCB M1 · ANBIMA CPA, item 3 (finanças pessoais; `08` §1) · Lei 14.181/2021 (superendividamento; incluiu no CDC o art. 104-A, plano de até 5 anos "preservados o mínimo existencial"), https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm, lido 2026-12-15 · Decreto 11.567/2023 (altera o art. 3º do Decreto 11.150/2022: mínimo existencial "equivalente a R$ 600,00"), https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/decreto/d11567.htm, lido 2026-12-15 · STF, abr/2026: R$ 600 continua em vigor, revisão anual a ser estudada, e o consignado passa a respeitar o mínimo existencial (Agência Brasil, 23/04/2026), https://agenciabrasil.ebc.com.br/justica/noticia/2026-04/stf-determina-atualizacao-anual-do-valor-do-minimo-existencial, lido 2026-12-15 · contas e exemplo inventado: [análise] |
 | Caso real | Decreto 11.567/2023: o mínimo existencial da lei do superendividamento é R$ 600 por mês, o valor da renda que um credor não pode tomar numa renegociação. Usado para mostrar o que a lei chama de necessidade e por que esse número não serve como orçamento. Exemplo da aula: o mês de uma pessoa inventada ("Bia"), valores de exemplo. *Lacuna:* sem caso real datado de orçamento classificado. |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho |
-| Mudanças | v1 (2026-12-15): primeira versão. O conteúdo do BCB (módulo 1 do caderno) foi reescrito a partir da ementa citada em `08` §1, sem leitura nova do PDF nesta rodada: os números da aula são exemplos [análise], e o único dado normativo (R$ 600) foi conferido no Decreto 11.567/2023 em 2026-12-15. Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). v1.1 (2026-12-15): checagem de fatos; R$ 600 e Lei 14.181 conferidos no Planalto; nota da decisão do STF de abr/2026. |
+| Mudanças | v1 (2026-12-15): primeira versão. O conteúdo do BCB (módulo 1 do caderno) foi reescrito a partir da ementa citada em `08` §1, sem leitura nova do PDF nesta rodada: os números da aula são exemplos [análise], e o único dado normativo (R$ 600) foi conferido no Decreto 11.567/2023 em 2026-12-15. Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). v1.1 (2026-12-15): checagem de fatos; R$ 600 e Lei 14.181 conferidos no Planalto; nota da decisão do STF de abr/2026. · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção | não produzida (fase de conteúdo, sem mídia) |
 
 ---
@@ -126,13 +126,26 @@ A lei do superendividamento, de 2021, protege uma parte da renda da pessoa endiv
 Agora, o julgamento. Esse número existe para proteger quem está renegociando dívidas, como um piso. Ele não é um orçamento. As necessidades reais de uma casa costumam ser bem maiores, como as da Bia, que passam de dois mil e seiscentos reais. Então nunca use os seiscentos como meta do que você precisa para viver. Use as suas contas classificadas.
 Esse valor pode ser mudado por um novo decreto. Confira o número vigente antes de usar.
 
-### 7. Com a IA (≈ 30 s)
+### 7. Com a IA (≈ 1 min 35 s)
 
-**TELA:** um cartão "peça à IA": "classifique estes gastos em necessidade e desejo e explique cada um". Um cartão "antes de colar": um extrato com número da conta, nome e CPF riscados. Um cartão "confira", com dois itens que ganham ✗: "classificou pelo nome da categoria", "não dividiu os gastos mistos".
+#### IA1 — o básico com a IA
+
+**TELA:** um cartão "antes de colar": um extrato com nome, CPF e números de conta e de cartão riscados. Um cartão "peça à IA": "Separe estes gastos em necessidade e desejo e explique cada um: aluguel R$ 1.300 · mercado R$ 900 · plano de celular R$ 120 · delivery R$ 450 · streaming R$ 90." Um cartão "a IA devolveu" (exemplo): "Necessidade: aluguel, mercado, plano de celular (R$ 2.320). Desejo: delivery, streaming (R$ 540)." Um cartão "confira": "delivery e streaming em desejo ✓"; "mercado e celular inteiros em necessidade ✗: classificou pelo nome da categoria".
 
 **NARRAÇÃO:**
-A IA ajuda bastante a classificar um mês de gastos. Antes de colar o seu extrato, apague o nome, o CPF e os números de conta e de cartão.
-Depois confira duas coisas. A IA costuma classificar pelo nome da categoria: "mercado é necessidade" e pronto. Você sabe que o mercado tinha uma parte de desejo. E ela raramente divide um gasto misto em parte básica e excedente. Peça que ela faça a pergunta "existe uma versão mais barata que faz a mesma função?" para cada item.
+Agora, a aula feita com um assistente de IA. Primeiro, o básico.
+Antes de colar um extrato de verdade, apague o nome, o CPF e os números de conta e de cartão. Depois cole os gastos e peça: "separe em necessidade e desejo e explique cada um".
+Uma resposta típica: aluguel, mercado e celular em necessidade; delivery e streaming em desejo. Confira com o teste das três perguntas. Delivery e streaming, certo: dá para adiar.
+Mas o mercado e o celular foram inteiros para necessidade. A IA classificou pelo nome da categoria: "mercado é necessidade" e pronto. Você sabe que o mercado da Bia tinha uma parte de desejo, e que um plano de celular mais barato fazia a mesma função.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um cartão "peça à IA": "Para cada gasto, pergunte 'existe uma versão mais barata que faz a mesma função?' e divida em parte básica e excedente. Depois calcule o custo anual do delivery e quantas horas de trabalho ele custa, com renda de R$ 4.000 e 176 horas por mês." Resposta de exemplo: "Celular: R$ 50 necessidade + R$ 70 desejo. Delivery: R$ 450 × 12 = R$ 5.400 por ano ≈ 238 horas de trabalho. Pela lei, a necessidade básica de uma pessoa é de R$ 600 por mês." Marcas: "divisão do celular ✓"; "R$ 5.400 ÷ R$ 22,73 ≈ 238 h: refaça a conta ✓"; "R$ 600 usado como orçamento de necessidade ✗".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Aplique a parte A um: peça que a IA faça a pergunta "existe uma versão mais barata que faz a mesma função?" para cada item, e divida os gastos mistos. Com o pedido certo, ela divide o celular em cinquenta de necessidade e setenta de desejo. Sem esse pedido, ela raramente divide.
+Depois, a parte A dois: peça o custo anual do delivery e quantas horas de trabalho ele custa. Cinco mil e quatrocentos reais por ano, umas duzentas e trinta e oito horas. Refaça a conta você mesmo: a IA também erra conta.
+E repare num erro típico deste nível. Ela diz que a lei define a necessidade básica em seiscentos reais por mês. A parte A quatro mostrou: esse é o mínimo existencial, um piso para quem renegocia dívidas, não um orçamento. E o valor pode ter mudado por decreto; confira o vigente. A IA executa. Quem julga é você.
 
 ### 8. Fechamento (≈ 20 s)
 

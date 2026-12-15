@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 1 · Juros, inflação e tempo |
-| Duração-alvo | ~10,6 min de narração (≈ 1863 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
+| Duração-alvo | ~11,9 min de narração (≈ 2075 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
 | Objetivo | Ao final, o aluno calcula a taxa real pela fórmula de Fisher (e o caminho de volta, da real para a nominal), explica por que subtrair exagera, casa os períodos da taxa e da inflação, diferencia a taxa real que já aconteceu da esperada, lembra que o imposto incide também sobre a parte que só repôs a inflação, e mostra com casos reais por que "rendeu 10%" pode ser pouco ou até prejuízo. |
 | Pré-requisito | Aulas 1.2 (taxas equivalentes, mesmo período) e 1.3 (inflação, IPCA, acumular) |
 | Fontes (internas, não narradas) | Caderno `M3-renda-fixa-e-tesouro.md` §1 (taxa real = (1 + taxa) ÷ (1 + inflação) − 1; CDI 13,65% e IPCA 4,82% → 8,42%; crença "é só subtrair": 8,83%; caminho de volta: IPCA + 7,49% com 4,82% → 12,67%; pausa: 11% e 4% → 6,73% × 7%), §2 (pegadinha: o IR incide sobre todo o ganho, inclusive a parte que só repôs a inflação), banco P1 (12% e 5% → 6,67%) · `05-valuation-e-preco-justo.md` §1 (Fisher: (1 + nominal) = (1 + real) × (1 + inflação); taxa real do CDI 8,42%) · aula 0.4 A3 (CDB 100% do CDI por 1 ano: 11,26% líquido) · `08` §5 item 6 (crenças erradas) · ANBIMA CPA v1.2 item 1.3.1, taxa nominal × real (via caderno M3, "Mapa do assunto") · **CDI mensal**, BCB/SGS série 4391, https://api.bcb.gov.br/dados/serie/bcdata.sgs.4391/dados?formato=json&dataInicial=01/01/2021&dataFinal=31/12/2021 e …2015 (lido 2026-12-15): acumulado 2021 = 4,44%; 2015 = 13,26% [conta nossa sobre a série]; nov/2026 = 0,97% · **poupança**, BCB/SGS série 195 (rentabilidade no período, depósitos do dia 1º), https://api.bcb.gov.br/dados/serie/bcdata.sgs.195/dados?formato=json&dataInicial=01/01/2021&dataFinal=31/12/2021 (lido 2026-12-15): acumulado 2021 = 2,99% [conta nossa] · **IPCA 12 meses**, BCB/SGS série 13522 (lido 2026-12-15): dez/2015 10,67%; dez/2021 10,06%; IPCA de nov/2026 0,36% (série 433) · **expectativas de inflação**: BCB, Focus — Relatório de Mercado, semanal, ex.: https://www.bcb.gov.br/content/focus/focus/R20261002.pdf (existência e periodicidade conferidas em 2026-12-15; nenhum número do Focus é usado na aula) · BCB, Calculadora do Cidadão, Correção de valores, abas "Índices de preços" e "CDI", https://www3.bcb.gov.br/CALCIDADAO/publico/exibirFormCorrecaoValores.do?method=exibirFormCorrecaoValores (lido 2026-12-15) |
 | Caso real | 2021: o CDI rendeu 4,44% e a poupança 2,99%, com o IPCA em 10,06%. Taxa real: −5,11% e −6,42%. Quem "ganhou" na poupança terminou o ano comprando 6,4% menos. E 2015: o CDI rendeu 13,26% com IPCA de 10,67%, ganho real de só 2,34%; quem "rendeu 10%" naquele ano perdeu 0,61% de poder de compra. Contra dez/2026: CDI 13,65% e IPCA 4,82%, real de 8,42%. |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho |
-| Mudanças | v1 (2026-12-15): primeira versão. Traz do caderno M3 o §1 inteiro (fórmula, crença da subtração, caminho de volta, pausa e P1 do banco). A aplicação da taxa real à régua (Tesouro IPCA+, NTN-B do dia) fica em 3.3 e 3.10, como na GRADE; o IR da renda fixa em detalhe fica em 3.2 (aqui, só a ideia de que ele incide sobre a parte que repôs a inflação, com a tabela já vista na aula 0.4 A3). Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). |
+| Mudanças | v1 (2026-12-15): primeira versão. Traz do caderno M3 o §1 inteiro (fórmula, crença da subtração, caminho de volta, pausa e P1 do banco). A aplicação da taxa real à régua (Tesouro IPCA+, NTN-B do dia) fica em 3.3 e 3.10, como na GRADE; o IR da renda fixa em detalhe fica em 3.2 (aqui, só a ideia de que ele incide sobre a parte que repôs a inflação, com a tabela já vista na aula 0.4 A3). Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção | não produzida (fase de conteúdo, sem mídia) |
 
 ---
@@ -125,15 +125,26 @@ E três crenças erradas.
 "Rendeu, então ganhei." Em 2021, o CDI rendeu e a poupança rendeu, e os dois perderam para a inflação. Rendimento positivo não é ganho real.
 "A poupança protege da inflação." Em 2021, a poupança rendeu dois vírgula noventa e nove contra dez vírgula zero seis de inflação: menos seis vírgula quarenta e dois por cento em poder de compra. Ela pode proteger em alguns anos e não em outros; não existe garantia.
 
-### 7. Com a IA (≈ 25 s)
+### 7. Com a IA (≈ 1 min 35 s)
 
-**TELA:** um cartão "peça à IA": "um investimento rendeu 9,8% nos últimos 12 meses; calcule o ganho real com o IPCA em 12 meses do mesmo período, pela fórmula de Fisher, e cite a fonte da inflação". Um cartão "confira", com três itens que ganham ✗: "subtraiu a inflação", "usou a inflação de outro período", "esqueceu o imposto".
+#### IA1 — o básico com a IA
+
+**TELA:** um cartão "peça à IA": "Meu investimento rendeu 11% em 12 meses, e a inflação dos mesmos 12 meses foi de 4%. Qual foi o meu ganho real? Mostre a conta." Um cartão "a IA devolveu" (exemplo): "Taxa real é o ganho de poder de compra. Ganho real = 11% − 4% = 7%." Um cartão "confira": "conceito ✓"; "subtraiu ✗: 1,11 ÷ 1,04 − 1 = 6,73%".
 
 **NARRAÇÃO:**
-A IA é boa para montar essa conta, mas confira três erros comuns.
-Ela pode subtrair em vez de dividir: o resultado sai um pouco maior que o certo.
-Ela pode usar uma inflação de outro período, de memória, no lugar da dos mesmos doze meses do investimento.
-E ela pode calcular a taxa real bruta e chamá-la de ganho, esquecendo que o imposto incide sobre o ganho nominal inteiro.
+Agora, a aula feita com um assistente de IA. Primeiro, o básico. Peça: "meu investimento rendeu onze por cento em doze meses, e a inflação dos mesmos doze meses foi de quatro. Qual foi o meu ganho real? Mostre a conta".
+Uma resposta típica explica bem o conceito, o ganho de poder de compra, e depois subtrai: onze menos quatro, sete por cento.
+Confira com a seção dois: a conta é dividir, não subtrair. Um vírgula onze dividido por um vírgula zero quatro, menos um: seis vírgula setenta e três. A subtração sai um pouco maior que o certo, e o erro cresce quando as taxas são altas. Peça a conta escrita, e diga qual fórmula você quer.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um cartão "peça à IA": "Um CDB de 100% do CDI rendeu 13,65% brutos em 12 meses, com IR de 17,5%. Calcule o ganho real líquido, com o IPCA dos mesmos 12 meses, e diga de que mês a que mês é a inflação usada." Resposta de exemplo: "IPCA: 4,26%. Ganho real: 1,1365 ÷ 1,0426 − 1 = 9,0%. Esse é o seu ganho." Marcas: "dividiu ✓"; "inflação de outro período, de memória ✗ (dez/2025–nov/2026: 4,82%, SGS 13522)"; "taxa real bruta chamada de ganho ✗ (líquida: 11,26% → real líquida 1,1126 ÷ 1,0482 − 1 = 6,14%)".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Aplique as partes A dois e A quatro: passe um CDB de cem por cento do CDI que rendeu treze vírgula sessenta e cinco por cento brutos em doze meses, e peça o ganho real líquido, com a inflação dos mesmos doze meses, dizendo de que mês a que mês ela vai.
+Os erros típicos deste nível. Ela usa uma inflação de outro período, de memória: o IPCA de 2025, quatro vírgula vinte e seis, no lugar dos quatro vírgula oitenta e dois dos mesmos doze meses do investimento. Confira na série treze mil quinhentos e vinte e dois.
+E ela calcula a taxa real bruta, nove por cento, e chama de ganho, esquecendo que o imposto incide sobre o ganho nominal inteiro, inclusive a parte que só repôs a inflação. Com os onze vírgula vinte e seis líquidos e a inflação certa, o ganho real líquido é de seis vírgula catorze.
+Desta vez ela dividiu, como devia. Confira mesmo assim.
 
 ### 8. Fechamento (≈ 30 s)
 

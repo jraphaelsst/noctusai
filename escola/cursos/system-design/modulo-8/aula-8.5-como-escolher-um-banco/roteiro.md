@@ -5,13 +5,13 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 8 · Modelos de dados e armazenamento |
-| Duração-alvo | ~8,2 min de narração (≈ 1431 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
+| Duração-alvo | ~9,1 min de narração (≈ 1587 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno responde "qual banco?" pela consistência e pelo acesso de que precisa, não por "relacional ou não": percorre a árvore (padrão de acesso → consistência por operação → números com pico → operação), usa o eixo PACELC da **configuração** e decide por números, seja quem for que fala, contando o volume em disco com índices e cópias. |
 | Pré-requisito | Aulas 8.1 a 8.4 · Aula 5.5 (estimativas de guardanapo) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V28` (núcleo: escolher pelo comportamento sob partição e sem partição; quórum e consistência ajustável por consulta no Cassandra [28:00–38:30]; opinião "Postgres é horrível para distribuído" [39:30]) · E1, vídeo `E1:V15` [05:01–09:00] (35 escritas/s e a regra de não escolher banco distribuído sem necessidade) · E1, vídeo `E1:V20` [04:01–09:31] (Cassandra escolhido por padrão para o YouTube) · E1, vídeo `E1:V27` [12:01–15:30] (estimativas e Cassandra no encurtador) · E1, vídeo `E1:V09` [32:31–34:30] (o banco resolve a busca antes do motor) · Abadi, "Consistency Tradeoffs in Modern Distributed Database System Design" (IEEE Computer, 2012: PACELC) · documentação do Cassandra (níveis de consistência ONE / QUORUM / ALL) · documentação do MongoDB (write concern e read concern) · blogs de engenharia públicos do Instagram (2012), Notion (2021) e Figma (2024) sobre Postgres particionado · caixa de ferramentas (privada) itens 15 e 35 (conta por segundo com pico; desempate pelo mais provado) · efeito Lindy como heurística (opinião marcada) · **Checagem de fatos 2026-12-15:** código `23505` = `unique_violation`: https://www.postgresql.org/docs/current/errcodes-appendix.html (lido 2026-12-15); Notion: 480 shards lógicos em 32 bancos PostgreSQL (06/10/2021): https://www.notion.com/blog/sharding-postgres-at-notion (lido 2026-12-15); Figma: particionamento horizontal sobre RDS Postgres, primeira tabela em set/2023 (14/03/2024): https://www.figma.com/blog/how-figmas-databases-team-lived-to-tell-the-scale/ (lido 2026-12-15); Instagram: blog de engenharia não respondeu nesta rodada |
 | Aplicação de referência | armazenamento de arquivos (estilo Google Drive) · YouTube · encurtador de URL: três casos de entrevista, cada um decidido pelos números, reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (14 perguntas, com gabarito) |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A3 (quórum na conta, R + W > N, e o nível de consistência por consulta; o guardanapo do banco linha por linha, com a conferência dos 86.400; a garantia "um horário, uma reserva" com `UNIQUE` e o erro que ela devolve); ponteiros no teste; exercício passo 4 aponta para a receita em SQL da aula 8.2 (A1); narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (15 perguntas, com gabarito) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1–A3 (quórum na conta, R + W > N, e o nível de consistência por consulta; o guardanapo do banco linha por linha, com a conferência dos 86.400; a garantia "um horário, uma reserva" com `UNIQUE` e o erro que ela devolve); ponteiros no teste; exercício passo 4 aponta para a receita em SQL da aula 8.2 (A1); narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
@@ -130,11 +130,26 @@ Se duas pessoas tentam o mesmo horário ao mesmo tempo, as duas inserções cheg
 Conferir antes no código, "o horário está livre?", e depois inserir não basta. Entre a conferência e a inserção, outra pessoa pode reservar.
 É essa garantia, que precisa ler o dado atual, que a segunda pergunta da árvore manda proteger.
 
-### 7. Com a IA (≈ 30 s)
+### 7. Com a IA (≈ 1 min 20 s)
 
-**TELA:** uma conversa genérica com uma IA. O pedido: "qual banco devo usar para o meu app?". A primeira resposta começa com um nome de banco e ganha um ✗ na cor de alerta. O pedido é reescrito: "responda às quatro perguntas, com as contas e o pico, antes de citar qualquer banco"; a nova resposta mostra um guardanapo, e uma das contas ganha um círculo: "confira esta".
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal de um assistente de IA (o exemplo é o Claude Code; qualquer assistente serve). O primeiro pedido: "Qual banco devo usar para o meu app de agendamento de clínicas?" A primeira resposta começa com um nome de banco, "MongoDB, por ser flexível e escalável", e ganha um ✗ na cor de alerta. O pedido é reescrito: "Antes de citar qualquer banco, responda às quatro perguntas da árvore para este app: como o dado é lido, que operação precisa do dado atual, quantos (com o pico) e quem vai operar." A nova resposta passa pelas quatro, e na segunda aparece "sim: um horário, uma reserva"; ao lado, um cartão "confira": "a regra que precisa do dado atual apareceu? ✓"; "o banco veio no fim, depois dos números? ✓". Carimbo no canto: "a IA executa, você julga".
+
 **NARRAÇÃO:**
-Se você perguntar à IA qual banco usar, ela tende a responder com um nome, e muitas vezes com o que está na moda. Mude o pedido: mande responder às quatro perguntas, com as contas e o fator de pico, antes de citar qualquer banco. Depois confira duas coisas: a divisão por oitenta e seis mil e quatrocentos, que é onde os números saem dez vezes errados, e se o volume guardado inclui índices e cópias.
+Agora, a aula feita com uma IA. O exemplo é o Claude Code, mas vale para qualquer assistente.
+Se você perguntar à IA qual banco usar, ela tende a responder com um nome, e muitas vezes com o que está na moda. É a resposta errada que começa com um nome.
+Mude o pedido: mande responder às quatro perguntas da árvore antes de citar qualquer banco. Agora a resposta passa pelo jeito de ler, pela operação que precisa do dado atual, pelos números e por quem opera. Confira se a garantia do app apareceu. Aqui apareceu: um horário, uma reserva. E se o nome do banco veio no fim, como consequência.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um novo pedido: "Faça o guardanapo do banco para 2 milhões de agendamentos por dia, guardados por 5 anos, e escreva a tabela de reservas." A resposta mostra um guardanapo; a linha "2.000.000 ÷ 86.400 ≈ 230/s" ganha um círculo, "confira esta", e ao lado a conferência da A2: "÷ 100.000 ≈ 20/s → a conta certa dá ~23/s: uma casa escorregou". A linha do volume em disco, "itens × dias × bytes", ganha a etiqueta "e os índices? e as cópias?". Depois, a tabela de reservas sem `UNIQUE (medico_id, horario)` e, no código, "`if horario_livre(): inserir()`"; o vão entre as duas chamadas acende na cor de alerta, com uma terceira pessoa entrando nele, e a linha da A3 aparece no lugar. Por fim, a frase da IA "use Cassandra com leitura QUORUM, assim a leitura é sempre atual" ganha a pergunta "e a escrita, em quantas? R + W > N?".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça à IA o guardanapo da parte dois e a tabela de reservas da parte três.
+No guardanapo, confira duas coisas. A divisão por oitenta e seis mil e quatrocentos, que é onde os números saem dez vezes errados: divida por cem mil de cabeça e compare a ordem. E se o volume guardado inclui índices e cópias.
+Na tabela, procure a restrição de unicidade de médico e horário. Se a IA conferir "está livre?" no código e depois inserir, falta a garantia: entre a conferência e a inserção, outra pessoa reserva.
+E, se ela disser que ler em quórum garante o dado atual, pergunte em quantas réplicas a escrita foi. Só R mais W maior que N garante.
 
 ### 8. Fechamento (≈ 15 s)
 

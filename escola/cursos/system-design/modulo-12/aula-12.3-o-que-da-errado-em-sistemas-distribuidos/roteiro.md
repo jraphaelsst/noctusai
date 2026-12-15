@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 12 · Dados distribuídos II: consistência, transações e consenso |
-| Duração-alvo | ~11,7 min de narração (≈ 2039 palavras a ~175 palavras/min; sem teto, decisão do dono 2026-12-15), mais as pausas de interação |
+| Duração-alvo | ~13,2 min de narração (≈ 2313 palavras a ~175 palavras/min; sem teto, decisão do dono 2026-12-15), mais as pausas de interação |
 | Objetivo | Ao final, o aluno lista o que dá errado quando o sistema vira várias máquinas (rede que perde ou atrasa, relógios que discordam, processos que pausam ou morrem) e diz, para cada um, a defesa de projeto. |
 | Pré-requisito | Aula 12.1 · Aula 11.3 (replicação síncrona × assíncrona) · Aula 7.4 (retry e timeout) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V07` [07:00–13:01] (o processo que morre entre gravar e publicar), [15:00] (a inconsistência que não aparece no código) · E1, vídeo `E1:V15` [38:30–40:00] (sincronização pelo horário do arquivo) · E1, vídeo `E1:V27` [41:30–43:00] (contador de IDs num cache replicado) · DDIA cap. 8 (falha parcial, rede não confiável, relógio de parede × monotônico, pausas de processo, token de cerca) · Release It! (Nygard), cap. sobre timeouts e respostas lentas · **Checagem de fatos 2026-12-15:** Snowflake (Twitter, 2010): 41 bits de ms com época própria (≈ 69 anos), 10 bits de máquina (1.024), 12 bits de sequência (4.096 por ms): https://github.com/twitter-archive/snowflake/tree/snowflake-2010 (lido 2026-12-15) |
 | Precisão ensinada (⚠) | sincronizar pelo horário do cliente perde alterações: o cursor vem do servidor e só cresce; um contador num cache com réplica assíncrona pode **reemitir** IDs depois de um failover (sequência durável, blocos de IDs ou IDs estilo Snowflake) |
 | Aplicação de referência | sincronização de arquivos de um drive (real; desenho genérico) · gerador de IDs de um encurtador de URL (real; desenho genérico) · relógios de servidores diferentes (simulado) — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro. Mapa do assunto, objetivos e banco completo (15 perguntas) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro. Mapa do assunto, objetivos e banco completo (16 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): como escolher o prazo (p99 com folga; lento dói mais que caído); terceira pergunta de revisão ("e se rodar duas vezes?") e injeção de falha no teste; bloco novo "Com a IA"; teste 3 vira cenário · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" com A1 (lento × caído pela Lei de Little; prazo pelo p99), A2 (relógio de parede × monotônico no código), A3 (cursor de sincronização e a transação que confirma atrasada), A4 (token de cerca em SQL), A5 (sequência durável, blocos, Snowflake, UUID), A6 (injeção de falha: morrer, atrasar, `kill -STOP`); glossário + 3 termos; teste 2 vira interpretar; ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): como escolher o prazo (p99 com folga; lento dói mais que caído); terceira pergunta de revisão ("e se rodar duas vezes?") e injeção de falha no teste; bloco novo "Com a IA"; teste 3 vira cenário · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" com A1 (lento × caído pela Lei de Little; prazo pelo p99), A2 (relógio de parede × monotônico no código), A3 (cursor de sincronização e a transação que confirma atrasada), A4 (token de cerca em SQL), A5 (sequência durável, blocos, Snowflake, UUID), A6 (injeção de falha: morrer, atrasar, `kill -STOP`); glossário + 3 termos; teste 2 vira interpretar; ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -167,15 +167,34 @@ Para morrer entre dois efeitos: ponha no código um ponto de falha que só exist
 Para a resposta que não volta ou demora: troque a dependência por uma versão falsa que dorme mais que o prazo, ou ponha entre o app e ela um intermediário que atrasa ou corta as respostas. O Toxiproxy é um exemplo. Confira três coisas: o app desistiu no prazo? Repetiu sem chave de idempotência? Respondeu algo honesto ao usuário?
 E para a pausa de processo: no Linux e no macOS, um comando congela um processo e outro solta. Congele o dono de uma trava por mais tempo que o prazo dela, e veja se o banco recusa a escrita dele quando ele volta. É o token de cerca sendo testado.
 
-### 8. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 2 min)
 
-**TELA:** um cartão "peça à IA": "marque cada linha em que uma falha parcial deixa o sistema pela metade". Ao lado, um cartão "confira", com três itens: "ordena ou sincroniza pelo horário de outra máquina? ✗" · "trava com prazo no cache, sem token de cerca? ✗" · "repete a chamada de pagamento depois do timeout, sem chave de idempotência? ✗".
+**TELA:** o título "Com a IA" e os dois rótulos que vêm a seguir: IA1 o básico com a IA · IA2 aprofundando com a IA. Num canto, a etiqueta "a IA executa, você julga". O assistente aparece como um terminal genérico do Claude Code (exemplo; vale qualquer assistente).
 
 **NARRAÇÃO:**
-Com a IA, peça para ela marcar cada linha em que uma falha parcial deixaria o sistema pela metade. E confira três erros que assistentes cometem com frequência neste tema.
-Usar o horário de uma máquina para ordenar o que aconteceu em outra, como sincronizar por "alterado depois do horário do aparelho".
-Criar uma trava com prazo num cache e confiar nela sem token de cerca.
-E, quando a chamada estoura o prazo, repetir o pagamento sem chave de idempotência.
+Agora a aula de novo, com um assistente de IA. O exemplo aqui é o Claude Code, mas vale para qualquer assistente. A IA executa; quem julga é você, com o que acabou de aprender. E ela nem sempre acerta.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o pedido, em texto, sobre um trecho de três linhas: `grava_pedido(p)` · `cobra(cartao, valor)` · `envia_email(cliente)`. "Marque cada linha em que uma falha parcial deixaria o sistema pela metade." Embaixo, uma resposta plausível, com três marcas na margem: "entre `grava_pedido` e `cobra`: o processo pode morrer" · "`cobra` sem resposta: não dá para saber se cobrou" · "rodar de novo: dois e-mails". Ao lado, o cartão "confira", com as três perguntas do Da prática: "e se morrer aqui? ✓" · "e se a resposta não voltar? ✓" · "e se rodar duas vezes? ✓".
+
+**NARRAÇÃO:**
+Primeiro o básico. Mostre à IA um trecho que grava o pedido, cobra o cartão e manda o e-mail, e peça para ela marcar cada linha em que uma falha parcial deixaria o sistema pela metade.
+Uma resposta boa marca três pontos. O processo pode morrer entre gravar e cobrar. A cobrança pode ficar sem resposta, e aí não dá para saber se cobrou. E o e-mail sai duas vezes, se o trecho rodar de novo.
+Confira com as três perguntas do Da prática: e se morrer aqui, e se a resposta não voltar, e se rodar duas vezes. Se alguma das três ficou de fora da resposta, peça de novo, linha por linha.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** novo pedido: "Proteja esse fluxo: prazo na chamada ao pagamento, uma trava para que um só processo faça a cobrança, e um teste que derruba o processo entre gravar e cobrar." O código devolvido, com cinco trechos em alerta: `timeout=30` · "repete 3 vezes se der timeout", sem chave de idempotência · `cache.set("lider-cobranca", eu, nx=True, px=10000)` · `inicio = time.time()` · `?alterado_depois=<hora do aparelho>`. Cinco cartões "pegue na revisão": "prazo pelo p99, com folga? (A1)" · "repete o pagamento sem chave de idempotência? ✗" · "trava com prazo, sem token de cerca? ✗ (A4)" · "duração medida no relógio de parede? ✗ monotônico (A2)" · "sincroniza pelo horário do aparelho? ✗ cursor (A3)". Por último, o teste: "derruba o processo de verdade, ou só lança uma exceção que o código trata? (A6)".
+
+**NARRAÇÃO:**
+Agora o aprofundando. Peça para a IA proteger o fluxo: um prazo na chamada ao pagamento, uma trava para que um só processo faça a cobrança, e um teste que derruba o processo entre gravar e cobrar, como na parte A6.
+Aqui aparecem os erros típicos deste tema. Confira um por um.
+O prazo: ela escolheu trinta segundos sem motivo? Peça o p noventa e nove do serviço e faça a conta da parte A1.
+A repetição: quando a chamada estoura o prazo, ela repete o pagamento sem chave de idempotência? Isso cobra duas vezes.
+A trava: ela criou uma trava com prazo num cache e confiou nela sem token de cerca? Um processo que pausa volta e grava como se ainda fosse o dono. Peça o token, da parte A4.
+Os relógios: ela mediu o prazo com o relógio de parede, ou sincronizou por "alterado depois do horário do aparelho"? Para medir duração, o monotônico. Para ordenar o que aconteceu em outra máquina, um cursor do servidor.
+E o teste: ele derruba o processo de verdade entre os dois efeitos, ou só lança uma exceção que o próprio código trata? Rode e veja em que estado o banco ficou.
 
 ### 9. Fechamento (≈ 15 s)
 

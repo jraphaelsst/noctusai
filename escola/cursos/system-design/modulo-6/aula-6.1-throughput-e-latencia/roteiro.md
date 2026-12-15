@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 6 · Desempenho |
-| Duração-alvo | ~9,1 min de narração (≈ 1.594 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação; antes da seção "Aprofundando": 912 palavras |
+| Duração-alvo | ~10,5 min de narração (≈ 1.832 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação; por bloco: básico, Da prática e fechamento 818 · Aprofundando 682 · Com a IA 332 |
 | Objetivo | Ao final, o aluno diferencia quanto o sistema aguenta (throughput, ou vazão) de quanto cada operação demora (latência), sabe que um não garante o outro e lê os dois sempre junto com a taxa de erro; usa a Lei de Little nos dois sentidos (pedidos em andamento e teto de vazão de um pool) e conta como erro a resposta que chegou depois de o cliente desistir. |
 | Pré-requisito | Módulo 5 (perfil de carga, requisições por segundo) · Aula 1.7 (latência e física) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V21` [31:00–31:31] (cada consumidor da fila no próprio ritmo) · DDIA cap. 1 (throughput; tempo de resposta × latência) · S2 K5 · S3 insight I2-43 (vazão sem taxa de erro não é capacidade) · Lei de Little (J. D. C. Little, 1961) · uso inverso da Lei de Little (limite de concorrência ÷ latência = teto de vazão; dimensionamento de pool, HikariCP "About Pool Sizing") · **Checagem de fatos 2026-12-15:** k6: por padrão, resposta "esperada" = código 200 a 399; fora disso conta em `http_req_failed`: https://grafana.com/docs/k6/latest/javascript-api/k6-http/set-response-callback/ (lido 2026-12-15) |
 | Aplicação de referência | Pix (quantas transferências por segundo × quanto demora cada uma), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; correspondem a P2, P5 e P10 do banco `banco-de-perguntas.md` (16 perguntas com gabarito e ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 16 perguntas; "Para aprofundar" A1 (ler a saída de um teste de carga), A2 (unidades e quando Little não vale), A3 (custo do lote em latência); glossário +3; exercício aponta para A1; narração sem mudança (912 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 16 perguntas; "Para aprofundar" A1 (ler a saída de um teste de carga), A2 (unidades e quando Little não vale), A3 (custo do lote em latência); glossário +3; exercício aponta para A1; narração sem mudança (912 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -166,15 +166,81 @@ Se o lote espera no máximo cinquenta milissegundos, cada item espera, no máxim
 Agora imagine um lote que só fecha quando chegam cem itens, e chegam vinte itens por segundo. O primeiro item espera uns cinco segundos. Aceitável para um relatório. Inaceitável para a tela de pagamento.
 Por isso, todo lote sério tem as duas condições: tamanho **e** tempo máximo.
 
-### 8. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 1 min 55 s)
 
-**TELA:** um cartão "peça à IA" com dois pedidos: "faça a conta de Little com estes números: vazão de pico, latência, tamanho do pool, número de processos" e "escreva um teste de carga que suba aos poucos". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "o script conta erro como sucesso? ✗" e "começa direto na carga máxima? ✗".
+**TELA:** o título "Com a IA" entra com dois cartões: "IA1 · o básico com a IA" e "IA2 · aprofundando com a IA". No canto, um lembrete fixo: "a IA executa, você julga".
 
 **NARRAÇÃO:**
-Com a IA, peça a conta de Little com os números do seu sistema: vazão de pico, latência, tamanho do grupo de conexões e número de processos. E pergunte qual desses limites estoura primeiro.
-Peça também o script do teste de carga, e confira duas coisas antes de rodar.
-Primeiro, se ele confere o código de cada resposta. É comum o script contar toda resposta como sucesso, e aí os erros rápidos inflam a vazão.
-Segundo, se a carga sobe aos poucos. Um teste que começa no máximo não mostra onde a curva dobra.
+Agora, a aula de novo, desta vez feita com um assistente de IA. Aqui, o Claude Code; serve o que você usa.
+A IA executa. Quem julga o que ela devolve é você, com o que acabou de aprender.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal do Claude Code. O pedido aparece digitado:
+
+```
+> Explique a diferença entre vazão e latência num app de transferências.
+> O que acontece com cada uma se eu dobrar o número de servidores?
+```
+
+A resposta entra (exemplo plausível, resumido):
+
+```
+Vazão: quantas transferências o sistema completa por segundo.
+Latência: quanto tempo cada transferência leva, do pedido à resposta.
+Dobrando os servidores, a vazão máxima dobra e a latência cai pela metade.
+```
+
+Ao lado, o cartão "confira" marca linha a linha: as duas definições com ✓; na terceira, "a vazão máxima dobra" com ✓ ("aproximado") e "a latência cai pela metade" com ✗ na cor de alerta e o rótulo "§2: mais faixas, mesma velocidade". Por fim, um item que falta acende: "e a taxa de erro? (§4)".
+
+**NARRAÇÃO:**
+Comece pelo básico. Peça a diferença entre vazão e latência, e o que muda em cada uma se você dobrar os servidores.
+As duas definições batem com a aula: quantas por segundo, e quanto demora cada uma.
+A última frase é onde se pega o erro. Mais servidores sobem o teto da vazão, como abrir faixas na estrada. Mas, com o sistema folgado, cada pedido faz o mesmo caminho, e a latência não cai pela metade. Ela só melhora se havia fila, e o que some, aí, é a espera.
+E falta um número. A resposta não fala da taxa de erro. Pergunte de volta: e se metade dessas respostas for erro?
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um segundo pedido no terminal:
+
+```
+> Vazão de pico: 120 pedidos/s. Latência média: 50 ms.
+> Pool de 20 conexões com o banco. 8 processos no servidor.
+> Faça a conta de Little e diga qual limite estoura primeiro.
+```
+
+A resposta entra (exemplo plausível):
+
+```
+Em andamento: 120 × 50 = 6.000 pedidos simultâneos.
+Teto do pool: 20 ÷ 0,05 s = 400 consultas/s.
+Teto dos processos: 8 ÷ 0,05 s = 160 pedidos/s.
+O pool de conexões é o gargalo.
+```
+
+O cartão "confira" marca: primeira linha ✗ na cor de alerta, "50 ms = 0,05 s → 120 × 0,05 = 6 (A2)"; segunda e terceira ✓; última ✗, "o menor teto manda: processos, 160/s (A2)". Embaixo, a conta do aluno: "120 de 160 = 75% do teto".
+
+**NARRAÇÃO:**
+Agora, o Aprofundando. Dê à IA os números do sistema e peça a conta de Little, com o limite que estoura primeiro.
+A primeira linha tropeça na unidade. Ela multiplicou por cinquenta milissegundos como se fossem cinquenta. Em segundos, dá seis pedidos em andamento, não seis mil.
+Os dois tetos estão certos. Mas a conclusão não segue deles: quem tem o menor teto manda, e o menor é o dos processos, cento e sessenta por segundo. O pico de cento e vinte já usa três quartos dele.
+
+**TELA:** um terceiro pedido: "> Escreva um teste de carga no k6 para GET /pedidos do clone." A resposta (trecho):
+
+```
+export const options = { vus: 200, duration: '5m' };
+export default function () {
+  http.get('http://localhost:8000/pedidos');
+}
+```
+
+O cartão "confira" acende dois itens, um de cada vez: "começa direto na carga máxima? ✗ → degraus (A1)" e "confere o conteúdo da resposta? ✗ → `check` (A1)".
+
+**NARRAÇÃO:**
+Por fim, peça o script do teste de carga, e leia antes de rodar.
+Ele começa com duzentos usuários virtuais de uma vez. Um teste que começa no máximo não mostra onde a curva dobra. Peça a carga em degraus.
+E ele não confere nada na resposta. É comum o script da IA contar toda resposta como sucesso; no k6, a resposta duzentos com erro no corpo passa. Os erros rápidos inflam a vazão. Peça um `check` no conteúdo.
+A IA fez em segundos o que levaria minutos. Os erros, quem pegou foi você.
 
 ### 9. Fechamento (≈ 15 s)
 

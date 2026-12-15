@@ -143,15 +143,21 @@ Você quer saber, agora, quantos segundos o grupo `antifraude` está atrasado. Q
 - *Gabarito:* `kafka-consumer-groups.sh --describe --group antifraude`; soma a coluna `LAG` das partições (ou olha a maior) e divide pela vazão do consumidor para ter segundos. Melhor ainda, se o consumidor publicar: agora − hora do evento mais recente processado.
 - *Erro típico:* ler a CPU do processador. CPU não diz quanto ele está atrás.
 
+**P16 · O6 · interpretar · → §8, §5, A4**
+O consumidor da IA calcula `janela = floor(time.time() / 60)`, guarda as contagens num dicionário em memória e grava o offset do log a cada mil eventos, numa transação separada da das contagens. Quais são as três falhas, e o que cada uma causa?
+- *Gabarito:* (1) `time.time()` é o relógio da máquina, a hora da chegada: o evento atrasado cai na janela errada; use a hora do evento (§3, §8). (2) contagens só em memória somem na primeira reinicialização; precisam de checkpoint (§5). (3) offset e contagens gravados separados: uma queda entre os dois perde eventos ou conta em dobro; os dois vão na mesma transação (A4).
+- *Erro típico:* ver o checkpoint do offset e concluir que "o estado está salvo". O ponteiro sem as contagens do mesmo instante não recupera nada.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3 · O3: P4, P5, P14 · O4: P6, P7, P8 · O5: P9, P10, P11, P15 · O6: P12, P13.
+- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3 · O3: P4, P5, P14 · O4: P6, P7, P8 · O5: P9, P10, P11, P15 · O6: P12, P13, P16.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** cálculo da marca d'água em A2; percentis do atraso em A1 (com a 6.2); estado por janelas em A3; pseudocódigo e ordem offset × contagens em A4; LAG ÷ vazão em A5. "Marca d'água empurrada por evento do futuro" (P14) junta A1 e A2.
 - **Exercício:** o passo 3 agora tem com o que comparar (A4).
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 1 (P1) · calcular 4 (P3, P4, P8, P10) · achar 1 (P15) · diferenciar 1 (P7) · decidir 3 (P2, P6, P11) · refutar 2 (P9, P14) · interpretar 3 (P5, P12, P13). **Total: 15.**
+- **Contagem por tipo:** explicar 1 (P1) · calcular 4 (P3, P4, P8, P10) · achar 1 (P15) · diferenciar 1 (P7) · decidir 3 (P2, P6, P11) · refutar 2 (P9, P14) · interpretar 4 (P5, P12, P13, P16). **Total: 16.**
 
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas, objetivos O1–O6 e 15 perguntas. "Para aprofundar" novo: A1 (medir o atraso real em percentis; relógio do aparelho), A2 (como a marca d'água é calculada; ela para quando o fluxo para), A3 (janelas por evento e tamanho do estado), A4 (consumidor de janela em pseudocódigo; checkpoint casado com o offset), A5 (atraso em segundos a partir do LAG). Exercício passa a apontar para A4. Glossário: tolerância. Narração inalterada (833 palavras). Nenhum erro de precisão encontrado.
 - **Lacunas que ficaram:** nenhum caso real datado de fluxo em produção (os exemplos seguem genéricos).
 - **2026-12-15 (decisão do dono):** "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2… (os ponteiros `→ An` continuam valendo); sem teto de tempo. Narração: 1531 palavras, 698 delas na seção nova.
+- **2026-12-15 (Com a IA vira demonstração):** a ordem passou a ser Da prática → Aprofundando → Com a IA; a §8 "Com a IA" agora tem IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos da versão anterior mantidos. P16 acrescentada (interpretar a saída da IA, → §8, §5, A4); total 16. Ponteiros `→ §8` existentes continuam válidos. Narração: 1.765 palavras (305 no Com a IA, antes 71).

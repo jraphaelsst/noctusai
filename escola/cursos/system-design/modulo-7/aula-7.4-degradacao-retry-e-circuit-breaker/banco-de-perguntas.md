@@ -137,13 +137,19 @@ Timeout, anteparo e disjuntor protegem contra dependências ruins. Qual a difere
 - *Gabarito:* timeout limita **quanto tempo** uma chamada espera (age em cada chamada lenta). Anteparo limita **quantas** chamadas simultâneas uma dependência pode ocupar (age quando ela trava e as chamadas se acumulam). Disjuntor para **de chamar** uma dependência que está falhando muito e testa de tempos em tempos (age numa queda longa, evitando até a espera do timeout). Os três se completam.
 - *Erro típico:* "o disjuntor substitui o timeout". O disjuntor precisa das falhas (inclusive tempos esgotados) para saber quando abrir.
 
+**P14 · O8 · interpretar · → §9, A2, A6**
+Você pediu à IA um retry para a chamada que cria a cobrança no gateway. Ela respondeu: "Envolvi a chamada num laço de 3 tentativas com backoff e jitter, repetindo em qualquer exceção. A biblioteca HTTP que você usa não tem retry embutido, então o total é 3." Aponte o que conferir antes de aceitar.
+- *Gabarito:* três pontos. (1) "Qualquer exceção" repete também 400, 401, 404 e 409, que vão falhar igual: restringir aos passageiros (tempo esgotado, conexão, 502/503/504, 429 com `Retry-After`), pela lista da A2. (2) É um POST de cobrança: um tempo esgotado pode ter cobrado, e repetir sem chave de idempotência pode cobrar duas vezes. (3) A afirmação "não tem retry embutido" não se aceita de palavra: mede-se apontando o cliente para um servidor de teste que sempre responde 503 e contando as chamadas que chegam por pedido (A6).
+- *Erro típico:* conferir só o backoff e o jitter, que a IA costuma acertar, e aceitar a frase sobre a biblioteca. A medida é o que vale.
+
 ### Conferência nos dois sentidos
-- **Todo objetivo tem pergunta:** O1: P1, P13 · O2: P2, P3 · O3: P4 · O4: P5, P6 · O5: P7, P8 · O6: P9 · O7: P10, P11 · O8: P12.
+- **Todo objetivo tem pergunta:** O1: P1, P13 · O2: P2, P3 · O3: P4 · O4: P5, P6 · O5: P7, P8 · O6: P9 · O7: P10, P11 · O8: P12, P14.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** P2 usa a soma de A1; P3 a conta de A3; P4 a lista de A2 (a cobrança em (e) também está na §9); P5 a fórmula de A5; P8 o volume mínimo de A4; P12 a procura e a medida de A6.
 - **Todo item do mapa tem seção:** sim; as ligações para aulas posteriores não são cobradas.
-- **Contagem por tipo:** explicar 2 (P1, P6) · calcular 3 (P2, P3, P5) · achar 1 (P12) · diferenciar 2 (P4, P13) · decidir 2 (P8, P9) · refutar 2 (P10, P11) · interpretar 1 (P7). **Total: 13.**
+- **Contagem por tipo:** explicar 2 (P1, P6) · calcular 3 (P2, P3, P5) · achar 1 (P12) · diferenciar 2 (P4, P13) · decidir 2 (P8, P9) · refutar 2 (P10, P11) · interpretar 2 (P7, P14). **Total: 14.**
 
 ## Revisão
 - 2026-12-15 (revisão 2): mapa em 7 camadas; objetivos O1–O8; "Para aprofundar" novo com A1 (escolher o timeout e somar o pior caso), A2 (quais erros repetir), A3 (dimensionar o anteparo), A4 (ajustar o disjuntor), A5 (a fórmula do backoff com jitter e o orçamento de retries) e A6 (achar e medir o retry embutido: o passo 4 do exercício pedia isso sem ensinar o como). Narração sem mudança (927 palavras). Teste da aula mantido, com ponteiros. Lacunas que ficaram: o retry seguro de escrita depende da 7.5 (a aula só diz "não repita"); ferramentas específicas de disjuntor por linguagem não são citadas.
 - 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (§8), com A1–A6 narrados em TELA/NARRAÇÃO (931 palavras, ≈ 5 min 20 s); sem teto de tempo; narração total 1858 palavras (~10,6 min). Ponteiros `→ An` mantidos.
 - 2026-12-15 — checagem de fatos: 1 confirmado (orçamento de retries de 10% e três tentativas por pedido), 1 corrigido na ficha (capítulo: 21, não 22), 0 sem fonte
+- 2026-12-15: ordem Da prática → Aprofundando → Com a IA; o "Com a IA" virou demonstração (IA1 o básico com a IA, IA2 aprofundando com a IA), com os erros típicos antigos mantidos na IA2. Ponteiros `→ §n` do Com a IA continuam válidos. Pergunta nova: P14 (interpretar o retry que a IA escreveu, → §9, A2, A6). Total 14.

@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 2 · Risco × retorno e o sistema financeiro |
-| Duração-alvo | ~9,0 min de narração (≈ 1569 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
+| Duração-alvo | ~10,2 min de narração (≈ 1781 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
 | Objetivo | Ao final, o aluno define liquidez (em quanto tempo e a que preço), risco (chance de perda) e rentabilidade (prometida × realizada; bruta × líquida; nominal × real), posiciona um investimento no triângulo lendo a tela da oferta, explica por que nenhum investimento sério tem os três no máximo, usa isso para desconfiar de promessas, e compara a poupança com o CDB pelo triângulo, com números do último ano. |
 | Pré-requisito | Aulas 0.4 (a reserva e suas três qualidades, → aula 0.4 §2, A2) e 2.3 (o CDI como régua, → aula 2.3 A4); usa a taxa real (→ aula 1.4 A1) e juros sobem, preço cai (→ aula 2.4 §3) |
 | Fontes (internas, não narradas) | **BCB, *Caderno de Educação Financeira – Gestão de Finanças Pessoais*, versão 2026, 2ª ed. revisada**, módulo 5, item 5.3 "Componentes do investimento", pp. 60–61, https://www.bcb.gov.br/content/cidadaniafinanceira/documentos_cidadania/Cuidando_do_seu_dinheiro_Gestao_de_Financas_Pessoais/caderno_cidadania_financeira.pdf (lido 2026-12-15): "as três características dos investimentos: liquidez, risco (oposto de segurança) e rentabilidade"; liquidez = "capacidade de… ser convertido em dinheiro vivo, a um valor justo"; prazos D+1, D+5; imóveis e obras de arte de baixa liquidez; risco = "probabilidade de ocorrência de perdas"; poupança e Tesouro Direto (levado ao vencimento) como menor risco; ações, maior; "o que ganhamos em segurança perdemos em rentabilidade e vice-versa"; "desconfie de rentabilidades milagrosas"; "rentabilidade passada não é garantia de rentabilidade futura"; "Liquidez alta, risco baixo… e alta rentabilidade nunca estão juntas em um investimento de verdade… Se você vir essa promessa, desconfie!"; reserva em "alta liquidez e baixo risco" · Caderno `M3-renda-fixa-e-tesouro.md` §7.4 (liquidez: "em quanto tempo e a que preço"; Tesouro Selic no dia sem perda; prefixado no dia a preço de mercado; CDB de liquidez diária; carência; crença "taxa maior é sempre melhor") e §3 (Tesouro Selic: Selic + 0,11%) · aula 0.4 A2 (poupança: TR + 0,5% ao mês com a Selic acima de 8,5%, aniversário, FGC; CDB de liquidez diária; Tesouro Selic; Lei 8.177/1991 art. 12 com a Lei 12.703/2012) e A3 (CDB 100% do CDI por 1 ano: 11,26% líquido, IR de 17,5%) · aula 2.4 §3 (Prefixado 2031 −10,0% em 26/10/2026) · **poupança, rendimento por data de aniversário**, BCB/SGS série 195, https://api.bcb.gov.br/dados/serie/bcdata.sgs.195/dados?formato=json&dataInicial=01/11/2025&dataFinal=15/12/2026 (lido 2026-12-15): aniversário no dia 1, de 01/12/2025 a 01/11/2026, 12 meses compostos = **8,25%** [conta nossa] · CDI 12 meses dez/2025–nov/2026 = 14,14% (aula 2.3 §3); × (1 − 17,5%) = 11,67% [conta nossa]; taxas reais com IPCA 12m 4,82% [conta nossa] · **isenção de IR da poupança da pessoa física**: Lei 8.981/1995, art. 68, III, https://www.planalto.gov.br/ccivil_03/leis/l8981.htm (lido 2026-12-15). O Planalto anota o art. 68 com "Vide Medida Provisória nº 1.303, de 2025 · Produção de efeitos · Vigência encerrada". Conferido: a MP 1.303/2025 revogaria os arts. 65 a 82 da Lei 8.981 (art. 74, XXXII) com efeito a partir de 1º/01/2026 (art. 75, I) e mantinha a isenção da poupança no seu art. 11, https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/mpv/mpv1303.htm (lido 2026-12-15); mas a MP **perdeu a eficácia em 08/10/2025** sem ser votada (Câmara retirou de pauta, 251 × 193; Agência Brasil, 08/10/2025, https://agenciabrasil.ebc.com.br/politica/noticia/2025-10/camara-aprova-retirada-da-mp-do-iof-da-pauta-texto-caduca; Congresso Nacional, situação "sem eficácia", https://www.congressonacional.leg.br/materias/medidas-provisorias/-/mpv/169059, lidos 2026-12-15). A revogação nunca chegou a produzir efeito: **a isenção do art. 68, III, segue valendo**; a nota "vigência encerrada" refere-se à MP · Res. CVM 175, art. 59 (rentabilidade passada; lido para a aula 2.1) · caso Master (aula 0.4 §3) |
 | Caso real | Doze meses de dez/2025 a nov/2026, com números do Banco Central: a poupança (aniversário no dia 1) rendeu 8,25%, isenta; o CDI, 14,14%, que viram ~11,67% num CDB de 100% do CDI depois do IR. Ganho real: 3,27% e 6,53%. As duas com liquidez no dia e risco baixo; a diferença está na rentabilidade. E o Prefixado 2031: liquidez diária, mas −10% num dia (aula 2.4). |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho |
-| Mudanças | v1 (2026-12-15): primeira versão, "a escrever (BCB)" na GRADE. Base: Caderno de Educação Financeira do BCB (2026). Traz o §7.4 do caderno M3 (liquidez: tempo e preço) na versão geral; a aplicação a CDB/LCI/LCA fica na 3.9. Crença "a poupança é o porto seguro" (GRADE L1, [análise]) atacada com os números de 12 meses. Os tipos de risco ficam para a 2.6. Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). |
+| Mudanças | v1 (2026-12-15): primeira versão, "a escrever (BCB)" na GRADE. Base: Caderno de Educação Financeira do BCB (2026). Traz o §7.4 do caderno M3 (liquidez: tempo e preço) na versão geral; a aplicação a CDB/LCI/LCA fica na 3.9. Crença "a poupança é o porto seguro" (GRADE L1, [análise]) atacada com os números de 12 meses. Os tipos de risco ficam para a 2.6. Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção | não produzida (fase de conteúdo, sem mídia) |
 
 ---
@@ -127,15 +127,26 @@ Quatro crenças erradas.
 "Se paga todo mês, tem liquidez." Pagar renda todo mês não é devolver o dinheiro aplicado. Você viu isso na aula de objetivos, com o fundo imobiliário: a cota sobe e desce e pode estar em queda no dia em que você precisa.
 "Existe investimento com os três no máximo." Só em anúncio. É a marca mais comum dos golpes, que têm um módulo próprio mais adiante.
 
-### 7. Com a IA (≈ 25 s)
+### 7. Com a IA (≈ 1 min 35 s)
 
-**TELA:** um cartão "peça à IA": "posicione este investimento [cole os campos da oferta] no triângulo liquidez, risco e rentabilidade, campo por campo, e diga de qual canto vem o rendimento acima da média". Um cartão "confira", com três itens que ganham ✗: "chamou de 'líquido' algo que só tem prazo curto, sem falar do preço", "comparou rentabilidade bruta com isenta", "esqueceu a carência".
+#### IA1 — o básico com a IA
+
+**TELA:** um cartão "peça à IA": "Explique liquidez, risco e rentabilidade e por que nenhum investimento tem os três no máximo. Depois classifique, sem recomendar nada: poupança, CDB de liquidez diária de banco sólido e Tesouro Prefixado 2031." Um cartão "a IA devolveu" (exemplo): "Poupança: líquida e segura, rende pouco. CDB de liquidez diária: líquido e seguro, com FGC, rende mais. Tesouro Prefixado: liquidez diária e sem risco, porque é do governo." Um cartão "confira": "o triângulo ✓"; "poupança e CDB ✓"; "Prefixado 'sem risco' ✗: liquidez no tempo, não no preço (−10% no dia da eleição)".
 
 **NARRAÇÃO:**
-A IA ajuda a organizar a oferta no triângulo. Confira três erros comuns.
-Ela pode chamar de líquido algo que só devolve rápido, sem falar do preço.
-Ela pode comparar a rentabilidade bruta de um com a isenta de outro.
-E ela pode ignorar a carência escondida no fim da tela. Dê a ela os campos, não o nome do produto.
+Agora, a aula feita com um assistente de IA. Primeiro, o básico. Peça que a IA explique liquidez, risco e rentabilidade, por que nenhum investimento tem os três no máximo, e que classifique, sem recomendar nada, a poupança, um CDB de liquidez diária de banco sólido e o Tesouro Prefixado 2031.
+Uma resposta típica acerta o triângulo e as duas primeiras: seguras e líquidas, com rendimentos diferentes. Confira com a seção dois: certo.
+Mas, no Prefixado, ela escreve "liquidez diária e sem risco, porque é do governo". Ela chamou de líquido algo que só devolve rápido, sem falar do preço. Liquidez é virar dinheiro rápido e a um preço justo, e o Prefixado, vendido no dia da eleição, devolveu dez por cento menos.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um cartão "peça à IA": "Campos da tela de uma oferta (exemplo inventado): emissor Banco Y · CDB · 118% do CDI · vencimento em 3 anos · resgate: só no vencimento · FGC até R$ 250 mil · IR regressivo. Escreva as três linhas do triângulo e compare com um investimento isento de IR que paga 92% do CDI." Resposta de exemplo: "Liquidez: boa. Risco: baixo, tem FGC. Rentabilidade: 118% do CDI contra 92% do isento: o CDB rende mais." Marcas: "liquidez 'boa' ✗: o resgate é só no vencimento, preso 3 anos"; "bruto contra isento ✗: líquido com líquido"; "faltou a pergunta: de qual canto vem a taxa alta?".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Aplique as partes A três e A quatro: dê à IA os campos da tela de uma oferta, não o nome do produto, e peça as três linhas do triângulo e a comparação com um investimento isento de imposto. O exemplo é inventado: um CDB do Banco Y, a cento e dezoito por cento do CDI, que só paga no vencimento, em três anos.
+Os erros típicos deste nível. Ela diz "liquidez boa", ignorando o campo de resgate escondido no fim da tela: o dinheiro fica preso três anos, como numa carência.
+Ela compara a rentabilidade bruta do CDB com a do isento. Compare líquido com líquido, e depois real com real.
+E ela não faz a pergunta do triângulo: se ele paga bem mais que as outras ofertas do mesmo prazo, de qual canto veio a diferença? Quase sempre, do risco do emissor ou da liquidez.
 
 ### 8. Fechamento (≈ 25 s)
 

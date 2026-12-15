@@ -183,9 +183,14 @@ Nenhum worker caiu. Por que a mensagem foi processada duas vezes, e o que você 
 - *Gabarito:* o prazo de invisibilidade padrão é de 30 s; o PDF leva cerca de 44 s. Às 14:00:30, sem confirmação, a mensagem reapareceu e o worker B a pegou. Ajuste: prazo de invisibilidade maior que o trabalho mais demorado, com folga; e o worker continua idempotente, porque ele ainda pode cair.
 - *Erro típico:* "a fila está com defeito" ou "o worker B leu errado". É o comportamento documentado: sem confirmação no prazo, a fila entrega de novo.
 
+**P17 · O7 · interpretar · → §8, A1, A2**
+A IA escreveu um worker no SQS com prazo de invisibilidade padrão (30 s): ele apaga (confirma) a mensagem, depois gera a nota, que leva ~50 s, e cobra no gateway com `idempotency_key=str(uuid4())`; em caso de erro, tenta de novo sem limite. Liste os quatro problemas.
+- *Gabarito:* (1) confirma antes do trabalho: vira "no máximo uma vez", e se o worker cair no meio a mensagem some; (2) prazo de 30 s para um trabalho de 50 s: a mensagem reaparece e outro worker faz de novo, sem nenhuma queda; o prazo tem de ser maior que o trabalho mais demorado, com folga; (3) a chave de idempotência gerada na hora muda a cada tentativa e não protege: use uma estável, como `pedido-81-cobranca`; (4) sem limite de tentativas: depois de algumas, a mensagem vai para a fila de falhas.
+- *Erro típico:* achar que a fila garante entrega única e que a chave "qualquer, desde que única" basta.
+
 ### Conferência nos dois sentidos
-- Objetivo → perguntas: O1: P1 · O2: P2, P3, P4 · O3: P7, P8 · O4: P5, P12, P14 · O5: P10, P13 · O6: P6, P9, P11, P15, P16 · O7: P13.
-- Tipo → perguntas: explicar P1, P15 · calcular P2, P3, P4, P14 · achar P5 · diferenciar P6 · decidir P7, P8, P9, P10 · refutar P11, P12 · interpretar P13, P16 · **Total: 16**.
+- Objetivo → perguntas: O1: P1 · O2: P2, P3, P4 · O3: P7, P8 · O4: P5, P12, P14 · O5: P10, P13 · O6: P6, P9, P11, P15, P16 · O7: P13, P17.
+- Tipo → perguntas: explicar P1, P15 · calcular P2, P3, P4, P14 · achar P5 · diferenciar P6 · decidir P7, P8, P9, P10 · refutar P11, P12 · interpretar P13, P16, P17 · **Total: 17**.
 - Ponteiros externos: aula 6.1 §3 (Lei de Little e grupo de conexões), aula 3.4 (índices). Todos para aulas anteriores; seções conferidas. A idempotência é cobrada só no que esta aula ensina (§4, A1, A2); nada aponta para a 7.5.
 - "Como fazer": rota de estado e `Location` → A3; onde ver profundidade e idade → A4; ordem da confirmação e prazo de invisibilidade → A1, §8; prova da idempotência (exercício, passo 3) → A5; teste de carga e p95 (exercício, passo 4) → aulas 6.1 e 6.2.
 - Teste da aula = P10, P14, P15 (mantidas do roteiro; a resposta 3 ganhou a ressalva do efeito fora do banco).
@@ -197,3 +202,4 @@ Nenhum worker caiu. Por que a mensagem foi processada duas vezes, e o que você 
 - Lacunas que ficaram: o tempo-limite padrão de confirmação do RabbitMQ (consumidor que segura a mensagem sem confirmar por muito tempo) não foi citado por falta de fonte conferida nesta revisão; destino: aula 7.5, quando ela for revisada.
 - 2026-12-15 ("Aprofundando"): "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (sem teto de tempo, decisão do dono); os itens A1… viraram partes `#### An` com TELA e NARRAÇÃO, sem perder conteúdo; os ponteiros `→ An` continuam valendo. Narração da aula: 1.916 palavras (Aprofundando: 1.019).
 - 2026-12-15 — checagem de fatos: 2 confirmados (SQS 30 s; `Idempotency-Key` da Stripe), 0 corrigidos, 0 sem fonte
+- 2026-12-15 (Com a IA como demonstração): a seção §8 (Com a IA) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos antigos mantidos; os ponteiros para §8 continuam valendo; +1 pergunta de interpretar a saída da IA (P17, → §8).

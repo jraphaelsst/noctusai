@@ -145,11 +145,26 @@ Um colega diz: "particionamento por faixa é coisa do passado; todo banco modern
 - *Gabarito:* faixa é comum, principalmente por tempo (pedidos, métricas, registros de acesso), porque a busca por intervalo vai direto a um pedaço. Hash espalha a carga e perde a ordem. Escolha pela consulta que mais importa.
 - *Erro típico:* concordar porque o exemplo da aula (Discord) usa hash. A chave do Discord junta hash com uma janela de tempo.
 
+**P16 · O6 · interpretar · → §9, A1, §6**
+A IA escreveu o roteador e disse que testou:
+
+```python
+def particao(loja_id: str, n: int) -> int:
+    return hash(loja_id) % n
+
+# teste: particao(42, 4) deu 2 nas duas execuções → estável
+# ids: BIGSERIAL em cada pedaço
+```
+
+As chaves reais são textos como "loja-abc". Você pode confiar no teste? O que mais você corrige?
+- *Gabarito:* não. O teste usou um inteiro, e o hash de inteiro pequeno no Python dá o próprio número em toda execução; para texto, o Python sorteia uma semente a cada início, e a mesma loja cai noutro pedaço depois de reiniciar (A1). Use um hash estável (MD5, MurmurHash) e teste com chaves de texto, em duas execuções. E o `BIGSERIAL` em cada pedaço faz dois pedaços criarem o mesmo número; o id precisa nascer fora do contador (UUID v7 ou 64 bits com o pedaço dentro) (§6).
+- *Erro típico:* aceitar o "testei em duas execuções". O teste não usou o tipo real da chave.
+
 ### Conferência nos dois sentidos (2026-12-15)
 
 - Toda pergunta aponta seção existente desta aula (§2–§9, A1–A4); nenhuma aponta aula posterior.
-- Objetivos cobertos: O1 (P1), O2 (P3, P9, P12), O3 (P2, P6, P11), O4 (P4, P5, P13), O5 (P7, P10), O6 (P8, P14, P15).
-- Tipos: explicar (P1), calcular (P2, P6, P11), achar (P7, P10), diferenciar (P3, P9, P12), decidir (P4, P13), refutar (P14, P15), interpretar (P5, P8).
+- Objetivos cobertos: O1 (P1), O2 (P3, P9, P12), O3 (P2, P6, P11), O4 (P4, P5, P13), O5 (P7, P10), O6 (P8, P14, P15, P16).
+- Tipos: explicar (P1), calcular (P2, P6, P11), achar (P7, P10), diferenciar (P3, P9, P12), decidir (P4, P13), refutar (P14, P15), interpretar (P5, P8, P16).
 - Exercício: o passo 3 (script com hash estável) tem o "como" em A1.
 
 ## Revisão
@@ -158,3 +173,4 @@ Um colega diz: "particionamento por faixa é coisa do passado; todo banco modern
 - **2026-12-15 (Aprofundando narrado, decisão do dono):** a antiga leitura "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (TELA + NARRAÇÃO, partes A1, A2… com os mesmos números); sem teto de tempo. Os ponteiros `→ An` continuam válidos; nenhuma pergunta mudou.
 - **Pontos não verificados:** nenhum. `uuidv7()` do PostgreSQL 18, RFC 9562, o id do Instagram, o Snowflake e a janela de 10 dias do Discord foram conferidos em 2026-12-15 (fontes na ficha).
 - 2026-12-15 — checagem de fatos: 5 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados) — `uuidv7()` no PostgreSQL 18, UUIDv7 na RFC 9562, id do Instagram, Snowflake 2010, janela do Discord 2017; marca tirada da tela de A4
+- **2026-12-15 (ordem nova; Com a IA como demonstração, decisão do dono):** a seção Com a IA (§9) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA); os erros típicos antigos continuam nela. Nova pergunta P16 (interpretar a saída da IA no nível aprofundado). Banco com 16 perguntas; os ponteiros antigos para a seção Com a IA continuam válidos.

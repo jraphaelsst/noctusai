@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 15 · Projetando sistemas de ponta a ponta |
-| Duração-alvo | ~10,2 min de narração (≈ 1.793 palavras a ~175 palavras/min; sem teto de tempo, decisão do dono 2026-12-15), mais as pausas de interação; inclui a seção "Aprofundando" (≈ 910 palavras) |
+| Duração-alvo | ~11,3 min de narração (≈ 1.982 palavras a ~175 palavras/min; sem teto de tempo, decisão do dono 2026-12-15), mais as pausas de interação; inclui a seção "Aprofundando" (≈ 910 palavras) e a seção "Com a IA" (≈ 274 palavras) |
 | Objetivo | Ao final, o aluno projeta uma conversa bidirecional: escolhe WebSocket (ou POST + SSE), explica cada confirmação de entrega, garante a ordem dentro de cada conversa com um número dado pelo servidor e recupera o histórico ao reconectar, sem perder nem duplicar mensagem, inclusive quando o nó de conexão cai; estima mensagens por segundo e armazenamento. |
 | Pré-requisito | Aula 15.4a · 2.3 (cursor do servidor) · 7.5 (idempotência) · 11.5 (particionamento) · 13.2 (fila × log) |
 | Fontes (internas, não narradas) | Lacuna parcial: o especialista cobre só a difusão (ver 15.4a); o núcleo do chat vem de fonte substituta: RFC 6455 (WebSocket) · MDN (SSE, `Last-Event-ID`) · blog público de engenharia do Discord, "How Discord Stores Billions of Messages" (2017: partição por canal e janela de tempo, ids ordenados pelo tempo) e "How Discord Stores Trillions of Messages" (2023: troca de banco com o volume) · Alex Xu, *System Design Interview* vol. 1, cap. "Design a chat system" (servidores com estado, serviço de presença, id de mensagem ordenável, sincronização entre aparelhos) · central de ajuda pública do WhatsApp (significado dos tiques) · mapa v2, decisão #1 e flag "Pub/Sub perde mensagem no reconectar" · "Da prática" marcado como experiência nossa (POST + SSE na nossa plataforma) e do blog do Discord · revisão 2026-12-05: conta de volume nossa (valores de exemplo); Alex Xu (sincronização entre aparelhos) · checagem de fatos 2026-12-15: Snowflake no Discord: https://docs.discord.com/developers/reference ("Discord utilizes Twitter's snowflake format"; 64 bits: 42 de horário em ms, 5 de worker, 5 de processo, 12 de sequência) · https://discord.com/blog/how-discord-stores-billions-of-messages (13/1/2017; chave `((channel_id, bucket), message_id)`) · https://discord.com/blog/how-discord-stores-trillions-of-messages (6/3/2023; MongoDB → Cassandra → ScyllaDB; bilhões em 2017, trilhões em 2022); todos lido 2026-12-15 |
 | Aplicação de referência | WhatsApp (os tiques) e Discord (o histórico), reais; na tela, balões e tiques genéricos (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: partes A1–A5 (contador por conversa × id ordenado pelo tempo; tabela com regra de unicidade e o fluxo do envio que não duplica; API do reconectar com cursor por aparelho; presença e roteamento, com a conta do batimento; grupos e o cursor de leitura); glossário +3; teste com ponteiros; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: partes A1–A5 (contador por conversa × id ordenado pelo tempo; tabela com regra de unicidade e o fluxo do envio que não duplica; API do reconectar com cursor por aparelho; presença e roteamento, com a conta do batimento; grupos e o cursor de leitura); glossário +3; teste com ponteiros; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -178,15 +178,28 @@ Por último, os grupos. Num grupo de N pessoas, uma mensagem vira **N menos uma 
 Por isso, o "lida" não se guarda por mensagem. Ele se guarda como um **cursor de leitura**, um número por pessoa: "a Ana leu até a quarenta e sete". Uma confirmação só cobre todas as mensagens até ali.
 E um grupo muito grande volta a ser o problema da celebridade, do feed. A entrega se faz por um worker, fora da requisição de envio. E o "lida por todos" pode ser calculado só quando alguém abre a tela de informações daquela mensagem.
 
-### 8. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 1 min 35 s)
 
-**TELA:** uma janela de chat genérica, sem marca, devolve o código de envio. Três pontos ganham marca de falha (P14), um por vez: "ordem = horário do aparelho" · "publica no Pub/Sub e grava depois" · "evita duplicata comparando o texto". Ao lado, as correções: "número do servidor, por conversa" · "grava, depois avisa" · "identificador do cliente com regra de unicidade".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code, o exemplo do curso, com a etiqueta "qualquer assistente serve". O pedido, em texto: "Num chat, explique o que cada um dos três tiques confirma, quem dá a ordem das mensagens e o que acontece quando a rede cai no meio do envio." A resposta da IA, curta: "1º tique: o servidor gravou · 2º: chegou ao aparelho de quem recebe · azul: a pessoa leu · ordem: número dado pelo servidor, por conversa · rede caiu: o app reenvia com o mesmo identificador, e o servidor responde 'já tenho'". Ao lado, o cartão "confira": "o primeiro tique é 'gravado no banco', não 'enviado'? ✓" · "a ordem vale por conversa, não no sistema inteiro? ✓" · "o reenvio usa o mesmo identificador? ✓".
 
 **NARRAÇÃO:**
-Peça à IA que você usa o fluxo de envio e o de reconexão, e revise três pontos.
-Ela costuma ordenar pelo **horário do aparelho**. Troque pelo número dado pelo servidor, por conversa.
+Agora, a aula inteira feita com uma IA. O exemplo do curso é o Claude Code, mas qualquer assistente serve. A IA executa; quem julga é você.
+Primeiro, o básico. Peça o que cada tique confirma, quem dá a ordem e o que acontece quando a rede cai no meio do envio.
+Ela devolve: o primeiro tique, o servidor gravou; o segundo, chegou ao aparelho; o azul, a pessoa leu. A ordem é um número do servidor, por conversa. E, se a rede cai, o app reenvia com o mesmo identificador.
+Confira com a aula, ponto por ponto. O primeiro tique quer dizer **gravado no banco**, não só "saiu do celular". A ordem vale dentro de cada conversa, não no sistema inteiro. E o reenvio só é seguro porque o servidor reconhece o identificador.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. O pedido: "Agora escreva, com Postgres e Pub/Sub, o envio de mensagem que não duplica nas tentativas, e a chamada de reconexão de um aparelho." A resposta da IA aparece, e quatro trechos ganham marca de falha (P14), um por vez, cada um com a correção ao lado: "ordem = horário do aparelho" → "número do servidor, por conversa (A1)" · "publica no Pub/Sub e grava depois" → "grava, depois avisa" · "evita duplicata comparando o texto" → "identificador do cliente com regra de unicidade (A2)" · "`GET /conversas/123/mensagens?pagina=3`" → "cursor por aparelho: depois da 41, até 100 (A3)".
+
+**NARRAÇÃO:**
+Agora, o aprofundado. Peça o envio que não duplica e a chamada de reconexão. Revise com as partes do Aprofundando. Quatro erros típicos aparecem nesse nível.
+Ela costuma ordenar pelo **horário do aparelho**. Troque pelo número dado pelo servidor, por conversa, um dos dois caminhos da parte A1.
 Ela costuma avisar pelo Pub/Sub e só depois gravar. Se o processo cair entre as duas coisas, a mensagem some. Grave antes de avisar.
-E ela costuma evitar duplicata comparando o texto. Duas mensagens "ok" seguidas são legítimas. Quem deduplica é o identificador do cliente, com uma regra de unicidade no banco.
+Ela costuma evitar duplicata comparando o texto. Duas mensagens "ok" seguidas são legítimas. Quem deduplica é o identificador do cliente, com uma regra de unicidade no banco, como na parte A2.
+E, na reconexão, ela costuma paginar por número de página. Enquanto o app baixa, chegam mensagens novas, e a página escorrega. Peça o cursor da parte A3: cada aparelho pede a partir do seu "até onde recebi".
 
 ### 9. Fechamento (≈ 15 s)
 

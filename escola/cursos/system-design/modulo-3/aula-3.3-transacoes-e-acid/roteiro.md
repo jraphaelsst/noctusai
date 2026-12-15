@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 3 · Dados: o básico que ninguém pode pular |
-| Duração-alvo | ~10,7 min de narração (≈ 1869 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
+| Duração-alvo | ~11,3 min de narração (≈ 1979 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
 | Objetivo | Ao final, o aluno explica o problema que cada letra de ACID resolve (falha no meio, dado inválido, acesso simultâneo, perda do que foi confirmado) o que commit e rollback fazem, e onde a transação acaba: o que fica fora do banco (uma fila, um gateway) fica fora dela. Fecha a corrida do saldo e recusa transições de estado inválidas com uma atualização condicional (`UPDATE … WHERE`). |
 | Pré-requisito | Aulas 3.1 e 3.2 |
 | Fontes (internas, não narradas) | S3 L03 (ACID, commit/rollback; insights I1-23, I1-48) · DDIA cap. 7 (significado preciso de cada letra; o C depende da aplicação; isolamento serializável vs níveis fracos; durabilidade não é absoluta) · S3 part 2 §8 (o C de ACID ≠ o C de CAP) · conhecimento de livro-texto: atualização perdida com leitura-e-escrita sob *read committed*, `SELECT … FOR UPDATE`, transações curtas sem chamada externa · E1, vídeo `E1:V01` [01:30–03:30] (checkout de um monólito numa transação só: atomicidade dando tudo ou nada) · E1, vídeo `E1:V07` [11:01–13:01] (publicar na fila antes do commit; o commit falha e a mensagem já saiu: a fila fica fora da transação) · documentação do PostgreSQL (`UPDATE` em read committed reavalia o `WHERE` na versão nova da linha; contagem de linhas alteradas) · E1, caixa de ferramentas (privada): transição recusada também no banco (máquina de estados, STATE [09:31–21:01]) · checagem de fatos 2026-12-15: Flexcoin, comunicado de 3 e 4/3/2014: 896 BTC; milhares de pedidos simultâneos de transferência antes de o saldo ser atualizado, cópia arquivada em https://web.archive.org/web/20140305000000/http://www.flexcoin.com/ (lido 2026-12-15) |
 | Aplicação de referência | transferência via Pix, real (ver `../../APLICACOES-DE-REFERENCIA.md`). Simplificação declarada na aula: as duas contas no mesmo banco. Pix entre instituições atravessa sistemas e fica para as aulas 12.7 (escrita dupla e caixa de saída) e 12.8 (saga). Da prática: checkout de loja num banco só (pedido, estoque, pagamento) e cadastro com e-mail de boas-vindas, simulados. |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo (15 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "Da prática" trocado pelo checkout numa transação só e por onde a transação acaba (fila e gateway fora da moldura); objetivo novo da GRADE; teste e exercício ajustados. · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): atualização condicional (`UPDATE … WHERE saldo >= 80`, 1 linha × 0 linhas) como forma concreta de fechar o isolamento; seção nova "a mesma ideia nas mudanças de estado" (pedido cancelado não vira pago; aponta para o módulo 13); bloco novo "Com a IA" (ler-conferir-gravar; chamada externa com a transação aberta; teste com dois pedidos simultâneos); teste e exercício ajustados · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas (`banco-de-perguntas.md`); "Para aprofundar" A1 (quem pede o rollback: queda × comando com erro; SQLite × PostgreSQL), A2 (contar linhas no SQLite com `.changes on`; `SELECT … FOR UPDATE` em dois terminais; `BEGIN IMMEDIATE`; quando travar e quando usar a atualização condicional), A3 (teto de vazão numa linha travada: 1 ÷ tempo da trava; linha quente), A4 (caso Flexcoin, 2014; C de ACID × C de CAP); correção de precisão: o rollback não é automático quando um comando falha e o programa segue (A1; exercício, passo 4, avisado); 2 termos no glossário; ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | v1 (2026-12-04): "Da prática" trocado pelo checkout numa transação só e por onde a transação acaba (fila e gateway fora da moldura); objetivo novo da GRADE; teste e exercício ajustados. · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): atualização condicional (`UPDATE … WHERE saldo >= 80`, 1 linha × 0 linhas) como forma concreta de fechar o isolamento; seção nova "a mesma ideia nas mudanças de estado" (pedido cancelado não vira pago; aponta para o módulo 13); bloco novo "Com a IA" (ler-conferir-gravar; chamada externa com a transação aberta; teste com dois pedidos simultâneos); teste e exercício ajustados · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas (`banco-de-perguntas.md`); "Para aprofundar" A1 (quem pede o rollback: queda × comando com erro; SQLite × PostgreSQL), A2 (contar linhas no SQLite com `.changes on`; `SELECT … FOR UPDATE` em dois terminais; `BEGIN IMMEDIATE`; quando travar e quando usar a atualização condicional), A3 (teto de vazão numa linha travada: 1 ÷ tempo da trava; linha quente), A4 (caso Flexcoin, 2014; C de ACID × C de CAP); correção de precisão: o rollback não é automático quando um comando falha e o programa segue (A1; exercício, passo 4, avisado); 2 termos no glossário; ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -91,7 +91,7 @@ Não está. **A transação só cobre o que está dentro do banco.** A fila é o
 O mesmo vale para chamar um gateway de pagamento: ele também fica fora da moldura. E tem um custo extra, que é o da seção anterior: se você espera a resposta dele com a transação aberta, a linha fica travada esse tempo todo. **Mantenha a transação curta, só com gravações no banco.**
 Gravar no banco e avisar outro sistema com segurança tem nome, e tem aula própria no módulo doze: a escrita dupla e a caixa de saída. E quando cada parte do checkout ganha o próprio banco, a transação comum some de vez. Aí entra a saga.
 
-### 7. Aprofundando (≈ 4 min 55 s)
+### 7. Aprofundando (≈ 5 min)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Quatro cartões: "A1 · quem pede o rollback?", "A2 · ver a corrida e a trava com as próprias mãos", "A3 · a conta da fila numa linha travada", "A4 · um caso real e uma letra que muda de sentido".
 
@@ -180,14 +180,24 @@ Um caso real. Em março de 2014, a Flexcoin, um serviço que guardava bitcoins p
 E uma letra que muda de sentido. Mais adiante, na aula 12.5, você vai encontrar a sigla CAP. Lá, consistência quer dizer "todas as cópias do dado respondem a mesma coisa". Aqui, em ACID, quer dizer "as regras da aplicação continuam valendo". Mesma palavra, duas ideias.
 
 
-### 8. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 1 min 5 s)
 
-**TELA:** um cartão "peça à IA" com o pedido "escreva a transferência entre duas contas". Ao lado, um cartão "confira" com dois trechos de código genéricos que ganham ✗ um de cada vez: "SELECT saldo … if saldo >= valor … UPDATE" (com o rótulo "ler, conferir, gravar") e "chamar o gateway com a transação aberta". Embaixo, um teste com o rótulo "dois pedidos ao mesmo tempo" e um sinal verde.
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal com o Claude Code, como exemplo de assistente. O pedido, em texto: "Escreva a transferência de R$ 80 da conta A para a conta B, numa transação, sem deixar o saldo de A ficar negativo." O código devolvido aparece, e o trecho "SELECT saldo … if saldo >= valor … UPDATE" ganha o rótulo "ler, conferir, gravar" e um ✗. Ao lado, a correção pedida: `UPDATE contas SET saldo = saldo - 80 WHERE id = 'A' AND saldo >= 80`, com o rótulo "a checagem dentro da escrita" e um ✓.
 
 **NARRAÇÃO:**
-Peça à IA a transferência entre contas, e confira dois erros que ela comete com frequência.
-O primeiro é ler o saldo, conferir no código e só depois gravar. Parece certo, até dentro de uma transação, e deixa passar os dois Pix. Peça a checagem dentro da própria escrita, ou a trava da linha.
-O segundo é chamar outro sistema, uma fila ou um gateway, com a transação aberta.
+Agora, a aula feita com um assistente de IA. Aqui, o Claude Code, como exemplo. Peça a transferência entre contas, numa transação.
+Ela abre a transação, faz o débito e o crédito, e o commit no fim: a parte do tudo ou nada está certa. Mas confira o erro que ela comete com frequência: ler o saldo, conferir no código e só depois gravar. Parece certo, até dentro de uma transação, e deixa passar os dois Pix. Peça a checagem dentro da própria escrita, a atualização condicional da aula.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o pedido: "Agora o checkout: grave o pedido, chame o gateway e avise a fila. E escreva um teste com dois pedidos ao mesmo tempo." Dois itens ganham ✗ um de cada vez: "chamar o gateway com a transação aberta", com a conta ao lado, "trava de 800 ms → até 1,25 por segundo nessa linha", e "`except: pass` depois do erro do débito, seguido de `COMMIT`". Embaixo, um teste com o rótulo "dois pedidos ao mesmo tempo" e um sinal verde.
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça o checkout inteiro e um teste. Na revisão, mais dois erros.
+O primeiro é chamar outro sistema, uma fila ou um gateway, com a transação aberta. Faça a conta da parte três: se a trava fica segurada oitocentos milissegundos, aquela linha passa a aceitar pouco mais de uma compra por segundo.
+O segundo é engolir o erro de um comando e mandar commit mesmo assim. No SQLite, o crédito fica gravado sem o débito. Quando um comando falha, o programa manda rollback.
 E não aceite "está certo" sem prova: peça um teste que dispara dois pedidos ao mesmo tempo.
 
 ### 9. Fechamento (≈ 15 s)

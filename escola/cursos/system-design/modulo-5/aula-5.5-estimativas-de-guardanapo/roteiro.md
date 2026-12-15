@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 5 · Requisitos e estimativas: decidir com números |
-| Duração-alvo | ~11,4 min de narração (≈ 1989 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
+| Duração-alvo | ~12,2 min de narração (≈ 2127 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
 | Objetivo | Ao final, o aluno estima requisições por segundo, armazenamento e banda com contas simples, sempre com **fator de pico** e **tráfego de fundo**, e separa estimativa de capacidade (confiável em 10×) de estimativa de prazo. (Objetivo novo, G10.) |
 | Pré-requisito | Aulas 5.1 a 5.4 |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V27` [09:32–10:30] (proporção 10:1), [12:01–14:32] (a estimativa completa do encurtador: 100 milhões por dia, 10:1, 10 anos, 100 bytes) e [17:00–20:01] (tamanho do código, 62⁷) · E1, vídeo `E1:V15` [05:01–06:32] (3 milhões de uploads por dia ≈ 35 escritas/s; "qualquer banco mediano resolve") · E1, vídeo `E1:V20` [04:01–05:00] (visualizações por dia; armazenamento pelo tamanho máximo do upload) · E1, vídeo `E1:V34` [03:30–09:30] (estimativa de prazo é probabilidade; falácia do planejamento), como contraste · caixa de ferramentas do estudo do especialista, itens 15 (tráfego de fundo: pollers, tarefas agendadas, webhooks, atualização automática do front) e 34 (prazo em P50/P90) · S3 L05 §4 (estimativa a partir do tamanho máximo de arquivo; I2-74) · DDIA cap. 1 (média × extremos) · contas nossas: tráfego de fundo do armazenamento de arquivos (10 milhões de agentes ÷ 30 s ≈ 333 mil req/s); visualizações por segundo (500 milhões ÷ 86.400 ≈ 5,8 mil/s); banda como hipótese (≈ 1,7 milhão de espectadores simultâneos supondo 5 min por visualização × 3 Mbps ≈ 5 Tbps) |
 | Aplicação de referência | encurtador de URL (caso de entrevista, como o Bitly; estimativa completa) · YouTube (armazenamento e banda, real) · armazenamento de arquivos na nuvem (real, como o Google Drive; tráfego de fundo) — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 15 perguntas, com ponteiro) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 16 perguntas, com ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): correção de redação ("três vezes acima da média" → "três vezes a média"); tráfego de fundo do próprio front-end (painel que se atualiza sozinho), tarefas agendadas e webhooks; prazo em P50 e P90; bloco novo "Com a IA" (bits × bytes); teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" A1–A5 (unidades e atalhos; concorrência e banda pela lei de Little; cópias, índices e crescimento no volume; onde achar o tráfego de fundo num sistema que existe; como montar P50/P90); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): correção de redação ("três vezes acima da média" → "três vezes a média"); tráfego de fundo do próprio front-end (painel que se atualiza sozinho), tarefas agendadas e webhooks; prazo em P50 e P90; bloco novo "Com a IA" (bits × bytes); teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" A1–A5 (unidades e atalhos; concorrência e banda pela lei de Little; cópias, índices e crescimento no volume; onde achar o tráfego de fundo num sistema que existe; como montar P50/P90); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 
 ---
 
@@ -169,13 +169,31 @@ Terceiro, dê dois números. O **P50** é o prazo que você cumpre metade das ve
 Por que não um número só? Porque a mente imagina o caminho sem imprevistos. Os psicólogos Daniel Kahneman e Amos Tversky chamaram isso de **falácia do planejamento**, em mil novecentos e setenta e nove. Um caso clássico é a Ópera de Sydney: prevista para ficar pronta em mil novecentos e sessenta e três, por uns sete milhões de dólares australianos, foi inaugurada em mil novecentos e setenta e três, custando uns cento e dois milhões.
 E a diferença com a capacidade: na capacidade, o número que você estima existe e pode ser contado, pessoas ou bytes; errar dentro de dez vezes não muda a classe da solução. No prazo, o próprio trabalho ainda vai revelar o que você não sabe. Por isso, uma faixa.
 
-### 8. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 1 min 10 s)
 
-**TELA:** um cartão "peça à IA": "refaça esta estimativa passo a passo, com as unidades escritas em cada linha". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "média sem fator de pico, e sem tráfego de fundo? ✗" e "megabits por segundo somados com megabytes? ✗ (1 byte = 8 bits)".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal com o Claude Code aberto (exemplo; qualquer assistente de IA serve). O pedido aparece em texto: "Faça a estimativa de guardanapo de um encurtador de URL: 100 milhões de links novos por dia, 10 leituras por escrita, guardados por 10 anos, 100 bytes cada. Passo a passo, com a unidade escrita em cada linha, e com fator de pico." A resposta entra, curta (exemplo plausível):
+- "100.000.000 links/dia ÷ 86.400 s ≈ 1.160 escritas/s"
+- "× 10 ≈ 11.600 leituras/s · com pico 3× ≈ 35.000 leituras/s"
+- "100.000.000 × 365 × 10 × 100 bytes ≈ 36,5 TB"
+Ao lado, um cartão "confira" com três itens que ganham ✓ um a um: "unidade em cada linha", "fator de pico aplicado", "ordem de grandeza bate com a aula".
 
 **NARRAÇÃO:**
-Com a IA, peça a estimativa passo a passo, com a unidade escrita em cada linha. Unidade escrita é erro que aparece.
-E confira dois erros comuns. Parar na média, sem fator de pico e sem tráfego de fundo. E misturar bits com bytes: banda de rede costuma vir em megabits por segundo, e arquivo, em megabytes. Um byte tem oito bits; o erro muda a conta oito vezes.
+Agora, a aula feita com um assistente de IA. No curso, o exemplo é o Claude Code; qualquer assistente serve. A IA executa; quem julga é você.
+Primeiro, o básico. Dê o enunciado do encurtador e peça a estimativa passo a passo, com a unidade escrita em cada linha. Unidade escrita é erro que aparece.
+Confira com a aula. Cada linha diz o que conta: escritas por segundo, leituras por segundo, terabytes. Ela aplicou o fator de pico, e disse qual. E a ordem de grandeza bate com a sua: umas mil e cem escritas, umas onze mil leituras, dezenas de terabytes.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. Novo pedido: "Agora um serviço de música: 72 milhões de músicas tocadas por dia, 3 minutos cada, a 160 kbps. Quantas pessoas ouvindo ao mesmo tempo, quanta banda, e quanto disco com 3 cópias? Liste também o tráfego de fundo que você está supondo." A resposta (exemplo) entra; três trechos ganham ✗, com a correção ao lado:
+- "banda: 150.000 × 160 kbps = 24 GB/s" ✗ "bit trocado por byte: são 24 Gbps, uns 3 GB/s (A1)"
+- "150.000 ouvindo ao mesmo tempo, no pico" ✗ "isso é a média do dia; falta o fator de pico (A2)"
+- "tráfego de fundo: nenhum" ✗ "e a verificação de saúde, a sincronização do app, as tarefas agendadas? (§4, A4)"
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça a conta de quantos ao mesmo tempo e de banda, o volume com cópias, e a lista do tráfego de fundo que ela está supondo.
+Na revisão, três erros típicos. Primeiro, misturar bits com bytes. Banda de rede costuma vir em bits por segundo, arquivo em bytes; um byte tem oito bits, e o erro muda a conta oito vezes. Segundo, parar na média, chamando de pico o número do dia inteiro. Terceiro, esquecer o tráfego de fundo, as requisições que ninguém clicou. Quando o número dela divergir do seu, a divergência ensina: refaça a linha em que os dois se separam.
 
 ### 9. Fechamento (≈ 20 s)
 

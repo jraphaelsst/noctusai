@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 2 · APIs: o contrato do sistema |
-| Duração-alvo | ~10,2 min de narração (≈ 1790 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
+| Duração-alvo | ~11,1 min de narração (≈ 1942 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
 | Objetivo | Ao final, o aluno muda uma API sem quebrar quem já usa: separa mudança compatível de incompatível, aplica **aditiva primeiro** (acrescentar em vez de mudar), publica uma versão nova ao lado da antiga só quando a quebra é inevitável e desliga a antiga só depois de medir quem ainda usa. |
 | Pré-requisito | Aulas 2.1 a 2.3 |
 | Fontes (internas, não narradas) | S3 L03 (coluna 13: versionamento v1→v2) · S3 insight I1-43 · DDIA cap. 4 (compatibilidade para trás e para frente; em serviços, servidor atualizado antes dos clientes) · documentação pública do Stripe sobre versões por data (conta fixada na versão da primeira chamada; cabeçalho para escolher a versão por pedido) e o artigo de engenharia do Stripe "APIs as infrastructure: future-proofing Stripe with versioning" (2017: código na versão mais nova + módulos de transformação para versões antigas) · RFC 8594 (cabeçalho *Sunset*) · ponte opcional do "Da prática": E1, vídeo `E1:V16` [05:30–06:30] (retrocompatibilidade do Go), na versão precisa: é a promessa de compatibilidade do Go 1 (go.dev/doc/go1compat), válida para a linha 1.x, com exceções declaradas (segurança, comportamento não especificado, defeitos); não existe Go 2.0 · RFC 8594 (cabeçalho `Sunset`) e RFC 9745 (cabeçalho `Deprecation`) · documentação de versionamento do Stripe (valores novos só são compatíveis em enum marcado como aberto; o cliente deve ter caminho padrão para o desconhecido) · padrão "expandir e contrair" (*parallel change*, M. Fowler) · leitor tolerante (*tolerant reader*) · checagem de fatos 2026-12-15: Stripe, "How API versioning works": versão padrão fixada na primeira chamada; ordem cabeçalho `Stripe-Version` → versão da biblioteca → padrão da conta; formato `2024-09-30.acacia`, atual `2026-11-18.endive`; lista do que é compatível, https://docs.stripe.com/api-versions (lido 2026-12-15) · Stripe, enums abertos × fechados (valor novo só é compatível no aberto), https://docs.stripe.com/api/enums (lido 2026-12-15) · B. Leach, "APIs as infrastructure", 5/8/2017 (módulos de mudança aplicados de trás para a frente), https://stripe.com/blog/api-versioning (lido 2026-12-15) · RFC 9745 (mar./2025, `Deprecation: @…`), https://www.rfc-editor.org/rfc/rfc9745.txt, e RFC 8594 (mai./2019, `Sunset`), https://www.rfc-editor.org/rfc/rfc8594.txt (lido 2026-12-15) |
 | Aplicação de referência | API do Stripe (versão por data), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. Banco completo (15 perguntas, com mapa do assunto, objetivos e gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "aditiva primeiro" vira regra explícita (objetivo da GRADE); "Da prática" mantido, com a ponte da promessa de compatibilidade do Go 1 na versão precisa · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): valor novo numa lista fechada (enum) como mudança que engana; ciclo expandir e contrair com nome; cabeçalhos de descontinuação (`Deprecation`, `Sunset`); bloco novo "Com a IA" (comparar contratos; renomear em refatoração, unidade trocada, enum novo); teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" com A1 (classificar a mudança pela direção: pedido × resposta; cliente tolerante), A2 (expandir e contrair passo a passo, com o que o servidor consegue medir) e A3 (medir quem usa, `Deprecation`/`Sunset` com formato, desligar com erro explicado; `Stripe-Version`); precisão: o servidor não vê quais campos da resposta o cliente lê, mede quem chama (narração "ninguém mais lê o antigo" → "nenhuma versão de cliente ainda em uso lê o antigo"; TELA ajustada); teste com ponteiros; narração 914 → 919 palavras · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | v1 (2026-12-04): "aditiva primeiro" vira regra explícita (objetivo da GRADE); "Da prática" mantido, com a ponte da promessa de compatibilidade do Go 1 na versão precisa · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): valor novo numa lista fechada (enum) como mudança que engana; ciclo expandir e contrair com nome; cabeçalhos de descontinuação (`Deprecation`, `Sunset`); bloco novo "Com a IA" (comparar contratos; renomear em refatoração, unidade trocada, enum novo); teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" com A1 (classificar a mudança pela direção: pedido × resposta; cliente tolerante), A2 (expandir e contrair passo a passo, com o que o servidor consegue medir) e A3 (medir quem usa, `Deprecation`/`Sunset` com formato, desligar com erro explicado; `Stripe-Version`); precisão: o servidor não vê quais campos da resposta o cliente lê, mede quem chama (narração "ninguém mais lê o antigo" → "nenhuma versão de cliente ainda em uso lê o antigo"; TELA ajustada); teste com ponteiros; narração 914 → 919 palavras · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -81,7 +81,7 @@ Mas, na nossa leitura, o número sozinho não protege ninguém. O que protege é
 Um exemplo fora da web mostra essa disciplina. A linguagem Go promete, desde a versão um ponto zero, que um programa escrito para ela continua compilando nas versões um ponto alguma coisa seguintes. Não existe um Go dois. A promessa é exatamente essa: dentro da linha um, nada incompatível entra.
 E se o seu cliente é um app de celular, conte que versões antigas vão circular por anos. Algumas equipes exigem uma versão mínima do app, mas isso é o último recurso: obriga o usuário a atualizar antes de continuar.
 
-### 7. Aprofundando (≈ 5 min)
+### 7. Aprofundando (≈ 5 min 5 s)
 
 **TELA:** o rótulo "Até aqui: o básico" se apaga e entra "Aprofundando". Três cartões: "A1 · classificar uma mudança: a direção importa", "A2 · expandir e contrair, passo a passo", "A3 · medir quem usa e avisar antes de desligar".
 
@@ -175,13 +175,26 @@ Bibliotecas e painéis de monitoramento de quem chama podem mostrar esses avisos
 E o Stripe, na prática. A versão vai num cabeçalho de cada pedido. Sem esse cabeçalho, vale a versão da biblioteca oficial, se você usa uma, ou a versão fixada na conta, que a pessoa atualiza no painel quando decide. Desde 2024, o nome das versões ganhou também um apelido depois da data.
 
 
-### 8. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 1 min 10 s)
 
-**TELA:** um cartão "peça à IA": "compare o contrato antigo com o novo e classifique cada mudança". Ao lado, um cartão "confira" com três itens que se acendem um de cada vez: "campo renomeado 'para ficar mais claro' numa refatoração ✗", "mesmo nome, outra unidade ✗" e "valor novo numa lista fechada, sem caminho para o desconhecido ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal com o Claude Code, como exemplo de assistente. O pedido, em texto: "Compare o contrato antigo com o novo (os dois colados abaixo). Liste cada mudança e marque compatível ou incompatível, dizendo por quê." A resposta, curta: "1. Campo `apelido` acrescentado na resposta: compatível. 2. Campo `nome` virou `nome_completo`: compatível, é só um nome mais claro. 3. `preco` em reais virou `preco` em centavos: compatível, o nome é o mesmo." Os itens 2 e 3 ganham ✗. Um cartão "confira": "quem já usa continua funcionando sem mexer em nada?".
 
 **NARRAÇÃO:**
-Com a IA, entregue o contrato antigo e o novo e peça a lista de mudanças, cada uma marcada como compatível ou incompatível. Comparar contratos é um trabalho em que ela ajuda muito.
-Mas ela também quebra contratos sem perceber. Numa refatoração, renomeia um campo "para ficar mais claro". Muda a unidade de um valor e mantém o nome. E acrescenta um valor numa lista fechada sem pensar no app antigo. Antes de publicar, rode essa comparação em toda mudança de contrato.
+Agora, a aula feita com um assistente de IA. Aqui, o Claude Code, como exemplo. Entregue o contrato antigo e o novo e peça a lista de mudanças, cada uma marcada como compatível ou incompatível. Comparar contratos é um trabalho em que ela ajuda muito: ela não esquece nenhuma linha.
+Mas o julgamento é seu, com a pergunta da aula: quem já usa continua funcionando sem mexer em nada? O campo novo, sim. O nome trocado "para ficar mais claro", não: o app antigo procura "nome" e não acha. E o preço que passou para centavos, com o mesmo nome, também quebra.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o pedido: "Planeje a separação do endereço em rua, número e cidade com expandir e contrair. Diga o que medir e quais cabeçalhos mandar antes de desligar o campo antigo." O plano devolvido aparece em quatro passos, e três itens ganham ✗ um de cada vez: "acrescenta `CARTAO_PRESENTE` à lista fechada `tipo_pagamento`, sem caminho para o desconhecido ✗", "passo 3: 'medir quantos clientes leem o campo antigo' ✗" e "passo 4: remover o campo na mesma versão, sem `Sunset` ✗".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça o plano de expandir e contrair, o que medir e como avisar. Ela escreve os quatro passos. Na revisão, três erros para pegar.
+Primeiro, ela acrescenta um valor numa lista fechada sem pensar no app antigo. Pela tabela, na resposta isso só é compatível se o cliente tem um caminho para o valor desconhecido.
+Segundo, ela promete medir quem lê o campo antigo. O servidor não enxerga isso: ele mede quem chama, pela versão do app ou pela chave do parceiro.
+Terceiro, ela remove o campo sem aviso, sem data de desligamento.
+E um hábito: antes de publicar, rode a comparação de contratos em toda mudança.
 
 ### 9. Fechamento (≈ 20 s)
 

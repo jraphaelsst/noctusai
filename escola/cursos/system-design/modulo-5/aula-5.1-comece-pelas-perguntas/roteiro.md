@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 5 · Requisitos e estimativas: decidir com números |
-| Duração-alvo | ~7,4 min de narração (≈ 1289 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
+| Duração-alvo | ~8,4 min de narração (≈ 1462 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
 | Objetivo | Ao final, o aluno faz as perguntas certas antes de desenhar qualquer coisa: descobre o que o problema testa, pergunta o que falta e registra as suposições. |
 | Pré-requisito | Nível 1 completo (módulos 0 a 4) |
 | Fontes (internas, não narradas) | S2 K4 (arquitetura começa por perguntas) · S3 L05 (G22; insights I2-71, I2-74: cada resposta muda a arquitetura, um usuário × cinco milhões) · E1, vídeo `E1:V27` [11:01–11:30] (em entrevista, pergunte o tráfego e a proporção) · E1, vídeo `E1:V15` [42:30–43:01] (descobrir o foco do desafio) · `MAPA-DE-NECESSIDADES.md` decisão #35 (entrevista × cliente real) e passo 0 da decisão #6 |
 | Aplicação de referência | Uber (real: o que faz × quão rápido precisa achar o motorista) · armazenamento de arquivos na nuvem (real, como o Google Drive: o foco é a funcionalidade, não a escala) — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 14 perguntas, com ponteiro) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; conferidas com o banco (`banco-de-perguntas.md`, 15 perguntas, com ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): escopo explícito ("o que fica de fora"); bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1 (prancheta como registro: origem e dono da suposição), A2 (quanto perguntar e quando parar) e A3 (que parte do desenho cada pergunta move); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): escopo explícito ("o que fica de fora"); bloco novo "Com a IA"; teste reescrito com cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; "Para aprofundar" A1 (prancheta como registro: origem e dono da suposição), A2 (quanto perguntar e quando parar) e A3 (que parte do desenho cada pergunta move); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 
 ---
 
@@ -150,13 +150,31 @@ Pode mostrar dado atrasado? Se pode, cache e cópias ajudam. Se não pode, a lei
 Pode ficar fora do ar? Isso decide se precisa de máquina reserva com troca automática. E quanto cresce em um ano decide quanta folga deixar desde o começo.
 Você não precisa saber ainda **como** fazer cada coisa dessa tabela. As aulas da última coluna ensinam. O que esta aula pede é saber **que** a resposta mexe naquela parte, para perguntar primeiro.
 
-### 8. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 1 min 20 s)
 
-**TELA:** um cartão "peça à IA": "antes de propor qualquer tecnologia, liste as perguntas que faltam e as suposições que você faria; marque quais respostas mudariam o desenho". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "já propôs fila, cluster e microsserviços sem perguntar nada? ✗" e "'1 milhão de usuários' escrito como fato, sem a etiqueta 'suposição'? ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal com o Claude Code aberto (exemplo; qualquer assistente de IA serve). O pedido aparece em texto: "Vou projetar um app de pedidos para uma lanchonete. Antes de propor qualquer tecnologia, responda à pergunta zero (o que este problema testa?) e liste as perguntas que faltam. Todo número que você usar, escreva como 'suposição:'." A resposta entra, curta (exemplo plausível):
+- "Pergunta zero: o pico do almoço, muitos pedidos em pouco tempo."
+- "Perguntas: quantos pedidos por dia? pode ficar fora do ar no almoço? quanto tempo guardar os pedidos? quanto cresce em um ano?"
+- "Suposição: 3.000 pedidos por dia."
+Ao lado, um cartão "confira" com três itens que ganham ✓ um a um: "disse onde está a dificuldade", "nenhuma tecnologia ainda", "o número tem a etiqueta 'suposição'".
 
 **NARRAÇÃO:**
-Com a IA, use-a para montar a prancheta, e peça que ela marque quais respostas mudariam o desenho. Essas são as primeiras que você leva ao cliente.
-E confira dois erros comuns. Primeiro, o assistente pular direto para a tecnologia: fila, cluster, microsserviços, antes de saber quem usa. Segundo, número inventado apresentado como fato. Toda suposição da IA precisa da etiqueta "suposição", igual às suas.
+Agora, a aula feita com um assistente de IA. No curso, o exemplo é o Claude Code; qualquer assistente serve. A IA executa; quem julga é você.
+Primeiro, o básico. Peça a pergunta zero e as perguntas que faltam, antes de qualquer tecnologia, e peça que todo número venha marcado como suposição.
+Leia a resposta e confira com a aula. Ela disse onde está a dificuldade: o pico do almoço. Listou perguntas de quem usa, quanto e quão rápido. Não propôs nenhuma peça. E o número de pedidos veio com a etiqueta "suposição". Se faltar uma dessas três coisas, peça de novo.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. Novo pedido: "Monte a prancheta como tabela: pergunta, resposta, origem e o que muda no desenho se a resposta mudar. Ponha primeiro as perguntas que mais mudam o desenho. Depois, faça o papel do dono da lanchonete e responda só ao que eu perguntar." A resposta (exemplo) entra como tabela; três trechos ganham ✗, com a correção ao lado:
+- "Tecnologia: microsserviços, fila e cluster" ✗ "pulou para a tecnologia antes das respostas"
+- "Usuários: 1 milhão · origem: (vazio)" ✗ "número sem origem: é suposição e não diz"
+- "1ª linha: idioma do app · última linha: pode ficar fora do ar?" ✗ "a ordem não segue o que muda o desenho (A1, A3)"
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça a prancheta como tabela, com a origem de cada resposta e o que muda no desenho, e com as perguntas que mais mexem nele no topo. Depois, peça que ela faça o papel do dono e responda só ao que você perguntar. As perguntas que você esqueceu aparecem rápido.
+Na revisão, três erros típicos. Primeiro, pular direto para a tecnologia: fila, cluster, microsserviços, antes de saber quem usa. Segundo, número inventado apresentado como fato. "Um milhão de usuários" sem origem é suposição, e toda suposição da IA precisa da etiqueta, igual às suas. Terceiro, a ordem. Se a primeira linha é o idioma do app e o fora do ar ficou no fim, a tabela não seguiu a coluna que decide o que se confirma primeiro. Aponte o erro e peça de novo.
 
 ### 9. Fechamento (≈ 15 s)
 

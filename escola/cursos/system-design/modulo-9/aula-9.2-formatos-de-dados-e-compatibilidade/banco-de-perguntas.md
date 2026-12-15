@@ -140,9 +140,14 @@ A IA entregou, para ir junto com o código novo: `ALTER TABLE clientes RENAME CO
 - *Gabarito:* (1) renomear na mesma publicação: durante a publicação gradual, os servidores antigos procuram `telefone` e falham; (2) tornar obrigatória numa tabela grande trava a tabela enquanto confere todas as linhas, e falha se houver linha antiga vazia. Certo: expandir, preencher em lotes, contrair, e a obrigatoriedade no fim.
 - *Erro típico:* ver só o primeiro problema. O segundo é o que para o site mesmo com o código todo atualizado.
 
+**P15 · O4 · interpretar · → §8**
+A IA propôs, numa publicação só: "(1) `ALTER TABLE clientes RENAME COLUMN cliente_nome TO nome;` (2) `ALTER TABLE clientes ADD COLUMN canal text NOT NULL;` (3) publicar o código novo, que lê `nome` e grava `canal`." A API roda em vários servidores, com publicação gradual. O que dá errado?
+- *Gabarito:* (1) durante a publicação gradual, metade dos servidores ainda procura `cliente_nome` e falha: o certo é expandir (coluna nova, escrever nas duas), migrar o dado antigo em lotes e contrair depois (§3); (2) coluna obrigatória sem valor padrão: o código antigo, que não conhece `canal`, falha ao gravar; numa tabela grande, ainda trava a tabela para conferir (A2). A obrigatoriedade vem no fim.
+- *Erro típico:* "a publicação dura poucos minutos, então tudo bem". Durante esses minutos, metade dos pedidos falha.
+
 ### Conferência nos dois sentidos
-- **Todo objetivo tem pergunta:** O1: P1 · O2: P2 · O3: P3, P4, P5, P6, P7 · O4: P8, P9, P14 · O5: P10, P11 · O6: P12, P13.
-- **Contagem por tipo:** explicar 2 (P1, P12) · diferenciar 2 (P2, P4) · calcular 1 (P10) · achar 2 (P9, P11) · decidir 3 (P3, P6, P8) · refutar 2 (P5, P13) · interpretar 2 (P7, P14). **Total: 14.**
+- **Todo objetivo tem pergunta:** O1: P1 · O2: P2 · O3: P3, P4, P5, P6, P7 · O4: P8, P9, P14, P15 · O5: P10, P11 · O6: P12, P13.
+- **Contagem por tipo:** explicar 2 (P1, P12) · diferenciar 2 (P2, P4) · calcular 1 (P10) · achar 2 (P9, P11) · decidir 3 (P3, P6, P8) · refutar 2 (P5, P13) · interpretar 3 (P7, P14, P15). **Total: 15.**
 - **Ponteiros:** §1–§8 e A1–A4 desta aula; aulas anteriores 1.1 §5, 2.4 §2, 7.7 §5 (todas existem e ensinam o ponto). Nenhum aponta aula posterior.
 - **Como fazer ensinado:** a pergunta do exercício "a migração trava a tabela?" não tinha onde ser aprendida → agora A2. "Duas premissas de faixa escondidas" → A3 ensina onde procurar.
 - **Todo item do mapa tem seção:** sim, exceto as "Lacunas que ficaram", que não são cobradas.
@@ -152,3 +157,4 @@ A IA entregou, para ir junto com o código novo: `ALTER TABLE clientes RENAME CO
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; objetivos O1–O6; "Para aprofundar" A1–A4 criado (como cada formato aplica as regras, com o padrão do Jackson e do Pydantic; mudar o banco sem travar a tabela, no PostgreSQL; achar premissas de faixa e calcular o tempo até o teto; ordem de publicação, quem lê antes de quem escreve). Teste da aula: ponteiros; pergunta 2 ganhou a tabela grande e a obrigatoriedade; pergunta 3 (memória do Ariane) trocada por uma de interpretar (migração da IA). Glossário: esquema de escrita/leitura, bloqueio, preenchimento em lotes. Narração sem mudança (842 palavras). Conteúdo existente conferido contra o relatório Lions (estouro de 64 bits ponto flutuante para 16 bits com sinal; ~5× mais rápido; exceção, reserva já caída, diagnóstico lido como dado): sem erro. Lacuna corrigida: o exercício pedia para avaliar se a migração trava a tabela, sem nenhuma aula ensinar bloqueio.
 - **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.
 - 2026-12-15 — checagem de fatos: 4 confirmados (64 → 16 bits; ~5× mais rápido; menos de 40 s; trajetória do Ariane 5 fora dos testes), 0 corrigidos, 0 sem fonte
+- **2026-12-15 (ordem nova da aula):** o Com a IA (§8) vem depois do Aprofundando e vira demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA); os ponteiros → §8 continuam válidos. Pergunta nova P15 (interpretar a saída da IA no IA2, → §8). Nenhuma parte A usava algo que só o Com a IA antigo apresentava.

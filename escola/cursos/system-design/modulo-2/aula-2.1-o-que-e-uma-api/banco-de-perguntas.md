@@ -169,6 +169,11 @@ Explique por que escrever o contrato em OpenAPI, e não só num texto livre, aju
 - *Gabarito:* porque máquinas conseguem ler o arquivo. Dele saem a documentação, clientes prontos (código que chama a API) e testes que comparam a versão nova do contrato com a antiga e avisam quando uma promessa sumiu.
 - *Erro típico:* "OpenAPI é só documentação bonita". A parte mais valiosa é o teste automático de quebra.
 
+**P16 · O7 · interpretar · → §8, A2, A3**
+Você pediu à IA o contrato de "criar cobrança" em OpenAPI, antes do código. No arquivo que ela devolveu, a resposta 201 traz `id_interno`, `criado_em_utc` e `valor: 49.9`, e o erro 402 traz só `{"mensagem": "Cartão recusado"}`. O que esse arquivo diz que vai virar promessa, e o que você pede para ela corrigir?
+- *Gabarito:* três coisas viram promessa se o arquivo for aceito: campos internos da tabela (`id_interno`, nomes de coluna), dinheiro como número com vírgula sem unidade, e um erro sem código fixo. Peça: só os campos que o cliente precisa, valor como inteiro em centavos (ou unidade dita na descrição), e o erro no formato Problem Details, com um `type` fixo que o cliente pode testar. Depois, leia o arquivo de novo antes de pedir o código.
+- *Erro típico:* aceitar porque "o arquivo é válido". Válido quer dizer que o formato está certo; não quer dizer que a promessa é boa.
+
 ### Cobertura
 
 | Objetivo | Perguntas |
@@ -179,7 +184,7 @@ Explique por que escrever o contrato em OpenAPI, e não só num texto livre, aju
 | O4 | P3, P4 |
 | O5 | P5, P6, P15 |
 | O6 | P10, P11 |
-| O7 | P12, P13, P14 |
+| O7 | P12, P13, P14, P16 |
 
 | Tipo | Perguntas |
 |---|---|
@@ -189,7 +194,7 @@ Explique por que escrever o contrato em OpenAPI, e não só num texto livre, aju
 | diferenciar | P8, P9 |
 | decidir | P10, P11, P14 |
 | refutar | P12, P13 |
-| interpretar | P6, P7 |
+| interpretar | P6, P7, P16 |
 
 Teste da aula (no roteiro): T1 ≈ P7 (§4, A3); T2 ≈ P11 (§3, §8); T3 ≈ P12 (§6).
 
@@ -206,3 +211,4 @@ Teste da aula (no roteiro): T1 ≈ P7 (§4, A3); T2 ≈ P11 (§3, §8); T3 ≈ P
 - Lacunas que ficaram: autenticação da chamada (quem pode chamar) fica para a 4.1; o significado de 409 e 422 é da 2.2 e não é cobrado aqui.
 - **2026-12-15 (decisão do dono: sem leitura fora do vídeo, sem teto de tempo):** o "Para aprofundar" do roteiro virou a seção narrada "Aprofundando" (NARRAÇÃO + TELA), com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo e agora apontam para conteúdo narrado na aula. Nenhuma pergunta mudou.
 - 2026-12-15 — checagem de fatos: 2 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados). Fontes com URL na ficha do roteiro.
+- 2026-12-15 — ordem nova (Da prática → Aprofundando → Com a IA): o Com a IA (§8) vira demonstração em IA1 (básico) e IA2 (aprofundando, com A2 e A3); os ponteiros §8 continuam valendo; nova P16 (interpretar a saída da IA, → §8, A2, A3).

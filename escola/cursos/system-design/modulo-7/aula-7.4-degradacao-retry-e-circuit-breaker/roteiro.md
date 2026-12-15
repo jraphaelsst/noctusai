@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 7 · Confiabilidade e operação |
-| Duração-alvo | ~10,6 min de narração (≈ 1858 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
+| Duração-alvo | ~11,6 min de narração (≈ 2026 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno faz o sistema perder uma parte sem perder tudo (timeout, degradação graciosa com plano B) e sem que as novas tentativas piorem a queda (retry limitado, com backoff exponencial e jitter, numa camada só, e circuit breaker), com um limite de chamadas simultâneas por dependência (anteparo) e prazos que cabem no de quem chama. |
 | Pré-requisito | Aula 7.3 (dependências em série) · Aula 6.8 (fila e worker) · Aula 6.9 (Retry Storm) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V21` [08:30–10:31] (a cascata de timeouts no fluxo pedido → estoque → notificação → nota fiscal; o circuit breaker; a "engenharia de contenção de desastres") · Google, *Site Reliability Engineering* (2016), cap. 21 "Handling Overload" (limite de três tentativas por pedido e orçamento de retry por cliente abaixo de 10%) e cap. 22 "Addressing Cascading Failures" (prazos propagados) · AWS Builders' Library, "Timeouts, retries, and backoff with jitter" (Marc Brooker) · Michael Nygard, *Release It!* (2.ª ed., 2018): circuit breaker e bulkhead · Azure Architecture Center: padrões Retry e Circuit Breaker · RFC 9110 §10.2.3 (Retry-After) · Portal da NF-e, SEFAZ (a NF-e de mercadoria é autorizada pela SEFAZ do estado; a NFS-e da prefeitura é só para serviços) · S3 insight I2-66 (degradação num marketplace) · lacuna G18 · Nygard, *Release It!* (bulkhead) · Google SRE cap. 22 (prazos propagados) · gRPC, documentação de deadlines · caixa de ferramentas (privada) item 41 · **Checagem de fatos 2026-12-15:** "per-request retry budget of up to three attempts" e "per-client retry budget… below 10%": https://sre.google/sre-book/handling-overload/ (lido 2026-12-15) |
 | Precisão (⚠) | (1) Retry só em defeito transitório e só em operação idempotente (ponte para a 7.5). (2) Retry em várias camadas multiplica: 3 tentativas em 3 camadas = 27 chamadas na última. (3) Backoff sem jitter sincroniza os clientes e cria picos. (4) "Solução dele × alternativa": ele defende tirar o núcleo da comunicação do HTTP e passar para eventos (grande escala); a aula ensina a regra: chamada síncrona com timeout e disjuntor para o que precisa de resposta agora, fila para o que pode esperar, e quem consome a fila é idempotente. |
 | Aplicação de referência | Netflix (a fileira personalizada some, o vídeo continua) · marketplace com nota fiscal eletrônica (a SEFAZ cai, o pedido não), reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (13 perguntas, com gabarito) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (14 perguntas, com gabarito) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; "Para aprofundar" A1–A6 (timeout e pior caso, quais erros repetir, tamanho do anteparo, ajuste do disjuntor, fórmula do backoff com jitter, achar e medir o retry embutido); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; "Para aprofundar" A1–A6 (timeout e pior caso, quais erros repetir, tamanho do anteparo, ajuste do disjuntor, fórmula do backoff com jitter, achar e medir o retry embutido); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -168,12 +168,25 @@ Dois: procure na configuração do projeto pelas palavras da tela, como retry e 
 Três, o principal: **meça**. Aponte o cliente para um servidor de teste que sempre responde quinhentos e três, e a IA escreve um em minutos. Conte, no log desse servidor, quantas chamadas chegaram para **um** pedido seu. Se o seu laço faz três e chegaram nove, a biblioteca também repete três.
 A medida é o que vale. A documentação muda de versão, e a configuração pode estar em mais de um lugar.
 
-### 9. Com a IA (≈ 30 s)
+### 9. Com a IA (≈ 1 min 25 s)
 
-**TELA:** uma conversa genérica com uma IA. O pedido: "adicione retry com backoff e jitter nesta chamada". A resposta envolve a chamada num laço; três etiquetas acendem na cor de alerta sobre o código: "repete qualquer erro, até 400", "repete um POST de pagamento", "a biblioteca já repetia 3×". Ao lado, a conta "3 × 3 = 9".
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal de um assistente de IA (o exemplo é o Claude Code; qualquer assistente serve), com uma função `montar_pagina_produto` aberta: ela chama "estoque", "recomendações" e "frete", sem timeout. O pedido: "Para cada chamada desta função, proponha o timeout, se vale retry, se vale disjuntor e qual é o plano B se a dependência cair." A resposta, em três linhas: "estoque: timeout 30 s, retry 5×, plano B: mostrar erro"; "recomendações: timeout 500 ms, disjuntor, plano B: lista dos mais vendidos em cache"; "frete: timeout 1 s, retry com backoff, plano B: 'calcule no carrinho'". Ao lado, um cartão "confira": "recomendações e frete: timeout curto, plano B que mantém a página ✓"; "estoque: 30 s prende a página inteira; 5× multiplica a carga; 'mostrar erro' derruba a página por um detalhe ✗". Carimbo no canto: "a IA executa, você julga".
 
 **NARRAÇÃO:**
-A IA escreve retry com backoff e jitter em segundos. O seu trabalho é conferir três coisas. Se ela repete qualquer erro, inclusive um pedido inválido, que vai falhar igual para sempre. Se ela repete uma operação que não pode ser repetida, como uma cobrança sem chave de idempotência. E se a biblioteca que faz a chamada já não tinha retry embutido: muitas têm, e aí o seu laço multiplica as tentativas sem você ver.
+Agora, a aula feita com uma IA. O exemplo é o Claude Code, mas vale para qualquer assistente.
+O básico: abra a função que chama outros serviços e peça, para cada chamada, o timeout, se vale tentar de novo, se vale disjuntor, e o plano B.
+Leia com as quatro proteções da aula. Recomendações e frete estão bons: espera curta, e um plano B que mantém a página de pé. No estoque, não. Trinta segundos de espera prendem a página inteira, cinco tentativas multiplicam a carga sobre quem já está mal, e "mostrar erro" derruba a página por um detalhe. Peça de novo, com espera curta e um plano B, como "consulte a disponibilidade".
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um novo pedido: "Adicione retry com backoff e jitter na chamada de pagamento, e me diga o pior caso de tempo." A resposta envolve a chamada num laço; três etiquetas acendem na cor de alerta sobre o código: "repete qualquer erro, até 400" (seta para a coluna "não repita" da A2), "repete um POST de cobrança sem chave de idempotência", "a biblioteca já repetia 3×" (seta para o servidor de teste da A6, com o contador em 9). Ao lado, a conta "3 × 3 = 9". Embaixo, a frase da resposta "pior caso: 1,5 s (3 × 500 ms)" ganha ✗, e a conta da A1 aparece ao lado: "3 × 500 ms + esperas (100 + 200 ms) = 1,8 s, e com a biblioteca repetindo, 9 tentativas".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça à IA o retry com backoff e jitter, e o pior caso de tempo.
+Ela escreve o laço em segundos. O seu trabalho é conferir três coisas. Se ela repete qualquer erro, inclusive um pedido inválido, que vai falhar igual para sempre: use a lista da parte dois. Se ela repete uma operação que não pode ser repetida, como uma cobrança sem chave de idempotência. E se a biblioteca que faz a chamada já não tinha retry embutido. Muitas têm, e aí o seu laço multiplica as tentativas sem você ver. Não confie na resposta dela sobre isso: meça com o servidor de teste da parte seis.
+E refaça o pior caso. A IA costuma esquecer as esperas entre as tentativas, e as tentativas da biblioteca.
 
 ### 10. Fechamento (≈ 15 s)
 

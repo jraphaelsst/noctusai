@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 1 · Como o computador e a rede funcionam |
-| Duração-alvo | ~10,5 min de narração (≈ 1.831 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
+| Duração-alvo | ~11,3 min de narração (≈ 1.972 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
 | Objetivo | Ao final, o aluno entende por que distância e número de idas e voltas custam tempo, calcula o piso físico de uma ida e volta e sabe as duas saídas: aproximar o dado de quem usa e cortar viagens. |
 | Pré-requisito | Aulas 1.4 a 1.6 |
 | Fontes (internas, não narradas) | DDIA cap. 1 (pp. 12–14: latência × tempo de resposta, filas, medir do lado do cliente) · S3 insight I1-20 (memória → cache, como raciocínio de física) · física da fibra óptica (luz a ~200.000 km/s, cerca de 2/3 de c) · distância geodésica São Paulo → norte da Virgínia, ~7.600 km · RFC 9293 (TCP) e RFC 8446 (TLS 1.3: 1 ida e volta no aperto de mão completo) · páginas públicas do Netflix Open Connect e do Google Global Cache (servidores de cache dentro dos provedores) · E1, vídeo `E1:V21` [06:30–07:31] (cadeia síncrona estoque → aviso → nota fiscal; o vídeo arredonda a soma para ~3,5 s, a conta dá 380 + 420 + 2.500 = 3.300 ms; a saída "em paralelo / depois da resposta" é nossa) · E1, vídeo `E1:V17` [45:31–46:30] (fila virtual: quem está perto do servidor chega antes) · documentação pública de filas virtuais (ex.: Cloudflare Waiting Room: posições sorteadas para quem chega antes da abertura) · caso de livro "servidor perto, banco longe" (conta de exemplo nossa) · problema N+1 (documentação de ORMs; aula própria: 3.5) · checagem de fatos 2026-12-15: distâncias por círculo máximo calculadas em 2026-12-15: São Paulo–Ashburn (VA) ≈ 7.664 km, São Paulo–Santiago ≈ 2.586 km · Netflix Open Connect: servidores de cache dentro da rede do provedor, sem custo para o provedor qualificado, https://openconnect.netflix.com/en/ (lido 2026-12-15) · Google Global Cache (YouTube): cache dentro da rede do provedor, https://support.google.com/interconnect/answer/9058809 (lido 2026-12-15) |
 | Aplicação de referência | marketplace fechando pedido com nota fiscal, simulado · fila de venda de ingressos, simulada · Netflix e YouTube servindo do Brasil vs dos EUA, reais (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma aponta a seção que a ensina. Banco completo (14 perguntas, com mapa do assunto, objetivos e gabarito): `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "Da prática" trocado: cadeia síncrona somando latência (corrigida para 3,3 s) e a vantagem de quem mora perto na fila de ingressos; fechamento nomeia as duas saídas · revisão de precisão (arquiteto), 2026-12-04 (nota fiscal de mercadoria: SEFAZ, não prefeitura) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): "O que você abre mão" ganha a armadilha de aproximar só metade (servidor perto, banco longe: 50 × 120 ms); bloco novo "Com a IA" (apertos de mão esquecidos, chamadas paralelas somadas, consulta dentro de laço); teste reescrito com cenários e contas · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" A1–A4 (a conta do piso passo a passo e por que o medido fica acima; medir com `ping` e com os tempos do `curl`, que são acumulados desde o início; banda e latência numa conta só, bits × bytes; em sequência soma, ao mesmo tempo vale a mais lenta, só o independente sai junto); teste com ponteiros; exercício aponta para A2; narração sem mudança; banco de perguntas em `banco-de-perguntas.md` · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | v1 (2026-12-04): "Da prática" trocado: cadeia síncrona somando latência (corrigida para 3,3 s) e a vantagem de quem mora perto na fila de ingressos; fechamento nomeia as duas saídas · revisão de precisão (arquiteto), 2026-12-04 (nota fiscal de mercadoria: SEFAZ, não prefeitura) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): "O que você abre mão" ganha a armadilha de aproximar só metade (servidor perto, banco longe: 50 × 120 ms); bloco novo "Com a IA" (apertos de mão esquecidos, chamadas paralelas somadas, consulta dentro de laço); teste reescrito com cenários e contas · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" A1–A4 (a conta do piso passo a passo e por que o medido fica acima; medir com `ping` e com os tempos do `curl`, que são acumulados desde o início; banda e latência numa conta só, bits × bytes; em sequência soma, ao mesmo tempo vale a mais lenta, só o independente sai junto); teste com ponteiros; exercício aponta para A2; narração sem mudança; banco de perguntas em `banco-de-perguntas.md` · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -165,13 +165,25 @@ Mas atenção a duas condições. Só pode sair ao mesmo tempo o que é independ
 Um exemplo. O cadastro leva duzentos milissegundos, e depois dele vem o frete, que depende do cadastro, com trezentos. Em paralelo com os dois, a recomendação de produtos leva trezentos e cinquenta.
 A espera é o maior entre duzentos mais trezentos, quinhentos, e trezentos e cinquenta. Quinhentos milissegundos.
 
-### 8. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 1 min 20 s)
 
-**TELA:** um cartão "peça à IA": "monte o orçamento de latência desta página, passo a passo". Ao lado, um cartão "confira" com três itens que se acendem um de cada vez: "esqueceu os apertos de mão da conexão nova ✗", "somou chamadas que saem ao mesmo tempo ✗ (vale a mais lenta)" e "consulta dentro de um laço, uma por item ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code (ou a IA que você usa), com o selo "demonstração · a IA executa, você julga". O pedido: "O servidor está na Virgínia e o usuário em São Paulo, com ida e volta de uns 120 ms. A página abre numa conexão segura nova e faz um pedido. Quanto tempo até o primeiro byte, só de rede?" A resposta (exemplo): "uma ida e volta para o pedido: ≈ 120 ms". A resposta ganha o halo de alerta e a régua de idas e voltas da seção 3 volta: "TCP + TLS + pedido = 3 idas e voltas ≈ 360 ms".
 
 **NARRAÇÃO:**
-Com a IA, peça o orçamento de latência da página, passo a passo, e confira a conta.
-É comum ela esquecer os apertos de mão de uma conexão nova, ou somar chamadas que saem ao mesmo tempo, quando o que vale é a mais lenta.
+Agora, a aula feita com uma IA. Aqui, o Claude Code; o pedido é o mesmo na IA que você usa.
+O básico: peça o orçamento de latência de uma página e confira a conta.
+Ela respondeu uma ida e volta, cento e vinte milissegundos. Falta parte. É um erro típico: esquecer os apertos de mão de uma conexão nova. Antes do pedido vêm o aperto de mão do TCP e o da criptografia. São três idas e voltas, uns trezentos e sessenta milissegundos, como na aula.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o pedido: "O servidor chama o cadastro (200 ms), depois o frete, que depende do cadastro (300 ms), e, ao mesmo tempo que os dois, a recomendação (350 ms). Quanto o usuário espera? E escreva a página que lista os 50 pedidos com o nome do produto de cada um." A resposta (exemplo): "200 + 300 + 350 = 850 ms" e o código "para cada pedido em pedidos: produto = consultar_banco(pedido.produto_id)". Marcas em tinta: "ao mesmo tempo vale a mais lenta: o maior entre 200 + 300 e 350 = 500 ms (A4)" · "consulta dentro do laço: 50 idas e voltas ao banco → uma consulta que traz tudo (aula 3.5)". Depois, a saída do curl colada, "conexao: 0,140 · tls: 0,265", e a leitura da IA, "o TLS levou 265 ms". Ela ganha ✗: "conta desde o início: 0,265 − 0,140 = 0,125 s (A2)".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Dê à IA as chamadas que o servidor faz e peça quanto o usuário espera.
+Ela somou tudo: oitocentos e cinquenta milissegundos. É o segundo erro típico: somar chamadas que saem ao mesmo tempo. Pelo A quatro, em sequência soma, ao mesmo tempo vale a mais lenta: o maior entre quinhentos e trezentos e cinquenta. Quinhentos milissegundos.
+Peça também que ela leia os tempos do curl. Ela diz que o TLS levou duzentos e sessenta e cinco milissegundos. Pelo A dois, cada número conta desde o início: o TLS levou a diferença, cento e vinte e cinco.
 E, no código, procure a consulta ao banco dentro de um laço, uma por item da lista. Funciona com dez itens no seu computador e vira centenas de idas e voltas com dados reais. Isso tem aula própria, a três ponto cinco.
 
 ### 9. Fechamento (≈ 20 s)

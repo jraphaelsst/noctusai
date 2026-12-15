@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 13 · Dados derivados: lote, fluxo e eventos |
-| Duração-alvo | ~9,7 min de narração (≈ 1.690 palavras a ~175 palavras/min, das quais 756 na seção "Aprofundando"), sem teto de tempo, mais as pausas de interação |
+| Duração-alvo | ~10,7 min de narração (≈ 1.871 palavras a ~175 palavras/min, das quais 756 na seção "Aprofundando" e 251 na seção "Com a IA"), sem teto de tempo, mais as pausas de interação |
 | Objetivo | Ao final, o aluno separa o modelo de escrita do de leitura no degrau certo: modelos separados no código → tabelas ou visões de leitura no mesmo banco → loja de leitura alimentada por CDC; sabe que réplica de leitura não é CQRS (ela resolve falta de capacidade, não a forma da consulta), que CQRS exige só modelos separados e que decisões leem o modelo de escrita; sobe cada degrau pelo seu gatilho, um número; e alimenta a leitura por um feed de mudanças quando não há CDC (cursor no banco, transações abertas, marca de exclusão). |
 | Pré-requisito | Aulas 3.4 (índices), 6.4 (escalar vertical e horizontal), 11.2 (réplicas de leitura), 13.1 (fonte × derivado, CDC) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V04` [03:00–07:31] (assimetria: muito mais leitura que escrita, e leitura muito mais cara, com a página de produto juntando dezenas de tabelas), [07:31–09:30] (crescer a máquina ajuda, mas consulta lenta continua lenta: a estrada com mais faixas), [10:01–11:30] (índice alivia a leitura e pesa na escrita), [13:30–14:30] (**réplica de leitura não é CQRS**, é a porta de entrada: separa só o acesso a dados), [19:31–24:30] (dois serviços, gateway roteando por verbo HTTP, banco de escrita como fonte da verdade, banco de leitura desnormalizado e descartável, CDC lendo o log do banco, fila e worker gravando no formato da leitura) · S3-P2 §2 #5, §8; insights I2-21, I2-58 (nota I2-54 atualizada: o especialista distingue réplica de CQRS no YouTube) · DDIA cap. 11–12 (visões materializadas, dados derivados, CDC) · Greg Young, *CQRS Documents* (2010) e Martin Fowler, "CQRS" (bliki), para a definição mínima · documentação do PostgreSQL (`CREATE MATERIALIZED VIEW`, `REFRESH MATERIALIZED VIEW CONCURRENTLY`; sequências atribuídas na inserção, fora da ordem de commit; `pg_snapshot_xmin`) · padrão de arquitetura orientada a eventos da casa (feed global paginado sem pular transação que termina tarde) · E1, `E1:V07` [20:31–22:00] (outbox lida por `ORDER BY id`; a precisão sobre a ordem de commit é nossa) |
 | Flags de precisão ensinadas | CQRS exige **só modelos separados**; banco separado é um degrau, não a definição · o desenho dele (dois serviços, dois bancos, gateway por verbo, CDC) é o **último degrau**, adotado por padrão só com carga medida que o pede · lojas de leitura defensáveis: motor de busca para busca, chave-valor para consulta por chave, documento ou tabela desnormalizada para telas · CQRS e event sourcing são independentes · a visão materializada do Postgres não se atualiza sozinha: precisa de `REFRESH MATERIALIZED VIEW` explícito ou agendado |
 | Aplicação de referência | página de produto de um marketplace (Mercado Livre), real (ver `../../APLICACOES-DE-REFERENCIA.md`; o mapa v2 usa a página de produto nesta aula e deixa o extrato bancário para a 13.7) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (15 perguntas) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (16 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A5 (achar a tela pelos números, degrau dois em SQL com visão materializada e `REFRESH CONCURRENTLY`, uma escrita que vira muitas, cursor que não pula transações com `pg_snapshot_xmin`, ler as próprias escritas na loja de leitura); ponteiros no teste; narração inalterada · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A5 (achar a tela pelos números, degrau dois em SQL com visão materializada e `REFRESH CONCURRENTLY`, uma escrita que vira muitas, cursor que não pula transações com `pg_snapshot_xmin`, ler as próprias escritas na loja de leitura); ponteiros no teste; narração inalterada · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -181,14 +181,29 @@ No degrau três, a pessoa que acabou de fazer uma pergunta na página pode recar
 Para quem acabou de escrever, a tela lê do modelo de escrita por alguns segundos, ou espera a leitura alcançar a posição da escrita. Os outros visitantes continuam lendo da loja de leitura.
 E para saber quanto ela atrasa, meça a idade da cópia, como na aula treze ponto um.
 
-### 9. Com a IA (≈ 30 s)
+### 9. Com a IA (≈ 1 min 25 s)
 
-**TELA:** um cartão "peça à IA" com dois pedidos: "proponha a tabela de leitura desta tela e diga quando ela é atualizada" e "escreva o worker que mantém a loja de leitura". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "chama de CQRS uma réplica com uma segunda conexão? ✗" e "lê 'id maior que o último' sem esperar as transações abertas? ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code (o assistente de exemplo do curso; vale qualquer um), com o selo "a IA executa, você julga". O pedido: "A página de produto junta dez tabelas e está lenta. O que é CQRS e como ele resolve isso? Proponha a solução." A resposta (exemplo plausível): "CQRS separa comandos, que mudam o estado, de consultas, que só leem. Solução: crie uma réplica de leitura e aponte as consultas para ela com uma segunda conexão; isso implementa CQRS." Cartão "confira": "comando × consulta ✓" · "réplica = CQRS ✗ → mesmo modelo, copiado; CQRS são modelos separados (§3, §7)".
 
 **NARRAÇÃO:**
-Com a IA, peça a tabela de leitura de uma tela pesada e o momento em que ela é atualizada. E confira duas coisas.
-Primeiro, o nome. Assistentes costumam chamar de CQRS uma réplica com duas conexões. É o mesmo modelo, copiado.
-Segundo, o worker. Se ele lê "eventos com número maior que o último" e avança o cursor sem esperar as transações abertas, alguns eventos nunca chegam à leitura.
+Agora, a aula inteira com um assistente de IA. No curso, o Claude Code serve de exemplo; vale qualquer um. A regra não muda: a IA executa, você julga.
+Primeiro, o básico. Descreva a página da abertura e peça a definição de CQRS e uma solução.
+A definição costuma vir certa: o comando muda o estado, a consulta só lê.
+A proposta é onde você confere. Assistentes costumam chamar de CQRS uma réplica com duas conexões. É o mesmo modelo, copiado: a consulta de dez junções continua lá, só que em outra máquina. CQRS é um modelo de leitura diferente do de escrita. Pergunte de volta: "qual é o modelo de leitura?". Se a resposta for a mesma tabela, não é CQRS.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. Novo pedido: "Proponha a tabela de leitura da página de produto, diga quando ela é atualizada e escreva o worker que a mantém lendo a tabela de eventos. Números: p95 da rota 900 ms, orçamento 300 ms; 2 milhões de visualizações e 20 mil mudanças por dia." A resposta traz "100 leituras por escrita → degrau dois ✓ (A1)". Três marcas se acendem: a tabela `pagina_produto` com `nome_vendedor` em cada linha: "troca de nome de um vendedor com 50 mil produtos? → 50 mil atualizações (A3)"; o worker com `WHERE id > :ultimo` que avança o cursor: "✗ sem esperar as transações abertas, pula eventos (§5, A4)"; nenhum ramo para "produto removido": "✗ o produto continua na página (§5)".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Dê os números e peça a tabela de leitura, o momento em que ela é atualizada e o worker que a mantém.
+A conta, a IA acerta: cem leituras por escrita, com a tela três vezes acima do orçamento. É o degrau dois.
+Agora revise o desenho e o worker.
+A tabela repete o nome do vendedor em cada linha. Pergunte quantas linhas uma troca de nome toca. Um vendedor com cinquenta mil produtos vira cinquenta mil atualizações, e isso não vai na transação do comando.
+O worker: se ele lê "eventos com número maior que o último" e avança o cursor sem esperar as transações abertas, alguns eventos nunca chegam à leitura.
+E as exclusões: sem a marca de exclusão, o produto removido continua na página.
 
 ### 10. Fechamento (≈ 20 s)
 

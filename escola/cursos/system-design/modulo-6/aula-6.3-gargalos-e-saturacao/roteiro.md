@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 6 · Desempenho |
-| Duração-alvo | ~8,9 min de narração (≈ 1.557 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação; antes da seção "Aprofundando": 848 palavras |
+| Duração-alvo | ~10,0 min de narração (≈ 1.746 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação; por bloco: básico, Da prática e fechamento 763 · Aprofundando 709 · Com a IA 274 |
 | Objetivo | Ao final, o aluno acha o recurso que satura primeiro, olhando utilização, saturação e erros de cada recurso (incluindo os esquecidos: conexões com o banco, processos, travas), e sabe que cada correção move o gargalo para a próxima peça; desconfia da média da máquina (núcleo a 100% numa CPU a 25%) e sabe que, quando faltam conexões com o banco, subir o limite quase sempre piora. |
 | Pré-requisito | Aulas 6.1 e 6.2 · Aula 3.4 (índices) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V33` [03:30–05:00] (o banco como elo mais fraco: limite de conexões, fila, timeout no front) · `E1:V32` [12:30–13:01] (depois de abrir a camada web, o banco é quem não aguenta) · `E1:V04` [07:31–08:00] (leituras caras competem com as escritas por memória, CPU, conexões e disco) · `E1:V26` [01:00–04:02] (as dores do crescimento descendo de camada) · DDIA cap. 1 · S3 L05; insights I2-44, I2-48 · método USE (Brendan Gregg) · teoria de filas, modelo M/M/1 (espera na fila = ρ/(1−ρ) × tempo de serviço) · documentação do PostgreSQL e wiki "Number Of Database Connections" (mais conexões que núcleos e discos aumentam a disputa) · PgBouncer (intermediário de conexões) |
 | Aplicação de referência | o clone sob teste de carga, real (clone); a busca com `LIKE '%…%'` multiplicada pela carga (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; correspondem a P9, P6 e P12 do banco `banco-de-perguntas.md` (15 perguntas com gabarito e ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" A1 (onde olhar cada recurso: comandos e o que ler), A2 (espera na fila × tempo de resposta, reconciliando com a 5.4), A3 (quantas conexões o banco precisa: Little, ponto de partida, intermediário); glossário +2; exercício aponta para A1; narração sem mudança (848 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" A1 (onde olhar cada recurso: comandos e o que ler), A2 (espera na fila × tempo de resposta, reconciliando com a 5.4), A3 (quantas conexões o banco precisa: Little, ponto de partida, intermediário); glossário +2; exercício aponta para A1; narração sem mudança (848 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -154,14 +154,61 @@ Para o tamanho total, existe um ponto de partida, sugerido no wiki do PostgreSQL
 Com vários servidores do app, some os grupos. Quatro servidores com vinte e cinco conexões cada dão cem. Esse já é o limite padrão do PostgreSQL.
 Quando os servidores são muitos, entra um **intermediário de conexões**, como o PgBouncer. Ele fica entre os servidores e o banco. Cada servidor fala com o intermediário, e ele empresta uma das poucas conexões reais só durante cada transação.
 
-### 8. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 1 min 35 s)
 
-**TELA:** um cartão "peça à IA" com dois pedidos: "monte a tabela utilização, saturação e erros com estas métricas" e "qual é a hipótese para o gargalo?". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "aumente o limite de conexões ✗" e "CPU média de 25%: está sobrando ✗".
+**TELA:** o título "Com a IA" entra com dois cartões: "IA1 · o básico com a IA" e "IA2 · aprofundando com a IA". No canto, um lembrete fixo: "a IA executa, você julga".
 
 **NARRAÇÃO:**
-Com a IA, cole as métricas do teste de carga e peça a tabela de utilização, saturação e erros, com uma hipótese para o gargalo. Depois confira duas respostas comuns.
-A primeira é a receita pronta: aumente o limite de conexões, aumente o grupo, coloque mais servidores. Pergunte qual medida mostra que esse é o gargalo. Sem a medida, é chute.
-A segunda é ler a média da máquina e concluir que sobra folga. Peça os números por núcleo e a fila de cada recurso.
+Agora, a aula de novo, desta vez feita com um assistente de IA. Aqui, o Claude Code; serve o que você usa.
+A IA executa. Quem julga o que ela devolve é você.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal do Claude Code. O pedido aparece digitado:
+
+```
+> Explique gargalo, utilização e saturação. O servidor do meu app tem 4 núcleos
+> e o painel mostra CPU a 25%. Ele aguenta o dobro da carga?
+```
+
+A resposta entra (exemplo plausível, resumido):
+
+```
+Gargalo: o recurso que limita a vazão do sistema inteiro.
+Utilização: quanto do tempo o recurso está ocupado.
+Saturação: trabalho esperando na fila porque o recurso está ocupado.
+Com CPU a 25%, há folga para até quatro vezes a carga.
+A fila só começa a crescer quando a utilização chega a 100%.
+```
+
+O cartão "confira" marca linha a linha: as três definições com ✓; a quarta com ✗ na cor de alerta, "25% pode ser um núcleo a 100% (§2)"; a quinta com ✗, "a espera cresce muito antes: 80% → 4× (§3)".
+
+**NARRAÇÃO:**
+Comece pelo básico. Peça as três palavras da aula e faça a pergunta que todo mundo faz: com vinte e cinco por cento de processador, aguenta o dobro?
+As três definições batem com a aula.
+A quarta linha é a média enganando. Numa máquina de quatro núcleos, vinte e cinco por cento pode ser um núcleo a cem, com o app num processo só. Antes de responder, peça os números por núcleo e a fila.
+E a última contraria a curva. A espera começa a crescer muito antes de cem por cento. A oitenta, cada pedido já espera quatro atendimentos.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um segundo pedido, com saídas coladas de um teste de carga (valores de exemplo): `vmstat 1` com a coluna `r` em "3"; a contagem do `pg_stat_activity` com "active 12 · idle in transaction 85 · idle 3"; uma linha do registro do app: `sorry, too many clients already`. "> Monte a tabela utilização, saturação e erros e diga qual é o gargalo e o que fazer." A resposta (trecho):
+
+```
+Recurso            Utilização   Saturação       Erros
+Processador        ...          r = 3 (< 4)     —
+Conexões (banco)   100 / 100    pedidos à espera  too many clients
+Gargalo: conexões com o banco.
+Correção: aumente max_connections para 300 e o grupo de cada servidor para 100.
+```
+
+O cartão "confira" marca: a tabela e o gargalo com ✓; a correção com ✗ na cor de alerta, "receita pronta: subir o limite piora (§4)". Embaixo, a pergunta do aluno: "qual medida mostra a causa?", e a linha `idle in transaction 85` se acende: "conexões presas por transação que não fechou (A1)". Ao lado, a conta: "1.200/s × 0,008 s ≈ 10 conexões em uso (A3)".
+
+**NARRAÇÃO:**
+Agora, o Aprofundando. Cole as saídas dos comandos e peça a tabela do método USE, com o gargalo.
+A tabela sai certa, e rápido. O processador tem fila abaixo do número de núcleos. As conexões estão no limite, com o erro de clientes demais. O gargalo são as conexões.
+A correção é o erro mais comum dela: a receita pronta. Aumente o limite, aumente o grupo. Você já sabe que subir o limite costuma piorar: mais conexões disputando os mesmos núcleos.
+Pergunte qual medida mostra a causa. Está na saída: oitenta e cinco conexões paradas dentro de uma transação. O app abre a transação e não fecha. E a Lei de Little diz que, com mil e duzentas consultas de oito milissegundos por segundo, umas dez conexões dariam conta.
+A IA leu os números depressa. Quem achou a causa foi você.
 
 ### 9. Fechamento (≈ 15 s)
 

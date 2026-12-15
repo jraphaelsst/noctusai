@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 15 · Projetando sistemas de ponta a ponta |
-| Duração-alvo | ~11,3 min de narração (≈ 1.977 palavras a ~175 palavras/min; sem teto de tempo, decisão do dono 2026-12-15), mais as pausas de interação; inclui a seção "Aprofundando" (≈ 1.113 palavras) |
+| Duração-alvo | ~12,5 min de narração (≈ 2.180 palavras a ~175 palavras/min; sem teto de tempo, decisão do dono 2026-12-15), mais as pausas de interação; inclui a seção "Aprofundando" (≈ 1.143 palavras) e a seção "Com a IA" (≈ 264 palavras) |
 | Objetivo | Ao final, o aluno estima armazenamento e banda pela média (com o pior caso como teto) e separa o upload da reprodução: envio em partes direto ao armazenamento de arquivos com URLs pré-assinadas, conversão em segmentos e resoluções, bitrate adaptativo e CDN; limpa envios incompletos com regra de ciclo de vida. Exercício: o caso do armazenamento de arquivos (multipart e retomada); sincronização como aprofundamento opcional. |
 | Pré-requisito | Aula 15.1 · 1.6 (413, 408, 504) · 1.7 (latência e CDN) · 5.5 (estimativas) · 6.7 (CDN) · 6.8 (trabalho assíncrono) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V20` (inteiro; em especial [02:00–05:31] requisitos e estimativas, [05:31–08:00] metadado × bytes, [14:30–20:30] as intuições que falham: base64, 413, 408 e 504, [21:31–29:00] multipart pré-assinado, [31:30–44:30] conversão, segmentos de 2 a 6 s, manifesto, ABR) · `E1:V15` [04:30–07:30] (estimativas do caso de arquivos), [22:00–25:00] (multipart e retomada), [26:31–27:31] (download por URL pré-assinada com prazo), [28:01–41:00] (sincronização; o exercício corrige o cursor) · documentação do Amazon S3: limites do multipart (até 10.000 partes, parte de 5 MiB a 5 GiB), `CompleteMultipartUpload` com a lista de partes e ETags, `ListParts`, notificações de evento · especificações MPEG-DASH e HLS (RFC 8216) · mapa v2, decisões #7, #32, #55 e flags da 15.7 · banda: conta nossa, como hipótese · revisão 2026-12-05: caixa de ferramentas #20 (multipart pré-assinado por parte); docs do Amazon S3 (regra de ciclo de vida `AbortIncompleteMultipartUpload`); conversão por popularidade como otimização comum de mercado · checagem de fatos 2026-12-15: limites do multipart: https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html (objeto máximo **48,8 TiB**; 10.000 partes; parte de 5 MiB a 5 GiB; última sem mínimo) e https://docs.aws.amazon.com/AmazonS3/latest/userguide/upload-objects.html (PUT único até 5 GB; multipart até ~50 TB) · URL pré-assinada até 7 dias com credencial de usuário IAM (SigV4): https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html; todos lido 2026-12-15 |
 | Aplicação de referência | YouTube (real); exercício: Google Drive / Dropbox (reais); na tela, player e pastas genéricos (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: partes A1–A5 (fórmulas de tamanho, escada, simultâneos e banda; multipart chamada por chamada no S3, com `list-multipart-uploads`, limite de 5 MiB e prazo máximo de 7 dias da URL; ler um manifesto HLS; banda na origem com a taxa de acerto da CDN; URL pré-assinada como credencial); glossário +3; teste com ponteiros; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · checagem de fatos, 2026-12-15: objeto máximo do S3 corrigido de 5 TB para 48,8 TiB (TELA e narração do A2) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: partes A1–A5 (fórmulas de tamanho, escada, simultâneos e banda; multipart chamada por chamada no S3, com `list-multipart-uploads`, limite de 5 MiB e prazo máximo de 7 dias da URL; ler um manifesto HLS; banda na origem com a taxa de acerto da CDN; URL pré-assinada como credencial); glossário +3; teste com ponteiros; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · checagem de fatos, 2026-12-15: objeto máximo do S3 corrigido de 5 TB para 48,8 TiB (TELA e narração do A2) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -187,15 +187,28 @@ Caminho decidido pelo servidor, por exemplo, uploads, o usuário, o identificado
 Não grave a URL completa em log.
 E, para baixar, gere uma URL nova a cada pedido, depois de conferir no backend que aquela pessoa pode ver o arquivo. Um endereço fixo e público serviria a qualquer pessoa, para sempre.
 
-### 8. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 1 min 30 s)
 
-**TELA:** uma janela de chat genérica, sem marca, devolve o código do upload. Três pontos ganham marca de falha (P14), um por vez: "arquivo em base64 no corpo do POST" · "caminho do objeto vindo do cliente; URL válida por 7 dias" · "status 'recebido' quando o app avisa". Ao lado, as correções: "partes direto ao armazenamento" · "caminho decidido pelo servidor; prazo de minutos" · "o servidor confere as partes ou o evento".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code, o exemplo do curso, com a etiqueta "qualquer assistente serve". O pedido, em texto: "Projete o upload e a reprodução de uma plataforma de vídeo. Os bytes do vídeo passam pela minha API?" A resposta da IA, curta: "metadado no banco, bytes no armazenamento de arquivos · upload em partes, direto ao armazenamento, com URL pré-assinada · reprodução em segmentos, com escada de resoluções e CDN · armazenamento estimado: todo vídeo com 256 GB". Ao lado, o cartão "confira": "separou metadado e bytes? ✓" · "os bytes não passam pela API? ✓" · "estimou pela média? ✗ 256 GB é o teto, não a média".
 
 **NARRAÇÃO:**
-Peça à IA que você usa o fluxo de upload, e revise três pontos.
+Agora, a aula inteira feita com uma IA. O exemplo do curso é o Claude Code, mas qualquer assistente serve. A IA executa; quem julga é você.
+Primeiro, o básico. Peça o desenho do upload e da reprodução, e pergunte se os bytes passam pela sua API.
+Ela devolve: metadado no banco, bytes no armazenamento de arquivos. Upload em partes, direto ao armazenamento. Reprodução em segmentos, com escada de resoluções e CDN. E estima o armazenamento com todo vídeo do tamanho máximo.
+Confira com a aula. A separação e os dois caminhos estão certos. A estimativa não: o tamanho máximo é o **teto**, não a média. Estime pela média, e use o pior caso só como teto, como diz o conselho da prática.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. O pedido: "Agora escreva o fluxo de upload no S3 (iniciar, enviar as partes, concluir) e calcule o tamanho de um vídeo de 10 minutos a 4 Mbps." A resposta da IA aparece, e quatro trechos ganham marca de falha (P14), um por vez, cada um com a correção ao lado: "arquivo em base64 no corpo do `POST`" → "partes direto ao armazenamento (A2)" · "caminho do objeto vindo do app; URL válida por 7 dias" → "caminho decidido pelo servidor; prazo de minutos (A5)" · "status 'recebido' quando o app avisa" → "o servidor confere o evento ou a lista de partes (A2)" · "4 Mbps × 600 s = 2.400 MB" → "2.400 Mb ÷ 8 = 300 MB (A1)".
+
+**NARRAÇÃO:**
+Agora, o aprofundado. Peça o fluxo de upload no S3 e o tamanho de um vídeo. Revise com as partes do Aprofundando. Quatro erros típicos aparecem nesse nível.
 Ela costuma mandar o arquivo pela sua API, às vezes em base64, que ainda aumenta o tamanho em um terço.
-Ela costuma deixar o app escolher o caminho do objeto e dar à URL um prazo de dias. Com isso, alguém sobrescreve o arquivo de outra pessoa, ou reaproveita a URL.
-E ela costuma marcar o vídeo como recebido porque o app disse que terminou. Quem confirma é o servidor, pelo evento ou pela lista de partes.
+Ela costuma deixar o app escolher o caminho do objeto e dar à URL um prazo de dias. Com isso, alguém sobrescreve o arquivo de outra pessoa, ou reaproveita a URL. Pela parte A5, a URL é uma credencial.
+Ela costuma marcar o vídeo como recebido porque o app disse que terminou. Quem confirma é o servidor, pelo evento ou pela lista de partes.
+E, na conta, ela esquece o dividido por oito: escreve megabytes onde a conta deu megabits. Dez minutos a quatro megabits dão trezentos megabytes, não dois mil e quatrocentos.
 
 ### 9. Fechamento (≈ 15 s)
 

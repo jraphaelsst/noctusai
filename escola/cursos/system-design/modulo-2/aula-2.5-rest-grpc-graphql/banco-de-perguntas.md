@@ -155,6 +155,11 @@ Por que o cache do HTTP ajuda menos no GraphQL do que no REST?
 - *Gabarito:* no REST, cada recurso tem o seu endereço e o GET pode ser guardado por endereço (aula 1.6). No GraphQL, os pedidos vão todos para o mesmo endereço, em geral por POST, com a consulta no corpo; o cache do HTTP não distingue uma consulta da outra.
 - *Erro típico:* "GraphQL não tem cache". Tem, mas precisa ser feito de outro jeito (no cliente ou no servidor), não de graça pelo HTTP.
 
+**P16 · O6 · interpretar · → §9, A2, A3**
+Você pediu à IA o servidor GraphQL da tela de perfil. No registro de um teste com 50 posts, aparecem 51 consultas ao banco, e a consulta `usuario { seguidores { seguidores { seguidores { posts } } } }` é aceita sem erro. O que os dois sinais dizem, e o que você pede para ela corrigir?
+- *Gabarito:* 51 consultas para 50 posts é o N+1: uma para os posts e uma por post para as curtidas; peça a junção em lote (DataLoader), que faz duas consultas qualquer que seja o número de posts. A consulta aninhada aceita mostra que não há limite de profundidade nem de custo; peça os limites de profundidade e de custo, tamanho em toda lista e, se o time controla os apps, consultas permitidas.
+- *Erro típico:* achar que 51 consultas é normal "porque são 50 posts". O número de consultas não deveria crescer com a lista.
+
 ### Cobertura
 
 | Objetivo | Perguntas |
@@ -164,7 +169,7 @@ Por que o cache do HTTP ajuda menos no GraphQL do que no REST?
 | O3 | P5, P6 |
 | O4 | P7, P8 |
 | O5 | P9, P10 |
-| O6 | P11, P12, P13, P14 |
+| O6 | P11, P12, P13, P14, P16 |
 
 | Tipo | Perguntas |
 |---|---|
@@ -174,7 +179,7 @@ Por que o cache do HTTP ajuda menos no GraphQL do que no REST?
 | diferenciar | P3, P15 |
 | decidir | P11, P12, P14 |
 | refutar | P2, P13 |
-| interpretar | P8, P9, P10 |
+| interpretar | P8, P9, P10, P16 |
 
 Teste da aula (no roteiro): T1 ≈ P12 (§5, A4); T2 ≈ P4 (§4); T3 ≈ P9 (§3, A1).
 
@@ -191,3 +196,4 @@ Teste da aula (no roteiro): T1 ≈ P12 (§5, A4); T2 ≈ P4 (§4); T3 ≈ P9 (§
 - Lacunas que ficaram: HTTP/2 em detalhe e fluxos do gRPC (o módulo 1 só apresenta HTTP/2 e HTTP/3 de passagem); cache no cliente GraphQL; nenhuma pergunta os cobra.
 - **2026-12-15 (decisão do dono: sem leitura fora do vídeo, sem teto de tempo):** o "Para aprofundar" do roteiro virou a seção narrada "Aprofundando" (NARRAÇÃO + TELA), com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo e agora apontam para conteúdo narrado na aula. Nenhuma pergunta mudou.
 - 2026-12-15 — checagem de fatos: 4 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados). Fontes com URL na ficha do roteiro.
+- 2026-12-15 — ordem nova (Da prática → Aprofundando → Com a IA): o Com a IA (§9) vira demonstração em IA1 (básico) e IA2 (aprofundando, com A2, A3 e A4); os ponteiros §9 continuam valendo; nova P16 (interpretar a saída da IA, → §9, A2, A3).

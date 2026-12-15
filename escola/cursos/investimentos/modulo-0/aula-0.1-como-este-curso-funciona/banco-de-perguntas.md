@@ -144,12 +144,18 @@ Você pergunta a uma IA "onde deixar minha reserva" e ela responde: "no fundo Z,
 - *Gabarito:* fonte e data do número (1,1% de quando? conferido onde?); o seu objetivo e prazo (ela não perguntou); e o método (ela deu dica: um nome, sem critério nem conta). Também pode ser regra ou número antigo: conferir na fonte T1.
 - *Erro típico:* aceitar porque "a IA pesquisou". A IA executa; quem julga é você.
 
+**P17 · O7 · interpretar · → §7, A2**
+Você pede a uma IA "qual é a Selic hoje?" e ela responde: "10,5% ao ano, segundo um portal de notícias (2024)". O que você faz com essa resposta?
+- *Gabarito:* não usa como está: o número tem data velha (2024) e a fonte é de nível 4, que só serve como sinal. Confira na fonte do nível 1, o Banco Central (página inicial ou série 432 do SGS), e anote valor e data; se for diferente, vale o de hoje.
+- *Erro típico:* aceitar porque "ela citou uma fonte". Citar fonte não basta: importa o nível e a data.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4 · O3: P5, P6, P7 · O4: P8, P9 · O5: P10, P11, P12 · O6: P13, P14, P15 · O7: P16.
-- **Toda pergunta aponta seção que existe e ensina aquilo:** as três peças e os três motivos estão em §2; o caso XPML11 em §3; "não verificado é resposta" em §4; teste opcional e leitura dos ponteiros em A1; níveis T1–T4, marcas, a Selic no BCB e a série 432 em A2; 80%, puxar da memória, espaçar, 20 meses e perto da decisão em A4; papéis da CVM, aviso de rodapé e propaganda enganosa em A5; os três erros da IA em §7.
+- **Todo objetivo tem pergunta:** O1: P1, P2 · O2: P3, P4 · O3: P5, P6, P7 · O4: P8, P9 · O5: P10, P11, P12 · O6: P13, P14, P15 · O7: P16, P17.
+- **Toda pergunta aponta seção que existe e ensina aquilo:** as três peças e os três motivos estão em §2; o caso XPML11 em §3; "não verificado é resposta" em §4; teste opcional e leitura dos ponteiros em A1; níveis T1–T4, marcas, a Selic no BCB e a série 432 em A2; 80%, puxar da memória, espaçar, 20 meses e perto da decisão em A4; papéis da CVM, aviso de rodapé e propaganda enganosa em A5; os três erros da IA em §7; demonstração com IA (IA1, IA2) e a saída da IA de P17 em §7.
 - **Todo item do mapa tem seção:** sim; o mapa do curso (A3) não tem pergunta própria (é orientação, não critério de decisão); fica a lacuna de caso de punição da CVM.
-- **Contagem por tipo:** explicar 2 · calcular 1 · achar 1 · diferenciar 3 · decidir 5 · refutar 3 · interpretar 2 (P8, P16). **Total: 16.**
+- **Contagem por tipo:** explicar 2 · calcular 1 · achar 1 · diferenciar 3 · decidir 5 · refutar 3 · interpretar 3 (P8, P16, P17). **Total: 17.**
 
 ## Revisão
 
 - **2026-12-15 (v1):** primeira versão, escrita pelo método destrinchar-antes-de-perguntar. Mapa em 7 camadas; objetivos O1–O7; banco de 16 perguntas. Roteiro com Aprofundando A1 (estrutura da aula e ponteiros), A2 (níveis de fonte, marcas, conferir a Selic), A3 (mapa do curso), A4 (como estudar), A5 (quem pode recomendar). Lacunas: caso datado de punição da CVM a perfil sem registro (vai para o M15); "Da prática" marcado [análise] (D7).
+- **2026-12-15 (ordem nova):** a aula passa a seguir Da prática → Aprofundando → Com a IA; o §7 Com a IA vira demonstração (IA1 básico, IA2 aprofundando) e mantém os erros típicos da versão anterior, então as perguntas que apontam para §7 continuam válidas. Acrescentada P17 (O7, interpretar a saída da IA na IA2, → §7). Total: 17. A A1 do roteiro passou a descrever a ordem nova da aula.

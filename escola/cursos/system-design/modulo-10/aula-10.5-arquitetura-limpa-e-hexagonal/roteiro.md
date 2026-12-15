@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 10 · Decompor sistemas: domínio e fronteiras |
-| Duração-alvo | ~10,9 min de narração (≈ 1.902 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 876 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
+| Duração-alvo | ~12,0 min de narração (≈ 2.094 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 876 palavras; a seção "Com a IA" tem ≈ 279 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno sabe por que o núcleo não depende do banco nem do framework: a dependência aponta para dentro, a porta pertence ao núcleo e os adaptadores ficam na borda; sabe quando vale criar uma porta (IO que não controlamos e já com 2 implementações, o Fake contando como uma) e onde mora cada invariante (onde todo caminho de escrita passa); dá à porta o nome da necessidade do núcleo e escreve o contrato dela (pré-condições, pós-condições, invariantes) como uma suíte que roda igual no Fake e no real. |
 | Pré-requisito | Aula 10.4 · Aula 0.5 (KISS e YAGNI) · Aula 3.3 (transações e restrições do banco) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V45` [01:00–02:00] (hexagonal = inversão de dependência + adaptador), [16:30–20:30] (a interface no meio; "se nunca vai trocar, o embrulho já basta"; trocar por outro gateway sem mexer no processador) · E1, vídeo `E1:V44` [14:00–15:00] (camadas de aplicação, domínio e testes dentro de cada módulo) · pontes: `E1:V62` [13:00–14:30] (tomada e adaptadores; objeto falso para teste), `E1:V60` [04:30–06:00] (o controlador que conhece o fluxo), `E1:V42` [11:59–12:31] (a entidade guarda as regras; o serviço como sinal de entidade anêmica), `E1:V37` [15:31–16:01] (banco, framework e mensageria são detalhes), `E1:V54` (substituição de Liskov: toda implementação honra o contrato) · E1, vídeo `E1:V47` [00:01–00:32] (o gateway trocável como capacidade especulativa) · S3 L05 0:34:30–0:41:30 (insights I2-24 a I2-29) · Cockburn, "Hexagonal Architecture" (2005) · Martin, *Clean Architecture* (2017), regra da dependência · docs do Python (`typing.Protocol`, PEP 544) |
 | Aplicação de referência | troca de gateway de pagamento (principal) · banco trocável (secundário), real (clone) (ver `../../APLICACOES-DE-REFERENCIA.md`; o exemplo principal segue o mapa de necessidades v2, decisão #12) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (14 perguntas, com gabarito) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (15 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): a porta tem o nome da necessidade do núcleo, não do fornecedor; seção "o contrato: o que faz o Fake valer" (pré-condição, pós-condição, invariante; uma suíte de contrato rodando no Fake e no real; o Fake que sempre aprova mente); bloco "Com a IA"; pergunta 1 virou cenário · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; partes A1–A4 (porta, Fake, fábrica e suíte de contrato em código, com o real rodando só com a chave de testes; qual ferramenta do banco serve para qual invariante — `CHECK`/`UNIQUE`/chave estrangeira × gatilho para regra de antes e depois; a conta de tempo Fake × ambiente de testes; inversão × injeção × contêiner); precisão: a resposta 3 do teste dizia "uma restrição" para "confirmado não muda de valor", regra que um `CHECK` não expressa — agora aponta o gatilho; teste com ponteiros; narração sem mudança (1.026 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): a porta tem o nome da necessidade do núcleo, não do fornecedor; seção "o contrato: o que faz o Fake valer" (pré-condição, pós-condição, invariante; uma suíte de contrato rodando no Fake e no real; o Fake que sempre aprova mente); bloco "Com a IA"; pergunta 1 virou cenário · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; partes A1–A4 (porta, Fake, fábrica e suíte de contrato em código, com o real rodando só com a chave de testes; qual ferramenta do banco serve para qual invariante — `CHECK`/`UNIQUE`/chave estrangeira × gatilho para regra de antes e depois; a conta de tempo Fake × ambiente de testes; inversão × injeção × contêiner); precisão: a resposta 3 do teste dizia "uma restrição" para "confirmado não muda de valor", regra que um `CHECK` não expressa — agora aponta o gatilho; teste com ponteiros; narração sem mudança (1.026 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -255,13 +255,63 @@ Para fechar, três nomes que se confundem.
 **Contêiner de injeção** é uma ferramenta que monta essas ligações sozinha. É opcional. Num projeto pequeno ou médio, uma função fábrica faz o mesmo.
 E uma origem, para situar. A arquitetura hexagonal foi descrita pelo Alistair Cockburn, em 2005. A arquitetura limpa, pelo Robert Martin, num livro de 2017. Elas diferem no desenho, hexágono ou círculos em camadas. A regra central é a mesma: a dependência aponta para dentro.
 
-### 10. Com a IA (≈ 30 s)
+### 10. Com a IA (≈ 1 min 35 s)
 
-**TELA:** uma janela de conversa genérica gera dois arquivos a partir da porta: "fake" e "teste de contrato". No teste, uma linha acende na cor de alerta: "verifica que cobrar foi chamado 1 vez". Ela é trocada por "cobrar com a mesma chave duas vezes → uma cobrança só". Ao lado, a assinatura da porta com um tipo "PaymentIntent" do fornecedor, riscado.
+**TELA:** o hexágono recua. Na frente, o título **Com a IA** e dois marcadores: "IA1 · o básico com a IA" e "IA2 · aprofundando com a IA". Embaixo, um terminal do Claude Code, com dois selos: "exemplo: Claude Code · vale o assistente que você usa" e "respostas da IA: exemplos ilustrativos".
 
 **NARRAÇÃO:**
-A IA escreve bem o Fake e a suíte de contrato, se você der a porta e o contrato por escrito. Peça os dois e rode a suíte contra o real antes de confiar.
-Confira três coisas. Ela tende a trocar o Fake por um objeto simulado, um *mock*, que só confere se o método foi chamado, sem testar comportamento nenhum. Ela escreve um Fake que sempre aprova. E ela deixa tipos do fornecedor escaparem para a assinatura da porta. Os três desfazem o que esta aula construiu.
+Por último, a aula de novo, agora com um assistente de IA. O curso mostra o Claude Code; serve o que você usa. Primeiro o básico, depois o aprofundado. A IA executa. Quem julga é você.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o pedido, em texto, com o caso de uso colado embaixo:
+
+> Este caso de uso, finalizar_compra, chama o SDK do Stripe direto. Desenhe a porta de pagamento que o núcleo precisa, com o contrato dela: pré-condição, pós-condição e invariante.
+
+**TELA:** a resposta da IA:
+
+```python
+class StripeGateway(Protocol):
+    def create_payment_intent(self, params: PaymentIntentParams) -> PaymentIntent: ...
+# pré-condição: valor > 0 · pós-condição: devolve o status · invariante: mesma chave, uma cobrança só
+```
+
+O contrato ganha ✓. O nome da porta, o nome do método e os dois tipos do fornecedor ficam na cor de alerta. Ao lado, a versão corrigida: `Pagamentos.cobrar(pedido_id, valor_centavos, chave) -> Resultado`, com a etiqueta "a porta é do núcleo e tem o nome da necessidade dele (§2, §3)".
+
+**NARRAÇÃO:**
+Comece pelo básico: peça a porta e o contrato. A IA escreve bem os dois, se você der o caso de uso.
+O contrato confere com a seção cinco: valor positivo, o que a porta devolve, e a mesma chave nunca gera duas cobranças.
+A porta, não. O nome é do fornecedor, e os tipos do fornecedor escaparam para a assinatura. É um dos erros típicos dela. Com essa porta, o núcleo depende do Stripe do mesmo jeito; só trocou o endereço. A porta é do núcleo e tem o nome da necessidade dele: pagamentos, cobrar, valor em centavos.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o segundo pedido:
+
+> A partir da porta corrigida, escreva o Fake, a fábrica que escolhe entre o Fake e o adaptador do Stripe pela configuração, e a suíte de contrato que roda contra os dois.
+
+**TELA:** a resposta, em três trechos:
+
+```python
+def cobrar(self, pedido_id, valor_centavos, chave):
+    return Resultado("aprovado")                         # Fake
+
+def criar_pagamentos(config):
+    return StripePagamentos() if config == "stripe" else FakePagamentos()
+
+def test_cobrar():
+    pagamentos = Mock(); finalizar_compra(pagamentos)
+    pagamentos.cobrar.assert_called_once()
+```
+
+Os três trechos ficam na cor de alerta, cada um com a correção: "Fake que sempre aprova → `test_recusa_cartao_recusado` fica vermelho (A1)" · "valor desconhecido → erro, nada de padrão silencioso (A1)" · "*mock* só confere a chamada → teste de comportamento: a mesma chave duas vezes, uma cobrança só (§5)".
+
+**NARRAÇÃO:**
+No aprofundado, peça o que A1 ensinou: o Fake, a fábrica e a suíte de contrato.
+Leia procurando três coisas.
+O Fake sempre aprova. Rode a suíte de A1 contra ele: o teste do cartão recusado fica vermelho. É exatamente o que se quer; o Fake precisa recusar quando o real recusa.
+A fábrica devolve o Fake para qualquer configuração que não conhece. Um erro de digitação em produção, e o sistema passa a cobrar de mentira. Valor desconhecido é erro, como em A1.
+E o teste troca o Fake por um objeto simulado, um *mock*, que só confere se o método foi chamado. Não testa comportamento nenhum. O teste certo cobra duas vezes com a mesma chave e confere que existe uma cobrança só.
+Os três desfazem o que esta aula construiu. Por isso, rode a suíte contra o real antes de confiar.
 
 ### 11. Fechamento (≈ 15 s)
 
@@ -275,7 +325,7 @@ Com isso fecha o módulo dez. No próximo, os dados saem de uma máquina só: re
 
 ## Teste da aula (opcional, para se autoavaliar)
 
-> Banco completo (14 perguntas, com gabarito): `banco-de-perguntas.md`.
+> Banco completo (15 perguntas, com gabarito): `banco-de-perguntas.md`.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 

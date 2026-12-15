@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 0 · Como pensar em sistemas |
-| Duração-alvo | ~9,4 min de narração (≈ 1.653 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
+| Duração-alvo | ~10,5 min de narração (≈ 1.839 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
 | Objetivo | Ao final, o aluno avalia um sistema pelas 4 situações em que o comportamento dele importa (crescer, falhar, sofrer pressão, evoluir) e sabe onde vale gastar esforço de arquitetura. |
 | Pré-requisito | Aulas 0.1 e 0.2 |
 | Fontes (internas, não narradas) | DDIA cap. 1 (pp. 4–8, 16) · Release It! (Nygard), timeouts e degradação · DDIA cap. 5 (atraso de replicação) · S2 K2 · S3 insight I2-06 · E1, vídeo `E1:V32` [07:00–33:45] (escalar passo a passo: máquina maior, balanceador, réplicas, cache, tarefa pesada para a fila; cada passo move o gargalo) · checagem de fatos 2026-12-15: AWS, resumo público do incidente do S3, 28/02/2017, us-east-1, entrada do comando digitada errado, 9h37–13h54 PST (~4 h 17 min), ferramenta passou a remover capacidade mais devagar e nunca abaixo do mínimo, https://aws.amazon.com/message/41926/ (lido 2026-12-15) |
 | Aplicação de referência | iFood no almoço de domingo · Pix fora do ar, reais · "arquitetura atual" de um app genérico crescendo passo a passo (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. São as perguntas P4, P7 e P11 do banco (`banco-de-perguntas.md`, 13 perguntas com gabarito), cada uma com o ponteiro da seção que a responde |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): nova seção "cada passo move o gargalo" (quadro que cresce + halo de gargalo, padrões P1 e P2), com o Balanceador; ritmo de 175 palavras/min · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): degradação graciosa e timeout (lento é pior que cair) no exemplo; precisão na escada de crescimento (a máquina maior dura mais do que parece; cópias de leitura não aliviam gravações e podem atrasar); nova seção 7 "Com a IA" (esquece o "fica lenta"; propõe a solução grande sem medir o gargalo); teste reescrito em cenários; glossário ganha degradação graciosa, timeout e cópia de leitura; marcadores de tempo recontados · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O8 e banco de 13 perguntas em `banco-de-perguntas.md`; narração sem mudança (808 palavras); nova seção "Para aprofundar" (A1 a conta do lento; A2 os três planos B, que o exercício pedia sem a aula ensinar; A3 onde olhar para achar o gargalo; A4 o caso do S3 em 2017); teste com ponteiros; glossário ganha "plano B", "escalar na vertical" e "escalar na horizontal" · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | v1 (2026-12-04): nova seção "cada passo move o gargalo" (quadro que cresce + halo de gargalo, padrões P1 e P2), com o Balanceador; ritmo de 175 palavras/min · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): degradação graciosa e timeout (lento é pior que cair) no exemplo; precisão na escada de crescimento (a máquina maior dura mais do que parece; cópias de leitura não aliviam gravações e podem atrasar); nova seção 7 "Com a IA" (esquece o "fica lenta"; propõe a solução grande sem medir o gargalo); teste reescrito em cenários; glossário ganha degradação graciosa, timeout e cópia de leitura; marcadores de tempo recontados · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O8 e banco de 13 perguntas em `banco-de-perguntas.md`; narração sem mudança (808 palavras); nova seção "Para aprofundar" (A1 a conta do lento; A2 os três planos B, que o exercício pedia sem a aula ensinar; A3 onde olhar para achar o gargalo; A4 o caso do S3 em 2017); teste com ponteiros; glossário ganha "plano B", "escalar na vertical" e "escalar na horizontal" · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -164,13 +164,25 @@ Muitos sites e apps que guardavam arquivos no S3 daquela região pararam junto.
 A AWS mudou a ferramenta para tirar servidores mais devagar, e nunca abaixo de um mínimo.
 O que o caso ensina? "Alguém sobe uma configuração errada" acontece nas maiores empresas. E um defeito num serviço de que você depende vira falha para o seu usuário, se o seu sistema não tem plano B para aquela dependência.
 
-### 8. Com a IA (≈ 25 s)
+### 8. Com a IA (≈ 1 min 30 s)
 
-**TELA:** o tile neutro "IA" lista as dependências do app: "frete", "pagamento", "mapa", cada uma com só uma coluna preenchida, "cai". O aluno acrescenta a segunda coluna, "fica lenta", e ela se enche de pontos de interrogação. Ao lado, uma proposta da IA, "microsserviços + mais servidores", ganha a etiqueta "qual gargalo foi medido?".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code (ou a IA que você usa), com o selo "demonstração · a IA executa, você julga". O pedido: "Liste as dependências externas do meu app de delivery e diga, para cada uma, o que acontece quando ela cai e quando fica lenta." A resposta (exemplo), uma tabela: "frete · cai: erro na tela" · "pagamento · cai: o pedido não fecha" · "mapa · cai: tela sem mapa". A coluna "fica lenta" vem vazia; o aluno a acrescenta, e ela se enche de pontos de interrogação.
 
 **NARRAÇÃO:**
-Peça à IA para listar as dependências do seu sistema e dizer, para cada uma, o que acontece quando ela cai e quando ela fica lenta.
-Dois erros comuns. Ela costuma responder só o "cai" e esquecer o "fica lenta", que pede timeout. E, para crescer, ela tende a propor a solução grande de uma vez, como dividir em serviços ou multiplicar servidores, sem perguntar qual peça é o gargalo medido. Volte à pergunta da aula: qual peça satura primeiro?
+Agora, a aula feita com uma IA. Aqui, o Claude Code; o pedido é o mesmo na IA que você usa.
+O básico: peça a lista das dependências do seu sistema, com o que acontece quando cada uma cai e quando fica lenta.
+Repare na tabela que voltou: a coluna "cai" está preenchida, a coluna "fica lenta" está vazia. É o primeiro erro típico: ela responde o "cai" e esquece o "fica lenta". E um serviço de terceiros que fica lento é uma das falhas desta aula. Peça a segunda coluna, e não aceite a tabela sem ela.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o pedido: "Para cada dependência, proponha o timeout e o plano B (degradar, esperar ou parar). E, com esta leitura do painel, diga o que fazer para aguentar o dobro: 3 servidores entre 30% e 40% de processador; banco a 95%, com 97 de 100 conexões em uso." A resposta (exemplo): "frete · timeout de 30 s · degradar (frete padrão)" · "pagamento · degradar: confirma o pedido e cobra depois" · "para crescer: dividir em microsserviços e passar para 6 servidores". Marcas em tinta: "30 s ≫ tempo normal da chamada (A1)" · "pagamento: parar, não degradar (A2)" · "qual gargalo foi medido? → o banco (A3)".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça o timeout e o plano B de cada dependência e, com a leitura do painel, o que fazer para aguentar o dobro.
+Confira com as três partes. O frete veio com timeout de trinta segundos. Pelo A um, o timeout fica um pouco acima do tempo normal da chamada; trinta segundos prendem cada pedido quase como se não houvesse timeout. O pagamento veio com o plano "degradar, cobrar depois". Pelo A dois, confirmar um pedido sem cobrança é pior do que pedir para tentar de novo. Ali, o plano é parar.
+E o segundo erro típico: para crescer, ela propõe a solução grande de uma vez, dividir em serviços e dobrar os servidores, sem perguntar qual peça é o gargalo medido. Leia o painel, como no A três: os servidores sobram; o banco está a noventa e cinco por cento, com noventa e sete de cem conexões. Mais servidores só mandariam mais pedidos para o banco. Volte à pergunta da aula: qual peça satura primeiro?
 
 ### 9. Fechamento (≈ 10 s)
 

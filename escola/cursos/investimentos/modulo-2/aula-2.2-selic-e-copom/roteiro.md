@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 2 · Risco × retorno e o sistema financeiro |
-| Duração-alvo | ~11,1 min de narração (≈ 1940 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
+| Duração-alvo | ~12,3 min de narração (≈ 2153 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
 | Objetivo | Ao final, o aluno explica o que é a Selic (a taxa e a meta), quem a decide e como (Copom: membros, calendário, comunicado, ata), por que o Banco Central sobe ou desce os juros para levar a inflação à meta e por que o efeito demora, diferencia a meta da Selic efetiva, calcula a Selic real e lê uma ata do Copom para dizer o que ela decidiu e o que sinaliza. |
 | Pré-requisito | Aulas 2.1 (o Banco Central e o CMN, → aula 2.1 A1, A2) e 1.3 (a meta de inflação, → aula 1.3 A4); usa a taxa real da aula 1.4 (→ aula 1.4 A1) e o ponto percentual da aula 1.2 (→ aula 1.2 A4) |
 | Fontes (internas, não narradas) | Caderno `M3-renda-fixa-e-tesouro.md` §0, item "Selic" (taxa básica definida pelo Copom a cada ~45 dias; 13,75% em dez/2026; "quando a Selic sobe, todo o resto dos juros do país sobe junto") · `02-metodo-de-analise-fii.md` §0 (Selic meta 13,75% mantida no Copom 283 de 09/12/2026; Selic real implícita ~8,5%) · aula 1.2 §3 (Selic 15% em jun/2025 → 13,75% em dez/2026) · aula 1.3 A4 · aula 1.4 §3 (2021: CDI 4,44%, IPCA 10,06%) · **Res. BCB 61/2021**, Regulamento do Copom, https://www.bcb.gov.br/api/conteudo/app/normativos/exibenormativo?p1=Resolu%C3%A7%C3%A3o%20BCB&p2=61 (lido 2026-12-15): art. 1º (define a meta para a Selic; Selic = "taxa média ajustada dos financiamentos diários apurados no Sistema Especial de Liquidação e de Custódia (Selic) para títulos públicos federais"; vigência a partir do dia útil seguinte ao fim da reunião), art. 2º (membros: presidente e diretores do BC), art. 3º (8 reuniões ordinárias por ano; calendário divulgado até o fim de junho do ano anterior), art. 5º (duas sessões), art. 6º (maioria simples; voto de qualidade do presidente), art. 7º (comunicado no dia da 2ª sessão, a partir das 18h30, com o voto de cada membro), art. 8º (ata em até 4 dias úteis) · **BCB/SGS série 432 (meta Selic)**, https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados?formato=json&dataInicial=01/01/2019&dataFinal=15/12/2026 (lido 2026-12-15): 2,00% a partir de 06/08/2020; 2,75% em 18/03/2021; 9,25% em 09/12/2021; 13,75% em 04/08/2022 (até 03/08/2023); 10,50% em 09/05/2024; 15,00% em 19/06/2025; 14,75% em 19/03/2026; 14,50% em 30/04/2026; 14,25% em 18/06/2026; 14,00% em 06/08/2026; 13,75% em 17/09/2026 · **BCB/SGS série 1178 (Selic efetiva, anualizada base 252)**, https://api.bcb.gov.br/dados/serie/bcdata.sgs.1178/dados?formato=json&dataInicial=01/11/2026&dataFinal=15/12/2026 (lido 2026-12-15): 13,65% de 03/11 a 14/12/2026 · **BCB, comunicados do Copom**, https://www.bcb.gov.br/api/servico/sitebcb/copom/comunicados?quantidade=3 (lido 2026-12-15): 281ª (16/09/2026) "reduz a taxa Selic para 13,75%"; 282ª (04/11/2026) e 283ª (09/12/2026) "mantém a taxa Selic em 13,75%" · **Ata da 283ª reunião (8 e 9/12/2026)**, publicada em 15/12/2026, https://www.bcb.gov.br/content/copom/atascopom/Copom283-not20261209283.pdf (texto lido via https://www.bcb.gov.br/api/servico/sitebcb/copom/atas_detalhes?nro_reuniao=283, 2026-12-15): seções A–D; Focus 5,2% (2026) e 5,3% (2027); projeção do Copom de 3,6% para o 2º tri de 2028, "atual horizonte relevante"; riscos "com assimetria altista"; "a política monetária em patamar restritivo mantém taxas de juros do crédito livre bastante elevadas"; "o arrefecimento da demanda agregada é um elemento essencial"; "exige-se uma restrição monetária maior e por mais tempo do que outrora seria apropriado"; decisão de manter 13,75%; "serenidade e cautela"; votantes: Gabriel Muricca Galípolo (presidente) e mais seis diretores · LC 179/2021 (objetivos do BC, lida para a aula 2.1) |
 | Caso real | O ciclo de 2020 a 2026: Selic de 2% (ago/2020) a 13,75% (ago/2022), com a inflação de 2021 em 10,06%; a 15% (jun/2025); cortes de 0,25 ponto a partir de mar/2026 até 13,75% (set/2026); mantida em nov e dez/2026. E a ata da 283ª reunião, publicada em 15/12/2026, lida parte por parte. |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho |
-| Mudanças | v1 (2026-12-15): primeira versão. Traz do caderno M3 §0 o item "Selic" inteiro (definição, Copom a cada ~45 dias, 13,75% em dez/2026, "quando a Selic sobe, o resto dos juros sobe junto"), agora com o mecanismo e a leitura da ata. O CDI fica para a aula 2.3; o efeito dos juros no preço, para a 2.4. Exercício do módulo (GRADE: "ler uma ata do Copom") feito aqui. Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). |
+| Mudanças | v1 (2026-12-15): primeira versão. Traz do caderno M3 §0 o item "Selic" inteiro (definição, Copom a cada ~45 dias, 13,75% em dez/2026, "quando a Selic sobe, o resto dos juros sobe junto"), agora com o mecanismo e a leitura da ata. O CDI fica para a aula 2.3; o efeito dos juros no preço, para a 2.4. Exercício do módulo (GRADE: "ler uma ata do Copom") feito aqui. Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção | não produzida (fase de conteúdo, sem mídia) |
 
 ---
@@ -131,15 +131,27 @@ As crenças erradas.
 "A ata diz o que o Copom vai fazer." Ela diz como o Copom pensa. Decisão futura depende dos dados futuros.
 "Selic alta é sempre bom para quem investe." É bom para a renda fixa pós-fixada. Mas, quando os juros sobem, os preços de muitos ativos que pagam renda caem, e isso é o assunto da aula quatro.
 
-### 7. Com a IA (≈ 25 s)
+### 7. Com a IA (≈ 1 min 40 s)
 
-**TELA:** um cartão "peça à IA": "resuma a última ata do Copom em cinco linhas: decisão, projeção no horizonte relevante, expectativas, balanço de riscos e sinal. Cite o número da reunião e a data". Um cartão "confira", com três itens que ganham ✗: "Selic de memória, antiga", "inventou um 'próximo corte de X pontos'", "confundiu comunicado com ata, ou meta com Selic efetiva".
+#### IA1 — o básico com a IA
+
+**TELA:** um cartão "peça à IA": "O que é a Selic, quem decide e por quê? Qual é a meta hoje? Diga a reunião e a data." Um cartão "a IA devolveu" (exemplo): "A Selic é a taxa básica de juros da economia. O Copom a define oito vezes por ano: sobe para segurar a inflação e cai para estimular a economia. A meta atual é de 10,5% ao ano." Um cartão "confira": "o mecanismo ✓"; "'10,5%' sem reunião nem data ✗ (reunião 283, dez/2026: 13,75%)".
 
 **NARRAÇÃO:**
-A IA resume bem uma ata, desde que você dê o texto ou peça a fonte. Confira três erros.
-Ela pode dar uma Selic antiga, de memória. Confira o número da reunião e a data.
-Ela pode inventar uma promessa que a ata não fez, como "o Copom sinalizou corte de meio ponto". Procure a frase no texto.
-E ela pode confundir o comunicado com a ata, ou a meta com a Selic efetiva.
+Agora, a aula feita com um assistente de IA. Primeiro, o básico. Peça: "o que é a Selic, quem decide e por quê? Qual é a meta hoje? Diga a reunião e a data".
+Uma resposta típica acerta o mecanismo: a taxa básica, definida pelo Copom oito vezes por ano, que sobe para segurar a inflação e cai para estimular a economia. Confira com a seção dois: certo.
+Mas a meta vem de memória: dez e meio por cento, sem reunião e sem data. A Selic pode mudar a cada reunião. Em dezembro de 2026, na reunião duzentos e oitenta e três, a meta era de treze vírgula setenta e cinco. Confira o número da reunião e a data na página do Banco Central.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um cartão "peça à IA": "Segue o texto da ata da reunião 283 (dez/2026). Resuma as cinco linhas: decisão, inflação projetada × meta, expectativas, balanço de riscos e sinal, citando a frase da ata de cada uma. E calcule a Selic real com o IPCA de 12 meses de 4,82%." Resposta de exemplo: "Decisão: manter 13,75%. Projeção: 3,6% no 2º tri de 2028, acima da meta de 3%. O Copom sinalizou corte de 0,5 ponto na próxima reunião. A Selic efetiva é de 13,75%. Selic real: 13,75 − 4,82 = 8,93%. Fonte: comunicado de 9/12." Marcas: "decisão e projeção ✓"; "promessa que a ata não fez ✗: procure a frase"; "meta ≠ efetiva ✗ (efetiva: 13,65%)"; "comunicado ≠ ata ✗ (ata: 15/12)"; "subtraiu ✗ (1,1375 ÷ 1,0482 − 1 = 8,52%)".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Aplique as partes A dois e A quatro: cole na IA o texto da ata de dezembro e peça as cinco linhas, cada uma com a frase da ata que a sustenta, e a Selic real.
+A IA resume bem uma ata quando você dá o texto. A decisão e a projeção saem certas: manter treze vírgula setenta e cinco, e inflação projetada de três vírgula seis, acima da meta.
+Os erros típicos deste nível. Ela inventa uma promessa que a ata não fez: "o Copom sinalizou corte de meio ponto". Procure a frase no texto; a ata dá as razões, não o próximo número.
+Ela confunde a meta com a Selic efetiva, que estava em treze vírgula sessenta e cinco. Ela cita o comunicado como se fosse a ata. E ela subtrai a inflação, quando a Selic real se calcula dividindo: oito vírgula cinquenta e dois por cento.
+A leitura da direção é sua, e é análise, não promessa.
 
 ### 8. Fechamento (≈ 25 s)
 

@@ -168,9 +168,14 @@ Explique por que o tempo de resposta não cresce "em linha reta" com a utilizaç
 - *Gabarito:* perto do máximo, qualquer variação de chegada forma fila, e quem chega espera os que estão na frente. No modelo simples, a 50% de uso cada pedido leva o dobro do tempo de serviço; a 90%, dez vezes. O teto deixa folga para o pico dentro do pico, antes da curva subir.
 - *Erro típico:* "dobrar a carga dobra o tempo". A curva é quase plana no começo e dispara no fim.
 
+**P17 · O4 · interpretar · → §8**
+A IA leu o teste de carga (meta: p99 até 400 ms, erro abaixo de 0,1%) e respondeu: "No degrau de 100 VUs a vazão foi 450/s, com p99 de 1.900 ms e 2% de erro; no de 50 VUs, 390/s, p99 de 300 ms, 0% de erro. Capacidade: 450/s. Para 3.000/s no pico: 3.000 ÷ 450 ≈ 7 instâncias." Corrija.
+- *Gabarito:* a capacidade é a do último degrau em que tudo estava dentro: 390/s (no de 100 VUs, p99 e erro estouraram). 3.000 ÷ 390 ≈ 7,7 → 8, mais 1 de folga = 9 instâncias. A IA errou o degrau, arredondou para baixo e esqueceu a folga.
+- *Erro típico:* só somar a instância de folga e manter os 450/s. O degrau errado já põe o sistema fora da meta no pico.
+
 ### Conferência nos dois sentidos
-- **Todo objetivo tem pergunta:** O1: P1, P2, P14, P16 · O2: P3, P4 · O3: P5, P6 · O4: P7, P8 · O5: P9, P10 · O6: P11, P12, P13, P15.
-- **Contagem por tipo:** explicar 1 (P16) · calcular 5 (P3, P4, P5, P9, P10) · achar 1 (P8) · diferenciar 2 (P1, P2) · decidir 3 (P6, P11, P12) · refutar 2 (P13, P14) · interpretar 2 (P7, P15). **Total: 16.**
+- **Todo objetivo tem pergunta:** O1: P1, P2, P14, P16 · O2: P3, P4 · O3: P5, P6 · O4: P7, P8, P17 · O5: P9, P10 · O6: P11, P12, P13, P15.
+- **Contagem por tipo:** explicar 1 (P16) · calcular 5 (P3, P4, P5, P9, P10) · achar 1 (P8) · diferenciar 2 (P1, P2) · decidir 3 (P6, P11, P12) · refutar 2 (P13, P14) · interpretar 3 (P7, P15, P17). **Total: 17.**
 - **Ponteiros:** §2–§8, A1–A3 e `aula 1.2 §5` (anterior); nenhum para aula posterior.
 - **Números das perguntas ≠ exemplos:** todos diferentes dos da aula (3.000/s, 400/s, 2.000 em andamento, 4 min, 3³).
 - **Releitura como aluno:** P8 depende de A1 (nomes das linhas e a opção do p99); P11 depende do limite do banco, que vem no enunciado, e da conta do pool da aula 1.2 §5.
@@ -181,3 +186,4 @@ Explique por que o tempo de resposta não cresce "em linha reta" com a utilizaç
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa do assunto em 7 camadas; objetivos O1–O6; banco de 16 perguntas com os 7 tipos. "Para aprofundar": A1 (teste de carga com k6 em degraus; ler vazão, p99 e erro; processador com `top`/`docker stats`; achar a vazão no teto numa tabela), A2 (lei de Little no serviço, no pool do banco — ligada à aula 1.2 §5 — e na sala de espera), A3 (tabela por serviço; vazão útil; amplificação; retentativas *t*^*c*). O exercício (passo 3) pedia um teste de carga sem ensinar a rodar e ler: agora aponta para A1. Glossário: usuário virtual, vazão útil. Narração 805 → 811 palavras (só a frase das tentativas no §6). Contas existentes conferidas (Little, 3³ = 27, 2.000 ÷ 4 = 500/min, modelo M/M/1): nenhum erro de precisão. Pendente: conferir o formato da saída do k6 na versão em uso. Ajuste pedido pelo orquestrador (alinhamento com a 6.9): §6 e A3 dizem o que é camada (quem chama e tenta; o fundo não conta) e que "até 3 tentativas" inclui a primeira; P10 e P13 reescritas (P13 agora cobra 4³ = 64).
 - **2026-12-15 (decisão do dono):** o "Para aprofundar" (leitura fora do vídeo) virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2…; os ponteiros `→ An` continuam válidos. Sem teto de tempo para a aula.
 - 2026-12-15 — checagem de fatos: 3 confirmados (k6: p99 fora do resumo padrão, nomes das três métricas, `stages`), 0 corrigidos, 0 sem fonte; nota sobre o formato novo do resumo (seções; `legacy` removido na v2.0.0)
+- **2026-12-15 (ordem nova da aula):** o Com a IA (§8) vem depois do Aprofundando e vira demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA); os ponteiros → §8 continuam válidos. Pergunta nova P17 (interpretar a saída da IA no IA2, → §8). Nenhuma parte A usava algo que só o Com a IA antigo apresentava.

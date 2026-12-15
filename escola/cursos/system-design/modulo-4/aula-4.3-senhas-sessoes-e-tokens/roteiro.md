@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 4 · Segurança básica (todo sistema precisa) |
-| Duração-alvo | ~12,3 min de narração (≈ 2152 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
+| Duração-alvo | ~13,1 min de narração (≈ 2291 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
 | Objetivo | Ao final, o aluno sabe guardar senha do jeito certo, entendendo cada degrau pela história do ataque (texto puro → hash rápido → sal → custo → Argon2id + pepper), e escolhe entre sessão no servidor e token assinado pelo que cada um custa, sobretudo na hora de revogar o acesso. |
 | Pré-requisito | Aula 4.1 (autenticação) · Aula 4.2 (HTTPS) · Aula 3.1 (onde mora o estado) |
 | Fontes (internas, não narradas) | S3 L03 51:00–51:30 · S3 insight I1-35 · E1, vídeo `E1:V19` [02:02–37:00] (a escada de ataque inteira: texto puro, hash rápido, mesma senha na mesma linha, tabela pré-calculada de senhas vazadas, sal, fator de custo, GPU, Argon2id com custo de memória, pepper) · E1, vídeo `E1:V11` [35:31–36:00] (token na URL, usado aqui como anti-exemplo) · OWASP Password Storage Cheat Sheet (ordem: Argon2id; scrypt; bcrypt com custo ≥ 10 em legado; PBKDF2 quando FIPS é exigido; pepper por HMAC ou cifra do hash, chave num cofre de segredos; refazer o hash no login quando os parâmetros mudam) · OWASP Authentication Cheat Sheet (comparação em tempo constante, limite de tentativas, MFA) · formato PHC de string de hash (Argon2) e formato modular do bcrypt (`$2b$`, 22 caracteres de sal, 31 de hash; lê no máximo 72 bytes da entrada) · Oechslin (2003) (rainbow table: cadeias com funções de redução, diferente de uma tabela de consulta simples) · RFC 9106 (Argon2) · OWASP Session Management Cheat Sheet · RFC 6265 (cookies: HttpOnly, Secure) · RFC 7519 (JWT) · OpenID Connect Core 1.0 (ID token) · RFC 6749 (OAuth 2.0) · OWASP Password Storage Cheat Sheet (piso para Argon2id: 19 MiB, 2 passadas, paralelismo 1) · OWASP Session Management e Authentication Cheat Sheets (novo identificador de sessão no login, fixação de sessão; mensagem de erro genérica, enumeração de contas) · checagem de fatos 2026-12-15: OWASP Password Storage Cheat Sheet: Argon2id mínimo m=19456 (19 MiB), t=2, p=1; bcrypt com custo mínimo 10, https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html (lido 2026-12-15) · `exp` 1767225600 = 2026-01-01 00:00 UTC (conferido com `date -u -r 1767225600`) |
 | Aplicação de referência | uma base vazada com senhas em MD5 (genérica, sem marca) · "Entrar com Google" · o login do clone (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (14 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): reescrita sobre a escada de ataque (texto puro → hash rápido → sal → custo → Argon2id + pepper), com bcrypt aceitável, pepper como HMAC num cofre e token na URL como anti-exemplo; continua uma aula só (G5 não aplicada) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): precisão ortográfica ("criptografia" minúsculo); piso de parâmetros da OWASP na tela; sessão: número novo a cada login (fixação) e apagar sessões ao sair ou trocar a senha; "Da prática" ganha a mensagem única de login (enumeração de contas); bloco novo "Com a IA" (hash rápido ou sal fixo, comparação com `==`, senha no log); checklist do exercício com log e mensagem de erro · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 14 perguntas em `banco-de-perguntas.md`; "Para aprofundar" A1 (a conta do atacante, com e sem sal, rápido × lento), A2 (ler a coluna de senha pelo formato), A3 (as três funções da biblioteca, refazer o hash), A4 (ler um JWT: base64url, `exp` em tempo Unix, `alg` fixado pelo servidor), A5 (revogar: janela de exposição, rotação do token de renovação), A6 (ver o cookie no navegador; `HttpOnly` × `document.cookie`), A7 (OAuth 2.0 × OpenID Connect, ID token); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | v1 (2026-12-04): reescrita sobre a escada de ataque (texto puro → hash rápido → sal → custo → Argon2id + pepper), com bcrypt aceitável, pepper como HMAC num cofre e token na URL como anti-exemplo; continua uma aula só (G5 não aplicada) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): precisão ortográfica ("criptografia" minúsculo); piso de parâmetros da OWASP na tela; sessão: número novo a cada login (fixação) e apagar sessões ao sair ou trocar a senha; "Da prática" ganha a mensagem única de login (enumeração de contas); bloco novo "Com a IA" (hash rápido ou sal fixo, comparação com `==`, senha no log); checklist do exercício com log e mensagem de erro · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 14 perguntas em `banco-de-perguntas.md`; "Para aprofundar" A1 (a conta do atacante, com e sem sal, rápido × lento), A2 (ler a coluna de senha pelo formato), A3 (as três funções da biblioteca, refazer o hash), A4 (ler um JWT: base64url, `exp` em tempo Unix, `alg` fixado pelo servidor), A5 (revogar: janela de exposição, rotação do token de renovação), A6 (ver o cookie no navegador; `HttpOnly` × `document.cookie`), A7 (OAuth 2.0 × OpenID Connect, ID token); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Versões precisas ensinadas | tabela de consulta ≠ rainbow table · bcrypt continua aceitável (custo ≥ 10) onde já existe; a conta de GPU da fonte é ilustrativa, não medida · pepper aplicado como chave de HMAC, guardado num cofre (concatenar pode passar dos 72 bytes que o bcrypt lê) · hash ≠ criptografia · JWT é credencial de portador: "não é segredo" vale para o conteúdo, não para o token |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
@@ -186,15 +186,28 @@ O **OAuth dois** é sobre **autorização delegada**. Você autoriza um app a us
 O **OpenID Connect** é uma camada por cima do OAuth dois que acrescenta a **autenticação**. O app recebe também um **ID token**, um JWT que diz quem fez login, quem emitiu, para qual app ele é, e até quando vale. O "Entrar com Google" usa o OpenID Connect.
 O app confere o ID token: a assinatura, o emissor, o destinatário, que precisa ser o seu app, e a validade. E depois, a autorização continua sendo sua, como na aula 4.1.
 
-### 9. Com a IA (≈ 30 s)
+### 9. Com a IA (≈ 1 min 15 s)
 
-**TELA:** um cartão "peça à IA" com o pedido "cadastro e login com Argon2id, usando a biblioteca padrão da linguagem". Ao lado, um cartão "confira" com três itens que ganham ✗ um de cada vez: "`sha256(senha)` ou um sal fixo no código", "`if hash == hash_digitado`" e uma linha de log genérica com `"senha": "…"` no corpo do pedido.
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal com o Claude Code, como exemplo de assistente. O pedido, em texto: "Escreva o cadastro e o login deste app com Argon2id, usando a biblioteca padrão da linguagem." O código devolvido rola, e um cartão "confira" com três itens se acende, cada um com a linha que o dispara: "`sha256(senha)` ou um sal fixo no código" ✗, "`if hash == hash_digitado`" ✗ e uma linha de log genérica com `"senha": "…"` no corpo do pedido ✗.
 
 **NARRAÇÃO:**
-A IA escreve um login completo em segundos. Peça com Argon dois i-dê e a biblioteca padrão da sua linguagem, e confira três coisas.
-Se aparecer um hash rápido, como SHA duzentos e cinquenta e seis, ou um sal fixo no código, recuse.
+Agora, a aula feita com um assistente de IA. Aqui, o Claude Code, como exemplo. A IA escreve um login completo em segundos. Peça com Argon dois i-dê e a biblioteca padrão da sua linguagem, e confira três coisas.
+Se aparecer um hash rápido, como SHA duzentos e cinquenta e seis, ou um sal fixo no código, recuse. É um degrau abaixo na escada.
 Se a comparação for feita na mão, com um sinal de igual, troque pela função de verificação da biblioteca.
 E procure os logs: é comum o código registrar o corpo inteiro do pedido, com a senha aberta dentro.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o pedido: "Agora o depois do login: emita o token de acesso e o token de renovação, e explique este JWT", com um token de teste colado. A explicação devolvida aparece, e três itens ganham ✗ um de cada vez: "'o JWT é cifrado, então pode levar o e-mail e o CPF'", "o servidor confere com o `alg` que vem no token" e "token de acesso com validade de 30 dias, sem renovação". Ao lado, um cartão "confira" com ✓: "`ph.check_needs_rehash` depois do login certo?", "`exp` em minutos?", "renovação trocada a cada uso?".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça a emissão dos tokens e a leitura de um JWT de teste, como na parte quatro. Três erros para pegar.
+A IA diz que o JWT é cifrado. Não é: o conteúdo é só codificado, e qualquer um lê. Nada de dado pessoal dentro.
+Ela confere a assinatura com o algoritmo que o próprio token diz. O servidor usa o algoritmo que ele espera, e recusa o "nenhum".
+E ela dá ao token de acesso trinta dias de vida. A janela de exposição é a validade: o token de acesso dura minutos, e a renovação é trocada a cada uso.
+E confira se o login refaz o hash antigo, com a terceira função da biblioteca.
 
 ### 10. Fechamento (≈ 15 s)
 

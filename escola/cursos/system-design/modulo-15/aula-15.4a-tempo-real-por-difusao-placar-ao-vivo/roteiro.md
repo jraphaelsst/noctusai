@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 15 · Projetando sistemas de ponta a ponta |
-| Duração-alvo | ~11,1 min de narração (≈ 1.937 palavras a ~175 palavras/min; sem teto de tempo, decisão do dono 2026-12-15), mais as pausas de interação; inclui a seção "Aprofundando" (≈ 977 palavras) |
+| Duração-alvo | ~12,1 min de narração (≈ 2.126 palavras a ~175 palavras/min; sem teto de tempo, decisão do dono 2026-12-15), mais as pausas de interação; inclui a seção "Aprofundando" (≈ 977 palavras) e a seção "Com a IA" (≈ 267 palavras) |
 | Objetivo | Ao final, o aluno empurra o mesmo estado para milhões de telas: sobe a escada polling → long polling → SSE → WebSocket escolhendo pela direção da conversa, usa Pub/Sub sabendo que ele perde mensagem no reconectar (e por que o placar tolera), calcula conexões por nó e a banda de um gol, e reconhece SSE que virou polling sem querer. |
 | Pré-requisito | Aula 15.1 · 1.6 (HTTP, 101) · 6.5 (balanceador) · 6.6 (cache) · 7.5 (idempotência) · 13.2 (fila × log) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V11` [01:31–11:30] (os quatro transportes) e [33:31–35:01] (uma conexão com o Pub/Sub por processo, não por cliente) · `E1:V12` [00:31–01:30], [16:01–16:30], [40:31–46:00] (placar: estado completo no cache, Pub/Sub por partida, mapa de conexões na memória do servidor) · MDN, "Using server-sent events" e `EventSource` (formato `data:`/`event:`/`id:`/`retry:`, `Last-Event-ID`, limite de 6 conexões por origem no HTTP/1.1) · WHATWG HTML Living Standard, seção Server-sent events · RFC 6455 (WebSocket, `101 Switching Protocols`) · docs do Redis Pub/Sub (entrega no máximo uma vez) · docs do nginx (`X-Accel-Buffering`) · mapa v2, decisões #1, #36 e flags da 15.4 · revisão 2026-12-05: caixa de ferramentas #44 (SSE que vira polling sem querer); conta de banda do gol nossa · checagem de fatos 2026-12-15: tempo ocioso padrão de 60 s do Application Load Balancer: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html · `proxy_read_timeout 60s` e `X-Accel-Buffering`: https://nginx.org/en/docs/http/ngx_http_proxy_module.html; todos lido 2026-12-15 |
 | Aplicação de referência | placar ao vivo de uma Copa do Mundo (real); na tela, placar genérico "Time A × Time B", sem marcas (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: partes A1–A5 (anatomia do stream SSE e como olhar com `curl -N` e DevTools; o que o `Last-Event-ID` faz e não faz, `204` encerra; a conta de cada degrau e do reconectar; abertura do WebSocket pela RFC 6455 e o proxy; buffer, tempo de silêncio e batimento); glossário +5; teste com ponteiros; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: partes A1–A5 (anatomia do stream SSE e como olhar com `curl -N` e DevTools; o que o `Last-Event-ID` faz e não faz, `204` encerra; a conta de cada degrau e do reconectar; abertura do WebSocket pela RFC 6455 e o proxy; buffer, tempo de silêncio e batimento); glossário +5; teste com ponteiros; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -117,7 +117,7 @@ E uma linha que começa com dois-pontos é um **comentário**. O navegador ignor
 No navegador, o objeto é o **EventSource**. Ele só faz GET e **não deixa você pôr cabeçalhos**. É daí que vem a tentação do token na URL. Cookies vão junto; para outra origem, com a opção withCredentials.
 E como olhar um stream? No terminal, com curl menos n maiúsculo. O menos n desliga o buffer do curl, e os eventos aparecem à medida que chegam.
 No Chrome, abra as ferramentas do desenvolvedor, aba Network, e clique na requisição do stream. A aba EventStream lista cada evento, com id, tipo e dado.
-Confira duas coisas: o tipo de conteúdo certo, e a requisição continuar **pendente**, aberta. Se ela termina em segundos e reaparece, é o polling sem querer que você vai ver na seção da prática.
+Confira duas coisas: o tipo de conteúdo certo, e a requisição continuar **pendente**, aberta. Se ela termina em segundos e reaparece, é o polling sem querer que o conselho da prática mostrou no log.
 
 #### A2 — O que o `Last-Event-ID` faz, e o que ele não faz
 
@@ -186,15 +186,28 @@ O segundo é o **tempo de silêncio**. Uma conexão sem nenhum byte por um tempo
 Um comentário de ping a cada quinze segundos fica bem abaixo disso.
 E o sintoma no log de acesso: requisições do stream terminando todas com a **mesma duração**, por exemplo sessenta segundos. Duração redonda e repetida é o tempo limite de alguém no caminho.
 
-### 8. Com a IA (≈ 35 s)
+### 8. Com a IA (≈ 1 min 30 s)
 
-**TELA:** uma janela de chat genérica, sem marca, devolve um servidor SSE. Três pontos ganham marca de falha (P14), um por vez: "`new EventSource('/stream?token=…')`" · "sem batimento, sem `id:`" · "uma assinatura no Pub/Sub por cliente". Ao lado, as correções: "cookie ou ticket curto" · "batimento + `id:`" · "uma assinatura por processo".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code, o exemplo do curso, com a etiqueta "qualquer assistente serve". O pedido, em texto: "Quero um placar ao vivo de futebol para 10 milhões de telas. Entre polling, long polling, SSE e WebSocket, qual transporte usar? Decida pela direção da conversa e diga o que vai em cada mensagem." A resposta da IA, curta: "a conversa é de mão única, servidor → cliente → SSE · Pub/Sub por partida · cada mensagem leva o placar completo com a versão · WebSocket só se o cliente também mandasse dados". Ao lado, o cartão "confira": "escolheu pela direção da conversa? ✓" · "mandou o estado completo com versão, não só 'saiu um gol'? ✓" · "e quantos nós de conexão? peça: 10 milhões ÷ 50 a 100 mil ≈ 100 a 200 nós".
 
 **NARRAÇÃO:**
-Peça à IA que você usa o servidor SSE do placar, e revise três pontos.
-Como o EventSource do navegador não manda cabeçalho, a IA costuma resolver a autenticação com o **token na URL**. Troque por cookie, ticket curto ou cliente que mande cabeçalho.
-Ela costuma esquecer o batimento e o `id:` em cada evento: funciona na sua máquina e cai atrás do proxy.
-E costuma abrir uma assinatura no Pub/Sub para cada cliente. Peça uma por processo.
+Agora, a aula inteira feita com uma IA. O exemplo do curso é o Claude Code, mas qualquer assistente serve. A IA executa; quem julga é você.
+Primeiro, o básico. Peça o transporte do placar, decidido pela direção da conversa, e o que vai em cada mensagem.
+Ela devolve: a conversa é de mão única, do servidor para o cliente, então SSE. Um canal de Pub/Sub por partida. E cada mensagem leva o placar completo, com a versão.
+Confira com a aula. A escolha veio pela direção, como na escada dos transportes. E o estado completo com versão é o que torna tolerável perder uma mensagem. Falta uma conta: quantos nós de conexão. Peça, e confira: dez milhões de telas, a cinquenta ou cem mil por nó, dá cem a duzentos nós.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. O pedido: "Agora escreva o servidor SSE do placar em Node, com autenticação, e me diga como testar atrás do nginx." A resposta da IA aparece, e três trechos ganham marca de falha (P14), um por vez, cada um com a correção ao lado: "`new EventSource('/stream?token=…')`" → "cookie ou ticket curto (A1)" · "sem batimento, sem `id:`" → "comentário `: ping` a cada 15 s + `id:` em cada evento (A1, A5)" · "uma assinatura no Pub/Sub por cliente" → "uma assinatura por processo". Depois, o teste com `curl -N` atrás do nginx: a resposta termina a cada 60 s, sempre com a mesma duração, e o aluno escreve ao lado: "tempo de silêncio do proxy → faltou o batimento (A5)".
+
+**NARRAÇÃO:**
+Agora, o aprofundado. Peça o servidor SSE do placar, com autenticação, e o teste atrás do nginx. Revise com as partes do Aprofundando. Três erros típicos aparecem nesse nível.
+Como o EventSource do navegador não manda cabeçalho, a IA costuma resolver a autenticação com o **token na URL**. Pela parte A1, troque por cookie, ticket curto ou cliente que mande cabeçalho.
+Ela costuma esquecer o batimento e o id em cada evento: funciona na sua máquina e cai atrás do proxy.
+E costuma abrir uma assinatura no Pub/Sub para cada cliente. Peça uma por processo, como no conselho da prática.
+Depois, teste você. No curl, a resposta termina a cada sessenta segundos, sempre com a mesma duração. Leia o sintoma da parte A5: é o tempo de silêncio do proxy cortando uma conexão sem batimento.
 
 ### 9. Fechamento (≈ 15 s)
 

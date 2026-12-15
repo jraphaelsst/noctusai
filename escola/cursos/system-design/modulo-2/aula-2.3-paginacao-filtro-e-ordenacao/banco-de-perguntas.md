@@ -141,6 +141,11 @@ Um feed de notícias usa cursor. O produto pede: "mostre quantas notícias há n
 - *Gabarito:* o cursor não salta páginas: é o custo da escolha. Se o feed só rola para frente, o pedido muda a natureza da tela; vale perguntar se "página 30" é necessidade real. O total exato também custa (contar milhões a cada pedido): se for preciso, mostrar aproximado ("mais de 1.000").
 - *Erro típico:* tentar simular "página 30" pedindo 29 cursores em sequência. São 29 idas e voltas para chegar lá.
 
+**P15 · O6 · interpretar · → §9, A1, A2**
+A IA entregou a paginação por cursor com `WHERE criado_em < :ultimo ORDER BY criado_em DESC, id DESC LIMIT :limite`, onde `:limite` vem direto do pedido do cliente. O que você aponta nesse trecho?
+- *Gabarito:* duas coisas. O `WHERE` compara só a data, mas a ordem usa o par data e `id`: com dois posts na mesma hora, um deles é pulado; o `WHERE` tem que comparar o par `(criado_em, id)`, na mesma ordem do `ORDER BY`. E o limite não tem teto: falta um padrão e um máximo (por exemplo, 20 e 100), com o servidor entregando o máximo ou recusando com 400.
+- *Erro típico:* olhar só o `ORDER BY`, que está certo, e não ver que o `WHERE` diverge dele.
+
 ### Cobertura
 
 | Objetivo | Perguntas |
@@ -150,7 +155,7 @@ Um feed de notícias usa cursor. O produto pede: "mostre quantas notícias há n
 | O3 | P5, P6, P14 |
 | O4 | P7, P8, P9 |
 | O5 | P10, P11 |
-| O6 | P12, P13 |
+| O6 | P12, P13, P15 |
 
 | Tipo | Perguntas |
 |---|---|
@@ -160,7 +165,7 @@ Um feed de notícias usa cursor. O produto pede: "mostre quantas notícias há n
 | diferenciar | P5 |
 | decidir | P6, P7, P13, P14 |
 | refutar | P4, P8 |
-| interpretar | P10, P11 |
+| interpretar | P10, P11, P15 |
 
 Teste da aula (no roteiro): T1 ≈ P6 (§3, §4, A3); T2 ≈ P7 (§4, A1); T3 ≈ P1/P12 (§2, §7, A2).
 
@@ -177,3 +182,4 @@ Teste da aula (no roteiro): T1 ≈ P6 (§3, §4, A3); T2 ≈ P7 (§4, A1); T3 �
 - Lacunas que ficaram: índices em profundidade (3.4) e log de mudanças/números confirmados fora de ordem (módulo 13); nenhuma pergunta os cobra além do que esta aula diz.
 - **2026-12-15 (decisão do dono: sem leitura fora do vídeo, sem teto de tempo):** o "Para aprofundar" do roteiro virou a seção narrada "Aprofundando" (NARRAÇÃO + TELA), com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo e agora apontam para conteúdo narrado na aula. Nenhuma pergunta mudou.
 - 2026-12-15 — checagem de fatos: 2 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados). Fontes com URL na ficha do roteiro.
+- 2026-12-15 — ordem nova (Da prática → Aprofundando → Com a IA): o Com a IA (§9) vira demonstração em IA1 (básico) e IA2 (aprofundando, com A1 e A2); os ponteiros §9 continuam valendo; nova P15 (interpretar a saída da IA, → §9, A1, A2).

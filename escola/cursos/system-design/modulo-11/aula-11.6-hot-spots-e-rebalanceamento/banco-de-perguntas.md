@@ -138,11 +138,24 @@ Um colega diz: "todo banco NoSQL usa hashing consistente, então não precisamos
 - *Gabarito:* nem todo. O Cassandra usa anel com nós virtuais; o Elasticsearch e o Couchbase usam número fixo de partições; o MongoDB, o HBase e o DynamoDB dividem faixas ou partições quando elas crescem. O esquema muda o custo de crescer e o que você precisa decidir no começo (por exemplo, o número de pedaços primários de um índice no Elasticsearch).
 - *Erro típico:* concordar porque o anel é o desenho mais famoso. Famoso não é universal.
 
+**P15 · O6 · interpretar · → §9, A1, A2, A3**
+A IA leu as métricas e respondeu:
+
+```
+carga por pedaço: P0 30% · P1 25% · P2 25% · P3 20% → P0 está quente
+ação 1: sufixo #0 a #15 em todas as chaves
+ação 2: passar de 9 para 10 pedaços com o resto da divisão → move ~10% dos dados
+```
+
+Avalie cada linha.
+- *Gabarito:* P0: 30 ÷ 25 = 1,2 vez a parte justa, abaixo da faixa de 1,5 a 2 vezes; não é ponto quente, e falta a contagem por chave (A1). Ação 1: sufixo em todas as chaves faz toda leitura juntar 16 pedaços; sufixo só nas chaves medidas como quentes, com o N saído da conta (A2). Ação 2: com o resto da divisão, de 9 para 10, movem cerca de **90%**; os 10% são do anel com nós virtuais (A3).
+- *Erro típico:* aceitar o "P0 está quente" sem a conta. Diferença pequena entre pedaços é normal; o limite vem da medida.
+
 ### Conferência nos dois sentidos (2026-12-15)
 
 - Toda pergunta aponta seção existente desta aula (§2–§9, A1–A4); nenhuma aponta aula posterior.
-- Objetivos cobertos: O1 (P1), O2 (P2, P11, P14), O3 (P4, P5, P6, P7), O4 (P3, P10), O5 (P8, P9), O6 (P12, P13).
-- Tipos: explicar (P1), calcular (P4, P5, P6, P7), achar (P8), diferenciar (P2, P11), decidir (P3, P10), refutar (P12, P13, P14), interpretar (P9).
+- Objetivos cobertos: O1 (P1), O2 (P2, P11, P14), O3 (P4, P5, P6, P7), O4 (P3, P10), O5 (P8, P9), O6 (P12, P13, P15).
+- Tipos: explicar (P1), calcular (P4, P5, P6, P7), achar (P8), diferenciar (P2, P11), decidir (P3, P10), refutar (P12, P13, P14), interpretar (P9, P15).
 - Exercício: o passo 4 usa §3; o passo 5 (`% 3 → % 5` e anel de 3 para 4) agora tem os números esperados ensinados em A3, para o aluno comparar com o script.
 
 ## Revisão
@@ -151,3 +164,4 @@ Um colega diz: "todo banco NoSQL usa hashing consistente, então não precisamos
 - **2026-12-15 (Aprofundando narrado, decisão do dono):** a antiga leitura "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (TELA + NARRAÇÃO, partes A1, A2… com os mesmos números); sem teto de tempo. Os ponteiros `→ An` continuam válidos; nenhuma pergunta mudou.
 - **Lacunas que ficaram:** nenhuma de conteúdo; os detalhes de produto em A4 foram conferidos em 2026-12-15 (fontes na ficha). A documentação muda com a versão: reconferir perto da gravação.
 - 2026-12-15 — checagem de fatos: 2 confirmados, 1 corrigidos, 0 sem fonte (mantidos marcados) — `num_tokens` 256 → 16 no Cassandra 4.0 e Contributor Insights confirmados; Couchbase corrigido de "1.024 vBuckets" para "número fixo escolhido na criação, em geral 1.024" (o Magma aceita 128; o macOS usa 64), na TELA e na NARRAÇÃO de A4
+- **2026-12-15 (ordem nova; Com a IA como demonstração, decisão do dono):** a seção Com a IA (§9) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA); os erros típicos antigos continuam nela. Nova pergunta P15 (interpretar a saída da IA no nível aprofundado). Banco com 15 perguntas; os ponteiros antigos para a seção Com a IA continuam válidos.

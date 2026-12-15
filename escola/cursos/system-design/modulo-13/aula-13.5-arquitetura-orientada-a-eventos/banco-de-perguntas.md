@@ -161,11 +161,16 @@ Um parceiro pede que seus eventos sigam o CloudEvents 1.0. Que atributos o envel
 - *Gabarito:* `id`, `source`, `type` e `specversion` ("1.0"); `time` é opcional (recomendado). O conteúdo do negócio vai em `data`, com a sua própria versão do formato.
 - *Erro típico:* pôr `time` como obrigatório ou confundir `specversion` com a versão do seu formato.
 
+**P17 · O7 · interpretar · → §8, §3, A2**
+Trecho gerado pela IA, dentro de uma transação: `db.save(pedido)`; `broker.publish({"tipo": "pedido_pago", "email": cliente.email})`; `enviar_email(cliente)`; e só então `commit`. Aponte os três problemas e a correção de cada um.
+- *Gabarito:* (1) gravar no banco e publicar no broker em sequência é escrita dupla: um dos dois pode acontecer sem o outro; o evento vai para a outbox, na mesma transação (módulo 12; §8). (2) o e-mail dentro do evento é dado pessoal copiado sem necessidade; o evento leva o id do cliente (§3). (3) o e-mail sai antes do commit: se a transação for desfeita, o cliente foi avisado de um pedido que não existe; a reação vai no gancho de "ao confirmar", recebendo o evento gravado (A2).
+- *Erro típico:* corrigir só a ordem das linhas e manter o `publish` direto. Mudar a ordem troca qual falha acontece, não remove a escrita dupla.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1, P16 · O2: P2, P3 · O3: P4, P5, P6 · O4: P7, P8 · O5: P9, P10 · O6: P11, P12, P13 · O7: P14, P15.
+- **Todo objetivo tem pergunta:** O1: P1, P16 · O2: P2, P3 · O3: P4, P5, P6 · O4: P7, P8 · O5: P9, P10 · O6: P11, P12, P13 · O7: P14, P15, P17.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** conta em série e volume em A1 (com a 7.3); `transaction.on_commit` em A2; magro × gordo em A3; sequência por entidade em A4; compatível × quebra em A5; CloudEvents em A6; dual write e consumidor com unicidade na 12.7 (anterior).
 - **Todo item do mapa tem seção:** sim.
-- **Contagem por tipo:** explicar 1 (P1) · calcular 2 (P9, P10) · achar 1 (P16) · diferenciar 2 (P8, P11) · decidir 5 (P2, P4, P5, P7, P12) · refutar 2 (P6, P13) · interpretar 3 (P3, P14, P15). **Total: 16.**
+- **Contagem por tipo:** explicar 1 (P1) · calcular 2 (P9, P10) · achar 1 (P16) · diferenciar 2 (P8, P11) · decidir 5 (P2, P4, P5, P7, P12) · refutar 2 (P6, P13) · interpretar 4 (P3, P14, P15, P17). **Total: 17.**
 
 ## Revisão
 
@@ -173,3 +178,4 @@ Um parceiro pede que seus eventos sigam o CloudEvents 1.0. Que atributos o envel
 - **Lacunas que ficaram:** nenhum caso real datado de empresa que migrou de cadeia síncrona para eventos (o marketplace segue como exemplo genérico, por decisão do dono).
 - **2026-12-15 (decisão do dono):** "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro, com as mesmas partes A1, A2… (os ponteiros `→ An` continuam valendo); sem teto de tempo. Narração: 2.050 palavras, 1.007 delas na seção nova.
 - **2026-12-15 — checagem de fatos:** 3 confirmados (os quatro atributos obrigatórios do CloudEvents 1.0, `time` opcional, os dois estilos de Fowler em 2017), 0 corrigidos, 0 sem fonte.
+- **2026-12-15 (Com a IA vira demonstração):** a ordem passou a ser Da prática → Aprofundando → Com a IA; a §8 "Com a IA" agora tem IA1 (o básico com a IA) e IA2 (aprofundando com a IA), com os erros típicos da versão anterior mantidos. P17 acrescentada (interpretar a saída da IA, → §8, §3, A2); total 17. Ponteiros `→ §8` existentes continuam válidos. Referências de seção corrigidas à ordem nova (Da prática é a §6): a conta da Black Friday na A1 (TELA e narração) dizia "seção sete". Narração: 2.250 palavras (274 no Com a IA, antes 74).

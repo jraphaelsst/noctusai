@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 0 · Como pensar em sistemas |
-| Duração-alvo | ~9,6 min de narração (≈ 1.684 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
+| Duração-alvo | ~10,4 min de narração (≈ 1.815 palavras a ~175 palavras/min), sem teto, mais as pausas de interação |
 | Objetivo | Ao final, o aluno explica qualquer escolha técnica dizendo o que ganha, o que perde e por quê, em vez de procurar "a melhor tecnologia". |
 | Pré-requisito | Aulas 0.1 a 0.3 |
 | Fontes (internas, não narradas) | DDIA cap. 1 (Twitter, pp. 9–11) · IEEE 754 (ponto flutuante binário) · Amazon, carta aos acionistas de 2015 (decisões de "porta de mão dupla") · S2 K6, K7 · S3 insights I2-47, I2-58 · E1, vídeo `E1:V34` [17:01–19:00] (triângulo de ferro; qualidade no centro, sacrificada quando os três vértices travam) · `E1:V58` [03:30–05:01] (todo padrão de projeto tem desvantagens) · `E1:V35` [11:01–11:40] (precisão exata × velocidade) · `E1:V05` [11:00–12:30] ("melhores para quê?") · `E1:V19` (hash lento de propósito, detalhado na 4.3). Não usado, por precisão: "trava pessimista ou otimista destrói a vazão" (otimista quase não custa com pouca contenção) · checagem de fatos 2026-12-15: Amazon, carta aos acionistas de 2015 (decisões Tipo 1, "one-way doors", e Tipo 2, "two-way doors"), https://sec.gov/Archives/edgar/data/1018724/000119312516530910/d168744dex991.htm (lido 2026-12-15) · palestra "Timelines at Scale" (R. Krikorian, Twitter, QCon 2012) resumida em https://highscalability.com/the-architecture-twitter-uses-to-deal-with-150m-active-users/ (lido 2026-12-15: 300 mil leituras de feed/s, >12 mil tweets/s em grandes eventos, contas com 23–31 milhões de seguidores; 4.600/s e 75 seguidores do DDIA cap. 1 não reconferidos) |
 | Aplicação de referência | Twitter/X (feed pré-calculado vs na hora), real · dinheiro em tipo exato e hash de senha lento, como trocas pequenas (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. São as perguntas P3, P5 e P10 do banco (`banco-de-perguntas.md`, 14 perguntas com gabarito), cada uma com o ponteiro da seção que a responde |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "Da prática" trocado pelo triângulo de ferro e pela pergunta "melhores para quê?"; nova seção com trocas pequenas (dinheiro exato, hash lento, padrões com desvantagens) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): precisão no dinheiro (o problema do ponto flutuante é representar centavos, não só a velocidade; ensina os dois caminhos, decimal exato e centavos inteiros); o pico do Twitter (acima de 12 mil/s) ao lado da média; decisão reversível × difícil de desfazer; nova seção 7 "Com a IA" (só vantagens; `float` para preço); teste reescrito em cenários (mural interno, `preco: float`); exercício ganha a comparação com a IA; glossário ganha ponto flutuante e decisão reversível; marcadores de tempo recontados · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O7 e banco de 14 perguntas em `banco-de-perguntas.md`; narração sem mudança (876 palavras); nova seção "Para aprofundar" (A1 a conta do Twitter: proporção e fan-out; A2 ver o ponto flutuante errar, o decimal certo e as parcelas em centavos; A3 o cartão de uma escolha; A4 portas de mão dupla e de mão única); teste com ponteiros; glossário ganha "proporção leitura/escrita" · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | v1 (2026-12-04): "Da prática" trocado pelo triângulo de ferro e pela pergunta "melhores para quê?"; nova seção com trocas pequenas (dinheiro exato, hash lento, padrões com desvantagens) · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): precisão no dinheiro (o problema do ponto flutuante é representar centavos, não só a velocidade; ensina os dois caminhos, decimal exato e centavos inteiros); o pico do Twitter (acima de 12 mil/s) ao lado da média; decisão reversível × difícil de desfazer; nova seção 7 "Com a IA" (só vantagens; `float` para preço); teste reescrito em cenários (mural interno, `preco: float`); exercício ganha a comparação com a IA; glossário ganha ponto flutuante e decisão reversível; marcadores de tempo recontados · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O7 e banco de 14 perguntas em `banco-de-perguntas.md`; narração sem mudança (876 palavras); nova seção "Para aprofundar" (A1 a conta do Twitter: proporção e fan-out; A2 ver o ponto flutuante errar, o decimal certo e as parcelas em centavos; A3 o cartão de uma escolha; A4 portas de mão dupla e de mão única); teste com ponteiros; glossário ganha "proporção leitura/escrita" · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -193,14 +193,25 @@ Tratar tudo como mão única deixa o time lento, discutindo a cor de um botão p
 Tratar uma mão única como mão dupla gera o erro caro. Por exemplo, escolher às pressas o formato do número do pedido, que vai impresso em notas e mensagens aos clientes, e descobrir depois que ele não pode mais mudar.
 A pergunta que separa os dois tipos é uma só: se eu errar, quanto custa voltar atrás?
 
-### 8. Com a IA (≈ 25 s)
+### 8. Com a IA (≈ 1 min 10 s)
 
-**TELA:** um cartão gerado pelo tile neutro "IA" com o título "vantagens": quatro linhas com ✓ e nenhuma linha de custo. O prato "o que eu pago" da balança fica vazio e ganha o halo de alerta. Ao lado, um trecho de código genérico, "preco: float", com a palavra "float" circulada.
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code (ou a IA que você usa), com o selo "demonstração · a IA executa, você julga". O pedido: "Para esta escolha da minha loja, 'guardar o número de curtidas num contador', diga o que se ganha, o que se paga e em que número a escolha mudaria." A resposta (exemplo), um cartão com o título "vantagens": quatro linhas com ✓, "o post abre rápido · menos carga no banco · escala melhor · boa prática", e nenhuma linha de custo. Embaixo: "em que número mudaria? depende". A balança da aula volta: o prato "o que eu pago" fica vazio e ganha o halo de alerta.
 
 **NARRAÇÃO:**
-Peça à IA, para cada escolha do seu projeto, o que se ganha, o que se paga e em que número a escolha mudaria.
-Dois erros comuns. Ela lista vantagens e esquece o custo, ou responde só "depende", sem dizer do quê. Se o prato do custo vier vazio, a análise não acabou.
-E, no código, ela ainda escreve preço como número de ponto flutuante. Procure por isso em todo código que mexe com dinheiro.
+Agora, a aula feita com uma IA. Aqui, o Claude Code; o pedido é o mesmo na IA que você usa.
+O básico: para uma escolha do seu projeto, peça o que se ganha, o que se paga e em que número a escolha mudaria.
+Voltaram quatro vantagens e nenhum custo. E, na pergunta do número, só "depende", sem dizer do quê. São os erros típicos deste assunto. Se o prato do custo vier vazio, a análise não acabou. Pergunte de volta: o que eu pago com isso? E depende de quê?
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o pedido: "Preencha o cartão de seis linhas para a escolha do formato do número do pedido. Depois, escreva a função que soma os itens do carrinho." A resposta (exemplo): o cartão, com a última linha "Fácil de desfazer? sim, é só um campo"; e um trecho de código genérico, "soma: float = 0.0 · para cada item: soma += item.preco". Marcas em tinta: "vai impresso em notas e mensagens → mão única (A4)" · a palavra "float" circulada: "dinheiro em ponto flutuante (A2) → Decimal("…") ou centavos inteiros".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça o cartão de seis linhas para uma escolha, e um código que mexe com dinheiro.
+No cartão, a linha "fácil de desfazer?" veio com "sim, é só um campo". Mas o número do pedido vai impresso em notas e em mensagens aos clientes. Pelo A quatro, é uma porta de mão única: merece calma, conta e conversa.
+E, no código, ela ainda escreve preço como número de ponto flutuante. Você viu no A dois o que acontece: zero vírgula um mais zero vírgula dois não dá zero vírgula três. Troque por decimal criado a partir de texto, ou por centavos inteiros. Procure por isso em todo código que mexe com dinheiro.
 
 ### 9. Fechamento (≈ 15 s)
 

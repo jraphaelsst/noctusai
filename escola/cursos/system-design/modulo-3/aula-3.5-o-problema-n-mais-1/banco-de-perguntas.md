@@ -163,14 +163,20 @@ Quantas consultas esse código faz por página, onde o problema se esconde, e o 
 - *Gabarito:* em paralelo, a espera de quem usa encurta, mas o banco ou a API recebe as mesmas 40 consultas. Com 1.000 pessoas abrindo a tela, são 40.000 em vez de 1.000 ou 2.000. O N+1 é um problema de quantidade; a correção diminui o número, pedindo em lote.
 - *Erro típico:* medir só o tempo de uma pessoa e concluir que resolveu.
 
+**P16 · O8 · interpretar · → §7, A2, A3**
+A IA entregou a "correção" do feed e mostrou a prova: "teste `test_feed_faz_no_maximo_2_consultas` passou; o feed foi montado com 1 post; agora o autor vem do cache, com validade de 5 minutos". O que essa prova prova, e o que você pede?
+- *Gabarito:* quase nada. Com 1 post, o N+1 faz 2 consultas (1 + 1) e passa num teste de "no máximo 2"; a lista precisa de vários itens (por exemplo, 20). E o cache não corrige: esconde o problema até expirar, e no primeiro acesso depois disso as consultas repetidas voltam. Peça a correção com JOIN ou lote, pelo nome do ORM (no Django, `select_related("autor")`), e o teste com 20 posts.
+- *Erro típico:* aceitar o "teste passou". O teste só vale com a lista que o N+1 faria crescer.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1, P15 · O2: P2, P3, P15 · O3: P4, P5 · O4: P6, P7 · O5: P8, P9, P10 · O6: P3, P11 · O7: P13 · O8: P12, P14.
+- **Todo objetivo tem pergunta:** O1: P1, P15 · O2: P2, P3, P15 · O3: P4, P5 · O4: P6, P7 · O5: P8, P9, P10 · O6: P3, P11 · O7: P13 · O8: P12, P14, P16.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** onde ligar o log, em A1; o `assertNumQueries` e a mensagem dele, em A2; `select_related` × `prefetch_related`, em A3; a multiplicação de linhas, a conta da API e o paralelo, em A4; paginação na aula 2.3 e contador guardado na aula 3.1 A1, as duas anteriores.
 - **Todo item do mapa tem seção:** sim; fica a lacuna de caso real datado.
-- **Contagem por tipo:** explicar 1 · calcular 2 · achar 2 · diferenciar 1 · decidir 2 · refutar 4 · interpretar 3. **Total: 15.**
+- **Contagem por tipo:** explicar 1 · calcular 2 · achar 2 · diferenciar 1 · decidir 2 · refutar 4 · interpretar 4. **Total: 16.**
 
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; objetivos O1–O8; banco de 15 perguntas. O roteiro ganhou "Para aprofundar" A1 (como ligar o log de consultas), A2 (o teste que conta consultas), A3 (o nome da correção em cada ORM) e A4 (as contas: consultas e espera, API pelo celular, paralelo não resolve, explosão de linhas, lista limitada, contador guardado). O exercício e o fechamento do projeto-espinha pediam "ligue o log" e "escreva um teste que falhe acima de N consultas" sem ensinar como; agora apontam para A1 e A2. Teste da aula: a pergunta 1 (só contar 51 consultas) virou uma de ler o log e corrigir; 2 e 3 mantidas; todas com ponteiros. Narração sem mudança (943 palavras). Nenhum erro de precisão encontrado no conteúdo existente.
 - **Lacunas que ficaram:** nenhum caso público datado de incidente por N+1. A frase do "Da prática" sobre entrevistas técnicas ("um dos erros que mais derrubam candidatos") é experiência nossa, não medida.
 - **2026-12-15 (decisão do dono: sem leitura fora do vídeo, sem teto de tempo):** o "Para aprofundar" do roteiro virou a seção narrada "Aprofundando" (NARRAÇÃO + TELA), com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo e agora apontam para conteúdo narrado na aula. Nenhuma pergunta mudou.
+- 2026-12-15 — ordem nova (Da prática → Aprofundando → Com a IA): o Com a IA (§7) vira demonstração em IA1 (básico) e IA2 (aprofundando, com A2 e A3); a abertura do Aprofundando dizia que o log de consultas e o teste que conta viriam no "Da prática", "logo a seguir": agora o §5 vem antes e a ponte diz "o conselho foi"; os ponteiros §7 continuam valendo; nova P16 (interpretar a saída da IA, → §7, A2, A3).

@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 3 · Dados: o básico que ninguém pode pular |
-| Duração-alvo | ~10,9 min de narração (≈ 1900 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
+| Duração-alvo | ~11,5 min de narração (≈ 2008 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
 | Objetivo | Ao final, o aluno distingue, num app real, o que é guardado (banco), o que é calculado (servidor) e o que é temporário (memória, cache), usando a pergunta "se sumir agora, o que se perde?". Sabe também que a tela pode ler uma cópia, mas a decisão lê a fonte. |
 | Pré-requisito | Módulo 0 (aula 0.2) · aula 1.4 (cliente e servidor) |
 | Fontes (internas, não narradas) | DDIA cap. 1 (pp. 1–3, fig. 1-1: banco, cache e código da aplicação como um sistema de dados) · S3 L04 (cache-aside; insights I1-78, I1-79) · S3 L05 (camada sem estado, `s3-expert-course-part2.md`) · conhecimento de livro-texto: sessão em memória vs armazenamento compartilhado, serviços sem estado, preço registrado no pedido · E1, vídeo `E1:V03` [07:31–08:31] (o saldo como reflexo do extrato: estado derivado) · exemplo genérico nosso (mensagem de chat apagada que sobrevive na notificação, no índice de busca e no backup) · LGPD, Lei 13.709/2018, art. 6º, III (necessidade/minimização). Versão precisa ensinada: o fenômeno é proliferação de cópias derivadas; minimização é coletar só o necessário · E1, caixa de ferramentas (privada): "decisão lê a fonte da verdade; tela lê cópia" (ES [24:30–26:00]) · conhecimento de livro-texto: dado derivado guardado (saldo materializado) atualizado na mesma transação; estado na memória do processo |
 | Aplicação de referência | carrinho do Mercado Livre (banco, sessão, cache), real (ver `../../APLICACOES-DE-REFERENCIA.md`). Só comportamento observável pelo usuário; nada sobre a arquitetura interna do app. Extrato bancário (saldo como soma das linhas), genérico. Mensagem de chat apagada que deixa rastro, genérico. |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo (15 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): saldo como reflexo do extrato (estado derivado) e "toda cópia tem vida própria" (proliferação de cópias derivadas, minimização) no "Da prática"; saiu o conselho do preço em cache. · exemplo trocado por um genérico (decisão do dono), 2026-12-04: "toda cópia tem vida própria" usa uma mensagem de chat apagada (notificação, índice de busca, backup). · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): dado derivado guardado (saldo) com a fonte clara e na mesma transação; "a tela lê cópia, a decisão lê a fonte"; bloco novo "Com a IA" (estado na memória do processo; decisão lida do cache); teste reescrito com cenários; exercício ganha o passo da decisão · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas (`banco-de-perguntas.md`); "Para aprofundar" A1–A4 (conta de guardar × recalcular e conferência; cache × derivado guardado e validade; como descobrir onde mora um dado; estado no aparelho); 2 termos no glossário; ponteiros no teste; exercício aponta para A3; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | v1 (2026-12-04): saldo como reflexo do extrato (estado derivado) e "toda cópia tem vida própria" (proliferação de cópias derivadas, minimização) no "Da prática"; saiu o conselho do preço em cache. · exemplo trocado por um genérico (decisão do dono), 2026-12-04: "toda cópia tem vida própria" usa uma mensagem de chat apagada (notificação, índice de busca, backup). · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): dado derivado guardado (saldo) com a fonte clara e na mesma transação; "a tela lê cópia, a decisão lê a fonte"; bloco novo "Com a IA" (estado na memória do processo; decisão lida do cache); teste reescrito com cenários; exercício ganha o passo da decisão · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas (`banco-de-perguntas.md`); "Para aprofundar" A1–A4 (conta de guardar × recalcular e conferência; cache × derivado guardado e validade; como descobrir onde mora um dado; estado no aparelho); 2 termos no glossário; ponteiros no teste; exercício aponta para A3; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -153,14 +153,25 @@ Por fim, o aparelho. O celular e o navegador também guardam coisas: o rascunho 
 Tudo isso é cópia ou temporário. O usuário pode apagar, pode trocar de aparelho. E pode **alterar** o que está ali.
 Por isso, o servidor nunca aceita do aparelho um preço ou um total. Ele recebe os itens e as quantidades, lê os preços do banco e calcula. O módulo quatro volta a esse ponto, com segurança.
 
-### 7. Com a IA (≈ 35 s)
+### 7. Com a IA (≈ 1 min 15 s)
 
-**TELA:** um cartão "peça à IA" com o pedido "para esta tela: o que é guardado, calculado e temporário? se sumir, o que se perde?". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: um trecho de código genérico `carrinhos = {}` no topo do servidor, com o rótulo "estado na memória do processo" e um ✗ quando um segundo servidor entra em cena; e uma seta "checar estoque" saindo da peça Cache, com ✗, trocada por uma seta saindo do Banco de dados, com ✓.
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal com o Claude Code, como exemplo de assistente. O pedido, em texto: "Para a tela do carrinho deste app: o que é guardado, o que é calculado e o que é temporário? Se cada coisa sumir, o que se perde?" A resposta, curta, em três linhas: "Guardado: os itens e as quantidades, no banco. Calculado: o total. Temporário: o cupom digitado e ainda não aplicado." Um cartão "confira": "de onde vem o dado que decide?". Uma quarta linha aparece na resposta: "o estoque mostrado vem do cache" e ganha um ponto de interrogação.
 
 **NARRAÇÃO:**
-Com a IA, peça a classificação de uma tela inteira: o que é guardado, o que é calculado, o que é temporário, e o que se perde se cada coisa sumir. Depois confira dois erros comuns.
-O primeiro é guardar estado na memória do próprio processo, como uma variável global com os carrinhos ou as sessões. Funciona no seu computador, com um servidor só, e quebra no próximo reinício ou no dia em que entra o segundo servidor.
-O segundo é decidir a partir de uma cópia: checar o estoque ou o saldo no cache antes de vender. Pergunte sempre: de onde vem o dado que decide?
+Agora, a aula feita com um assistente de IA. Aqui, o Claude Code, como exemplo. Peça a classificação de uma tela inteira: o que é guardado, o que é calculado, o que é temporário, e o que se perde se cada coisa sumir.
+A resposta bate com a aula: os itens guardados no banco, o total calculado, o cupom ainda não aplicado é temporário. Mas a última linha diz que o estoque vem do cache. Para mostrar, tudo bem. Para vender, não. Pergunte sempre: de onde vem o dado que decide?
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o pedido: "Vale guardar o saldo das contas ou recalcular a cada abertura? 2 milhões de clientes, 3 mil linhas de extrato em média, 4 aberturas por dia. Depois, escreva o serviço do carrinho." A conta devolvida aparece certa: "24 bilhões de linhas por dia × 8 milhões de leituras". No código do carrinho, dois trechos ganham ✗ um de cada vez: `carrinhos = {}` no topo do servidor, com o rótulo "estado na memória do processo" e um ✗ quando um segundo servidor entra em cena; e uma seta "checar estoque" saindo da peça Cache, com ✗, trocada por uma seta saindo do Banco de dados, com ✓.
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça a conta de guardar ou recalcular, com os números da parte um. Confira a multiplicação: aqui ela acertou. E repare se ela lembrou do preço: o saldo e a linha do extrato mudam juntos, na mesma transação.
+Depois, peça o código do carrinho e confira dois erros comuns.
+O primeiro é guardar estado na memória do próprio processo, como uma variável global com os carrinhos ou as sessões. Funciona no seu computador, com um servidor só, e quebra no próximo reinício ou no dia em que entra o segundo servidor. Você já sabe a prova: reinicie e veja o que sumiu.
+O segundo é decidir a partir de uma cópia: checar o estoque ou o saldo no cache antes de vender.
 
 ### 8. Fechamento (≈ 15 s)
 

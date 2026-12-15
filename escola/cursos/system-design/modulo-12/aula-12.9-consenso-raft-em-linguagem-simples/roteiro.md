@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 12 · Dados distribuídos II: consistência, transações e consenso |
-| Duração-alvo | ~10,9 min de narração (≈ 1905 palavras a ~175 palavras/min; sem teto, decisão do dono 2026-12-15), mais as pausas de interação |
+| Duração-alvo | ~12,2 min de narração (≈ 2130 palavras a ~175 palavras/min; sem teto, decisão do dono 2026-12-15), mais as pausas de interação |
 | Objetivo | Ao final, o aluno entende como máquinas concordam sobre um valor: líder eleito por maioria, mandatos numerados, log replicado e confirmado pela maioria, e o lado minoritário de uma partição que para de aceitar escritas. |
 | Pré-requisito | Aula 12.3 (pausas, token de cerca) · Aula 12.5 (CAP) · Aula 7.2 (failover) |
 | Fontes (internas, não narradas) | **Lacuna do especialista** (E1, vídeo `E1:V28` [39:00–39:31] só cita o Raft e aponta uma animação externa, que não é reproduzida). Núcleo: Ongaro e Ousterhout, *In Search of an Understandable Consensus Algorithm (Extended Version)*, USENIX ATC 2014 (papéis, mandatos, eleição com tempo aleatório, replicação do log, restrição de voto) · Ongaro, tese *Consensus: Bridging Theory and Practice*, 2014, cap. 6 (leituras: ReadIndex e leases) · raft.github.io (referência de estudo) · DDIA cap. 9 (consenso tolerante a falhas; usar um serviço de coordenação pronto em vez de implementar) · docs do etcd (FAQ: por que número ímpar de membros; tolerância a falhas) · docs do Kubernetes, *Operating etcd clusters for Kubernetes* · Ongaro e Ousterhout (2014) §5.6 (*broadcastTime ≪ electionTimeout ≪ MTBF*) · docs do etcd (revisão e *lease*; trava com revisão como token de cerca) · **Checagem de fatos 2026-12-15:** etcd: sinal de vida padrão 100 ms, espera da eleição padrão 1.000 ms, "Election timeouts must be at least 10 times the round-trip time": https://etcd.io/docs/v3.5/tuning/ (lido 2026-12-15) · colunas de `etcdctl endpoint status -w table` no 3.5 (endpoint, ID, version, db size, is leader, is learner, raft term, raft index, raft applied index, errors; o 3.6 acrescenta outras): https://raw.githubusercontent.com/etcd-io/etcd/release-3.5/etcdctl/ctlv3/command/printer.go e https://raw.githubusercontent.com/etcd-io/etcd/release-3.6/etcdctl/ctlv3/command/printer.go (lido 2026-12-15) · Raft, espera da eleição sorteada num intervalo como 150–300 ms: https://raft.github.io/raft.pdf (lido 2026-12-15) |
 | Precisão ensinada (⚠) | consenso não é "todos concordam": é a **maioria** que decide, e a maioria de quaisquer duas votações sempre tem uma máquina em comum; o lado minoritário de uma partição para de confirmar escritas (o Raft escolhe consistência, no sentido do CAP), mas um líder antigo pode servir leituras velhas, a menos que as leituras passem por ReadIndex (confirmar com a maioria) ou por leases; o Raft é **um dos** mais usados, não "o mais usado" (Paxos/Multi-Paxos no Spanner e no Chubby; o ZooKeeper usa ZAB); número par de máquinas não aumenta a tolerância (4 tolera 1, como 3); o líder antigo que volta descobre um mandato maior e deixa de ser líder; o "Da prática" desta aula é nosso e da literatura, não do especialista |
 | Aplicação de referência | etcd, o armazenamento do estado de um cluster Kubernetes (real) · eleição num cluster de 3 nós (simulada, visual) — ver `../../APLICACOES-DE-REFERENCIA.md` |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro. Mapa do assunto, objetivos e banco completo (15 perguntas) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada uma com ponteiro. Mapa do assunto, objetivos e banco completo (16 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): regra do tempo de espera da eleição (≫ ida e volta, ≪ intervalo entre falhas); revisão do etcd como token de cerca; custo da distância; bloco novo "Com a IA"; teste 2 vira cenário · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" com A1 (tabela maioria/tolerância; duas maiorias se cruzam), A2 (latência da escrita pela posição das máquinas; disco), A3 (espera da eleição em números: padrões do etcd, tempo sem líder), A4 (ReadIndex, *lease*, `--consistency=l/s`), A5 (ler `etcdctl endpoint status`), A6 (revisão como token de cerca em SQL); glossário + 2 termos; teste 3 ganha a pergunta da leitura; ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): regra do tempo de espera da eleição (≫ ida e volta, ≪ intervalo entre falhas); revisão do etcd como token de cerca; custo da distância; bloco novo "Com a IA"; teste 2 vira cenário · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: "Para aprofundar" com A1 (tabela maioria/tolerância; duas maiorias se cruzam), A2 (latência da escrita pela posição das máquinas; disco), A3 (espera da eleição em números: padrões do etcd, tempo sem líder), A4 (ReadIndex, *lease*, `--consistency=l/s`), A5 (ler `etcdctl endpoint status`), A6 (revisão como token de cerca em SQL); glossário + 2 termos; teste 3 ganha a pergunta da leitura; ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -183,13 +183,32 @@ Por último, juntando com a aula doze ponto três. Lá você viu o token de cerc
 Com o etcd, o número vem pronto. A trava devolve a **revisão** em que foi pega, por exemplo, mil e quarenta e três. O recurso protegido guarda a maior revisão que já viu, e só aceita escritas com revisão maior ou igual a ela.
 Um dono antigo, que acorda de uma pausa com a revisão mil e quarenta e um, muda zero linhas. É a escrita condicional da aula doze ponto um, com a revisão como condição.
 
-### 8. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 1 min 45 s)
 
-**TELA:** um cartão "peça à IA": "quantas falhas este desenho tolera, e o que acontece numa partição?". Ao lado, um cartão "confira", com dois itens: "eleição de líder com uma chave com prazo no cache, sem token de cerca? ✗" e "grupo com 2 ou 4 máquinas? ✗ (tolera o mesmo que 1 ou 3)".
+**TELA:** o título "Com a IA" e os dois rótulos que vêm a seguir: IA1 o básico com a IA · IA2 aprofundando com a IA. Num canto, a etiqueta "a IA executa, você julga". O assistente aparece como um terminal genérico do Claude Code (exemplo; vale qualquer assistente).
 
 **NARRAÇÃO:**
-Com a IA, o risco não é ela escrever um Raft. É inventar consenso sem perceber. Dois sinais: uma eleição de líder feita com uma chave com prazo no cache, sem token de cerca; ou um grupo de duas ou quatro máquinas, que tolera tantas falhas quanto um grupo menor.
-Peça à IA para dizer quantas falhas o desenho tolera e o que acontece numa partição. Se a resposta não falar em maioria, desconfie.
+Agora a aula de novo, com um assistente de IA. O exemplo aqui é o Claude Code, mas vale para qualquer assistente. A IA executa; quem julga é você, com o que acabou de aprender. E ela nem sempre acerta.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o pedido, em texto: "Meu grupo de consenso tem 4 máquinas. Quantas falhas ele tolera, e o que acontece numa partição de 2 contra 2?" Embaixo, uma resposta plausível: "maioria = 3 · tolera 1 falha (o mesmo que 3 máquinas)" · "2 × 2: nenhum lado tem maioria → nenhum aceita escritas". Ao lado, o cartão "confira": "fala em maioria? ✓" · "4 tolera o mesmo que 3? ✓ prefira número ímpar" · "'os dois lados continuam escrevendo'? (se aparecer, ✗: cérebro dividido)".
+
+**NARRAÇÃO:**
+Primeiro o básico. Descreva o grupo à IA, por exemplo quatro máquinas, e pergunte quantas falhas ele tolera e o que acontece numa partição de dois contra dois.
+Uma resposta boa faz a conta da maioria: três de quatro, então tolera uma falha, igual a um grupo de três. E, na partição de dois contra dois, nenhum lado tem maioria, então nenhum aceita escritas.
+Confira com a aula. Se a resposta não falar em maioria, desconfie. Se disser que os dois lados continuam escrevendo, é o cérebro dividido que o Raft existe para evitar.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** novo pedido: "Preciso que só um processo trabalhe nesta fila por vez. Escreva a eleição de líder." O código devolvido, com trechos em alerta: `cache.set("lider", eu, nx=True, px=10000)` renovado a cada 5 s · o líder gravando direto no banco, sem revisão · para saber quem é o dono, `etcdctl get /lider --consistency=s`. Quatro cartões "pegue na revisão": "eleição com chave com prazo no cache, sem token de cerca? ✗ consenso inventado" · "use um serviço pronto e a revisão como token: `… WHERE ultima_revisao <= :rev` (A6)" · "leitura serializável para decidir quem é o dono? ✗ linearizável (A4)" · "espera da eleição e tempo sem líder? (A3)". No canto: `etcdctl endpoint status --cluster -w table` (A5).
+
+**NARRAÇÃO:**
+Agora o aprofundando. Peça à IA uma eleição de líder, por exemplo, para que só um processo trabalhe numa fila por vez.
+Aqui o risco não é ela escrever um Raft. É inventar consenso sem perceber. O sinal mais comum: uma eleição feita com uma chave com prazo no cache, e o líder gravando direto no banco, sem token de cerca. Um líder que pausa volta e grava junto com o novo.
+Peça o caminho da aula: um serviço pronto, como o etcd, e a revisão da trava como token de cerca no banco, da parte A6.
+Depois confira a leitura. Para saber quem é o dono da trava, ela usou a leitura linearizável ou a serializável? A parte A4 mostrou: para decidir, a linearizável.
+E peça os números: qual é a espera da eleição, e quanto tempo o grupo fica sem líder quando o líder cai, com a conta da parte A3. Para conferir o grupo rodando, use o comando de status da parte A5.
 
 ### 9. Fechamento do módulo (≈ 20 s)
 

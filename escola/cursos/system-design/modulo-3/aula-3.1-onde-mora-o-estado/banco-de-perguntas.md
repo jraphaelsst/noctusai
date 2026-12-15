@@ -160,14 +160,20 @@ Para depurar um erro, alguém propõe gravar no log o corpo inteiro de cada requ
 - *Gabarito:* o log é uma cópia derivada: quem vai apagá-lo, e quando? Precisa mesmo do CPF e do endereço para depurar? Pela minimização, grave só o necessário (o id do pedido e o tipo de erro); o dado completo continua na fonte.
 - *Erro típico:* "log é interno, então não conta". Log é cópia, sobrevive à fonte e se espalha.
 
+**P16 · O7 · interpretar · → §7, A2, A3**
+A IA escreveu o serviço do carrinho e explicou: "o carrinho fica em `carrinhos = {}` para ser rápido; o estoque é conferido no cache antes de fechar a compra, com validade de 60 segundos". Leia a explicação: o que vai falhar, quando, e o que você pede no lugar?
+- *Gabarito:* dois problemas. O carrinho na memória do processo some no próximo reinício e não aparece para um segundo servidor (a prova é reiniciar e repetir). O estoque conferido no cache pode estar até 60 segundos velho, contados da cópia: dá para vender o que acabou. Peça o carrinho num lugar compartilhado (banco ou cache compartilhado) e a conferência do estoque no banco, que é a fonte, na hora de decidir.
+- *Erro típico:* aceitar o cache porque "60 segundos é pouco". Para mostrar, tudo bem; para decidir uma venda, qualquer atraso vende o que não existe.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1, P11 · O2: P7, P13 · O3: P3, P4, P12 · O4: P8, P14 · O5: P9, P11 · O6: P2 · O7: P5, P6 · O8: P10, P15.
+- **Todo objetivo tem pergunta:** O1: P1, P11 · O2: P7, P13 · O3: P3, P4, P12 · O4: P8, P14 · O5: P9, P11 · O6: P2 · O7: P5, P6, P16 · O8: P10, P15.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** a conta de linhas por dia e a conferência estão em A1; a validade contada a partir da cópia, em A2; os testes de outro aparelho e de reinício, em A3; o restante, em §2–§5.
 - **Todo item do mapa tem seção:** sim; a única lacuna é de caso real datado (ver Revisão).
-- **Contagem por tipo:** explicar 2 · calcular 2 · achar 2 · diferenciar 1 · decidir 3 · refutar 3 · interpretar 2. **Total: 15.**
+- **Contagem por tipo:** explicar 2 · calcular 2 · achar 2 · diferenciar 1 · decidir 3 · refutar 3 · interpretar 3. **Total: 16.**
 
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar):** mapa em 7 camadas; objetivos O1–O8; banco de 15 perguntas. O roteiro ganhou "Para aprofundar" A1 (conta de guardar × recalcular; conferência), A2 (cache × derivado guardado; validade contada a partir da cópia; Steam 2015 retomado da aula 1.6), A3 (como descobrir onde mora um dado, no app e no código) e A4 (estado no aparelho, que nunca é fonte). Teste da aula mantido (já eram cenários de decisão), agora com ponteiros. Exercício, passo 2, aponta para A3. Glossário ganhou "validade do cache (TTL)" e "conferência". Narração sem mudança (1.015 palavras). Nenhum erro de precisão encontrado no conteúdo existente.
 - **Lacunas que ficaram:** nenhum caso real datado de sessão perdida por estado na memória (os exemplos seguem genéricos); a ordem de grandeza das latências fica na aula 1.1 e não é cobrada aqui.
 - **2026-12-15 (decisão do dono: sem leitura fora do vídeo, sem teto de tempo):** o "Para aprofundar" do roteiro virou a seção narrada "Aprofundando" (NARRAÇÃO + TELA), com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo e agora apontam para conteúdo narrado na aula. Nenhuma pergunta mudou.
+- 2026-12-15 — ordem nova (Da prática → Aprofundando → Com a IA): o Com a IA (§7) vira demonstração em IA1 (básico) e IA2 (aprofundando, com A1 e A3); os ponteiros §7 continuam valendo; nova P16 (interpretar a saída da IA, → §7, A2, A3).

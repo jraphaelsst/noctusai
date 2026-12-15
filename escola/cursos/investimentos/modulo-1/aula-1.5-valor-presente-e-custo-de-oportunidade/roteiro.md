@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 1 · Juros, inflação e tempo |
-| Duração-alvo | ~12,1 min de narração (≈ 2113 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
+| Duração-alvo | ~13,5 min de narração (≈ 2355 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando") |
 | Objetivo | Ao final, o aluno traz um valor futuro a valor presente (VP = VF ÷ (1 + i)ⁿ), explica a taxa de desconto como custo de oportunidade ("o que eu ganharia na melhor alternativa de risco e prazo parecidos", de preferência líquida), aplica a regra de ouro (fluxo real com taxa real, nominal com nominal), calcula o aporte mensal de uma meta com juros e o valor presente de uma série de parcelas, e faz essas contas na planilha e na Calculadora do Cidadão. |
 | Pré-requisito | Aula 1.4 (taxa real; caminho de volta nominal ↔ real) |
 | Fontes (internas, não narradas) | Caderno `M3-renda-fixa-e-tesouro.md` §1.1 (custo de oportunidade = o que se deixa de ganhar na melhor alternativa; vira conta de valor presente; R$ 1.000 em poder de compra de hoje em 5 anos a IPCA + 7,49% → R$ 696,88; regra de ouro: real com real, nominal com nominal; glossário "custo de oportunidade") e §3.1 (PU do Prefixado = 1.000 ÷ (1 + taxa)^anos) e §5 (Prefixado 2031: PU de resgate R$ 603,15 a 12,94% em 23/10/2026 e R$ 542,58 a 15,87% em 26/10/2026, Tesouro Transparente) · `05-valuation-e-preco-justo.md` §1 (VP = VF ÷ (1 + r)ⁿ; taxa de desconto = custo de oportunidade; R$ 1.000 em 5 anos a CDI 13,65% → R$ 527,42; regra de ouro) e §6 item 1 (valor do dinheiro no tempo, real × nominal, custo de oportunidade) · aula 0.6 A2 (meta de R$ 50.000 corrigida a R$ 63.269 em 2031; aporte sem juros R$ 1.054; "a conta com juros é do módulo 1") · aula 0.5 §3, A2 (CDI líquido 11,60% a.a. ≈ 0,92% a.m.) · aula 0.4 A3 (tabela do IR) · **BCB, Calculadora do Cidadão, "Aplicação com depósitos regulares"**, https://www3.bcb.gov.br/CALCIDADAO/publico/exibirFormAplicacaoDepositosRegulares.do?method=exibirFormAplicacaoDepositosRegulares (lido 2026-12-15): campos "número de meses", "taxa de juros mensal", "valor do depósito regular" (feito no início de cada mês), "valor obtido ao final"; calcula também o nº de meses, a taxa e o depósito · funções VP, VF, PGTO de planilha (Excel e Google Planilhas em português): conhecimento de uso · prazo de 4,15 anos implícito no PU do Prefixado 2031 em 23/10/2026: [conta nossa], coerente com a contagem em dias úteis (aula 1.2 A2) · aproximação de aplicar a taxa líquida de 11,60% a.a. mês a mês: [análise], o IR é cobrado no resgate |
 | Caso real | O preço do Tesouro Prefixado é um valor presente: em 23/10/2026, o Prefixado 2031 pagaria R$ 1.000 no vencimento, a uma taxa de 12,94% ao ano; 1.000 ÷ 1,1294^4,15 ≈ R$ 603, o preço oficial do dia (R$ 603,15). Três dias depois, com a taxa a 15,87%, o mesmo R$ 1.000 futuro valia R$ 542,58 hoje. |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta aponta a seção que a responde; banco completo em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho |
-| Mudanças | v1 (2026-12-15): primeira versão. Traz do caderno M3 o §1.1 (conceito; a aplicação como régua fica em 3.10, como na GRADE). Fecha a promessa da aula 0.6 A2 (aporte da meta com juros). O valor presente das parcelas prepara a aula 1.6. Perpetuidade e preço justo de um FII ficam para os módulos 7 e 12 (só menção). Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). |
+| Mudanças | v1 (2026-12-15): primeira versão. Traz do caderno M3 o §1.1 (conceito; a aplicação como régua fica em 3.10, como na GRADE). Fecha a promessa da aula 0.6 A2 (aporte da meta com juros). O valor presente das parcelas prepara a aula 1.6. Perpetuidade e preço justo de um FII ficam para os módulos 7 e 12 (só menção). Decisões aplicadas por recomendação (dono avalia): D6 ("Com a IA"), D7 ("Da prática" [análise]). · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção | não produzida (fase de conteúdo, sem mídia) |
 
 ---
@@ -135,15 +135,28 @@ E três crenças erradas.
 "Qualquer taxa serve para descontar." A taxa tem de ser a da sua melhor alternativa de risco e prazo parecidos, líquida, e real se o valor for real. Uma taxa errada dá uma resposta errada com cara de precisa.
 "Dinheiro parado não custa nada." Custa o que ele renderia na alternativa segura. É o custo de oportunidade.
 
-### 7. Com a IA (≈ 20 s)
+### 7. Com a IA (≈ 1 min 45 s)
 
-**TELA:** um cartão "peça à IA": "quanto valem hoje R$ 20.000 que vou receber em 3 anos, se a minha alternativa é um CDB que rende 12% ao ano bruto, com IR de 15%? Mostre a conta". Um cartão "confira", com três itens que ganham ✗: "usou taxa bruta", "multiplicou em vez de dividir", "descontou valor real com taxa nominal".
+#### IA1 — o básico com a IA
+
+**TELA:** um cartão "peça à IA": "Prefiro R$ 12.000 hoje ou R$ 14.000 daqui a 2 anos? Use o CDI de 13,65% ao ano e mostre a conta." Um cartão "a IA devolveu" (exemplo): "Trazendo para hoje: 14.000 ÷ 1,1365² ≈ R$ 10.839. É menos que R$ 12.000: fique com os 12 mil." Um cartão "confira": "os dois valores na mesma data ✓"; "dividiu, que é descontar ✓"; "o CDI é a sua melhor alternativa? você decide".
 
 **NARRAÇÃO:**
-A IA faz bem a conta de valor presente. Confira três erros.
-Ela pode usar a taxa bruta da alternativa, sem descontar o imposto.
-Ela pode trocar a direção: multiplicar quando devia dividir.
-E ela pode misturar real e nominal: descontar um valor "em dinheiro de hoje" com uma taxa que inclui inflação. Pergunte sempre: este valor é real ou nominal? E a taxa?
+Agora, a aula feita com um assistente de IA. Primeiro, o básico. Peça: "prefiro doze mil reais hoje ou catorze mil daqui a dois anos? Use o CDI de treze vírgula sessenta e cinco por cento ao ano e mostre a conta".
+Uma resposta típica traz os catorze mil para hoje: catorze mil dividido por um vírgula um três seis cinco ao quadrado, uns dez mil oitocentos e trinta e nove. Menos que doze mil: fique com os doze.
+Confira com a seção dois. Ela levou os dois valores para a mesma data, e dividiu, que é descontar. Certo.
+Mas repare na taxa: ela usou o CDI porque você mandou. A taxa certa é o seu custo de oportunidade, o que você ganharia de verdade na sua melhor alternativa. Isso a IA não sabe; quem sabe é você.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um cartão "peça à IA": "Minha alternativa é um CDB a 13,65% bruto. Quanto valem hoje R$ 15.000 daqui a 2 anos? Quanto vale hoje um dinheiro que, em 5 anos, vai comprar o que R$ 1.000 compram hoje? E qual aporte mensal leva a R$ 63.269 em 60 meses, a 0,92% ao mês?" Resposta de exemplo: "15.000 × 1,1365² ≈ R$ 19.375. Os R$ 1.000: 1.000 ÷ 1,1267⁵ ≈ R$ 550. Aporte (PGTO): ≈ R$ 795 por mês." Marcas: "multiplicou em vez de dividir ✗"; "taxa bruta, sem imposto ✗ (líquida 11,71% → ≈ R$ 12.020)"; "valor real com taxa nominal ✗ (real: 1.000 ÷ 1,0749⁵ ≈ R$ 696,88)"; "aporte ✓".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Aplique as partes A dois a A quatro: peça quanto valem hoje quinze mil reais daqui a dois anos, se a sua alternativa é um CDB; quanto vale hoje um dinheiro que, em cinco anos, vai comprar o que mil reais compram hoje; e o aporte mensal da meta da Bia.
+Os erros típicos aparecem. Ela troca a direção: multiplica os quinze mil por um mais a taxa, em vez de dividir.
+Ela usa a taxa bruta da alternativa, sem descontar o imposto. Com a taxa líquida, onze vírgula setenta e um, os quinze mil valem hoje uns doze mil e vinte.
+E ela mistura real e nominal: desconta os mil reais "em dinheiro de hoje" com uma taxa que inclui a inflação, e dá quinhentos e cinquenta. Valor real pede taxa real: seiscentos e noventa e seis e oitenta e oito.
+O aporte, uns setecentos e noventa e cinco por mês, ela acertou. Pergunte sempre: este valor é real ou nominal? E a taxa?
 
 ### 8. Fechamento (≈ 25 s)
 

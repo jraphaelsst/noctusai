@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 7 · Confiabilidade e operação |
-| Duração-alvo | ~8,3 min de narração (≈ 1459 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
+| Duração-alvo | ~9,2 min de narração (≈ 1615 palavras a ~175 palavras/min), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno quebra o sistema de propósito, com método, para confiar na recuperação: define o estado normal por uma métrica, escreve uma hipótese, injeta um defeito real com raio de impacto pequeno e condição de parada, observa e corrige; inclui a lentidão (falha cinza), não só a queda, e mede o tempo e o ponto de recuperação restaurando o backup. |
 | Pré-requisito | Aulas 7.1 a 7.7 (fecha o módulo) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V25` [18:01–19:30] (o livro *Chaos Engineering*: hipótese → injetar → observar → medir → fortalecer → repetir; o que se descobre: redundância mal projetada só duplica o problema, testes automatizados não pegam comportamento emergente, latência num serviço derruba outros em cascata) · E1, vídeo `E1:V08` [17:00–18:10] (o projeto próprio como laboratório; gerar carga artificial para estudar o que não se tem em escala real) · *Principles of Chaos Engineering* (principlesofchaos.org) · Rosenthal e Jones, *Chaos Engineering* (O'Reilly, 2020) · blog de tecnologia da Netflix: Chaos Monkey e "The Netflix Simian Army" (2011) · DDIA cap. 1 (injetar defeitos de propósito exercita o caminho de recuperação) · S3 insight I2-67 · *Principles of Chaos Engineering* · Huang et al., "Gray Failure" (HotOS 2017) · Google SRE cap. 26 (backup só vale com restauração testada; RTO e RPO) · caixa de ferramentas (privada) item 47 · **Checagem de fatos 2026-12-15:** Netflix, "Completing the Netflix Cloud Migration" (12/02/2016: início em agosto de 2008, fim em janeiro de 2016): https://about.netflix.com/en/news/completing-the-netflix-cloud-migration (lido 2026-12-15); Chaos Monkey "randomly terminating instances in production": https://netflix.github.io/chaosmonkey/ (lido 2026-12-15); Chaos Monkey já descrito em dez/2010: https://highscalability.com/netflix-continually-test-by-failing-servers-with-chaos-monke/ (lido 2026-12-15, T3). "em horário comercial" saiu da narração e do glossário [não verificado: só em fontes secundárias; o post da Netflix de jul/2011, techblog.netflix.com/2011/07/netflix-simian-army.html → Medium, deu 403] |
 | Precisão (⚠) | Chaos engineering não é "derrubar coisas aleatoriamente em produção": é experimento com hipótese, grupo de controle, raio de impacto pequeno e condição de parada, e pede observabilidade e rollback antes. Começa fora da produção. A frase "redundância mal projetada só duplica o problema" é ligada aqui ao modo comum da 7.2. |
 | Fio entre módulos | **Projeto-espinha (G14):** o exercício desta aula fecha o módulo com a capacidade nova do projeto do aluno: "o projeto aguenta uma queda e prova com dados". |
 | Aplicação de referência | Netflix (Chaos Monkey), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (14 perguntas, com gabarito) |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 14 perguntas em `banco-de-perguntas.md`; "Para aprofundar" A1–A4 (como injetar queda e lentidão, backup × réplica e como baixar o RPO, grupo de controle e condição de parada automática, o caderno de experimentos); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do `banco-de-perguntas.md` (15 perguntas, com gabarito) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · coerência entre aulas, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos e banco de 14 perguntas em `banco-de-perguntas.md`; "Para aprofundar" A1–A4 (como injetar queda e lentidão, backup × réplica e como baixar o RPO, grupo de controle e condição de parada automática, o caderno de experimentos); ponteiros no teste; narração sem mudança · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
@@ -130,12 +130,26 @@ Por fim, cada experimento vira uma ficha curta, sempre com os mesmos campos. Dat
 O caderno é a lista, com provas, dos defeitos que o seu sistema tolera. É a mesma lista de "toleramos e não toleramos" da aula sete ponto um, agora com evidência.
 E um experimento que passou hoje pode falhar amanhã, depois de uma mudança. Por isso a ficha diz quando repetir, e os mais importantes viram automáticos.
 
-### 7. Com a IA (≈ 30 s)
+### 7. Com a IA (≈ 1 min 20 s)
 
-**TELA:** uma conversa genérica com uma IA. O pedido: "proponha três experimentos de caos para o meu projeto e escreva o script do primeiro". O script aparece com uma linha "alvo: qualquer servidor"; a palavra "qualquer" ganha um halo na cor de alerta e é trocada por "ambiente: teste · alvo: 1 servidor". Ao lado, um cartão com três campos vazios, preenchidos pela mão do aluno: "hipótese · raio de impacto · condição de parada".
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal de um assistente de IA (o exemplo é o Claude Code; qualquer assistente serve), com o desenho do projeto do aluno colado em texto. O pedido: "Proponha três experimentos de caos para este projeto. Para cada um: o estado normal, a hipótese, o defeito, o raio de impacto e a condição de parada." A resposta, em três fichas: "1. derrubar o cache · hipótese: o sistema continua de pé"; "2. atrasar o banco em 2 s · hipótese: pedidos concluídos por minuto ficam acima de 95% do normal · parada: erros > 5% por 2 min · raio: 1 servidor de teste"; "3. derrubar a região inteira · raio: produção". Ao lado, um cartão "confira": "ficha 2: hipótese medível, parada e raio pequeno ✓"; "ficha 1: 'continua de pé' não é número ✗"; "ficha 3: começa pelo maior raio, em produção ✗ — pequeno primeiro". Carimbo no canto: "a IA executa, você julga".
 
 **NARRAÇÃO:**
-A IA é boa para propor experimentos e escrever o script que injeta o defeito. Confira duas coisas antes de rodar. Se o script escolhe o alvo sem travar o ambiente: um seletor genérico demais acha a produção. E se o experimento tem hipótese, raio de impacto e condição de parada escritos por você. E quando a IA disser que a hipótese se confirmou, peça a comparação com o grupo de controle: sem ela, é só uma opinião.
+Agora, a aula feita com uma IA. O exemplo é o Claude Code, mas vale para qualquer assistente.
+O básico: a IA é boa para propor experimentos. Peça três, cada um com o estado normal, a hipótese, o defeito, o raio de impacto e a condição de parada.
+Depois leia como a aula ensinou. A ficha dois está boa: uma hipótese com número, uma regra de parada, um servidor de teste. A ficha um não é experimento: "continua de pé" não se mede. E a ficha três começa pelo maior raio possível, em produção. Pequeno primeiro, com botão de parar.
+A hipótese, o raio e a parada são decisões suas; a IA só rascunha.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um novo pedido: "Escreva o script que injeta 2 s de atraso no banco, o comando para desfazer, e me diga se a hipótese se confirmou com estes gráficos." O script aparece com duas linhas em destaque. A primeira, "alvo: qualquer servidor"; a palavra "qualquer" ganha um halo na cor de alerta e é trocada por "ambiente: teste · alvo: 1 servidor". A segunda, `tc qdisc add dev eth0 root netem delay 2000ms`, ganha a etiqueta "afeta TODA a interface" e uma seta para a alternativa da A1, "proxy de falhas (Toxiproxy): só quem passa por ele"; o comando de desfazer, `tc qdisc del dev eth0 root`, aparece **antes** do de injetar. Depois, a conclusão da IA: "a hipótese se confirmou: os pedidos concluídos ficaram estáveis em relação a ontem". "ontem" ganha ✗, e ao lado aparecem os dois gráficos da A3, "controle" e "experimento", no mesmo horário.
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça o script que injeta o defeito, o comando de desfazer, e a leitura do resultado.
+Confira duas coisas antes de rodar. Se o script escolhe o alvo sem travar o ambiente: um seletor genérico demais acha a produção. E se ela usou o comando tc, que atrasa a interface inteira, quando um proxy de falhas afetaria só a dependência. Em qualquer caso, o comando de desfazer fica escrito antes do de injetar.
+E quando a IA disser que a hipótese se confirmou, olhe com o que ela comparou. "Em relação a ontem" não prova nada: o tráfego de ontem era outro. Peça a comparação com o grupo de controle, no mesmo horário. Sem ela, é só uma opinião.
 
 ### 8. Fechamento do módulo (≈ 20 s)
 

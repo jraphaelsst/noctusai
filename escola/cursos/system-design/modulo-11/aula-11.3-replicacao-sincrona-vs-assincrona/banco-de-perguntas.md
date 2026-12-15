@@ -134,11 +134,16 @@ Por que o custo da réplica síncrona é quase invisível numa zona vizinha e en
 - *Gabarito:* o custo é uma ida e volta por escrita: menos de 1 ms no mesmo data center, uns 1–2 ms numa zona vizinha, dezenas a centenas de ms noutra região. Somado a toda escrita, o último multiplica a latência.
 - *Erro típico:* "porque a outra região tem máquinas mais lentas". O tempo é da distância (a viagem na rede), não da máquina.
 
+**P15 · O6 · interpretar · → §8, A1, A2**
+A IA propôs: (1) no PostgreSQL, com três réplicas, `synchronous_standby_names = 'replica_sp'`; (2) no MySQL, o semissíncrono com `rpl_semi_sync_source_timeout = 10000`, com a frase "RPO zero garantido". O que você corrige em cada uma?
+- *Gabarito:* (1) uma réplica fixa: se `replica_sp` cair, todas as escritas travam. Use o quórum, `ANY 1 (r1, r2, r3)`: a primeira que confirmar libera (A1). (2) depois de 10 s sem confirmação, o MySQL passa a assíncrono sem parar e sem alarme; aí o RPO é o tamanho do atraso, não zero. Monitore `Rpl_semi_sync_source_status` e avise quando ele virar `OFF` (A2).
+- *Erro típico:* aceitar o "RPO zero" porque o nome tem "síncrono".
+
 ### Conferência nos dois sentidos (2026-12-15)
 
 - Toda pergunta aponta seção existente desta aula (§2–§6, A1–A4); nenhuma aponta aula posterior. P13 cita a 11.5 só como "onde se aprofunda"; a resposta se apoia em §3 e A4.
-- Objetivos cobertos: O1 (P1, P13), O2 (P2, P3, P14), O3 (P4, P5), O4 (P6, P7), O5 (P8, P9, P10), O6 (P11, P12).
-- Tipos: explicar (P1, P14), calcular (P6, P7), achar (P8), diferenciar (P2, P3), decidir (P4, P5, P10), refutar (P11, P12), interpretar (P9, P13).
+- Objetivos cobertos: O1 (P1, P13), O2 (P2, P3, P14), O3 (P4, P5), O4 (P6, P7), O5 (P8, P9, P10), O6 (P11, P12, P15).
+- Tipos: explicar (P1, P14), calcular (P6, P7), achar (P8), diferenciar (P2, P3), decidir (P4, P5, P10), refutar (P11, P12), interpretar (P9, P13, P15).
 - Exercício: o passo 2 (conta de guardanapo) agora tem a fórmula ensinada em A3; o passo 3 tem o "como" do PostgreSQL em A1.
 
 ## Revisão
@@ -147,3 +152,4 @@ Por que o custo da réplica síncrona é quase invisível numa zona vizinha e en
 - **2026-12-15 (Aprofundando narrado, decisão do dono):** a antiga leitura "Para aprofundar" virou a seção narrada "Aprofundando" do roteiro (TELA + NARRAÇÃO, partes A1, A2… com os mesmos números); sem teto de tempo. Os ponteiros `→ An` continuam válidos; nenhuma pergunta mudou.
 - **Lacunas que ficaram:** nenhuma. O caso do GitHub (A4) foi conferido no post do próprio GitHub de 14/09/2012, que o DDIA cita (fonte na ficha).
 - 2026-12-15 — checagem de fatos: 3 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados) — caso do GitHub de 2012, timeout semissíncrono de 10 s, contagem padrão de 1 réplica
+- **2026-12-15 (ordem nova; Com a IA como demonstração, decisão do dono):** a seção Com a IA (§8) virou demonstração em duas partes, IA1 (o básico com a IA) e IA2 (aprofundando com a IA); os erros típicos antigos continuam nela. Nova pergunta P15 (interpretar a saída da IA no nível aprofundado). Banco com 15 perguntas; os ponteiros antigos para a seção Com a IA continuam válidos.

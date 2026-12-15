@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 2 · APIs: o contrato do sistema |
-| Duração-alvo | ~9,5 min de narração (≈ 1667 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
+| Duração-alvo | ~10,3 min de narração (≈ 1800 palavras a ~175 palavras/min; sem teto: o básico e depois a seção narrada "Aprofundando"), mais as pausas de interação |
 | Objetivo | Ao final, o aluno vê a API como a fronteira que o resto do sistema promete respeitar: sabe o que um contrato de API define (pedidos, dados de entrada, respostas, erros) e por que o lado de dentro pode mudar e a fronteira não. |
 | Pré-requisito | Módulo 1 (em especial 1.4 Cliente e servidor e 1.6 HTTP: ler uma requisição e uma resposta) |
 | Fontes (internas, não narradas) | S3 L03 (coluna 13, "APIs & integrations"; lacuna G1) · documentação pública da API do Stripe (valores na menor unidade da moeda, erros tipados) · "lei de Hyrum" (observação de engenharia, H. Wright, hyrumslaw.com) · S3 insight I1-30 (conceito antes da mecânica) · E1, vídeo `E1:V21` [15:30–17:31] (serviço de pedidos que conhece os contratos de estoque, nota fiscal e entrega; mudar um endpoint quebra todos os chamadores) · E1, vídeo `E1:V01` [25:30–26:31] (orquestrador acoplado aos contratos que chama) · documentação pública da API do Mercado Pago (valores com casas decimais: a unidade varia entre serviços) · RFC 9457 (Problem Details: erro com tipo fixo e texto para pessoas) · especificação OpenAPI 3.1 (openapis.org) · checagem de fatos 2026-12-15: Stripe, `amount` = inteiro positivo na menor unidade da moeda (100 = US$ 1,00; 100 = ¥100), https://docs.stripe.com/api/payment_intents/create (lido 2026-12-15) · Stripe, erros: 402 "Request Failed", https://docs.stripe.com/api/errors (lido 2026-12-15) |
 | Aplicação de referência | Stripe / Mercado Pago (APIs públicas de pagamento, estáveis por anos), reais, no exemplo e no fecho · serviço de pedidos de um marketplace (simulado) no "Da prática" (ver `../../APLICACOES-DE-REFERENCIA.md`) |
 | Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço. Banco completo (15 perguntas, com mapa do assunto, objetivos e gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v1, rascunho para o primeiro aluno testar |
-| Mudanças | v1 (2026-12-04): "Da prática" trocado em parte pelo caso do serviço que conhece três contratos; a lei de Hyrum vira o fecho, ligada aos serviços de pagamento · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): a unidade do valor como parte do contrato (há serviços com casas decimais); erro com código fixo × texto; o contrato escrito em OpenAPI (documentação, clientes e testes de quebra); bloco novo "Com a IA" (contrato antes do código; tabela do banco como resposta; dinheiro sem unidade; erro sem código); teste reescrito com cenários; exercício ganha o passo do OpenAPI · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" com A1 (ler a documentação de uma API: pedidos, campos, tipo, obrigatório, unidade, erros; Stripe em menor unidade × Mercado Pago com decimais), A2 (contrato OpenAPI lido linha por linha) e A3 (erro padrão, Problem Details, RFC 9457); teste com ponteiros; narração sem mudança (967 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | v1 (2026-12-04): "Da prática" trocado em parte pelo caso do serviço que conhece três contratos; a lei de Hyrum vira o fecho, ligada aos serviços de pagamento · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): a unidade do valor como parte do contrato (há serviços com casas decimais); erro com código fixo × texto; o contrato escrito em OpenAPI (documentação, clientes e testes de quebra); bloco novo "Com a IA" (contrato antes do código; tabela do banco como resposta; dinheiro sem unidade; erro sem código); teste reescrito com cenários; exercício ganha o passo do OpenAPI · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" com A1 (ler a documentação de uma API: pedidos, campos, tipo, obrigatório, unidade, erros; Stripe em menor unidade × Mercado Pago com decimais), A2 (contrato OpenAPI lido linha por linha) e A3 (erro padrão, Problem Details, RFC 9457); teste com ponteiros; narração sem mudança (967 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -185,13 +185,23 @@ A resposta de erro vem com o tipo de conteúdo "application problem mais json" e
 E "instance" diz a que pedido o erro se refere.
 A API pode acrescentar campos próprios, como um "código: cartão recusado". Usar o padrão não é obrigatório. O obrigatório é que exista um código fixo, e que ele esteja no contrato.
 
-### 8. Com a IA (≈ 30 s)
+### 8. Com a IA (≈ 1 min 15 s)
 
-**TELA:** um cartão "peça à IA" com a ordem certa: "1. o contrato (OpenAPI) · 2. você revisa · 3. o código". Ao lado, um cartão "confira" com três itens que se acendem um de cada vez: "a tabela do banco virou a resposta da API ✗", "dinheiro como número com vírgula, sem unidade ✗" e "erro só com texto, sem código fixo ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal com o Claude Code, como exemplo de assistente. O pedido, em texto: "Leia esta página da documentação de cobranças (colada abaixo). Diga o que é a porta desta API e o que está no contrato: os pedidos, a entrada, a resposta e os erros. Não escreva código." A resposta, curta: "Porta: a API de cobranças. Contrato: POST /cobrancas; entra valor e moeda; volta 201 com a cobrança; erro 400 se faltar campo. O banco que guarda as cobranças não faz parte." Um cartão "confira": "cada pedido que ela citou existe na página?"; "ela separou o que é promessa do que fica atrás da porta?".
 
 **NARRAÇÃO:**
-Com a IA, inverta a ordem de costume: peça primeiro o contrato, revise você, e só depois peça o código. É bem mais barato corrigir um contrato que ninguém usa ainda.
-E confira três coisas que a IA costuma fazer. Devolver a tabela do banco como resposta, com nomes de coluna e campos internos: aí o que era atrás da porta virou contrato. Usar dinheiro como número com vírgula, sem dizer a unidade. E erros só com texto, sem um código fixo para o cliente decidir.
+Agora, a aula feita com um assistente de IA. Aqui, o Claude Code, como exemplo. Cole a página da documentação e peça o básico: qual é a porta e o que está no contrato. Peça também que ela não escreva código.
+Ela devolve o pedido, a entrada, a resposta e um erro. Parece certo. Confira duas coisas. Primeiro, se cada pedido que ela citou existe mesmo na página: a IA às vezes completa com um endereço que costuma existir em outras APIs. Segundo, se ela separou o contrato do que fica atrás da porta. Aqui separou: o banco não é promessa.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o pedido: "Escreva o contrato de 'criar cobrança' em OpenAPI, com os erros no formato Problem Details. Ainda não escreva o código." Embaixo, a ordem certa: "1. o contrato · 2. você revisa · 3. o código". O arquivo devolvido aparece, e três trechos ganham ✗ um de cada vez: "a resposta repete as colunas da tabela, com `id_interno`", "`valor: 49.9`, número com vírgula, sem unidade", "erro `{\"mensagem\": \"Cartão recusado\"}`, só texto, sem `type` fixo".
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça o contrato em OpenAPI, como você leu linha por linha, e os erros no formato padrão. E inverta a ordem de costume: primeiro o contrato, você revisa, e só depois o código. É bem mais barato corrigir um contrato que ninguém usa ainda.
+Na revisão, procure três erros que a IA costuma cometer. Devolver a tabela do banco como resposta, com nomes de coluna e campos internos: aí o que era atrás da porta virou contrato. Usar dinheiro como número com vírgula, sem dizer a unidade. E erros só com texto, sem um código fixo para o cliente decidir. Os três aparecem no arquivo que ela devolveu. Você aponta, ela corrige, você lê de novo.
 
 ### 9. Fechamento (≈ 20 s)
 

@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 13 · Dados derivados: lote, fluxo e eventos |
-| Duração-alvo | ~10,3 min de narração (≈ 1.811 palavras a ~175 palavras/min, das quais 930 na seção "Aprofundando"), sem teto de tempo, mais as pausas de interação |
+| Duração-alvo | ~11,6 min de narração (≈ 2.024 palavras a ~175 palavras/min, das quais 930 na seção "Aprofundando" e 299 na seção "Com a IA"), sem teto de tempo, mais as pausas de interação |
 | Objetivo | Ao final, o aluno separa a fonte da verdade das cópias que servem outros usos (cache, índice de busca, relatório, projeção), aplica o teste "se eu apagar, consigo reconstruir?", sabe que decisões leem a fonte e telas podem ler cópias, reconhece o CDC como um jeito de alimentar as cópias (o que mudou, não por quê; a intenção pede um evento gravado pelo código), mede a idade de cada cópia e faz a exclusão chegar a todas elas (marca de exclusão, retenção do backup). |
 | Pré-requisito | Aula 0.2 (onde o original × derivado apareceu pela primeira vez); ajudam 3.4 (índices), 6.6 (cache) e 11.2 (réplicas) |
 | Fontes (internas, não narradas) | DDIA cap. 10–12 (sistemas de registro × dados derivados; captura de mudanças; o banco "desagregado") · S2 K9 · E1, vídeo `E1:V04` [21:30–24:30] (banco de escrita como fonte da verdade; banco de leitura descartável e trocável; CDC lendo o log do banco) · `E1:V03` [32:31] (várias projeções dos mesmos fatos) · `E1:V12` [37:00] (consumidor que monta o estado pronto para leitura) · LGPD, Lei 13.709/2018, art. 18, VI (direito à eliminação dos dados) e art. 16 (conservação só nas hipóteses da lei) · documentação do PostgreSQL (WAL e replicação lógica) para a parte de CDC · documentação do Debezium (eventos de exclusão e *tombstones*) · padrão de arquitetura orientada a eventos da casa (evento com nome de intenção × mudança de linha) · checagem de fatos 2026-12-15: caso GitLab conferido em https://about.gitlab.com/blog/gitlab-dot-com-database-incident/ (1/2/2017: "out of five backup/replication techniques deployed none are working reliably"; restauração de um backup de seis horas antes) e https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/ (31/1/2017; diretório do primário apagado no lugar do secundário; cópia LVM de ~6 h feita para staging; transmissão ao vivo no YouTube), lido 2026-12-15 |
 | Aplicação de referência | pedido de uma loja online (original) × cache, índice de busca, relatório e tela (derivados), real · sincronização de arquivos com a nuvem (LOCAL × REMOTO), real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (15 perguntas) em `banco-de-perguntas.md` |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro; banco completo (16 perguntas) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A6 (medir a idade da cópia, custo de reconstruir, slot de replicação, arquivo enviado é fonte, caso GitLab 2017, exclusão × backup); ponteiros no teste; narração inalterada · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de precisão (arquiteto), 2026-12-04 · revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O6 e banco de 15 perguntas em `banco-de-perguntas.md`; seção "Para aprofundar" A1–A6 (medir a idade da cópia, custo de reconstruir, slot de replicação, arquivo enviado é fonte, caso GitLab 2017, exclusão × backup); ponteiros no teste; narração inalterada · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -150,14 +150,28 @@ Na prática, ninguém edita um backup linha a linha. O que se faz são três coi
 Se você restaurar sem reaplicar, o cliente excluído volta à vida.
 E uma divisão de papéis: quanto tempo guardar, e o que a lei obriga a guardar, é decisão do jurídico, não do desenvolvedor. O seu trabalho é fazer a exclusão chegar a todas as cópias.
 
-### 7. Com a IA (≈ 30 s)
+### 7. Com a IA (≈ 1 min 45 s)
 
-**TELA:** um cartão "peça à IA" com dois pedidos: "liste todas as cópias derivadas deste dado e diga de onde cada uma se reconstrói" e "escreva o consumidor que mantém o índice de busca em dia". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "corrige o valor direto na cópia (cache, relatório)? ✗" e "o consumidor ignora as exclusões? ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal do Claude Code (o assistente de exemplo do curso; vale qualquer um), com o selo "a IA executa, você julga". O pedido aparece digitado: "Numa loja online, o pedido aparece no banco, no cache, no índice de busca, no relatório de vendas e na tela do cliente. Qual é a fonte da verdade? Para cada cópia, diga de onde ela se reconstrói e quanto atraso aceita." A resposta (exemplo plausível) sobe linha a linha: "Fonte: o banco (tabela de pedidos) · cache: relê o banco, segundos · busca: reindexa a partir do banco, até 1 min · relatório: recalcula a partir do banco, horas · tela: recarrega da API · o botão de estorno pode ler do cache, que é mais rápido." Ao lado, o cartão "confira": "fonte = banco ✓" · "cada cópia com origem e atraso ✓" · "estorno lendo do cache ✗ → decisão lê a fonte (§4)".
 
 **NARRAÇÃO:**
-Com a IA, peça o inventário das cópias de um dado e, para cada uma, de onde ela se reconstrói. Depois, peça o código que mantém uma cópia em dia. E confira duas coisas.
-Primeiro, onde ela corrige um erro. É comum a IA consertar o valor direto no cache ou no relatório. A correção vai na fonte, ou na regra que gera a cópia.
-Segundo, se o consumidor trata exclusões. Muitas vezes ele só sabe inserir e atualizar, e o dado apagado continua na busca.
+Agora, a aula inteira com um assistente de IA. No curso, o Claude Code serve de exemplo; vale qualquer um. A regra não muda: a IA executa, você julga.
+Primeiro, o básico. Descreva a loja e peça três coisas: qual é a fonte da verdade, de onde cada cópia se reconstrói e quanto atraso cada uma aceita.
+Uma resposta típica acerta o grosso. A fonte é o banco. O cache, a busca e o relatório se reconstroem lendo o banco. Confira com o teste da aula: se eu apagar, consigo reconstruir? Para cada cópia, a resposta precisa ser sim, e dizer de onde.
+Agora leia até o fim. Nesta resposta, a IA sugere que o botão de estorno leia do cache, "porque é mais rápido". É aí que você entra. Estorno é decisão, e decisão lê a fonte. A lista de pedidos, essa sim, pode vir do cache.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. Novo pedido: "Escreva o consumidor que mantém o índice de busca em dia a partir do CDC do Postgres, com um alarme de idade da cópia." O código devolvido aparece em trechos, e três marcas se acendem uma de cada vez: um trecho que trata só inserção e atualização, sem ramo para exclusão: "e as exclusões? ✗ → marca de exclusão (§5)"; o alarme calculado só com `now() - pg_last_xact_replay_timestamp()`: "de madrugada dispara sem atraso ✗ → batida (A1)"; um comentário "se o índice divergir, corrija o documento direto no índice": "corrige na cópia ✗ → corrija na fonte ou na regra (§3)". Embaixo, um cartão "peça também": a consulta do slot (A3) e o tempo de reconstruir (A2), com a resposta `30.000.000 ÷ 5.000 = 6.000 s ≈ 1 h 40 min` e um ✓ depois que o aluno refaz a conta.
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça o consumidor que mantém o índice de busca em dia a partir do CDC, com um alarme de idade da cópia. O código vem rápido. Revise com três perguntas.
+Primeira: ele trata exclusões? Muitas vezes o consumidor só sabe inserir e atualizar, e o dado apagado continua na busca. Falta tratar a marca de exclusão.
+Segunda: como ele mede a idade? Se o alarme usa só a hora da última transação aplicada, ele dispara de madrugada, sem atraso nenhum. Falta a batida.
+Terceira: onde ele corrige um erro? É comum a IA consertar o valor direto no cache, no índice ou no relatório. A correção vai na fonte, ou na regra que gera a cópia.
+Use a IA também para as contas e as consultas: o tempo de reconstruir o índice, a consulta que mostra um slot parado. Refaça a conta você mesmo antes de confiar no número.
 
 ### 8. Fechamento (≈ 20 s)
 

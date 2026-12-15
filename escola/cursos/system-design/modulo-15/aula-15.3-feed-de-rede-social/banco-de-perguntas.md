@@ -156,6 +156,11 @@ Além da fila de fan-out, onde mais a celebridade quebra o desenho, e qual a sa�
 - *Gabarito:* no banco: a conta gigante recebe tanto acesso que a partição dela vira ponto quente; a saída é dar a ela uma partição própria, numa máquina maior. E as consultas que atravessam todas as partições (como os 10 posts mais populares do dia) ficam caras: calcula-se uma vez e guarda-se em cache por alguns minutos.
 - *Erro típico:* "aumentar o número de partições resolve". A chave da celebridade continua numa partição só; mais partições não dividem uma chave quente.
 
+**B17 · O6 · interpretar · → §8 (IA2), A1, A3**
+A IA respondeu: "memória das listas: 800 ids × 8 B × 20 milhões de ativos = 128 GB; paginação: `?offset=20&limit=20`". O cluster de cache guarda cada dado em duas máquinas. O que você corrige nos dois pontos?
+- *Gabarito:* Memória: faltaram as cópias, 128 GB × 2 = 256 GB. Paginação: pular itens faz a página 2 repetir ou perder posts quando chegam posts novos; o certo é o cursor (horário + id do último item, "estritamente menor").
+- *Erro típico:* achar que o offset só é lento; o problema principal é o resultado errado com a lista mudando.
+
 ## Revisão
 
 - **2026-12-15 (revisão 2, destrinchar antes de perguntar).** Narração 860 → 898 palavras: a §4 ganhou a regra de onde pôr o limite do híbrido (o exercício 3 pedia "justifique com uma conta" e a aula não ensinava a conta). "Para aprofundar" A1–A4: as contas do feed com pico, cópias e proporção; o limite do híbrido com exemplo e o custo de pô-lo baixo demais; o caminho da leitura com comandos do Redis (`ZADD`, `ZREMRANGEBYRANK`, `ZREVRANGEBYSCORE`, `MGET`) e o cursor; remontar as listas de um nó no ritmo limitado. Glossário +3 (lista de feed, hidratação, limite do híbrido). Teste: a pergunta 2 (memória) virou cenário de decisão (nó do cache que cai); todas com ponteiro.
@@ -163,3 +168,4 @@ Além da fila de fan-out, onde mais a celebridade quebra o desenho, e qual a sa�
 - **Lacunas que ficaram:** os limites reais do híbrido nas redes grandes não têm fonte pública confiável (marcado [não verificado] no A2; nova busca em 2026-12-15 sem número oficial); a "palestra de 2013" segue só como fonte interna, sem número novo extraído dela.
 - **2026-12-15 (decisão do dono: tudo dentro da aula).** O "Para aprofundar" (leitura fora do vídeo) virou a seção narrada §7 "Aprofundando", com as mesmas partes A1… (TELA + NARRAÇÃO, nada de conteúdo perdido); os ponteiros `→ An` continuam valendo e agora apontam para partes narradas. Sem teto de tempo: narração total 1.800 palavras (≈ 10,3 min), dos quais 901 na seção "Aprofundando".
 - **2026-12-15 — checagem de fatos:** 0 confirmados novos (os números de 2012 seguem com a fonte DDIA cap. 1), 0 corrigidos, 1 sem fonte (o limite real do híbrido; mantido [não verificado] com o que se tentou).
+- **2026-12-15 (ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração).** A §8 "Com a IA" passou a IA1 (o básico com a IA: o pedido, a resposta e o que conferir) e IA2 (aprofundando com a IA: partes A1, A3 e outras aplicadas com a IA, com os erros típicos de antes mantidos). Ponteiros `→ §8` continuam valendo. Nova pergunta B17 (interpretar a saída da IA, → §8 IA2). Narração total 1800 → 2005 palavras (288 na seção "Com a IA").

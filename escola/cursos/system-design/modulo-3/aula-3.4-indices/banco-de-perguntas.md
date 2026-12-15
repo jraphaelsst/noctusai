@@ -166,11 +166,16 @@ A tela do restaurante mostra "pedidos do restaurante 9", e de vez em quando um r
 - *Gabarito:* não cuidou: o PostgreSQL indexa sozinho a chave primária e o `UNIQUE`, não a chave estrangeira. Crie, porque há uma consulta real que filtra por ela (a tela do restaurante), e porque, sem índice, apagar um restaurante obriga o banco a varrer `pedidos` atrás de quem aponta para ele.
 - *Erro típico:* "a chave estrangeira já é um índice". Ela é uma regra; o índice é outra estrutura.
 
+**P17 · O7 · interpretar · → §7, A1, A4**
+A IA explicou um plano assim: "`Seq Scan on pedidos (cost=0.00..1834.00 rows=52) (actual time=0.015..11.920 rows=49)` · Rows Removed by Filter: 99951 — a consulta leva 1,8 segundo e o banco já usa o melhor caminho; sugiro `CREATE INDEX idx ON pedidos (cliente_id);` na próxima migração". O que está errado na leitura e na sugestão?
+- *Gabarito:* na leitura, o `cost` é estimativa do planejador, não tempo: o medido é 11,9 ms. E o `Seq Scan` com 99.951 linhas removidas pelo filtro é a assinatura de um índice faltando, não do melhor caminho. A sugestão de índice em `cliente_id` faz sentido, mas, numa tabela grande em produção, o `CREATE INDEX` comum bloqueia as escritas: use `CREATE INDEX CONCURRENTLY`, fora de transação, e confira se não ficou um índice `INVALID`. Depois, meça de novo.
+- *Erro típico:* aceitar o "1,8 segundo" e o "melhor caminho" porque a explicação soa técnica. O número vem do lugar errado do plano.
+
 ### Conferência nos dois sentidos (2026-12-15)
-- **Todo objetivo tem pergunta:** O1: P1 · O2: P2, P3, P4 · O3: P5, P6 · O4: P7 · O5: P8, P9, P10, P15 · O6: P11, P16 · O7: P12 · O8: P13, P14.
+- **Todo objetivo tem pergunta:** O1: P1 · O2: P2, P3, P4 · O3: P5, P6 · O4: P7 · O5: P8, P9, P10, P15 · O6: P11, P16 · O7: P12, P17 · O8: P13, P14.
 - **Toda pergunta aponta seção que existe e ensina aquilo:** a leitura de `SCAN`/`SEARCH`, `.timer`, `.indexes`, `\d` e do `EXPLAIN ANALYZE` está em A1; os níveis e a varredura linear, em A2; seletividade, `lower()` e o composto sem a primeira coluna, em A3; `pg_stat_user_indexes`, `CONCURRENTLY` e a chave estrangeira sem índice, em A4.
 - **Todo item do mapa tem seção:** sim; fica a lacuna de caso real datado (ver Revisão).
-- **Contagem por tipo:** explicar 1 · calcular 3 · achar 1 · diferenciar 1 · decidir 4 · refutar 3 · interpretar 3. **Total: 16.**
+- **Contagem por tipo:** explicar 1 · calcular 3 · achar 1 · diferenciar 1 · decidir 4 · refutar 3 · interpretar 4. **Total: 17.**
 
 ## Revisão
 
@@ -179,3 +184,4 @@ A tela do restaurante mostra "pedidos do restaurante 9", e de vez em quando um r
 - **Lacunas que ficaram:** nenhum caso público datado de incidente por índice faltando ou por criação de índice que travou produção; os exemplos seguem de laboratório.
 - **2026-12-15 (decisão do dono: sem leitura fora do vídeo, sem teto de tempo):** o "Para aprofundar" do roteiro virou a seção narrada "Aprofundando" (NARRAÇÃO + TELA), com as mesmas partes A1, A2…; os ponteiros `→ An` continuam valendo e agora apontam para conteúdo narrado na aula. Nenhuma pergunta mudou.
 - 2026-12-15 — checagem de fatos: 2 confirmados, 0 corrigidos, 0 sem fonte (mantidos marcados). Fontes com URL na ficha do roteiro.
+- 2026-12-15 — ordem nova (Da prática → Aprofundando → Com a IA): o Com a IA (§7) vira demonstração em IA1 (básico) e IA2 (aprofundando, com A1 e A4); A1 usava o EXPLAIN do "Da prática" como algo que vinha "logo a seguir": agora o §5 vem antes e a ponte diz "você viu"; os ponteiros §7 continuam valendo; nova P17 (interpretar a saída da IA, → §7, A1, A4).

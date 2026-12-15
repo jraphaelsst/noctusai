@@ -5,14 +5,14 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 16 · Projeto final |
-| Duração-alvo | ~13,3 min de narração (≈ 2330 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
+| Duração-alvo | ~14,1 min de narração (≈ 2471 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação |
 | Objetivo | Ao final, o aluno escreve um registro de decisão (ADR) com contexto e números, opções consideradas, a decisão, o que se abre mão, a dívida assumida, a premissa da qual a decisão depende e o gatilho que manda revisá-la; passa as opções pelas perguntas fixas do arquiteto (melhor para quê? medido como? o que acontece quando falha? como desfaço? quanto custa por mês?), usa o efeito Lindy só como desempate e abre o ADR com o resumo de três linhas para quem decide (custo por mês, risco evitado com evidência medida, o que destrava). |
 | Pré-requisito | Módulos 0 a 15 (em especial 0.4, 0.5, 9.3 e 15.1) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V30` [12:30–15:00] (as variáveis sem proteção e a justificativa que não estava no código) · E1, vídeo `E1:V34` [17:01–19:00] (triângulo de ferro; a qualidade cede quando os três vértices travam) · E1, vídeo `E1:V46` [09:00–10:30] (reescrever sem plano cria um problema novo) · E1, vídeo `E1:V48` [10:31–11:01] (o arquiteto precisa convencer quem decide o investimento) · Michael Nygard, "Documenting Architecture Decisions" (2011) · relatório público da comissão de investigação do voo 501 do Ariane 5 (1996), §2.2 (e §2.1: a função de alinhamento só servia antes da decolagem e continuava por cerca de 50 s, herança do Ariane 4; a unidade reserva, com o mesmo programa, falhou 72 ms antes da principal) · Nassim Taleb, *Antifragile* (2012), efeito Lindy (usado só como desempate, opinião nossa) · aula 00.1 ("melhor para quê?") · S2 · S3 insights I1-72, I2-03 · mapa de necessidades v2, decisão #38 |
 | Aplicação de referência | uma decisão do projeto-espinha: a busca de profissionais na agenda de clínicas (simulado) · Ariane 5, voo 501 (real, contado por fontes públicas) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do banco `banco-de-perguntas.md` (P1, P5, P6), que tem 15 perguntas com gabarito |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; tiradas do banco `banco-de-perguntas.md` (P1, P5, P6), que tem 16 perguntas com gabarito |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O7 e banco de 15 perguntas em `banco-de-perguntas.md`; "Para aprofundar" A1–A5 (o voo 501 pelo relatório, onde o ADR mora e como a história fica inteira, da premissa ao gatilho, as perguntas fixas aplicadas ao ADR-007, o resumo de três linhas com fonte); precisão: o voo terminou cerca de 40 s após a decolagem (o desvio começa ≈ 37 s), narração 987→985 palavras; teste 2 trocado por leitura de painel contra o gatilho; ponteiros no teste; glossário + 3 termos · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto, objetivos O1–O7 e banco de 15 perguntas em `banco-de-perguntas.md`; "Para aprofundar" A1–A5 (o voo 501 pelo relatório, onde o ADR mora e como a história fica inteira, da premissa ao gatilho, as perguntas fixas aplicadas ao ADR-007, o resumo de três linhas com fonte); precisão: o voo terminou cerca de 40 s após a decolagem (o desvio começa ≈ 37 s), narração 987→985 palavras; teste 2 trocado por leitura de painel contra o gatilho; ponteiros no teste; glossário + 3 termos · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
 | Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
@@ -202,14 +202,31 @@ Por último, o resumo de três linhas para quem decide. Cada linha leva um núme
 Quando a medida não existe, o resumo diz isso: "risco: não medido". E o pedido muda: primeiro, duas semanas de medição.
 Um número sem fonte, por mais plausível que pareça, sai do resumo.
 
-### 9. Com a IA (≈ 30 s)
+### 9. Com a IA (≈ 1 min 10 s)
 
-**TELA:** um cartão "peça à IA" com dois pedidos: "escreva este ADR com os meus números" e "ataque a premissa: qual vence primeiro?". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "número sem fonte? ✗" e "gatilho vago, como 'se crescer muito'? ✗".
+#### IA1 — o básico com a IA
+
+**TELA:** um terminal com o Claude Code aberto, dentro do repositório do projeto-espinha (exemplo; qualquer assistente de IA serve). O pedido aparece em texto: "Escreva o rascunho de um ADR para a busca de profissionais, com estes números: 40 mil profissionais, pico de 50 buscas/s, meta p95 de 300 ms. Campos: título, status, contexto, opções, decisão, o que eu abro mão, dívida, premissa e revisar quando. Não invente número que eu não dei." A resposta entra, curta (exemplo plausível):
+- "ADR-007 · Busca de profissionais com a busca de texto do banco · status: proposta"
+- "Premissa: catálogo abaixo de 1 milhão; uma língua."
+- "Revisar quando: p95 acima de 300 ms por 7 dias, ou catálogo acima de 1 milhão."
+Ao lado, um cartão "confira" com três itens que ganham ✓ um a um: "todos os campos, incluindo premissa e gatilho", "status 'proposta', não 'aceita'", "os números são os que você deu".
 
 **NARRAÇÃO:**
-Com a IA, entregue os seus números e peça o rascunho do ADR. Depois, peça que ela ataque a premissa. E confira duas coisas.
-Primeiro, a origem de cada número. Assistentes completam lacunas com valores que parecem plausíveis e não vieram de lugar nenhum. Cada número precisa da sua fonte.
-Segundo, o gatilho. "Revisar se crescer muito" não é gatilho; um gatilho é um número que um painel consegue vigiar.
+Agora, a aula feita com um assistente de IA. No curso, o exemplo é o Claude Code; qualquer assistente serve. A IA executa; quem julga é você.
+Primeiro, o básico. Entregue os seus números e peça o rascunho do ADR, com todos os campos, e com a ordem de não inventar número.
+Confira com a aula. Estão lá os campos, incluindo os dois que este curso acrescenta: a premissa e o gatilho de revisão. O status é "proposta": quem aceita é a revisão, não a IA. E cada número do contexto é um dos que você deu.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o mesmo terminal. Novo pedido: "Ataque a premissa: qual vence primeiro, e como eu vigio? Escreva o gatilho nos cinco passos, passe as três opções pelas perguntas fixas, e escreva o resumo de três linhas para a diretoria." A resposta (exemplo) entra; três trechos ganham ✗, com a correção ao lado:
+- "custo: R$ 1.200 por mês · risco evitado: 99,9% de disponibilidade" (sem fonte) ✗ "número sem fonte sai do resumo (A5)"
+- "revisar quando o catálogo crescer muito" ✗ "não é gatilho: falta o número, onde se mede e quem recebe (A3)"
+- "editei o ADR-007 para trocar a decisão" ✗ "ADR aceito não se edita: escreva o ADR-012, que o substitui (A2)"
+
+**NARRAÇÃO:**
+Agora, aprofundando. Peça que ela ataque a premissa, escreva o gatilho nos cinco passos, passe as opções pelas perguntas fixas e monte o resumo de três linhas.
+Na revisão, três erros típicos. Primeiro, a origem de cada número. Assistentes completam lacunas com valores que parecem plausíveis e não vieram de lugar nenhum. Cada número precisa da sua fonte: a fatura, o painel, o registro de incidentes. Segundo, o gatilho. "Revisar se crescer muito" não é gatilho; um gatilho é um número que um painel consegue vigiar, com quem recebe o aviso. Terceiro, editar um ADR aceito para mudar a decisão. A história se perde. O certo é um ADR novo, que substitui o antigo.
 
 ### 10. Fechamento (≈ 15 s)
 
