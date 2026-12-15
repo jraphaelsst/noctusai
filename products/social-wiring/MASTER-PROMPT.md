@@ -95,6 +95,7 @@ products/social-wiring/backend/app/
     _meta_common.py
     _oauth_state.py
     assinatura_webhook_router.py
+    assistant_valor_router.py
     calendar_router.py
     campanhas_crud_router.py
     campanhas_router.py
@@ -106,6 +107,7 @@ products/social-wiring/backend/app/
     identificadores_router.py
     imoveis_router.py
     imovel_divergencias_router.py
+    imovel_video_youtube_reenvio_router.py
     imovel_video_youtube_router.py
     imovel_videos_vista_import_router.py
     intake_monitor_router.py
@@ -157,6 +159,7 @@ products/social-wiring/backend/app/
     account_credentials.py
     api_keys_store.py
     app_config_store.py
+    assistant_valor_service.py
     campanhas_service.py
     campanhas_veiculacao_service.py
     campo_conflitos.py
@@ -167,6 +170,8 @@ products/social-wiring/backend/app/
     clientes_service.py
     conjuge_vinculo.py
     conversation_module.py
+    conversation_retention.py
+    conversation_retention_scheduler.py
     corretores_enriquecimento.py
     credential_vault.py
     criacao_ferramentas_service.py
@@ -213,6 +218,7 @@ products/social-wiring/backend/app/
     julia_contatos_service.py
     julia_contatos_setoriais_service.py
     julia_contexto_service.py
+    julia_conversa_equipe_service.py
     julia_conversas_service.py
     julia_credito_provider.py
     julia_credito_service.py
@@ -233,7 +239,9 @@ products/social-wiring/backend/app/
     julia_lead_turn_service.py
     julia_leads_service.py
     julia_linha.py
+    julia_linha_equipe.py
     julia_modelos_service.py
+    julia_modo_service.py
     julia_nota_lead.py
     julia_notificacoes_service.py
     julia_onboarding_service.py
@@ -250,6 +258,7 @@ products/social-wiring/backend/app/
     julia_relatorio_service.py
     julia_relatorios_service.py
     julia_reviews_provider.py
+    julia_ritmo_service.py
     julia_slots_sensiveis.py
     julia_solicitacoes_titular_service.py
     julia_staff_service.py
@@ -373,7 +382,8 @@ A Meta form lead is followed by `ad_lead_intake_service.tentar_intake` (never ra
 **Meta Ads — Controle de campanhas** (owner 2026-11-30): `meta_ads/services/controle_campanhas.montar_controle` is the ONE builder of the campaign-control view — campanha AND anúncio status filtered SERVER-SIDE on Meta's `effective_status` grouped into ativo/pausado/em_analise/com_problema/encerrado (ads inherit `CAMPAIGN_PAUSED`/`ADSET_PAUSED`, so "Ativa" never lists a paused ad), budget (campaign CBO, else the sum of active ad sets), spend + leads from campaign snapshots, change history from `ads_activity_events`, and the imóveis resolved via `campanha_veiculacoes` → `campanha_imoveis` (ad → adset → campaign; never guessed from names). Missing links / never-synced history come back as `lacunas`. `GET /api/meta/ads/controle` + `/controle/planilha?formato=xlsx|csv` (one sheet, period + generated-at header); the drill-down `GET /api/meta/ads/objects/{id}/children?status=<grupo>` filters ads the same way. `relatorio_periodico(dias)` is the seam for a future scheduled routine (not scheduled). FE: subtab "Controle" in the Meta dashboard (`pages/meta/AdsControle.tsx`).
 Corretor warnings are three `tipo`s (`fora_dos_corretores`, `nao_e_principal`, `lead_sem_corretor`; migration 332), one open row + one in-app warning per (lead, imóvel, tipo); `ad_lead_intake_retry_job` drains `pendente_retry` intakes with backoff under a per-org sync lease.
 The Vista sync never erases our data: a ref Vista no longer has is PAUSED (sticky `exibir_no_site=false`) with a `ref_sumiu_no_vista` notice and one in-app warning per run (resolve: restaurar / confirmar_sumiu); a new ref is a `ref_nova_no_vista` notice (`imovel_ref_avisos`, migration 333; `/api/leads/ad-intake/ref-avisos`).
-Vista clientes enrich our lead people (`clientes`, the canonical person layer) FILL-EMPTY-ONLY (`vista_clientes_sync`, migration 337, CONTRACT § 8): a Vista value fills an empty column, a different one is a pending `vista_cliente_avisos` notice (never overwritten), ambiguous matches warn without writing, unmatched Vista clientes are only counted (never created), nothing is written to Vista, CPF/RG sit behind a default-OFF `importar_identidade` flag, an explicit allowlist excludes SenhaWeb/UsuarioWeb/bank/credit fields. `/api/leads/vista-clientes/*` (org admin; dry-run default, bounded + resumable, manual only) / MCP `noctus.sw.vista_clientes_sync`. Every Vista call is paced per org (`vista:<org_id>` bucket, `vista_rps`) with bounded backoff on 429/5xx.
+Vista clientes enrich our lead people (`clientes`, the canonical person layer) FILL-EMPTY-ONLY (`vista_clientes_sync`, migration 337, CONTRACT § 8): a Vista value fills an empty column, a different one is a pending `vista_cliente_avisos` notice (never overwritten), ambiguous matches warn without writing, unmatched Vista clientes are only counted (never created), this sync never writes to Vista, CPF/RG sit behind a default-OFF `importar_identidade` flag, an explicit allowlist excludes SenhaWeb/UsuarioWeb/bank/credit fields. `/api/leads/vista-clientes/*` (org admin; dry-run default, bounded + resumable, manual only) / MCP `noctus.sw.vista_clientes_sync`. Every Vista call is paced per org (`vista:<org_id>` bucket, `vista_rps`) with bounded backoff on 429/5xx.
+What changes HERE goes to Vista through `app/modules/vista_saida` (migrations 428 outbox + 429; KB `INTEGRATIONS/vista.md` § 6d): per-org owner switch `desligada | simulacao | ligada` (people only; imóvel writes keep `vista_escrita_ativa`), allowlist `CAMPOS_EXPORTAVEIS` (never CPF/RG/documents/finance), capture by a trigger on `clientes` + `registro.registrar_lead_manual` for typed leads, compare-before-write (a value changed in Vista waits for a person), no blind re-send. `GET /api/vista-saida`, `PUT .../modo`, `GET .../itens`, `POST .../itens/{id}/tentar-de-novo|decidir`. A new door that creates a lead BY HAND must call `registrar_lead_manual`; never call it from an ingest path.
 Main broker = Vista `CodigoCorretor` (others are partners; per-org `ad_lead_intake_config` fallback when Vista does not say); in-house brokers (`lead_corretores`) are refined daily from `/corretores/listar` by `corretores_vista_sync` and NEVER deleted — a missing/Inativo broker is marked + a `corretor_sumiu_no_vista` notice (migration 334).
 `/corretores/listar` only returns Codigo+Nome (it ignores `fields`): a broker's equipe/gerente/agenciador/email/celular are filled from the property's `Corretor` relation (`corretores_enriquecimento`, empty columns only, `campos_origem='imovel_relacao'`, migration 335).
 

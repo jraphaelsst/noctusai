@@ -206,6 +206,14 @@ Each imóvel can carry ONE published YouTube video (the standard/horizontal one,
 
 **Exclusives showcase feed** (the exclusividades static site reads OUR mirror, never Vista): `GET /api/vitrine/exclusivos` returns the org's Vista-exclusive, listed, not-removed imóveis as `{atualizado_em, imoveis:[…public card fields…]}`. Key-authenticated, 1 key = 1 consumer: an org admin mints a `noc_` token (`POST /api/settings/api-tokens`, name e.g. `exclusividades`, scope `vitrine:exclusivos:read`; stored hashed, revocable, `last_used_at`); the org comes from the token, no key/wrong key = 401. An org is served only after an active row in `vitrine_exclusivos_orgs` (migration 336, holds the site URL used for listing links); otherwise 404.
 
+## Sending people to Vista (`modules/vista_saida`, 2026-12-14, migrations 428-429)
+
+What the team changes in a Vista-linked client (name, phone, e-mail, birth date, marital status, profession, address) and each lead typed by hand
+go to Vista through the seed outbox, every 5 minutes (`vista_saida` job, empty-queue preflight). Per-org owner switch `desligada` (default) /
+`simulacao` / `ligada`, people only; imóvel writes keep `vista_escrita_ativa`. Vista is read before each write: a value changed there waits for a
+person (Settings > Vista CRM > Envio de clientes e leads ao Vista). Never CPF, RG, documents or financial data; never a value that came from Vista
+or a portal. Untested against the real Vista: KB `INTEGRATIONS/vista.md` § 6d.
+
 ## Running
 
 ```bash

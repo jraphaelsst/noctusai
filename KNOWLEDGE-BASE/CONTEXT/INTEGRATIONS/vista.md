@@ -1873,6 +1873,31 @@ During every refresh (either path) the sync handles each difference between Vist
 
 ---
 
+## 6d. social-wiring -> Vista: the outbound leg (`modules/vista_saida`, 2026-12-14)
+
+Owner goal (2026-12-14): the team works in social-wiring or the assistant, social-wiring is where data lives, and it keeps Vista up to
+date until the agency leaves it. Built and tested on the Fake adapter only: **no write of this leg has touched a real Vista record yet.**
+
+- **Switch** `vista_saida_config.modo`, per org, owner only: `desligada` (default) / `simulacao` / `ligada`. It governs PEOPLE only.
+  `vista_divergencias_config.vista_escrita_ativa` keeps governing the imóvel writes (prices, YouTube). The queue refuses imóvel operations, so
+  the two can never disagree about one record.
+- **What goes:** `CAMPOS_EXPORTAVEIS` (name, phone, e-mail, birth date, marital status, profession, address), next to the inbound allowlist.
+  Never CPF, RG, documents or financial data. And a lead typed by a person, as `cliente.criar_via_lead`; the link is stored after.
+- **Capture:** a trigger on `clientes` (migration 429), so every screen and the document reading are covered, in the change's own transaction.
+- **Not sent, with the reason recorded:** a value that came from Vista, one of unknown origin, a cleared field, a client with no Vista link, a lead
+  from a portal or the site (Vista already receives those), a lead with no channel, name or contact.
+- **Compare before writing:** Vista is read first. A value we never knew means somebody changed it there: nothing is written over it and a person
+  decides. This is the **tech lead's default, not an owner answer**; the owner's "Vista wins" (2026-11-04) still governs changes that start in Vista.
+  The address is decided whole.
+- **Unknown outcome** (timeout, 5xx): a client update is read back once; otherwise, and always for a lead, it stops for a person. Never a blind re-send.
+- **Inbound sync** leaves a field alone while our change to it waits.
+- **The two imóvel prices still go by direct PUT.** `enviar_ao_vista`'s callers use the answer at once (the history row, the approval it opens,
+  "Vista wins" in the same run); a queue would change that behaviour and that history.
+
+**Still owed before the first real org is `ligada`** (one record, with the owner's go-ahead): the success body of `PUT /clientes/detalhes`, the
+formats Vista stores (phone mask, marital status labels, date), that `Observacoes` is the client note the team sees, and what Vista does with
+`anuncio` / `veiculo` of a `/lead` from us.
+
 ## 7. Future MCP design notes
 
 When an in-repo MCP server is built (or the external-environment one
@@ -1902,6 +1927,12 @@ ships):
 ---
 
 ## 8. Change log
+
+### 2026-12-14 — social-wiring consumes the outbox for clients and typed leads (§ 6d)
+
+Protocol gained `get_cliente(codigo, fields=)` (an empty answer is `VistaNotFound`, never blank fields). `atualizar_cliente`, `atualizar_imovel` and
+`anotar_imovel` now refuse the PUT when the read before it did not return the record or its note field: the PUT carries the whole note, so an empty
+read used to replace the team's log with our one line. `vista_outbox_handler(retry_seguro=())` dead-letters a lead whose outcome is unknown.
 
 ### 2026-11-30 — outbox organ + the Vista delivery handler (one-agentic-ops §D)
 

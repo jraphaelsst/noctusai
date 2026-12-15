@@ -15,6 +15,9 @@
 >
 > Philosophy + the five questions: `KNOWLEDGE-BASE/CONTEXT/PATTERNS/security/lgpd.md`.
 
+- [ ] **The outbox keeps the payload of every client/lead message sent to Vista (name, phone, e-mail, address, birth date), with no retention limit; deleting a client in social-wiring does not remove it.** at `products/social-wiring/backend/app/modules/vista_saida (social_wiring.obx_mensagens.payload)` — LGPD erasure and retention: obx_mensagens has no FK to clientes and the seed outbox organ has no purge of delivered payloads. Events, logs and captures keep field names only.
+  - *Mitigation*: Seed outbox: a retention sweep that empties payload of delivered/simulated messages after N days, plus an erase-by-subject function; the N is an owner decision. Tables are service-role only.
+  - *Flagged*: 2026-12-14
 - [ ] **cs_consentimentos_voz stores consent for cloning a real person's voice/avatar (biometric data, LGPD art. 5 II / 11): pessoa_nome plus a path+sha256 to the signed consent document; vendors ElevenLabs and HeyGen receive the voice/audio.** at `products/social-wiring/backend/migrations/365_cs_consentimentos_voz.sql` — Criação pipeline M-D (owner decision 10.1: one ElevenLabs voice clone feeds HeyGen as audio). Egress of biometric data to two third-party vendors; retention and erasure path not yet defined.
   - *Mitigation*: Append-only ledger (revocation = new row), clone_voice refused without a valid unrevoked row (cs_consentimento_voz_vigente), document in a private bucket served by signed URL, DELETE only via a future GUC-gated erasure function (NOC-REMEDIATE[cs-consentimentos-voz-expurgo-lgpd]). Owner-gated: per-creator signed consent before any clone; vendor DPAs and retention to be set.
   - *Flagged*: 2026-11-19

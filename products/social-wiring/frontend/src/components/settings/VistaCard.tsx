@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DivergenciasAvisos } from "@/components/settings/DivergenciasAvisos";
+import { VistaSaidaSection } from "@/components/settings/VistaSaidaSection";
 import { VistaSincronizacao } from "@/components/settings/VistaSincronizacao";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -182,6 +183,7 @@ export function VistaCard() {
 
             {data?.configurado && <VistaSincronizacao />}
             {data?.configurado && <DivergenciasAvisos />}
+            {data?.configurado && <VistaSaidaSection />}
 
             {teste && (
               <p

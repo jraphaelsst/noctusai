@@ -3,7 +3,7 @@
   "sync our lead data with theirs. they only add to leads, divergencies get warned but never overwritten. we bring what we have from
    leads there and enrich our own data"
 
-THE RULE (one way, Vista -> us; NOTHING is ever written to Vista -- the seed Protocol has no client write):
+THE RULE (this module is one way, Vista -> us, and never writes to Vista; our own changes go out through `app/modules/vista_saida`):
   * a Vista value fills an EMPTY column of `social_wiring.clientes` (the canonical person layer of a lead: `clientes.chave_canonica`
     == `leads.contato_norm`; it is where nome_completo / celular / email / data_nascimento / estado_civil / profissao / endereco_* /
     cpf / rg already live, with their `*_origem` / `*_em` provenance columns -- stamped `vista`);
@@ -96,6 +96,27 @@ PROVENIENCIA: dict[str, tuple[str, str]] = {
     "rg_orgao_expedidor": ("rg_orgao_expedidor_origem", "rg_orgao_expedidor_em"),
 }
 MASCARADOS = ("cpf", "rg")
+
+#: THE OUTBOUND ALLOWLIST (`modules/vista_saida`, owner 2026-12-14): our column -> the ONE Vista field a change made here is sent to.
+#: Contact and registration data only. Identity (CPF, RG), documents and financial data are never sent: the assert below refuses them.
+#: Migration 429's capture trigger watches exactly these columns (`tests/modules/vista_saida/test_migration.py` fails on drift).
+CAMPOS_EXPORTAVEIS: dict[str, str] = {
+    "nome_completo": "Nome",
+    "celular": "Celular",
+    "email": "EmailResidencial",
+    "data_nascimento": "DataNascimento",
+    "estado_civil": "EstadoCivil",
+    "profissao": "Profissao",
+    "endereco_logradouro": "EnderecoResidencial",
+    "endereco_numero": "EnderecoNumero",
+    "endereco_complemento": "EnderecoComplemento",
+    "endereco_bairro": "BairroResidencial",
+    "endereco_cidade": "CidadeResidencial",
+    "endereco_uf": "UFResidencial",
+    "endereco_cep": "CEPResidencial",
+}
+assert set(CAMPOS_EXPORTAVEIS) <= set(CAMPOS_IMPORTAVEIS), "an outbound column must be one we can also read back and compare"
+assert not set(CAMPOS_EXPORTAVEIS.values()) & {*VISTA_PROIBIDOS, *(f for v in CAMPOS_IDENTIDADE.values() for f in v)}, "a forbidden field is outbound"
 
 
 def campos_vista(identidade: bool) -> list[str]:
@@ -329,6 +350,10 @@ def salvar_config(client: Any, org_id: UUID, *, vista_rps: Optional[float], impo
     return estado_da_org(client, org_id)
 
 
+def _sem_os_que_esperam(fills: dict[str, str], diverg: list[dict], esperando: set[str]) -> tuple[dict[str, str], list[dict]]:
+    return {c: v for c, v in fills.items() if c not in esperando}, [d for d in diverg if d["campo"] not in esperando]
+
+
 def _aplicar(client: Any, org_id: UUID, cliente_id: str, fills: dict[str, str]) -> None:
     patch: dict[str, Any] = dict(fills)
     agora = _agora()
@@ -432,6 +457,9 @@ async def sincronizar(
     itens = [m for m in (mapear_cliente(r, identidade) for r in linhas) if m["codigo"]]
     links = {str(r["vista_codigo"]): r for r in table_reads.in_batched_rows(client, T_LINKS, org_id, "vista_codigo", [i["codigo"] for i in itens])}
     abertos = _avisos_abertos(client, org_id) if not dry_run else set()
+    from app.modules.vista_saida.registro import campos_esperando  # a change made here still on its way to Vista is not Vista's to overwrite
+
+    esperando = campos_esperando(client, org_id)
     novas_div = novos_amb = 0
     alvo: list[dict] = []
     for i in itens:
@@ -472,6 +500,7 @@ async def sincronizar(
             rel["erros"].append(f"vista {codigo}: pessoa {cid} ligada não existe mais")
             continue
         fills, diverg = planejar(i, pessoa, identidade)
+        fills, diverg = _sem_os_que_esperam(fills, diverg, esperando.get(cid, set()))
         rel["casados"] += 1
         rel["campos_preenchidos"] += len(fills)
         rel["divergencias"] += len(diverg)
@@ -547,4 +576,4 @@ def resolver_aviso(client: Any, org_id: UUID, aviso_id: Any, acao: str, user_id:
     return {**rows[0], **patch}
 
 
-__all__ = ["CAMPOS_IDENTIDADE", "CAMPOS_IMPORTAVEIS", "VISTA_PROIBIDOS", "campos_vista", "listar_avisos", "mapear_cliente", "planejar", "resolver_aviso", "resumo", "salvar_config", "sincronizar", "sincronizar_sync"]
+__all__ = ["CAMPOS_EXPORTAVEIS", "CAMPOS_IDENTIDADE", "CAMPOS_IMPORTAVEIS", "VISTA_PROIBIDOS", "campos_vista", "listar_avisos", "mapear_cliente", "planejar", "resolver_aviso", "resumo", "salvar_config", "sincronizar", "sincronizar_sync"]
