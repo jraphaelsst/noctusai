@@ -92,5 +92,6 @@ Os dois valem ao mesmo tempo; nenhum foi mudado. Casos em aberto, para o dono de
 
 Cada leitura do processo passa pelo órgão `noctusai_lib.domain.document_extraction` (KB § PATTERNS/backend/document-extraction-organ.md):
 `executar_sob_orcamento` com o orçamento mensal por imobiliária do produto (o mesmo do card_hub, `card_hub.extracao.orcamento`) e uma linha por
-transição em `document_extraction_events` (alvo `processo_documentos`). Orçamento esgotado: nenhuma leitura paga, a leitura fica `adiada`
-(`orcamento_esgotado`) e a equipe pede de novo depois. O leitor continua o mesmo (`_build_identity_extractor`); não existe segundo mecanismo.
+transição em `document_extraction_events` (alvo `processo_documentos`). Passar do limite do mês só avisa o dono: a leitura continua
+(decisão do dono, 2026-12-14). Se o gasto do mês não puder ser conferido, não há leitura paga, a leitura fica `adiada` (`orcamento_esgotado`) e a
+equipe pede de novo depois; não há varredura para os documentos do processo, inclusive os que ficaram `adiada` antes dessa decisão. O leitor continua o mesmo (`_build_identity_extractor`); não existe segundo mecanismo.

@@ -6,14 +6,15 @@ and the team only confirms or corrects. Notes: `NOTES-extracao-minuta.md`.
 
 The run goes through the seed document_extraction organ (`noctusai_lib.domain.document_extraction`, KB § PATTERNS/backend/
 document-extraction-organ.md) -- no second mechanism: `executar_sob_orcamento` with the product's ONE per-org monthly budget
-(`card_hub.extracao.orcamento`; spent => no paid read, the reading is `adiada` with `orcamento_esgotado`), and one row per state
+(`card_hub.extracao.orcamento`; past the limit the owner is notified and the reading goes on; only while the org's spend cannot be
+read is the reading `adiada` with `orcamento_esgotado`), and one row per state
 transition in the organ's `document_extraction_events` (alvo `processo_documentos`; ids + enums + cost + duration).
 
 Facts (processo_venda stream, ids/enums only -- LGPD):
 - `documento_extracao_solicitada{documento_id, extracao_id, parte, categoria, tipo_documento}` -- appended in the confirm request;
 - `documento_extracao_concluida{documento_id, extracao_id, modelo, campos: {campo: confianca}, tipo_provavel?}`;
 - `documento_extracao_falhou{documento_id, extracao_id, motivo}` (`arquivo_ausente` | `ilegivel` | `erro_do_leitor`);
-- `documento_extracao_adiada{documento_id, extracao_id, motivo: orcamento_esgotado}` (the org's extraction budget is spent);
+- `documento_extracao_adiada{documento_id, extracao_id, motivo: orcamento_esgotado}` (no paid read ran: the org's spend could not be read);
 - `dados_da_parte_confirmados{parte, confirmacao_id, extracao_id?, campos_confirmados, campos_corrigidos, campos_manuais}`.
 The VALUES live in tenant tables (migration 426, tier org): `processo_documento_extracoes` (what was read) and
 `processo_dados_confirmados` (what the team vouched for). Both append-only: a correction never overwrites the reading.
@@ -197,7 +198,7 @@ class ExtracaoServico:
 
     def executar(self, job: dict[str, Any]) -> str:
         """Read the document under the org's extraction budget and record the outcome (row + fact + organ transition). Never raises:
-        a failure is a recorded `falhou`, a spent budget a recorded `adiada`, never silence."""
+        a failure is a recorded `falhou`, a refused paid read a recorded `adiada`, never silence."""
         org, pid, doc, eid = job["org_id"], job["processo_id"], job["documento_id"], job["extracao_id"]
         base_row = {"extracao_id": eid, "processo_id": pid, "documento_id": doc, "parte": job["parte"], "categoria": job["categoria"],
                     "tipo_documento": job["card_tipo"]}
@@ -245,8 +246,10 @@ class ExtracaoServico:
         return "falhou"
 
     def _adiada(self, job: dict[str, Any], base_row: dict[str, Any], *, t0: float, custo: Optional[float]) -> str:
-        """The org's monthly extraction budget is spent (the organ ran the read with paid reads paused): nothing was read, nothing is
-        lost -- the team asks for a new read once the budget is raised or the month turns (`POST .../extracao`)."""
+        """The organ refused the paid read (the org's spend could not be read): nothing was read, nothing is lost -- no sweep covers
+        a processo's documents, so the team asks for a new read (`POST .../extracao`)."""
+        # NOC-REMEDIATE[processo-extracao-sweep]: no recovery sweep re-reads an `adiada` (or interrupted) processo document; only the
+        # manual re-read does. Destination: an `AlvoVarredura` over `processo_documentos` for the organ's `varrer` -- 2026-12-14
         motivo = ERRO_ORCAMENTO_ESGOTADO
         self.base.repo.gravar_extracao(job["org_id"], {**base_row, "situacao": "adiada", "campos": {}, "modelo": None, "motivo_falha": motivo})
         self._fato(job, "documento_extracao_adiada", {"documento_id": job["documento_id"], "extracao_id": job["extracao_id"], "motivo": motivo})

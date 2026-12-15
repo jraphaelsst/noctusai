@@ -14,8 +14,8 @@ BOUNDS (the reason a deterministically broken document cannot become its own pro
   that is simply still working;
 - attempts: `politica.max_tentativas` caps how many times one document is STARTED; a row that exhausted it is moved to a
   visible terminal failure (`marcar_esgotado`) instead of being retried forever;
-- budget: a row waiting for the org's extraction budget (`aguardando_orcamento(row)`) is left alone while the org is still
-  over budget, and re-run as soon as the budget allows -- next month's meter, or a raised limit.
+- budget: a row parked on the budget (`aguardando_orcamento(row)`) is re-run whatever the org has spent -- passing the limit
+  only notifies. It is left alone only while the org's spend cannot be read (`permitido=False`, see `budget`).
 
 Never raises on one bad row: it is counted in `falhas` and logged; the rest are still swept.
 """
@@ -58,7 +58,7 @@ class AlvoVarredura(Protocol):
     async def retomar(self, row: dict) -> Any: ...
 
     def aguardando_orcamento(self, row: dict) -> bool:
-        """Is this row parked waiting for the extraction budget (not for a retry)?"""
+        """Is this row parked on the extraction budget (not waiting for a retry)?"""
 
 
 def mesclar_candidatos(classes: Iterable[Iterable[dict]], limite: int) -> list[dict]:

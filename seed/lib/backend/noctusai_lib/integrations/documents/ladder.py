@@ -308,7 +308,7 @@ class DocumentTextLadder:
                 return LeituraTexto(text, TextSource.TEXT_LAYER)
 
         if not leitura_paga_permitida():
-            # The caller's budget is spent (`leitura_paga`): rung 1 above is free and already had its chance; every
+            # The caller refused paid reads (`leitura_paga`): rung 1 above is free and already had its chance; every
             # rung below pays a model. A VALUE, never an exception -- see `leitura_paga`'s docstring.
             return LeituraTexto("", TextSource.NENHUMA, (ERRO_ORCAMENTO_ESGOTADO, MENSAGEM_ORCAMENTO_ESGOTADO))
 
