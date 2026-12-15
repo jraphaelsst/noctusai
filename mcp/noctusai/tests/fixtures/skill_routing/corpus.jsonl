@@ -193,3 +193,5 @@
 {"id": "noc-operation-discovery-5", "prompt": "quero melhorar nossas operações internas, descoberta na operação da One", "expected": ["noc-operation-discovery"]}
 {"id": "investimentos-cotacao-x-eventos-1", "prompt": "por que a cota do MXRF11 caiu no fim de novembro? cruzar cotação com notícias e comunicados", "expected": ["investimentos-cotacao-x-eventos"]}
 {"id": "investimentos-cotacao-x-eventos-2", "prompt": "o que derrubou o preço desse fundo imobiliário, foi o mercado ou foi o fundo?", "expected": ["investimentos-cotacao-x-eventos"]}
+{"id": "escola-conteudo-e-perguntas-1", "prompt": "revisa a aula e cria o banco de perguntas, destrincha o assunto antes", "expected": ["escola-conteudo-e-perguntas"]}
+{"id": "escola-conteudo-e-perguntas-2", "prompt": "escreve o conteúdo do módulo e as perguntas de checagem com gabarito", "expected": ["escola-conteudo-e-perguntas"]}

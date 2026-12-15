@@ -50,6 +50,12 @@ base de cada tela. As pausas de seção do vídeo são os lugares das checagens 
   ainda não escrita, **não vai para o aluno**: ou se escreve o conteúdo antes, ou a pergunta
   espera. Antes de fechar uma aula, confira a lista de perguntas contra o conteúdo, item a
   item.
+- **Destrinchar antes de perguntar (decisão do dono, 2026-12-15):** antes de escrever
+  qualquer pergunta, faça o mapa do assunto (conceitos, contas, como fazer, julgamento,
+  crenças erradas, casos reais, ligações), complete o conteúdo até cobrir o mapa, e só
+  então monte o banco de perguntas, variando o tipo (explicar, calcular, achar,
+  diferenciar, decidir, refutar, interpretar) e com gabarito comentado. Procedimento:
+  skill `escola-conteudo-e-perguntas`.
 
 ## 3 · Formato da aula
 
