@@ -75,6 +75,11 @@ Toda aula segue a mesma ordem:
    decisão** ("o que você faz quando…"), não perguntas de memória.
 9. Um exercício curto, aplicado a algo real.
 10. Glossário da aula.
+11. **"Para aprofundar (leitura, fora do vídeo)"**, quando o mapa do assunto tem mais do que
+    cabe em 6 minutos: itens numerados (A1, A2…), escritos para o aluno. Leitura também é
+    conteúdo ensinado, então pergunta pode apontar para ela. O mapa, os objetivos e o banco de
+    perguntas da aula ficam em `banco-de-perguntas.md`, ao lado do roteiro (skill
+    `escola-conteudo-e-perguntas`). *(2026-12-15, aplicada por recomendação; dono avalia.)*
 
 O roteiro alterna blocos **NARRAÇÃO** (o texto da voz) e **TELA** (o que a animação ou a
 tela interativa mostra).
