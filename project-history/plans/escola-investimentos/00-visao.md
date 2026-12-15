@@ -33,6 +33,7 @@
 | `05-valuation-e-preco-justo.md` | valor presente, FCD, modelos de dividendos, Bazin/Graham e limites, valuation de FII tijolo e papel, preço justo por yield exigido (exemplo MXRF11) | ✅ (pesquisa 2026-12-15) |
 | `06-tributacao-pf.md` | venda de cotas (DARF, preço médio, prejuízo), giro × sonegação, declaração anual, PF × holding, escola × gestora | ✅ (pesquisa 2026-12-15) |
 | `07-tese-de-investimento.md` | o que é tese × política × estratégia × recomendação; pré-mortem, critérios de saída, diário; revisão; tese da carteira; Res. CVM 20; **modelo de uma página** | ✅ (pesquisa 2026-12-15) |
+| `08-trilha-do-curso.md` | currículos oficiais comparados; **mapa M0–M17** (proposta a aprovar); M8 ativo sólido; certificações por etapa; princípios de ensino | ⏳ aguarda aprovação do dono |
 
 **Dados pessoais do dono** (posições, valores, extratos, renda-alvo) **nunca entram no repositório**: ficam em `~/.noctusai/private/investimentos/`.
 
@@ -40,4 +41,4 @@
 
 - **Marcos de renda mensal:** R$ 100 → 500 → 1.000 → 2.000 → 5.000 → 10.000.
 - **Prioridade 1:** a carteira de renda (FIIs). **Prioridade 2:** a didática/escola — o conhecimento estruturado numa trilha temporal (base sólida primeiro), que o engenheiro vai escrevendo em `project-history/investimentos/`.
-- **Ambição de longo prazo do dono:** consultoria/recomendação a pessoas (o dono citou CNPI), gerir o dinheiro de clientes e, um dia, uma corretora. Caminho regulatório e certificações: `01-veiculo-regulatorio.md` — atenção: desde 01/12/2026 o **CNPI não vale mais para consultor** (Res. CVM 250/2026); continua o caminho do **analista**. Para consultoria: CGA, CFA III, CFP, C-Pro R/I, CNCI ou EFP; para gestão: CGA/CGE ou CFA III.
+- **Ambição de longo prazo do dono:** consultoria/recomendação a pessoas (o dono citou CNPI), gerir o dinheiro de clientes e, um dia, uma corretora. Caminho regulatório e certificações: `01-veiculo-regulatorio.md` — atenção: desde 01/12/2026 o **CNPI não vale mais para consultor** (Res. CVM 250/2026); continua o caminho do **analista**. Para consultoria: CGA, CFA III, CFP, C-Pro R/I, CNCI ou EFP; para gestão: CGA (renda fixa, ações, multimercado) ou **CGE (FII, FIDC, FIP, Fiagro)**, ambas depois da CFG; ou CFA III. Trilha sugerida: CPA → C-Pro I; depois CFG → CGE (`08` §4).
