@@ -27,6 +27,7 @@ from datetime import date
 from typing import Any, Mapping, Optional, Protocol
 
 from noctusai_lib.domain.real_estate import Imovel, ImovelFoto, ImovelPage, ImovelVideo, PropertyData
+from noctusai_lib.integrations.vista.video_destaque import VideoDestaqueSubstituido
 from noctusai_lib.integrations.vista.escritas import FotosCadastradas, LeadEnviado
 
 
@@ -170,6 +171,27 @@ class VistaCRMAdapter(Protocol):
         2026-11-04, "we shall never edit vista data without a reason and without leaving a note behind". Returns the note line.
         Raises the typed Vista error on any refusal (permission, not found, transport, a failed read of the current note) -- no
         silent `False`. The caller gates it behind its own switch."""
+        ...
+
+    async def substituir_video_destaque(
+        self, code: str, video_url: str, *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        finalidade: str = "venda",
+    ) -> VideoDestaqueSubstituido:
+        """Make `video_url` (a HORIZONTAL YouTube link) the listing's featured video in BOTH places Vista keeps it (owner 2026-12-15):
+        ONE `PUT /imoveis/detalhes` sets `VideoDestaque` and leaves the dated `ObsVenda` line naming the OLD video it replaces
+        (`video_destaque.compor_substituicao`), then the new video is added to the `Video` relation as featured (UNPROVEN route,
+        see `VistaClient.cadastrar_video_imovel`). The root PUT raises the typed Vista error (nothing landed); a relation failure
+        does NOT raise -- it comes back in `relacao=falhou` + `relacao_erro` (the root field + note already landed)."""
+        ...
+
+    async def remover_video_destaque(
+        self, code: str, video_url: str, *, restaurar: Optional[str] = None, motivo: str, autor: str, canal: str = "NoctusAI",
+        fonte: str = "NoctusAI", finalidade: str = "venda",
+    ) -> VideoDestaqueSubstituido:
+        """Undo `video_url` as the featured video (a video put on the wrong listing): `VideoDestaque` cleared -- or set back to
+        `restaurar` -- only while it still holds `video_url`, a dated note saying what was removed/restored and why, then the
+        relation entries of `video_url` are demoted+hidden (never deleted) and `restaurar` added when absent (UNPROVEN routes).
+        Same error split as `substituir_video_destaque`."""
         ...
 
     async def pode_atualizar_imovel(self) -> Optional[bool]:
