@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/comandos/parte_vinculada_ao_lead",
+    "body": {
+      "lado": "comprador",
+      "cliente_id": "00000000-0000-4000-8000-000000000002",
+      "expected_version": 3
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "detail": "Essa pessoa já está ligada a esta venda. Atualize a página.",
+      "code": "parte_ja_vinculada",
+      "lado": "vendedor"
+    }
+  }
+}

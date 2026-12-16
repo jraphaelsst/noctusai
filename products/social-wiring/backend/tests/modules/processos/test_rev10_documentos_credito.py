@@ -1,11 +1,14 @@
 """rev10: the documents of each stage (one Serasa, one SP joint certificate), the marks, the warning that never blocks, the credit-approved rule."""
 from __future__ import annotations
 
+from datetime import date
 from types import SimpleNamespace
 
 from app.modules.processos import documentos_etapas as de
 
 from .conftest import CORRETOR_A, GILSON, composicao_financiada, proposta
+
+HOJE = date(2026, 12, 16)      # any day: these events carry no date, so no certidão here ages
 
 
 def _p(modalidade="financiado", eventos=()):
@@ -13,7 +16,7 @@ def _p(modalidade="financiado", eventos=()):
 
 
 def _itens(p, etapa):
-    return {i["chave"]: i for e in de.checklist(p) if e["etapa"] == etapa for i in e["itens"]}
+    return {i["chave"]: i for e in de.checklist(p, hoje=HOJE) if e["etapa"] == etapa for i in e["itens"]}
 
 
 def test_contract_stage_has_one_serasa_and_the_sp_joint_certificate_not_the_old_pair():

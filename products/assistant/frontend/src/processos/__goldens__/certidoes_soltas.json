@@ -1,0 +1,30 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/partes/leads/certidoes-soltas",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "consultas": [
+          {
+            "consulta_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "VENDEDORA EXEMPLO",
+            "documento": "***.982.247-**",
+            "tipo_documento": "cpf",
+            "criado_em": "2026-12-01T12:00:00+00:00",
+            "certidoes": 12,
+            "motivo": "documento",
+            "para": {
+              "cliente_id": "00000000-0000-4000-8000-000000000003",
+              "nome": "Vendedora Exemplo",
+              "lado": "vendedor"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import type {
   Catalogo, ColetaDocumentos, ComandoResposta, Comentario, Aliquota, DadosDasPartes, Documento, Eu, ExtracaoDocumento, Financeiro, HistoricoItem, Imovel, Lista,
   ListaParams, Membro, Metricas, Minuta, OrigemDocumento, Parceira, PeriodoPainel, Participante, ProcessoFicha, ProcessoStatus, ProntidaoMinuta, UploadInit,
-  AtendimentosDaVenda, DocumentosDoAtendimento,
+  AtendimentosDaVenda, DocumentosDoAtendimento, CandidatoLead, CertidaoSolta, DocumentosDosLeads, PartesLeads,
 } from "./types";
 
 export interface VistoResposta {
@@ -83,6 +83,17 @@ export interface ProcessosApi {
   /** The linked atendimento and the ones the team may pick; `q` (3+ letters) searches the whole org by the client's name. */
   atendimentosDaVenda(id: string, q: string): Promise<AtendimentosDaVenda>;
   documentosDoAtendimento(id: string): Promise<DocumentosDoAtendimento>;
+  /** Each side's SW people (masked) and the proposal's person as a suggestion. */
+  partesLeads(id: string): Promise<PartesLeads>;
+  /** Up to 10 people of the org by name, phone, e-mail, CPF or RG (3+ characters), masked. */
+  buscarLeads(id: string, q: string): Promise<{ candidatos: CandidatoLead[] }>;
+  documentosDosLeads(id: string): Promise<DocumentosDosLeads>;
+  /** Nobody found: creates the person IN Social Wiring (a manual lead about the sale's property) and answers it, masked. */
+  cadastrarLead(id: string, body: { nome: string; telefone?: string; email?: string }, key: string): Promise<CandidatoLead>;
+  certidoesSoltas(id: string): Promise<{ consultas: CertidaoSolta[] }>;
+  vincularCertidaoSolta(id: string, consultaId: string, clienteId: string, key: string): Promise<{ consulta_id: string; cliente_id: string }>;
+  /** A short-lived link to one file SW holds for a person linked to this sale. */
+  documentoDoLeadAcesso(id: string, origem: "cliente" | "certidao", documentoId: string): Promise<{ url: string; expires_at: string | null }>;
   /** Generates the next contract version from the case's confirmed data; 422 `dados_faltando` lists what is missing. */
   gerarMinuta(id: string, body: { expected_version: number }, key: string): Promise<ComandoResposta>;
 }
@@ -153,6 +164,16 @@ export class HttpProcessosApi implements ProcessosApi {
   prontidaoMinuta = (id: string) => this.data<ProntidaoMinuta>(`/${id}/minuta/prontidao`);
   atendimentosDaVenda = (id: string, q: string) => this.data<AtendimentosDaVenda>(`/${id}/atendimentos`, clean({ q }));
   documentosDoAtendimento = (id: string) => this.data<DocumentosDoAtendimento>(`/${id}/documentos-do-atendimento`);
+  partesLeads = (id: string) => this.data<PartesLeads>(`/${id}/partes/leads`);
+  buscarLeads = (id: string, q: string) => this.data<{ candidatos: CandidatoLead[] }>(`/${id}/partes/leads/busca`, clean({ q }));
+  documentosDosLeads = (id: string) => this.data<DocumentosDosLeads>(`/${id}/documentos-dos-leads`);
+  cadastrarLead = async (id: string, body: { nome: string; telefone?: string; email?: string }, key: string) =>
+    (await api.post<{ data: CandidatoLead }>(`${BASE}/${id}/partes/leads/cadastro`, body, idem(key))).data;
+  certidoesSoltas = (id: string) => this.data<{ consultas: CertidaoSolta[] }>(`/${id}/partes/leads/certidoes-soltas`);
+  vincularCertidaoSolta = async (id: string, consultaId: string, clienteId: string, key: string) =>
+    (await api.post<{ data: { consulta_id: string; cliente_id: string } }>(`${BASE}/${id}/partes/leads/certidoes-soltas/${consultaId}/vincular`, { cliente_id: clienteId }, idem(key))).data;
+  documentoDoLeadAcesso = async (id: string, origem: "cliente" | "certidao", documentoId: string) =>
+    (await api.post<{ data: { url: string; expires_at: string | null } }>(`${BASE}/${id}/documentos-dos-leads/${origem}/${documentoId}/acesso`, {})).data;
   gerarMinuta = async (id: string, body: { expected_version: number }, key: string) =>
     (await api.post<{ data: ComandoResposta }>(`${BASE}/${id}/minuta/gerar`, body, idem(key))).data;
 }

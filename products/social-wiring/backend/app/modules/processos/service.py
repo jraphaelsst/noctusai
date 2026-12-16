@@ -75,9 +75,11 @@ def _erros_422(exc: ValidationError) -> Exception:
 
 class ProcessoServico:
     def __init__(self, *, store: Any, cursor: Any, repo: ProcessoRepo, identidade: Identidade, avisos: AvisoService, lead: VinculoDoLead,
-                 atendimentos: Optional[Atendimentos] = None, regras_itbi: Optional[dict[str, int]] = None, clock: Optional[Callable[[], datetime]] = None) -> None:
+                 atendimentos: Optional[Atendimentos] = None, regras_itbi: Optional[dict[str, int]] = None, clock: Optional[Callable[[], datetime]] = None,
+                 leads_sw: Optional[Any] = None) -> None:
         self.store, self.cursor, self.repo, self.identidade, self.avisos, self.lead = store, cursor, repo, identidade, avisos, lead
         self.atendimentos = atendimentos             # the card hub side of a sale (None = not wired: no sale is linked by itself)
+        self.leads_sw = leads_sw                     # the SW people each party is linked to (`leads_das_partes.LeadsSW`; None = not wired)
         self.teto_metricas = metricas.TETO_CASOS     # cases one `GET /metricas` may read (a DI value: tests lower it)
         self.regras_itbi = dict(regras_itbi if regras_itbi is not None else pack.REGRAS_ITBI)
         self.clock = clock or (lambda: datetime.now(timezone.utc))
@@ -427,6 +429,10 @@ class ProcessoServico:
         ctx = self._ctx(caller, chave, p=p, codigo_imovel=body.get("imovel_codigo") if evento == "imovel_vinculado" else None)
         if evento in domain.EVENTOS_DO_ATENDIMENTO and body.get("atendimento_id") is not None and self.atendimentos is not None:
             ctx.atendimento = self.atendimentos.por_id(caller.org_id, str(body["atendimento_id"]))
+        if evento in domain.EVENTOS_DA_PARTE and self.leads_sw is not None:
+            novo = body.get("cliente_id") if evento == domain.PARTE_VINCULADA else body.get("novo_cliente_id")
+            if novo is not None:
+                ctx.pessoa_sw = self.leads_sw.pessoas(caller.org_id, [str(novo)]).get(str(novo))
         dec = domain.decidir(evento, body, p, caller, ctx)
         if evento in ("imovel_vinculado", "proposta_aceita"):           # the property arrived, or time passed: one atendimento may fit now
             dec.eventos += self._vinculo_automatico(replace(p, imovel_codigo=dec.eventos[0][1].get("imovel_codigo") or p.imovel_codigo))
@@ -559,7 +565,7 @@ class ProcessoServico:
             lambda: self._nao_vistos(caller, p.id))
         out = views.ficha(p, caller=caller, hoje=self.hoje(), nomes=nomes, textos=textos, imovel=imovel,
                           concorrentes=concorrentes, nao_vistos=nao_vistos)
-        out["passos_possiveis"] = passos.passos_possiveis(p, caller, regras_itbi=self.regras_itbi, ocupante=self._ocupante(caller, p))
+        out["passos_possiveis"] = passos.passos_possiveis(p, caller, regras_itbi=self.regras_itbi, hoje=self.hoje(), ocupante=self._ocupante(caller, p))
         out["agora"] = passos.agora(p, hoje=self.hoje(), nomes=nomes, mostrar_quem=True)
         return out
 
@@ -573,7 +579,7 @@ class ProcessoServico:
         publicos = {c["comentario_id"]: c["texto"] for c in comentarios if c["visibilidade"] == "status"}
         out = views.status(p, caller=caller, hoje=self.hoje(), nomes=nomes, textos=textos, comentarios=publicos,
                            imovel=imovel, nao_vistos=nao_vistos)
-        out["passos_possiveis"] = passos.passos_possiveis(p, caller, regras_itbi=self.regras_itbi, ocupante=self._ocupante(caller, p))      # limited to what THIS caller may do
+        out["passos_possiveis"] = passos.passos_possiveis(p, caller, regras_itbi=self.regras_itbi, hoje=self.hoje(), ocupante=self._ocupante(caller, p))      # limited to what THIS caller may do
         out["agora"] = passos.agora(p, hoje=self.hoje(), nomes=nomes, mostrar_quem=caller.is_staff)
         return out
 

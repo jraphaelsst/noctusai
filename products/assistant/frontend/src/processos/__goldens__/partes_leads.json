@@ -1,0 +1,56 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/partes/leads",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "comprador": [],
+        "vendedor": [
+          {
+            "cliente_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Vendedora Exemplo",
+            "telefone": "•••• 2222",
+            "email": "v•••@exemplo.invalid",
+            "cpf": "***.982.247-**",
+            "rg": "•••789",
+            "lead_status": "captacao",
+            "corretor": "Corretor B",
+            "lead_em": "2026-12-01T12:00:00+00:00",
+            "lead_id": null,
+            "encontrado": true,
+            "lead_vinculado_id": null,
+            "como": "escolha_da_equipe",
+            "em": "2026-12-01T12:00:01+00:00",
+            "por": "Gilson"
+          }
+        ],
+        "sugestao_comprador": {
+          "cliente_id": "00000000-0000-4000-8000-000000000003",
+          "nome": "Compradora Exemplo",
+          "telefone": "•••• 1111",
+          "email": "c•••@exemplo.invalid",
+          "cpf": null,
+          "rg": null,
+          "lead_status": "em_atendimento",
+          "corretor": "Corretor A",
+          "lead_em": "2026-12-01T12:00:02+00:00",
+          "lead_id": null
+        },
+        "atendimento_sugerido": {
+          "atendimento_id": "00000000-0000-4000-8000-000000000004",
+          "cliente_id": "00000000-0000-4000-8000-000000000002",
+          "cliente_nome": "Vendedora Exemplo",
+          "imoveis": [
+            "AP001"
+          ],
+          "criado_em": "2026-12-01T12:00:02+00:00"
+        },
+        "versao": 3
+      }
+    }
+  }
+}

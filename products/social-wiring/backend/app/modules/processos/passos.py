@@ -129,12 +129,17 @@ def _item(comando: str, trilha: Optional[str], tipo: str, pede: list[dict[str, A
         return {**_item(comando, trilha, tipo, pede, bloqueado, p), "bloqueado_por": {"processo_id": bloqueado_por}}
     item = {"comando": comando, "trilha": trilha, "rotulo": rotulos.rotulo_do_passo(comando, trilha), "tipo": tipo, "pede": pede,
             "bloqueado": bloqueado, "confirmar": _confirmar(comando, tipo, p)}
-    faltando = documentos_etapas.faltando_da_trilha(p, trilha) if (p is not None and trilha and comando in _AVISA_DOCUMENTOS) else []
-    if faltando:       # rev10: ADVISORY. A missing document warns on the step of its stage and never blocks it
+    return item
+
+
+def _avisar_documentos(item: dict[str, Any], p: Processo, hoje: date) -> None:
+    """rev10: ADVISORY. A missing (or expired) document warns on the step of its stage and never blocks it."""
+    trilha = item["trilha"]
+    faltando = documentos_etapas.faltando_da_trilha(p, trilha, hoje=hoje) if (trilha and item["comando"] in _AVISA_DOCUMENTOS) else []
+    if faltando:
         item["documentos_faltando"] = faltando
         aviso = "Ainda faltam documentos desta etapa: " + "; ".join(faltando[:4]) + (f" e mais {len(faltando) - 4}" if len(faltando) > 4 else "") + ". Você pode continuar assim mesmo."
         item["aviso_documentos"] = aviso      # its own field: `confirmar` stays the server's sentence for accept / close / danger
-    return item
 
 
 def _pode(evento: str, caller: Caller, p: Processo) -> bool:
@@ -264,12 +269,13 @@ def _do_anuncio(p: Processo, caller: Caller) -> list[dict[str, Any]]:
     return [_item(_COMANDO_DO_ANUNCIO[p.anuncio_pendente], None, "secundario", [], None, p=p)]
 
 
-def passos_possiveis(p: Processo, caller: Caller, *, regras_itbi: Mapping[str, int], ocupante: Optional[Ocupante] = None) -> list[dict[str, Any]]:
+def passos_possiveis(p: Processo, caller: Caller, *, regras_itbi: Mapping[str, int], hoje: date, ocupante: Optional[Ocupante] = None) -> list[dict[str, Any]]:
     """`_lista` with the rule "at most ONE `principal`": the first one stays (the thing to do now), any other becomes `secundario`.
     The property's ad action owed (take it off / put it back on the ads) is offered to the staff in any state, after the sale's own steps
     (the notice and the ficha's `anuncio` carry it to the screen; it never takes the place of the next step of the sale)."""
     itens, visto = _lista(p, caller, regras_itbi, ocupante) + _do_anuncio(p, caller), False
     for it in itens:
+        _avisar_documentos(it, p, hoje)
         if it["tipo"] == "principal":
             if visto:
                 it["tipo"] = "secundario"
