@@ -15,6 +15,9 @@
 >
 > Philosophy + the five questions: `KNOWLEDGE-BASE/CONTEXT/PATTERNS/security/lgpd.md`.
 
+- [ ] **Chaveiro stores CPF + telefone of external key holders (partner corretores, owners) in social_wiring.chave_portadores, and the signed termo PDF (private bucket social-wiring-documentos, chaveiro/<org>/<chave>/termos/) prints the signer's name, CPF and drawn signature. No retention period is defined yet for either.** at `products/social-wiring/backend/migrations/432_chaveiro.sql` — CPF is kept OUT of the append-only chave_events (only tipo+id+nome snapshot) and masked in every list/API response, so it stays erasable; but how long a termo PDF and a holder row must be kept (proof of custody vs. minimization) is an owner/legal decision not yet made.
+  - *Mitigation*: chave_portadores.anonimizado_em column exists (NULL cpf after anonymization; listar_portadores hides anonymized rows); the bucket is private and the termo is only served through the org-tier API. Pending: retention rule (e.g. N years after the key is returned/written off) + an anonymization job.
+  - *Flagged*: 2026-12-16
 - [ ] **The outbox keeps the payload of every client/lead message sent to Vista (name, phone, e-mail, address, birth date), with no retention limit; deleting a client in social-wiring does not remove it.** at `products/social-wiring/backend/app/modules/vista_saida (social_wiring.obx_mensagens.payload)` — LGPD erasure and retention: obx_mensagens has no FK to clientes and the seed outbox organ has no purge of delivered payloads. Events, logs and captures keep field names only.
   - *Mitigation*: Seed outbox: a retention sweep that empties payload of delivered/simulated messages after N days, plus an erase-by-subject function; the N is an owner decision. Tables are service-role only.
   - *Flagged*: 2026-12-14

@@ -408,6 +408,7 @@ from app.modules.supervisao import register as _supervisao
 from app.modules.whatsapp_chat import register as _whatsapp_chat
 from app.modules.agenda import register as _agenda
 from app.modules.vista_saida import register as _vista_saida
+from app.modules.chaveiro import register as _chaveiro
 
 # Append W2.2 (email_marketing) / W2.3 (scheduling) / W2.4 (media_creation)
 # / Phase 8 (youtube) / Leads-module (leads) / Meta-Ads-console (meta_ads)
@@ -520,6 +521,8 @@ MODULES = [
     # route. Registers its three seed-scheduler jobs (Google push 2 min, Google pull 10 min, reminders 03:10).
     _agenda,
     _vista_saida,
+    # `/api/chaveiro` -- key custody (migration 432); unique literal prefix.
+    _chaveiro,
 ]
 
 # ─── Assembly (module-agnostic — do not special-case modules here) ───
