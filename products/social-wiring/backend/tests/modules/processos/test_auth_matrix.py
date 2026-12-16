@@ -28,6 +28,9 @@ ROTAS = [
     ("GET", f"/{PID}/documentos/coleta", None, "staff"), ("GET", f"/{PID}/atendimentos", None, "staff"),
     ("GET", f"/{PID}/documentos-do-atendimento", None, "staff"), ("GET", f"/{PID}/minuta/prontidao", None, "staff"),
     ("POST", f"/{PID}/documentos/{PID}/confirmar", {}, "staff"), ("POST", f"/{PID}/documentos/{PID}/acesso", {}, "staff"),
+    ("GET", f"/{PID}/partes/leads", None, "staff"), ("GET", f"/{PID}/partes/leads/busca?q=fulana", None, "staff"),
+    ("GET", f"/{PID}/documentos-dos-leads", None, "staff"), ("POST", f"/{PID}/documentos-dos-leads/cliente/{PID}/acesso", {}, "staff"),
+    ("POST", f"/{PID}/comandos/parte_vinculada_ao_lead", {"expected_version": 1, "lado": "vendedor", "cliente_id": PID}, "staff"),
 ]
 
 

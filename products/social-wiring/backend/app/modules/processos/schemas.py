@@ -172,6 +172,14 @@ class AtendimentoVinculadoIn(Base):
     contrato_id: Optional[UUID] = None
 
 
+class ParteLeadIn(Base):
+    """`parte_vinculada_ao_lead` (`cliente_id` = the SW person added to `lado`) / `vinculo_da_parte_corrigido` (`cliente_id` = the person linked
+    now, `novo_cliente_id` = who replaces them; null takes the person off)."""
+    lado: Literal["comprador", "vendedor"]
+    cliente_id: UUID
+    novo_cliente_id: Optional[UUID] = None
+
+
 class ProximaAcaoRemovidaIn(Base):
     trilha: StrictStr
 
@@ -212,7 +220,8 @@ MODELOS: dict[str, type[Base]] = {
     "proposta_aceita": AceitaIn, "proposta_recusada": MotivoIn, "proposta_desistida": MotivoIn, "processo_encerrado": EncerradoIn,
     "processo_cancelado": MotivoIn, "processo_reaberto": ReabertoIn, "processo_arquivado": ReabertoIn, "processo_desarquivado": ReabertoIn, "comentario_adicionado": ComentarioIn, "acesso_concedido": AcessoIn,
     "acesso_revogado": AcessoIn, "proxima_acao_definida": ProximaAcaoIn, "escrevente_definido": EscreventeDefinidoIn, "imovel_vinculado": ImovelVinculadoIn, "atendimento_vinculado": AtendimentoVinculadoIn,
-    "vinculo_do_atendimento_corrigido": AtendimentoVinculadoIn, "proxima_acao_removida": ProximaAcaoRemovidaIn,
+    "vinculo_do_atendimento_corrigido": AtendimentoVinculadoIn, "parte_vinculada_ao_lead": ParteLeadIn, "vinculo_da_parte_corrigido": ParteLeadIn,
+    "proxima_acao_removida": ProximaAcaoRemovidaIn,
     "campos_da_trilha_atualizados": CamposIn, "subetapa_corrigida": CorrecaoIn, "etapa_movida_manualmente": EtapaMovidaIn,
     "anuncio_retirado": Base, "anuncio_reativado": Base,
 }

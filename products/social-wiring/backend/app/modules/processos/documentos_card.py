@@ -66,7 +66,13 @@ def _da_pessoa(p: Any, donos: list[Any], fontes: Iterable[tuple[str, tuple[str, 
 
 def linhas_no_card(dados: Any, lados: Iterable[str], certificandos: Iterable[Any], arquivos: Arquivos) -> dict[str, NoCard]:
     """`{checklist key: NoCard}` for every row the card has at least one file for. A key absent here was not answered at all."""
-    pessoas = pessoas_da_venda(dados, lados)
+    return linhas_das_pessoas(pessoas_da_venda(dados, lados), certificandos, arquivos)
+
+
+def linhas_das_pessoas(pessoas: Mapping[str, Iterable[Any]], certificandos: Iterable[Any], arquivos: Arquivos) -> dict[str, NoCard]:
+    """The same rule over people given by side: the card's signers, or the people the team linked to their Social Wiring lead
+    (`leads_das_partes`). Each needs `cliente_id`, `conjuge_cliente_id`, `certidoes` and a name."""
+    pessoas = {lado: list(ps) for lado, ps in pessoas.items()}
     certifica = {p.cliente_id for p in certificandos}
     out: dict[str, NoCard] = {}
     for chave, (parte, fontes) in DO_CARD.items():
@@ -86,6 +92,22 @@ def linhas_no_card(dados: Any, lados: Iterable[str], certificandos: Iterable[Any
     return out
 
 
+def juntar(*fontes: Mapping[str, NoCard]) -> dict[str, NoCard]:
+    """Rows answered by more than one place (the linked card, the parties' leads): a row any place answers whole is answered, with every file
+    found; otherwise who still lacks it is everyone any place named."""
+    out: dict[str, NoCard] = {}
+    for fonte in fontes:
+        for chave, n in fonte.items():
+            atual = out.get(chave)
+            if atual is None:
+                out[chave] = n
+                continue
+            ids = tuple(dict.fromkeys((*atual.documento_ids, *n.documento_ids)))
+            falta = () if atual.completo or n.completo else tuple(dict.fromkeys((*atual.falta_de, *n.falta_de)))
+            out[chave] = NoCard(ids, falta)
+    return out
+
+
 def resumo(linhas: Optional[Mapping[str, NoCard]]) -> list[dict[str, Any]]:
     """The wire shape the checklist reads: `[{chave, rotulo, parte, completo, documento_ids, falta_de}]`."""
     rotulos = {i["chave"]: i["rotulo"] for itens in catalogo().values() for i in itens}
@@ -93,4 +115,4 @@ def resumo(linhas: Optional[Mapping[str, NoCard]]) -> list[dict[str, Any]]:
             for c, n in (linhas or {}).items()]
 
 
-__all__ = ["Arquivos", "NoCard", "linhas_no_card", "pessoas_da_venda", "resumo"]
+__all__ = ["Arquivos", "NoCard", "juntar", "linhas_das_pessoas", "linhas_no_card", "pessoas_da_venda", "resumo"]

@@ -49,6 +49,7 @@ class AvisosContados(AvisoService):
 
 from app.modules.pre_venda.fontes import FakeFontes
 from app.modules.processos.atendimentos import FakeAtendimentos
+from app.modules.processos.leads_das_partes import FakeLeadsSW
 from app.modules.processos.identidade import FakeIdentidade
 from app.modules.processos.imoveis_manuais import FakeCadastroImovel
 from app.modules.processos.minuta_gerada import GeradorMinuta
@@ -141,8 +142,9 @@ class Mundo:
         self.lead = VinculoDoLead(self.es, lambda org: 1)
         self.caso(CASO)
         self.atendimentos = FakeAtendimentos()          # the card hub: empty unless a test adds an atendimento
+        self.leads_sw = FakeLeadsSW()                   # the org's SW people (leads): empty unless a test adds one
         self.servico = ProcessoServico(store=self.es, cursor=self.cursor, repo=self.repo, identidade=self.identidade, avisos=self.avisos, lead=self.lead,
-                                       atendimentos=self.atendimentos,
+                                       atendimentos=self.atendimentos, leads_sw=self.leads_sw,
                                        regras_itbi={"sao_paulo": 15} if regras_itbi is None else regras_itbi, clock=clock)
         self.storage = FakeStorageBackend()
         self.aal2_ok: set[str] = set()

@@ -22,7 +22,8 @@ from noctusai_lib.api.access_tiers import access_tier, make_router
 
 from . import catalog
 from . import schemas
-from .deps import ESCREVER, LER, get_cadastro_imovel, get_documentos, get_extracao, get_gerador_minuta, get_minuta, get_parceiras, get_servico, guarda_hop1
+from .deps import ESCREVER, LER, get_cadastro_imovel, get_documentos, get_extracao, get_gerador_minuta, get_minuta, get_parceiras, get_partes, get_servico, guarda_hop1
+from .leads_das_partes import PartesDaVenda
 from .documentos import DocumentoServico
 from .minuta import MinutaServico
 from .extracao import ExtracaoServico
@@ -398,6 +399,40 @@ async def post_documento_extracao(pid: str, doc: str, request: Request, tarefas:
 @access_tier("service")
 async def get_dados_das_partes(pid: str, caller: Caller = Depends(LER), ext: ExtracaoServico = Depends(get_extracao)) -> dict[str, Any]:
     return {"data": await run_in_threadpool(ext.dados_das_partes, caller, pid)}
+
+
+@router.get("/{pid}/partes/leads")
+@access_tier("service")
+async def get_partes_leads(pid: str, caller: Caller = Depends(LER), partes: PartesDaVenda = Depends(get_partes)) -> dict[str, Any]:
+    """Each party of the sale and the Social Wiring person (lead) it is linked to, masked (staff only)."""
+    return {"data": await run_in_threadpool(partes.vinculos, caller, pid)}
+
+
+@router.get("/{pid}/partes/leads/busca")
+@access_tier("service")
+async def get_partes_leads_busca(pid: str, q: Optional[str] = Query(default=None, max_length=120), caller: Caller = Depends(LER),
+                                 partes: PartesDaVenda = Depends(get_partes)) -> dict[str, Any]:
+    """The dropdown of people of the org matching a name, phone, e-mail, CPF or RG; masked (staff only)."""
+    return {"data": await run_in_threadpool(partes.buscar, caller, pid, q)}
+
+
+@router.get("/{pid}/documentos-dos-leads")
+@access_tier("service")
+async def get_documentos_dos_leads(pid: str, caller: Caller = Depends(LER), partes: PartesDaVenda = Depends(get_partes)) -> dict[str, Any]:
+    """The checklist rows the files SW holds for the linked people answer, with the files (staff only)."""
+    return {"data": await run_in_threadpool(partes.documentos, caller, pid)}
+
+
+@router.post("/{pid}/documentos-dos-leads/{origem}/{doc}/acesso")
+@access_tier("service")
+async def post_documento_do_lead_acesso(pid: str, origem: str, doc: str, caller: Caller = Depends(ESCREVER),
+                                        partes: PartesDaVenda = Depends(get_partes)) -> dict[str, Any]:
+    """A short-lived link to one file of a person linked to this sale (the access logged like on SW's own screens)."""
+    achado = await run_in_threadpool(partes.documento, caller, pid, origem, doc)
+    try:
+        return {"data": await partes.leads.acesso(caller.org_id, achado, caller.user_id)}
+    except LookupError:
+        raise DomainError(404, "documento_do_lead_nao_encontrado") from None
 
 
 @router.post("/{pid}/partes/{parte}/dados")
