@@ -1,6 +1,7 @@
 /**
- * The sale and its card_hub atendimento (owner decision 2026-12-14): what the atendimento holds counts and is not asked again; the contract
- * waits for the complete documentation, and says which document and where; the team picks, changes or takes off the atendimento.
+ * The sale and its card_hub atendimento (owner decision 2026-12-14): what the atendimento holds counts and is not asked again; the missing
+ * documents are listed (which and where) as a WARNING only -- the contract never waits for them (owner 2026-12-16); the team picks,
+ * changes or takes off the atendimento.
  * Every answer comes from the SW goldens.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -16,7 +17,7 @@ import { avisoSemOsDoCard } from "@/processos/components/Passos";
 import { ChecklistPorEtapa } from "@/processos/components/caso/ChecklistPorEtapa";
 import { processoKeys } from "@/processos/hooks";
 import type { AtendimentosDaVenda, DocumentosDoAtendimento, Passo, ProcessoFicha, ProntidaoMinuta } from "@/processos/types";
-import { adaptador, dados, golden, recusa } from "@/processos/testing/goldens";
+import { adaptador, dados } from "@/processos/testing/goldens";
 import { ator, montarNo } from "@/processos/testing/montar";
 
 afterEach(() => { cleanup(); setProcessosApi(null); });
@@ -29,8 +30,8 @@ const LIGADA = {
   documentosDoAtendimento: async () => dados("documentos_do_atendimento"),
 } as never;
 
-describe("O contrato espera a documentação completa", () => {
-  it("desliga 'Gerar minuta' e 'Enviar contrato' e diz quais documentos faltam, por etapa", async () => {
+describe("Os documentos que faltam são só um aviso", () => {
+  it("deixa 'Gerar minuta' e 'Enviar contrato' ligados e diz quais documentos faltam, por etapa", async () => {
     const { api, chamadas } = adaptador({ ficha: "ficha_contrato__em_redacao", over: LIGADA });
     setProcessosApi(api);
     montarNo(<Arquivos processoId={PID} etapaAtual="contrato" comContrato />);
@@ -40,9 +41,9 @@ describe("O contrato espera a documentação completa", () => {
       expect(within(lista).getByRole("button", { name: d.rotulo })).toBeInTheDocument();
       expect(lista).toHaveTextContent(d.etapa_rotulo);
     }
-    expect(screen.getByRole("button", { name: "Gerar minuta" })).toBeDisabled();
-    expect(await screen.findByTestId("contrato-espera-documentos")).toHaveTextContent(/para o contrato entrar no sistema/);
-    expect(screen.queryByText("PDF, foto ou Word, até 50 MB.")).toBeNull();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Gerar minuta" })).toBeEnabled());
+    expect(await screen.findByTestId("contrato-espera-documentos")).toHaveTextContent(/O contrato pode entrar assim mesmo/);
+    expect(screen.getByRole("button", { name: /^Enviar (nova versão do )?contrato$/ })).toBeEnabled();
     expect(chamadas).toHaveLength(0);
   });
 
@@ -73,24 +74,20 @@ describe("O contrato espera a documentação completa", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Gerar minuta" })).toBeEnabled());
   });
 
-  it("uma recusa do servidor no clique mostra os documentos que ele disse", async () => {
-    const g = golden("err_documentos_faltando");
-    // the readiness read was stale ("pronto"); the click's refusal is the truth, and the re-read that follows it says the same thing
-    let leitura: ProntidaoMinuta = dados("minuta_prontidao_pronta");
+  it("com documentos faltando, 'Gerar minuta' gera e o aviso continua", async () => {
+    const leitura = dados<ProntidaoMinuta>("minuta_prontidao_documentos_faltando");
+    expect(leitura.pronto && leitura.documentos_faltando.length > 0 && leitura.documentacao_completa === false).toBeTruthy();
+    let gerou = 0;
     setProcessosApi(adaptador({ ficha: "ficha_contrato__em_redacao", over: {
       prontidaoMinuta: async () => leitura,
-      gerarMinuta: async () => { leitura = { ...leitura, pronto: false, documentos_faltando: g.response.body.documentos_faltando }; throw recusa(g.response.status, g.response.body); },
+      gerarMinuta: async () => { gerou += 1; return { versao_n: 1 }; },
     } as never }).api);
-    const qc = montarNo(<Arquivos processoId={PID} etapaAtual="contrato" comContrato />);
+    montarNo(<Arquivos processoId={PID} etapaAtual="contrato" comContrato />);
     const btn = await screen.findByRole("button", { name: "Gerar minuta" });
     await waitFor(() => expect(btn).toBeEnabled());
+    expect(screen.getByTestId("minuta-documentos-faltando")).toHaveTextContent(leitura.documentos_faltando[0].rotulo);
     ator.click(btn);
-    expect(await screen.findByTestId("minuta-documentos-faltando")).toHaveTextContent(g.response.body.documentos_faltando[0].rotulo);
-    await waitFor(() => expect(btn).toBeDisabled());
-    leitura = dados("minuta_prontidao_pronta");
-    await qc.invalidateQueries({ queryKey: processoKeys.prontidaoMinuta(PID) });                // the document arrived: the same "pronto" as before is read
-    await waitFor(() => expect(btn).toBeEnabled());
-    expect(screen.queryByTestId("minuta-documentos-faltando")).toBeNull();
+    await waitFor(() => expect(gerou).toBe(1));
   });
 
   it("o passo 'Enviar contrato' leva aos documentos da venda", async () => {

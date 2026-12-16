@@ -73,16 +73,15 @@ export function EnviarContrato({ processoId, rotulo, destaque, explicacao, onFei
           if (f) void escolhido(f);
         }} />
       <Btn type="button" variant={variante} className={cx(destaque ? "min-h-16 w-full text-xl font-bold sm:w-auto" : "w-full sm:w-auto")}
-        busy={envio.enviando || registrando} disabled={faltam > 0} onClick={() => input.current?.click()}>
+        busy={envio.enviando || registrando} onClick={() => input.current?.click()}>
         <Upload className="mr-2 h-5 w-5" aria-hidden="true" />{rotulo}
       </Btn>
+      {explicacao ? <Meta>{explicacao}</Meta> : null}
+      <Meta>PDF, foto ou Word, até 50 MB.</Meta>
       {faltam > 0 ? (
-        <Meta data-testid="contrato-espera-documentos">{faltam === 1 ? "Falta 1 documento" : `Faltam ${faltam} documentos`} para o contrato entrar no sistema.{" "}
+        <Meta data-testid="contrato-espera-documentos">{faltam === 1 ? "Ainda falta 1 documento" : `Ainda faltam ${faltam} documentos`} da venda. O contrato pode entrar assim mesmo.{" "}
           <Link to={`/processos/${processoId}/documentos`} className="ws-link font-semibold">Ver quais</Link></Meta>
-      ) : <>
-        {explicacao ? <Meta>{explicacao}</Meta> : null}
-        <Meta>PDF, foto ou Word, até 50 MB.</Meta>
-      </>}
+      ) : null}
       {envio.enviando || registrando ? <p role="status" className="text-lg">Enviando…</p> : null}
       {feito ? <p role="status" className="text-lg font-medium">{feito}</p> : null}
       {erroVersao ? <Alerta>{erroVersao}</Alerta> : null}

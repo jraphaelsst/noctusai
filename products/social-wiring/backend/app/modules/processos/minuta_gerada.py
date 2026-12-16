@@ -185,11 +185,13 @@ class Leitura:
 
     @property
     def pronto(self) -> bool:
-        return bool(self.av.pronto and not self.documentos and not self.bloqueios)
+        """Ready to GENERATE: the data and the stops. Missing documents are a warning only (owner 2026-12-16; `documentos_faltando`
+        still lists them, and `documentacao_completa` says whether it is complete)."""
+        return bool(self.av.pronto and not self.bloqueios)
 
     def publico(self) -> dict[str, Any]:
         """What is missing, in the two lists the screen shows apart (documents, data), plus what stops it and what the two sides disagree on."""
-        return {"documentos_faltando": self.documentos, "faltando": [_item(f) for f in self.av.faltando],
+        return {"documentos_faltando": self.documentos, "documentacao_completa": not self.documentos, "faltando": [_item(f) for f in self.av.faltando],
                 "bloqueios": [{"codigo": b.get("codigo"), "mensagem": b.get("mensagem")} for b in (*self.bloqueios, *self.av.bloqueios)],
                 "confirmacoes_pendentes": [{"codigo": c.get("codigo"), "mensagem": c.get("mensagem")} for c in self.av.pendentes_confirmacao],
                 "diferencas": self.diferencas, "a_conferir": self.a_conferir}
@@ -315,9 +317,7 @@ class GeradorMinuta:
             raise conflict("minuta_travada")
         leitura = self._avaliar(caller, p)
         if not leitura.pronto:
-            codigo, frase = (("documentos_faltando", "Faltam documentos para gerar o contrato.") if leitura.documentos
-                             else ("dados_faltando", "Faltam dados para gerar o contrato."))
-            raise DomainError(422, codigo, frase, **leitura.publico())
+            raise DomainError(422, "dados_faltando", "Faltam dados para gerar o contrato.", **leitura.publico())
         av = leitura.av
         renderizado = renderizar(self.adapter, leitura.dados, leitura.switches, self.politica, leitura.assinatura, leitura.referencia)
         achados = lint(renderizado.paragrafos, referencias=renderizado.referencias, clausulas=renderizado.clausulas)

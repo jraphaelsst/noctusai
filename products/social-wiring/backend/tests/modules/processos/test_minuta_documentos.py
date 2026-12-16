@@ -38,33 +38,30 @@ def marcar(mundo, pid, categoria, parte, situacao):
     assert r.status == "ok"
 
 
-def test_one_missing_document_stops_the_generation_and_nothing_is_written(mundo):
+def test_a_missing_document_only_warns_and_the_contract_is_generated(mundo):
+    """Owner 2026-12-16 (reverses 2026-12-14): missing documents never stop the contract; the readiness still lists them."""
     pid = venda(mundo, menos=("matricula",))
     d = prontidao(mundo, pid)
-    assert not d["pronto"] and d["faltando"] == []
+    assert d["pronto"] and d["faltando"] == [] and d["documentacao_completa"] is False
     assert d["documentos_faltando"] == [{"chave": "matricula", "rotulo": "Matrícula do imóvel", "parte": "imovel", "etapa": "nova", "etapa_rotulo": "Nova",
                                          "motivo": "sem_arquivo", "falta_de": []}]
-    antes = mundo.servico.carregar(ORG, pid).versao
-    r = gerar(mundo, pid)
-    assert r.status_code == 422 and r.json()["code"] == "documentos_faltando"
-    assert r.json()["documentos_faltando"] == d["documentos_faltando"] and r.json()["faltando"] == []
-    p = mundo.servico.carregar(ORG, pid)
-    assert p.versao == antes and p.minuta_versoes == [] and not mundo.repo.minutas
+    assert gerar(mundo, pid).status_code == 201
+    assert len(mundo.servico.carregar(ORG, pid).minuta_versoes) == 1
 
 
 def test_everything_in_the_system_generates(mundo):
     pid = venda(mundo)
     d = prontidao(mundo, pid)
-    assert d["pronto"] and d["documentos_faltando"] == []
+    assert d["pronto"] and d["documentos_faltando"] == [] and d["documentacao_completa"] is True
     assert gerar(mundo, pid).status_code == 201
 
 
-def test_marked_received_without_a_file_still_stops_it_and_the_checklist_keeps_showing_it_received(mundo):
+def test_marked_received_without_a_file_is_still_listed_and_the_checklist_keeps_showing_it_received(mundo):
     pid = venda(mundo, menos=("iptu",))
     marcar(mundo, pid, "iptu", "imovel", "recebido")
     [falta] = prontidao(mundo, pid)["documentos_faltando"]
     assert (falta["chave"], falta["motivo"]) == ("iptu", "marcado_sem_arquivo")
-    assert gerar(mundo, pid).status_code == 422
+    assert gerar(mundo, pid).status_code == 201                                     # listed as a warning, never a stop (2026-12-16)
     linha = next(i for e in checklist(mundo.servico.carregar(ORG, pid)) for i in e["itens"] if i["chave"] == "iptu")
     assert linha["situacao"] == "recebido"
 
@@ -111,7 +108,7 @@ def test_missing_documents_and_missing_data_are_two_lists(mundo):
     d = prontidao(mundo, pid)
     assert d["documentos_faltando"] and d["faltando"]
     r = gerar(mundo, pid).json()
-    assert (r["code"], r["documentos_faltando"], r["faltando"]) == ("documentos_faltando", d["documentos_faltando"], d["faltando"])
+    assert (r["code"], r["documentos_faltando"], r["faltando"]) == ("dados_faltando", d["documentos_faltando"], d["faltando"])
     mundo.documentar(pid)
     r = gerar(mundo, pid).json()
     assert r["code"] == "dados_faltando" and r["documentos_faltando"] == [] and r["faltando"]

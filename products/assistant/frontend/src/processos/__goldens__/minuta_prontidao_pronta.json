@@ -10,6 +10,7 @@
       "data": {
         "pronto": true,
         "documentos_faltando": [],
+        "documentacao_completa": true,
         "faltando": [],
         "bloqueios": [],
         "confirmacoes_pendentes": [],
