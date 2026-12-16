@@ -348,14 +348,16 @@
                 "rotulo": "Matrícula do imóvel",
                 "parte": "imovel",
                 "tipo": "certidao",
-                "situacao": "recebido",
-                "documento_ids": [
-                  "00000000-0000-4000-8000-000000000006"
-                ],
+                "situacao": "vencida",
+                "documento_ids": [],
                 "opcional": false,
                 "dado": false,
                 "trilha": null,
-                "etapa": "nova"
+                "etapa": "nova",
+                "vencida": {
+                  "emitida_em": "2026-12-07",
+                  "vencida_em": "2027-01-06"
+                }
               },
               {
                 "chave": "iptu",
@@ -364,7 +366,7 @@
                 "tipo": "pessoal",
                 "situacao": "recebido",
                 "documento_ids": [
-                  "00000000-0000-4000-8000-000000000007"
+                  "00000000-0000-4000-8000-000000000006"
                 ],
                 "opcional": false,
                 "dado": false,
@@ -372,7 +374,7 @@
                 "etapa": "nova"
               }
             ],
-            "faltando": 0
+            "faltando": 1
           },
           {
             "etapa": "em_negociacao",
@@ -386,7 +388,7 @@
                 "tipo": "pessoal",
                 "situacao": "recebido",
                 "documento_ids": [
-                  "00000000-0000-4000-8000-000000000008"
+                  "00000000-0000-4000-8000-000000000007"
                 ],
                 "opcional": false,
                 "dado": false,
@@ -400,7 +402,7 @@
                 "tipo": "pessoal",
                 "situacao": "recebido",
                 "documento_ids": [
-                  "00000000-0000-4000-8000-000000000009"
+                  "00000000-0000-4000-8000-000000000008"
                 ],
                 "opcional": false,
                 "dado": false,
@@ -414,7 +416,7 @@
                 "tipo": "pessoal",
                 "situacao": "recebido",
                 "documento_ids": [
-                  "00000000-0000-4000-8000-000000000010"
+                  "00000000-0000-4000-8000-000000000009"
                 ],
                 "opcional": false,
                 "dado": false,
@@ -428,7 +430,7 @@
                 "tipo": "pessoal",
                 "situacao": "recebido",
                 "documento_ids": [
-                  "00000000-0000-4000-8000-000000000011"
+                  "00000000-0000-4000-8000-000000000010"
                 ],
                 "opcional": false,
                 "dado": false,
@@ -466,7 +468,7 @@
                 "tipo": "pessoal",
                 "situacao": "recebido",
                 "documento_ids": [
-                  "00000000-0000-4000-8000-000000000012"
+                  "00000000-0000-4000-8000-000000000011"
                 ],
                 "opcional": false,
                 "dado": false,
@@ -480,7 +482,7 @@
                 "tipo": "pessoal",
                 "situacao": "recebido",
                 "documento_ids": [
-                  "00000000-0000-4000-8000-000000000013"
+                  "00000000-0000-4000-8000-000000000012"
                 ],
                 "opcional": false,
                 "dado": false,
@@ -507,196 +509,224 @@
                 "rotulo": "Serasa Crednet (vendedor)",
                 "parte": "vendedor",
                 "tipo": "certidao",
-                "situacao": "recebido",
-                "documento_ids": [
-                  "00000000-0000-4000-8000-000000000014"
-                ],
+                "situacao": "vencida",
+                "documento_ids": [],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
-                "etapa": "contrato"
+                "etapa": "contrato",
+                "vencida": {
+                  "emitida_em": "2026-12-07",
+                  "vencida_em": "2027-01-06"
+                }
               },
               {
                 "chave": "certidao_cnd_federal",
                 "rotulo": "Receita Federal",
                 "parte": "vendedor",
                 "tipo": "certidao",
-                "situacao": "recebido",
-                "documento_ids": [
-                  "00000000-0000-4000-8000-000000000015"
-                ],
+                "situacao": "vencida",
+                "documento_ids": [],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
-                "etapa": "contrato"
+                "etapa": "contrato",
+                "vencida": {
+                  "emitida_em": "2026-12-07",
+                  "vencida_em": "2027-01-06"
+                }
               },
               {
                 "chave": "certidao_trf3_sp",
                 "rotulo": "Justiça Federal – 1ª instância",
                 "parte": "vendedor",
                 "tipo": "certidao",
-                "situacao": "recebido",
-                "documento_ids": [
-                  "00000000-0000-4000-8000-000000000016"
-                ],
+                "situacao": "vencida",
+                "documento_ids": [],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
-                "etapa": "contrato"
+                "etapa": "contrato",
+                "vencida": {
+                  "emitida_em": "2026-12-07",
+                  "vencida_em": "2027-01-06"
+                }
               },
               {
                 "chave": "certidao_trf3",
                 "rotulo": "Justiça Federal – 2ª instância",
                 "parte": "vendedor",
                 "tipo": "certidao",
-                "situacao": "recebido",
-                "documento_ids": [
-                  "00000000-0000-4000-8000-000000000017"
-                ],
+                "situacao": "vencida",
+                "documento_ids": [],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
-                "etapa": "contrato"
+                "etapa": "contrato",
+                "vencida": {
+                  "emitida_em": "2026-12-07",
+                  "vencida_em": "2027-01-06"
+                }
               },
               {
                 "chave": "certidao_trt2_digital",
                 "rotulo": "Ação trabalhista digital",
                 "parte": "vendedor",
                 "tipo": "certidao",
-                "situacao": "recebido",
-                "documento_ids": [
-                  "00000000-0000-4000-8000-000000000018"
-                ],
+                "situacao": "vencida",
+                "documento_ids": [],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
-                "etapa": "contrato"
+                "etapa": "contrato",
+                "vencida": {
+                  "emitida_em": "2026-12-07",
+                  "vencida_em": "2027-01-06"
+                }
               },
               {
                 "chave": "certidao_trt2_fisico",
                 "rotulo": "Ação trabalhista física",
                 "parte": "vendedor",
                 "tipo": "certidao",
-                "situacao": "recebido",
-                "documento_ids": [
-                  "00000000-0000-4000-8000-000000000019"
-                ],
+                "situacao": "vencida",
+                "documento_ids": [],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
-                "etapa": "contrato"
+                "etapa": "contrato",
+                "vencida": {
+                  "emitida_em": "2026-12-07",
+                  "vencida_em": "2027-01-06"
+                }
               },
               {
                 "chave": "certidao_cnd_trabalhista_tst",
                 "rotulo": "Débito trabalhista (CNDT)",
                 "parte": "vendedor",
                 "tipo": "certidao",
-                "situacao": "recebido",
-                "documento_ids": [
-                  "00000000-0000-4000-8000-000000000020"
-                ],
+                "situacao": "vencida",
+                "documento_ids": [],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
-                "etapa": "contrato"
+                "etapa": "contrato",
+                "vencida": {
+                  "emitida_em": "2026-12-07",
+                  "vencida_em": "2027-01-06"
+                }
               },
               {
                 "chave": "certidao_tjsp_esaj",
                 "rotulo": "TJSP – e-SAJ",
                 "parte": "vendedor",
                 "tipo": "certidao",
-                "situacao": "recebido",
-                "documento_ids": [
-                  "00000000-0000-4000-8000-000000000021"
-                ],
+                "situacao": "vencida",
+                "documento_ids": [],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
-                "etapa": "contrato"
+                "etapa": "contrato",
+                "vencida": {
+                  "emitida_em": "2026-12-07",
+                  "vencida_em": "2027-01-06"
+                }
               },
               {
                 "chave": "certidao_tjsp_eproc",
                 "rotulo": "TJSP – e-Proc",
                 "parte": "vendedor",
                 "tipo": "certidao",
-                "situacao": "recebido",
-                "documento_ids": [
-                  "00000000-0000-4000-8000-000000000022"
-                ],
+                "situacao": "vencida",
+                "documento_ids": [],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
-                "etapa": "contrato"
+                "etapa": "contrato",
+                "vencida": {
+                  "emitida_em": "2026-12-07",
+                  "vencida_em": "2027-01-06"
+                }
               },
               {
                 "chave": "certidao_cenprot",
                 "rotulo": "CENPROT",
                 "parte": "vendedor",
                 "tipo": "certidao",
-                "situacao": "recebido",
-                "documento_ids": [
-                  "00000000-0000-4000-8000-000000000023"
-                ],
+                "situacao": "vencida",
+                "documento_ids": [],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
-                "etapa": "contrato"
+                "etapa": "contrato",
+                "vencida": {
+                  "emitida_em": "2026-12-07",
+                  "vencida_em": "2027-01-06"
+                }
               },
               {
                 "chave": "certidao_certidao_unica_sp",
                 "rotulo": "Certidão Única de Débitos (SP)",
                 "parte": "vendedor",
                 "tipo": "certidao",
-                "situacao": "recebido",
-                "documento_ids": [
-                  "00000000-0000-4000-8000-000000000024"
-                ],
+                "situacao": "vencida",
+                "documento_ids": [],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
-                "etapa": "contrato"
+                "etapa": "contrato",
+                "vencida": {
+                  "emitida_em": "2026-12-07",
+                  "vencida_em": "2027-01-06"
+                }
               },
               {
                 "chave": "certidao_fgts_regularidade",
                 "rotulo": "Regularidade do FGTS (empresas)",
                 "parte": "vendedor",
                 "tipo": "certidao",
-                "situacao": "recebido",
-                "documento_ids": [
-                  "00000000-0000-4000-8000-000000000025"
-                ],
+                "situacao": "vencida",
+                "documento_ids": [],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
-                "etapa": "contrato"
+                "etapa": "contrato",
+                "vencida": {
+                  "emitida_em": "2026-12-07",
+                  "vencida_em": "2027-01-06"
+                }
               },
               {
                 "chave": "cnd_iptu",
                 "rotulo": "CND de IPTU",
                 "parte": "imovel",
                 "tipo": "certidao",
-                "situacao": "recebido",
-                "documento_ids": [
-                  "00000000-0000-4000-8000-000000000026"
-                ],
+                "situacao": "vencida",
+                "documento_ids": [],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
-                "etapa": "contrato"
+                "etapa": "contrato",
+                "vencida": {
+                  "emitida_em": "2026-12-07",
+                  "vencida_em": "2027-01-06"
+                }
               },
               {
                 "chave": "cnd_condominio",
                 "rotulo": "CND de condomínio",
                 "parte": "imovel",
                 "tipo": "certidao",
-                "situacao": "recebido",
-                "documento_ids": [
-                  "00000000-0000-4000-8000-000000000027"
-                ],
+                "situacao": "vencida",
+                "documento_ids": [],
                 "opcional": false,
                 "dado": false,
                 "trilha": "contrato",
-                "etapa": "contrato"
+                "etapa": "contrato",
+                "vencida": {
+                  "emitida_em": "2026-12-07",
+                  "vencida_em": "2027-01-06"
+                }
               },
               {
                 "chave": "cartao_cnpj",
@@ -723,7 +753,7 @@
                 "etapa": "contrato"
               }
             ],
-            "faltando": 0
+            "faltando": 14
           },
           {
             "etapa": "sinal",
@@ -998,7 +1028,24 @@
             "tipo": "secundario",
             "pede": [],
             "bloqueado": null,
-            "confirmar": null
+            "confirmar": null,
+            "documentos_faltando": [
+              "Serasa Crednet (vendedor)",
+              "Receita Federal",
+              "Justiça Federal – 1ª instância",
+              "Justiça Federal – 2ª instância",
+              "Ação trabalhista digital",
+              "Ação trabalhista física",
+              "Débito trabalhista (CNDT)",
+              "TJSP – e-SAJ",
+              "TJSP – e-Proc",
+              "CENPROT",
+              "Certidão Única de Débitos (SP)",
+              "Regularidade do FGTS (empresas)",
+              "CND de IPTU",
+              "CND de condomínio"
+            ],
+            "aviso_documentos": "Ainda faltam documentos desta etapa: Serasa Crednet (vendedor); Receita Federal; Justiça Federal – 1ª instância; Justiça Federal – 2ª instância e mais 10. Você pode continuar assim mesmo."
           },
           {
             "comando": "itbi_pago",
@@ -1087,7 +1134,7 @@
         "agora": {
           "frase": "Esperando o pagamento do sinal.",
           "com_quem": {
-            "user_id": "00000000-0000-4000-8000-000000000028",
+            "user_id": "00000000-0000-4000-8000-000000000013",
             "nome": "Marina"
           },
           "prazo": null

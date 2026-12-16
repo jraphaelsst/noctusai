@@ -271,10 +271,6 @@ def _montar(etapas: Iterable[tuple[str, str, Optional[str]]], financiado: bool, 
 FALTANDO = ("falta", "vencida")
 
 
-def _rotulo_faltando(i: Mapping[str, Any]) -> str:
-    return f"{i['rotulo']} (vencida)" if i["situacao"] == "vencida" else i["rotulo"]
-
-
 def checklist(p: Processo, *, hoje: date) -> list[dict[str, Any]]:
     """The per-stage checklist of this sale on `hoje` (the office's day), stages in order. Items that do not fit the sale (a bank form in a cash
     sale) are left out."""
@@ -300,7 +296,7 @@ def etapa_do_lead(situacao: str, forma_pagamento: Optional[str]) -> Optional[str
 
 def avisos_lead(linhas: list[dict[str, Any]]) -> dict[str, list[str]]:
     """`{comando: [labels of what is missing]}` for the lead steps that warn (advisory, never a block); a command with nothing missing is absent."""
-    falta = {e["etapa"]: [_rotulo_faltando(i) for i in e["itens"] if i["situacao"] in FALTANDO and not i["opcional"]] for e in linhas}
+    falta = {e["etapa"]: [i["rotulo"] for i in e["itens"] if i["situacao"] in FALTANDO and not i["opcional"]] for e in linhas}
     out = {c: [r for e in etapas for r in falta.get(e, [])] for c, etapas in ETAPAS_DO_COMANDO_LEAD.items()}
     return {c: v for c, v in out.items() if v}
 
@@ -312,8 +308,9 @@ def categorias_do_lead() -> dict[str, dict[str, Any]]:
 
 
 def faltando_da_trilha(p: Processo, trilha: str, *, hoje: date) -> list[str]:
-    """Labels of what is missing (or expired) for the stage whose track is `trilha` (empty when nothing is). Advisory: it never blocks."""
-    return [_rotulo_faltando(i) for e in checklist(p, hoje=hoje) if e["trilha"] == trilha for i in e["itens"] if i["situacao"] in FALTANDO and not i["opcional"]]
+    """Labels of what is missing (or expired) for the stage whose track is `trilha` (empty when nothing is). Advisory: it never blocks. The plain
+    catalog label: the screen matches it against the rows held elsewhere (`avisoSemOsDoCard`); the checklist row itself says "vencida"."""
+    return [i["rotulo"] for e in checklist(p, hoje=hoje) if e["trilha"] == trilha for i in e["itens"] if i["situacao"] in FALTANDO and not i["opcional"]]
 
 
 #: Why a row is still listed as missing for the contract (a warning only since 2026-12-16).

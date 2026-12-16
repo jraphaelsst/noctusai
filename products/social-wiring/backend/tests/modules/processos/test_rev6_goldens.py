@@ -155,6 +155,20 @@ def _atendimento_da_venda(c: Colecao) -> None:
     c.cap("cmd_atendimento_vinculado", m.comando(pid, "atendimento_vinculado", {"atendimento_id": ligado, "contrato_id": None}, GILSON))
 
 
+def _certidao_vencida(c: Colecao) -> None:
+    """2026-12-16: the sale's certidões were uploaded 30 days ago (issue day = day 1, so today is day 31): every certidão row is `vencida` with
+    its dates, on the checklist and in the readiness, and the contract still only warns."""
+    from .test_minuta_documentos import venda as venda_simples
+
+    agora = [CLOCK - timedelta(days=30)]
+    m = Mundo(clock=lambda: agora[0])
+    pid = venda_simples(m)
+    m.gerador.hoje = m.servico.hoje
+    agora[0] = CLOCK
+    c.cap("ficha_certidao_vencida", m.get(f"/{pid}", GILSON))
+    c.cap("minuta_prontidao_certidao_vencida", m.get(f"/{pid}/minuta/prontidao", GILSON))
+
+
 def _partes_leads(c: Colecao) -> None:
     """2026-12-16: each party of the sale linked to its Social Wiring person: the proposal's person suggested, the masked dropdown, the link,
     the files SW holds for the seller counting in the checklist, and the team taking a person off."""
@@ -360,6 +374,7 @@ def _percorrer() -> Colecao:
     _extracao_e_minuta(c)
     _atendimento_da_venda(c)
     _partes_leads(c)
+    _certidao_vencida(c)
 
     # ---- P8: the WHOLE cash sale (the escritura track, every state and command), straight to closed
     j8 = registrar("AP011", "a_vista")

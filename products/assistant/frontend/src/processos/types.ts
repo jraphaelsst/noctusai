@@ -235,7 +235,9 @@ export interface TrilhaFicha {
   documentos?: { documento_id: string; evidencia: string | null; nome: string }[];
 }
 /** rev10: one row of the per-stage document checklist (the server decides what each stage asks). */
-export type SituacaoDocumento = "recebido" | "falta" | "nao_se_aplica";
+export type SituacaoDocumento = "recebido" | "falta" | "nao_se_aplica" | "vencida";
+/** A certidão older than the house window (30 days from its issue, owner rule 2026-12-16): when it was issued and the first day it no longer counts. */
+export interface CertidaoVencida { emitida_em: string; vencida_em: string }
 export interface ItemDocumento {
   chave: string;
   rotulo: string;
@@ -249,6 +251,8 @@ export interface ItemDocumento {
   dado: boolean;
   trilha: string | null;
   etapa: string;
+  /** Only when `situacao` is "vencida": the newest expired file of the row (redo it). */
+  vencida?: CertidaoVencida;
 }
 export interface EtapaDocumentos { etapa: string; rotulo: string; trilha: string | null; itens: ItemDocumento[]; faltando: number }
 
@@ -453,16 +457,20 @@ export interface DocumentoFaltando {
   parte: ItemDocumento["parte"];
   etapa: string;
   etapa_rotulo: string;
-  motivo: "sem_arquivo" | "marcado_sem_arquivo" | "sem_informacao";
+  motivo: "sem_arquivo" | "marcado_sem_arquivo" | "sem_informacao" | "vencida";
   /** The atendimento holds it for some of the people only: who still lacks it. */
   falta_de: string[];
+  /** Only when `motivo` is "vencida": the newest expired certidão found (sale, atendimento or SW lead). */
+  vencida?: CertidaoVencida;
 }
 export interface DiferencaMinuta { parte: "comprador" | "vendedor" | "venda"; campo: string; rotulo: string; venda: string | null; atendimento: string | null }
 export interface AtendimentoLido { atendimento_id: string; cliente_nome: string | null; contrato_id: string | null }
 /** The checklist rows the linked atendimento answers: shown as held there, never asked again. */
 export interface DocumentosDoAtendimento {
   atendimento: AtendimentoLido | null;
-  linhas: { chave: string; rotulo: string; parte: ItemDocumento["parte"]; completo: boolean; documento_ids: string[]; falta_de: string[] }[];
+  linhas: { chave: string; rotulo: string; parte: ItemDocumento["parte"]; completo: boolean; documento_ids: string[]; falta_de: string[];
+            /** Certidões found but older than 30 days: they count for nobody (whose, and when they ran out). */
+            vencidas?: (CertidaoVencida & { nome: string })[] }[];
 }
 /** A Social Wiring person (the lead's person), MASKED by SW: enough to tell homonyms apart, never a whole number (LGPD). */
 export interface PessoaDoLead {

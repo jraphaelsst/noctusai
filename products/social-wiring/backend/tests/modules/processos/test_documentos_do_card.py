@@ -57,7 +57,8 @@ def test_a_document_of_the_card_satisfies_the_gate_and_says_where_it_came_from(m
     no_card(mundo, {VENDEDOR: {"cnh": ("d1",)}}, imovel={"matricula": ("m1",)})
     assert faltam(mundo, pid) == {} and prontidao(mundo, pid)["pronto"]
     assert linhas(mundo, pid)["identidade_vendedor"] == {"chave": "identidade_vendedor", "rotulo": "Documento de identidade (RG e CPF, CNH ou CIN) do vendedor",
-                                                             "parte": "vendedor", "completo": True, "documento_ids": ["d1"], "falta_de": []}
+                                                             "parte": "vendedor", "completo": True, "documento_ids": ["d1"], "falta_de": [],
+                                                             "vencidas": []}
     assert linhas(mundo, pid)["matricula"]["completo"]
     assert gerar(mundo, pid).status_code == 201
     fatos = str([e.data for e in mundo.servico.carregar(ORG, pid).eventos])

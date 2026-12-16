@@ -5,6 +5,7 @@
  * The rows come from the server (`ficha.documentos_por_etapa`): nothing here decides what a stage asks.
  * A row the linked atendimento already holds says so and asks for nothing (owner decision 2026-12-14: one place for the documents).
  * So does a row the people linked to their Social Wiring lead already have there (2026-12-16), with the file to open from here.
+ * A certidão older than 30 days (owner rule 2026-12-16), wherever it is, counts for nothing: the row says "Certidão vencida em dd/mm/aaaa — refazer".
  * Every upload says WHO SHOULD HAVE COLLECTED the document (pre-filled with the case's broker: one click; or "o escritório") and, optionally,
  * who handed it over and how -- the same form and fields as the lead's documents (`QuemEntregou`).
  */
@@ -20,7 +21,7 @@ import type { DocumentoDoLead, DocumentosDoAtendimento, DocumentosDosLeads, Etap
 import { ACEITOS, ACCEPT_ATTR, MAX_BYTES, MENSAGEM_TIPO } from "../EnviarContrato";
 import { camposDaOrigem, origemInicial, QuemEntregou, type Origem } from "../QuemEntregou";
 import { Alerta, Btn, Chip, Meta } from "../ui";
-import { idDaLinha } from "./PreparoDaMinuta";
+import { idDaLinha, textoVencida } from "./PreparoDaMinuta";
 
 type NoCard = DocumentosDoAtendimento["linhas"][number];
 type NoLead = DocumentosDosLeads["linhas"][number];
@@ -57,7 +58,11 @@ function AbrirDoLead({ processoId, d }: { processoId: string; d: DocumentoDoLead
   );
 }
 
-const TEXTO: Record<SituacaoDocumento, string> = { recebido: "Recebido", falta: "Ainda falta", nao_se_aplica: "Não se aplica" };
+const TEXTO: Record<SituacaoDocumento, string> = { recebido: "Recebido", falta: "Ainda falta", nao_se_aplica: "Não se aplica", vencida: "Vencida" };
+const PENDENTE: SituacaoDocumento[] = ["falta", "vencida"];
+/** The newest expired certidão the atendimento / the SW leads hold for this row, when nothing valid answers it. */
+const vencidaFora = (...fontes: (NoCard | undefined)[]) =>
+  fontes.flatMap((f) => (f && !f.completo ? f.vencidas ?? [] : [])).sort((a, b) => b.emitida_em.localeCompare(a.emitida_em))[0];
 
 function Linha({ processoId, item, origem, card, lead }: { processoId: string; item: ItemDocumento; origem: Origem | null; card?: NoCard; lead?: NoLead }) {
   const input = useRef<HTMLInputElement>(null);
@@ -76,13 +81,14 @@ function Linha({ processoId, item, origem, card, lead }: { processoId: string; i
   const noCard = vemDoCard(item, card);
   const noLead = !noCard && vemDoCard(item, lead);
   const ok = item.situacao === "recebido" || noCard || noLead;
+  const vencida = !noCard && !noLead && PENDENTE.includes(item.situacao) ? item.vencida ?? vencidaFora(card, lead) : undefined;
   return (
     <li id={idDaLinha(item.parte, item.chave)} tabIndex={-1} data-situacao={item.situacao} data-chave={item.chave} data-no-card={noCard || undefined} data-no-lead={noLead || undefined} className="scroll-mt-24 flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
       <div className="flex min-w-0 items-start gap-3">
         <span aria-hidden="true" className={`grid h-7 w-7 flex-none place-items-center rounded-full border-2 ${ok ? "border-[#16874b] bg-[#16874b] text-white" : "border-border"}`}>
           {ok ? <Check className="h-4 w-4" /> : null}
         </span>
-        <div className="min-w-0"><b className="block break-words font-bold">{item.rotulo}</b><Meta>{noCard ? "Recebido · no card do atendimento" : noLead && lead ? `Recebido · no Social Wiring (${deQuem(lead)})` : TEXTO[item.situacao]}{!noCard && !noLead && item.opcional && item.situacao === "falta" ? " (se houver)" : ""}
+        <div className="min-w-0"><b className="block break-words font-bold">{item.rotulo}</b><Meta>{noCard ? "Recebido · no card do atendimento" : noLead && lead ? `Recebido · no Social Wiring (${deQuem(lead)})` : vencida ? textoVencida(vencida) : TEXTO[item.situacao]}{!noCard && !noLead && item.opcional && item.situacao === "falta" ? " (se houver)" : ""}
           {!noCard && !noLead && item.situacao === "falta" && card?.falta_de.length ? ` · no card do atendimento, falta o de ${card.falta_de.join(" e ")}` : ""}
           {!noCard && !noLead && item.situacao === "falta" && lead?.falta_de.length ? ` · no Social Wiring, falta o de ${lead.falta_de.join(" e ")}` : ""}</Meta></div>
       </div>
@@ -96,7 +102,7 @@ function Linha({ processoId, item, origem, card, lead }: { processoId: string; i
         ) : null}
         {item.situacao !== "recebido" && item.dado ? <Btn type="button" variant="outline" onClick={() => marca("recebido")}>Marcar como recebido</Btn> : null}
         {item.situacao !== "nao_se_aplica" ? <Btn type="button" variant="outline" onClick={() => marca("nao_se_aplica")} aria-label={`Não se aplica: ${item.rotulo}`}>Não se aplica</Btn> : null}
-        {item.situacao !== "falta" && !item.documento_ids.length ? <Btn type="button" variant="outline" onClick={() => marca("falta")} aria-label={`Voltar para ainda falta: ${item.rotulo}`}>Desfazer</Btn> : null}
+        {!PENDENTE.includes(item.situacao) && !item.documento_ids.length ? <Btn type="button" variant="outline" onClick={() => marca("falta")} aria-label={`Voltar para ainda falta: ${item.rotulo}`}>Desfazer</Btn> : null}
       </div>}
       {envio.erro ? <div className="basis-full"><UploadErro erro={envio.erro} /></div> : null}
       {marcar.isError ? <div className="basis-full"><Alerta>Não foi possível registrar. Tente de novo.</Alerta></div> : null}
@@ -111,7 +117,7 @@ export function ChecklistPorEtapa({ processoId, etapas }: { processoId: string; 
   const card = new Map((doCard.data?.linhas ?? []).map((l) => [`${l.chave}:${l.parte}`, l]));
   const lead = new Map((doLead.data?.linhas ?? []).map((l) => [`${l.chave}:${l.parte}`, l]));
   const fora = (i: ItemDocumento) => vemDoCard(i, card.get(`${i.chave}:${i.parte}`)) || vemDoCard(i, lead.get(`${i.chave}:${i.parte}`));
-  const faltando = (e: EtapaDocumentos) => e.itens.filter((i) => i.situacao === "falta" && !i.opcional && !fora(i)).length;
+  const faltando = (e: EtapaDocumentos) => e.itens.filter((i) => PENDENTE.includes(i.situacao) && !i.opcional && !fora(i)).length;
   const [origem, setOrigem] = useState<Origem | null>(null);
   // The pre-filled choice arrives with the roster; until then the upload waits (it must say who should have collected the file).
   useEffect(() => { if (coleta.data && origem === null) setOrigem(origemInicial(coleta.data.corretor_id)); }, [coleta.data, origem]);

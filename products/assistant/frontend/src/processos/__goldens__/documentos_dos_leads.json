@@ -18,6 +18,7 @@
               "00000000-0000-4000-8000-000000000002"
             ],
             "falta_de": [],
+            "vencidas": [],
             "documentos": [
               {
                 "origem": "cliente",
@@ -39,6 +40,7 @@
               "00000000-0000-4000-8000-000000000004"
             ],
             "falta_de": [],
+            "vencidas": [],
             "documentos": [
               {
                 "origem": "certidao",
