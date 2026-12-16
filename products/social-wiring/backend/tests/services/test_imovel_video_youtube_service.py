@@ -302,7 +302,7 @@ class TestRemover:
         campos = vista.atualizacoes[-1][1]
         assert campos["VideoDestaque"] == "" and "removido do imóvel" in campos["ObsVenda"]
         assert "vídeo era de outro imóvel (ONE11120)" in campos["ObsVenda"]
-        # the wrong entry of the Video relation is hidden, addressed by its `Codigo` (the fake numbers new entries from 90001)
+        # the wrong entry of the Video relation is hidden, identified by its `Codigo` (the fake numbers new entries from 90001)
         assert ("ocultar", COD, "90001") in vista.videos_relacao_escritas
 
     def test_restore_previous_puts_the_replaced_link_back_in_both_places(self):
@@ -520,7 +520,7 @@ class TestReenviarRealinha:
 
     def _one8048(self, **registro):
         vista = _vista(VideoDestaque=svc_mod.url_de(V1), **registro)
-        # ONE8048 as read live 2026-12-16: the entry's `Codigo` (11458) is what the hide addresses, never its `VideoCodigo` (1)
+        # ONE8048 as read live 2026-12-16: the entry is identified by its `Codigo` (11458); the Real sends its `VideoCodigo` (1) as the key
         vista.add_imovel_videos(COD, {"1": {"Codigo": "11458", "VideoCodigo": "1", "Video": self.VELHO, "Tipo": "youtube", "Destaque": "Nao"}})
         return vista
 
@@ -543,11 +543,27 @@ class TestReenviarRealinha:
         [(cod, campos)] = vista.atualizacoes
         assert campos["VideoDestaque"] == svc_mod.url_de(V1)
         assert f"vídeo antigo https://www.youtube.com/watch?v={self.VELHO} substituído pelo novo vídeo" in campos["ObsVenda"]
-        assert vista.videos_relacao_escritas == [("ocultar", COD, "11458"), ("incluir", COD, svc_mod.url_de(V1))]
+        assert vista.videos_relacao_escritas == [("incluir", COD, svc_mod.url_de(V1)), ("ocultar", COD, "11458")]  # add first
         assert _historico(db)[-1]["acao"] == "enviado_ao_vista"
         n_hist = len(_historico(db))
         again = svc.reenviar_ao_vista(ORG, COD)
         assert again.status == "ja_enviado" and len(vista.atualizacoes) == 1 and len(_historico(db)) == n_hist
+
+    def test_one8048_a_hide_vista_does_not_apply_never_skips_the_add_and_the_detail_names_both(self):
+        """Prod 2026-12-16 22:57 UTC: the hide of 11458 read back unchanged and, because it ran first, the new video was never
+        added. Now the add runs first; the outcome says the new video is featured and the old one was not hidden, and why."""
+        db = _db()
+        self._enviado_pelo_codigo_antigo(db)
+        vista = self._one8048()
+        vista.falhar_escrita("video_ocultar", VistaWriteNotApplied(
+            200, f"O Vista respondeu Ok, mas o vídeo de código 11458 do imóvel {COD} continua Destaque=Nao, ExibirNoSite=Sim.",
+            "/imoveis/videos"))
+        r = _svc(db, vista).reenviar_ao_vista(ORG, COD)
+        assert r.status == "enviado"
+        assert vista.videos_relacao_escritas == [("incluir", COD, svc_mod.url_de(V1))]
+        detalhe = _historico(db)[-1]["detalhe"]
+        assert "atualizada só em parte" in detalhe and f"novo vídeo {V1} incluído em destaque" in detalhe
+        assert "vídeo antigo 11458 não foi ocultado" in detalhe and "VistaWriteNotApplied" in detalhe
 
     def test_an_in_step_listing_is_already_sent_without_any_write_even_with_no_recorded_outcome(self):
         db = _db()

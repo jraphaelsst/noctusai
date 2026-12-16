@@ -44,6 +44,11 @@ class VideoDestaqueSubstituido:
     #: The root `PUT /imoveis/detalhes` (VideoDestaque + note) was REFUSED by Vista's duplicity check while the relation (what the
     #: site shows) landed -- Vista's reason (ONE10520, 2026-12-16). None = the root write landed.
     raiz_erro: Optional[str] = None
+    #: One pt-BR line per relation step, in the order run (add/promote first, then hide): what landed and what did not, e.g.
+    #: "novo vídeo X incluído em destaque", "vídeo antigo 11458 não foi ocultado: <reason>". `relacao_erro` joins them on failure.
+    relacao_passos: tuple[str, ...] = ()
+    #: `relacao == falhou` but at least one step landed (e.g. the new video is featured, an old one could not be hidden).
+    relacao_parcial: bool = False
 
 
 def youtube_id(valor: Any) -> Optional[str]:
@@ -246,8 +251,8 @@ def compor_realinhamento(
     """Re-apply the WHOLE contract for `novo` when Vista is out of step (`diferencas_video`), else None (nothing to write).
     The root PUT carries `VideoDestaque` (re-set, idempotent) + a dated note: it names every other link not yet in the note
     (`vídeo antigo X substituído pelo novo vídeo N`) -- an old link already noted is never noted twice -- or, when none is left,
-    says the video was re-applied (every Vista edit leaves a note, owner 2026-11-04). Then the relation work: hide the others,
-    add or promote the current one."""
+    says the video was re-applied (every Vista edit leaves a note, owner 2026-11-04). Then the relation work:
+    add or promote the current one FIRST, then hide the others (`aplicar_relacao`)."""
     dif = diferencas_video(atual, novo, campo_nota=campo_nota)
     if dif.alinhado:
         return None
@@ -293,27 +298,45 @@ async def aplicar_relacao(
     codigo: str, plano: PlanoVideo, *, incluir: Callable[[str, str], Awaitable[Any]], ocultar: Callable[[str, str], Awaitable[Any]],
     destacar: Optional[Callable[[str, str], Awaitable[Any]]] = None,
 ) -> VideoDestaqueSubstituido:
-    """The relation step AFTER the root PUT landed (shared by both adapters): hide the removed entries, promote an existing entry
-    of the current video (`destacar`), add the new/restored one. Never raises -- a failure is the outcome `falhou` with the reason
-    (the client already redacted the key from Vista's body)."""
-    feito = False
-    try:
-        for video_codigo in plano.remover:
-            await ocultar(codigo, video_codigo)
-            feito = True
-        for video_codigo in plano.destacar:
-            if destacar is None:
+    """The relation step AFTER the root PUT (shared by both adapters), in this order (owner 2026-12-16, ONE8048): ADD the
+    new/restored video, PROMOTE an existing entry of the current video (`destacar`), and only then HIDE the others. Every step
+    runs on its own -- a failure of one never skips the next (ONE8048 22:57 UTC: the hide raised first and the add never ran).
+    Never raises: each step's outcome is a pt-BR line in `relacao_passos`; any failed step makes the outcome `falhou` with
+    `relacao_erro` = every line (what landed and what did not, the client already redacted the key from Vista's body)."""
+    passos: list[str] = []
+    falhas = 0
+    feitos = 0
+
+    def _como(resultado: Any) -> str:
+        detalhe = getattr(resultado, "detalhe", None)
+        return f" ({detalhe})" if detalhe else ""
+
+    async def _passo(ok_txt: str, falha_txt: str, escrever: Optional[Callable[[str, str], Awaitable[Any]]], alvo: str) -> None:
+        nonlocal falhas, feitos
+        try:
+            if escrever is None:
                 raise RuntimeError("aplicar_relacao: the plan promotes an entry but no `destacar` writer was given")
-            await destacar(codigo, video_codigo)
-            feito = True
-        if plano.incluir:
-            await incluir(codigo, plano.incluir)
-            feito = True
-    except Exception as exc:  # the root field + note already landed: report, never undo
-        logger.warning("Vista Video relation write failed for %s (%s)", codigo, type(exc).__name__)
-        return VideoDestaqueSubstituido(plano.linha, plano.anteriores, RELACAO_FALHOU, erro_vista(exc), plano.diferencas)
-    relacao = RELACAO_INCLUIDA if feito else (RELACAO_JA_PRESENTE if plano.ja_presente else RELACAO_NAO_TENTADA)
-    return VideoDestaqueSubstituido(plano.linha, plano.anteriores, relacao, None, plano.diferencas)
+            resultado = await escrever(codigo, alvo)
+        except Exception as exc:  # the next steps still run; the reason is recorded
+            logger.warning("Vista Video relation step failed for %s (%s)", codigo, type(exc).__name__)
+            falhas += 1
+            passos.append(f"{falha_txt}: {erro_vista(exc)}")
+            return
+        feitos += 1
+        passos.append(ok_txt + _como(resultado))
+
+    if plano.incluir:
+        vid = youtube_id(plano.incluir) or plano.incluir
+        await _passo(f"novo vídeo {vid} incluído em destaque", f"novo vídeo {vid} não foi incluído", incluir, plano.incluir)
+    for video_codigo in plano.destacar:
+        await _passo(f"vídeo {video_codigo} destacado", f"vídeo {video_codigo} não foi destacado", destacar, video_codigo)
+    for video_codigo in plano.remover:
+        await _passo(f"vídeo antigo {video_codigo} ocultado", f"vídeo antigo {video_codigo} não foi ocultado", ocultar, video_codigo)
+    if falhas:
+        return VideoDestaqueSubstituido(plano.linha, plano.anteriores, RELACAO_FALHOU, "; ".join(passos)[:600], plano.diferencas,
+                                        relacao_passos=tuple(passos), relacao_parcial=feitos > 0)
+    relacao = RELACAO_INCLUIDA if feitos else (RELACAO_JA_PRESENTE if plano.ja_presente else RELACAO_NAO_TENTADA)
+    return VideoDestaqueSubstituido(plano.linha, plano.anteriores, relacao, None, plano.diferencas, relacao_passos=tuple(passos))
 
 
 _DUPLICIDADE_CODIGO = re.compile(r"""['"]?Codigo['"]?\s*[:=]\s*['"]?([A-Za-z]{1,6}\d{1,7})""")
@@ -345,8 +368,9 @@ async def gravar_video(
 ) -> VideoDestaqueSubstituido:
     """Both writes of a featured-video plan, INDEPENDENT of each other (shared by both adapters): the root PUT (`VideoDestaque` +
     note), then the relation (`aplicar_relacao`, `/imoveis/videos`, a separate resource). A DUPLICITY refusal of the root PUT
-    does not skip the relation: when the relation lands (or already shows the video) the result carries `raiz_erro`; when it
-    does not, the root refusal is raised as before. Any other root failure raises (nothing else written)."""
+    does not skip the relation: when the relation lands -- wholly or in part (`relacao_parcial`) -- or already shows the video, the
+    result carries `raiz_erro`; when no relation step landed, the root refusal is raised as before. Any other root failure raises
+    (nothing else written)."""
     raiz_erro: Optional[str] = None
     erro_raiz: Optional[BaseException] = None
     try:
@@ -359,7 +383,7 @@ async def gravar_video(
     feito = await aplicar_relacao(codigo, plano, incluir=incluir, ocultar=ocultar, destacar=destacar)
     if erro_raiz is None:
         return feito
-    if feito.relacao == RELACAO_FALHOU:  # both refused: the root refusal is the outcome (the caller classifies it)
+    if feito.relacao == RELACAO_FALHOU and not feito.relacao_parcial:  # both refused: the root refusal is the outcome
         raise erro_raiz
     return replace(feito, nota="", raiz_erro=raiz_erro)
 

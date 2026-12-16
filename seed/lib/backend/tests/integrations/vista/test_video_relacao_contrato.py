@@ -86,17 +86,33 @@ def test_per_item_messages_are_string_lists_never_an_echoed_created_object() -> 
     assert _mensagens_por_item({"status": 200, "message": "Ok", "Codigo": "ONE11066"}) == []
 
 
-# ── PUT: the entry is `codigo_video=<entry Codigo>`, the payload is flags only, confirmed by read-back ─────────────────────────
+# ── PUT: `codigo_video=<VideoCodigo>` first, the tenant `Codigo` only as a read-back-guarded fallback ─────────────────────────
+
+def _puts(sim: VistaSim) -> list[str]:
+    return [r.url.params["codigo_video"] for r in sim.seen if (r.method, r.url.path) == ("PUT", "/imoveis/videos")]
+
 
 @pytest.mark.asyncio
-async def test_hide_addresses_the_entry_by_the_codigo_video_param_and_confirms() -> None:
+async def test_hide_addresses_the_entry_by_its_video_codigo_and_confirms() -> None:
+    """Prod 2026-12-16 22:57 UTC (ONE8048): `codigo_video=11458` (the tenant `Codigo`) answered Ok and changed nothing. The entry is
+    addressed by its per-listing `VideoCodigo` (`1`); one PUT, proven by the read-back."""
     sim = VistaSim("ONE8048", _one8048())
-    await sim.client().ocultar_video_imovel("ONE8048", "11458")
+    feito = await sim.client().ocultar_video_imovel("ONE8048", "11458")
     assert sim.chamadas() == [("GET", "/imoveis/detalhes"), ("PUT", "/imoveis/videos"), ("GET", "/imoveis/detalhes")]
     put = sim.seen[1]
-    assert (put.url.params["imovel"], put.url.params["codigo_video"]) == ("ONE8048", "11458")
+    assert (put.url.params["imovel"], put.url.params["codigo_video"]) == ("ONE8048", "1")
     assert json.loads(put.url.params["cadastro"])["fields"] == {"Destaque": "Nao", "ExibirNoSite": "Nao"}
     assert (sim.relacao["1"]["Destaque"], sim.relacao["1"]["ExibirNoSite"]) == ("Nao", "Nao")
+    assert "VideoCodigo 1" in (feito.detalhe or "")
+
+
+@pytest.mark.asyncio
+async def test_the_tenant_codigo_is_tried_only_after_the_video_codigo_read_back_shows_no_change() -> None:
+    sim = VistaSim("ONE8048", _one8048(), chave_put="Codigo")
+    feito = await sim.client().ocultar_video_imovel("ONE8048", "11458")
+    assert _puts(sim) == ["1", "11458"]
+    assert (sim.relacao["1"]["Destaque"], sim.relacao["1"]["ExibirNoSite"]) == ("Nao", "Nao")
+    assert "Codigo 11458" in (feito.detalhe or "") and "VideoCodigo" not in (feito.detalhe or "")
 
 
 @pytest.mark.asyncio
@@ -105,6 +121,26 @@ async def test_promote_sends_sim_sim_and_confirms() -> None:
     await sim.client().destacar_video_imovel("ONE8048", "11458")
     assert json.loads(sim.seen[1].url.params["cadastro"])["fields"] == {"Destaque": "Sim", "ExibirNoSite": "Sim"}
     assert sim.relacao["1"]["Destaque"] == "Sim"
+
+
+@pytest.mark.asyncio
+async def test_an_entry_already_in_the_wanted_state_is_not_written() -> None:
+    relacao = _one8048()
+    relacao["1"].update({"ExibirNoSite": "Nao", "ExibirSite": "Nao"})
+    sim = VistaSim("ONE8048", relacao)
+    feito = await sim.client().ocultar_video_imovel("ONE8048", "11458")
+    assert sim.chamadas() == [("GET", "/imoveis/detalhes")] and "já estava" in (feito.detalhe or "")
+
+
+@pytest.mark.asyncio
+async def test_a_video_codigo_that_names_another_entrys_codigo_is_never_sent() -> None:
+    """If `VideoCodigo` of the target equals the tenant `Codigo` of ANOTHER entry of the same listing, the first attempt could edit
+    the wrong entry under the other reading -- that attempt is skipped (and vice versa for the fallback)."""
+    relacao = {"1": {"Codigo": "2", "VideoCodigo": "1", "Video": "aaaaaaaaaaa", "Destaque": "Sim", "ExibirNoSite": "Sim"},
+               "2": {"Codigo": "11458", "VideoCodigo": "2", "Video": VELHO_ID, "Destaque": "Nao", "ExibirNoSite": "Sim"}}
+    sim = VistaSim("ONE8048", relacao, chave_put="Codigo")
+    await sim.client().ocultar_video_imovel("ONE8048", "11458")
+    assert _puts(sim) == ["11458"] and relacao["1"]["ExibirNoSite"] == "Sim" and relacao["2"]["ExibirNoSite"] == "Nao"
 
 
 @pytest.mark.asyncio
@@ -118,11 +154,14 @@ async def test_an_entry_that_is_not_there_is_refused_before_any_put() -> None:
 
 
 @pytest.mark.asyncio
-async def test_put_answered_ok_with_the_flags_unchanged_raises() -> None:
+async def test_put_answered_ok_with_the_flags_unchanged_by_either_key_raises_after_two_attempts() -> None:
     sim = VistaSim("ONE8048", _one8048(), put_ignora=True)
     with pytest.raises(VistaWriteNotApplied) as e:
         await sim.client().ocultar_video_imovel("ONE8048", "11458")
+    assert _puts(sim) == ["1", "11458"]  # never more than the two keys, never a DELETE
+    assert not any(r.method == "DELETE" for r in sim.seen)
     assert "11458" in e.value.body and "ExibirNoSite=Sim" in e.value.body
+    assert "codigo_video=1" in e.value.body and "codigo_video=11458" in e.value.body
 
 
 @pytest.mark.asyncio
@@ -137,14 +176,41 @@ async def test_a_non_numeric_entry_id_is_refused_locally() -> None:
 # ── End to end: ONE8048 realignment through the Real adapter ─────────────────────────────────────────────────────────────────
 
 @pytest.mark.asyncio
-async def test_one8048_realignment_hides_the_old_entry_and_adds_the_new_one() -> None:
+async def test_one8048_realignment_adds_the_new_video_first_then_hides_the_old_entry() -> None:
     sim = VistaSim("ONE8048", _one8048(), root={"ObsVenda": "Lote 3", "VideoDestaque": ATUAL})
     feito = await sim.adapter().realinhar_video_destaque("ONE8048", ATUAL, **UPD)
     assert feito.relacao == RELACAO_INCLUIDA and feito.relacao_erro is None
     assert [(e["Video"], e["Destaque"], e["ExibirNoSite"]) for e in sim.relacao.values()] == [
         (VELHO_ID, "Nao", "Nao"), ("cwfhcLutJsw", "Sim", "Sim")]
-    [put] = [r for r in sim.seen if (r.method, r.url.path) == ("PUT", "/imoveis/videos")]
-    assert put.url.params["codigo_video"] == "11458"
+    escritas = [(r.method, r.url.params.get("codigo_video")) for r in sim.seen if r.url.path == "/imoveis/videos"]
+    assert escritas == [("POST", None), ("PUT", "1")]
+    assert any("cwfhcLutJsw" in p and "incluído em destaque" in p for p in feito.relacao_passos)
+    assert any("11458" in p and "ocultado" in p and "VideoCodigo 1" in p for p in feito.relacao_passos)
+
+
+@pytest.mark.asyncio
+async def test_one8048_as_it_went_live_the_hide_failing_never_skips_the_add() -> None:
+    """Prod 2026-12-16 22:57 UTC: the hide ran first, raised, and the new video was never added. Now the add runs first and a
+    hide that no key applies is reported next to it -- the new video is featured + shown, the old one untouched, never deleted."""
+    sim = VistaSim("ONE8048", _one8048(), put_ignora=True, root={"ObsVenda": "Lote 3", "VideoDestaque": ATUAL})
+    feito = await sim.adapter().realinhar_video_destaque("ONE8048", ATUAL, **UPD)
+    assert feito.relacao == RELACAO_FALHOU and feito.relacao_parcial
+    assert [(e["Video"], e["Destaque"], e["ExibirNoSite"]) for e in sim.relacao.values()] == [
+        (VELHO_ID, "Nao", "Sim"), ("cwfhcLutJsw", "Sim", "Sim")]
+    erro = feito.relacao_erro or ""
+    assert "novo vídeo cwfhcLutJsw incluído em destaque" in erro
+    assert "vídeo antigo 11458 não foi ocultado" in erro and "VistaWriteNotApplied" in erro
+    assert not any(r.method == "DELETE" for r in sim.seen)
+
+
+@pytest.mark.asyncio
+async def test_a_silent_add_never_skips_the_hide() -> None:
+    sim = VistaSim("ONE8048", _one8048(), silencioso=True, root={"ObsVenda": "Lote 3", "VideoDestaque": ATUAL})
+    feito = await sim.adapter().realinhar_video_destaque("ONE8048", ATUAL, **UPD)
+    assert feito.relacao == RELACAO_FALHOU and feito.relacao_parcial
+    assert (sim.relacao["1"]["Destaque"], sim.relacao["1"]["ExibirNoSite"]) == ("Nao", "Nao")
+    erro = feito.relacao_erro or ""
+    assert "novo vídeo cwfhcLutJsw não foi incluído" in erro and "vídeo antigo 11458 ocultado" in erro
 
 
 @pytest.mark.asyncio
@@ -188,3 +254,13 @@ async def test_root_refused_for_duplicity_and_a_silent_relation_post_raises_the_
     with pytest.raises(VistaUpstreamError) as e:
         await sim.adapter().realinhar_video_destaque("ONE10520", ATUAL, **UPD)
     assert "duplicidade" in e.value.body
+
+
+@pytest.mark.asyncio
+async def test_root_refused_for_duplicity_with_the_add_landed_and_the_hide_not_is_a_partial_outcome() -> None:
+    """The new video is on the site (the add landed): the root refusal is carried, not raised; the failed hide is named."""
+    sim = VistaSim("ONE8048", _one8048(), put_ignora=True, root={"ObsVenda": "Lote 3", "VideoDestaque": ATUAL},
+                   root_put=httpx.Response(400, text=DUPLICIDADE))
+    feito = await sim.adapter().realinhar_video_destaque("ONE8048", ATUAL, **UPD)
+    assert "CA0437" in (feito.raiz_erro or "") and feito.relacao == RELACAO_FALHOU and feito.relacao_parcial
+    assert "não foi ocultado" in (feito.relacao_erro or "")

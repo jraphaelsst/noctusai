@@ -152,9 +152,16 @@ relations:
   `post_rest_imoveis_videos_post` / `put_rest_imoveis_videos_put` / `delete_rest_imoveis_videos_delete`) documents the route:
   - **Add:** `POST /imoveis/videos?imovel=<c>` with `cadastro={"fields":{"Video":"https://...","Destaque":"Nao","ExibirNoSite":"Sim"}}`
     (several at once: `{"fields":{"Videos":[{...},{...}]}}`). No `Tipo` in the documented payload — the seed no longer sends one.
-  - **Edit one entry:** `PUT /imoveis/videos?imovel=<c>&codigo_video=<entry Codigo>` with `cadastro={"fields":{"Destaque":"Nao",
-    "ExibirNoSite":"Sim","DescricaoWeb":"..."}}`. `codigo_video` is the entry's **`Codigo`** (tenant-wide, `11458` on ONE8048) —
-    NOT its `VideoCodigo` (the per-listing sequence, `1`). Seed: `ImovelVideo.id_vista`.
+  - **Edit one entry:** `PUT /imoveis/videos?imovel=<c>&codigo_video=<key>` with `cadastro={"fields":{"Destaque":"Nao",
+    "ExibirNoSite":"Sim","DescricaoWeb":"..."}}`. **Which key `codigo_video` matches — 🟡 pending live confirmation (2026-12-16).**
+    🔴 PROVEN not the tenant `Codigo`: on prod (22:57 UTC, ONE8048, resend via `noctus.sw.imovel_video_youtube_reenviar`)
+    `codigo_video=11458` `{Destaque:Nao, ExibirNoSite:Nao}` answered `200 Ok` and the read-back showed the entry unchanged
+    (`ExibirNoSite=Sim`) — the same silent no-op as `999999` (Q2). 🟡 The likely key is the entry's per-listing **`VideoCodigo`**
+    (`1` on ONE8048) passed as the QUERY param (the FIELD `VideoCodigo` is a different thing and is refused, Q2c). The seed sends
+    `VideoCodigo` first and, only when the read-back shows no change, the tenant `Codigo` — max two attempts, never DELETE, an
+    attempt whose key equals another entry's other key in the same listing is skipped; the result's `detalhe` names the key that
+    worked ("endereçado por VideoCodigo 1"). First successful live run = the proof; record it here. Seed: our identity for the
+    entry stays `ImovelVideo.id_vista` (`Codigo`); `ImovelVideo.codigo` is `VideoCodigo`.
   - **Delete:** `DELETE ...&video=<Codigo>` — irreversible ("não pode ser desfeita"); the seed never calls it.
 
   **Probe table (prod, One tenant, 2026-12-16).** Every probe was built to be rejected or to name nothing — invalid URLs, an entry
@@ -179,6 +186,8 @@ relations:
   | Q4 | PUT `&codigo_video=abc` | **`200 Ok`** | 🔴 same |
   | Q5 | PUT on a code that does not exist | `404 O código do imóvel informado não foi encontrado.` | |
   | Q6 | PUT `&codigo_video=999999` `{}` | `400 Você deve informar os dados no indice "fields"` | |
+  | L1 | **live write** 22:57 UTC: PUT ONE8048 `&codigo_video=11458` `{"Destaque":"Nao","ExibirNoSite":"Nao"}` | **`200 Ok`**, read-back unchanged (`ExibirNoSite=Sim`) | 🔴 the tenant `Codigo` is NOT the key |
+  | L2 | **live write**: POST `{"Video":"https://www.youtube.com/watch?v=...","Destaque":"Sim","ExibirNoSite":"Sim"}` on ONE10520 / ONE11066 / ONE11120 | `200`, read-back shows the NEW entry, `Destaque=Sim`, shown | ✅ the documented add works |
 
   Prod evidence before the fix: a bare id was refused (`O video 0 informado (5jvpJejFATs) não é uma URL válida.`, ONE11066); the
   full watch URL + `Tipo` answered with no error, our code reported success, and the relation read back `Video: []` on ONE11066
@@ -187,7 +196,14 @@ relations:
   **🔴 RULE — on `/imoveis/videos`, `200 Ok` is not evidence.** P5/P7/Q2/Q4 prove Vista answers Ok when it did nothing. The seed
   therefore PROVES every relation write by reading the relation back (`VistaClient.ler_relacao_videos`, one `GET /imoveis/detalhes`):
   `cadastrar_video_imovel` reads before + after and requires a NEW entry (an `id_vista` absent before) holding the video id;
-  `ocultar_video_imovel` / `destacar_video_imovel` refuse an entry that is not there (no PUT sent) and require its flags after.
+  `ocultar_video_imovel` / `destacar_video_imovel` refuse an entry that is not there (no PUT sent), skip one already in the wanted
+  state, and require its flags after each keyed attempt (`VideoCodigo`, then `Codigo`).
+  **Step order (2026-12-16, after ONE8048):** `aplicar_relacao` ADDS (or promotes) the current video FIRST, then hides the others;
+  every step runs on its own, so a failed hide never skips the add (on ONE8048 the hide ran first, raised, and the add of
+  `cwfhcLutJsw` never ran). Each step is a pt-BR line in `relacao_passos`; any failure ⇒ `relacao=falhou`, `relacao_erro` = every
+  line ("novo vídeo X incluído em destaque; vídeo antigo 11458 não foi ocultado: VistaWriteNotApplied: ..."), `relacao_parcial`
+  when at least one step landed — social-wiring then says the list was "atualizada só em parte", and a duplicity-refused root with a
+  partial relation is carried (`raiz_erro`), not raised.
   Anything else raises **`VistaWriteNotApplied`** (a `VistaUpstreamError`, pt-BR reason naming listing + entry/video); a body
   `status >= 400`, a `207` or a per-item message list (the fotos 207 shape) raises `VistaUpstreamError` with Vista's message
   (`_escrever_videos`). `aplicar_relacao` turns either into `relacao=falhou` + the reason; social-wiring records it in the outcome
@@ -195,8 +211,10 @@ relations:
   duplicity-refused root + failed relation is now the root refusal (`falhou_permanente`), never the false "Lista de vídeos atualizada".
   **Still unproven:** the SUCCESS body of a POST (Vista's swagger shows none; a valid URL creates data, so no probe sent one) and
   why the full-URL+`Tipo` POST created nothing on 2026-12-16 (the documented payload without `Tipo` is what the seed sends now;
-  the read-back says the truth either way). First live run = the owner-approved ONE8048 realignment (hide `11458`, add
-  `cwfhcLutJsw`): read its outcome detail, not its status code.
+  the read-back says the truth either way) — the POST itself is now proven (L2). Still unproven: the PUT key (L1 rules out
+  `Codigo`; `VideoCodigo` is the hypothesis). Next live run = the ONE8048 re-send (add `cwfhcLutJsw` first, then hide the old
+  entry): read its outcome detail — "endereçado por VideoCodigo 1" proves the key; "não foi ocultado ... tentativas: ..." means
+  neither key works and the hide needs the Vista UI.
   A 40-sample probe found videos on ~45% of listings, all YouTube. **Not** a root field: the imóveis sync never sees it.
   Seed read: `VistaCRMAdapter.list_imovel_videos(codigo) -> list[ImovelVideo]` (`parse_imovel_videos`: dict-or-list,
   ordered by `VideoCodigo`); it asks `{"Corretor": ["Codigo"]}` along ONLY so `VistaRecordUnpublished.payload_keys` tells an

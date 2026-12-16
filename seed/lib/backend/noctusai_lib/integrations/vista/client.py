@@ -293,7 +293,7 @@ class VistaCallResult:
     later is a rename, not a rewrite.)
     """
 
-    __slots__ = ("data", "status", "latency_ms", "endpoint", "params_keys")
+    __slots__ = ("data", "status", "latency_ms", "endpoint", "params_keys", "detalhe")
 
     def __init__(
         self,
@@ -302,12 +302,15 @@ class VistaCallResult:
         latency_ms: int,
         endpoint: str,
         params_keys: list[str],
+        detalhe: Optional[str] = None,
     ):
         self.data = data
         self.status = status
         self.latency_ms = latency_ms
         self.endpoint = endpoint
         self.params_keys = params_keys
+        #: A short pt-BR note on HOW a proven write landed (e.g. which `codigo_video` key Vista matched); None = nothing to add.
+        self.detalhe = detalhe
 
 
 # ─── Client ───────────────────────────────────────────────────────────────
@@ -1126,42 +1129,81 @@ class VistaClient:
                 "/imoveis/videos")
         return escrita
 
-    async def ocultar_video_imovel(self, codigo: str, video_id: str) -> VistaCallResult:
+    async def ocultar_video_imovel(self, codigo: str, id_vista: str) -> VistaCallResult:
         """Demote + hide ONE entry of the listing's `Video` relation (never deleted: reversible in the Vista UI) --
-        `PUT /imoveis/videos?imovel=<codigo>&codigo_video=<id_vista>` with `cadastro={"fields": {"Destaque": "Nao",
-        "ExibirNoSite": "Nao"}}`, confirmed by reading the entry back (`_alterar_video`). `video_id` is the entry's `Codigo`
-        (`ImovelVideo.id_vista`), NOT `VideoCodigo`. A DELETE is never used (irreversible, swagger: "não pode ser desfeita")."""
-        return await self._alterar_video(codigo, video_id, destaque=False, exibir=False)
+        `PUT /imoveis/videos?imovel=<codigo>&codigo_video=<key>` with `cadastro={"fields": {"Destaque": "Nao",
+        "ExibirNoSite": "Nao"}}`, confirmed by reading the entry back (`_alterar_video`). `id_vista` is the entry's tenant-wide
+        `Codigo` (`ImovelVideo.id_vista`) -- how WE identify the entry; the key sent to Vista is resolved from the relation read.
+        A DELETE is never used (irreversible, swagger: "não pode ser desfeita")."""
+        return await self._alterar_video(codigo, id_vista, destaque=False, exibir=False)
 
-    async def destacar_video_imovel(self, codigo: str, video_id: str) -> VistaCallResult:
+    async def destacar_video_imovel(self, codigo: str, id_vista: str) -> VistaCallResult:
         """Promote ONE existing entry of the listing's `Video` relation to featured + shown -- the twin of `ocultar_video_imovel`
         (`fields={"Destaque": "Sim", "ExibirNoSite": "Sim"}`), confirmed by reading the entry back."""
-        return await self._alterar_video(codigo, video_id, destaque=True, exibir=True)
+        return await self._alterar_video(codigo, id_vista, destaque=True, exibir=True)
 
-    async def _alterar_video(self, codigo: str, video_id: str, *, destaque: bool, exibir: bool) -> VistaCallResult:
-        """`PUT /imoveis/videos` on one entry, proven by a read-back. Live 2026-12-16: the entry is named by the QUERY parameter
-        `codigo_video` (`video=` -> `400 Você deve informar o código do vídeo`); a `VideoCodigo` field is refused (`Os campos
-        informados: VideoCodigo são inválidos`); and an entry that does not exist (`999999`, `abc`) still answers `200 Ok` -- so
-        the entry is checked to exist before and to carry the flags after, else `VistaWriteNotApplied`."""
-        video_id = str(video_id or "").strip()
-        if not codigo or not str(codigo).strip() or not video_id.isdigit():
+    async def _alterar_video(self, codigo: str, id_vista: str, *, destaque: bool, exibir: bool) -> VistaCallResult:
+        """`PUT /imoveis/videos` on one entry, proven by a read-back.
+
+        Live 2026-12-16: the entry is named by the QUERY parameter `codigo_video` (`video=` -> `400 Você deve informar o código
+        do vídeo`); a `VideoCodigo` FIELD is refused (`Os campos informados: VideoCodigo são inválidos`); an entry that does not
+        exist (`999999`, `abc`) still answers `200 Ok`; and (22:57 UTC, ONE8048) `codigo_video=11458` -- the entry's tenant
+        `Codigo` -- also answered Ok and changed nothing. So the key is sent in this order, each attempt proven by a read-back:
+        1. the entry's per-listing `VideoCodigo` (`1` on ONE8048) -- the likely key;
+        2. only when (1) read back unchanged, the tenant `Codigo` (`id_vista`).
+        Never more than these two, never a DELETE. An attempt whose key equals ANOTHER entry's other key in the same listing is
+        skipped (under the other reading it would edit the wrong entry). An entry already in the wanted state is not written.
+        The result's `detalhe` names the key that worked; none working -> `VistaWriteNotApplied` naming every attempt."""
+        id_vista = str(id_vista or "").strip()
+        if not codigo or not str(codigo).strip() or not id_vista.isdigit():
             raise ValueError("the Video relation write needs the imovel codigo and the entry's numeric Codigo (ImovelVideo.id_vista)")
-        if not any(v.id_vista == video_id for v in await self.ler_relacao_videos(codigo)):
-            raise VistaWriteNotApplied(
-                0, f"O vídeo de código {video_id} não está na lista de vídeos do imóvel {codigo}; nada foi enviado.", "/imoveis/videos")
         sim_nao = {True: "Sim", False: "Nao"}
-        escrita = await self._escrever_videos("PUT", {"imovel": codigo, "codigo_video": video_id},
-                                              {"Destaque": sim_nao[destaque], "ExibirNoSite": sim_nao[exibir]})
-        entrada = next((v for v in await self.ler_relacao_videos(codigo) if v.id_vista == video_id), None)
-        if entrada is None or entrada.destaque is not destaque or (entrada.exibir_no_site is not False) is not exibir:
-            estado = "ausente" if entrada is None else (
-                f"Destaque={sim_nao[entrada.destaque]}, ExibirNoSite={sim_nao[entrada.exibir_no_site is not False]}")
+
+        def _aplicado(v: Optional[ImovelVideo]) -> bool:
+            return v is not None and v.destaque is destaque and (v.exibir_no_site is not False) is exibir
+
+        def _estado(v: Optional[ImovelVideo]) -> str:
+            return "ausente" if v is None else (
+                f"Destaque={sim_nao[v.destaque]}, ExibirNoSite={sim_nao[v.exibir_no_site is not False]}")
+
+        relacao = await self.ler_relacao_videos(codigo)
+        entrada = next((v for v in relacao if v.id_vista == id_vista), None)
+        if entrada is None:
             raise VistaWriteNotApplied(
-                escrita.status,
-                f"O Vista respondeu Ok, mas o vídeo de código {video_id} do imóvel {codigo} continua {estado} "
-                f"(esperado Destaque={sim_nao[destaque]}, ExibirNoSite={sim_nao[exibir]}).",
-                "/imoveis/videos")
-        return escrita
+                0, f"O vídeo de código {id_vista} não está na lista de vídeos do imóvel {codigo}; nada foi enviado.", "/imoveis/videos")
+        if _aplicado(entrada):
+            return VistaCallResult(None, 200, 0, "/imoveis/videos", [],
+                                   detalhe=f"já estava {_estado(entrada)}; nada foi enviado")
+        outras = [v for v in relacao if v.id_vista != id_vista]
+        chaves: list[tuple[str, str]] = []
+        video_codigo = str(entrada.codigo or "").strip()
+        if video_codigo.isdigit() and video_codigo != id_vista and not any(v.id_vista == video_codigo for v in outras):
+            chaves.append(("VideoCodigo", video_codigo))
+        if not any(str(v.codigo or "") == id_vista for v in outras):
+            chaves.append(("Codigo", id_vista))
+        if not chaves:
+            raise VistaWriteNotApplied(
+                0, f"O vídeo de código {id_vista} do imóvel {codigo} não pode ser endereçado sem risco de alterar outra entrada "
+                   f"(VideoCodigo e Codigo colidem com outras entradas); nada foi enviado.", "/imoveis/videos")
+        campos = {"Destaque": sim_nao[destaque], "ExibirNoSite": sim_nao[exibir]}
+        tentativas: list[str] = []
+        status = 0
+        for nome, chave in chaves:
+            escrita = await self._escrever_videos("PUT", {"imovel": codigo, "codigo_video": chave}, campos)
+            status = escrita.status
+            depois = next((v for v in await self.ler_relacao_videos(codigo) if v.id_vista == id_vista), None)
+            if _aplicado(depois):
+                escrita.detalhe = f"endereçado por {nome} {chave}"
+                logger.info("Vista Video relation PUT on %s entry %s applied with codigo_video=%s (%s)", codigo, id_vista, chave, nome)
+                return escrita
+            tentativas.append(f"codigo_video={chave} ({nome}): continua {_estado(depois)}")
+            if depois is None:  # the entry vanished: never try another key
+                break
+        raise VistaWriteNotApplied(
+            status,
+            f"O Vista respondeu Ok, mas o vídeo de código {id_vista} do imóvel {codigo} continua {_estado(entrada)} "
+            f"(esperado Destaque={sim_nao[destaque]}, ExibirNoSite={sim_nao[exibir]}; tentativas: {'; '.join(tentativas)}).",
+            "/imoveis/videos")
 
     async def _escrever_videos(self, method: str, params: Mapping[str, Any], fields: Mapping[str, Any]) -> VistaCallResult:
         """One `/imoveis/videos` write, its body read STRICTLY: a body `status >= 400` (Vista's soft error on a 200), a `207`, or any

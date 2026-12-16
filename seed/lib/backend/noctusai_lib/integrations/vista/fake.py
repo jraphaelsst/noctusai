@@ -436,15 +436,16 @@ class FakeVistaClient:
             raise ValueError("cadastrar_video_imovel needs the imovel codigo and a YouTube link")
         return self._resolve("/imoveis/videos", ["cadastro", "imovel", "key"])
 
-    async def ocultar_video_imovel(self, codigo: str, video_id: str) -> VistaCallResult:
-        return self._alterar_video(codigo, video_id)
+    async def ocultar_video_imovel(self, codigo: str, id_vista: str) -> VistaCallResult:
+        return self._alterar_video(codigo, id_vista)
 
-    async def destacar_video_imovel(self, codigo: str, video_id: str) -> VistaCallResult:
-        return self._alterar_video(codigo, video_id)
+    async def destacar_video_imovel(self, codigo: str, id_vista: str) -> VistaCallResult:
+        return self._alterar_video(codigo, id_vista)
 
-    def _alterar_video(self, codigo: str, video_id: str) -> VistaCallResult:
-        # Same refusal as the Real: the entry is named by its numeric `Codigo` (`ImovelVideo.id_vista`), sent as `codigo_video`.
-        if not codigo or not str(codigo).strip() or not str(video_id or "").strip().isdigit():
+    def _alterar_video(self, codigo: str, id_vista: str) -> VistaCallResult:
+        # Same refusal as the Real: WE identify the entry by its numeric `Codigo` (`ImovelVideo.id_vista`); the Real resolves the
+        # `codigo_video` key it sends (VideoCodigo first) from a relation read the fake has no wire for.
+        if not codigo or not str(codigo).strip() or not str(id_vista or "").strip().isdigit():
             raise ValueError("the Video relation write needs the imovel codigo and the entry's numeric Codigo (ImovelVideo.id_vista)")
         return self._resolve("/imoveis/videos", ["cadastro", "codigo_video", "imovel", "key"])
 

@@ -234,13 +234,27 @@ async def test_adapter_realigns_one8048_then_is_in_step() -> None:
     assert not dif.alinhado and fake.atualizacoes == [] and fake.videos_relacao_escritas == []
     feito = await fake.realinhar_video_destaque("ONE8048", ATUAL, **UPD)
     assert feito.relacao == RELACAO_INCLUIDA and feito.anteriores == (VELHO,) and feito.diferencas == dif.diferencas
-    assert fake.videos_relacao_escritas == [("ocultar", "ONE8048", "11458"), ("incluir", "ONE8048", ATUAL)]
+    assert fake.videos_relacao_escritas == [("incluir", "ONE8048", ATUAL), ("ocultar", "ONE8048", "11458")]  # add first, then hide
     assert VELHO in fake.atualizacoes[-1][1]["ObsVenda"]
     videos = await fake.list_imovel_videos("ONE8048")
     assert [(v.video, v.destaque, v.exibir_no_site) for v in videos] == [("kgRwdAQrer8", False, False), ("cwfhcLutJsw", True, True)]
     assert (await fake.verificar_video_destaque("ONE8048", ATUAL)).alinhado
     nada = await fake.realinhar_video_destaque("ONE8048", ATUAL, **UPD)
     assert nada.relacao == RELACAO_JA_PRESENTE and nada.nota == "" and len(fake.atualizacoes) == 1
+
+
+@pytest.mark.asyncio
+async def test_adapter_a_failed_hide_never_skips_the_add_and_both_outcomes_are_named() -> None:
+    """ONE8048 (prod 2026-12-16 22:57 UTC): the hide raised and the add never ran. Add first, each step independent."""
+    fake = _fake(VideoDestaque=ATUAL)
+    fake.add_imovel_videos("ONE8048", _relacao({"Video": "kgRwdAQrer8", "Destaque": "Nao"}))
+    fake.falhar_escrita("video_ocultar", VistaUpstreamError(200, "nao aplicado", "/imoveis/videos"))
+    feito = await fake.realinhar_video_destaque("ONE8048", ATUAL, **UPD)
+    assert feito.relacao == RELACAO_FALHOU and feito.relacao_parcial
+    assert fake.videos_relacao_escritas == [("incluir", "ONE8048", ATUAL)]
+    assert feito.relacao_passos[0] == "novo vídeo cwfhcLutJsw incluído em destaque"
+    assert feito.relacao_passos[1].startswith("vídeo antigo 11458 não foi ocultado: VistaUpstreamError")
+    assert feito.relacao_erro == "; ".join(feito.relacao_passos)
 
 
 @pytest.mark.asyncio
