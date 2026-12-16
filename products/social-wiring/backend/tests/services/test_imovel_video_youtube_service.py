@@ -13,11 +13,14 @@ from uuid import uuid4
 import pytest
 from noctusai_lib.domain.real_estate import Imovel
 from noctusai_lib.integrations.vista import FakeVistaAdapter, VistaConfigError, VistaUpstreamError
+from noctusai_lib.integrations.vista.client import VistaRecordUnpublished, VistaTimeout
 from noctusai_lib.primitives.exceptions import AppException
 from noctusai_lib.testing import MockSupabaseClient
 
 from app.services import imovel_video_youtube_service as svc_mod
-from app.services.imovel_video_youtube_service import VideoYoutubeInvalido, build_imovel_video_youtube_service, extrair_video_id
+from app.services.imovel_video_youtube_service import (
+    VideoYoutubeInvalido, VideoYoutubeShort, build_imovel_video_youtube_service, extrair_video_id,
+)
 
 ORG = str(uuid4())
 OUTRA = str(uuid4())
@@ -43,8 +46,25 @@ def _vista(**registro) -> FakeVistaAdapter:
     return fake
 
 
-def _svc(db, vista=None):
-    return build_imovel_video_youtube_service(db, vista_provider=lambda _org: vista if vista is not None else _vista())
+class _Fila:
+    """Records what would be queued (`agendar`) and the owner notices (`notificar`) -- the service's DI seams."""
+
+    def __init__(self) -> None:
+        self.jobs: list[tuple[dict, object, str]] = []
+        self.avisos: list[tuple] = []
+
+    def agendar(self, payload, quando, chave):
+        self.jobs.append((payload, quando, chave))
+
+    def notificar(self, org_id, codigo, url, detalhe):
+        self.avisos.append((org_id, codigo, url, detalhe))
+
+
+def _svc(db, vista=None, fila: _Fila | None = None, provider=None):
+    fila = fila or _Fila()
+    return build_imovel_video_youtube_service(
+        db, vista_provider=provider or (lambda _org: vista if vista is not None else _vista()), agendar=fila.agendar,
+        notificar=fila.notificar)
 
 
 def _historico(db):
@@ -144,22 +164,27 @@ class TestVista:
         [h] = _historico(db)
         assert (h["acao"], h["origem"]) == ("video_youtube_definido", "vista_sync")
 
-    @pytest.mark.parametrize("falha", ["upstream", "sem_credencial"])
-    def test_a_vista_failure_is_recorded_and_not_raised(self, falha):
+    def test_a_transient_vista_failure_is_recorded_retried_and_not_raised(self):
         db = _db(escrita=True)
-        vista = _vista()
-        if falha == "upstream":
-            vista.permitir_escrita(True, VistaUpstreamError(502, "bad gateway", "/imoveis/detalhes"))
-            provider = lambda _org: vista  # noqa: E731
-        else:
-            def provider(_org):
-                raise VistaConfigError("Vista não configurada")
-        v = build_imovel_video_youtube_service(db, vista_provider=provider).definir(
-            ORG, COD, youtube_video_id=V1, origem="julia", motivo="publicado")
+        vista, fila = _vista(), _Fila()
+        vista.permitir_escrita(True, VistaUpstreamError(502, "bad gateway", "/imoveis/detalhes"))
+        v = _svc(db, vista, fila).definir(ORG, COD, youtube_video_id=V1, origem="julia", motivo="publicado")
         assert v.youtube_video_id == V1 and len(_linhas(db)) == 1  # our value is saved
-        falhou = _historico(db)[-1]
-        assert falhou["acao"] == "envio_vista_falhou" and falhou["valor_novo"] == svc_mod.url_de(V1)
-        assert ("VistaUpstreamError" if falha == "upstream" else "VistaConfigError") in falhou["detalhe"]
+        assert v.vista["status"] == "falhou_transitorio" and "HTTP 502" in v.vista["detalhe"] and "1 de 3" in v.vista["detalhe"]
+        h = _historico(db)[-1]
+        assert h["acao"] == "envio_vista_reagendado" and h["valor_novo"] == svc_mod.url_de(V1)
+        [(payload, _quando, chave)] = fila.jobs
+        assert payload == {"operacao": "definir", "org_id": ORG, "codigo": COD, "youtube_video_id": V1, "tentativa": 1}
+        assert chave.endswith(":t1") and fila.avisos == []
+
+    def test_no_vista_credential_is_not_applicable_and_recorded(self):
+        db = _db()
+
+        def provider(_org):
+            raise VistaConfigError("Vista não configurada")
+
+        v = _svc(db, provider=provider).definir(ORG, COD, youtube_video_id=V1, origem="julia", motivo="publicado")
+        assert v.vista["status"] == "nao_aplicavel" and _historico(db)[-1]["acao"] == "envio_vista_ignorado"
 
 
 class TestReenviar:
@@ -205,7 +230,7 @@ class TestReenviar:
     def test_resends_when_the_latest_outcome_failed_then_stops_after_success(self):
         db = _db()
         falha = _vista()
-        falha.permitir_escrita(True, VistaUpstreamError(502, "bad gateway", "/imoveis/detalhes"))
+        falha.permitir_escrita(True, VistaUpstreamError(400, '{"status":400,"message":"Campo invalido"}', "/imoveis/detalhes"))
         _svc(db, falha).definir(ORG, COD, youtube_video_id=V1, origem="julia", motivo="publicado")
         assert _historico(db)[-1]["acao"] == "envio_vista_falhou"
         ok = _vista()
@@ -229,9 +254,10 @@ class TestReenviar:
         db = _db()
         self._set_sem_envio(db)
         vista = _vista()
-        vista.permitir_escrita(True, VistaUpstreamError(502, "bad gateway", "/imoveis/detalhes"))
+        vista.permitir_escrita(True, VistaUpstreamError(403, '{"status":403,"message":"Sem permissao"}', "/imoveis/detalhes"))
         r = _svc(db, vista).reenviar_ao_vista(ORG, COD)
         assert r.status == "falhou" and _historico(db)[-1]["acao"] == "envio_vista_falhou"
+        assert r.vista["status"] == "falhou_permanente" and "Sem permissao" in r.vista["detalhe"]
 
     def test_dry_run_reports_would_send_and_touches_nothing(self):
         db = _db()
@@ -256,17 +282,48 @@ class TestReenviar:
 
 
 class TestRemover:
-    def test_removes_and_records_the_previous_value_without_touching_vista(self):
+    def test_clear_without_previous_clears_sw_and_vista_and_notes_why(self):
+        """ONE11066 (prod 2026-12-15): ONE11120's video landed on it -- the correction leaves the listing clean."""
         db = _db(escrita=True)
         vista = _vista()
         svc = _svc(db, vista)
-        svc.definir(ORG, COD, youtube_video_id=V1, origem="manual", motivo="definido")
-        removido = svc.remover(ORG, COD, motivo="vídeo errado", definido_por=USER)
+        svc.definir(ORG, COD, youtube_video_id=V1, origem="julia", motivo="definido")
+        removido = svc.remover(ORG, COD, motivo="vídeo era de outro imóvel (ONE11120)", definido_por=USER)
         assert removido.youtube_video_id == V1 and _linhas(db) == [] and svc.obter(ORG, COD) is None
-        h = _historico(db)[-1]
-        assert (h["acao"], h["valor_anterior"], h["valor_novo"], h["detalhe"], h["ator_user_id"]) == (
-            "video_youtube_removido", svc_mod.url_de(V1), None, "vídeo errado", USER)
-        assert len(vista.atualizacoes) == 1  # only the definir's write
+        assert removido.vista["status"] == "enviado"
+        h = [r for r in _historico(db) if r["acao"] == "video_youtube_removido"][-1]
+        assert (h["valor_anterior"], h["valor_novo"], h["detalhe"], h["ator_user_id"]) == (
+            svc_mod.url_de(V1), None, "vídeo era de outro imóvel (ONE11120)", USER)
+        campos = vista.atualizacoes[-1][1]
+        assert campos["VideoDestaque"] == "" and "removido do imóvel" in campos["ObsVenda"]
+        assert "vídeo era de outro imóvel (ONE11120)" in campos["ObsVenda"]
+        assert ("ocultar", COD, "1") in vista.videos_relacao_escritas  # the wrong entry of the Video relation is hidden
+
+    def test_restore_previous_puts_the_replaced_link_back_in_both_places(self):
+        db = _db()
+        vista = _vista()
+        svc = _svc(db, vista)
+        svc.definir(ORG, COD, youtube_video_id=V1, origem="manual", motivo="o certo")
+        svc.definir(ORG, COD, youtube_video_id=V2, origem="julia", motivo="vídeo trocado por engano")
+        removido = svc.remover(ORG, COD, motivo="vídeo era de outro imóvel")
+        assert removido.youtube_video_id == V2 and removido.vista["status"] == "enviado"
+        atual = svc.obter(ORG, COD)
+        assert atual.youtube_video_id == V1 and atual.origem == "manual"
+        assert vista.atualizacoes[-1][1]["VideoDestaque"] == svc_mod.url_de(V1)
+        assert f"vídeo anterior {svc_mod.url_de(V1)} restaurado" in vista.atualizacoes[-1][1]["ObsVenda"]
+
+    def test_a_transient_failure_of_the_removal_is_retried_by_the_job(self):
+        db = _db()
+        vista, fila = _vista(), _Fila()
+        svc = _svc(db, vista, fila)
+        svc.definir(ORG, COD, youtube_video_id=V1, origem="julia", motivo="definido")
+        vista.permitir_escrita(True, VistaTimeout("timeout"))
+        removido = svc.remover(ORG, COD, motivo="vídeo errado")
+        assert removido.vista["status"] == "falhou_transitorio"
+        [(payload, _q, _c)] = fila.jobs
+        assert payload["operacao"] == "remover" and payload["removido"] == svc_mod.url_de(V1) and payload["restaurar"] is None
+        vista.permitir_escrita(True, None)
+        assert svc.executar_job(payload)["status"] == "enviado" and vista.atualizacoes[-1][1]["VideoDestaque"] == ""
 
     def test_nothing_to_remove_returns_none_and_writes_nothing(self):
         db = _db()
@@ -296,3 +353,127 @@ class TestExtrairVideoId:
     def test_a_short_says_why(self):
         with pytest.raises(VideoYoutubeInvalido, match="Shorts"):
             extrair_video_id(f"https://youtube.com/shorts/{V1}")
+
+
+class TestDesfechoVista:
+    """The `vista: {status, detalhe}` contract on definir / reenviar (consumed by the Vídeos Prontos slice)."""
+
+    def test_sent_reports_enviado_and_obter_shows_it(self):
+        db = _db()
+        svc = _svc(db, _vista())
+        v = svc.definir(ORG, COD, youtube_video_id=V1, origem="julia", motivo="publicado")
+        assert v.vista["status"] == "enviado" and v.vista["detalhe"] is None
+        assert svc.obter(ORG, COD).para_api()["vista"]["status"] == "enviado"
+
+    def test_replacement_names_the_old_link_in_a_latin1_note_and_features_the_new_video(self):
+        """ONE8048 (prod 2026-12-15): the OLD video sat in the Video relation; it must be named before the new one is set."""
+        db = _db()
+        vista = _vista(VideoDestaque=svc_mod.url_de(V2))
+        vista.add_imovel_videos(COD, {"1": {"VideoCodigo": "1", "Video": V2, "Destaque": "Nao"}})
+        _svc(db, vista).definir(ORG, COD, youtube_video_id=V1, origem="julia", motivo="vídeo novo publicado")
+        campos = vista.atualizacoes[-1][1]
+        assert campos["VideoDestaque"] == svc_mod.url_de(V1)
+        linha = campos["ObsVenda"].split("\n")[1]
+        assert f"vídeo antigo {svc_mod.url_de(V2)} substituído pelo novo vídeo {svc_mod.url_de(V1)}" in linha
+        linha.encode("latin-1")
+        assert "→" not in linha and "—" not in linha
+        assert ("incluir", COD, svc_mod.url_de(V1)) in vista.videos_relacao_escritas
+
+    def test_julia_replacing_a_vista_imported_video_is_accepted_and_keeps_the_old_link(self):
+        db = _db()
+        vista = _vista()
+        svc = _svc(db, vista)
+        svc.definir(ORG, COD, youtube_video_id=V2, origem="vista", motivo="importado do Vista")
+        v = svc.definir(ORG, COD, youtube_video_id=V1, origem="julia", motivo="Julia publicou")
+        assert v.origem == "julia" and v.vista["status"] == "enviado"
+        h = [r for r in _historico(db) if r["acao"] == "video_youtube_definido"][-1]
+        assert (h["valor_anterior"], h["valor_novo"]) == (svc_mod.url_de(V2), svc_mod.url_de(V1))
+
+    def test_duplicidade_is_permanent_names_probable_duplicates_and_notifies(self):
+        """ONE10520 (prod 2026-12-15): Vista's 400 'gera duplicidade' -- the probable duplicate is ONE8400."""
+        db = _db()
+        endereco = {"org_id": ORG, "cidade": "Goiânia", "logradouro": "Rua 1", "numero": "10", "complemento": "Ap 101", "bairro": "Setor X"}
+        db.set_table_data("imoveis", [{**endereco, "codigo": COD}, {**endereco, "codigo": "ONE8400"},
+                                      {**endereco, "codigo": "ONE9999", "complemento": "Ap 202"}])
+        vista, fila = _vista(), _Fila()
+        corpo = ('{"status":400,"message":"A edi\\u00e7\\u00e3o deste cadastro gera duplicidade. Campos de duplicidade: '
+                 'Cidade, Endereco Complemento, Endereco, EnderecoNumero, Bairro"}')
+        vista.permitir_escrita(True, VistaUpstreamError(400, corpo, "/imoveis/detalhes"))
+        v = _svc(db, vista, fila).definir(ORG, COD, youtube_video_id=V1, origem="julia", motivo="publicado")
+        assert v.vista["status"] == "falhou_permanente"
+        assert "gera duplicidade" in v.vista["detalhe"] and "ONE8400" in v.vista["detalhe"] and "ONE9999" not in v.vista["detalhe"]
+        assert _historico(db)[-1]["acao"] == "envio_vista_falhou" and fila.jobs == []
+        [(org, cod, url, detalhe)] = fila.avisos
+        assert (org, cod, url) == (ORG, COD, svc_mod.url_de(V1)) and "ONE8400" in detalhe
+
+    def test_the_api_key_never_reaches_the_detail_or_the_history(self):
+        db = _db()
+        vista = _vista()
+        chave = "0123456789abcdef0123456789ab644c"
+        vista.permitir_escrita(True, VistaUpstreamError(401, f'{{"status":401,"message":"Permissao Negada: {chave}"}}', "/imoveis/detalhes"))
+        v = _svc(db, vista).definir(ORG, COD, youtube_video_id=V1, origem="julia", motivo="publicado")
+        assert v.vista["status"] == "falhou_permanente" and chave not in v.vista["detalhe"]
+        assert all(chave not in str(r.get("detalhe")) for r in _historico(db))
+
+    def test_unpublished_listing_is_permanent_and_says_how_to_fix(self):
+        """ONE11120 (prod 2026-12-15): ExibirNoSite=Nao -> Vista returns no record (`VistaRecordUnpublished`)."""
+        db = _db()
+        vista, fila = _vista(), _Fila()
+        vista.falhar_videos(COD, VistaRecordUnpublished(200, "{}", "/imoveis/detalhes"))
+        v = _svc(db, vista, fila).definir(ORG, COD, youtube_video_id=V1, origem="julia", motivo="publicado")
+        assert v.vista["status"] == "falhou_permanente" and "não está publicado no Vista" in v.vista["detalhe"]
+        assert fila.jobs == [] and len(fila.avisos) == 1 and vista.atualizacoes == []
+
+    def test_transient_retries_are_bounded_then_permanent(self):
+        db = _db()
+        vista, fila = _vista(), _Fila()
+        vista.permitir_escrita(True, VistaUpstreamError(503, "unavailable", "/imoveis/detalhes"))
+        svc = _svc(db, vista, fila)
+        svc.definir(ORG, COD, youtube_video_id=V1, origem="julia", motivo="publicado")
+        for n in (1, 2, 3):
+            payload = fila.jobs[-1][0]
+            assert payload["tentativa"] == n
+            vista_final = svc.executar_job(payload)
+        assert len(fila.jobs) == 3 and vista_final["status"] == "falhou_permanente"
+        assert "depois de 3 novas tentativas" in vista_final["detalhe"] and len(fila.avisos) == 1
+
+    def test_a_queued_retry_of_a_replaced_video_is_obsolete(self):
+        db = _db()
+        vista, fila = _vista(), _Fila()
+        vista.permitir_escrita(True, VistaTimeout("timeout"))
+        svc = _svc(db, vista, fila)
+        svc.definir(ORG, COD, youtube_video_id=V1, origem="julia", motivo="publicado")
+        vista.permitir_escrita(True, None)
+        svc.definir(ORG, COD, youtube_video_id=V2, origem="manual", motivo="trocado")
+        r = svc.reenviar_ao_vista(ORG, COD, tentativa=1, youtube_video_id=V1)
+        assert r.status == "obsoleto"
+
+    def test_relation_failure_is_still_sent_with_a_warning(self):
+        db = _db()
+        vista = _vista()
+        vista.falhar_escrita("video_relacao", VistaUpstreamError(404, '{"status":404,"message":"Metodo nao encontrado"}', "/imoveis/videos"))
+        v = _svc(db, vista).definir(ORG, COD, youtube_video_id=V1, origem="julia", motivo="publicado")
+        assert v.vista["status"] == "enviado" and "lista de vídeos" in v.vista["detalhe"]
+
+    def test_a_kind_other_than_youtube_is_refused_before_any_write(self):
+        db = _db()
+        with pytest.raises(VideoYoutubeShort):
+            _svc(db).definir(ORG, COD, youtube_video_id=V1, origem="julia", motivo="publicado", kind="short")
+        assert _linhas(db) == [] and _historico(db) == []
+
+    def test_a_vista_origin_value_is_not_applicable(self):
+        v = _svc(_db()).definir(ORG, COD, youtube_video_id=V1, origem="vista", motivo="importado")
+        assert v.vista["status"] == "nao_aplicavel"
+
+    def test_a_row_with_no_outcome_reads_pendente(self):
+        db = _db()
+        _svc(db).definir(ORG, COD, youtube_video_id=V1, origem="julia", motivo="publicado")
+        db.set_table_data("imovel_historico", [h for h in _historico(db) if h["acao"] == "video_youtube_definido"])
+        assert _svc(db).obter(ORG, COD).vista["status"] == "pendente"
+
+
+def test_the_retry_handler_is_registered_on_the_julia_worker():
+    from app.services import julia_reengajamento_worker as worker
+
+    assert svc_mod in worker._servicos_com_repo()
+    assert svc_mod.JOB_REENVIAR in svc_mod.handlers(client_provider=lambda: None)

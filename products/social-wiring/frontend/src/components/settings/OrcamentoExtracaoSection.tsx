@@ -2,7 +2,8 @@
  * Configurações → Leitura de documentos: the org's monthly budget for reading documents with AI.
  *
  * Platform owner only (the backend enforces it; the tab is hidden for everyone else). Shows the limit, the month's
- * spend, the percent used, which warning thresholds were reached and whether paid reading is paused; edits the limit.
+ * spend, the percent used and which warning thresholds were reached; edits the limit. Passing the limit only notifies:
+ * reading goes on. `leitura_paga_permitida` is false only while the month's spend cannot be read.
  * Server-state rules: skeleton only while there is no data, a refused save keeps what was typed and shows the server's
  * sentence, the answered state is written to the cache by the hook, unsaved edits are flagged.
  */
@@ -87,9 +88,8 @@ export function OrcamentoExtracaoSection() {
           <div>
             <CardTitle>Orçamento de leitura de documentos</CardTitle>
             <CardDescription>
-              Quanto a leitura de documentos com IA pode custar por mês para esta organização. Ao chegar em 100%, as
-              leituras pagas param até o próximo mês ou até você aumentar o limite. Os documentos enviados continuam
-              salvos e a leitura gratuita do texto do PDF continua.
+              Quanto você espera gastar por mês com a leitura de documentos com IA nesta organização. Você recebe avisos
+              ao se aproximar do limite e ao passar dele. A leitura não para: os documentos continuam sendo lidos.
             </CardDescription>
           </div>
           {isRefreshing && <Loader2 className="ml-auto h-4 w-4 animate-spin text-muted-foreground" />}
@@ -100,7 +100,7 @@ export function OrcamentoExtracaoSection() {
           <div>
             <p className="text-xs text-muted-foreground">Gasto neste mês</p>
             <p className="text-lg font-semibold" data-testid="orcamento-gasto">
-              {brl(data.gasto_mes_brl)}
+              {data.leitura_paga_permitida ? brl(data.gasto_mes_brl) : "—"}
             </p>
           </div>
           <div>
@@ -129,14 +129,18 @@ export function OrcamentoExtracaoSection() {
           })}
         </div>
 
-        {data.leitura_paga_permitida ? (
-          <p className="text-sm text-muted-foreground" data-testid="orcamento-status-ok">
-            A leitura de documentos com IA está funcionando normalmente.
+        {!data.leitura_paga_permitida ? (
+          <p className="text-sm font-medium text-destructive" role="alert" data-testid="orcamento-status-indisponivel">
+            Não foi possível conferir o gasto do mês. Enquanto isso, os documentos que precisam de IA ficam salvos,
+            aguardando a leitura.
+          </p>
+        ) : data.limiar_atual !== null && data.limiar_atual >= 100 ? (
+          <p className="text-sm font-medium" role="status" data-testid="orcamento-status-limite">
+            O gasto do mês passou do limite. A leitura de documentos com IA continua normalmente.
           </p>
         ) : (
-          <p className="text-sm font-medium text-destructive" role="alert" data-testid="orcamento-status-pausada">
-            Leitura paga pausada: o limite do mês foi atingido. Os documentos novos ficam aguardando e voltam a ser lidos
-            no próximo mês ou quando o limite for aumentado.
+          <p className="text-sm text-muted-foreground" data-testid="orcamento-status-ok">
+            A leitura de documentos com IA está funcionando normalmente.
           </p>
         )}
 

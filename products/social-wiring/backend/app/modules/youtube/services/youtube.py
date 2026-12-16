@@ -780,6 +780,16 @@ class YouTubeService:
         except ValueError as exc:
             raise YouTubeServiceError(str(exc)) from exc
 
+    def granted_scopes(self, *, org_id: UUID) -> list[str]:
+        """The OAuth scopes the org's stored YouTube grant actually holds (recorded at connect time; the token bundle's
+        own list otherwise). ``videos.delete`` needs ``youtube`` or ``youtube.force-ssl`` -- ``youtube.upload`` alone
+        cannot delete. Empty = unknown (an old grant recorded none)."""
+        stored = self._store.get(str(org_id), "youtube")
+        if stored is None:
+            raise YouTubeNotConnected(f"No YouTube credentials persisted for org_id={org_id}.")
+        escopos = (stored.metadata or {}).get("scopes") or (stored.tokens or {}).get("scopes") or []
+        return [str(e) for e in escopos]
+
     # ─── Internals ────────────────────────────────────────────────────
     def _fresh_credentials(self, org_id: UUID) -> Credentials:
         """Load + refresh-if-stale + persist-if-changed.

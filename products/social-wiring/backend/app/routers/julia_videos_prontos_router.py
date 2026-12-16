@@ -7,6 +7,13 @@
                                                            (403 member; 422 conexao_invalida | grupo_invalido)
   POST /api/julia/videos-prontos/{id}/retry   org member   retry the FAILED videos of a `parcial` / `falhou`
                                                            submission now (404 nao_encontrada, 409 nao_retentavel)
+  POST /api/julia/videos-prontos/{id}/corrigir org admin   undo a submission that published ANOTHER property's videos:
+                                                           delete them from YouTube (private + `motivo:escopo` when
+                                                           the channel grant cannot delete), restore the property
+                                                           field, status `corrigida`, re-read the group
+                                                           (404 nao_encontrada, 409 nao_corrigivel)
+  POST /api/julia/videos-prontos/recuperar-grupo org admin read the group's last 50 messages back (after a line
+                                                           outage) -> {lidas, novas, ignoradas, ja_vistas}
 
 Envelope `{"data": ...}` (errors: `AppException` -> `{"error": {...}}`). The org is the session's selected org (auth
 tuple), never a parameter; a submission of another org is a 404.
@@ -111,3 +118,39 @@ async def retry(
         raise AppException("nao_retentavel", "Só dá para tentar de novo uma submissão que falhou (total ou em parte).",
                            status_code=409) from exc
     return {"data": out}
+
+
+class CorrigirIn(StrictHttpModel):
+    recuperar: bool = True  # re-read the group afterwards so the right pairs are processed through the normal path
+
+
+@router.post("/{submissao_id}/corrigir")
+async def corrigir(
+    submissao_id: UUID,
+    corpo: CorrigirIn,
+    request: Request = None,
+    auth: tuple = Depends(get_current_user_org),
+    core: Any = Depends(get_videos_prontos_core),
+    service: svc.JuliaVideosProntosService = Depends(get_videos_prontos_service),
+) -> dict[str, Any]:
+    require_org_admin_for(core, auth, request, "Corrigir uma submissão dos Vídeos Prontos")
+    try:
+        out = await service.corrigir(coerce_org_uuid(auth[2]), submissao_id, ator_id=str(auth[0].id),
+                                     recuperar=corpo.recuperar)
+    except svc.SubmissaoNaoEncontrada as exc:
+        raise AppException("nao_encontrada", "Submissão não encontrada.", status_code=404) from exc
+    except svc.CorrecaoRecusada as exc:
+        raise AppException("nao_corrigivel", f"Esta submissão não pode ser corrigida (status {exc.status}).",
+                           status_code=409) from exc
+    return {"data": out}
+
+
+@router.post("/recuperar-grupo")
+async def recuperar_grupo(
+    request: Request = None,
+    auth: tuple = Depends(get_current_user_org),
+    core: Any = Depends(get_videos_prontos_core),
+    service: svc.JuliaVideosProntosService = Depends(get_videos_prontos_service),
+) -> dict[str, Any]:
+    require_org_admin_for(core, auth, request, "Reler o grupo dos Vídeos Prontos")
+    return {"data": await service.recuperar_grupo(coerce_org_uuid(auth[2]), motivo="manual")}

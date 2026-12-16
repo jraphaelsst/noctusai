@@ -1,6 +1,6 @@
 /**
  * `/leads` -- the module. ONE sidebar link (for the team of this module only); the tabs are real URLs (`/leads/tarefas`, `/todos`,
- * `/painel`, `/encerrados`). A compact header, then the tab; it opens on "Minhas tarefas". Someone who is not in the team sees a calm
+ * `/painel`, `/encerrados` = the board of attendances; `/planilha` = every lead that arrived, one line each; `/relatorios`). A compact header, then the tab; it opens on "Minhas tarefas". Someone who is not in the team sees a calm
  * sentence, never a broken page; with the module off, the existing leads stay readable and a sentence says it is not on yet.
  */
 import { useCallback, useEffect, useState } from "react";
@@ -8,13 +8,15 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { SectionTabsPage, WorkHeader, WorkScreen, type SectionTab } from "@noctusai/lib/components";
 import { useBreadcrumbTrail } from "@noctusai/lib/design-system";
 
-import { ListSkeleton, Meta, PAGE, useAoAbrir } from "@/processos/components/ui";
+import { Btn, ListSkeleton, Meta, PAGE, useAoAbrir } from "@/processos/components/ui";
 import { ListaLeads } from "@/leads/components/ListaLeads";
 import { PainelLeads } from "@/leads/components/PainelLeads";
 import { Estados } from "@/leads/components/Estados";
 import { Aviso } from "@/leads/components/Aviso";
 import { BotaoNovoLead, GavetaNovoLead } from "@/leads/components/NovoLead";
 import { podeCriarLead } from "@/leads/novoLead";
+import { Relatorios } from "@/leads/planilha/components/Relatorios";
+import { TabelaLeads } from "@/leads/planilha/components/TabelaLeads";
 import { PARAMS_TAREFAS, ehEquipe, useEuLead, useListaLeads } from "@/leads/hooks";
 
 export default function LeadsLista() {
@@ -39,6 +41,9 @@ export default function LeadsLista() {
   }, [search, pathname, navigate]);
   const [cadastrado, setCadastrado] = useState<string | null>(null);
   const sumir = useCallback(() => setCadastrado(null), []);
+  // The header's ONE button follows the tab: a line of the spreadsheet, a report, or (on the board) a new attendance.
+  const [gaveta, setGaveta] = useState<"planilha" | "relatorios" | null>(null);
+  const fecharGaveta = useCallback(() => setGaveta(null), []);
 
   if (eu.showSkeleton) return <div className={PAGE}><ListSkeleton rows={4} /></div>;
   if (!eu.data) return <div className={PAGE}><Estados q={eu} vazio={null}>{() => null}</Estados></div>;
@@ -56,7 +61,14 @@ export default function LeadsLista() {
     { key: "todos", label: "Todos", render: () => <ListaLeads aba="todos" ativo={ativo} /> },
     { key: "painel", label: "Painel", render: () => <PainelLeads /> },
     { key: "encerrados", label: "Encerrados", render: () => <ListaLeads aba="encerrados" ativo={ativo} /> },
+    { key: "planilha", label: "Planilha", render: () => <TabelaLeads nova={gaveta === "planilha"} aoFecharNova={fecharGaveta} /> },
+    { key: "relatorios", label: "Relatórios", render: () => <Relatorios gerando={gaveta === "relatorios"} aoFecharGerar={fecharGaveta} /> },
   ];
+
+  const aba = pathname.replace(/\/+$/, "").split("/")[2];
+  const acao = aba === "planilha" ? <Btn type="button" variant="primary" onClick={() => setGaveta("planilha")}>Adicionar à planilha</Btn>
+    : aba === "relatorios" ? <Btn type="button" variant="primary" onClick={() => setGaveta("relatorios")}>Gerar personalizado</Btn>
+    : podeCriarLead(eu.data) ? <BotaoNovoLead aoClicar={() => setNovoAberto(true)} /> : undefined;
 
   return (
     <WorkScreen>
@@ -66,7 +78,7 @@ export default function LeadsLista() {
         variant="underline"
         className="space-y-5 [&>[role=tabpanel]]:pt-1"
         header={<>
-          <WorkHeader title="Leads" action={podeCriarLead(eu.data) ? <BotaoNovoLead aoClicar={() => setNovoAberto(true)} /> : undefined} />
+          <WorkHeader title="Leads" action={acao} />
           {!ativo ? <p className="mt-3 rounded-xl bg-muted px-4 py-3" data-testid="modulo-desligado">O módulo Leads ainda não está ligado nesta organização. Os atendimentos que já existem continuam aqui para consulta.</p> : null}
         </>}
         sections={abas}

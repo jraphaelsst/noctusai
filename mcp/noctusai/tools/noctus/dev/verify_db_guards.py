@@ -15111,6 +15111,46 @@ _SW_372_PROBES: tuple[GuardProbe, ...] = (
 )
 
 
+_M_VP_MENSAGENS = "431_julia_videos_prontos_mensagens.sql"
+_T_VP_MENSAGENS = (f"{_S}.julia_videos_prontos_mensagens", f"{_S}.julia_videos_prontos_submissoes")
+
+
+def _vpm_probe(probe_id: str, *, guard_name: str, rationale: str, ops_sql: str, cond: str, what: str) -> GuardProbe:
+    # `guard_name=` stays a keyword literal at each call: the keeper reads a branch's probes from the syntax tree
+    return _sw_junction_probe(
+        probe_id=f"julia_videos_prontos.{probe_id}", guard_name=guard_name, migration=_M_VP_MENSAGENS,
+        rationale=rationale, fixtures=("registry",), ops_sql=ops_sql, sqlstate_condition=cond, what=what,
+        tabelas=_T_VP_MENSAGENS,
+    )
+
+
+def _vpm_ins(mensagem_id: str = "'noc-probe-msg'", origem: str = "'webhook'", codigo: str = "'ONE00000'",
+             pasta: str = "NULL") -> str:
+    return (f"    INSERT INTO {_S}.julia_videos_prontos_mensagens (org_id, chat_id, remetente, mensagem_id, enviada_em, "
+            f"origem, codigo, drive_folder_id)\n"
+            f"    VALUES (v_org, 'noc-probe@g.us', 'noc-probe@c.us', {mensagem_id}, now(), {origem}, {codigo}, {pasta});")
+
+
+#: Migration 431 -- the Vídeos Prontos group messages as dated rows (pairing by message time) + status `corrigida`.
+_SW_431_PROBES: tuple[GuardProbe, ...] = (
+    _vpm_probe(
+        "mensagens.uma_por_mensagem", guard_name="julia_videos_prontos_mensagens_msg_uq",
+        rationale="A webhook replay and the catch-up read of the group must store a message ONCE, else it pairs twice.",
+        ops_sql=_vpm_ins() + "\n" + _vpm_ins(), cond=_UNIQ, what="the same WhatsApp message stored twice",
+    ),
+    _vpm_probe(
+        "mensagens.origem_valida", guard_name="julia_videos_prontos_mensagens_origem_valida",
+        rationale="`origem` measures how much arrives through the catch-up; an unknown value breaks that metric.",
+        ops_sql=_vpm_ins(origem="'noc_probe_bogus'"), cond=_CHECK, what="a group message with an unknown origem",
+    ),
+    _vpm_probe(
+        "mensagens.relevante", guard_name="julia_videos_prontos_mensagens_relevante",
+        rationale="Only a message carrying a property code or a Drive folder is stored; an empty one would pair as noise.",
+        ops_sql=_vpm_ins(codigo="NULL"), cond=_CHECK, what="a group message with neither a code nor a folder",
+    ),
+)
+
+
 _SW_373_MIGRATION = "373_cs_direcao_producao.sql"
 _SW_373_INSERT = (
     f"    INSERT INTO {_SW362}.cs_post_eventos (org_id, post_id, tipo, dados) "
@@ -16211,6 +16251,7 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_SW_371_PROBES,
     *_SW_JULIA_ENVIO_PROBES,
     *_SW_372_PROBES,
+    *_SW_431_PROBES,
     *_SW_376_PROBES,
     *_SW_381_PROBES,
     *_SW_JULIA_CAPTACAO_PROBES,

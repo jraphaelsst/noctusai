@@ -6,15 +6,20 @@ usually seconds apart, one submission at a time. This module pairs them and hand
 
   * `extrair` -- the PURE parser (the seed code scanner `PRODUCT_CODE_SCAN_PATTERN` + the one Drive-link scanner
     `gdrive_service.DRIVE_URL_SCAN_PATTERN`; a code is never read out of a URL).
-  * pairing (`receber`) -- one OPEN `aguardando` slot per (org, chat, sender): an empty field is filled; a different
-    code / folder than the open slot's closes it (scheduled now) and opens a new one; a message id already in the slot
-    is a no-op. Every relevant message bumps `versao` and pushes `due_at` (the debounce,
-    `julia_youtube_upload_wait_seconds`) and enqueues `julia_videos_prontos.processar` with dedupe `vp:{id}:v{versao}`:
-    only the job of the CURRENT version runs.
-  * processing (`processar`) -- incomplete -> `incompleto`; else `UploadService.queue_drive_folder_upload` with
-    `skip_published_for_product=True` (an empty folder -> `no_videos_found`), every child `run_upload_job` in turn,
-    outcome aggregated from `upload_jobs` -> `concluido` / `parcial` / `falhou`. The orientation is the worker's
-    `target_format` (never re-classified here).
+  * intake (`receber`) -- every relevant message is stored ONCE as a dated row (`julia_videos_prontos_mensagens`,
+    migration 431: UNIQUE per WhatsApp message id; `enviada_em` = the message's OWN time) and a pairing job
+    (`julia_videos_prontos.parear`) is queued for when the sender's burst goes quiet
+    (`julia_youtube_upload_wait_seconds`, 30 s).
+  * pairing (`parear`, under a per-sender lock) -- the sender's unpaired messages in MESSAGE-TIME order
+    (`parear_mensagens`, pure): a code and a folder pair only when adjacent and within `JANELA_PAR_S` of each other
+    (the closer neighbour wins). A webhook replay after a line outage (arrival order scrambled, 2026-12-15) and the
+    catch-up read of the group give the same pairs. A lone half its partner can still complete waits -- no "faltou"
+    for it -- and closes `incompleto` only after the window.
+  * conferência (`_conferir_pasta`, owner 2026-12-15) -- before anything is uploaded, the folder is LISTED (no download)
+    and every video file name must carry the submission's code (and the folder name, when it names a code): a mismatch
+    or a video naming no code -> `falhou` motivo `codigo_divergente`, nothing uploaded, the owner told expected vs
+    found, nothing in the group. The YouTube fan-out repeats the check (`expected_product_code`).
+  * processing (`executar`) -- `UploadService.queue_drive_folder_upload` with
   * remake replaces (owner 2026-11-28) -- a repeated code + folder is NOT refused: dedup is per FILE (the Drive file id
     + size, `upload_jobs.source_file_id`), and lives in the YouTube module. A file already published for the property is
     skipped (no YouTube duplicate); every file skipped -> `ja_publicado` (owner told "nada novo", nothing in the group).
@@ -27,6 +32,13 @@ usually seconds apart, one submission at a time. This module pairs them and hand
     `resultado=recusado`), never raised. Then the FIRST published standard (16:9)
     video moves the property's YouTube field (S1 `imovel_video_youtube_service.definir`: replace + history + gated
     Vista write); Shorts never touch the field (but still supersede older Shorts).
+  * correction (`corrigir`, `POST /api/julia/videos-prontos/{id}/corrigir`) -- a submission that published another
+    property's videos: deleted from YouTube (set private + `motivo=escopo` when the channel grant cannot delete), its
+    upload rows no longer count as published, the property field restored or cleared in SW and Vista (S1 `remover`),
+    status `corrigida`; the group is read back so the right pairs go through the normal path.
+  * catch-up (`recuperar_grupo`) -- after a line outage (the watchdog `julia_linha_vigia`) or on demand
+    (`POST /api/julia/videos-prontos/recuperar-grupo`): the group's last 50 messages from WAHA, oldest first, through
+    `receber` (idempotent by message id).
   * retry (`retry`) -- ONE automatic retry `julia_youtube_retry_delay_seconds` after a `parcial` / `falhou`: only the
     FAILED children are retried (`retry_failed_job` + `run_upload_job`), published ones are never re-uploaded. A manual
     retry (`POST /api/julia/videos-prontos/{id}/retry`) takes the same path. No second automatic retry.
@@ -41,14 +53,16 @@ sender and the event emitter.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import inspect
 import logging
 import re
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any, Awaitable, Callable, Iterable, Optional, Protocol
-from uuid import UUID
+from pathlib import Path
+from typing import Any, AsyncIterator, Awaitable, Callable, Iterable, Optional, Protocol
+from uuid import UUID, uuid4
 
 from noctusai_lib.domain.real_estate import PRODUCT_CODE_SCAN_PATTERN
 
@@ -66,20 +80,38 @@ logger = logging.getLogger(__name__)
 SCHEMA = "social_wiring"
 T_CONFIG = "julia_videos_prontos_config"
 T_SUBMISSOES = "julia_videos_prontos_submissoes"
+#: every relevant group message, dated by its OWN timestamp (migration 431): the pairing input
+T_MENSAGENS = "julia_videos_prontos_mensagens"
 T_UPLOAD_JOBS = "upload_jobs"
 
 JOB_PROCESSAR = "julia_videos_prontos.processar"
 JOB_RETRY = "julia_videos_prontos.retry"
 #: a slot closed early (a different property arrived) is claimed at once and its upload runs as this job
 JOB_EXECUTAR = "julia_videos_prontos.executar"
-JOB_TYPES: tuple[str, ...] = (JOB_PROCESSAR, JOB_RETRY, JOB_EXECUTAR)
+#: pair a sender's waiting messages once their burst is quiet (one job per message read; the job decides)
+JOB_PAREAR = "julia_videos_prontos.parear"
+#: read the group back from WAHA after a line outage (the messages WAHA never replays to the webhook)
+JOB_RECUPERAR_GRUPO = "julia_videos_prontos.recuperar_grupo"
+JOB_TYPES: tuple[str, ...] = (JOB_PROCESSAR, JOB_RETRY, JOB_EXECUTAR, JOB_PAREAR, JOB_RECUPERAR_GRUPO)
+
+#: How a message reached SW: the live webhook (also WAHA's own replay after a reconnect) or the catch-up read.
+ORIGEM_WEBHOOK, ORIGEM_RECUPERACAO = "webhook", "recuperacao"
+#: A code and a folder pair only when their MESSAGE times are at most this far apart (and adjacent, `parear_mensagens`).
+JANELA_PAR_S = 10 * 60
 
 AGUARDANDO, INCOMPLETO, PROCESSANDO = "aguardando", "incompleto", "processando"
 CONCLUIDO, PARCIAL, FALHOU, SEM_VIDEOS = "concluido", "parcial", "falhou", "no_videos_found"
 #: every file of the folder was already published for the property: nothing uploaded (owner 2026-11-28)
 JA_PUBLICADO = "ja_publicado"
+#: the submission was undone by `corrigir` (its videos deleted / set private, the property field restored), migration 431
+CORRIGIDA = "corrigida"
 STATUS: frozenset[str] = frozenset({AGUARDANDO, INCOMPLETO, PROCESSANDO, CONCLUIDO, PARCIAL, FALHOU, SEM_VIDEOS,
-                                    JA_PUBLICADO})
+                                    JA_PUBLICADO, CORRIGIDA})
+CORRIGIVEIS: frozenset[str] = frozenset({CONCLUIDO, PARCIAL, FALHOU, INCOMPLETO, SEM_VIDEOS, JA_PUBLICADO})
+MOTIVO_CORRECAO = "Correção de submissão do grupo Vídeos Prontos (vídeos de outro imóvel)"
+#: OAuth scopes that allow `videos.delete` (`youtube.upload` alone does not)
+ESCOPOS_APAGAR: frozenset[str] = frozenset({"https://www.googleapis.com/auth/youtube",
+                                            "https://www.googleapis.com/auth/youtube.force-ssl"})
 RETENTAVEIS: frozenset[str] = frozenset({PARCIAL, FALHOU})
 
 #: Closed failure reason codes (`motivo`); the human text is `ERROS[motivo]`.
@@ -94,6 +126,10 @@ MOTIVO_YOUTUBE_INDISPONIVEL = "youtube_indisponivel"
 MOTIVO_UPLOAD_FALHOU = "upload_falhou"
 MOTIVO_ERRO_INTERNO = "erro_interno"
 MOTIVO_UPLOAD_INTERROMPIDO = "upload_interrompido"
+#: the folder's video file names carry ANOTHER property's code (2026-12-15: ONE11120's videos published as ONE11066)
+MOTIVO_CODIGO_DIVERGENTE = "codigo_divergente"
+#: never retried automatically (the same folder fails the same way): a human re-posts the right code + folder
+MOTIVOS_SEM_RETRY: frozenset[str] = frozenset({MOTIVO_CODIGO_DIVERGENTE})
 ERROS: dict[str, str] = {
     MOTIVO_FALTOU_CODIGO: "faltou o código do imóvel",
     MOTIVO_FALTOU_LINK: "faltou o link da pasta do Drive",
@@ -106,6 +142,7 @@ ERROS: dict[str, str] = {
     MOTIVO_UPLOAD_FALHOU: "o envio ao YouTube falhou",
     MOTIVO_ERRO_INTERNO: "erro interno ao processar",
     MOTIVO_UPLOAD_INTERROMPIDO: "o envio foi interrompido por um reinício do servidor",
+    MOTIVO_CODIGO_DIVERGENTE: "os arquivos da pasta são de outro imóvel (o nome dos vídeos traz outro código)",
 }
 
 #: `upload_jobs.status` values a child never leaves on its own.
@@ -167,6 +204,139 @@ def extrair(texto: str) -> Extracao:
     )
 
 
+# ─── pairing (pure): by MESSAGE time, never by arrival order ────────────────
+def _quando(valor: Any) -> datetime:
+    if isinstance(valor, datetime):
+        return valor if valor.tzinfo else valor.replace(tzinfo=timezone.utc)
+    return datetime.fromisoformat(str(valor).replace("Z", "+00:00"))
+
+
+def epoch_para_datetime(valor: Any) -> Optional[datetime]:
+    """A WAHA `timestamp` (seconds or milliseconds) as an aware datetime; None when absent / unreadable."""
+    try:
+        numero = float(valor)
+    except (TypeError, ValueError):
+        return None
+    if numero <= 0:
+        return None
+    return datetime.fromtimestamp(numero / 1000.0 if numero > 1e11 else numero, tz=timezone.utc)
+
+
+@dataclass(frozen=True)
+class Mensagem:
+    """One stored group message (`julia_videos_prontos_mensagens`)."""
+
+    id: str
+    mensagem_id: str
+    enviada_em: datetime
+    recebida_em: datetime
+    codigo: Optional[str] = None
+    drive_folder_url: Optional[str] = None
+    drive_folder_id: Optional[str] = None
+    exclusividade: bool = False
+
+    @classmethod
+    def da_linha(cls, row: dict) -> "Mensagem":
+        return cls(id=str(row["id"]), mensagem_id=str(row["mensagem_id"]), enviada_em=_quando(row["enviada_em"]),
+                   recebida_em=_quando(row["recebida_em"]), codigo=row.get("codigo"),
+                   drive_folder_url=row.get("drive_folder_url"), drive_folder_id=row.get("drive_folder_id"),
+                   exclusividade=bool(row.get("exclusividade")))
+
+    @property
+    def completa(self) -> bool:
+        return bool(self.codigo and self.drive_folder_id)
+
+
+@dataclass
+class Par:
+    """What `parear_mensagens` makes of a run of messages: a complete (code, folder) or a lone half."""
+
+    mensagens: list[Mensagem]
+
+    @property
+    def codigo(self) -> Optional[str]:
+        return next((m.codigo for m in self.mensagens if m.codigo), None)
+
+    @property
+    def pasta(self) -> Optional[Mensagem]:
+        return next((m for m in self.mensagens if m.drive_folder_id), None)
+
+    @property
+    def completo(self) -> bool:
+        return bool(self.codigo and self.pasta)
+
+    @property
+    def exclusividade(self) -> bool:
+        return any(m.exclusividade for m in self.mensagens)
+
+    @property
+    def ultima_em(self) -> datetime:
+        return max(m.enviada_em for m in self.mensagens)
+
+
+def _so_codigo(m: Mensagem) -> bool:
+    return bool(m.codigo) and not m.drive_folder_id
+
+
+def _so_pasta(m: Mensagem) -> bool:
+    return bool(m.drive_folder_id) and not m.codigo
+
+
+def _complementa(a: Mensagem, b: Mensagem) -> bool:
+    return (_so_codigo(a) and _so_pasta(b)) or (_so_pasta(a) and _so_codigo(b))
+
+
+def _repete(a: Mensagem, b: Mensagem) -> bool:
+    """The editor posted the same half twice (the same code, or the same folder): one half, not two."""
+    return ((_so_codigo(a) and _so_codigo(b) and a.codigo == b.codigo)
+            or (_so_pasta(a) and _so_pasta(b) and a.drive_folder_id == b.drive_folder_id))
+
+
+def _gap(a: Mensagem, b: Mensagem) -> float:
+    return abs((b.enviada_em - a.enviada_em).total_seconds())
+
+
+def parear_mensagens(mensagens: Iterable[Mensagem], janela_s: float = JANELA_PAR_S) -> list[Par]:
+    """Pair ONE sender's messages in MESSAGE-time order (WAHA `timestamp`), never in arrival order -- the order a
+    reconnect replay or the catch-up read delivers them in is irrelevant (2026-12-15: a replay burst paired
+    ONE11066 with ONE11120's folder).
+
+    A code and a folder pair only when they are ADJACENT in message time (no other code / folder of the sender lies
+    between them) and at most `janela_s` apart; a message carrying both is its own pair; a repeat of the same half is
+    absorbed. When the middle message could pair either way, it pairs with the CLOSER neighbour. Everything else is
+    a lone half (the caller decides whether it can still be completed)."""
+    ordenadas = sorted(mensagens, key=lambda m: (m.enviada_em, m.mensagem_id))
+    pares: list[Par] = []
+    n, i = len(ordenadas), 0
+
+    def _absorver(grupo: list[Mensagem], j: int) -> int:
+        while j < n and _repete(ordenadas[j], grupo[-1]):
+            grupo.append(ordenadas[j])
+            j += 1
+        return j
+
+    while i < n:
+        grupo = [ordenadas[i]]
+        if ordenadas[i].completa:
+            pares.append(Par(grupo))
+            i += 1
+            continue
+        j = _absorver(grupo, i + 1)
+        if j < n and _complementa(grupo[-1], ordenadas[j]) and _gap(grupo[-1], ordenadas[j]) <= janela_s:
+            par = ordenadas[j]
+            rival = ordenadas[j + 1] if j + 1 < n else None
+            if (rival is not None and _complementa(par, rival) and not _repete(rival, grupo[-1])
+                    and _gap(par, rival) < _gap(grupo[-1], par)):
+                pares.append(Par(grupo))  # its neighbour belongs with the closer message on its other side
+                i = j
+                continue
+            grupo.append(par)
+            j = _absorver(grupo, j + 1)
+        pares.append(Par(grupo))
+        i = j
+    return pares
+
+
 # ─── ports ──────────────────────────────────────────────────────────────────
 class SubmissoesRepo(Protocol):
     def config_ativa(self, connection_id: Any, chat_id: str) -> Optional[dict]: ...
@@ -175,7 +345,10 @@ class SubmissoesRepo(Protocol):
     def mensagem_ja_vista(self, org_id: Any, chat_id: str, mensagem_id: str) -> bool: ...
     def obter(self, submissao_id: Any) -> Optional[dict]: ...
     def criar(self, org_id: Any, row: dict) -> Optional[dict]: ...
-    def atualizar_aberta(self, submissao_id: Any, *, versao_esperada: int, campos: dict) -> bool: ...
+    def registrar_mensagem(self, org_id: Any, row: dict) -> Optional[dict]: ...  # None = already stored (UNIQUE)
+    def anular_jobs(self, job_ids: list[str], motivo: str) -> None: ...  # a corrected submission's uploads: no longer "published"
+    def mensagens_livres(self, org_id: Any, chat_id: str, remetente: str) -> list[dict]: ...
+    def vincular_mensagens(self, ids: list[str], submissao_id: Any) -> int: ...  # only still-free rows; count linked
     def atualizar(self, submissao_id: Any, campos: dict) -> None: ...
     def transicionar(self, org_id: Any, submissao_id: Any, *, de: str, para: str, evento: str, dados: dict,
                      ator_id: Optional[str] = None) -> bool: ...
@@ -188,7 +361,8 @@ class UploadPort(Protocol):
     """The slice of `UploadService` this intake drives (never re-implemented)."""
 
     def queue_drive_folder_upload(self, *, org_id: UUID, created_by: Optional[UUID], metadata: Any,
-                                  drive_folder_url: str, skip_published_for_product: bool = False) -> Any: ...
+                                  drive_folder_url: str, skip_published_for_product: bool = False,
+                                  expected_product_code: Optional[str] = None) -> Any: ...
     def run_upload_job(self, *, job_id: UUID) -> None: ...
     def retry_failed_job(self, *, job_id: UUID, org_id: UUID) -> dict: ...
     def fail_interrupted_job(self, *, job_id: UUID) -> bool: ...
@@ -198,8 +372,9 @@ class ImovelVideoPort(Protocol):
     """S1's contract (`app.services.imovel_video_youtube_service`): read / set the property's YouTube video."""
 
     def obter(self, org_id: Any, codigo: str) -> Optional[ImovelVideoYoutube]: ...
+    def remover(self, org_id: Any, codigo: str, *, motivo: str, definido_por: Any = None) -> Any: ...
     def definir(self, org_id: Any, codigo: str, *, youtube_video_id: str, origem: str, motivo: str,
-                upload_job_id: Any) -> Any: ...
+                upload_job_id: Any, kind: Optional[str] = None) -> Any: ...
 
 
 class CicloVideoPort(Protocol):
@@ -217,6 +392,10 @@ Notificar = Callable[[Any, str, str, str], Awaitable[Any]]  # (org_id, kind, ass
 EnviarGrupo = Callable[[Any, Any, str, str], Awaitable[Optional[str]]]  # (org_id, connection_id, chat_id, texto) -> erro
 Emitir = Callable[[Any, str, dict], Any]  # (org_id, tipo, payload)
 ResolverMetadados = Callable[[Any, str, str], Any]  # (org_id, codigo, privacy_status) -> UploadMetadata
+#: an exclusive section per key: `async with trava(chave) as livre` (False = someone else holds it)
+Trava = Callable[[str], contextlib.AbstractAsyncContextManager]
+#: the group's stored messages from WAHA, raw: (org_id, connection_id, chat_id, limite) -> [message dicts]
+LerGrupo = Callable[[Any, Any, str, int], Awaitable[list]]
 
 
 def _agora() -> datetime:
@@ -279,6 +458,11 @@ class JuliaVideosProntosService:
         retry_delay_seconds: float,
         agora: Callable[[], datetime] = _agora,
         job_vivo: Optional[Callable[[dict], bool]] = None,
+        trava: Optional[Trava] = None,
+        ler_grupo: Optional[LerGrupo] = None,
+        listar_pasta: Optional[Callable[[str], Any]] = None,
+        youtube_factory: Optional[Callable[[Any], Any]] = None,
+        janela_par_s: float = JANELA_PAR_S,
     ) -> None:
         self.repo = repo
         self.jobs = jobs
@@ -294,97 +478,291 @@ class JuliaVideosProntosService:
         self._agora = agora
         # Is this in-flight `upload_jobs` row still owned by a live process? (default: its instance key in Redis)
         self._job_vivo = job_vivo or _job_vivo_padrao
+        # one pairing at a time per (org, chat, sender): the replay burst delivers several messages in the same second
+        self._trava = trava or _trava_redis
+        # the catch-up read of the group (WAHA's stored messages, newest last N)
+        self._ler_grupo = ler_grupo or ler_grupo_waha
+        # the pre-upload conferência: list the folder (no download) -> `gdrive_service.ListagemPasta`
+        self._listar_pasta = listar_pasta or listar_pasta_drive
+        # `corrigir`: the org's YouTube (delete / private / granted scopes)
+        self._youtube_factory = youtube_factory or _youtube_da_org
+        self.janela_par_s = float(janela_par_s)
 
-    # ── pairing ────────────────────────────────────────────────────────────
+    # ── intake + pairing ───────────────────────────────────────────────────
     async def receber(self, *, org_id: Any, connection_id: Any, chat_id: str, remetente: str,
-                      mensagem_id: Optional[str], texto: str) -> str:
-        """One group message. Returns the outcome label: ignorada | duplicada | aberta | atualizada | conflito."""
+                      mensagem_id: Optional[str], texto: str, enviada_em: Optional[datetime] = None,
+                      origem: str = ORIGEM_WEBHOOK) -> str:
+        """One group message (the webhook, WAHA's reconnect replay, or the catch-up read -- the SAME path). It is
+        STORED with its own time (`enviada_em`, WAHA `timestamp`) and a pairing job is queued; nothing is paired here.
+        Returns: ignorada | duplicada | registrada."""
         ext = extrair(texto)
         if not ext.relevante:
             return "ignorada"
-        # a redelivered message is a no-op whichever slot it built (an open one, or one already closed / processed --
-        # else a late redelivery of the PREVIOUS property's code would close the slot now open)
-        if mensagem_id and self.repo.mensagem_ja_vista(org_id, chat_id, mensagem_id):
+        agora = self._agora()
+        mid = (mensagem_id or "").strip() or f"sem-id:{uuid4()}"
+        # a message that built a submission before migration 431 lives only in its `ids_mensagens`
+        if self.repo.mensagem_ja_vista(org_id, chat_id, mid):
             return "duplicada"
-        for _ in range(4):  # optimistic concurrency: a lost race re-reads the slot
-            aberta = self.repo.aberta(org_id, chat_id, remetente)
-            if aberta is not None and mensagem_id and mensagem_id in (aberta.get("ids_mensagens") or []):
-                return "duplicada"
-            if aberta is None:
-                criada = self._abrir(org_id, connection_id, chat_id, remetente, mensagem_id, ext)
-                if criada is None:
-                    continue
-                await self._agendar(criada)
-                self._evento(org_id, "video_pronto_recebido", criada)
-                return "aberta"
-            if self._conflita(aberta, ext):
-                await self._fechar(aberta)
-                continue  # the slot left `aguardando`: the next pass opens the new one
-            campos = self._mesclar(aberta, ext, mensagem_id)
-            if self.repo.atualizar_aberta(aberta["id"], versao_esperada=int(aberta["versao"]), campos=campos):
-                await self._agendar({**aberta, **campos})
-                self._evento(org_id, "video_pronto_recebido", {**aberta, **campos})
-                return "atualizada"
-        logger.error("videos prontos: slot contention never settled org=%s chat=%s", org_id, ref_log(chat_id))
-        self._emitir(org_id, "acao_falhou", {"acao": "video_pronto_receber", "motivo": "concorrencia"})
-        return "conflito"
-
-    @staticmethod
-    def _conflita(aberta: dict, ext: Extracao) -> bool:
-        if ext.codigo and aberta.get("codigo") and ext.codigo != aberta["codigo"]:
-            return True
-        return bool(ext.drive_folder_id and aberta.get("drive_folder_id") and ext.drive_folder_id != aberta["drive_folder_id"])
-
-    def _mesclar(self, aberta: dict, ext: Extracao, mensagem_id: Optional[str]) -> dict:
-        ids = list(aberta.get("ids_mensagens") or [])
-        if mensagem_id:
-            ids.append(mensagem_id)
-        campos: dict[str, Any] = {
-            "versao": int(aberta["versao"]) + 1,
-            "due_at": _iso(self._agora() + timedelta(seconds=self.wait_seconds)),
-            "ids_mensagens": ids,
-            "exclusividade": bool(aberta.get("exclusividade")) or ext.exclusividade,
-        }
-        if not aberta.get("codigo") and ext.codigo:
-            campos["codigo"] = ext.codigo
-        if not aberta.get("drive_folder_id") and ext.drive_folder_id:
-            campos["drive_folder_url"] = ext.drive_folder_url
-            campos["drive_folder_id"] = ext.drive_folder_id
-        return campos
-
-    def _abrir(self, org_id: Any, connection_id: Any, chat_id: str, remetente: str, mensagem_id: Optional[str],
-               ext: Extracao) -> Optional[dict]:
-        row = {
-            "connection_id": str(connection_id) if connection_id else None,
-            "chat_id": chat_id,
-            "remetente": remetente,
-            "codigo": ext.codigo,
-            "drive_folder_url": ext.drive_folder_url,
-            "drive_folder_id": ext.drive_folder_id,
+        quando = enviada_em or agora
+        row = self.repo.registrar_mensagem(org_id, {
+            "connection_id": str(connection_id) if connection_id else None, "chat_id": chat_id, "remetente": remetente,
+            "mensagem_id": mid, "enviada_em": _iso(quando), "recebida_em": _iso(agora), "origem": origem,
+            "codigo": ext.codigo, "drive_folder_url": ext.drive_folder_url, "drive_folder_id": ext.drive_folder_id,
             "exclusividade": ext.exclusividade,
-            "status": AGUARDANDO,
-            "versao": 1,
-            "due_at": _iso(self._agora() + timedelta(seconds=self.wait_seconds)),
-            "ids_mensagens": [mensagem_id] if mensagem_id else [],
-        }
-        return self.repo.criar(org_id, row)
+        })
+        if row is None:
+            return "duplicada"
+        self._emitir(org_id, "video_pronto_recebido", {
+            "mensagem": str(row.get("id")), "codigo": ext.codigo, "pasta": bool(ext.drive_folder_id), "origem": origem,
+            "atraso_s": max(0, int((agora - quando).total_seconds()))})
+        await self._agendar_pareamento(org_id, connection_id, chat_id, remetente,
+                                       quando=agora + timedelta(seconds=self.wait_seconds), chave=f"vp:par:{row['id']}")
+        return "registrada"
 
-    async def _fechar(self, aberta: dict) -> None:
-        """Close the open slot NOW (a different property / folder arrived from the same sender): it is claimed here
-        (incomplete -> `incompleto`, else `processando`) and a claimed upload runs as a job --
-        never inline on the webhook path. Its pending debounce jobs then find it no longer waiting (no-op)."""
-        claimed = await self._reivindicar(aberta)
-        if isinstance(claimed, dict):
-            await self.jobs.enqueue(type=JOB_EXECUTAR, payload={"submissao_id": str(claimed["id"])},
-                                    scheduled_for=self._agora(), dedupe_key=f"vp:{claimed['id']}:x")
-
-    async def _agendar(self, row: dict) -> None:
-        versao = int(row["versao"])
+    async def _agendar_pareamento(self, org_id: Any, connection_id: Any, chat_id: str, remetente: str, *,
+                                  quando: datetime, chave: str) -> None:
         await self.jobs.enqueue(
-            type=JOB_PROCESSAR, payload={"submissao_id": str(row["id"]), "versao": versao},
-            scheduled_for=datetime.fromisoformat(str(row["due_at"])),
-            dedupe_key=f"vp:{row['id']}:v{versao}",
+            type=JOB_PAREAR, scheduled_for=quando, dedupe_key=chave,
+            payload={"org_id": str(org_id), "connection_id": str(connection_id) if connection_id else None,
+                     "chat_id": chat_id, "remetente": remetente},
         )
+
+    async def parear(self, org_id: Any, connection_id: Any, chat_id: str, remetente: str) -> list[str]:
+        """`JOB_PAREAR`: pair the sender's waiting messages once its burst is QUIET (no message read in the last
+        `wait_seconds`). Pairs by message time (`parear_mensagens`); every pair becomes a submission that is claimed
+        at once (upload as `JOB_EXECUTAR`). A lone half its partner can still complete (sent or read within the
+        pairing window) WAITS -- no "faltou ..." for it yet; once the window is over it closes `incompleto`."""
+        async with self._trava(f"vp:par:{org_id}:{chat_id}:{remetente}") as livre:
+            if not livre:  # another pairing of the same sender is running: look again after the window
+                agora = self._agora()
+                await self._agendar_pareamento(org_id, connection_id, chat_id, remetente,
+                                               quando=agora + timedelta(seconds=self.wait_seconds),
+                                               chave=f"vp:par:{org_id}:{remetente}:{int(agora.timestamp())}")
+                return ["ocupado"]
+            return await self._parear(org_id, connection_id, chat_id, remetente)
+
+    async def _parear(self, org_id: Any, connection_id: Any, chat_id: str, remetente: str) -> list[str]:
+        saidas: list[str] = []
+        agora = self._agora()
+        aberta = self.repo.aberta(org_id, chat_id, remetente)
+        if aberta is not None:  # a slot of the image before 431, or a pairing that died between create and claim
+            if _quando(aberta.get("due_at") or _iso(agora)) > agora:
+                return ["aguardando"]
+            saidas.append(await self._despachar(aberta))
+        msgs = [Mensagem.da_linha(r) for r in self.repo.mensagens_livres(org_id, chat_id, remetente)]
+        if not msgs:
+            return saidas
+        if max(m.recebida_em for m in msgs) + timedelta(seconds=self.wait_seconds) > agora:
+            return [*saidas, "aguardando"]  # the burst is still arriving: the job of its newest message decides
+        pares = parear_mensagens(msgs, self.janela_par_s)
+        conexao = connection_id or (self.repo.config_da_org(org_id) or {}).get("connection_id")
+        for par in pares:
+            # a lone half its partner can still complete waits (no "faltou ..." yet): sent OR read within the window --
+            # a replay / catch-up may still be delivering the rest of the burst
+            visto = max(max(m.enviada_em, m.recebida_em) for m in par.mensagens)
+            if not par.completo and visto + timedelta(seconds=self.janela_par_s) > agora:
+                prazo = visto + timedelta(seconds=self.janela_par_s + 1)
+                await self._agendar_pareamento(org_id, conexao, chat_id, remetente, quando=max(prazo, agora),
+                                               chave=f"vp:par:{par.mensagens[-1].id}:prazo")
+                saidas.append("aguardando_par")
+                continue
+            pasta = par.pasta
+            primeira = par.mensagens[0]
+            row = self.repo.criar(org_id, {
+                "connection_id": str(conexao) if conexao else None, "chat_id": chat_id, "remetente": remetente,
+                "codigo": par.codigo,
+                "drive_folder_url": pasta.drive_folder_url if pasta else None,
+                "drive_folder_id": pasta.drive_folder_id if pasta else None,
+                "exclusividade": par.exclusividade, "status": AGUARDANDO, "versao": 1, "due_at": _iso(agora),
+                "ids_mensagens": [m.mensagem_id for m in par.mensagens],
+            })
+            if row is None:
+                saidas.append("concorrencia")
+                break
+            ligadas = self.repo.vincular_mensagens([m.id for m in par.mensagens], row["id"])
+            if ligadas != len(par.mensagens):
+                logger.error("videos prontos: pairing linked %d of %d message(s) submissao=%s", ligadas,
+                             len(par.mensagens), row["id"])
+                self._emitir(org_id, "acao_falhou", {"acao": "video_pronto_parear", "motivo": "concorrencia",
+                                                     "submissao_id": str(row["id"])})
+            self._evento(org_id, "video_pronto_pareado", row, mensagens=len(par.mensagens),
+                         intervalo_s=int((par.ultima_em - primeira.enviada_em).total_seconds()))
+            saidas.append(await self._despachar(row))
+        return saidas
+
+    async def _despachar(self, row: dict) -> str:
+        """Leave `aguardando` (incomplete -> `incompleto` now; else `processando`) and run the upload as a job --
+        never inline on the pairing path."""
+        claimed = await self._reivindicar(row)
+        if not isinstance(claimed, dict):
+            return claimed
+        await self.jobs.enqueue(type=JOB_EXECUTAR, payload={"submissao_id": str(claimed["id"])},
+                                scheduled_for=self._agora(), dedupe_key=f"vp:{claimed['id']}:x")
+        return PROCESSANDO
+
+    # ── correction of a mis-attributed submission (owner 2026-12-15) ────────
+    async def corrigir(self, org_id: Any, submissao_id: Any, *, ator_id: Optional[str], recuperar: bool = True) -> dict:
+        """Undo a submission whose videos belong to ANOTHER property: (a) every video it published is DELETED from
+        YouTube (`videos.delete`) -- when the channel token lacks a delete scope (`ESCOPOS_APAGAR`; `youtube.upload`
+        alone cannot) or the delete fails, the video is set PRIVATE instead and reported `apagado=false` with the
+        reason (`escopo` / `erro:<Classe>`), never silently; its `upload_jobs` rows stop counting as published (a
+        re-post of the right folder is never skipped as `ja_publicado`); (b) the property field it set is restored to
+        the previous video or cleared when there was none -- S1's `remover`, in SW AND Vista, its Vista outcome
+        recorded; (c) the submission moves to `corrigida` (transition event + `video_pronto_corrigido`) and its WhatsApp messages stop counting as read;
+        (d) `recuperar` queues the group catch-up, which re-pairs the messages by their own time through the normal
+        path. Raises `SubmissaoNaoEncontrada` / `CorrecaoRecusada`."""
+        row = self.repo.obter(submissao_id)
+        if row is None or str(row.get("org_id")) != str(org_id):
+            raise SubmissaoNaoEncontrada(submissao_id)
+        if row.get("status") not in CORRIGIVEIS:
+            raise CorrecaoRecusada("status_nao_corrigivel", row.get("status"))
+        jobs = self.repo.jobs_do_lote(row["batch_id"]) if row.get("batch_id") else []
+        publicados = [j for j in jobs if j.get("status") in PUBLICADOS and j.get("youtube_video_id")]
+        videos = await self._apagar_videos(org_id, publicados) if publicados else []
+        if publicados:
+            self.repo.anular_jobs([str(j["id"]) for j in publicados],
+                                  "corrigido: conteúdo de outro imóvel (submissão do grupo Vídeos Prontos corrigida)")
+        campo = await self._desfazer_campo(row, ator_id=ator_id)
+        apagados = sum(1 for v in videos if v["apagado"])
+        privados = sum(1 for v in videos if not v["apagado"] and v.get("privado"))
+        escopo = any(v.get("motivo") == "escopo" for v in videos)
+        dados = {"apagados": apagados, "privados": privados, "falhas": len(videos) - apagados - privados,
+                 "escopo_insuficiente": escopo, "campo": campo.get("acao"), "status_anterior": row["status"]}
+        if not self.repo.transicionar(org_id, row["id"], de=row["status"], para=CORRIGIDA, evento="corrigida",
+                                      dados=dados, ator_id=ator_id):
+            raise CorrecaoRecusada("estado_mudou", row.get("status"))
+        self._evento(org_id, "video_pronto_corrigido", row, **dados)
+        agendada = False
+        if recuperar:
+            agendada = await self.jobs.enqueue(type=JOB_RECUPERAR_GRUPO, payload={"org_id": str(org_id), "motivo": "correcao"},
+                                               scheduled_for=self._agora(), dedupe_key=f"vp:rec:corr:{row['id']}") is not None
+        await self._avisar_correcao(row, videos, campo, escopo)
+        return {"submissao_id": str(row["id"]), "status": CORRIGIDA, "videos": videos, "apagados": apagados,
+                "privados": privados, "escopo_insuficiente": escopo, "campo": campo, "recuperacao_agendada": agendada}
+
+    async def _apagar_videos(self, org_id: Any, publicados: list[dict]) -> list[dict]:
+        yt = self._youtube_factory(org_id)
+        try:
+            escopos = set(await asyncio.to_thread(yt.escopos, org_id))
+        except Exception as exc:
+            logger.warning("videos prontos: granted YouTube scopes unreadable org=%s (%s) -- trying the delete",
+                           org_id, type(exc).__name__)
+            escopos = set()
+        sem_escopo = bool(escopos) and not (escopos & ESCOPOS_APAGAR)
+        videos: list[dict] = []
+        for j in publicados:
+            vid = str(j["youtube_video_id"])
+            item: dict[str, Any] = {"youtube_video_id": vid, "target_format": j.get("target_format"),
+                                    "file_name": j.get("file_name"), "apagado": False}
+            if sem_escopo:
+                item["motivo"] = "escopo"
+            else:
+                try:
+                    await asyncio.to_thread(yt.apagar, org_id, vid)
+                    item["apagado"] = True
+                except Exception as exc:
+                    texto = str(exc).lower()
+                    item["motivo"] = "escopo" if ("insufficient" in texto or "scope" in texto) else f"erro:{type(exc).__name__}"
+                    logger.error("videos prontos: YouTube delete failed video=%s (%s)", vid, type(exc).__name__)
+            if not item["apagado"]:
+                try:
+                    await asyncio.to_thread(yt.privar, org_id, vid)
+                    item["privado"] = True
+                except Exception as exc:
+                    item["privado"] = False
+                    item["erro_privar"] = type(exc).__name__
+                    logger.error("videos prontos: video %s neither deleted nor set private (%s)", vid, type(exc).__name__)
+            videos.append(item)
+        return videos
+
+    async def _desfazer_campo(self, row: dict, *, ator_id: Optional[str]) -> dict:
+        vid = row.get("video_imovel_youtube_id")
+        if not vid or not row.get("codigo"):
+            return {"acao": "nenhuma"}
+        try:
+            servico = self._imovel_video_factory()
+            atual = await asyncio.to_thread(servico.obter, row["org_id"], row["codigo"])
+            if atual is None or str(atual.youtube_video_id) != str(vid):
+                return {"acao": "mantido", "motivo": "o campo já aponta para outro vídeo"}
+            # S1's `remover` undoes the wrong video in SW AND Vista: restores the value it replaced (history
+            # `valor_anterior`) or clears both, and returns the Vista outcome -- one path
+            res = await asyncio.to_thread(servico.remover, row["org_id"], row["codigo"], motivo=MOTIVO_CORRECAO,
+                                          definido_por=ator_id)
+            depois = await asyncio.to_thread(servico.obter, row["org_id"], row["codigo"])
+            vista = desfecho_vista(res)
+            extra = {"vista": vista["status"], "vista_detalhe": vista["detalhe"]} if vista else {}
+            if depois is not None:
+                return {"acao": "restaurado", "anterior": getattr(depois, "youtube_url", None), **extra}
+            return {"acao": "removido", **extra}
+        except Exception as exc:
+            logger.error("videos prontos: property field NOT restored submissao=%s (%s)", row.get("id"), type(exc).__name__)
+            self._emitir(row["org_id"], "acao_falhou", {"acao": "video_pronto_corrigir_campo", "submissao_id": str(row.get("id"))})
+            return {"acao": "falhou", "erro": type(exc).__name__}
+
+    async def _avisar_correcao(self, row: dict, videos: list[dict], campo: dict, escopo: bool) -> None:
+        codigo = row.get("codigo") or "(sem código)"
+        linhas = [f"🧹 Submissão do imóvel {codigo} corrigida (os vídeos eram de outro imóvel):"]
+        for v in videos:
+            if v["apagado"]:
+                linhas.append(f"• {v['youtube_video_id']} apagado do YouTube")
+            elif v.get("privado"):
+                linhas.append(f"• {v['youtube_video_id']} NÃO apagado ({v.get('motivo')}); ficou privado")
+            else:
+                linhas.append(f"• {v['youtube_video_id']} NÃO apagado nem privado -- confira no YouTube Studio")
+        if escopo:
+            linhas.append("A conexão do YouTube não tem permissão para apagar vídeos: reconecte o YouTube autorizando a "
+                          "gestão do canal para que dê para apagar.")
+        acao = campo.get("acao")
+        if acao == "restaurado":
+            linhas.append(f"Campo de vídeo do imóvel voltou para o vídeo anterior ({campo.get('anterior')}).")
+        elif acao == "removido":
+            linhas.append("Campo de vídeo do imóvel limpo (não havia vídeo anterior).")
+        if acao in ("restaurado", "removido"):
+            linhas.extend(_linhas_vista_correcao(campo))
+        elif acao == "falhou":
+            linhas.append("⚠️ Não consegui restaurar o campo de vídeo do imóvel. Avise o suporte.")
+        try:
+            await self._notificar(row["org_id"], "video_pronto_corrigido", f"Vídeos do {codigo}: submissão corrigida",
+                                  "\n".join(linhas))
+        except Exception as exc:
+            logger.error("videos prontos: correction notice NOT sent submissao=%s (%s)", row.get("id"), type(exc).__name__)
+            self._emitir(row["org_id"], "acao_falhou", {"acao": "video_pronto_aviso_dono", "kind": "video_pronto_corrigido",
+                                                        "submissao_id": str(row.get("id"))})
+
+    # ── catch-up: read the group back after a line outage ──────────────────
+    async def recuperar_grupo(self, org_id: Any, *, motivo: str, limite: int = 50, janela_dias: int = 7) -> dict:
+        """Read the last `limite` messages of the org's ACTIVE Vídeos Prontos group from WAHA (WAHA stores what
+        arrived while the webhook could not deliver, but never replays it) and feed every non-own message of the last
+        `janela_dias`, OLDEST FIRST, through `receber` -- the webhook's own path (same sender = `participant`, same
+        message id = the serialized WAHA id), so a message already read is a no-op and the pairing is the same.
+        Returns the counts: lidas, novas, ja_vistas, ignoradas (+ status). Never raises."""
+        cfg = self.repo.config_da_org(org_id)
+        if not cfg or not cfg.get("ativo"):
+            return {"status": "sem_grupo", "lidas": 0, "novas": 0, "ja_vistas": 0, "ignoradas": 0}
+        try:
+            brutas = list(await self._ler_grupo(org_id, cfg["connection_id"], cfg["chat_id"], max(1, min(int(limite), 100))))
+        except Exception as exc:
+            logger.error("videos prontos: group catch-up could not read the group org=%s (%s)", org_id, type(exc).__name__)
+            self._emitir(org_id, "video_pronto_grupo_recuperado", {"status": "falhou", "motivo": motivo,
+                                                                   "erro": type(exc).__name__})
+            return {"status": "falhou", "erro": type(exc).__name__, "lidas": 0, "novas": 0, "ja_vistas": 0, "ignoradas": 0}
+        corte = self._agora() - timedelta(days=janela_dias)
+        contagem = {"lidas": len(brutas), "novas": 0, "ja_vistas": 0, "ignoradas": 0}
+        candidatas = []
+        for bruta in brutas:
+            m = normalizar_mensagem_waha(bruta)
+            if m is None or m["from_me"] or m["enviada_em"] is None or m["enviada_em"] < corte or not m["remetente"]:
+                contagem["ignoradas"] += 1
+                continue
+            candidatas.append(m)
+        for m in sorted(candidatas, key=lambda x: x["enviada_em"]):
+            out = await self.receber(org_id=org_id, connection_id=cfg["connection_id"], chat_id=cfg["chat_id"],
+                                     remetente=m["remetente"], mensagem_id=m["mensagem_id"], texto=m["texto"],
+                                     enviada_em=m["enviada_em"], origem=ORIGEM_RECUPERACAO)
+            contagem["novas" if out == "registrada" else "ja_vistas" if out == "duplicada" else "ignoradas"] += 1
+        self._emitir(org_id, "video_pronto_grupo_recuperado", {"status": "ok", "motivo": motivo, **contagem})
+        logger.info("videos prontos: group catch-up org=%s motivo=%s %s", org_id, motivo, contagem)
+        return {"status": "ok", **contagem}
 
     # ── processing ─────────────────────────────────────────────────────────
     async def processar(self, submissao_id: Any, versao: int) -> str:
@@ -401,7 +779,7 @@ class JuliaVideosProntosService:
         return await self._executar(claimed, tentativa=0)
 
     async def executar(self, submissao_id: Any) -> str:
-        """`JOB_EXECUTAR`: the upload of a slot already claimed by `_fechar`. Runs once: a batch already queued is
+        """`JOB_EXECUTAR`: the upload of a submission already claimed by the pairing (`_despachar`). Runs once: a batch already queued is
         never fanned out again."""
         row = self.repo.obter(submissao_id)
         if row is None or row.get("status") != PROCESSANDO:
@@ -452,6 +830,12 @@ class JuliaVideosProntosService:
         except UploadMetadataError as exc:
             logger.error("videos prontos: metadata lookup failed submissao=%s (%s)", row["id"], type(exc).__name__)
             return await self._finalizar(row, FALHOU, motivo=MOTIVO_CATALOGO_INDISPONIVEL, tentativa=tentativa)
+        divergentes = await self._conferir_pasta(row)
+        if divergentes:  # the safety check: never publish another property's videos under this code
+            logger.error("videos prontos: folder refused before upload submissao=%s codigo=%s found %s", row["id"],
+                         row["codigo"], divergentes)
+            return await self._finalizar(row, FALHOU, motivo=MOTIVO_CODIGO_DIVERGENTE, tentativa=tentativa,
+                                         detalhe=", ".join(divergentes))
         try:
             upload = self._upload_factory()
         except Exception as exc:
@@ -461,8 +845,15 @@ class JuliaVideosProntosService:
             lote = await asyncio.to_thread(
                 upload.queue_drive_folder_upload, org_id=UUID(str(org_id)), created_by=None, metadata=metadata,
                 drive_folder_url=row["drive_folder_url"], skip_published_for_product=True,
+                expected_product_code=row["codigo"],
             )
         except UploadServiceError as exc:
+            divergente = next((c for c in _causas(exc) if isinstance(c, gdrive_service.DriveFolderCodeMismatch)), None)
+            if divergente is not None:  # the safety check: never publish another property's videos under this code
+                logger.error("videos prontos: folder refused submissao=%s codigo=%s files carry %s", row["id"],
+                             row["codigo"], divergente.codigos)
+                return await self._finalizar(row, FALHOU, motivo=MOTIVO_CODIGO_DIVERGENTE, tentativa=tentativa,
+                                             detalhe=", ".join(divergente.codigos))
             if any(isinstance(c, gdrive_service.DriveFolderEmpty) for c in _causas(exc)):
                 return await self._finalizar(row, SEM_VIDEOS, motivo=MOTIVO_PASTA_VAZIA, tentativa=tentativa)
             logger.warning("videos prontos: Drive folder fan-out failed submissao=%s (%s)", row["id"], type(exc).__name__)
@@ -476,6 +867,23 @@ class JuliaVideosProntosService:
         for filho in lote.children:  # one at a time: the upload queue's own budget is shared with every entry point
             await asyncio.to_thread(upload.run_upload_job, job_id=filho.job_id)
         return await self._concluir(row, tentativa=tentativa, ignorados=ignorados)
+
+    async def _conferir_pasta(self, row: dict) -> list[str]:
+        """The pre-upload conferência (owner 2026-12-15): list the folder WITHOUT downloading and require the submission
+        code in every video name (and in the folder name when it names a code). Returns what was found instead (empty =
+        ok). An unreadable listing is not a verdict: the fan-out lists again and refuses on the same rule
+        (`expected_product_code`) before queuing anything."""
+        try:
+            listagem = await asyncio.to_thread(self._listar_pasta, row["drive_folder_url"])
+        except Exception as exc:
+            logger.warning("videos prontos: folder listing for the conferência failed submissao=%s (%s) -- the fan-out "
+                           "checks the names", row["id"], type(exc).__name__)
+            return []
+        videos = [n for n in listagem.arquivos
+                  if Path(str(n)).suffix.lower() in gdrive_service.ACCEPTED_VIDEO_EXTENSIONS]
+        if not videos:
+            return []  # the fan-out reports the empty folder
+        return gdrive_service.conferir_codigo(videos, row["codigo"], nome_pasta=listagem.nome)
 
     async def _retentar_filhos(self, row: dict, *, tentativa: int) -> str:
         try:
@@ -498,9 +906,9 @@ class JuliaVideosProntosService:
         # supersede BEFORE the field moves (the field's current video is one of the candidates) and only for what is
         # PUBLISHED now: a failed new upload never privates the old one
         substituidos = await self._substituir_anteriores(row, resultado)
-        await self._definir_campo_imovel(row, resultado)
+        campo = await self._definir_campo_imovel(row, resultado)
         return await self._finalizar(row, resultado.status, motivo=motivo, tentativa=tentativa, resultado=resultado,
-                                     ignorados=ignorados, substituidos=substituidos)
+                                     ignorados=ignorados, substituidos=substituidos, campo=campo)
 
     async def _substituir_anteriores(self, row: dict, resultado: Resultado) -> list:
         """Remake replaces: the property's previous published video(s) of each kind just published are set private
@@ -540,35 +948,46 @@ class JuliaVideosProntosService:
                          exemplos=list(s.shared_examples) if compartilhado else None)
         return list(saida)
 
-    async def _definir_campo_imovel(self, row: dict, resultado: Resultado) -> None:
-        """S1: the FIRST published standard video becomes the property's YouTube video, once. Shorts-only: untouched."""
+    async def _definir_campo_imovel(self, row: dict, resultado: Resultado) -> Optional[dict]:
+        """S1: the FIRST published standard video becomes the property's YouTube video, once. Shorts-only: untouched.
+
+        Returns the step's outcome for the submission result + the owner notice: ``{"campo": "definido"|"falhou",
+        "vista": <status>, "vista_detalhe": <text>}`` (the Vista write-back is `definir`'s, its outcome is read from
+        the returned ``vista`` -- `desfecho_vista`); None when no field step ran (Shorts only / already set)."""
         if row.get("video_imovel_youtube_id"):
-            return
+            return None
         padrao = next((j for j in resultado.publicados if j.get("target_format") == FORMATO_PADRAO), None)
         if padrao is None:
-            return
+            return None
         try:
             servico = self._imovel_video_factory()
             res = await asyncio.to_thread(
                 servico.definir, row["org_id"], row["codigo"], youtube_video_id=padrao["youtube_video_id"],
                 origem=ORIGEM_JULIA, motivo=MOTIVO_CAMPO_IMOVEL, upload_job_id=padrao["id"],
+                kind="youtube",  # S1's guard: only the horizontal video ever lands in the field (never a Short)
             )
             if inspect.isawaitable(res):
-                await res
+                res = await res
         except Exception as exc:  # the upload is final; a field write that failed is loud, never silent
             logger.error("videos prontos: property YouTube field NOT set submissao=%s codigo=%s (%s)",
                          row["id"], row.get("codigo"), type(exc).__name__)
             self._emitir(row["org_id"], "acao_falhou", {"acao": "video_pronto_campo_imovel", "submissao_id": str(row["id"]),
                                                         "codigo": row.get("codigo")})
-            return
+            return {"campo": "falhou"}
         self.repo.atualizar(row["id"], {"video_imovel_youtube_id": padrao["youtube_video_id"]})
         row["video_imovel_youtube_id"] = padrao["youtube_video_id"]
+        vista = desfecho_vista(res)
+        return {"campo": "definido", **({"vista": vista["status"], "vista_detalhe": vista["detalhe"]} if vista else {})}
 
     async def _finalizar(self, row: dict, para: str, *, motivo: Optional[str], tentativa: int,
                          resultado: Optional[Resultado] = None, detalhe: Optional[str] = None,
                          ignorados: Optional[list] = None, substituidos: Optional[list] = None,
-                         evento: Optional[str] = None) -> str:
+                         evento: Optional[str] = None, campo: Optional[dict] = None) -> str:
         dados = {"motivo": motivo, "tentativa": tentativa}
+        if detalhe:
+            dados["detalhe"] = detalhe
+        if campo:
+            dados.update({"campo_imovel" if k == "campo" else k: v for k, v in campo.items()})
         if ignorados:
             dados["ignorados"] = len(ignorados)
         if substituidos:
@@ -581,17 +1000,20 @@ class JuliaVideosProntosService:
             logger.error("videos prontos: could not close submissao=%s as %s (state moved)", row["id"], para)
             return "obsoleto"
         return await self._encerrar({**row, "status": para}, para, motivo=motivo, tentativa=tentativa,
-                                    resultado=resultado, detalhe=detalhe, ignorados=ignorados, substituidos=substituidos)
+                                    resultado=resultado, detalhe=detalhe, ignorados=ignorados, substituidos=substituidos,
+                                    campo=campo)
 
     async def _encerrar(self, row: dict, para: str, *, motivo: Optional[str], tentativa: int = 0,
                         resultado: Optional[Resultado] = None, detalhe: Optional[str] = None,
-                        ignorados: Optional[list] = None, substituidos: Optional[list] = None) -> str:
+                        ignorados: Optional[list] = None, substituidos: Optional[list] = None,
+                        campo: Optional[dict] = None) -> str:
         """After the transition: record the reason, emit, notify the owner, maybe the group, maybe arm the retry."""
         erro = ERROS.get(motivo) if motivo else None
         if detalhe and erro:
             erro = f"{erro} ({detalhe})"
         self.repo.atualizar(row["id"], {"motivo": motivo, "erro": erro})
-        vai_retentar = para in RETENTAVEIS and int(row.get("tentativas_retry") or 0) == 0
+        vai_retentar = (para in RETENTAVEIS and int(row.get("tentativas_retry") or 0) == 0
+                        and motivo not in MOTIVOS_SEM_RETRY)
         tipo = {CONCLUIDO: "video_pronto_concluido", PARCIAL: "video_pronto_parcial", FALHOU: "video_pronto_falhou",
                 SEM_VIDEOS: "video_pronto_sem_videos", INCOMPLETO: "video_pronto_incompleto",
                 JA_PUBLICADO: "video_pronto_ja_publicado"}[para]
@@ -599,9 +1021,11 @@ class JuliaVideosProntosService:
                      publicados=len(resultado.publicados) if resultado else 0,
                      falhas=len(resultado.falhos) if resultado else 0,
                      ignorados=len(ignorados) if ignorados else None,
-                     substituidos=sum(1 for s in substituidos if s.ok) if substituidos else None)
+                     substituidos=sum(1 for s in substituidos if s.ok) if substituidos else None,
+                     campo_imovel=(campo or {}).get("campo"), vista=(campo or {}).get("vista"), detalhe=detalhe)
         await self._avisar_dono(row, para, motivo=motivo, erro=erro, resultado=resultado, tentativa=tentativa,
-                                vai_retentar=vai_retentar, ignorados=ignorados or [], substituidos=substituidos or [])
+                                vai_retentar=vai_retentar, ignorados=ignorados or [], substituidos=substituidos or [],
+                                campo=campo, detalhe=detalhe)
         texto_grupo = self._texto_grupo(row, para, motivo=motivo, resultado=resultado, vai_retentar=vai_retentar)
         if texto_grupo:
             await self._postar_grupo(row, texto_grupo)
@@ -706,12 +1130,13 @@ class JuliaVideosProntosService:
 
     async def _avisar_dono(self, row: dict, para: str, *, motivo: Optional[str], erro: Optional[str],
                            resultado: Optional[Resultado], tentativa: int, vai_retentar: bool,
-                           ignorados: list, substituidos: list) -> None:
+                           ignorados: list, substituidos: list, campo: Optional[dict] = None,
+                           detalhe: Optional[str] = None) -> None:
         codigo = row.get("codigo") or "(sem código)"
         apos = " (após nova tentativa)" if tentativa else ""
         links = [f"• {_url_video(j['youtube_video_id'], j.get('target_format'))} ({_rotulo(j.get('target_format'))})"
                  for j in (resultado.publicados if resultado else [])]
-        extras = _linhas_refacao(ignorados, substituidos)
+        extras = [*_linhas_campo(campo), *_linhas_refacao(ignorados, substituidos)]
         if vai_retentar:
             proximo = f"Vou tentar de novo sozinha em {int(self.retry_delay_seconds // 60) or 1} min."
         else:
@@ -725,6 +1150,12 @@ class JuliaVideosProntosService:
             kind, assunto = "video_pronto_parcial", f"Vídeos do {codigo}: parte falhou"
             linhas = [f"⚠️ Imóvel {codigo}: {len(resultado.publicados) if resultado else 0} de {n} vídeos publicados{apos}; "
                       f"{len(resultado.falhos) if resultado else 0} falharam.", *links, *extras, proximo]
+        elif para == FALHOU and motivo == MOTIVO_CODIGO_DIVERGENTE:
+            kind, assunto = "video_pronto_falhou", f"Vídeos do {codigo}: a pasta é de outro imóvel"
+            linhas = [f"🛑 Imóvel {codigo}: NADA foi enviado ao YouTube -- {ERROS[MOTIVO_CODIGO_DIVERGENTE]}.",
+                      f"Esperado: {codigo} · encontrado na pasta: {detalhe or '?'}.",
+                      f"Pasta: {row.get('drive_folder_url')}",
+                      "Confira o código e a pasta e peça ao editor para postar de novo no grupo."]
         elif para == FALHOU:
             kind, assunto = "video_pronto_falhou", f"Vídeos do {codigo}: envio falhou"
             linhas = [f"❌ Imóvel {codigo}: nenhum vídeo foi publicado{apos}. Motivo: {erro or ERROS[MOTIVO_UPLOAD_FALHOU]}.",
@@ -755,6 +1186,8 @@ class JuliaVideosProntosService:
                      vai_retentar: bool) -> Optional[str]:
         """The ONE short group message -- only on a problem, never on success."""
         codigo = row.get("codigo")
+        if motivo in MOTIVOS_SEM_RETRY:
+            return None  # the owner is told; the group never sees a mix-up the editor did not make in the chat
         if para == INCOMPLETO:
             if motivo == MOTIVO_FALTOU_LINK:
                 return f"Recebi o código {codigo}, mas faltou o link da pasta do Drive. Pode mandar o código e o link de novo?"
@@ -791,6 +1224,62 @@ def _rotulo(target_format: Optional[str]) -> str:
     return "Shorts" if target_format == "shorts" else "vídeo"
 
 
+#: The Vista write-back outcome `ImovelVideoPort.definir` returns (the Vista slice's contract): `vista.status`.
+VISTA_ENVIADO, VISTA_FALHOU_TRANSITORIO, VISTA_FALHOU_PERMANENTE, VISTA_NAO_APLICAVEL = (
+    "enviado", "falhou_transitorio", "falhou_permanente", "nao_aplicavel")
+_URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
+_CHAVE_RE = re.compile(r"\bkey\s*[=:]\s*\S+", re.IGNORECASE)
+
+
+def _texto_seguro(texto: Any, limite: int = 300) -> str:
+    """Owner-facing text out of a vendor message: no URL, no `key=` fragment, bounded."""
+    limpo = _CHAVE_RE.sub("key=***", _URL_RE.sub("[url]", str(texto or "")))
+    return " ".join(limpo.split())[:limite]
+
+
+def desfecho_vista(res: Any) -> Optional[dict]:
+    """`{"status", "detalhe"}` out of what `definir` returned (an object or a dict carrying ``vista`` -- itself a dict
+    or an object with ``status`` / ``detalhe``). None when it carries no Vista outcome."""
+    vista = res.get("vista") if isinstance(res, dict) else getattr(res, "vista", None)
+    if vista is None:
+        return None
+    status = vista.get("status") if isinstance(vista, dict) else getattr(vista, "status", None)
+    detalhe = vista.get("detalhe") if isinstance(vista, dict) else getattr(vista, "detalhe", None)
+    if not status:
+        return None
+    return {"status": str(status), "detalhe": _texto_seguro(detalhe)}
+
+
+def _linhas_vista_correcao(campo: dict) -> list[str]:
+    """The Vista part of the correction notice (S1's `remover` restored / cleared the link there too)."""
+    status, detalhe = campo.get("vista"), campo.get("vista_detalhe")
+    if status == VISTA_ENVIADO:
+        return ["🔗 Vista atualizado igual."]
+    if status == VISTA_FALHOU_TRANSITORIO:
+        return [f"⏳ O Vista ainda NÃO foi atualizado (falhou: {detalhe or 'sem detalhe'}); nova tentativa automática."]
+    if status == VISTA_FALHOU_PERMANENTE:
+        return [f"⚠️ O Vista NÃO foi atualizado. O Vista recusou: {detalhe or 'sem detalhe'}. Corrija o vídeo no Vista."]
+    return []
+
+
+def _linhas_campo(campo: Optional[dict]) -> list[str]:
+    """The property-field + Vista part of the owner notice (the e2e goal ends at the link in the Vista record)."""
+    if not campo:
+        return []
+    if campo.get("campo") == "falhou":
+        return ["⚠️ O vídeo horizontal NÃO foi gravado no cadastro do imóvel (nem enviado ao Vista). Avise o suporte."]
+    status, detalhe = campo.get("vista"), campo.get("vista_detalhe")
+    if status == VISTA_ENVIADO:
+        return ["🔗 Link do vídeo horizontal enviado ao Vista."]
+    if status == VISTA_FALHOU_TRANSITORIO:
+        return [f"⚠️ O link do vídeo horizontal ainda NÃO foi enviado ao Vista (o Vista falhou: {detalhe or 'sem detalhe'}). "
+                "Ficou salvo no NoctusAI e o envio será tentado de novo."]
+    if status == VISTA_FALHOU_PERMANENTE:
+        return [f"⚠️ O link do vídeo horizontal NÃO foi enviado ao Vista. O Vista recusou: {detalhe or 'sem detalhe'}. "
+                "Ficou salvo no NoctusAI; confira o cadastro no Vista."]
+    return []
+
+
 def _linhas_refacao(ignorados: list, substituidos: list) -> list[str]:
     """The remake part of the owner notice: the old videos set private (or that could not be), the identical files
     not sent again."""
@@ -821,6 +1310,13 @@ def _linhas_refacao(ignorados: list, substituidos: list) -> list[str]:
 
 class SubmissaoNaoEncontrada(LookupError):
     pass
+
+
+class CorrecaoRecusada(Exception):
+    def __init__(self, codigo: str, status: Any) -> None:
+        super().__init__(codigo)
+        self.codigo = codigo
+        self.status = status
 
 
 class RetryRecusado(Exception):
@@ -867,8 +1363,15 @@ class SupabaseSubmissoesRepo:
                         .eq("remetente", remetente).eq("status", AGUARDANDO))
 
     def mensagem_ja_vista(self, org_id: Any, chat_id: str, mensagem_id: str) -> bool:
+        """A message that built a submission before migration 431 (its id in `ids_mensagens`); a `corrigida`
+        submission's messages do not count (the correction re-pairs them)."""
         return self._um(self.db.table(T_SUBMISSOES).select("id").eq("org_id", str(org_id)).eq("chat_id", chat_id)
-                        .contains("ids_mensagens", [mensagem_id])) is not None
+                        .neq("status", CORRIGIDA).contains("ids_mensagens", [mensagem_id])) is not None
+
+    def anular_jobs(self, job_ids: list[str], motivo: str) -> None:
+        if job_ids:
+            (self.db.table(T_UPLOAD_JOBS).update({"status": "failed", "error_message": motivo[:500]})
+             .in_("id", [str(i) for i in job_ids]).execute())
 
     def obter(self, submissao_id: Any) -> Optional[dict]:
         return self._um(self.db.table(T_SUBMISSOES).select("*").eq("id", str(submissao_id)))
@@ -881,10 +1384,24 @@ class SupabaseSubmissoesRepo:
             raise RuntimeError(f"videos prontos: create refused ({outcome.code})")
         return self.obter((outcome.event or {}).get("entity_id"))
 
-    def atualizar_aberta(self, submissao_id: Any, *, versao_esperada: int, campos: dict) -> bool:
-        res = (self.db.table(T_SUBMISSOES).update(campos).eq("id", str(submissao_id)).eq("status", AGUARDANDO)
-               .eq("versao", int(versao_esperada)).execute())
-        return bool(res.data)
+    def registrar_mensagem(self, org_id: Any, row: dict) -> Optional[dict]:
+        res = (self.db.table(T_MENSAGENS)
+               .upsert({**row, "org_id": str(org_id)}, on_conflict="org_id,chat_id,mensagem_id", ignore_duplicates=True)
+               .execute())
+        data = res.data or []
+        return data[0] if data else None
+
+    def mensagens_livres(self, org_id: Any, chat_id: str, remetente: str) -> list[dict]:
+        res = (self.db.table(T_MENSAGENS).select("*").eq("org_id", str(org_id)).eq("chat_id", chat_id)
+               .eq("remetente", remetente).is_("submissao_id", "null").order("enviada_em").limit(200).execute())
+        return list(res.data or [])
+
+    def vincular_mensagens(self, ids: list[str], submissao_id: Any) -> int:
+        if not ids:
+            return 0
+        res = (self.db.table(T_MENSAGENS).update({"submissao_id": str(submissao_id)}).in_("id", [str(i) for i in ids])
+               .is_("submissao_id", "null").execute())
+        return len(res.data or [])
 
     def atualizar(self, submissao_id: Any, campos: dict) -> None:
         self.db.table(T_SUBMISSOES).update(campos).eq("id", str(submissao_id)).execute()
@@ -914,6 +1431,112 @@ class SupabaseSubmissoesRepo:
         res = (self.db.table(T_SUBMISSOES).select("*").eq("org_id", str(org_id)).order("created_at", desc=True)
                .limit(int(limite)).execute())
         return list(res.data or [])
+
+
+def normalizar_mensagem_waha(bruta: Any) -> Optional[dict]:
+    """One message of WAHA's `GET /chats/{chat}/messages` in the webhook's terms: the serialized id (a string like
+    `false_<group>@g.us_<KEYID>_<participant>@lid`, or `{"_serialized": ...}`), the sender inside the group
+    (`participant`), the message's own time, `fromMe`, the text. None when it is not a message dict."""
+    if not isinstance(bruta, dict):
+        return None
+    ident = bruta.get("id")
+    if isinstance(ident, dict):
+        ident = ident.get("_serialized") or ident.get("id")
+    dados = bruta.get("_data") if isinstance(bruta.get("_data"), dict) else {}
+    chave = dados.get("key") if isinstance(dados.get("key"), dict) else {}
+    remetente = bruta.get("participant") or chave.get("participant") or bruta.get("author") or dados.get("author")
+    if not ident:
+        return None
+    return {"mensagem_id": str(ident), "remetente": str(remetente) if remetente else None,
+            "enviada_em": epoch_para_datetime(bruta.get("timestamp")), "from_me": bool(bruta.get("fromMe")),
+            "texto": str(bruta.get("body") or "")}
+
+
+_TRAVA_TTL_S = 120
+
+
+@contextlib.asynccontextmanager
+async def _trava_redis(chave: str) -> AsyncIterator[bool]:
+    """Production lock: Redis `SET NX EX` (released by its owner token). Redis down -> logged at WARNING and the
+    pairing proceeds (the conditional message link `vincular_mensagens` stays the backstop)."""
+    from noctusai_lib.integrations.redis import make_redis_client
+
+    from app.config import settings
+
+    try:
+        cliente = make_redis_client(settings.redis_url, decode_responses=True)
+        token = str(uuid4())
+        obtida = bool(await asyncio.to_thread(cliente.set, f"julia:{chave}", token, nx=True, ex=_TRAVA_TTL_S))
+    except Exception as exc:
+        logger.warning("videos prontos: Redis lock unavailable for %s (%s) -- pairing without it", chave, type(exc).__name__)
+        yield True
+        return
+    try:
+        yield obtida
+    finally:
+        if obtida:
+            try:
+                if await asyncio.to_thread(cliente.get, f"julia:{chave}") == token:
+                    await asyncio.to_thread(cliente.delete, f"julia:{chave}")
+            except Exception as exc:
+                logger.warning("videos prontos: lock %s not released (%s) -- it expires in %ss", chave,
+                               type(exc).__name__, _TRAVA_TTL_S)
+
+
+def listar_pasta_drive(drive_folder_url: str) -> Any:
+    """Production listing for the conferência: gdown's listing into a scratch dir (nothing downloaded), removed after."""
+    import shutil
+    import tempfile
+
+    alvo = Path(tempfile.mkdtemp(prefix="vp-conferencia-"))
+    try:
+        return gdrive_service.listar_pasta(drive_folder_url, alvo)
+    finally:
+        shutil.rmtree(alvo, ignore_errors=True)
+
+
+class _YoutubeDaOrg:
+    """Production `corrigir` YouTube seam over the YouTube module's `YouTubeService` (which drives the seed
+    `RealYoutubeClient.delete_video` / `update_video`)."""
+
+    def __init__(self, servico: Any) -> None:
+        self._s = servico
+
+    def escopos(self, org_id: Any) -> list[str]:
+        return self._s.granted_scopes(org_id=UUID(str(org_id)))
+
+    def apagar(self, org_id: Any, video_id: str) -> None:
+        self._s.delete_youtube_video(org_id=UUID(str(org_id)), video_id=video_id)
+
+    def privar(self, org_id: Any, video_id: str) -> None:
+        self._s.update_video_metadata(org_id=UUID(str(org_id)), video_id=video_id, privacy_status="private")
+
+
+def _youtube_da_org(org_id: Any) -> _YoutubeDaOrg:
+    from app.config import settings
+    from app.dependencies import get_admin_client
+    from app.services.account_credentials import build_youtube_service_for_org
+
+    return _YoutubeDaOrg(build_youtube_service_for_org(get_admin_client(), settings))
+
+
+_LEITURA_GRUPO_TIMEOUT_S = 30.0
+
+
+async def ler_grupo_waha(org_id: Any, connection_id: Any, chat_id: str, limite: int) -> list:
+    """Production `LerGrupo`: the connection's WAHA line, `fetch_chat_messages` (bounded)."""
+    from app.config import settings
+    from app.dependencies import get_admin_client
+    from app.services.julia_linha import linha_da_conexao
+    from app.services.whatsapp_connection_store import build_whatsapp_connection_store
+
+    connection = build_whatsapp_connection_store(get_admin_client(), encryption_key=settings.encryption_key).get_by_id(
+        UUID(str(connection_id)), decrypt=True)
+    if connection is None:
+        raise LookupError("conexao_nao_encontrada")
+    cliente = linha_da_conexao(connection).waha_client()
+    return list(await asyncio.wait_for(cliente.fetch_chat_messages(chat_id, limit=int(limite)),
+                                       timeout=_LEITURA_GRUPO_TIMEOUT_S))
 
 
 # ─── production wiring (built at FIRE time; every piece is a seam above) ────
@@ -1088,6 +1711,7 @@ def limpar_cache_config() -> None:
 
 async def ingerir_do_webhook(
     *, org_id: Any, connection_id: Any, chat_id: str, remetente: str, mensagem_id: Optional[str], texto: str,
+    enviada_em: Optional[datetime] = None,
     service_factory: Callable[[], JuliaVideosProntosService] = build_service, emitir: Optional[Emitir] = None,
 ) -> str:
     """A STORED group message. Not the Vídeos Prontos group of an active config -> "fora". Never raises: a failure is
@@ -1100,7 +1724,7 @@ async def ingerir_do_webhook(
         if cfg is None or str(cfg.get("org_id")) != str(org_id):
             return "fora"
         return await service.receber(org_id=org_id, connection_id=connection_id, chat_id=chat_id, remetente=remetente,
-                                     mensagem_id=mensagem_id, texto=texto)
+                                     mensagem_id=mensagem_id, texto=texto, enviada_em=enviada_em)
     except Exception as exc:
         logger.error("videos prontos: group message NOT ingested org=%s chat=%s (%s)", org_id, ref_log(chat_id),
                      type(exc).__name__)
@@ -1128,11 +1752,24 @@ def handlers(service_factory: Callable[[], JuliaVideosProntosService] = build_se
         out = await service_factory().executar(p["submissao_id"])
         logger.info("videos prontos: executar submissao=%s -> %s", p.get("submissao_id"), out)
 
-    return {JOB_PROCESSAR: processar, JOB_RETRY: retry, JOB_EXECUTAR: executar}
+    async def parear(job: Any) -> None:
+        p = job.payload or {}
+        out = await service_factory().parear(p["org_id"], p.get("connection_id"), p["chat_id"], p["remetente"])
+        logger.info("videos prontos: parear chat=%s -> %s", ref_log(p.get("chat_id") or ""), out)
+
+    async def recuperar_grupo(job: Any) -> None:
+        p = job.payload or {}
+        out = await service_factory().recuperar_grupo(p["org_id"], motivo=str(p.get("motivo") or "job"))
+        logger.info("videos prontos: recuperar_grupo org=%s -> %s", p.get("org_id"), out)
+
+    return {JOB_PROCESSAR: processar, JOB_RETRY: retry, JOB_EXECUTAR: executar, JOB_PAREAR: parear,
+            JOB_RECUPERAR_GRUPO: recuperar_grupo}
 
 
 __all__ = [
-    "CONCLUIDO", "ERROS", "Extracao", "FALHOU", "INCOMPLETO", "JA_PUBLICADO", "JOB_EXECUTAR", "JOB_PROCESSAR", "JOB_RETRY", "JOB_TYPES",
+    "CONCLUIDO", "CORRIGIDA", "CorrecaoRecusada", "ERROS", "Extracao", "FALHOU", "INCOMPLETO", "JA_PUBLICADO", "JOB_EXECUTAR", "JOB_PAREAR", "JOB_PROCESSAR",
+    "JOB_RECUPERAR_GRUPO", "JOB_RETRY", "JOB_TYPES", "Mensagem", "ORIGEM_RECUPERACAO", "ORIGEM_WEBHOOK", "Par",
+    "desfecho_vista", "epoch_para_datetime", "ler_grupo_waha", "normalizar_mensagem_waha", "parear_mensagens",
     "JuliaVideosProntosService", "PARCIAL", "PROCESSANDO", "RetryRecusado", "SEM_VIDEOS", "SubmissaoNaoEncontrada",
     "SupabaseSubmissoesRepo", "agregar", "build_service", "build_upload_service", "enviar_no_grupo", "extrair",
     "handlers", "ingerir_do_webhook", "limpar_cache_config", "transition_log_config",

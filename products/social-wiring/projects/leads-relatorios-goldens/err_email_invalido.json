@@ -1,0 +1,19 @@
+{
+  "request": {
+    "body": {
+      "emails": [
+        "sem-arroba"
+      ]
+    },
+    "method": "PUT",
+    "path": "/api/assistant/leads/relatorios/configuracao"
+  },
+  "response": {
+    "body": {
+      "campo": "emails",
+      "code": "campo_invalido",
+      "detail": "E-mail inválido na lista."
+    },
+    "status": 422
+  }
+}

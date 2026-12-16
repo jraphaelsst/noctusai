@@ -6,7 +6,7 @@ julia_videos_prontos_fakes.py`). No guard of ours is patched.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
@@ -40,19 +40,25 @@ class TestExtrair:
         assert not svc.extrair("bom dia pessoal!").relevante
 
 
-# ─── pairing + debounce ─────────────────────────────────────────────────────
+# ─── pairing + debounce (by MESSAGE time; migration 431) ────────────────────
+def _status(w: World) -> list[tuple]:
+    return sorted((r["codigo"], r["drive_folder_id"], r["status"]) for r in w.repo.rows.values())
+
+
 class TestPareamento:
     def test_codigo_depois_link(self):
         w = World()
         w.upload.pastas[ID_A] = [Video("a", "youtube")]
-        assert w.msg("ONE10898") == "aberta"
+        assert w.msg("ONE10898") == "registrada"
         w.relogio.avancar(3)
-        assert w.msg(PASTA_A) == "atualizada"
+        assert w.msg(PASTA_A) == "registrada"
+        w.relogio.avancar(27)
+        assert w.drenar() == ["aguardando"]  # the first message's job: the burst was still arriving
+        w.relogio.avancar(3)
+        assert w.drenar() == [svc.PROCESSANDO, svc.CONCLUIDO]
         r = w.unica()
-        assert (r["codigo"], r["drive_folder_id"], r["versao"]) == ("ONE10898", ID_A, 2)
-        w.relogio.avancar(8)
-        assert w.drenar() == ["obsoleto", svc.CONCLUIDO]  # v1 is stale; v2 runs
-        assert w.unica()["status"] == svc.CONCLUIDO
+        assert (r["codigo"], r["drive_folder_id"], r["status"]) == ("ONE10898", ID_A, svc.CONCLUIDO)
+        assert all(m["submissao_id"] == r["id"] for m in w.repo.mensagens.values())
 
     def test_link_depois_codigo(self):
         w = World()
@@ -60,7 +66,7 @@ class TestPareamento:
         w.msg(PASTA_A)
         w.relogio.avancar(2)
         w.msg("ONE10898 (EXCLUSIVIDADE)")
-        w.relogio.avancar(8)
+        w.relogio.avancar(30)
         w.drenar()
         r = w.unica()
         assert r["status"] == svc.CONCLUIDO and r["exclusividade"] is True
@@ -69,55 +75,51 @@ class TestPareamento:
         w = World()
         w.upload.pastas[ID_A] = [Video("a", "youtube")]
         w.msg(f"ONE10898 {PASTA_A}")
-        w.relogio.avancar(8)
-        assert w.drenar() == [svc.CONCLUIDO]
+        w.relogio.avancar(30)
+        assert w.drenar() == [svc.PROCESSANDO, svc.CONCLUIDO]
 
-    def test_segunda_mensagem_reinicia_a_janela(self):
+    def test_nada_e_pareado_antes_da_rajada_acalmar(self):
         w = World()
         w.upload.pastas[ID_A] = [Video("a", "youtube")]
         w.msg("ONE10898")
         w.relogio.avancar(6)
         w.msg(PASTA_A)
-        w.relogio.avancar(3)  # 9 s after the first message, 3 s after the second: v1 is due, v2 is not
-        assert w.drenar() == ["obsoleto"]
-        assert w.unica()["status"] == svc.AGUARDANDO
-        assert w.upload.fanouts == 0
-        w.relogio.avancar(5)
-        assert w.drenar() == [svc.CONCLUIDO]
+        w.relogio.avancar(27)  # 33 s after the first message, 27 s after the second: the burst is not quiet
+        assert w.drenar() == ["aguardando"]
+        assert w.repo.rows == {} and w.upload.fanouts == 0
+        w.relogio.avancar(3)
+        assert w.drenar() == [svc.PROCESSANDO, svc.CONCLUIDO]
 
-    def test_dedupe_do_job_por_versao(self):
+    def test_um_job_de_pareamento_por_mensagem(self):
         w = World()
         w.msg("ONE10898")
         w.msg(PASTA_A)
-        chaves = [j["dedupe_key"] for j in w.jobs.do_tipo(svc.JOB_PROCESSAR)]
-        rid = w.unica()["id"]
-        assert chaves == [f"vp:{rid}:v1", f"vp:{rid}:v2"]
+        chaves = [j["dedupe_key"] for j in w.jobs.do_tipo(svc.JOB_PAREAR)]
+        assert chaves == [f"vp:par:{m}" for m in w.repo.mensagens]
 
     def test_entrega_duplicada_do_webhook_nao_duplica(self):
         w = World()
-        assert w.msg("ONE10898", mid="m1") == "aberta"
+        assert w.msg("ONE10898", mid="m1") == "registrada"
         assert w.msg("ONE10898", mid="m1") == "duplicada"
-        assert w.msg(PASTA_A, mid="m2") == "atualizada"
+        assert w.msg(PASTA_A, mid="m2") == "registrada"
         assert w.msg(PASTA_A, mid="m2") == "duplicada"
-        r = w.unica()
-        assert r["versao"] == 2 and r["ids_mensagens"] == ["m1", "m2"]
+        assert len(w.repo.mensagens) == 2
 
     def test_entrega_duplicada_apos_processar_nao_reabre(self):
         w = World()
         w.upload.pastas[ID_A] = [Video("a", "youtube")]
         w.msg(f"ONE10898 {PASTA_A}", mid="m1")
-        w.relogio.avancar(8)
+        w.relogio.avancar(30)
         w.drenar()
         assert w.msg(f"ONE10898 {PASTA_A}", mid="m1") == "duplicada"
         assert len(w.repo.rows) == 1
 
-    def test_reentrega_tardia_do_imovel_anterior_nao_fecha_o_atual(self):
+    def test_mensagem_de_submissao_anterior_a_431_e_duplicada(self):
         w = World()
-        w.msg("ONE10898", mid="m1")
-        w.msg("CA2411", mid="m2")  # closes ONE10898 (incompleto), opens CA2411
-        assert w.msg("ONE10898", mid="m1") == "duplicada"
-        aberta = w.repo.aberta(ORG, GRUPO, EDITOR)
-        assert aberta is not None and aberta["codigo"] == "CA2411"
+        w.repo.rows["legado"] = {"id": "legado", "org_id": ORG, "chat_id": GRUPO, "remetente": EDITOR,
+                                 "status": svc.CONCLUIDO, "ids_mensagens": ["m-velha"]}
+        assert w.msg("ONE10898", mid="m-velha") == "duplicada"
+        assert w.repo.mensagens == {}
 
     def test_dois_imoveis_seguidos_ficam_separados(self):
         w = World()
@@ -126,41 +128,93 @@ class TestPareamento:
         w.msg("ONE10898")
         w.msg(PASTA_A)
         w.relogio.avancar(2)
-        w.msg("CA2411")  # a different property: the first slot is claimed now and a new one opens
+        w.msg("CA2411")
         w.msg(PASTA_B)
-        assert [j["type"] for j in w.jobs.fila].count(svc.JOB_EXECUTAR) == 1
-        assert w.drenar() == [svc.CONCLUIDO]  # ONE10898's upload runs at once, not after the window
-        w.relogio.avancar(8)
-        assert w.drenar() == ["obsoleto", "obsoleto", "obsoleto", svc.CONCLUIDO]
-        pares = sorted((r["codigo"], r["drive_folder_id"], r["status"]) for r in w.repo.rows.values())
-        assert pares == [("CA2411", ID_B, svc.CONCLUIDO), ("ONE10898", ID_A, svc.CONCLUIDO)]
+        w.relogio.avancar(30)
+        w.drenar()
+        assert _status(w) == [("CA2411", ID_B, svc.CONCLUIDO), ("ONE10898", ID_A, svc.CONCLUIDO)]
 
     def test_remetentes_diferentes_nao_se_misturam(self):
         w = World()
         w.msg("ONE10898", remetente=EDITOR)
         w.msg(PASTA_B, remetente=OUTRO)
-        assert len(w.repo.rows) == 2
-        assert {r["remetente"]: (r["codigo"], r["drive_folder_id"]) for r in w.repo.rows.values()} == {
-            EDITOR: ("ONE10898", None), OUTRO: (None, ID_B)}
+        w.relogio.avancar(30)
+        assert w.drenar() == ["aguardando_par", "aguardando_par"]  # each half waits for ITS sender's other half
+        assert w.repo.rows == {}
 
     def test_mensagem_sem_codigo_nem_link_ignorada(self):
         w = World()
         assert w.msg("subi agora pessoal") == "ignorada"
-        assert w.repo.rows == {} and w.jobs.fila == []
+        assert w.repo.mensagens == {} and w.jobs.fila == []
+
+    def test_par_longe_demais_no_tempo_nao_pareia(self):
+        w = World()
+        t0 = w.relogio.t
+        w.msg("ONE10898", enviada_em=t0)
+        w.msg(PASTA_A, enviada_em=t0 + timedelta(seconds=svc.JANELA_PAR_S + 60))
+        w.relogio.avancar(svc.JANELA_PAR_S + 120)
+        w.drenar()
+        w.relogio.avancar(svc.JANELA_PAR_S)  # the folder, the newest half, waited for a partner that never came
+        w.drenar()
+        assert sorted((r["codigo"] or "", r["motivo"]) for r in w.repo.rows.values()) == [
+            ("", svc.MOTIVO_FALTOU_CODIGO), ("ONE10898", svc.MOTIVO_FALTOU_LINK)]
+
+
+class TestParearMensagens:
+    """The pure rule: adjacency + window in MESSAGE time, closest neighbour wins, repeats absorbed."""
+
+    @staticmethod
+    def _m(n: int, s: float, *, codigo=None, pasta=None) -> svc.Mensagem:
+        from datetime import datetime, timezone
+
+        t = datetime(2026, 12, 15, 12, 0, tzinfo=timezone.utc) + timedelta(seconds=s)
+        return svc.Mensagem(id=str(n), mensagem_id=f"m{n}", enviada_em=t, recebida_em=t, codigo=codigo,
+                            drive_folder_url=pasta and f"https://drive.google.com/drive/folders/{pasta}",
+                            drive_folder_id=pasta)
+
+    def _pares(self, *msgs):
+        return [(p.codigo, p.pasta.drive_folder_id if p.pasta else None) for p in svc.parear_mensagens(msgs)]
+
+    def test_ordem_de_chegada_nao_importa(self):
+        m = [self._m(1, 0, pasta="P66"), self._m(2, 4, codigo="ONE11066"),
+             self._m(3, 9696, pasta="P20"), self._m(4, 9699, codigo="ONE11120")]
+        esperado = [("ONE11066", "P66"), ("ONE11120", "P20")]
+        assert self._pares(*m) == esperado
+        assert self._pares(m[3], m[0], m[2], m[1]) == esperado
+
+    def test_vizinho_mais_proximo_vence(self):
+        # C1 at 0, L at 300, C2 at 302: L belongs with C2 (2 s), C1 stays alone
+        assert self._pares(self._m(1, 0, codigo="ONE1001"), self._m(2, 300, pasta="P"),
+                           self._m(3, 302, codigo="ONE1002")) == [("ONE1001", None), ("ONE1002", "P")]
+
+    def test_outro_codigo_no_meio_impede_o_par(self):
+        assert self._pares(self._m(1, 0, codigo="ONE1001"), self._m(2, 5, codigo="ONE1002"),
+                           self._m(3, 9, codigo="ONE1003")) == [("ONE1001", None), ("ONE1002", None), ("ONE1003", None)]
+
+    def test_repeticao_do_mesmo_codigo_e_absorvida(self):
+        pares = svc.parear_mensagens([self._m(1, 0, codigo="ONE1001"), self._m(2, 3, codigo="ONE1001"),
+                                      self._m(3, 6, pasta="P")])
+        assert [(p.codigo, len(p.mensagens)) for p in pares] == [("ONE1001", 3)]
 
 
 # ─── processing outcomes ────────────────────────────────────────────────────
 class TestProcessamento:
     def _enviar(self, w: World, texto: str = f"ONE10898 {PASTA_A}") -> dict:
         w.msg(texto)
-        w.relogio.avancar(8)
+        w.relogio.avancar(30)
         w.drenar()
         return w.unica()
 
     @pytest.mark.parametrize("texto,motivo", [("ONE10898", svc.MOTIVO_FALTOU_LINK), (PASTA_A, svc.MOTIVO_FALTOU_CODIGO)])
     def test_so_um_dos_dois_fica_incompleto_sem_upload(self, texto, motivo):
         w = World()
-        r = self._enviar(w, texto)
+        w.msg(texto)
+        w.relogio.avancar(30)
+        assert w.drenar() == ["aguardando_par"]  # its other half may still come: no "faltou" yet
+        assert w.grupo == [] and w.donos == []
+        w.relogio.avancar(svc.JANELA_PAR_S)
+        w.drenar()
+        r = w.unica()
         assert (r["status"], r["motivo"]) == (svc.INCOMPLETO, motivo)
         assert w.upload.fanouts == 0
         assert [k for k, _ in w.donos] == ["video_pronto_incompleto"]
@@ -173,11 +227,13 @@ class TestProcessamento:
         r = self._enviar(w)
         assert r["status"] == svc.CONCLUIDO and r["video_imovel_youtube_id"] == "yt_h"
         assert w.imovel.chamadas == [{"codigo": "ONE10898", "youtube_video_id": "yt_h", "origem": "julia",
-                                      "motivo": svc.MOTIVO_CAMPO_IMOVEL, "upload_job_id": w.imovel.chamadas[0]["upload_job_id"]}]
+                                      "motivo": svc.MOTIVO_CAMPO_IMOVEL, "upload_job_id": w.imovel.chamadas[0]["upload_job_id"],
+                                      "kind": "youtube"}]
         assert w.grupo == []  # success is never posted in the group
         kind, texto = w.donos[0]
         assert kind == "video_pronto_concluido" and "https://youtu.be/yt_h" in texto
-        assert w.tipos()[:3] == ["video_pronto_recebido", "video_pronto_upload_iniciado", "video_pronto_concluido"]
+        assert w.tipos()[:4] == ["video_pronto_recebido", "video_pronto_pareado", "video_pronto_upload_iniciado",
+                                 "video_pronto_concluido"]
 
     def test_um_video_vertical_nao_toca_o_campo(self):
         w = World()
@@ -237,7 +293,7 @@ class TestRetry:
         w = World()
         w.upload.pastas[ID_A] = [Video("ok", "youtube"), Video("ruim", "shorts", falhas=5)]
         w.msg(f"ONE10898 {PASTA_A}")
-        w.relogio.avancar(8)
+        w.relogio.avancar(30)
         w.drenar()
         [retry] = w.jobs.do_tipo(svc.JOB_RETRY)
         assert retry["scheduled_for"] == w.relogio.t + timedelta(seconds=120)
@@ -258,7 +314,7 @@ class TestRetry:
         w = World()
         w.upload.pastas[ID_A] = [Video("ok", "youtube"), Video("tarde", "youtube", falhas=1)]
         w.msg(f"ONE10898 {PASTA_A}")
-        w.relogio.avancar(8)
+        w.relogio.avancar(30)
         w.drenar()
         w.relogio.avancar(120)
         assert w.drenar() == [svc.CONCLUIDO]
@@ -269,7 +325,7 @@ class TestRetry:
         w = World()
         w.upload.pastas[ID_A] = gdrive_service.GoogleDriveError("timeout")
         w.msg(f"ONE10898 {PASTA_A}")
-        w.relogio.avancar(8)
+        w.relogio.avancar(30)
         w.drenar()
         w.upload.pastas[ID_A] = [Video("a", "youtube")]
         w.relogio.avancar(120)
@@ -280,7 +336,7 @@ class TestRetry:
         w = World()
         w.upload.pastas[ID_A] = [Video("ruim", "youtube", falhas=2)]
         w.msg(f"ONE10898 {PASTA_A}")
-        w.relogio.avancar(8)
+        w.relogio.avancar(30)
         w.drenar()
         w.relogio.avancar(120)
         assert w.drenar() == [svc.FALHOU]
@@ -294,7 +350,7 @@ class TestRetry:
         w = World()
         w.upload.pastas[ID_A] = [Video("a", "youtube")]
         w.msg(f"ONE10898 {PASTA_A}")
-        w.relogio.avancar(8)
+        w.relogio.avancar(30)
         w.drenar()
         with pytest.raises(svc.RetryRecusado):
             run(w.service.solicitar_retry(ORG, w.unica()["id"], ator_id="u1"))
@@ -306,7 +362,7 @@ class TestRetry:
 class TestRefacao:
     def _postar(self, w: World, texto: str = f"ONE10898 {PASTA_A}", remetente: str = EDITOR) -> None:
         w.msg(texto, remetente=remetente)
-        w.relogio.avancar(8)
+        w.relogio.avancar(30)
         w.drenar()
         w.relogio.avancar(600)
 
@@ -437,7 +493,7 @@ class TestRefacao:
         w.upload.publicado_antes("ONE10898", "velho", "youtube")
         w.upload.pastas[ID_A] = [Video("ok", "youtube"), Video("tarde", "youtube", falhas=1)]
         w.msg(f"ONE10898 {PASTA_A}")
-        w.relogio.avancar(8)
+        w.relogio.avancar(30)
         w.drenar()
         w.relogio.avancar(120)
         assert w.drenar() == [svc.CONCLUIDO]
@@ -459,7 +515,7 @@ class TestRefacao:
 class TestVideoCompartilhado:
     def _postar(self, w: World) -> None:
         w.msg(f"ONE10898 {PASTA_A}")
-        w.relogio.avancar(8)
+        w.relogio.avancar(30)
         w.drenar()
 
     def test_video_do_campo_usado_por_outros_imoveis_fica_publico_e_o_campo_move(self):
@@ -529,7 +585,7 @@ class TestWebhook:
 
     def test_grupo_ativo_entra(self):
         w = World()
-        assert self._ingerir(w, "ONE10898") == "aberta"
+        assert self._ingerir(w, "ONE10898") == "registrada"
 
     def test_outro_grupo_fora(self):
         w = World()
@@ -570,14 +626,15 @@ class TestHandlers:
         w.upload.pastas[ID_A] = [Video("a", "youtube")]
         w.msg(f"ONE10898 {PASTA_A}")
         h = svc.handlers(service_factory=lambda: w.service)
-        assert set(h) == {svc.JOB_PROCESSAR, svc.JOB_RETRY, svc.JOB_EXECUTAR}
+        assert set(h) == set(svc.JOB_TYPES)
 
         @dataclass
         class J:
             payload: dict
 
-        job = w.jobs.do_tipo(svc.JOB_PROCESSAR)[0]
-        run(h[svc.JOB_PROCESSAR](J(job["payload"])))
+        w.relogio.avancar(30)
+        run(h[svc.JOB_PAREAR](J(w.jobs.do_tipo(svc.JOB_PAREAR)[0]["payload"])))
+        run(h[svc.JOB_EXECUTAR](J(w.jobs.do_tipo(svc.JOB_EXECUTAR)[0]["payload"])))
         assert w.unica()["status"] == svc.CONCLUIDO
 
 
@@ -587,7 +644,7 @@ class TestRecuperacaoAposReinicio:
         w.upload.pastas[ID_A] = [Video("a", "youtube"), Video("b", "shorts")]
         w.upload.morrer_em.add("b")
         w.msg(f"ONE10898 {PASTA_A}")
-        w.relogio.avancar(8)
+        w.relogio.avancar(30)
         with pytest.raises(MorteDoProcesso):
             w.drenar()
         r = w.unica()
@@ -638,8 +695,10 @@ class TestRecuperacaoAposReinicio:
     def test_sem_lote_recente_espera_e_antigo_falha(self):
         w = World()
         w.upload.pastas[ID_A] = [Video("a", "youtube")]
-        w.msg(f"ONE10898 {PASTA_A}")
-        r = w.unica()
+        r = w.repo.criar(ORG, {"connection_id": CONN, "chat_id": GRUPO, "remetente": EDITOR, "codigo": "ONE10898",
+                               "drive_folder_url": PASTA_A, "drive_folder_id": ID_A, "exclusividade": False,
+                               "status": svc.AGUARDANDO, "versao": 1, "due_at": w.relogio.t.isoformat(),
+                               "ids_mensagens": ["m1"]})
         w.repo.transicionar(ORG, r["id"], de=svc.AGUARDANDO, para=svc.PROCESSANDO, evento="upload_iniciado", dados={})
         w.repo.atualizar(r["id"], {"updated_at": w.relogio.t.isoformat()})
         assert run(w.service.recuperar_interrompida(r)) == "em_andamento"
@@ -659,3 +718,331 @@ class TestRecuperacaoAposReinicio:
         r = self._morre_no_meio(w)
         out = w.service.ultima(ORG)
         assert out["submissao"]["id"] == r["id"] and len(out["videos"]) == 2
+
+
+# ─── 2026-12-15 prod: the reconnect replay scrambled the pairing ────────────
+# the real folders of 2026-12-15
+ID66 = "1y3e3XZSADESB-j2ylHOFT1_GZPOI2H1v"
+P66 = f"https://drive.google.com/drive/folders/{ID66}?usp=sharing"
+ID20 = "1xbDi7NKIL2QwMTPvMVHX5G4xmxVccmZo"
+P20 = f"https://drive.google.com/drive/folders/{ID20}?usp=drive_link"
+BRT = timezone(timedelta(hours=-3))
+EDITOR_LID = "203749161046163@lid"
+
+
+def _sequencia_de_12_15() -> list[dict]:
+    """What the editor posted on 2026-12-15 while the line was down (LINK then CODE, per property)."""
+    from tests.support.julia_videos_prontos_fakes import waha_msg
+
+    dia = lambda h, m, s: datetime(2026, 12, 15, h, m, s, tzinfo=BRT)  # noqa: E731
+    return [
+        waha_msg(P66, enviada_em=dia(11, 45, 15), keyid="3EB0L66", remetente=EDITOR_LID),
+        waha_msg("ONE11066", enviada_em=dia(11, 45, 19), keyid="3EB0C66", remetente=EDITOR_LID),
+        waha_msg(P20, enviada_em=dia(14, 26, 51), keyid="3EB0L20", remetente=EDITOR_LID),
+        waha_msg("ONE11120", enviada_em=dia(14, 26, 54), keyid="3EB0C20", remetente=EDITOR_LID),
+    ]
+
+
+def _mundo_de_12_15() -> World:
+    w = World()
+    w.relogio.t = datetime(2026, 12, 15, 14, 56, 30, tzinfo=BRT)
+    w.upload.pastas[ID66] = [Video("YT ONE11066.mp4", "youtube"), Video("REELS ONE11066.mp4", "shorts")]
+    w.upload.pastas[ID20] = [Video("YT ONE11120.mp4", "youtube"), Video("REELS ONE11120.mp4", "shorts")]
+    return w
+
+
+def _pares(w: World) -> dict:
+    return {r["codigo"]: (r["drive_folder_id"], r["status"]) for r in w.repo.rows.values()}
+
+
+class TestReplayDaReconexao:
+    @pytest.mark.parametrize("ordem", [(3, 0, 1, 2), (1, 3, 2, 0), (2, 3, 0, 1), (0, 1, 2, 3)])
+    def test_rajada_embaralhada_pareia_por_horario_da_mensagem(self, ordem):
+        w = _mundo_de_12_15()
+        seq = _sequencia_de_12_15()
+        for i in ordem:  # WAHA's replay at 14:56, in scrambled arrival order, ~1 s apart
+            assert w.entregar(seq[i]) == "registrada"
+            w.relogio.avancar(1)
+        w.relogio.avancar(30)
+        w.drenar()
+        assert _pares(w) == {"ONE11066": (ID66, svc.CONCLUIDO), "ONE11120": (ID20, svc.CONCLUIDO)}
+        publicados = {j["file_name"]: j["product_code"] for j in w.upload.jobs.values()}
+        assert publicados == {"YT ONE11066.mp4": "ONE11066", "REELS ONE11066.mp4": "ONE11066",
+                              "YT ONE11120.mp4": "ONE11120", "REELS ONE11120.mp4": "ONE11120"}
+        assert {c["codigo"]: c["youtube_video_id"] for c in w.imovel.chamadas} == {
+            "ONE11066": "yt_YT ONE11066.mp4", "ONE11120": "yt_YT ONE11120.mp4"}
+        assert w.grupo == []  # no "faltou ..." in the group
+        assert "video_pronto_incompleto" not in w.tipos()
+        assert sorted(r["remetente"] for r in w.repo.rows.values()) == [EDITOR_LID, EDITOR_LID]
+
+    def test_rajada_entregue_duas_vezes_conta_uma(self):
+        w = _mundo_de_12_15()
+        seq = _sequencia_de_12_15()
+        for m in seq + seq[::-1]:
+            w.entregar(m)
+        w.relogio.avancar(30)
+        w.drenar()
+        assert len(w.repo.rows) == 2 and len(w.repo.mensagens) == 4
+
+    def test_recuperacao_e_replay_dao_o_mesmo_resultado(self):
+        w = _mundo_de_12_15()
+        w.grupo_waha = _sequencia_de_12_15()
+        out = run(w.service.recuperar_grupo(ORG, motivo="manual"))
+        assert out == {"status": "ok", "lidas": 4, "novas": 4, "ja_vistas": 0, "ignoradas": 0}
+        for m in reversed(_sequencia_de_12_15()):  # WAHA's own replay arrives afterwards: every message already read
+            assert w.entregar(m) == "duplicada"
+        w.relogio.avancar(30)
+        w.drenar()
+        assert _pares(w) == {"ONE11066": (ID66, svc.CONCLUIDO), "ONE11120": (ID20, svc.CONCLUIDO)}
+        assert w.grupo == []
+        origem = {m["origem"] for m in w.repo.mensagens.values()}
+        assert origem == {svc.ORIGEM_RECUPERACAO}
+
+    def test_a_metade_ainda_no_ar_nao_gera_faltou(self):
+        """The replay stalls after L20: L20 waits for its code (no group message); C20 arrives minutes later and pairs."""
+        w = _mundo_de_12_15()
+        seq = _sequencia_de_12_15()
+        for m in (seq[2], seq[0], seq[1]):
+            w.entregar(m)
+        w.relogio.avancar(30)
+        w.drenar()
+        assert _pares(w) == {"ONE11066": (ID66, svc.CONCLUIDO)}
+        assert w.grupo == [] and "video_pronto_incompleto" not in w.tipos()
+        w.relogio.avancar(240)
+        w.entregar(seq[3])
+        w.relogio.avancar(30)
+        w.drenar()
+        assert _pares(w) == {"ONE11066": (ID66, svc.CONCLUIDO), "ONE11120": (ID20, svc.CONCLUIDO)}
+        assert w.grupo == []
+
+    def test_metade_que_nunca_completa_fecha_depois_da_janela(self):
+        w = _mundo_de_12_15()
+        w.entregar(_sequencia_de_12_15()[2])
+        w.relogio.avancar(30)
+        w.drenar()
+        assert w.repo.rows == {}
+        w.relogio.avancar(svc.JANELA_PAR_S)
+        w.drenar()
+        assert [(r["status"], r["motivo"]) for r in w.repo.rows.values()] == [(svc.INCOMPLETO, svc.MOTIVO_FALTOU_CODIGO)]
+        assert len(w.grupo) == 1
+
+    @pytest.mark.parametrize("primeiro,segundo", [("ONE10898", PASTA_A), (PASTA_A, "ONE10898")])
+    def test_codigo_e_link_a_29s_pareiam_em_qualquer_ordem(self, primeiro, segundo):
+        w = World()
+        w.upload.pastas[ID_A] = [Video("a", "youtube")]
+        w.msg(primeiro)
+        w.relogio.avancar(29)
+        w.msg(segundo)
+        w.relogio.avancar(30)
+        w.drenar()
+        assert _pares(w) == {"ONE10898": (ID_A, svc.CONCLUIDO)}
+        assert w.grupo == []
+
+
+class TestConferenciaAntesDoUpload:
+    """Owner 2026-12-15: every video name must carry the submission code (and the folder name, when it names one)."""
+
+    def _postar(self, w: World, codigo: str, pasta: str) -> dict:
+        w.msg(pasta)
+        w.msg(codigo)
+        w.relogio.avancar(30)
+        w.drenar()
+        return w.unica()
+
+    def _recusada(self, w: World, r: dict, encontrado: str) -> None:
+        assert (r["status"], r["motivo"]) == (svc.FALHOU, svc.MOTIVO_CODIGO_DIVERGENTE)
+        assert w.upload.fanouts == 0 and w.upload.jobs == {} and w.imovel.chamadas == []  # refused BEFORE the upload
+        assert w.grupo == [] and w.jobs.do_tipo(svc.JOB_RETRY) == []
+        kind, texto = w.donos[-1]
+        assert kind == "video_pronto_falhou" and "NADA foi enviado" in texto
+        assert f"Esperado: {r['codigo']}" in texto and encontrado in texto
+        assert w.repo.dados_de(r["id"], svc.FALHOU)["detalhe"] == encontrado
+        ev = next(p for t, p in w.eventos if t == "video_pronto_falhou")
+        assert ev["motivo"] == svc.MOTIVO_CODIGO_DIVERGENTE and ev["detalhe"] == encontrado
+
+    def test_caso_real_one11066_com_a_pasta_do_one11120(self):
+        w = _mundo_de_12_15()
+        r = self._postar(w, "ONE11066", P20)  # the 2026-12-15 mix-up: ONE11120's folder posted as ONE11066
+        self._recusada(w, r, "ONE11120")
+
+    def test_nome_da_pasta_com_outro_codigo(self):
+        w = World()
+        w.upload.pastas[ID_A] = [Video("a", "youtube")]
+        w.nome_da_pasta[ID_A] = "ONE11120 - Ed. Solar"
+        self._recusada(w, self._postar(w, "ONE10898", PASTA_A), "ONE11120")
+
+    def test_video_sem_codigo_no_nome_e_recusado(self):
+        w = World()
+        w.upload.pastas[ID_A] = [Video("a", "youtube", arquivo="video final.mp4")]
+        self._recusada(w, self._postar(w, "ONE10898", PASTA_A), gdrive_service.SEM_CODIGO)
+
+    def test_pasta_certa_passa_e_o_fanout_tambem_confere(self):
+        w = _mundo_de_12_15()
+        r = self._postar(w, "ONE11066", P66)
+        assert r["status"] == svc.CONCLUIDO
+        assert w.upload.codigo_pedido == ["ONE11066"]  # the fan-out's own name check is asked for too
+        assert w.imovel.chamadas[-1]["kind"] == "youtube"  # S1's Shorts guard is always armed on this path
+
+    def test_listagem_ilegivel_nao_e_veredito(self):
+        w = World()
+        w.upload.pastas[ID_A] = [Video("a", "youtube")]
+        w.service._listar_pasta = lambda url: (_ for _ in ()).throw(gdrive_service.GoogleDriveError("listing down"))
+        r = self._postar(w, "ONE10898", PASTA_A)
+        assert r["status"] == svc.CONCLUIDO and w.upload.codigo_pedido == ["ONE10898"]
+
+
+class TestCorrigir:
+    """The 2026-12-15 prod case: ONE11066's submission published ONE11120's videos (jPjfBV8MuGY + 59II2nOYiTs)."""
+
+    def _publicado_errado(self) -> tuple[World, dict]:
+        w = _mundo_de_12_15()
+        w.upload.pastas[ID20] = [Video("YT ONE11120.mp4", "youtube", file_id="drv_yt20"),
+                                 Video("REELS ONE11120.mp4", "shorts", file_id="drv_reels20")]
+        w.service._listar_pasta = lambda url: gdrive_service.ListagemPasta(nome=None, arquivos=[])  # pre-gate image
+        w.msg(P20)
+        w.msg("ONE11066")
+        w.relogio.avancar(30)
+        w.drenar()
+        r = w.unica()
+        assert r["status"] == svc.CONCLUIDO
+        ids = {j["file_name"]: j for j in w.upload.jobs.values()}
+        ids["YT ONE11120.mp4"]["youtube_video_id"] = "jPjfBV8MuGY"
+        ids["REELS ONE11120.mp4"]["youtube_video_id"] = "59II2nOYiTs"
+        w.repo.atualizar(r["id"], {"video_imovel_youtube_id": "jPjfBV8MuGY"})
+        w.imovel.apontar("ONE11066", "jPjfBV8MuGY", "julia")
+        w.service._listar_pasta = w._listar_pasta
+        return w, w.unica()
+
+    def test_apaga_restaura_o_campo_e_marca_corrigida(self):
+        w, r = self._publicado_errado()
+        w.imovel.anteriores[("ONE11066", "jPjfBV8MuGY")] = "AntigoVid66"
+        out = run(w.service.corrigir(ORG, r["id"], ator_id="dono"))
+        assert sorted(w.yt_org.apagados) == ["59II2nOYiTs", "jPjfBV8MuGY"] and w.yt_org.privados == []
+        assert out["apagados"] == 2 and out["escopo_insuficiente"] is False
+        assert out["campo"]["acao"] == "restaurado" and w.imovel.atual["ONE11066"].youtube_video_id == "AntigoVid66"
+        assert out["campo"]["vista"] == "enviado" and "Vista atualizado" in w.donos[-1][1]
+        assert w.imovel.chamadas[-1]["remover"] is True  # one path: S1's remover (SW + Vista)
+        assert w.unica()["status"] == svc.CORRIGIDA
+        assert all(j["status"] == "failed" for j in w.upload.jobs.values())  # no longer "published" for anything
+        assert "video_pronto_corrigido" in w.tipos()
+        assert w.donos[-1][0] == "video_pronto_corrigido" and "apagado do YouTube" in w.donos[-1][1]
+        assert w.jobs.do_tipo(svc.JOB_RECUPERAR_GRUPO)[0]["payload"] == {"org_id": ORG, "motivo": "correcao"}
+
+    def test_token_sem_escopo_de_apagar_deixa_privado_e_diz_por_que(self):
+        w, r = self._publicado_errado()
+        w.yt_org.escopos_concedidos = ["https://www.googleapis.com/auth/youtube.upload"]
+        out = run(w.service.corrigir(ORG, r["id"], ator_id="dono"))
+        assert w.yt_org.apagados == [] and sorted(w.yt_org.privados) == ["59II2nOYiTs", "jPjfBV8MuGY"]
+        assert out["escopo_insuficiente"] is True
+        assert all(v == {**v, "apagado": False, "motivo": "escopo", "privado": True} for v in out["videos"])
+        assert "reconecte o YouTube" in w.donos[-1][1]
+        assert out["campo"]["acao"] == "removido" and "ONE11066" not in w.imovel.atual
+        assert out["campo"]["vista"] == "enviado"
+
+    def test_depois_da_correcao_a_recuperacao_pareia_certo_e_reenvia(self):
+        """(d): the catch-up re-reads the group; the corrected submission's messages no longer count as read and
+        ONE11120's files (published under ONE11066 before) are uploaded again for ONE11120 -- never `ja_publicado`."""
+        w, r = self._publicado_errado()
+        # the messages, as WAHA's store holds them (ids = the ones the wrong submission recorded)
+        seq = _sequencia_de_12_15()
+        for m in w.repo.mensagens.values():
+            m["submissao_id"] = None  # the image before 431 never stored them
+        w.repo.mensagens.clear()
+        w.repo.atualizar(r["id"], {"ids_mensagens": [seq[2]["id"], seq[1]["id"]]})
+        w.grupo_waha = seq
+        run(w.service.corrigir(ORG, r["id"], ator_id="dono"))
+        w.drenar()  # the catch-up job
+        w.relogio.avancar(30)
+        w.drenar()
+        finais = {x["codigo"]: (x["drive_folder_id"], x["status"]) for x in w.repo.rows.values() if x["id"] != r["id"]}
+        assert finais == {"ONE11066": (ID66, svc.CONCLUIDO), "ONE11120": (ID20, svc.CONCLUIDO)}
+        novos = {j["file_name"]: j["product_code"] for j in w.upload.jobs.values() if j["status"] == "published"}
+        assert novos == {"YT ONE11066.mp4": "ONE11066", "REELS ONE11066.mp4": "ONE11066",
+                         "YT ONE11120.mp4": "ONE11120", "REELS ONE11120.mp4": "ONE11120"}
+
+    def test_recusa_o_que_nao_pode_ser_corrigido(self):
+        w, r = self._publicado_errado()
+        run(w.service.corrigir(ORG, r["id"], ator_id="dono"))
+        with pytest.raises(svc.CorrecaoRecusada):
+            run(w.service.corrigir(ORG, r["id"], ator_id="dono"))
+        with pytest.raises(svc.SubmissaoNaoEncontrada):
+            run(w.service.corrigir("99999999-9999-9999-9999-999999999999", r["id"], ator_id="dono"))
+
+
+class TestDesfechoVista:
+    def _concluir(self, w: World) -> dict:
+        w.upload.pastas[ID_A] = [Video("h", "youtube")]
+        w.msg(f"ONE10898 {PASTA_A}")
+        w.relogio.avancar(30)
+        w.drenar()
+        return w.unica()
+
+    def test_sucesso_diz_que_o_link_foi_ao_vista(self):
+        w = World()
+        r = self._concluir(w)
+        assert "Link do vídeo horizontal enviado ao Vista" in w.donos[-1][1]
+        dados = w.repo.dados_de(r["id"], svc.CONCLUIDO)
+        assert (dados["campo_imovel"], dados["vista"]) == ("definido", "enviado")
+        evento = next(p for t, p in w.eventos if t == "video_pronto_concluido")
+        assert evento["vista"] == "enviado"
+
+    def test_recusa_do_vista_vai_ao_dono_com_o_motivo_sem_url(self):
+        w = World()
+        w.imovel.vista = {"status": "falhou_permanente",
+                          "detalhe": "A edição deste cadastro gera duplicidade (provável ONE8400) "
+                                     "https://x.vistahost.com.br/imoveis/detalhes?key=SEGREDO"}
+        r = self._concluir(w)
+        texto = w.donos[-1][1]
+        assert "NÃO foi enviado ao Vista" in texto and "duplicidade" in texto and "ONE8400" in texto
+        assert "SEGREDO" not in texto and "vistahost" not in texto
+        assert r["status"] == svc.CONCLUIDO and w.grupo == []
+        assert w.repo.dados_de(r["id"], svc.CONCLUIDO)["vista"] == "falhou_permanente"
+
+    def test_falha_temporaria_avisa_que_ainda_nao_foi(self):
+        w = World()
+        w.imovel.vista = {"status": "falhou_transitorio", "detalhe": "o Vista está instável (erro 502)"}
+        self._concluir(w)
+        assert "ainda NÃO foi enviado ao Vista" in w.donos[-1][1] and "502" in w.donos[-1][1]
+
+    def test_sem_desfecho_do_vista_nao_inventa_linha(self):
+        w = World()
+        w.imovel.vista = None
+        self._concluir(w)
+        assert "Vista" not in w.donos[-1][1]
+
+
+class TestRecuperarGrupo:
+    def test_le_so_o_que_nao_e_meu_e_esta_na_janela(self):
+        from tests.support.julia_videos_prontos_fakes import waha_msg
+
+        w = World()
+        agora = w.relogio.t
+        w.grupo_waha = [
+            waha_msg("ONE10898", enviada_em=agora - timedelta(days=8), keyid="VELHA"),
+            waha_msg("Recebi o código...", enviada_em=agora - timedelta(hours=2), keyid="JULIA", from_me=True),
+            waha_msg("bom dia", enviada_em=agora - timedelta(hours=1), keyid="PAPO"),
+            waha_msg(PASTA_A, enviada_em=agora - timedelta(minutes=5), keyid="L1"),
+            {**waha_msg("ONE10898", enviada_em=agora - timedelta(minutes=5) + timedelta(seconds=3), keyid="C1"),
+             "id": {"_serialized": f"false_{GRUPO}_C1_{EDITOR}"}},
+        ]
+        out = run(w.service.recuperar_grupo(ORG, motivo="linha_reconectada"))
+        assert out == {"status": "ok", "lidas": 5, "novas": 2, "ja_vistas": 0, "ignoradas": 3}
+        assert run(w.service.recuperar_grupo(ORG, motivo="cron"))["ja_vistas"] == 2
+        ev = [p for t, p in w.eventos if t == "video_pronto_grupo_recuperado"]
+        assert ev[0]["motivo"] == "linha_reconectada" and ev[0]["novas"] == 2
+
+    def test_falha_de_leitura_nao_levanta(self):
+        w = World()
+
+        async def quebra(*a):
+            raise TimeoutError("waha hung")
+
+        w.service._ler_grupo = quebra
+        out = run(w.service.recuperar_grupo(ORG, motivo="manual"))
+        assert out["status"] == "falhou" and out["erro"] == "TimeoutError"
+
+    def test_sem_grupo_ativo(self):
+        w = World()
+        w.repo.configs[ORG]["ativo"] = False
+        assert run(w.service.recuperar_grupo(ORG, motivo="manual"))["status"] == "sem_grupo"
+        assert w.leituras_grupo == 0

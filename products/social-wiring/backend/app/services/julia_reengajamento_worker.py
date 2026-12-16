@@ -27,7 +27,7 @@ from noctusai_lib.domain.jobs.lifecycle import WorkerHandle
 
 from app.services import (
     julia_agente_service, julia_avaliacoes_service, julia_capi_service, julia_credito_service, julia_envio_service,
-    julia_portal_primeiro_contato_service,
+    imovel_video_youtube_service, julia_portal_primeiro_contato_service,
     julia_reengajamento_service as svc,
 )
 
@@ -92,6 +92,7 @@ def _servicos_com_repo() -> tuple[Any, ...]:
         julia_avaliacoes_service,  # wave 13: the review-ask job
         julia_capi_service,  # wave 13: the CAPI send job
         julia_portal_primeiro_contato_service,  # Lais S1: the deferred portal opener
+        imovel_video_youtube_service,  # 2026-12-15: the automatic retry of a transient Vista failure of the imóvel video
     )
 
 
@@ -112,6 +113,7 @@ def build_worker(repo: JobRepository, cfg: Any) -> Worker:
             **julia_avaliacoes_service.handlers(client_provider=_scoped_client, enviar_factory=_enviador_avaliacao(cfg),
                                                agents_factory=lambda org_id: julia_agente_service.resolve_agents_client(org_id, cfg=cfg)),
             **julia_capi_service.handlers(client_provider=_scoped_client),
+            **imovel_video_youtube_service.handlers(client_provider=_scoped_client),
         },
         retry_policy=RETRY_POLICY,
         poll_interval_seconds=float(cfg.julia_reengajamento_poll_seconds),

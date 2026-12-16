@@ -7,7 +7,8 @@ job lookup / YouTube privacy call / catalog mirror (the supersede rule itself is
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
+import contextlib
+from dataclasses import replace, dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 from uuid import UUID, uuid4
@@ -16,7 +17,7 @@ from app.modules.youtube.services.upload import BatchChild, BatchQueued, Skipped
 from app.modules.youtube.services.upload_metadata import PropertyNotFound
 from app.modules.youtube.services.video_lifecycle import ProductVideoLifecycle
 from app.modules.youtube.services.youtube import YouTubeServiceError
-from app.services.imovel_video_youtube_service import ImovelVideoYoutube, url_de
+from app.services.imovel_video_youtube_service import VideoYoutubeShort, extrair_video_id, ImovelVideoYoutube, url_de
 from app.services import gdrive_service
 from app.services import julia_videos_prontos_service as svc
 
@@ -38,10 +39,11 @@ def run(coro):
 # ─── fakes ──────────────────────────────────────────────────────────────────
 class FakeRepo:
     """In memory, with migration 372's guard: one OPEN slot per (org, chat, sender) (an insert that would break it is
-    refused)."""
+    refused) and migration 431's: one stored message per (org, chat, message id)."""
 
     def __init__(self, uploads: "FakeUpload") -> None:
         self.rows: dict[str, dict] = {}
+        self.mensagens: dict[str, dict] = {}
         self.eventos: list[tuple[str, str, str]] = []  # (id, de, para)
         self.dados_transicoes: list[tuple[str, str, dict]] = []  # (id, para, dados)
         self.configs: dict[str, dict] = {}
@@ -60,7 +62,11 @@ class FakeRepo:
 
     def mensagem_ja_vista(self, org_id, chat_id, mensagem_id):
         return any(mensagem_id in r["ids_mensagens"] for r in self.rows.values()
-                   if r["org_id"] == str(org_id) and r["chat_id"] == chat_id)
+                   if r["org_id"] == str(org_id) and r["chat_id"] == chat_id and r["status"] != svc.CORRIGIDA)
+
+    def anular_jobs(self, job_ids, motivo):
+        for jid in job_ids:
+            self.uploads.jobs[str(jid)].update(status="failed", error_message=motivo)
 
     def obter(self, submissao_id):
         r = self.rows.get(str(submissao_id))
@@ -75,12 +81,27 @@ class FakeRepo:
         self.eventos.append((rid, None, svc.AGUARDANDO))
         return dict(self.rows[rid])
 
-    def atualizar_aberta(self, submissao_id, *, versao_esperada, campos):
-        r = self.rows.get(str(submissao_id))
-        if r is None or r["status"] != svc.AGUARDANDO or r["versao"] != versao_esperada:
-            return False
-        r.update(campos)
-        return True
+    def registrar_mensagem(self, org_id, row):
+        if any(m["org_id"] == str(org_id) and m["chat_id"] == row["chat_id"] and m["mensagem_id"] == row["mensagem_id"]
+               for m in self.mensagens.values()):
+            return None  # julia_videos_prontos_mensagens_msg_uq
+        mid = str(uuid4())
+        self.mensagens[mid] = {"id": mid, "org_id": str(org_id), "submissao_id": None, **row}
+        return dict(self.mensagens[mid])
+
+    def mensagens_livres(self, org_id, chat_id, remetente):
+        livres = [dict(m) for m in self.mensagens.values() if m["org_id"] == str(org_id) and m["chat_id"] == chat_id
+                  and m["remetente"] == remetente and m["submissao_id"] is None]
+        return sorted(livres, key=lambda m: m["enviada_em"])
+
+    def vincular_mensagens(self, ids, submissao_id):
+        n = 0
+        for i in ids:
+            m = self.mensagens.get(str(i))
+            if m is not None and m["submissao_id"] is None:
+                m["submissao_id"] = str(submissao_id)
+                n += 1
+        return n
 
     def atualizar(self, submissao_id, campos):
         self.rows[str(submissao_id)].update(campos)
@@ -131,6 +152,7 @@ class Video:
     falhas: int = 0  # how many runs fail before it publishes
     file_id: Optional[str] = None  # the Drive file id (default: derived from the name -- the same file on every post)
     tamanho: int = 100
+    arquivo: Optional[str] = None  # the Drive file name the pre-upload conferência reads (default: `nome` + the code)
 
     @property
     def drive_id(self) -> str:
@@ -153,6 +175,7 @@ class FakeUpload:
         self.retentados: list[str] = []
         self.fanouts = 0
         self.skip_pedido: list[bool] = []
+        self.codigo_pedido: list = []  # the fan-out's own name check (gdrive_service) is exercised in test_video_lifecycle
         self.interrompidos: list[str] = []
         self.morrer_em: set[str] = set()  # video names whose run dies with the process (mid-upload)
         self._seq = 0
@@ -172,12 +195,13 @@ class FakeUpload:
                               source_file_id=file_id or f"drv_{nome}", file_size_bytes=tamanho, privacy_status=privacy)
 
     def queue_drive_folder_upload(self, *, org_id, created_by, metadata, drive_folder_url,
-                                  skip_published_for_product=False):
+                                  skip_published_for_product=False, expected_product_code=None):
         self.fanouts += 1
         self.skip_pedido.append(skip_published_for_product)
         conteudo = self.pastas.get(gdrive_service.parse_folder_id(drive_folder_url), [])
         if isinstance(conteudo, Exception):
             raise UploadServiceError("Drive folder fanout failed") from conteudo
+        self.codigo_pedido.append(expected_product_code)
         if not conteudo:
             raise UploadServiceError("Drive folder fanout failed") from gdrive_service.DriveFolderEmpty("no videos")
         codigo = metadata["title"]
@@ -235,6 +259,9 @@ class FakeImovelVideo:
     def __init__(self) -> None:
         self.chamadas: list[dict] = []
         self.atual: dict[str, ImovelVideoYoutube] = {}
+        # the Vista slice's contract: `definir` returns the field result + `vista: {status, detalhe}` (None = absent)
+        self.vista: Optional[dict] = {"status": "enviado", "detalhe": ""}
+        self.anteriores: dict[tuple[str, str], str] = {}  # (codigo, video id) -> the video it replaced (history)
 
     def apontar(self, codigo: str, video_id: str, origem: str) -> None:
         self.atual[codigo] = ImovelVideoYoutube(org_id=ORG, codigo=codigo, youtube_video_id=video_id,
@@ -243,10 +270,26 @@ class FakeImovelVideo:
     def obter(self, org_id, codigo):
         return self.atual.get(codigo)
 
-    def definir(self, org_id, codigo, *, youtube_video_id, origem, motivo, upload_job_id):
+    def remover(self, org_id, codigo, *, motivo, definido_por=None):
+        """S1's contract: restore the value the current video replaced (history) in SW + Vista, else clear both;
+        returns the removed value carrying the Vista outcome."""
+        self.chamadas.append({"codigo": codigo, "remover": True, "motivo": motivo})
+        removido = self.atual.pop(codigo, None)
+        if removido is None:
+            return None
+        anterior = self.anteriores.get((codigo, removido.youtube_video_id))
+        if anterior:
+            self.apontar(codigo, anterior, "manual")
+        return replace(removido, vista=dict(self.vista) if self.vista is not None else None)
+
+    def definir(self, org_id, codigo, *, youtube_video_id, origem, motivo, upload_job_id, definido_por=None, kind=None):
+        if kind is not None and kind != "youtube":  # S1's Shorts guard
+            raise VideoYoutubeShort(f"kind {kind!r}")
         self.chamadas.append({"codigo": codigo, "youtube_video_id": youtube_video_id, "origem": origem, "motivo": motivo,
-                              "upload_job_id": upload_job_id})
-        self.apontar(codigo, youtube_video_id, origem)
+                              "upload_job_id": upload_job_id, "kind": kind})
+        vid = extrair_video_id(youtube_video_id) if "://" in youtube_video_id else youtube_video_id  # a watch URL too
+        self.apontar(codigo, vid, origem)
+        return {"campo": self.atual[codigo], "vista": dict(self.vista) if self.vista is not None else None}
 
 
 class FakeLookup:
@@ -319,9 +362,58 @@ class Relogio:
         self.t += timedelta(seconds=s)
 
 
+class FakeYoutubeDaOrg:
+    """`corrigir`'s YouTube seam: the granted scopes, `videos.delete`, set private."""
+
+    def __init__(self) -> None:
+        self.escopos_concedidos = ["https://www.googleapis.com/auth/youtube.upload",
+                                   "https://www.googleapis.com/auth/youtube.force-ssl"]
+        self.apagados: list[str] = []
+        self.privados: list[str] = []
+        self.falhar_apagar: Optional[Exception] = None
+
+    def escopos(self, org_id):
+        return list(self.escopos_concedidos)
+
+    def apagar(self, org_id, video_id):
+        if self.falhar_apagar is not None:
+            raise self.falhar_apagar
+        self.apagados.append(video_id)
+
+    def privar(self, org_id, video_id):
+        self.privados.append(video_id)
+
+
+class FakeTrava:
+    """The per-sender pairing lock (production: Redis SET NX)."""
+
+    def __init__(self) -> None:
+        self.presas: set[str] = set()
+
+    @contextlib.asynccontextmanager
+    async def __call__(self, chave):
+        if chave in self.presas:
+            yield False
+            return
+        self.presas.add(chave)
+        try:
+            yield True
+        finally:
+            self.presas.discard(chave)
+
+
+def waha_msg(texto: str, *, enviada_em: datetime, keyid: str, remetente: str = EDITOR, from_me: bool = False,
+             grupo: str = GRUPO) -> dict:
+    """A group message exactly as WAHA's store returns it (and as the webhook `payload` carries it)."""
+    return {"id": f"{'true' if from_me else 'false'}_{grupo}_{keyid}_{remetente}", "timestamp": int(enviada_em.timestamp()),
+            "fromMe": from_me, "participant": remetente, "body": texto,
+            "_data": {"key": {"id": keyid, "remoteJid": grupo, "fromMe": from_me, "participant": remetente}}}
+
+
 class World:
     def __init__(self, org: str = ORG, *, ciclo_video_factory=None) -> None:
         self.org = org
+        svc.limpar_cache_config()  # the webhook path's process-wide config cache: every world starts clean
         self.upload = FakeUpload()
         self.repo = FakeRepo(self.upload)
         self.repo.configs[org] = {"org_id": org, "connection_id": CONN, "chat_id": GRUPO, "ativo": True,
@@ -334,7 +426,15 @@ class World:
         self.grupo: list[str] = []
         self.eventos: list[tuple[str, dict]] = []
         self.relogio = Relogio()
-        self.catalogo = {"ONE10898", "CA2411", "ONE20000"}
+        self.catalogo = {"ONE10898", "CA2411", "ONE20000", "ONE11066", "ONE11120"}
+        self.trava = FakeTrava()
+        self.yt_org = FakeYoutubeDaOrg()
+        # which property a test folder's videos are named for (the pre-upload conferência reads the file names)
+        self.codigo_da_pasta = {ID_A: "ONE10898", ID_B: "CA2411"}
+        self.nome_da_pasta: dict[str, str] = {}
+        self.grupo_waha: list[dict] = []  # what WAHA's store holds for the group (the catch-up read)
+        self.leituras_grupo = 0
+        self._seq = 0
         self.service = svc.JuliaVideosProntosService(
             repo=self.repo, jobs=self.jobs, upload_factory=lambda: self.upload, resolver_metadados=self._resolver,
             imovel_video_factory=lambda: self.imovel,
@@ -343,9 +443,31 @@ class World:
                 catalog=FakeCatalog(self.upload))),
             notificar=self._notificar, enviar_grupo=self._grupo,
             emitir=lambda org, tipo, payload: self.eventos.append((tipo, payload)),
-            wait_seconds=8.0, retry_delay_seconds=120.0, agora=self.relogio,
+            wait_seconds=30.0, retry_delay_seconds=120.0, agora=self.relogio,
             job_vivo=lambda job: bool(job.get("vivo")),  # a test marks the child whose process still beats
+            trava=self.trava, ler_grupo=self._ler_grupo, listar_pasta=self._listar_pasta,
+            youtube_factory=lambda org: self.yt_org,
         )
+
+    def _listar_pasta(self, url):
+        pid = gdrive_service.parse_folder_id(url)
+        conteudo = self.upload.pastas.get(pid, [])
+        if isinstance(conteudo, Exception):
+            raise conteudo
+        nomes = []
+        for v in conteudo:
+            if v.arquivo:
+                nomes.append(v.arquivo)
+            elif "." in v.nome:
+                nomes.append(v.nome)  # already a file name ("YT ONE11066.mp4")
+            else:
+                nomes.append(f"{v.nome} {self.codigo_da_pasta.get(pid, '')}.mp4")
+        return gdrive_service.ListagemPasta(nome=self.nome_da_pasta.get(pid), arquivos=nomes)
+
+    async def _ler_grupo(self, org_id, connection_id, chat_id, limite):
+        assert (str(connection_id), chat_id) == (CONN, GRUPO)
+        self.leituras_grupo += 1
+        return self.grupo_waha[-limite:]
 
     def _resolver(self, org_id, codigo, privacy):
         if codigo not in self.catalogo:
@@ -360,9 +482,20 @@ class World:
         self.grupo.append(texto)
         return None
 
-    def msg(self, texto: str, *, mid: Optional[str] = None, remetente: str = EDITOR) -> str:
+    def msg(self, texto: str, *, mid: Optional[str] = None, remetente: str = EDITOR,
+            enviada_em: Optional[datetime] = None) -> str:
+        """One webhook delivery. `enviada_em` = the message's own WAHA timestamp (default: now, in posting order)."""
+        self._seq += 1
+        quando = enviada_em or self.relogio.t + timedelta(milliseconds=self._seq)
         return run(self.service.receber(org_id=self.org, connection_id=CONN, chat_id=GRUPO, remetente=remetente,
-                                        mensagem_id=mid or str(uuid4()), texto=texto))
+                                        mensagem_id=mid or str(uuid4()), texto=texto, enviada_em=quando))
+
+    def entregar(self, bruta: dict) -> str:
+        """The webhook delivering a WAHA message dict (a live one or WAHA's reconnect replay), the router's way."""
+        return run(svc.ingerir_do_webhook(
+            org_id=self.org, connection_id=CONN, chat_id=GRUPO, remetente=bruta["participant"],
+            mensagem_id=bruta["id"], texto=bruta["body"], enviada_em=svc.epoch_para_datetime(bruta["timestamp"]),
+            service_factory=lambda: self.service))
 
     def drenar(self) -> list[str]:
         """Run every queued job that is DUE now (in enqueue order), the way the worker would."""
@@ -374,7 +507,11 @@ class World:
             job = devidos[0]
             job["feito"] = True
             p = job["payload"]
-            if job["type"] == svc.JOB_PROCESSAR:
+            if job["type"] == svc.JOB_PAREAR:
+                saidas.extend(run(self.service.parear(p["org_id"], p["connection_id"], p["chat_id"], p["remetente"])))
+            elif job["type"] == svc.JOB_RECUPERAR_GRUPO:
+                saidas.append(run(self.service.recuperar_grupo(p["org_id"], motivo=p.get("motivo") or "job"))["status"])
+            elif job["type"] == svc.JOB_PROCESSAR:
                 saidas.append(run(self.service.processar(p["submissao_id"], p["versao"])))
             elif job["type"] == svc.JOB_EXECUTAR:
                 saidas.append(run(self.service.executar(p["submissao_id"])))

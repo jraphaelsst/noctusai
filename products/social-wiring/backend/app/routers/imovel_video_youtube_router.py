@@ -3,11 +3,14 @@
   GET    /api/imoveis/{codigo}/video-youtube   org member  {data: ImovelVideoYoutube | null}
   PUT    /api/imoveis/{codigo}/video-youtube   org member  {youtube: <URL or 11-char id>, motivo?} -> {data: ImovelVideoYoutube}
   DELETE /api/imoveis/{codigo}/video-youtube   org member  ?motivo= -> {data: the removed ImovelVideoYoutube | null}
+  POST   /api/imoveis/{codigo}/video-youtube/reenviar-vista   org member  -> {data: ResultadoReenvio}
 
 ImovelVideoYoutube = {codigo, youtube_video_id, youtube_url, origem: julia|manual|vista, upload_job_id, definido_por, criado_em,
-atualizado_em}. A PUT is `origem = manual` with REPLACE semantics (the previous video stays in the imóvel history); when the org's
-Vista-edit switch is on, Vista's `VideoDestaque` is set too, with the motivo written into ObsVenda. Strict 401 without a session,
-404 unknown código (PUT/DELETE), 422 an invalid link / a Short. Access tier: org (any member of the imóvel's org).
+atualizado_em, vista: {status: enviado|falhou_transitorio|falhou_permanente|nao_aplicavel|pendente, detalhe, em}}. A PUT is
+`origem = manual` with REPLACE semantics (the previous video stays in the imóvel history) and ALWAYS reaches Vista (`VideoDestaque` +
+the `Video` relation + a dated ObsVenda line naming the old video). A DELETE undoes it on both sides (or restores the link it replaced).
+The resend sends the current video when its last outcome was not `enviado` (idempotent). Strict 401 without a session, 404 unknown
+código (PUT/DELETE/POST), 422 an invalid link / a Short. Access tier: org (any member of the imóvel's org).
 """
 # No `from __future__ import annotations`: FastAPI body models are resolved from the signature.
 from typing import Any, Optional
@@ -75,6 +78,12 @@ def remover(codigo: str, motivo: Optional[str] = Query(None, max_length=300), au
     except svc_mod.VideoYoutubeInvalido as exc:
         raise _invalido(exc) from exc
     return {"data": video.para_api() if video else None}
+
+
+@router.post("/{codigo}/video-youtube/reenviar-vista")
+def reenviar_vista(codigo: str, auth: tuple = Depends(get_current_user_org),
+                   svc: svc_mod.ImovelVideoYoutubeService = Depends(get_imovel_video_youtube_service)) -> dict[str, Any]:
+    return {"data": svc.reenviar_ao_vista(coerce_org_uuid(auth[2]), codigo).para_api()}
 
 
 __all__ = ["router", "get_imovel_video_youtube_service"]

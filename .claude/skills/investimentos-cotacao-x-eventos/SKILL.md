@@ -1,6 +1,6 @@
 ---
 name: investimentos-cotacao-x-eventos
-description: Use to explain why a FII/stock price moved — "por que a cota caiu", "o que derrubou o preço", "cruzar cotação com notícias", "cotação × comunicados". Macro vs provento vs fundamento.
+description: Why a FII/stock price moved: "por que a cota caiu", "cotação × comunicados".
 version: 0.1.0
 ---
 

@@ -92,6 +92,15 @@ KINDS: tuple[NotificationKind, ...] = (
         audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
+        kind="video_youtube_vista_falhou",
+        titulo="Vídeo do imóvel não chegou ao Vista",
+        descricao="O link do vídeo do YouTube de um imóvel ficou salvo no NoctusAI, mas o Vista recusou a alteração; mostra o "
+                  "código do imóvel e o motivo dado pelo Vista (ex.: imóvel não publicado, duplicidade de cadastro).",
+        gatilho="O envio do vídeo do YouTube ao Vista falha de forma definitiva: o Vista recusou (4xx), o imóvel não está "
+                "publicado, ou o Vista seguiu indisponível depois de todas as novas tentativas automáticas.",
+        audiencia=AUDIENCIA_CLIENTE,
+    ),
+    NotificationKind(
         kind="imoveis_vista_listar_vazio",
         titulo="Vista não está listando imóveis",
         descricao="O Vista parou de responder à listagem; a atualização segue imóvel a imóvel e imóveis novos só "
@@ -190,10 +199,29 @@ KINDS: tuple[NotificationKind, ...] = (
         audiencia=AUDIENCIA_CLIENTE,
     ),
     NotificationKind(
+        kind="video_pronto_corrigido",
+        titulo="Vídeos do grupo: submissão corrigida",
+        descricao="Código do imóvel, quais vídeos foram apagados do YouTube (ou só ficaram privados, e por quê -- por "
+                  "exemplo a conexão do YouTube sem permissão para apagar) e o que aconteceu com o campo de vídeo do "
+                  "imóvel (voltou ao vídeo anterior ou foi limpo).",
+        gatilho="Uma submissão do grupo Vídeos Prontos com vídeos de outro imóvel foi corrigida (POST .../corrigir).",
+        audiencia=AUDIENCIA_CLIENTE,
+    ),
+    NotificationKind(
+        kind="julia_linha_nao_religou",
+        titulo="WhatsApp da linha: não religou sozinho",
+        descricao="A linha de WhatsApp caiu e a tentativa automática de religar (iniciar e reiniciar a sessão, nunca "
+                  "desconectar) não funcionou; diz se é preciso escanear o QR code no celular. Chega por e-mail mesmo "
+                  "com o WhatsApp fora.",
+        gatilho="Depois de tentar religar a linha sozinha, ela continua fora (ou pede QR). Um aviso por queda, com "
+                "lembrete a cada 6 h.",
+        audiencia=AUDIENCIA_CLIENTE,
+    ),
+    NotificationKind(
         kind="orcamento_extracao",
         titulo="Leitura de documentos: orçamento mensal",
         descricao="Quanto do orçamento mensal de leitura de documentos já foi usado (valores em reais e o percentual) e, "
-                  "ao chegar em 100%, o aviso de que as leituras pagas foram pausadas até o próximo mês ou até o limite subir.",
+                  "a partir de 100%, o aviso de que o limite passou e a leitura continua normalmente.",
         gatilho="O gasto do mês com a leitura de documentos cruza 80%, 90%, 95% e 100% do limite da organização (um aviso "
                 "por limiar por mês, só para o dono).",
         audiencia=AUDIENCIA_CLIENTE,

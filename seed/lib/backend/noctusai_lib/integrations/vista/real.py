@@ -70,6 +70,7 @@ from noctusai_lib.integrations.vista.escritas import (
 )
 from noctusai_lib.integrations.vista.imovel_normalizer import vista_to_imovel
 from noctusai_lib.integrations.vista.observacoes import campo_obs, exigir_motivo
+from noctusai_lib.integrations.vista.video_destaque import VIDEO_SUBCAMPOS, VideoDestaqueSubstituido, aplicar_relacao
 
 logger = logging.getLogger(__name__)
 
@@ -331,7 +332,7 @@ class VistaRESTAdapter:
         return parse_imovel_fotos(result.data.get("Foto"))
 
     #: The `Video` relation's subfields, exactly as `/imoveis/listarcampos` lists them (2026-11-27).
-    _VIDEO_SUBCAMPOS = ["Codigo", "VideoCodigo", "Data", "Descricao", "DescricaoWeb", "Destaque", "ExibirNoSite", "ExibirSite", "Video", "Tipo"]
+    _VIDEO_SUBCAMPOS = VIDEO_SUBCAMPOS
 
     async def list_imovel_videos(self, codigo: str) -> list[ImovelVideo]:
         """The listing's `Video` relation (`GET /imoveis/detalhes`, `fields=["Codigo", {"Video": [...]}, {"Corretor": ["Codigo"]}]`).
@@ -632,6 +633,30 @@ class VistaRESTAdapter:
             raise ValueError(f"invalid Vista product code {code!r}")
         return await self._client().atualizar_imovel(
             code, campos, motivo=motivo, autor=autor, canal=canal, fonte=fonte, finalidade=finalidade, conversa_url=conversa_url, rotulos=rotulos)
+
+    async def substituir_video_destaque(
+        self, code: str, video_url: str, *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        finalidade: str = "venda",
+    ) -> VideoDestaqueSubstituido:
+        """See the Protocol. Root PUT (`VistaClient.substituir_video_destaque`, PROVEN route) then the relation (UNPROVEN route)."""
+        if not validate_product_code(code):
+            raise ValueError(f"invalid Vista product code {code!r}")
+        client = self._client()
+        plano = await client.substituir_video_destaque(
+            code, video_url, motivo=motivo, autor=autor, canal=canal, fonte=fonte, finalidade=finalidade)
+        return await aplicar_relacao(code, plano, incluir=client.cadastrar_video_imovel, ocultar=client.ocultar_video_imovel)
+
+    async def remover_video_destaque(
+        self, code: str, video_url: str, *, restaurar: Optional[str] = None, motivo: str, autor: str, canal: str = "NoctusAI",
+        fonte: str = "NoctusAI", finalidade: str = "venda",
+    ) -> VideoDestaqueSubstituido:
+        """See the Protocol. Root PUT (PROVEN route; clearing a field with "" is UNPROVEN) then the relation (UNPROVEN route)."""
+        if not validate_product_code(code):
+            raise ValueError(f"invalid Vista product code {code!r}")
+        client = self._client()
+        plano = await client.remover_video_destaque(
+            code, video_url, restaurar=restaurar, motivo=motivo, autor=autor, canal=canal, fonte=fonte, finalidade=finalidade)
+        return await aplicar_relacao(code, plano, incluir=client.cadastrar_video_imovel, ocultar=client.ocultar_video_imovel)
 
     async def pode_atualizar_imovel(self) -> Optional[bool]:
         """Is this key allowed to `PUT /imoveis/detalhes`? Non-mutating (empty PUT on a NON-EXISTENT code, no `cadastro`).

@@ -22,6 +22,9 @@ import httpx
 from noctusai_lib.integrations import rate_limit
 
 from .observacoes import OBS_CLIENTE, campo_obs, compor_campos, compor_campos_em, compor_nota, exigir_motivo
+from .video_destaque import (
+    CAMPO_VIDEO_DESTAQUE, RELACAO_VIDEO, VIDEO_SUBCAMPOS, PlanoVideo, compor_remocao, compor_substituicao, youtube_id,
+)
 from noctusai_lib.primitives.not_configured import IntegrationNotConfigured
 
 logger = logging.getLogger(__name__)
@@ -975,6 +978,74 @@ class VistaClient:
         texto, linha = compor_nota(atual.get(obs), descricao, fonte=fonte, canal=canal, motivo=motivo, autor=autor, conversa_url=conversa_url)
         await self._put_detalhes("/imoveis/detalhes", {"imovel": codigo}, {obs: texto})
         return linha
+
+    # ─── The featured YouTube video (2026-12-15) ─────────────────────────
+    async def _ler_video_destaque(self, codigo: str, obs: str) -> dict:
+        lido = await self.detalhes_imovel(
+            codigo, fields=["Codigo", obs, CAMPO_VIDEO_DESTAQUE, {RELACAO_VIDEO: list(VIDEO_SUBCAMPOS)}])
+        return unwrap_keyed_record(lido.data, codigo) or {}
+
+    async def substituir_video_destaque(
+        self, codigo: str, video_url: str, *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        finalidade: str = "venda",
+    ) -> PlanoVideo:
+        """Set `VideoDestaque` to `video_url` and, in the SAME `PUT /imoveis/detalhes`, leave the dated note naming the OLD video it
+        replaces (`escritas.compor_substituicao`: root field + the relation's featured/first entry). The current record (note,
+        `VideoDestaque`, `Video` relation) is read right before the PUT; a failed read writes nothing. Returns the plan -- the
+        relation work (`incluir`) is the caller's next step (`cadastrar_video_imovel`)."""
+        validate_imovel_update_payload(codigo, {CAMPO_VIDEO_DESTAQUE: video_url})
+        exigir_motivo(motivo, autor)
+        obs = campo_obs(finalidade)
+        atual = await self._ler_video_destaque(codigo, obs)
+        plano = compor_substituicao(atual, video_url, campo_nota=obs, fonte=fonte, canal=canal, motivo=motivo, autor=autor)
+        await self._put_detalhes("/imoveis/detalhes", {"imovel": codigo}, plano.campos)
+        return plano
+
+    async def remover_video_destaque(
+        self, codigo: str, video_url: str, *, restaurar: Optional[str] = None, motivo: str, autor: str, canal: str = "NoctusAI",
+        fonte: str = "NoctusAI", finalidade: str = "venda",
+    ) -> PlanoVideo:
+        """Undo a featured video (`escritas.compor_remocao`): `VideoDestaque` cleared or set back to `restaurar` when it still holds
+        `video_url`, and a dated note saying what was removed/restored -- one PUT, after a fresh read. The relation work
+        (`remover` / `incluir`) is the caller's next step."""
+        validate_imovel_update_payload(codigo, {CAMPO_VIDEO_DESTAQUE: video_url})
+        exigir_motivo(motivo, autor)
+        obs = campo_obs(finalidade)
+        atual = await self._ler_video_destaque(codigo, obs)
+        plano = compor_remocao(atual, video_url, restaurar=restaurar, campo_nota=obs, fonte=fonte, canal=canal, motivo=motivo, autor=autor)
+        await self._put_detalhes("/imoveis/detalhes", {"imovel": codigo}, plano.campos)
+        return plano
+
+    async def cadastrar_video_imovel(self, codigo: str, video_url: str) -> VistaCallResult:
+        """Add a YouTube video to the listing's `Video` relation as the featured one -- `POST /imoveis/videos?imovel=<codigo>` with
+        `cadastro={"fields": {"Video": <id>, "Tipo": "youtube", "Destaque": "Sim", "ExibirNoSite": "Sim"}}`.
+
+        🔴 UNPROVEN (2026-12-15): built by analogy with the PROVEN `POST /imoveis/fotos` (vista.md § 4.7) and the relation's
+        subfields from `listarcampos`; no Vista doc or probe confirms the `/imoveis/videos` route or this payload. A 404/400 comes
+        back as the typed error (the caller records it; `VideoDestaque` + the note already landed). Verify ONCE in prod."""
+        vid = youtube_id(video_url)
+        if not codigo or not str(codigo).strip() or not vid:
+            raise ValueError("cadastrar_video_imovel needs the imovel codigo and a YouTube link")
+        return await self._put_or_post_videos(
+            "POST", codigo, {"Video": vid, "Tipo": "youtube", "Destaque": "Sim", "ExibirNoSite": "Sim"})
+
+    async def ocultar_video_imovel(self, codigo: str, video_codigo: str) -> VistaCallResult:
+        """Demote + hide ONE entry of the listing's `Video` relation (never deleted: reversible in the Vista UI) --
+        `PUT /imoveis/videos?imovel=<codigo>` with `cadastro={"fields": {"VideoCodigo": <c>, "Destaque": "Nao", "ExibirNoSite": "Nao"}}`.
+
+        🔴 UNPROVEN (2026-12-15), same caveat as `cadastrar_video_imovel`. A DELETE is deliberately NOT used: on an unproven route
+        it could drop every video of the listing."""
+        if not codigo or not str(codigo).strip() or not str(video_codigo or "").strip():
+            raise ValueError("ocultar_video_imovel needs the imovel codigo and the VideoCodigo")
+        return await self._put_or_post_videos(
+            "PUT", codigo, {"VideoCodigo": str(video_codigo), "Destaque": "Nao", "ExibirNoSite": "Nao"})
+
+    async def _put_or_post_videos(self, method: str, codigo: str, fields: Mapping[str, Any]) -> VistaCallResult:
+        escrita = await self._request("/imoveis/videos", method=method, extra_params={"imovel": codigo}, cadastro={"fields": dict(fields)})
+        corpo = escrita.data
+        if isinstance(corpo, dict) and isinstance(corpo.get("status"), int) and corpo["status"] >= 400:  # Vista's soft error on a 200
+            raise VistaUpstreamError(corpo["status"], self._redact(str(corpo.get("message")))[:200], "/imoveis/videos")
+        return escrita
 
     async def atualizar_cliente(
         self, codigo: str, campos: Mapping[str, Any], *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",

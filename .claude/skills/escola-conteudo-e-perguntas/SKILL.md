@@ -1,6 +1,6 @@
 ---
 name: escola-conteudo-e-perguntas
-description: Use to write or review a school lesson's content and questions — "escrever a aula", "revisar a aula", "criar as perguntas", "banco de perguntas", "destrinchar o assunto". Map first, then ask.
+description: Write or review a lesson and its questions: "escrever a aula", "criar as perguntas".
 version: 0.4.0
 ---
 

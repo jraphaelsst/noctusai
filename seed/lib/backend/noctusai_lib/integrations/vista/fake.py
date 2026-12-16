@@ -58,6 +58,9 @@ from .client import (
     validate_negocios_scope,
 )
 from .observacoes import OBS_CLIENTE, campo_obs, compor_campos, compor_campos_em, compor_nota, exigir_motivo
+from .video_destaque import (
+    CAMPO_VIDEO_DESTAQUE, RELACAO_VIDEO, VIDEO_SUBCAMPOS, PlanoVideo, compor_remocao, compor_substituicao, youtube_id,
+)
 
 
 class FakeVistaClient:
@@ -317,6 +320,52 @@ class FakeVistaClient:
         self._resolve("/imoveis/detalhes", ["cadastro", "imovel", "key"])
         self.updates.append((codigo, {obs: texto}))
         return linha
+
+    # ─── The featured YouTube video (parity with VistaClient: same planners, the PUT recorded in `self.updates`) ──
+    async def _ler_video_destaque(self, codigo: str, obs: str) -> dict:
+        lido = await self.detalhes_imovel(codigo, fields=["Codigo", obs, CAMPO_VIDEO_DESTAQUE, {RELACAO_VIDEO: list(VIDEO_SUBCAMPOS)}])
+        return unwrap_keyed_record(lido.data, codigo) or {}
+
+    def _gravar(self, codigo: str, campos: dict) -> None:
+        escrita = self._errors.get("PUT /imoveis/detalhes")
+        if escrita is not None:
+            raise escrita
+        self._resolve("/imoveis/detalhes", ["cadastro", "imovel", "key"])
+        self.updates.append((codigo, campos))
+
+    async def substituir_video_destaque(
+        self, codigo: str, video_url: str, *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        finalidade: str = "venda",
+    ) -> PlanoVideo:
+        validate_imovel_update_payload(codigo, {CAMPO_VIDEO_DESTAQUE: video_url})
+        exigir_motivo(motivo, autor)
+        obs = campo_obs(finalidade)
+        plano = compor_substituicao(await self._ler_video_destaque(codigo, obs), video_url, campo_nota=obs, fonte=fonte, canal=canal,
+                                    motivo=motivo, autor=autor)
+        self._gravar(codigo, plano.campos)
+        return plano
+
+    async def remover_video_destaque(
+        self, codigo: str, video_url: str, *, restaurar: Optional[str] = None, motivo: str, autor: str, canal: str = "NoctusAI",
+        fonte: str = "NoctusAI", finalidade: str = "venda",
+    ) -> PlanoVideo:
+        validate_imovel_update_payload(codigo, {CAMPO_VIDEO_DESTAQUE: video_url})
+        exigir_motivo(motivo, autor)
+        obs = campo_obs(finalidade)
+        plano = compor_remocao(await self._ler_video_destaque(codigo, obs), video_url, restaurar=restaurar, campo_nota=obs,
+                               fonte=fonte, canal=canal, motivo=motivo, autor=autor)
+        self._gravar(codigo, plano.campos)
+        return plano
+
+    async def cadastrar_video_imovel(self, codigo: str, video_url: str) -> VistaCallResult:
+        if not codigo or not str(codigo).strip() or not youtube_id(video_url):
+            raise ValueError("cadastrar_video_imovel needs the imovel codigo and a YouTube link")
+        return self._resolve("/imoveis/videos", ["cadastro", "imovel", "key"])
+
+    async def ocultar_video_imovel(self, codigo: str, video_codigo: str) -> VistaCallResult:
+        if not codigo or not str(codigo).strip() or not str(video_codigo or "").strip():
+            raise ValueError("ocultar_video_imovel needs the imovel codigo and the VideoCodigo")
+        return self._resolve("/imoveis/videos", ["cadastro", "imovel", "key"])
 
     async def atualizar_cliente(
         self, codigo: str, campos: Mapping[str, Any], *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
