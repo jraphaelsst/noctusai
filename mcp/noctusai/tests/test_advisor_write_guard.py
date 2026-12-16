@@ -70,12 +70,14 @@ def test_market_researcher_writes_its_report_paths_only():
 def test_investment_engineer_writes_its_notes_only():
     home = str(awg.Path.home())
     agent = "engenheiro-de-investimentos"
-    assert _decide(agent, "project-history/investimentos/caderno/01-valor-do-dinheiro.md") is None
+    assert _decide(agent, "project-history/investimentos/notas.md") is None
+    assert _decide(agent, "escola/cursos/investimentos/modulo-7/aula-7.2-dividend-yield/roteiro.md") is None
     assert _decide(agent, f"{home}/.noctusai/private/investimentos/diario.md") is None
     assert _decide(agent, f"{home}/.noctusai/private/investimentos/fichas/MXRF11.md") is None
     for bad in ("products/core/backend/app/main.py", "project-history/mercado/x.md", "CLAUDE.md",
                 "project-history/plans/escola-investimentos/00-visao.md", f"{home}/.noctusai/private/mercado/x.md",
-                "project-history/investimentos/../../CLAUDE.md"):
+                "project-history/investimentos/../../CLAUDE.md",
+                "escola/cursos/system-design/GRADE.md", "escola/METODOLOGIA.md"):
         assert _decide(agent, bad), bad
     assert _decide("pesquisador-de-mercado", f"{home}/.noctusai/private/investimentos/diario.md")
 

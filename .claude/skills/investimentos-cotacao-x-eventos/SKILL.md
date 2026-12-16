@@ -20,7 +20,7 @@ version: 0.1.0
 5. **Comunicados do fundo — Fundos.NET:** `python3 -I scripts/fnet_comunicados.py <CNPJ> <AAAA-MM-DD> [pasta]`. Traz cada documento **com hora de entrega** (depois das 18h ⇒ o mercado reage no pregão seguinte) e, nos avisos de rendimento, data-base e valor. **Ex-data = primeiro pregão após a data-base**; nesse dia a queda esperada ≈ provento ÷ preço (o COTAHIST não é ajustado). Leia os relatórios que caírem perto dos dias de excesso.
 6. **Notícias, por último e por dia.** Só para os dias com movimento relevante: busque o fato do dia (Copom, votação fiscal, eleição, nomeação, rebaixamento). Siga a skill `noc-research`: trecho de busca é paráfrase, não citação; a notícia é aceita quando **bate com o dado T1** (ex.: "juros desabaram" ⇔ Δ IPCA+ negativo grande no CSV do Tesouro).
 7. **Classifique cada movimento** — `macro` (pares caíram junto, juros subiram) · `provento` (ex-data, ≈ provento/preço) · `fundamento` (excesso > 2× ruído com comunicado/relatório que explica) · `indefinido` (diga isso; não invente causa). Atribua confiança.
-8. **Entregue** no formato do agente: tabela por evento (data · Δ alvo · Δ pares · Δ juros · ex-data? · comunicado · notícia · classificação), a conclusão em uma frase, e **o que me faria mudar de ideia**. Depois: registre na ficha do ativo (privada, `~/.noctusai/private/investimentos/fichas/<ticker>-tese.md`) e, se ensina algo, vire caso no caderno (`project-history/investimentos/caderno/`, sem dado pessoal).
+8. **Entregue** no formato do agente: tabela por evento (data · Δ alvo · Δ pares · Δ juros · ex-data? · comunicado · notícia · classificação), a conclusão em uma frase, e **o que me faria mudar de ideia**. Depois: registre na ficha do ativo (privada, `~/.noctusai/private/investimentos/fichas/<ticker>-tese.md`) e, se ensina algo, vire caso no caderno (`project-history/investimentos/arquivo/caderno-2026-12-15/`, sem dado pessoal).
 
 ## Guardrails
 
@@ -31,4 +31,4 @@ version: 0.1.0
 - **Destino nomeado:** quando a ingestão de dados de `03-fontes-de-dados.md` (passos 1–3) for construída, estes scripts viram ferramenta `noctus.*` (regra MCP-first) e esta skill passa a chamá-la.
 
 ## Depth
-Caso que originou o método: `project-history/investimentos/caderno/M7-metricas-de-fii.md` (§ "Caso: por que a cota do MXRF11 caiu") · fontes e endpoints: `project-history/plans/escola-investimentos/03-fontes-de-dados.md` · pesquisa e gradação de fontes: skill `noc-research`.
+Caso que originou o método: aula 7.14 "Caso: por que a cota caiu" (`escola/cursos/investimentos/modulo-7/aula-7.14-caso-por-que-a-cota-caiu/`; original no caderno arquivado, `project-history/investimentos/arquivo/caderno-2026-12-15/M7-metricas-de-fii.md`) · fontes e endpoints: `project-history/plans/escola-investimentos/03-fontes-de-dados.md` · pesquisa e gradação de fontes: skill `noc-research`.

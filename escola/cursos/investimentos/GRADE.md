@@ -17,7 +17,7 @@
 | Sigla | Arquivo |
 |---|---|
 | `00`…`11` | `../../../project-history/plans/escola-investimentos/NN-*.md` (pesquisa do curso) |
-| `C-M3 §x`, `C-M6 §x`, `C-M7 §x`, `C-M8 §x` | seção do caderno atual, `../../../project-history/investimentos/caderno/M*.md` |
+| `C-M3 §x`, `C-M6 §x`, `C-M7 §x`, `C-M8 §x` | seção do caderno atual, `../../../project-history/investimentos/arquivo/caderno-2026-12-15/M*.md` |
 | CPA n · C-Pro I n | Programa Detalhado ANBIMA (v1.2, 2026), item citado em `08` §1 e §2 |
 | CFA IF · CFA L1 | CFA Investment Foundations · CFA Level I (`08` §1) |
 | CFG · CGE · CNPI · TOP | ementas de `09` §1 (F4, F5, F2, F1) |
@@ -472,7 +472,7 @@ Quatro blocos: **A · para que serve a carteira** (17.1–17.3) · **B · a mate
 
 ## Do caderno para a grade nova (nada se perde)
 
-O caderno atual (`../../../project-history/investimentos/caderno/`) tem um texto longo por módulo.
+O caderno atual (`../../../project-history/investimentos/arquivo/caderno-2026-12-15/`) tem um texto longo por módulo.
 Cada seção vai para a aula abaixo **na onda em que o módulo for reescrito**. O caderno só é
 arquivado depois que a conferência "toda seção tem destino e o destino tem o conteúdo" passar.
 Partes de fechamento (glossário, teste, exercício, checagem, mapa do assunto, banco de perguntas,

@@ -59,10 +59,9 @@ version: 0.4.0
 
    Releia cada pergunta como um aluno que só leu a aula: ele consegue responder? Se não, o conteúdo volta ao passo 3.
 8. **Registre na aula:** seções "Mapa do assunto", "Objetivos" e "Banco de perguntas" (com gabarito), e uma linha "Revisão" com a data e o que mudou.
-   - **caderno escrito** (investimentos): no próprio arquivo da aula;
-   - **curso em vídeo** (System Design): num arquivo `banco-de-perguntas.md` ao lado do `roteiro.md`; no roteiro, o teste da aula ganha o ponteiro de cada pergunta e a ficha técnica registra a mudança na linha "Mudanças".
+   - nos dois cursos (System Design e Investimentos): num arquivo `banco-de-perguntas.md` ao lado do `roteiro.md`; no roteiro, o teste da aula ganha o ponteiro de cada pergunta e a ficha técnica registra a mudança na linha "Mudanças".
 
-   Ponteiros: `→ §3` (seção do roteiro ou do caderno), `→ A2` (parte da seção "Aprofundando"), `→ aula 3.2 §4` ou `→ M6 §3` (outra aula).
+   Ponteiros: `→ §3` (seção do roteiro), `→ A2` (parte da seção "Aprofundando"), `→ aula 3.2 §4` (outra aula).
 
 ## Guardrails
 
@@ -73,4 +72,4 @@ version: 0.4.0
 - Dado pessoal do dono nunca entra na aula.
 
 ## Depth
-`escola/METODOLOGIA.md` · exemplo aplicado: `project-history/investimentos/caderno/M7-metricas-de-fii.md` · produção em vídeo: skill `escola-producao-aula`.
+`escola/METODOLOGIA.md` · exemplo aplicado: `escola/cursos/investimentos/modulo-7/` (roteiro + banco por aula) · produção em vídeo: skill `escola-producao-aula`.

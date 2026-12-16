@@ -34,7 +34,7 @@ citados (`../../METODOLOGIA.md` §8); a aula não tem teto de tempo e narra o "A
 
 ## O conteúdo antigo
 
-O texto já escrito está em `../../../project-history/investimentos/caderno/` (M3, M6, M7, M8),
+O texto já escrito está em `../../../project-history/investimentos/arquivo/caderno-2026-12-15/` (M3, M6, M7, M8),
 um texto longo por módulo. Ele será **migrado para cá aula por aula**, na onda de cada módulo,
 seguindo a tabela "Do caderno para a grade nova" da `GRADE.md`. O caderno só é arquivado
 depois que cada seção tiver chegado à sua aula.

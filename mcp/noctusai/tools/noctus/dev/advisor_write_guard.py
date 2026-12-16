@@ -33,7 +33,7 @@ DEFAULT_SUBDIRS = ("spec",)
 ALLOWED_PREFIXES: dict[str, tuple[str, ...]] = {
     "consultor-de-erp": ("project-history/consultoria/",),
     "pesquisador-de-mercado": ("project-history/mercado/",),
-    "engenheiro-de-investimentos": ("project-history/investimentos/",),
+    "engenheiro-de-investimentos": ("project-history/investimentos/", "escola/cursos/investimentos/"),
 }
 PRIVATE_DIRS: dict[str, tuple[str, ...]] = {
     "consultor-de-erp": (".noctusai/private/consultor-de-erp",),
