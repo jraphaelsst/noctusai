@@ -70,7 +70,7 @@ from noctusai_lib.integrations.vista.client import (
     VistaTimeout,
     VistaUpstreamError,
 )
-from noctusai_lib.integrations.vista.video_destaque import RELACAO_FALHOU, erro_vista, mensagem_vista
+from noctusai_lib.integrations.vista.video_destaque import RELACAO_FALHOU, codigos_duplicados, erro_vista, mensagem_vista
 from noctusai_lib.primitives.tasks import run_coro_sync
 
 from app.modules.imovel_hub._relacionamentos import exigir_imovel_cadastrado
@@ -473,8 +473,18 @@ class ImovelVideoYoutubeService:
             if motivo_transitorio:
                 return self._permanente(org_id, codigo, novo or anterior, _registrar,
                                         f"O Vista seguiu indisponível depois de {MAX_TENTATIVAS} novas tentativas ({motivo_transitorio}).")
-            return self._permanente(org_id, codigo, novo or anterior, _registrar, self._detalhe_permanente(org_id, codigo, exc))
+            return self._permanente(org_id, codigo, novo or anterior, _registrar, self._detalhe_permanente(org_id, codigo, exc, adapter))
         nota = str(getattr(feito, "nota", "") or "")
+        raiz_erro = getattr(feito, "raiz_erro", None)
+        if raiz_erro:  # ONE10520: the root PUT refused for duplicity, the relation (what the site shows) landed anyway
+            detalhe = _cortar("Lista de vídeos do Vista atualizada; campo VideoDestaque (e a nota nas observações) recusado pelo "
+                              f"Vista por duplicidade{self._duplicidade_com(org_id, codigo, raiz_erro, adapter)}. O cadastro do "
+                              "Vista aceita a mesma alteração pela tela; a API não tem opção documentada para pular essa checagem.")
+            try:
+                self._notificar(org_id, codigo, novo or anterior or "-", detalhe)
+            except Exception as exc:  # the history row below records the partial outcome; the notice is best effort, logged
+                logger.error("imovel video youtube: owner notice for %s failed (%s)", codigo, type(exc).__name__)
+            return _registrar(ENVIADO, _SEP_AVISO + detalhe)  # nothing was noted in Vista: the whole detail is the warning
         if getattr(feito, "relacao", None) == RELACAO_FALHOU:
             aviso = ("Link gravado no campo VideoDestaque do Vista, mas a lista de vídeos do imóvel no Vista não foi atualizada"
                      f" ({_cortar(getattr(feito, 'relacao_erro', '') or 'erro')}).")
@@ -489,7 +499,29 @@ class ImovelVideoYoutubeService:
             logger.error("imovel video youtube: owner notice for %s failed (%s)", codigo, type(exc).__name__)
         return resultado
 
-    def _detalhe_permanente(self, org_id: Any, codigo: str, exc: BaseException) -> str:
+    def _duplicidade_com(self, org_id: Any, codigo: str, mensagem: str, adapter: Any) -> str:
+        """` com CA0437 (suspenso)`: the record(s) Vista names (`{'Codigo': ...}`), each with its status READ from Vista (the
+        per-property read sees suspended/unpublished listings); without a named record, our catalog's address match (a hint)."""
+        nomeados = [c for c in codigos_duplicados(mensagem) if c.upper() != codigo.upper()]
+        if not nomeados:
+            provaveis = self._duplicados_provaveis(org_id, codigo, mensagem)
+            return f" (prováveis cadastros duplicados no Vista: {', '.join(provaveis)})" if provaveis else ""
+        partes = []
+        for c in nomeados[:3]:
+            try:
+                outro = run_coro_sync(lambda c=c: adapter.refresh_imovel(c))
+            except Exception as exc:  # the name alone still helps; the status read is a hint
+                logger.warning("imovel video youtube: status read of duplicate %s failed (%s)", c, type(exc).__name__)
+                partes.append(c)
+                continue
+            estado = [str(getattr(outro, "status", None) or "").strip().lower()]
+            if getattr(outro, "exibir_no_site", None) is False:
+                estado.append("fora do site")
+            estado = [e for e in estado if e]
+            partes.append(f"{c} ({', '.join(estado)})" if estado else c)
+        return f" com {', '.join(partes)}"
+
+    def _detalhe_permanente(self, org_id: Any, codigo: str, exc: BaseException, adapter: Any = None) -> str:
         if isinstance(exc, VistaRecordUnpublished):
             return ("O imóvel não está publicado no Vista (Exibir no site = Não) e o Vista não aceita alterar um imóvel assim. "
                     "Publique o imóvel no Vista e use \"Reenviar ao Vista\".")
@@ -499,9 +531,13 @@ class ImovelVideoYoutubeService:
             return f"O Vista recusou a alteração ({type(exc).__name__}{f', HTTP {status}' if status else ''})."
         detalhe = f"O Vista recusou a alteração (HTTP {status}): {mensagem}" if status else f"O Vista recusou a alteração: {mensagem}"
         if "duplicidade" in mensagem.lower():
-            candidatos = self._duplicados_provaveis(org_id, codigo, mensagem)
-            if candidatos:
-                detalhe += f" Prováveis cadastros duplicados no Vista: {', '.join(candidatos)}."
+            com = self._duplicidade_com(org_id, codigo, mensagem, adapter) if adapter is not None else ""
+            if com.startswith(" com "):
+                detalhe += f" Cadastro apontado pelo Vista como duplicado: {com[5:]}."
+            else:
+                candidatos = self._duplicados_provaveis(org_id, codigo, mensagem)
+                if candidatos:
+                    detalhe += f" Prováveis cadastros duplicados no Vista: {', '.join(candidatos)}."
         return detalhe
 
     def _duplicados_provaveis(self, org_id: Any, codigo: str, mensagem: str) -> list[str]:

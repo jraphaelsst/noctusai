@@ -275,6 +275,36 @@ class TestProcessamento:
         assert (r["status"], r["motivo"]) == (svc.FALHOU, svc.MOTIVO_IMOVEL_NAO_ENCONTRADO)
         assert w.upload.fanouts == 0
 
+    def test_imovel_fora_do_catalogo_e_buscado_no_vista_antes_de_desistir(self):
+        """ONE11120 (2026-12-16): a pending listing `/imoveis/listar` never returns is fetched on demand (`/imoveis/detalhes` with
+        showInternal+showSuspended) and the upload proceeds."""
+        pedidos: list[str] = []
+
+        async def garantir(org_id, codigo):
+            pedidos.append(codigo)
+            w.catalogo.add(codigo)  # what `garantir_no_catalogo` -> `refresh_codigo` leaves behind: the code in the catalog
+            return True
+
+        w = World(garantir_catalogo=garantir)
+        w.catalogo.discard("ONE11120")
+        w.codigo_da_pasta[ID_A] = "ONE11120"
+        w.upload.pastas[ID_A] = [Video("a", "youtube")]
+        r = self._enviar(w, f"ONE11120 {PASTA_A}")
+        assert pedidos == ["ONE11120"] and r["status"] != svc.FALHOU and w.upload.fanouts == 1
+
+    def test_imovel_que_nem_o_vista_tem_continua_nao_encontrado(self):
+        pedidos: list[str] = []
+
+        async def garantir(org_id, codigo):
+            pedidos.append(codigo)
+            return False  # `[]` even with the flags
+
+        w = World(garantir_catalogo=garantir)
+        w.upload.pastas[ID_A] = [Video("a", "youtube")]
+        r = self._enviar(w, f"ONE99999 {PASTA_A}")
+        assert pedidos == ["ONE99999"] and (r["status"], r["motivo"]) == (svc.FALHOU, svc.MOTIVO_IMOVEL_NAO_ENCONTRADO)
+        assert w.upload.fanouts == 0
+
     def test_falha_parcial_mantem_os_sucessos(self):
         w = World()
         w.upload.pastas[ID_A] = [Video("ok", "youtube"), Video("ruim", "shorts", falhas=5)]

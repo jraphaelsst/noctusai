@@ -12,6 +12,7 @@ from uuid import uuid4
 
 import pytest
 from noctusai_lib.domain.real_estate import Imovel
+from noctusai_lib.primitives.tasks import run_coro_sync
 from noctusai_lib.integrations.vista import FakeVistaAdapter, VistaConfigError, VistaUpstreamError
 from noctusai_lib.integrations.vista.client import VistaRecordUnpublished, VistaTimeout
 from noctusai_lib.primitives.exceptions import AppException
@@ -403,12 +404,30 @@ class TestDesfechoVista:
         corpo = ('{"status":400,"message":"A edi\\u00e7\\u00e3o deste cadastro gera duplicidade. Campos de duplicidade: '
                  'Cidade, Endereco Complemento, Endereco, EnderecoNumero, Bairro"}')
         vista.permitir_escrita(True, VistaUpstreamError(400, corpo, "/imoveis/detalhes"))
+        vista.falhar_escrita("video_relacao", VistaUpstreamError(404, "nao encontrado", "/imoveis/videos"))  # both refused
         v = _svc(db, vista, fila).definir(ORG, COD, youtube_video_id=V1, origem="julia", motivo="publicado")
         assert v.vista["status"] == "falhou_permanente"
         assert "gera duplicidade" in v.vista["detalhe"] and "ONE8400" in v.vista["detalhe"] and "ONE9999" not in v.vista["detalhe"]
         assert _historico(db)[-1]["acao"] == "envio_vista_falhou" and fila.jobs == []
         [(org, cod, url, detalhe)] = fila.avisos
         assert (org, cod, url) == (ORG, COD, svc_mod.url_de(V1)) and "ONE8400" in detalhe
+
+    def test_duplicidade_on_the_root_never_skips_the_video_list(self):
+        """ONE10520 (prod 2026-12-16): `PUT /imoveis/detalhes` refused for duplicity with the SUSPENDED CA0437 (same address); the
+        Video relation is a separate write: it lands, the outcome is `enviado` with the partial detail + the named record's status."""
+        db, fila = _db(), _Fila()
+        vista = _vista()
+        vista.add_imovel(Imovel(codigo="CA0437", status="Suspenso", exibir_no_site=False))
+        corpo = ('{"status":400,"message":"A edi\\u00e7\\u00e3o deste cadastro gera duplicidade. Campos de duplicidade: '
+                 'Endereco, EnderecoNumero, Complemento, Cidade {\'Codigo\': \'CA0437\'}"}')
+        vista.permitir_escrita(True, VistaUpstreamError(400, corpo, "/imoveis/detalhes"))
+        v = _svc(db, vista, fila).definir(ORG, COD, youtube_video_id=V1, origem="julia", motivo="publicado")
+        assert v.vista["status"] == "enviado"
+        assert "Lista de vídeos do Vista atualizada" in v.vista["detalhe"] and "CA0437 (suspenso, fora do site)" in v.vista["detalhe"]
+        assert [(x.video, x.destaque) for x in run_coro_sync(lambda: vista.list_imovel_videos(COD))] == [(V1, True)]
+        assert vista.atualizacoes == [] and _historico(db)[-1]["acao"] == "enviado_ao_vista" and fila.jobs == []
+        [(_, _, _, detalhe)] = fila.avisos
+        assert "CA0437" in detalhe
 
     def test_the_api_key_never_reaches_the_detail_or_the_history(self):
         db = _db()

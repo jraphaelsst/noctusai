@@ -36,8 +36,8 @@ def _imovel(codigo="ONE5", valor=1_250_000.0, corretores=(VISTA_J,), codigo_corr
                   corretores=list(corretores), codigo_corretor=codigo_corretor)
 
 
-def _vista(*imoveis):
-    a = FakeVistaAdapter()
+def _vista(*imoveis, incluir_nao_publicados: bool = True):
+    a = FakeVistaAdapter(incluir_nao_publicados=incluir_nao_publicados)
     for i in imoveis:
         a.add_imovel(i)
     return a
@@ -350,7 +350,7 @@ def test_an_unpublished_record_still_records_its_brokers_with_the_fallback_main(
     sw = _SW_TRES + [{"id": str(uuid4()), "org_id": str(ORG), "nome": "Gilson Tangerino", "nome_norm": "GILSON TANGERINO", "vista_codigo": "16", "ativo": True}]
     db = _db(corretores_sw=sw, aliases=_ALIASES_K, fallback="16")
     oculto = _imovel(corretores=[VISTA_J, _KAREN], codigo_corretor=None).model_copy(update={"exibir_no_site": False})
-    res = _rodar(db, _vista(oculto))
+    res = _rodar(db, _vista(oculto, incluir_nao_publicados=False))  # a flag-less read answers the stub (vista.md § 4.1)
     assert res["status"] == intake.ST_NAO_ENCONTRADO and res["corretores"]["fonte"] == "vista_oculto"
     assert {r["vista_corretor_codigo"]: (r["papel"], r["principal_origem"]) for r in _rows(db, "imovel_corretores")} == {
         "12": ("parceiro", None), "13": ("parceiro", None), "16": ("principal", "fallback")}

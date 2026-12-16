@@ -50,6 +50,7 @@ __all__ = [
     "DETALHE_FALHOU",
     "build_imoveis_service",
     "build_sync_service",
+    "garantir_no_catalogo",
 ]
 
 # Row columns that are persistence-only (added by `_imovel_to_row`, not part
@@ -1461,3 +1462,23 @@ def build_imoveis_service(client: Any) -> ImoveisService:
 
 def build_sync_service(client: Any, adapter: Any, **kwargs: Any) -> ImovelSyncService:
     return ImovelSyncService(client, adapter, **kwargs)
+
+
+async def garantir_no_catalogo(
+    client: Any, org_id: UUID, codigo: str, *, adapter_factory: Optional[Callable[[Any], Any]] = None,
+    sync_factory: Optional[Callable[..., Any]] = None,
+) -> str:
+    """A code missing from our catalog (`imoveis`, fed by `/imoveis/listar`, which only lists PUBLISHED listings) is fetched ON
+    DEMAND from `/imoveis/detalhes` -- which sees unpublished/pending listings too (`showInternal`+`showSuspended`, vista.md
+    § 4.1; ONE11120, 2026-12-16) -- through THE per-code refresh (`ImovelSyncService.refresh_codigo`: same upsert of `imoveis`
+    + `imovel_registry`, no second writer). Returns the outcome: `DETALHE_OK` (already there or now there), `DETALHE_SUMIU`
+    (Vista does not have it, even with the flags), `DETALHE_OCULTO`, `DETALHE_FALHOU`. A Vista not configured raises
+    `VistaConfigError` (the caller decides)."""
+    if build_imoveis_service(client).get(org_id, codigo) is not None:
+        return DETALHE_OK
+    from app.services import vista_credenciais
+
+    vista = (adapter_factory or vista_credenciais.adapter_da_org)(org_id)
+    refresh = await (sync_factory or build_sync_service)(client, vista).refresh_codigo(org_id, codigo)
+    logger.info("imoveis: on-demand catalog refresh org=%s codigo=%s -> %s", org_id, codigo, refresh.desfecho)
+    return refresh.desfecho

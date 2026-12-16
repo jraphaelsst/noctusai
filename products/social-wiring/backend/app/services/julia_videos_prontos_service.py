@@ -463,11 +463,15 @@ class JuliaVideosProntosService:
         listar_pasta: Optional[Callable[[str], Any]] = None,
         youtube_factory: Optional[Callable[[Any], Any]] = None,
         janela_par_s: float = JANELA_PAR_S,
+        garantir_catalogo: Optional[Callable[[Any, str], Awaitable[bool]]] = None,
     ) -> None:
         self.repo = repo
         self.jobs = jobs
         self._upload_factory = upload_factory
         self._resolver = resolver_metadados
+        # A code missing from our catalog (an unpublished/pending listing `/imoveis/listar` never returns) is fetched on demand
+        # before giving up with `imovel_nao_encontrado` (ONE11120, 2026-12-16). None = no on-demand fetch.
+        self._garantir_catalogo = garantir_catalogo
         self._imovel_video_factory = imovel_video_factory
         self._ciclo_video_factory = ciclo_video_factory
         self._notificar = notificar
@@ -823,8 +827,14 @@ class JuliaVideosProntosService:
 
         org_id = row["org_id"]
         config = self.repo.config_da_org(org_id) or {}
+        privacidade = config.get("privacy_status") or "public"
         try:
-            metadata = await asyncio.to_thread(self._resolver, org_id, row["codigo"], config.get("privacy_status") or "public")
+            try:
+                metadata = await asyncio.to_thread(self._resolver, org_id, row["codigo"], privacidade)
+            except PropertyNotFound:
+                if self._garantir_catalogo is None or not await self._garantir_catalogo(org_id, row["codigo"]):
+                    raise
+                metadata = await asyncio.to_thread(self._resolver, org_id, row["codigo"], privacidade)
         except PropertyNotFound:
             return await self._finalizar(row, FALHOU, motivo=MOTIVO_IMOVEL_NAO_ENCONTRADO, tentativa=tentativa)
         except UploadMetadataError as exc:
@@ -1579,6 +1589,20 @@ def _resolver_metadados(org_id: Any, codigo: str, privacy_status: str) -> Any:
                                               org_id=UUID(str(org_id)))
 
 
+async def _garantir_catalogo(org_id: Any, codigo: str) -> bool:
+    """On-demand catalog fetch (`imoveis_service.garantir_no_catalogo`): True when the code is in the catalog now. A Vista
+    that cannot be read is logged and answers False (the submission then fails `imovel_nao_encontrado`, the owner is told)."""
+    from app.dependencies import get_admin_client
+    from app.services import imoveis_service
+
+    try:
+        desfecho = await imoveis_service.garantir_no_catalogo(get_admin_client(), UUID(str(org_id)), codigo)
+    except Exception as exc:
+        logger.warning("videos prontos: on-demand catalog fetch failed org=%s codigo=%s (%s)", org_id, codigo, type(exc).__name__)
+        return False
+    return desfecho == imoveis_service.DETALHE_OK
+
+
 def _imovel_video_service() -> ImovelVideoPort:
     return build_imovel_video_youtube_service(_scoped())
 
@@ -1677,6 +1701,7 @@ def build_service(*, jobs: Optional[JobsPort] = None, repo: Optional[SubmissoesR
         jobs=jobs or _jobs_padrao(),
         upload_factory=build_upload_service,
         resolver_metadados=_resolver_metadados,
+        garantir_catalogo=_garantir_catalogo,
         imovel_video_factory=_imovel_video_service,
         ciclo_video_factory=_ciclo_video,
         notificar=_notificar_dono,
