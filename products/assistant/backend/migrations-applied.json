@@ -15,6 +15,8 @@
     "021_respostas_eventos.sql": "28cadcac34013921b4d368c852ab3ed836ed8e7c590f94f9fb307369bf060a09",
     "022_inbox_conversas.sql": "ab08cdd7b7aa29d49960e171e169accbb13b700420d2f6b80dd2e4cc47b5b4db",
     "023_agents_grant.sql": "e106f3333a9a7d7bbc1cddb331dffd19309d63e2b56b89b3c7e04ab78c6f6aaf",
-    "025_jobs_lease_ownership.sql": "ad5dc7fd2971723e32f36035ce3b7b60ada2f319fd5122b0e865bb4089ce8e97"
+    "024_status_pagina_processos.sql": "db1237e22d2c6c8a4325806abc709bccd30407868e769f2d9be97b98ce3b9ddf",
+    "025_jobs_lease_ownership.sql": "ad5dc7fd2971723e32f36035ce3b7b60ada2f319fd5122b0e865bb4089ce8e97",
+    "026_agent_grants_per_agent.sql": "0bfa0e0d7208f53247fcc8dbde28e9e6806267c502ff0949a41c55c5c57416bf"
   }
 }

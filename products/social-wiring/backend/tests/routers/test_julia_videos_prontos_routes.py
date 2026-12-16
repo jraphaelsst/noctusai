@@ -141,6 +141,7 @@ class TestCorrigirRota:
         assert r.status_code == 200, r.text
         d = r.json()["data"]
         assert d["status"] == svc.CORRIGIDA and d["apagados"] == 1 and d["recuperacao_agendada"] is False
+        assert d["liberadas"] == []
         assert vp.unica()["status"] == svc.CORRIGIDA
 
     def test_campo_desconhecido_422(self, cena_admin):
