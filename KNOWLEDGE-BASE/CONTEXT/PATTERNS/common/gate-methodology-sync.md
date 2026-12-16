@@ -169,6 +169,20 @@ The release-steward lease holder (the guardian) must not author the tools that d
 - **Backstop gate.** `check_refusal_classes_owned` (`--check-refusal-classes-owned`) is a pure read that FAILS (severity high) when a recurring class has no owner. It runs advisory at pre-commit (`NOC_GATE_ADVISORY`, so its own run is not counted as a refusal) and BLOCKS at pre-push, so a gap surfaces at the author's push, not at the queue. It fires only if the construction did not land (offline ledger, throttle, crash); the remedy is one command, `--gate-alignment refusals --file-walls`.
 - **Telemetry.** `backlog_stats` (`recurring`, `uncovered`, `intended`, `auto_filed_open`, `oldest_auto_filed_open`) is appended as a row to the runtime log `refusal-backlog.ndjson` (written next to the guard-events log, untracked; `NOCTUS_REFUSAL_BACKLOG_LOG` overrides) on every construction pass, returned by `--gate-alignment refusals`, and shown in the harness `gates` panel. A growing `auto_filed_open` is triage debt made visible; triage = `in-progress <branch>` or `accepted <rationale>`.
 
+## Owner architecture decisions retrofit the existing code (2026-12-16)
+
+**The rule.** When the owner sets a new architecture or data-ownership rule, the same work makes ALL existing code follow it and makes new code unable to drift from it. A rule that only governs new code leaves two architectures in the tree, and the old one keeps getting copied. Owner, 2026-12-16, after deciding the document boxes (person / property / negotiation): "o código que já foi produzido eu preciso que seja reestruturado… e o que vai ser feito… garantido que já seja escrito dentro do padrão… vamos tornar isso aqui metodologia".
+
+**What ships, in this order:**
+1. **Retrofit inventory.** Before writing code, count and list every existing site that the rule governs (writers, readers, call paths). The count goes in the hand-back.
+2. **One seam.** A single module becomes the only way to do the thing. It refuses loudly when the rule cannot be met (for example, an unclassified type, or a missing subject).
+3. **Every existing site moves onto the seam.** If that is too many sites for one slice (about 15 or more), the first slice ships the seam, the gate with a ratchet baseline that lists the remaining sites, and the telemetry. The remaining sites are then fanned out as file-disjoint slices in parallel. The baseline only shrinks.
+4. **Gate.** A keeper (AST, with a regression test) blocks any new site outside the seam at commit.
+5. **Telemetry.** The seam records one row per use, so adoption is measurable.
+6. **Live data moves** follow the owner's pilot cadence: a dry-run first, then 1 subject, then 2 to 3, then all, with the owner validating between stages. The moving tool enforces the stages through its own ledger, and it never hard-deletes.
+
+First applied to the SW document boxes (`feat/sw-financiamento-docs-na-pessoa`). This is the build triad above, triggered by an owner decision instead of a recurrence count.
+
 ## How to apply (the authoring checklist)
 
 When a rule/standard is worth enforcing:
