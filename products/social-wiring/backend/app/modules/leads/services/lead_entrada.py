@@ -18,6 +18,7 @@ from app.modules.leads.schemas import LeadCreate
 from app.modules.leads.services import leads_service
 from app.modules.leads.services.query import LeadFilters, fetch_filtered
 from app.modules.leads.relatorios import periodos
+from app.modules.vista_saida import registro as vista_saida
 
 
 def vincular_imovel_do_lead(client: Any, org_id: UUID, row: dict) -> dict:
@@ -45,7 +46,7 @@ def criar_lead_manual(client: Any, org_id: UUID, body: LeadCreate) -> tuple[dict
     # nothing behind.
     payload["codigo_imovel"] = atendimento_imoveis_service.resolver_codigo_para_lead(client, org_id, body.codigo_imovel or "")
     row = leads_service.create_lead(client, org_id, payload)
-    clientes_service.attach_lead_now(client, org_id, row)
+    vista_saida.registrar_lead_manual(client, org_id, row, clientes_service.attach_lead_now(client, org_id, row))
     return row, vincular_imovel_do_lead(client, org_id, row)
 
 

@@ -192,6 +192,7 @@ class SupabaseFontes:
 
         from app.modules.imovel_hub import atendimento_imoveis_service
         from app.modules.leads.services import leads_service
+        from app.modules.vista_saida import registro as vista_saida
         from app.services import clientes_service
 
         org = UUID(org_id)
@@ -208,6 +209,7 @@ class SupabaseFontes:
         cliente = clientes_service.attach_lead_now(self.c, org, row)
         if novo:
             atendimento_imoveis_service.vincular_lead_seguro(self.c, org, lead_id=row["id"], contexto="POST /api/assistant/pre-venda/leads")
+            vista_saida.registrar_lead_manual(self.c, org_id, row, cliente)
         return {**row, "origem_slug": dados["origem_slug"], "cliente_id": str(cliente) if cliente else None}
 
     def clientes_existentes(self, org_id, ids):

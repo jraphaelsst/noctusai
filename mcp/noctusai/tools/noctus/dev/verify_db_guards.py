@@ -1492,6 +1492,63 @@ END;
 )
 
 
+def _vista_saida_probe(id_: str, *, guard_name: str, rationale: str, operacao: str, permitido: str) -> GuardProbe:
+    """One refused write on the outbound-to-Vista tables (migration 429), inside a throwaway org."""
+    return GuardProbe(
+        id=id_, product="social-wiring", schema=_SW_SCHEMA, guard_name=guard_name, kind="write_refusal",
+        migrations=("429_vista_saida.sql",), rationale=rationale,
+        sql=_do_block(f"""
+DECLARE
+  v_org uuid;
+BEGIN
+{_PROBE_ORG_SETUP}  BEGIN
+    {operacao}
+    RAISE EXCEPTION 'NOC_PROBE:permitted: {permitido}';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'NOC_PROBE:permitted:%' THEN
+      RAISE;
+    ELSIF SQLERRM LIKE '%{guard_name}%' THEN
+      RAISE EXCEPTION 'NOC_PROBE:refused: %', SQLERRM;
+    ELSE
+      RAISE EXCEPTION 'NOC_PROBE:ambiguous: unexpected error (not the guard under test): %', SQLERRM;
+    END IF;
+  END;
+END;
+"""),
+    )
+
+
+_VISTA_SAIDA_PROBES = (
+    _vista_saida_probe(
+        "vista_saida_config.modo.check", guard_name="vista_saida_config_modo",
+        rationale="The switch that decides whether social-wiring writes to the agency's live CRM has three states; a fourth would be read by nobody "
+        "and leave the worker and the screen disagreeing about whether data is leaving.",
+        operacao=f"INSERT INTO {_SW_SCHEMA}.vista_saida_config (org_id, modo) VALUES (v_org, 'noc-probe');",
+        permitido="an unknown sending state was accepted",
+    ),
+    _vista_saida_probe(
+        "vista_saida_mudancas.alvo.check", guard_name="vista_saida_mudancas_alvo",
+        rationale="A captured change names the record it is about: without it the worker could only drop the change silently.",
+        operacao=f"INSERT INTO {_SW_SCHEMA}.vista_saida_mudancas (org_id, tipo, modo) VALUES (v_org, 'lead', 'simulacao');",
+        permitido="a capture naming no record was accepted",
+    ),
+    _vista_saida_probe(
+        "vista_saida_mudancas.fechada.check", guard_name="vista_saida_mudancas_fechada",
+        rationale="A processed capture keeps names and an outcome, never the old personal values (LGPD): the check refuses closing one with them in it.",
+        operacao=f"INSERT INTO {_SW_SCHEMA}.vista_saida_mudancas (org_id, tipo, lead_id, modo, antes, processada_em, resultado) "
+        "VALUES (v_org, 'lead', gen_random_uuid(), 'simulacao', '{\"noc\": \"probe\"}'::jsonb, now(), 'simulada');",
+        permitido="a closed capture kept the old values",
+    ),
+    _vista_saida_probe(
+        "vista_saida_mudancas.org_lead.unique", guard_name="uq_vista_saida_mudancas_lead",
+        rationale="A hand-typed lead is sent to Vista at most once: a retried request captures it again, and this index is what stops the second one.",
+        operacao=f"INSERT INTO {_SW_SCHEMA}.vista_saida_mudancas (org_id, tipo, lead_id, modo) "
+        "SELECT v_org, 'lead', l.id, 'simulacao' FROM (SELECT gen_random_uuid() AS id) l, generate_series(1, 2);",
+        permitido="the same lead was captured twice",
+    ),
+)
+
+
 _ASSISTANT_VALOR_FORMA_PROBE = GuardProbe(
     id="assistant_valor_eventos.forma.check",
     product="social-wiring",
@@ -16132,6 +16189,7 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_ADS_INSIGHT_WINDOWS_PROBES,
     *_SW_384_PROBES,
     _JULIA_RELATORIO_CHAVE_UNIQUE_PROBE,
+    *_VISTA_SAIDA_PROBES,
     _ASSISTANT_VALOR_FORMA_PROBE,
     _ASSISTANT_VALOR_CHAVE_UNIQUE_PROBE,
     _ORG_MEMBERSHIP_ENDED_IFF_REMOVED_PROBE,

@@ -361,8 +361,8 @@ class FakeVistaAdapter:
 
     def falhar_escrita(self, operacao: str, erro: Optional[Exception]) -> None:
         """Make ONE write raise `erro` (`enviar_lead` / `cadastrar_fotos_imovel` / `anotar_fotos` (the note after the photos) /
-        `atualizar_cliente` / `buscar_clientes` / `video_relacao` (the `Video` relation step of the featured-video writes));
-        None clears it."""
+        `atualizar_cliente` / `buscar_clientes` / `video_relacao` (the `Video` relation step of the featured-video writes))
+        or the `get_cliente` read; None clears it."""
         if erro is None:
             self._erros_escrita.pop(operacao, None)
         else:
@@ -466,6 +466,13 @@ class FakeVistaAdapter:
         cliente.update(a_enviar)
         self._clientes_atualizados.append((str(codigo), a_enviar))
         return linha
+
+    async def get_cliente(self, codigo: str, *, fields: list[str]) -> dict[str, Any]:
+        self._talvez_falhar("get_cliente")
+        cliente = next((c for c in self._clientes if str(c.get("Codigo")) == str(codigo)), None)
+        if cliente is None:
+            raise VistaNotFound(404, f"cliente {codigo!r} does not exist", "/clientes/detalhes")
+        return {"Codigo": str(cliente["Codigo"]), **{f: cliente.get(f) for f in fields if f != "Codigo"}}
 
     async def buscar_clientes(
         self, *, email: Optional[str] = None, fone: Optional[str] = None, limite: int = 5

@@ -29,7 +29,7 @@ Retry classes (canon §5 -- no blind retry of a write whose outcome is unknown):
 from __future__ import annotations
 
 import logging
-from typing import Any, Callable, Mapping, Optional
+from typing import Any, Callable, Mapping, Optional, Sequence
 
 from noctusai_lib.domain.outbox.types import DeliveryResult, Mensagem
 from noctusai_lib.integrations import rate_limit
@@ -85,9 +85,12 @@ class VistaDeliveryHandler:
 
     destino = DESTINO_VISTA
 
-    def __init__(self, adapter_for_org: AdapterForOrg, *, fonte: str = "NoctusAI") -> None:
+    def __init__(self, adapter_for_org: AdapterForOrg, *, fonte: str = "NoctusAI", retry_seguro: Sequence[str] = RETRY_SAFE) -> None:
+        """`retry_seguro` = the operations a timeout/5xx may re-send on its own. Pass `()` when a duplicated lead in the agency's
+        list is worse than a person checking (the client is de-duplicated by Vista, the lead entry is not proven to be)."""
         self._adapter_for_org = adapter_for_org
         self._fonte = fonte
+        self._retry_seguro = tuple(retry_seguro)
 
     def suporta(self, operacao: str) -> bool:
         return operacao in OPERACOES
@@ -101,7 +104,7 @@ class VistaDeliveryHandler:
         except PayloadInvalido as exc:
             return DeliveryResult.definitivo(str(exc))
         except (VistaError, ValueError, rate_limit.RetryLater) as exc:
-            return _classificar(exc, mensagem.operacao)
+            return _classificar(exc, reenvio_seguro=mensagem.operacao in self._retry_seguro)
 
     async def _operar(self, adapter: VistaCRMAdapter, m: Mensagem) -> DeliveryResult:
         p, op = m.payload, m.operacao
@@ -148,9 +151,11 @@ class VistaDeliveryHandler:
         return DeliveryResult.incerto(f"lead aceito pelo Vista mas o código do cliente não foi resolvido ({motivo})", resposta)
 
 
-# NOC-REMEDIATE[outbox-vista-reconcile-read]: reconcile an unknown-outcome imoveis/clientes PUT by re-reading the record (fields
-# already equal => entregue) instead of dead-lettering it; destination: the first consumer slice wiring the outbox drain — 2026-11-30
-def _classificar(exc: BaseException, operacao: str) -> DeliveryResult:
+# clientes: the first consumer (social-wiring `modules/vista_saida`, 2026-12-14) re-reads the client through `get_cliente` after an
+# unknown-outcome PUT and reports `entregue` when the fields already hold our values.
+# NOC-REMEDIATE[outbox-vista-reconcile-read]: the same re-read for imoveis.atualizar; destination: the first slice that queues an
+# imóvel write (SW still PUTs the two prices directly, `vista_divergencias.enviar_ao_vista`) — 2026-11-30
+def _classificar(exc: BaseException, *, reenvio_seguro: bool) -> DeliveryResult:
     """A Vista refusal as an outbox verdict. Error texts are already key-redacted at the `VistaClient` boundary."""
     texto = f"{type(exc).__name__}: {exc}"[:400]
     if isinstance(exc, rate_limit.RetryLater):
@@ -162,19 +167,26 @@ def _classificar(exc: BaseException, operacao: str) -> DeliveryResult:
         return DeliveryResult.definitivo(texto)
     desconhecido = isinstance(exc, VistaTimeout) or (isinstance(exc, VistaUpstreamError) and (exc.status == 0 or exc.status >= 500))
     if desconhecido:
-        if operacao in RETRY_SAFE:
+        if reenvio_seguro:
             return DeliveryResult.transitorio(texto)
         return DeliveryResult.incerto(texto)
     return DeliveryResult.definitivo(texto)  # any other 4xx / soft error: Vista said no
 
 
-def vista_outbox_handler(adapter_for_org: AdapterForOrg, *, fonte: str = "NoctusAI") -> VistaDeliveryHandler:
+def classificar_leitura(exc: BaseException) -> DeliveryResult:
+    """The verdict of a failed Vista READ done before a write (nothing was sent, so an unknown outcome is safe to retry)."""
+    return _classificar(exc, reenvio_seguro=True)
+
+
+def vista_outbox_handler(
+    adapter_for_org: AdapterForOrg, *, fonte: str = "NoctusAI", retry_seguro: Sequence[str] = RETRY_SAFE,
+) -> VistaDeliveryHandler:
     """Factory (the one seam a consumer reaches for)."""
-    return VistaDeliveryHandler(adapter_for_org, fonte=fonte)
+    return VistaDeliveryHandler(adapter_for_org, fonte=fonte, retry_seguro=retry_seguro)
 
 
 __all__ = [
     "AdapterForOrg", "DESTINO_VISTA", "LEAD_KEYS", "OPERACOES", "OP_CLIENTES_ATUALIZAR", "OP_CLIENTE_CRIAR_VIA_LEAD",
     "OP_IMOVEIS_ATUALIZAR", "OP_IMOVEIS_FOTOS", "OP_LEAD_ENVIAR", "PayloadInvalido", "RETRY_SAFE", "VistaDeliveryHandler",
-    "vista_outbox_handler",
+    "classificar_leitura", "vista_outbox_handler",
 ]
