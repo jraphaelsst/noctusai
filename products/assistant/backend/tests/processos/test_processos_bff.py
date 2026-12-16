@@ -307,6 +307,9 @@ EXTRACAO_E_MINUTA = [
     ("post", f"/api/processos/{PID}/partes/vendedor/dados"), ("get", f"/api/processos/{PID}/minuta/prontidao"),
     ("post", f"/api/processos/{PID}/minuta/gerar"), ("post", f"/api/processos/{PID}/documentos/marcas"), ("get", f"/api/processos/{PID}/documentos/coleta"),
     ("get", f"/api/processos/{PID}/atendimentos"), ("get", f"/api/processos/{PID}/documentos-do-atendimento"),
+    ("get", f"/api/processos/{PID}/partes/leads"), ("get", f"/api/processos/{PID}/partes/leads/busca"),
+    ("get", f"/api/processos/{PID}/documentos-dos-leads"), ("post", f"/api/processos/{PID}/documentos-dos-leads/cliente/{DOC}/acesso"),
+    ("post", f"/api/processos/{PID}/documentos-dos-leads/certidao/{DOC}/acesso"),
 ]
 
 
@@ -325,6 +328,13 @@ def test_extraction_and_minuta_routes_are_strictly_401_without_a_session(client,
     assert fake_sw.calls == []
 
 
+def test_the_search_of_a_partys_lead_reaches_sw_as_typed(client, fake_sw):
+    """The team finds the SW person of each party by name, phone, e-mail, CPF or RG (2026-12-16): `q` travels as typed; SW masks the answer."""
+    assert client.get(f"/api/processos/{PID}/partes/leads/busca", params={"q": "(11) 98765"}).status_code == 200
+    (call,) = fake_sw.calls
+    assert call.path == f"{PID}/partes/leads/busca" and parse_qs(call.query) == {"q": ["(11) 98765"]}
+
+
 def test_the_search_of_an_atendimento_reaches_sw(client, fake_sw):
     """The team picks the sale's atendimento by the client's name (2026-12-14): `q` travels as typed; what it may see is SW's answer."""
     assert client.get(f"/api/processos/{PID}/atendimentos", params={"q": "josé d"}).status_code == 200
@@ -332,6 +342,7 @@ def test_the_search_of_an_atendimento_reaches_sw(client, fake_sw):
     assert call.path == f"{PID}/atendimentos" and parse_qs(call.query) == {"q": ["josé d"]}
 
 
-@pytest.mark.parametrize("rota", [f"/api/processos/{PID}/partes/terceiro/dados", f"/api/processos/{PID}/atendimentos/x", f"/api/processos/{PID}/documentos/{DOC}/extracao/x"])
+@pytest.mark.parametrize("rota", [f"/api/processos/{PID}/partes/terceiro/dados", f"/api/processos/{PID}/atendimentos/x", f"/api/processos/{PID}/documentos/{DOC}/extracao/x",
+                                  f"/api/processos/{PID}/documentos-dos-leads/outra/{DOC}/acesso", f"/api/processos/{PID}/partes/leads/x"])
 def test_party_and_extraction_grammar_stays_closed(client, fake_sw, rota):
     assert client.post(rota, json={}).status_code == 404 and fake_sw.calls == []

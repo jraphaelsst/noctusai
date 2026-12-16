@@ -462,6 +462,26 @@ export interface DocumentosDoAtendimento {
   atendimento: AtendimentoLido | null;
   linhas: { chave: string; rotulo: string; parte: ItemDocumento["parte"]; completo: boolean; documento_ids: string[]; falta_de: string[] }[];
 }
+/** A Social Wiring person (the lead's person), MASKED by SW: enough to tell homonyms apart, never a whole number (LGPD). */
+export interface PessoaDoLead {
+  cliente_id: string;
+  nome: string | null;
+  telefone?: string | null;
+  email?: string | null;
+  cpf?: string | null;
+  rg?: string | null;
+  lead_status?: string | null;
+  corretor?: string | null;
+  lead_em?: string | null;
+}
+export type LadoDaVenda = "comprador" | "vendedor";
+export interface ParteVinculada extends PessoaDoLead { encontrado: boolean; como: string | null; em: string | null; por: string | null }
+/** Each side of the sale and the SW people linked to it (owner decision 2026-12-16); the proposal's person is only a suggestion. */
+export interface PartesLeads { comprador: ParteVinculada[]; vendedor: ParteVinculada[]; sugestao_comprador: PessoaDoLead | null; versao: number }
+export interface CandidatoLead extends PessoaDoLead { lado_nesta_venda: LadoDaVenda | null }
+export interface DocumentoDoLead { origem: "cliente" | "certidao"; documento_id: string; cliente_id: string; pessoa: string | null; tipo: string; nome: string | null; criado_em: string | null }
+/** The checklist rows the files SW holds for the linked people answer (they count, like the card's), each with its files. */
+export interface DocumentosDosLeads { linhas: (DocumentosDoAtendimento["linhas"][number] & { documentos: DocumentoDoLead[] })[] }
 export interface AtendimentoCandidato {
   atendimento_id: string;
   cliente_nome: string | null;

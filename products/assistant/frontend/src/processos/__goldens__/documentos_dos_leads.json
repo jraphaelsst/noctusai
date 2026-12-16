@@ -1,0 +1,58 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/documentos-dos-leads",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "linhas": [
+          {
+            "chave": "identidade_vendedor",
+            "rotulo": "Documento de identidade (RG e CPF, CNH ou CIN) do vendedor",
+            "parte": "vendedor",
+            "completo": true,
+            "documento_ids": [
+              "00000000-0000-4000-8000-000000000002"
+            ],
+            "falta_de": [],
+            "documentos": [
+              {
+                "origem": "cliente",
+                "documento_id": "00000000-0000-4000-8000-000000000002",
+                "cliente_id": "00000000-0000-4000-8000-000000000003",
+                "pessoa": "Vendedora Exemplo",
+                "tipo": "cnh",
+                "nome": "cnh-vendedora.pdf",
+                "criado_em": null
+              }
+            ]
+          },
+          {
+            "chave": "certidao_tjsp_esaj",
+            "rotulo": "TJSP – e-SAJ",
+            "parte": "vendedor",
+            "completo": true,
+            "documento_ids": [
+              "00000000-0000-4000-8000-000000000004"
+            ],
+            "falta_de": [],
+            "documentos": [
+              {
+                "origem": "certidao",
+                "documento_id": "00000000-0000-4000-8000-000000000004",
+                "cliente_id": "00000000-0000-4000-8000-000000000003",
+                "pessoa": "Vendedora Exemplo",
+                "tipo": "tjsp_esaj",
+                "nome": "Certidão TJSP",
+                "criado_em": null
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

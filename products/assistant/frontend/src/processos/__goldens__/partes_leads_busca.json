@@ -1,0 +1,28 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/partes/leads/busca?q=vendedora",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "candidatos": [
+          {
+            "cliente_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Vendedora Exemplo",
+            "telefone": "•••• 2222",
+            "email": "v•••@exemplo.invalid",
+            "cpf": "***.982.247-**",
+            "rg": "•••789",
+            "lead_status": "captacao",
+            "corretor": "Corretor B",
+            "lead_em": "2026-12-01T12:00:00+00:00",
+            "lado_nesta_venda": null
+          }
+        ]
+      }
+    }
+  }
+}

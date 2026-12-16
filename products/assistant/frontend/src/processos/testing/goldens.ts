@@ -89,6 +89,10 @@ export function adaptador(o: Opcoes = {}) {
     prontidaoMinuta: async () => lido("minuta_prontidao"),
     atendimentosDaVenda: async () => lido("atendimentos_sem_vinculo"),
     documentosDoAtendimento: async () => lido("documentos_do_atendimento_sem_vinculo"),
+    partesLeads: async () => lido("partes_leads_vazio"),
+    buscarLeads: async () => lido("partes_leads_busca"),
+    documentosDosLeads: async () => lido("documentos_dos_leads_sem_vinculo"),
+    documentoDoLeadAcesso: async () => { throw faltaGolden("acesso ao documento do lead"); },
     gerarMinuta: async (id: string, body: Record<string, unknown>, key: string) => {
       chamadas.push({ tipo: "gerar", id, body, key });
       const g = golden("err_dados_faltando");
