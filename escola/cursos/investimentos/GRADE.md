@@ -1,7 +1,14 @@
 # Grade do curso — Investimentos do zero: renda com fundos imobiliários (v1)
 
-> **v1, 2026-12-15. Proposta para o dono aprovar.** Só estrutura: nenhuma aula foi escrita no
-> formato novo (o M0 está sendo escrito agora). Desenhada a partir de `08-trilha-do-curso.md` §2
+> **Estado em 2026-12-16: as 159 aulas dos 18 módulos estão escritas** (roteiro, banco de perguntas e
+> diário por aula; README por módulo), no formato da METODOLOGIA §3: básico → O que você abre mão →
+> Da prática → Aprofundando → Com a IA (IA1 + IA2) → Fechamento. ≈ 2.514 perguntas; narração ≈ 27 h
+> (≈ 284 mil palavras). Conferido por script: ordem, IA1/IA2 e ponteiros (0 inválido). Fatos sem fonte
+> aberta seguem marcados [não verificado]; decisões do dono aplicadas por recomendação estão
+> listadas no README de cada módulo. O caderno antigo foi absorvido e arquivado
+> (`project-history/investimentos/arquivo/caderno-2026-12-15/`). Sem mídia nesta fase.
+>
+> **v1, 2026-12-15. Proposta para o dono aprovar.** Estrutura da grade. Desenhada a partir de `08-trilha-do-curso.md` §2
 > (módulos M0–M17), `09-analise-fundamentalista.md` §4 (trilha AF1–AF8), das decisões do dono de
 > 2026-12-15 e do caderno já escrito (M3, M6, M7, M8). Forma copiada do curso piloto
 > (`../system-design/GRADE.md`): cada M é um **módulo**, dividido em **aulas de um conceito cada**.
