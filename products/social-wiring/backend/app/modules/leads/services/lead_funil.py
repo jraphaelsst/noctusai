@@ -29,6 +29,7 @@ SCHEMA = "social_wiring"
 LOG = TransitionLogConfig(schema=SCHEMA, aggregate="lead_funil", state_table="leads", state_column="funil")
 
 INTENCOES: tuple[str, ...] = ("comprar", "vender")
+# noc-allow: stage-list — the lead INTENTION lifecycle (owner 2026-12-16), enforced by the CHECK leads_funil_valido of migration 433; not a pipeline_stages board
 ESTAGIOS: dict[str, tuple[str, ...]] = {
     "comprar": ("chegou", "qualificado", "visita", "proposta", "negociacao", "fechado", "perdido"),
     "vender": ("chegou", "perfil_coletado", "documentos", "fotos", "anunciado", "vendido", "desistiu"),
