@@ -23,6 +23,7 @@ from zoneinfo import ZoneInfo
 
 from noctusai_lib.integrations.documents.html_pdf import cp1252_safe, render_html_pdf
 from noctusai_lib.primitives.exceptions import ValidationError_
+from noctusai_lib.primitives.identificador import mascara_cpf
 
 TZ = ZoneInfo("America/Sao_Paulo")
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
@@ -47,24 +48,11 @@ class DadosTermo:
     codigo_imovel: str
     portador_tipo: str
     portador_nome: str
-    portador_cpf: Optional[str]
+    portador_cpf: Optional[str]  # 11 digits (the termo prints it formatted; lists never show it)
     portador_creci: Optional[str]
     imobiliaria: Optional[str]
     finalidade: Optional[str]
     momento: datetime
-
-
-def formatar_cpf(cpf: Optional[str]) -> Optional[str]:
-    if not cpf or len(cpf) != 11:
-        return cpf
-    return f"{cpf[:3]}.{cpf[3:6]}.{cpf[6:9]}-{cpf[9:]}"
-
-
-def mascarar_cpf(cpf: Optional[str]) -> Optional[str]:
-    """`***.456.789-**` -- the only CPF form a list or a history line ever shows (LGPD)."""
-    if not cpf or len(cpf) != 11:
-        return None
-    return f"***.{cpf[3:6]}.{cpf[6:9]}-**"
 
 
 def _quando(momento: datetime) -> str:
@@ -80,7 +68,7 @@ def termo_paragrafos(d: DadosTermo) -> list[str]:
     """The termo's words (preview and PDF alike)."""
     quem = d.portador_nome
     if d.portador_cpf:
-        quem += f", CPF {formatar_cpf(d.portador_cpf)}"
+        quem += f", CPF {mascara_cpf(d.portador_cpf) or d.portador_cpf}"
     if d.portador_creci:
         quem += f", CRECI {d.portador_creci}"
     papel = PAPEL_ROTULO.get(d.portador_tipo, "portador(a)")
@@ -201,8 +189,6 @@ __all__ = [
     "PAPEL_ROTULO",
     "TIPO_CHAVE_ROTULO",
     "etiquetas_pdf",
-    "formatar_cpf",
-    "mascarar_cpf",
     "png_da_assinatura",
     "termo_paragrafos",
     "termo_pdf",

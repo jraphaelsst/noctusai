@@ -6,13 +6,13 @@ A withdrawal / handover to the owner is the one async flow: the termo PDF is ren
 the private bucket, THEN the event is written carrying its path + sha256. A refused transition deletes the PDF
 just stored, so no orphan termo outlives a move that did not happen.
 
-ROUTE ORDER: literals (`/buscar`, `/portadores`, `/etiquetas.pdf`) precede `/{chave_ref}`.
+ROUTE ORDER: literals (`/buscar`, `/parceiros`, `/etiquetas.pdf`) precede `/{chave_ref}`.
 """
 from __future__ import annotations
 
 import hashlib
 import uuid
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from fastapi import Depends, Query, Request
 from fastapi.responses import Response
@@ -83,10 +83,10 @@ def buscar_route(q: str = Query(min_length=1, max_length=60), auth=Depends(get_c
     return svc.buscar(repo, org_id, q)
 
 
-@router.get("/portadores")
-def portadores_route(auth=Depends(get_current_user_org), repo=Depends(get_chaveiro_repo)) -> dict:
+@router.get("/parceiros")
+def parceiros_route(auth=Depends(get_current_user_org), repo=Depends(get_chaveiro_repo)) -> dict:
     _, org_id = _parts(auth)
-    return svc.listar_portadores(repo, org_id)
+    return svc.listar_parceiros(repo, org_id)
 
 
 @router.get("/etiquetas.pdf")
@@ -96,11 +96,11 @@ def etiquetas_route(
     formato: str = Query(default="a4", pattern="^(a4|rolo)$"),
     auth=Depends(get_current_user_org),
     repo=Depends(get_chaveiro_repo),
-    url_publica: str = Depends(get_url_publica),
+    resolver_url: Callable[[], str] = Depends(get_url_publica),
 ) -> Response:
     _, org_id = _parts(auth)
     lista = [i.strip() for i in (ids or "").split(",") if i.strip()]
-    etiquetas = svc.etiquetas(repo, org_id, ids=lista, codigo_imovel=codigo_imovel, url_base=url_publica)
+    etiquetas = svc.etiquetas(repo, org_id, ids=lista, codigo_imovel=codigo_imovel, url_base=resolver_url())
     return _pdf(docs.etiquetas_pdf(etiquetas, formato=formato), "etiquetas-chaves.pdf")
 
 

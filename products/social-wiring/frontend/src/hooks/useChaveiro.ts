@@ -4,13 +4,17 @@
  *   GET   /api/chaveiro?status&codigo_imovel&q&portador        → {chaves, total, por_status}
  *   POST  /api/chaveiro {codigo_imovel, tipo, descricao, quantidade} → {chaves}
  *   GET   /api/chaveiro/buscar?q=                              → {tipo: chave|imovel|nada, referencia?, codigo_imovel?, chaves}
- *   GET   /api/chaveiro/portadores                             → {portadores}  (CPF masked)
+ *   GET   /api/chaveiro/parceiros                              → {parceiros}  (partner corretores, CPF masked)
  *   GET   /api/chaveiro/{ref}                                  → ChaveDetalhe {chave, historico, acoes}
  *   PATCH /api/chaveiro/{ref} {tipo?, descricao?}              → ChaveDetalhe
  *   POST  /api/chaveiro/{ref}/termo/previa {acao, portador, finalidade} → {titulo, paragrafos}
  *   POST  /api/chaveiro/{ref}/retirar | /entregar-proprietario {…, assinatura_png} → ChaveDetalhe
  *   POST  /api/chaveiro/{ref}/devolver | receber | perder | encontrar | baixar {observacao?} → ChaveDetalhe
  *   GET   /api/chaveiro/etiquetas.pdf?ids|codigo_imovel&formato · /api/chaveiro/{ref}/termos/{event_id}.pdf
+ *
+ * Owners / new owners are SW clientes (picked from `GET /api/imoveis/{codigo}/proprietarios` or the clientes search,
+ * or created by the move); a typed CPF that is already someone's answers 409 `PESSOA_JA_CADASTRADA` with that person
+ * (`pessoaJaCadastrada`) so the user confirms who it is.
  *
  * Every movement answers the key's full detail, so a write puts that answer into the detail cache and patches the
  * key in every cached list (one round trip); counts converge in the background. Loading = two signals off `data`
@@ -50,7 +54,8 @@ export interface PortadorAtual {
   tipo: TipoPortador;
   nome: string;
   corretor_id?: string;
-  portador_id?: string;
+  parceiro_id?: string;
+  cliente_id?: string;
   desde: string | null;
   prazo_devolucao: string | null;
 }
@@ -105,28 +110,51 @@ export interface FiltrosChaves {
   portador?: string;
 }
 
-export interface PortadorExterno {
+export interface CorretorParceiro {
   id: string;
-  tipo: Exclude<TipoPortador, "corretor">;
   nome: string;
   creci: string | null;
   telefone: string | null;
   cpf_mascarado: string | null;
 }
 
-export interface PortadorNovo {
-  tipo: Exclude<TipoPortador, "corretor">;
+export interface ParceiroNovo {
   nome: string;
   creci?: string;
   telefone?: string;
   cpf?: string;
 }
 
+export interface ClienteNovo {
+  nome: string;
+  celular?: string;
+  cpf?: string;
+}
+
+/** Always a REFERENCE to where the person lives (exactly one of the fields of its kind). */
 export interface PortadorRef {
   tipo: TipoPortador;
   corretor_id?: string;
-  portador_id?: string;
-  novo?: PortadorNovo;
+  parceiro_id?: string;
+  cliente_id?: string;
+  novo_parceiro?: ParceiroNovo;
+  novo_cliente?: ClienteNovo;
+}
+
+/** The person a typed CPF already belongs to (409 `PESSOA_JA_CADASTRADA`). */
+export interface PessoaExistente {
+  tipo: "corretor_parceiro" | "cliente";
+  id: string;
+  nome: string;
+  cpf_mascarado: string | null;
+}
+
+/** The existing person of a `PESSOA_JA_CADASTRADA` refusal, or null for any other error. */
+export function pessoaJaCadastrada(err: unknown): PessoaExistente | null {
+  const erro = (err as { body?: { error?: { code?: unknown; details?: { pessoa?: unknown } } } } | null)?.body?.error;
+  if (erro?.code !== "PESSOA_JA_CADASTRADA") return null;
+  const p = erro.details?.pessoa as PessoaExistente | undefined;
+  return p && typeof p.id === "string" ? p : null;
 }
 
 export type AcaoAssinada = "retirar" | "entregar_proprietario";
@@ -167,11 +195,11 @@ export function useChave(ref: string | undefined) {
   return { ...q, ...sinais(q) };
 }
 
-export function usePortadores(enabled = true) {
+export function useParceiros(enabled = true) {
   const q = useQuery({
     enabled,
-    queryKey: [...CHAVEIRO_KEY, "portadores"],
-    queryFn: async () => (await api.get<{ portadores: PortadorExterno[] }>(`${BASE}/portadores`)).portadores,
+    queryKey: [...CHAVEIRO_KEY, "parceiros"],
+    queryFn: async () => (await api.get<{ parceiros: CorretorParceiro[] }>(`${BASE}/parceiros`)).parceiros,
   });
   return { ...q, ...sinais(q) };
 }
@@ -243,8 +271,8 @@ export function useMovimentoAssinado(ref: string) {
       `${BASE}/${encodeURIComponent(ref)}/${acao === "retirar" ? "retirar" : "entregar-proprietario"}`,
       { ...body, acao, finalidade: body.finalidade || null, observacao: body.observacao || null }),
     targets: alvosDoDetalhe(ref),
-    // a new external person may have been registered by this move
-    invalidate: [[...CHAVEIRO_KEY, "lista"], [...CHAVEIRO_KEY, "portadores"]],
+    // a new partner corretor or a new cliente may have been registered by this move
+    invalidate: [[...CHAVEIRO_KEY, "lista"], [...CHAVEIRO_KEY, "parceiros"], ["sw", "clientes"]],
   });
 }
 

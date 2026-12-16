@@ -80,18 +80,18 @@ def test_chaves_checks(db, col, val):
 
 
 @pytest.mark.parametrize("col,val", [
-    ("tipo", "'vizinho'"), ("cpf", "'123.456.789-01'"), ("creci", "repeat('x', 31)"), ("telefone", "repeat('9', 33)"),
+    ("cpf", "'123.456.789-01'"), ("creci", "repeat('x', 31)"), ("telefone", "repeat('9', 33)"),
     ("nome", "' x '"),
 ])
-def test_portadores_checks(db, col, val):
-    base = {"tipo": "'proprietario'", "nome": "'Pessoa Teste'"}
+def test_parceiros_checks(db, col, val):
+    base = {"nome": "'Pessoa Teste'"}
     base[col] = val
-    _refused(db, f"INSERT INTO chave_portadores (org_id, {', '.join(base)}) VALUES ('{ORG}', {', '.join(base.values())})",
+    _refused(db, f"INSERT INTO chave_corretores_parceiros (org_id, {', '.join(base)}) VALUES ('{ORG}', {', '.join(base.values())})",
              "23514")
 
 
-def test_one_portador_per_cpf(db):
-    ins = f"INSERT INTO chave_portadores (org_id, tipo, nome, cpf) VALUES ('{ORG}', 'proprietario', 'Pessoa Um', '00000000191');"
+def test_one_parceiro_per_cpf(db):
+    ins = f"INSERT INTO chave_corretores_parceiros (org_id, nome, cpf) VALUES ('{ORG}', 'Pessoa Um', '00000000191');"
     db.exec(f"SET search_path = social_wiring, public; {ins}")
     _refused(db, ins, "23505")
 
@@ -139,6 +139,6 @@ def test_page_seeded(db):
 
 def test_no_browser_grants(db):
     rows = db.query("""SELECT grantee, table_name FROM information_schema.role_table_grants
-                       WHERE table_schema = 'social_wiring' AND table_name IN ('chaves', 'chave_portadores', 'chave_events')
+                       WHERE table_schema = 'social_wiring' AND table_name IN ('chaves', 'chave_corretores_parceiros', 'chave_events')
                          AND grantee IN ('anon', 'authenticated')""")
     assert rows == []

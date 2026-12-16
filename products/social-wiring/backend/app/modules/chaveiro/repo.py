@@ -5,8 +5,9 @@ The custody STATE of a key lives in ``chaves.status``; every change of it goes t
 RPCs (``chave_create`` / ``chave_transition``), compare-and-set on the current status. Nothing here writes a
 status any other way.
 
-Reads (lists, the latest event per key, the external holders, the corretores, the signing company) go through
-PostgREST, always pinned to ``org_id``. ``MemoriaChaveiroRepo`` is the same contract in memory: it drives the
+Reads (lists, the latest event per key, the partner corretores, the corretores, the signing company) go through
+PostgREST, always pinned to ``org_id``. Owners are SW ``clientes``: looked up, matched by CPF and created through the
+clientes services (``clientes_service`` / ``compradores_service``) -- the chaveiro never keeps a copy of a person. ``MemoriaChaveiroRepo`` is the same contract in memory: it drives the
 seed ``FakeTransitionLog`` (full SQL parity) for the state + events; the migration itself is pinned on a real
 Postgres by ``tests/modules/chaveiro/test_chaveiro_migration.py``.
 """
@@ -28,15 +29,16 @@ from noctusai_lib.domain.transition_log import (
 SCHEMA = "social_wiring"
 T_CHAVES = "chaves"
 T_EVENTOS = "chave_events"
-T_PORTADORES = "chave_portadores"
+T_PARCEIROS = "chave_corretores_parceiros"
+T_CLIENTES = "clientes"
 T_REGISTRY = "imovel_registry"
 T_CORRETORES = "lead_corretores"
 T_IMOBILIARIAS = "org_imobiliarias"
 
 #: Columns of `chaves` the API may write on create (the rest are DEFAULTs / generated).
 COLUNAS_CRIACAO = ("codigo_imovel", "tipo", "descricao", "status", "criada_por")
-#: Columns of `chave_portadores` the API may write.
-COLUNAS_PORTADOR = ("tipo", "nome", "creci", "telefone", "cpf", "criado_por")
+#: Columns of `chave_corretores_parceiros` the API may write.
+COLUNAS_PARCEIRO = ("nome", "creci", "telefone", "cpf", "criado_por")
 
 
 def chave_log_config() -> TransitionLogConfig:
@@ -75,13 +77,20 @@ class ChaveiroRepo(Protocol):
 
     def ultimos_eventos(self, org_id: str, chave_ids: Iterable[str], tipos: Iterable[str]) -> dict[str, dict]: ...
 
-    def criar_portador(self, org_id: str, row: dict) -> dict: ...
+    def criar_parceiro(self, org_id: str, row: dict) -> dict: ...
 
-    def obter_portador(self, org_id: str, portador_id: str) -> Optional[dict]: ...
+    def obter_parceiro(self, org_id: str, parceiro_id: str) -> Optional[dict]: ...
 
-    def portador_por_cpf(self, org_id: str, cpf: str) -> Optional[dict]: ...
+    def parceiro_por_cpf(self, org_id: str, cpf: str) -> Optional[dict]: ...
 
-    def listar_portadores(self, org_id: str) -> list[dict]: ...
+    def listar_parceiros(self, org_id: str) -> list[dict]: ...
+
+    def obter_cliente(self, org_id: str, cliente_id: str) -> Optional[dict]: ...
+
+    def clientes_por_cpf(self, org_id: str, cpf: str) -> list[dict]: ...
+
+    def criar_cliente(self, org_id: str, *, nome: str, celular: Optional[str], cpf: Optional[str],
+                      actor_id: Optional[str]) -> str: ...
 
     def obter_corretor(self, org_id: str, corretor_id: str) -> Optional[dict]: ...
 
@@ -152,25 +161,47 @@ class SupabaseChaveiroRepo:
             out.setdefault(str(r["entity_id"]), dict(r))
         return out
 
-    def criar_portador(self, org_id, row):
-        limpo = {k: v for k, v in row.items() if k in COLUNAS_PORTADOR}
-        res = _t(self.client, T_PORTADORES).insert({**limpo, "org_id": str(org_id)}).execute()
+    def criar_parceiro(self, org_id, row):
+        limpo = {k: v for k, v in row.items() if k in COLUNAS_PARCEIRO}
+        res = _t(self.client, T_PARCEIROS).insert({**limpo, "org_id": str(org_id)}).execute()
         criado = _primeiro(res)
         if criado is None:
-            raise RuntimeError("chave_portadores insert returned no row")
+            raise RuntimeError("chave_corretores_parceiros insert returned no row")
         return criado
 
-    def obter_portador(self, org_id, portador_id):
-        return _primeiro(_t(self.client, T_PORTADORES).select("*").eq("org_id", str(org_id))
-                         .eq("id", str(portador_id)).limit(1).execute())
+    def obter_parceiro(self, org_id, parceiro_id):
+        return _primeiro(_t(self.client, T_PARCEIROS).select("*").eq("org_id", str(org_id))
+                         .eq("id", str(parceiro_id)).limit(1).execute())
 
-    def portador_por_cpf(self, org_id, cpf):
-        return _primeiro(_t(self.client, T_PORTADORES).select("*").eq("org_id", str(org_id)).eq("cpf", cpf)
+    def parceiro_por_cpf(self, org_id, cpf):
+        return _primeiro(_t(self.client, T_PARCEIROS).select("*").eq("org_id", str(org_id)).eq("cpf", cpf)
                          .limit(1).execute())
 
-    def listar_portadores(self, org_id):
-        rows = (_t(self.client, T_PORTADORES).select("*").eq("org_id", str(org_id)).order("nome").execute().data or [])
+    def listar_parceiros(self, org_id):
+        rows = (_t(self.client, T_PARCEIROS).select("*").eq("org_id", str(org_id)).order("nome").execute().data or [])
         return [dict(r) for r in rows if not r.get("anonimizado_em")]
+
+    def obter_cliente(self, org_id, cliente_id):
+        return _primeiro(_t(self.client, T_CLIENTES).select("*").eq("org_id", str(org_id))
+                         .eq("id", str(cliente_id)).limit(1).execute())
+
+    def clientes_por_cpf(self, org_id, cpf):
+        from app.services import clientes_service  # lazy: the person layer is a heavy import
+
+        return clientes_service.clientes_por_cpf(self.client, uuid.UUID(str(org_id)), [cpf])
+
+    def criar_cliente(self, org_id, *, nome, celular, cpf, actor_id):
+        # THE minimal-cliente creation of the person layer (no channel key: they never contacted us) + the
+        # manual-CPF path (stamps cpf_origem='manual'), exactly as "Adicionar comprador" does.
+        from app.modules.card_hub.compradores_service import criar_cliente_minimo
+        from app.services import clientes_service
+
+        org = uuid.UUID(str(org_id))
+        cliente_id = criar_cliente_minimo(self.client, org, nome=nome, celular=celular)
+        if cpf:
+            clientes_service.update_cliente(self.client, org, uuid.UUID(cliente_id), cpf=cpf,
+                                            acting_user_id=actor_id)
+        return cliente_id
 
     def obter_corretor(self, org_id, corretor_id):
         return _primeiro(_t(self.client, T_CORRETORES).select("id,nome,ativo").eq("org_id", str(org_id))
@@ -187,7 +218,7 @@ class MemoriaChaveiroRepo:
     """In memory, same contract. The state + events are the seed ``FakeTransitionLog`` (SQL parity)."""
 
     def __init__(self, *, imoveis: Iterable[tuple[str, str]] = (), corretores: Iterable[dict] = (),
-                 imobiliarias: Optional[dict[str, dict]] = None) -> None:
+                 imobiliarias: Optional[dict[str, dict]] = None, clientes: Iterable[dict] = ()) -> None:
         self.log = FakeTransitionLog(chave_log_config())
         self.imoveis = {(str(o), c) for o, c in imoveis}
         self.corretores = [dict(c) for c in corretores]
@@ -195,7 +226,8 @@ class MemoriaChaveiroRepo:
         self._chaves: list[tuple[str, str]] = []  # (org_id, id) in creation order
         self._editados: dict[tuple[str, str], dict] = {}  # non-state columns edited after creation
         self._numero = itertools.count(1)
-        self.portadores: list[dict] = []
+        self.parceiros: list[dict] = []
+        self.clientes = [dict(c) for c in clientes]  # rows of social_wiring.clientes (org_id, id, nome, cpf, celular)
 
     def imovel_existe(self, org_id, codigo):
         return (str(org_id), codigo) in self.imoveis
@@ -254,24 +286,38 @@ class MemoriaChaveiroRepo:
                 out[str(cid)] = evs[-1]
         return out
 
-    def criar_portador(self, org_id, row):
-        limpo = {k: v for k, v in row.items() if k in COLUNAS_PORTADOR}
-        if limpo.get("cpf") and self.portador_por_cpf(org_id, limpo["cpf"]):
-            raise ValueError("chave_portadores_cpf_uq")
+    def criar_parceiro(self, org_id, row):
+        limpo = {k: v for k, v in row.items() if k in COLUNAS_PARCEIRO}
+        if limpo.get("cpf") and self.parceiro_por_cpf(org_id, limpo["cpf"]):
+            raise ValueError("chave_corretores_parceiros_cpf_uq")
         p = {"id": str(uuid.uuid4()), "org_id": str(org_id), "creci": None, "telefone": None, "cpf": None,
              "anonimizado_em": None, "created_at": agora(), "updated_at": agora(), **limpo}
-        self.portadores.append(p)
+        self.parceiros.append(p)
         return dict(p)
 
-    def obter_portador(self, org_id, portador_id):
-        return next((dict(p) for p in self.portadores if p["org_id"] == str(org_id) and p["id"] == str(portador_id)), None)
+    def obter_parceiro(self, org_id, parceiro_id):
+        return next((dict(p) for p in self.parceiros if p["org_id"] == str(org_id) and p["id"] == str(parceiro_id)), None)
 
-    def portador_por_cpf(self, org_id, cpf):
-        return next((dict(p) for p in self.portadores if p["org_id"] == str(org_id) and p["cpf"] == cpf), None)
+    def parceiro_por_cpf(self, org_id, cpf):
+        return next((dict(p) for p in self.parceiros if p["org_id"] == str(org_id) and p["cpf"] == cpf), None)
 
-    def listar_portadores(self, org_id):
-        return sorted((dict(p) for p in self.portadores if p["org_id"] == str(org_id) and not p["anonimizado_em"]),
+    def listar_parceiros(self, org_id):
+        return sorted((dict(p) for p in self.parceiros if p["org_id"] == str(org_id) and not p["anonimizado_em"]),
                       key=lambda p: p["nome"])
+
+    def obter_cliente(self, org_id, cliente_id):
+        return next((dict(c) for c in self.clientes if c["org_id"] == str(org_id) and c["id"] == str(cliente_id)), None)
+
+    def clientes_por_cpf(self, org_id, cpf):
+        digitos = "".join(ch for ch in cpf if ch.isdigit())
+        return [dict(c) for c in self.clientes if c["org_id"] == str(org_id)
+                and "".join(ch for ch in (c.get("cpf") or "") if ch.isdigit()) == digitos]
+
+    def criar_cliente(self, org_id, *, nome, celular, cpf, actor_id):
+        c = {"id": str(uuid.uuid4()), "org_id": str(org_id), "nome": nome, "nome_completo": nome, "celular": celular,
+             "cpf": cpf, "cpf_origem": "manual" if cpf else None}
+        self.clientes.append(c)
+        return c["id"]
 
     def obter_corretor(self, org_id, corretor_id):
         return next((dict(c) for c in self.corretores if c["org_id"] == str(org_id) and c["id"] == str(corretor_id)), None)
@@ -282,7 +328,7 @@ class MemoriaChaveiroRepo:
 
 __all__ = [
     "COLUNAS_CRIACAO",
-    "COLUNAS_PORTADOR",
+    "COLUNAS_PARCEIRO",
     "ChaveiroRepo",
     "MemoriaChaveiroRepo",
     "SupabaseChaveiroRepo",
