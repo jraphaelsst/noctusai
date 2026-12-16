@@ -999,6 +999,124 @@ class TestCorrigir:
             run(w.service.corrigir("99999999-9999-9999-9999-999999999999", r["id"], ator_id="dono"))
 
 
+class TestCorrigirLiberaIncompletas:
+    """2026-12-16 prod: the 12-15 burst left THREE wrong submissions of one sender -- b5333bbb (ONE11066 + ONE11120's
+    folder, concluido), 65c4617b (ONE11120, no link) and 1d8de7e6 (ONE11066's folder, no code). Correcting only
+    b5333bbb freed C66 + L20 (2.7 h apart: unpairable) while L66 and C20 stayed locked in the two incomplete ones."""
+
+    BURST = datetime(2026, 12, 15, 14, 56, 40, tzinfo=BRT)
+
+    def _cena(self, *, pos_431: bool) -> tuple[World, dict, dict, dict]:
+        w, errada = TestCorrigir()._publicado_errado()
+        seq = _sequencia_de_12_15()
+        l66, c66, l20, c20 = seq
+        w.repo.mensagens.clear()
+        w.repo.atualizar(errada["id"], {"remetente": EDITOR_LID, "ids_mensagens": [c66["id"], l20["id"]],
+                                        "created_at": self.BURST.isoformat()})
+        sem_link = self._incompleta(w, codigo="ONE11120", pasta=None, msg=c20, motivo=svc.MOTIVO_FALTOU_LINK)
+        sem_codigo = self._incompleta(w, codigo=None, pasta=P66, msg=l66, motivo=svc.MOTIVO_FALTOU_CODIGO)
+        if pos_431:  # the messages stored + linked (migration 431's table), WAHA's store re-read gives nothing new
+            for sub, msgs in ((errada, (c66, l20)), (sem_link, (c20,)), (sem_codigo, (l66,))):
+                for m in msgs:
+                    ext = svc.extrair(m["body"])
+                    row = w.repo.registrar_mensagem(ORG, {
+                        "connection_id": CONN, "chat_id": GRUPO, "remetente": EDITOR_LID, "mensagem_id": m["id"],
+                        "enviada_em": svc.epoch_para_datetime(m["timestamp"]).isoformat(),
+                        "recebida_em": self.BURST.isoformat(), "origem": svc.ORIGEM_WEBHOOK, "codigo": ext.codigo,
+                        "drive_folder_url": ext.drive_folder_url, "drive_folder_id": ext.drive_folder_id,
+                        "exclusividade": False})
+                    w.repo.vincular_mensagens([row["id"]], sub["id"])
+        w.grupo_waha = seq
+        w.grupo.clear()
+        w.donos.clear()
+        w.relogio.t = datetime(2026, 12, 16, 9, 0, tzinfo=BRT)  # the operator's correction, the next morning
+        return w, w.repo.obter(errada["id"]), sem_link, sem_codigo
+
+    def _incompleta(self, w: World, *, codigo, pasta, msg, motivo) -> dict:
+        r = w.repo.criar(ORG, {"connection_id": CONN, "chat_id": GRUPO, "remetente": EDITOR_LID, "codigo": codigo,
+                               "drive_folder_url": pasta, "drive_folder_id": ID66 if pasta else None,
+                               "exclusividade": False, "status": svc.AGUARDANDO, "versao": 1,
+                               "due_at": self.BURST.isoformat(), "ids_mensagens": [msg["id"]]})
+        w.repo.transicionar(ORG, r["id"], de=svc.AGUARDANDO, para=svc.INCOMPLETO, evento="incompleto", dados={})
+        w.repo.atualizar(r["id"], {"motivo": motivo, "created_at": (self.BURST + timedelta(seconds=2)).isoformat()})
+        return w.repo.obter(r["id"])
+
+    def _repareia(self, w: World, errada: dict) -> dict:
+        out = run(w.service.corrigir(ORG, errada["id"], ator_id="dono"))
+        for _ in range(3):
+            w.drenar()
+            w.relogio.avancar(31)
+        w.drenar()
+        return out
+
+    def _finais(self, w: World, *ignorar: dict) -> dict:
+        fora = {r["id"] for r in ignorar}
+        return {x["codigo"]: (x["drive_folder_id"], x["status"]) for x in w.repo.rows.values() if x["id"] not in fora}
+
+    @pytest.mark.parametrize("pos_431", [False, True])
+    def test_uma_correcao_libera_as_metades_presas_e_tudo_pareia_certo(self, pos_431):
+        w, errada, sem_link, sem_codigo = self._cena(pos_431=pos_431)
+        out = self._repareia(w, errada)
+        assert sorted(out["liberadas"]) == sorted([sem_link["id"], sem_codigo["id"]])
+        for r in (errada, sem_link, sem_codigo):
+            assert w.repo.obter(r["id"])["status"] == svc.CORRIGIDA
+        assert w.repo.dados_de(sem_link["id"], svc.CORRIGIDA)["liberada_por"] == errada["id"]
+        assert self._finais(w, errada, sem_link, sem_codigo) == {"ONE11066": (ID66, svc.CONCLUIDO),
+                                                                 "ONE11120": (ID20, svc.CONCLUIDO)}
+        assert w.grupo == []  # no "faltou ..." in the group
+        assert w.yt_org.apagados and all(v.startswith(("jPjf", "59II")) for v in w.yt_org.apagados)
+
+    def test_incompleta_de_outra_rajada_nao_e_liberada(self):
+        w, errada, sem_link, sem_codigo = self._cena(pos_431=False)
+        w.repo.atualizar(sem_link["id"], {"created_at": (self.BURST - timedelta(days=2)).isoformat()})
+        out = run(w.service.corrigir(ORG, errada["id"], ator_id="dono", recuperar=True))
+        assert out["liberadas"] == [sem_codigo["id"]]
+        assert w.repo.obter(sem_link["id"])["status"] == svc.INCOMPLETO
+
+    def test_incompleta_de_outro_remetente_nao_e_liberada(self):
+        w, errada, sem_link, sem_codigo = self._cena(pos_431=False)
+        w.repo.atualizar(sem_link["id"], {"remetente": OUTRO})
+        out = run(w.service.corrigir(ORG, errada["id"], ator_id="dono"))
+        assert out["liberadas"] == [sem_codigo["id"]]
+
+    def test_sem_recuperar_nada_e_liberado(self):
+        w, errada, sem_link, sem_codigo = self._cena(pos_431=False)
+        out = run(w.service.corrigir(ORG, errada["id"], ator_id="dono", recuperar=False))
+        assert out["liberadas"] == []
+        assert w.repo.obter(sem_link["id"])["status"] == svc.INCOMPLETO
+
+    def test_um_aviso_so_para_a_correcao_inteira(self):
+        w, errada, sem_link, sem_codigo = self._cena(pos_431=True)
+        run(w.service.corrigir(ORG, errada["id"], ator_id="dono"))
+        assert [k for k, _ in w.donos] == ["video_pronto_corrigido"]
+        texto = w.donos[0][1]
+        assert "os vídeos eram de outro imóvel" in texto and "apagado do YouTube" in texto
+        assert "código ONE11120 sem link (mensagem de 15/12 14:26)" in texto
+        assert "link da pasta 1y3e3XZS… sem código (mensagem de 15/12 11:45)" in texto
+        assert "(sem código)" not in texto
+
+    def test_corrigir_incompleta_sozinha_diz_que_e_pareamento_liberado(self):
+        """The notice of 2026-12-16: 'Submissão do imóvel ONE11120 corrigida (os vídeos eram de outro imóvel):' + an
+        empty list, and '(sem código)' -- read as 'Julia did not find the code in the videos'."""
+        w, errada, sem_link, sem_codigo = self._cena(pos_431=True)
+        longe = (self.BURST - timedelta(days=2)).isoformat()
+        for r in (errada, sem_link):  # the other two lie far from ONE11066's folder: nothing else to release
+            w.repo.atualizar(r["id"], {"created_at": longe})
+        for m in w.repo.mensagens.values():
+            if m["submissao_id"] in (errada["id"], sem_link["id"]):
+                m["enviada_em"] = longe
+        out = run(w.service.corrigir(ORG, sem_codigo["id"], ator_id="dono"))
+        assert out["liberadas"] == [] and out["videos"] == []
+        kind, texto = w.donos[-1]
+        assert kind == "video_pronto_corrigido"
+        assert texto.startswith("🧹 Pareamento incompleto liberado para novo pareamento: link da pasta 1y3e3XZS… sem "
+                                "código (mensagem de 15/12 11:45)")
+        assert "outro imóvel" not in texto and "(sem código)" not in texto and "•" not in texto
+        run(w.service.corrigir(ORG, sem_link["id"], ator_id="dono"))
+        assert "Pareamento incompleto liberado para novo pareamento: código ONE11120 sem link (mensagem de 13/12 14:56)" in w.donos[-1][1]
+        assert "outro imóvel" not in w.donos[-1][1]
+
+
 class TestDesfechoVista:
     def _concluir(self, w: World) -> dict:
         w.upload.pastas[ID_A] = [Video("h", "youtube")]

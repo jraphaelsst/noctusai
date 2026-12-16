@@ -167,7 +167,13 @@ the submission's published videos from YouTube (`videos.delete` needs the `youtu
 only `youtube.upload` they are set private and reported `apagado=false, motivo=escopo`), stops counting its uploads as
 published (so the right re-post is never `ja_publicado`), undoes the property field through
 `imovel_video_youtube_service.remover` (restores the video it replaced, or clears it, in SW AND Vista; its Vista outcome
-goes into the result and the owner notice), marks it `corrigida` and re-reads the group. The field write of a normal
+goes into the result and the owner notice), marks it `corrigida` and re-reads the group. With `recuperar` it also
+releases every `incompleto` submission of the same chat + sender from the same burst (created within 10 min of it, or
+holding a message sent within 10 min of one of its messages) -- `corrigida` too, nothing to undo -- and frees all their
+messages, so the re-pairing sees every half together (2026-12-16: correcting only the wrong pair left the other halves
+locked); their ids come back in `liberadas`. ONE owner notice covers the whole correction; a submission that published
+nothing reads "Pareamento incompleto liberado para novo pareamento: código X sem link (mensagem de dd/mm hh:mm)", never
+"os vídeos eram de outro imóvel". The field write of a normal
 submission passes `kind="youtube"`: a Short can never land in the field.
 The owner is notified of every outcome (`video_pronto_*` kinds); the group hears only about problems, never a
 success. Uploads are `public` by default (`julia_videos_prontos_config.privacy_status`).

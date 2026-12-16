@@ -35,7 +35,9 @@ usually seconds apart, one submission at a time. This module pairs them and hand
   * correction (`corrigir`, `POST /api/julia/videos-prontos/{id}/corrigir`) -- a submission that published another
     property's videos: deleted from YouTube (set private + `motivo=escopo` when the channel grant cannot delete), its
     upload rows no longer count as published, the property field restored or cleared in SW and Vista (S1 `remover`),
-    status `corrigida`; the group is read back so the right pairs go through the normal path.
+    status `corrigida`; the sender's `incompleto` submissions of the same burst are released with it (`liberadas`) and
+    every freed message is re-paired, the group read back too, so the right pairs go through the normal path; ONE
+    owner notice for the whole correction.
   * catch-up (`recuperar_grupo`) -- after a line outage (the watchdog `julia_linha_vigia`) or on demand
     (`POST /api/julia/videos-prontos/recuperar-grupo`): the group's last 50 messages from WAHA, oldest first, through
     `receber` (idempotent by message id).
@@ -63,6 +65,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, AsyncIterator, Awaitable, Callable, Iterable, Optional, Protocol
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 from noctusai_lib.domain.real_estate import PRODUCT_CODE_SCAN_PATTERN
 
@@ -113,6 +116,11 @@ MOTIVO_CORRECAO = "Correção de submissão do grupo Vídeos Prontos (vídeos de
 ESCOPOS_APAGAR: frozenset[str] = frozenset({"https://www.googleapis.com/auth/youtube",
                                             "https://www.googleapis.com/auth/youtube.force-ssl"})
 RETENTAVEIS: frozenset[str] = frozenset({PARCIAL, FALHOU})
+#: `corrigir` releases, with the corrected submission, every `incompleto` of the SAME chat + sender from the same burst
+#: (2026-12-16): created within this of it, or holding a message sent within this of one of its messages
+JANELA_IRMAS_S = JANELA_PAR_S
+#: the owner notice's times (the editor's clock)
+FUSO = ZoneInfo("America/Sao_Paulo")
 
 #: Closed failure reason codes (`motivo`); the human text is `ERROS[motivo]`.
 MOTIVO_FALTOU_CODIGO = "faltou_codigo"
@@ -348,6 +356,9 @@ class SubmissoesRepo(Protocol):
     def registrar_mensagem(self, org_id: Any, row: dict) -> Optional[dict]: ...  # None = already stored (UNIQUE)
     def anular_jobs(self, job_ids: list[str], motivo: str) -> None: ...  # a corrected submission's uploads: no longer "published"
     def mensagens_livres(self, org_id: Any, chat_id: str, remetente: str) -> list[dict]: ...
+    def mensagens_da_submissao(self, submissao_id: Any) -> list[dict]: ...
+    def liberar_mensagens(self, submissao_id: Any) -> int: ...
+    def incompletas(self, org_id: Any, chat_id: str, remetente: str) -> list[dict]: ...
     def vincular_mensagens(self, ids: list[str], submissao_id: Any) -> int: ...  # only still-free rows; count linked
     def atualizar(self, submissao_id: Any, campos: dict) -> None: ...
     def transicionar(self, org_id: Any, submissao_id: Any, *, de: str, para: str, evento: str, dados: dict,
@@ -613,8 +624,13 @@ class JuliaVideosProntosService:
         re-post of the right folder is never skipped as `ja_publicado`); (b) the property field it set is restored to
         the previous video or cleared when there was none -- S1's `remover`, in SW AND Vista, its Vista outcome
         recorded; (c) the submission moves to `corrigida` (transition event + `video_pronto_corrigido`) and its WhatsApp messages stop counting as read;
-        (d) `recuperar` queues the group catch-up, which re-pairs the messages by their own time through the normal
-        path. Raises `SubmissaoNaoEncontrada` / `CorrecaoRecusada`."""
+        (d) `recuperar`: every `incompleto` submission of the SAME chat + sender from the same burst (`_irmas`) is
+        released too -- moved to `corrigida` by the same transition, nothing else to undo (it published nothing) --
+        and the messages of all of them are freed, so the re-pairing sees every half together (2026-12-16: correcting
+        only the wrong pair freed C66 + L20, 2.7 h apart, while L66 and C20 stayed locked in two `incompleto`
+        submissions); then the group catch-up is queued (pre-431 messages live only in `ids_mensagens`) plus a pairing
+        of the sender after the burst delay (the freed rows of migration 431's table). Released ids -> `liberadas`.
+        ONE owner notice for the whole correction. Raises `SubmissaoNaoEncontrada` / `CorrecaoRecusada`."""
         row = self.repo.obter(submissao_id)
         if row is None or str(row.get("org_id")) != str(org_id):
             raise SubmissaoNaoEncontrada(submissao_id)
@@ -636,13 +652,60 @@ class JuliaVideosProntosService:
                                       dados=dados, ator_id=ator_id):
             raise CorrecaoRecusada("estado_mudou", row.get("status"))
         self._evento(org_id, "video_pronto_corrigido", row, **dados)
+        mensagens = {str(row["id"]): self._mensagens_de(row)}
+        liberadas: list[dict] = []
         agendada = False
         if recuperar:
+            for irma in self._irmas(row, mensagens[str(row["id"])]):
+                if self.repo.transicionar(org_id, irma["id"], de=INCOMPLETO, para=CORRIGIDA, evento="corrigida",
+                                          dados={"status_anterior": INCOMPLETO, "liberada_por": str(row["id"])},
+                                          ator_id=ator_id):
+                    self._evento(org_id, "video_pronto_corrigido", irma, status_anterior=INCOMPLETO,
+                                 liberada_por=str(row["id"]))
+                    liberadas.append(irma)
+                    mensagens[str(irma["id"])] = self._mensagens_de(irma)  # before they are freed: the notice times
+            for r in (row, *liberadas):
+                self.repo.liberar_mensagens(r["id"])
             agendada = await self.jobs.enqueue(type=JOB_RECUPERAR_GRUPO, payload={"org_id": str(org_id), "motivo": "correcao"},
                                                scheduled_for=self._agora(), dedupe_key=f"vp:rec:corr:{row['id']}") is not None
-        await self._avisar_correcao(row, videos, campo, escopo)
+            # the freed rows of 431's table are already stored: the catch-up's `receber` sees them as duplicates and
+            # queues nothing, so the sender's pairing is queued here (after the burst delay: the catch-up lands first)
+            await self._agendar_pareamento(org_id, row.get("connection_id"), row["chat_id"], row["remetente"],
+                                           quando=self._agora() + timedelta(seconds=self.wait_seconds),
+                                           chave=f"vp:par:corr:{row['id']}")
+        await self._avisar_correcao(row, videos, campo, escopo, liberadas=liberadas, mensagens=mensagens,
+                                    repareia=agendada)
         return {"submissao_id": str(row["id"]), "status": CORRIGIDA, "videos": videos, "apagados": apagados,
-                "privados": privados, "escopo_insuficiente": escopo, "campo": campo, "recuperacao_agendada": agendada}
+                "privados": privados, "escopo_insuficiente": escopo, "campo": campo, "recuperacao_agendada": agendada,
+                "liberadas": [str(r["id"]) for r in liberadas]}
+
+    def _mensagens_de(self, row: dict) -> list[Mensagem]:
+        try:
+            return [Mensagem.da_linha(m) for m in self.repo.mensagens_da_submissao(row["id"])]
+        except Exception as exc:  # only the notice times + the message-time rule lose precision
+            logger.warning("videos prontos: messages of submissao=%s unreadable (%s)", row.get("id"), type(exc).__name__)
+            return []
+
+    def _irmas(self, row: dict, mensagens: list[Mensagem]) -> list[dict]:
+        """The `incompleto` submissions of the corrected one's chat + sender that came out of the SAME burst: created
+        within `JANELA_IRMAS_S` of it (a reconnect replay creates them all in one go -- the 2026-12-15 case, whose
+        submissions predate migration 431 and carry no message times), OR holding a message sent within
+        `JANELA_IRMAS_S` of one of its messages (a half that could have been the other's partner). Anything else --
+        another sender, another day's lone half -- is left alone."""
+        criada = _quando(row["created_at"]) if row.get("created_at") else None
+        irmas = []
+        for cand in self.repo.incompletas(row["org_id"], row["chat_id"], row["remetente"]):
+            if str(cand["id"]) == str(row["id"]):
+                continue
+            perto = bool(criada and cand.get("created_at")
+                         and abs((_quando(cand["created_at"]) - criada).total_seconds()) <= JANELA_IRMAS_S)
+            if not perto and mensagens:
+                minhas = self._mensagens_de(cand)
+                perto = any(abs((a.enviada_em - b.enviada_em).total_seconds()) <= JANELA_IRMAS_S
+                            for a in minhas for b in mensagens)
+            if perto:
+                irmas.append(cand)
+        return irmas
 
     async def _apagar_videos(self, org_id: Any, publicados: list[dict]) -> list[dict]:
         yt = self._youtube_factory(org_id)
@@ -703,31 +766,61 @@ class JuliaVideosProntosService:
             self._emitir(row["org_id"], "acao_falhou", {"acao": "video_pronto_corrigir_campo", "submissao_id": str(row.get("id"))})
             return {"acao": "falhou", "erro": type(exc).__name__}
 
-    async def _avisar_correcao(self, row: dict, videos: list[dict], campo: dict, escopo: bool) -> None:
-        codigo = row.get("codigo") or "(sem código)"
-        linhas = [f"🧹 Submissão do imóvel {codigo} corrigida (os vídeos eram de outro imóvel):"]
-        for v in videos:
-            if v["apagado"]:
-                linhas.append(f"• {v['youtube_video_id']} apagado do YouTube")
-            elif v.get("privado"):
-                linhas.append(f"• {v['youtube_video_id']} NÃO apagado ({v.get('motivo')}); ficou privado")
-            else:
-                linhas.append(f"• {v['youtube_video_id']} NÃO apagado nem privado -- confira no YouTube Studio")
-        if escopo:
-            linhas.append("A conexão do YouTube não tem permissão para apagar vídeos: reconecte o YouTube autorizando a "
-                          "gestão do canal para que dê para apagar.")
+    async def _avisar_correcao(self, row: dict, videos: list[dict], campo: dict, escopo: bool, *,
+                               liberadas: list[dict], mensagens: dict[str, list[Mensagem]], repareia: bool) -> None:
+        """ONE notice for the whole correction. A submission that published nothing is never "os vídeos eram de outro
+        imóvel" (2026-12-16: an empty list under that header, and "(sem código)" read as "Julia did not find the code
+        in the videos"): it is an incomplete pairing released for a new one, described by the half it held."""
         acao = campo.get("acao")
-        if acao == "restaurado":
-            linhas.append(f"Campo de vídeo do imóvel voltou para o vídeo anterior ({campo.get('anterior')}).")
-        elif acao == "removido":
-            linhas.append("Campo de vídeo do imóvel limpo (não havia vídeo anterior).")
-        if acao in ("restaurado", "removido"):
-            linhas.extend(_linhas_vista_correcao(campo))
-        elif acao == "falhou":
-            linhas.append("⚠️ Não consegui restaurar o campo de vídeo do imóvel. Avise o suporte.")
+        publicou = bool(videos) or acao in ("restaurado", "removido", "falhou")
+        codigo = row.get("codigo")
+        linhas: list[str] = []
+        incompletas = list(liberadas)
+        if publicou:
+            linhas.append(f"🧹 Submissão do imóvel {codigo} corrigida (os vídeos eram de outro imóvel):" if codigo
+                          else "🧹 Submissão corrigida (os vídeos eram de outro imóvel):")
+            for v in videos:
+                if v["apagado"]:
+                    linhas.append(f"• {v['youtube_video_id']} apagado do YouTube")
+                elif v.get("privado"):
+                    linhas.append(f"• {v['youtube_video_id']} NÃO apagado ({v.get('motivo')}); ficou privado")
+                else:
+                    linhas.append(f"• {v['youtube_video_id']} NÃO apagado nem privado -- confira no YouTube Studio")
+            if escopo:
+                linhas.append("A conexão do YouTube não tem permissão para apagar vídeos: reconecte o YouTube autorizando a "
+                              "gestão do canal para que dê para apagar.")
+            if acao == "restaurado":
+                linhas.append(f"Campo de vídeo do imóvel voltou para o vídeo anterior ({campo.get('anterior')}).")
+            elif acao == "removido":
+                linhas.append("Campo de vídeo do imóvel limpo (não havia vídeo anterior).")
+            if acao in ("restaurado", "removido"):
+                linhas.extend(_linhas_vista_correcao(campo))
+            elif acao == "falhou":
+                linhas.append("⚠️ Não consegui restaurar o campo de vídeo do imóvel. Avise o suporte.")
+        elif row.get("status") == INCOMPLETO:
+            incompletas.insert(0, row)
+        else:
+            linhas.append(f"🧹 Submissão desfeita sem nenhum vídeo publicado: {_descrever_metade(row, mensagens.get(str(row['id'])))}.")
+        if incompletas:
+            verbo = "liberado para novo pareamento" if repareia else "desfeito"
+            descricoes = [_descrever_metade(r, mensagens.get(str(r["id"])) or self._mensagens_de(r)) for r in incompletas]
+            if publicou:
+                linhas.append(f"Também {'liberei para novo pareamento' if repareia else 'desfiz'} "
+                              f"{'o pareamento incompleto' if len(descricoes) == 1 else 'os pareamentos incompletos'} "
+                              "da mesma rajada:")
+                linhas.extend(f"• {d}" for d in descricoes)
+            elif len(descricoes) == 1:
+                linhas.append(f"🧹 Pareamento incompleto {verbo}: {descricoes[0]}")
+            else:
+                plural = "liberados para novo pareamento" if repareia else "desfeitos"
+                linhas.append(f"🧹 Pareamentos incompletos {plural}:")
+                linhas.extend(f"• {d}" for d in descricoes)
+        if repareia:
+            linhas.append("Vou reler o grupo e parear de novo pela hora de cada mensagem.")
+        assunto = (f"Vídeos do {codigo}: submissão corrigida" if publicou and codigo
+                   else "Vídeos Prontos: correção de pareamento")
         try:
-            await self._notificar(row["org_id"], "video_pronto_corrigido", f"Vídeos do {codigo}: submissão corrigida",
-                                  "\n".join(linhas))
+            await self._notificar(row["org_id"], "video_pronto_corrigido", assunto, "\n".join(linhas))
         except Exception as exc:
             logger.error("videos prontos: correction notice NOT sent submissao=%s (%s)", row.get("id"), type(exc).__name__)
             self._emitir(row["org_id"], "acao_falhou", {"acao": "video_pronto_aviso_dono", "kind": "video_pronto_corrigido",
@@ -1230,6 +1323,26 @@ class JuliaVideosProntosService:
         return self.repo.listar(org_id, max(1, min(int(limite), 200)))
 
 
+def _descrever_metade(row: dict, mensagens: Optional[list[Mensagem]]) -> str:
+    """What a submission held, for the owner: "código ONE11120 sem link (mensagem de 15/12 14:26)" / "link da pasta
+    1y3e3XZS… sem código (...)" -- the time is the message's own (America/Sao_Paulo), omitted when unknown (a
+    submission older than migration 431 has no stored message)."""
+    codigo, pasta = row.get("codigo"), row.get("drive_folder_id")
+    curta = f"{pasta[:8]}…" if pasta else None
+    if codigo and pasta:
+        texto = f"código {codigo} com a pasta {curta}"
+    elif codigo:
+        texto = f"código {codigo} sem link"
+    elif curta:
+        texto = f"link da pasta {curta} sem código"
+    else:
+        texto = "mensagem sem código nem link"
+    if mensagens:
+        quando = min(m.enviada_em for m in mensagens).astimezone(FUSO)
+        texto += f" (mensagem de {quando:%d/%m %H:%M})"
+    return texto
+
+
 def _rotulo(target_format: Optional[str]) -> str:
     return "Shorts" if target_format == "shorts" else "vídeo"
 
@@ -1404,6 +1517,23 @@ class SupabaseSubmissoesRepo:
     def mensagens_livres(self, org_id: Any, chat_id: str, remetente: str) -> list[dict]:
         res = (self.db.table(T_MENSAGENS).select("*").eq("org_id", str(org_id)).eq("chat_id", chat_id)
                .eq("remetente", remetente).is_("submissao_id", "null").order("enviada_em").limit(200).execute())
+        return list(res.data or [])
+
+    def mensagens_da_submissao(self, submissao_id: Any) -> list[dict]:
+        res = (self.db.table(T_MENSAGENS).select("*").eq("submissao_id", str(submissao_id)).order("enviada_em")
+               .limit(200).execute())
+        return list(res.data or [])
+
+    def liberar_mensagens(self, submissao_id: Any) -> int:
+        """A corrected / released submission's messages wait again (the re-pairing reads them)."""
+        res = (self.db.table(T_MENSAGENS).update({"submissao_id": None}).eq("submissao_id", str(submissao_id))
+               .execute())
+        return len(res.data or [])
+
+    def incompletas(self, org_id: Any, chat_id: str, remetente: str) -> list[dict]:
+        res = (self.db.table(T_SUBMISSOES).select("*").eq("org_id", str(org_id)).eq("chat_id", chat_id)
+               .eq("remetente", remetente).eq("status", INCOMPLETO).order("created_at", desc=True).limit(50)
+               .execute())
         return list(res.data or [])
 
     def vincular_mensagens(self, ids: list[str], submissao_id: Any) -> int:
