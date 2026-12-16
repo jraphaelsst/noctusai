@@ -1,6 +1,6 @@
 /**
  * Configurações → Leitura de documentos (monthly document-reading budget): loading never lies, the summary shows limit,
- * spend, percent, thresholds and whether paid reading is paused, an invalid value is refused before the request, a save
+ * spend, percent, thresholds and that reading goes on past the limit, an invalid value is refused before the request, a save
  * sends the number and writes the answer into the cache, a refused save keeps the typed value and shows the server's
  * sentence. Synthetic values only.
  */
@@ -78,17 +78,31 @@ describe("OrcamentoExtracaoSection", () => {
     expect(rtl.screen.getByTestId("orcamento-limiar-80").textContent).toContain("atingido");
     expect(rtl.screen.getByTestId("orcamento-limiar-90").textContent).toContain("ainda não");
     expect(rtl.screen.getByTestId("orcamento-status-ok")).toBeTruthy();
-    expect(rtl.screen.queryByTestId("orcamento-status-pausada")).toBeNull();
+    expect(rtl.screen.queryByTestId("orcamento-status-limite")).toBeNull();
+    expect(rtl.screen.queryByTestId("orcamento-status-indisponivel")).toBeNull();
   });
 
-  it("says plainly that paid reading is paused at 100%", async () => {
+  it("says the limit was passed and that reading goes on, from 100% up", async () => {
+    api.get.mockResolvedValue(estado({ limiar_atual: 100, gasto_mes_brl: 260, uso_percentual: 130 }));
+    renderSection();
+    const aviso = await rtl.screen.findByTestId("orcamento-status-limite");
+    expect(aviso.textContent).toContain("passou do limite");
+    expect(aviso.textContent).toContain("continua");
+    expect(rtl.screen.getByTestId("orcamento-limiar-100").textContent).toContain("atingido");
+    expect(rtl.screen.getByTestId("orcamento-uso").textContent).toBe("130%");
+    expect(document.body.textContent).not.toMatch(/pausad|param até/);
+  });
+
+  it("when the month's spend cannot be read, says so and never claims the limit was reached", async () => {
     api.get.mockResolvedValue(
-      estado({ limiar_atual: 100, gasto_mes_brl: 200, uso_percentual: 100, leitura_paga_permitida: false }),
+      estado({ limiar_atual: null, gasto_mes_brl: 0, uso_percentual: null, leitura_paga_permitida: false }),
     );
     renderSection();
-    const aviso = await rtl.screen.findByTestId("orcamento-status-pausada");
-    expect(aviso.textContent).toContain("Leitura paga pausada");
-    expect(rtl.screen.getByTestId("orcamento-limiar-100").textContent).toContain("atingido");
+    const aviso = await rtl.screen.findByTestId("orcamento-status-indisponivel");
+    expect(aviso.textContent).toContain("Não foi possível conferir o gasto do mês");
+    expect(aviso.textContent).not.toContain("limite");
+    expect(rtl.screen.queryByTestId("orcamento-status-limite")).toBeNull();
+    expect(rtl.screen.getByTestId("orcamento-gasto").textContent).toBe("—");
   });
 
   it("shows a retry, not a blank page, when the first load fails", async () => {

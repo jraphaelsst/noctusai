@@ -1,0 +1,59 @@
+{
+  "request": {
+    "body": {
+      "cliente_nome": "Cliente Três",
+      "origem_id": "00000000-0000-4000-8000-000000000012",
+      "temperatura": "morno"
+    },
+    "method": "PATCH",
+    "path": "/api/assistant/leads/00000000-0000-4000-8000-000000000103"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "ano": 2026,
+        "anuncio_tier": null,
+        "atendente": null,
+        "atendente_id": null,
+        "atendente_raw": null,
+        "cliente_id": null,
+        "cliente_nome": "Cliente Três",
+        "codigo_imovel": null,
+        "codigo_raw": null,
+        "contato": "(11) 90000-0003",
+        "contato_tipo": "telefone",
+        "corretor": null,
+        "corretor_id": null,
+        "corretor_raw": null,
+        "created_at": "2026-12-01T12:00:00+00:00",
+        "data_entrada": "2026-11-20",
+        "empreendimento": null,
+        "follow_up_data": null,
+        "follow_up_nota": null,
+        "id": "00000000-0000-4000-8000-000000000103",
+        "imoveis_oferecidos": [],
+        "mes": 11,
+        "needs_review": false,
+        "observacoes": null,
+        "org_id": "00000000-0000-4000-8000-0000000000a1",
+        "origem": {
+          "cor": null,
+          "id": "00000000-0000-4000-8000-000000000012",
+          "label": "Site",
+          "slug": "site"
+        },
+        "origem_id": "00000000-0000-4000-8000-000000000012",
+        "origem_raw": "PLACA AZUL",
+        "regiao": null,
+        "source_row": null,
+        "source_sheet": null,
+        "status": null,
+        "temperatura": "morno",
+        "tipo_lead": "desconhecido",
+        "transacao": null,
+        "updated_at": "2026-12-01T12:00:01+00:00"
+      }
+    },
+    "status": 200
+  }
+}

@@ -69,6 +69,21 @@ the contract's `pre-venda-goldens` folder; a test fails when that folder changes
 of the module (`papeis` of `GET /api/pre-venda/eu`). "Quer fazer proposta" asks Financiado or À vista; cash opens `/processos/novo` pre-filled, financed first asks whether the credit is already approved (in the bank's app: straight to the proposal; not yet: the lead goes to the "Aprovação de crédito" column, between "Já visitou" and "Proposta", where it is approved or refused). Every proposal comes from a lead and from a visit that happened (owner 2026-12-11): the Processos header offers "Novo lead" (opens the Leads drawer), never a loose "Nova proposta"; `/processos/novo` without a lead (`pages/processos/NovaPropostaRota.tsx`) says "Comece pelo lead" and creates nothing. A visit records its property (`marcar_visita` `imovel_codigo`), the lead exposes `visitados`, and "Fazer proposta" is offered per visited property (no property recorded: the form asks which). A lead may have several proposals at once; its page lists each (property, stage, link: `leads/components/PropostasDoLead.tsx`). The lead is linked
 in the SAME command that creates the proposal (owner 2026-12-12): the form sends `caso_id` and the server writes the link in the proposal's first event; a request without a lead is refused (422 `lead_obrigatorio`), a financed lead without approved credit is refused before anything exists. The create answer is about the processo only, so the form then reads the lead's case once (`useCasoMudouNoServidor`, the same cache targets as a lead command) and the lead's card moves to "Proposta" in every cached list and board at once.
 
+**Planilha and Relatórios, the server side** (`app/routers/leads_router.py`, `/api/leads/*` -> SW `/api/assistant/leads/*`, contract
+`products/social-wiring/projects/leads-relatorios-CONTRACT.md`): the table of every lead that arrived, quick add, line edit, the filter options,
+the reports (list, open, custom, xlsx/pdf file), the owner's report settings and the canais / atendentes. Same two-hop door as the board
+(strict 401 first, closed method + path list, one SW call per request, SW's 401 becomes a 503). The export is the one answer that is a file:
+`SwCall.arquivo` keeps its bytes, type and name. SW decides who is of the team (403) and who is the owner.
+
+**Planilha and Relatórios, the screens** (`frontend/src/leads/planilha`; they replace the office's "CONTROLE LEADS" spreadsheet). Two more tabs of
+`/leads`: **Planilha** is every lead that arrived, one per line (month / week / other dates, filters and the open line `?linha=` all in the address),
+while Todos / Painel are the CASES in progress; the first line of the tab says so and links across. The header button follows the tab
+("Adicionar à planilha", "Gerar personalizado", "Novo lead"). An edit sends only the changed fields. A canal or atendente nobody recognised is shown
+as it was written. **Relatórios** lists the closings and opens one at `/leads/relatorios/:id` (frozen numbers, Excel / PDF, delivery history; a dry
+run or a missing e-mail service is never said as sent). Tests answer only from `planilha/__goldens__` (copies of
+`products/social-wiring/projects/leads-relatorios-goldens`, freshness gated). Not on screen: the hand-made counts of the old sheet (`payload.referencia`)
+and the spreadsheet import.
+
 **Datas retroativas** (owner 2026-12-14): a late process keeps its REAL moment. "Visita marcada" (`GavetaDia minimo="passado" comHora`) takes a past day up to a year back plus an optional hour (`hora`); "Sim, aconteceu" opens `GavetaVisitaAconteceu` ("Quando foi a visita?", default `momentoDaVisita`: the booked day + hour once passed, else now; a past day with no hour asks it) and sends `realizada_em`; "Novo lead" has "Chegou em" + Hora (default now, `chegou_em` sent only when changed). `leads/components/CampoMomento.tsx` composes the seed `DateField` (max today) with an hour input; `leads/datas.ts` converts the org day + hour to the instant with its offset (`instanteDe`, `momentoDe`, `erroDoMomento`: never the future, never more than a year back). The history shows "· registrado em" when the server's `registrado_em` differs from `quando`.
 
 The property's ad (owner 2026-12-12, phase 1): when a proposal is accepted the case header shows "Tirar o imóvel <código> do anúncio (Vista: site e portais)." with a "Feito" button, and when the deal falls after that, "Negociação caiu — reativar o imóvel <código> no anúncio?" with "Feito" (`processos/components/caso/Cabecalho.tsx` `AvisoDoAnuncio`, from the ficha's `anuncio` + the `anuncio_retirado` / `anuncio_reativado` step the server offers; type `AnuncioPendente`). Staff only; the owners also get it on WhatsApp.
@@ -144,12 +159,15 @@ Boot refuses (`LiveReplyConfigError`) when the switch is on and the WAHA base UR
 key or `ENCRYPTION_KEY` is missing. Messages older than `ASSISTANT_REPLY_MAX_AGE_SECONDS` (900)
 are not answered. Debounce: a conversation must be quiet for `ASSISTANT_REPLY_DEBOUNCE_SECONDS` (4 s) and its whole burst becomes ONE turn and ONE reply (one event per message, same outcome, `dados.lote`); one turn at a time per conversation (in-process lock). The attempt's event is written after the send, so a crash mid-reply can leave no row (`NOC-REMEDIATE[assistant-reply-claim-before-send]`).
 
-## Owner settings (`/configuracoes/leads`, `/configuracoes/processos`)
+## Owner settings (`/configuracoes/leads`, `/relatorios`, `/cadastros`, `/processos`)
 
 Tabs shown only to the owner of each module (pre-venda `eu.papeis` has `dono`; processos `eu.papel == "dono"`); the server
 refuses anyone else's save with 403. **Leads**: Coordenação / Gerência switches per person (PUT `/api/pre-venda/equipe/{id}`,
 saved at once), closing reasons (add / rename / remove / reorder; the key is made from the label once) and the default
-responsible, saved as the whole stored configuration with `versao_base` (PUT `/api/pre-venda/configuracao`). **Processos**:
+responsible, saved as the whole stored configuration with `versao_base` (PUT `/api/pre-venda/configuracao`). **Relatórios**: weekly / monthly /
+WhatsApp / e-mail switches (each saved at once, PUT with only what changed, `/api/leads/relatorios/configuracao`) and the e-mail list (a draft until "Salvar lista");
+under each delivery switch the tab says what REALLY happens (`entrega`: live, dry run, not configured). **Canais e atendentes**: add, rename, switch
+off (never deleted, old leads keep the name) and "Outro jeito de escrever" (the spellings the spreadsheet used). **Processos**:
 default responsible of the steps, post-sale responsible and contract approvers, active staff only (PUT
 `/api/processos/configuracao`, `versao_base` = fingerprint of those grants; SW records each change in
 `processo_permissoes_eventos`). A 409 is shown next to "Salvar" and the typed changes stay. The "Modo implantação" switch

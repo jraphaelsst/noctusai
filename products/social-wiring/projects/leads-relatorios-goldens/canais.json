@@ -1,0 +1,44 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/leads/canais"
+  },
+  "response": {
+    "body": {
+      "data": [
+        {
+          "apelidos": [],
+          "ativo": true,
+          "id": "00000000-0000-4000-8000-000000000011",
+          "nome": "Tráfego pago"
+        },
+        {
+          "apelidos": [],
+          "ativo": true,
+          "id": "00000000-0000-4000-8000-000000000012",
+          "nome": "Site"
+        },
+        {
+          "apelidos": [
+            {
+              "id": "00000000-0000-4000-8000-000000000041",
+              "texto": "PORTAL EX"
+            }
+          ],
+          "ativo": true,
+          "id": "00000000-0000-4000-8000-000000000013",
+          "nome": "Portal Exemplo"
+        },
+        {
+          "apelidos": [],
+          "ativo": false,
+          "id": "00000000-0000-4000-8000-000000000014",
+          "nome": "Canal antigo"
+        }
+      ],
+      "nao_reconhecidos": []
+    },
+    "status": 200
+  }
+}

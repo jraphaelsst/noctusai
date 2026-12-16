@@ -1,0 +1,19 @@
+{
+  "request": {
+    "body": {
+      "ate": "2026-11-01",
+      "de": "2026-11-15",
+      "filtros": {}
+    },
+    "method": "POST",
+    "path": "/api/assistant/leads/relatorios"
+  },
+  "response": {
+    "body": {
+      "campo": "ate",
+      "code": "campo_invalido",
+      "detail": "A data final é anterior à inicial."
+    },
+    "status": 422
+  }
+}

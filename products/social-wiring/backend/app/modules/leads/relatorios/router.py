@@ -1,7 +1,8 @@
 """`/api/assistant/leads` — the Leads table, quick add and Relatórios the assistant BFF drives. Tier `service`, behind the two-hop door
 (same door as pre-venda: product token hop 1, signed user assertion hop 2). Contract: `products/social-wiring/projects/leads-relatorios-CONTRACT.md`.
 
-Reads need the `read` door, commands the `write` door; the report CONFIG (who gets what, the e-mail list) is owner-only.
+Reads need the `read` door, commands the `write` door, and both the module's TEAM (`porta.so_equipe`); the report CONFIG (who gets what, the
+e-mail list) is owner-only. Row edit, filter options and the canais / atendentes are in `cadastros_router.py` (same prefix).
 """
 from __future__ import annotations
 
@@ -9,30 +10,31 @@ from datetime import date
 from typing import Any, Literal, Optional
 from uuid import UUID
 
-from fastapi import Depends, Query
+from fastapi import BackgroundTasks, Depends, Query
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from noctusai_lib.api.access_tiers import access_tier, make_router
-from noctusai_lib.primitives.exceptions import ValidationError_
 
 from app.modules.leads.deps import get_leads_client
-from app.modules.leads.relatorios import exportar, periodos, servico
+from app.modules.leads.relatorios import entrega, exportar, periodos, servico
 from app.modules.leads.relatorios.fonte import FiltrosRelatorio, FonteSupabase
+from app.modules.leads.relatorios.porta import DomainError, org_de as _org, plano as _flat, so_dono as _so_dono, so_equipe as _so_equipe
+from app.modules.leads.routers.leads import get_person_layer_sweep
 from app.modules.leads.schemas import LeadCreate, LeadOut
 from app.modules.leads.services import leads_service
 from app.modules.leads.services.lead_entrada import criar_lead_manual, janela, listar_tabela
 from app.modules.leads.services.query import LeadFilters
 from app.modules.pre_venda.deps import ESCREVER, LER, guarda_hop1
 from app.modules.pre_venda.domain import Caller
-from app.modules.pre_venda.errors import erro as DomainError
 
 router = make_router(tier="service", guard=guarda_hop1, prefix="/api/assistant/leads", tags=["assistant-leads"])
 
 
-def _org(caller: Caller) -> UUID:
-    return UUID(str(caller.org_id))
+def get_entrega() -> entrega.EntregaDeps:
+    """DI seam: the SAME delivery wiring the scheduled run uses, read here only to say what state each channel is in."""
+    return entrega.entrega_padrao()
 
 
 class FiltrosIn(BaseModel):
@@ -60,19 +62,6 @@ class ConfigIn(BaseModel):
     emails: Optional[list[str]] = None
 
 
-def _flat(fn, *args, **kw):
-    """Run a service call; a refused input becomes the BFF's flat `{detail, code}` 422 (not the web door's `{error:{...}}` shape)."""
-    try:
-        return fn(*args, **kw)
-    except ValidationError_ as exc:
-        raise DomainError(422, "campo_invalido", exc.message, campo=(exc.details or {}).get("field")) from None
-
-
-def _so_dono(caller: Caller) -> None:
-    if not caller.is_dono:
-        raise DomainError(403, "papel_insuficiente")
-
-
 # ------------------------------------------------------------------------------------------------------------------ the table
 @router.get("")
 @access_tier("service")
@@ -84,6 +73,7 @@ async def tabela(
     imovel: list[str] = Query(default=[]), q: Optional[str] = None, page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=200),
 ) -> dict[str, Any]:
     """The spreadsheet tab as a query: a month, a week or a free period, newest first, with the table filters. `origem` = canal."""
+    _so_equipe(caller)
     if visao == "livre" and not (de and ate):
         raise DomainError(422, "campo_invalido", "Informe de e ate para a visão livre.")
     inicio, fim = janela(visao, ref or periodos.hoje_sp(), de, ate)
@@ -102,16 +92,22 @@ async def tabela(
 
 @router.post("", status_code=201)
 @access_tier("service")
-async def adicionar(body: LeadCreate, caller: Caller = Depends(ESCREVER), client: Any = Depends(get_leads_client)) -> dict[str, Any]:
-    """Quick add. Same steps as `POST /api/leads`. The imóvel código is required (and must exist); every other field has a default."""
+async def adicionar(
+    body: LeadCreate, background: BackgroundTasks, caller: Caller = Depends(ESCREVER), client: Any = Depends(get_leads_client),
+    sweep: Any = Depends(get_person_layer_sweep),
+) -> dict[str, Any]:
+    """Quick add. Same steps as `POST /api/leads`. The date and the imóvel código (which must exist) are required; the rest has a default."""
+    _so_equipe(caller)
 
     def _criar() -> dict[str, Any]:
-        row, vinculo = criar_lead_manual(client, _org(caller), body)
+        row, vinculo = _flat(criar_lead_manual, client, _org(caller), body)
         refs = leads_service.build_refs(client, _org(caller))
         data = LeadOut.model_validate(leads_service.resolve_lead_out(row, refs)).model_dump(mode="json")
         return {**data, "atendimento_id": vinculo["atendimento_id"], "imoveis": vinculo["imoveis"]}
 
-    return {"data": await run_in_threadpool(_criar)}
+    data = await run_in_threadpool(_criar)
+    background.add_task(sweep)
+    return {"data": data}
 
 
 # ------------------------------------------------------------------------------------------------------------------ reports
@@ -125,6 +121,7 @@ async def listar_relatorios(
     caller: Caller = Depends(LER), client: Any = Depends(get_leads_client), kind: Optional[Literal["semanal", "mensal", "personalizado"]] = None,
     limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0),
 ) -> dict[str, Any]:
+    _so_equipe(caller)
     rows, total = await run_in_threadpool(servico.listar, client, _org(caller), kind=kind, limit=limit, offset=offset)
     return {"data": rows, "total": total, "limit": limit, "offset": offset}
 
@@ -132,6 +129,7 @@ async def listar_relatorios(
 @router.post("/relatorios", status_code=201)
 @access_tier("service")
 async def gerar_personalizado(body: RelatorioPersonalizado, caller: Caller = Depends(ESCREVER), client: Any = Depends(get_leads_client)) -> dict[str, Any]:
+    _so_equipe(caller)
     f = FiltrosRelatorio.from_json(body.filtros.model_dump(exclude_none=True))
     run, _ = await run_in_threadpool(
         _flat, servico.gerar, client, _fonte(client), _org(caller), "personalizado", body.de, body.ate, filtros=f, origem="manual", user_id=caller.user_id,
@@ -142,17 +140,23 @@ async def gerar_personalizado(body: RelatorioPersonalizado, caller: Caller = Dep
 # static paths BEFORE `/relatorios/{run_id}`
 @router.get("/relatorios/configuracao")
 @access_tier("service")
-async def ler_configuracao(caller: Caller = Depends(LER), client: Any = Depends(get_leads_client)) -> dict[str, Any]:
+async def ler_configuracao(
+    caller: Caller = Depends(LER), client: Any = Depends(get_leads_client), deps: entrega.EntregaDeps = Depends(get_entrega),
+) -> dict[str, Any]:
+    """The switches + `entrega`: whether each channel would really send (dry run, no e-mail provider), known before anything is sent."""
     _so_dono(caller)
-    return {"data": await run_in_threadpool(servico.ler_config, client, _org(caller))}
+    data = await run_in_threadpool(servico.ler_config, client, _org(caller))
+    return {"data": data, "entrega": await run_in_threadpool(entrega.estado_dos_canais, _org(caller), deps)}
 
 
-# NOC-REMEDIATE[config-sem-tela]: the report-config screen is the frontend slice of leads-relatorios-CONTRACT.md section 9; tracked: the assistant frontend leads project -- 2026-12-11
 @router.put("/relatorios/configuracao")
 @access_tier("service")
-async def gravar_configuracao(body: ConfigIn, caller: Caller = Depends(ESCREVER), client: Any = Depends(get_leads_client)) -> dict[str, Any]:
+async def gravar_configuracao(
+    body: ConfigIn, caller: Caller = Depends(ESCREVER), client: Any = Depends(get_leads_client), deps: entrega.EntregaDeps = Depends(get_entrega),
+) -> dict[str, Any]:
     _so_dono(caller)
-    return {"data": await run_in_threadpool(_flat, servico.gravar_config, client, _org(caller), caller.user_id, body.model_dump(exclude_none=True))}
+    data = await run_in_threadpool(_flat, servico.gravar_config, client, _org(caller), caller.user_id, body.model_dump(exclude_none=True))
+    return {"data": data, "entrega": await run_in_threadpool(entrega.estado_dos_canais, _org(caller), deps)}
 
 
 @router.get("/relatorios/reconciliacao")
@@ -173,6 +177,7 @@ async def reconciliacao(
 @router.get("/relatorios/{run_id}")
 @access_tier("service")
 async def obter_relatorio(run_id: UUID, caller: Caller = Depends(LER), client: Any = Depends(get_leads_client)) -> dict[str, Any]:
+    _so_equipe(caller)
     run = await run_in_threadpool(servico.obter, client, _org(caller), str(run_id))
     if run is None:
         raise DomainError(404, "nao_encontrado", "Relatório não encontrado.")
@@ -184,6 +189,7 @@ async def obter_relatorio(run_id: UUID, caller: Caller = Depends(LER), client: A
 async def exportar_relatorio(
     run_id: UUID, caller: Caller = Depends(LER), client: Any = Depends(get_leads_client), formato: Literal["xlsx", "pdf"] = Query("xlsx"),
 ) -> Response:
+    _so_equipe(caller)
     run = await run_in_threadpool(servico.obter, client, _org(caller), str(run_id))
     if run is None:
         raise DomainError(404, "nao_encontrado", "Relatório não encontrado.")

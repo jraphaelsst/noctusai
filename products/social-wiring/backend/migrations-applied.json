@@ -136,6 +136,7 @@
     "417_julia_regua_ancora.sql": "e48b5a3252766c3cd7753e7fe20d92197771d959b87fbf03b05168b9e2670ffe",
     "418_permuta_criterios.sql": "1a9e76e7f71805785d45c53f547152b78f9e82be53ec66ecf3f4f9ce2b5d47eb",
     "419_permuta_regioes_one.sql": "510624c98af462cf61a9af053ed1cceb7f510be1c5a32d8f190f782f289b3990",
+    "422_leads_planilha_substituta.sql": "0bc4cda34e4506720a460fe5a2f25cc6f3aff46502d4305234d7a6413f74ba73",
     "423_pre_venda_documentos.sql": "6600e3633a015877816024561062be74bd332e5166cfd567a8cfebdf049b11e7",
     "426_processo_extracao_documentos.sql": "d41cfc4b10452ba6466aa40d8dc81526fa047abf408757ad96332083c4fe965e"
   }

@@ -1,0 +1,20 @@
+{
+  "request": {
+    "body": {
+      "ativo": false
+    },
+    "method": "PATCH",
+    "path": "/api/assistant/leads/atendentes/00000000-0000-4000-8000-000000000021"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "apelidos": [],
+        "ativo": false,
+        "id": "00000000-0000-4000-8000-000000000021",
+        "nome": "Ana Teste"
+      }
+    },
+    "status": 200
+  }
+}

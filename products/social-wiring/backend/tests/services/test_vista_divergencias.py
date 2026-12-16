@@ -212,7 +212,7 @@ def test_certain_switch_on_and_permitted_sends_our_value_to_vista_with_the_conve
     assert campos["ObsVenda"].split("\n")[0] == "Lote 1 Quadra 2" and campos["ObsVenda"].split("\n")[-1].startswith("10/10/26")
     assert h["detalhe"] in campos["ObsVenda"].split("\n") and "proprietário confirmou valor de venda" in h["detalhe"]
     assert "/julia/conversas?contato=jc-1" in h["detalhe"] and h["detalhe"].endswith("(NoctusAI)") and "11988887777" not in h["detalhe"]
-    assert "valor de venda 900000 → 850000" in h["detalhe"]
+    assert "valor de venda 900000 -> 850000" in h["detalhe"]  # Latin-1-safe note (Vista stored → as ?)
     assert _conflitos(db) == [] and _hist(db, acao="aprovacao_pendente") == [] and rep.divergencias_linhas == [] and rep.vista_enviados == 1
     assert db.table("julia_proprietarios_contatos").select("*").execute().data[0]["preco_confirmado"] == 850000.0  # the confirmation stays
 

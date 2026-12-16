@@ -1,0 +1,20 @@
+{
+  "request": {
+    "body": {
+      "nome": "Caio Teste"
+    },
+    "method": "POST",
+    "path": "/api/assistant/leads/atendentes"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "apelidos": [],
+        "ativo": true,
+        "id": "00000000-0000-4000-9000-000000000001",
+        "nome": "Caio Teste"
+      }
+    },
+    "status": 201
+  }
+}

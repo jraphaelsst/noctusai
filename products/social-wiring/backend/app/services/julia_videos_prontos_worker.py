@@ -1,6 +1,7 @@
 """Lifecycle of the Julia "Vídeos Prontos" worker (seed `domain.jobs.Worker`).
 
-Its OWN worker over `julia_videos_prontos.processar` / `.retry` (`julia_videos_prontos_service`): one job runs a whole
+Its OWN worker over the `julia_videos_prontos.*` jobs (`parear` / `executar` / `retry` / `recuperar_grupo`,
+`julia_videos_prontos_service`) and the line watchdog's `julia_linha.religar` (`julia_linha_vigia`): one job runs a whole
 Drive folder through the YouTube upload (download + upload + processing wait per video, minutes), so it must never hold
 the lease of -- or queue in front of -- the re-engagement worker's lead turns. Started / stopped through the
 `ModuleRegistration` startup / shutdown hooks in `app/main.py`; a worker is a side effect, never a precondition for
@@ -21,6 +22,7 @@ from noctusai_lib.api.scheduler import SCHEDULERS_ENABLED_ENV, schedulers_enable
 from noctusai_lib.domain.jobs import JobRepository, RetryPolicy, Worker, make_job_repository
 from noctusai_lib.domain.jobs.lifecycle import WorkerHandle
 
+from app.services import julia_linha_vigia as vigia
 from app.services import julia_videos_prontos_service as svc
 
 logger = logging.getLogger(__name__)
@@ -45,7 +47,9 @@ def build_worker(repo: JobRepository) -> Worker:
     return Worker(
         repo,
         worker_id=worker_id(),
-        handlers=svc.handlers(service_factory=lambda: svc.build_service(jobs=repo)),
+        # the line watchdog (`julia_linha_vigia`) rides this worker: its job is short and rare
+        handlers={**svc.handlers(service_factory=lambda: svc.build_service(jobs=repo)),
+                  **vigia.handlers(vigia_factory=lambda: vigia.build_vigia(jobs=repo))},
         retry_policy=RETRY_POLICY,
         poll_interval_seconds=POLL_SECONDS,
         lease_seconds=LEASE_SECONDS,

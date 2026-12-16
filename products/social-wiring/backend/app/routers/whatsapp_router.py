@@ -323,6 +323,25 @@ def _alert_line_transition(redis_client, connection, previous, status_value: str
         logger.exception("line-down alert failed (conn=%s status=%s)", connection.id, status_value)
 
 
+def get_linha_jobs() -> Any:
+    """Seam: the jobs repository the line watchdog's `julia_linha.religar` job is queued on (tests override)."""
+    from app.services.julia_videos_prontos_service import _jobs_padrao
+
+    return _jobs_padrao()
+
+
+async def _agendar_religamento(redis_client, connection, previous, status_value: str) -> None:
+    """Dead / QR / back-to-WORKING -> ENQUEUE the watchdog job (`julia_linha_vigia`); the repair never runs inline in
+    the webhook. Never raises."""
+    from app.services import julia_linha_vigia as vigia
+
+    try:
+        await vigia.agendar_do_webhook(connection, previous, status_value, redis=redis_client,
+                                       enfileirar=get_linha_jobs().enqueue)
+    except Exception:
+        logger.exception("line watchdog job not queued (conn=%s status=%s)", connection.id, status_value)
+
+
 async def _handle_session_status(envelope: WAHAMessagePayload, *, connection, cfg=None) -> None:
     """Persist + publish a ``session.status`` event.
 
@@ -352,6 +371,7 @@ async def _handle_session_status(envelope: WAHAMessagePayload, *, connection, cf
         _status_redis.set(key, status_value, ex=24 * 3600)
         if connection is not None:
             _alert_line_transition(_status_redis, connection, previous, status_value)
+            await _agendar_religamento(_status_redis, connection, previous, status_value)
     except Exception:
         logger.exception("failed to persist WAHA session status (key=%s)", key)
 
@@ -1056,7 +1076,7 @@ async def _processar_mensagem(
                 julia_videos_prontos_service.ingerir_do_webhook(
                     org_id=connection.org_id, connection_id=connection.id, chat_id=chat_id,
                     remetente=(getattr(payload, "participant", None) or sender), mensagem_id=provider_message_id or None,
-                    texto=payload.body or "",
+                    texto=payload.body or "", enviada_em=_mensagem_em(payload),
                 )
             )
 

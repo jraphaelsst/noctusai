@@ -83,12 +83,22 @@ TIPOS_VIDEOS_PRONTOS: frozenset[str] = frozenset({
     "video_pronto_recebido", "video_pronto_upload_iniciado", "video_pronto_concluido", "video_pronto_parcial",
     "video_pronto_falhou", "video_pronto_sem_videos", "video_pronto_incompleto", "video_pronto_ja_publicado",
     "video_pronto_substituido", "video_pronto_config_alterado",
+    # 2026-12-15: a code + folder paired by MESSAGE time (`{submissao_id, codigo, mensagens, intervalo_s}`); the catch-up
+    # read of the group after a line outage (`{status, motivo, lidas, novas, ja_vistas, ignoradas}`)
+    "video_pronto_pareado", "video_pronto_grupo_recuperado",
+    # `corrigir`: a mis-attributed submission undone (`{apagados, privados, falhas, escopo_insuficiente, campo}`)
+    "video_pronto_corrigido",
 })
 #: The WhatsApp line dropped / came back (webhook `session.status`, `whatsapp_router._handle_session_status`): one
 #: `linha_desconectada` per transition into FAILED (or STOPPED after WORKING), payload `{connection_id, status, julia_ativa,
 #: destinatario_user_id}`; `linha_reconectada` when it is WORKING again after one (`{connection_id}`). Ids/statuses only. Not
 #: fanned out by vocabulary: `julia_notificacoes_service.avisar_linha_desconectada` notifies the line's target itself.
-TIPOS_LINHA: frozenset[str] = frozenset({"linha_desconectada", "linha_reconectada"})
+#: The line watchdog (`julia_linha_vigia`): a repair attempt on a dead line (`linha_religamento_tentado`
+#: `{connection_id, status_antes, origem}`), its outcome (`linha_religada` / `linha_religamento_falhou`
+#: `{connection_id, status_antes, status_depois, passo, motivo}`), and a line that needs a human QR scan
+#: (`linha_requer_qr`). Never a logout.
+TIPOS_LINHA: frozenset[str] = frozenset({"linha_desconectada", "linha_reconectada", "linha_religamento_tentado",
+                                         "linha_religada", "linha_religamento_falhou", "linha_requer_qr"})
 TIPOS: frozenset[str] = (
     TIPOS_NOTIFICAVEIS | TIPOS_DIAGNOSTICO | TIPOS_REENGAJAMENTO | TIPOS_CREDITO | TIPOS_CONSULTA
     | TIPOS_PRIMEIRO_CONTATO | TIPOS_GATE | TIPOS_ALERTA_DONO | TIPOS_JULIA_V2 | TIPOS_CONFIGURACAO

@@ -47,6 +47,15 @@ from noctusai_lib.integrations.vista.observacoes import (
     compor_nota,
     exigir_motivo,
 )
+from noctusai_lib.integrations.vista.video_destaque import (
+    RELACAO_VIDEO,
+    PlanoVideo,
+    VideoDestaqueSubstituido,
+    aplicar_relacao,
+    compor_remocao,
+    compor_substituicao,
+    youtube_id,
+)
 from noctusai_lib.domain.real_estate import (
     Imovel,
     ImovelFoto,
@@ -145,6 +154,8 @@ class FakeVistaAdapter:
         # The `Video` relation, raw (dict-keyed or list, Vista's shape) + per-code errors (unpublished / unknown / 404).
         self._videos: dict[str, Any] = {}
         self._erros_videos: dict[str, Exception] = {}
+        #: Every `Video` relation write that would have reached Vista: `("incluir", code, link)` / `("ocultar", code, VideoCodigo)`.
+        self.videos_relacao_escritas: list[tuple[str, str, str]] = []
         # The outbox-handler writes (lead / fotos / cliente): recorded, never sent; per-operation seeded errors.
         self._erros_escrita: dict[str, Exception] = {}
         self._leads: list[dict[str, Any]] = []
@@ -282,6 +293,67 @@ class FakeVistaAdapter:
         self._atualizacoes.append((code, a_enviar))
         return linha
 
+    # ── The featured YouTube video (same planners as the Real; the relation lives in the seeded `_videos`) ──
+
+    def _relacao_dict(self, code: str) -> dict[str, dict[str, Any]]:
+        raw = self._videos.get(code)
+        if isinstance(raw, list):
+            raw = {str(e.get("VideoCodigo") or i + 1): dict(e) for i, e in enumerate(raw) if isinstance(e, dict)}
+        relacao = {str(k): dict(v) for k, v in (raw or {}).items() if isinstance(v, dict)}
+        self._videos[code] = relacao
+        return relacao
+
+    async def _gravar_video(self, code: str, montar: Any) -> VideoDestaqueSubstituido:
+        if self._erro_escrita is not None:
+            raise self._erro_escrita
+        if self._escrita_permitida is False:
+            raise VistaPermissionDenied(401, "Permissão Negada", "/imoveis/detalhes")
+        if code in self._erros_videos:  # the read (e.g. an unpublished listing) fails before anything is written
+            raise self._erros_videos[code]
+        if code not in self._imoveis:
+            raise VistaNotFound(404, f"imovel {code!r} does not exist", "/imoveis/detalhes")
+        if self._erro_leitura is not None:
+            raise self._erro_leitura
+        atual = {**self._registros.get(code, {}), RELACAO_VIDEO: self._relacao_dict(code)}
+        plano: PlanoVideo = montar(atual)
+        self._registros[code] = {**self._registros.get(code, {}), **plano.campos}
+        self._atualizacoes.append((code, dict(plano.campos)))
+        return await aplicar_relacao(code, plano, incluir=self._incluir_video, ocultar=self._ocultar_video)
+
+    async def _incluir_video(self, code: str, link: str) -> None:
+        self._talvez_falhar("video_relacao")
+        relacao = self._relacao_dict(code)
+        proximo = str(max([int(k) for k in relacao if k.isdigit()] or [0]) + 1)
+        relacao[proximo] = {"VideoCodigo": proximo, "Video": youtube_id(link), "Tipo": "youtube", "Destaque": "Sim", "ExibirNoSite": "Sim"}
+        self.videos_relacao_escritas.append(("incluir", code, link))
+
+    async def _ocultar_video(self, code: str, video_codigo: str) -> None:
+        self._talvez_falhar("video_relacao")
+        entrada = self._relacao_dict(code).get(str(video_codigo))
+        if entrada is not None:
+            entrada.update({"Destaque": "Nao", "ExibirNoSite": "Nao"})
+        self.videos_relacao_escritas.append(("ocultar", code, str(video_codigo)))
+
+    async def substituir_video_destaque(
+        self, code: str, video_url: str, *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        finalidade: str = "venda",
+    ) -> VideoDestaqueSubstituido:
+        validate_imovel_update_payload(code, {"VideoDestaque": video_url})
+        exigir_motivo(motivo, autor)
+        obs = campo_obs(finalidade)
+        return await self._gravar_video(code, lambda atual: compor_substituicao(
+            atual, video_url, campo_nota=obs, fonte=fonte, canal=canal, motivo=motivo, autor=autor))
+
+    async def remover_video_destaque(
+        self, code: str, video_url: str, *, restaurar: Optional[str] = None, motivo: str, autor: str, canal: str = "NoctusAI",
+        fonte: str = "NoctusAI", finalidade: str = "venda",
+    ) -> VideoDestaqueSubstituido:
+        validate_imovel_update_payload(code, {"VideoDestaque": video_url})
+        exigir_motivo(motivo, autor)
+        obs = campo_obs(finalidade)
+        return await self._gravar_video(code, lambda atual: compor_remocao(
+            atual, video_url, restaurar=restaurar, campo_nota=obs, fonte=fonte, canal=canal, motivo=motivo, autor=autor))
+
     async def pode_atualizar_imovel(self) -> Optional[bool]:
         return self._escrita_permitida
 
@@ -289,7 +361,8 @@ class FakeVistaAdapter:
 
     def falhar_escrita(self, operacao: str, erro: Optional[Exception]) -> None:
         """Make ONE write raise `erro` (`enviar_lead` / `cadastrar_fotos_imovel` / `anotar_fotos` (the note after the photos) /
-        `atualizar_cliente` / `buscar_clientes`); None clears it."""
+        `atualizar_cliente` / `buscar_clientes` / `video_relacao` (the `Video` relation step of the featured-video writes));
+        None clears it."""
         if erro is None:
             self._erros_escrita.pop(operacao, None)
         else:

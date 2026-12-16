@@ -97,6 +97,9 @@ vi.mock("@/components/imovel/ImovelNotasCard", () => ({
 vi.mock("@/components/imovel/ImovelSimilaresCard", () => ({
   ImovelSimilaresCard: () => null,
 }));
+vi.mock("@/components/imovel/ImovelVideoYoutubeCard", () => ({
+  ImovelVideoYoutubeCard: () => <div data-testid="mock-video-youtube-card" />,
+}));
 vi.mock("@/hooks/useTeam", () => ({ useTeamMembers: mockUseTeamMembers }));
 
 // The contract reads this page now mounts (`ImovelContratoContainer`,

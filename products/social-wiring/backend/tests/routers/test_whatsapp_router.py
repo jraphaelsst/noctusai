@@ -543,6 +543,29 @@ class TestLineDownAlert:
         self._post(tc, "STOPPED")
         assert len(self._alertas(mock_sb)) == 1
 
+    def test_a_drop_queues_the_watchdog_job_once_per_outage_never_inline(self, client, monkeypatch):
+        """The repair is a JOB (`julia_linha.religar`, deduped per connection + outage), never run in the webhook."""
+        from app.services import julia_linha_vigia as vigia
+
+        tc, mock_sb, db = client
+        self._seed(db, mock_sb, julia=False)
+        jobs: list[dict] = []
+
+        class Jobs:
+            async def enqueue(self, **kw):
+                jobs.append(kw)
+
+        monkeypatch.setattr("app.routers.whatsapp_router.get_linha_jobs", lambda: Jobs())
+        self._post(tc, "WORKING")
+        assert jobs == []
+        self._post(tc, "FAILED")
+        self._post(tc, "FAILED")
+        assert [j["type"] for j in jobs] == [vigia.JOB_RELIGAR] * 2
+        assert jobs[0]["dedupe_key"] == jobs[1]["dedupe_key"]  # the jobs organ keeps one
+        assert jobs[0]["payload"] == {"connection_id": _CONNECTION_ID, "gatilho": "webhook:FAILED"}
+        self._post(tc, "WORKING")
+        assert jobs[-1]["dedupe_key"].startswith("jl:volta:")
+
     def test_healthy_statuses_never_alert(self, client):
         tc, mock_sb, db = client
         self._seed(db, mock_sb, julia=False)

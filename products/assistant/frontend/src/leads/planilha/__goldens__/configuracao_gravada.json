@@ -1,0 +1,42 @@
+{
+  "request": {
+    "body": {
+      "emails": [
+        "dono@example.com"
+      ],
+      "entregar_email": true,
+      "entregar_whatsapp": true,
+      "mensal_ativo": false,
+      "semanal_ativo": true
+    },
+    "method": "PUT",
+    "path": "/api/assistant/leads/relatorios/configuracao"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "atualizado_em": "2026-12-01T12:00:00+00:00",
+        "configurado": true,
+        "emails": [
+          "dono@example.com"
+        ],
+        "entregar_email": true,
+        "entregar_whatsapp": true,
+        "mensal_ativo": false,
+        "semanal_ativo": true
+      },
+      "entrega": {
+        "email": {
+          "estado": "nao_configurado"
+        },
+        "whatsapp": {
+          "destinatarios": 1,
+          "estado": "simulado",
+          "implantacao": false,
+          "sem_telefone": 0
+        }
+      }
+    },
+    "status": 200
+  }
+}

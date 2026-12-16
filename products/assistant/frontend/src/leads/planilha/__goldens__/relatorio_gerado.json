@@ -1,0 +1,213 @@
+{
+  "request": {
+    "body": {
+      "ate": "2026-11-15",
+      "de": "2026-11-01",
+      "filtros": {
+        "canal_id": [
+          "00000000-0000-4000-8000-000000000011"
+        ],
+        "transacao": "venda"
+      }
+    },
+    "method": "POST",
+    "path": "/api/assistant/leads/relatorios"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "filtros": {
+          "canal_id": [
+            "00000000-0000-4000-8000-000000000011"
+          ],
+          "transacao": "venda"
+        },
+        "gerado_em": "2026-12-01T12:00:00+00:00",
+        "gerado_por": "00000000-0000-4000-9000-000000000002",
+        "id": "00000000-0000-4000-9000-000000000001",
+        "kind": "personalizado",
+        "org_id": "00000000-0000-4000-8000-0000000000a1",
+        "origem": "manual",
+        "payload": {
+          "campanhas": {
+            "disponivel": false,
+            "nota": "Sem investimento lançado para o período (lead_campanhas). NOC-REMEDIATE[leads-campanhas-meta]: gasto e CPL direto da Meta Ads ainda não alimentam este relatório.",
+            "por_canal": []
+          },
+          "comparativos": {
+            "ano_anterior": {
+              "ate": "2025-11-15",
+              "de": "2025-11-01"
+            },
+            "anterior": {
+              "ate": "2026-10-31",
+              "de": "2026-10-17"
+            }
+          },
+          "filtros": {
+            "canal_id": [
+              "00000000-0000-4000-8000-000000000011"
+            ],
+            "transacao": "venda"
+          },
+          "funil": {
+            "por_canal": [
+              {
+                "conv_lead_venda_pct": 0.0,
+                "conv_proposta_pct": null,
+                "conv_venda_pct": null,
+                "conv_visita_pct": 0.0,
+                "id": "00000000-0000-4000-8000-000000000011",
+                "label": "Tráfego pago",
+                "leads": 1,
+                "propostas": 0,
+                "total": 1,
+                "vendas": 0,
+                "visitas": 0
+              }
+            ],
+            "por_corretor": [
+              {
+                "conv_lead_venda_pct": 0.0,
+                "conv_proposta_pct": null,
+                "conv_venda_pct": null,
+                "conv_visita_pct": 0.0,
+                "id": "00000000-0000-4000-8000-000000000031",
+                "label": "Corretor A",
+                "leads": 1,
+                "propostas": 0,
+                "total": 1,
+                "vendas": 0,
+                "visitas": 0
+              }
+            ],
+            "total": {
+              "conv_lead_venda_pct": 0.0,
+              "conv_proposta_pct": null,
+              "conv_venda_pct": null,
+              "conv_visita_pct": 0.0,
+              "leads": 1,
+              "propostas": 0,
+              "vendas": 0,
+              "visitas": 0
+            }
+          },
+          "leads": {
+            "ano_anterior": 0,
+            "anterior": 0,
+            "novos": 1,
+            "plano": {
+              "destaque": 0,
+              "sem_informacao": 1,
+              "simples": 0,
+              "super_destaque": 0,
+              "triplo_destaque": 0
+            },
+            "por_atendente": [
+              {
+                "ano_anterior": 0,
+                "anterior": 0,
+                "id": null,
+                "label": "Sem atendente",
+                "share_pct": 100.0,
+                "total": 1,
+                "var_ano_pct": null,
+                "var_anterior_pct": null
+              }
+            ],
+            "por_canal": [
+              {
+                "ano_anterior": 0,
+                "anterior": 0,
+                "id": "00000000-0000-4000-8000-000000000011",
+                "label": "Tráfego pago",
+                "share_pct": 100.0,
+                "total": 1,
+                "var_ano_pct": null,
+                "var_anterior_pct": null
+              }
+            ],
+            "por_corretor": [
+              {
+                "ano_anterior": 0,
+                "anterior": 0,
+                "id": "00000000-0000-4000-8000-000000000031",
+                "label": "Corretor A",
+                "share_pct": 100.0,
+                "total": 1,
+                "var_ano_pct": null,
+                "var_anterior_pct": null
+              }
+            ],
+            "retornos": 0,
+            "sem_tipo": 0,
+            "temperatura": {
+              "frio": 0,
+              "morno": 0,
+              "quente": 0,
+              "sem_informacao": 1
+            },
+            "top_imoveis": [
+              {
+                "codigo": "AP002",
+                "total": 1
+              }
+            ],
+            "total": 1,
+            "transacao": {
+              "locacao": 0,
+              "sem_informacao": 0,
+              "venda": 1
+            },
+            "var_ano_pct": null,
+            "var_anterior_pct": null
+          },
+          "periodo": {
+            "ate": "2026-11-15",
+            "de": "2026-11-01",
+            "kind": "personalizado",
+            "rotulo": "01/11/2026 a 15/11/2026"
+          },
+          "qualidade": {
+            "sem_atendente": 1,
+            "sem_canal": 0,
+            "sem_corretor": 0,
+            "vendas_sem_canal": 0
+          },
+          "vendas": {
+            "ano_anterior": {
+              "valor_centavos": 0,
+              "var_valor_pct": null,
+              "var_vendas_pct": null,
+              "vendas": 0
+            },
+            "anterior": {
+              "valor_centavos": 0,
+              "var_valor_pct": null,
+              "var_vendas_pct": null,
+              "vendas": 0
+            },
+            "dias_ate_venda": {
+              "media": null,
+              "mediana": null,
+              "n": 0
+            },
+            "lista": [],
+            "lista_truncada": false,
+            "por_canal": [],
+            "por_corretor": [],
+            "por_fonte": {},
+            "por_transacao": [],
+            "valor_centavos": 0,
+            "vendas": 0
+          },
+          "versao": 1
+        },
+        "payload_versao": 1,
+        "periodo_fim": "2026-11-15",
+        "periodo_inicio": "2026-11-01"
+      }
+    },
+    "status": 201
+  }
+}

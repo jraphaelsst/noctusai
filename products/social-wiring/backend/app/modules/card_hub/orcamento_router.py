@@ -1,6 +1,7 @@
 """The org's monthly document-extraction budget -- owner-only read and write.
 
-  GET /api/card-hub/extracao/orcamento   -> limit, spend this month, percent, thresholds, whether paid reads are running
+  GET /api/card-hub/extracao/orcamento   -> limit, spend this month, percent, thresholds, whether paid reads run (false only
+                                             while the spend cannot be read)
   PUT /api/card-hub/extracao/orcamento   -> set the limit (BRL, > 0)
 
 Reading and changing what the platform spends on a customer's behalf is the platform owner's call, so both routes need a

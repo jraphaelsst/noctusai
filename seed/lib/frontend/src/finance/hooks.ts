@@ -24,6 +24,7 @@ import { ApiError, type ApiClient } from '../api';
 import { listOps, useCacheWriteMutation } from '../cache-writes';
 import { envelopeOps } from '../organ-kit/cacheOps';
 import { createFetchTransport, errorMessage, keep, signals } from '../organ-kit/query';
+import { saveBlob } from '../utils';
 import { buildQuery } from './format';
 import type {
   AccountBalance,
@@ -140,17 +141,6 @@ export const financeKeys = {
   reports: ['finance', 'reports'] as const,
   statements: ['finance', 'statements'] as const,
 };
-
-function saveBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
 
 /** Plain-fetch transport for a base URL (adds `download` to the commerce transport). */
 export function createFinanceTransport(apiBase: string): FinanceApi {

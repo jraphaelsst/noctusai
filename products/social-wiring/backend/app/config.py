@@ -225,7 +225,7 @@ class SocialWiringSettings(ProductSettings):
     # Julia "Vídeos Prontos" group intake (julia_videos_prontos_service): how long a submission waits after the LAST
     # relevant message (code or Drive folder link) before it is processed -- the editor posts the link and the code a
     # few seconds apart -- and how long a failed / partial submission waits before its ONE automatic retry.
-    julia_youtube_upload_wait_seconds: float = Field(8.0, validation_alias=_com_legado('julia_youtube_upload_wait_seconds'))
+    julia_youtube_upload_wait_seconds: float = Field(30.0, validation_alias=_com_legado('julia_youtube_upload_wait_seconds'))
     julia_youtube_retry_delay_seconds: float = Field(120.0, validation_alias=_com_legado('julia_youtube_retry_delay_seconds'))
     # Julia (lead agent, contract 10.1 M4): limits applied by SW BEFORE a
     # turn is sent to agents. A flood on one chat, or on one number, must not
