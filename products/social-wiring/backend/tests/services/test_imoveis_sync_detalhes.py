@@ -137,11 +137,43 @@ def test_a_code_gone_from_vista_is_marked_removed_in_the_registry_and_never_dele
 
 def test_an_unpublished_code_is_removed_and_hidden():
     db = _db(mirror=[_linha("CA0001")], registry=[_reg("CA0001")])
-    a = FakeVistaAdapter()
+    a = FakeVistaAdapter(incluir_nao_publicados=False)  # a flag-less read answers the stub (vista.md § 4.1)
     a.add_imovel(Imovel(codigo="CA0001", exibir_no_site=False))
     rep = _rodar(_svc(db, a))
     assert rep.removidos == 1
     assert db.table("imoveis").select("*").execute().data[0]["exibir_no_site"] is False
+
+
+def test_an_unpublished_code_read_with_the_flags_stays_and_is_hidden():
+    """2026-12-16: per-property reads carry showInternal+showSuspended, so Vista returns the unpublished record itself: it stays
+    in the catalog (never 'removed') with `exibir_no_site` false -- the showcase still hides it."""
+    db = _db(mirror=[_linha("CA0001")], registry=[_reg("CA0001")])
+    a = FakeVistaAdapter()
+    a.add_imovel(Imovel(codigo="CA0001", exibir_no_site=False, data_atualizacao=date(2026, 12, 1)))
+    rep = _rodar(_svc(db, a))
+    assert rep.removidos == 0
+    assert db.table("imoveis").select("*").execute().data[0]["exibir_no_site"] is False
+    assert db.table("imovel_registry").select("*").execute().data[0]["ativo_no_vista"] is True
+
+
+def test_a_code_missing_from_the_catalog_is_fetched_on_demand_through_refresh_codigo():
+    from app.services.imoveis_service import DETALHE_OK, DETALHE_SUMIU, garantir_no_catalogo
+
+    db = _db()
+    a = FakeVistaAdapter()
+    a.add_imovel(Imovel(codigo="ONE11120", exibir_no_site=False, status="Venda"))
+    feito = asyncio.run(garantir_no_catalogo(db, ORG, "ONE11120", adapter_factory=lambda org: a,
+                                             sync_factory=lambda c, v: _svc(c, v)))
+    assert feito == DETALHE_OK
+    [row] = db.table("imoveis").select("*").execute().data
+    assert row["codigo"] == "ONE11120" and row["exibir_no_site"] is False
+    assert [r["codigo_canonical"] for r in db.table("imovel_registry").select("*").execute().data] == ["ONE11120"]
+    # already in the catalog: no Vista read at all; a code Vista lacks even with the flags: SUMIU, nothing written
+    ja = _db(mirror=[_linha("ONE11120")])
+    assert asyncio.run(garantir_no_catalogo(ja, ORG, "ONE11120", adapter_factory=lambda org: 1 / 0)) == DETALHE_OK
+    assert asyncio.run(garantir_no_catalogo(db, ORG, "ONE99999", adapter_factory=lambda org: a,
+                                            sync_factory=lambda c, v: _svc(c, v))) == DETALHE_SUMIU
+    assert len(db.table("imoveis").select("*").execute().data) == 1
 
 
 def test_a_transport_failure_is_a_failure_never_a_removal():

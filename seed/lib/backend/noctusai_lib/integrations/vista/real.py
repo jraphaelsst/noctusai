@@ -45,6 +45,7 @@ from noctusai_lib.domain.real_estate import (
 )
 from noctusai_lib.integrations.vista.calibration import calibrator
 from noctusai_lib.integrations.vista.client import (
+    INCLUIR_NAO_PUBLICADOS,
     VistaClient,
     VistaConfigError,
     VistaError,
@@ -71,7 +72,9 @@ from noctusai_lib.integrations.vista.escritas import (
 )
 from noctusai_lib.integrations.vista.imovel_normalizer import vista_to_imovel
 from noctusai_lib.integrations.vista.observacoes import campo_obs, exigir_motivo
-from noctusai_lib.integrations.vista.video_destaque import VIDEO_SUBCAMPOS, VideoDestaqueSubstituido, aplicar_relacao
+from noctusai_lib.integrations.vista.video_destaque import (
+    JA_ALINHADO, VIDEO_SUBCAMPOS, DiferencasVideo, VideoDestaqueSubstituido, diferencas_video, gravar_video,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -100,7 +103,7 @@ class VistaRESTAdapter:
     def __init__(
         self, *, base_url: str, api_key: str,
         rate_bucket: str = "vista", rate_per_sec: float | None = None, rate_burst: float | None = None, pooled: bool = False,
-        http_client: httpx.AsyncClient | None = None,
+        http_client: httpx.AsyncClient | None = None, incluir_nao_publicados: bool = INCLUIR_NAO_PUBLICADOS,
     ):
         if not base_url:
             raise VistaNotConfigured(
@@ -116,6 +119,8 @@ class VistaRESTAdapter:
         self._rate = {"rate_bucket": rate_bucket, "rate_per_sec": rate_per_sec, "rate_burst": rate_burst, "pooled": pooled}
         # Injected transport seam for tests (httpx.MockTransport) -- the same DI `VistaClient` takes; None = pooled / per call.
         self._http_client = http_client
+        # Unpublished listings visible to per-property reads (`showInternal`+`showSuspended`, vista.md § 4.1): the client's seam.
+        self._incluir_nao_publicados = incluir_nao_publicados
 
     async def get_property(self, code: str) -> PropertyData | None:
         """Fetch property data by code.
@@ -231,7 +236,8 @@ class VistaRESTAdapter:
     # `social-wiring-imoveis-vista-2026-08`, Phase 2 follow-up. — 2026-08-03
 
     def _client(self) -> VistaClient:
-        return VistaClient(self._base_url, self._api_key, http_client=self._http_client, **self._rate)
+        return VistaClient(self._base_url, self._api_key, http_client=self._http_client,
+                           incluir_nao_publicados=self._incluir_nao_publicados, **self._rate)
 
     async def get_imovel(self, code: str) -> Imovel | None:
         """Full canonical listing for one code.
@@ -643,9 +649,36 @@ class VistaRESTAdapter:
         if not validate_product_code(code):
             raise ValueError(f"invalid Vista product code {code!r}")
         client = self._client()
-        plano = await client.substituir_video_destaque(
+        plano = await client.planejar_substituicao(
             code, video_url, motivo=motivo, autor=autor, canal=canal, fonte=fonte, finalidade=finalidade)
-        return await aplicar_relacao(code, plano, incluir=client.cadastrar_video_imovel, ocultar=client.ocultar_video_imovel)
+        return await self._gravar_video(client, code, plano)
+
+    @staticmethod
+    async def _gravar_video(client: Any, code: str, plano: Any) -> VideoDestaqueSubstituido:
+        """Root PUT + relation, independent (`gravar_video`): a duplicity refusal of the root never skips the relation."""
+        return await gravar_video(code, plano, gravar_raiz=client.gravar_plano_video, incluir=client.cadastrar_video_imovel,
+                                  ocultar=client.ocultar_video_imovel, destacar=client.destacar_video_imovel)
+
+    async def verificar_video_destaque(self, code: str, video_url: str, *, finalidade: str = "venda") -> DiferencasVideo:
+        """See the Protocol. One `GET /imoveis/detalhes` (note + `VideoDestaque` + `Video`), compared offline."""
+        if not validate_product_code(code):
+            raise ValueError(f"invalid Vista product code {code!r}")
+        atual = await self._client().ler_video_destaque(code, finalidade=finalidade)
+        return diferencas_video(atual, video_url, campo_nota=campo_obs(finalidade))
+
+    async def realinhar_video_destaque(
+        self, code: str, video_url: str, *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        finalidade: str = "venda",
+    ) -> VideoDestaqueSubstituido:
+        """See the Protocol. Root PUT (`VistaClient.realinhar_video_destaque`, PROVEN route) then the relation (UNPROVEN routes)."""
+        if not validate_product_code(code):
+            raise ValueError(f"invalid Vista product code {code!r}")
+        client = self._client()
+        plano = await client.planejar_realinhamento(
+            code, video_url, motivo=motivo, autor=autor, canal=canal, fonte=fonte, finalidade=finalidade)
+        if plano is None:
+            return JA_ALINHADO
+        return await self._gravar_video(client, code, plano)
 
     async def remover_video_destaque(
         self, code: str, video_url: str, *, restaurar: Optional[str] = None, motivo: str, autor: str, canal: str = "NoctusAI",
@@ -655,9 +688,9 @@ class VistaRESTAdapter:
         if not validate_product_code(code):
             raise ValueError(f"invalid Vista product code {code!r}")
         client = self._client()
-        plano = await client.remover_video_destaque(
+        plano = await client.planejar_remocao(
             code, video_url, restaurar=restaurar, motivo=motivo, autor=autor, canal=canal, fonte=fonte, finalidade=finalidade)
-        return await aplicar_relacao(code, plano, incluir=client.cadastrar_video_imovel, ocultar=client.ocultar_video_imovel)
+        return await self._gravar_video(client, code, plano)
 
     async def pode_atualizar_imovel(self) -> Optional[bool]:
         """Is this key allowed to `PUT /imoveis/detalhes`? Non-mutating (empty PUT on a NON-EXISTENT code, no `cadastro`).

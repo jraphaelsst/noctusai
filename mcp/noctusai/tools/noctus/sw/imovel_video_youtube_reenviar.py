@@ -3,8 +3,12 @@
   confirm=False (default)  POST /api/imoveis/videos-youtube/reenviar-vista {codigo, dry_run: true}   -> what WOULD happen; ZERO writes
   confirm=True             POST {codigo, dry_run: false} -> sends Vista's `VideoDestaque` (+ our dated ObsVenda line) once
 
-The product decides per código: ``enviado`` | ``falhou`` | ``ja_enviado`` (its latest send outcome already succeeded: idempotent) |
-``enviaria`` (dry run) | ``sem_video`` | ``origem_vista``. ``org_id`` targets another org (default: the credential's org).
+The product decides per código by READING Vista (2026-12-16): ``ja_enviado`` only when Vista is in step with the whole contract
+(``VideoDestaque`` = the link, it is the featured+shown entry of the ``Video`` relation, no other entry featured or shown);
+otherwise ``enviaria`` (dry run, with ``resultado.diferencas`` = what is out of step) / ``enviado`` | ``falhou`` (the contract
+re-applied: other links noted in ObsVenda once, hidden; the current one featured). When Vista cannot be read the history decides
+and ``resultado.leitura_vista`` says why. Also ``sem_video`` | ``origem_vista``. ``org_id`` targets another org (default: the
+credential's org).
 Rules: products/social-wiring/backend/app/services/imovel_video_youtube_service.py (``reenviar_ao_vista``).
 
 Config (env, repo-root ``.env``, read by ``tools.noctus.sw._config``): ``NOCTUS_SW_URL`` + ``NOCTUS_SW_SERVICE_KEY`` (platform
@@ -74,8 +78,9 @@ def register(server) -> None:
         name="noctus.sw.imovel_video_youtube_reenviar",
         description=("Resend to Vista an imóvel's published YouTube video (VideoDestaque + a dated ObsVenda line) that was set in "
                      "social-wiring but never reached Vista. codigo=ONE8048; confirm=False (default) is a dry run reporting what "
-                     "would happen (enviaria | ja_enviado | sem_video | origem_vista); confirm=True sends it once (idempotent: a video "
-                     "whose latest send already succeeded is never sent twice). org_id targets another org. "
+                     "would happen (enviaria + resultado.diferencas | ja_enviado | sem_video | origem_vista); 'already sent' is decided by "
+                     "READING Vista (VideoDestaque + the featured entry of the Video relation, no other shown); confirm=True "
+                     "re-applies the whole contract once (old links noted in ObsVenda and hidden). org_id targets another org. "
                      "Needs NOCTUS_SW_URL + NOCTUS_SW_SERVICE_KEY (platform service key; fallback NOCTUS_SW_TOKEN)."),
     )
     def _imovel_video_youtube_reenviar(codigo: str, confirm: bool = False, org_id: str = "") -> dict:

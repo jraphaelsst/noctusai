@@ -429,7 +429,7 @@ def waha_msg(texto: str, *, enviada_em: datetime, keyid: str, remetente: str = E
 
 
 class World:
-    def __init__(self, org: str = ORG, *, ciclo_video_factory=None) -> None:
+    def __init__(self, org: str = ORG, *, ciclo_video_factory=None, garantir_catalogo=None) -> None:
         self.org = org
         svc.limpar_cache_config()  # the webhook path's process-wide config cache: every world starts clean
         self.upload = FakeUpload()
@@ -465,7 +465,7 @@ class World:
             wait_seconds=30.0, retry_delay_seconds=120.0, agora=self.relogio,
             job_vivo=lambda job: bool(job.get("vivo")),  # a test marks the child whose process still beats
             trava=self.trava, ler_grupo=self._ler_grupo, listar_pasta=self._listar_pasta,
-            youtube_factory=lambda org: self.yt_org,
+            youtube_factory=lambda org: self.yt_org, garantir_catalogo=garantir_catalogo,
         )
 
     def _listar_pasta(self, url):

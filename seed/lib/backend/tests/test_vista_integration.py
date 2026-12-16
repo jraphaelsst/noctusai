@@ -52,7 +52,8 @@ async def test_fake_returns_seeded_payload() -> None:
     assert isinstance(result, VistaCallResult)
     assert result.status == 200
     assert result.data == {"Codigo": "ONE10121"}
-    assert fake.calls == [("/imoveis/detalhes", ["imovel", "key", "pesquisa"])]
+    # per-property calls carry showInternal + showSuspended (the client seam, vista.md § 4.1)
+    assert fake.calls == [("/imoveis/detalhes", ["imovel", "key", "pesquisa", "showInternal", "showSuspended"])]
 
 
 @pytest.mark.asyncio

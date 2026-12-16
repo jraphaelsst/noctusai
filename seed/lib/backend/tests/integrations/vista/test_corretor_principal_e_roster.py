@@ -42,7 +42,7 @@ def test_the_unpublished_stub_keeps_its_corretor_relation_on_the_exception():
 
 
 def test_the_fake_adapter_unpublished_record_carries_the_corretor_relation():
-    a = FakeVistaAdapter()
+    a = FakeVistaAdapter(incluir_nao_publicados=False)  # a flag-less read (vista.md § 4.1)
     a.add_imovel(Imovel(codigo="ONE10959", exibir_no_site=False, data_atualizacao=date(2026, 11, 1), corretores=[Corretor(codigo="56", nome="Priscila")]))
     with pytest.raises(VistaRecordUnpublished) as e:
         asyncio.run(a.refresh_imovel("ONE10959"))

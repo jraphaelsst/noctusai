@@ -66,3 +66,11 @@ def test_http_errors_surface_with_a_code_and_the_network_error_never_leaks_the_b
         raise httpx.ConnectError("down", request=_req)
     out = tool.imovel_video_youtube_reenviar("ONE8048", _transport=httpx.MockTransport(boom))
     assert out["error"]["codigo"] == "erro_de_rede" and TOKEN not in json.dumps(out)
+
+
+def test_dry_run_surfaces_the_differences_vista_reported():
+    """2026-12-16 (ONE8048): the product reads Vista; the dry run returns what is out of step, passed through untouched."""
+    dif = ["lista de vídeos: vídeo antigo https://www.youtube.com/watch?v=kgRwdAQrer8 visível no site (VideoCodigo 1; será ocultado)"]
+    corpo = {"data": {"codigo": "ONE8048", "status": "enviaria", "dry_run": True, "diferencas": dif, "leitura_vista": None}}
+    out = tool.imovel_video_youtube_reenviar("ONE8048", _transport=_t([], corpo=corpo))
+    assert out["resultado"]["diferencas"] == dif and out["resultado"]["leitura_vista"] is None
