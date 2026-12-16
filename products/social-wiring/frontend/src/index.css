@@ -1,3 +1,5 @@
 @import "@noctusai/seed/index.css";
+/* The work-screen kit's look (scoped under `.ws`): the Chaveiro screens are built on it. */
+@import "@noctusai/lib/components/workscreen/workscreen.css";
 /* Tailwind v4: this product's JS config (the seed factory) stays the theme + content source. */
 @config "../tailwind.config.ts";

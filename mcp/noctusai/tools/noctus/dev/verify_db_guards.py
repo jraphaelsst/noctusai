@@ -15208,6 +15208,99 @@ _SW_431_PROBES: tuple[GuardProbe, ...] = (
 )
 
 
+
+_M_CHAVEIRO = "432_chaveiro.sql"
+_T_CHAVEIRO = (f"{_S}.chaves", f"{_S}.chave_portadores", f"{_S}.chave_events")
+
+
+def _ch_probe(probe_id: str, *, guard_name: str, rationale: str, ops_sql: str, cond: str, what: str) -> GuardProbe:
+    # `guard_name=` stays a keyword literal at each call: the keeper reads a branch's probes from the syntax tree
+    return _sw_junction_probe(
+        probe_id=f"chaveiro.{probe_id}", guard_name=guard_name, migration=_M_CHAVEIRO, rationale=rationale,
+        fixtures=("registry",), ops_sql=ops_sql, sqlstate_condition=cond, what=what, tabelas=_T_CHAVEIRO,
+    )
+
+
+def _ch_chave_ins(col: str = "", val: str = "") -> str:
+    extra_c, extra_v = (f", {col}", f", {val}") if col else ("", "")
+    return (f"    INSERT INTO {_S}.chaves (org_id, codigo_imovel{extra_c})\n"
+            f"    VALUES (v_org, v_codigo{extra_v});")
+
+
+def _ch_portador_ins(col: str = "", val: str = "") -> str:
+    vals = {"org_id": "v_org", "tipo": "'proprietario'", "nome": "'Noc Probe'"}
+    if col:
+        vals[col] = val
+    return (f"    INSERT INTO {_S}.chave_portadores ({', '.join(vals)})\n"
+            f"    VALUES ({', '.join(vals.values())});")
+
+
+#: Migration 432 -- the chaveiro: one row per physical key, its custody state, the external holders.
+#: (The transition-log guards of `chave_events` -- append-only, seq, creation-first -- are derived from the
+#: render's config marker by `transition_log_guard_probes`.)
+_SW_432_PROBES: tuple[GuardProbe, ...] = (
+    _ch_probe(
+        "chaves.tipo_valido", guard_name="chaves_tipo_valido",
+        rationale="The key type is a closed list the label and the termo print; an unknown one prints nonsense.",
+        ops_sql=_ch_chave_ins("tipo", "'noc_probe_bogus'"), cond=_CHECK, what="a key with an unknown tipo",
+    ),
+    _ch_probe(
+        "chaves.status_valido", guard_name="chaves_status_valido",
+        rationale="The custody state drives every movement and every count; an unknown state is a key nobody can move.",
+        ops_sql=_ch_chave_ins("status", "'noc_probe_bogus'"), cond=_CHECK, what="a key with an unknown status",
+    ),
+    _ch_probe(
+        "chaves.descricao_tamanho", guard_name="chaves_descricao_tamanho",
+        rationale="The description is printed on the label and the termo; a page-long one breaks both.",
+        ops_sql=_ch_chave_ins("descricao", "repeat('x', 201)"), cond=_CHECK, what="a 201-char key description",
+    ),
+    _ch_probe(
+        "chaves.numero_unico", guard_name="chaves_numero_unico",
+        rationale="The label reference CH-000123 is derived from `numero`; two keys with one number share one label.",
+        ops_sql=_ch_chave_ins("numero", "-424242") + "\n" + _ch_chave_ins("numero", "-424242"), cond=_UNIQ,
+        what="two keys with the same label number",
+    ),
+    _ch_probe(
+        "portadores.tipo_valido", guard_name="chave_portadores_tipo_valido",
+        rationale="Who may hold a key is a closed list (partner corretor, owner, new owner); it is the termo's wording.",
+        ops_sql=_ch_portador_ins("tipo", "'noc_probe_bogus'"), cond=_CHECK, what="a key holder with an unknown tipo",
+    ),
+    _ch_probe(
+        "portadores.cpf_formato", guard_name="chave_portadores_cpf_formato",
+        rationale="CPF is stored as 11 digits only: the one-row-per-person index and the masking depend on it.",
+        ops_sql=_ch_portador_ins("cpf", "'123.456.789-01'"), cond=_CHECK, what="a punctuated CPF",
+    ),
+    _ch_probe(
+        "portadores.nome_tamanho", guard_name="chave_portadores_nome_tamanho",
+        rationale="The holder's name is the signer of the termo; a blank one is a termo nobody signed.",
+        ops_sql=_ch_portador_ins("nome", "' x '"), cond=_CHECK, what="a key holder with a blank name",
+    ),
+    _ch_probe(
+        "portadores.creci_tamanho", guard_name="chave_portadores_creci_tamanho",
+        rationale="CRECI is printed on the termo; an unbounded value is free text where a registration number belongs.",
+        ops_sql=_ch_portador_ins("creci", "repeat('9', 31)"), cond=_CHECK, what="a 31-char CRECI",
+    ),
+    _ch_probe(
+        "portadores.telefone_tamanho", guard_name="chave_portadores_telefone_tamanho",
+        rationale="A phone is at most an E.164 number with formatting; anything longer is not a phone.",
+        ops_sql=_ch_portador_ins("telefone", "repeat('9', 33)"), cond=_CHECK, what="a 33-char telefone",
+    ),
+    _ch_probe(
+        "portadores.cpf_uq", guard_name="chave_portadores_cpf_uq",
+        rationale="The same CPF is the same person: a second row splits one person's key history in two.",
+        ops_sql=_ch_portador_ins("cpf", "'00000000191'") + "\n" + _ch_portador_ins("cpf", "'00000000191'"),
+        cond=_UNIQ, what="two key holders with the same CPF",
+    ),
+    _ch_probe(
+        "eventos.tipo_valido", guard_name="chave_events_tipo_valido",
+        rationale="The movement vocabulary is closed (retirada, devolvida, entregue...); metrics count by it.",
+        ops_sql=(f"    INSERT INTO {_S}.chave_events (org_id, entity_id, seq, from_state, to_state, event_type, actor_kind)\n"
+                 "    VALUES (v_org, gen_random_uuid(), 2, 'no_escritorio', 'retirada', 'noc_probe_bogus', 'user');"),
+        cond=_CHECK, what="a key event with an unknown type",
+    ),
+)
+
+
 _SW_373_MIGRATION = "373_cs_direcao_producao.sql"
 _SW_373_INSERT = (
     f"    INSERT INTO {_SW362}.cs_post_eventos (org_id, post_id, tipo, dados) "
@@ -16310,6 +16403,7 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_SW_JULIA_ENVIO_PROBES,
     *_SW_372_PROBES,
     *_SW_431_PROBES,
+    *_SW_432_PROBES,
     *_SW_376_PROBES,
     *_SW_381_PROBES,
     *_SW_JULIA_CAPTACAO_PROBES,
