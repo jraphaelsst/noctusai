@@ -138,7 +138,7 @@ class TestFakeRefresh:
         assert got.valor_venda == 1.0 and got.foto_destaque is None and got.banheiro_social is None and got.codigo_imobiliaria is None
 
     def test_unknown_is_not_found_and_hidden_is_unpublished(self):
-        f = FakeVistaAdapter()
+        f = FakeVistaAdapter(incluir_nao_publicados=False)  # a flag-less read (vista.md § 4.1)
         f.add_imovel(Imovel(codigo="CA2", exibir_no_site=False))
         with pytest.raises(VistaNotFound):
             asyncio.run(f.refresh_imovel("CA9"))

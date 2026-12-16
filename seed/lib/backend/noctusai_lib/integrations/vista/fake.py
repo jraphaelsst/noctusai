@@ -41,6 +41,9 @@ from typing import Any, Mapping, Optional
 
 from .client import (
     DEFAULT_PAGE_SIZE,
+    ENDPOINTS_POR_IMOVEL,
+    INCLUIR_NAO_PUBLICADOS,
+    PARAMS_NAO_PUBLICADOS,
     WRITE_DENIED,
     WRITE_PERMITTED,
     VistaCallResult,
@@ -82,8 +85,15 @@ class FakeVistaClient:
         *,
         configured: bool = True,
         base_url: str = "https://fake-vista.local",
+        incluir_nao_publicados: bool = INCLUIR_NAO_PUBLICADOS,
+        nao_publicados: Optional[dict[str, Any]] = None,
     ) -> None:
         self._responses: dict[str, Any] = dict(responses or {})
+        #: Parity with `VistaClient(incluir_nao_publicados=...)`: the per-property endpoints carry `showInternal` + `showSuspended`.
+        self._incluir_nao_publicados = incluir_nao_publicados
+        #: codigo -> the `/imoveis/detalhes` record of an UNPUBLISHED listing: returned only with BOTH flags, else `[]`
+        #: (the live behaviour, vista.md § 4.1, probe 2026-12-16).
+        self._nao_publicados: dict[str, Any] = dict(nao_publicados or {})
         self._errors: dict[str, VistaError] = dict(errors or {})
         self._configured = configured
         self._base_url = base_url.rstrip("/")
@@ -112,6 +122,8 @@ class FakeVistaClient:
             raise VistaConfigError(
                 "Vista is not configured (VISTA_BASE_URL / VISTA_API_KEY missing)"
             )
+        if self._incluir_nao_publicados and endpoint in ENDPOINTS_POR_IMOVEL:
+            params_keys = [*params_keys, *PARAMS_NAO_PUBLICADOS]
         self.calls.append((endpoint, sorted(params_keys)))
         if endpoint in self._errors:
             raise self._errors[endpoint]
@@ -141,6 +153,9 @@ class FakeVistaClient:
         self, codigo: str, *, fields: list[Any]
     ) -> VistaCallResult:
         result = self._resolve("/imoveis/detalhes", ["imovel", "key", "pesquisa"])
+        if codigo in self._nao_publicados:
+            data = self._nao_publicados[codigo] if self._incluir_nao_publicados else []
+            result = VistaCallResult(data=data, status=200, latency_ms=0, endpoint=result.endpoint, params_keys=result.params_keys)
         _assert_detalhes_describes_record(result, codigo)
         return result
 
@@ -333,6 +348,40 @@ class FakeVistaClient:
             raise escrita
         self._resolve("/imoveis/detalhes", ["cadastro", "imovel", "key"])
         self.updates.append((codigo, campos))
+
+    async def planejar_substituicao(
+        self, codigo: str, video_url: str, *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        finalidade: str = "venda",
+    ) -> PlanoVideo:
+        validate_imovel_update_payload(codigo, {CAMPO_VIDEO_DESTAQUE: video_url})
+        exigir_motivo(motivo, autor)
+        obs = campo_obs(finalidade)
+        return compor_substituicao(await self._ler_video_destaque(codigo, obs), video_url, campo_nota=obs, fonte=fonte, canal=canal,
+                                   motivo=motivo, autor=autor)
+
+    async def planejar_realinhamento(
+        self, codigo: str, video_url: str, *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        finalidade: str = "venda",
+    ) -> Optional[PlanoVideo]:
+        validate_imovel_update_payload(codigo, {CAMPO_VIDEO_DESTAQUE: video_url})
+        exigir_motivo(motivo, autor)
+        obs = campo_obs(finalidade)
+        return compor_realinhamento(await self._ler_video_destaque(codigo, obs), video_url, campo_nota=obs, fonte=fonte,
+                                    canal=canal, motivo=motivo, autor=autor)
+
+    async def planejar_remocao(
+        self, codigo: str, video_url: str, *, restaurar: Optional[str] = None, motivo: str, autor: str, canal: str = "NoctusAI",
+        fonte: str = "NoctusAI", finalidade: str = "venda",
+    ) -> PlanoVideo:
+        validate_imovel_update_payload(codigo, {CAMPO_VIDEO_DESTAQUE: video_url})
+        exigir_motivo(motivo, autor)
+        obs = campo_obs(finalidade)
+        return compor_remocao(await self._ler_video_destaque(codigo, obs), video_url, restaurar=restaurar, campo_nota=obs,
+                              fonte=fonte, canal=canal, motivo=motivo, autor=autor)
+
+    async def gravar_plano_video(self, codigo: str, plano: PlanoVideo) -> VistaCallResult:
+        self._gravar(codigo, plano.campos)
+        return VistaCallResult(data={}, status=200, latency_ms=0, endpoint="/imoveis/detalhes", params_keys=[])
 
     async def substituir_video_destaque(
         self, codigo: str, video_url: str, *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",

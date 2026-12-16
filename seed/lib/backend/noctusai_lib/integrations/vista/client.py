@@ -23,8 +23,8 @@ from noctusai_lib.integrations import rate_limit
 
 from .observacoes import OBS_CLIENTE, campo_obs, compor_campos, compor_campos_em, compor_nota, exigir_motivo
 from .video_destaque import (
-    CAMPO_VIDEO_DESTAQUE, RELACAO_VIDEO, VIDEO_SUBCAMPOS, PlanoVideo, compor_realinhamento, compor_remocao, compor_substituicao,
-    youtube_id,
+    CAMPO_VIDEO_DESTAQUE, RELACAO_VIDEO, VIDEO_SUBCAMPOS, YOUTUBE_WATCH, PlanoVideo, compor_realinhamento, compor_remocao,
+    compor_substituicao, youtube_id,
 )
 from noctusai_lib.primitives.not_configured import IntegrationNotConfigured
 
@@ -35,6 +35,15 @@ DEFAULT_PAGE_SIZE = 50
 PAGINATION_KEYS = {"total", "paginas", "pagina", "quantidade"}
 
 RATE_BUCKET = "vista"
+#: Per-property calls see UNPUBLISHED records too (2026-12-16, live read-only probe on `oneconsu-rest`, ONE11120 = Pendente /
+#: ExibirNoSite Nao): `/imoveis/detalhes` answers `[]` with neither flag, with only one of them, and the full record with BOTH
+#: `showInternal=1` + `showSuspended=1` (vista.md § 4.1). The ONE seam: `VistaClient(incluir_nao_publicados=...)`, default ON,
+#: applied by `_request_once` to `ENDPOINTS_POR_IMOVEL` only -- `/imoveis/listar` (the catalog sync) is deliberately untouched.
+#: 🔴 Whether the WRITES (`PUT /imoveis/detalhes`, `/imoveis/videos`) honour the flags is UNPROVEN (owner attests on ONE11120).
+INCLUIR_NAO_PUBLICADOS = True
+PARAMS_NAO_PUBLICADOS = {"showInternal": 1, "showSuspended": 1}
+# NOC-REMEDIATE[vista-listar-nao-publicados]: `/imoveis/listar` stays flag-less (the catalog sync never lists pending listings); probe read-only whether the flags widen it before adding it here — 2026-12-16
+ENDPOINTS_POR_IMOVEL = frozenset({"/imoveis/detalhes", "/imoveis/videos"})
 
 KEY_REDACTION_PLACEHOLDER = "<VISTA_API_KEY:redacted>"
 
@@ -311,6 +320,7 @@ class VistaClient:
         rate_per_sec: Optional[float] = None,
         rate_burst: Optional[float] = None,
         pooled: bool = False,
+        incluir_nao_publicados: bool = INCLUIR_NAO_PUBLICADOS,
     ):
         # Pacing: every call crosses `rate_limit.acquire_async(rate_bucket)`. The default bucket is the shared "vista" one
         # (5 rps / burst 10, env `NOC_RL_VISTA_RPS|BURST`). A multi-tenant product gives each org its OWN bucket
@@ -323,6 +333,7 @@ class VistaClient:
         self._timeout = timeout_seconds
         self._http_client = http_client  # injected for tests; None → pooled (when `pooled`) else per-call client
         self._pooled = pooled
+        self._incluir_nao_publicados = incluir_nao_publicados
 
     @property
     def configured(self) -> bool:
@@ -398,6 +409,8 @@ class VistaClient:
         params: dict[str, Any] = {"key": self._api_key}
         if extra_params:
             params.update(extra_params)
+        if self._incluir_nao_publicados and endpoint in ENDPOINTS_POR_IMOVEL:
+            params.update(PARAMS_NAO_PUBLICADOS)
         if pesquisa is not None:
             params["pesquisa"] = json.dumps(pesquisa, separators=(",", ":"))
         if cadastro is not None:
@@ -994,13 +1007,26 @@ class VistaClient:
         replaces (`escritas.compor_substituicao`: root field + the relation's featured/first entry). The current record (note,
         `VideoDestaque`, `Video` relation) is read right before the PUT; a failed read writes nothing. Returns the plan -- the
         relation work (`incluir`) is the caller's next step (`cadastrar_video_imovel`)."""
+        plano = await self.planejar_substituicao(
+            codigo, video_url, motivo=motivo, autor=autor, canal=canal, fonte=fonte, finalidade=finalidade)
+        await self.gravar_plano_video(codigo, plano)
+        return plano
+
+    async def planejar_substituicao(
+        self, codigo: str, video_url: str, *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        finalidade: str = "venda",
+    ) -> PlanoVideo:
+        """READ + plan of `substituir_video_destaque` (no write): the adapter PUTs the root (`gravar_plano_video`) and writes the
+        relation INDEPENDENTLY, so a root refusal (duplicidade, ONE10520) never skips the relation (what the site shows)."""
         validate_imovel_update_payload(codigo, {CAMPO_VIDEO_DESTAQUE: video_url})
         exigir_motivo(motivo, autor)
         obs = campo_obs(finalidade)
         atual = await self._ler_video_destaque(codigo, obs)
-        plano = compor_substituicao(atual, video_url, campo_nota=obs, fonte=fonte, canal=canal, motivo=motivo, autor=autor)
-        await self._put_detalhes("/imoveis/detalhes", {"imovel": codigo}, plano.campos)
-        return plano
+        return compor_substituicao(atual, video_url, campo_nota=obs, fonte=fonte, canal=canal, motivo=motivo, autor=autor)
+
+    async def gravar_plano_video(self, codigo: str, plano: PlanoVideo) -> VistaCallResult:
+        """The root `PUT /imoveis/detalhes` of a featured-video plan (`VideoDestaque` + the note). Raises the typed Vista error."""
+        return await self._put_detalhes("/imoveis/detalhes", {"imovel": codigo}, plano.campos)
 
     async def ler_video_destaque(self, codigo: str, *, finalidade: str = "venda") -> dict:
         """READ-ONLY: the listing's note field, `VideoDestaque` and `Video` relation as Vista holds them now (the input of
@@ -1017,14 +1043,22 @@ class VistaClient:
         only when Vista is out of step -- ONE PUT with `VideoDestaque` + the dated note naming every other link not noted yet.
         Returns the plan (the relation work -- `remover` / `destacar` / `incluir` -- is the caller's next step), or None when Vista
         was already in step (nothing written)."""
+        plano = await self.planejar_realinhamento(
+            codigo, video_url, motivo=motivo, autor=autor, canal=canal, fonte=fonte, finalidade=finalidade)
+        if plano is not None:
+            await self.gravar_plano_video(codigo, plano)
+        return plano
+
+    async def planejar_realinhamento(
+        self, codigo: str, video_url: str, *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        finalidade: str = "venda",
+    ) -> Optional[PlanoVideo]:
+        """READ + plan of `realinhar_video_destaque` (no write); None = already in step."""
         validate_imovel_update_payload(codigo, {CAMPO_VIDEO_DESTAQUE: video_url})
         exigir_motivo(motivo, autor)
         obs = campo_obs(finalidade)
         atual = await self._ler_video_destaque(codigo, obs)
-        plano = compor_realinhamento(atual, video_url, campo_nota=obs, fonte=fonte, canal=canal, motivo=motivo, autor=autor)
-        if plano is not None:
-            await self._put_detalhes("/imoveis/detalhes", {"imovel": codigo}, plano.campos)
-        return plano
+        return compor_realinhamento(atual, video_url, campo_nota=obs, fonte=fonte, canal=canal, motivo=motivo, autor=autor)
 
     async def remover_video_destaque(
         self, codigo: str, video_url: str, *, restaurar: Optional[str] = None, motivo: str, autor: str, canal: str = "NoctusAI",
@@ -1033,13 +1067,21 @@ class VistaClient:
         """Undo a featured video (`escritas.compor_remocao`): `VideoDestaque` cleared or set back to `restaurar` when it still holds
         `video_url`, and a dated note saying what was removed/restored -- one PUT, after a fresh read. The relation work
         (`remover` / `incluir`) is the caller's next step."""
+        plano = await self.planejar_remocao(
+            codigo, video_url, restaurar=restaurar, motivo=motivo, autor=autor, canal=canal, fonte=fonte, finalidade=finalidade)
+        await self.gravar_plano_video(codigo, plano)
+        return plano
+
+    async def planejar_remocao(
+        self, codigo: str, video_url: str, *, restaurar: Optional[str] = None, motivo: str, autor: str, canal: str = "NoctusAI",
+        fonte: str = "NoctusAI", finalidade: str = "venda",
+    ) -> PlanoVideo:
+        """READ + plan of `remover_video_destaque` (no write)."""
         validate_imovel_update_payload(codigo, {CAMPO_VIDEO_DESTAQUE: video_url})
         exigir_motivo(motivo, autor)
         obs = campo_obs(finalidade)
         atual = await self._ler_video_destaque(codigo, obs)
-        plano = compor_remocao(atual, video_url, restaurar=restaurar, campo_nota=obs, fonte=fonte, canal=canal, motivo=motivo, autor=autor)
-        await self._put_detalhes("/imoveis/detalhes", {"imovel": codigo}, plano.campos)
-        return plano
+        return compor_remocao(atual, video_url, restaurar=restaurar, campo_nota=obs, fonte=fonte, canal=canal, motivo=motivo, autor=autor)
 
     async def cadastrar_video_imovel(self, codigo: str, video_url: str) -> VistaCallResult:
         """Add a YouTube video to the listing's `Video` relation as the featured one -- `POST /imoveis/videos?imovel=<codigo>` with
@@ -1051,8 +1093,10 @@ class VistaClient:
         vid = youtube_id(video_url)
         if not codigo or not str(codigo).strip() or not vid:
             raise ValueError("cadastrar_video_imovel needs the imovel codigo and a YouTube link")
+        # The FULL watch URL, never the bare id: prod 2026-12-16 (ONE11066) the route answered
+        # `O video 0 informado (5jvpJejFATs) não é uma URL válida.` -- reads still return the bare id (compare by id).
         return await self._put_or_post_videos(
-            "POST", codigo, {"Video": vid, "Tipo": "youtube", "Destaque": "Sim", "ExibirNoSite": "Sim"})
+            "POST", codigo, {"Video": YOUTUBE_WATCH + vid, "Tipo": "youtube", "Destaque": "Sim", "ExibirNoSite": "Sim"})
 
     async def ocultar_video_imovel(self, codigo: str, video_codigo: str) -> VistaCallResult:
         """Demote + hide ONE entry of the listing's `Video` relation (never deleted: reversible in the Vista UI) --
@@ -1464,6 +1508,9 @@ __all__ = [
     "VistaFieldNotAvailable",
     "VistaRecordUnpublished",
     "VistaTimeout",
+    "INCLUIR_NAO_PUBLICADOS",
+    "PARAMS_NAO_PUBLICADOS",
+    "ENDPOINTS_POR_IMOVEL",
     "VistaCallResult",
     "VistaClient",
     "extract_items",

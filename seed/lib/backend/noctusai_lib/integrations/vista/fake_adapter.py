@@ -22,6 +22,7 @@ from datetime import date
 from typing import Any, Mapping, Optional
 
 from noctusai_lib.integrations.vista.client import (
+    INCLUIR_NAO_PUBLICADOS,
     VistaError,
     VistaNotFound,
     VistaPermissionDenied,
@@ -53,11 +54,12 @@ from noctusai_lib.integrations.vista.video_destaque import (
     DiferencasVideo,
     PlanoVideo,
     VideoDestaqueSubstituido,
-    aplicar_relacao,
     compor_realinhamento,
     compor_remocao,
     compor_substituicao,
     diferencas_video,
+    gravar_video,
+    recusa_de_duplicidade,
     youtube_id,
 )
 from noctusai_lib.domain.real_estate import (
@@ -138,8 +140,13 @@ class FakeVistaAdapter:
         fotos: dict[str, dict[str, Any]] | None = None,
         corretores: list[dict[str, Any]] | None = None,
         clientes: list[dict[str, Any]] | None = None,
+        incluir_nao_publicados: bool = INCLUIR_NAO_PUBLICADOS,
     ) -> None:
         self._data: dict[str, PropertyData] = dict(data or {})
+        #: Parity with `VistaRESTAdapter(incluir_nao_publicados=...)` / `VistaClient`: ON (the default) => a detalhes read of an
+        #: UNPUBLISHED listing (`exibir_no_site=False`) returns the record, as Vista does with `showInternal`+`showSuspended`;
+        #: OFF => the `VistaRecordUnpublished` stub of a flag-less read (vista.md § 4.1).
+        self._incluir_nao_publicados = incluir_nao_publicados
         self._imoveis: dict[str, Imovel] = dict(imoveis or {})
         # Dict-shaped like the real ``Foto`` payload (keyed by photo code),
         # NOT pre-parsed `ImovelFoto`s — so `list_imovel_fotos` exercises
@@ -318,16 +325,23 @@ class FakeVistaAdapter:
         return {**self._registros.get(code, {}), RELACAO_VIDEO: self._relacao_dict(code)}
 
     async def _gravar_video(self, code: str, montar: Any) -> VideoDestaqueSubstituido:
-        if self._erro_escrita is not None:
-            raise self._erro_escrita
         if self._escrita_permitida is False:
             raise VistaPermissionDenied(401, "Permissão Negada", "/imoveis/detalhes")
+        if self._erro_escrita is not None and not recusa_de_duplicidade(self._erro_escrita):
+            raise self._erro_escrita
         plano: Optional[PlanoVideo] = montar(self._ler_video(code))
         if plano is None:  # already in step at the write-time read: nothing written
             return JA_ALINHADO
+        return await gravar_video(code, plano, gravar_raiz=self._gravar_raiz_video, incluir=self._incluir_video,
+                                  ocultar=self._ocultar_video, destacar=self._destacar_video)
+
+    async def _gravar_raiz_video(self, code: str, plano: PlanoVideo) -> None:
+        """The root `PUT /imoveis/detalhes` of a featured-video plan; a seeded DUPLICITY refusal (`falhar_escrita_imovel`) is
+        raised HERE, after the read, like the Real (where the relation is still written)."""
+        if self._erro_escrita is not None:
+            raise self._erro_escrita
         self._registros[code] = {**self._registros.get(code, {}), **plano.campos}
         self._atualizacoes.append((code, dict(plano.campos)))
-        return await aplicar_relacao(code, plano, incluir=self._incluir_video, ocultar=self._ocultar_video, destacar=self._destacar_video)
 
     async def _destacar_video(self, code: str, video_codigo: str) -> None:
         self._talvez_falhar("video_relacao")
@@ -520,7 +534,7 @@ class FakeVistaAdapter:
         imovel = self._imoveis.get(code)
         if imovel is None:
             raise VistaNotFound(404, f"imovel {code!r} does not exist", "/imoveis/detalhes")
-        if imovel.exibir_no_site is False:
+        if imovel.exibir_no_site is False and not self._incluir_nao_publicados:
             # The stub body keeps the persistent `Corretor` relation (dict keyed by broker code), like the Real.
             relacao = {str(c.codigo or n): {"Codigo": c.codigo, "Nome": c.nome, "Email": c.email, "Fone": c.fone} for n, c in enumerate(imovel.corretores)}
             raise VistaRecordUnpublished(code, "/imoveis/detalhes", ["Corretor"], {"Corretor": relacao})

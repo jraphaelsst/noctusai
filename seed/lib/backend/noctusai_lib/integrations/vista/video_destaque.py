@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Awaitable, Callable, Iterable, Mapping, Optional
 
 from noctusai_lib.domain.real_estate import ImovelVideo, parse_imovel_videos
@@ -41,6 +41,9 @@ class VideoDestaqueSubstituido:
     relacao_erro: Optional[str] = None
     #: `realinhar_video_destaque` only: what was out of step before the write (pt-BR, one item per difference).
     diferencas: tuple[str, ...] = ()
+    #: The root `PUT /imoveis/detalhes` (VideoDestaque + note) was REFUSED by Vista's duplicity check while the relation (what the
+    #: site shows) landed -- Vista's reason (ONE10520, 2026-12-16). None = the root write landed.
+    raiz_erro: Optional[str] = None
 
 
 def youtube_id(valor: Any) -> Optional[str]:
@@ -313,6 +316,54 @@ async def aplicar_relacao(
     return VideoDestaqueSubstituido(plano.linha, plano.anteriores, relacao, None, plano.diferencas)
 
 
+_DUPLICIDADE_CODIGO = re.compile(r"""['"]?Codigo['"]?\s*[:=]\s*['"]?([A-Za-z]{1,6}\d{1,7})""")
+
+
+def recusa_de_duplicidade(exc: BaseException) -> bool:
+    """Vista's API refused a whole-record update for DUPLICITY (`A edição deste cadastro gera duplicidade ...`, a 4xx). The Vista
+    UI saves the same record fine (ONE10520 vs the suspended CA0437, 2026-12-16): only the API runs that validation on every
+    update and no documented parameter skips it (vista.md § 4.8) -- so it is reported, never forced."""
+    status = getattr(exc, "status", None)
+    texto = " ".join(str(x or "") for x in (getattr(exc, "body", None), getattr(exc, "message", None), exc))
+    return isinstance(status, int) and 400 <= status < 500 and "duplicidade" in texto.lower()
+
+
+def codigos_duplicados(texto: Any) -> tuple[str, ...]:
+    """The records Vista names as the duplicate (`... {'Codigo': 'CA0437'}`), in order, de-duplicated."""
+    vistos: list[str] = []
+    for c in _DUPLICIDADE_CODIGO.findall(str(texto or "")):
+        c = c.upper()
+        if c not in vistos:
+            vistos.append(c)
+    return tuple(vistos)
+
+
+async def gravar_video(
+    codigo: str, plano: PlanoVideo, *, gravar_raiz: Callable[[str, PlanoVideo], Awaitable[Any]],
+    incluir: Callable[[str, str], Awaitable[Any]], ocultar: Callable[[str, str], Awaitable[Any]],
+    destacar: Optional[Callable[[str, str], Awaitable[Any]]] = None,
+) -> VideoDestaqueSubstituido:
+    """Both writes of a featured-video plan, INDEPENDENT of each other (shared by both adapters): the root PUT (`VideoDestaque` +
+    note), then the relation (`aplicar_relacao`, `/imoveis/videos`, a separate resource). A DUPLICITY refusal of the root PUT
+    does not skip the relation: when the relation lands (or already shows the video) the result carries `raiz_erro`; when it
+    does not, the root refusal is raised as before. Any other root failure raises (nothing else written)."""
+    raiz_erro: Optional[str] = None
+    erro_raiz: Optional[BaseException] = None
+    try:
+        await gravar_raiz(codigo, plano)
+    except Exception as exc:
+        if not recusa_de_duplicidade(exc):
+            raise
+        erro_raiz, raiz_erro = exc, erro_vista(exc)
+        logger.warning("Vista root PUT of %s refused for duplicity; writing the Video relation anyway", codigo)
+    feito = await aplicar_relacao(codigo, plano, incluir=incluir, ocultar=ocultar, destacar=destacar)
+    if erro_raiz is None:
+        return feito
+    if feito.relacao == RELACAO_FALHOU:  # both refused: the root refusal is the outcome (the caller classifies it)
+        raise erro_raiz
+    return replace(feito, nota="", raiz_erro=raiz_erro)
+
+
 #: `realinhar_video_destaque` when Vista was already in step at the write-time read: nothing written.
 JA_ALINHADO = VideoDestaqueSubstituido("", (), RELACAO_JA_PRESENTE, None, ())
 
@@ -349,5 +400,5 @@ def mensagem_vista(corpo: Any) -> Optional[str]:
 __all__ = [
     "CAMPO_VIDEO_DESTAQUE", "DiferencasVideo", "JA_ALINHADO", "PlanoVideo", "RELACAO_FALHOU", "RELACAO_INCLUIDA", "RELACAO_JA_PRESENTE", "RELACAO_NAO_TENTADA",
     "RELACAO_VIDEO", "VIDEO_SUBCAMPOS", "VideoDestaqueSubstituido", "YOUTUBE_WATCH", "compor_realinhamento", "compor_remocao", "compor_substituicao", "diferencas_video",
-    "aplicar_relacao", "descricao_substituicao", "erro_vista", "link_youtube", "mensagem_vista", "na_relacao", "outros_videos", "videos_anteriores", "youtube_id",
+    "aplicar_relacao", "codigos_duplicados", "descricao_substituicao", "gravar_video", "recusa_de_duplicidade", "erro_vista", "link_youtube", "mensagem_vista", "na_relacao", "outros_videos", "videos_anteriores", "youtube_id",
 ]
