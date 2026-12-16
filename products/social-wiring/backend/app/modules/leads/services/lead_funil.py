@@ -166,7 +166,7 @@ def registrar_venda_fechada(log: TransitionLog, org_id: str, *, venda_ref: str, 
             out[lead_id] = "ja_estava"
             continue
         mudar_estagio(log, org_id, lead_id, atual=atual, para=alvo, ator=ator, event_id=str(uuid.uuid5(base, lead_id)),
-                      correlation_id=venda_ref, data={"venda_ref": venda_ref})
+                      correlation_id=str(base), data={"venda_ref": venda_ref})
         out[lead_id] = "ok"
     return out
 
