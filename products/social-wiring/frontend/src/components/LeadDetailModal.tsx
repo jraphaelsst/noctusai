@@ -37,6 +37,7 @@ import { EntityDetailDialog } from '@noctusai/lib/components';
 import type { DetailAction } from '@noctusai/lib/components';
 import { Pencil, Trash2 } from 'lucide-react';
 
+import { LeadFunilPanel } from '@/components/leads/LeadFunilPanel';
 import { useLead } from '@/hooks/useLeads';
 import { useLeadSources } from '@/hooks/useLeadsSources';
 import {
@@ -164,6 +165,8 @@ export function LeadDetailModal({
           : []),
       ]}
       testId="lead-detail-modal"
-    />
+    >
+      {resolved?.id ? <LeadFunilPanel leadId={resolved.id} /> : null}
+    </EntityDetailDialog>
   );
 }

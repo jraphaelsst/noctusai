@@ -22,6 +22,7 @@ import { AlertCircle, ArrowLeft, Loader2, Mail, MessageCircle, Trash2 } from "lu
 
 import { ImovelInteressesList } from "@/components/interesses/ImovelInteressesList";
 import { ProprietariosSection } from "@/components/interesses/ProprietariosSection";
+import { PessoaHistoricoCard } from "@/components/pessoa/PessoaHistoricoCard";
 import { whatsappHref } from "@/components/interesses/contato";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -150,6 +151,8 @@ export default function PessoaPage() {
           });
         }}
       />
+
+      <PessoaHistoricoCard clienteId={id} />
 
       {secoes.map((secao, i) => (
         <Card key={i}>

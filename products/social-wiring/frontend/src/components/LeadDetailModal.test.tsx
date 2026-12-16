@@ -26,6 +26,9 @@ const mockUseLeadSources = vi.fn();
 vi.mock("@/hooks/useLeads", () => ({
   useLead: (id: string | null) => mockUseLead(id),
 }));
+vi.mock("@/components/leads/LeadFunilPanel", () => ({
+  LeadFunilPanel: (p: { leadId: string }) => p.leadId,
+}));
 vi.mock("@/hooks/useLeadsSources", () => ({
   useLeadSources: () => mockUseLeadSources(),
 }));
@@ -82,6 +85,12 @@ describe("LeadDetailModal — isLoading gate passed to EntityDetailDialog", () =
     await renderModal();
     expect(lastProps.isLoading).toBe(false);
     expect(lastProps.sections.length).toBeGreaterThan(0);
+  });
+
+  it("mounts the lead's person + intention + stage panel for a resolved lead", async () => {
+    mockUseLead.mockReturnValue({ data: lead(), isPending: false, isFetching: false, isError: false, error: null });
+    await renderModal();
+    expect(lastProps.children.props.leadId).toBe("lead-1");
   });
 
   it("is true on first load — isPending, no data yet", async () => {
