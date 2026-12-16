@@ -18,6 +18,7 @@ import { falhaDoUsuario } from "../../errors";
 import { getProcessosApi } from "../../api";
 import { useAnexarDocumento, useColetaDocumentos, useDocumentosDoAtendimento, useDocumentosDosLeads, useMarcarDocumento } from "../../hooks";
 import type { DocumentoDoLead, DocumentosDoAtendimento, DocumentosDosLeads, EtapaDocumentos, ItemDocumento, SituacaoDocumento } from "../../types";
+import type { MarcaDocumentoBody } from "../../api";
 import { ACEITOS, ACCEPT_ATTR, MAX_BYTES, MENSAGEM_TIPO } from "../EnviarContrato";
 import { camposDaOrigem, origemInicial, QuemEntregou, type Origem } from "../QuemEntregou";
 import { Alerta, Btn, Chip, Meta } from "../ui";
@@ -77,7 +78,7 @@ function Linha({ processoId, item, origem, card, lead }: { processoId: string; i
     const r = await envio.enviar(f);
     if (r.ok) toast.success(`Pronto: “${f.name}” foi guardado em “${item.rotulo}”.`);
   }
-  const marca = (situacao: SituacaoDocumento) => marcar.mutate({ categoria: item.chave, parte: item.parte, situacao });
+  const marca = (situacao: MarcaDocumentoBody["situacao"]) => marcar.mutate({ categoria: item.chave, parte: item.parte, situacao });
   const noCard = vemDoCard(item, card);
   const noLead = !noCard && vemDoCard(item, lead);
   const ok = item.situacao === "recebido" || noCard || noLead;
