@@ -28,7 +28,7 @@ Make the suites tell the truth: every test fails for the right reason, runs isol
 - **Validating mock by default;** an opt-out carries rationale + destination. → `KB § PATTERNS/compliance/testing.md` (Schema validation)
 - **Real-DB only via `get_realdb_credentials()` on a branch** — prod refused; hermetic sessions abort on live env. → playbook §4
 - **Conftests assign env (`own_test_env`), never `setdefault`.** Ambient `.env` holds prod credentials. → playbook §8
-- **Heavy runs through `hw_admission` (push first: tests run on GitHub by default, local slot is the loud fallback);** read errors and skips, never the aggregate alone. → playbook §1 · `KB § PATTERNS/devops/hardware-admission-budget.md`
+- **Heavy tests on GitHub, one test command per call after commit + push** (dirty/unpushed or multi-command is refused; only <= 5 named files or `-k`/`-t` run locally); read errors and skips, never the aggregate alone. → playbook §1 · `KB § PATTERNS/devops/hardware-admission-budget.md`
 - **Reference migrations by name** (`migration_path`), never number. → `KB § PATTERNS/compliance/testing.md`
 - **A red judges the harness first** — deps, browsers, tree, env, server; unmeasurable ⇒ inconclusive. → `KB § PATTERNS/common/methodology-execution-discipline.md`
 
