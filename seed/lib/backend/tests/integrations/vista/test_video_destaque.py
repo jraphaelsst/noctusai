@@ -16,8 +16,10 @@ from noctusai_lib.integrations.vista.video_destaque import (
     RELACAO_FALHOU,
     RELACAO_INCLUIDA,
     RELACAO_JA_PRESENTE,
+    compor_realinhamento,
     compor_remocao,
     compor_substituicao,
+    diferencas_video,
     mensagem_vista,
     videos_anteriores,
     youtube_id,
@@ -58,7 +60,7 @@ def test_substitution_plan_names_the_old_link_in_an_ascii_safe_note_and_adds_the
     assert plano.linha.startswith(plano.linha[:8]) and f"vídeo antigo {VELHO} substituído pelo novo vídeo {NOVO}" in plano.linha
     plano.linha.encode("latin-1")  # Vista's ObsVenda is Latin-1: no arrow/dash that comes back as '?'
     assert plano.campos["ObsVenda"].split("\n")[0] == "Lote 3 quadra B" and plano.linha in plano.campos["ObsVenda"]
-    assert plano.incluir == NOVO and plano.remover == () and plano.anteriores == (VELHO,)
+    assert plano.incluir == NOVO and plano.remover == ("1",) and plano.anteriores == (VELHO,)
 
 
 def test_substitution_when_the_new_video_is_already_in_the_relation_adds_nothing() -> None:
@@ -189,3 +191,107 @@ async def test_adapter_unpublished_listing_raises_before_writing() -> None:
 
 def test_fake_client_twin_exists() -> None:
     assert callable(FakeVistaClient.substituir_video_destaque) and RELACAO_JA_PRESENTE == "ja_presente"
+
+
+# ── Realignment (2026-12-16, ONE8048): "already sent" = Vista in step with the WHOLE contract, decided by READING Vista ──
+ATUAL = "https://www.youtube.com/watch?v=cwfhcLutJsw"
+ONE8048 = {"ObsVenda": OBS, "VideoDestaque": ATUAL, "Video": _relacao({"Video": "kgRwdAQrer8", "Destaque": "Nao"})}
+
+
+def test_one8048_shape_is_out_of_step_and_the_plan_notes_hides_and_features() -> None:
+    dif = diferencas_video(ONE8048, ATUAL, campo_nota="ObsVenda")
+    assert not dif.alinhado and dif.remover == ("1",) and dif.incluir == ATUAL and dif.nao_anotados == (VELHO,)
+    assert any("kgRwdAQrer8" in d for d in dif.diferencas) and any("ausente" in d for d in dif.diferencas)
+    assert not any(d.startswith("VideoDestaque") for d in dif.diferencas)  # the root already holds the current link
+    plano = compor_realinhamento(ONE8048, ATUAL, **NOTA)
+    assert plano is not None and plano.remover == ("1",) and plano.incluir == ATUAL and plano.destacar == ()
+    assert plano.campos["VideoDestaque"] == ATUAL and f"vídeo antigo {VELHO} substituído pelo novo vídeo {ATUAL}" in plano.linha
+    plano.linha.encode("latin-1")
+    assert plano.campos["ObsVenda"].split("\n")[0] == "Lote 3 quadra B" and plano.diferencas == dif.diferencas
+
+
+def test_in_step_listing_has_no_difference_and_no_plan() -> None:
+    atual = {"ObsVenda": OBS, "VideoDestaque": ATUAL, "Video": _relacao(
+        {"Video": "kgRwdAQrer8", "Destaque": "Nao", "ExibirNoSite": "Nao"}, {"Video": "cwfhcLutJsw", "Destaque": "Sim", "ExibirNoSite": "Sim"})}
+    dif = diferencas_video(atual, ATUAL, campo_nota="ObsVenda")
+    assert dif.alinhado and dif.diferencas == ()
+    assert compor_realinhamento(atual, ATUAL, **NOTA) is None
+
+
+def test_an_old_link_already_in_the_note_is_not_noted_twice() -> None:
+    atual = {**ONE8048, "ObsVenda": OBS + "\n14/12/26 Julia informa via YouTube: vídeo antigo kgRwdAQrer8 substituído. (NoctusAI)"}
+    plano = compor_realinhamento(atual, ATUAL, **NOTA)
+    assert plano is not None and plano.anteriores == () and "kgRwdAQrer8" not in plano.linha and "reaplicado" in plano.linha
+
+
+def test_current_entry_present_but_not_featured_is_featured_not_added_again() -> None:
+    atual = {"VideoDestaque": ATUAL, "Video": _relacao({"Video": "cwfhcLutJsw", "Destaque": "Nao"})}
+    plano = compor_realinhamento(atual, ATUAL, **NOTA)
+    assert plano is not None and plano.incluir is None and plano.destacar == ("1",) and plano.remover == ()
+
+
+def test_root_field_holding_another_link_is_a_difference_and_named() -> None:
+    atual = {"VideoDestaque": VELHO, "Video": _relacao({"Video": "cwfhcLutJsw", "Destaque": "Sim", "ExibirNoSite": "Sim"})}
+    dif = diferencas_video(atual, ATUAL, campo_nota="ObsVenda")
+    assert not dif.alinhado and dif.diferencas[0].startswith("VideoDestaque") and dif.nao_anotados == (VELHO,)
+
+
+@pytest.mark.asyncio
+async def test_adapter_realigns_one8048_then_is_in_step() -> None:
+    fake = _fake(VideoDestaque=ATUAL)
+    fake.add_imovel_videos("ONE8048", _relacao({"Video": "kgRwdAQrer8", "Destaque": "Nao"}))
+    dif = await fake.verificar_video_destaque("ONE8048", ATUAL)
+    assert not dif.alinhado and fake.atualizacoes == [] and fake.videos_relacao_escritas == []
+    feito = await fake.realinhar_video_destaque("ONE8048", ATUAL, **UPD)
+    assert feito.relacao == RELACAO_INCLUIDA and feito.anteriores == (VELHO,) and feito.diferencas == dif.diferencas
+    assert fake.videos_relacao_escritas == [("ocultar", "ONE8048", "1"), ("incluir", "ONE8048", ATUAL)]
+    assert VELHO in fake.atualizacoes[-1][1]["ObsVenda"]
+    videos = await fake.list_imovel_videos("ONE8048")
+    assert [(v.video, v.destaque, v.exibir_no_site) for v in videos] == [("kgRwdAQrer8", False, False), ("cwfhcLutJsw", True, True)]
+    assert (await fake.verificar_video_destaque("ONE8048", ATUAL)).alinhado
+    nada = await fake.realinhar_video_destaque("ONE8048", ATUAL, **UPD)
+    assert nada.relacao == RELACAO_JA_PRESENTE and nada.nota == "" and len(fake.atualizacoes) == 1
+
+
+@pytest.mark.asyncio
+async def test_adapter_features_an_existing_hidden_entry() -> None:
+    fake = _fake(VideoDestaque=ATUAL)
+    fake.add_imovel_videos("ONE8048", _relacao({"Video": "cwfhcLutJsw", "Destaque": "Nao", "ExibirNoSite": "Nao"}))
+    await fake.realinhar_video_destaque("ONE8048", ATUAL, **UPD)
+    assert fake.videos_relacao_escritas == [("destacar", "ONE8048", "1")]
+    assert (await fake.verificar_video_destaque("ONE8048", ATUAL)).alinhado
+
+
+@pytest.mark.asyncio
+async def test_adapter_verification_read_failure_raises_and_writes_nothing() -> None:
+    fake = _fake()
+    fake.falhar_videos("ONE8048", VistaRecordUnpublished(200, "{}", "/imoveis/detalhes"))
+    with pytest.raises(VistaRecordUnpublished):
+        await fake.verificar_video_destaque("ONE8048", ATUAL)
+    assert fake.atualizacoes == []
+
+
+@pytest.mark.asyncio
+async def test_client_realignment_reads_puts_root_and_note_then_sends_the_relation_shapes() -> None:
+    seen: list[httpx.Request] = []
+    cliente = _vista(seen, ONE8048)
+    plano = await cliente.realinhar_video_destaque("ONE8048", ATUAL, **UPD)
+    assert plano is not None and [r.method for r in seen] == ["GET", "PUT"]
+    fields = json.loads(seen[1].url.params["cadastro"])["fields"]
+    assert fields["VideoDestaque"] == ATUAL and VELHO in fields["ObsVenda"]
+    await cliente.destacar_video_imovel("ONE8048", "4")
+    assert json.loads(seen[-1].url.params["cadastro"])["fields"] == {"VideoCodigo": "4", "Destaque": "Sim", "ExibirNoSite": "Sim"}
+    assert (seen[-1].method, seen[-1].url.path) == ("PUT", "/imoveis/videos")
+    lido = await _vista([], ONE8048).ler_video_destaque("ONE8048")
+    assert lido["VideoDestaque"] == ATUAL
+
+
+def test_substitution_hides_other_visible_entries_so_the_new_video_is_the_only_one_shown() -> None:
+    atual = {"VideoDestaque": VELHO, "Video": _relacao({"Video": "kgRwdAQrer8", "Destaque": "Sim"})}
+    plano = compor_substituicao(atual, NOVO, **NOTA)
+    assert plano.remover == ("1",) and plano.incluir == NOVO
+
+
+def test_fake_client_twin_has_the_realignment_surface() -> None:
+    for nome in ("ler_video_destaque", "realinhar_video_destaque", "destacar_video_imovel"):
+        assert callable(getattr(FakeVistaClient, nome))

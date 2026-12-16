@@ -71,7 +71,9 @@ from noctusai_lib.integrations.vista.escritas import (
 )
 from noctusai_lib.integrations.vista.imovel_normalizer import vista_to_imovel
 from noctusai_lib.integrations.vista.observacoes import campo_obs, exigir_motivo
-from noctusai_lib.integrations.vista.video_destaque import VIDEO_SUBCAMPOS, VideoDestaqueSubstituido, aplicar_relacao
+from noctusai_lib.integrations.vista.video_destaque import (
+    JA_ALINHADO, VIDEO_SUBCAMPOS, DiferencasVideo, VideoDestaqueSubstituido, aplicar_relacao, diferencas_video,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -645,7 +647,30 @@ class VistaRESTAdapter:
         client = self._client()
         plano = await client.substituir_video_destaque(
             code, video_url, motivo=motivo, autor=autor, canal=canal, fonte=fonte, finalidade=finalidade)
-        return await aplicar_relacao(code, plano, incluir=client.cadastrar_video_imovel, ocultar=client.ocultar_video_imovel)
+        return await aplicar_relacao(code, plano, incluir=client.cadastrar_video_imovel, ocultar=client.ocultar_video_imovel,
+                                     destacar=client.destacar_video_imovel)
+
+    async def verificar_video_destaque(self, code: str, video_url: str, *, finalidade: str = "venda") -> DiferencasVideo:
+        """See the Protocol. One `GET /imoveis/detalhes` (note + `VideoDestaque` + `Video`), compared offline."""
+        if not validate_product_code(code):
+            raise ValueError(f"invalid Vista product code {code!r}")
+        atual = await self._client().ler_video_destaque(code, finalidade=finalidade)
+        return diferencas_video(atual, video_url, campo_nota=campo_obs(finalidade))
+
+    async def realinhar_video_destaque(
+        self, code: str, video_url: str, *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        finalidade: str = "venda",
+    ) -> VideoDestaqueSubstituido:
+        """See the Protocol. Root PUT (`VistaClient.realinhar_video_destaque`, PROVEN route) then the relation (UNPROVEN routes)."""
+        if not validate_product_code(code):
+            raise ValueError(f"invalid Vista product code {code!r}")
+        client = self._client()
+        plano = await client.realinhar_video_destaque(
+            code, video_url, motivo=motivo, autor=autor, canal=canal, fonte=fonte, finalidade=finalidade)
+        if plano is None:
+            return JA_ALINHADO
+        return await aplicar_relacao(code, plano, incluir=client.cadastrar_video_imovel, ocultar=client.ocultar_video_imovel,
+                                     destacar=client.destacar_video_imovel)
 
     async def remover_video_destaque(
         self, code: str, video_url: str, *, restaurar: Optional[str] = None, motivo: str, autor: str, canal: str = "NoctusAI",
@@ -657,7 +682,8 @@ class VistaRESTAdapter:
         client = self._client()
         plano = await client.remover_video_destaque(
             code, video_url, restaurar=restaurar, motivo=motivo, autor=autor, canal=canal, fonte=fonte, finalidade=finalidade)
-        return await aplicar_relacao(code, plano, incluir=client.cadastrar_video_imovel, ocultar=client.ocultar_video_imovel)
+        return await aplicar_relacao(code, plano, incluir=client.cadastrar_video_imovel, ocultar=client.ocultar_video_imovel,
+                                     destacar=client.destacar_video_imovel)
 
     async def pode_atualizar_imovel(self) -> Optional[bool]:
         """Is this key allowed to `PUT /imoveis/detalhes`? Non-mutating (empty PUT on a NON-EXISTENT code, no `cadastro`).

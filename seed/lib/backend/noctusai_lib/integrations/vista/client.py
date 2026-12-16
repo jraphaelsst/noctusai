@@ -23,7 +23,8 @@ from noctusai_lib.integrations import rate_limit
 
 from .observacoes import OBS_CLIENTE, campo_obs, compor_campos, compor_campos_em, compor_nota, exigir_motivo
 from .video_destaque import (
-    CAMPO_VIDEO_DESTAQUE, RELACAO_VIDEO, VIDEO_SUBCAMPOS, PlanoVideo, compor_remocao, compor_substituicao, youtube_id,
+    CAMPO_VIDEO_DESTAQUE, RELACAO_VIDEO, VIDEO_SUBCAMPOS, PlanoVideo, compor_realinhamento, compor_remocao, compor_substituicao,
+    youtube_id,
 )
 from noctusai_lib.primitives.not_configured import IntegrationNotConfigured
 
@@ -1001,6 +1002,30 @@ class VistaClient:
         await self._put_detalhes("/imoveis/detalhes", {"imovel": codigo}, plano.campos)
         return plano
 
+    async def ler_video_destaque(self, codigo: str, *, finalidade: str = "venda") -> dict:
+        """READ-ONLY: the listing's note field, `VideoDestaque` and `Video` relation as Vista holds them now (the input of
+        `video_destaque.diferencas_video`). Raises the typed Vista error (e.g. `VistaRecordUnpublished`)."""
+        if not codigo or not str(codigo).strip():
+            raise ValueError("ler_video_destaque needs the imovel codigo")
+        return await self._ler_video_destaque(codigo, campo_obs(finalidade))
+
+    async def realinhar_video_destaque(
+        self, codigo: str, video_url: str, *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        finalidade: str = "venda",
+    ) -> Optional[PlanoVideo]:
+        """Re-apply the WHOLE featured-video contract for `video_url` (`video_destaque.compor_realinhamento`): a fresh read, then --
+        only when Vista is out of step -- ONE PUT with `VideoDestaque` + the dated note naming every other link not noted yet.
+        Returns the plan (the relation work -- `remover` / `destacar` / `incluir` -- is the caller's next step), or None when Vista
+        was already in step (nothing written)."""
+        validate_imovel_update_payload(codigo, {CAMPO_VIDEO_DESTAQUE: video_url})
+        exigir_motivo(motivo, autor)
+        obs = campo_obs(finalidade)
+        atual = await self._ler_video_destaque(codigo, obs)
+        plano = compor_realinhamento(atual, video_url, campo_nota=obs, fonte=fonte, canal=canal, motivo=motivo, autor=autor)
+        if plano is not None:
+            await self._put_detalhes("/imoveis/detalhes", {"imovel": codigo}, plano.campos)
+        return plano
+
     async def remover_video_destaque(
         self, codigo: str, video_url: str, *, restaurar: Optional[str] = None, motivo: str, autor: str, canal: str = "NoctusAI",
         fonte: str = "NoctusAI", finalidade: str = "venda",
@@ -1039,6 +1064,15 @@ class VistaClient:
             raise ValueError("ocultar_video_imovel needs the imovel codigo and the VideoCodigo")
         return await self._put_or_post_videos(
             "PUT", codigo, {"VideoCodigo": str(video_codigo), "Destaque": "Nao", "ExibirNoSite": "Nao"})
+
+    async def destacar_video_imovel(self, codigo: str, video_codigo: str) -> VistaCallResult:
+        """Promote ONE existing entry of the listing's `Video` relation to featured + shown -- `PUT /imoveis/videos?imovel=<codigo>`
+        with `cadastro={"fields": {"VideoCodigo": <c>, "Destaque": "Sim", "ExibirNoSite": "Sim"}}` (the twin of
+        `ocultar_video_imovel`). 🔴 UNPROVEN (2026-12-16), same caveat as `cadastrar_video_imovel`."""
+        if not codigo or not str(codigo).strip() or not str(video_codigo or "").strip():
+            raise ValueError("destacar_video_imovel needs the imovel codigo and the VideoCodigo")
+        return await self._put_or_post_videos(
+            "PUT", codigo, {"VideoCodigo": str(video_codigo), "Destaque": "Sim", "ExibirNoSite": "Sim"})
 
     async def _put_or_post_videos(self, method: str, codigo: str, fields: Mapping[str, Any]) -> VistaCallResult:
         escrita = await self._request("/imoveis/videos", method=method, extra_params={"imovel": codigo}, cadastro={"fields": dict(fields)})

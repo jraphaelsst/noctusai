@@ -48,12 +48,16 @@ from noctusai_lib.integrations.vista.observacoes import (
     exigir_motivo,
 )
 from noctusai_lib.integrations.vista.video_destaque import (
+    JA_ALINHADO,
     RELACAO_VIDEO,
+    DiferencasVideo,
     PlanoVideo,
     VideoDestaqueSubstituido,
     aplicar_relacao,
+    compor_realinhamento,
     compor_remocao,
     compor_substituicao,
+    diferencas_video,
     youtube_id,
 )
 from noctusai_lib.domain.real_estate import (
@@ -303,22 +307,47 @@ class FakeVistaAdapter:
         self._videos[code] = relacao
         return relacao
 
-    async def _gravar_video(self, code: str, montar: Any) -> VideoDestaqueSubstituido:
-        if self._erro_escrita is not None:
-            raise self._erro_escrita
-        if self._escrita_permitida is False:
-            raise VistaPermissionDenied(401, "Permissão Negada", "/imoveis/detalhes")
+    def _ler_video(self, code: str) -> dict[str, Any]:
+        """The record the Real's `GET /imoveis/detalhes` would return (note + `VideoDestaque` + `Video`), with its read failures."""
         if code in self._erros_videos:  # the read (e.g. an unpublished listing) fails before anything is written
             raise self._erros_videos[code]
         if code not in self._imoveis:
             raise VistaNotFound(404, f"imovel {code!r} does not exist", "/imoveis/detalhes")
         if self._erro_leitura is not None:
             raise self._erro_leitura
-        atual = {**self._registros.get(code, {}), RELACAO_VIDEO: self._relacao_dict(code)}
-        plano: PlanoVideo = montar(atual)
+        return {**self._registros.get(code, {}), RELACAO_VIDEO: self._relacao_dict(code)}
+
+    async def _gravar_video(self, code: str, montar: Any) -> VideoDestaqueSubstituido:
+        if self._erro_escrita is not None:
+            raise self._erro_escrita
+        if self._escrita_permitida is False:
+            raise VistaPermissionDenied(401, "Permissão Negada", "/imoveis/detalhes")
+        plano: Optional[PlanoVideo] = montar(self._ler_video(code))
+        if plano is None:  # already in step at the write-time read: nothing written
+            return JA_ALINHADO
         self._registros[code] = {**self._registros.get(code, {}), **plano.campos}
         self._atualizacoes.append((code, dict(plano.campos)))
-        return await aplicar_relacao(code, plano, incluir=self._incluir_video, ocultar=self._ocultar_video)
+        return await aplicar_relacao(code, plano, incluir=self._incluir_video, ocultar=self._ocultar_video, destacar=self._destacar_video)
+
+    async def _destacar_video(self, code: str, video_codigo: str) -> None:
+        self._talvez_falhar("video_relacao")
+        entrada = self._relacao_dict(code).get(str(video_codigo))
+        if entrada is not None:
+            entrada.update({"Destaque": "Sim", "ExibirNoSite": "Sim"})
+        self.videos_relacao_escritas.append(("destacar", code, str(video_codigo)))
+
+    async def verificar_video_destaque(self, code: str, video_url: str, *, finalidade: str = "venda") -> DiferencasVideo:
+        return diferencas_video(self._ler_video(code), video_url, campo_nota=campo_obs(finalidade))
+
+    async def realinhar_video_destaque(
+        self, code: str, video_url: str, *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        finalidade: str = "venda",
+    ) -> VideoDestaqueSubstituido:
+        validate_imovel_update_payload(code, {"VideoDestaque": video_url})
+        exigir_motivo(motivo, autor)
+        obs = campo_obs(finalidade)
+        return await self._gravar_video(code, lambda atual: compor_realinhamento(
+            atual, video_url, campo_nota=obs, fonte=fonte, canal=canal, motivo=motivo, autor=autor))
 
     async def _incluir_video(self, code: str, link: str) -> None:
         self._talvez_falhar("video_relacao")

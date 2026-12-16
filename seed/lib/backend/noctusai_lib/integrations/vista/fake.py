@@ -59,7 +59,8 @@ from .client import (
 )
 from .observacoes import OBS_CLIENTE, campo_obs, compor_campos, compor_campos_em, compor_nota, exigir_motivo
 from .video_destaque import (
-    CAMPO_VIDEO_DESTAQUE, RELACAO_VIDEO, VIDEO_SUBCAMPOS, PlanoVideo, compor_remocao, compor_substituicao, youtube_id,
+    CAMPO_VIDEO_DESTAQUE, RELACAO_VIDEO, VIDEO_SUBCAMPOS, PlanoVideo, compor_realinhamento, compor_remocao, compor_substituicao,
+    youtube_id,
 )
 
 
@@ -345,6 +346,24 @@ class FakeVistaClient:
         self._gravar(codigo, plano.campos)
         return plano
 
+    async def ler_video_destaque(self, codigo: str, *, finalidade: str = "venda") -> dict:
+        if not codigo or not str(codigo).strip():
+            raise ValueError("ler_video_destaque needs the imovel codigo")
+        return await self._ler_video_destaque(codigo, campo_obs(finalidade))
+
+    async def realinhar_video_destaque(
+        self, codigo: str, video_url: str, *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        finalidade: str = "venda",
+    ) -> Optional[PlanoVideo]:
+        validate_imovel_update_payload(codigo, {CAMPO_VIDEO_DESTAQUE: video_url})
+        exigir_motivo(motivo, autor)
+        obs = campo_obs(finalidade)
+        plano = compor_realinhamento(await self._ler_video_destaque(codigo, obs), video_url, campo_nota=obs, fonte=fonte,
+                                     canal=canal, motivo=motivo, autor=autor)
+        if plano is not None:
+            self._gravar(codigo, plano.campos)
+        return plano
+
     async def remover_video_destaque(
         self, codigo: str, video_url: str, *, restaurar: Optional[str] = None, motivo: str, autor: str, canal: str = "NoctusAI",
         fonte: str = "NoctusAI", finalidade: str = "venda",
@@ -365,6 +384,11 @@ class FakeVistaClient:
     async def ocultar_video_imovel(self, codigo: str, video_codigo: str) -> VistaCallResult:
         if not codigo or not str(codigo).strip() or not str(video_codigo or "").strip():
             raise ValueError("ocultar_video_imovel needs the imovel codigo and the VideoCodigo")
+        return self._resolve("/imoveis/videos", ["cadastro", "imovel", "key"])
+
+    async def destacar_video_imovel(self, codigo: str, video_codigo: str) -> VistaCallResult:
+        if not codigo or not str(codigo).strip() or not str(video_codigo or "").strip():
+            raise ValueError("destacar_video_imovel needs the imovel codigo and the VideoCodigo")
         return self._resolve("/imoveis/videos", ["cadastro", "imovel", "key"])
 
     async def atualizar_cliente(

@@ -27,7 +27,7 @@ from datetime import date
 from typing import Any, Mapping, Optional, Protocol
 
 from noctusai_lib.domain.real_estate import Imovel, ImovelFoto, ImovelPage, ImovelVideo, PropertyData
-from noctusai_lib.integrations.vista.video_destaque import VideoDestaqueSubstituido
+from noctusai_lib.integrations.vista.video_destaque import DiferencasVideo, VideoDestaqueSubstituido
 from noctusai_lib.integrations.vista.escritas import FotosCadastradas, LeadEnviado
 
 
@@ -182,6 +182,24 @@ class VistaCRMAdapter(Protocol):
         (`video_destaque.compor_substituicao`), then the new video is added to the `Video` relation as featured (UNPROVEN route,
         see `VistaClient.cadastrar_video_imovel`). The root PUT raises the typed Vista error (nothing landed); a relation failure
         does NOT raise -- it comes back in `relacao=falhou` + `relacao_erro` (the root field + note already landed)."""
+        ...
+
+    async def verificar_video_destaque(self, code: str, video_url: str, *, finalidade: str = "venda") -> DiferencasVideo:
+        """READ-ONLY: is Vista in step with the WHOLE featured-video contract for `video_url` (owner 2026-12-16, ONE8048)?
+        `VideoDestaque` == the link AND the relation's featured+shown entry is it AND no other entry is featured or shown
+        (`video_destaque.diferencas_video`). Raises the typed Vista error when the listing cannot be read (unpublished, 404,
+        transport) -- the caller decides what that means; never a write."""
+        ...
+
+    async def realinhar_video_destaque(
+        self, code: str, video_url: str, *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
+        finalidade: str = "venda",
+    ) -> VideoDestaqueSubstituido:
+        """Re-apply the WHOLE contract when Vista is out of step (`video_destaque.compor_realinhamento`): a fresh read, ONE root PUT
+        (`VideoDestaque` + a dated note naming every other link not noted yet -- an old link already in the note is never noted
+        twice), then the relation: other entries demoted+hidden (never deleted), the current one promoted or added (UNPROVEN
+        routes). Already in step at the write-time read => `JA_ALINHADO` (nothing written). Same error split as
+        `substituir_video_destaque`; `diferencas` says what was out of step."""
         ...
 
     async def remover_video_destaque(

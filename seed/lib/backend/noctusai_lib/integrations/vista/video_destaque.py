@@ -39,6 +39,8 @@ class VideoDestaqueSubstituido:
     anteriores: tuple[str, ...] = ()
     relacao: str = RELACAO_NAO_TENTADA
     relacao_erro: Optional[str] = None
+    #: `realinhar_video_destaque` only: what was out of step before the write (pt-BR, one item per difference).
+    diferencas: tuple[str, ...] = ()
 
 
 def youtube_id(valor: Any) -> Optional[str]:
@@ -112,6 +114,10 @@ class PlanoVideo:
     incluir: Optional[str] = None
     remover: tuple[str, ...] = ()
     ja_presente: bool = False
+    #: `VideoCodigo`s of the CURRENT video already in the relation but not featured/visible: promoted (`destacar_video_imovel`).
+    destacar: tuple[str, ...] = ()
+    #: `compor_realinhamento` only: what was out of step (pt-BR).
+    diferencas: tuple[str, ...] = ()
 
 
 def compor_substituicao(
@@ -125,9 +131,130 @@ def compor_substituicao(
     anteriores = videos_anteriores(atual.get(CAMPO_VIDEO_DESTAQUE), relacao, novo_id)
     texto, linha = compor_nota(atual.get(campo_nota), descricao_substituicao(anteriores, novo), fonte=fonte, canal=canal,
                                motivo=motivo, autor=autor)
-    presente = na_relacao(relacao, novo_id)
-    return PlanoVideo({CAMPO_VIDEO_DESTAQUE: novo, campo_nota: texto}, linha, anteriores,
-                      incluir=None if presente else novo, ja_presente=presente)
+    alvo = _alvo_relacao(relacao, novo_id, novo)
+    return PlanoVideo({CAMPO_VIDEO_DESTAQUE: novo, campo_nota: texto}, linha, anteriores, incluir=alvo.incluir,
+                      remover=alvo.remover, destacar=alvo.destacar, ja_presente=na_relacao(relacao, novo_id))
+
+
+def _visivel(v: ImovelVideo) -> bool:
+    """Shown on the site: `ExibirNoSite` not explicitly `Nao` (an unknown value counts as shown -- the safe side to hide)."""
+    return v.exibir_no_site is not False
+
+
+@dataclass(frozen=True)
+class _AlvoRelacao:
+    incluir: Optional[str]
+    destacar: tuple[str, ...]
+    remover: tuple[str, ...]
+    #: other entries still featured or shown: `(VideoCodigo, link, featured)`
+    outras_visiveis: tuple[tuple[str, str, bool], ...]
+    #: the current video's entry that exists but is not featured+shown: `(VideoCodigo, featured, shown)`
+    propria_apagada: Optional[tuple[str, bool, bool]]
+
+
+def _alvo_relacao(relacao: Iterable[ImovelVideo], novo_id: str, novo: str) -> _AlvoRelacao:
+    """The relation work that makes `novo` the ONLY featured+shown entry (owner 2026-12-15/16): add it when absent, promote an
+    existing entry of it that is not featured+shown, demote+hide every OTHER entry still featured or shown (never deleted).
+    Entries with no `VideoCodigo` cannot be addressed by Vista's relation route and are left out."""
+    entradas = list(relacao)
+    proprias = [v for v in entradas if youtube_id(v.video) == novo_id]
+    incluir: Optional[str] = None
+    destacar: tuple[str, ...] = ()
+    propria_apagada: Optional[tuple[str, bool, bool]] = None
+    if not proprias:
+        incluir = novo
+    elif not any(v.destaque and _visivel(v) for v in proprias):
+        com_codigo = [v for v in proprias if v.codigo]
+        if com_codigo:
+            v = com_codigo[0]
+            destacar = (str(v.codigo),)
+            propria_apagada = (str(v.codigo), v.destaque, _visivel(v))
+        else:
+            incluir = novo
+    outras = tuple((str(v.codigo), link_youtube(v.video) or str(v.video), v.destaque) for v in entradas
+                   if v.codigo and youtube_id(v.video) != novo_id and (v.destaque or _visivel(v)))
+    return _AlvoRelacao(incluir, destacar, tuple(c for c, _, _ in outras), outras, propria_apagada)
+
+
+def outros_videos(video_destaque: Any, relacao: Iterable[ImovelVideo], novo_id: str) -> tuple[str, ...]:
+    """EVERY other video the listing holds (root field + every relation entry, shown or not), as links, de-duplicated, never
+    the current one -- what a realignment names in the note."""
+    vistos: set[str] = {novo_id}
+    saida: list[str] = []
+    for c in [video_destaque] + [v.video for v in relacao if v.video]:
+        link = link_youtube(c)
+        if not link:
+            continue
+        chave = youtube_id(link) or link
+        if chave in vistos:
+            continue
+        vistos.add(chave)
+        saida.append(link)
+    return tuple(saida)
+
+
+@dataclass(frozen=True)
+class DiferencasVideo:
+    """`diferencas_video` answered (read-only): `alinhado` = Vista is in step with the contract -- `VideoDestaque` holds the current
+    link AND the relation's featured+shown entry is the current link AND no other entry is featured or shown. `diferencas` says
+    what is not (pt-BR, empty when `alinhado`); `incluir` / `destacar` / `remover` / `campo_raiz` are the writes that fix it;
+    `nao_anotados` the other links found that the note field does not mention yet (named by the realignment's note)."""
+
+    alinhado: bool
+    diferencas: tuple[str, ...] = ()
+    campo_raiz: bool = False
+    incluir: Optional[str] = None
+    destacar: tuple[str, ...] = ()
+    remover: tuple[str, ...] = ()
+    nao_anotados: tuple[str, ...] = ()
+
+
+def diferencas_video(atual: Mapping[str, Any], novo: str, *, campo_nota: str) -> DiferencasVideo:
+    """Compare the CURRENT `/imoveis/detalhes` record (note, `VideoDestaque`, `Video` relation) with the full contract for `novo`."""
+    novo_id = youtube_id(novo)
+    if not novo_id:
+        raise ValueError(f"diferencas_video needs a YouTube link, got {novo!r}")
+    relacao = parse_imovel_videos(atual.get(RELACAO_VIDEO))
+    raiz = atual.get(CAMPO_VIDEO_DESTAQUE)
+    alvo = _alvo_relacao(relacao, novo_id, novo)
+    diferencas: list[str] = []
+    campo_raiz = youtube_id(raiz) != novo_id
+    if campo_raiz:
+        diferencas.append(f"VideoDestaque: {link_youtube(raiz) or 'vazio'} -> {novo}")
+    if alvo.incluir:
+        diferencas.append(f"lista de vídeos: {novo} ausente (será incluído em destaque)")
+    if alvo.propria_apagada:
+        codigo, destaque, visivel = alvo.propria_apagada
+        estado = ", ".join(e for e, ok in (("sem destaque", not destaque), ("oculto no site", not visivel)) if ok)
+        diferencas.append(f"lista de vídeos: {novo} {estado} (VideoCodigo {codigo}; será destacado)")
+    for codigo, link, destaque in alvo.outras_visiveis:
+        estado = "em destaque" if destaque else "visível no site"
+        diferencas.append(f"lista de vídeos: vídeo antigo {link} {estado} (VideoCodigo {codigo}; será ocultado)")
+    nota = str(atual.get(campo_nota) or "")
+    nao_anotados = tuple(l for l in outros_videos(raiz, relacao, novo_id) if (youtube_id(l) or l) not in nota)
+    if diferencas:
+        diferencas.extend(f"{campo_nota}: anotar o vídeo antigo {l}" for l in nao_anotados)
+    return DiferencasVideo(not diferencas, tuple(diferencas), campo_raiz, alvo.incluir, alvo.destacar, alvo.remover, nao_anotados)
+
+
+def compor_realinhamento(
+    atual: Mapping[str, Any], novo: str, *, campo_nota: str, fonte: str, canal: str, motivo: str, autor: str,
+) -> Optional[PlanoVideo]:
+    """Re-apply the WHOLE contract for `novo` when Vista is out of step (`diferencas_video`), else None (nothing to write).
+    The root PUT carries `VideoDestaque` (re-set, idempotent) + a dated note: it names every other link not yet in the note
+    (`vídeo antigo X substituído pelo novo vídeo N`) -- an old link already noted is never noted twice -- or, when none is left,
+    says the video was re-applied (every Vista edit leaves a note, owner 2026-11-04). Then the relation work: hide the others,
+    add or promote the current one."""
+    dif = diferencas_video(atual, novo, campo_nota=campo_nota)
+    if dif.alinhado:
+        return None
+    if dif.nao_anotados:
+        descricao = descricao_substituicao(dif.nao_anotados, novo)
+    else:
+        descricao = f"vídeo do YouTube {novo} reaplicado no Vista (VideoDestaque e lista de vídeos)"
+    texto, linha = compor_nota(atual.get(campo_nota), descricao, fonte=fonte, canal=canal, motivo=motivo, autor=autor)
+    return PlanoVideo({CAMPO_VIDEO_DESTAQUE: novo, campo_nota: texto}, linha, dif.nao_anotados, incluir=dif.incluir,
+                      remover=dif.remover, destacar=dif.destacar, diferencas=dif.diferencas)
 
 
 def compor_remocao(
@@ -161,22 +288,33 @@ def compor_remocao(
 
 async def aplicar_relacao(
     codigo: str, plano: PlanoVideo, *, incluir: Callable[[str, str], Awaitable[Any]], ocultar: Callable[[str, str], Awaitable[Any]],
+    destacar: Optional[Callable[[str, str], Awaitable[Any]]] = None,
 ) -> VideoDestaqueSubstituido:
-    """The relation step AFTER the root PUT landed (shared by both adapters): hide the removed entries, add the new/restored one.
-    Never raises -- a failure is the outcome `falhou` with the reason (the client already redacted the key from Vista's body)."""
+    """The relation step AFTER the root PUT landed (shared by both adapters): hide the removed entries, promote an existing entry
+    of the current video (`destacar`), add the new/restored one. Never raises -- a failure is the outcome `falhou` with the reason
+    (the client already redacted the key from Vista's body)."""
     feito = False
     try:
         for video_codigo in plano.remover:
             await ocultar(codigo, video_codigo)
+            feito = True
+        for video_codigo in plano.destacar:
+            if destacar is None:
+                raise RuntimeError("aplicar_relacao: the plan promotes an entry but no `destacar` writer was given")
+            await destacar(codigo, video_codigo)
             feito = True
         if plano.incluir:
             await incluir(codigo, plano.incluir)
             feito = True
     except Exception as exc:  # the root field + note already landed: report, never undo
         logger.warning("Vista Video relation write failed for %s (%s)", codigo, type(exc).__name__)
-        return VideoDestaqueSubstituido(plano.linha, plano.anteriores, RELACAO_FALHOU, erro_vista(exc))
+        return VideoDestaqueSubstituido(plano.linha, plano.anteriores, RELACAO_FALHOU, erro_vista(exc), plano.diferencas)
     relacao = RELACAO_INCLUIDA if feito else (RELACAO_JA_PRESENTE if plano.ja_presente else RELACAO_NAO_TENTADA)
-    return VideoDestaqueSubstituido(plano.linha, plano.anteriores, relacao, None)
+    return VideoDestaqueSubstituido(plano.linha, plano.anteriores, relacao, None, plano.diferencas)
+
+
+#: `realinhar_video_destaque` when Vista was already in step at the write-time read: nothing written.
+JA_ALINHADO = VideoDestaqueSubstituido("", (), RELACAO_JA_PRESENTE, None, ())
 
 
 def erro_vista(exc: BaseException) -> str:
@@ -209,7 +347,7 @@ def mensagem_vista(corpo: Any) -> Optional[str]:
 
 
 __all__ = [
-    "CAMPO_VIDEO_DESTAQUE", "PlanoVideo", "RELACAO_FALHOU", "RELACAO_INCLUIDA", "RELACAO_JA_PRESENTE", "RELACAO_NAO_TENTADA",
-    "RELACAO_VIDEO", "VIDEO_SUBCAMPOS", "VideoDestaqueSubstituido", "YOUTUBE_WATCH", "compor_remocao", "compor_substituicao",
-    "aplicar_relacao", "descricao_substituicao", "erro_vista", "link_youtube", "mensagem_vista", "na_relacao", "videos_anteriores", "youtube_id",
+    "CAMPO_VIDEO_DESTAQUE", "DiferencasVideo", "JA_ALINHADO", "PlanoVideo", "RELACAO_FALHOU", "RELACAO_INCLUIDA", "RELACAO_JA_PRESENTE", "RELACAO_NAO_TENTADA",
+    "RELACAO_VIDEO", "VIDEO_SUBCAMPOS", "VideoDestaqueSubstituido", "YOUTUBE_WATCH", "compor_realinhamento", "compor_remocao", "compor_substituicao", "diferencas_video",
+    "aplicar_relacao", "descricao_substituicao", "erro_vista", "link_youtube", "mensagem_vista", "na_relacao", "outros_videos", "videos_anteriores", "youtube_id",
 ]
