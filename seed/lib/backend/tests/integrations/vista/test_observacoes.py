@@ -40,7 +40,7 @@ def test_the_line_is_one_line_with_no_phone_or_email_and_follows_the_pattern():
     linha = montar_linha(fonte="Proprietário", canal="WhatsApp", campo="valor de venda", antes="900000", depois="850000",
                          motivo="falou com fulano@x.com no 11 98888-7777\nde novo", autor="NoctusAI", conversa_url="https://sw.test/c?x=1", hoje=HOJE)
     assert "\n" not in linha and "@" not in linha and "98888" not in linha
-    assert linha == ("04/11/26 Proprietário informa via WhatsApp: valor de venda 900000 -> 850000. "
+    assert linha == ("04/11/26 Proprietário informa via WhatsApp: valor de venda 900000 para 850000. "
                      "falou com [e-mail] no [telefone] de novo. Conversa: https://sw.test/c?x=1 (NoctusAI)")
 
 
@@ -56,7 +56,7 @@ def test_finalidade_picks_the_field_and_compor_uses_the_current_values():
         campo_obs("troca")
     campos, linha = compor_campos({"ValorLocacao": "3000"}, {"ValorLocacao": "2500", "ObsLocacao": "Cab\n01/01/26 a. (b)"}, finalidade="locacao",
                                   fonte="Prop", canal="WA", motivo="m", autor="N", hoje=HOJE)
-    assert campos["ValorLocacao"] == "3000" and campos["ObsLocacao"].split("\n") == ["Cab", linha, "01/01/26 a. (b)"] and "ValorLocacao 2500 -> 3000" in linha
+    assert campos["ValorLocacao"] == "3000" and campos["ObsLocacao"].split("\n") == ["Cab", linha, "01/01/26 a. (b)"] and "ValorLocacao 2500 para 3000" in linha
     assert "ObsVenda" not in campos
 
 
@@ -65,11 +65,24 @@ def test_the_line_is_safe_for_vistas_latin1_store_symbols_become_ascii_letters_s
     round-trip (Vista's own replies carry `Permissão` / `Você`), so only what Latin-1 lacks is transliterated."""
     linha = montar_linha(fonte="Proprietário", canal="WhatsApp", campo="valor", antes=None, depois="850 — “ok” …",
                          motivo="ação → feita 🎉", autor="NoctusAI", hoje=HOJE)
-    assert linha == '04/11/26 Proprietário informa via WhatsApp: valor - -> 850 - "ok" .... ação -> feita. (NoctusAI)'
+    assert linha == '04/11/26 Proprietário informa via WhatsApp: valor - para 850 - "ok" .... ação para feita. (NoctusAI)'
     linha.encode("latin-1")  # nothing Vista would turn into `?`
     _texto, nota = compor_nota(None, "vídeo antigo A → B", fonte="Julia", canal="YouTube", motivo="m", autor="N", hoje=HOJE)
-    assert "→" not in nota and "vídeo antigo A -> B" in nota
+    assert "→" not in nota and "vídeo antigo A para B" in nota
 
 
 def test_texto_seguro_vista_keeps_latin1_and_drops_what_has_no_ascii_form():
-    assert texto_seguro_vista("Cabeçalho çãé — → ‘x’ 🎉") == "Cabeçalho çãé - -> 'x' "
+    assert texto_seguro_vista("Cabeçalho çãé — → ‘x’ 🎉") == "Cabeçalho çãé - para 'x' "
+
+
+def test_no_angle_bracket_ever_reaches_the_api_url_the_waf_refuses_it():
+    """Production 2026-12-16 (CA4461): the Azion WAF in front of the Vista API answered `Complemento 0372 -> 00372` (a `>` in the
+    PUT's query string) with its HTML Bad Request page. Our line says `para`; the team's old lines lose `<`/`>` too."""
+    from noctusai_lib.integrations.vista.observacoes import sem_sinais_bloqueados
+    campos, linha = compor_campos({"Complemento": "0508"}, {"Complemento": "508", "ObsVenda": "Cab <ver>\n01/01/26 preço 1 -> 2 (x)"},
+                                  finalidade="venda", fonte="NoctusAI", canal="NoctusAI", motivo="a <b> c", autor="d", hoje=date(2026, 12, 16))
+    assert "Complemento 508 para 0508" in linha
+    assert not any(c in campos["ObsVenda"] for c in "<>")
+    assert campos["ObsVenda"].split("\n") == ["Cab \u00abver\u00bb", linha, "01/01/26 preço 1 para 2 (x)"]
+    assert sem_sinais_bloqueados("a<->b a=>b a<-b") == "a e b a para b a de b"
+    assert sem_sinais_bloqueados("sem sinais") == "sem sinais"

@@ -53,7 +53,7 @@ def test_on_sends_the_changed_field_with_a_dated_note_and_keeps_the_teams_notes(
     assert cena.enviados == [("100", {"Profissao": "Arquiteta"})]
     nota = cena.vista.clientes_atualizados[0][1]["Observacoes"]
     # the arrow is written as "->": Vista keeps its notes in Latin-1 (seed observacoes.texto_seguro_vista)
-    assert "Cliente antiga" in nota and "Engenheira -> Arquiteta" in nota and "social-wiring" in nota and f"{datetime.now():%d/%m/%y}" in nota
+    assert "Cliente antiga" in nota and "Engenheira para Arquiteta" in nota and "social-wiring" in nota and f"{datetime.now():%d/%m/%y}" in nota
     assert cena.itens()[0]["situacao"] == "enviado"
 
 
