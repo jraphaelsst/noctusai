@@ -33,6 +33,10 @@ _ROUTES = [
     ("get", f"/api/leads/{_LEAD_ID}", {}),
     ("patch", f"/api/leads/{_LEAD_ID}", {"json": _LEAD_UPDATE_BODY}),
     ("delete", f"/api/leads/{_LEAD_ID}", {}),
+    # Lead person + intention + stage (migration 433)
+    ("get", f"/api/leads/{_LEAD_ID}/funil", {}),
+    ("post", f"/api/leads/{_LEAD_ID}/funil/estagio", {"json": {"de": "comprar:chegou", "para": "qualificado"}}),
+    ("post", f"/api/leads/{_LEAD_ID}/funil/intencao", {"json": {"de": "comprar:chegou", "para": "vender"}}),
     ("get", "/api/leads/facets", {}),
     ("get", "/api/leads/analytics/summary", {}),
     ("get", "/api/leads/analytics/timeseries", {}),

@@ -16150,8 +16150,62 @@ _LEAD_RELATORIOS_PROBES: tuple[GuardProbe, ...] = (
 )
 
 
+_LEAD_FUNIL_MIGRATIONS = ("433_lead_pessoa_intencao.sql",)
+#: `no_fixture` (never a false refusal) while migration 433 is not applied: its own log table is the marker.
+_LEAD_FUNIL_FIXTURE = _table_fixture_check(f"{_SW_SCHEMA}.lead_funil_events")
+
+
+def _lead_funil_probe(*, probe_id: str, guard_name: str, fragment: str, setup_and_op: str, what: str, rationale: str) -> GuardProbe:
+    frag, what_lit = _sql_lit(fragment), _sql_lit(what)
+    return GuardProbe(
+        id=probe_id, product="social-wiring", schema=_SW_SCHEMA, guard_name=guard_name, kind="write_refusal",
+        migrations=_LEAD_FUNIL_MIGRATIONS, rationale=rationale,
+        sql=_do_block(f"""
+DECLARE
+  v_org uuid := gen_random_uuid();
+  v_cliente uuid := gen_random_uuid();
+BEGIN
+{_LEAD_FUNIL_FIXTURE}  BEGIN
+{setup_and_op}
+    RAISE EXCEPTION 'NOC_PROBE:permitted: {what_lit} succeeded — the guard did not fire';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'NOC_PROBE:permitted:%' THEN
+      RAISE;
+    ELSIF SQLERRM LIKE '%{frag}%' THEN
+      RAISE EXCEPTION 'NOC_PROBE:refused: %', SQLERRM;
+    ELSE
+      RAISE EXCEPTION 'NOC_PROBE:ambiguous: unexpected error (not the guard under test): %', SQLERRM;
+    END IF;
+  END;
+END;
+"""),
+    )
+
+
+_LEAD_FUNIL_PROBES: tuple[GuardProbe, ...] = (
+    _lead_funil_probe(
+        probe_id="leads.funil_valido_check", guard_name="leads_funil_valido", fragment='constraint "leads_funil_valido"',
+        setup_and_op=(
+            f"    INSERT INTO {_SW_SCHEMA}.leads (org_id, data_entrada, funil) VALUES (v_org, DATE '2026-01-01', 'vender:fechado');"
+        ),
+        what="INSERT of a lead whose stage belongs to the other intention",
+        rationale="A lead's stage must be one of ITS intention's stages (owner decision 2026-12-16); reports group by intention x stage.",
+    ),
+    _lead_funil_probe(
+        probe_id="leads.cliente_mesma_org", guard_name="guard_leads_cliente_mesma_org", fragment="nao pertence a org do lead",
+        setup_and_op=(
+            f"    INSERT INTO {_SW_SCHEMA}.clientes (id, org_id) VALUES (v_cliente, gen_random_uuid());\n"
+            f"    INSERT INTO {_SW_SCHEMA}.leads (org_id, data_entrada, cliente_id) VALUES (v_org, DATE '2026-01-01', v_cliente);"
+        ),
+        what="INSERT of a lead pointing to a person of another org",
+        rationale="A lead may only point to a person of its own org: the person's documents and history never cross orgs.",
+    ),
+)
+
+
 DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_LEAD_RELATORIOS_PROBES,
+    *_LEAD_FUNIL_PROBES,
     *_AGENTS_BIA_PROBES,
     *_MATRICULA_PROBES,
     _ASSISTANT_EVENTOS_APPEND_ONLY_PROBE,
