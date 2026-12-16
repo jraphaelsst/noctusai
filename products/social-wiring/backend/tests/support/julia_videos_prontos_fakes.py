@@ -48,6 +48,7 @@ class FakeRepo:
         self.dados_transicoes: list[tuple[str, str, dict]] = []  # (id, para, dados)
         self.configs: dict[str, dict] = {}
         self.uploads = uploads
+        self.agora = None  # the World's clock (`created_at` of a new submission, the column's DEFAULT now())
 
     def config_ativa(self, connection_id, chat_id):
         return next((c for c in self.configs.values() if c["connection_id"] == str(connection_id)
@@ -76,8 +77,9 @@ class FakeRepo:
         if self.aberta(org_id, row["chat_id"], row["remetente"]) is not None:
             return None  # julia_videos_prontos_submissoes_aberta_uq
         rid = str(uuid4())
+        criada = (self.agora() if self.agora else datetime.now(timezone.utc)).isoformat()
         self.rows[rid] = {"id": rid, "org_id": str(org_id), "batch_id": None, "tentativas_retry": 0, "motivo": None,
-                          "erro": None, "video_imovel_youtube_id": None, **row}
+                          "erro": None, "video_imovel_youtube_id": None, "created_at": criada, **row}
         self.eventos.append((rid, None, svc.AGUARDANDO))
         return dict(self.rows[rid])
 
@@ -102,6 +104,22 @@ class FakeRepo:
                 m["submissao_id"] = str(submissao_id)
                 n += 1
         return n
+
+    def mensagens_da_submissao(self, submissao_id):
+        return sorted((dict(m) for m in self.mensagens.values() if m["submissao_id"] == str(submissao_id)),
+                      key=lambda m: m["enviada_em"])
+
+    def liberar_mensagens(self, submissao_id):
+        n = 0
+        for m in self.mensagens.values():
+            if m["submissao_id"] == str(submissao_id):
+                m["submissao_id"] = None
+                n += 1
+        return n
+
+    def incompletas(self, org_id, chat_id, remetente):
+        return [dict(r) for r in self.rows.values() if r["org_id"] == str(org_id) and r["chat_id"] == chat_id
+                and r["remetente"] == remetente and r["status"] == svc.INCOMPLETO]
 
     def atualizar(self, submissao_id, campos):
         self.rows[str(submissao_id)].update(campos)
@@ -426,6 +444,7 @@ class World:
         self.grupo: list[str] = []
         self.eventos: list[tuple[str, dict]] = []
         self.relogio = Relogio()
+        self.repo.agora = self.relogio
         self.catalogo = {"ONE10898", "CA2411", "ONE20000", "ONE11066", "ONE11120"}
         self.trava = FakeTrava()
         self.yt_org = FakeYoutubeDaOrg()
