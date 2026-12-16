@@ -7,13 +7,19 @@ owner contact), then a dated log, NEWEST FIRST, one line each: `DD/MM/YY <fonte>
 (`DD/MM/YYYY - texto (CY)`, `DD/MM/YY: texto`), so a dated line is detected by a leading `\\d{2}/\\d{2}/\\d{2,4}`.
 
 OUR line (one line, no phone, no e-mail, Latin-1 only -- `texto_seguro_vista`):
-    DD/MM/YY <fonte> informa via <canal>: <campo> <antes> -> <depois>. <motivo>. Conversa: <url> (<autor>)
+    DD/MM/YY <fonte> informa via <canal>: <campo> <antes> para <depois>. <motivo>. Conversa: <url> (<autor>)
 is inserted just BEFORE the first dated line; with none, appended after the header with one blank line between; an empty field
 becomes just the line. Header text is never modified. Pure functions, shared by `VistaClient` and `FakeVistaClient`.
 
 ENCODING (production 2026-12, ONE8048): Vista stores this field as Latin-1 -- our `—` and `→` came back as `?`, while Portuguese
 letters survive (they are Latin-1; Vista's own replies carry `Permissão` / `Você`). So every line goes through
 `texto_seguro_vista`: the usual typographic symbols become their ASCII form, Latin-1 stays, anything else is dropped.
+
+NO `<` / `>` (production 2026-12-16, CA4461): a write carries its fields in the URL query string (`cadastro=`), and the Azion
+WAF in front of the Vista API answers a `>` there (our `antes -> depois`) with its HTML "Bad Request" page -- the request never
+reaches Vista. So a change reads `antes para depois`, and `sem_sinais_bloqueados` keeps `<`/`>` out of the WHOLE note field we
+send, the team's existing lines included (`->` becomes `para`, a bare `<`/`>` becomes `«`/`»`): otherwise one old line with a
+`>` would make the listing uneditable through the API.
 """
 from __future__ import annotations
 
@@ -38,9 +44,24 @@ _ASCII = {
 }
 
 
+#: Arrow spellings -> words, longest first (`sem_sinais_bloqueados`).
+_SETAS = (("<->", " e "), ("<=>", " e "), ("->", " para "), ("=>", " para "), ("<-", " de "))
+
+
+def sem_sinais_bloqueados(texto: str) -> str:
+    """`texto` with no `<` / `>`, which the WAF in front of the Vista API refuses in a write's URL: arrows become words
+    (`a -> b` -> `a para b`), any other `<` / `>` becomes `«` / `»` (Latin-1). Spacing of the arrow cases is collapsed."""
+    if "<" not in texto and ">" not in texto:
+        return texto
+    for seta, palavra in _SETAS:
+        texto = re.sub(rf"[ \t]*{re.escape(seta)}[ \t]*", palavra, texto)
+    return texto.replace("<", "\u00ab").replace(">", "\u00bb")
+
+
 def texto_seguro_vista(texto: Any) -> str:
-    """`texto` as Vista's Latin-1 note field keeps it: known symbols -> ASCII (`→` -> `->`, `—` -> `-`), Latin-1 characters
-    (accented Portuguese letters included) unchanged, anything else reduced to its ASCII base letter or dropped (an emoji)."""
+    """`texto` as Vista's Latin-1 note field keeps it AND the API's WAF lets through: known symbols -> ASCII (`→` -> `->`,
+    then `para`; `—` -> `-`), Latin-1 characters (accented Portuguese letters included) unchanged, anything else reduced to its ASCII
+    base letter or dropped (an emoji), and no `<` / `>` (`sem_sinais_bloqueados`)."""
     saida: list[str] = []
     for ch in str(texto if texto is not None else ""):
         if ch in _ASCII:
@@ -51,7 +72,7 @@ def texto_seguro_vista(texto: Any) -> str:
             saida.append(ch)
         except UnicodeEncodeError:
             saida.append(fold_accents_ascii(ch))
-    return "".join(saida)
+    return sem_sinais_bloqueados("".join(saida))
 
 
 def campo_obs(finalidade: str) -> str:
@@ -83,12 +104,13 @@ def montar_linha(
     conversa_url: Optional[str] = None, hoje: Optional[date] = None,
 ) -> str:
     """The one-line note for a single field change."""
-    return _linha_multipla([f"{_limpo(campo)} {_limpo(antes) or '-'} -> {_limpo(depois) or '-'}"], fonte, canal, motivo, autor, conversa_url, hoje)
+    return _linha_multipla([f"{_limpo(campo)} {_limpo(antes) or '-'} para {_limpo(depois) or '-'}"], fonte, canal, motivo, autor, conversa_url, hoje)
 
 
 def inserir_linha(atual: Optional[str], linha: str) -> str:
-    """`atual` (the field as Vista holds it NOW) with `linha` placed before its first dated line; header untouched."""
-    linhas = (atual or "").replace("\r\n", "\n").split("\n")
+    """`atual` (the field as Vista holds it NOW) with `linha` placed before its first dated line; header untouched except for
+    `<` / `>`, which the API's WAF refuses (`sem_sinais_bloqueados`)."""
+    linhas = sem_sinais_bloqueados(atual or "").replace("\r\n", "\n").split("\n")
     if not any(l.strip() for l in linhas):
         return linha
     for i, l in enumerate(linhas):
@@ -113,7 +135,7 @@ def compor_campos_em(
 ) -> tuple[dict[str, Any], str]:
     """`compor_campos` for an explicit note field (`ObsVenda` / `ObsLocacao` / clientes `Observacoes`)."""
     exigir_motivo(motivo, autor)
-    partes = [f"{(rotulos or {}).get(k, k)} {_limpo(atual.get(k)) or '-'} -> {_limpo(v) or '-'}" for k, v in campos.items()]
+    partes = [f"{(rotulos or {}).get(k, k)} {_limpo(atual.get(k)) or '-'} para {_limpo(v) or '-'}" for k, v in campos.items()]
     linha = _linha_multipla(partes, fonte, canal, motivo, autor, conversa_url, hoje)
     return {**campos, campo_nota: inserir_linha(atual.get(campo_nota), linha)}, linha
 

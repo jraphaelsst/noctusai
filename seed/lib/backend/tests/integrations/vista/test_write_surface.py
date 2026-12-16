@@ -255,8 +255,9 @@ async def test_atualizar_imovel_is_a_put_on_detalhes_that_carries_the_fields_and
     linhas = fields["ObsVenda"].split("\n")
     assert linhas[:3] == ["Lote 1 Quadra 2", "MPM 0000", ""] and linhas[3] == linha and linhas[4].startswith("10/10/26")
     assert linha.endswith("Conversa: https://sw.test/julia/conversas?contato=jc-1 (NoctusAI)")
-    assert "Proprietário informa via WhatsApp Julia: valor de venda 900000 -> 850000. proprietário confirmou o novo preço." in linha
+    assert "Proprietário informa via WhatsApp Julia: valor de venda 900000 para 850000. proprietário confirmou o novo preço." in linha
     assert "\n" not in linha
+    assert "%3E" not in str(put.url) and "%3C" not in str(put.url)  # the Azion WAF in front of Vista 400s a `<`/`>` (2026-12-16)
 
 
 @pytest.mark.asyncio
