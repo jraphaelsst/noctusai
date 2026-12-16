@@ -22,6 +22,8 @@ import httpx
 from noctusai_lib.integrations import rate_limit
 
 from .observacoes import OBS_CLIENTE, campo_obs, compor_campos, compor_campos_em, compor_nota, exigir_motivo
+from noctusai_lib.domain.real_estate import ImovelVideo, parse_imovel_videos
+
 from .video_destaque import (
     CAMPO_VIDEO_DESTAQUE, RELACAO_VIDEO, VIDEO_SUBCAMPOS, YOUTUBE_WATCH, PlanoVideo, compor_realinhamento, compor_remocao,
     compor_substituicao, youtube_id,
@@ -250,6 +252,17 @@ class VistaRecordUnpublished(VistaUpstreamError):
         #: The stub body itself (usually just the persistent `Corretor` relation): lets a caller still read the corretores of an
         #: unpublished record without pretending the property was visible.
         self.payload: dict = dict(payload or {})
+
+
+class VistaWriteNotApplied(VistaUpstreamError):
+    """Vista answered a write with success (`{"status":200,"message":"Ok"}`) but the change is NOT there when read back.
+
+    Proven live 2026-12-16 on `/imoveis/videos` (vista.md § Video relation): a `PUT` naming a video entry that does not exist
+    (`codigo_video=999999` or `abc`) answers `200 Ok`, and a `POST` whose `fields` carry no `Video`/`Videos` key (a fotos-like
+    `{"video1": ...}` or a list) answers `200 Ok` with nothing created. "No error" is therefore never evidence on this route: the
+    write is confirmed by reading the relation back, and this is raised when the read does not show it. `status` is the HTTP status
+    of the write (200); `body` is a pt-BR reason naming the listing and the entry/video.
+    """
 
 
 class VistaRateLimited(VistaUpstreamError):
@@ -1083,46 +1096,85 @@ class VistaClient:
         atual = await self._ler_video_destaque(codigo, obs)
         return compor_remocao(atual, video_url, restaurar=restaurar, campo_nota=obs, fonte=fonte, canal=canal, motivo=motivo, autor=autor)
 
-    async def cadastrar_video_imovel(self, codigo: str, video_url: str) -> VistaCallResult:
-        """Add a YouTube video to the listing's `Video` relation as the featured one -- `POST /imoveis/videos?imovel=<codigo>` with
-        `cadastro={"fields": {"Video": <id>, "Tipo": "youtube", "Destaque": "Sim", "ExibirNoSite": "Sim"}}`.
+    async def ler_relacao_videos(self, codigo: str) -> list[ImovelVideo]:
+        """The listing's `Video` relation as Vista holds it NOW -- one `GET /imoveis/detalhes` (both unpublished flags). The read
+        every relation write is confirmed against (`VistaWriteNotApplied`). Raises the typed Vista error."""
+        lido = await self.detalhes_imovel(codigo, fields=["Codigo", {RELACAO_VIDEO: list(VIDEO_SUBCAMPOS)}])
+        return parse_imovel_videos((unwrap_keyed_record(lido.data, codigo) or {}).get(RELACAO_VIDEO))
 
-        🔴 UNPROVEN (2026-12-15): built by analogy with the PROVEN `POST /imoveis/fotos` (vista.md § 4.7) and the relation's
-        subfields from `listarcampos`; no Vista doc or probe confirms the `/imoveis/videos` route or this payload. A 404/400 comes
-        back as the typed error (the caller records it; `VideoDestaque` + the note already landed). Verify ONCE in prod."""
+    async def cadastrar_video_imovel(self, codigo: str, video_url: str) -> VistaCallResult:
+        """Add a YouTube video to the listing's `Video` relation as the featured, shown entry and PROVE it landed.
+
+        Contract (Vista's own swagger, `sandbox-rest.vistahost.com.br/doc/` `post_rest_imoveis_videos_post`, + live probes
+        2026-12-16, vista.md § Video relation): `POST /imoveis/videos?imovel=<codigo>` with
+        `cadastro={"fields": {"Video": "<full URL>", "Destaque": "Sim", "ExibirNoSite": "Sim"}}`. `Video` is the FULL watch URL (a
+        bare id is refused `O video 0 informado (...) não é uma URL válida.`); there is no `Tipo` in the documented payload, so none
+        is sent. Vista answers `200 Ok` even when it created nothing, so the relation is read BEFORE and AFTER the POST: success
+        requires a NEW entry (an `id_vista` absent before) holding this video id, else `VistaWriteNotApplied`."""
         vid = youtube_id(video_url)
         if not codigo or not str(codigo).strip() or not vid:
             raise ValueError("cadastrar_video_imovel needs the imovel codigo and a YouTube link")
-        # The FULL watch URL, never the bare id: prod 2026-12-16 (ONE11066) the route answered
-        # `O video 0 informado (5jvpJejFATs) não é uma URL válida.` -- reads still return the bare id (compare by id).
-        return await self._put_or_post_videos(
-            "POST", codigo, {"Video": YOUTUBE_WATCH + vid, "Tipo": "youtube", "Destaque": "Sim", "ExibirNoSite": "Sim"})
+        antes = {v.id_vista for v in await self.ler_relacao_videos(codigo) if v.id_vista}
+        escrita = await self._escrever_videos("POST", {"imovel": codigo},
+                                              {"Video": YOUTUBE_WATCH + vid, "Destaque": "Sim", "ExibirNoSite": "Sim"})
+        depois = await self.ler_relacao_videos(codigo)
+        novas = [v for v in depois if youtube_id(v.video) == vid and v.id_vista not in antes]
+        if not novas:
+            raise VistaWriteNotApplied(
+                escrita.status,
+                f"O Vista respondeu Ok, mas o vídeo {vid} não apareceu na lista de vídeos do imóvel {codigo} (nada foi criado).",
+                "/imoveis/videos")
+        return escrita
 
-    async def ocultar_video_imovel(self, codigo: str, video_codigo: str) -> VistaCallResult:
+    async def ocultar_video_imovel(self, codigo: str, video_id: str) -> VistaCallResult:
         """Demote + hide ONE entry of the listing's `Video` relation (never deleted: reversible in the Vista UI) --
-        `PUT /imoveis/videos?imovel=<codigo>` with `cadastro={"fields": {"VideoCodigo": <c>, "Destaque": "Nao", "ExibirNoSite": "Nao"}}`.
+        `PUT /imoveis/videos?imovel=<codigo>&codigo_video=<id_vista>` with `cadastro={"fields": {"Destaque": "Nao",
+        "ExibirNoSite": "Nao"}}`, confirmed by reading the entry back (`_alterar_video`). `video_id` is the entry's `Codigo`
+        (`ImovelVideo.id_vista`), NOT `VideoCodigo`. A DELETE is never used (irreversible, swagger: "não pode ser desfeita")."""
+        return await self._alterar_video(codigo, video_id, destaque=False, exibir=False)
 
-        🔴 UNPROVEN (2026-12-15), same caveat as `cadastrar_video_imovel`. A DELETE is deliberately NOT used: on an unproven route
-        it could drop every video of the listing."""
-        if not codigo or not str(codigo).strip() or not str(video_codigo or "").strip():
-            raise ValueError("ocultar_video_imovel needs the imovel codigo and the VideoCodigo")
-        return await self._put_or_post_videos(
-            "PUT", codigo, {"VideoCodigo": str(video_codigo), "Destaque": "Nao", "ExibirNoSite": "Nao"})
+    async def destacar_video_imovel(self, codigo: str, video_id: str) -> VistaCallResult:
+        """Promote ONE existing entry of the listing's `Video` relation to featured + shown -- the twin of `ocultar_video_imovel`
+        (`fields={"Destaque": "Sim", "ExibirNoSite": "Sim"}`), confirmed by reading the entry back."""
+        return await self._alterar_video(codigo, video_id, destaque=True, exibir=True)
 
-    async def destacar_video_imovel(self, codigo: str, video_codigo: str) -> VistaCallResult:
-        """Promote ONE existing entry of the listing's `Video` relation to featured + shown -- `PUT /imoveis/videos?imovel=<codigo>`
-        with `cadastro={"fields": {"VideoCodigo": <c>, "Destaque": "Sim", "ExibirNoSite": "Sim"}}` (the twin of
-        `ocultar_video_imovel`). 🔴 UNPROVEN (2026-12-16), same caveat as `cadastrar_video_imovel`."""
-        if not codigo or not str(codigo).strip() or not str(video_codigo or "").strip():
-            raise ValueError("destacar_video_imovel needs the imovel codigo and the VideoCodigo")
-        return await self._put_or_post_videos(
-            "PUT", codigo, {"VideoCodigo": str(video_codigo), "Destaque": "Sim", "ExibirNoSite": "Sim"})
+    async def _alterar_video(self, codigo: str, video_id: str, *, destaque: bool, exibir: bool) -> VistaCallResult:
+        """`PUT /imoveis/videos` on one entry, proven by a read-back. Live 2026-12-16: the entry is named by the QUERY parameter
+        `codigo_video` (`video=` -> `400 Você deve informar o código do vídeo`); a `VideoCodigo` field is refused (`Os campos
+        informados: VideoCodigo são inválidos`); and an entry that does not exist (`999999`, `abc`) still answers `200 Ok` -- so
+        the entry is checked to exist before and to carry the flags after, else `VistaWriteNotApplied`."""
+        video_id = str(video_id or "").strip()
+        if not codigo or not str(codigo).strip() or not video_id.isdigit():
+            raise ValueError("the Video relation write needs the imovel codigo and the entry's numeric Codigo (ImovelVideo.id_vista)")
+        if not any(v.id_vista == video_id for v in await self.ler_relacao_videos(codigo)):
+            raise VistaWriteNotApplied(
+                0, f"O vídeo de código {video_id} não está na lista de vídeos do imóvel {codigo}; nada foi enviado.", "/imoveis/videos")
+        sim_nao = {True: "Sim", False: "Nao"}
+        escrita = await self._escrever_videos("PUT", {"imovel": codigo, "codigo_video": video_id},
+                                              {"Destaque": sim_nao[destaque], "ExibirNoSite": sim_nao[exibir]})
+        entrada = next((v for v in await self.ler_relacao_videos(codigo) if v.id_vista == video_id), None)
+        if entrada is None or entrada.destaque is not destaque or (entrada.exibir_no_site is not False) is not exibir:
+            estado = "ausente" if entrada is None else (
+                f"Destaque={sim_nao[entrada.destaque]}, ExibirNoSite={sim_nao[entrada.exibir_no_site is not False]}")
+            raise VistaWriteNotApplied(
+                escrita.status,
+                f"O Vista respondeu Ok, mas o vídeo de código {video_id} do imóvel {codigo} continua {estado} "
+                f"(esperado Destaque={sim_nao[destaque]}, ExibirNoSite={sim_nao[exibir]}).",
+                "/imoveis/videos")
+        return escrita
 
-    async def _put_or_post_videos(self, method: str, codigo: str, fields: Mapping[str, Any]) -> VistaCallResult:
-        escrita = await self._request("/imoveis/videos", method=method, extra_params={"imovel": codigo}, cadastro={"fields": dict(fields)})
+    async def _escrever_videos(self, method: str, params: Mapping[str, Any], fields: Mapping[str, Any]) -> VistaCallResult:
+        """One `/imoveis/videos` write, its body read STRICTLY: a body `status >= 400` (Vista's soft error on a 200), a `207`, or any
+        per-item message list (the `/imoveis/fotos` 207 shape: `{"Fotos": {"<k>": ["Erro ..."]}}`) raises with Vista's own
+        message. A clean body is NOT success on its own -- the callers confirm by reading the relation back."""
+        escrita = await self._request("/imoveis/videos", method=method, extra_params=dict(params), cadastro={"fields": dict(fields)})
         corpo = escrita.data
-        if isinstance(corpo, dict) and isinstance(corpo.get("status"), int) and corpo["status"] >= 400:  # Vista's soft error on a 200
-            raise VistaUpstreamError(corpo["status"], self._redact(str(corpo.get("message")))[:200], "/imoveis/videos")
+        if isinstance(corpo, dict) and isinstance(corpo.get("status"), int) and corpo["status"] >= 400:
+            raise VistaUpstreamError(corpo["status"], self._redact(str(corpo.get("message")))[:300], "/imoveis/videos")
+        itens = _mensagens_por_item(corpo)
+        if escrita.status == 207 or itens:
+            raise VistaUpstreamError(
+                escrita.status, self._redact("; ".join(itens) or json.dumps(corpo, ensure_ascii=False))[:300], "/imoveis/videos")
         return escrita
 
     async def atualizar_cliente(
@@ -1441,6 +1493,30 @@ def _registro_com_nota(payload: Any, codigo: str, campo_nota: str, endpoint: str
     if not registro or campo_nota not in registro:
         raise VistaNotFound(404, f"the read before the write did not return {campo_nota} of {codigo!r}: nothing was written", endpoint)
     return registro
+
+
+def _mensagens_por_item(corpo: Any) -> list[str]:
+    """Per-item messages of a relation write's body: every LIST OF STRINGS nested under a key other than `status`, `message` and
+    `Codigo` -- the `/imoveis/fotos` 207 shape `{"Fotos": {"foto1": ["Erro ao resgatar imagem ..."]}}`. A created item echoed back
+    as an object (`{"Foto": "<url>", "Thumbnail": "<url>"}`, the documented success) is NOT a message. Empty = none."""
+    if not isinstance(corpo, dict):
+        return []
+    saida: list[str] = []
+
+    def _coletar(valor: Any) -> None:
+        if isinstance(valor, (list, tuple)) and valor and all(isinstance(v, str) for v in valor):
+            saida.extend(v.strip() for v in valor if v.strip())
+        elif isinstance(valor, Mapping):
+            for v in valor.values():
+                _coletar(v)
+        elif isinstance(valor, (list, tuple)):
+            for v in valor:
+                _coletar(v)
+
+    for chave, valor in corpo.items():
+        if chave not in ("status", "message", "Codigo") and isinstance(valor, (list, tuple, Mapping)):
+            _coletar(valor)
+    return saida
 
 
 def unwrap_keyed_record(payload: Any, codigo: str) -> Optional[dict]:

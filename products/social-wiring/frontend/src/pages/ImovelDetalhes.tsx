@@ -60,6 +60,7 @@ import { ImovelVideoYoutubeCard } from "@/components/imovel/ImovelVideoYoutubeCa
 import { VistaSyncProvider } from "@/components/imovel/VistaSyncContext";
 import { ImovelInteressadosCard } from "@/components/imovel/ImovelInteressadosCard";
 import { ImovelProprietariosCard } from "@/components/imovel/ImovelProprietariosCard";
+import { ImovelChavesCard } from "@/components/chaveiro/ImovelChavesCard";
 import { ImovelSimilaresCard } from "@/components/imovel/ImovelSimilaresCard";
 import ImovelDuplicadoBadge from "@/components/imovel/ImovelDuplicadoBadge";
 import ImovelDuplicatasSection from "@/components/imovel/ImovelDuplicatasSection";
@@ -554,6 +555,7 @@ export default function ImovelDetalhes() {
           {/* Relationship cards (atendimento-partes-imoveis D5): everyone who
               was ever interested, and alternatives by property profile. */}
           {codigo && <ImovelProprietariosCard codigo={codigo} />}
+          {codigo && <ImovelChavesCard codigo={codigo} />}
           {codigo && <ImovelInteressadosCard codigo={codigo} />}
           {codigo && <ImovelSimilaresCard codigo={codigo} />}
 

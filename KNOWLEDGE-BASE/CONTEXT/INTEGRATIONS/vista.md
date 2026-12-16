@@ -147,24 +147,64 @@ relations:
 - `Video` (on **`/imoveis/detalhes`**, 2026-11-27) → `Codigo`, `VideoCodigo`, `Data`, `Descricao`, `DescricaoWeb`, `Destaque`,
   `ExibirNoSite`, `ExibirSite`, `Video`, `Tipo` (per `listarcampos`). Live sample: `{"Video": "9cgV72Lq9gs", "Tipo": "youtube",
   "Destaque": "Nao", "ExibirNoSite": "Sim", "Data": "2025-08-01"}` — `Video` is the bare YouTube id (a full URL also occurs).
-  **Writing the relation (2026-12-15) — 🔴 UNPROVEN.** No Vista doc, fixture or probe in this repo shows a write route for the
-  `Video` relation. The seed (`VistaClient.cadastrar_video_imovel` / `ocultar_video_imovel`) sends `POST /imoveis/videos?imovel=<c>`
-  with `cadastro={"fields":{"Video":<id>,"Tipo":"youtube","Destaque":"Sim","ExibirNoSite":"Sim"}}` to add and
-  `PUT /imoveis/videos?imovel=<c>` with `{"VideoCodigo":<c>,"Destaque":"Nao","ExibirNoSite":"Nao"}` to hide (and
-  `{"VideoCodigo":<c>,"Destaque":"Sim","ExibirNoSite":"Sim"}` to promote, `destacar_video_imovel`), by analogy with the PROVEN
-  `/imoveis/fotos` (§ 4.7). Never a DELETE (an unproven route could drop every video). A failure there never undoes the root
-  `VideoDestaque` write; it comes back as `relacao=falhou` + Vista's reason. Verify once in prod before trusting it.
-  **Prod evidence 2026-12-16 (ONE11066):** the POST route EXISTS and validates the payload — a bare id was refused
-  `O video 0 informado (5jvpJejFATs) não é uma URL válida.` — so `Video` is sent as the FULL watch URL
-  (`https://www.youtube.com/watch?v=<id>`); reads still return the bare id, so every comparison is by extracted id.
-  **Independent of the root PUT (2026-12-16):** the relation is a separate resource, so `gravar_video` writes it even when the
-  root `PUT /imoveis/detalhes` is refused for DUPLICITY (below); the result carries `raiz_erro`.
+  **Writing the relation — contract derived 2026-12-16 (Vista swagger + NON-mutating live probes).** Vista's own API doc
+  (`https://sandbox-rest.vistahost.com.br/doc/`, the swagger framed by `vistasoft.com.br/api` → "API List e Teste", operations
+  `post_rest_imoveis_videos_post` / `put_rest_imoveis_videos_put` / `delete_rest_imoveis_videos_delete`) documents the route:
+  - **Add:** `POST /imoveis/videos?imovel=<c>` with `cadastro={"fields":{"Video":"https://...","Destaque":"Nao","ExibirNoSite":"Sim"}}`
+    (several at once: `{"fields":{"Videos":[{...},{...}]}}`). No `Tipo` in the documented payload — the seed no longer sends one.
+  - **Edit one entry:** `PUT /imoveis/videos?imovel=<c>&codigo_video=<entry Codigo>` with `cadastro={"fields":{"Destaque":"Nao",
+    "ExibirNoSite":"Sim","DescricaoWeb":"..."}}`. `codigo_video` is the entry's **`Codigo`** (tenant-wide, `11458` on ONE8048) —
+    NOT its `VideoCodigo` (the per-listing sequence, `1`). Seed: `ImovelVideo.id_vista`.
+  - **Delete:** `DELETE ...&video=<Codigo>` — irreversible ("não pode ser desfeita"); the seed never calls it.
+
+  **Probe table (prod, One tenant, 2026-12-16).** Every probe was built to be rejected or to name nothing — invalid URLs, an entry
+  code that does not exist — and the relations of ONE11066 / ONE8048 were read back unchanged afterwards (`Video: []` /
+  the one entry `11458` byte-identical). The sandbox key now answers `Permissão Negada` on every route, so the sandbox could not be used.
+
+  | # | request (`showInternal=1&showSuspended=1` on all) | answer | reading |
+  |---|---|---|---|
+  | P0 | POST, no `imovel` | `401 Você deve informar o código do imóvel` | missing-param 401, not a denial |
+  | P1 | POST `{"Video":"notaurl","Destaque":"Nao","ExibirNoSite":"Nao"}` | `400 O video 0 informado (notaurl) não é uma URL válida.` | a single `Video` is item 0 of a collection |
+  | P2 | POST `{"Videos":[{"Video":"notaurl",...}]}` | same `video 0` 400 | the documented list form parses |
+  | P3 | POST `{"Videos":[{"Video":"notaurl-a"},{"Video":"notaurl-b"}]}` | `400 ... video 0 ... (notaurl-a)` | stops at the first bad item |
+  | P4 / Q9 | POST `{"Video":"notaurl","Tipo":"youtube"}` / `"Tipo":"naoexiste"` | same `video 0` 400 | `Tipo` not validated first |
+  | P5 | POST `{"video1":"notaurl"}` (the fotos-style keyed shape) | **`200 {"status":200,"message":"Ok","Codigo":"ONE11066"}`**, nothing created | 🔴 Ok with no `Video` key = nothing done |
+  | P6 | POST `{"Video":"notaurl","CampoInexistente":"x"}` | same `video 0` 400 | unknown fields not rejected before the URL check |
+  | P7 | POST `fields` = a list | **`200 Ok`**, nothing created | 🔴 same silent shape |
+  | Q8 | POST on a code that does not exist | `404 O código do imóvel informado não foi encontrado.` | |
+  | Q1 | PUT `{"Destaque":"Nao"}`, no `codigo_video` | `400 Você deve informar o código do vídeo` | the entry is a QUERY param |
+  | Q2b | PUT `&video=999999` | same 400 | the param is `codigo_video`, not `video` |
+  | Q2c | PUT `&codigo_video=999999` `{"VideoCodigo":"1"}` | `400 Os campos informados: VideoCodigo são inválidos` | PUT fields ARE whitelisted |
+  | Q2 | PUT `&codigo_video=999999` `{"Destaque":"Nao"}` (no such entry) | **`200 {"status":200,"message":"Ok"}`** | 🔴 Ok for an entry that does not exist |
+  | Q4 | PUT `&codigo_video=abc` | **`200 Ok`** | 🔴 same |
+  | Q5 | PUT on a code that does not exist | `404 O código do imóvel informado não foi encontrado.` | |
+  | Q6 | PUT `&codigo_video=999999` `{}` | `400 Você deve informar os dados no indice "fields"` | |
+
+  Prod evidence before the fix: a bare id was refused (`O video 0 informado (5jvpJejFATs) não é uma URL válida.`, ONE11066); the
+  full watch URL + `Tipo` answered with no error, our code reported success, and the relation read back `Video: []` on ONE11066
+  and ONE10520 — a SILENT failure; `PUT {"VideoCodigo":"1",...}` was refused (Q2c).
+
+  **🔴 RULE — on `/imoveis/videos`, `200 Ok` is not evidence.** P5/P7/Q2/Q4 prove Vista answers Ok when it did nothing. The seed
+  therefore PROVES every relation write by reading the relation back (`VistaClient.ler_relacao_videos`, one `GET /imoveis/detalhes`):
+  `cadastrar_video_imovel` reads before + after and requires a NEW entry (an `id_vista` absent before) holding the video id;
+  `ocultar_video_imovel` / `destacar_video_imovel` refuse an entry that is not there (no PUT sent) and require its flags after.
+  Anything else raises **`VistaWriteNotApplied`** (a `VistaUpstreamError`, pt-BR reason naming listing + entry/video); a body
+  `status >= 400`, a `207` or a per-item message list (the fotos 207 shape) raises `VistaUpstreamError` with Vista's message
+  (`_escrever_videos`). `aplicar_relacao` turns either into `relacao=falhou` + the reason; social-wiring records it in the outcome
+  detail ("... a lista de vídeos do imóvel no Vista não foi atualizada (VistaWriteNotApplied: ...)"), and ONE10520's
+  duplicity-refused root + failed relation is now the root refusal (`falhou_permanente`), never the false "Lista de vídeos atualizada".
+  **Still unproven:** the SUCCESS body of a POST (Vista's swagger shows none; a valid URL creates data, so no probe sent one) and
+  why the full-URL+`Tipo` POST created nothing on 2026-12-16 (the documented payload without `Tipo` is what the seed sends now;
+  the read-back says the truth either way). First live run = the owner-approved ONE8048 realignment (hide `11458`, add
+  `cwfhcLutJsw`): read its outcome detail, not its status code.
   A 40-sample probe found videos on ~45% of listings, all YouTube. **Not** a root field: the imóveis sync never sees it.
   Seed read: `VistaCRMAdapter.list_imovel_videos(codigo) -> list[ImovelVideo]` (`parse_imovel_videos`: dict-or-list,
   ordered by `VideoCodigo`); it asks `{"Corretor": ["Codigo"]}` along ONLY so `VistaRecordUnpublished.payload_keys` tells an
   unpublished listing (`["Corretor"]`) from an unknown code (`[]`) — both propagate, unlike `list_imovel_fotos`. Consumer:
   social-wiring `imovel_videos_vista_import_service` (→ `imovel_video_youtube`, `origem='vista'`).
-  ⚠️ Shape of a multi-video record (dict-keyed vs list) not yet observed live — the parser accepts both.
+  Live shape (ONE8048, 2026-12-16): dict-keyed by `VideoCodigo`, each entry carrying its own tenant-wide `Codigo`
+  (`{"1": {"Codigo": "11458", "VideoCodigo": "1", "Video": "kgRwdAQrer8", ...}}`); an empty relation is `[]`. A multi-entry record
+  is not yet observed live — the parser accepts dict and list.
 
 > **Public-doc warning.** "Caso você não informe os campos que quer utilizar, a
 > API retornará apenas o código." — without explicit `fields`, only the primary
@@ -591,6 +631,8 @@ for a body that still carries no `Codigo` WITH the flags (`[]` = the code does n
 instead of the `DETALHE_OCULTO` "removed" path, and social-wiring fetches a code missing from its catalog on demand
 (`imoveis_service.garantir_no_catalogo`, Vídeos Prontos pre-upload).
 - 🔴 **UNPROVEN:** whether the WRITES (`PUT /imoveis/detalhes`, `/imoveis/videos`) honour the flags — the owner attests on ONE11120.
+  (The 2026-12-16 `/imoveis/videos` probes all carried both flags and Vista parsed them normally; the relation writes now read
+  back, so an ignored write on an unpublished listing surfaces as `VistaWriteNotApplied`, never as success.)
 - **Follow-up (not changed):** `/imoveis/listar` is still flag-less, so the catalog sync never LISTS unpublished/pending
   listings; whether the flags widen `listar` too is unprobed. Destination: `NOC-REMEDIATE[vista-listar-nao-publicados]`.
 
@@ -1907,11 +1949,11 @@ During every refresh (either path) the sync handles each difference between Vist
 
 **Switches** (`vista_divergencias_config`, per org, missing row = OFF; the One org is seeded `ativa` ON by 317): `ativa` (keep the imóveis in line with Vista) and `vista_escrita_ativa` (**default OFF**, the owner's "edit Vista" switch; "Em validação — mantenha desligado até a Julia estar em operação"). `GET /api/imoveis/divergencias/config` also returns `vista_escrita_disponivel`: a CACHED (15 min; 60 s when unknown), non-mutating probe — an empty `PUT /imoveis/detalhes` on the non-existent code `ZZNOCPROBE0`: "deve informar … cadastro" = permitted, "Permissão Negada" = denied, anything else = null. The key is never printed (every 401 body is redacted at the client boundary).
 
-**`vista_escrita_ativa` gates the PRICES only, never the YouTube video** (owner 2026-12-11/15): the horizontal video published on YouTube is ALWAYS written to Vista by `imovel_video_youtube_service.definir` when the value did not come from Vista, through the seed `substituir_video_destaque` (`video_destaque.py`): ONE fresh detalhes read (`ObsVenda`, `VideoDestaque`, the `Video` relation), ONE `PUT /imoveis/detalhes` with the new link + a dated line naming the OLD video it replaces (`DD/MM/YY Julia informa via YouTube: vídeo antigo <old> substituído pelo novo vídeo <new>. <motivo>. (NoctusAI)` — the old video = the root field, else the relation's featured entry, else its first), then the relation write (UNPROVEN, above). `remover_video_destaque` undoes a mis-attributed video: clears `VideoDestaque` (only while it still holds that video) or restores the previous link, hides the wrong relation entry, notes why.
+**`vista_escrita_ativa` gates the PRICES only, never the YouTube video** (owner 2026-12-11/15): the horizontal video published on YouTube is ALWAYS written to Vista by `imovel_video_youtube_service.definir` when the value did not come from Vista, through the seed `substituir_video_destaque` (`video_destaque.py`): ONE fresh detalhes read (`ObsVenda`, `VideoDestaque`, the `Video` relation), ONE `PUT /imoveis/detalhes` with the new link + a dated line naming the OLD video it replaces (`DD/MM/YY Julia informa via YouTube: vídeo antigo <old> substituído pelo novo vídeo <new>. <motivo>. (NoctusAI)` — the old video = the root field, else the relation's featured entry, else its first), then the relation write (contract + read-back proof: § Video relation, above). `remover_video_destaque` undoes a mis-attributed video: clears `VideoDestaque` (only while it still holds that video) or restores the previous link, hides the wrong relation entry, notes why.
 
 **Note encoding — Latin-1, never `?` (2026-12-15, ONE8048).** Vista stores `ObsVenda` / `Observacoes` as Latin-1: our `→` and `—` came back as `?`, while accented Portuguese letters survive (Vista's own replies carry `Permissão` / `Você`). `observacoes.texto_seguro_vista` transliterates the symbols Latin-1 lacks (`→` -> `->`, `—` -> `-`, curly quotes, `…`) and drops the rest (emoji); every note line goes through it.
 
-**The send outcome** (`vista: {status, detalhe}` on every result): `enviado` | `falhou_transitorio` (5xx / timeout / connection / 429: retried by the job `imovel_video_youtube.reenviar_vista`, 2/10/60 min, max 3) | `falhou_permanente` (4xx — Vista's own message, key masked; `A edição deste cadastro gera duplicidade. Campos de duplicidade: …` names the record Vista returns (`{'Codigo': …}`) with its status read from Vista, else the probable duplicates from our catalog's address match — and since 2026-12-16 a duplicity refusal of the ROOT PUT alone is `enviado` with a partial detail when the `Video` relation landed (`Lista de vídeos do Vista atualizada; campo VideoDestaque … recusado … por duplicidade com CA0437 (suspenso, fora do site)`, owner notified), `falhou_permanente` only when both failed; `VistaRecordUnpublished` = the listing is not published (`ExibirNoSite = Nao`, ONE11120) and Vista refuses edits to it; retries exhausted) | `nao_aplicavel` (from Vista, or no credential). History `enviado_ao_vista` / `envio_vista_reagendado` / `envio_vista_falhou` / `envio_vista_ignorado`; a permanent failure notifies the owner, never raised. A video set but never sent — or sent by an older code that wrote only `VideoDestaque` (ONE8048, 2026-12-14) — is brought in step by `reenviar_ao_vista` — `POST /api/imoveis/videos-youtube/reenviar-vista` (platform tier, dry run by default) / MCP `noctus.sw.imovel_video_youtube_reenviar` (`confirm=True` sends). **"Already sent" is decided by READING Vista (2026-12-16)**, never by our history alone: the seed `verificar_video_destaque` (`video_destaque.diferencas_video`) says in step = `VideoDestaque` holds the link AND its `Video` relation entry is featured + shown AND no other entry is featured or shown (ids compared, never raw strings: the relation holds the bare id). Out of step => `realinhar_video_destaque` re-applies the whole contract (every other link not yet in `ObsVenda` noted once — a link already in the note is never noted twice —, the others demoted+hidden, the current one promoted (`destacar_video_imovel`, PUT `{VideoCodigo, Destaque: Sim, ExibirNoSite: Sim}`, UNPROVEN) or added, `VideoDestaque` re-set); the dry run answers `enviaria` + `diferencas`. Vista unreadable => the history decides and `leitura_vista` says why. `substituir_video_destaque` (the `definir` path) also hides every other featured/shown entry since 2026-12-16.
+**The send outcome** (`vista: {status, detalhe}` on every result): `enviado` | `falhou_transitorio` (5xx / timeout / connection / 429: retried by the job `imovel_video_youtube.reenviar_vista`, 2/10/60 min, max 3) | `falhou_permanente` (4xx — Vista's own message, key masked; `A edição deste cadastro gera duplicidade. Campos de duplicidade: …` names the record Vista returns (`{'Codigo': …}`) with its status read from Vista, else the probable duplicates from our catalog's address match — and since 2026-12-16 a duplicity refusal of the ROOT PUT alone is `enviado` with a partial detail when the `Video` relation landed (`Lista de vídeos do Vista atualizada; campo VideoDestaque … recusado … por duplicidade com CA0437 (suspenso, fora do site)`, owner notified), `falhou_permanente` only when both failed; `VistaRecordUnpublished` = the listing is not published (`ExibirNoSite = Nao`, ONE11120) and Vista refuses edits to it; retries exhausted) | `nao_aplicavel` (from Vista, or no credential). History `enviado_ao_vista` / `envio_vista_reagendado` / `envio_vista_falhou` / `envio_vista_ignorado`; a permanent failure notifies the owner, never raised. A video set but never sent — or sent by an older code that wrote only `VideoDestaque` (ONE8048, 2026-12-14) — is brought in step by `reenviar_ao_vista` — `POST /api/imoveis/videos-youtube/reenviar-vista` (platform tier, dry run by default) / MCP `noctus.sw.imovel_video_youtube_reenviar` (`confirm=True` sends). **"Already sent" is decided by READING Vista (2026-12-16)**, never by our history alone: the seed `verificar_video_destaque` (`video_destaque.diferencas_video`) says in step = `VideoDestaque` holds the link AND its `Video` relation entry is featured + shown AND no other entry is featured or shown (ids compared, never raw strings: the relation holds the bare id). Out of step => `realinhar_video_destaque` re-applies the whole contract (every other link not yet in `ObsVenda` noted once — a link already in the note is never noted twice —, the others demoted+hidden, the current one promoted (`destacar_video_imovel`, `PUT ...&codigo_video=<entry Codigo>` `{Destaque: Sim, ExibirNoSite: Sim}`, confirmed by read-back) or added, `VideoDestaque` re-set); the dry run answers `enviaria` + `diferencas`. Vista unreadable => the history decides and `leitura_vista` says why. `substituir_video_destaque` (the `definir` path) also hides every other featured/shown entry since 2026-12-16.
 
 **API** (org-scoped; writes admin-only; strict 401/403): `GET|PUT /api/imoveis/divergencias/config` `{ativa?, vista_escrita_ativa?}` · `GET /api/imoveis/{codigo}/divergencias` · `POST …/{id}/resolver {escolha: aprovar|recusar}` (`aprovar` = push our value when the switch is on and the PUT is permitted, else record "atualizar manualmente no Vista" and keep the link; `recusar` = keep Vista; both write `aprovacao_decidida`; the first version's `vista|nosso|manual` still resolve its old rows) · `GET /api/imoveis/{codigo}/historico?cursor=&limit=` — built with the SEED card_hub timeline engine (`noctusai_lib.domain.card_hub.timeline.get_timeline` + a `CardHubConfig` for entity `imovel`), kinds `vista` / `aprovacao` / `vista_envio` / `alteracao` (from `imovel_historico`), `preco` (`imovel_preco_historico`), `nota` (`imovel_notas`).
 

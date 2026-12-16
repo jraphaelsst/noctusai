@@ -19,6 +19,7 @@ const EXACT: Record<string, string> = {
   julia_equipe_whatsapp: "central_demandas", conversas_administrativo: "central_demandas",
   // publicacao_imoveis
   imoveis: "publicacao_imoveis", condominios: "publicacao_imoveis", julia_captacao: "publicacao_imoveis",
+  chaveiro: "publicacao_imoveis", parceiros: "publicacao_imoveis",
   // manutencao_carteira
   julia_proprietarios: "manutencao_carteira",
   // permutas

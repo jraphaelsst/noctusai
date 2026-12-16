@@ -60,6 +60,8 @@ from .client import (
     validate_listarcampos_family,
     validate_negocios_scope,
 )
+from noctusai_lib.domain.real_estate import ImovelVideo, parse_imovel_videos
+
 from .observacoes import OBS_CLIENTE, campo_obs, compor_campos, compor_campos_em, compor_nota, exigir_motivo
 from .video_destaque import (
     CAMPO_VIDEO_DESTAQUE, RELACAO_VIDEO, VIDEO_SUBCAMPOS, PlanoVideo, compor_realinhamento, compor_remocao, compor_substituicao,
@@ -425,20 +427,26 @@ class FakeVistaClient:
         self._gravar(codigo, plano.campos)
         return plano
 
+    async def ler_relacao_videos(self, codigo: str) -> list[ImovelVideo]:
+        lido = await self.detalhes_imovel(codigo, fields=["Codigo", {RELACAO_VIDEO: list(VIDEO_SUBCAMPOS)}])
+        return parse_imovel_videos((unwrap_keyed_record(lido.data, codigo) or {}).get(RELACAO_VIDEO))
+
     async def cadastrar_video_imovel(self, codigo: str, video_url: str) -> VistaCallResult:
         if not codigo or not str(codigo).strip() or not youtube_id(video_url):
             raise ValueError("cadastrar_video_imovel needs the imovel codigo and a YouTube link")
         return self._resolve("/imoveis/videos", ["cadastro", "imovel", "key"])
 
-    async def ocultar_video_imovel(self, codigo: str, video_codigo: str) -> VistaCallResult:
-        if not codigo or not str(codigo).strip() or not str(video_codigo or "").strip():
-            raise ValueError("ocultar_video_imovel needs the imovel codigo and the VideoCodigo")
-        return self._resolve("/imoveis/videos", ["cadastro", "imovel", "key"])
+    async def ocultar_video_imovel(self, codigo: str, video_id: str) -> VistaCallResult:
+        return self._alterar_video(codigo, video_id)
 
-    async def destacar_video_imovel(self, codigo: str, video_codigo: str) -> VistaCallResult:
-        if not codigo or not str(codigo).strip() or not str(video_codigo or "").strip():
-            raise ValueError("destacar_video_imovel needs the imovel codigo and the VideoCodigo")
-        return self._resolve("/imoveis/videos", ["cadastro", "imovel", "key"])
+    async def destacar_video_imovel(self, codigo: str, video_id: str) -> VistaCallResult:
+        return self._alterar_video(codigo, video_id)
+
+    def _alterar_video(self, codigo: str, video_id: str) -> VistaCallResult:
+        # Same refusal as the Real: the entry is named by its numeric `Codigo` (`ImovelVideo.id_vista`), sent as `codigo_video`.
+        if not codigo or not str(codigo).strip() or not str(video_id or "").strip().isdigit():
+            raise ValueError("the Video relation write needs the imovel codigo and the entry's numeric Codigo (ImovelVideo.id_vista)")
+        return self._resolve("/imoveis/videos", ["cadastro", "codigo_video", "imovel", "key"])
 
     async def atualizar_cliente(
         self, codigo: str, campos: Mapping[str, Any], *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",

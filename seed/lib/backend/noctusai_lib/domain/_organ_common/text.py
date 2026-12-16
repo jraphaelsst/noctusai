@@ -1,8 +1,11 @@
-"""Text helpers shared by the organs: PostgREST-safe search terms, CSV cells, document masking."""
+"""Text helpers shared by the organs: PostgREST-safe search terms, CSV cells, document masking (re-export)."""
 from __future__ import annotations
 
 import re
-from typing import Any, Optional
+from typing import Any
+
+# The display mask lives with the document primitives (public); re-exported here for the organs.
+from noctusai_lib.primitives.identificador import mask_doc
 
 # Formula-injection leads: ASCII + full-width look-alikes (spreadsheets fold them), tab / CR / LF.
 _FORMULA_LEAD = ("=", "+", "-", "@", "＝", "＋", "－", "＠", "\t", "\r", "\n")
@@ -35,18 +38,6 @@ def csv_safe(value: Any) -> str:
     if text.startswith(_FORMULA_LEAD) or (probe and probe.startswith(_FORMULA_LEAD)):
         return "'" + text
     return text
-
-
-def mask_doc(doc: Optional[str]) -> Optional[str]:
-    """`***.456.789-**` (CPF) / `**.***.678/9012-**` (CNPJ): enough to recognise, not to reuse."""
-    if not doc:
-        return doc
-    d = "".join(ch for ch in str(doc) if ch.isalnum())
-    if len(d) == 11:
-        return f"***.{d[3:6]}.{d[6:9]}-**"
-    if len(d) == 14:
-        return f"**.***.{d[5:8]}/{d[8:12]}-**"
-    return "*" * len(d)
 
 
 __all__ = ["csv_safe", "like_term", "like_term_wildcard", "mask_doc"]

@@ -85,6 +85,9 @@ vi.mock("@/components/imovel/ImovelInteressadosCard", () => ({
 vi.mock("@/components/imovel/ImovelProprietariosCard", () => ({
   ImovelProprietariosCard: () => null,
 }));
+vi.mock("@/components/chaveiro/ImovelChavesCard", () => ({
+  ImovelChavesCard: ({ codigo }: { codigo: string }) => <div data-testid="mock-chaves-card">{codigo}</div>,
+}));
 vi.mock("@/components/imovel/ImovelHistoricoCard", () => ({
   ImovelHistoricoCard: () => <div data-testid="mock-historico" />,
 }));

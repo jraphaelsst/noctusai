@@ -645,7 +645,7 @@ class VistaRESTAdapter:
         self, code: str, video_url: str, *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
         finalidade: str = "venda",
     ) -> VideoDestaqueSubstituido:
-        """See the Protocol. Root PUT (`VistaClient.substituir_video_destaque`, PROVEN route) then the relation (UNPROVEN route)."""
+        """See the Protocol. Root PUT (`VistaClient.substituir_video_destaque`, PROVEN route) then the relation (documented route, each write confirmed by read-back)."""
         if not validate_product_code(code):
             raise ValueError(f"invalid Vista product code {code!r}")
         client = self._client()
@@ -670,7 +670,7 @@ class VistaRESTAdapter:
         self, code: str, video_url: str, *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
         finalidade: str = "venda",
     ) -> VideoDestaqueSubstituido:
-        """See the Protocol. Root PUT (`VistaClient.realinhar_video_destaque`, PROVEN route) then the relation (UNPROVEN routes)."""
+        """See the Protocol. Root PUT (`VistaClient.realinhar_video_destaque`, PROVEN route) then the relation (documented routes, each write confirmed by read-back)."""
         if not validate_product_code(code):
             raise ValueError(f"invalid Vista product code {code!r}")
         client = self._client()
@@ -684,7 +684,7 @@ class VistaRESTAdapter:
         self, code: str, video_url: str, *, restaurar: Optional[str] = None, motivo: str, autor: str, canal: str = "NoctusAI",
         fonte: str = "NoctusAI", finalidade: str = "venda",
     ) -> VideoDestaqueSubstituido:
-        """See the Protocol. Root PUT (PROVEN route; clearing a field with "" is UNPROVEN) then the relation (UNPROVEN route)."""
+        """See the Protocol. Root PUT (PROVEN route; clearing a field with "" is UNPROVEN) then the relation (documented route, each write confirmed by read-back)."""
         if not validate_product_code(code):
             raise ValueError(f"invalid Vista product code {code!r}")
         client = self._client()
