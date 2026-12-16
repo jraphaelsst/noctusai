@@ -68,7 +68,7 @@ def test_the_document_of_a_client_who_is_not_a_party_never_counts_nor_is_read(mu
     pid = sem(mundo, "identidade_vendedor")
     no_card(mundo, {"outro-cliente-do-card": {"rg": ("x1",), "cnh": ("x2",)}, COMPRADORA: {"rg": ("c1",)}})
     assert set(faltam(mundo, pid)) == {"identidade_vendedor"}                      # nor the buyer's for the seller's row
-    assert gerar(mundo, pid).status_code == 422
+    assert gerar(mundo, pid).status_code == 201                                     # a missing document only warns (2026-12-16)
     assert all("outro-cliente-do-card" not in ids for ids in mundo.atendimentos.clientes_lidos)
 
 
@@ -170,28 +170,20 @@ def enviar_contrato(mundo, pid):
     return mundo.post(f"/{pid}/minuta/versoes", {"documento_id": doc, "expected_version": mundo.servico.carregar(ORG, pid).versao})
 
 
-def test_an_uploaded_contract_is_refused_while_documents_are_missing_and_accepted_once_complete(mundo):
+def test_an_uploaded_contract_is_accepted_with_documents_missing_and_they_stay_listed(mundo):
+    """Owner 2026-12-16: Marina could not upload a contract with 23 documents missing; the upload never waits for documents."""
     pid = sem(mundo, "matricula")
-    r = enviar_contrato(mundo, pid)
-    assert r.status_code == 422 and r.json()["code"] == "documentos_faltando"
-    assert [f["chave"] for f in r.json()["documentos_faltando"]] == ["matricula"]
-    p = mundo.servico.carregar(ORG, pid)
-    assert p.minuta_versoes == []
-    no_card(mundo, imovel={"matricula": ("m1",)})
     assert enviar_contrato(mundo, pid).status_code == 201
-    v = mundo.servico.carregar(ORG, pid)
-    assert len(v.minuta_versoes) == 1
+    assert len(mundo.servico.carregar(ORG, pid).minuta_versoes) == 1
+    assert [f["chave"] for f in prontidao(mundo, pid)["documentos_faltando"]] == ["matricula"]
 
 
-def test_a_text_written_from_nothing_is_a_first_version_and_passes_the_same_gate(mundo):
+def test_a_text_written_from_nothing_is_a_first_version_even_with_documents_missing(mundo):
     pid = sem(mundo, "matricula")
     def redigir():
         return mundo.post(f"/{pid}/minuta/comandos/minuta_redigida", {"expected_version": mundo.servico.carregar(ORG, pid).versao,
                                                                       "clausulas": [{"numero": "1", "texto": "Texto."}]})
-    r = redigir()
-    assert r.status_code == 422 and r.json()["code"] == "documentos_faltando" and mundo.servico.carregar(ORG, pid).minuta_versoes == []
-    no_card(mundo, imovel={"matricula": ("m1",)})
-    assert redigir().status_code == 200
+    assert redigir().status_code == 200 and len(mundo.servico.carregar(ORG, pid).minuta_versoes) == 1
 
 
 def test_a_version_that_already_exists_stays_readable_and_editable(mundo):

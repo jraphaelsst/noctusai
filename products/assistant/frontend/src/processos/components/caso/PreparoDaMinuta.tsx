@@ -25,7 +25,7 @@ export function DocumentosFaltando({ itens }: { itens: DocumentoFaltando[] }) {
   const etapas = [...new Map(itens.map((i) => [i.etapa, i.etapa_rotulo])).entries()];
   return (
     <div className="space-y-2" data-testid="minuta-documentos-faltando">
-      <p className="text-base font-medium">O contrato só pode ser feito com a documentação completa. {itens.length === 1 ? "Falta 1 documento:" : `Faltam ${itens.length} documentos:`}</p>
+      <p className="text-base font-medium">{itens.length === 1 ? "Ainda falta 1 documento da venda" : `Ainda faltam ${itens.length} documentos da venda`}. O contrato pode ser feito assim mesmo:</p>
       {etapas.map(([etapa, rotulo]) => (
         <div key={etapa}>
           <p className="text-sm font-semibold">{rotulo}</p>

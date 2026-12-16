@@ -507,11 +507,10 @@ async def get_minuta_versao(pid: str, n: int, caller: Caller = Depends(LER), m: 
 @router.post("/{pid}/minuta/versoes")
 @access_tier("service")
 async def post_minuta_versao(pid: str, request: Request, caller: Caller = Depends(ESCREVER), m: MinutaServico = Depends(get_minuta),
-                             g: GeradorMinuta = Depends(get_gerador_minuta), svc: ProcessoServico = Depends(get_servico)) -> JSONResponse:
+                             svc: ProcessoServico = Depends(get_servico)) -> JSONResponse:
     chave = _chave(request, caller)
     corpo = await _corpo(request)
-    res = await run_in_threadpool(m.criar_versao, caller, pid, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id),
-                                  documentos_faltando=g.documentos_faltando)
+    res = await run_in_threadpool(m.criar_versao, caller, pid, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id))
     return await _responder(svc, res)
 
 
@@ -549,11 +548,10 @@ async def post_minuta_gerar(pid: str, request: Request, caller: Caller = Depends
 @router.post("/{pid}/minuta/comandos/minuta_redigida")
 @access_tier("service")
 async def post_minuta_redigida(pid: str, request: Request, caller: Caller = Depends(ESCREVER), m: MinutaServico = Depends(get_minuta),
-                               g: GeradorMinuta = Depends(get_gerador_minuta), svc: ProcessoServico = Depends(get_servico)) -> JSONResponse:
+                               svc: ProcessoServico = Depends(get_servico)) -> JSONResponse:
     chave = _chave(request, caller)
     corpo = await _corpo(request)
-    res = await run_in_threadpool(m.redigir, caller, pid, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id),
-                                  documentos_faltando=g.documentos_faltando)
+    res = await run_in_threadpool(m.redigir, caller, pid, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id))
     return await _responder(svc, res)
 
 

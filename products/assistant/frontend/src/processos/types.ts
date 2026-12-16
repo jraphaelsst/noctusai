@@ -439,6 +439,8 @@ export interface ProntidaoMinuta {
   confirmacoes_pendentes: { codigo: string | null; mensagem: string | null }[];
   /** Documents (up to the contract stage) that are in neither the sale nor the linked atendimento. While there is one, no contract is made. */
   documentos_faltando: DocumentoFaltando[];
+  /** false while a document is missing: a warning only, never a stop (2026-12-16). */
+  documentacao_completa?: boolean;
   /** Where the sale and the linked atendimento disagree: both values; the sale's is the one printed. */
   diferencas: DiferencaMinuta[];
   /** Read by the machine on the atendimento and not yet looked at by a person (labels only). */

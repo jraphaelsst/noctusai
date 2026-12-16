@@ -146,8 +146,7 @@ def _atendimento_da_venda(c: Colecao) -> None:
     c.cap("documentos_do_atendimento", m.get(f"/{pid}/documentos-do-atendimento", GILSON))
     c.cap("ficha_com_atendimento", m.get(f"/{pid}", GILSON))
     c.cap("minuta_prontidao_com_atendimento", m.get(f"/{pid}/minuta/prontidao", GILSON))
-    versao = lambda: m.servico.carregar(ORG, pid).versao                                                   # noqa: E731
-    c.cap("err_documentos_faltando", m.post(f"/{pid}/minuta/gerar", {"expected_version": versao()}, GILSON))
+    c.cap("minuta_prontidao_documentos_faltando", m.get(f"/{pid}/minuta/prontidao", GILSON))   # 2026-12-16: a warning, never a 422
     m.documentar(pid)
     c.cap("minuta_prontidao_pronta", m.get(f"/{pid}/minuta/prontidao", GILSON))
     c.cap("cmd_vinculo_do_atendimento_corrigido", m.comando(pid, "vinculo_do_atendimento_corrigido", {"atendimento_id": None}, GILSON))

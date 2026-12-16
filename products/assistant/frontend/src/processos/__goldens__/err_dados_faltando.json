@@ -9,8 +9,8 @@
   "response": {
     "status": 422,
     "body": {
-      "detail": "Faltam documentos para gerar o contrato.",
-      "code": "documentos_faltando",
+      "detail": "Faltam dados para gerar o contrato.",
+      "code": "dados_faltando",
       "documentos_faltando": [
         {
           "chave": "ficha_banco_comprador",
@@ -238,6 +238,7 @@
           "falta_de": []
         }
       ],
+      "documentacao_completa": false,
       "faltando": [
         {
           "campo": "partes.vendedores",

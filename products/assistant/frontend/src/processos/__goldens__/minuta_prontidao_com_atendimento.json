@@ -8,7 +8,7 @@
     "status": 200,
     "body": {
       "data": {
-        "pronto": false,
+        "pronto": true,
         "documentos_faltando": [
           {
             "chave": "iptu",
@@ -29,6 +29,7 @@
             "falta_de": []
           }
         ],
+        "documentacao_completa": false,
         "faltando": [],
         "bloqueios": [],
         "confirmacoes_pendentes": [],

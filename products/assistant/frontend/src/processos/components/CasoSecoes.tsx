@@ -101,7 +101,7 @@ export function GerarMinuta({ processoId, onFeito }: { processoId: string; onFei
   const documentos = p.documentos_faltando ?? [];
   return (
     <div className="space-y-4">
-      <Btn type="button" busy={gerar.isPending} disabled={ficha.data?.versao === undefined || prontidao.showSkeleton || documentos.length > 0} onClick={() => void clicar()}>Gerar minuta</Btn>
+      <Btn type="button" busy={gerar.isPending} disabled={ficha.data?.versao === undefined || prontidao.showSkeleton} onClick={() => void clicar()}>Gerar minuta</Btn>
       {erro ? <Alerta>{erro}</Alerta> : null}
       <div aria-live="polite" className="space-y-4">
         {prontidao.isError && !prontidao.data ? <Alerta>Não consegui ver o que ainda falta para o contrato. Recarregue a página.</Alerta> : null}

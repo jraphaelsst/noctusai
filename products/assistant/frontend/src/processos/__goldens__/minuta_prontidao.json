@@ -236,6 +236,7 @@
             "falta_de": []
           }
         ],
+        "documentacao_completa": false,
         "faltando": [
           {
             "campo": "partes.vendedores",

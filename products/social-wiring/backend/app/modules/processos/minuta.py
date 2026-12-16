@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from typing import Any, Callable, Optional
+from typing import Any, Optional
 
 from pydantic import ValidationError
 
@@ -19,8 +19,6 @@ from .domain import Caller, Processo
 from .errors import DomainError, conflict, forbidden, invalid, lista_422
 from .service import ProcessoServico, Resultado, STREAM
 
-#: what still lacks a document for this sale's contract (`GeradorMinuta.documentos_faltando`: the sale's files and the linked card's)
-DocumentosFaltando = Callable[[Caller, Processo], list[dict[str, Any]]]
 ESTADOS_EDITAVEIS = ("em_redacao", "devolvido_para_ajuste")
 
 
@@ -79,15 +77,12 @@ class MinutaServico:
                 "vigente": ({"versao_n": vig["n"], "aprovada_em": vig["em"], "aprovada_por": {"user_id": vig["por"], "nome": (nomes.get(vig["por"] or "") or {}).get("nome")}} if vig else None),
                 "versoes": [self._meta(p, v, nomes, caller) for v in sorted(p.minuta_versoes, key=lambda v: -v["n"])]}
 
-    @staticmethod
-    def _exige_documentos(caller: Caller, p: Processo, faltando: DocumentosFaltando) -> None:
-        """Owner decision 2026-12-14: a contract made outside the generator passes the same document gate as a generated one."""
-        if itens := faltando(caller, p):
-            raise DomainError(422, "documentos_faltando", "Faltam documentos para o contrato.", documentos_faltando=itens)
-
-    def criar_versao(self, caller: Caller, pid: str, corpo: dict[str, Any], chave: str, h: str, *, documentos_faltando: DocumentosFaltando) -> Resultado:
+    def criar_versao(self, caller: Caller, pid: str, corpo: dict[str, Any], chave: str, h: str) -> Resultado:
         """`POST /{id}/minuta/versoes {documento_id, expected_version}`: one CONFIRMED uploaded file becomes version n of the contract
-        (`contrato_versao_gerada`, time-stamped by the event, idempotent by key; the same file never becomes two versions in a row)."""
+        (`contrato_versao_gerada`, time-stamped by the event, idempotent by key; the same file never becomes two versions in a row).
+
+        Missing documents do NOT stop it (owner 2026-12-16, reversing 2026-12-14: Marina could not upload a contract with 23 documents
+        missing because the sale had no link to the leads where SW already holds them). The readiness read still lists them, as a warning."""
         p = self.base.exige_gravavel(self._staff(caller, pid))
         if (r := self.base._replay(caller, chave, h)) is not None:
             return r
@@ -104,7 +99,6 @@ class MinutaServico:
             raise conflict("transicao_invalida", de=p.estado, para=None)
         if trilha.estado not in ESTADOS_EDITAVEIS:
             raise conflict("minuta_travada")
-        self._exige_documentos(caller, p, documentos_faltando)
         doc_id = str(body["documento_id"])
         doc = self.base.repo.ler_documento(caller.org_id, p.id, doc_id)
         if doc is None or doc["estado"] == "removido":
@@ -139,8 +133,8 @@ class MinutaServico:
 
     # ---------------------------------------------------------------- command
 
-    def redigir(self, caller: Caller, pid: str, corpo: dict[str, Any], chave: str, h: str, *, documentos_faltando: DocumentosFaltando) -> Resultado:
-        """A hand edit of the latest version. With no version yet it WRITES the first one, so it passes the document gate; editing never does."""
+    def redigir(self, caller: Caller, pid: str, corpo: dict[str, Any], chave: str, h: str) -> Resultado:
+        """A hand edit of the latest version. With no version yet it WRITES the first one. Missing documents only warn (owner 2026-12-16)."""
         p = self.base.exige_gravavel(self._staff(caller, pid))
         if (r := self.base._replay(caller, chave, h)) is not None:
             return r
@@ -158,9 +152,7 @@ class MinutaServico:
         if trilha.estado not in ESTADOS_EDITAVEIS:
             raise conflict("minuta_travada")                                     # with the approver / approved / signed
         anterior = {}
-        if not p.minuta_versoes:
-            self._exige_documentos(caller, p, documentos_faltando)
-        else:
+        if p.minuta_versoes:
             ult = max(v["n"] for v in p.minuta_versoes)
             anterior = {c["numero"]: c["texto"] for c in (self.base.repo.ler_minuta_versao(caller.org_id, p.id, ult) or {"clausulas": []})["clausulas"]}
         anterior.update({c["numero"]: c["texto"] for c in body["clausulas"]})
