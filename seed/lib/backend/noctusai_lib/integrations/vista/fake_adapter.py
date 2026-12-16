@@ -27,6 +27,7 @@ from noctusai_lib.integrations.vista.client import (
     VistaNotFound,
     VistaPermissionDenied,
     VistaRecordUnpublished,
+    VistaWriteNotApplied,
     validate_cliente_update_payload,
     validate_fotos_payload,
     validate_imovel_update_payload,
@@ -165,7 +166,7 @@ class FakeVistaAdapter:
         # The `Video` relation, raw (dict-keyed or list, Vista's shape) + per-code errors (unpublished / unknown / 404).
         self._videos: dict[str, Any] = {}
         self._erros_videos: dict[str, Exception] = {}
-        #: Every `Video` relation write that would have reached Vista: `("incluir", code, link)` / `("ocultar", code, VideoCodigo)`.
+        #: Every `Video` relation write that would have reached Vista: `("incluir", code, link)` / `("ocultar", code, entry Codigo)`.
         self.videos_relacao_escritas: list[tuple[str, str, str]] = []
         # The outbox-handler writes (lead / fotos / cliente): recorded, never sent; per-operation seeded errors.
         self._erros_escrita: dict[str, Exception] = {}
@@ -248,7 +249,9 @@ class FakeVistaAdapter:
     # ── Video surface ──
 
     def add_imovel_videos(self, codigo: str, videos_raw: Any) -> None:
-        """Seed one imóvel's raw `Video` relation (Vista's shape), e.g. ``{"7": {"VideoCodigo": "7", "Video": "<id>", "Tipo": "youtube"}}``."""
+        """Seed one imóvel's raw `Video` relation (Vista's shape), e.g.
+        ``{"1": {"Codigo": "11458", "VideoCodigo": "1", "Video": "<id>", "Tipo": "youtube"}}`` -- `Codigo` is what the hide/promote
+        writes address (an entry without it is not addressable, like on Vista)."""
         self._videos[codigo] = videos_raw
 
     def falhar_videos(self, codigo: str, erro: Optional[Exception]) -> None:
@@ -343,12 +346,19 @@ class FakeVistaAdapter:
         self._registros[code] = {**self._registros.get(code, {}), **plano.campos}
         self._atualizacoes.append((code, dict(plano.campos)))
 
-    async def _destacar_video(self, code: str, video_codigo: str) -> None:
+    def _entrada_video(self, code: str, video_id: str) -> dict[str, Any]:
+        """The relation entry whose `Codigo` (`ImovelVideo.id_vista`) is `video_id` -- like the Real, a write naming an entry that is
+        not there raises `VistaWriteNotApplied` (Vista itself answers `200 Ok` to it, live 2026-12-16)."""
+        for entrada in self._relacao_dict(code).values():
+            if str(entrada.get("Codigo") or "") == str(video_id):
+                return entrada
+        raise VistaWriteNotApplied(0, f"O vídeo de código {video_id} não está na lista de vídeos do imóvel {code}; nada foi enviado.",
+                                   "/imoveis/videos")
+
+    async def _destacar_video(self, code: str, video_id: str) -> None:
         self._talvez_falhar("video_relacao")
-        entrada = self._relacao_dict(code).get(str(video_codigo))
-        if entrada is not None:
-            entrada.update({"Destaque": "Sim", "ExibirNoSite": "Sim"})
-        self.videos_relacao_escritas.append(("destacar", code, str(video_codigo)))
+        self._entrada_video(code, video_id).update({"Destaque": "Sim", "ExibirNoSite": "Sim"})
+        self.videos_relacao_escritas.append(("destacar", code, str(video_id)))
 
     async def verificar_video_destaque(self, code: str, video_url: str, *, finalidade: str = "venda") -> DiferencasVideo:
         return diferencas_video(self._ler_video(code), video_url, campo_nota=campo_obs(finalidade))
@@ -367,15 +377,17 @@ class FakeVistaAdapter:
         self._talvez_falhar("video_relacao")
         relacao = self._relacao_dict(code)
         proximo = str(max([int(k) for k in relacao if k.isdigit()] or [0]) + 1)
-        relacao[proximo] = {"VideoCodigo": proximo, "Video": youtube_id(link), "Tipo": "youtube", "Destaque": "Sim", "ExibirNoSite": "Sim"}
+        # Vista numbers the entry twice: `VideoCodigo` per listing, `Codigo` tenant-wide (the id the PUT addresses).
+        ids = [int(e.get("Codigo")) for r in self._videos.values() if isinstance(r, dict) for e in r.values()
+               if isinstance(e, dict) and str(e.get("Codigo") or "").isdigit()]
+        relacao[proximo] = {"Codigo": str(max(ids + [90000]) + 1), "VideoCodigo": proximo, "Video": youtube_id(link),
+                            "Tipo": "youtube", "Destaque": "Sim", "ExibirNoSite": "Sim"}
         self.videos_relacao_escritas.append(("incluir", code, link))
 
-    async def _ocultar_video(self, code: str, video_codigo: str) -> None:
+    async def _ocultar_video(self, code: str, video_id: str) -> None:
         self._talvez_falhar("video_relacao")
-        entrada = self._relacao_dict(code).get(str(video_codigo))
-        if entrada is not None:
-            entrada.update({"Destaque": "Nao", "ExibirNoSite": "Nao"})
-        self.videos_relacao_escritas.append(("ocultar", code, str(video_codigo)))
+        self._entrada_video(code, video_id).update({"Destaque": "Nao", "ExibirNoSite": "Nao"})
+        self.videos_relacao_escritas.append(("ocultar", code, str(video_id)))
 
     async def substituir_video_destaque(
         self, code: str, video_url: str, *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",

@@ -108,7 +108,7 @@ VIDEO_SUBCAMPOS = ["Codigo", "VideoCodigo", "Data", "Descricao", "DescricaoWeb",
 class PlanoVideo:
     """What ONE `PUT /imoveis/detalhes` carries for a featured-video change (`campos`: `VideoDestaque` when it moves + the note
     field), the note `linha`, the old links named (`anteriores`), and the relation work left: the video to ADD as featured
-    (`incluir`, a link) and the `VideoCodigo`s to REMOVE (`remover`). Built by `compor_substituicao` / `compor_remocao` from the
+    (`incluir`, a link) and the entry ids (`ImovelVideo.id_vista`, the entry's `Codigo`) to HIDE (`remover`). Built by `compor_substituicao` / `compor_remocao` from the
     CURRENT detalhes record -- pure, shared by `VistaClient` and `FakeVistaClient`."""
 
     campos: dict
@@ -117,7 +117,7 @@ class PlanoVideo:
     incluir: Optional[str] = None
     remover: tuple[str, ...] = ()
     ja_presente: bool = False
-    #: `VideoCodigo`s of the CURRENT video already in the relation but not featured/visible: promoted (`destacar_video_imovel`).
+    #: entry ids (`id_vista`) of the CURRENT video already in the relation but not featured/visible: promoted (`destacar_video_imovel`).
     destacar: tuple[str, ...] = ()
     #: `compor_realinhamento` only: what was out of step (pt-BR).
     diferencas: tuple[str, ...] = ()
@@ -149,16 +149,16 @@ class _AlvoRelacao:
     incluir: Optional[str]
     destacar: tuple[str, ...]
     remover: tuple[str, ...]
-    #: other entries still featured or shown: `(VideoCodigo, link, featured)`
+    #: other entries still featured or shown: `(id_vista, link, featured)`
     outras_visiveis: tuple[tuple[str, str, bool], ...]
-    #: the current video's entry that exists but is not featured+shown: `(VideoCodigo, featured, shown)`
+    #: the current video's entry that exists but is not featured+shown: `(id_vista, featured, shown)`
     propria_apagada: Optional[tuple[str, bool, bool]]
 
 
 def _alvo_relacao(relacao: Iterable[ImovelVideo], novo_id: str, novo: str) -> _AlvoRelacao:
     """The relation work that makes `novo` the ONLY featured+shown entry (owner 2026-12-15/16): add it when absent, promote an
     existing entry of it that is not featured+shown, demote+hide every OTHER entry still featured or shown (never deleted).
-    Entries with no `VideoCodigo` cannot be addressed by Vista's relation route and are left out."""
+    Entries with no `Codigo` (`id_vista`) cannot be addressed by Vista's relation route (`codigo_video`) and are left out."""
     entradas = list(relacao)
     proprias = [v for v in entradas if youtube_id(v.video) == novo_id]
     incluir: Optional[str] = None
@@ -167,15 +167,15 @@ def _alvo_relacao(relacao: Iterable[ImovelVideo], novo_id: str, novo: str) -> _A
     if not proprias:
         incluir = novo
     elif not any(v.destaque and _visivel(v) for v in proprias):
-        com_codigo = [v for v in proprias if v.codigo]
+        com_codigo = [v for v in proprias if v.id_vista]
         if com_codigo:
             v = com_codigo[0]
-            destacar = (str(v.codigo),)
-            propria_apagada = (str(v.codigo), v.destaque, _visivel(v))
+            destacar = (str(v.id_vista),)
+            propria_apagada = (str(v.id_vista), v.destaque, _visivel(v))
         else:
             incluir = novo
-    outras = tuple((str(v.codigo), link_youtube(v.video) or str(v.video), v.destaque) for v in entradas
-                   if v.codigo and youtube_id(v.video) != novo_id and (v.destaque or _visivel(v)))
+    outras = tuple((str(v.id_vista), link_youtube(v.video) or str(v.video), v.destaque) for v in entradas
+                   if v.id_vista and youtube_id(v.video) != novo_id and (v.destaque or _visivel(v)))
     return _AlvoRelacao(incluir, destacar, tuple(c for c, _, _ in outras), outras, propria_apagada)
 
 
@@ -229,10 +229,10 @@ def diferencas_video(atual: Mapping[str, Any], novo: str, *, campo_nota: str) ->
     if alvo.propria_apagada:
         codigo, destaque, visivel = alvo.propria_apagada
         estado = ", ".join(e for e, ok in (("sem destaque", not destaque), ("oculto no site", not visivel)) if ok)
-        diferencas.append(f"lista de vídeos: {novo} {estado} (VideoCodigo {codigo}; será destacado)")
+        diferencas.append(f"lista de vídeos: {novo} {estado} (código {codigo} no Vista; será destacado)")
     for codigo, link, destaque in alvo.outras_visiveis:
         estado = "em destaque" if destaque else "visível no site"
-        diferencas.append(f"lista de vídeos: vídeo antigo {link} {estado} (VideoCodigo {codigo}; será ocultado)")
+        diferencas.append(f"lista de vídeos: vídeo antigo {link} {estado} (código {codigo} no Vista; será ocultado)")
     nota = str(atual.get(campo_nota) or "")
     nao_anotados = tuple(l for l in outros_videos(raiz, relacao, novo_id) if (youtube_id(l) or l) not in nota)
     if diferencas:
@@ -275,7 +275,7 @@ def compor_remocao(
     campos: dict[str, Any] = {}
     if youtube_id(atual.get(CAMPO_VIDEO_DESTAQUE)) == removido_id:
         campos[CAMPO_VIDEO_DESTAQUE] = YOUTUBE_WATCH + restaurar_id if restaurar_id else ""
-    remover = tuple(v.codigo for v in relacao if v.codigo and youtube_id(v.video) == removido_id)
+    remover = tuple(str(v.id_vista) for v in relacao if v.id_vista and youtube_id(v.video) == removido_id)
     link_removido = YOUTUBE_WATCH + removido_id
     if restaurar_id:
         descricao = f"vídeo {link_removido} removido; vídeo anterior {YOUTUBE_WATCH + restaurar_id} restaurado"

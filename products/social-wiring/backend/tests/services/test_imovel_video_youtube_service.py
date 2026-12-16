@@ -14,7 +14,7 @@ import pytest
 from noctusai_lib.domain.real_estate import Imovel
 from noctusai_lib.primitives.tasks import run_coro_sync
 from noctusai_lib.integrations.vista import FakeVistaAdapter, VistaConfigError, VistaUpstreamError
-from noctusai_lib.integrations.vista.client import VistaRecordUnpublished, VistaTimeout
+from noctusai_lib.integrations.vista.client import VistaRecordUnpublished, VistaTimeout, VistaWriteNotApplied
 from noctusai_lib.primitives.exceptions import AppException
 from noctusai_lib.testing import MockSupabaseClient
 
@@ -302,7 +302,8 @@ class TestRemover:
         campos = vista.atualizacoes[-1][1]
         assert campos["VideoDestaque"] == "" and "removido do imóvel" in campos["ObsVenda"]
         assert "vídeo era de outro imóvel (ONE11120)" in campos["ObsVenda"]
-        assert ("ocultar", COD, "1") in vista.videos_relacao_escritas  # the wrong entry of the Video relation is hidden
+        # the wrong entry of the Video relation is hidden, addressed by its `Codigo` (the fake numbers new entries from 90001)
+        assert ("ocultar", COD, "90001") in vista.videos_relacao_escritas
 
     def test_restore_previous_puts_the_replaced_link_back_in_both_places(self):
         db = _db()
@@ -374,7 +375,7 @@ class TestDesfechoVista:
         """ONE8048 (prod 2026-12-15): the OLD video sat in the Video relation; it must be named before the new one is set."""
         db = _db()
         vista = _vista(VideoDestaque=svc_mod.url_de(V2))
-        vista.add_imovel_videos(COD, {"1": {"VideoCodigo": "1", "Video": V2, "Destaque": "Nao"}})
+        vista.add_imovel_videos(COD, {"1": {"Codigo": "11458", "VideoCodigo": "1", "Video": V2, "Destaque": "Nao"}})
         _svc(db, vista).definir(ORG, COD, youtube_video_id=V1, origem="julia", motivo="vídeo novo publicado")
         campos = vista.atualizacoes[-1][1]
         assert campos["VideoDestaque"] == svc_mod.url_de(V1)
@@ -478,6 +479,18 @@ class TestDesfechoVista:
         v = _svc(db, vista).definir(ORG, COD, youtube_video_id=V1, origem="julia", motivo="publicado")
         assert v.vista["status"] == "enviado" and "lista de vídeos" in v.vista["detalhe"]
 
+    def test_a_relation_write_vista_answered_ok_but_did_not_apply_is_never_a_silent_success(self):
+        """Prod 2026-12-16 (ONE11066): the POST answered Ok and the relation read back `[]`. The seed now confirms by reading back
+        and raises `VistaWriteNotApplied`; the outcome names it -- never a clean `enviado`."""
+        db = _db()
+        vista = _vista()
+        vista.falhar_escrita("video_relacao", VistaWriteNotApplied(
+            200, f"O Vista respondeu Ok, mas o vídeo {V1} não apareceu na lista de vídeos do imóvel {COD} (nada foi criado).",
+            "/imoveis/videos"))
+        v = _svc(db, vista).definir(ORG, COD, youtube_video_id=V1, origem="julia", motivo="publicado")
+        assert v.vista["status"] == "enviado" and "não foi atualizada" in v.vista["detalhe"]
+        assert "não apareceu na lista de vídeos" in v.vista["detalhe"]
+
     def test_a_kind_other_than_youtube_is_refused_before_any_write(self):
         db = _db()
         with pytest.raises(VideoYoutubeShort):
@@ -507,7 +520,8 @@ class TestReenviarRealinha:
 
     def _one8048(self, **registro):
         vista = _vista(VideoDestaque=svc_mod.url_de(V1), **registro)
-        vista.add_imovel_videos(COD, {"1": {"VideoCodigo": "1", "Video": self.VELHO, "Tipo": "youtube", "Destaque": "Nao"}})
+        # ONE8048 as read live 2026-12-16: the entry's `Codigo` (11458) is what the hide addresses, never its `VideoCodigo` (1)
+        vista.add_imovel_videos(COD, {"1": {"Codigo": "11458", "VideoCodigo": "1", "Video": self.VELHO, "Tipo": "youtube", "Destaque": "Nao"}})
         return vista
 
     def test_one8048_dry_run_reports_the_difference_and_writes_nothing(self):
@@ -529,7 +543,7 @@ class TestReenviarRealinha:
         [(cod, campos)] = vista.atualizacoes
         assert campos["VideoDestaque"] == svc_mod.url_de(V1)
         assert f"vídeo antigo https://www.youtube.com/watch?v={self.VELHO} substituído pelo novo vídeo" in campos["ObsVenda"]
-        assert vista.videos_relacao_escritas == [("ocultar", COD, "1"), ("incluir", COD, svc_mod.url_de(V1))]
+        assert vista.videos_relacao_escritas == [("ocultar", COD, "11458"), ("incluir", COD, svc_mod.url_de(V1))]
         assert _historico(db)[-1]["acao"] == "enviado_ao_vista"
         n_hist = len(_historico(db))
         again = svc.reenviar_ao_vista(ORG, COD)
@@ -540,7 +554,7 @@ class TestReenviarRealinha:
         self._enviado_pelo_codigo_antigo(db)
         db.set_table_data("imovel_historico", [h for h in _historico(db) if h["acao"] == "video_youtube_definido"])
         vista = _vista(VideoDestaque=svc_mod.url_de(V1))
-        vista.add_imovel_videos(COD, {"1": {"VideoCodigo": "1", "Video": V1, "Destaque": "Sim", "ExibirNoSite": "Sim"}})
+        vista.add_imovel_videos(COD, {"1": {"Codigo": "11458", "VideoCodigo": "1", "Video": V1, "Destaque": "Sim", "ExibirNoSite": "Sim"}})
         antes = len(_historico(db))
         r = _svc(db, vista).reenviar_ao_vista(ORG, COD)
         assert r.status == "ja_enviado" and r.diferencas == [] and r.leitura_vista is None
