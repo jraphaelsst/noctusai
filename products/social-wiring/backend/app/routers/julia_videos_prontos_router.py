@@ -10,7 +10,9 @@
   POST /api/julia/videos-prontos/{id}/corrigir org admin   undo a submission that published ANOTHER property's videos:
                                                            delete them from YouTube (private + `motivo:escopo` when
                                                            the channel grant cannot delete), restore the property
-                                                           field, status `corrigida`, re-read the group
+                                                           field, status `corrigida`; with `recuperar` also
+                                                           release the sender's `incompleto` submissions of the
+                                                           same burst (`liberadas`) and re-read the group
                                                            (404 nao_encontrada, 409 nao_corrigivel)
   POST /api/julia/videos-prontos/recuperar-grupo org admin read the group's last 50 messages back (after a line
                                                            outage) -> {lidas, novas, ignoradas, ja_vistas}
