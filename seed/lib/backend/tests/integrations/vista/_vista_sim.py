@@ -7,6 +7,9 @@ NON-mutating probes of 2026-12-16 (vista.md § Video relation, probe table):
 - PUT without `codigo_video` (or with `video=`) -> 400 `Você deve informar o código do vídeo`.
 - PUT with a `VideoCodigo` field -> 400 `Os campos informados: VideoCodigo são inválidos`.
 - PUT naming an entry that does not exist (`999999`, `abc`) -> 200 `{"status":200,"message":"Ok"}`, nothing changed.
+- PUT `codigo_video` is matched against ONE key of the entry, `chave_put`: `"VideoCodigo"` by default (prod 2026-12-16 22:57 UTC,
+  ONE8048: `codigo_video=11458` -- the entry's tenant `Codigo` -- answered Ok and changed nothing, exactly like `999999`); pass
+  `chave_put="Codigo"` to model the other reading. Any other value is a silent 200 no-op.
 - `silencioso=True` = prod evidence 2 (ONE11066 / ONE10520): a POST with the full URL answered with no error, relation read `[]`.
 """
 from __future__ import annotations
@@ -27,7 +30,7 @@ class VistaSim:
 
     def __init__(self, codigo: str, relacao: dict[str, dict], *, silencioso: bool = False, put_ignora: bool = False,
                  post_corpo: Optional[dict] = None, post_status: int = 200, root: Optional[dict] = None,
-                 root_put: Optional[httpx.Response] = None) -> None:
+                 root_put: Optional[httpx.Response] = None, chave_put: str = "VideoCodigo") -> None:
         self.codigo = codigo
         self.relacao = relacao
         self.silencioso = silencioso
@@ -36,6 +39,7 @@ class VistaSim:
         self.post_status = post_status
         self.root = root or {}
         self.root_put = root_put
+        self.chave_put = chave_put
         self.seen: list[httpx.Request] = []
 
     def _ok(self, **extra: Any) -> httpx.Response:
@@ -79,7 +83,7 @@ class VistaSim:
         if invalidos:
             return self._erro(400, f"Os campos informados: {', '.join(invalidos)} são inválidos")
         for entrada in self.relacao.values():
-            if entrada.get("Codigo") == p["codigo_video"] and not self.put_ignora:
+            if str(entrada.get(self.chave_put)) == p["codigo_video"] and not self.put_ignora:
                 entrada.update(fields)
         return self._ok()  # live Q2/Q4: Ok even when no entry matched
 

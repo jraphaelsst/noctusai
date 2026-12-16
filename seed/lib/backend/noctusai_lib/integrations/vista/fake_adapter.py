@@ -250,8 +250,8 @@ class FakeVistaAdapter:
 
     def add_imovel_videos(self, codigo: str, videos_raw: Any) -> None:
         """Seed one imóvel's raw `Video` relation (Vista's shape), e.g.
-        ``{"1": {"Codigo": "11458", "VideoCodigo": "1", "Video": "<id>", "Tipo": "youtube"}}`` -- `Codigo` is what the hide/promote
-        writes address (an entry without it is not addressable, like on Vista)."""
+        ``{"1": {"Codigo": "11458", "VideoCodigo": "1", "Video": "<id>", "Tipo": "youtube"}}`` -- `Codigo` (`id_vista`) is how the
+        hide/promote writes IDENTIFY the entry (an entry without it is left out, like on the Real, whose PUT key is resolved from it)."""
         self._videos[codigo] = videos_raw
 
     def falhar_videos(self, codigo: str, erro: Optional[Exception]) -> None:
@@ -357,6 +357,7 @@ class FakeVistaAdapter:
 
     async def _destacar_video(self, code: str, video_id: str) -> None:
         self._talvez_falhar("video_relacao")
+        self._talvez_falhar("video_destacar")
         self._entrada_video(code, video_id).update({"Destaque": "Sim", "ExibirNoSite": "Sim"})
         self.videos_relacao_escritas.append(("destacar", code, str(video_id)))
 
@@ -375,9 +376,10 @@ class FakeVistaAdapter:
 
     async def _incluir_video(self, code: str, link: str) -> None:
         self._talvez_falhar("video_relacao")
+        self._talvez_falhar("video_incluir")
         relacao = self._relacao_dict(code)
         proximo = str(max([int(k) for k in relacao if k.isdigit()] or [0]) + 1)
-        # Vista numbers the entry twice: `VideoCodigo` per listing, `Codigo` tenant-wide (the id the PUT addresses).
+        # Vista numbers the entry twice: `VideoCodigo` per listing, `Codigo` tenant-wide (our identity for it).
         ids = [int(e.get("Codigo")) for r in self._videos.values() if isinstance(r, dict) for e in r.values()
                if isinstance(e, dict) and str(e.get("Codigo") or "").isdigit()]
         relacao[proximo] = {"Codigo": str(max(ids + [90000]) + 1), "VideoCodigo": proximo, "Video": youtube_id(link),
@@ -386,6 +388,7 @@ class FakeVistaAdapter:
 
     async def _ocultar_video(self, code: str, video_id: str) -> None:
         self._talvez_falhar("video_relacao")
+        self._talvez_falhar("video_ocultar")
         self._entrada_video(code, video_id).update({"Destaque": "Nao", "ExibirNoSite": "Nao"})
         self.videos_relacao_escritas.append(("ocultar", code, str(video_id)))
 
@@ -416,7 +419,8 @@ class FakeVistaAdapter:
 
     def falhar_escrita(self, operacao: str, erro: Optional[Exception]) -> None:
         """Make ONE write raise `erro` (`enviar_lead` / `cadastrar_fotos_imovel` / `anotar_fotos` (the note after the photos) /
-        `atualizar_cliente` / `buscar_clientes` / `video_relacao` (the `Video` relation step of the featured-video writes))
+        `atualizar_cliente` / `buscar_clientes` / `video_relacao` (EVERY `Video` relation step of the featured-video writes) /
+        `video_incluir` / `video_destacar` / `video_ocultar` (just that step -- the others still land))
         or the `get_cliente` read; None clears it."""
         if erro is None:
             self._erros_escrita.pop(operacao, None)
