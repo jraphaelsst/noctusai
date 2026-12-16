@@ -29,11 +29,15 @@ MECHANISM
   (machine-local by design: capacity is a property of THIS machine); ``report``
   summarizes it so later phases are set from data, not guesses.
 
-REMOTE BY DEFAULT FOR TESTS (2026-11-16, owner's top priority): ``run`` first tries ``remote_test.try_remote`` - a
-pytest/vitest/npm-test command whose worktree HEAD is pushed runs on a GitHub runner (same exit-code contract, no slot
-taken); anything else, or any unmet precondition (loud ``REMOTE-TEST FALLBACK: <reason>``), takes the local slot below.
-``--local`` / ``NOCTUS_TEST_BACKEND=local`` force local; ``--remote`` / ``=remote`` forbid the fallback (exit 75).
-Telemetry: ``remote_run`` / ``remote_fallback`` rows; ``report`` -> ``backends``. Lock files at index >= max_heavy are swept.
+HEAVY ON GITHUB, LAPTOP ONLY SMALL AND FAST (2026-11-16 remote-by-default; 2026-12-16 no silent fallback): ``run``
+first asks ``remote_test.try_remote``. A HEAVY pytest/vitest/npm-test command runs on a GitHub runner at the pushed
+sha (same exit-code contract, no slot taken) or is REFUSED (exit 75, the fix named: commit + push, one command per
+call). Only a SMALL run (<= 5 named test files, -k/-t narrowed, or a recorded p90 < 60 s), a WRITE run (goldens /
+snapshots regenerated), a nested run, a non-test command (build/playwright) or ``--local`` /
+``NOCTUS_TEST_BACKEND=local`` (a logged override) takes the local slot below. ``--remote`` sends even small runs remote.
+Telemetry: one ``test_backend`` row per test-command decision (remote | local-small | local-write | local-override |
+local-nested | refused) + ``remote_run`` outcome rows (``remote_fallback`` = the pre-2026-12-16 rows); ``report`` ->
+``backends.decisions`` (counts + ``remote_share_of_heavy``). Lock files at index >= max_heavy are swept.
 
 KB § PATTERNS/devops/hardware-admission-budget.md
 """
@@ -768,6 +772,55 @@ def heavy_slot(job: str, *, wait_s: float | None = None, budget: dict[str, Any] 
 
 # ── report ────────────────────────────────────────────────────────────────
 
+def recorded_durations(key: str, tail_bytes: int = 4_000_000) -> list[float]:
+    """Measured seconds of past runs of the SAME test command (`cmd_key`): local `ran` rows (duration_s) and remote
+    runs (test_s, the test step alone). What remote_test's `small` rule reads (p90 < 60 s over >= 3 samples)."""
+    p = _log_path()
+    if not p.exists():
+        return []
+    with p.open("rb") as fh:
+        fh.seek(max(0, p.stat().st_size - tail_bytes))
+        text = fh.read().decode("utf-8", errors="replace")
+    out: list[float] = []
+    for ln in text.splitlines():
+        if key not in ln:
+            continue
+        try:
+            r = json.loads(ln)
+        except ValueError:
+            continue
+        if r.get("event") == "ran" and (r.get("outcome") or {}).get("cmd_key") == key \
+                and isinstance(r.get("duration_s"), (int, float)):
+            out.append(float(r["duration_s"]))
+        elif r.get("event") == "remote_run" and r.get("cmd_key") == key and isinstance(r.get("test_s"), (int, float)):
+            out.append(float(r["test_s"]))
+    return out
+
+
+DECISIONS = ("remote", "local-small", "local-write", "local-override", "local-nested", "refused")
+
+
+def backend_decisions(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """One `test_backend` row per test-command decision -> counts, refusal reasons and the ratio the owner tracks:
+    `remote_share_of_heavy` = remote / (remote + local-override + refused) - the heavy runs that went to GitHub."""
+    counts = {d: 0 for d in DECISIONS}
+    refused: dict[str, int] = {}
+    for r in rows:
+        if r.get("event") != "test_backend":
+            continue
+        d = str(r.get("decision"))
+        counts[d] = counts.get(d, 0) + 1
+        if d == "refused":
+            k = str(r.get("reason"))[:80]
+            refused[k] = refused.get(k, 0) + 1
+    total = sum(counts.values())
+    heavy = counts["remote"] + counts["local-override"] + counts["refused"]
+    return {"counts": counts, "total": total, "refused_reasons": refused,
+            "remote_ratio": round(counts["remote"] / total, 3) if total else None,
+            "remote_share_of_heavy": round(counts["remote"] / heavy, 3) if heavy else None,
+            "local_small_ratio": round(counts["local-small"] / total, 3) if total else None}
+
+
 def report(last_n: int = 5000, since: str | None = None, until: str | None = None) -> dict[str, Any]:
     """Summarize the capacity log; `since`/`until` (ISO-8601, inclusive/exclusive)
     window it — e.g. a before/after comparison around a budget change."""
@@ -808,7 +861,7 @@ def report(last_n: int = 5000, since: str | None = None, until: str | None = Non
     backends = {"local_runs": len(ran), "remote_runs": len(remote),
                 "remote_wall_s": round(sum(r.get("wall_s") or 0 for r in remote), 1),
                 "remote_failed": sum(1 for r in remote if (r.get("outcome") or {}).get("exit_code") not in (None, 0)),
-                "fallbacks": fallbacks}
+                "fallbacks": fallbacks, "decisions": backend_decisions(rows)}
     return {"backends": backends, "log": str(p), "window": {"since": since, "until": until}, "rows": len(rows),
             "runs": len(ran),
             "not_admitted": sum(1 for r in rows if r.get("event") == "not_admitted"),
@@ -1129,7 +1182,9 @@ def run_command(job: str, argv: list[str], wait_s: float | None = None, backend:
     Exit 75 (EX_TEMPFAIL) when not admitted — never runs the command then.
     A known fan-out command (`npm test`, `npx playwright test`) gets the budget's
     worker cap here too, and the row records it whatever the job is named."""
-    remote_rc = _sibling("remote_test").try_remote(job, argv, cwd=os.getcwd(), mode=backend, log=_log)
+    info: dict[str, Any] = {}
+    remote_rc = _sibling("remote_test").try_remote(job, argv, cwd=os.getcwd(), mode=backend, log=_log,
+                                                   durations=recorded_durations, info=info)
     if remote_rc is not None:
         return remote_rc
     n = job_workers()          # an unreadable budget already yields 1
@@ -1141,6 +1196,8 @@ def run_command(job: str, argv: list[str], wait_s: float | None = None, backend:
             print("HW-RUN NOT RUN (exit 75): nothing in this command executed, including any setup before the test "
                   "(a heredoc that writes the test file, a cd, an install). 75 is not a pass.", file=sys.stderr, flush=True)
             return 75
+        if info.get("cmd_key"):  # files this run's duration under the command, for the next `small` decision
+            adm.outcome.update({"cmd_key": info["cmd_key"], "decision": info.get("decision")})
         code = run_streamed(job, capped)
         adm.outcome["exit_code"] = code
         return code

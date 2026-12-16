@@ -33,6 +33,10 @@ on:
         description: the caller's correlation id, rendered into run-name so the caller judges ITS run (never the newest)
         required: false
         default: ""
+      test_env:
+        description: allowlisted NAME=value assignments for the test process (PYTHONPATH repo-root-relative, NOC_*, NOCTUS_*, CI-safe flags); re-validated by remote_test.py. Sent only when non-empty
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -67,6 +71,7 @@ jobs:
         env:
           CMD: ${{ inputs.cmd }}
           WORKDIR: ${{ inputs.workdir }}
+          TEST_ENV: ${{ inputs.test_env }}
         run: python3 mcp/noctusai/tools/noctus/dev/remote_test.py validate
 
       - name: Python test environment
@@ -94,5 +99,6 @@ jobs:
         env:
           CMD: ${{ inputs.cmd }}
           WORKDIR: ${{ inputs.workdir }}
+          TEST_ENV: ${{ inputs.test_env }}
           PYTHONPATH: ${{ github.workspace }}/seed/lib/backend
         run: python3 mcp/noctusai/tools/noctus/dev/remote_test.py exec
