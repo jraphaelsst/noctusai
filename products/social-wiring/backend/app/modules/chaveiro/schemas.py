@@ -5,6 +5,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.modules.parceiros.schemas import ParceiroNovo
+
 TipoChave = Literal["porta", "portao", "apartamento", "controle_remoto", "cadeado", "tag", "outra"]
 TipoPortador = Literal["corretor", "corretor_parceiro", "proprietario", "novo_proprietario"]
 
@@ -22,15 +24,6 @@ class ChavePatchBody(BaseModel):
     descricao: Optional[str] = Field(default=None, max_length=200)
 
 
-class ParceiroNovo(BaseModel):
-    """A partner corretor not yet registered (the only holder kind the chaveiro keeps itself)."""
-
-    nome: str = Field(min_length=2, max_length=120)
-    creci: Optional[str] = Field(default=None, max_length=30)
-    telefone: Optional[str] = Field(default=None, max_length=32)
-    cpf: Optional[str] = Field(default=None, max_length=20)
-
-
 class ClienteNovo(BaseModel):
     """An owner / new owner who is not yet a SW cliente: created as one (clientes are the people's source of truth)."""
 
@@ -43,7 +36,7 @@ class PortadorRef(BaseModel):
     """Who takes / receives the key -- always a REFERENCE to where the person lives:
 
     * ``corretor``           -> ``corretor_id`` (lead_corretores)
-    * ``corretor_parceiro``  -> ``parceiro_id`` (chave_corretores_parceiros) or ``novo_parceiro``
+    * ``corretor_parceiro``  -> ``parceiro_id`` (module ``parceiros``) or ``novo_parceiro`` (registered there)
     * ``proprietario`` / ``novo_proprietario`` -> ``cliente_id`` (SW clientes) or ``novo_cliente``
     """
 

@@ -1,12 +1,13 @@
 """HTTP surface of the chaveiro (migration 432) -- tier:org: the router-level guard `get_current_user_org` (-> 401
 without a token) pins every route to the member's org. Writing a key off (`chave_baixada`) is admin-only on the
-trusted `public.noctus_users` row (`require_org_admin_for`).
+trusted `public.noctus_users` row (`require_org_admin_for`). Partner corretores are the `parceiros` module's object
+(`/api/parceiros`); the chaveiro only references them.
 
 A withdrawal / handover to the owner is the one async flow: the termo PDF is rendered (thread pool), stored in
 the private bucket, THEN the event is written carrying its path + sha256. A refused transition deletes the PDF
 just stored, so no orphan termo outlives a move that did not happen.
 
-ROUTE ORDER: literals (`/buscar`, `/parceiros`, `/etiquetas.pdf`) precede `/{chave_ref}`.
+ROUTE ORDER: literals (`/buscar`, `/etiquetas.pdf`) precede `/{chave_ref}`.
 """
 from __future__ import annotations
 
@@ -81,12 +82,6 @@ def buscar_route(q: str = Query(min_length=1, max_length=60), auth=Depends(get_c
                  repo=Depends(get_chaveiro_repo)) -> dict:
     _, org_id = _parts(auth)
     return svc.buscar(repo, org_id, q)
-
-
-@router.get("/parceiros")
-def parceiros_route(auth=Depends(get_current_user_org), repo=Depends(get_chaveiro_repo)) -> dict:
-    _, org_id = _parts(auth)
-    return svc.listar_parceiros(repo, org_id)
 
 
 @router.get("/etiquetas.pdf")

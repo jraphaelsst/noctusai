@@ -15210,7 +15210,7 @@ _SW_431_PROBES: tuple[GuardProbe, ...] = (
 
 
 _M_CHAVEIRO = "432_chaveiro.sql"
-_T_CHAVEIRO = (f"{_S}.chaves", f"{_S}.chave_corretores_parceiros", f"{_S}.chave_events")
+_T_CHAVEIRO = (f"{_S}.chaves", f"{_S}.corretores_parceiros", f"{_S}.chave_events")
 
 
 def _ch_probe(probe_id: str, *, guard_name: str, rationale: str, ops_sql: str, cond: str, what: str) -> GuardProbe:
@@ -15231,7 +15231,7 @@ def _ch_parceiro_ins(col: str = "", val: str = "") -> str:
     vals = {"org_id": "v_org", "nome": "'Noc Probe'"}
     if col:
         vals[col] = val
-    return (f"    INSERT INTO {_S}.chave_corretores_parceiros ({', '.join(vals)})\n"
+    return (f"    INSERT INTO {_S}.corretores_parceiros ({', '.join(vals)})\n"
             f"    VALUES ({', '.join(vals.values())});")
 
 
@@ -15261,27 +15261,48 @@ _SW_432_PROBES: tuple[GuardProbe, ...] = (
         what="two keys with the same label number",
     ),
     _ch_probe(
-        "parceiros.cpf_formato", guard_name="chave_corretores_parceiros_cpf_formato",
+        "parceiros.cpf_formato", guard_name="corretores_parceiros_cpf_formato",
         rationale="CPF is stored as 11 digits only: the one-row-per-person index and the masking depend on it.",
         ops_sql=_ch_parceiro_ins("cpf", "'123.456.789-01'"), cond=_CHECK, what="a punctuated CPF",
     ),
     _ch_probe(
-        "parceiros.nome_tamanho", guard_name="chave_corretores_parceiros_nome_tamanho",
+        "parceiros.nome_tamanho", guard_name="corretores_parceiros_nome_tamanho",
         rationale="The partner's name is the signer of the termo; a blank one is a termo nobody signed.",
         ops_sql=_ch_parceiro_ins("nome", "' x '"), cond=_CHECK, what="a partner corretor with a blank name",
     ),
     _ch_probe(
-        "parceiros.creci_tamanho", guard_name="chave_corretores_parceiros_creci_tamanho",
+        "parceiros.creci_tamanho", guard_name="corretores_parceiros_creci_tamanho",
         rationale="CRECI is printed on the termo; an unbounded value is free text where a registration number belongs.",
         ops_sql=_ch_parceiro_ins("creci", "repeat('9', 31)"), cond=_CHECK, what="a 31-char CRECI",
     ),
     _ch_probe(
-        "parceiros.telefone_tamanho", guard_name="chave_corretores_parceiros_telefone_tamanho",
+        "parceiros.telefone_tamanho", guard_name="corretores_parceiros_telefone_tamanho",
         rationale="A phone is at most an E.164 number with formatting; anything longer is not a phone.",
         ops_sql=_ch_parceiro_ins("telefone", "repeat('9', 33)"), cond=_CHECK, what="a 33-char telefone",
     ),
     _ch_probe(
-        "parceiros.cpf_uq", guard_name="chave_corretores_parceiros_cpf_uq",
+        "parceiros.rg_tamanho", guard_name="corretores_parceiros_rg_tamanho",
+        rationale="An RG is at most a short registration number; an unbounded value is free text in a document field.",
+        ops_sql=_ch_parceiro_ins("rg", "repeat('9', 21)"), cond=_CHECK, what="a 21-char RG",
+    ),
+    _ch_probe(
+        "parceiros.email_formato", guard_name="corretores_parceiros_email_formato",
+        rationale="The e-mail is how the office reaches the partner; a value without user@domain reaches nobody.",
+        ops_sql=_ch_parceiro_ins("email", "'noc-probe-sem-arroba'"), cond=_CHECK, what="an e-mail without @",
+    ),
+    _ch_probe(
+        "parceiros.cnpj_formato", guard_name="corretores_parceiros_cnpj_formato",
+        rationale="The agency CNPJ is stored as its 14 characters only; punctuation breaks every lookup by it.",
+        ops_sql=_ch_parceiro_ins("imobiliaria_cnpj", "'12.345.678/0001-95'"), cond=_CHECK, what="a punctuated CNPJ",
+    ),
+    _ch_probe(
+        "parceiros.imobiliaria_fk", guard_name="corretores_parceiros_imobiliaria_fk",
+        rationale="A partner names an agency of THIS org; an id from nowhere (or another org) is an agency nobody can see.",
+        ops_sql=_ch_parceiro_ins("imobiliaria_parceira_id", "gen_random_uuid()"), cond=_FK,
+        what="a partner pointing at a nonexistent agency",
+    ),
+    _ch_probe(
+        "parceiros.cpf_uq", guard_name="corretores_parceiros_cpf_uq",
         rationale="The same CPF is the same person: a second row splits one person's key history in two.",
         ops_sql=_ch_parceiro_ins("cpf", "'00000000191'") + "\n" + _ch_parceiro_ins("cpf", "'00000000191'"),
         cond=_UNIQ, what="two partner corretores with the same CPF",

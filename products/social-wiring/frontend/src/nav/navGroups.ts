@@ -59,6 +59,7 @@ import {
   Building,
   Building2,
   KeyRound,
+  Handshake,
   Target,
   Megaphone,
   KanbanSquare,
@@ -184,6 +185,8 @@ const erp = defineModule({
       pg("Imóveis", "/imoveis", "imoveis", Building2),
       pg("Condomínios", "/condominios", "condominios", Building),
       pg("Chaveiro", "/chaveiro", "chaveiro", KeyRound),
+      // Corretores parceiros: their own object (sw-chaveiro, owner 2026-12-16), referenced by the chaveiro and others.
+      pg("Parceiros", "/parceiros", "parceiros", Handshake),
       pg("Permutas", "/permutas", "permutas", ArrowLeftRight),
     ]),
     grp("financeiro", "Financeiro", Landmark, [pg("Financeiro", "/financeiro", "financeiro", Landmark)]),

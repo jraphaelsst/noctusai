@@ -25,6 +25,8 @@ CREATE TABLE social_wiring.imovel_registry (
 INSERT INTO social_wiring.imovel_registry (org_id, codigo_canonical) VALUES ('{ORG}', 'ONE10520');
 CREATE TABLE social_wiring.lead_corretores (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), org_id uuid NOT NULL, nome text);
 CREATE TABLE social_wiring.status_pagina (nome_pagina text PRIMARY KEY, status text, descricao text);
+CREATE TABLE social_wiring.imobiliaria_parceira (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), org_id uuid NOT NULL,
+  nome text NOT NULL, UNIQUE (org_id, id));
 """
 
 _EV = {"p_actor_id": None, "p_actor_kind": "user", "p_correlation_id": None, "p_event_id": None, "p_occurred_at": None}
@@ -81,19 +83,34 @@ def test_chaves_checks(db, col, val):
 
 @pytest.mark.parametrize("col,val", [
     ("cpf", "'123.456.789-01'"), ("creci", "repeat('x', 31)"), ("telefone", "repeat('9', 33)"),
-    ("nome", "' x '"),
+    ("nome", "' x '"), ("rg", "repeat('9', 21)"), ("email", "'sem-arroba'"),
+    ("imobiliaria_cnpj", "'12.345.678/0001-95'"),
 ])
 def test_parceiros_checks(db, col, val):
     base = {"nome": "'Pessoa Teste'"}
     base[col] = val
-    _refused(db, f"INSERT INTO chave_corretores_parceiros (org_id, {', '.join(base)}) VALUES ('{ORG}', {', '.join(base.values())})",
+    _refused(db, f"INSERT INTO corretores_parceiros (org_id, {', '.join(base)}) VALUES ('{ORG}', {', '.join(base.values())})",
              "23514")
 
 
 def test_one_parceiro_per_cpf(db):
-    ins = f"INSERT INTO chave_corretores_parceiros (org_id, nome, cpf) VALUES ('{ORG}', 'Pessoa Um', '00000000191');"
+    ins = f"INSERT INTO corretores_parceiros (org_id, nome, cpf) VALUES ('{ORG}', 'Pessoa Um', '00000000191');"
     db.exec(f"SET search_path = social_wiring, public; {ins}")
     _refused(db, ins, "23505")
+
+
+def test_parceiro_agency_is_of_the_same_org(db):
+    outra_org = "00000000-0000-4000-8000-00000000c4a2"
+    db.exec(f"INSERT INTO public.organizations VALUES ('{outra_org}');"
+            f"INSERT INTO social_wiring.imobiliaria_parceira (id, org_id, nome) "
+            f"VALUES ('00000000-0000-4000-8000-0000000000a1', '{outra_org}', 'Outra Casa')")
+    _refused(db, f"INSERT INTO corretores_parceiros (org_id, nome, imobiliaria_parceira_id) "
+                 f"VALUES ('{ORG}', 'Pessoa Dois', '00000000-0000-4000-8000-0000000000a1')", "23503")
+    db.exec(f"INSERT INTO social_wiring.imobiliaria_parceira (id, org_id, nome) "
+            f"VALUES ('00000000-0000-4000-8000-0000000000a2', '{ORG}', 'Casa Parceira')")
+    db.exec(f"INSERT INTO social_wiring.corretores_parceiros (org_id, nome, cpf, rg, email, imobiliaria_parceira_id, "
+            f"imobiliaria_cnpj) VALUES ('{ORG}', 'Pessoa Tres', '52998224725', '12.345.678-9', 'p3@example.test', "
+            f"'00000000-0000-4000-8000-0000000000a2', '12345678000195')")
 
 
 def test_transition_writes_state_and_event_and_compares(db):
@@ -132,13 +149,14 @@ def test_python_config_matches_the_rendered_marker():
     assert configs_in_migration(MIGRATION.read_text()) == [chave_log_config()]
 
 
-def test_page_seeded(db):
-    assert db.query("SELECT status FROM social_wiring.status_pagina WHERE nome_pagina = 'chaveiro'") == [
+@pytest.mark.parametrize("pagina", ["chaveiro", "parceiros"])
+def test_page_seeded(db, pagina):
+    assert db.query("SELECT status FROM social_wiring.status_pagina WHERE nome_pagina = $1", [pagina]) == [
         {"status": "desenvolvimento"}]
 
 
 def test_no_browser_grants(db):
     rows = db.query("""SELECT grantee, table_name FROM information_schema.role_table_grants
-                       WHERE table_schema = 'social_wiring' AND table_name IN ('chaves', 'chave_corretores_parceiros', 'chave_events')
+                       WHERE table_schema = 'social_wiring' AND table_name IN ('chaves', 'corretores_parceiros', 'chave_events')
                          AND grantee IN ('anon', 'authenticated')""")
     assert rows == []

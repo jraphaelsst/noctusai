@@ -24,6 +24,9 @@ OUTRA_ORG = "00000000-0000-4000-8000-0000000000ff"
 CORRETOR = {"id": "11111111-1111-4111-8111-111111111111", "org_id": ORG_ID, "nome": "Corretora Teste", "ativo": True}
 CPF_TESTE = "52998224725"  # a generator-valid CPF, no real person
 CPF_OUTRO = "11144477735"  # another generator-valid CPF, no real person
+#: the owner's minimum for a partner corretor (synthetic person, reserved example.test domain)
+PARCEIRO_MIN = {"nome": "Parceiro Teste", "cpf": CPF_TESTE, "rg": "12.345.678-9", "email": "parceiro@example.test",
+                "telefone": "+5511900000000", "imobiliaria": "Casa Parceira Teste"}
 DONA = {"id": "22222222-2222-4222-8222-222222222222", "org_id": ORG_ID, "nome": "Dona Teste",
         "nome_completo": "Dona Teste da Silva", "cpf": "111.444.777-35", "celular": None}
 
@@ -86,7 +89,6 @@ def _retirar(tc, ref, portador=None, **extra):
     ("get", "/api/chaveiro"),
     ("post", "/api/chaveiro"),
     ("get", "/api/chaveiro/buscar?q=CH-1"),
-    ("get", "/api/chaveiro/parceiros"),
     ("get", "/api/chaveiro/etiquetas.pdf?codigo_imovel=AP1234"),
     ("get", "/api/chaveiro/CH-000001"),
     ("patch", "/api/chaveiro/CH-000001"),
@@ -168,35 +170,52 @@ def test_a_second_withdrawal_is_refused_and_leaves_no_orphan_termo(membro, stora
 
 def test_partner_corretor_with_cpf_is_kept_out_of_the_log_and_masked(membro, repo):
     ref = _criar(membro)[0]["referencia"]
-    portador = {"tipo": "corretor_parceiro", "novo_parceiro": {
-        "nome": "Parceiro Teste", "creci": "12345-F", "telefone": "+5511900000000", "cpf": "529.982.247-25"}}
+    portador = {"tipo": "corretor_parceiro", "novo_parceiro": {**PARCEIRO_MIN, "creci": "12345-F",
+                                                               "cpf": "529.982.247-25"}}
     r = _retirar(membro, ref, portador=portador)
     assert r.status_code == 200, r.text
     assert CPF_TESTE not in r.text  # never in the event / the response
     chave_id = r.json()["chave"]["id"]
-    assert CPF_TESTE not in str(repo.historico(ORG_ID, chave_id))
-    lista = membro.get("/api/chaveiro/parceiros", headers=auth()).json()["parceiros"]
-    assert lista == [{"id": lista[0]["id"], "nome": "Parceiro Teste", "creci": "12345-F",
-                      "telefone": "+5511900000000", "cpf_mascarado": "***.982.247-**"}]
-    assert r.json()["chave"]["portador_atual"]["parceiro_id"] == lista[0]["id"]
+    historico = str(repo.historico(ORG_ID, chave_id))
+    assert CPF_TESTE not in historico and "12.345.678-9" not in historico and "example.test" not in historico
+    # registered in the parceiros object (masked there), referenced by the key
+    [p] = svc.parceiros_svc.listar(repo.parceiros, ORG_ID)["parceiros"]
+    assert (p["nome"], p["cpf_mascarado"], p["creci"]) == ("Parceiro Teste", "***.982.247-**", "12345-F")
+    assert p["imobiliaria"]["nome"] == "Casa Parceira Teste"
+    assert r.json()["chave"]["portador_atual"]["parceiro_id"] == p["id"]
     assert repo.clientes == [DONA]  # a partner corretor is never a cliente
+
+
+def test_a_partner_needs_the_full_minimum(membro):
+    ref = _criar(membro)[0]["referencia"]
+    sem_rg = {k: v for k, v in PARCEIRO_MIN.items() if k != "rg"}
+    assert _retirar(membro, ref, portador={"tipo": "corretor_parceiro", "novo_parceiro": sem_rg}).status_code == 422
+
+
+def test_an_archived_partner_cannot_take_a_key(membro, repo):
+    ref = _criar(membro)[0]["referencia"]
+    p = svc.parceiros_svc.criar(repo.parceiros, ORG_ID, svc.ParceiroNovo(**PARCEIRO_MIN), None)
+    svc.parceiros_svc.arquivar(repo.parceiros, ORG_ID, p["id"], None)
+    r = _retirar(membro, ref, portador={"tipo": "corretor_parceiro", "parceiro_id": p["id"]})
+    assert r.status_code == 400 and "arquivado" in r.json()["error"]["message"]
 
 
 def test_a_known_partner_cpf_is_shown_never_silently_reused(membro, repo):
     ref = _criar(membro)[0]["referencia"]
-    primeiro = {"tipo": "corretor_parceiro", "novo_parceiro": {"nome": "Parceiro Teste", "cpf": CPF_TESTE}}
+    primeiro = {"tipo": "corretor_parceiro", "novo_parceiro": PARCEIRO_MIN}
     assert _retirar(membro, ref, portador=primeiro).status_code == 200
     assert membro.post(f"/api/chaveiro/{ref}/devolver", json={}, headers=auth()).status_code == 200
     # same CPF, a different typed name: refused with the existing person, nothing written, the name not dropped
-    outro = {"tipo": "corretor_parceiro", "novo_parceiro": {"nome": "Outro Nome", "cpf": CPF_TESTE}}
+    outro = {"tipo": "corretor_parceiro", "novo_parceiro": {**PARCEIRO_MIN, "nome": "Outro Nome"}}
     r = _retirar(membro, ref, portador=outro)
     assert r.status_code == 409
     erro = r.json()["error"]
     assert erro["code"] == "PESSOA_JA_CADASTRADA" and "Parceiro Teste" in erro["message"]
     pessoa = erro["details"]["pessoa"]
-    assert pessoa == {"tipo": "corretor_parceiro", "id": repo.parceiros[0]["id"], "nome": "Parceiro Teste",
-                      "cpf_mascarado": "***.982.247-**"}
-    assert len(repo.parceiros) == 1 and membro.get(f"/api/chaveiro/{ref}", headers=auth()).json()["chave"]["status"] == "no_escritorio"
+    assert pessoa == {"tipo": "corretor_parceiro", "id": repo.parceiros.linhas[0]["id"], "nome": "Parceiro Teste",
+                      "cpf_mascarado": "***.982.247-**", "arquivado": False}
+    assert len(repo.parceiros.linhas) == 1
+    assert membro.get(f"/api/chaveiro/{ref}", headers=auth()).json()["chave"]["status"] == "no_escritorio"
     # the user confirms: picks the existing person
     assert _retirar(membro, ref, portador={"tipo": "corretor_parceiro", "parceiro_id": pessoa["id"]}).status_code == 200
 
@@ -271,7 +290,16 @@ def test_termo_preview_has_the_words_and_writes_nothing(membro, repo):
     assert r.status_code == 200
     texto = " ".join(r.json()["paragrafos"])
     assert "Pessoa Nova Teste" in texto and ref in texto and "Imobiliária Teste" in texto and "AP1234" in texto
-    assert repo.clientes == [DONA] and repo.parceiros == []
+    assert repo.clientes == [DONA] and repo.parceiros.linhas == []
+
+
+def test_partner_preview_writes_neither_partner_nor_agency(membro, repo):
+    ref = _criar(membro)[0]["referencia"]
+    body = {"acao": "retirar", "portador": {"tipo": "corretor_parceiro", "novo_parceiro": PARCEIRO_MIN}}
+    r = membro.post(f"/api/chaveiro/{ref}/termo/previa", json=body, headers=auth())
+    assert r.status_code == 200, r.text
+    assert "Parceiro Teste" in " ".join(r.json()["paragrafos"])
+    assert repo.parceiros.linhas == [] and repo.parceiros.agencias.listar(ORG_ID) == []
 
 
 def test_return_closes_the_withdrawal(membro):
