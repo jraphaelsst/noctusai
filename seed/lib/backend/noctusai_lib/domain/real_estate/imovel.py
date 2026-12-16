@@ -474,10 +474,13 @@ class ImovelVideo(BaseModel):
 
     ``video`` is the raw value Vista holds -- usually a bare YouTube id (``"9cgV72Lq9gs"``, live 2026-11-27), sometimes a full
     URL; a consumer parses it (social-wiring: ``imovel_video_youtube_service.extrair_video_id``). ``tipo`` is Vista's free label
-    (``"youtube"`` on every sampled row). ``codigo`` is ``VideoCodigo``. Go through `parse_imovel_videos`, never the raw payload.
+    (``"youtube"`` on every sampled row). ``codigo`` is ``VideoCodigo`` (the per-listing sequence, ``"1"``); ``id_vista`` is the entry's
+    own ``Codigo`` (tenant-wide, ``"11458"`` on ONE8048, live 2026-12-16) -- the id ``PUT /imoveis/videos`` addresses with its
+    ``codigo_video`` parameter (vista.md § Video relation). Go through `parse_imovel_videos`, never the raw payload.
     """
 
     codigo: Optional[str] = None
+    id_vista: Optional[str] = None
     video: Optional[str] = None
     tipo: Optional[str] = None
     destaque: bool = False
@@ -519,6 +522,7 @@ def parse_imovel_videos(raw: Any) -> list[ImovelVideo]:
         out.append(
             ImovelVideo(
                 codigo=_clean(entry.get("VideoCodigo")),
+                id_vista=_clean(entry.get("Codigo")),
                 video=valor,
                 tipo=_clean(entry.get("Tipo")),
                 destaque=bool(_sim_nao(entry.get("Destaque"))),

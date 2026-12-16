@@ -17,14 +17,15 @@ import pytest
 from noctusai_lib.domain.real_estate import ImovelVideo, parse_imovel_videos
 from noctusai_lib.integrations.vista import FakeVistaAdapter, VistaCRMAdapter, VistaRecordUnpublished, VistaRESTAdapter
 
-AMOSTRA = {"Codigo": "CA0001", "VideoCodigo": "7", "Video": "9cgV72Lq9gs", "Tipo": "youtube", "Destaque": "Nao",
+# The entry's own `Codigo` is tenant-wide and NOT the listing code (live ONE8048 2026-12-16: Codigo "11458", VideoCodigo "1").
+AMOSTRA = {"Codigo": "11458", "VideoCodigo": "7", "Video": "9cgV72Lq9gs", "Tipo": "youtube", "Destaque": "Nao",
            "ExibirNoSite": "Sim", "Data": "2025-08-01", "Descricao": "Tour", "DescricaoWeb": ""}
 
 
 class TestParse:
     def test_the_live_sample_shape(self):
         [v] = parse_imovel_videos({"7": AMOSTRA})
-        assert v == ImovelVideo(codigo="7", video="9cgV72Lq9gs", tipo="youtube", destaque=False, exibir_no_site=True,
+        assert v == ImovelVideo(codigo="7", id_vista="11458", video="9cgV72Lq9gs", tipo="youtube", destaque=False, exibir_no_site=True,
                                 data="2025-08-01", descricao="Tour", descricao_web=None)
 
     def test_dict_and_list_shapes_order_by_video_codigo_numerically(self):

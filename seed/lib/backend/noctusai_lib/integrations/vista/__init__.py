@@ -75,6 +75,7 @@ from .client import (
     VistaPermissionDenied,
     VistaRateLimited,
     VistaRecordUnpublished,
+    VistaWriteNotApplied,
     VistaTimeout,
     VistaUpstreamError,
     VISTA_LISTARCAMPOS_FAMILIES,
@@ -193,6 +194,7 @@ __all__ = [
     "VistaNotFound",
     "VistaFieldNotAvailable",
     "VistaRecordUnpublished",
+    "VistaWriteNotApplied",
     "VistaTimeout",
     "VistaRateLimited",
     # Normalizers
