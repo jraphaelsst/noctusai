@@ -13,7 +13,7 @@ import { setProcessosApi } from "@/processos/api";
 import { ChecklistPorEtapa } from "@/processos/components/caso/ChecklistPorEtapa";
 import { PartesDaVenda } from "@/processos/components/caso/PartesDaVenda";
 import { processoKeys } from "@/processos/hooks";
-import type { CandidatoLead, DocumentosDosLeads, PartesLeads, ProcessoFicha } from "@/processos/types";
+import type { CandidatoLead, CertidaoSolta, DocumentosDosLeads, PartesLeads, ProcessoFicha } from "@/processos/types";
 import { adaptador, dados, golden, recusa } from "@/processos/testing/goldens";
 import { ator, montarNo } from "@/processos/testing/montar";
 
@@ -86,6 +86,68 @@ describe("Quem compra e quem vende", () => {
     ator.click(within(await screen.findByRole("list", { name: "Leads encontrados" })).getAllByRole("button")[0]);
     ator.click(screen.getByRole("button", { name: "Ligar à venda" }));
     expect(await screen.findByText(g.response.body.detail)).toBeInTheDocument();
+  });
+});
+
+describe("Ninguém encontrado, atendimento e certidões sem dono", () => {
+  it("cadastra a pessoa no Social Wiring e liga a ela na mesma ação", async () => {
+    const { api, chamadas } = adaptador({ ficha: "ficha_com_atendimento", over: { buscarLeads: async () => ({ candidatos: [] }) } as never });
+    setProcessosApi(api);
+    montarNo(<PartesDaVenda processoId={PID} />);
+    ator.click(await screen.findByRole("button", { name: "Vincular comprador ao lead" }));
+    ator.type(screen.getByRole("textbox", { name: "Procurar o lead" }), "Pessoa Nova");
+    ator.click(await screen.findByRole("button", { name: /cadastrar no Social Wiring/ }));
+    expect(screen.getByRole("textbox", { name: "Nome completo" })).toHaveValue("Pessoa Nova");
+    expect(screen.getByRole("button", { name: "Cadastrar e ligar" })).toBeDisabled();             // a phone or an e-mail is needed
+    ator.type(screen.getByRole("textbox", { name: "Telefone" }), "(11) 90000-3333");
+    ator.click(screen.getByRole("button", { name: "Cadastrar e ligar" }));
+    await waitFor(() => expect(chamadas).toHaveLength(2));
+    expect(chamadas[0]).toMatchObject({ tipo: "cadastro", body: { nome: "Pessoa Nova", telefone: "(11) 90000-3333" } });
+    const nova = dados<CandidatoLead>("partes_leads_cadastro");
+    expect(chamadas[1]).toMatchObject({ evento: "parte_vinculada_ao_lead", body: { lado: "comprador", cliente_id: nova.cliente_id } });
+  });
+
+  it("cada opção mostra o atendimento da pessoa e se é deste imóvel", async () => {
+    setProcessosApi(adaptador({ ficha: "ficha_com_atendimento" }).api);
+    montarNo(<PartesDaVenda processoId={PID} />);
+    ator.click(await screen.findByRole("button", { name: "Vincular vendedor ao lead" }));
+    ator.type(screen.getByRole("textbox", { name: "Procurar o lead" }), "vendedora");
+    const opcao = within(await screen.findByRole("list", { name: "Leads encontrados" })).getAllByRole("button")[0];
+    expect(opcao).toHaveTextContent(`Atendimento: ${candidato.atendimentos![0].imoveis[0]}`);
+    expect(opcao).toHaveTextContent("Atendimento deste imóvel");
+  });
+
+  it("sugere ligar o atendimento único da pessoa neste imóvel", async () => {
+    const { api, chamadas } = adaptador({ ficha: "ficha_com_atendimento", over: { partesLeads: async () => ligado } as never });
+    setProcessosApi(api);
+    montarNo(<PartesDaVenda processoId={PID} />);
+    expect(ligado.atendimento_sugerido).toBeTruthy();
+    ator.click(within(await screen.findByTestId("atendimento-sugerido")).getByRole("button", { name: "Ligar este atendimento" }));
+    await waitFor(() => expect(chamadas).toHaveLength(1));
+    expect(chamadas[0]).toMatchObject({ evento: "atendimento_vinculado", body: { atendimento_id: ligado.atendimento_sugerido!.atendimento_id, contrato_id: null } });
+  });
+
+  it("oferece as certidões sem dono e liga só quando a equipe confirma", async () => {
+    const soltas = dados<{ consultas: CertidaoSolta[] }>("certidoes_soltas");
+    let servidor = soltas;                                                                    // what SW answers before / after the link
+    const { api, chamadas } = adaptador({ ficha: "ficha_com_atendimento", over: {
+      partesLeads: async () => ligado, certidoesSoltas: async () => servidor,
+      vincularCertidaoSolta: async (id: string, consulta: string, cliente: string, key: string) => {
+        chamadas.push({ tipo: "certidao", id, body: { consulta_id: consulta, cliente_id: cliente }, key });
+        servidor = { consultas: [] };
+        return dados("certidao_solta_vinculada");
+      },
+    } as never });
+    setProcessosApi(api);
+    montarNo(<PartesDaVenda processoId={PID} />);
+    const [c] = soltas.consultas;
+    const bloco = await screen.findByTestId("certidoes-sem-dono");
+    expect(bloco).toHaveTextContent(c.documento!);
+    expect(chamadas).toHaveLength(0);
+    ator.click(within(bloco).getByRole("button", { name: `São de ${c.para.nome}` }));
+    await waitFor(() => expect(chamadas).toHaveLength(1));
+    expect(chamadas[0]).toMatchObject({ tipo: "certidao", body: { consulta_id: c.consulta_id, cliente_id: c.para.cliente_id } });
+    await waitFor(() => expect(screen.queryByTestId("certidoes-sem-dono")).toBeNull());     // the offer leaves in the same write
   });
 });
 

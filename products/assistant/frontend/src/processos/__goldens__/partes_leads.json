@@ -20,7 +20,9 @@
             "lead_status": "captacao",
             "corretor": "Corretor B",
             "lead_em": "2026-12-01T12:00:00+00:00",
+            "lead_id": null,
             "encontrado": true,
+            "lead_vinculado_id": null,
             "como": "escolha_da_equipe",
             "em": "2026-12-01T12:00:01+00:00",
             "por": "Gilson"
@@ -35,7 +37,17 @@
           "rg": null,
           "lead_status": "em_atendimento",
           "corretor": "Corretor A",
-          "lead_em": "2026-12-01T12:00:02+00:00"
+          "lead_em": "2026-12-01T12:00:02+00:00",
+          "lead_id": null
+        },
+        "atendimento_sugerido": {
+          "atendimento_id": "00000000-0000-4000-8000-000000000004",
+          "cliente_id": "00000000-0000-4000-8000-000000000002",
+          "cliente_nome": "Vendedora Exemplo",
+          "imoveis": [
+            "AP001"
+          ],
+          "criado_em": "2026-12-01T12:00:02+00:00"
         },
         "versao": 3
       }

@@ -19,7 +19,19 @@
             "lead_status": "captacao",
             "corretor": "Corretor B",
             "lead_em": "2026-12-01T12:00:00+00:00",
-            "lado_nesta_venda": null
+            "lead_id": null,
+            "lado_nesta_venda": null,
+            "atendimentos": [
+              {
+                "atendimento_id": "00000000-0000-4000-8000-000000000003",
+                "imoveis": [
+                  "AP001"
+                ],
+                "criado_em": "2026-12-01T12:00:01+00:00",
+                "do_imovel": true
+              }
+            ],
+            "atendimento_do_imovel": true
           }
         ]
       }

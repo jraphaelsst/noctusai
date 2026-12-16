@@ -16,7 +16,7 @@ import { falhaDoUsuario, type Falha } from "./errors";
 import { aplicarNaLista } from "./linhas";
 import { getProcessosApi, newKey, type ConfirmarDadosBody, type MarcaDocumentoBody, type UploadDocumentoBody, type VistoResposta } from "./api";
 import type {
-  Aliquota, ComandoResposta, Comentario, Documento, Eu, Financeiro, Imovel, ListaParams, Lista, Metricas, Papel, Parceira, PartesLeads, PeriodoPainel, ProcessoFicha, ProcessoItem,
+  Aliquota, ComandoResposta, Comentario, Documento, Eu, Financeiro, Imovel, ListaParams, Lista, Metricas, Papel, Parceira, CertidaoSolta, PartesLeads, PeriodoPainel, ProcessoFicha, ProcessoItem,
   ProcessoStatus,
 } from "./types";
 
@@ -47,6 +47,7 @@ export const processoKeys = {
   partesLeads: (id: string) => [...processoKeys.detail(id), "partes-leads"] as const,
   buscaLeads: (id: string, q: string) => [...processoKeys.detail(id), "partes-leads-busca", q] as const,
   documentosDosLeads: (id: string) => [...processoKeys.detail(id), "documentos-dos-leads"] as const,
+  certidoesSoltas: (id: string) => [...processoKeys.detail(id), "certidoes-soltas"] as const,
   financeiro: (id: string) => [...processoKeys.detail(id), "financeiro"] as const,
   aliquota: () => [...processoKeys.all, "aliquota"] as const,
   metricas: (periodo: string) => [...processoKeys.all, "metricas", periodo] as const,
@@ -113,6 +114,8 @@ export const useBuscaLeads = (id: string, q: string, enabled = true) =>
   useRead(processoKeys.buscaLeads(id, q), () => getProcessosApi().buscarLeads(id, q), { enabled: enabled && q.length >= 3, keepPrevious: true });
 export const useDocumentosDosLeads = (id: string, enabled = true) =>
   useRead(processoKeys.documentosDosLeads(id), () => getProcessosApi().documentosDosLeads(id), { enabled });
+export const useCertidoesSoltas = (id: string, enabled = true) =>
+  useRead(processoKeys.certidoesSoltas(id), () => getProcessosApi().certidoesSoltas(id), { enabled });
 export const useFinanceiro = (id: string, enabled: boolean) => useRead(processoKeys.financeiro(id), () => getProcessosApi().financeiro(id), { enabled });
 export const useMetricas = (periodo: PeriodoPainel, enabled = true) =>
   useRead<Metricas>(processoKeys.metricas(periodo), () => getProcessosApi().metricas(periodo), { enabled, staleTime: 60_000, keepPrevious: true });
@@ -139,7 +142,7 @@ function respostaTargets<T = ComandoResposta>(id: string, qc: QueryClient, daRes
 }
 /** What the contract still needs, as the server sees it: moved by a document, a mark, the link to the atendimento and any step. */
 const preparo = (id: string) => [processoKeys.prontidaoMinuta(id), processoKeys.atendimentos(id), processoKeys.documentosDoAtendimento(id),
-  processoKeys.documentosDosLeads(id)];
+  processoKeys.documentosDosLeads(id), processoKeys.partesLeads(id), processoKeys.certidoesSoltas(id)];
 /** Derived views a command can change (history, counters): refreshed in the background, never awaited. */
 const derivados = (id: string) => [processoKeys.historico(id), processoKeys.comentarios(id), processoKeys.documentos(id), processoKeys.participantes(id), processoKeys.minuta(id), ...preparo(id)];
 
@@ -164,7 +167,11 @@ export function useComando(id: string) {
   });
 }
 
-export interface ParteLeadVars { lado: "comprador" | "vendedor"; cliente_id: string; novo_cliente_id?: string | null; corrige: boolean }
+export interface ParteLeadVars {
+  lado: "comprador" | "vendedor"; cliente_id: string; novo_cliente_id?: string | null; corrige: boolean;
+  /** Nobody was found: create the person in Social Wiring first (then `cliente_id` / `novo_cliente_id` is ignored and theirs is used). */
+  cadastro?: { nome: string; telefone?: string; email?: string };
+}
 
 /**
  * Links / swaps / takes off the SW person of one party (`parte_vinculada_ao_lead` / `vinculo_da_parte_corrigido`). The command's answer
@@ -174,7 +181,11 @@ export interface ParteLeadVars { lado: "comprador" | "vendedor"; cliente_id: str
 export function useVinculoDaParte(id: string) {
   const qc = useQueryClient();
   return useCacheWriteMutation<{ resposta: ComandoResposta; partes: PartesLeads }, ParteLeadVars>({
-    mutationFn: async ({ lado, cliente_id, novo_cliente_id, corrige }) => {
+    mutationFn: async ({ lado, cliente_id, novo_cliente_id, corrige, cadastro }) => {
+      if (cadastro) {
+        const nova = (await getProcessosApi().cadastrarLead(id, cadastro, newKey())).cliente_id;
+        if (corrige) novo_cliente_id = nova; else cliente_id = nova;
+      }
       const payload = corrige ? { lado, cliente_id, novo_cliente_id: novo_cliente_id ?? null } : { lado, cliente_id };
       const resposta = await getProcessosApi().comando(id, corrige ? "vinculo_da_parte_corrigido" : "parte_vinculada_ao_lead",
         // the parties' view carries the stream version too: the Documentos tab may not hold the ficha
@@ -186,6 +197,19 @@ export function useVinculoDaParte(id: string) {
       { queryKey: processoKeys.partesLeads(id), commit: (_old: PartesLeads | undefined, r: { partes: PartesLeads }) => r.partes },
     ],
     invalidate: derivados(id),
+  });
+}
+
+/**
+ * Attaches a certidão consulta emitted for nobody to the linked person the team confirmed. The offer leaves the list in the same write;
+ * the checklist those certidões answer refreshes in the background.
+ */
+export function useVincularCertidaoSolta(id: string) {
+  return useCacheWriteMutation<{ consulta_id: string; cliente_id: string }, { consulta_id: string; cliente_id: string }>({
+    mutationFn: ({ consulta_id, cliente_id }) => getProcessosApi().vincularCertidaoSolta(id, consulta_id, cliente_id, newKey()),
+    targets: [{ queryKey: processoKeys.certidoesSoltas(id),
+      commit: (old: { consultas: CertidaoSolta[] } | undefined, r: { consulta_id: string }) => old && { consultas: old.consultas.filter((c) => c.consulta_id !== r.consulta_id) } }],
+    invalidate: [processoKeys.documentosDosLeads(id), processoKeys.prontidaoMinuta(id)],
   });
 }
 

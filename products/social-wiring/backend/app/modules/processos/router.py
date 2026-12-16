@@ -416,6 +416,30 @@ async def get_partes_leads_busca(pid: str, q: Optional[str] = Query(default=None
     return {"data": await run_in_threadpool(partes.buscar, caller, pid, q)}
 
 
+@router.post("/{pid}/partes/leads/cadastro", status_code=201)
+@access_tier("service")
+async def post_partes_leads_cadastro(pid: str, request: Request, caller: Caller = Depends(ESCREVER), partes: PartesDaVenda = Depends(get_partes)) -> dict[str, Any]:
+    """Nobody found: create the person IN Social Wiring (a manual lead about the sale's property) and answer it, masked, to be linked."""
+    corpo = await _corpo(request)
+    return {"data": await run_in_threadpool(partes.cadastrar, caller, pid, corpo)}
+
+
+@router.get("/{pid}/partes/leads/certidoes-soltas")
+@access_tier("service")
+async def get_certidoes_soltas(pid: str, caller: Caller = Depends(LER), partes: PartesDaVenda = Depends(get_partes)) -> dict[str, Any]:
+    """Certidão consultas attached to nobody whose CPF/CNPJ or name matches a linked person: offered, never attached by itself (staff)."""
+    return {"data": await run_in_threadpool(partes.certidoes_soltas, caller, pid)}
+
+
+@router.post("/{pid}/partes/leads/certidoes-soltas/{consulta_id}/vincular")
+@access_tier("service")
+async def post_vincular_certidao_solta(pid: str, consulta_id: str, request: Request, caller: Caller = Depends(ESCREVER),
+                                       partes: PartesDaVenda = Depends(get_partes)) -> dict[str, Any]:
+    """The team confirms whose an offered consulta is: attached through SW's own link (staff)."""
+    corpo = await _corpo(request)
+    return {"data": await run_in_threadpool(partes.vincular_certidao, caller, pid, consulta_id, corpo)}
+
+
 @router.get("/{pid}/documentos-dos-leads")
 @access_tier("service")
 async def get_documentos_dos_leads(pid: str, caller: Caller = Depends(LER), partes: PartesDaVenda = Depends(get_partes)) -> dict[str, Any]:

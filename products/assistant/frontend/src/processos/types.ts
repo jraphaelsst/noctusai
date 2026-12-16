@@ -473,12 +473,25 @@ export interface PessoaDoLead {
   lead_status?: string | null;
   corretor?: string | null;
   lead_em?: string | null;
+  lead_id?: string | null;
 }
 export type LadoDaVenda = "comprador" | "vendedor";
-export interface ParteVinculada extends PessoaDoLead { encontrado: boolean; como: string | null; em: string | null; por: string | null }
+export interface ParteVinculada extends PessoaDoLead { encontrado: boolean; lead_vinculado_id?: string | null; como: string | null; em: string | null; por: string | null }
+/** The ONE open atendimento of the linked people about the sale's property, while the sale has none: a suggestion the team confirms. */
+export interface AtendimentoSugerido { atendimento_id: string; cliente_id: string; cliente_nome: string | null; imoveis: string[]; criado_em: string | null }
 /** Each side of the sale and the SW people linked to it (owner decision 2026-12-16); the proposal's person is only a suggestion. */
-export interface PartesLeads { comprador: ParteVinculada[]; vendedor: ParteVinculada[]; sugestao_comprador: PessoaDoLead | null; versao: number }
-export interface CandidatoLead extends PessoaDoLead { lado_nesta_venda: LadoDaVenda | null }
+export interface PartesLeads { comprador: ParteVinculada[]; vendedor: ParteVinculada[]; sugestao_comprador: PessoaDoLead | null; atendimento_sugerido?: AtendimentoSugerido | null; versao: number }
+export interface CandidatoLead extends PessoaDoLead {
+  lado_nesta_venda: LadoDaVenda | null;
+  /** The person's open atendimentos (newest first, up to 3): what tells two homonyms apart. */
+  atendimentos?: { atendimento_id: string; imoveis: string[]; criado_em: string | null; do_imovel: boolean }[];
+  atendimento_do_imovel?: boolean;
+}
+/** A certidão consulta emitted for nobody whose CPF/CNPJ or name matches a linked person: offered, never attached by itself. */
+export interface CertidaoSolta {
+  consulta_id: string; nome: string | null; documento: string | null; tipo_documento: string | null; criado_em: string | null; certidoes: number;
+  motivo: "documento" | "nome"; para: { cliente_id: string; nome: string | null; lado: LadoDaVenda };
+}
 export interface DocumentoDoLead { origem: "cliente" | "certidao"; documento_id: string; cliente_id: string; pessoa: string | null; tipo: string; nome: string | null; criado_em: string | null }
 /** The checklist rows the files SW holds for the linked people answer (they count, like the card's), each with its files. */
 export interface DocumentosDosLeads { linhas: (DocumentosDoAtendimento["linhas"][number] & { documentos: DocumentoDoLead[] })[] }

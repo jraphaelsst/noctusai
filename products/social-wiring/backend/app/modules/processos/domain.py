@@ -267,7 +267,7 @@ def _apply_evento(p: Processo, e: StoredEvent) -> None:
         if t == PARTE_CORRIGIDA:
             lado[:] = [v for v in lado if v["cliente_id"] != d["cliente_id"]]
         if alvo:
-            lado.append({"cliente_id": alvo, "como": d.get("como"), "em": e.occurred_at, "por": ator})
+            lado.append({"cliente_id": alvo, "lead_id": d.get("lead_id"), "como": d.get("como"), "em": e.occurred_at, "por": ator})
         return
     if t == pack.ANUNCIO_PENDENCIA_DEFINIDA:              # the ad action owed changed (recorded with the event that changed it)
         p.anuncio_pendente, p.anuncio_desde = d.get("acao"), (e.version if d.get("acao") else None)
@@ -971,9 +971,11 @@ def _h_parte_lead(evento: str, body: Mapping[str, Any], p: Processo, caller: Cal
             raise invalid("lead_unificado", unificado_para=pessoa.unificado_para)
         if anterior is None and len(p.partes_leads.get(lado, [])) >= MAX_POR_LADO:
             raise invalid("partes_demais", maximo=MAX_POR_LADO)
+    # the person's most recent lead at link time travels with the link (the lead the sale came through, kept even if more arrive later)
+    lead_id = getattr(ctx.pessoa_sw, "lead_id", None) if novo is not None else None
     if evento == PARTE_VINCULADA:
-        return Decisao(eventos=[(evento, {"lado": lado, "cliente_id": novo, "como": "escolha_da_equipe"})])
-    return Decisao(eventos=[(evento, {"lado": lado, "cliente_id": anterior, "novo_cliente_id": novo, "como": "escolha_da_equipe"})])
+        return Decisao(eventos=[(evento, {"lado": lado, "cliente_id": novo, "lead_id": lead_id, "como": "escolha_da_equipe"})])
+    return Decisao(eventos=[(evento, {"lado": lado, "cliente_id": anterior, "novo_cliente_id": novo, "lead_id": lead_id, "como": "escolha_da_equipe"})])
 
 
 def _mais_dias(d: date, n: int) -> date:

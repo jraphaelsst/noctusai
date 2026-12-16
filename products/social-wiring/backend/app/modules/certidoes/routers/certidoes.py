@@ -1399,15 +1399,19 @@ def vincular_cliente(
     a still-`pendente` `serasa` resultado.
     """
     _user, _token, raw_org = auth
-    org_id = coerce_org_uuid(raw_org)
+    return success_response(vincular_consulta_ao_cliente(db, coerce_org_uuid(raw_org), consulta_id, str(body.cliente_id)))
 
-    _validar_cliente_id(db, org_id, str(body.cliente_id))
+
+def vincular_consulta_ao_cliente(db, org_id, consulta_id: str, cliente_id: str) -> dict:
+    """The link itself (validated against THIS org's people and consultas, then the same fan-out), shared by this route and the sale's
+    "certidões sem dono" offer (`processos.leads_das_partes`, 2026-12-16) so there is ONE way a consulta gets its person."""
+    _validar_cliente_id(db, org_id, cliente_id)
 
     _get_consulta_or_404(db, consulta_id, org_id, select="id")
 
     updated = (
         db.table(CONSULTAS)
-        .update({"cliente_id": str(body.cliente_id)})
+        .update({"cliente_id": cliente_id})
         .eq("id", consulta_id)
         .eq("org_id", str(org_id))
         .execute()
@@ -1415,9 +1419,8 @@ def vincular_cliente(
     consulta = updated[0] if updated else _get_consulta_or_404(db, consulta_id, org_id)
 
     _fan_out_tipos_manuais(db, consulta_id, org_id, tipo_documento=consulta.get("tipo_documento"))
-    _pos_vinculo(db, org_id, consulta_id, consulta, cliente_id=str(body.cliente_id))
-
-    return success_response(consulta)
+    _pos_vinculo(db, org_id, consulta_id, consulta, cliente_id=cliente_id)
+    return consulta
 
 
 def _validar_empresa_id(db, org_id, empresa_id: str) -> dict:

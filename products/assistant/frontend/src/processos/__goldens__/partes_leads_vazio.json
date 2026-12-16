@@ -19,8 +19,10 @@
           "rg": null,
           "lead_status": "em_atendimento",
           "corretor": "Corretor A",
-          "lead_em": "2026-12-01T12:00:00+00:00"
+          "lead_em": "2026-12-01T12:00:00+00:00",
+          "lead_id": null
         },
+        "atendimento_sugerido": null,
         "versao": 2
       }
     }

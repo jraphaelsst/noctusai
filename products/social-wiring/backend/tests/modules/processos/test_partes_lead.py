@@ -91,7 +91,7 @@ def test_ac_pl2_choosing_an_option_links_the_person_as_a_fact_and_the_screen_sho
     assert r.status_code == 200, r.text
     [f] = fatos(mundo, pid)
     assert f.tipo == "parte_vinculada_ao_lead" and f.ator_id == GILSON
-    assert f.data == {"lado": "vendedor", "cliente_id": FULANA, "como": "escolha_da_equipe"}             # ids and enums only
+    assert f.data == {"lado": "vendedor", "cliente_id": FULANA, "lead_id": None, "como": "escolha_da_equipe"}   # ids and enums only
     d = partes(mundo, pid)
     [v] = d["vendedor"]
     assert v["cliente_id"] == FULANA and v["nome"] == "Fulána de Exemplo" and v["cpf"] == "***.982.247-**" and v["por"] == "Gilson" and v["em"]
@@ -213,3 +213,95 @@ def test_ac_pl5_the_person_the_proposal_came_from_is_suggested_never_linked_by_i
     assert d["comprador"] == [] and d["sugestao_comprador"]["cliente_id"] == caso.cliente_id and fatos(mundo, pid) == []
     mundo.ok(pid, "parte_vinculada_ao_lead", {"lado": "comprador", "cliente_id": caso.cliente_id})
     assert partes(mundo, pid)["sugestao_comprador"] is None
+
+
+# --------------------------------------------------------------------------- AC-PL6 the lead travels with the link; the person's atendimentos
+
+
+def _atendimento(mundo, cliente, imoveis=("AP001",), **over):
+    from app.modules.processos.atendimentos import Atendimento
+
+    return mundo.atendimentos.adicionar(ORG, Atendimento(id=str(uuid.uuid4()), cliente_id=cliente, cliente_nome="Fulána de Exemplo", imoveis=tuple(imoveis),
+                                                         criado_em="2026-12-01T10:00:00+00:00", **over))
+
+
+def test_ac_pl6_the_persons_lead_is_recorded_with_the_link_and_shown(mundo):
+    adicionar(mundo, lead_id="44444444-4444-4444-8444-444444444444")
+    pid = mundo.registrar()
+    mundo.ok(pid, "parte_vinculada_ao_lead", {"lado": "comprador", "cliente_id": FULANA})
+    [f] = fatos(mundo, pid)
+    assert f.data["lead_id"] == "44444444-4444-4444-8444-444444444444"
+    [v] = partes(mundo, pid)["comprador"]
+    assert v["lead_vinculado_id"] == v["lead_id"] == "44444444-4444-4444-8444-444444444444"
+
+
+def test_ac_pl6_each_option_shows_the_persons_atendimentos_and_whether_one_is_about_this_property(mundo):
+    adicionar(mundo)
+    adicionar(mundo, BELTRANO, nome="Fulána de Exemplo", cpf=None)                   # a homonym
+    pid = mundo.registrar()
+    _atendimento(mundo, FULANA)
+    _atendimento(mundo, BELTRANO, imoveis=("AP777",))
+    por_id = {c["cliente_id"]: c for c in busca(mundo, pid, "fulana")}
+    assert por_id[FULANA]["atendimento_do_imovel"] and por_id[FULANA]["atendimentos"][0]["imoveis"] == ["AP001"]
+    assert not por_id[BELTRANO]["atendimento_do_imovel"] and por_id[BELTRANO]["atendimentos"][0]["imoveis"] == ["AP777"]
+
+
+def test_ac_pl6_the_one_atendimento_of_a_linked_person_on_this_property_is_suggested_never_linked(mundo):
+    adicionar(mundo)
+    pid = mundo.registrar()
+    a = _atendimento(mundo, FULANA)
+    assert partes(mundo, pid)["atendimento_sugerido"] is None                         # nobody linked yet
+    mundo.ok(pid, "parte_vinculada_ao_lead", {"lado": "comprador", "cliente_id": FULANA})
+    assert partes(mundo, pid)["atendimento_sugerido"]["atendimento_id"] == a.id
+    assert mundo.servico.carregar(ORG, pid).atendimento is None
+    _atendimento(mundo, FULANA)                                                       # two on the property: the team picks
+    assert partes(mundo, pid)["atendimento_sugerido"] is None
+
+
+# --------------------------------------------------------------------------- AC-PL7 nobody found: create the person in SW
+
+
+def test_ac_pl7_a_person_nobody_found_is_created_in_sw_and_then_linked(mundo):
+    pid = mundo.registrar()
+    r = mundo.post(f"/{pid}/partes/leads/cadastro", {"nome": "Pessoa Nova Exemplo", "telefone": "(11) 90000-3333"})
+    assert r.status_code == 201, r.text
+    nova = r.json()["data"]
+    assert nova["nome"] == "Pessoa Nova Exemplo" and nova["telefone"] == "•••• 3333" and nova["lead_id"]
+    assert mundo.leads_sw.cadastros == [(ORG, "Pessoa Nova Exemplo", "(11) 90000-3333", "AP001")]   # about the sale's property
+    mundo.ok(pid, "parte_vinculada_ao_lead", {"lado": "comprador", "cliente_id": nova["cliente_id"]})
+    assert partes(mundo, pid)["comprador"][0]["cliente_id"] == nova["cliente_id"]
+
+
+def test_ac_pl7_creating_needs_a_contact_and_staff(mundo):
+    pid = mundo.registrar()
+    r = mundo.post(f"/{pid}/partes/leads/cadastro", {"nome": "Pessoa Nova"})
+    assert r.status_code == 422 and r.json()["code"] == "cadastro_sem_contato"
+    assert mundo.post(f"/{pid}/partes/leads/cadastro", {"nome": "Pessoa Nova", "email": "p@exemplo.invalid"}, CORRETOR_A).status_code == 403
+    assert mundo.leads_sw.cadastros == []
+
+
+# --------------------------------------------------------------------------- AC-PL8 certidões emitted for nobody are offered to the person
+
+
+def test_ac_pl8_consultas_attached_to_nobody_matching_a_linked_person_are_offered_and_attached_on_confirm(mundo):
+    from app.modules.processos.leads_das_partes import ConsultaSolta
+
+    adicionar(mundo)
+    pid = mundo.registrar()
+    hoje = mundo.servico.hoje().isoformat()
+    mundo.leads_sw.soltas[ORG] = [ConsultaSolta("c-cpf", "OUTRO NOME", "52998224725", "cpf", hoje, 12),
+                                  ConsultaSolta("c-nome", "FULANA DE EXEMPLO", "11144477735", "cpf", hoje, 12),
+                                  ConsultaSolta("c-alheia", "Ninguem Daqui", "39053344705", "cpf", hoje, 12),
+                                  ConsultaSolta("c-velha", "Fulana de Exemplo", None, "cpf", "2020-01-01T00:00:00+00:00", 3)]
+    assert mundo.get(f"/{pid}/partes/leads/certidoes-soltas").json()["data"]["consultas"] == []      # nobody linked: nothing offered
+    mundo.ok(pid, "parte_vinculada_ao_lead", {"lado": "vendedor", "cliente_id": FULANA})
+    oferta = {o["consulta_id"]: o for o in mundo.get(f"/{pid}/partes/leads/certidoes-soltas").json()["data"]["consultas"]}
+    assert set(oferta) == {"c-cpf", "c-nome"}
+    assert oferta["c-cpf"]["motivo"] == "documento" and oferta["c-nome"]["motivo"] == "nome" and oferta["c-cpf"]["documento"] == "***.982.247-**"
+    assert oferta["c-cpf"]["para"] == {"cliente_id": FULANA, "nome": "Fulána de Exemplo", "lado": "vendedor"}
+    assert mundo.leads_sw.vinculadas == []                                            # offered, never attached by itself
+    r = mundo.post(f"/{pid}/partes/leads/certidoes-soltas/c-cpf/vincular", {"cliente_id": FULANA})
+    assert r.status_code == 200, r.text
+    assert mundo.leads_sw.vinculadas == [(ORG, "c-cpf", FULANA)]
+    r = mundo.post(f"/{pid}/partes/leads/certidoes-soltas/c-alheia/vincular", {"cliente_id": FULANA})
+    assert r.status_code == 404 and r.json()["code"] == "certidao_solta_nao_encontrada"

@@ -172,6 +172,18 @@ class AtendimentoVinculadoIn(Base):
     contrato_id: Optional[UUID] = None
 
 
+class CadastroLeadIn(StrictHttpModel):
+    """`POST /{pid}/partes/leads/cadastro`: a person nobody found, created IN Social Wiring (name + phone or e-mail)."""
+    nome: str = Field(min_length=1, max_length=200)
+    telefone: Optional[str] = Field(default=None, max_length=40)
+    email: Optional[str] = Field(default=None, max_length=200)
+
+
+class VincularCertidaoIn(StrictHttpModel):
+    """`POST /{pid}/partes/leads/certidoes-soltas/{consulta_id}/vincular`: whose the consulta is (one of the offered people)."""
+    cliente_id: UUID
+
+
 class ParteLeadIn(Base):
     """`parte_vinculada_ao_lead` (`cliente_id` = the SW person added to `lado`) / `vinculo_da_parte_corrigido` (`cliente_id` = the person linked
     now, `novo_cliente_id` = who replaces them; null takes the person off)."""

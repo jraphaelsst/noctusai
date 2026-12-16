@@ -309,7 +309,8 @@ EXTRACAO_E_MINUTA = [
     ("get", f"/api/processos/{PID}/atendimentos"), ("get", f"/api/processos/{PID}/documentos-do-atendimento"),
     ("get", f"/api/processos/{PID}/partes/leads"), ("get", f"/api/processos/{PID}/partes/leads/busca"),
     ("get", f"/api/processos/{PID}/documentos-dos-leads"), ("post", f"/api/processos/{PID}/documentos-dos-leads/cliente/{DOC}/acesso"),
-    ("post", f"/api/processos/{PID}/documentos-dos-leads/certidao/{DOC}/acesso"),
+    ("post", f"/api/processos/{PID}/documentos-dos-leads/certidao/{DOC}/acesso"), ("post", f"/api/processos/{PID}/partes/leads/cadastro"),
+    ("get", f"/api/processos/{PID}/partes/leads/certidoes-soltas"), ("post", f"/api/processos/{PID}/partes/leads/certidoes-soltas/{DOC}/vincular"),
 ]
 
 
