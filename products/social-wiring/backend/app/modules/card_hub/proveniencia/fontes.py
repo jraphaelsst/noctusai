@@ -591,3 +591,77 @@ FORA_DO_ESCOPO_S1: frozenset[tuple[str, str]] = frozenset(
         ("empresa", "dados"),
     }
 )
+
+
+# ─── The document BOX of every tipo (owner rule 2026-12-16) ──────────────
+#
+# Every document type has exactly ONE owner box, and a negotiation reads from
+# the boxes: what is personal and individual lives on the PERSON (re-used by
+# every negotiation of that person), what is about the property lives on the
+# IMÓVEL, and only what exists because of THIS deal lives on the NEGOCIAÇÃO.
+# A company (PJ) is its own person record (`empresas`), hence its own box.
+# The box decides where a document is STORED, whichever screen it came from;
+# the screen is provenance. This extends `FONTES` (its `dominio` is the box of
+# every extractable tipo) to the archive-only tipos, so the catalog is ONE.
+# `noctus.sw.documentos_para_caixa` moves legacy rows into the right box.
+
+Caixa = Literal["pessoa", "empresa", "imovel", "negociacao"]
+
+#: `Fonte.dominio` -> the box it lives in. `certidao` is a person's certidão.
+CAIXA_DO_DOMINIO: dict[str, Caixa] = {
+    "cliente": "pessoa",
+    "certidao": "pessoa",
+    "empresa": "empresa",
+    "imovel": "imovel",
+    "atendimento": "negociacao",
+}
+
+#: The tipos no `Fonte` describes (stored, never extracted) and their box.
+_CAIXA_SEM_FONTE: dict[str, Caixa] = {
+    # The person's own papers, filed until 2026-12 on the deal's financing tab.
+    "escritura_pacto": "pessoa",
+    "registro_pacto": "pessoa",
+    "comprovante_residencia": "pessoa",
+    "imposto_renda_com_recibo": "pessoa",
+    "carteira_trabalho": "pessoa",
+    "extratos_fgts": "pessoa",
+    "comprovante_residencia_1ano": "pessoa",
+    # The WhatsApp intake's holding type: the file is the sender's until typed.
+    "a_classificar": "pessoa",
+    # The person card's catch-all (`cliente_documento_tipos`, migration 057).
+    "outro": "pessoa",
+    # Paid ITBI: a tax of THIS transfer.
+    "comprovante_itbi": "negociacao",
+    # Person-card tipos that belong elsewhere (migration 057); still stored on
+    # the person until `documentos_para_caixa` can name their deal / imóvel.
+    "contrato": "negociacao",
+    "proposta": "negociacao",
+    "comprovante_pagamento": "negociacao",
+    "foto_imovel": "imovel",
+    "planta_imovel": "imovel",
+}
+
+CAIXA_DO_TIPO: dict[str, Caixa] = {
+    **{f.tipo_documento: CAIXA_DO_DOMINIO[f.dominio] for f in FONTES_REGISTRO},
+    **_CAIXA_SEM_FONTE,
+}
+
+
+class TipoSemCaixa(ValueError):
+    """A tipo the catalog does not classify: never stored anywhere by guess."""
+
+
+def caixa_do_tipo(tipo_documento: str) -> Caixa:
+    """The box `tipo_documento` is stored in. Raises `TipoSemCaixa` for an
+    unclassified tipo (a new tipo is classified HERE first)."""
+    try:
+        return CAIXA_DO_TIPO[tipo_documento]
+    except KeyError:
+        raise TipoSemCaixa(
+            f"tipo_documento {tipo_documento!r} não tem caixa no catálogo "
+            "(app/modules/card_hub/proveniencia/fontes.py::CAIXA_DO_TIPO)"
+        ) from None
+
+
+def tipos_da_caixa(caixa: Caixa) -> frozenset[str]:
+    return frozenset(t for t, c in CAIXA_DO_TIPO.items() if c == caixa)
