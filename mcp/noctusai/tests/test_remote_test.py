@@ -1,4 +1,4 @@
-"""remote_test: a heavy test run goes to GitHub by construction, with loud reasoned fallbacks.
+"""remote_test: a heavy test run goes to GitHub by construction; the laptop runs only small and fast (2026-12-16).
 
 Real git (a bare origin + a clone in tmp dirs); `gh` is a REAL recorder script on PATH (no monkeypatching of our code).
 """
@@ -98,10 +98,14 @@ class World:
     def st(self):
         return json.loads(self.state.read_text())
 
-    def run(self, argv=None, mode=None):
-        argv = argv or ["bash", "-c", "cd sub && pytest t.py -q"]
+    def run(self, argv=None, mode=None, durations=None, info=None):
+        argv = argv or ["bash", "-c", "cd sub && pytest -q"]  # a directory run: HEAVY, so it goes remote
+        self.out = io.StringIO()
         return rt.try_remote("pytest:sub", argv, cwd=str(self.dir), mode=mode, client=self.client, log=self.rows.append,
-                             err=self.err, sleep=lambda _s: None)
+                             err=self.err, sleep=lambda _s: None, out=self.out, durations=durations, info=info)
+
+    def decisions(self):
+        return [r["decision"] for r in self.rows if r["event"] == "test_backend"]
 
 
 @pytest.fixture()
@@ -132,30 +136,32 @@ def world(tmp_path, monkeypatch):
 
 
 class TestRemoteRun:
-    def test_pushed_clean_head_dispatches_exactly_the_command_and_returns_its_exit_code(self, world, capsys):
+    def test_pushed_clean_head_dispatches_exactly_the_command_and_returns_its_exit_code(self, world):
         world.set(log=_log(3))
         assert world.run() == 3
         (d,) = world.st()["dispatches"]
         nonce = d["inputs"].pop("nonce")
-        assert d["inputs"].pop("key") == hashlib.sha1(b"pytest t.py -q").hexdigest()[:16]
+        assert d["inputs"].pop("key") == hashlib.sha1(b"pytest -q").hexdigest()[:16]
         assert d == {"workflow": "remote-test.yml", "ref": "feat/x",
-                     "inputs": {"ref": "feat/x", "sha": world.head, "workdir": "sub", "cmd": "pytest t.py -q"}}
+                     "inputs": {"ref": "feat/x", "sha": world.head, "workdir": "sub", "cmd": "pytest -q"}}
         assert re.fullmatch(r"rt-[0-9a-f]{16}", nonce) and world.rows[-1]["nonce"] == nonce
-        assert "FAILED tests/test_a.py::test_x" in capsys.readouterr().out
+        assert "FAILED tests/test_a.py::test_x" in world.out.getvalue()
         err = world.err.getvalue()
         assert "REMOTE-TEST START" in err and "actions/runs/5001" in err and "REMOTE-TEST ... Run Remote test" in err
         row = world.rows[-1]
         assert (row["event"], row["backend"], row["run_id"], row["sha"], row["outcome"]["exit_code"]) == \
                ("remote_run", "remote", "5001", world.head, 3) and row["wall_s"] >= 0
+        assert row["test_s"] == 2.0 and row["cmd_key"] == rt.cmd_key("sub", ["pytest", "-q"])
+        assert world.decisions() == ["remote"]
 
     def test_green_is_exit_zero_and_repo_root_workdir_is_dot(self, world):
-        assert world.run(["python", "-m", "pytest", "sub/t.py"]) == 0
+        assert world.run(["python", "-m", "pytest", "sub"]) == 0
         inputs = world.st()["dispatches"][0]["inputs"]
-        assert inputs["workdir"] == "." and inputs["cmd"] == "python -m pytest sub/t.py"
+        assert inputs["workdir"] == "." and inputs["cmd"] == "python -m pytest sub"
 
     def test_absolute_path_under_the_worktree_is_made_relative_to_the_workdir(self, world):
-        assert world.run(["bash", "-c", f"cd sub && pytest {world.dir}/sub/t.py"]) == 0
-        assert world.st()["dispatches"][0]["inputs"]["cmd"] == "pytest t.py"
+        assert world.run(["bash", "-c", f"cd sub && pytest {world.dir}/sub -q"]) == 0
+        assert world.st()["dispatches"][0]["inputs"]["cmd"] == "pytest . -q"
 
     def test_run_judged_at_another_sha_is_unmeasured_never_green(self, world):
         world.set(final_head_sha="f" * 40)
@@ -179,7 +185,7 @@ class TestRunAttribution:
 
     def test_two_dispatches_get_distinct_nonces(self, world):
         world.run()
-        world.run(["python", "-m", "pytest", "sub/t.py"])
+        world.run(["python", "-m", "pytest", "sub"])
         a, b = (d["inputs"]["nonce"] for d in world.st()["dispatches"])
         assert a != b
 
@@ -193,10 +199,10 @@ class TestRunAttribution:
         world.set(no_run_name=True)
         assert world.run(mode="auto") == rt.EX_TEMPFAIL
 
-    def test_ref_whose_workflow_predates_the_nonce_falls_back_naming_the_fix(self, world):
+    def test_ref_whose_workflow_predates_the_nonce_is_refused_naming_the_fix(self, world):
         world.set(reject_inputs=["nonce"])
-        assert world.run() is None
-        assert "predates the nonce input" in world.err.getvalue()
+        assert world.run() == rt.EX_TEMPFAIL
+        assert "predates the nonce input" in world.err.getvalue() and "rebase onto origin/dev" in world.err.getvalue()
 
 
 class TestBranchResolution:
@@ -215,34 +221,43 @@ class TestBranchResolution:
         assert world.run() == 0
         assert world.st()["dispatches"][0]["ref"] == "feat/x"
 
-    def test_upstream_behind_head_still_declines_as_unpushed(self, world):
+    def test_upstream_behind_head_is_refused_as_unpushed_naming_the_push(self, world):
         _git(world.dir, "branch", "-m", "worktree-agent-abc")
         _git(world.dir, "branch", "-u", "origin/feat/x")
         (world.dir / "sub" / "t.py").write_text("def test_a():\n    assert 1\n")
         _git(world.dir, "commit", "-qam", "more")
-        assert world.run() is None
-        assert "HEAD not pushed" in world.err.getvalue() and "dispatches" not in world.st()
+        assert world.run() == rt.EX_TEMPFAIL
+        err = world.err.getvalue()
+        assert "is not pushed" in err and "push origin HEAD:refs/heads/feat/<slug>" in err and "dispatches" not in world.st()
 
 
-class TestLoudFallbacks:
-    def _declined(self, world, part, argv=None):
-        assert world.run(argv) is None
-        assert "REMOTE-TEST FALLBACK: " in world.err.getvalue() and part in world.err.getvalue()
-        assert world.rows[-1]["event"] == "remote_fallback" and part in world.rows[-1]["reason"]
+class TestHeavyIsNeverQuietlyLocal:
+    """2026-12-16 (owner: "o que for pesado no GitHub, local so rapido e pequeno"): a HEAVY run that cannot go remote is
+    REFUSED (exit 75, nothing ran, the fix named), never run on the laptop as a fallback."""
+
+    def _refused(self, world, part, argv=None, fix=None):
+        assert world.run(argv) == rt.EX_TEMPFAIL
+        err = world.err.getvalue()
+        assert "REMOTE-TEST REFUSED: " in err and part in err and "Nothing ran" in err
+        if fix:
+            assert fix in err
+        row = [r for r in world.rows if r["event"] == "test_backend"][-1]
+        assert (row["decision"], row["backend"]) == ("refused", "refused") and part in row["reason"]
         assert "dispatches" not in world.st()
 
-    def test_unpushed_head(self, world):
+    def test_unpushed_head_is_refused_naming_the_push(self, world):
         (world.dir / "sub" / "t.py").write_text("def test_a():\n    assert 1\n")
         _git(world.dir, "commit", "-qam", "more")
-        self._declined(world, "HEAD not pushed")
+        self._refused(world, "is not pushed", fix=f"git -C {world.dir} push origin HEAD:refs/heads/feat/x")
+        assert _git(world.dir, "rev-parse", "origin/feat/x") == world.head  # nothing was pushed for the caller
 
-    def test_uncommitted_changes(self, world):
+    def test_uncommitted_changes_are_refused_naming_commit_and_push(self, world):
         (world.dir / "sub" / "t.py").write_text("def test_a():\n    assert 2\n")
-        self._declined(world, "uncommitted changes")
+        self._refused(world, "uncommitted changes", fix="commit -m '<message>' && git -C")
 
     def test_workflow_missing_on_github(self, world):
         world.set(workflow_exists=False)
-        self._declined(world, "remote-test.yml is missing on GitHub")
+        self._refused(world, "remote-test.yml is missing on GitHub")
 
     def test_gh_not_installed(self, world, monkeypatch):
         import shutil
@@ -250,34 +265,165 @@ class TestLoudFallbacks:
         monkeypatch.setenv("PATH", git_dir)
         if shutil.which("gh"):
             pytest.skip("a real gh shares the directory with git")
-        self._declined(world, "GitHub unavailable")
+        self._refused(world, "GitHub unavailable")
 
-    def test_env_assignment_compound_and_detached(self, world):
-        self._declined(world, "env assignment", ["bash", "-c", "FOO=1 pytest sub/t.py"])
-        self._declined(world, "compound command", ["bash", "-c", "pytest sub/t.py && echo done"])
+    def test_detached_head(self, world):
         _git(world.dir, "checkout", "-q", "--detach")
-        self._declined(world, "detached HEAD")
+        self._refused(world, "detached HEAD")
 
-    def test_disallowed_runner_is_declined_loudly(self, world):
-        self._declined(world, "not an allowed test runner", ["bash", "-c", "uv run pytest sub/t.py"])
+    def test_heavy_compound_command_is_refused_with_the_one_command_shape(self, world):
+        self._refused(world, "after the test command", ["bash", "-c", "pytest sub && pytest sub -x"],
+                      fix="one test command per call")
+
+    def test_disallowed_runner_is_refused(self, world):
+        self._refused(world, "not an allowed test runner", ["bash", "-c", "uv run pytest sub"])
+
+    def test_env_var_off_the_allowlist_is_refused_by_name(self, world):
+        self._refused(world, "env FOO is not on the forward allowlist", ["bash", "-c", "FOO=1 pytest sub"])
+
+    def test_secret_looking_env_never_reaches_a_runner(self, world):
+        self._refused(world, "looks like a secret", ["bash", "-c", "NOC_API_TOKEN=x pytest sub"])
+
+    def test_remote_mode_refuses_too(self, world):
+        world.set(workflow_exists=False)
+        assert world.run(mode="remote") == rt.EX_TEMPFAIL
+        assert world.decisions() == ["refused"]
+
+
+class TestFiltersAndEnvGoRemote:
+    """1381 of 2028 fallbacks in 30 days were `compound`: almost all a trailing `2>&1 | tail -N` / `| grep` or a
+    `PYTHONPATH=...` prefix. The test goes remote; the filter runs here on its output; the exit code is the TEST's."""
+
+    def test_pipe_is_stripped_applied_locally_and_the_exit_code_is_the_tests(self, world):
+        world.set(log=_log(1))
+        assert world.run(["bash", "-c", "cd sub && pytest -q 2>&1 | tail -2"]) == 1  # tail exits 0; the verdict is 1
+        assert world.st()["dispatches"][0]["inputs"]["cmd"] == "pytest -q"
+        assert world.out.getvalue().splitlines() == ["collected 2 items", "FAILED tests/test_a.py::test_x - assert 1 == 2"]
+
+    def test_grep_with_no_match_does_not_turn_a_green_red(self, world):
+        assert world.run(["bash", "-c", "cd sub && pytest -q | grep -E 'FAILED|ERROR' | head -5"]) == 0
+        assert world.out.getvalue() == ""
+
+    def test_redirect_to_a_file_writes_the_remote_output_there(self, world, tmp_path):
+        out = tmp_path / "run.log"
+        assert world.run(["bash", "-c", f"cd sub && pytest -q > {out} 2>&1"]) == 0
+        assert out.read_text().splitlines() == ["collected 2 items", "2 passed in 0.1s"]
+
+    def test_env_allowlist_is_forwarded_and_pythonpath_made_repo_relative(self, world):
+        script = (f"W={world.dir} && cd $W/sub && PYTHONPATH=$W/sub:. PYTHONDONTWRITEBYTECODE=1 NOC_FLAG=2 "
+                  "VIRTUAL_ENV=/v timeout 600 python -m pytest -q")
+        assert world.run(["bash", "-c", script]) == 0
+        inputs = world.st()["dispatches"][0]["inputs"]
+        assert inputs["cmd"] == "python -m pytest -q" and inputs["workdir"] == "sub"
+        assert inputs["test_env"] == "NOC_FLAG=2 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=sub:sub"
+        assert "VIRTUAL_ENV" in world.err.getvalue()  # dropped, and said so
+
+    def test_no_env_sends_no_test_env_input(self, world):
+        world.run()
+        assert "test_env" not in world.st()["dispatches"][0]["inputs"]
+
+    def test_pythonpath_outside_the_repo_is_refused(self, world):
+        assert world.run(["bash", "-c", "cd sub && PYTHONPATH=/opt/x pytest -q"]) == rt.EX_TEMPFAIL
+        assert "outside the repository" in world.err.getvalue()
+
+
+class TestLocalDecisions:
+    """Small, write, nested and explicitly-local runs take the laptop slot; each is ONE named `test_backend` row."""
+
+    def _local(self, world, decision, part, argv=None, **kw):
+        assert world.run(argv, **kw) is None
+        assert world.decisions() == [decision] and part in world.rows[-1]["reason"]
+        assert "dispatches" not in world.st()
+
+    def test_named_test_files_are_small(self, world):
+        self._local(world, "local-small", "1 named test file", ["bash", "-c", "cd sub && pytest t.py -q 2>&1 | tail -3"])
+
+    def test_more_files_than_the_limit_are_heavy(self, world):
+        files = " ".join(f"t{i}.py" for i in range(rt.SMALL_MAX_FILES + 1))
+        assert world.run(["bash", "-c", f"cd sub && pytest {files}"]) == 0 and world.decisions() == ["remote"]
+
+    def test_k_narrowed_over_a_target_is_small(self, world):
+        self._local(world, "local-small", "-k narrowed", ["bash", "-c", "cd sub && pytest . -k smoke"])
+
+    def test_vitest_named_files_are_small_a_bare_vitest_is_heavy(self):
+        assert rt.small_reason(["npx", "vitest", "run", "src/a.test.tsx", "src/b.test.ts"])
+        assert rt.small_reason(["npm", "test", "--", "src/a.test.tsx"])
+        assert rt.small_reason(["npx", "vitest", "run"]) is None
+        assert rt.small_reason(["npx", "vitest", "run", "Processos"]) is None  # a substring filter, not a file
+        assert rt.small_reason(["pytest", "-n", "4", "t.py"]) is None  # an xdist fan-out is never small
+
+    def test_a_recorded_p90_under_the_limit_makes_a_suite_small(self, world):
+        self._local(world, "local-small", "recorded p90", durations=lambda key: [12.0, 20.0, 31.0])
+        assert world.rows[-1]["cmd_key"] == rt.cmd_key("sub", ["pytest", "-q"])
+
+    def test_too_few_or_slow_samples_stay_heavy(self, world):
+        assert world.run(durations=lambda key: [5.0, 5.0]) == 0
+        assert world.run(durations=lambda key: [50.0, 70.0, 90.0]) == 0
+        assert world.decisions() == ["remote", "remote"]
+
+    def test_a_write_run_stays_local_and_is_classified(self, world):
+        self._local(world, "local-write", "NOC_UPDATE_GOLDENS",
+                    ["bash", "-c", "cd sub && NOC_UPDATE_GOLDENS=1 pytest -q 2>&1 | tail -3"])
+
+    def test_vitest_update_flag_is_a_write(self):
+        assert rt.write_reason(["npx", "vitest", "run", "-u"], {})
+        assert rt.write_reason(["pytest", "sub"], {"NOC_UPDATE_GOLDENS": "0"}) is None
+
+    def test_compound_with_only_small_tests_stays_local(self, world):
+        self._local(world, "local-small", "small test command",
+                    ["bash", "-c", "cd sub && git status --short && pytest t.py -q; echo done"])
 
     def test_inherited_slot_stays_local(self, world, monkeypatch):
         monkeypatch.setenv("NOCTUS_HW_SLOT_HELD", "/outer")
-        self._declined(world, "already holds a local slot")
+        self._local(world, "local-nested", "already holds a local slot")
 
     def test_build_is_local_by_design_and_silent(self, world):
-        assert world.run(["bash", "-c", "cd sub && vite build"]) is None
+        assert world.run(["bash", "-c", "cd sub && vite build 2>&1 | tail -3"]) is None
         assert world.err.getvalue() == "" and world.rows == []
 
-    def test_local_flag_and_env(self, world, monkeypatch):
-        assert world.run(mode="local") is None and "local backend requested" in world.err.getvalue()
+    def test_local_override_flag_env_and_inline_are_logged(self, world, monkeypatch):
+        self._local(world, "local-override", "local requested", mode="local")
+        world.rows.clear()
+        self._local(world, "local-override", "inline", ["bash", "-c", "cd sub && NOCTUS_TEST_BACKEND=local pytest -q"])
+        world.rows.clear()
         monkeypatch.setenv(rt.ENV_BACKEND, "local")
-        assert world.run() is None and "dispatches" not in world.st()
+        self._local(world, "local-override", "local requested")
 
-    def test_remote_mode_never_falls_back(self, world):
-        world.set(workflow_exists=False)
-        assert world.run(mode="remote") == rt.EX_TEMPFAIL
-        assert "forbids a local fallback" in world.err.getvalue() and world.rows[-1]["backend"] == "refused"
+    def test_remote_mode_sends_even_a_small_run_remote(self, world):
+        assert world.run(["bash", "-c", "cd sub && pytest t.py"], mode="remote") == 0
+        assert world.decisions() == ["remote"]
+
+    def test_info_carries_the_decision_for_the_local_run_row(self, world):
+        info: dict = {}
+        world.run(["bash", "-c", "cd sub && pytest t.py"], info=info)
+        assert info == {"decision": "local-small", "cmd_key": rt.cmd_key("sub", ["pytest", "t.py"])}
+
+
+class TestReadShape:
+    @pytest.mark.parametrize("script,words,filters", [
+        ("pytest -q 2>&1 | tail -8", ["pytest", "-q"], [["tail", "-8"]]),
+        ("python -m pytest x -q | grep -E 'passed|failed' | head -3", ["python", "-m", "pytest", "x", "-q"],
+         [["grep", "-E", "passed|failed"], ["head", "-3"]]),
+        ("env -u CLAUDE_CODE_SESSION_ID python3 -m pytest x |& tail", ["python3", "-m", "pytest", "x"], [["tail"]]),
+        ("source .venv/bin/activate && set -o pipefail\npytest x", ["pytest", "x"], []),
+        ("pytest -n 2 x # a comment", ["pytest", "-n", "2", "x"], []),
+    ])
+    def test_the_remote_shape(self, script, words, filters, tmp_path):
+        s = rt.read_shape(["bash", "-c", script], str(tmp_path))
+        assert isinstance(s, rt.Shape) and s.words == words and s.filters == filters
+
+    @pytest.mark.parametrize("script,part", [
+        ("pytest x; echo $?", "after the test command"),
+        ("pytest x | xargs echo", "not an output filter"),
+        ("pytest x | sed -i s/a/b/ f", "sed -i"),
+        ("cat > t.py <<'EOF'\nx\nEOF\npytest t.py", "heredoc"),
+        ("rm -rf build && pytest x", "`rm` runs before"),
+        ("PYTHONPATH=$UNSET pytest x", "$UNSET cannot be resolved"),
+        ("pytest $(ls tests)", "("),
+    ])
+    def test_not_the_shape(self, script, part, tmp_path):
+        s = rt.read_shape(["bash", "-c", script], str(tmp_path))
+        assert isinstance(s, str) and part in s
 
 
 class TestAllowlist:
@@ -310,8 +456,8 @@ def test_parse_log_and_summarize():
 
 
 class TestRunnerSide:
-    def _run(self, tmp_path, sub, cmd):
-        env = {**os.environ, "CMD": cmd, "WORKDIR": ".", "GITHUB_OUTPUT": str(tmp_path / "out"),
+    def _run(self, tmp_path, sub, cmd, test_env=""):
+        env = {**os.environ, "CMD": cmd, "WORKDIR": ".", "GITHUB_OUTPUT": str(tmp_path / "out"), "TEST_ENV": test_env,
                "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}"}
         return subprocess.run([sys.executable, str(REPO / "mcp/noctusai/tools/noctus/dev/remote_test.py"), sub],
                               cwd=tmp_path, env=env, capture_output=True, text=True)
@@ -328,6 +474,25 @@ class TestRunnerSide:
         (tmp_path / "t.py").write_text("def test_a():\n    assert False\n")
         r = self._run(tmp_path, "exec", "python -m pytest -q -p no:cacheprovider t.py")
         assert r.returncode == 1 and f"{rt.MARKER}1" in r.stdout
+
+    def test_exec_forwards_allowlisted_env_with_pythonpath_under_the_checkout(self, tmp_path):
+        (tmp_path / "lib").mkdir()
+        (tmp_path / "lib" / "helper_mod.py").write_text("X = 7\n")
+        (tmp_path / "t.py").write_text("import os, helper_mod\ndef test_a():\n"
+                                       "    assert helper_mod.X == 7 and os.environ['NOC_FLAG'] == 'on'\n")
+        r = self._run(tmp_path, "exec", "python -m pytest -q -p no:cacheprovider t.py", "PYTHONPATH=lib NOC_FLAG=on")
+        assert r.returncode == 0 and f"{rt.MARKER}0" in r.stdout
+
+    @pytest.mark.parametrize("test_env,part", [("FOO=1", "not on the forward allowlist"),
+                                               ("PYTHONPATH=/etc", "relative to the repository root"),
+                                               ("NOC_SECRET=x", "looks like a secret"), ("BARE", "NAME=value")])
+    def test_validate_refuses_env_off_the_allowlist(self, tmp_path, test_env, part):
+        r = self._run(tmp_path, "validate", "pytest -q", test_env)
+        assert r.returncode == 2 and part in r.stdout
+
+    def test_runner_env_puts_forwarded_pythonpath_before_the_workflows(self):
+        env = rt.runner_env({"PYTHONPATH": "a:b/c"}, "/w", {"PYTHONPATH": "/w/seed/lib/backend"})
+        assert env["PYTHONPATH"] == "/w/a:/w/b/c:/w/seed/lib/backend"
 
 
 def test_a_long_command_dispatches_with_a_short_bounded_key(world):
@@ -350,7 +515,8 @@ class TestWorkflowIsSafeByConstruction:
         assert list(self.wf["jobs"]) == ["test"]
         triggers = self.wf.get("on") or self.wf[True]
         assert list(triggers) == ["workflow_dispatch"]
-        assert set(triggers["workflow_dispatch"]["inputs"]) == {"ref", "sha", "workdir", "cmd", "nonce", "key"}
+        assert set(triggers["workflow_dispatch"]["inputs"]) == {"ref", "sha", "workdir", "cmd", "nonce", "key", "test_env"}
+        assert triggers["workflow_dispatch"]["inputs"]["test_env"]["required"] is False  # older dispatchers still work
         assert "inputs.nonce" in self.wf["run-name"]  # the client matches its own run by this title
         assert self.wf["concurrency"]["cancel-in-progress"] is True
         group = self.wf["concurrency"]["group"]
@@ -408,3 +574,21 @@ class TestTelemetry:
         b = hw.report()["backends"]
         assert (b["remote_runs"], b["remote_wall_s"], b["remote_failed"]) == (2, 60.0, 1)
         assert b["fallbacks"] == {"HEAD not pushed": 1} and b["local_runs"] == 0
+
+    def test_report_counts_one_row_per_decision_and_the_remote_share(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("NOCTUS_HW_LOG", str(tmp_path / "log.ndjson"))
+        for d in ["remote", "remote", "remote", "local-small", "local-small", "local-override", "refused", "local-write"]:
+            hw._log({"event": "test_backend", "decision": d, "job": "pytest:x", "reason": "r " + d})
+        dec = hw.report()["backends"]["decisions"]
+        assert dec["counts"] == {"remote": 3, "local-small": 2, "local-write": 1, "local-override": 1,
+                                 "local-nested": 0, "refused": 1}
+        assert dec["total"] == 8 and dec["remote_share_of_heavy"] == 0.6 and dec["remote_ratio"] == 0.375
+        assert dec["refused_reasons"] == {"r refused": 1}
+
+    def test_recorded_durations_read_local_and_remote_rows_for_one_command(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("NOCTUS_HW_LOG", str(tmp_path / "log.ndjson"))
+        hw._log({"event": "ran", "job": "pytest:x", "duration_s": 11.0, "outcome": {"cmd_key": "k1", "exit_code": 0}})
+        hw._log({"event": "ran", "job": "pytest:x", "duration_s": 99.0, "outcome": {"cmd_key": "k2", "exit_code": 0}})
+        hw._log({"event": "remote_run", "job": "pytest:x", "cmd_key": "k1", "test_s": 7.5, "wall_s": 80.0})
+        assert sorted(hw.recorded_durations("k1")) == [7.5, 11.0] and hw.recorded_durations("nope") == []
+
