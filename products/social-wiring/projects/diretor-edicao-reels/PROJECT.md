@@ -6,7 +6,7 @@
 - **Created:** 2026-11-27 · **Last updated:** 2026-11-27
 - **Status:** Phase A (diagnosis + design) ✅ · Phase B (decision-free structure, Fakes only) ✅ on branch `worktree-agent-ad566a5fb3f8be7ea`, **not merged, not applied, not enqueued** · Phase C (activation) 🅿️ waits on owner decisions D1-D7.
 - **Owner / stakeholders:** the owner (brief 2026-11-27) · tech-lead · Julia has priority (see §2).
-- **Related:** agent `.claude/agents/diretor-de-edicao.md` · skills `.claude/skills/edicao-video-*` · KB `PATTERNS/media/video-edit-spec.md`, `PATTERNS/media/script-to-media-production.md` · `../core-studio-build/specs/criacao-pipeline-contract.md` · code `products/social-wiring/backend/app/modules/media_creation/direcao/` · migration `373_cs_direcao_producao.sql` (NOT applied).
+- **Related:** agent `.claude/agents/diretor-de-edicao.md` · skills `.claude/skills/edicao-video-*` · KB `PATTERNS/media/video-edit-spec.md`, `PATTERNS/media/script-to-media-production.md` · `../core-studio-build/specs/criacao-pipeline-contract.md` · code `products/social-wiring/backend/app/modules/media_creation/direcao/` · migration `373_cs_direcao_producao.sql` (applied in prod 2026-11-28, recorded in `migrations-applied.json`).
 - **Slug / location:** `diretor-edicao-reels`, `products/social-wiring/projects/` (single-product scope: the CoreStudio worker, routes, ledger and approvals it plugs into are social-wiring's).
 
 ---
