@@ -1,6 +1,6 @@
 """Resend to Vista a field video that was set but never reached it (`ImovelVideoYoutubeService.reenviar_ao_vista`).
 
-  POST /api/imoveis/videos-youtube/reenviar-vista   {codigo, dry_run=true, org_id?} -> {data: {codigo, status, youtube_url, dry_run}}
+  POST /api/imoveis/videos-youtube/reenviar-vista   {codigo, dry_run=true, org_id?} -> {data: {codigo, status, youtube_url, dry_run, vista, diferencas, leitura_vista}}
 
 `status`: enviado | falhou | ja_enviado | enviaria (dry run) | sem_video | origem_vista. Idempotent: a video whose latest send outcome is
 already `enviado_ao_vista` is never sent twice. Access tier: PLATFORM (`require_platform_admin_or_service`; the

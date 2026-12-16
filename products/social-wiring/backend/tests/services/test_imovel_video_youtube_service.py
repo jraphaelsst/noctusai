@@ -246,9 +246,13 @@ class TestReenviar:
         svc.definir(ORG, COD, youtube_video_id=V1, origem="julia", motivo="primeiro")
         svc.definir(ORG, COD, youtube_video_id=V2, origem="manual", motivo="trocado")
         db.set_table_data("imovel_historico", [h for h in _historico(db) if not (h["acao"] == "enviado_ao_vista" and h["valor_novo"].endswith(V2))])
-        r = svc.reenviar_ao_vista(ORG, COD)
+        fora = _vista()  # Vista NOT holding V2 (and unreadable as in-step): the older video's send does not count either way
+        r = _svc(db, fora).reenviar_ao_vista(ORG, COD)
         assert r.status == "enviado" and r.youtube_url == svc_mod.url_de(V2)
-        assert vista.atualizacoes[-1][1]["VideoDestaque"] == svc_mod.url_de(V2)
+        assert fora.atualizacoes[-1][1]["VideoDestaque"] == svc_mod.url_de(V2)
+        fora.falhar_leitura(VistaTimeout("timeout"))  # unreadable: the history decides, by the CURRENT video only
+        db.set_table_data("imovel_historico", [h for h in _historico(db) if not (h["acao"] == "enviado_ao_vista" and h["valor_novo"].endswith(V2))])
+        assert _svc(db, fora).reenviar_ao_vista(ORG, COD, dry_run=True).status == "enviaria"
 
     def test_a_failed_resend_is_recorded_and_reported_not_raised(self):
         db = _db()
@@ -470,6 +474,76 @@ class TestDesfechoVista:
         _svc(db).definir(ORG, COD, youtube_video_id=V1, origem="julia", motivo="publicado")
         db.set_table_data("imovel_historico", [h for h in _historico(db) if h["acao"] == "video_youtube_definido"])
         assert _svc(db).obter(ORG, COD).vista["status"] == "pendente"
+
+
+class TestReenviarRealinha:
+    """2026-12-16 (ONE8048): "already sent" = Vista READ in step with the whole contract, not the latest history outcome."""
+
+    VELHO = "kgRwdAQrer8"
+
+    def _enviado_pelo_codigo_antigo(self, db):
+        """SW row + history `enviado_ao_vista` for V1 (the old code wrote only VideoDestaque)."""
+        _svc(db, _vista()).definir(ORG, COD, youtube_video_id=V1, origem="julia", motivo="publicado")
+        assert _historico(db)[-1]["acao"] == "enviado_ao_vista"
+
+    def _one8048(self, **registro):
+        vista = _vista(VideoDestaque=svc_mod.url_de(V1), **registro)
+        vista.add_imovel_videos(COD, {"1": {"VideoCodigo": "1", "Video": self.VELHO, "Tipo": "youtube", "Destaque": "Nao"}})
+        return vista
+
+    def test_one8048_dry_run_reports_the_difference_and_writes_nothing(self):
+        db = _db()
+        self._enviado_pelo_codigo_antigo(db)
+        vista, antes = self._one8048(), len(_historico(db))
+        r = _svc(db, vista).reenviar_ao_vista(ORG, COD, dry_run=True)
+        assert r.status == "enviaria" and any(self.VELHO in d for d in r.diferencas)
+        assert r.para_api()["diferencas"] == r.diferencas
+        assert vista.atualizacoes == [] and vista.videos_relacao_escritas == [] and len(_historico(db)) == antes
+
+    def test_one8048_real_run_notes_the_old_hides_it_features_the_new_then_is_already_sent(self):
+        db = _db()
+        self._enviado_pelo_codigo_antigo(db)
+        vista = self._one8048()
+        svc = _svc(db, vista)
+        r = svc.reenviar_ao_vista(ORG, COD)
+        assert r.status == "enviado" and r.diferencas
+        [(cod, campos)] = vista.atualizacoes
+        assert campos["VideoDestaque"] == svc_mod.url_de(V1)
+        assert f"vídeo antigo https://www.youtube.com/watch?v={self.VELHO} substituído pelo novo vídeo" in campos["ObsVenda"]
+        assert vista.videos_relacao_escritas == [("ocultar", COD, "1"), ("incluir", COD, svc_mod.url_de(V1))]
+        assert _historico(db)[-1]["acao"] == "enviado_ao_vista"
+        n_hist = len(_historico(db))
+        again = svc.reenviar_ao_vista(ORG, COD)
+        assert again.status == "ja_enviado" and len(vista.atualizacoes) == 1 and len(_historico(db)) == n_hist
+
+    def test_an_in_step_listing_is_already_sent_without_any_write_even_with_no_recorded_outcome(self):
+        db = _db()
+        self._enviado_pelo_codigo_antigo(db)
+        db.set_table_data("imovel_historico", [h for h in _historico(db) if h["acao"] == "video_youtube_definido"])
+        vista = _vista(VideoDestaque=svc_mod.url_de(V1))
+        vista.add_imovel_videos(COD, {"1": {"VideoCodigo": "1", "Video": V1, "Destaque": "Sim", "ExibirNoSite": "Sim"}})
+        antes = len(_historico(db))
+        r = _svc(db, vista).reenviar_ao_vista(ORG, COD)
+        assert r.status == "ja_enviado" and r.diferencas == [] and r.leitura_vista is None
+        assert vista.atualizacoes == [] and vista.videos_relacao_escritas == [] and len(_historico(db)) == antes
+
+    def test_a_failed_read_falls_back_to_the_history_and_says_why(self):
+        db = _db()
+        self._enviado_pelo_codigo_antigo(db)
+        vista = self._one8048()
+        vista.falhar_videos(COD, VistaRecordUnpublished(200, "{}", "/imoveis/detalhes"))
+        r = _svc(db, vista).reenviar_ao_vista(ORG, COD)
+        assert r.status == "ja_enviado" and r.diferencas is None and "não está publicado" in (r.leitura_vista or "")
+        assert vista.atualizacoes == [] and r.para_api()["leitura_vista"] == r.leitura_vista
+
+    def test_a_failed_read_with_no_outcome_still_tries_the_send(self):
+        db = _db()
+        self._enviado_pelo_codigo_antigo(db)
+        db.set_table_data("imovel_historico", [h for h in _historico(db) if h["acao"] == "video_youtube_definido"])
+        vista = _vista()
+        vista.falhar_leitura(VistaTimeout("timeout"))
+        r = _svc(db, vista).reenviar_ao_vista(ORG, COD, dry_run=True)
+        assert r.status == "enviaria" and r.leitura_vista and "VistaTimeout" in r.leitura_vista
 
 
 def test_the_retry_handler_is_registered_on_the_julia_worker():

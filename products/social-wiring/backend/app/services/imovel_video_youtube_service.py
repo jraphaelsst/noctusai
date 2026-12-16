@@ -32,9 +32,15 @@ THE VISTA OUTCOME (`vista` on every result, the contract the Vídeos Prontos sli
   nao_aplicavel       the value came from Vista, or the org has no Vista credential (history `envio_vista_ignorado`).
 Never raised: our value is already saved when Vista is tried.
 
-`reenviar_ao_vista(org_id, codigo, *, dry_run=False)` -- for a video that was set but never reached Vista: sends the CURRENT field
-video when its latest outcome is not `enviado_ao_vista`. Idempotent. `ResultadoReenvio.status`: enviado | falhou | ja_enviado |
-enviaria (dry run) | sem_video | origem_vista | obsoleto (a queued retry for a video that was replaced since), plus `vista`.
+`reenviar_ao_vista(org_id, codigo, *, dry_run=False)` -- brings Vista in step with the CURRENT field video (2026-12-16, ONE8048:
+the old code wrote only `VideoDestaque`, so its history said "sent" while the site still showed the old video). "Already sent" is
+decided by READING Vista (seed `verificar_video_destaque`): in step = `VideoDestaque` holds the link AND the `Video` relation's
+featured+shown entry is it AND no other entry is featured or shown. Out of step => the whole contract is re-applied
+(`realinhar_video_destaque`: every other link not yet in `ObsVenda` noted -- never twice --, the others hidden, the current one
+promoted or added, `VideoDestaque` set); the dry run reports `enviaria` + `diferencas`. When Vista cannot be read (unpublished,
+no credential, transport) the decision falls back to the history (latest outcome `enviado_ao_vista` => `ja_enviado`) and
+`leitura_vista` says why. Idempotent. `ResultadoReenvio.status`: enviado | falhou | ja_enviado | enviaria (dry run) | sem_video |
+origem_vista | obsoleto (a queued retry for a video that was replaced since), plus `vista`, `diferencas`, `leitura_vista`.
 
 `remover(org_id, codigo, *, motivo, definido_por=None)` -- symmetric with `definir` (owner 2026-12-15, a video put on the wrong
 listing): the row is cleared -- or, when the history holds the link this one REPLACED (`valor_anterior`), restored to it -- and
@@ -64,7 +70,7 @@ from noctusai_lib.integrations.vista.client import (
     VistaTimeout,
     VistaUpstreamError,
 )
-from noctusai_lib.integrations.vista.video_destaque import RELACAO_FALHOU, mensagem_vista
+from noctusai_lib.integrations.vista.video_destaque import RELACAO_FALHOU, erro_vista, mensagem_vista
 from noctusai_lib.primitives.tasks import run_coro_sync
 
 from app.modules.imovel_hub._relacionamentos import exigir_imovel_cadastrado
@@ -155,16 +161,20 @@ class ImovelVideoYoutube:
 
 @dataclass(frozen=True)
 class ResultadoReenvio:
-    """`status`: enviado | falhou | ja_enviado | enviaria (dry run) | sem_video | origem_vista | obsoleto; `vista` = the outcome."""
+    """`status`: enviado | falhou | ja_enviado | enviaria (dry run) | sem_video | origem_vista | obsoleto; `vista` = the outcome;
+    `diferencas` = what Vista's read showed out of step ([] = in step; None = Vista was not read); `leitura_vista` = why Vista
+    could not be read (the decision then came from the history)."""
     codigo: str
     status: str
     youtube_url: Optional[str]
     dry_run: bool
     vista: Optional[dict] = field(default=None)
+    diferencas: Optional[list[str]] = None
+    leitura_vista: Optional[str] = None
 
     def para_api(self) -> dict[str, Any]:
         return {"codigo": self.codigo, "status": self.status, "youtube_url": self.youtube_url, "dry_run": self.dry_run,
-                "vista": self.vista}
+                "vista": self.vista, "diferencas": self.diferencas, "leitura_vista": self.leitura_vista}
 
 
 def url_de(video_id: str) -> str:
@@ -400,13 +410,15 @@ class ImovelVideoYoutubeService:
     # ── Vista write-back ───────────────────────────────────────────────────
     def _enviar_ao_vista(
         self, org_id: Any, codigo: str, url: str, anterior: Optional[str], *, motivo: str, origem: str, ator: Any,
-        origem_historico: Optional[str] = None, tentativa: int = 0,
+        origem_historico: Optional[str] = None, tentativa: int = 0, realinhar: bool = False,
     ) -> dict:
-        """Set the new link in Vista (root + relation + the note naming the old one); the outcome lands in the history, never raised."""
+        """Set the new link in Vista (root + relation + the note naming the old one); the outcome lands in the history, never raised.
+        `realinhar` = re-apply the whole contract against what Vista holds now (`realinhar_video_destaque`, the resend)."""
         oh = origem_historico or _ORIGEM_HISTORICO[origem]
 
         def _escrever(adapter: Any) -> Any:
-            return run_coro_sync(lambda: adapter.substituir_video_destaque(
+            metodo = adapter.realinhar_video_destaque if realinhar else adapter.substituir_video_destaque
+            return run_coro_sync(lambda: metodo(
                 codigo, url, motivo=motivo, autor="NoctusAI", canal="YouTube", fonte=_FONTE_NOTA[origem], finalidade="venda"))
 
         payload = {"operacao": "definir", "org_id": str(org_id), "codigo": codigo, "youtube_video_id": extrair_video_id(url)}
@@ -524,11 +536,25 @@ class ImovelVideoYoutubeService:
         desfechos = [r["acao"] for r in self._historico(org_id, codigo) if r.get("acao") in _DESFECHOS and r.get("valor_novo") == url]
         return desfechos[-1] if desfechos else None
 
+    def _ler_vista(self, org_id: Any, codigo: str, url: str) -> tuple[Optional[Any], Optional[str]]:
+        """`(DiferencasVideo, None)` from a READ of Vista, or `(None, why)` when Vista could not be read (never raised)."""
+        try:
+            adapter = self._vista_provider(org_id)
+        except VistaConfigError:
+            return None, "A empresa não tem o Vista configurado."
+        try:
+            return run_coro_sync(lambda: adapter.verificar_video_destaque(codigo, url, finalidade="venda")), None
+        except Exception as exc:  # the decision falls back to the history; the reason is reported, the key never
+            logger.warning("imovel video youtube: Vista read of %s failed org=%s (%s)", codigo, org_id, type(exc).__name__)
+            if isinstance(exc, VistaRecordUnpublished):
+                return None, "Não foi possível ler o Vista: o imóvel não está publicado no Vista (Exibir no site = Não)."
+            return None, f"Não foi possível ler o Vista ({_cortar(erro_vista(exc))})."
+
     def reenviar_ao_vista(
         self, org_id: UUID | str, codigo: str, *, dry_run: bool = False, tentativa: int = 0, youtube_video_id: Optional[str] = None,
     ) -> "ResultadoReenvio":
-        """Send the CURRENT field video to Vista when its latest outcome is not `enviado_ao_vista`; idempotent (see the module doc).
-        `youtube_video_id` + `tentativa` = a queued retry: a video replaced since the retry was queued is `obsoleto` (nothing sent)."""
+        """Bring Vista in step with the CURRENT field video, decided by READING Vista (fallback: the history); idempotent (see the
+        module doc). `youtube_video_id` + `tentativa` = a queued retry: a video replaced since then is `obsoleto` (nothing sent)."""
         canonico = exigir_imovel_cadastrado(self._db, UUID(str(org_id)), codigo)
         atual = self._linha(org_id, canonico)
         if not atual:
@@ -538,13 +564,22 @@ class ImovelVideoYoutubeService:
             return ResultadoReenvio(canonico, "obsoleto", video.youtube_url, dry_run, self._estado_vista(org_id, canonico, atual))
         if video.origem == "vista":
             return ResultadoReenvio(canonico, "origem_vista", video.youtube_url, dry_run, _vista(NAO_APLICAVEL, "O vídeo veio do Vista."))
-        if self._ultimo_desfecho(org_id, canonico, video.youtube_url) == "enviado_ao_vista":
-            return ResultadoReenvio(canonico, "ja_enviado", video.youtube_url, dry_run, self._estado_vista(org_id, canonico, atual))
+        lido, leitura = self._ler_vista(org_id, canonico, video.youtube_url)
+        diferencas = list(lido.diferencas) if lido is not None else None
+        if lido is not None and lido.alinhado:
+            return ResultadoReenvio(canonico, "ja_enviado", video.youtube_url, dry_run, self._estado_vista(org_id, canonico, atual), [])
+        if lido is None and self._ultimo_desfecho(org_id, canonico, video.youtube_url) == "enviado_ao_vista":
+            return ResultadoReenvio(canonico, "ja_enviado", video.youtube_url, dry_run, self._estado_vista(org_id, canonico, atual),
+                                    None, leitura)
         if dry_run:
-            return ResultadoReenvio(canonico, "enviaria", video.youtube_url, True, self._estado_vista(org_id, canonico, atual))
-        vista = self._enviar_ao_vista(org_id, canonico, video.youtube_url, None, motivo=MOTIVO_REENVIO, origem=video.origem, ator=None,
-                                      origem_historico="sistema", tentativa=tentativa)
-        return ResultadoReenvio(canonico, "enviado" if vista["status"] == ENVIADO else "falhou", video.youtube_url, False, vista)
+            return ResultadoReenvio(canonico, "enviaria", video.youtube_url, True, self._estado_vista(org_id, canonico, atual),
+                                    diferencas, leitura)
+        substituido = self._anterior_substituido(org_id, canonico, video.youtube_url)
+        vista = self._enviar_ao_vista(org_id, canonico, video.youtube_url, substituido[0] if substituido else None,
+                                      motivo=MOTIVO_REENVIO, origem=video.origem, ator=None, origem_historico="sistema",
+                                      tentativa=tentativa, realinhar=lido is not None)
+        return ResultadoReenvio(canonico, "enviado" if vista["status"] == ENVIADO else "falhou", video.youtube_url, False, vista,
+                                diferencas, leitura)
 
     def executar_job(self, payload: dict) -> dict:
         """One queued retry (`JOB_REENVIAR`). `definir` re-sends the current video; `remover` re-applies the Vista undo only while
