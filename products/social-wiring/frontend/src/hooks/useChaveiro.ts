@@ -4,7 +4,6 @@
  *   GET   /api/chaveiro?status&codigo_imovel&q&portador        → {chaves, total, por_status}
  *   POST  /api/chaveiro {codigo_imovel, tipo, descricao, quantidade} → {chaves}
  *   GET   /api/chaveiro/buscar?q=                              → {tipo: chave|imovel|nada, referencia?, codigo_imovel?, chaves}
- *   GET   /api/chaveiro/parceiros                              → {parceiros}  (partner corretores, CPF masked)
  *   GET   /api/chaveiro/{ref}                                  → ChaveDetalhe {chave, historico, acoes}
  *   PATCH /api/chaveiro/{ref} {tipo?, descricao?}              → ChaveDetalhe
  *   POST  /api/chaveiro/{ref}/termo/previa {acao, portador, finalidade} → {titulo, paragrafos}
@@ -12,7 +11,8 @@
  *   POST  /api/chaveiro/{ref}/devolver | receber | perder | encontrar | baixar {observacao?} → ChaveDetalhe
  *   GET   /api/chaveiro/etiquetas.pdf?ids|codigo_imovel&formato · /api/chaveiro/{ref}/termos/{event_id}.pdf
  *
- * Owners / new owners are SW clientes (picked from `GET /api/imoveis/{codigo}/proprietarios` or the clientes search,
+ * Partner corretores are the Parceiros object (`useParceiros`, `/api/parceiros`): picked by id or registered there
+ * inline with the full minimum. Owners / new owners are SW clientes (picked from `GET /api/imoveis/{codigo}/proprietarios` or the clientes search,
  * or created by the move); a typed CPF that is already someone's answers 409 `PESSOA_JA_CADASTRADA` with that person
  * (`pessoaJaCadastrada`) so the user confirms who it is.
  *
@@ -26,6 +26,9 @@ import { listOps, useCacheWriteMutation } from "@noctusai/lib/cache-writes";
 import { api } from "@/lib/api";
 import { apiUrl } from "@/lib/apiBase";
 import { authenticatedFetch } from "@/lib/file-download";
+import { PARCEIROS_KEY, type ParceiroNovo } from "@/hooks/useParceiros";
+
+export { pessoaJaCadastrada, type CorretorParceiro, type ParceiroNovo, type PessoaExistente } from "@/hooks/useParceiros";
 
 export type StatusChave = "no_escritorio" | "retirada" | "com_proprietario" | "perdida" | "baixada";
 export type TipoChave = "porta" | "portao" | "apartamento" | "controle_remoto" | "cadeado" | "tag" | "outra";
@@ -110,21 +113,6 @@ export interface FiltrosChaves {
   portador?: string;
 }
 
-export interface CorretorParceiro {
-  id: string;
-  nome: string;
-  creci: string | null;
-  telefone: string | null;
-  cpf_mascarado: string | null;
-}
-
-export interface ParceiroNovo {
-  nome: string;
-  creci?: string;
-  telefone?: string;
-  cpf?: string;
-}
-
 export interface ClienteNovo {
   nome: string;
   celular?: string;
@@ -139,22 +127,6 @@ export interface PortadorRef {
   cliente_id?: string;
   novo_parceiro?: ParceiroNovo;
   novo_cliente?: ClienteNovo;
-}
-
-/** The person a typed CPF already belongs to (409 `PESSOA_JA_CADASTRADA`). */
-export interface PessoaExistente {
-  tipo: "corretor_parceiro" | "cliente";
-  id: string;
-  nome: string;
-  cpf_mascarado: string | null;
-}
-
-/** The existing person of a `PESSOA_JA_CADASTRADA` refusal, or null for any other error. */
-export function pessoaJaCadastrada(err: unknown): PessoaExistente | null {
-  const erro = (err as { body?: { error?: { code?: unknown; details?: { pessoa?: unknown } } } } | null)?.body?.error;
-  if (erro?.code !== "PESSOA_JA_CADASTRADA") return null;
-  const p = erro.details?.pessoa as PessoaExistente | undefined;
-  return p && typeof p.id === "string" ? p : null;
 }
 
 export type AcaoAssinada = "retirar" | "entregar_proprietario";
@@ -191,15 +163,6 @@ export function useChave(ref: string | undefined) {
     enabled: !!ref,
     queryKey: detalheKey(ref ?? ""),
     queryFn: () => api.get<ChaveDetalhe>(`${BASE}/${encodeURIComponent(ref ?? "")}`),
-  });
-  return { ...q, ...sinais(q) };
-}
-
-export function useParceiros(enabled = true) {
-  const q = useQuery({
-    enabled,
-    queryKey: [...CHAVEIRO_KEY, "parceiros"],
-    queryFn: async () => (await api.get<{ parceiros: CorretorParceiro[] }>(`${BASE}/parceiros`)).parceiros,
   });
   return { ...q, ...sinais(q) };
 }
@@ -272,7 +235,7 @@ export function useMovimentoAssinado(ref: string) {
       { ...body, acao, finalidade: body.finalidade || null, observacao: body.observacao || null }),
     targets: alvosDoDetalhe(ref),
     // a new partner corretor or a new cliente may have been registered by this move
-    invalidate: [[...CHAVEIRO_KEY, "lista"], [...CHAVEIRO_KEY, "parceiros"], ["sw", "clientes"]],
+    invalidate: [[...CHAVEIRO_KEY, "lista"], [...PARCEIROS_KEY], ["sw", "clientes"]],
   });
 }
 

@@ -41,6 +41,7 @@ const Permutas = lazyWithReload(() => import("@/pages/Permutas"));
 const Condominios = lazyWithReload(() => import("@/pages/Condominios"));
 const ChaveiroLista = lazyWithReload(() => import("@/pages/chaveiro/ChaveiroLista"));
 const ChaveFicha = lazyWithReload(() => import("@/pages/chaveiro/ChaveFicha"));
+const Parceiros = lazyWithReload(() => import("@/pages/parceiros/Parceiros"));
 const Settings = lazyWithReload(() => import("@/pages/Settings"));
 const YouTube = lazyWithReload(() => import("@/pages/YouTube"));
 const N8n = lazyWithReload(() => import("@/pages/N8n"));
@@ -298,6 +299,7 @@ export default createProductApp({
     { path: "/condominios", component: Condominios },
     { path: "/chaveiro", component: ChaveiroLista },
     { path: "/chaveiro/:ref", component: ChaveFicha },
+    { path: "/parceiros", component: Parceiros },
     { path: "/agendamentos", component: Agendamentos },
     { path: "/agenda", component: Agenda },
     { path: "/email", component: EmailPainel },

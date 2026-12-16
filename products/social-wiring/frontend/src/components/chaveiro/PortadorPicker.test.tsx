@@ -6,8 +6,8 @@ const m = vi.hoisted(() => ({
   useImovelProprietarios: vi.fn(),
   useLeadCorretores: vi.fn(),
 }));
-vi.mock("@/hooks/useChaveiro", async (orig) => ({
-  ...(await orig<typeof import("@/hooks/useChaveiro")>()),
+vi.mock("@/hooks/useParceiros", async (orig) => ({
+  ...(await orig<typeof import("@/hooks/useParceiros")>()),
   useParceiros: m.useParceiros,
 }));
 vi.mock("@/hooks/useClientes", () => ({ useClientesBusca: m.useClientesBusca }));
@@ -67,5 +67,28 @@ describe("PortadorPicker", () => {
     expect(screen.getByTestId("pessoa-existente").textContent).toContain("Pessoa Cadastrada");
     fireEvent.click(screen.getByRole("button", { name: "Sim, usar Pessoa Cadastrada" }));
     expect(onChange).toHaveBeenLastCalledWith({ ref: { tipo: "proprietario", cliente_id: "cli-9" }, sujo: true });
+  });
+
+  it("a new partner corretor needs the full minimum and is registered in Parceiros", () => {
+    preparar();
+    const onChange = vi.fn();
+    render(<PortadorPicker tipo="corretor_parceiro" codigoImovel="ONE9001" aberto existente={null} onChange={onChange} />);
+    expect(m.useParceiros).toHaveBeenCalledWith({ enabled: true });
+    const digitar = (rotulo: string, valor: string) =>
+      fireEvent.change(screen.getByLabelText(rotulo), { target: { value: valor } });
+    digitar("Nome completo", "Parceiro Teste");
+    digitar("CPF", "529.982.247-25");
+    digitar("RG", "12.345.678-9");
+    digitar("E-mail", "parceiro@example.test");
+    digitar("Telefone", "+5511900000000");
+    expect(onChange).toHaveBeenLastCalledWith({ ref: null, sujo: true }); // no agency yet: not ready
+    digitar("Imobiliária que representa", "Casa Parceira Teste");
+    expect(onChange).toHaveBeenLastCalledWith({
+      ref: { tipo: "corretor_parceiro", novo_parceiro: {
+        nome: "Parceiro Teste", cpf: "529.982.247-25", rg: "12.345.678-9", email: "parceiro@example.test",
+        telefone: "+5511900000000", imobiliaria: "Casa Parceira Teste",
+      } },
+      sujo: true,
+    });
   });
 });

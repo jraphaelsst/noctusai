@@ -25,8 +25,8 @@ const IMOBSHOTAI_HREFS = ["/imobshotai", "/imobshotai/fotos/novo", "/imobshotai/
 const CONVERSAS_HREFS = ["/conversas/juridico", "/conversas/administrativo", "/conversas/marketing"];
 /** Agenda + Tarefas (one-agentic-ops, 2026-11-30): new page, status_pagina key `agenda`. */
 const AGENDA_HREFS = ["/agenda"];
-/** Chaveiro (sw-chaveiro, 2026-12-16): key custody, new page, status_pagina key `chaveiro`. */
-const CHAVEIRO_HREFS = ["/chaveiro"];
+/** Chaveiro (sw-chaveiro, 2026-12-16): key custody + its partner corretores, new pages, status_pagina keys `chaveiro` / `parceiros`. */
+const CHAVEIRO_HREFS = ["/chaveiro", "/parceiros"];
 
 /** Every href the sidebar listed before W3-S1 (frozen snapshot: deep links never move). */
 const PRE_EXISTING_HREFS = [

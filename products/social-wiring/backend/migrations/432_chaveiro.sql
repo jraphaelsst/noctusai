@@ -28,20 +28,24 @@
 --                       chave_baixada                    no_escritorio|com_proprietario|perdida -> baixada
 --                     A withdrawal's data carries `prazo_devolucao` (NULL today: no deadline yet -- the shape is
 --                     ready for one) and the signed termo (storage path + sha256 + signed-at + signer name).
---   chave_corretores_parceiros  PARTNER corretores (outside the house) who may take a key: nome, CRECI, telefone,
---                     CPF. ONLY them: owners / new owners are SW `clientes` (the source of truth for people;
---                     an owner is the imóvel's `imovel_proprietarios` row, migration 183) and an event names them
---                     by `cliente_id`; internal corretores are `lead_corretores`. Kept OUT of the append-only log
---                     so the partner's personal data (CPF, telefone) stays erasable (LGPD) -- an event carries
---                     `parceiro_id` + a non-sensitive snapshot (tipo + nome).
+--   corretores_parceiros  PARTNER corretores (outside the house) as their OWN SW object (owner, 2026-12-16): the
+--                     team registers them once on the "Parceiros" page; the chaveiro (and later other modules)
+--                     references them by id. nome, CPF (unique per org), RG, e-mail, telefone, CRECI and the agency
+--                     they represent -- the existing `imobiliaria_parceira` (migration 420), referenced, never copied
+--                     (+ the declared CNPJ). Archivable. Owners / new owners are SW `clientes` (the source of truth
+--                     for people; an owner is the imóvel's `imovel_proprietarios` row, migration 183) and an event
+--                     names them by `cliente_id`; internal corretores are `lead_corretores`. Kept OUT of the
+--                     append-only log so the partner's personal data (CPF, RG, e-mail, telefone) stays erasable
+--                     (LGPD) -- an event carries `parceiro_id` + a non-sensitive snapshot (tipo + nome).
 --
 -- Records -> metrics (measurement-by-design): keys per imóvel / per status, withdrawals per corretor / per
 -- holder tipo / per month, time out of the office per withdrawal (retirada -> devolvida occurred_at), keys
--- lost, keys handed back to owners, keys still out after N days (a future deadline alert reads the same rows).
+-- lost, keys handed back to owners, keys still out after N days (a future deadline alert reads the same rows); partners registered per agency /
+-- per month (created_at, criado_por) and archived (arquivado_em, arquivado_por).
 --
--- VISIBILITY: status_pagina 'chaveiro' seeded 'desenvolvimento' (the owner releases it).
+-- VISIBILITY: status_pagina 'chaveiro' and 'parceiros' seeded 'desenvolvimento' (the owner releases them).
 -- tier:org on every table (service-role only; the API is the only reader/writer; no browser grant).
--- LGPD: chave_corretores_parceiros.cpf / telefone are personal data -- masked in every list, flagged in LGPD-WARNINGS.md;
+-- LGPD: corretores_parceiros.cpf / rg / email / telefone are personal data -- masked in every list, flagged in LGPD-WARNINGS.md;
 -- the signed termo PDF carries the signer's CPF and lives in the private `social-wiring-documentos` bucket.
 -- Backward compatible with the previous image (N-1): new tables only. FORWARD-ONLY, IDEMPOTENT. NOT applied by
 -- the author.
@@ -58,6 +62,9 @@ BEGIN
   END IF;
   IF to_regclass('social_wiring.lead_corretores') IS NULL THEN
     RAISE EXCEPTION 'Migration 432 requires social_wiring.lead_corretores (migration 025) -- apply it first';
+  END IF;
+  IF to_regclass('social_wiring.imobiliaria_parceira') IS NULL THEN
+    RAISE EXCEPTION 'Migration 432 requires social_wiring.imobiliaria_parceira (migration 420) -- apply it first';
   END IF;
   IF to_regclass('social_wiring.status_pagina') IS NULL THEN
     RAISE EXCEPTION 'Migration 432 requires social_wiring.status_pagina (migration 001) -- apply it first';
@@ -102,28 +109,45 @@ REVOKE ALL ON TABLE social_wiring.chaves FROM PUBLIC, anon, authenticated, servi
 GRANT SELECT, INSERT, UPDATE ON TABLE social_wiring.chaves TO service_role;
 COMMENT ON TABLE social_wiring.chaves IS 'tier:org';
 
--- ----- 2. chave_corretores_parceiros (partner corretores only; personal data stays erasable) ---------------------
-CREATE TABLE IF NOT EXISTS social_wiring.chave_corretores_parceiros (
-    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    org_id          UUID NOT NULL REFERENCES public.organizations (id) ON DELETE CASCADE,
-    nome            TEXT NOT NULL
-                        CONSTRAINT chave_corretores_parceiros_nome_tamanho CHECK (char_length(btrim(nome)) BETWEEN 2 AND 120),
-    creci           TEXT CONSTRAINT chave_corretores_parceiros_creci_tamanho CHECK (creci IS NULL OR char_length(creci) <= 30),
-    telefone        TEXT CONSTRAINT chave_corretores_parceiros_telefone_tamanho CHECK (telefone IS NULL OR char_length(telefone) <= 32),
-    -- 11 digits, no punctuation (the API normalizes); NULL once anonymized
-    cpf             TEXT CONSTRAINT chave_corretores_parceiros_cpf_formato CHECK (cpf IS NULL OR cpf ~ '^[0-9]{11}$'),
-    criado_por      UUID,
-    anonimizado_em  TIMESTAMPTZ,
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+-- ----- 2. corretores_parceiros (the SW object for partner corretores; the chaveiro and other modules reference it) --
+-- A partner corretor is registered ONCE on the platform (page "Parceiros") and referenced by id. The agency they
+-- represent is the existing `imobiliaria_parceira` (migration 420): referenced by (org_id, imobiliaria_parceira_id),
+-- never copied; `imobiliaria_cnpj` is what the partner declared for it (nullable). Archived = `arquivado_em` set:
+-- kept (history keeps naming them) but out of every picker.
+CREATE TABLE IF NOT EXISTS social_wiring.corretores_parceiros (
+    id                       UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id                   UUID NOT NULL REFERENCES public.organizations (id) ON DELETE CASCADE,
+    nome                     TEXT NOT NULL
+                                 CONSTRAINT corretores_parceiros_nome_tamanho CHECK (char_length(btrim(nome)) BETWEEN 2 AND 120),
+    -- 11 digits, no punctuation (the API normalizes with the seed check-digit rule); NULL once anonymized
+    cpf                      TEXT CONSTRAINT corretores_parceiros_cpf_formato CHECK (cpf IS NULL OR cpf ~ '^[0-9]{11}$'),
+    rg                       TEXT CONSTRAINT corretores_parceiros_rg_tamanho CHECK (rg IS NULL OR char_length(rg) <= 20),
+    email                    TEXT CONSTRAINT corretores_parceiros_email_formato
+                                 CHECK (email IS NULL OR (char_length(email) <= 254 AND email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$')),
+    telefone                 TEXT CONSTRAINT corretores_parceiros_telefone_tamanho CHECK (telefone IS NULL OR char_length(telefone) <= 32),
+    creci                    TEXT CONSTRAINT corretores_parceiros_creci_tamanho CHECK (creci IS NULL OR char_length(creci) <= 30),
+    imobiliaria_parceira_id  UUID,
+    -- 14 characters (numeric or the 2026 alphanumeric CNPJ), no punctuation
+    imobiliaria_cnpj         TEXT CONSTRAINT corretores_parceiros_cnpj_formato
+                                 CHECK (imobiliaria_cnpj IS NULL OR imobiliaria_cnpj ~ '^[0-9A-Z]{12}[0-9]{2}$'),
+    criado_por               UUID,
+    arquivado_em             TIMESTAMPTZ,
+    arquivado_por            UUID,
+    anonimizado_em           TIMESTAMPTZ,
+    created_at               TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at               TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT corretores_parceiros_imobiliaria_fk FOREIGN KEY (org_id, imobiliaria_parceira_id)
+        REFERENCES social_wiring.imobiliaria_parceira (org_id, id) ON DELETE RESTRICT
 );
--- one row per person per org: the same CPF is the same person
-CREATE UNIQUE INDEX IF NOT EXISTS chave_corretores_parceiros_cpf_uq
-    ON social_wiring.chave_corretores_parceiros (org_id, cpf) WHERE cpf IS NOT NULL;
-CREATE INDEX IF NOT EXISTS chave_corretores_parceiros_org_nome_idx
-    ON social_wiring.chave_corretores_parceiros (org_id, lower(nome));
+-- one row per person per org: the same CPF is the same person (archived ones included: reactivate, never duplicate)
+CREATE UNIQUE INDEX IF NOT EXISTS corretores_parceiros_cpf_uq
+    ON social_wiring.corretores_parceiros (org_id, cpf) WHERE cpf IS NOT NULL;
+CREATE INDEX IF NOT EXISTS corretores_parceiros_org_nome_idx
+    ON social_wiring.corretores_parceiros (org_id, lower(nome));
+CREATE INDEX IF NOT EXISTS corretores_parceiros_imobiliaria_idx
+    ON social_wiring.corretores_parceiros (org_id, imobiliaria_parceira_id) WHERE imobiliaria_parceira_id IS NOT NULL;
 
-CREATE OR REPLACE FUNCTION social_wiring.chave_corretores_parceiros_touch() RETURNS trigger
+CREATE OR REPLACE FUNCTION social_wiring.corretores_parceiros_touch() RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = pg_catalog, social_wiring, pg_temp
 AS $fn$
@@ -132,20 +156,22 @@ BEGIN
     RETURN NEW;
 END;
 $fn$;
-DROP TRIGGER IF EXISTS chave_corretores_parceiros_touch ON social_wiring.chave_corretores_parceiros;
-CREATE TRIGGER chave_corretores_parceiros_touch BEFORE UPDATE ON social_wiring.chave_corretores_parceiros
-    FOR EACH ROW EXECUTE FUNCTION social_wiring.chave_corretores_parceiros_touch();
-REVOKE ALL ON FUNCTION social_wiring.chave_corretores_parceiros_touch() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS corretores_parceiros_touch ON social_wiring.corretores_parceiros;
+CREATE TRIGGER corretores_parceiros_touch BEFORE UPDATE ON social_wiring.corretores_parceiros
+    FOR EACH ROW EXECUTE FUNCTION social_wiring.corretores_parceiros_touch();
+REVOKE ALL ON FUNCTION social_wiring.corretores_parceiros_touch() FROM PUBLIC, anon, authenticated;
 
-ALTER TABLE social_wiring.chave_corretores_parceiros ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "chave_corretores_parceiros_service_role" ON social_wiring.chave_corretores_parceiros;
-CREATE POLICY "chave_corretores_parceiros_service_role" ON social_wiring.chave_corretores_parceiros
+ALTER TABLE social_wiring.corretores_parceiros ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "corretores_parceiros_service_role" ON social_wiring.corretores_parceiros;
+CREATE POLICY "corretores_parceiros_service_role" ON social_wiring.corretores_parceiros
     FOR ALL TO service_role USING (true) WITH CHECK (true);
-REVOKE ALL ON TABLE social_wiring.chave_corretores_parceiros FROM PUBLIC, anon, authenticated, service_role;
-GRANT SELECT, INSERT, UPDATE ON TABLE social_wiring.chave_corretores_parceiros TO service_role;
-COMMENT ON TABLE social_wiring.chave_corretores_parceiros IS 'tier:org';
-COMMENT ON COLUMN social_wiring.chave_corretores_parceiros.cpf IS
+REVOKE ALL ON TABLE social_wiring.corretores_parceiros FROM PUBLIC, anon, authenticated, service_role;
+GRANT SELECT, INSERT, UPDATE ON TABLE social_wiring.corretores_parceiros TO service_role;
+COMMENT ON TABLE social_wiring.corretores_parceiros IS 'tier:org';
+COMMENT ON COLUMN social_wiring.corretores_parceiros.cpf IS
     'Personal data (LGPD). Masked in every list; NULL after anonimizado_em.';
+COMMENT ON COLUMN social_wiring.corretores_parceiros.rg IS
+    'Personal data (LGPD). Shown only on the partner''s own edit form; NULL after anonimizado_em.';
 
 -- ----- 3. chave_events: the seed transition_log primitive on chaves.status ------------------------------------------
 -- Rendered by noctusai_lib.domain.transition_log (never hand-edit the render -- re-render).
@@ -522,4 +548,7 @@ ALTER TABLE social_wiring.chave_events ADD CONSTRAINT chave_events_tipo_valido C
 -- ----- 5. the page --------------------------------------------------------------------------------------------------
 INSERT INTO social_wiring.status_pagina (nome_pagina, status, descricao) VALUES
     ('chaveiro', 'desenvolvimento', 'Chaveiro — custódia das chaves dos imóveis (retiradas, devoluções, termos e etiquetas)')
+ON CONFLICT (nome_pagina) DO NOTHING;
+INSERT INTO social_wiring.status_pagina (nome_pagina, status, descricao) VALUES
+    ('parceiros', 'desenvolvimento', 'Parceiros — corretores parceiros (de outras imobiliárias) cadastrados uma vez e usados pelos módulos')
 ON CONFLICT (nome_pagina) DO NOTHING;

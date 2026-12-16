@@ -2,7 +2,8 @@
  * WHO takes the key -- always a reference to where the person already lives:
  *
  * - corretor da casa  → the house corretores (`lead_corretores`);
- * - corretor parceiro → the chaveiro's partner list, or typed in once (`novo_parceiro`);
+ * - corretor parceiro → the Parceiros object (`useParceiros`), or registered there inline with the full minimum
+ *   (`novo_parceiro`, the same `ParceiroCampos` form as the Parceiros page);
  * - proprietário / novo proprietário → a SW cliente: the imóvel's owners first, any cliente by search, or a new
  *   person typed in once (`novo_cliente`: the server creates the cliente).
  *
@@ -14,13 +15,9 @@ import { useEffect, useMemo, useState } from "react";
 
 import { WORK_INPUT, WorkField, useDebouncedValue } from "@noctusai/lib/components";
 
-import {
-  PORTADOR_ROTULO,
-  type PessoaExistente,
-  type PortadorRef,
-  type TipoPortador,
-  useParceiros,
-} from "@/hooks/useChaveiro";
+import { ParceiroCampos } from "@/components/parceiros/ParceiroCampos";
+import { PORTADOR_ROTULO, type PessoaExistente, type PortadorRef, type TipoPortador } from "@/hooks/useChaveiro";
+import { PARCEIRO_VAZIO, corpoParceiro, parceiroCompleto, useParceiros } from "@/hooks/useParceiros";
 import { useClientesBusca } from "@/hooks/useClientes";
 import { useImovelProprietarios } from "@/hooks/useImovelRelacionamentos";
 import { useLeadCorretores } from "@/hooks/useLeadsCorretores";
@@ -50,14 +47,14 @@ export function PortadorPicker({ tipo, codigoImovel, aberto, existente, onChange
   const [nome, setNome] = useState("");
   const [cpf, setCpf] = useState("");
   const [telefone, setTelefone] = useState("");
-  const [creci, setCreci] = useState("");
+  const [parceiro, setParceiro] = useState(PARCEIRO_VAZIO);
 
   useEffect(() => {
     setEscolha(""); setEscolhidoNome(""); setBusca("");
   }, [tipo]);
 
   const corretores = useLeadCorretores();
-  const parceiros = useParceiros(aberto && tipo === "corretor_parceiro");
+  const parceiros = useParceiros({ enabled: aberto && tipo === "corretor_parceiro" });
   const donos = useImovelProprietarios(aberto && ehCliente ? codigoImovel : undefined);
   const buscaDebounced = useDebouncedValue(busca, 300);
   const achados = useClientesBusca(ehCliente && escolha === BUSCAR ? buscaDebounced : "");
@@ -69,26 +66,27 @@ export function PortadorPicker({ tipo, codigoImovel, aberto, existente, onChange
 
   const ref: PortadorRef | null = useMemo(() => {
     if (tipo === "corretor") return escolha ? { tipo, corretor_id: escolha } : null;
+    if (pessoaNova && tipo === "corretor_parceiro") {
+      return parceiroCompleto(parceiro) ? { tipo, novo_parceiro: corpoParceiro(parceiro) } : null;
+    }
     if (pessoaNova) {
       if (nome.trim().length < 2) return null;
-      const doc = cpf.trim() || undefined;
-      return tipo === "corretor_parceiro"
-        ? { tipo, novo_parceiro: { nome: nome.trim(), cpf: doc, telefone: telefone.trim() || undefined, creci: creci.trim() || undefined } }
-        : { tipo, novo_cliente: { nome: nome.trim(), cpf: doc, celular: telefone.trim() || undefined } };
+      return { tipo, novo_cliente: { nome: nome.trim(), cpf: cpf.trim() || undefined, celular: telefone.trim() || undefined } };
     }
     if (!escolha || escolha === BUSCAR) return null;
     return tipo === "corretor_parceiro" ? { tipo, parceiro_id: escolha } : { tipo, cliente_id: escolha };
-  }, [tipo, escolha, pessoaNova, nome, cpf, telefone, creci]);
+  }, [tipo, escolha, pessoaNova, nome, cpf, telefone, parceiro]);
 
+  const parceiroDigitado = Object.values(parceiro).some((v) => !!v);
   useEffect(() => {
-    onChange({ ref, sujo: !!(escolha || nome || cpf || telefone || creci) });
-  }, [ref, escolha, nome, cpf, telefone, creci, onChange]);
+    onChange({ ref, sujo: !!(escolha || nome || cpf || telefone || parceiroDigitado) });
+  }, [ref, escolha, nome, cpf, telefone, parceiroDigitado, onChange]);
 
   const usarExistente = () => {
     if (!existente) return;
     setEscolha(existente.id);
     setEscolhidoNome(existente.nome);
-    setNome(""); setCpf(""); setTelefone(""); setCreci("");
+    setNome(""); setCpf(""); setTelefone(""); setParceiro(PARCEIRO_VAZIO);
   };
 
   if (tipo === "corretor") {
@@ -137,7 +135,9 @@ export function PortadorPicker({ tipo, codigoImovel, aberto, existente, onChange
               </optgroup>
             )}
             {!ehCliente && listaParceiros.map((p) => (
-              <option key={p.id} value={p.id}>{p.nome}{p.cpf_mascarado ? ` — CPF ${p.cpf_mascarado}` : ""}</option>
+              <option key={p.id} value={p.id}>
+                {p.nome}{p.imobiliaria?.nome ? ` (${p.imobiliaria.nome})` : ""}{p.cpf_mascarado ? ` — CPF ${p.cpf_mascarado}` : ""}
+              </option>
             ))}
             {escolhidoForaDaLista && <option value={escolha}>{escolhidoNome || "Pessoa escolhida"}</option>}
             {ehCliente && <option value={BUSCAR}>Buscar outra pessoa nos clientes…</option>}
@@ -175,7 +175,14 @@ export function PortadorPicker({ tipo, codigoImovel, aberto, existente, onChange
         </WorkField>
       )}
 
-      {pessoaNova && (
+      {pessoaNova && tipo === "corretor_parceiro" && (
+        <>
+          <ParceiroCampos idPrefixo="chave-parceiro" valor={parceiro} onChange={setParceiro} />
+          <p className="text-sm text-muted-foreground">O corretor parceiro fica cadastrado em Parceiros ao confirmar.</p>
+        </>
+      )}
+
+      {pessoaNova && ehCliente && (
         <>
           <WorkField id="chave-nome" label="Nome completo">
             <input id="chave-nome" className={WORK_INPUT} value={nome} maxLength={120} onChange={(e) => setNome(e.target.value)} autoComplete="off" />
@@ -183,15 +190,10 @@ export function PortadorPicker({ tipo, codigoImovel, aberto, existente, onChange
           <WorkField id="chave-cpf" label="CPF" hint="Sai no termo. Nas listas aparece mascarado.">
             <input id="chave-cpf" className={WORK_INPUT} value={cpf} inputMode="numeric" maxLength={14} onChange={(e) => setCpf(e.target.value)} autoComplete="off" />
           </WorkField>
-          <WorkField id="chave-telefone" label={ehCliente ? "Celular" : "Telefone"}>
+          <WorkField id="chave-telefone" label="Celular">
             <input id="chave-telefone" className={WORK_INPUT} value={telefone} inputMode="tel" maxLength={32} onChange={(e) => setTelefone(e.target.value)} autoComplete="off" />
           </WorkField>
-          {tipo === "corretor_parceiro" && (
-            <WorkField id="chave-creci" label="CRECI">
-              <input id="chave-creci" className={WORK_INPUT} value={creci} maxLength={30} onChange={(e) => setCreci(e.target.value)} autoComplete="off" />
-            </WorkField>
-          )}
-          {ehCliente && <p className="text-sm text-muted-foreground">A pessoa entra nos clientes ao confirmar.</p>}
+          <p className="text-sm text-muted-foreground">A pessoa entra nos clientes ao confirmar.</p>
         </>
       )}
     </>
