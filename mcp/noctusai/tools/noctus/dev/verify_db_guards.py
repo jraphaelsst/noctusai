@@ -15210,7 +15210,7 @@ _SW_431_PROBES: tuple[GuardProbe, ...] = (
 
 
 _M_CHAVEIRO = "432_chaveiro.sql"
-_T_CHAVEIRO = (f"{_S}.chaves", f"{_S}.chave_portadores", f"{_S}.chave_events")
+_T_CHAVEIRO = (f"{_S}.chaves", f"{_S}.chave_corretores_parceiros", f"{_S}.chave_events")
 
 
 def _ch_probe(probe_id: str, *, guard_name: str, rationale: str, ops_sql: str, cond: str, what: str) -> GuardProbe:
@@ -15227,15 +15227,15 @@ def _ch_chave_ins(col: str = "", val: str = "") -> str:
             f"    VALUES (v_org, v_codigo{extra_v});")
 
 
-def _ch_portador_ins(col: str = "", val: str = "") -> str:
-    vals = {"org_id": "v_org", "tipo": "'proprietario'", "nome": "'Noc Probe'"}
+def _ch_parceiro_ins(col: str = "", val: str = "") -> str:
+    vals = {"org_id": "v_org", "nome": "'Noc Probe'"}
     if col:
         vals[col] = val
-    return (f"    INSERT INTO {_S}.chave_portadores ({', '.join(vals)})\n"
+    return (f"    INSERT INTO {_S}.chave_corretores_parceiros ({', '.join(vals)})\n"
             f"    VALUES ({', '.join(vals.values())});")
 
 
-#: Migration 432 -- the chaveiro: one row per physical key, its custody state, the external holders.
+#: Migration 432 -- the chaveiro: one row per physical key, its custody state, the partner corretores.
 #: (The transition-log guards of `chave_events` -- append-only, seq, creation-first -- are derived from the
 #: render's config marker by `transition_log_guard_probes`.)
 _SW_432_PROBES: tuple[GuardProbe, ...] = (
@@ -15261,35 +15261,30 @@ _SW_432_PROBES: tuple[GuardProbe, ...] = (
         what="two keys with the same label number",
     ),
     _ch_probe(
-        "portadores.tipo_valido", guard_name="chave_portadores_tipo_valido",
-        rationale="Who may hold a key is a closed list (partner corretor, owner, new owner); it is the termo's wording.",
-        ops_sql=_ch_portador_ins("tipo", "'noc_probe_bogus'"), cond=_CHECK, what="a key holder with an unknown tipo",
-    ),
-    _ch_probe(
-        "portadores.cpf_formato", guard_name="chave_portadores_cpf_formato",
+        "parceiros.cpf_formato", guard_name="chave_corretores_parceiros_cpf_formato",
         rationale="CPF is stored as 11 digits only: the one-row-per-person index and the masking depend on it.",
-        ops_sql=_ch_portador_ins("cpf", "'123.456.789-01'"), cond=_CHECK, what="a punctuated CPF",
+        ops_sql=_ch_parceiro_ins("cpf", "'123.456.789-01'"), cond=_CHECK, what="a punctuated CPF",
     ),
     _ch_probe(
-        "portadores.nome_tamanho", guard_name="chave_portadores_nome_tamanho",
-        rationale="The holder's name is the signer of the termo; a blank one is a termo nobody signed.",
-        ops_sql=_ch_portador_ins("nome", "' x '"), cond=_CHECK, what="a key holder with a blank name",
+        "parceiros.nome_tamanho", guard_name="chave_corretores_parceiros_nome_tamanho",
+        rationale="The partner's name is the signer of the termo; a blank one is a termo nobody signed.",
+        ops_sql=_ch_parceiro_ins("nome", "' x '"), cond=_CHECK, what="a partner corretor with a blank name",
     ),
     _ch_probe(
-        "portadores.creci_tamanho", guard_name="chave_portadores_creci_tamanho",
+        "parceiros.creci_tamanho", guard_name="chave_corretores_parceiros_creci_tamanho",
         rationale="CRECI is printed on the termo; an unbounded value is free text where a registration number belongs.",
-        ops_sql=_ch_portador_ins("creci", "repeat('9', 31)"), cond=_CHECK, what="a 31-char CRECI",
+        ops_sql=_ch_parceiro_ins("creci", "repeat('9', 31)"), cond=_CHECK, what="a 31-char CRECI",
     ),
     _ch_probe(
-        "portadores.telefone_tamanho", guard_name="chave_portadores_telefone_tamanho",
+        "parceiros.telefone_tamanho", guard_name="chave_corretores_parceiros_telefone_tamanho",
         rationale="A phone is at most an E.164 number with formatting; anything longer is not a phone.",
-        ops_sql=_ch_portador_ins("telefone", "repeat('9', 33)"), cond=_CHECK, what="a 33-char telefone",
+        ops_sql=_ch_parceiro_ins("telefone", "repeat('9', 33)"), cond=_CHECK, what="a 33-char telefone",
     ),
     _ch_probe(
-        "portadores.cpf_uq", guard_name="chave_portadores_cpf_uq",
+        "parceiros.cpf_uq", guard_name="chave_corretores_parceiros_cpf_uq",
         rationale="The same CPF is the same person: a second row splits one person's key history in two.",
-        ops_sql=_ch_portador_ins("cpf", "'00000000191'") + "\n" + _ch_portador_ins("cpf", "'00000000191'"),
-        cond=_UNIQ, what="two key holders with the same CPF",
+        ops_sql=_ch_parceiro_ins("cpf", "'00000000191'") + "\n" + _ch_parceiro_ins("cpf", "'00000000191'"),
+        cond=_UNIQ, what="two partner corretores with the same CPF",
     ),
     _ch_probe(
         "eventos.tipo_valido", guard_name="chave_events_tipo_valido",

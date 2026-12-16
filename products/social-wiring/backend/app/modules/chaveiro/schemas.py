@@ -7,7 +7,6 @@ from pydantic import BaseModel, Field, model_validator
 
 TipoChave = Literal["porta", "portao", "apartamento", "controle_remoto", "cadeado", "tag", "outra"]
 TipoPortador = Literal["corretor", "corretor_parceiro", "proprietario", "novo_proprietario"]
-TipoPortadorExterno = Literal["corretor_parceiro", "proprietario", "novo_proprietario"]
 
 
 class ChaveCriarBody(BaseModel):
@@ -23,33 +22,56 @@ class ChavePatchBody(BaseModel):
     descricao: Optional[str] = Field(default=None, max_length=200)
 
 
-class PortadorNovo(BaseModel):
-    tipo: TipoPortadorExterno
+class ParceiroNovo(BaseModel):
+    """A partner corretor not yet registered (the only holder kind the chaveiro keeps itself)."""
+
     nome: str = Field(min_length=2, max_length=120)
     creci: Optional[str] = Field(default=None, max_length=30)
     telefone: Optional[str] = Field(default=None, max_length=32)
     cpf: Optional[str] = Field(default=None, max_length=20)
 
 
+class ClienteNovo(BaseModel):
+    """An owner / new owner who is not yet a SW cliente: created as one (clientes are the people's source of truth)."""
+
+    nome: str = Field(min_length=2, max_length=120)
+    celular: Optional[str] = Field(default=None, max_length=32)
+    cpf: Optional[str] = Field(default=None, max_length=20)
+
+
 class PortadorRef(BaseModel):
-    """Who takes / receives the key: an internal corretor (`corretor_id`), a known external person
-    (`portador_id`) or a new external person (`novo`)."""
+    """Who takes / receives the key -- always a REFERENCE to where the person lives:
+
+    * ``corretor``           -> ``corretor_id`` (lead_corretores)
+    * ``corretor_parceiro``  -> ``parceiro_id`` (chave_corretores_parceiros) or ``novo_parceiro``
+    * ``proprietario`` / ``novo_proprietario`` -> ``cliente_id`` (SW clientes) or ``novo_cliente``
+    """
 
     tipo: TipoPortador
     corretor_id: Optional[str] = None
-    portador_id: Optional[str] = None
-    novo: Optional[PortadorNovo] = None
+    parceiro_id: Optional[str] = None
+    cliente_id: Optional[str] = None
+    novo_parceiro: Optional[ParceiroNovo] = None
+    novo_cliente: Optional[ClienteNovo] = None
 
     @model_validator(mode="after")
     def _um_so(self) -> "PortadorRef":
+        campos = {
+            "corretor_id": self.corretor_id, "parceiro_id": self.parceiro_id, "cliente_id": self.cliente_id,
+            "novo_parceiro": self.novo_parceiro, "novo_cliente": self.novo_cliente,
+        }
         if self.tipo == "corretor":
-            if not self.corretor_id or self.portador_id or self.novo:
-                raise ValueError("Um corretor da casa é escolhido pela lista de corretores.")
-            return self
-        if bool(self.portador_id) == bool(self.novo):
-            raise ValueError("Escolha uma pessoa já cadastrada ou cadastre uma nova.")
-        if self.novo and self.novo.tipo != self.tipo:
-            raise ValueError("O tipo da pessoa cadastrada não confere.")
+            permitidos: tuple[str, ...] = ("corretor_id",)
+            erro = "Um corretor da casa é escolhido pela lista de corretores."
+        elif self.tipo == "corretor_parceiro":
+            permitidos = ("parceiro_id", "novo_parceiro")
+            erro = "Escolha um corretor parceiro já cadastrado ou cadastre um novo."
+        else:
+            permitidos = ("cliente_id", "novo_cliente")
+            erro = "Escolha a pessoa entre os clientes (ou proprietários do imóvel) ou cadastre uma nova."
+        preenchidos = [k for k, v in campos.items() if v]
+        if len(preenchidos) != 1 or preenchidos[0] not in permitidos:
+            raise ValueError(erro)
         return self
 
 

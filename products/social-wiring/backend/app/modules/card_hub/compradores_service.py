@@ -840,7 +840,7 @@ def _vincular(
     }).eq("id", str(cliente_id)).eq("org_id", str(org_id)).execute()
 
 
-def _criar_cliente(
+def criar_cliente_minimo(
     client: Any,
     org_id: UUID,
     *,
@@ -850,6 +850,9 @@ def _criar_cliente(
     lado: str = LADO_PADRAO,
 ) -> str:
     """A minimal cliente for a party who is not yet in the system.
+
+    THE one creation of such a person (public: the chaveiro creates an owner who
+    takes a key through it too, never a second insert of its own).
 
     `nome_completo` is set, not just `nome`. The name typed into "Adicionar
     Comprador" is an operator deliberately entering someone's name for a
@@ -979,7 +982,7 @@ def _resolver_cliente_novo(
         rid = str(orfaos[0]["id"])
         logger.info("cliente órfão %s reutilizado para o mesmo nome (F109)", rid)
         return rid, None
-    novo = _criar_cliente(
+    novo = criar_cliente_minimo(
         client, org_id, nome=nome, celular=celular, vinculado_a=titular_id, lado=lado,
     )
     if len(orfaos) > 1 or homonimos:

@@ -23,6 +23,9 @@ from tests.modules.imovel_hub.conftest import (  # noqa: F401
 OUTRA_ORG = "00000000-0000-4000-8000-0000000000ff"
 CORRETOR = {"id": "11111111-1111-4111-8111-111111111111", "org_id": ORG_ID, "nome": "Corretora Teste", "ativo": True}
 CPF_TESTE = "52998224725"  # a generator-valid CPF, no real person
+CPF_OUTRO = "11144477735"  # another generator-valid CPF, no real person
+DONA = {"id": "22222222-2222-4222-8222-222222222222", "org_id": ORG_ID, "nome": "Dona Teste",
+        "nome_completo": "Dona Teste da Silva", "cpf": "111.444.777-35", "celular": None}
 
 
 def _assinatura() -> str:
@@ -37,7 +40,7 @@ def _assinatura() -> str:
 @pytest.fixture
 def repo():
     return MemoriaChaveiroRepo(imoveis=[(ORG_ID, "AP1234"), (OUTRA_ORG, "AP1234")], corretores=[CORRETOR],
-                               imobiliarias={ORG_ID: {"nome_fantasia": "Imobiliária Teste"}})
+                               imobiliarias={ORG_ID: {"nome_fantasia": "Imobiliária Teste"}}, clientes=[DONA])
 
 
 @pytest.fixture
@@ -50,7 +53,7 @@ def _wire(tc, repo, storage):
 
     app.dependency_overrides[get_chaveiro_repo] = lambda: repo
     app.dependency_overrides[get_chaveiro_storage] = lambda: storage
-    app.dependency_overrides[get_url_publica] = lambda: "https://sw.example.test"
+    app.dependency_overrides[get_url_publica] = lambda: (lambda: "https://sw.example.test")
     return tc
 
 
@@ -83,10 +86,13 @@ def _retirar(tc, ref, portador=None, **extra):
     ("get", "/api/chaveiro"),
     ("post", "/api/chaveiro"),
     ("get", "/api/chaveiro/buscar?q=CH-1"),
-    ("get", "/api/chaveiro/portadores"),
+    ("get", "/api/chaveiro/parceiros"),
     ("get", "/api/chaveiro/etiquetas.pdf?codigo_imovel=AP1234"),
     ("get", "/api/chaveiro/CH-000001"),
+    ("patch", "/api/chaveiro/CH-000001"),
+    ("post", "/api/chaveiro/CH-000001/termo/previa"),
     ("post", "/api/chaveiro/CH-000001/retirar"),
+    ("post", "/api/chaveiro/CH-000001/entregar-proprietario"),
     ("post", "/api/chaveiro/CH-000001/devolver"),
     ("post", "/api/chaveiro/CH-000001/baixar"),
     ("get", "/api/chaveiro/CH-000001/termos/x.pdf"),
@@ -162,26 +168,93 @@ def test_a_second_withdrawal_is_refused_and_leaves_no_orphan_termo(membro, stora
 
 def test_partner_corretor_with_cpf_is_kept_out_of_the_log_and_masked(membro, repo):
     ref = _criar(membro)[0]["referencia"]
-    portador = {"tipo": "corretor_parceiro", "novo": {
-        "tipo": "corretor_parceiro", "nome": "Parceiro Teste", "creci": "12345-F", "telefone": "+5511900000000",
-        "cpf": "529.982.247-25"}}
+    portador = {"tipo": "corretor_parceiro", "novo_parceiro": {
+        "nome": "Parceiro Teste", "creci": "12345-F", "telefone": "+5511900000000", "cpf": "529.982.247-25"}}
     r = _retirar(membro, ref, portador=portador)
     assert r.status_code == 200, r.text
     assert CPF_TESTE not in r.text  # never in the event / the response
     chave_id = r.json()["chave"]["id"]
     assert CPF_TESTE not in str(repo.historico(ORG_ID, chave_id))
-    lista = membro.get("/api/chaveiro/portadores", headers=auth()).json()["portadores"]
-    assert lista == [{"id": lista[0]["id"], "tipo": "corretor_parceiro", "nome": "Parceiro Teste",
-                      "creci": "12345-F", "telefone": "+5511900000000", "cpf_mascarado": "***.982.247-**"}]
-    # the same CPF again is the same person (no duplicate row)
+    lista = membro.get("/api/chaveiro/parceiros", headers=auth()).json()["parceiros"]
+    assert lista == [{"id": lista[0]["id"], "nome": "Parceiro Teste", "creci": "12345-F",
+                      "telefone": "+5511900000000", "cpf_mascarado": "***.982.247-**"}]
+    assert r.json()["chave"]["portador_atual"]["parceiro_id"] == lista[0]["id"]
+    assert repo.clientes == [DONA]  # a partner corretor is never a cliente
+
+
+def test_a_known_partner_cpf_is_shown_never_silently_reused(membro, repo):
+    ref = _criar(membro)[0]["referencia"]
+    primeiro = {"tipo": "corretor_parceiro", "novo_parceiro": {"nome": "Parceiro Teste", "cpf": CPF_TESTE}}
+    assert _retirar(membro, ref, portador=primeiro).status_code == 200
     assert membro.post(f"/api/chaveiro/{ref}/devolver", json={}, headers=auth()).status_code == 200
-    assert _retirar(membro, ref, portador=portador).status_code == 200
-    assert len(repo.portadores) == 1
+    # same CPF, a different typed name: refused with the existing person, nothing written, the name not dropped
+    outro = {"tipo": "corretor_parceiro", "novo_parceiro": {"nome": "Outro Nome", "cpf": CPF_TESTE}}
+    r = _retirar(membro, ref, portador=outro)
+    assert r.status_code == 409
+    erro = r.json()["error"]
+    assert erro["code"] == "PESSOA_JA_CADASTRADA" and "Parceiro Teste" in erro["message"]
+    pessoa = erro["details"]["pessoa"]
+    assert pessoa == {"tipo": "corretor_parceiro", "id": repo.parceiros[0]["id"], "nome": "Parceiro Teste",
+                      "cpf_mascarado": "***.982.247-**"}
+    assert len(repo.parceiros) == 1 and membro.get(f"/api/chaveiro/{ref}", headers=auth()).json()["chave"]["status"] == "no_escritorio"
+    # the user confirms: picks the existing person
+    assert _retirar(membro, ref, portador={"tipo": "corretor_parceiro", "parceiro_id": pessoa["id"]}).status_code == 200
+
+
+def test_an_owner_is_a_cliente_reference(membro, repo):
+    ref = _criar(membro)[0]["referencia"]
+    body = {"portador": {"tipo": "proprietario", "cliente_id": DONA["id"]}, "assinatura_png": _assinatura()}
+    r = membro.post(f"/api/chaveiro/{ref}/entregar-proprietario", json=body, headers=auth())
+    assert r.status_code == 200, r.text
+    atual = r.json()["chave"]["portador_atual"]
+    assert atual["cliente_id"] == DONA["id"] and atual["nome"] == "Dona Teste da Silva"
+    assert "111.444.777-35" not in r.text and CPF_OUTRO not in r.text
+    assert len(repo.clientes) == 1  # no copy of the person anywhere
+
+
+def test_an_unknown_cliente_is_404(membro):
+    ref = _criar(membro)[0]["referencia"]
+    portador = {"tipo": "proprietario", "cliente_id": "33333333-3333-4333-8333-333333333333"}
+    assert _retirar(membro, ref, portador=portador).status_code == 404
+
+
+def test_a_new_owner_becomes_a_cliente(membro, repo):
+    ref = _criar(membro)[0]["referencia"]
+    portador = {"tipo": "novo_proprietario", "novo_cliente": {"nome": "Novo Dono Teste", "cpf": CPF_TESTE,
+                                                              "celular": "+5511900000001"}}
+    r = _retirar(membro, ref, portador=portador)
+    assert r.status_code == 200, r.text
+    novo = [c for c in repo.clientes if c["nome"] == "Novo Dono Teste"]
+    assert len(novo) == 1 and novo[0]["cpf"] == CPF_TESTE and novo[0]["cpf_origem"] == "manual"
+    assert r.json()["chave"]["portador_atual"]["cliente_id"] == novo[0]["id"]
+    assert CPF_TESTE not in str(repo.historico(ORG_ID, r.json()["chave"]["id"]))
+
+
+def test_a_cliente_cpf_already_on_file_is_shown_not_duplicated(membro, repo):
+    ref = _criar(membro)[0]["referencia"]
+    portador = {"tipo": "proprietario", "novo_cliente": {"nome": "Nome Digitado", "cpf": "111.444.777-35"}}
+    r = membro.post(f"/api/chaveiro/{ref}/termo/previa", json={"acao": "retirar", "portador": portador},
+                    headers=auth())
+    assert r.status_code == 409  # the preview already tells the user, before signing
+    assert r.json()["error"]["details"]["pessoa"] == {"tipo": "cliente", "id": DONA["id"],
+                                                      "nome": "Dona Teste da Silva", "cpf_mascarado": "***.444.777-**"}
+    assert _retirar(membro, ref, portador=portador).status_code == 409
+    assert len(repo.clientes) == 1
+
+
+@pytest.mark.parametrize("portador", [
+    {"tipo": "proprietario", "novo_parceiro": {"nome": "Parceiro Teste"}},
+    {"tipo": "corretor_parceiro", "cliente_id": DONA["id"]},
+    {"tipo": "proprietario", "cliente_id": DONA["id"], "novo_cliente": {"nome": "Dona Teste"}},
+])
+def test_a_holder_names_exactly_one_reference_of_its_kind(membro, portador):
+    ref = _criar(membro)[0]["referencia"]
+    assert _retirar(membro, ref, portador=portador).status_code == 422
 
 
 def test_an_invalid_cpf_is_refused(membro):
     ref = _criar(membro)[0]["referencia"]
-    portador = {"tipo": "proprietario", "novo": {"tipo": "proprietario", "nome": "Dona Teste", "cpf": "111.111.111-11"}}
+    portador = {"tipo": "proprietario", "novo_cliente": {"nome": "Dona Teste", "cpf": "111.111.111-11"}}
     assert _retirar(membro, ref, portador=portador).status_code == 400
 
 
@@ -193,13 +266,12 @@ def test_a_signature_that_is_not_a_png_is_refused(membro):
 
 def test_termo_preview_has_the_words_and_writes_nothing(membro, repo):
     ref = _criar(membro)[0]["referencia"]
-    body = {"acao": "retirar", "portador": {"tipo": "proprietario", "novo": {"tipo": "proprietario",
-                                                                             "nome": "Dona Teste"}}}
+    body = {"acao": "retirar", "portador": {"tipo": "proprietario", "novo_cliente": {"nome": "Pessoa Nova Teste"}}}
     r = membro.post(f"/api/chaveiro/{ref}/termo/previa", json=body, headers=auth())
     assert r.status_code == 200
     texto = " ".join(r.json()["paragrafos"])
-    assert "Dona Teste" in texto and ref in texto and "Imobiliária Teste" in texto and "AP1234" in texto
-    assert repo.portadores == []
+    assert "Pessoa Nova Teste" in texto and ref in texto and "Imobiliária Teste" in texto and "AP1234" in texto
+    assert repo.clientes == [DONA] and repo.parceiros == []
 
 
 def test_return_closes_the_withdrawal(membro):
@@ -217,7 +289,7 @@ def test_handover_is_only_to_an_owner(membro):
     ref = _criar(membro)[0]["referencia"]
     body = {"portador": {"tipo": "corretor", "corretor_id": CORRETOR["id"]}, "assinatura_png": _assinatura()}
     assert membro.post(f"/api/chaveiro/{ref}/entregar-proprietario", json=body, headers=auth()).status_code == 400
-    body["portador"] = {"tipo": "proprietario", "novo": {"tipo": "proprietario", "nome": "Dono Teste"}}
+    body["portador"] = {"tipo": "proprietario", "novo_cliente": {"nome": "Dono Teste"}}
     r = membro.post(f"/api/chaveiro/{ref}/entregar-proprietario", json=body, headers=auth())
     assert r.status_code == 200 and r.json()["chave"]["status"] == "com_proprietario"
     assert r.json()["chave"]["portador_atual"]["nome"] == "Dono Teste"
@@ -266,6 +338,32 @@ def test_label_qr_opens_the_key_page(repo):
     repo.criar_chave(ORG_ID, {"codigo_imovel": "AP1234", "tipo": "portao"}, actor_id=None)
     [e] = svc.etiquetas(repo, ORG_ID, ids=["CH-000001"], codigo_imovel=None, url_base="https://sw.example.test/")
     assert e.url == "https://sw.example.test/chaveiro/CH-000001" and e.codigo_imovel == "AP1234"
+
+
+@pytest.fixture
+def sem_url_publica(membro, monkeypatch):
+    """The REAL url dependency (no override) with no product URL configured anywhere (env is the external seam)."""
+    from app.main import app
+
+    app.dependency_overrides.pop(get_url_publica, None)
+    monkeypatch.delenv("PRODUCT_URL_SOCIAL_WIRING", raising=False)
+    monkeypatch.delenv("PRODUCT_URL_PATTERN", raising=False)
+    return membro
+
+
+def test_labels_refuse_loudly_without_a_public_url(sem_url_publica):
+    _criar(sem_url_publica)
+    r = sem_url_publica.get("/api/chaveiro/etiquetas.pdf?codigo_imovel=AP1234", headers=auth())
+    assert r.status_code == 409  # never a QR pointing at a guessed host
+    assert r.json()["error"]["code"] == "url_publica_indisponivel"
+
+
+def test_labels_use_the_configured_public_url(sem_url_publica, monkeypatch):
+    monkeypatch.setenv("PRODUCT_URL_SOCIAL_WIRING", "https://sw.configurada.test")
+    _criar(sem_url_publica)
+    r = sem_url_publica.get("/api/chaveiro/etiquetas.pdf?codigo_imovel=AP1234", headers=auth(),
+                            follow_redirects=False)
+    assert r.status_code == 200 and r.content.startswith(b"%PDF")
 
 
 def test_labels_without_a_selection_is_400(membro):

@@ -28,19 +28,20 @@
 --                       chave_baixada                    no_escritorio|com_proprietario|perdida -> baixada
 --                     A withdrawal's data carries `prazo_devolucao` (NULL today: no deadline yet -- the shape is
 --                     ready for one) and the signed termo (storage path + sha256 + signed-at + signer name).
---   chave_portadores  EXTERNAL people who may hold a key: corretor parceiro (nome, CRECI, telefone, CPF),
---                     proprietário / novo proprietário. Kept OUT of the append-only log so the personal data
---                     (CPF, telefone) stays erasable/anonymizable (LGPD) -- an event references `portador_id`
---                     and a non-sensitive snapshot (tipo + nome). Internal corretores are
---                     `lead_corretores` (the broker dimension); no row here.
+--   chave_corretores_parceiros  PARTNER corretores (outside the house) who may take a key: nome, CRECI, telefone,
+--                     CPF. ONLY them: owners / new owners are SW `clientes` (the source of truth for people;
+--                     an owner is the imóvel's `imovel_proprietarios` row, migration 183) and an event names them
+--                     by `cliente_id`; internal corretores are `lead_corretores`. Kept OUT of the append-only log
+--                     so the partner's personal data (CPF, telefone) stays erasable (LGPD) -- an event carries
+--                     `parceiro_id` + a non-sensitive snapshot (tipo + nome).
 --
 -- Records -> metrics (measurement-by-design): keys per imóvel / per status, withdrawals per corretor / per
--- portador tipo / per month, time out of the office per withdrawal (retirada -> devolvida occurred_at), keys
+-- holder tipo / per month, time out of the office per withdrawal (retirada -> devolvida occurred_at), keys
 -- lost, keys handed back to owners, keys still out after N days (a future deadline alert reads the same rows).
 --
 -- VISIBILITY: status_pagina 'chaveiro' seeded 'desenvolvimento' (the owner releases it).
 -- tier:org on every table (service-role only; the API is the only reader/writer; no browser grant).
--- LGPD: chave_portadores.cpf / telefone are personal data -- masked in every list, flagged in LGPD-WARNINGS.md;
+-- LGPD: chave_corretores_parceiros.cpf / telefone are personal data -- masked in every list, flagged in LGPD-WARNINGS.md;
 -- the signed termo PDF carries the signer's CPF and lives in the private `social-wiring-documentos` bucket.
 -- Backward compatible with the previous image (N-1): new tables only. FORWARD-ONLY, IDEMPOTENT. NOT applied by
 -- the author.
@@ -101,31 +102,28 @@ REVOKE ALL ON TABLE social_wiring.chaves FROM PUBLIC, anon, authenticated, servi
 GRANT SELECT, INSERT, UPDATE ON TABLE social_wiring.chaves TO service_role;
 COMMENT ON TABLE social_wiring.chaves IS 'tier:org';
 
--- ----- 2. chave_portadores (external holders; personal data stays erasable) ---------------------------------------
-CREATE TABLE IF NOT EXISTS social_wiring.chave_portadores (
+-- ----- 2. chave_corretores_parceiros (partner corretores only; personal data stays erasable) ---------------------
+CREATE TABLE IF NOT EXISTS social_wiring.chave_corretores_parceiros (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id          UUID NOT NULL REFERENCES public.organizations (id) ON DELETE CASCADE,
-    tipo            TEXT NOT NULL
-                        CONSTRAINT chave_portadores_tipo_valido CHECK (tipo IN (
-                            'corretor_parceiro', 'proprietario', 'novo_proprietario')),
     nome            TEXT NOT NULL
-                        CONSTRAINT chave_portadores_nome_tamanho CHECK (char_length(btrim(nome)) BETWEEN 2 AND 120),
-    creci           TEXT CONSTRAINT chave_portadores_creci_tamanho CHECK (creci IS NULL OR char_length(creci) <= 30),
-    telefone        TEXT CONSTRAINT chave_portadores_telefone_tamanho CHECK (telefone IS NULL OR char_length(telefone) <= 32),
+                        CONSTRAINT chave_corretores_parceiros_nome_tamanho CHECK (char_length(btrim(nome)) BETWEEN 2 AND 120),
+    creci           TEXT CONSTRAINT chave_corretores_parceiros_creci_tamanho CHECK (creci IS NULL OR char_length(creci) <= 30),
+    telefone        TEXT CONSTRAINT chave_corretores_parceiros_telefone_tamanho CHECK (telefone IS NULL OR char_length(telefone) <= 32),
     -- 11 digits, no punctuation (the API normalizes); NULL once anonymized
-    cpf             TEXT CONSTRAINT chave_portadores_cpf_formato CHECK (cpf IS NULL OR cpf ~ '^[0-9]{11}$'),
+    cpf             TEXT CONSTRAINT chave_corretores_parceiros_cpf_formato CHECK (cpf IS NULL OR cpf ~ '^[0-9]{11}$'),
     criado_por      UUID,
     anonimizado_em  TIMESTAMPTZ,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 -- one row per person per org: the same CPF is the same person
-CREATE UNIQUE INDEX IF NOT EXISTS chave_portadores_cpf_uq
-    ON social_wiring.chave_portadores (org_id, cpf) WHERE cpf IS NOT NULL;
-CREATE INDEX IF NOT EXISTS chave_portadores_org_nome_idx
-    ON social_wiring.chave_portadores (org_id, lower(nome));
+CREATE UNIQUE INDEX IF NOT EXISTS chave_corretores_parceiros_cpf_uq
+    ON social_wiring.chave_corretores_parceiros (org_id, cpf) WHERE cpf IS NOT NULL;
+CREATE INDEX IF NOT EXISTS chave_corretores_parceiros_org_nome_idx
+    ON social_wiring.chave_corretores_parceiros (org_id, lower(nome));
 
-CREATE OR REPLACE FUNCTION social_wiring.chave_portadores_touch() RETURNS trigger
+CREATE OR REPLACE FUNCTION social_wiring.chave_corretores_parceiros_touch() RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = pg_catalog, social_wiring, pg_temp
 AS $fn$
@@ -134,19 +132,19 @@ BEGIN
     RETURN NEW;
 END;
 $fn$;
-DROP TRIGGER IF EXISTS chave_portadores_touch ON social_wiring.chave_portadores;
-CREATE TRIGGER chave_portadores_touch BEFORE UPDATE ON social_wiring.chave_portadores
-    FOR EACH ROW EXECUTE FUNCTION social_wiring.chave_portadores_touch();
-REVOKE ALL ON FUNCTION social_wiring.chave_portadores_touch() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS chave_corretores_parceiros_touch ON social_wiring.chave_corretores_parceiros;
+CREATE TRIGGER chave_corretores_parceiros_touch BEFORE UPDATE ON social_wiring.chave_corretores_parceiros
+    FOR EACH ROW EXECUTE FUNCTION social_wiring.chave_corretores_parceiros_touch();
+REVOKE ALL ON FUNCTION social_wiring.chave_corretores_parceiros_touch() FROM PUBLIC, anon, authenticated;
 
-ALTER TABLE social_wiring.chave_portadores ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "chave_portadores_service_role" ON social_wiring.chave_portadores;
-CREATE POLICY "chave_portadores_service_role" ON social_wiring.chave_portadores
+ALTER TABLE social_wiring.chave_corretores_parceiros ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "chave_corretores_parceiros_service_role" ON social_wiring.chave_corretores_parceiros;
+CREATE POLICY "chave_corretores_parceiros_service_role" ON social_wiring.chave_corretores_parceiros
     FOR ALL TO service_role USING (true) WITH CHECK (true);
-REVOKE ALL ON TABLE social_wiring.chave_portadores FROM PUBLIC, anon, authenticated, service_role;
-GRANT SELECT, INSERT, UPDATE ON TABLE social_wiring.chave_portadores TO service_role;
-COMMENT ON TABLE social_wiring.chave_portadores IS 'tier:org';
-COMMENT ON COLUMN social_wiring.chave_portadores.cpf IS
+REVOKE ALL ON TABLE social_wiring.chave_corretores_parceiros FROM PUBLIC, anon, authenticated, service_role;
+GRANT SELECT, INSERT, UPDATE ON TABLE social_wiring.chave_corretores_parceiros TO service_role;
+COMMENT ON TABLE social_wiring.chave_corretores_parceiros IS 'tier:org';
+COMMENT ON COLUMN social_wiring.chave_corretores_parceiros.cpf IS
     'Personal data (LGPD). Masked in every list; NULL after anonimizado_em.';
 
 -- ----- 3. chave_events: the seed transition_log primitive on chaves.status ------------------------------------------

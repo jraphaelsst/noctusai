@@ -10,8 +10,11 @@ status in one transaction, compare-and-set on the status the screen saw):
     no_escritorio|com_proprietario|perdida --chave_baixada--> baixada          (admin)
 
 A withdrawal and a handover to the owner carry the SIGNED TERMO (``data.termo``: storage path, sha256, signer,
-signed-at) and the holder snapshot (``data.portador``: tipo + id + nome -- never the CPF: the log is append-only,
-the personal data stays in ``chave_portadores`` where it can be erased). ``data.prazo_devolucao`` is recorded
+signed-at) and the holder snapshot (``data.portador``: tipo + the id of where the person lives + nome -- never the
+CPF: the log is append-only). A holder is always a REFERENCE: a house corretor (``lead_corretores``), a partner
+corretor (``chave_corretores_parceiros``, erasable) or an owner / new owner (a SW ``cliente`` -- the people's source
+of truth; created through the clientes services when missing, never copied here). A typed CPF that already belongs
+to someone is never silently merged: the request is refused with that person so the user confirms who it is. ``data.prazo_devolucao`` is recorded
 (NULL today) so a future deadline needs no new event shape.
 
 Pure of HTTP and of storage: the router does the async I/O (PDF bytes -> storage) around these functions.
@@ -24,11 +27,12 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from noctusai_lib.primitives.exceptions import ConflictError, NotFoundError, ValidationError_
+from noctusai_lib.primitives.exceptions import AppException, ConflictError, NotFoundError, ValidationError_
+from noctusai_lib.primitives.identificador import cpf_dv_valido, mask_doc
 
 from app.modules.chaveiro import documentos as docs
 from app.modules.chaveiro.repo import ChaveiroRepo
-from app.modules.chaveiro.schemas import ChaveCriarBody, ChavePatchBody, PortadorNovo, PortadorRef
+from app.modules.chaveiro.schemas import ChaveCriarBody, ChavePatchBody, ClienteNovo, ParceiroNovo, PortadorRef
 
 #: event type -> (legal from-states, to-state)
 MOVIMENTOS: dict[str, tuple[tuple[str, ...], str]] = {
@@ -77,24 +81,18 @@ def docs_referencia(numero: int) -> str:
     return f"CH-{numero:06d}"
 
 
+def _digitos(valor: Optional[str]) -> str:
+    return re.sub(r"\D", "", valor or "")
+
+
 def normalizar_cpf(cpf: Optional[str]) -> Optional[str]:
+    """A typed CPF -> its 11 digits (seed check-digit rule), None when blank; an invalid one is a 400."""
     if cpf is None or not cpf.strip():
         return None
-    digitos = re.sub(r"\D", "", cpf)
-    if not cpf_valido(digitos):
+    digitos = _digitos(cpf)
+    if not cpf_dv_valido(digitos):
         raise ValidationError_("CPF inválido.", field="cpf")
     return digitos
-
-
-def cpf_valido(d: str) -> bool:
-    if len(d) != 11 or d == d[0] * 11:
-        return False
-    for n in (9, 10):
-        soma = sum(int(d[i]) * (n + 1 - i) for i in range(n))
-        dv = (soma * 10) % 11 % 10
-        if dv != int(d[n]):
-            return False
-    return True
 
 
 def _limpo(texto: Optional[str]) -> Optional[str]:
@@ -113,46 +111,105 @@ class Portador:
     tipo: str
     nome: str
     corretor_id: Optional[str] = None
-    portador_id: Optional[str] = None
+    parceiro_id: Optional[str] = None
+    cliente_id: Optional[str] = None
     cpf: Optional[str] = None
     creci: Optional[str] = None
 
     @property
     def evento(self) -> dict:
         snap: dict[str, Any] = {"tipo": self.tipo, "nome": self.nome}
-        if self.corretor_id:
-            snap["corretor_id"] = self.corretor_id
-        if self.portador_id:
-            snap["portador_id"] = self.portador_id
+        for campo in ("corretor_id", "parceiro_id", "cliente_id"):
+            if getattr(self, campo):
+                snap[campo] = getattr(self, campo)
         return snap
 
 
-def portador_publico(p: dict) -> dict:
-    """An external holder as lists show it: CPF masked, never the digits (LGPD)."""
-    return {"id": p["id"], "tipo": p["tipo"], "nome": p["nome"], "creci": p.get("creci"),
-            "telefone": p.get("telefone"), "cpf_mascarado": docs.mascarar_cpf(p.get("cpf"))}
+class PessoaJaCadastrada(AppException):
+    """409: the typed CPF already belongs to someone. Never merged silently: the screen shows that person
+    (``details.pessoa``, CPF masked) and the user picks them (or corrects the CPF)."""
+
+    def __init__(self, mensagem: str, pessoa: dict) -> None:
+        super().__init__(code="PESSOA_JA_CADASTRADA", message=mensagem, status_code=409,
+                         details={"pessoa": pessoa})
 
 
-def listar_portadores(repo: ChaveiroRepo, org_id: str) -> dict:
-    return {"portadores": [portador_publico(p) for p in repo.listar_portadores(org_id)]}
+def parceiro_publico(p: dict) -> dict:
+    """A partner corretor as lists show it: CPF masked, never the digits (LGPD)."""
+    return {"id": p["id"], "nome": p["nome"], "creci": p.get("creci"), "telefone": p.get("telefone"),
+            "cpf_mascarado": mask_doc(p.get("cpf"))}
 
 
-def _novo_portador(repo: ChaveiroRepo, org_id: str, novo: PortadorNovo, actor_id: Optional[str]) -> dict:
+def listar_parceiros(repo: ChaveiroRepo, org_id: str) -> dict:
+    return {"parceiros": [parceiro_publico(p) for p in repo.listar_parceiros(org_id)]}
+
+
+def _nome_cliente(c: dict) -> str:
+    return (c.get("nome_oficial") or c.get("nome_completo") or c.get("nome") or "").strip() or "Sem nome"
+
+
+def _cpf_impresso(valor: Optional[str]) -> Optional[str]:
+    """The cliente's stored CPF (any punctuation) -> 11 digits for the termo, only when it is a real CPF."""
+    d = _digitos(valor)
+    return d if cpf_dv_valido(d) else None
+
+
+def _nome_digitado(nome: str) -> str:
+    limpo = _limpo(nome)
+    if not limpo or len(limpo) < 2:
+        raise ValidationError_("Informe o nome completo.", field="nome")
+    return limpo
+
+
+def _parceiro(repo: ChaveiroRepo, org_id: str, ref: PortadorRef, actor_id: Optional[str], criar: bool) -> Portador:
+    if ref.parceiro_id:
+        p = repo.obter_parceiro(org_id, ref.parceiro_id)
+        if not p or p.get("anonimizado_em"):
+            raise NotFoundError("Corretor parceiro", ref.parceiro_id)
+    else:
+        novo: ParceiroNovo = ref.novo_parceiro  # type: ignore[assignment]
+        cpf = normalizar_cpf(novo.cpf)
+        if cpf:
+            existente = repo.parceiro_por_cpf(org_id, cpf)
+            if existente and not existente.get("anonimizado_em"):
+                raise PessoaJaCadastrada(
+                    f"Este CPF já é de {existente['nome']}, corretor(a) parceiro(a) já cadastrado(a). "
+                    "Confirme se é a mesma pessoa e escolha-a na lista.",
+                    {"tipo": "corretor_parceiro", "id": existente["id"], "nome": existente["nome"],
+                     "cpf_mascarado": mask_doc(cpf)})
+        dados = {"nome": _nome_digitado(novo.nome), "creci": _limpo(novo.creci), "telefone": _limpo(novo.telefone),
+                 "cpf": cpf, "criado_por": actor_id}
+        p = repo.criar_parceiro(org_id, dados) if criar else {"id": None, **dados}
+    return Portador(tipo="corretor_parceiro", nome=p["nome"], parceiro_id=str(p["id"]) if p.get("id") else None,
+                    cpf=p.get("cpf"), creci=p.get("creci"))
+
+
+def _cliente(repo: ChaveiroRepo, org_id: str, ref: PortadorRef, actor_id: Optional[str], criar: bool) -> Portador:
+    if ref.cliente_id:
+        c = repo.obter_cliente(org_id, ref.cliente_id)
+        if not c:
+            raise NotFoundError("Cliente", ref.cliente_id)
+        return Portador(tipo=ref.tipo, nome=_nome_cliente(c), cliente_id=str(c["id"]), cpf=_cpf_impresso(c.get("cpf")))
+    novo: ClienteNovo = ref.novo_cliente  # type: ignore[assignment]
     cpf = normalizar_cpf(novo.cpf)
     if cpf:
-        existente = repo.portador_por_cpf(org_id, cpf)
-        if existente:  # the same CPF is the same person: reuse, never a duplicate row
-            return existente
-    nome = _limpo(novo.nome)
-    if not nome or len(nome) < 2:
-        raise ValidationError_("Informe o nome completo.", field="nome")
-    return repo.criar_portador(org_id, {"tipo": novo.tipo, "nome": nome, "creci": _limpo(novo.creci),
-                                        "telefone": _limpo(novo.telefone), "cpf": cpf, "criado_por": actor_id})
+        existentes = repo.clientes_por_cpf(org_id, cpf)
+        if existentes:
+            e = existentes[0]
+            raise PessoaJaCadastrada(
+                f"Este CPF já é de {_nome_cliente(e)}, já cadastrado(a) nos clientes. "
+                "Confirme se é a mesma pessoa e escolha-a.",
+                {"tipo": "cliente", "id": str(e["id"]), "nome": _nome_cliente(e), "cpf_mascarado": mask_doc(cpf)})
+    nome = _nome_digitado(novo.nome)
+    cliente_id = (repo.criar_cliente(org_id, nome=nome, celular=_limpo(novo.celular), cpf=cpf, actor_id=actor_id)
+                  if criar else None)
+    return Portador(tipo=ref.tipo, nome=nome, cliente_id=cliente_id, cpf=cpf)
 
 
 def resolver_portador(repo: ChaveiroRepo, org_id: str, ref: PortadorRef, actor_id: Optional[str], *,
                       criar: bool) -> Portador:
-    """The holder named by the request. ``criar=False`` (the termo preview) never writes a new person."""
+    """The holder named by the request. ``criar=False`` (the termo preview) never writes a new person, but refuses a
+    CPF that already belongs to someone exactly like the real move does (the user sees it before signing)."""
     if ref.tipo == "corretor":
         c = repo.obter_corretor(org_id, ref.corretor_id or "")
         if not c:
@@ -160,21 +217,9 @@ def resolver_portador(repo: ChaveiroRepo, org_id: str, ref: PortadorRef, actor_i
         if c.get("ativo") is False:
             raise ValidationError_("Este corretor está inativo.", field="corretor_id")
         return Portador(tipo="corretor", nome=c["nome"], corretor_id=str(c["id"]))
-    if ref.portador_id:
-        p = repo.obter_portador(org_id, ref.portador_id)
-        if not p or p.get("anonimizado_em"):
-            raise NotFoundError("Pessoa", ref.portador_id, feminino=True)
-        if p["tipo"] != ref.tipo:
-            raise ValidationError_("O tipo da pessoa não confere.", field="tipo")
-    elif criar:
-        p = _novo_portador(repo, org_id, ref.novo, actor_id)  # type: ignore[arg-type]
-    else:
-        novo = ref.novo
-        assert novo is not None
-        p = {"id": None, "tipo": novo.tipo, "nome": _limpo(novo.nome) or novo.nome, "creci": _limpo(novo.creci),
-             "cpf": normalizar_cpf(novo.cpf)}
-    return Portador(tipo=p["tipo"], nome=p["nome"], portador_id=str(p["id"]) if p.get("id") else None,
-                    cpf=p.get("cpf"), creci=p.get("creci"))
+    if ref.tipo == "corretor_parceiro":
+        return _parceiro(repo, org_id, ref, actor_id, criar)
+    return _cliente(repo, org_id, ref, actor_id, criar)
 
 
 # ---------------------------------------------------------------- keys -------------------------------------------
