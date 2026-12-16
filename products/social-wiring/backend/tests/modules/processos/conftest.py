@@ -276,7 +276,7 @@ class Mundo:
         from app.modules.processos.documentos_etapas import checklist
 
         eventos = []
-        for e in checklist(self.servico.carregar(org, pid)):
+        for e in checklist(self.servico.carregar(org, pid), hoje=self.servico.hoje()):
             for i in e["itens"]:
                 if e["etapa"] in etapas and not i["opcional"] and i["chave"] not in menos and not i["documento_ids"] and i["situacao"] != "nao_se_aplica":
                     eventos.append(NewEvent("documento_marcado", {"categoria": i["chave"], "parte": i["parte"], "situacao": "recebido"}, metadata={"actor_id": GILSON})

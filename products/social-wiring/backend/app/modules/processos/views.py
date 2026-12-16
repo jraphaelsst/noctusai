@@ -226,7 +226,7 @@ def ficha(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mappin
         "comprador": {"nome": textos.get(p.comprador_texto_id or "")}, "vendedor": None,
         "corretor": _pessoa(nomes, p.corretor_user_id), "valor_proposto_centavos": p.valor_proposto_centavos,
         "escrevente": escrevente_visto(p, textos),
-        "etapa_principal": ep, "etapa_manual": etapa_manual(p, nomes, textos), "regua": regua(p), "trilhas": trilhas, "documentos_por_etapa": documentos_etapas.checklist(p),
+        "etapa_principal": ep, "etapa_manual": etapa_manual(p, nomes, textos), "regua": regua(p), "trilhas": trilhas, "documentos_por_etapa": documentos_etapas.checklist(p, hoje=hoje),
         "proposta": {"rodada_atual": ult.n if ult else None, "ultima": _rodada(ult, nomes, textos) if ult else None,
                      "rodadas": [_rodada(r, nomes, textos) for r in p.rodadas],
                      "composicao_aceita": (_com_banco_texto(p.composicao_final, p.banco_texto_id_final, textos) if p.composicao_final else None), "forma": p.forma, "validade": ult.validade if ult else None,

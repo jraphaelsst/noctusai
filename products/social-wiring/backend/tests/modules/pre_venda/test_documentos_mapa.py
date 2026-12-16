@@ -2,13 +2,16 @@
 the sale stages. Pure functions, no IO: the lead checklist, the sale checklist after the move, the warning a step carries."""
 from __future__ import annotations
 
+from datetime import date
 from types import SimpleNamespace
 
 from app.modules.processos import documentos_etapas as de
 
+HOJE = date(2026, 12, 16)      # any day: these events carry no date, so no certidão here ages
+
 
 def _lead(forma=None, eventos=(), dados=None):
-    return de.checklist_lead([{"tipo": t, "data": d} for t, d in eventos], forma, dados or {})
+    return de.checklist_lead([{"tipo": t, "data": d} for t, d in eventos], forma, dados or {}, hoje=HOJE)
 
 
 def _chaves(linhas, etapa):
@@ -89,21 +92,21 @@ def test_lead_upload_categories_are_the_file_rows_of_the_lead_stages():
 
 
 def test_registry_and_tax_moved_from_accepted_proposal_to_the_proposal():
-    neg = _chaves(de.checklist(_p()), "em_negociacao")
-    nova = _chaves(de.checklist(_p()), "nova")
+    neg = _chaves(de.checklist(_p(), hoje=HOJE), "em_negociacao")
+    nova = _chaves(de.checklist(_p(), hoje=HOJE), "nova")
     assert "matricula" not in neg and "iptu" not in neg
     assert "matricula" in nova and "iptu" in nova and "email_comprador" in nova
 
 
 def test_the_proposal_stage_of_a_sale_does_not_repeat_what_the_accepted_proposal_asks():
-    nova = _chaves(de.checklist(_p()), "nova")
+    nova = _chaves(de.checklist(_p(), hoje=HOJE), "nova")
     assert "identidade_comprador" not in nova and "comprovante_endereco_comprador" not in nova
     assert {"ficha_banco_comprador", "comprovante_renda_comprador", "extrato_fgts_comprador"} <= set(nova)
-    assert not ({"ficha_banco_comprador", "comprovante_renda_comprador"} & set(_chaves(de.checklist(_p("a_vista")), "nova")))
+    assert not ({"ficha_banco_comprador", "comprovante_renda_comprador"} & set(_chaves(de.checklist(_p("a_vista"), hoje=HOJE), "nova")))
 
 
 def test_accepted_proposal_asks_every_party_identity_marriage_and_address():
-    neg = _chaves(de.checklist(_p()), "em_negociacao")
+    neg = _chaves(de.checklist(_p(), hoje=HOJE), "em_negociacao")
     for parte in ("comprador", "vendedor"):
         for base in ("identidade", "certidao_estado_civil", "pacto_antenupcial", "comprovante_endereco"):
             assert f"{base}_{parte}" in neg
@@ -111,13 +114,13 @@ def test_accepted_proposal_asks_every_party_identity_marriage_and_address():
 
 def test_an_old_cpf_upload_still_satisfies_the_buyer_identity():
     p = _p(eventos=[("documento_anexado", {"categoria": "cpf_comprador", "parte": "comprador", "documento_id": "d0"})])
-    assert _chaves(de.checklist(p), "em_negociacao")["identidade_comprador"]["situacao"] == "recebido"
+    assert _chaves(de.checklist(p, hoje=HOJE), "em_negociacao")["identidade_comprador"]["situacao"] == "recebido"
 
 
 def test_cash_deed_asks_the_itbi_and_the_scanned_deed():
-    esc = _chaves(de.checklist(_p("a_vista")), "escritura")
+    esc = _chaves(de.checklist(_p("a_vista"), hoje=HOJE), "escritura")
     assert {"guia_itbi", "comprovante_itbi", "escritura_digitalizada"} <= set(esc)
-    assert _chaves(de.checklist(_p("financiado")), "escritura") == {}
+    assert _chaves(de.checklist(_p("financiado"), hoje=HOJE), "escritura") == {}
 
 
 def test_one_catalog_the_sale_stage_rows_are_drawn_from_the_lead_stage_rows():

@@ -565,7 +565,7 @@ class ProcessoServico:
             lambda: self._nao_vistos(caller, p.id))
         out = views.ficha(p, caller=caller, hoje=self.hoje(), nomes=nomes, textos=textos, imovel=imovel,
                           concorrentes=concorrentes, nao_vistos=nao_vistos)
-        out["passos_possiveis"] = passos.passos_possiveis(p, caller, regras_itbi=self.regras_itbi, ocupante=self._ocupante(caller, p))
+        out["passos_possiveis"] = passos.passos_possiveis(p, caller, regras_itbi=self.regras_itbi, hoje=self.hoje(), ocupante=self._ocupante(caller, p))
         out["agora"] = passos.agora(p, hoje=self.hoje(), nomes=nomes, mostrar_quem=True)
         return out
 
@@ -579,7 +579,7 @@ class ProcessoServico:
         publicos = {c["comentario_id"]: c["texto"] for c in comentarios if c["visibilidade"] == "status"}
         out = views.status(p, caller=caller, hoje=self.hoje(), nomes=nomes, textos=textos, comentarios=publicos,
                            imovel=imovel, nao_vistos=nao_vistos)
-        out["passos_possiveis"] = passos.passos_possiveis(p, caller, regras_itbi=self.regras_itbi, ocupante=self._ocupante(caller, p))      # limited to what THIS caller may do
+        out["passos_possiveis"] = passos.passos_possiveis(p, caller, regras_itbi=self.regras_itbi, hoje=self.hoje(), ocupante=self._ocupante(caller, p))      # limited to what THIS caller may do
         out["agora"] = passos.agora(p, hoje=self.hoje(), nomes=nomes, mostrar_quem=caller.is_staff)
         return out
 

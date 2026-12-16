@@ -401,14 +401,14 @@ def arquivos_de(documentos: Iterable[DocumentoSW]) -> Any:
     from .atendimentos import Arquivos
 
     clientes: dict[str, dict[str, tuple[str, ...]]] = {}
-    certidoes: set[str] = set()
+    certidoes: dict[str, Optional[str]] = {}
     for d in documentos:
         if d.origem == "cliente":
             por_tipo = clientes.setdefault(d.cliente_id, {})
             por_tipo[d.tipo] = (*por_tipo.get(d.tipo, ()), d.id)
         else:
-            certidoes.add(d.id)
-    return Arquivos(clientes=clientes, certidoes=frozenset(certidoes))
+            certidoes[d.id] = d.criado_em          # the age of a certidão whose issue date is unknown
+    return Arquivos(clientes=clientes, certidoes=frozenset(certidoes), certidoes_em=certidoes)
 
 
 def leitura_dos_lados(leads: Optional[LeadsSW], org_id: str, p: Any) -> tuple[dict[str, list[PessoaDoLead]], list[DocumentoSW]]:
@@ -589,7 +589,7 @@ class PartesDaVenda:
 
         p = self.base._staff(caller, pid)
         pessoas, docs = leitura_dos_lados(self.leads, caller.org_id, p)
-        linhas = linhas_das_pessoas(pessoas, [x for xs in pessoas.values() for x in xs], arquivos_de(docs))
+        linhas = linhas_das_pessoas(pessoas, [x for xs in pessoas.values() for x in xs], arquivos_de(docs), hoje=self.base.hoje())
         return {"linhas": resumo_dos_documentos(linhas, docs, pessoas)}
 
     def documento(self, caller: Any, pid: str, origem: str, doc: str) -> DocumentoSW:

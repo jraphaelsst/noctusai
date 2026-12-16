@@ -9,6 +9,7 @@ A lead upload carried into the sale keeps its `categoria`, so the sale checklist
 
 - `recebido`      -- a confirmed `documento_anexado` carries its `categoria` (and `parte`), OR a person marked it received (`documento_marcado`);
 - `nao_se_aplica` -- a person marked it not applicable (`documento_marcado`), e.g. no prenuptial agreement, no company party;
+- `vencida`       -- a certidão row whose only files are older than `VALIDADE_CERTIDAO_DIAS` (owner 2026-12-16): it says when it ran out, to redo it;
 - `falta`         -- anything else.
 
 A missing document WARNS and never blocks a step: nothing here is a guard of the pack. ONE exception (owner decision 2026-12-14): the FIRST
@@ -20,13 +21,51 @@ The event `documento_marcado` carries ids/enums only (`categoria`, `parte`, `sit
 """
 from __future__ import annotations
 
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Iterable, Mapping, Optional
+from zoneinfo import ZoneInfo
 
+from app.modules.card_hub.contrato_gerador.politica import POLITICA_PADRAO
 from app.modules.certidoes import registry
 
 from .domain import Processo
 
 SITUACOES_MARCAVEIS = ("recebido", "nao_se_aplica", "falta")
+
+#: The owner's rule (2026-12-16): a certidão counts for 30 days from its issue (the issue day is day 1) and must still count when the deal is
+#: signed; from day 31 on it is redone -- a new deal years later or the SAME deal dragging on. The house rule, never the issuer's `validade_ate`.
+#: ONE number with the contract gate (`politica.certidao_max_dias`, `(assinatura - emitida_em).days >= N` is too old): never a second literal.
+#: Identity documents (RG, CPF, CNH, CIN) never expire under it: only the rows of `tipo == "certidao"` are judged.
+VALIDADE_CERTIDAO_DIAS: int = POLITICA_PADRAO.certidao_max_dias
+_FUSO = ZoneInfo("America/Sao_Paulo")
+
+
+def _dia(v: Any) -> Optional[date]:
+    """The office's calendar day of a date, a datetime or an ISO string (a moment is read in São Paulo, never UTC)."""
+    if v is None or v == "":
+        return None
+    if isinstance(v, datetime):
+        return (v if v.tzinfo else v.replace(tzinfo=timezone.utc)).astimezone(_FUSO).date()
+    if isinstance(v, date):
+        return v
+    s = str(v)
+    return date.fromisoformat(s) if len(s) == 10 else _dia(datetime.fromisoformat(s.replace("Z", "+00:00")))
+
+
+def vencimento_certidao(emitida_em: Any, criado_em: Any, hoje: date) -> Optional[dict[str, str]]:
+    """THE age rule of a certidão, for every place a file of one comes from (the sale's upload, the linked card, the parties' SW leads).
+    Counted from `emitida_em`, else from when the file entered the system (`criado_em`). None while it still counts; else
+    `{"emitida_em", "vencida_em"}` (ISO days; `vencida_em` = the first day it no longer counts). A file with no date at all is not judged."""
+    base = _dia(emitida_em) or _dia(criado_em)
+    if base is None or (hoje - base).days < VALIDADE_CERTIDAO_DIAS:
+        return None
+    return {"emitida_em": base.isoformat(), "vencida_em": (base + timedelta(days=VALIDADE_CERTIDAO_DIAS)).isoformat()}
+
+
+def mais_recente(vencidas: Iterable[Optional[Mapping[str, str]]]) -> Optional[dict[str, str]]:
+    """The newest of several expired certidões (the one to show: it says when the last good one ran out)."""
+    vs = [dict(v) for v in vencidas if v]
+    return max(vs, key=lambda v: v["emitida_em"]) if vs else None
 
 #: stage key -> (label of the stage, the track whose steps carry the warning; None = the proposal phase / any stage)
 ETAPAS: tuple[tuple[str, str, Optional[str]], ...] = (
@@ -179,6 +218,15 @@ def _marcas_de(eventos: Iterable[Any]) -> dict[tuple[str, str], str]:
     return out
 
 
+def _em(e: Any) -> Any:
+    return e.get("em") if isinstance(e, dict) else getattr(e, "em", None)
+
+
+def enviados_em(eventos: Iterable[Any]) -> dict[str, Any]:
+    """`{documento_id: when it was confirmed}` of every upload of a log: the file's date, from which a certidão without its issue date ages."""
+    return {d.get("documento_id") or "": _em(e) for e in eventos for t, d in [_td(e)] if t == "documento_anexado" and d.get("categoria")}
+
+
 def recebidos_de(eventos: Iterable[Any]) -> dict[tuple[str, str], list[str]]:
     """`{(categoria, parte): [documento_id...]}` of every confirmed upload (`documento_anexado`) of a log, lead or sale."""
     out: dict[tuple[str, str], list[str]] = {}
@@ -190,8 +238,10 @@ def recebidos_de(eventos: Iterable[Any]) -> dict[tuple[str, str], list[str]]:
 
 
 def _montar(etapas: Iterable[tuple[str, str, Optional[str]]], financiado: bool, marcas: dict[tuple[str, str], str],
-            recebidos: dict[tuple[str, str], list[str]], dados: Optional[dict[str, bool]] = None) -> list[dict[str, Any]]:
-    """The rows of `etapas`, drawn from the ONE catalog. `dados` (lead): data rows are received when the record has them (nobody types)."""
+            recebidos: dict[tuple[str, str], list[str]], datas: Mapping[str, Any], hoje: date, dados: Optional[dict[str, bool]] = None) -> list[dict[str, Any]]:
+    """The rows of `etapas`, drawn from the ONE catalog. `dados` (lead): data rows are received when the record has them (nobody types).
+    A certidão row counts only its files younger than `VALIDADE_CERTIDAO_DIAS` on `hoje`; with only older ones it is `vencida` (a warning, like
+    `falta`, never a block). A manual "recebido" does not revive an expired file."""
     cat = catalogo()
     out: list[dict[str, Any]] = []
     for etapa, rotulo, trilha in etapas:
@@ -201,30 +251,45 @@ def _montar(etapas: Iterable[tuple[str, str, Optional[str]]], financiado: bool, 
                 continue
             pares = [(c, it["parte"]) for c in CATEGORIAS_EQUIVALENTES.get(it["chave"], (it["chave"],))]
             ids = [i for par in pares for i in recebidos.get(par, [])]
+            vencidas = {i: v for i in ids if it["tipo"] == "certidao" and (v := vencimento_certidao(None, datas.get(i), hoje))}
+            ids = [i for i in ids if i not in vencidas]
             marca = next((marcas[par] for par in pares if par in marcas), None)
             tem_dado = bool(dados and it["dado"] and dados.get(it["chave"]))
-            situacao = "nao_se_aplica" if marca == "nao_se_aplica" else ("recebido" if (ids or marca == "recebido" or tem_dado) else "falta")
-            itens.append({"chave": it["chave"], "rotulo": it["rotulo"], "parte": it["parte"], "tipo": it["tipo"], "situacao": situacao,
-                          "documento_ids": [i for i in ids if i], "opcional": it["opcional"], "dado": it["dado"], "trilha": trilha, "etapa": etapa})
+            situacao = ("nao_se_aplica" if marca == "nao_se_aplica" else "recebido" if (ids or tem_dado or (marca == "recebido" and not vencidas))
+                        else "vencida" if vencidas else "falta")
+            item = {"chave": it["chave"], "rotulo": it["rotulo"], "parte": it["parte"], "tipo": it["tipo"], "situacao": situacao,
+                    "documento_ids": [i for i in ids if i], "opcional": it["opcional"], "dado": it["dado"], "trilha": trilha, "etapa": etapa}
+            if situacao == "vencida":
+                item["vencida"] = mais_recente(vencidas.values())
+            itens.append(item)
         out.append({"etapa": etapa, "rotulo": rotulo, "trilha": trilha, "itens": itens,
-                    "faltando": sum(1 for i in itens if i["situacao"] == "falta" and not i["opcional"])})
+                    "faltando": sum(1 for i in itens if i["situacao"] in FALTANDO and not i["opcional"])})
     return out
 
 
-def checklist(p: Processo) -> list[dict[str, Any]]:
-    """The per-stage checklist of this sale, stages in order. Items that do not fit the sale (a bank form in a cash sale) are left out."""
+#: The situations that still owe the row (a warning on the step, never a block).
+FALTANDO = ("falta", "vencida")
+
+
+def _rotulo_faltando(i: Mapping[str, Any]) -> str:
+    return f"{i['rotulo']} (vencida)" if i["situacao"] == "vencida" else i["rotulo"]
+
+
+def checklist(p: Processo, *, hoje: date) -> list[dict[str, Any]]:
+    """The per-stage checklist of this sale on `hoje` (the office's day), stages in order. Items that do not fit the sale (a bank form in a cash
+    sale) are left out."""
     financiado = bool(p.modalidade and p.modalidade in {"financiado", "fgts"})
-    return _montar(ETAPAS, financiado, _marcas_de(p.eventos), recebidos_de(p.eventos))
+    return _montar(ETAPAS, financiado, _marcas_de(p.eventos), recebidos_de(p.eventos), enviados_em(p.eventos), hoje)
 
 
 # ----------------------------------------------------------------------------- the lead (pre_venda) view of the same catalog
 
 
-def checklist_lead(eventos: Iterable[Any], forma_pagamento: Optional[str], dados: dict[str, bool]) -> list[dict[str, Any]]:
+def checklist_lead(eventos: Iterable[Any], forma_pagamento: Optional[str], dados: dict[str, bool], *, hoje: date) -> list[dict[str, Any]]:
     """The lead stages of the catalog for ONE lead case: its own uploads (`documento_anexado` on the case stream) and the data the record
     holds (`dados`: name, phone, how it pays, e-mail). The credit rows only once the lead is financed (owner: financed only)."""
     eventos = list(eventos)
-    return _montar(ETAPAS_LEAD, forma_pagamento == "financiado", _marcas_de(eventos), recebidos_de(eventos), dados)
+    return _montar(ETAPAS_LEAD, forma_pagamento == "financiado", _marcas_de(eventos), recebidos_de(eventos), enviados_em(eventos), hoje, dados)
 
 
 def etapa_do_lead(situacao: str, forma_pagamento: Optional[str]) -> Optional[str]:
@@ -235,7 +300,7 @@ def etapa_do_lead(situacao: str, forma_pagamento: Optional[str]) -> Optional[str
 
 def avisos_lead(linhas: list[dict[str, Any]]) -> dict[str, list[str]]:
     """`{comando: [labels of what is missing]}` for the lead steps that warn (advisory, never a block); a command with nothing missing is absent."""
-    falta = {e["etapa"]: [i["rotulo"] for i in e["itens"] if i["situacao"] == "falta" and not i["opcional"]] for e in linhas}
+    falta = {e["etapa"]: [_rotulo_faltando(i) for i in e["itens"] if i["situacao"] in FALTANDO and not i["opcional"]] for e in linhas}
     out = {c: [r for e in etapas for r in falta.get(e, [])] for c, etapas in ETAPAS_DO_COMANDO_LEAD.items()}
     return {c: v for c, v in out.items() if v}
 
@@ -246,13 +311,13 @@ def categorias_do_lead() -> dict[str, dict[str, Any]]:
     return {i["chave"]: i for etapa, _, _ in ETAPAS_LEAD for i in cat[etapa] if not i["dado"]}
 
 
-def faltando_da_trilha(p: Processo, trilha: str) -> list[str]:
-    """Labels of what is missing for the stage whose track is `trilha` (empty when nothing is). Advisory: it never blocks."""
-    return [i["rotulo"] for e in checklist(p) if e["trilha"] == trilha for i in e["itens"] if i["situacao"] == "falta" and not i["opcional"]]
+def faltando_da_trilha(p: Processo, trilha: str, *, hoje: date) -> list[str]:
+    """Labels of what is missing (or expired) for the stage whose track is `trilha` (empty when nothing is). Advisory: it never blocks."""
+    return [_rotulo_faltando(i) for e in checklist(p, hoje=hoje) if e["trilha"] == trilha for i in e["itens"] if i["situacao"] in FALTANDO and not i["opcional"]]
 
 
-#: Why a row still stops the contract.
-SEM_ARQUIVO, MARCADO_SEM_ARQUIVO, SEM_INFORMACAO = "sem_arquivo", "marcado_sem_arquivo", "sem_informacao"
+#: Why a row is still listed as missing for the contract (a warning only since 2026-12-16).
+SEM_ARQUIVO, MARCADO_SEM_ARQUIVO, SEM_INFORMACAO, VENCIDA = "sem_arquivo", "marcado_sem_arquivo", "sem_informacao", "vencida"
 
 
 def _ate_contrato() -> frozenset[str]:
@@ -261,14 +326,16 @@ def _ate_contrato() -> frozenset[str]:
     return frozenset(ordem[: ordem.index("contrato") + 1])
 
 
-def faltando_para_gerar(p: Processo, no_card: Optional[Mapping[str, Any]] = None) -> list[dict[str, Any]]:
-    """The checklist rows that stop the contract, in the order of the screen: required, fitting this sale, not marked "não se aplica", and
-    without a file IN the system (a file deleted on request no longer counts). A data row is satisfied by what the checklist shows.
-    `no_card`: the rows the linked card answers (`documentos_card.linhas_no_card`); one it answers in part says who still lacks the document."""
+def faltando_para_gerar(p: Processo, no_card: Optional[Mapping[str, Any]] = None, *, hoje: date) -> list[dict[str, Any]]:
+    """The checklist rows the contract still lacks (a warning, never a stop), in the order of the screen: required, fitting this sale, not
+    marked "não se aplica", and without a file IN the system (a file deleted on request no longer counts). A data row is satisfied by what the
+    checklist shows. `no_card`: the rows the linked card / the parties' leads answer (`documentos_card`); one answered in part says who still
+    lacks the document. A certidão older than `VALIDADE_CERTIDAO_DIAS` on `hoje`, wherever it came from, answers nothing: when nothing younger
+    answers the row, it is listed `vencida` with its dates (`vencida`: the newest expired one)."""
     removidos = {d.get("documento_id") for t, d in map(_td, p.eventos) if t == "documento_removido_a_pedido"}
     valem = _ate_contrato()
     out: list[dict[str, Any]] = []
-    for e in checklist(p):
+    for e in checklist(p, hoje=hoje):
         if e["etapa"] not in valem:
             continue
         for i in e["itens"]:
@@ -279,10 +346,14 @@ def faltando_para_gerar(p: Processo, no_card: Optional[Mapping[str, Any]] = None
             elif [d for d in i["documento_ids"] if d not in removidos] or ((card := (no_card or {}).get(i["chave"])) and card.completo):
                 motivo = None
             else:
-                motivo = MARCADO_SEM_ARQUIVO if i["situacao"] == "recebido" and not i["documento_ids"] else SEM_ARQUIVO
+                vencida = None if i["dado"] else mais_recente([i.get("vencida"), *(getattr(card, "vencidas", ()) if card else ())])
+                motivo = (VENCIDA if vencida else MARCADO_SEM_ARQUIVO if i["situacao"] == "recebido" and not i["documento_ids"] else SEM_ARQUIVO)
             if motivo:
-                out.append({"chave": i["chave"], "rotulo": i["rotulo"], "parte": i["parte"], "etapa": e["etapa"], "etapa_rotulo": e["rotulo"], "motivo": motivo,
-                            "falta_de": list(card.falta_de) if not i["dado"] and card else []})
+                linha = {"chave": i["chave"], "rotulo": i["rotulo"], "parte": i["parte"], "etapa": e["etapa"], "etapa_rotulo": e["rotulo"], "motivo": motivo,
+                         "falta_de": list(card.falta_de) if not i["dado"] and card else []}
+                if motivo == VENCIDA:
+                    linha["vencida"] = vencida
+                out.append(linha)
     return out
 
 

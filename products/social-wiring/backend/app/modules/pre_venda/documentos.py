@@ -33,7 +33,7 @@ from app.modules import documentos_coleta as coleta
 from app.modules.processos import documentos_etapas as de
 
 from . import catalogo as cat, schemas
-from .domain import Caller, Caso
+from .domain import Caller, Caso, hoje_de
 from .service import Resultado, _juntos
 from .errors import conflito, erro, invalido, lista_422, nao_encontrado, proibido
 
@@ -170,7 +170,8 @@ class DocumentoLeadServico:
         pessoas, rows, (_, cfg, existe) = _juntos(
             lambda: self.base.fontes.pessoas(caller.org_id, [caso.cliente_id] if caso.cliente_id else []),
             lambda: self.base.repo.listar_documentos(caller.org_id, caso.id), lambda: self.base.config(caller.org_id))
-        linhas = de.checklist_lead(caso.eventos, caso.forma_pagamento, dados_do_lead(caso, pessoas.get(caso.cliente_id or "", {})))
+        linhas = de.checklist_lead(caso.eventos, caso.forma_pagamento, dados_do_lead(caso, pessoas.get(caso.cliente_id or "", {})),
+                                  hoje=hoje_de(self.base.clock()))
         etapa = de.etapa_do_lead(caso.situacao, caso.forma_pagamento) if caso.aberto or caso.situacao == "proposta" else None
         return {"caso_id": caso.id, "etapa_atual": etapa, "etapas": linhas, "avisos": de.avisos_lead(linhas),
                 "documentos": [self._publico(r) for r in rows if r["estado"] == "confirmado"],

@@ -62,7 +62,7 @@ def test_marked_received_without_a_file_is_still_listed_and_the_checklist_keeps_
     [falta] = prontidao(mundo, pid)["documentos_faltando"]
     assert (falta["chave"], falta["motivo"]) == ("iptu", "marcado_sem_arquivo")
     assert gerar(mundo, pid).status_code == 201                                     # listed as a warning, never a stop (2026-12-16)
-    linha = next(i for e in checklist(mundo.servico.carregar(ORG, pid)) for i in e["itens"] if i["chave"] == "iptu")
+    linha = next(i for e in checklist(mundo.servico.carregar(ORG, pid), hoje=mundo.servico.hoje()) for i in e["itens"] if i["chave"] == "iptu")
     assert linha["situacao"] == "recebido"
 
 
@@ -90,7 +90,7 @@ def test_the_bank_papers_are_asked_only_of_a_financed_sale(mundo, modalidade, pe
 
 def test_documents_of_the_later_stages_do_not_stop_it(mundo):
     pid = venda(mundo)
-    depois = [i["chave"] for e in checklist(mundo.servico.carregar(ORG, pid)) if e["etapa"] in ("sinal", "financiamento") for i in e["itens"]
+    depois = [i["chave"] for e in checklist(mundo.servico.carregar(ORG, pid), hoje=mundo.servico.hoje()) if e["etapa"] in ("sinal", "financiamento") for i in e["itens"]
               if i["situacao"] == "falta"]
     assert "comprovante_sinal" in depois and "contrato_banco" in depois
     assert prontidao(mundo, pid)["documentos_faltando"] == []
@@ -98,7 +98,7 @@ def test_documents_of_the_later_stages_do_not_stop_it(mundo):
 
 def test_a_file_deleted_on_request_no_longer_counts(mundo):
     pid = venda(mundo)
-    doc = next(i["documento_ids"][0] for e in checklist(mundo.servico.carregar(ORG, pid)) for i in e["itens"] if i["chave"] == "matricula")
+    doc = next(i["documento_ids"][0] for e in checklist(mundo.servico.carregar(ORG, pid), hoje=mundo.servico.hoje()) for i in e["itens"] if i["chave"] == "matricula")
     mundo.es.append(ORG, "processo_venda", pid, [NewEvent("documento_removido_a_pedido", {"documento_id": doc})], expected_version=ANY_VERSION)
     assert [(f["chave"], f["motivo"]) for f in prontidao(mundo, pid)["documentos_faltando"]] == [("matricula", "sem_arquivo")]
 
@@ -116,5 +116,5 @@ def test_missing_documents_and_missing_data_are_two_lists(mundo):
 
 def test_a_missing_document_still_only_warns_on_the_other_steps(mundo):
     pid = mundo.processo_em_andamento()
-    assert "iptu" in {i["chave"] for e in checklist(mundo.servico.carregar(ORG, pid)) for i in e["itens"] if i["situacao"] == "falta"}
+    assert "iptu" in {i["chave"] for e in checklist(mundo.servico.carregar(ORG, pid), hoje=mundo.servico.hoje()) for i in e["itens"] if i["situacao"] == "falta"}
     mundo.abrir_contrato(pid)                                                       # both steps of the contract track are accepted
