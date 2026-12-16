@@ -140,6 +140,8 @@
     "423_pre_venda_documentos.sql": "6600e3633a015877816024561062be74bd332e5166cfd567a8cfebdf049b11e7",
     "426_processo_extracao_documentos.sql": "d41cfc4b10452ba6466aa40d8dc81526fa047abf408757ad96332083c4fe965e",
     "428_outbox.sql": "40978c1a97452696fa9143dea714999dad4ba0d3135da6a5c95660a92406de0d",
-    "429_vista_saida.sql": "68a6c281606791dddac45cd0ba90c6d25409ac7c9f81e3d30623f7f4735ef710"
+    "429_vista_saida.sql": "68a6c281606791dddac45cd0ba90c6d25409ac7c9f81e3d30623f7f4735ef710",
+    "430_imovel_historico_envio_vista_reagendado.sql": "e4d17abf2df7240eb33bae22152a5e29b6df060f0156d0dfa476a23bba17213a",
+    "431_julia_videos_prontos_mensagens.sql": "13b97f613936d67ee572286b6b63f296bcb5b6997b8f45b4f935a24c8a542c9f"
   }
 }
