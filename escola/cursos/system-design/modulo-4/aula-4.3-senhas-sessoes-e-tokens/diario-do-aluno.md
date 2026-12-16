@@ -13,3 +13,4 @@
 | A aula ficou longa, curta ou no ponto? | |
 | Resposta do exercício (a escada em cinco tabelas + revisão do código da IA + sessão ou token) | |
 | Uma frase: o que você leva desta aula? | |
+| A parte "Aprofundando" ficou clara? Onde travou? |  |

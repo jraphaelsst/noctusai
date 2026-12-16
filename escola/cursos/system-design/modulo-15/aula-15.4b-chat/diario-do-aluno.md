@@ -13,4 +13,5 @@
 | A aula ficou longa, curta ou no ponto? | |
 | Resposta do exercício (fluxo do grupo com os três tiques + tabela de mensagens + a reconexão simulada) | |
 | A IA discordou de alguma decisão sua? Qual, e o que você decidiu? | |
+| A parte "Aprofundando" ficou clara? Onde travou? | |
 | Uma frase: o que você leva desta aula? | |

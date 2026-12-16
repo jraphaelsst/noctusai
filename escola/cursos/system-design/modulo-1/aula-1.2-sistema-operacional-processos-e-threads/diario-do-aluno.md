@@ -12,4 +12,5 @@
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
 | Resposta do exercício (threads e memória com N = 10, 100 e 1.000 + o seu `ulimit -n` + a sua explicação) | |
+| A parte "Aprofundando" ficou clara? Onde travou? | |
 | Uma frase: o que você leva desta aula? | |

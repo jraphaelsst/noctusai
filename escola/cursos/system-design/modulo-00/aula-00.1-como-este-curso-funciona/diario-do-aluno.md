@@ -12,4 +12,5 @@
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
 | Resposta do exercício (a ficha do projeto-espinha: nome, quem usa, ação principal, por que este) | |
+| A parte "Aprofundando" ficou clara? Onde travou? | |
 | Uma frase: o que você leva desta aula? | |

@@ -12,4 +12,5 @@
 | O exemplo da aula funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
 | Resposta do exercício (orçamento de desempenho do projeto: meta, números antes e depois, correção, revisão dos seis anti-padrões) | |
+| A parte "Aprofundando" ficou clara? Onde travou? | |
 | Uma frase: o que você leva desta aula? | |

@@ -13,4 +13,5 @@
 | A aula ficou longa, curta ou no ponto? | |
 | Resposta do exercício (o caso do armazenamento de arquivos: o que testa, estimativas, upload, download e, se fez, a sincronização) | |
 | A IA discordou de alguma decisão sua? Qual, e o que você decidiu? | |
+| A parte "Aprofundando" ficou clara? Onde travou? | |
 | Uma frase: o que você leva desta aula? | |

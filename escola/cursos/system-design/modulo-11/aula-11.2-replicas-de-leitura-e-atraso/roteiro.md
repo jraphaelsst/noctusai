@@ -5,16 +5,16 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 11 · Dados distribuídos I: replicação e particionamento |
-| Duração-alvo | ~5,4 min de narração (≈ 940 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~10,7 min de narração (≈ 1.877 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 699 palavras; a seção "Com a IA" tem ≈ 316 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno explica como funcionam a primária e as réplicas de leitura, de onde vem o dado "velho" (atraso de replicação) e separa **leitura de decisão** (vai à primária, dentro da transação) de **leitura de exibição** (pode ir à réplica); aplica "ler as próprias escritas" pela posição no log e mantém na primária a requisição que acabou de escrever. |
 | Pré-requisito | Aulas 3.3 (transações), 6.6 (cache) e 11.1 |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V04` [13:30–16:31] (réplica de leitura separa escrita e leitura no nível do banco; não é CQRS) · `E1:V28` [09:31–12:00] (saldo antigo numa réplica deixa transferir de novo) · `E1:V32` [14:00–18:32] (separar escrita e leitura é só configuração no ORM; o problema é a consistência) · `E1:V26` [05:01] (réplica escala leitura) · DDIA cap. 5 (log de replicação, atraso, ler as próprias escritas, leituras monotônicas) · S3-P2 §3 #2 · S3 insights I2-52 (a janela do atraso é a consistência eventual) e I2-54 (separar conexões é fácil; o raciocínio de consistência é o difícil) · DDIA cap. 5 (ler as próprias escritas lembrando a posição da última escrita no log) · documentação do PostgreSQL (`pg_current_wal_lsn`, `pg_last_wal_replay_lsn`) e do MySQL (`WAIT_FOR_EXECUTED_GTID_SET`) |
 | Aplicação de referência | "postei e não apareceu no meu perfil" no Instagram, real (ver `../../APLICACOES-DE-REFERENCIA.md`). Só comportamento observável; nada sobre o banco interno do app. |
 | Precisão (METODOLOGIA §4) | (1) primária e réplica, não os nomes antigos master/slave; (2) atraso normal é de milissegundos a poucos segundos, e cresce sob carga ou falha (a fonte fala em "horas ou dias", que é sintoma de problema, não o normal); (3) réplica escala leitura na horizontal, não escrita nem armazenamento; (4) a regra que falta na fonte: **nunca confira saldo numa réplica nem num cache**, decisão lê da primária dentro da transação. |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (15 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): "ler as próprias escritas" pela posição no log (não por tempo); seção "a armadilha da mesma requisição" (criar e buscar cai na réplica; a requisição que escreveu fica na primária); bloco "Com a IA"; pergunta 2 virou cenário |
-| Produção (vídeo) | não produzida |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): "ler as próprias escritas" pela posição no log (não por tempo); seção "a armadilha da mesma requisição" (criar e buscar cai na réplica; a requisição que escreveu fica na primária); bloco "Com a IA"; pergunta 2 virou cenário · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 14 perguntas; partes A1–A4 (medir o atraso no PostgreSQL e no MySQL, com a armadilha da primária sem escrita e o `NULL` que não é zero; ler as próprias escritas pela posição no log, passo a passo; contas de dívida, tempo para alcançar e leitura somada; prender o usuário a uma réplica e réplica não é backup); teste com ponteiros; narração sem mudança (939 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -90,15 +90,153 @@ Duas coisas de quem trabalha com isso.
 Separar escrita e leitura é fácil: a maioria dos frameworks aceita uma conexão de escrita e uma lista de conexões de leitura, e pronto. O difícil é o raciocínio que vem depois: qual leitura pode chegar atrasada. É aí que nascem os erros de saldo.
 E não confunda réplica com CQRS. Réplica é o mesmo modelo de dados copiado. CQRS separa modelos diferentes para escrever e para ler, e você vai ver isso no módulo treze. A réplica é só a porta de entrada.
 
-### 8. Com a IA (≈ 30 s)
+### 8. Aprofundando (≈ 4 min)
 
-**TELA:** uma janela de conversa genérica gera a configuração de "escrita: primária; leitura: réplicas" e um trecho de código. Duas linhas acendem na cor de alerta: "conferir saldo → conexão de leitura" e "criar e depois buscar → conexão de leitura". Um cartão de conferência ao lado: "esta leitura decide algo?" e "esta requisição já escreveu?".
+**TELA:** a primária e as réplicas da aula recuam. Na frente, o título **Aprofundando** e quatro marcadores: "A1 · medir o atraso", "A2 · ler as próprias escritas pelo log", "A3 · contas de réplica", "A4 · réplica fixa e o que réplica não é".
 
 **NARRAÇÃO:**
-A IA monta a separação entre escrita e leitura em minutos. O que ela não sabe é qual leitura decide alguma coisa no seu negócio.
-Revise dois pontos. Ela costuma mandar para a réplica toda consulta de leitura, inclusive a que confere saldo, estoque ou permissão. E ela não prende na primária a requisição que acabou de escrever. Dê a ela a sua lista de leituras de decisão, e peça um teste que simule um segundo de atraso.
+Até aqui, o básico: primária, réplicas, o atraso e a regra da leitura de decisão. Agora, vamos aprofundar em quatro partes. Como medir o atraso de verdade, como ler as próprias escritas com precisão, três contas de réplica, e como prender o usuário a uma réplica.
 
-### 9. Fechamento (≈ 20 s)
+#### A1 — Medir o atraso de verdade (e a armadilha da madrugada)
+
+**TELA:** "PostgreSQL, na primária", com uma linha por réplica no resultado.
+
+```sql
+SELECT client_addr, state, write_lag, flush_lag, replay_lag,
+       pg_wal_lsn_diff(pg_current_wal_lsn(), replay_lsn) AS bytes_atras
+FROM pg_stat_replication;
+```
+
+As colunas `replay_lag` e `bytes_atras` acendem.
+
+**NARRAÇÃO:**
+O alarme de atraso da seção cinco precisa de um número. Veja onde ele está.
+No PostgreSQL, na primária, a consulta da tela devolve uma linha por réplica. Olhe duas colunas.
+Replay lag é o tempo até a réplica aplicar a mudança. É o que importa para quem lê dela.
+Bytes atrás é quanto registro de mudanças, o log, ainda falta aplicar, medido em bytes.
+
+**TELA:** "PostgreSQL, na réplica":
+
+```sql
+SELECT now() - pg_last_xact_replay_timestamp() AS atraso;
+```
+
+Um relógio de madrugada: a primária sem nenhuma escrita, a réplica em dia, e o número "atraso" subindo sem parar, na cor de alerta. Duas saídas: "comparar posições no log (A2)" · "batida: uma linha atualizada a cada poucos segundos na primária".
+
+**NARRAÇÃO:**
+Na réplica, a consulta da tela mede o tempo desde a última transação aplicada.
+Aqui mora uma armadilha. De madrugada, se a primária não recebe nenhuma escrita, esse número cresce sem parar. A réplica está em dia; só não há nada novo para aplicar.
+Para não gerar alarme falso, há duas saídas. Compare também as posições no log, como na próxima parte. Ou grave uma **batida** na primária: uma linha atualizada a cada poucos segundos, só para ter sempre algo novo.
+
+**TELA:** "MySQL, na réplica":
+`SHOW REPLICA STATUS\G` (antes da 8.0.22: `SHOW SLAVE STATUS\G`) → `Seconds_Behind_Source` (antes: `Seconds_Behind_Master`). Um valor `NULL` aparece com a etiqueta "replicação parada · pior caso, não zero".
+
+**NARRAÇÃO:**
+No MySQL, o comando da tela, na réplica, mostra um campo com os segundos de atraso. Os nomes mudaram de versão para versão, e a tela traz os dois.
+E atenção: o valor vazio, o NULL, não quer dizer zero. Quer dizer que a replicação está parada. É o pior caso, não o melhor.
+
+#### A2 — "Ler as próprias escritas" pela posição no log, no PostgreSQL
+
+**TELA:** quatro passos, com o usuário, a primária e uma réplica.
+1. depois de gravar, na primária: `SELECT pg_current_wal_lsn();` → `3/A1B2C3D8` (o **LSN**)
+2. guardar o LSN na sessão do usuário (cookie ou cache), por alguns minutos
+3. na próxima leitura, na réplica: `SELECT pg_last_wal_replay_lsn() >= '3/A1B2C3D8'::pg_lsn;`
+4. verdadeiro → lê da réplica · falso → outra réplica ou a primária
+
+No rodapé: "MySQL: GTIDs · princípio: comparar posições, nunca chutar um tempo".
+
+**NARRAÇÃO:**
+Na seção quatro, você viu a ideia de ler as próprias escritas. Aqui vai a versão precisa, em quatro passos.
+Um: depois de gravar, a aplicação pergunta à primária a posição atual do log. Ela devolve um código como o da tela. Essa posição se chama **LSN**.
+Dois: a aplicação guarda esse valor junto com a sessão do usuário, num cookie ou no cache, por alguns minutos.
+Três: na próxima leitura desse usuário, pergunta à réplica até onde ela já aplicou, e compara com o valor guardado.
+Quatro: se a réplica já passou daquela posição, lê dela. Se não, tenta outra réplica, ou vai à primária.
+Outros bancos têm o mesmo mecanismo com outro nome. No MySQL, são os identificadores globais de transação. O princípio é sempre o mesmo: comparar posições, nunca chutar um tempo.
+
+#### A3 — Contas de réplica: quanto falta e quanto demora para alcançar
+
+**TELA:** três contas, com o selo "valores de exemplo".
+- **Mudanças devidas** = atraso × taxa de escrita = 3 s × 500/s = **1.500**
+- **Tempo para alcançar:** fila = 120 s × 1.000/s = 120.000 · recupera 1.500 − 1.000 = 500/s · 120.000 ÷ 500 = **240 s** · se aplica menos do que a primária escreve → o atraso só cresce → tirar do rodízio
+- **Leitura somada:** 3 réplicas × 4.000/s = **12.000/s** de exibição (meça a sua) · cada réplica também aplica todas as escritas (§5)
+
+**NARRAÇÃO:**
+Três contas, com valores de exemplo.
+A primeira: quantas mudanças a réplica está devendo. É o atraso vezes a taxa de escrita. Três segundos de atraso, com quinhentas escritas por segundo, dá mil e quinhentas mudanças que quem lê da réplica não vê.
+A segunda: quanto demora para a réplica alcançar. Atraso de cento e vinte segundos, com a primária escrevendo mil por segundo: a fila é de cento e vinte mil mudanças. Se a réplica aplica mil e quinhentas por segundo, ela recupera a diferença, quinhentas por segundo. Leva duzentos e quarenta segundos, quatro minutos, para zerar.
+Mas, se ela aplica menos do que a primária escreve, o atraso só cresce. Tire a réplica do rodízio e investigue.
+A terceira: quanta leitura as réplicas somam. Cada réplica aguenta algumas milhares de consultas de exibição por segundo; meça a sua. Três réplicas de quatro mil somam doze mil por segundo, com a primária livre para escritas e decisões.
+E lembre da seção cinco: cada réplica também gasta parte da máquina aplicando todas as escritas.
+
+#### A4 — Prender o usuário a uma réplica, e o que a réplica não é
+
+**TELA:** o usuário 1.042 e três réplicas numeradas 0, 1 e 2. A conta `1.042 % 3 = 1` acende a réplica 1. Depois, a réplica 1 sai do rodízio; o usuário passa para outra, e um cartão "conferir o LSN (A2)" impede o relógio de andar para trás.
+
+**NARRAÇÃO:**
+Na seção quatro, você também viu as leituras monotônicas: o usuário nunca vê o dado voltar no tempo. Na prática, faz-se assim.
+Escolha a réplica de cada usuário por uma conta fixa. Por exemplo, o resto da divisão do identificador do usuário pelo número de réplicas. O usuário mil e quarenta e dois, com três réplicas, cai sempre na réplica um.
+Se essa réplica sair do rodízio, ele passa para outra. E a conferência pela posição no log, da parte anterior, evita que o tempo ande para trás nessa troca.
+
+**TELA:** um `DELETE` errado na primária corre para as três réplicas em milissegundos. Dois escudos: "réplica → protege da máquina que cai" · "backup + restauração cronometrada (aula 7.8) → protege do erro de quem escreve".
+
+**NARRAÇÃO:**
+E uma coisa que a réplica não é: réplica não é backup.
+Um DELETE errado na primária chega às réplicas em milissegundos, como qualquer outra escrita.
+A réplica protege contra a máquina que cai. Contra o erro de quem escreve, só o backup, e a restauração que você cronometrou na aula sete ponto oito.
+
+### 9. Com a IA (≈ 1 min 50 s)
+
+**TELA:** a primária e as réplicas recuam. Na frente, o título **Com a IA** e dois marcadores: "IA1 · o básico com a IA" e "IA2 · aprofundando com a IA". Embaixo, um terminal do Claude Code, com dois selos: "exemplo: Claude Code · vale o assistente que você usa" e "respostas da IA: exemplos ilustrativos".
+
+**NARRAÇÃO:**
+Por último, a aula de novo, agora com um assistente de IA. O curso mostra o Claude Code; serve o que você usa. Primeiro o básico, depois o aprofundado. A IA executa. Quem julga é você.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o pedido, em texto:
+
+> Temos uma primária e duas réplicas. Separe as operações entre primária e réplica: mostrar o feed, mostrar o perfil, conferir o saldo antes de um Pix, listar o histórico de pedidos, e "publicar um post e mostrar o post publicado" na mesma requisição.
+
+**TELA:** a resposta da IA:
+
+```
+primária: todas as escritas
+réplica:  feed · perfil · histórico de pedidos · conferir saldo · mostrar o post publicado
+```
+
+Feed, perfil e histórico ganham ✓. "Conferir saldo" e "mostrar o post publicado" ficam na cor de alerta. Os cartões de conferência: "esta leitura decide algo? (§3)" e "esta requisição já escreveu? (§6)".
+
+**NARRAÇÃO:**
+Comece pelo básico: dê a lista de operações e peça a separação. A IA monta isso em minutos. O que ela não sabe é qual leitura decide alguma coisa no seu negócio.
+Confira com a regra da seção três. Feed, perfil e histórico são leituras de exibição: réplica serve.
+Conferir o saldo antes do Pix é leitura de decisão. É o primeiro erro típico dela: mandar para a réplica toda consulta de leitura, inclusive a que confere saldo, estoque ou permissão. Decisão lê da primária.
+E mostrar o post que a mesma requisição acabou de publicar é a armadilha da seção seis: a réplica ainda não tem o post, e o usuário vê "não encontrado". A requisição que escreveu fica presa à primária. É o segundo erro típico dela.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o segundo pedido:
+
+> No PostgreSQL, como meço o atraso de cada réplica, e como faço o usuário ler as próprias escritas sem ir sempre à primária? Uma réplica está 3 segundos atrás, com 500 escritas por segundo: quantas mudanças faltam? Escreva também um teste que simule um segundo de atraso.
+
+**TELA:** a resposta:
+
+```
+atraso: na réplica, SELECT now() - pg_last_xact_replay_timestamp();  alarme acima de 5 s
+ler as próprias escritas: depois de gravar, espere 2 s antes de ler da réplica
+mudanças devidas = 3 s × 500/s = 1.500
+teste: réplica falsa que aplica as escritas com 1 s de atraso
+```
+
+A conta e o teste ganham ✓ ("A3"). A linha do atraso fica na cor de alerta, com a etiqueta "de madrugada, sem escrita, o número sobe sozinho → compare posições no log, ou grave uma batida (A1)". A linha do "espere 2 s" fica em alerta: "posição no log (LSN), nunca um tempo chutado (A2)".
+
+**NARRAÇÃO:**
+No aprofundado, peça o que A1, A2 e A3 ensinaram: medir o atraso, ler as próprias escritas e fazer as contas.
+A conta confere: três segundos vezes quinhentos por segundo, mil e quinhentas mudanças devidas. E o teste com um segundo de atraso é exatamente o que você pediu.
+A medida do atraso confere pela metade. A consulta é a de A1, mas o alarme vai tocar de madrugada: sem nenhuma escrita na primária, esse número sobe sem parar com a réplica em dia. Compare também as posições no log, ou grave uma batida.
+E ler as próprias escritas esperando dois segundos é chutar um tempo. Num pico, o atraso passa de dois segundos e o erro volta. A versão precisa guarda a posição no log, o LSN, e compara antes de ler, como em A2.
+A IA escreveu as consultas. O que cada número quer dizer, quem sabe é você.
+
+### 10. Fechamento (≈ 20 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -110,17 +248,19 @@ Na próxima aula: esperar ou não esperar a réplica confirmar, a escolha entre 
 
 ## Teste da aula (opcional, para se autoavaliar)
 
+> Banco completo (15 perguntas, com gabarito): `banco-de-perguntas.md`.
+
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Um e-commerce confere o estoque numa réplica antes de confirmar a venda. Qual o risco?
-2. O painel mostra uma réplica com três minutos de atraso, e chegam reclamações de "meu pedido sumiu" logo depois de comprar. O que você faz agora, e o que muda para isso não voltar?
-3. O autor de um post não vê o próprio post logo depois de publicar. Que técnica corrige isso sem mandar todas as leituras para a primária?
+1. Um e-commerce confere o estoque numa réplica antes de confirmar a venda. Qual o risco? (→ §3)
+2. O painel mostra uma réplica com três minutos de atraso, e chegam reclamações de "meu pedido sumiu" logo depois de comprar. O que você faz agora, e o que muda para isso não voltar? (→ §2, §4, §5, A1, A2)
+3. O autor de um post não vê o próprio post logo depois de publicar. Que técnica corrige isso sem mandar todas as leituras para a primária? (→ §4, A2)
 
 <details><summary>Respostas</summary>
 
-1. A réplica pode estar atrasada e mostrar estoque que já foi vendido: o sistema vende o que não tem. Leitura de decisão vai à primária, dentro da transação (e, se possível, com uma restrição no banco).
-2. Agora: tirar a réplica atrasada do rodízio de leitura (o normal é de milissegundos a poucos segundos; minutos é problema) e investigar a causa (carga, rede, consulta longa na réplica). Para não voltar: alarme de atraso com retirada automática do rodízio, e "ler as próprias escritas" pela posição no log, para o comprador ver o próprio pedido mesmo com uma réplica atrasada.
-3. Ler as próprias escritas: logo depois de escrever, as leituras do próprio autor vão para a primária por alguns segundos; os outros usuários continuam lendo das réplicas.
+1. A réplica pode estar atrasada e mostrar estoque que já foi vendido: o sistema vende o que não tem. Leitura de decisão vai à primária, dentro da transação (e, se possível, com uma restrição no banco) (§3).
+2. Agora: tirar a réplica atrasada do rodízio de leitura (o normal é de milissegundos a poucos segundos; minutos é problema, §2) e investigar a causa (carga, rede, consulta longa na réplica). Para não voltar: alarme de atraso medido de verdade (A1) com retirada automática do rodízio (§5), e "ler as próprias escritas" pela posição no log, para o comprador ver o próprio pedido mesmo com uma réplica atrasada (§4, A2).
+3. Ler as próprias escritas: logo depois de escrever, as leituras do próprio autor vão para a primária, ou para uma réplica que já aplicou até a posição da escrita dele no log; os outros usuários continuam lendo das réplicas (§4, A2).
 </details>
 
 ---
@@ -153,3 +293,5 @@ Use um app que você conhece bem (ou a loja do aluno, o projeto-espinha padrão 
 | Leituras monotônicas | garantia de que o usuário nunca vê o dado "voltar no tempo" entre duas leituras |
 | Posição no log | o número que marca até onde uma escrita está no log de mudanças; diz se uma réplica já a aplicou |
 | Roteamento automático de leitura | opção do framework ou de um proxy que manda as leituras para as réplicas sem o código pedir |
+| LSN (*log sequence number*) | o nome, no PostgreSQL, da posição no log (ex.: `3/A1B2C3D8`) |
+| Batida (*heartbeat*) | linha atualizada na primária a cada poucos segundos, para o atraso da réplica poder ser medido mesmo sem outras escritas |

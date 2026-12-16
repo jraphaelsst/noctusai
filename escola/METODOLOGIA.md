@@ -31,8 +31,12 @@ base de cada tela. As pausas de seção do vídeo são os lugares das checagens 
 
 ## 2 · Princípios de toda aula
 
-- **Aulas curtas:** de 5 a 10 minutos, um conceito por aula. Se precisar de mais, vira
-  duas aulas. Cada vídeo fica abaixo de 6 minutos (Guo, Kim e Rubin, 2014).
+- **A aula tem o conteúdo inteiro, sem teto de tempo (decisão do dono, 2026-12-15):** um
+  conceito por aula, ensinado por completo **dentro da aula**: primeiro o básico, depois o
+  aprofundamento (seção "Aprofundando", §3). Não existe leitura complementar separada para
+  caber num limite de minutos. Aula longa ganha capítulos e pontos de checagem (§6), não
+  cortes. Se uma aula junta dois conceitos, vira duas aulas; se um conceito é grande, a
+  aula fica longa. *(Substitui a regra anterior de vídeos abaixo de 6 minutos.)*
 - **Simples sem ser raso:** linguagem de quem começa do zero, mas o termo técnico certo
   aparece sempre e é explicado na hora.
 - **Tom profissional:** nada de promessa. O raciocínio do especialista, mostrado passo a passo.
@@ -42,25 +46,48 @@ base de cada tela. As pausas de seção do vídeo são os lugares das checagens 
   da aula, só para consolidar e para o aluno se autoavaliar, se quiser. Responder ou
   acertar nunca é obrigatório e não bloqueia o avanço. Não existe teste no início para
   pular a aula. Por enquanto, nenhum teste barra ninguém.
+- **Só se cobra o que foi ensinado (decisão do dono, 2026-12-15):** toda pergunta de
+  checagem, quiz, exercício ou prova aponta onde o conteúdo foi ensinado: a seção desta
+  aula (`→ §2`) ou uma aula anterior (`→ M6 §3`). Vale também para o **como fazer**: um
+  exercício que pede "abra o relatório no Fundos.NET" só existe depois que alguma aula
+  ensinou a achar e ler esse relatório. Pergunta sem ponteiro, ou com ponteiro para aula
+  ainda não escrita, **não vai para o aluno**: ou se escreve o conteúdo antes, ou a pergunta
+  espera. Antes de fechar uma aula, confira a lista de perguntas contra o conteúdo, item a
+  item.
+- **Destrinchar antes de perguntar (decisão do dono, 2026-12-15):** antes de escrever
+  qualquer pergunta, faça o mapa do assunto (conceitos, contas, como fazer, julgamento,
+  crenças erradas, casos reais, ligações), complete o conteúdo até cobrir o mapa, e só
+  então monte o banco de perguntas, variando o tipo (explicar, calcular, achar,
+  diferenciar, decidir, refutar, interpretar) e com gabarito comentado. Procedimento:
+  skill `escola-conteudo-e-perguntas`.
 
 ## 3 · Formato da aula
 
 Toda aula segue a mesma ordem:
 
 1. Uma pergunta de abertura.
-2. O conceito.
+2. O conceito: **o básico**.
 3. Um exemplo real.
 4. "O que você abre mão" (o custo ou a troca daquela ideia).
 5. **"Da prática"**: um conselho de quem já viveu aquilo (§4).
-6. **"Com a IA"** (≈ 30 s): o que pedir à IA sobre o tema e os 1–3 erros típicos de um
-   assistente de IA nesse assunto, que o aluno precisa pegar na revisão (§0: a IA executa,
-   você julga). Num tema de estudo ou de carreira, o bloco é sobre estudar e decidir com IA.
-   *(Piloto, 2026-12-05, aplicada por recomendação; dono avalia.)*
-7. Fechamento com a frase-resumo.
-8. O teste da aula: 3 perguntas opcionais, para autoavaliação. De preferência **cenários de
+6. **"Aprofundando"**: tudo o que o mapa do assunto pede além do básico (contas,
+   como fazer, exceções, casos), narrado na aula como as outras seções, em partes
+   rotuladas (A1, A2…) para os ponteiros das perguntas. Não usa nada que só o "Com a IA"
+   apresenta. *(Decisão do dono, 2026-12-15.)*
+7. **"Com a IA"** (por último, antes do fechamento): **demonstra** a aula com um
+   assistente de IA, em duas partes: **IA1, o básico com a IA** (o que pedir e o que
+   conferir no que ela devolve) e **IA2, aprofundando com a IA** (as partes do
+   Aprofundando aplicadas com a IA, e os erros típicos dela nesse nível, que o aluno
+   precisa pegar na revisão; §0: a IA executa, você julga). Num tema de estudo ou de
+   carreira, a demonstração é estudar e decidir com IA. *(Decisão do dono, 2026-12-15.)*
+8. Fechamento com a frase-resumo.
+9. O teste da aula: 3 perguntas opcionais, para autoavaliação. De preferência **cenários de
    decisão** ("o que você faz quando…"), não perguntas de memória.
-9. Um exercício curto, aplicado a algo real.
-10. Glossário da aula.
+10. Um exercício curto, aplicado a algo real.
+11. Glossário da aula.
+
+O mapa do assunto, os objetivos e o banco de perguntas da aula ficam em
+`banco-de-perguntas.md`, ao lado do roteiro (skill `escola-conteudo-e-perguntas`).
 
 O roteiro alterna blocos **NARRAÇÃO** (o texto da voz) e **TELA** (o que a animação ou a
 tela interativa mostra).
@@ -115,6 +142,11 @@ Regras:
 
 ## 6 · Produção da aula (piloto)
 
+> **Agora não se produz mídia (decisão do dono, 2026-12-15).** Nesta fase os cursos
+> têm só o esqueleto e o conteúdo: grade, fichas, roteiros (NARRAÇÃO + TELA) e bancos de
+> perguntas. Voz, animação, vídeo e áudio ficam para depois; as regras abaixo valem quando
+> a produção for retomada.
+
 > **Como produzir** (em lote ou sozinha, e como editar depois): [`PRODUCAO.md`](PRODUCAO.md).
 > **A cara de cada curso** (cores, peças, tipografia, layout, voz): `cursos/<curso>/LINHA-DE-DESIGN.md`
 > + `linha-de-design.json`. Toda aula de um curso segue a linha desse curso.
@@ -166,3 +198,18 @@ nossos; não reproduzimos tutorial de terceiros nem usamos marca ou layout do or
 Nesta etapa **só se mapeia** qual app serve para qual conteúdo, num arquivo
 `cursos/<curso>/APLICACOES-DE-REFERENCIA.md`. Estudar o funcionamento interno do app e
 construir o clone vêm depois, quando a aula prática for escrita.
+
+## 8 · Casos reais e nomes de ferramentas (decisão do dono, 2026-12-15)
+
+- **Casos reais entram quando são públicos**: incidente, decisão ou número divulgado pela
+  própria empresa, por órgão público ou por imprensa, com data e fonte. **Não entram** dados
+  sensíveis (dado pessoal de cliente ou de vítima, saúde, finanças de pessoa física) nem
+  pessoas privadas: o caso fala da empresa ou do sistema, nunca do funcionário, do invasor
+  ou da vítima pelo nome. **Figura pública pode ser nomeada** (ex.: fundadores e executivos
+  conhecidos), sempre pelo que fez em público.
+- **Ferramentas e produtos podem ser citados pelo nome** (k6, PostgreSQL, Debezium,
+  Pydantic…), como exemplo e não como única opção, com a versão anotada quando a saída ou o
+  comando dependem dela.
+- Fato de caso real sem fonte aberta fica marcado **[não verificado]** até ser conferido;
+  antes de qualquer produção, todos são checados (skill `noc-research`: página aberta, URL
+  completa, data).

@@ -1,5 +1,23 @@
-# Grade do curso — System Design do zero ao profissional (v2.2)
+# Grade do curso — System Design do zero ao profissional (v2.5)
 
+> **v2.5, 2026-12-15 (decisão do dono): ordem nova e "Com a IA" demonstrado.** Cada aula segue
+> básico → O que você abre mão → Da prática → Aprofundando → **Com a IA por último**, que agora
+> demonstra a aula inteira com o assistente: **IA1** (o básico com a IA) e **IA2** (aprofundando com
+> a IA), cada uma com TELA + NARRAÇÃO e os erros típicos de antes. Cada banco ganhou uma pergunta de
+> interpretar a saída da IA. Narração total ≈ 19,9 h (209.244 palavras).
+
+> **v2.4, 2026-12-15 (decisão do dono): sem teto de tempo; o aprofundamento é narrado na aula.**
+> A leitura "Para aprofundar" da v2.3 virou a seção **"Aprofundando"** de cada roteiro (NARRAÇÃO + TELA,
+> partes A1, A2…), logo depois do básico e antes de "Da prática". Narração total ≈ 9,0 h → ≈ 17,6 h
+> (184.768 palavras); aulas de ≈ 7 a 13 min. Nada de mídia nesta fase: só esqueleto e conteúdo.
+>
+> **v2.3, 2026-12-15: revisão 2, "destrinchar antes de perguntar"** (skill `escola-conteudo-e-perguntas`).
+> Cada uma das 105 aulas ganhou `banco-de-perguntas.md` (mapa do assunto em 7 camadas, objetivos, ≈ 14 perguntas
+> nos 7 tipos com ponteiro, gabarito comentado e erro típico; ≈ 1.500 no total) e a seção "Para aprofundar
+> (leitura, fora do vídeo)". O teste da aula ganhou ponteiros; exercícios que pediam um "como fazer" não ensinado
+> passaram a ter o item que o ensina. Nenhuma pergunta cobra aula posterior; nenhuma narração passou de 6 min;
+> nenhum objetivo de aula mudou. Aplicada a pedido do dono; detalhe no histórico ("v2.2 → v2.3").
+>
 > **v2.2, 2026-12-05: revisão de conteúdo e enriquecimento das 105 aulas** (precisão, profundidade,
 > "Da prática", bloco novo "Com a IA", testes como cenários de decisão). Narração total ≈ 6,9 h → ≈ 9,0 h
 > (72.447 → 94.206 palavras; aulas de ≈ 3,0–4,9 min passaram a ≈ 4,1–6,0 min, nenhuma acima do teto de 6 min). Aplicada por
@@ -359,6 +377,22 @@ ser revertidas uma a uma; a origem de cada uma está em `MAPA-DE-NECESSIDADES.md
 | 15.4 Chat | **15.4a** Difusão · **15.4b** Chat |
 
 **Contagem:** 102 → **105 aulas** (nível 1: 29 com o módulo 00 · nível 2: 33 · nível 3: 43).
+
+### v2.4 → v2.5 (2026-12-15): Com a IA por último, IA1 + IA2
+
+- Por script: "Da prática" e "Aprofundando" trocados de lugar (Da prática vem antes), seções renumeradas, ponteiros remapeados. Nas 6.7, 6.9 e 14.4, "O que você abre mão" voltou para antes de "Da prática".
+- Por aula: "Com a IA" reescrito como demonstração em duas partes (IA1, IA2); dependências que citavam o Com a IA antigo agora explicam na própria parte A; +1 pergunta "interpretar" por banco; ficha, README de cada módulo e duração atualizados. Conferido: 105 aulas com IA1/IA2, ordem certa, 0 ponteiro inválido.
+
+### v2.3 → v2.4 (2026-12-15): "Aprofundando" narrado, sem teto
+
+- Por script: seção "Aprofundando" inserida antes de "Da prática" em 105 roteiros, seções seguintes renumeradas e todos os ponteiros (`→ §n`, `aula X.Y §n`) remapeados; conferido: 0 ponteiro inválido.
+- Por aula: as partes A1… da antiga leitura viraram NARRAÇÃO + TELA; ficha, banco, diário e README de cada módulo atualizados. A regra "vídeo abaixo de 6 min" saiu da METODOLOGIA (§2).
+
+### v2.2 → v2.3 (2026-12-15): destrinchar antes de perguntar
+
+- 105 `banco-de-perguntas.md`, ≈ 1.500 perguntas; "Para aprofundar" (A1, A2…) em todas as aulas; ficha, diário e README de cada módulo com a linha "revisão 2".
+- Correções de precisão no conteúdo existente, entre elas: 2.4 (o servidor não vê quais campos o cliente lê), 3.3 (rollback não é automático se o programa segue depois do erro), 4.2 (HSTS só depois da primeira visita), 5.2 (média do exemplo), 5.4 e 6.9 (contagem de tentativas: "tenta de novo até 3 vezes" = 4 tentativas), 10.4 (Mercado Pago não manda centavos), 12.6 (contador só converge se cada incremento for contado uma vez), 14.2, 15.5 (~8 mil chamadas/s), 15.6 (valor da trava único por reserva), 15.8 (incremento + expiração atômicos), 16.1 (Ariane 5 em ~40 s), ficha da 13.5 (campos obrigatórios do CloudEvents).
+- Pendências: fatos marcados "[não verificado]" nos A-itens, a conferir antes da gravação; decisões do dono listadas nas seções "Revisão" dos bancos.
 
 ### v2.1 → v2.2 (2026-12-05): revisão de conteúdo e enriquecimento
 

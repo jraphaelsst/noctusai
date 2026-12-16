@@ -13,4 +13,5 @@
 | A aula ficou longa, curta ou no ponto? | |
 | Resposta do exercício (ritmo da sala de espera + trava e liberação + a linha do tempo Ana × Bruno) | |
 | A IA discordou de alguma decisão sua? Qual, e o que você decidiu? | |
+| A parte "Aprofundando" ficou clara? Onde travou? | |
 | Uma frase: o que você leva desta aula? | |

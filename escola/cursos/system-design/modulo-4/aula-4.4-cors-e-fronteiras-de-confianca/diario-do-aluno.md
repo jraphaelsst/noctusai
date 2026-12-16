@@ -13,3 +13,4 @@
 | A aula ficou longa, curta ou no ponto? | |
 | Resposta do exercício (lista de origens + fronteira desenhada + erro provocado + login seguro no projeto-espinha) | |
 | Uma frase: o que você leva desta aula? | |
+| A parte "Aprofundando" ficou clara? Onde travou? |  |

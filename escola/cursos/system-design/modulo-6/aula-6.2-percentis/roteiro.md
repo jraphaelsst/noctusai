@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 6 · Desempenho |
-| Duração-alvo | ~5,0 min de narração (≈ 883 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~10,4 min de narração (≈ 1.826 palavras a ~175 palavras/min, sem teto de tempo), mais as pausas de interação; por bloco: básico, Da prática e fechamento 790 · Aprofundando 730 · Com a IA 306 |
 | Objetivo | Ao final, o aluno lê a latência em percentis (p50, p95, p99), mede do lado do cliente, entende por que a cauda se multiplica quando uma tela depende de muitos serviços e nunca tira média de percentis; desconfia do gerador de carga que espera cada resposta (omissão coordenada) e escreve a meta como contagem de pedidos bons, que se soma entre servidores. |
 | Pré-requisito | Aula 6.1 (throughput e latência) |
-| Fontes (internas, não narradas) | O especialista não cobre o tema: aula com fonte substituta (mapa §1). DDIA cap. 1 ("Describing performance": percentis, cauda, amplificação da cauda, médias de percentis) · Google SRE book (cap. 6, monitoramento: percentis e histogramas) · Dean e Barroso, "The Tail at Scale" (CACM, 2013) · S2 K5. O "Da prática" é experiência nossa, marcado assim na narração. · Gil Tene, "How NOT to Measure Latency" (omissão coordenada; geradores de ritmo fixo, como wrk2) · Google SRE workbook, cap. 2 (SLI como razão de eventos bons ÷ válidos) |
+| Fontes (internas, não narradas) | O especialista não cobre o tema: aula com fonte substituta (mapa §1). DDIA cap. 1 ("Describing performance": percentis, cauda, amplificação da cauda, médias de percentis) · Google SRE book (cap. 6, monitoramento: percentis e histogramas) · Dean e Barroso, "The Tail at Scale" (CACM, 2013) · S2 K5. O "Da prática" é experiência nossa, marcado assim na narração. · Gil Tene, "How NOT to Measure Latency" (omissão coordenada; geradores de ritmo fixo, como wrk2) · Google SRE workbook, cap. 2 (SLI como razão de eventos bons ÷ válidos) · **Checagem de fatos 2026-12-15:** k6, executor `constant-arrival-rate` (`rate`, `timeUnit`, `preAllocatedVUs`): https://grafana.com/docs/k6/latest/using-k6/scenarios/executors/constant-arrival-rate/ (lido 2026-12-15); iterações não enviadas contadas em `dropped_iterations`: https://grafana.com/docs/k6/latest/using-k6/scenarios/concepts/dropped-iterations/ (lido 2026-12-15) |
 | Aplicação de referência | o tempo de abertura do app do iFood, real; o aluno mede o p95 no clone (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; correspondem a P1, P8 e P6 do banco `banco-de-perguntas.md` (15 perguntas com gabarito e ponteiro) |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) |
-| Produção (vídeo) | não produzida |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia) · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 15 perguntas; "Para aprofundar" A1 (percentil com a mão: lista e histograma), A2 (ritmo fixo no k6/wrk2), A3 (a conta 1 − (1 − p)ⁿ), A4 (meta como contagem, passo a passo); glossário +1 (modelo fechado); TELA do §4 corrigida ("três cartões" → "quatro"); exercício aponta para A1 e A2; narração sem mudança (883 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -55,7 +55,7 @@ Os percentis altos medem a **latência de cauda**. E quem cai na cauda, muitas v
 
 ### 4. Quatro regras para medir (≈ 2 min)
 
-**TELA:** três cartões entram, um por vez.
+**TELA:** quatro cartões entram, um por vez.
 - Cartão 1, "meça do lado de quem espera": a linha do tempo de um pedido, com um trecho "fila de entrada + rede" antes do trecho "servidor". O cronômetro do servidor só cobre o segundo trecho; o cronômetro do Cliente cobre os dois.
 - Cartão 2, "a cauda se multiplica": um pedido da tela inicial se abre em cem setas para cem peças **Servidor (API)** pequenas. Uma delas acende na cor de alerta. Um contador mostra "1 − 0,99¹⁰⁰ ≈ 63%".
 - Cartão 3, "nunca tire média de percentis": dois cartões "p99 = 1 s" e "p99 = 3 s" com um "= 2 s?" riscado; ao lado, dois histogramas que se somam num só.
@@ -85,16 +85,146 @@ Este conselho vem da nossa experiência. Escreva a meta de desempenho com três 
 E, quando um painel mostrar só a média, desconfie. Peça o histograma.
 Um detalhe que facilita a vida: escreva a meta como contagem. Em vez de "o pê noventa e cinco fica abaixo de um segundo", conte quantos pedidos terminaram em menos de um segundo e divida pelo total. Contagens se somam entre servidores e entre dias, coisa que percentil não faz. É o formato que a aula de metas de confiabilidade vai usar.
 
-### 7. Com a IA (≈ 35 s)
+### 7. Aprofundando (≈ 4 min 10 s)
 
-**TELA:** um cartão "peça à IA" com dois pedidos: "calcule p50, p95 e p99 a partir deste histograma" e "monte o painel de latência desta rota". Ao lado, um cartão "confira" com dois itens que se acendem um de cada vez: "média dos p99 de cada servidor? ✗" e "gerador que espera a resposta para mandar o próximo? ✗".
+**TELA:** o título "Aprofundando" entra, com quatro cartões numerados: "A1 · percentil com a mão", "A2 · teste em ritmo fixo", "A3 · a conta da cauda", "A4 · meta como contagem".
 
 **NARRAÇÃO:**
-Com a IA, peça os percentis a partir dos histogramas e a consulta do painel de latência. Ela faz isso bem e rápido. Mas confira duas coisas.
-Primeiro, a consulta do painel. É comum a IA calcular o pê noventa e nove de cada servidor e depois tirar a média entre eles. É a terceira regra quebrada. O certo é somar os histogramas e calcular uma vez.
-Segundo, o script do teste de carga. Se ele espera cada resposta para mandar o próximo pedido, a cauda vai sair bonita demais. Peça ritmo fixo.
+Até aqui, o básico. Agora, as contas e o como fazer por trás das quatro regras.
+Como calcular um percentil com a mão. Como rodar um teste em ritmo fixo. De onde vem o sessenta e três por cento. E como escrever a meta como contagem.
 
-### 8. Fechamento (≈ 15 s)
+#### A1 — Calcular um percentil com a mão: lista e histograma
+
+**TELA:** vinte tempos de resposta, em ordem crescente, numa fileira numerada de 1 a 20 (valores de exemplo). A conta "95% de 20 = 19" aponta para o 19º; "50% de 20 = 10" aponta para o 10º. Um rótulo: "método da posição (*nearest rank*): p% de n, arredondado para cima". Depois, uma fileira de 50 tempos com o p99 caindo no último: "com 50 tempos, o p99 é o mais lento".
+
+**NARRAÇÃO:**
+Primeiro, com a lista de tempos. Ponha os tempos em ordem crescente.
+Para achar o percentil, calcule a posição: a porcentagem vezes o número de medidas, arredondando para cima.
+Com vinte tempos, o pê noventa e cinco é o décimo nono, porque noventa e cinco por cento de vinte dá dezenove. O pê cinquenta é o décimo.
+Esse é o **método da posição**. Em inglês, *nearest rank*.
+Planilhas e bibliotecas costumam **interpolar**, ou seja, calcular um valor entre duas posições vizinhas. Por isso, o número delas pode sair um pouco diferente do seu. Com muitas medidas, a diferença some.
+E com poucas medidas, o pê noventa e nove quase não tem significado. Com cinquenta tempos, ele é simplesmente o mais lento.
+
+**TELA:** um histograma com cinco faixas e um contador que soma da esquerda para a direita (valores de exemplo, 1.000 pedidos): "até 100 ms: 700" → "até 250 ms: 900" → "até 500 ms: 960" → "até 1 s: 995" → "acima: 5". Uma linha marca "950º pedido" e cai dentro da faixa "250–500 ms", que se acende. Embaixo: "o valor exato dentro da faixa é estimado → aproximado".
+
+**NARRAÇÃO:**
+Agora, com um histograma. As ferramentas de monitoramento não guardam cada tempo. Elas guardam quantos pedidos caíram em cada faixa.
+Para achar o pê noventa e cinco, some as contagens da esquerda para a direita até passar de noventa e cinco por cento do total.
+No exemplo da tela, são mil pedidos. Até cem milissegundos, setecentos. Até duzentos e cinquenta, novecentos. Até quinhentos, novecentos e sessenta.
+O pedido número novecentos e cinquenta está nessa faixa. Então o pê noventa e cinco fica entre duzentos e cinquenta e quinhentos milissegundos.
+A ferramenta estima um valor dentro da faixa. Ela costuma supor que os pedidos se espalham por igual lá dentro. Por isso, o percentil de um histograma é **aproximado**, e o erro depende da largura das faixas.
+E é por isso que juntar servidores é fácil: soma-se a contagem de cada faixa e calcula-se de novo.
+
+#### A2 — Rodar o teste em ritmo fixo
+
+**TELA:** dois geradores lado a lado. À esquerda, "modelo fechado": um número fixo de usuários virtuais, cada um esperando a resposta antes de mandar o próximo. À direita, "modelo aberto (ritmo fixo)": pedidos saindo a cada tique de um relógio, responda o servidor ou não. Embaixo, dois trechos:
+
+```
+k6:   executor: 'constant-arrival-rate', rate: 100, timeUnit: '1s', preAllocatedVUs: 50
+wrk2: wrk2 -R 100 ...
+```
+
+(valores de exemplo; o formato exato muda de versão). Por fim, um aviso de terminal na cor de alerta: "faltaram usuários virtuais para manter a taxa".
+
+**NARRAÇÃO:**
+No modo comum, o gerador tem um número fixo de usuários virtuais. Cada um espera a resposta para mandar o próximo pedido. Isso se chama **modelo fechado**.
+No **ritmo fixo**, também chamado de **modelo aberto**, você diz quantos pedidos por segundo quer. O gerador manda nesse ritmo, responda o servidor ou não.
+No k6, isso é o executor `constant-arrival-rate`. Você dá a taxa, a unidade de tempo e um estoque de usuários virtuais para ele usar. No wrk2, é a opção `-R`, de pedidos por segundo.
+Fique de olho num sinal. Quando faltam usuários virtuais livres para manter a taxa, o k6 conta os pedidos que nem saíram, na métrica `dropped_iterations`.
+Se esse aviso aparecer, ou o servidor já estava saturado, ou o estoque de usuários virtuais era pequeno demais.
+
+#### A3 — A conta da cauda que se multiplica
+
+**TELA:** a fórmula "chance de a tela ser lenta = 1 − (1 − p)ⁿ". Abaixo, três linhas que se preenchem com p = 1%: "n = 3 → ≈ 3%", "n = 10 → 1 − 0,99¹⁰ ≈ 9,6%", "n = 100 → 1 − 0,99¹⁰⁰ ≈ 63%". Depois, três serviços ligados ao mesmo **Banco de dados** lento acendem juntos, com o rótulo "mesma causa → não são independentes".
+
+**NARRAÇÃO:**
+De onde veio o sessenta e três por cento?
+Se cada serviço é lento numa fração das vezes, e a tela espera vários serviços independentes, a chance de a tela ser lenta é: um menos a chance de todos serem rápidos.
+Com um por cento de lentidão e cem serviços: um menos zero vírgula noventa e nove elevado a cem. Dá cerca de sessenta e três por cento.
+Com dez serviços, cai para perto de dez por cento. Com três, uns três por cento.
+Por isso, quanto mais serviços uma tela chama em paralelo, mais importa o pê noventa e nove de **cada** um, e não a média deles.
+Um cuidado: a conta supõe que as lentidões são independentes. Quando várias vêm da mesma causa, como o mesmo banco lento, elas andam juntas, e a conta muda.
+
+#### A4 — Meta como contagem, passo a passo
+
+**TELA:** a meta "p95 < 1 s" se reescreve: "pedidos em menos de 1 s ÷ todos os pedidos válidos ≥ 95%". Uma tabela (valores de exemplo): "segunda: 47.000 de 50.000 (94%)", "terça: 18.600 de 20.000 (93%)". Uma linha soma: "65.600 ÷ 70.000 = 93,7%" com ✓ de método certo. Ao lado, riscado na cor de alerta: "média das porcentagens = 93,5%". Embaixo, um cartão: "válido = regra escrita (ex.: pedido malformado não conta)".
+
+**NARRAÇÃO:**
+A meta "pê noventa e cinco abaixo de um segundo" vira uma conta: pedidos que terminaram em menos de um segundo, divididos por todos os pedidos válidos. Tem de dar pelo menos noventa e cinco por cento.
+Para juntar dois servidores ou dois dias, some os de cima, some os de baixo, e só então divida.
+No exemplo: segunda, quarenta e sete mil bons de cinquenta mil. Terça, dezoito mil e seiscentos de vinte mil.
+Juntos: sessenta e cinco mil e seiscentos de setenta mil. Noventa e três vírgula sete por cento. Abaixo da meta, embora cada dia sozinho pareça quase lá.
+A média das duas porcentagens daria noventa e três e meio, um número que não corresponde a nada.
+E "válido" exclui o que não deve contar contra você, como pedidos malformados. Essa regra tem de estar escrita.
+A aula de metas de confiabilidade, no próximo módulo, aprofunda esse formato.
+
+### 8. Com a IA (≈ 1 min 45 s)
+
+**TELA:** o título "Com a IA" entra com dois cartões: "IA1 · o básico com a IA" e "IA2 · aprofundando com a IA". No canto, um lembrete fixo: "a IA executa, você julga".
+
+**NARRAÇÃO:**
+Agora, a aula de novo, desta vez feita com um assistente de IA. Aqui, o Claude Code; serve o que você usa.
+A IA executa. Quem julga o que ela devolve é você.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o terminal do Claude Code. O pedido aparece digitado:
+
+```
+> O tempo médio de abertura do meu app é 300 ms. Explique p50, p95 e p99,
+> por que a média engana, e onde eu devo medir.
+```
+
+A resposta entra (exemplo plausível, resumido):
+
+```
+A média esconde os pedidos lentos: a maioria é rápida e poucos demoram muito.
+p50 é a mediana: metade dos pedidos foi mais rápida, metade mais lenta.
+p95 de 900 ms quer dizer que 95% dos pedidos levaram mais de 900 ms.
+Meça no servidor, pelo log de acesso: é o número mais preciso.
+```
+
+O cartão "confira" marca linha a linha: as duas primeiras com ✓; a terceira com ✗ na cor de alerta, "invertido: 95% levaram **menos** (§3)"; a quarta com ✗, "meça do lado de quem espera (§4, regra 1)".
+
+**NARRAÇÃO:**
+Comece pelo básico. Diga à IA a média do seu app e peça os percentis, por que a média engana e onde medir.
+As duas primeiras linhas batem com a aula: a cauda que a média esconde, e a mediana.
+A terceira está invertida, e esse tropeço é comum. Pê noventa e cinco de novecentos milissegundos quer dizer que noventa e cinco por cento levaram **menos** que isso. Os cinco por cento restantes é que demoraram mais.
+E a última contraria a primeira regra. O servidor não vê a fila de entrada nem a rede. Meça do lado de quem espera.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** um segundo pedido, com um histograma colado (valores de exemplo, 2.000 pedidos): "até 100 ms: 1.500 · até 250 ms: 1.820 · até 500 ms: 1.930 · até 1 s: 1.990 · acima: 10". "> Qual é o p95? E escreva a consulta do painel com o p99 desta rota, para os três servidores juntos." A resposta (trecho):
+
+```
+p95: o pedido nº 1.900 cai na faixa 250–500 ms; estimativa ≈ 430 ms.
+
+avg(
+  histogram_quantile(0.99, rate(http_duracao_segundos_bucket[5m]))
+)
+```
+
+O cartão "confira" marca: a primeira linha com ✓ ("faixa certa; valor estimado, A1"); a consulta com ✗ na cor de alerta, "média dos p99 de cada servidor (§4, regra 3)". Embaixo, a correção entra no lugar: `histogram_quantile(0.99, sum by (le) (rate(http_duracao_segundos_bucket[5m])))`, com o rótulo "soma os histogramas, calcula uma vez".
+
+**NARRAÇÃO:**
+Agora, o Aprofundando. Cole um histograma e peça o pê noventa e cinco. Ela acerta a faixa: o pedido número mil e novecentos fica entre duzentos e cinquenta e quinhentos milissegundos. E o valor dentro da faixa é uma estimativa, como você viu.
+Peça também a consulta do painel, com os três servidores juntos. Aqui está o erro mais comum dela: calcular o pê noventa e nove de cada servidor e tirar a média. É a terceira regra quebrada.
+O certo é somar os histogramas de todos, faixa por faixa, e calcular o percentil uma vez. Na consulta, é o `sum by (le)` antes do cálculo.
+
+**TELA:** um terceiro pedido: "> Escreva um teste de carga no k6 para medir a latência da abertura." A resposta (trecho):
+
+```
+export const options = { vus: 50, duration: '10m' };
+```
+
+O cartão "confira" acende: "cada usuário virtual espera a resposta para mandar o próximo? ✗ → modelo fechado, cauda bonita demais (§4, regra 4)". A correção entra: `executor: 'constant-arrival-rate'` e um item "olhe `dropped_iterations` (A2)".
+
+**NARRAÇÃO:**
+Por fim, o script do teste de carga. Cinquenta usuários virtuais, cada um esperando a resposta para mandar o próximo. É o modelo fechado, e a cauda vai sair bonita demais.
+Peça ritmo fixo, com o executor `constant-arrival-rate`. E, depois de rodar, confira se apareceram pedidos que nem saíram.
+A IA fez as contas e o código em segundos. Saber que estavam erradas foi trabalho seu.
+
+### 9. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -108,23 +238,23 @@ Na próxima aula: como achar o recurso que trava primeiro.
 
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. O p95 de uma rota é 800 ms. O que essa frase diz, em palavras?
-2. Seu teste de carga usa 50 usuários virtuais, e cada um só manda o próximo pedido quando o anterior volta. Durante o teste, o servidor trava por 3 segundos, e o p99 do relatório continua ótimo. Por que esse número não é confiável, e o que você muda no teste?
-3. Dois servidores têm p99 de 1 s e de 3 s. Por que você não pode dizer que o p99 do conjunto é 2 s?
+1. O p95 de uma rota é 800 ms. O que essa frase diz, em palavras? (→ §3)
+2. Seu teste de carga usa 50 usuários virtuais, e cada um só manda o próximo pedido quando o anterior volta. Durante o teste, o servidor trava por 3 segundos, e o p99 do relatório continua ótimo. Por que esse número não é confiável, e o que você muda no teste? (→ §4, A2)
+3. Dois servidores têm p99 de 1 s e de 3 s. Por que você não pode dizer que o p99 do conjunto é 2 s? (→ §4, A1)
 
 <details><summary>Respostas</summary>
 
-1. Que 95% dos pedidos dessa rota terminaram em até 800 ms e 5% demoraram mais.
-2. Porque, durante a trava, o gerador também parou de mandar pedidos: registrou 50 pedidos lentos em vez das centenas que usuários reais teriam mandado nesses 3 segundos (omissão coordenada). Para medir latência, use um gerador de ritmo fixo, que manda pedidos no relógio, responda o servidor ou não.
-3. Porque percentil não se soma nem se divide: o p99 do conjunto depende de quantos pedidos cada servidor atendeu. É preciso juntar os dados brutos ou os histogramas e calcular de novo.
+1. Que 95% dos pedidos dessa rota terminaram em até 800 ms e 5% demoraram mais. (ver §3)
+2. Porque, durante a trava, o gerador também parou de mandar pedidos: registrou 50 pedidos lentos em vez das centenas que usuários reais teriam mandado nesses 3 segundos (omissão coordenada). Para medir latência, use um gerador de ritmo fixo, que manda pedidos no relógio, responda o servidor ou não (ver §4 e A2).
+3. Porque percentil não se soma nem se divide: o p99 do conjunto depende de quantos pedidos cada servidor atendeu. É preciso juntar os dados brutos ou os histogramas e calcular de novo. (ver §4 e A1)
 </details>
 
 ---
 
 ## Exercício (≈ 15 min, fora do vídeo)
 
-1. Rode de novo o teste de carga da aula 6.1 no clone, agora num **ritmo fixo** (pedidos por segundo, não usuários que esperam a resposta), abaixo do ponto em que a latência dispara.
-2. Com a sua IA: peça ao Claude Code, ou à IA que você usa, para calcular p50, p95, p99 e a média a partir dos tempos que o teste gravou, e para desenhar o histograma. Confira um dos percentis você mesmo, ordenando os tempos.
+1. Rode de novo o teste de carga da aula 6.1 no clone, agora num **ritmo fixo** (pedidos por segundo, não usuários que esperam a resposta; como configurar: A2), abaixo do ponto em que a latência dispara.
+2. Com a sua IA: peça ao Claude Code, ou à IA que você usa, para calcular p50, p95, p99 e a média a partir dos tempos que o teste gravou, e para desenhar o histograma. Confira um dos percentis você mesmo, ordenando os tempos (método da posição: A1).
 3. Responda: a média ficou perto de qual percentil? Quantas vezes o p99 é maior que o p50?
 4. Escreva a meta de desempenho dessa rota no formato da aula: percentil, lugar de medida e janela. Depois, reescreva a mesma meta como contagem (pedidos abaixo do limite ÷ total).
 
@@ -145,3 +275,4 @@ Na próxima aula: como achar o recurso que trava primeiro.
 | Meta de desempenho (SLO, aqui) | percentil + lugar de medida + janela de tempo; melhor escrita como contagem (pedidos abaixo do limite ÷ total); aprofundada na aula 7.3 |
 | Omissão coordenada (*coordinated omission*) | o gerador de carga que espera a resposta para mandar o próximo pedido deixa de medir justamente a espera durante uma trava; a cauda sai bonita demais |
 | Gerador de ritmo fixo (modelo aberto) | manda pedidos num ritmo marcado pelo relógio, sem esperar as respostas; é o que mede a latência como o usuário a sente |
+| Modelo fechado (aqui) | gerador de carga com um número fixo de usuários virtuais, cada um esperando a resposta antes de mandar o próximo pedido; é o modo que sofre de omissão coordenada |

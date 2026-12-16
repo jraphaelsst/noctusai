@@ -5,15 +5,15 @@
 | Campo | Valor |
 |---|---|
 | Módulo | 10 · Decompor sistemas: domínio e fronteiras |
-| Duração-alvo | ~4,9 min de narração (≈ 851 palavras a ~175 palavras/min), mais as pausas de interação |
+| Duração-alvo | ~10,0 min de narração (≈ 1.752 palavras a ~175 palavras/min; a seção "Aprofundando" tem ≈ 692 palavras; a seção "Com a IA" tem ≈ 284 palavras), mais as pausas de interação; sem teto de tempo (decisão do dono, 2026-12-15) |
 | Objetivo | Ao final, o aluno usa a mesma palavra com sentidos diferentes como sinal de fronteira: delimita contextos (bounded contexts), cada um com o seu modelo e a sua linguagem ubíqua, e sabe que um contexto é uma fronteira de modelo, não obrigatoriamente um serviço; aplica o teste de prontidão para virar serviço (só a porta pública, tabelas só dele, nenhuma transação com outro módulo). |
 | Pré-requisito | Aula 10.1 · Aula 9.4 (monólito modular) |
 | Fontes (internas, não narradas) | E1, vídeo `E1:V44` [05:01–05:30] (times especialistas por serviço), [10:30–11:31] (contexto delimitado com modelo, regras e linguagem próprios), [13:31–14:31] (módulos de um monólito modular como contextos, com esquema próprio no mesmo banco) · ponte: E1, vídeo `E1:V42` [11:59–13:30] (o método genérico de alterar preço × a semântica do mundo real) · S3 L05 0:19:30–0:21:00 (insight I2-13, o "limite" que muda de sentido) · Khononov, *Learning Domain-Driven Design*, caps. 2 e 3 · Evans, *Domain-Driven Design* (2003), parte IV |
 | Aplicação de referência | iFood: "pedido" para o cliente, o restaurante e o entregador, real (ver `../../APLICACOES-DE-REFERENCIA.md`) |
-| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço |
+| Teste da aula | 3 perguntas, opcional, no final; nunca bloqueia o avanço; cada pergunta com ponteiro para a seção que a ensina; banco completo (14 perguntas, com gabarito) em `banco-de-perguntas.md` |
 | Status do roteiro | v0, rascunho para o primeiro aluno testar |
-| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): teste de prontidão para virar serviço (porta pública verificada, tabelas só do módulo, nenhuma transação entre módulos); "três modelos não é a duplicação que o DRY condena"; bloco "Com a IA"; perguntas do teste viraram cenários |
-| Produção (vídeo) | não produzida |
+| Mudanças | revisão de conteúdo e enriquecimento, 2026-12-05 (aplicada por recomendação, dono avalia): teste de prontidão para virar serviço (porta pública verificada, tabelas só do módulo, nenhuma transação entre módulos); "três modelos não é a duplicação que o DRY condena"; bloco "Com a IA"; perguntas do teste viraram cenários · revisão 2 (destrinchar antes de perguntar), 2026-12-15: mapa do assunto e banco de 13 perguntas; partes A1–A3 (entrevista e tabela de campos para achar a palavra que muda; tirar e provar a ausência de uma ligação escondida: porta pública, dados na passagem, ferramentas de importação e permissão por esquema no PostgreSQL; linguagem ubíqua é por contexto, não da empresa); teste com ponteiros e resposta 2 sem citar eventos antes da 10.3; narração sem mudança (850 palavras) · 2026-12-15: "Para aprofundar" virou a seção narrada "Aprofundando" (sem teto de tempo) · 2026-12-15: ordem Da prática → Aprofundando → Com a IA; Com a IA vira demonstração (IA1 básico, IA2 aprofundando) |
+| Produção (vídeo) | não produzida (fase de conteúdo, sem mídia — decisão do dono 2026-12-15) |
 
 ---
 
@@ -90,15 +90,133 @@ No canal do especialista (E1), o contexto delimitado aparece como a área do neg
 Ele mostra também como a linguagem ubíqua chega até o nome do método. Um produto tem um método genérico para mudar o preço. Esse mesmo método serve para dar desconto e para reajustar pela inflação. Só que, para o negócio, são duas ações diferentes, com regras diferentes. O código fica certo quando os nomes são os do negócio: aplicar desconto, reajustar preço.
 **Se o código não fala a língua de quem usa, a fronteira ainda não foi encontrada.**
 
-### 8. Com a IA (≈ 30 s)
+### 8. Aprofundando (≈ 3 min 55 s)
 
-**TELA:** uma janela de conversa genérica. A IA propõe uma refatoração: três classes, "PedidoDoCliente", "Comanda" e "Corrida", se fundem numa só, "Pedido", com o rótulo "remover duplicação", na cor de alerta. O aluno responde com um cartão: "sentidos diferentes, modelos diferentes". As três classes voltam a se separar, ligadas só pelo identificador do pedido.
+**TELA:** os três contextos da aula (Pedidos, Cozinha, Entrega) encolhem para o canto. No centro, o título **Aprofundando** e três marcadores: "A1 · achar a palavra que muda", "A2 · tirar a ligação escondida", "A3 · a linguagem é do contexto".
 
 **NARRAÇÃO:**
-Peça à IA para listar as classes e tabelas que três ou mais módulos usam, e os campos que cada módulo realmente lê. É um bom detector de modelo único inchado.
-O erro típico dela vai no sentido oposto. Ela vê três classes parecidas e propõe juntar tudo numa só, para remover duplicação. Antes de aceitar, pergunte: a palavra quer dizer a mesma coisa nos três lugares? Se não quer, a junção desfaz a fronteira.
+Até aqui, o básico: um modelo por contexto, e fronteira não é serviço. Agora, três partes práticas. Como achar a palavra que muda de sentido, como tirar uma ligação escondida entre módulos e provar que ela sumiu, e o que "linguagem ubíqua" quer dizer de verdade.
 
-### 9. Fechamento (≈ 15 s)
+#### A1 — Como achar a palavra que muda: entrevista e tabela de campos
+
+**TELA:** três balões, um por área (cliente, cozinha, entregador), com as mesmas três perguntas: "o que é um *pedido* para você?" · "o que você faz com ele?" · "quando ele acaba, para você?". As respostas à última aparecem em cores diferentes: "quando chega" · "quando sai pronto" · "quando entrego e recebo".
+
+**NARRAÇÃO:**
+O sinal da seção três aparece quando você procura por ele. Há dois jeitos práticos.
+O primeiro é uma entrevista curta. Para cada área que usa a palavra, faça três perguntas. O que é um pedido para você? O que você faz com ele? E quando ele acaba, para você?
+Preste atenção na última. Para o cliente, o pedido acaba quando chega. Para a cozinha, quando sai pronto. Para o entregador, quando entrega e recebe. Se as respostas divergem, o sentido muda.
+
+**TELA:** a tabela de campos, com o selo "valores de exemplo".
+
+| Campo | Pedidos | Cozinha | Entrega |
+|---|---|---|---|
+| id do pedido | escreve | lê | lê |
+| itens e total | escreve | lê só os itens | — |
+| observação da cozinha | — | escreve | — |
+| pronto até | — | escreve | lê |
+| endereço de coleta e destino | lê | — | escreve |
+| ganho do entregador | — | — | escreve |
+
+**NARRAÇÃO:**
+O segundo jeito é a tabela de campos. Liste os campos do modelo e marque quem lê e quem escreve cada um.
+Como ler: um campo que só uma área usa pertence ao contexto dela. Os campos que todos leem costumam ser só o identificador.
+Se quase todo campo tem uma área só, o modelo único está carregando três modelos dentro dele.
+Uma conta mostra o tamanho do problema. Num modelo de sessenta campos em que a Cozinha usa oito, a Cozinha carrega cinquenta e dois campos que nunca lê. E cada mudança neles ainda pode quebrá-la.
+
+#### A2 — Tirar uma ligação escondida entre módulos (e provar que ela sumiu)
+
+**TELA:** o módulo Cozinha com uma linha tracejada entrando na tabela de itens de Pedidos, rotulada "JOIN escondido". Três saídas aparecem em degraus, da mais simples para a mais desacoplada:
+1. `itens_do_pedido(id)` — a porta pública do dono
+2. `Cozinha.abrir_comanda(id, itens, observações)` — o dono entrega na passagem
+3. cópia local na Cozinha + aviso quando muda (aula 10.3)
+
+**NARRAÇÃO:**
+O teste de prontidão da seção cinco pergunta se as tabelas de um módulo são só dele. Suponha que a Cozinha faz um JOIN, uma junção, direto na tabela de itens de Pedidos. Há três saídas.
+A mais simples: chamar a porta pública do dono. Pedidos oferece uma função, como "itens do pedido", que devolve só o que a Cozinha precisa, no formato combinado. A Cozinha para de ler a tabela.
+A segunda: o dono entrega os dados na passagem. Quando o pedido é pago, Pedidos chama "abrir comanda" na Cozinha, com os itens e as observações. A Cozinha guarda a própria comanda, com os campos dela, e nunca mais precisa olhar para Pedidos.
+A terceira, a mais desacoplada: uma cópia local. A Cozinha mantém uma tabela própria com o que precisa, e Pedidos avisa quando algo muda. A próxima aula mostra os eventos, que são a forma natural desse aviso.
+
+**TELA:** dois cadeados. O primeiro: "importações" com `import-linter` (Python) · `dependency-cruiser` (JavaScript/TypeScript) · Packwerk (Ruby, Shopify, aula 9.4). O segundo: "tabelas", com o comando
+`GRANT USAGE ON SCHEMA cozinha TO cozinha_app;`
+e, ao lado, nenhuma permissão no esquema `pedidos`. Um teste roda e falha com "permissão negada".
+
+**NARRAÇÃO:**
+E como provar que a ligação sumiu, sem depender de alguém revisar o código? Com dois cadeados.
+O primeiro é nas importações. Uma ferramenta confere quem importa quem, e o teste falha quando um módulo importa o interior de outro. Na tela estão exemplos para Python, para JavaScript e para Ruby. O de Ruby, o Packwerk, foi criado pelo Shopify, o caso da aula nove ponto quatro.
+O segundo é nas tabelas. No PostgreSQL, cada módulo conecta com um usuário próprio do banco, com permissão só no esquema dele. O **esquema** é uma pasta de tabelas dentro do banco. O comando na tela dá à Cozinha acesso só ao esquema da Cozinha, e nenhum ao de Pedidos.
+Assim, um JOIN escondido passa a falhar com "permissão negada" no primeiro teste, em vez de passar despercebido.
+
+#### A3 — A linguagem ubíqua é de um contexto, não da empresa inteira
+
+**TELA:** a palavra "ubíqua" com uma lupa. Embaixo, dentro da borda do contexto Cozinha, a mesma palavra "comanda" aparece na conversa, no documento, na tela, no nome da classe, da tabela e do método.
+
+**NARRAÇÃO:**
+O nome engana. "Ubíqua" não quer dizer a mesma em toda a empresa. Quer dizer que, dentro de um contexto, a mesma palavra aparece em todo lugar: na conversa, no documento, na tela, no nome da classe, da tabela e do método.
+Dois erros saem dessa confusão.
+
+**TELA:** à esquerda, um comitê em volta de um cartão "cliente (oficial)" que incha até ficar ilegível. À direita, três métodos riscados: `definirPreço`, `setStatus`, `update`; ao lado, em tinta, "aplicar desconto de 10%". Embaixo, um glossário curto da Cozinha, com cinco linhas.
+
+**NARRAÇÃO:**
+O primeiro é o modelo canônico da empresa. Um comitê define o que é um cliente para todas as áreas. O resultado é o mesmo modelo inchado da seção dois, agora com aprovação oficial. O certo é cada contexto definir o seu cliente. Entre contextos, quem traduz é a fronteira, e a aula dez ponto quatro aprofunda isso.
+O segundo é o método genérico. Nomes como "definir preço", "set status" ou "update" escondem ações diferentes do negócio, como você viu na seção sete. O teste é simples: alguém do negócio diria esta frase? "Aplicar desconto de dez por cento", sim. "Definir preço" não diz por quê.
+Um hábito resolve os dois: escreva um pequeno glossário por contexto, de cinco a dez termos, uma linha cada. E use esse glossário para dar nome ao código.
+
+### 9. Com a IA (≈ 1 min 35 s)
+
+**TELA:** os três contextos recuam. Na frente, o título **Com a IA** e dois marcadores: "IA1 · o básico com a IA" e "IA2 · aprofundando com a IA". Embaixo, um terminal do Claude Code, com dois selos: "exemplo: Claude Code · vale o assistente que você usa" e "respostas da IA: exemplos ilustrativos".
+
+**NARRAÇÃO:**
+Por último, a aula de novo, agora com um assistente de IA. O curso mostra o Claude Code; serve o que você usa. Primeiro o básico, depois o aprofundado. A IA executa. Quem julga é você.
+
+#### IA1 — o básico com a IA
+
+**TELA:** o pedido, em texto:
+
+> No nosso app de delivery, a palavra "pedido" aparece para o cliente, na cozinha e na entrega. Para cada área, diga o que "pedido" quer dizer, o que se faz com ele e quando ele acaba. Onde estão as fronteiras, e o que liga um lado ao outro?
+
+**TELA:** a resposta da IA:
+
+```
+Pedidos: o que o cliente comprou e pagou · acaba quando chega
+Cozinha: a comanda: o que preparar e até quando · acaba quando sai pronta
+Entrega: a corrida: buscar e levar · acaba quando o entregador entrega e recebe
+fronteiras: três contextos, ligados pelo id do pedido
+sugestão: um microsserviço por contexto, já
+```
+
+As quatro primeiras linhas ganham ✓. A última fica na cor de alerta, com a etiqueta "fronteira não é serviço (§4) · teste de prontidão (§5)".
+
+**NARRAÇÃO:**
+Comece pelo básico: peça à IA o que cada área entende pela mesma palavra. São as perguntas que você faria às pessoas.
+Confira com a seção três. Pedido, comanda, corrida: três sentidos, três modelos. E a única ligação obrigatória é o identificador do pedido, como na seção dois. Até aqui, confere.
+A última linha, não. Ela transforma cada contexto num microsserviço logo de saída. Contexto é uma fronteira de modelo, não obrigatoriamente um serviço. Ele vira serviço quando passa no teste de prontidão da seção cinco, e quando um time ou a carga pedem.
+
+#### IA2 — aprofundando com a IA
+
+**TELA:** o segundo pedido:
+
+> Leia o código dos módulos Pedidos, Cozinha e Entrega. Monte a tabela de campos de "pedido": quem escreve e quem lê cada campo. Liste as classes e tabelas usadas por três ou mais módulos, os JOINs entre tabelas de módulos diferentes e os métodos com nome genérico, como setStatus ou update. Proponha as correções.
+
+**TELA:** a resposta:
+
+```
+tabela de campos: 6 campos · Cozinha lê 4 dos 32 da classe Pedido
+usada por 3 módulos: classe Pedido (32 campos)
+ligação escondida: Cozinha faz JOIN em pedidos_itens
+método genérico: Pedido.setStatus("aceito" | "pronto" | "cancelado")
+correção 1: fundir PedidoDoCliente, Comanda e Corrida numa classe Pedido, para remover duplicação
+correção 2: um glossário oficial da empresa, com uma definição de "pedido"
+```
+
+As quatro primeiras linhas ganham ✓, cada uma com o ponteiro da parte que a resolve: "A1" · "A1" · "A2 + os dois cadeados" · "A3: uma ação de negócio por método". As duas correções ficam na cor de alerta: "a palavra quer dizer o mesmo nos três lugares?" e "a linguagem é de um contexto (A3)".
+
+**NARRAÇÃO:**
+No aprofundado, peça o que A1, A2 e A3 ensinaram: a tabela de campos, a ligação escondida e o método genérico. Aqui a IA rende muito: ler três módulos inteiros e listar quem usa o quê é trabalho braçal.
+O diagnóstico confere. A Cozinha lê quatro campos de trinta e dois: modelo único inchado. O JOIN escondido sai pelos degraus de A2, e os dois cadeados provam que ele sumiu. E o set status vira ações do negócio, como em A3.
+Os erros estão nas correções. O primeiro é o típico dela: ver três classes parecidas e propor fundir tudo, para remover duplicação. Antes de aceitar, pergunte: a palavra quer dizer a mesma coisa nos três lugares? Se não quer, a fusão desfaz a fronteira.
+O segundo: um glossário oficial da empresa inteira. É o comitê de A3, e o cartão que incha até ninguém ler. A linguagem ubíqua vale dentro de um contexto.
+
+### 10. Fechamento (≈ 15 s)
 
 **TELA:** a frase-resumo aparece sozinha.
 
@@ -110,17 +228,19 @@ Na próxima aula: como descobrir esses contextos numa sala, com o pessoal do neg
 
 ## Teste da aula (opcional, para se autoavaliar)
 
+> Banco completo (14 perguntas, com gabarito): `banco-de-perguntas.md`.
+
 > No final da aula, depois do fechamento. É opcional: serve para consolidar o que você viu e se autoavaliar, se quiser. Responder ou acertar não é obrigatório e não bloqueia a próxima aula. Se errar alguma, o trecho do roteiro que responde a ela é um bom lugar para revisar.
 
-1. Numa clínica, "consulta" para a recepção é um horário na agenda; para o médico, é o atendimento com anamnese e prescrição. O que isso sugere, e o que você faria no código hoje, sem criar nenhum serviço novo?
-2. O módulo Cozinha faz um JOIN direto na tabela de itens do módulo Pedidos para montar a comanda. A empresa quer que a Cozinha vire um serviço com time próprio. Ela está pronta? O que falta?
-3. A IA sugere fundir "Comanda" e "PedidoDoCliente" numa classe só para "evitar duplicação". Você aceita? Por quê?
+1. Numa clínica, "consulta" para a recepção é um horário na agenda; para o médico, é o atendimento com anamnese e prescrição. O que isso sugere, e o que você faria no código hoje, sem criar nenhum serviço novo? (→ §3, §4)
+2. O módulo Cozinha faz um JOIN direto na tabela de itens do módulo Pedidos para montar a comanda. A empresa quer que a Cozinha vire um serviço com time próprio. Ela está pronta? O que falta? (→ §5, A2)
+3. A IA sugere fundir "Comanda" e "PedidoDoCliente" numa classe só para "evitar duplicação". Você aceita? Por quê? (→ §6, §9)
 
 <details><summary>Respostas</summary>
 
-1. A palavra muda de sentido: há dois contextos, Agenda e Atendimento. Hoje, isso vira dois módulos do monólito modular, cada um com o seu modelo de consulta e o seu esquema no mesmo banco, ligados pelo identificador da consulta. Serviço só quando time ou carga pedirem.
-2. Não está. O JOIN é uma ligação escondida: a Cozinha lê tabelas que não são dela. Falta a Cozinha receber o que precisa pela porta pública de Pedidos (ou por um evento) e guardar a própria cópia, e uma verificação automática que barre importações fora da porta. Depois, conferir se nenhuma operação precisa de transação entre os dois.
-3. Não. Os nomes se parecem, mas os sentidos são diferentes: comanda é o que preparar e até quando; o pedido do cliente é o que ele comprou e quanto pagou. O princípio de não se repetir condena a mesma regra escrita duas vezes, não modelos diferentes que dividem um nome. A junção desfaz a fronteira.
+1. A palavra muda de sentido: há dois contextos, Agenda e Atendimento (§3). Hoje, isso vira dois módulos do monólito modular, cada um com o seu modelo de consulta e o seu esquema no mesmo banco, ligados pelo identificador da consulta. Serviço só quando time ou carga pedirem (§4).
+2. Não está. O JOIN é uma ligação escondida: a Cozinha lê tabelas que não são dela (§5). Falta a Cozinha receber o que precisa pela porta pública de Pedidos, ou receber os itens na hora em que o pedido é passado e guardar a própria comanda (A2), e uma verificação automática que barre importações fora da porta e um usuário de banco sem permissão no esquema de Pedidos (A2). Depois, conferir se nenhuma operação precisa de transação entre os dois.
+3. Não. Os nomes se parecem, mas os sentidos são diferentes: comanda é o que preparar e até quando; o pedido do cliente é o que ele comprou e quanto pagou. O princípio de não se repetir condena a mesma regra escrita duas vezes, não modelos diferentes que dividem um nome (§6). A junção desfaz a fronteira (§9).
 </details>
 
 ---

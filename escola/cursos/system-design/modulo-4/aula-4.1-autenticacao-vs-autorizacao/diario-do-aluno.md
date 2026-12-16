@@ -13,3 +13,4 @@
 | A aula ficou longa, curta ou no ponto? | |
 | Resposta do exercício (app escolhido + as 3 respostas + os 3 testes da rota, se fez o bônus) | |
 | Uma frase: o que você leva desta aula? | |
+| A parte "Aprofundando" ficou clara? Onde travou? |  |

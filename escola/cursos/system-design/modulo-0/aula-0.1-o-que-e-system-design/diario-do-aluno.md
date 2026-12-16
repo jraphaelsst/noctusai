@@ -12,4 +12,5 @@
 | O exemplo da pizza funcionou? Outro exemplo seria melhor? | |
 | A aula ficou longa, curta ou no ponto? | |
 | Resposta do exercício (app escolhido + as 4 respostas + a comparação com o mapa da IA) | |
+| A parte "Aprofundando" ficou clara? Onde travou? | |
 | Uma frase: o que você leva desta aula? | |
