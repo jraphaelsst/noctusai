@@ -119,3 +119,21 @@ class TestCreci:
 
     def test_too_many_digits(self) -> None:
         assert not idf.validar_creci("1234567-F").valido
+
+
+class TestMaskDoc:
+    """The public display mask (moved here from the organs' private `_organ_common`, which re-exports it)."""
+
+    @pytest.mark.parametrize("valor", ["52998224725", "529.982.247-25"])
+    def test_cpf_any_punctuation(self, valor: str) -> None:
+        assert idf.mask_doc(valor) == "***.982.247-**"
+
+    def test_cnpj_and_odd_lengths_never_echo(self) -> None:
+        assert idf.mask_doc("11.222.333/0001-81") == "**.***.333/0001-**"
+        assert idf.mask_doc("123") == "***"
+        assert idf.mask_doc(None) is None
+
+    def test_organs_reexport_the_same_function(self) -> None:
+        from noctusai_lib.domain._organ_common import mask_doc
+
+        assert mask_doc is idf.mask_doc

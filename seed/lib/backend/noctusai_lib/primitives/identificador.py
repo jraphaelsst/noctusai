@@ -147,6 +147,22 @@ def mascara_cpf(digits: str) -> Optional[str]:
     return f"{digits[0:3]}.{digits[3:6]}.{digits[6:9]}-{digits[9:11]}"
 
 
+def mask_doc(doc: Optional[str]) -> Optional[str]:
+    """`***.456.789-**` (CPF) / `**.***.678/9012-**` (CNPJ): enough to recognise, not to reuse.
+
+    The ONE display mask for a personal document in lists and API answers (LGPD); any punctuation in.
+    Anything that is neither 11 nor 14 alphanumerics comes back fully starred, never echoed.
+    """
+    if not doc:
+        return doc
+    d = "".join(ch for ch in str(doc) if ch.isalnum())
+    if len(d) == 11:
+        return f"***.{d[3:6]}.{d[6:9]}-**"
+    if len(d) == 14:
+        return f"**.***.{d[5:8]}/{d[8:12]}-**"
+    return "*" * len(d)
+
+
 def mascara_cnpj(alnum: str) -> Optional[str]:
     if not re.fullmatch(r"[0-9A-Z]{12}[0-9]{2}", alnum or ""):
         return None
@@ -830,6 +846,7 @@ __all__ = [
     "ler",
     "mascara_cnpj",
     "mascara_cpf",
+    "mask_doc",
     "RG_ANOMALIA_FORMA_DE_CPF",
     "RG_ANOMALIA_TRUNCADO",
     "rg_anomalia",
