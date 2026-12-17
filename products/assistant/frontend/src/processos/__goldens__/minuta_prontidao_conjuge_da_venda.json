@@ -1,0 +1,57 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/minuta/prontidao",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "pronto": true,
+        "documentos_faltando": [
+          {
+            "chave": "identidade_conjuge_vendedor",
+            "rotulo": "Documento de identidade do cônjuge do vendedor (RG e CPF, CNH ou CIN)",
+            "parte": "conjuge_vendedor",
+            "etapa": "documentos",
+            "etapa_rotulo": "Documentos",
+            "motivo": "sem_arquivo",
+            "falta_de": []
+          }
+        ],
+        "documentacao_completa": false,
+        "faltando": [],
+        "bloqueios": [],
+        "confirmacoes_pendentes": [],
+        "diferencas": [
+          {
+            "parte": "vendedor",
+            "campo": "conjuge",
+            "rotulo": "Cônjuge",
+            "venda": "Carla Da Venda",
+            "atendimento": "Elisa Do Card"
+          }
+        ],
+        "a_conferir": [],
+        "conjuges": [
+          {
+            "lado": "vendedor",
+            "cliente_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Fulano de Tal",
+            "conjuge_cliente_id": "00000000-0000-4000-8000-000000000003",
+            "conjuge_nome": "Carla Da Venda",
+            "origem": "venda",
+            "regime_de_bens": "comunhao_parcial",
+            "data_casamento": "2010-02-03"
+          }
+        ],
+        "atendimento": {
+          "atendimento_id": "00000000-0000-4000-8000-000000000004",
+          "cliente_nome": "Beltrana Exemplo",
+          "contrato_id": "00000000-0000-4000-8000-000000000005"
+        }
+      }
+    }
+  }
+}

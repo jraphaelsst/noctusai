@@ -119,6 +119,11 @@ class Atendimentos(Protocol):
     def arquivos(self, org_id: str, atendimento: Atendimento, cliente_ids: Sequence[str], codigo: Optional[str], certidao_ids: Sequence[str]) -> Arquivos:
         """The files the card holds for exactly these people, this property and these certidão results. Ids only; nobody else is read."""
 
+    def qualificar(self, org_id: str, pessoas: Sequence[str], empresas: Sequence[str], usuario_id: Optional[str]) -> tuple[dict[str, Any], dict[str, Any]]:
+        """`({cliente_id: Pessoa}, {empresa_id: ParteJuridica})`: the card generator's reading of these people and companies OF THIS ORG
+        (the ones a sale names -- spouse, procurador, representante, company party -- that its card does not hold). Unknown ids are left out
+        (the caller stops the contract by name); role and side are the caller's to set."""
+
 
 def escolher_automatico(candidatos: Iterable[Atendimento], codigo: Optional[str]) -> Optional[Atendimento]:
     """The ONE open atendimento of the lead about the sale's property. None when there is none or more than one: the team then chooses."""
@@ -136,6 +141,8 @@ class FakeAtendimentos:
     conferencia: Conferencia = field(default_factory=Conferencia)
     guardados: dict[str, Arquivos] = field(default_factory=dict)          # atendimento id -> every file its card holds, whoever it belongs to
     clientes_lidos: list[tuple[str, ...]] = field(default_factory=list)
+    qualificados: dict[str, Any] = field(default_factory=dict)          # cliente_id -> the card loader's `Pessoa`
+    empresas: dict[str, Any] = field(default_factory=dict)              # empresa_id -> the card loader's `ParteJuridica`
     falha: Optional[Exception] = None
     lidos: list[tuple[str, Optional[str]]] = field(default_factory=list)
 
@@ -184,6 +191,9 @@ class FakeAtendimentos:
         tudo = self.guardados[atendimento.id]
         return replace(tudo, clientes={c: t for c, t in tudo.clientes.items() if c in set(cliente_ids)}, imovel=tudo.imovel if codigo else {},
                        certidoes=tudo.certidoes & set(certidao_ids))
+
+    def qualificar(self, org_id, pessoas, empresas, usuario_id):
+        return ({c: self.qualificados[c] for c in pessoas if c in self.qualificados}, {e: self.empresas[e] for e in empresas if e in self.empresas})
 
 
 class SupabaseAtendimentos:
@@ -284,10 +294,8 @@ class SupabaseAtendimentos:
     def dados(self, org_id, atendimento, contrato_id, usuario_id):
         from app.modules.card_hub.contrato_gerador.carregador import carregar
 
-        # NOC-REMEDIATE[contrato-conjuge-da-venda]: the minuta's spouses still come from the linked atendimento's card
-        # (`clientes.conjuge_cliente_id`), not from the sale's `conjuge_vinculado` facts (owner 2026-12-16: the spouse is per sale).
-        # Destination: the generator reads `Processo.envolvidos` (envolvidos.conjuge_de) when the minuta generation moves onto the sale's
-        # own parties (decision D-sw-participantes-conjuges-empresas-004). — 2026-12-16
+        # The card's people carry the spouse of their global record; `qualificacao_minuta` puts the sale's own facts (spouse, procurador,
+        # representante, company party) on top and says which spouse still comes from here (owner 2026-12-16: the spouse is per sale).
         dados, lido = carregar(self.c, UUID(org_id), UUID(atendimento.cliente_id), UUID(contrato_id) if contrato_id else None,
                                usuario_id=usuario_id, atendimento_id=UUID(atendimento.id))
         if str(lido) != atendimento.id:                                # the loader validates it; a different deal here would be a silent swap
@@ -307,6 +315,29 @@ class SupabaseAtendimentos:
             d = exc.details or {}
             return Conferencia(conflitos=rotulos([*(d.get("conflitos") or []), *(d.get("pendentes") or [])]))
         return Conferencia(a_conferir=rotulos(i for i in pendentes if i.get("secao") != "corroborado"))
+
+    def qualificar(self, org_id, pessoas, empresas, usuario_id):
+        from noctusai_lib.primitives.exceptions import NotFoundError
+
+        from app.modules.card_hub.contrato_gerador.carregador import _certidao, _certidoes_da_empresa, _pessoa
+        from app.modules.card_hub.contrato_gerador.dados import ParteJuridica
+        from app.modules.empresas.dados_service import get_empresa
+
+        org, gente, firmas = UUID(org_id), {}, {}
+        for cid in pessoas:
+            try:
+                gente[cid] = _pessoa(self.c, org, str(cid), "", "", None)     # the card's own reader of a person (org-scoped)
+            except NotFoundError:
+                logger.warning("processos: a person the sale names is not in the org (org %s)", org_id)
+        for eid in empresas:
+            r = get_empresa(self.c, org, UUID(str(eid)))
+            if r is None:
+                logger.warning("processos: a company the sale names is not in the org (org %s)", org_id)
+                continue
+            firmas[eid] = ParteJuridica(parte_id="", empresa_id=str(eid), lado="", papel="", razao_social=r.get("razao_social") or r.get("nome_fantasia"),
+                                        cnpj=r.get("cnpj"), nire=r.get("nire"), situacao_cadastral=r.get("situacao_cadastral"),
+                                        certidoes=[_certidao(x) for x in _certidoes_da_empresa(self.c, org, str(eid))])
+        return gente, firmas
 
     def arquivos(self, org_id, atendimento, cliente_ids, codigo, certidao_ids):
         from app.modules.card_hub.contrato_gerador.derivacao import TIPO_VISUALIZACAO
