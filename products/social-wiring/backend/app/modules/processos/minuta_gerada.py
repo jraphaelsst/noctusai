@@ -23,7 +23,7 @@ from __future__ import annotations
 import json
 import logging
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 from typing import Any, Callable, Optional
@@ -32,7 +32,7 @@ from pydantic import ValidationError
 
 from noctusai_lib.domain.event_store import NewEvent
 
-from . import documentos_card, documentos_etapas, minuta_atendimento, rotulos, schemas
+from . import documentos_card, documentos_etapas, minuta_atendimento, qualificacao_minuta, rotulos, schemas
 from .atendimentos import Conferencia
 from .domain import Caller, Processo
 from .errors import DomainError, conflict, forbidden, invalid, lista_422
@@ -166,6 +166,8 @@ class _DoCard:
     atendimento: Any = None
     card: Any = None
     lados: tuple[str, ...] = ()
+    #: where each party's spouse came from (`qualificacao_minuta.Qualificada.conjuges`)
+    conjuges: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass
@@ -182,6 +184,7 @@ class Leitura:
     diferencas: list[dict[str, Any]] = field(default_factory=list)
     a_conferir: list[str] = field(default_factory=list)
     atendimento: Optional[dict[str, Any]] = None
+    conjuges: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def pronto(self) -> bool:
@@ -194,7 +197,7 @@ class Leitura:
         return {"documentos_faltando": self.documentos, "documentacao_completa": not self.documentos, "faltando": [_item(f) for f in self.av.faltando],
                 "bloqueios": [{"codigo": b.get("codigo"), "mensagem": b.get("mensagem")} for b in (*self.bloqueios, *self.av.bloqueios)],
                 "confirmacoes_pendentes": [{"codigo": c.get("codigo"), "mensagem": c.get("mensagem")} for c in self.av.pendentes_confirmacao],
-                "diferencas": self.diferencas, "a_conferir": self.a_conferir}
+                "diferencas": self.diferencas, "a_conferir": self.a_conferir, "conjuges": self.conjuges}
 
 
 class GeradorMinuta:
@@ -239,6 +242,23 @@ class GeradorMinuta:
         c = minuta_atendimento.combinar(dados, card, p.imovel_codigo)
         return _DoCard(c.dados, resumo, c.bloqueios, c.diferencas, a, card, c.lados)
 
+    def _qualificar(self, caller: Caller, p: Processo, c: _DoCard) -> _DoCard:
+        """The parties as THIS SALE qualifies them (`qualificacao_minuta`): its spouses, procuradores, company parties and representantes
+        over the card's people; the card's spouse stays only where the sale has none yet, and says so."""
+        if not p.envolvidos:
+            return c
+        hub = self.base.atendimentos
+
+        def ler(qual: int) -> Callable[[list[str]], dict[str, Any]]:
+            def _ler(ids: list[str]) -> dict[str, Any]:
+                if hub is None:                                      # not wired: whoever must be read is named as not found
+                    return {}
+                return hub.qualificar(caller.org_id, ids if qual == 0 else [], ids if qual == 1 else [], caller.user_id)[qual]
+            return _ler
+
+        q = qualificacao_minuta.qualificar(c.dados, p.envolvidos, ler(0), ler(1))
+        return replace(c, dados=q.dados, diferencas=[*c.diferencas, *q.diferencas], bloqueios=[*c.bloqueios, *q.bloqueios], conjuges=q.conjuges)
+
     def _linhas_no_card(self, caller: Caller, p: Processo, c: _DoCard, switches: dict[str, Any], hoje: date) -> dict[str, documentos_card.NoCard]:
         """The checklist rows answered outside the sale's own uploads: by the linked card (for the people of the sides that agree and for this
         property) and by the files SW holds for the people linked to their lead (`leads_das_partes`, owner 2026-12-16)."""
@@ -271,7 +291,8 @@ class GeradorMinuta:
         from app.modules.card_hub.contrato_gerador.derivacao import derivar_switches
 
         conf = dados_confirmados(self.base.repo.listar_confirmacoes(caller.org_id, p.id))
-        c = self._do_atendimento(caller, p, self.montar(p, conf, self.carregar_imovel(caller.org_id, p.imovel_codigo, caller.user_id)))
+        c = self._qualificar(caller, p, self._do_atendimento(caller, p, self.montar(p, conf, self.carregar_imovel(caller.org_id, p.imovel_codigo,
+                                                                                                               caller.user_id))))
         hoje = self.hoje()
         return c, derivar_switches(c.dados, self.politica, hoje), hoje
 
@@ -287,7 +308,8 @@ class GeradorMinuta:
         assinatura = c.dados.assinatura_data or hoje
         return Leitura(c.dados, avaliar(c.dados, switches, self.politica, assinatura, hoje), switches, assinatura, hoje,
                        documentos_etapas.faltando_para_gerar(p, self._linhas_no_card(caller, p, c, switches, hoje), hoje=hoje),
-                       bloqueios=[*c.bloqueios, *conflitos], diferencas=c.diferencas, a_conferir=list(conferencia.a_conferir), atendimento=c.resumo)
+                       bloqueios=[*c.bloqueios, *conflitos], diferencas=c.diferencas, a_conferir=list(conferencia.a_conferir), atendimento=c.resumo,
+                       conjuges=c.conjuges)
 
     def documentos_faltando(self, caller: Caller, p: Processo) -> list[dict[str, Any]]:
         """The document gate alone, for a contract made outside the generator. The card is only asked when the sale's own files are not enough."""

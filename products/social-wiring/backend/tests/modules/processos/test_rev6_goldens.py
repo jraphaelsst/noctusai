@@ -169,6 +169,19 @@ def _certidao_vencida(c: Colecao) -> None:
     c.cap("minuta_prontidao_certidao_vencida", m.get(f"/{pid}/minuta/prontidao", GILSON))
 
 
+def _conjuge_na_minuta(c: Colecao) -> None:
+    """2026-12-17: where each spouse of the contract came from: the card's (no spouse fact on the sale yet, the screen warns), then the sale's."""
+    from .test_envolvidos import BRUNO, CARLA, conjuge
+    from .test_minuta_qualificacao_venda import carla, venda_casada
+
+    m = Mundo(clock=lambda: CLOCK)
+    pid = venda_casada(m)
+    c.cap("minuta_prontidao_conjuge_do_atendimento", m.get(f"/{pid}/minuta/prontidao", GILSON))
+    m.atendimentos.qualificados[CARLA] = carla()
+    conjuge(m, pid, BRUNO, CARLA, data_casamento="2010-02-03")
+    c.cap("minuta_prontidao_conjuge_da_venda", m.get(f"/{pid}/minuta/prontidao", GILSON))
+
+
 def _partes_leads(c: Colecao) -> None:
     """2026-12-16: each party of the sale linked to its Social Wiring person: the proposal's person suggested, the masked dropdown, the link,
     the files SW holds for the seller counting in the checklist, and the team taking a person off."""
@@ -403,6 +416,7 @@ def _percorrer() -> Colecao:
     _partes_leads(c)
     _envolvidos(c)
     _certidao_vencida(c)
+    _conjuge_na_minuta(c)
 
     # ---- P8: the WHOLE cash sale (the escritura track, every state and command), straight to closed
     j8 = registrar("AP011", "a_vista")
