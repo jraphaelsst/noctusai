@@ -15,7 +15,7 @@ import { newKey } from "../api";
 import { toProcessoError } from "../errors";
 import type { Documento, ProntidaoMinuta } from "../types";
 import { AtendimentoDaVenda } from "./caso/AtendimentoDaVenda";
-import { DadosFaltando, Diferencas, DocumentosFaltando } from "./caso/PreparoDaMinuta";
+import { ConjugesDaMinuta, DadosFaltando, Diferencas, DocumentosFaltando } from "./caso/PreparoDaMinuta";
 import { ACEITOS, ACCEPT_ATTR, EnviarContrato, MAX_BYTES, MENSAGEM_TIPO } from "./EnviarContrato";
 import { SEED_GRANDE } from "./ComposicaoForm";
 import { Alerta, Btn, Chip, Estados, Meta, Vazio } from "./ui";
@@ -109,6 +109,7 @@ export function GerarMinuta({ processoId, onFeito }: { processoId: string; onFei
         <DocumentosFaltando itens={documentos} />
         <DadosFaltando p={{ faltando: p.faltando ?? [], bloqueios: p.bloqueios ?? [], confirmacoes_pendentes: p.confirmacoes_pendentes ?? [] }} />
         <Diferencas itens={p.diferencas ?? []} aConferir={p.a_conferir ?? []} />
+        <ConjugesDaMinuta itens={p.conjuges ?? []} />
       </div>
     </div>
   );
