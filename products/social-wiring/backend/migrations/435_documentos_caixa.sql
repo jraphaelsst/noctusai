@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migration 434 · social_wiring: every document lives in its OWNER BOX
+-- Migration 435 · social_wiring: every document lives in its OWNER BOX
 -- ============================================================================
 -- WHY
 -- ---
@@ -61,9 +61,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_sw_cliente_documentos_documento_origem
 
 COMMENT ON COLUMN social_wiring.cliente_documentos.atendimento_origem_id IS
     'The deal (atendimento) whose screen the file was uploaded on, or which held it before the move. Provenance '
-    'only: the document belongs to the person. Migration 434.';
+    'only: the document belongs to the person. Migration 435.';
 COMMENT ON COLUMN social_wiring.cliente_documentos.documento_origem_id IS
-    'The atendimento_documentos row this one was moved from (documento_mover_para_pessoa). Unique. Migration 434.';
+    'The atendimento_documentos row this one was moved from (documento_mover_para_pessoa). Unique. Migration 435.';
 
 ALTER TABLE social_wiring.cliente_documentos
     DROP CONSTRAINT IF EXISTS cliente_documentos_origem_entrada_check;
@@ -80,7 +80,7 @@ ALTER TABLE social_wiring.atendimento_documentos
 
 COMMENT ON COLUMN social_wiring.atendimento_documentos.movido_para_documento_id IS
     'The person row (cliente_documentos) this deal row was moved to. The row is soft-deleted with '
-    'delete_motivo=''movido_para_pessoa''; its storage object is shared, never removed. Migration 434.';
+    'delete_motivo=''movido_para_pessoa''; its storage object is shared, never removed. Migration 435.';
 
 -- ─── 4. Events: what lands in which box ──────────────────────────────────
 -- Append-only FACT log (seed `noctusai_lib.domain.fact_log`, config `app.services.documento_caixas.EVENTOS_LOG`):

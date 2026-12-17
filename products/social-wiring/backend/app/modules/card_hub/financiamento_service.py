@@ -1,6 +1,6 @@
 """Financiamento / Escritura — the deal's closing paperwork tab (migration 078).
 
-🔴 WHERE THE FILES LIVE (owner rule 2026-12-16, migration 434). The tab is a
+🔴 WHERE THE FILES LIVE (owner rule 2026-12-16, migration 435). The tab is a
 SCREEN, not a store: each upload goes to the owner box of its tipo
 (`app.services.documento_caixas.guardar`, catalog `fontes.CAIXA_DO_TIPO`).
 The person's own papers (certidão de casamento, pacto, comprovantes de
@@ -214,7 +214,7 @@ def _documento_out(row: dict, resolved: dict) -> dict:
     }
 
 
-#: The tipos of this tab that live on the PERSON (migration 434) — derived
+#: The tipos of this tab that live on the PERSON (migration 435) — derived
 #: from the box catalog, never a second list.
 TIPOS_DA_PESSOA: tuple[str, ...] = tuple(
     t for t in TIPOS_DOCUMENTO if fontes.caixa_do_tipo(t) == "pessoa"

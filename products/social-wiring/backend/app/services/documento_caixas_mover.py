@@ -5,7 +5,7 @@ financing tab stored the person's own papers (IR, carteira de trabalho, FGTS, ce
 residência, pacto) on the DEAL (`atendimento_documentos`). This moves each such row to the person
 (`cliente_documentos`): same storage object (never copied, never deleted), the deal kept as provenance, the legacy row
 soft-deleted with a pointer to its destination, one `documento_movido` fact -- all in ONE transaction per document
-(RPC `documento_mover_para_pessoa`, migration 434). Idempotent: a moved row is never a candidate again, and the RPC
+(RPC `documento_mover_para_pessoa`, migration 435). Idempotent: a moved row is never a candidate again, and the RPC
 returns the existing destination if asked twice.
 
 Duplicates: when the person already holds the same file (same tipo AND same storage path, or same tipo, same size and

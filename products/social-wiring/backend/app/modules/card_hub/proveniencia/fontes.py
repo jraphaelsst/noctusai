@@ -645,7 +645,11 @@ _CAIXA_SEM_FONTE: dict[str, Caixa] = {
     # lands its document types -- never parked on the person or the deal by guess.
     "contrato_social": "empresa",
     "alteracao_contratual": "empresa",
-    "certidao_simplificada_junta": "empresa",
+    # The names the empresa entity work gives its store (`empresa_documentos.tipo_documento`, its migration 434):
+    # one vocabulary, never a second list of company papers.
+    "certidao_empresa": "empresa",
+    "procuracao_empresa": "empresa",
+    "ata_eleicao_administrador": "empresa",
 }
 
 CAIXA_DO_TIPO: dict[str, Caixa] = {

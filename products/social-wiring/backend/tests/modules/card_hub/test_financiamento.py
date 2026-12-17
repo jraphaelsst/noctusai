@@ -2,7 +2,7 @@
 
 WHAT THESE PIN
 --------------
-- 🔴 the tab is a screen, not a store (migration 434): the person's papers
+- 🔴 the tab is a screen, not a store (migration 435): the person's papers
   (certidão de casamento, IR, FGTS...) land in the PERSON box
   (`cliente_documentos`, the deal kept as provenance) and the deal's own
   papers (ITBI, proposta/contrato) in `atendimento_documentos`; the tab
@@ -60,7 +60,7 @@ def _seed(scoped):
     scoped.set_table_data("atendimento_financiamento", [])
     scoped.set_table_data("atendimento_documentos", [])
     scoped.set_table_data("atendimento_documento_acessos", [])
-    # The person box (migration 434): the person tipos of this tab are
+    # The person box (migration 435): the person tipos of this tab are
     # `cliente_documento_tipos` rows, stored in `cliente_documentos`.
     scoped.set_table_data("cliente_documento_tipos", [
         documento_tipo_row(t, categoria="financeiro", retencao_dias=None) for t in svc.TIPOS_DA_PESSOA

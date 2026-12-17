@@ -1,4 +1,4 @@
-"""SW 434 (document boxes) GuardProbes executed against the REAL social-wiring chain on PGlite.
+"""SW 435 (document boxes) GuardProbes executed against the REAL social-wiring chain on PGlite.
 
 The probes in `verify_db_guards.DEFAULT_REGISTRY` normally only run against prod; this runs their exact SQL (through
 `wrap_rollback_only`) on the replayed chain, so a probe that cannot work (wrong column, wrong guard name) fails HERE.
@@ -20,7 +20,7 @@ _SEM_FIXTURE = {"cliente_documentos.documento_origem_unico", "atendimento_docume
 
 
 def test_document_box_probes_refuse_on_the_real_chain(pglite):
-    probes = {p.id: p for p in vdg.DEFAULT_REGISTRY if p.migrations == ("434_documentos_caixa.sql",)}
+    probes = {p.id: p for p in vdg.DEFAULT_REGISTRY if p.migrations == ("435_documentos_caixa.sql",)}
     assert len(probes) == 9
     steps = mr._steps_for(Path(REPO_ROOT), "social-wiring", set(), "worktree", {})
     for pid, p in probes.items():

@@ -13,7 +13,7 @@ PERSON, and the deal it came from is kept as provenance (`cliente_documentos.ate
 catalog does not classify, or a box whose subject is missing (an imóvel document with no imóvel), is refused loudly.
 
 Every stored document appends one `documento_caixa_eventos` row (`documento_guardado`, which box, which tipo, which
-subject): the telemetry of what lands where (migration 434).
+subject): the telemetry of what lands where (migration 435).
 
 The box stores (`documentos_service.upload_documento`, `imovel_hub.documentos_service.upload`, ...) are this seam's
 back end: callers outside this module go through `guardar` (keeper `check_documento_grava_pela_caixa`).
@@ -38,7 +38,7 @@ EVENTOS_TABLE = "documento_caixa_eventos"
 LOTES_TABLE = "documento_caixa_lotes"
 
 #: `documento_caixa_eventos` is a seed APPEND-ONLY FACT LOG (`noctusai_lib.domain.fact_log`, rendered into migration
-#: 434): which box each stored / moved document landed in. The facts are the record; nothing explains them.
+#: 435): which box each stored / moved document landed in. The facts are the record; nothing explains them.
 EVENTOS_LOG = FactLogConfig(
     schema="social_wiring",
     table=EVENTOS_TABLE,

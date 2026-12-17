@@ -16313,12 +16313,12 @@ _LEAD_FUNIL_PROBES: tuple[GuardProbe, ...] = (
 
 
 # ---------------------------------------------------------------------------
-# Registry — document boxes (migration 434): the product CHECKs of the two fact logs (their immutability / erasure
+# Registry — document boxes (migration 435): the product CHECKs of the two fact logs (their immutability / erasure
 # probes are derived from the seed fact-log marker), one person row per legacy row, the entry-origin CHECK and the
 # legacy row's FK to its destination. Self-provisioning where the table carries no FK (rolled back).
 # ---------------------------------------------------------------------------
 
-_DOC_CAIXA_MIGRATIONS = ("434_documentos_caixa.sql",)
+_DOC_CAIXA_MIGRATIONS = ("435_documentos_caixa.sql",)
 _DOC_CAIXA_FIXTURE = _table_fixture_check(f"{_SW_SCHEMA}.documento_caixa_eventos")
 _DOC_CAIXA_EVENTO = (
     f"    INSERT INTO {_SW_SCHEMA}.documento_caixa_eventos (id, org_id, tipo_evento, caixa, tipo_documento, tabela, documento_id)\n"

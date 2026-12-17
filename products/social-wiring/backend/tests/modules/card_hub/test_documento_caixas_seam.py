@@ -41,7 +41,16 @@ def test_a_person_document_needs_the_person_even_on_a_deal():
 
 
 def test_a_company_document_the_company_box_cannot_hold_yet_is_refused():
-    assert "caixa empresa ainda não disponível" in _guardar("contrato_social", dc.Sujeitos(empresa_id=uuid4()))
+    """Derived from the store itself: every empresa-box tipo `empresa_documentos` does not accept yet. Once the empresa
+    entity work widens the store (feat/sw-participantes-conjuges-empresas) there is none left -- a visible skip."""
+    from app.modules.card_hub.proveniencia import fontes
+    from app.modules.empresas import documentos_service as empresa_docs
+
+    pendentes = sorted(set(fontes.tipos_da_caixa("empresa")) - set(empresa_docs.TIPOS_DOCUMENTO))
+    if not pendentes:
+        pytest.skip("the company box already holds every empresa tipo")
+    for tipo in pendentes:
+        assert "caixa empresa ainda não disponível" in _guardar(tipo, dc.Sujeitos(empresa_id=uuid4())), tipo
 
 
 def test_box_routing_follows_the_catalog():
