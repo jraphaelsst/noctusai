@@ -33,6 +33,10 @@ def _one8048() -> dict[str, dict]:
                   "ExibirNoSite": "Sim", "ExibirSite": "Sim", "Data": "2025-11-27"}}
 
 
+def _puts(sim: VistaSim) -> list[str]:
+    return [r.url.params["codigo_video"] for r in sim.seen if (r.method, r.url.path) == ("PUT", "/imoveis/videos")]
+
+
 # ── POST: the documented payload, confirmed by a NEW entry on read-back ───────────────────────────────────────────────────────
 
 @pytest.mark.asyncio
@@ -56,10 +60,68 @@ async def test_post_answered_ok_that_created_nothing_raises_write_not_applied() 
 
 
 @pytest.mark.asyncio
-async def test_an_entry_of_the_same_video_already_there_does_not_count_as_created() -> None:
+async def test_an_entry_of_the_same_video_already_there_is_promoted_never_posted_again() -> None:
+    """Idempotency: the relation already holds this video (e.g. an earlier POST whose read-back lagged) -> no second POST (that
+    would create a duplicate entry), the existing entry is promoted to featured + shown and proven by a read-back."""
     sim = VistaSim("ONE8048", {"1": {"Codigo": "11460", "VideoCodigo": "1", "Video": "cwfhcLutJsw", "Destaque": "Nao"}}, silencioso=True)
+    feito = await sim.client().cadastrar_video_imovel("ONE8048", ATUAL)
+    assert not any(r.method == "POST" for r in sim.seen)
+    assert _puts(sim) == ["1"] and sim.relacao["1"]["Destaque"] == "Sim"
+    assert "já estava na lista" in (feito.detalhe or "")
+
+
+@pytest.mark.asyncio
+async def test_an_entry_of_the_same_video_already_featured_and_shown_writes_nothing() -> None:
+    sim = VistaSim("ONE8048", {"2": {"Codigo": "11461", "VideoCodigo": "2", "Video": "cwfhcLutJsw", "Destaque": "Sim",
+                                     "ExibirNoSite": "Sim"}})
+    feito = await sim.client().cadastrar_video_imovel("ONE8048", ATUAL)
+    assert sim.chamadas() == [("GET", "/imoveis/detalhes")] and "já estava" in (feito.detalhe or "")
+
+
+# ── Read-after-write lag: Vista's relation read is eventually consistent (prod 2026-12-17 18:41 UTC, ONE8048) ────────────────
+
+@pytest.mark.asyncio
+async def test_a_post_whose_entry_shows_up_only_on_a_later_read_is_a_success_with_one_post() -> None:
+    """Prod: POST cwfhcLutJsw on ONE8048, the immediate read-back did not list it (raised "nada foi criado"), a read a minute later
+    showed VideoCodigo 2 Destaque Sim. A bounded re-read now finds it -- one POST, no duplicate."""
+    sim = VistaSim("ONE8048", _one8048(), atraso_leituras=2)
+    await sim.client().cadastrar_video_imovel("ONE8048", ATUAL)
+    assert [m for m, _ in sim.chamadas()] == ["GET", "POST", "GET", "GET", "GET"]
+    assert len(sim.esperas) == 2 and all(e > 0 for e in sim.esperas)
+    assert [e["Video"] for e in sim.relacao.values()] == [VELHO_ID, "cwfhcLutJsw"]
+
+
+@pytest.mark.asyncio
+async def test_a_post_that_never_shows_up_raises_after_a_bounded_re_read_with_one_post() -> None:
+    sim = VistaSim("ONE11066", {}, silencioso=True)
+    with pytest.raises(VistaWriteNotApplied) as e:
+        await sim.client().cadastrar_video_imovel("ONE11066", ATUAL)
+    assert sum(1 for m, _ in sim.chamadas() if m == "POST") == 1
+    assert len(sim.esperas) == 3 and 6 <= sum(sim.esperas) <= 10
+    assert "releituras" in e.value.body
+
+
+@pytest.mark.asyncio
+async def test_a_put_whose_flags_show_up_only_on_a_later_read_never_tries_the_second_key() -> None:
+    """A lagged read after the `VideoCodigo` PUT must not trigger the `Codigo` fallback (a write by the wrong key)."""
+    sim = VistaSim("ONE8048", _one8048(), atraso_leituras=1)
+    feito = await sim.client().ocultar_video_imovel("ONE8048", "11458")
+    assert _puts(sim) == ["1"] and "VideoCodigo 1" in (feito.detalhe or "")
+    assert len(sim.esperas) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_put_ignored_by_both_keys_re_reads_a_bounded_number_of_times_per_key() -> None:
+    sim = VistaSim("ONE8048", _one8048(), put_ignora=True)
     with pytest.raises(VistaWriteNotApplied):
-        await sim.client().cadastrar_video_imovel("ONE8048", ATUAL)
+        await sim.client().ocultar_video_imovel("ONE8048", "11458")
+    assert _puts(sim) == ["1", "11458"] and len(sim.esperas) == 6
+
+
+def test_the_default_re_read_waits_are_bounded() -> None:
+    from noctusai_lib.integrations.vista.client import RELEITURA_ESPERAS
+
+    assert len(RELEITURA_ESPERAS) == 3 and 6 <= sum(RELEITURA_ESPERAS) <= 10
 
 
 @pytest.mark.asyncio
@@ -87,10 +149,6 @@ def test_per_item_messages_are_string_lists_never_an_echoed_created_object() -> 
 
 
 # ── PUT: `codigo_video=<VideoCodigo>` first, the tenant `Codigo` only as a read-back-guarded fallback ─────────────────────────
-
-def _puts(sim: VistaSim) -> list[str]:
-    return [r.url.params["codigo_video"] for r in sim.seen if (r.method, r.url.path) == ("PUT", "/imoveis/videos")]
-
 
 @pytest.mark.asyncio
 async def test_hide_addresses_the_entry_by_its_video_codigo_and_confirms() -> None:

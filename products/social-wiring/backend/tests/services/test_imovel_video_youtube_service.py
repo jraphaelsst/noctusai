@@ -8,6 +8,7 @@ FakeVistaAdapter (the seed Fakes); nothing of ours is patched.
 """
 from __future__ import annotations
 
+import asyncio
 from uuid import uuid4
 
 import pytest
@@ -548,6 +549,21 @@ class TestReenviarRealinha:
         n_hist = len(_historico(db))
         again = svc.reenviar_ao_vista(ORG, COD)
         assert again.status == "ja_enviado" and len(vista.atualizacoes) == 1 and len(_historico(db)) == n_hist
+
+    def test_a_resend_after_vistas_read_lag_finds_the_video_and_never_adds_it_twice(self):
+        """Prod 2026-12-17 18:41 UTC (ONE8048): Vista listed the POSTed entry only a minute later. The queued retry / resend runs
+        minutes after the send (`BACKOFF_MIN`), reads Vista once the lag is over, and finds it in step -- no second `incluir`."""
+        db = _db()
+        self._enviado_pelo_codigo_antigo(db)
+        vista = self._one8048()
+        vista.atrasar_leitura_videos(COD, 1)
+        svc = _svc(db, vista)
+        assert svc.reenviar_ao_vista(ORG, COD).status == "enviado"
+        # the lag window: the first read after the write still shows the old relation
+        assert [v.video for v in asyncio.run(vista.list_imovel_videos(COD))] == [self.VELHO]
+        again = svc.reenviar_ao_vista(ORG, COD)
+        assert again.status == "ja_enviado"
+        assert [e for e in vista.videos_relacao_escritas if e[0] == "incluir"] == [("incluir", COD, svc_mod.url_de(V1))]
 
     def test_one8048_a_hide_vista_does_not_apply_never_skips_the_add_and_the_detail_names_both(self):
         """Prod 2026-12-16 22:57 UTC: the hide of 11458 read back unchanged and, because it ran first, the new video was never

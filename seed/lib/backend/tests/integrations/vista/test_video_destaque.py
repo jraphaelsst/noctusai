@@ -421,3 +421,18 @@ async def test_one11066_root_already_new_and_empty_relation_is_out_of_step() -> 
     adapter = _real(_vista_dup(seen, {"ObsVenda": OBS, "VideoDestaque": NOVO, "Video": []}, put_body="{}"))
     diff = await adapter.verificar_video_destaque("ONE10520", NOVO)
     assert not diff.alinhado and any("ausente" in d for d in diff.diferencas)
+
+
+@pytest.mark.asyncio
+async def test_fake_adapter_simulates_the_relation_read_lag_after_a_write() -> None:
+    """`atrasar_leitura_videos(code, N)` (prod 2026-12-17, ONE8048): the N reads after a relation write still show the old relation,
+    the (N+1)th shows the write -- what a consumer that reads right after a send must survive."""
+    fake = _fake(VideoDestaque=VELHO)
+    fake.add_imovel_videos("ONE8048", _relacao({"Video": "kgRwdAQrer8", "Destaque": "Sim"}))
+    fake.atrasar_leitura_videos("ONE8048", 2)
+    await fake.realinhar_video_destaque("ONE8048", ATUAL, **UPD)
+    lidas = [[(v.video, v.destaque) for v in await fake.list_imovel_videos("ONE8048")] for _ in range(3)]
+    assert lidas[0] == lidas[1] == [("kgRwdAQrer8", True)]
+    assert lidas[2] == [("kgRwdAQrer8", False), ("cwfhcLutJsw", True)]
+    fake.atrasar_leitura_videos("ONE8048", 0)
+    assert len(await fake.list_imovel_videos("ONE8048")) == 2

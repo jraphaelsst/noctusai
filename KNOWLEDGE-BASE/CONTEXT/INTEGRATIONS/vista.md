@@ -198,6 +198,21 @@ relations:
   `cadastrar_video_imovel` reads before + after and requires a NEW entry (an `id_vista` absent before) holding the video id;
   `ocultar_video_imovel` / `destacar_video_imovel` refuse an entry that is not there (no PUT sent), skip one already in the wanted
   state, and require its flags after each keyed attempt (`VideoCodigo`, then `Codigo`).
+  **🔴 Read-after-write lag — the relation read is EVENTUALLY consistent (prod 2026-12-17 18:41 UTC, ONE8048).** POST
+  `cwfhcLutJsw`; the immediate `GET /imoveis/detalhes` did NOT list it (we raised "nada foi criado", outcome `relacao_parcial`,
+  retried); a read a minute later showed it (`VideoCodigo 2`, `Destaque Sim`, `ExibirNoSite Sim`). The earlier "nothing created"
+  on ONE10520 / ONE11066 may be the same lag. So every read-back is a **bounded re-read** (`VistaClient._reler_relacao`):
+  re-read after each wait of `RELEITURA_ESPERAS = (2, 3, 4)` s (≤ 4 reads, 9 s) until the write shows, and only then
+  `VistaWriteNotApplied` (its message names the re-read count). The PUT flag check re-reads the same way BEFORE falling back to
+  the second key — a lagged read must never cause a write by the wrong key. Waits are the `dormir=` seam (`VistaClient` /
+  `VistaRESTAdapter`); tests inject a recorder, never sleep. **Idempotency:** `cadastrar_video_imovel` reads first and, when the
+  relation already holds this video (an addressable entry), never POSTs again (that would create a DUPLICATE) — it promotes the
+  entry (`_alterar_video`) or, already featured + shown, writes nothing (`detalhe` "já estava na lista"). The planner
+  (`_alvo_relacao`) already plans `destacar` instead of `incluir` for a present video; the social-wiring resend/retries
+  (2/10/60 min) re-plan from a fresh Vista read, so a landed-but-lagged add is found, not re-added. Still never DELETE.
+  Simulators: `seed/lib/backend/tests/integrations/vista/_vista_sim.py` `VistaSim(atraso_leituras=N)` (wire level, the Real
+  client) and `FakeVistaAdapter.atrasar_leitura_videos(code, N)` (consumer level): the N reads after a relation write show the
+  old relation.
   **Step order (2026-12-16, after ONE8048):** `aplicar_relacao` ADDS (or promotes) the current video FIRST, then hides the others;
   every step runs on its own, so a failed hide never skips the add (on ONE8048 the hide ran first, raised, and the add of
   `cwfhcLutJsw` never ran). Each step is a pt-BR line in `relacao_passos`; any failure ⇒ `relacao=falhou`, `relacao_erro` = every
@@ -2037,6 +2052,12 @@ ships):
 ---
 
 ## 8. Change log
+
+### 2026-12-17 — `/imoveis/videos` read-after-write lag: bounded re-read + no duplicate POST (§ Video relation)
+
+ONE8048: the entry a POST created was listed only on a later read, so the immediate read-back raised a false `VistaWriteNotApplied`
+and retries could POST a duplicate. Read-backs now re-read with backoff (`RELEITURA_ESPERAS`, 9 s bound) — POST and the PUT key
+fallback alike — and `cadastrar_video_imovel` never POSTs a video the relation already holds.
 
 ### 2026-12-14 — social-wiring consumes the outbox for clients and typed leads (§ 6d)
 
