@@ -73,6 +73,9 @@ class Caller:
 #: The link of the sale to its card_hub atendimento: the first one, and each correction (a null `atendimento_id` = the team took it off).
 ATENDIMENTO_VINCULADO, ATENDIMENTO_CORRIGIDO = "atendimento_vinculado", "vinculo_do_atendimento_corrigido"
 EVENTOS_DO_ATENDIMENTO = (ATENDIMENTO_VINCULADO, ATENDIMENTO_CORRIGIDO)
+#: Each person of the sale linked to their Social Wiring lead (`clientes` row; owner 2026-12-16): a person added to a side, and each swap/removal.
+PARTE_VINCULADA, PARTE_CORRIGIDA = "parte_vinculada_ao_lead", "vinculo_da_parte_corrigido"
+EVENTOS_DA_PARTE = (PARTE_VINCULADA, PARTE_CORRIGIDA)
 
 
 @dataclass
@@ -89,6 +92,7 @@ class Ctx:
     corretores_da_org: frozenset[str] = frozenset()   # user ids with the corretor role (grant validation)
     outro_aceito_no_imovel: bool = False
     atendimento: Optional[Atendimento] = None         # the card_hub atendimento the command names, read IN the caller's org (None = not found there)
+    pessoa_sw: Optional[Any] = None                   # the SW person (`leads_das_partes.PessoaSW`) a party link names, read IN the caller's org
     _n: int = 0
 
     def novo_id(self, nome: str) -> str:
@@ -183,6 +187,7 @@ class Processo:
     caso_id: Optional[str] = None                 # the lead's case the proposal came from (`proposta_registrada.caso_id`)
     atendimento: Optional[dict[str, Any]] = None  # the card_hub atendimento in force: {atendimento_id, contrato_id, como, em, por} (`atendimento_vinculado` / its correction)
     atendimento_decidido: bool = False            # a link was recorded at least once: from then on only the team changes it (never again by itself)
+    partes_leads: dict[str, list[dict[str, Any]]] = field(default_factory=dict)   # {lado: [{cliente_id, como, em, por}]}: each party's SW lead
     anuncio_pendente: Optional[str] = None        # the property's ad action still owed (`retirar` | `reativar` | None): the last `anuncio_pendencia_definida`
     anuncio_fora: bool = False                    # the ad was taken off (a recorded "Feito" of `retirar`, not yet put back)
     anuncio_desde: Optional[int] = None           # the event (version) that recorded the action still owed
@@ -255,6 +260,14 @@ def _apply_evento(p: Processo, e: StoredEvent) -> None:
         p.atendimento_decidido = True
         p.atendimento = {"atendimento_id": d["atendimento_id"], "contrato_id": d.get("contrato_id"), "como": d["como"], "em": e.occurred_at,
                          "por": ator} if d.get("atendimento_id") else None
+        return
+    if t in EVENTOS_DA_PARTE:
+        lado = p.partes_leads.setdefault(d["lado"], [])
+        alvo = d.get("novo_cliente_id") if t == PARTE_CORRIGIDA else d["cliente_id"]
+        if t == PARTE_CORRIGIDA:
+            lado[:] = [v for v in lado if v["cliente_id"] != d["cliente_id"]]
+        if alvo:
+            lado.append({"cliente_id": alvo, "lead_id": d.get("lead_id"), "como": d.get("como"), "em": e.occurred_at, "por": ator})
         return
     if t == pack.ANUNCIO_PENDENCIA_DEFINIDA:              # the ad action owed changed (recorded with the event that changed it)
         p.anuncio_pendente, p.anuncio_desde = d.get("acao"), (e.version if d.get("acao") else None)
@@ -933,6 +946,38 @@ def _h_atendimento(evento: str, body: Mapping[str, Any], p: Processo, caller: Ca
     return Decisao(eventos=[evento_do_vinculo(evento, a.id, contrato, "escolha_da_equipe", anterior)])
 
 
+def _h_parte_lead(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    """The team says which SW person (`clientes`, the lead's person) each party of the sale is: adds one to a side, swaps one, or (a correction
+    with no new person) takes one off. A person is on ONE side at most; a merged person is never chosen (the surviving one is)."""
+    from .leads_das_partes import MAX_POR_LADO
+
+    lado = str(body["lado"])
+    if evento == PARTE_VINCULADA and body.get("novo_cliente_id"):
+        raise invalid("campo_invalido", chave="novo_cliente_id")
+    ligados = {v["cliente_id"]: ld for ld, vs in p.partes_leads.items() for v in vs}
+    novo = str(body["cliente_id"]) if evento == PARTE_VINCULADA else (str(body["novo_cliente_id"]) if body.get("novo_cliente_id") else None)
+    anterior = str(body["cliente_id"]) if evento == PARTE_CORRIGIDA else None
+    if anterior is not None and ligados.get(anterior) != lado:
+        raise conflict("parte_sem_vinculo")
+    if novo is not None:
+        if novo in ligados and novo != anterior:
+            raise conflict("parte_ja_vinculada", lado=ligados[novo])
+        if novo == anterior:
+            raise conflict("parte_ja_vinculada", lado=lado)
+        pessoa = ctx.pessoa_sw
+        if pessoa is None or str(pessoa.cliente_id) != novo:       # unknown and "of another org" are the same answer
+            raise invalid("lead_nao_encontrado")
+        if pessoa.unificado_para:
+            raise invalid("lead_unificado", unificado_para=pessoa.unificado_para)
+        if anterior is None and len(p.partes_leads.get(lado, [])) >= MAX_POR_LADO:
+            raise invalid("partes_demais", maximo=MAX_POR_LADO)
+    # the person's most recent lead at link time travels with the link (the lead the sale came through, kept even if more arrive later)
+    lead_id = getattr(ctx.pessoa_sw, "lead_id", None) if novo is not None else None
+    if evento == PARTE_VINCULADA:
+        return Decisao(eventos=[(evento, {"lado": lado, "cliente_id": novo, "lead_id": lead_id, "como": "escolha_da_equipe"})])
+    return Decisao(eventos=[(evento, {"lado": lado, "cliente_id": anterior, "novo_cliente_id": novo, "lead_id": lead_id, "como": "escolha_da_equipe"})])
+
+
 def _mais_dias(d: date, n: int) -> date:
     from datetime import timedelta
 
@@ -1272,6 +1317,7 @@ _HANDLERS = {
     "comentario_adicionado": _h_comentario, "acesso_concedido": _h_acesso, "acesso_revogado": _h_acesso,
     "proxima_acao_definida": _h_proxima_acao, "proxima_acao_removida": _h_proxima_acao, "escrevente_definido": _h_escrevente, "imovel_vinculado": _h_imovel_vinculado,
     ATENDIMENTO_VINCULADO: _h_atendimento, ATENDIMENTO_CORRIGIDO: _h_atendimento,
+    PARTE_VINCULADA: _h_parte_lead, PARTE_CORRIGIDA: _h_parte_lead,
     "campos_da_trilha_atualizados": _h_campos, pack.CORRECAO_EVENT: _h_correcao,
     pack.ANUNCIO_RETIRADO: _h_anuncio, pack.ANUNCIO_REATIVADO: _h_anuncio,
 }

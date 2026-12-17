@@ -82,17 +82,48 @@ startup alone can take many seconds), so the old rows read about 10× high: 3566
 Every log row carries `probe_version`, and `usage_eval`'s sync copies it into
 `dev_telemetry_os.extra`. Bump it whenever a metric changes meaning.
 
-## 2a · Tests run on GitHub by default; the local slot is the fallback (2026-11-16)
+## 2a · Heavy tests run on GitHub; the laptop runs only small and fast (2026-11-16, hardened 2026-12-16)
 
 Owner's top priority: the single laptop slot was slowing all work (ten sessions, hours of queueing, swap 9/10 GB, runs killed
-for low memory). Every pytest / vitest / `npm test` run now goes to a GitHub Actions runner **by construction**.
+for low memory). Every HEAVY pytest / vitest / `npm test` run goes to a GitHub Actions runner **by construction**.
+
+**The rule (owner, 2026-12-16: "o que for pesado no GitHub, local só rápido e pequeno").** Commit + push your branch,
+then run ONE test command per call; heavy goes to GitHub automatically. A heavy run that cannot go remote is **refused**
+(exit 75, nothing ran, the fix named), never run on the laptop as a fallback. Why the hardening: over 30 days the
+"loud fallbacks" sent 2028 runs to the laptop against 250 remote runs (1381 of them only because of a trailing
+`2>&1 | tail -N` / `| grep` or a `PYTHONPATH=` prefix); one session alone put three heavy suites on the laptop
+(11 GB swap, load ~13, 32 vitest tests red from load).
+
+- **Small and fast = may run locally without asking** (`remote_test.small_reason` + `p90`): at most **5 named test
+  files** (`t.py`, `t.py::x`, `a.test.tsx`), or a `-k`/`-t` narrowed run over at most 5 explicit targets, or a command
+  whose **recorded p90 is under 60 s** (≥ 3 samples of the same command: local `ran` rows and remote test-step seconds,
+  filed under `cmd_key`). Evidence for the numbers: 2445 pytest summaries in `~/.noctus/hw-runs` — < 60 tests p90 29 s,
+  60-150 tests p90 62 s, 400+ tests p50 137 s; a test file holds ~10-30 tests. A directory, a bare run, an xdist
+  `-n N` fan-out or a vitest substring filter is never small by shape. Everything else is **heavy**.
+- **Write runs stay local, classified.** An env name or flag that regenerates files (`NOC_UPDATE_GOLDENS=1`,
+  `*UPDATE*`/`*REGEN*`/`*GOLDEN*`/`*SNAPSHOT*`, `-u`, `--snapshot-update`, `--force-regen`) must write into THIS tree:
+  `local-write`.
+- **Overrides.** `--local` / `NOCTUS_TEST_BACKEND=local` (also written inline in the command) is an explicit,
+  logged `local-override`; `--remote` / `=remote` sends even a small run remote.
 
 - **One entry.** `hw_admission.py run --job X -- <cmd>` first calls `remote_test.try_remote`
   (`mcp/noctusai/tools/noctus/dev/remote_test.py`). Engineers' briefs say "push, then `hw_admission run`"; a bare
   heavy command is rewritten into that form by the `heavy_run_guard` (§6a), so both paths are remote by default.
-- **What runs.** Exactly the one test command (optionally behind a leading `cd <dir> &&`), from the same subdirectory,
-  same args, at the **pushed** head sha, through `.github/workflows/remote-test.yml` (`workflow_dispatch` inputs
-  `ref`, `sha`, `workdir`, `cmd`, `nonce`). The workflow checks out `ref`, refuses a `sha` that is not its head, validates the
+- **The shape that goes remote** (`remote_test.read_shape`): `[cd DIR &&|;] [VAR=v | export VAR=v | source
+  .../activate]... [VAR=value ...] [timeout N | env -u X | nice ...] <test cmd> [args] [2>&1] [> file] [| tail | grep |
+  head | cut | sort | uniq | wc | cat | tee | tr | sed]`. Variables the command itself assigns, `$PWD` and `~` are
+  expanded. The **filters and redirects run locally on the remote output**; the exit code is the TEST's, never the
+  filter's (a `| grep` with no match cannot turn a green red). A heredoc, a second command, `$(...)` or an unknown
+  `$VAR` is not the shape: such a command runs locally only when every test command in it is small, else it is refused.
+- **Env forwarding.** An explicit allowlist goes to the runner as the optional `test_env` input (sent only when
+  non-empty): `PYTHONPATH` (each entry rewritten relative to the repo root, put before the workflow's own),
+  `NOC_*`, `NOCTUS_*`, and CI-safe flags (`PYTHONHASHSEED`, `PYTHONDONTWRITEBYTECODE`, `PYTHONUNBUFFERED`,
+  `PYTHONWARNINGS`, `PYTEST_ADDOPTS`, `TZ`, `LANG`, `LC_ALL`, `CI`, `NO_COLOR`, `FORCE_COLOR`). `PATH`, `VIRTUAL_ENV`,
+  `HOME` are dropped (the runner has its own toolchain) and named; a secret-looking name or anything else is refused,
+  named. The runner re-validates (`validate_env`).
+- **What runs.** Exactly the one test command from the same subdirectory, same args, at the **pushed** head sha,
+  through `.github/workflows/remote-test.yml` (`workflow_dispatch` inputs `ref`, `sha`, `workdir`, `cmd`, `nonce`,
+  `key`, `test_env`). The workflow checks out `ref`, refuses a `sha` that is not its head, validates the
   command against an allowlist (pytest, python -m pytest, vitest, npx vitest, npm test: `validate_argv`, run by the workflow
   itself, no shell), sets up the toolchain (`.github/actions/python-test-env` / seed-frontend + `npm ci`), runs the
   command and prints `NOC-REMOTE-TEST-EXIT=<rc>`. No secrets, `permissions: contents: read`, one job, concurrency
@@ -106,23 +137,27 @@ for low memory). Every pytest / vitest / `npm test` run now goes to a GitHub Act
   sends a fresh `nonce` that the workflow renders into its `run-name` (`Remote test [<nonce>] …`); the client judges
   ONLY the run whose `display_title` carries it and re-checks the title after the watch. Dispatched but not
   identifiable = **75** (`conclusion: unidentified`), never a borrowed verdict. A branch whose `remote-test.yml`
-  predates the input gets HTTP 422 on dispatch: a loud fallback naming "rebase onto origin/dev".
+  predates an input gets HTTP 422 on dispatch: a refusal naming "rebase onto origin/dev".
 - **Branch resolution.** The dispatched ref is the remote branch holding HEAD: the configured upstream (`@{u}` on
   `origin`) when its tip is HEAD, else the same-named branch, else any `origin` branch whose tip is HEAD — so a
-  harness worktree's local `worktree-agent-xxxx` pushed as `feat/<slug>` runs remotely instead of falling back.
-- **Loud fallbacks to the local slot** (`REMOTE-TEST FALLBACK: <reason>: running on the local slot`): unpushed HEAD,
-  uncommitted changes (remote tests the pushed sha, not the edits), detached HEAD, `gh` missing/unauthenticated,
-  `remote-test.yml` missing on GitHub (it must exist on the default branch to be dispatchable), env assignments (not
-  forwarded: the motivating one, `NOC_UPDATE_GOLDENS=1`, rewrites files that would be lost on the runner) / compound
-  commands, a nested run that inherited a slot. `--local` or `NOCTUS_TEST_BACKEND=local` forces local;
-  `--remote` / `=remote` forbids the fallback (refusal, exit 75). Build/playwright are local by design (no row, no noise).
-- **Telemetry.** `~/.noctus/hw-admission.ndjson` gets `remote_run` rows (`backend=remote`, `run_id`, `sha`, `wall_s`,
-  `outcome`) and `remote_fallback` rows (`reason`); local `ran` rows carry `backend=local`;
-  `hw_admission action=report` -> `backends` (local vs remote runs, remote wall time, fallbacks by reason).
+  harness worktree's local `worktree-agent-xxxx` pushed as `feat/<slug>` runs remotely.
+- **Refusals, never a silent local run** (`REMOTE-TEST REFUSED: <reason>. Nothing ran (exit 75).` + `fix:`): uncommitted
+  changes (fix: `git add -A && git commit && git push origin HEAD:refs/heads/<branch>`), unpushed HEAD (fix: the push),
+  detached HEAD, a heavy multi-command script (fix: one test command per call), `gh` missing/unauthenticated,
+  `remote-test.yml` missing on GitHub. **Decided 2026-12-16 (D-testes-pesados-sempre-no-github-001): refuse, never
+  auto-push** — a push runs the ~20 pre-push keepers whose refusals the agent must see and fix, and a test tool stays
+  side-effect free. Local by design, no row: build/playwright. Local, one row each: `local-small`, `local-write`,
+  `local-nested` (inherits a slot), `local-override`.
+- **Telemetry.** `~/.noctus/hw-admission.ndjson` gets ONE `test_backend` row per decision (`decision` = remote |
+  local-small | local-write | local-override | local-nested | refused, `reason`, `cmd_key`) plus `remote_run` outcome
+  rows (`run_id`, `sha`, `wall_s`, `test_s`, `outcome`); local `ran` rows carry `outcome.cmd_key`.
+  `hw_admission action=report` -> `backends.decisions` (counts, refusal reasons, `remote_share_of_heavy` = remote /
+  (remote + local-override + refused), `local_small_ratio`); `remote_fallback` rows are the pre-2026-12-16 history.
 - **Stale slot files.** Lock files at index >= `max_heavy` (a lowered budget) are swept on slot acquisition
   (`sweep_excess_slots`); a still-flocked one is reported, never touched.
-- **Gate row.** `noctus.dev.gate_alignment` declares `remote_test_default` (mechanism: the single `run` entry; backstop: the
-  `heavy_run_guard` rewrite + `tests/test_remote_test.py`; telemetry: the rows above).
+- **Gate row.** `noctus.dev.gate_alignment` declares `remote_test_default` (mechanism: the single `run` entry + the guard's
+  rewrite context and the engineer brief, which teach "commit + push, one test command per call"; backstop: the
+  refusal in `try_remote` + `tests/test_remote_test.py`; telemetry: the `test_backend` rows above).
 
 ## 3 · Guarantees
 

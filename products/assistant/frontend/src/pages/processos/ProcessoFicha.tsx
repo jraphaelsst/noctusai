@@ -16,6 +16,7 @@ import { Arquivos } from "@/processos/components/CasoSecoes";
 import { ChecklistDocumentos } from "@/processos/components/caso/ChecklistDocumentos";
 import { ChecklistPorEtapa } from "@/processos/components/caso/ChecklistPorEtapa";
 import { DadosLidos } from "@/processos/components/caso/DadosLidos";
+import { PartesDaVenda } from "@/processos/components/caso/PartesDaVenda";
 import FinanceiroCard from "@/processos/components/FinanceiroCard";
 import { Atividade } from "@/processos/components/caso/Atividade";
 import { Cabecalho, type PassoCtx } from "@/processos/components/caso/Cabecalho";
@@ -87,6 +88,7 @@ export default function ProcessoFicha() {
             { key: "documentos", label: "Documentos", visible: caso.staff,
               render: () => (
                 <div className="space-y-5">
+                  <Folha><PartesDaVenda processoId={id} /></Folha>
                   {ficha.data?.documentos_por_etapa?.length ? <Folha><ChecklistPorEtapa processoId={id} etapas={ficha.data.documentos_por_etapa} /></Folha> : null}
                   <Folha><ChecklistDocumentos etapas={caso.etapas} comProposta={caso.rodadas.length > 0} /></Folha>
                   <Folha><DadosLidos processoId={id} /></Folha>

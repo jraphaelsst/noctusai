@@ -93,6 +93,8 @@ class Arquivos:
     atendimento: Mapping[str, tuple[str, ...]] = field(default_factory=dict)                 # card type -> document ids
     imovel: Mapping[str, tuple[str, ...]] = field(default_factory=dict)                      # card type -> document ids
     certidoes: frozenset[str] = frozenset()                                                  # certidão result ids that have a file
+    #: certidão result id -> when its file entered the system: the age of a certidão whose issue date is unknown (`documentos_etapas.vencimento_certidao`)
+    certidoes_em: Mapping[str, Any] = field(default_factory=dict)
 
 
 class Atendimentos(Protocol):
@@ -321,7 +323,8 @@ class SupabaseAtendimentos:
             clientes={c: _por_tipo(linhas) for c, linhas in clientes.items()},
             atendimento=_por_tipo(DO_ATENDIMENTO.listar_linhas(self.c, org, atendimento.id)),
             imovel=_por_tipo(imovel),
-            certidoes=frozenset(str(r["id"]) for r in resultados if is_storage_key(r.get("arquivo_url"))))    # a link at the issuer is not a file here
+            certidoes=frozenset(str(r["id"]) for r in resultados if is_storage_key(r.get("arquivo_url"))),    # a link at the issuer is not a file here
+            certidoes_em={str(r["id"]): r.get("created_at") for r in resultados})
 
 
 def _por_tipo(linhas: Iterable[dict[str, Any]]) -> dict[str, tuple[str, ...]]:

@@ -3472,12 +3472,12 @@
    "telemetry": "spec_trace.spike_refusal -> guard-events.ndjson deny, class merge-path:spike-track:refused (intended class in refusal-class-policy.json)"
   },
   "remote_test_default": {
-   "mechanism": "tool:noctus.dev.hw_admission (mcp/noctusai/tools/noctus/dev/remote_test.py try_remote; heavy_run_guard rewrite funnels bare commands into it)",
+   "mechanism": "tool:noctus.dev.hw_admission (remote_test.try_remote: read_shape sends the one test command remote with filters applied locally + env allowlist; heavy_run_guard rewrite context and engineer_brief_compose teach \"commit + push, one test command per call\")",
    "owner": "tooling-engineer",
-   "placement": "warn",
+   "placement": "blocking",
    "standard": "",
-   "new": true,
-   "declared": "2026-11-16",
+   "new": false,
+   "declared": "2026-12-16",
    "source": "Owner directive 2026-11-16 (the single laptop heavy slot slows all work); KB § PATTERNS/devops/hardware-admission-budget.md § 2a; GitHub Actions workflow_dispatch + gh run watch docs"
   }
  },
@@ -4057,7 +4057,7 @@
    "home": "KB § PATTERNS/devops/hardware-admission-budget.md",
    "construction": "hw_admission.py run -> remote_test.try_remote (single entry; heavy_run_guard rewrites bare commands into it; briefs say push then run)",
    "gate": "remote_test_default",
-   "telemetry": "hw-admission.ndjson remote_run / remote_fallback rows; hw_admission action=report -> backends",
+   "telemetry": "hw-admission.ndjson test_backend rows (one per decision: remote | local-small | local-write | local-override | local-nested | refused) + remote_run outcome rows; hw_admission action=report -> backends.decisions.remote_share_of_heavy",
    "branch": "feat/tests-off-laptop",
    "gates": [
     "remote_test_default"

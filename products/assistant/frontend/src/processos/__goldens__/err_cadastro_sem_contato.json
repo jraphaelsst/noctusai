@@ -1,0 +1,16 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/partes/leads/cadastro",
+    "body": {
+      "nome": "Pessoa Nova Exemplo"
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "detail": "Informe um telefone ou um e-mail para cadastrar a pessoa no Social Wiring.",
+      "code": "cadastro_sem_contato"
+    }
+  }
+}

@@ -16,7 +16,8 @@ import { falhaDoUsuario, type Falha } from "./errors";
 import { aplicarNaLista } from "./linhas";
 import { getProcessosApi, newKey, type ConfirmarDadosBody, type MarcaDocumentoBody, type UploadDocumentoBody, type VistoResposta } from "./api";
 import type {
-  Aliquota, ComandoResposta, Comentario, Documento, Eu, Financeiro, Imovel, ListaParams, Lista, Metricas, Papel, Parceira, PeriodoPainel, ProcessoFicha, ProcessoItem, ProcessoStatus,
+  Aliquota, ComandoResposta, Comentario, Documento, Eu, Financeiro, Imovel, ListaParams, Lista, Metricas, Papel, Parceira, CertidaoSolta, PartesLeads, PeriodoPainel, ProcessoFicha, ProcessoItem,
+  ProcessoStatus,
 } from "./types";
 
 export const processoKeys = {
@@ -43,6 +44,10 @@ export const processoKeys = {
   prontidaoMinuta: (id: string) => [...processoKeys.detail(id), "minuta-prontidao"] as const,
   atendimentos: (id: string) => [...processoKeys.detail(id), "atendimentos"] as const,
   documentosDoAtendimento: (id: string) => [...processoKeys.detail(id), "documentos-do-atendimento"] as const,
+  partesLeads: (id: string) => [...processoKeys.detail(id), "partes-leads"] as const,
+  buscaLeads: (id: string, q: string) => [...processoKeys.detail(id), "partes-leads-busca", q] as const,
+  documentosDosLeads: (id: string) => [...processoKeys.detail(id), "documentos-dos-leads"] as const,
+  certidoesSoltas: (id: string) => [...processoKeys.detail(id), "certidoes-soltas"] as const,
   financeiro: (id: string) => [...processoKeys.detail(id), "financeiro"] as const,
   aliquota: () => [...processoKeys.all, "aliquota"] as const,
   metricas: (periodo: string) => [...processoKeys.all, "metricas", periodo] as const,
@@ -104,6 +109,13 @@ export const useAtendimentosDaVenda = (id: string, q = "", enabled = true) =>
   useRead([...processoKeys.atendimentos(id), q], () => getProcessosApi().atendimentosDaVenda(id, q), { enabled, keepPrevious: true });
 export const useDocumentosDoAtendimento = (id: string, enabled = true) =>
   useRead(processoKeys.documentosDoAtendimento(id), () => getProcessosApi().documentosDoAtendimento(id), { enabled });
+export const usePartesLeads = (id: string, enabled = true) => useRead(processoKeys.partesLeads(id), () => getProcessosApi().partesLeads(id), { enabled });
+export const useBuscaLeads = (id: string, q: string, enabled = true) =>
+  useRead(processoKeys.buscaLeads(id, q), () => getProcessosApi().buscarLeads(id, q), { enabled: enabled && q.length >= 3, keepPrevious: true });
+export const useDocumentosDosLeads = (id: string, enabled = true) =>
+  useRead(processoKeys.documentosDosLeads(id), () => getProcessosApi().documentosDosLeads(id), { enabled });
+export const useCertidoesSoltas = (id: string, enabled = true) =>
+  useRead(processoKeys.certidoesSoltas(id), () => getProcessosApi().certidoesSoltas(id), { enabled });
 export const useFinanceiro = (id: string, enabled: boolean) => useRead(processoKeys.financeiro(id), () => getProcessosApi().financeiro(id), { enabled });
 export const useMetricas = (periodo: PeriodoPainel, enabled = true) =>
   useRead<Metricas>(processoKeys.metricas(periodo), () => getProcessosApi().metricas(periodo), { enabled, staleTime: 60_000, keepPrevious: true });
@@ -116,19 +128,21 @@ export function versaoAtual(qc: QueryClient, id: string): number | undefined {
 }
 
 /** Targets every command shares: the answer refreshes the ficha / status of THAT process and its row in every cached list (stage, progress, who has it, deadline -- see `linhas.ts`). */
-function respostaTargets(id: string, qc: QueryClient) {
+/** `daResposta` picks the command's answer out of a write whose result carries more (default: the result IS the answer). */
+function respostaTargets<T = ComandoResposta>(id: string, qc: QueryClient, daResposta: (r: T) => ComandoResposta = (r) => r as unknown as ComandoResposta) {
   return [
-    { queryKey: processoKeys.ficha(id), commit: (old: ProcessoFicha | undefined, r: ComandoResposta) => r.ficha ?? old },
-    { queryKey: processoKeys.status(id), commit: (old: ProcessoStatus | undefined, r: ComandoResposta) => r.status ?? old },
+    { queryKey: processoKeys.ficha(id), commit: (old: ProcessoFicha | undefined, r: T) => daResposta(r).ficha ?? old },
+    { queryKey: processoKeys.status(id), commit: (old: ProcessoStatus | undefined, r: T) => daResposta(r).status ?? old },
     {
       queryKey: processoKeys.lists(), match: "prefix" as const,
-      commit: (old: Lista | undefined, r: ComandoResposta, _vars: unknown, _ctx: unknown, key?: readonly unknown[]) =>
-        aplicarNaLista(old, key?.[2] as ListaParams | undefined, r, { euId: qc.getQueryData<Eu>(processoKeys.eu())?.user_id }),
+      commit: (old: Lista | undefined, r: T, _vars: unknown, _ctx: unknown, key?: readonly unknown[]) =>
+        aplicarNaLista(old, key?.[2] as ListaParams | undefined, daResposta(r), { euId: qc.getQueryData<Eu>(processoKeys.eu())?.user_id }),
     },
   ];
 }
 /** What the contract still needs, as the server sees it: moved by a document, a mark, the link to the atendimento and any step. */
-const preparo = (id: string) => [processoKeys.prontidaoMinuta(id), processoKeys.atendimentos(id), processoKeys.documentosDoAtendimento(id)];
+const preparo = (id: string) => [processoKeys.prontidaoMinuta(id), processoKeys.atendimentos(id), processoKeys.documentosDoAtendimento(id),
+  processoKeys.documentosDosLeads(id), processoKeys.partesLeads(id), processoKeys.certidoesSoltas(id)];
 /** Derived views a command can change (history, counters): refreshed in the background, never awaited. */
 const derivados = (id: string) => [processoKeys.historico(id), processoKeys.comentarios(id), processoKeys.documentos(id), processoKeys.participantes(id), processoKeys.minuta(id), ...preparo(id)];
 
@@ -150,6 +164,52 @@ export function useComando(id: string) {
     },
     targets: respostaTargets(id, qc),
     invalidate: derivados(id),
+  });
+}
+
+export interface ParteLeadVars {
+  lado: "comprador" | "vendedor"; cliente_id: string; novo_cliente_id?: string | null; corrige: boolean;
+  /** Nobody was found: create the person in Social Wiring first (then `cliente_id` / `novo_cliente_id` is ignored and theirs is used). */
+  cadastro?: { nome: string; telefone?: string; email?: string };
+}
+
+/**
+ * Links / swaps / takes off the SW person of one party (`parte_vinculada_ao_lead` / `vinculo_da_parte_corrigido`). The command's answer
+ * fills the case like any command, and the parties' view is read again INSIDE the write and filled from it, so the row shows the person
+ * the moment the drawer closes (never a stale "Vincular ao lead"); the checklist the person's files answer refreshes in the background.
+ */
+export function useVinculoDaParte(id: string) {
+  const qc = useQueryClient();
+  return useCacheWriteMutation<{ resposta: ComandoResposta; partes: PartesLeads }, ParteLeadVars>({
+    mutationFn: async ({ lado, cliente_id, novo_cliente_id, corrige, cadastro }) => {
+      if (cadastro) {
+        const nova = (await getProcessosApi().cadastrarLead(id, cadastro, newKey())).cliente_id;
+        if (corrige) novo_cliente_id = nova; else cliente_id = nova;
+      }
+      const payload = corrige ? { lado, cliente_id, novo_cliente_id: novo_cliente_id ?? null } : { lado, cliente_id };
+      const resposta = await getProcessosApi().comando(id, corrige ? "vinculo_da_parte_corrigido" : "parte_vinculada_ao_lead",
+        // the parties' view carries the stream version too: the Documentos tab may not hold the ficha
+        { expected_version: versaoAtual(qc, id) ?? qc.getQueryData<PartesLeads>(processoKeys.partesLeads(id))?.versao, ...payload }, newKey());
+      return { resposta, partes: await getProcessosApi().partesLeads(id) };
+    },
+    targets: [
+      ...respostaTargets(id, qc, (r: { resposta: ComandoResposta }) => r.resposta),
+      { queryKey: processoKeys.partesLeads(id), commit: (_old: PartesLeads | undefined, r: { partes: PartesLeads }) => r.partes },
+    ],
+    invalidate: derivados(id),
+  });
+}
+
+/**
+ * Attaches a certidão consulta emitted for nobody to the linked person the team confirmed. The offer leaves the list in the same write;
+ * the checklist those certidões answer refreshes in the background.
+ */
+export function useVincularCertidaoSolta(id: string) {
+  return useCacheWriteMutation<{ consulta_id: string; cliente_id: string }, { consulta_id: string; cliente_id: string }>({
+    mutationFn: ({ consulta_id, cliente_id }) => getProcessosApi().vincularCertidaoSolta(id, consulta_id, cliente_id, newKey()),
+    targets: [{ queryKey: processoKeys.certidoesSoltas(id),
+      commit: (old: { consultas: CertidaoSolta[] } | undefined, r: { consulta_id: string }) => old && { consultas: old.consultas.filter((c) => c.consulta_id !== r.consulta_id) } }],
+    invalidate: [processoKeys.documentosDosLeads(id), processoKeys.prontidaoMinuta(id)],
   });
 }
 

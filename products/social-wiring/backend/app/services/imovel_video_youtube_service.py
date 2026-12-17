@@ -476,8 +476,11 @@ class ImovelVideoYoutubeService:
             return self._permanente(org_id, codigo, novo or anterior, _registrar, self._detalhe_permanente(org_id, codigo, exc, adapter))
         nota = str(getattr(feito, "nota", "") or "")
         raiz_erro = getattr(feito, "raiz_erro", None)
+        relacao_parcial = getattr(feito, "relacao", None) == RELACAO_FALHOU and bool(getattr(feito, "relacao_parcial", False))
         if raiz_erro:  # ONE10520: the root PUT refused for duplicity, the relation (what the site shows) landed anyway
-            detalhe = _cortar("Lista de vídeos do Vista atualizada; campo VideoDestaque (e a nota nas observações) recusado pelo "
+            lista = (f"Lista de vídeos do Vista atualizada só em parte ({getattr(feito, 'relacao_erro', '') or 'erro'})"
+                     if relacao_parcial else "Lista de vídeos do Vista atualizada")
+            detalhe = _cortar(f"{lista}; campo VideoDestaque (e a nota nas observações) recusado pelo "
                               f"Vista por duplicidade{self._duplicidade_com(org_id, codigo, raiz_erro, adapter)}. O cadastro do "
                               "Vista aceita a mesma alteração pela tela; a API não tem opção documentada para pular essa checagem.")
             try:
@@ -485,6 +488,10 @@ class ImovelVideoYoutubeService:
             except Exception as exc:  # the history row below records the partial outcome; the notice is best effort, logged
                 logger.error("imovel video youtube: owner notice for %s failed (%s)", codigo, type(exc).__name__)
             return _registrar(ENVIADO, _SEP_AVISO + detalhe)  # nothing was noted in Vista: the whole detail is the warning
+        if relacao_parcial:  # each relation step ran on its own: say what landed and what did not (ONE8048, 2026-12-16)
+            aviso = ("Link gravado no campo VideoDestaque do Vista; a lista de vídeos do imóvel no Vista foi atualizada só em parte"
+                     f" ({_cortar(getattr(feito, 'relacao_erro', '') or 'erro')}).")
+            return _registrar(ENVIADO, nota + _SEP_AVISO + aviso)
         if getattr(feito, "relacao", None) == RELACAO_FALHOU:
             aviso = ("Link gravado no campo VideoDestaque do Vista, mas a lista de vídeos do imóvel no Vista não foi atualizada"
                      f" ({_cortar(getattr(feito, 'relacao_erro', '') or 'erro')}).")

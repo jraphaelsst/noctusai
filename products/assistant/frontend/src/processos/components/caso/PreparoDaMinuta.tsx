@@ -3,7 +3,8 @@
  * stage, each leading to its row of the checklist; the missing data, a second list; what stops it; and where the sale and the linked
  * atendimento disagree (both values, the sale's is the one used). Everything comes from the server's readiness.
  */
-import type { DiferencaMinuta, DocumentoFaltando, ProntidaoMinuta } from "../../types";
+import { fData } from "../../format";
+import type { CertidaoVencida, DiferencaMinuta, DocumentoFaltando, ProntidaoMinuta } from "../../types";
 import { Meta } from "../ui";
 
 /** The DOM id of a checklist row: the missing-document list leads to it. */
@@ -17,8 +18,11 @@ function irPara(id: string) {
 }
 
 const MOTIVO: Record<DocumentoFaltando["motivo"], string> = {
-  sem_arquivo: "", marcado_sem_arquivo: "marcado como recebido, mas sem o arquivo", sem_informacao: "informação ainda não registrada",
+  sem_arquivo: "", marcado_sem_arquivo: "marcado como recebido, mas sem o arquivo", sem_informacao: "informação ainda não registrada", vencida: "",
 };
+
+/** The owner's 30-day rule, in the words of the screen: "Certidão vencida em dd/mm/aaaa — refazer". */
+export const textoVencida = (v: CertidaoVencida) => `Certidão vencida em ${fData(v.vencida_em)} — refazer`;
 
 export function DocumentosFaltando({ itens }: { itens: DocumentoFaltando[] }) {
   if (!itens.length) return null;
@@ -31,7 +35,7 @@ export function DocumentosFaltando({ itens }: { itens: DocumentoFaltando[] }) {
           <p className="text-sm font-semibold">{rotulo}</p>
           <ul className="list-disc pl-5">
             {itens.filter((i) => i.etapa === etapa).map((i) => {
-              const nota = [MOTIVO[i.motivo], i.falta_de?.length ? `no atendimento, falta o de ${i.falta_de.join(" e ")}` : ""].filter(Boolean).join("; ");
+              const nota = [i.vencida ? textoVencida(i.vencida) : MOTIVO[i.motivo], i.falta_de?.length ? `no atendimento, falta o de ${i.falta_de.join(" e ")}` : ""].filter(Boolean).join("; ");
               return (
                 <li key={`${i.chave}:${i.parte}`}>
                   <button type="button" className="ws-link min-h-[32px] text-left" onClick={() => irPara(idDaLinha(i.parte, i.chave))}>{i.rotulo}</button>

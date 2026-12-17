@@ -1,0 +1,28 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/partes/leads/cadastro",
+    "body": {
+      "nome": "Pessoa Nova Exemplo",
+      "telefone": "(11) 90000-3333"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "data": {
+        "cliente_id": "00000000-0000-4000-8000-000000000002",
+        "nome": "Pessoa Nova Exemplo",
+        "telefone": "•••• 3333",
+        "email": null,
+        "cpf": null,
+        "rg": null,
+        "lead_status": "novo",
+        "corretor": null,
+        "lead_em": "2026-12-07",
+        "lead_id": "00000000-0000-4000-8000-000000000003",
+        "lado_nesta_venda": null
+      }
+    }
+  }
+}

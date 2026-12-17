@@ -155,6 +155,60 @@ def _atendimento_da_venda(c: Colecao) -> None:
     c.cap("cmd_atendimento_vinculado", m.comando(pid, "atendimento_vinculado", {"atendimento_id": ligado, "contrato_id": None}, GILSON))
 
 
+def _certidao_vencida(c: Colecao) -> None:
+    """2026-12-16: the sale's certidões were uploaded 30 days ago (issue day = day 1, so today is day 31): every certidão row is `vencida` with
+    its dates, on the checklist and in the readiness, and the contract still only warns."""
+    from .test_minuta_documentos import venda as venda_simples
+
+    agora = [CLOCK - timedelta(days=30)]
+    m = Mundo(clock=lambda: agora[0])
+    pid = venda_simples(m)
+    m.gerador.hoje = m.servico.hoje
+    agora[0] = CLOCK
+    c.cap("ficha_certidao_vencida", m.get(f"/{pid}", GILSON))
+    c.cap("minuta_prontidao_certidao_vencida", m.get(f"/{pid}/minuta/prontidao", GILSON))
+
+
+def _partes_leads(c: Colecao) -> None:
+    """2026-12-16: each party of the sale linked to its Social Wiring person: the proposal's person suggested, the masked dropdown, the link,
+    the files SW holds for the seller counting in the checklist, and the team taking a person off."""
+    from datetime import date
+
+    from app.modules.card_hub.contrato_gerador.dados import Certidao
+    from app.modules.processos.leads_das_partes import DocumentoSW, PessoaSW
+
+    m = Mundo(clock=lambda: CLOCK)
+    pid = m.registrar()
+    caso = m.lead.carregar(ORG, m.servico.carregar(ORG, pid).caso_id)
+    vendedora = "5e5e5e5e-0000-4000-8000-000000000001"
+    m.leads_sw.adicionar(ORG, PessoaSW(caso.cliente_id, "Compradora Exemplo", "+5511900001111", "compradora@exemplo.invalid", lead_status="em_atendimento",
+                                       corretor="Corretor A", lead_em="2026-12-01T10:00:00+00:00"))
+    m.leads_sw.adicionar(ORG, PessoaSW(vendedora, "Vendedora Exemplo", "+5511900002222", "vendedora@exemplo.invalid", "529.982.247-25", "12.345.678-9",
+                                       lead_status="captacao", corretor="Corretor B", lead_em="2026-11-20T10:00:00+00:00"),
+                         arquivos=[DocumentoSW("cliente", "d0d0d0d0-0000-4000-8000-0000000000c1", vendedora, "cnh", "cnh-vendedora.pdf"),
+                                   DocumentoSW("certidao", "d0d0d0d0-0000-4000-8000-0000000000c2", vendedora, "tjsp_esaj", "Certidão TJSP")],
+                         certidoes=[Certidao(tipo="tjsp_esaj", resultado="negativa", numero=None, emitida_em=date(2026, 12, 1), validade_ate=None,
+                                             consulta_tipo_documento="cpf", resultado_id="d0d0d0d0-0000-4000-8000-0000000000c2")])
+    c.cap("partes_leads_vazio", m.get(f"/{pid}/partes/leads", GILSON))
+    from app.modules.processos.atendimentos import Atendimento
+    from app.modules.processos.leads_das_partes import ConsultaSolta
+
+    m.atendimentos.adicionar(ORG, Atendimento(id="a7a7a7a7-0000-4000-8000-000000000001", cliente_id=vendedora, cliente_nome="Vendedora Exemplo",
+                                              imoveis=("AP001",), criado_em="2026-12-01T10:00:00+00:00"))
+    m.leads_sw.soltas[ORG] = [ConsultaSolta("c5c5c5c5-0000-4000-8000-000000000001", "VENDEDORA EXEMPLO", "52998224725", "cpf", CLOCK.isoformat(), 12)]
+    c.cap("documentos_dos_leads_sem_vinculo", m.get(f"/{pid}/documentos-dos-leads", GILSON))
+    c.cap("partes_leads_busca", m.get(f"/{pid}/partes/leads/busca?q=vendedora", GILSON))
+    c.cap("cmd_parte_vinculada_ao_lead", m.comando(pid, "parte_vinculada_ao_lead", {"lado": "vendedor", "cliente_id": vendedora}, GILSON))
+    c.cap("partes_leads", m.get(f"/{pid}/partes/leads", GILSON))
+    c.cap("certidoes_soltas", m.get(f"/{pid}/partes/leads/certidoes-soltas", GILSON))
+    c.cap("certidao_solta_vinculada", m.post(f"/{pid}/partes/leads/certidoes-soltas/c5c5c5c5-0000-4000-8000-000000000001/vincular", {"cliente_id": vendedora}, GILSON))
+    c.cap("partes_leads_cadastro", m.post(f"/{pid}/partes/leads/cadastro", {"nome": "Pessoa Nova Exemplo", "telefone": "(11) 90000-3333"}, GILSON))
+    c.cap("err_cadastro_sem_contato", m.post(f"/{pid}/partes/leads/cadastro", {"nome": "Pessoa Nova Exemplo"}, GILSON))
+    c.cap("documentos_dos_leads", m.get(f"/{pid}/documentos-dos-leads", GILSON))
+    c.cap("err_parte_ja_vinculada", m.comando(pid, "parte_vinculada_ao_lead", {"lado": "comprador", "cliente_id": vendedora}, GILSON))
+    c.cap("cmd_vinculo_da_parte_corrigido", m.comando(pid, "vinculo_da_parte_corrigido", {"lado": "vendedor", "cliente_id": vendedora}, GILSON))
+
+
 def _percorrer() -> Colecao:
     c = Colecao()
     relogio = [CLOCK]
@@ -319,6 +373,8 @@ def _percorrer() -> Colecao:
     _rev8(c)
     _extracao_e_minuta(c)
     _atendimento_da_venda(c)
+    _partes_leads(c)
+    _certidao_vencida(c)
 
     # ---- P8: the WHOLE cash sale (the escritura track, every state and command), straight to closed
     j8 = registrar("AP011", "a_vista")

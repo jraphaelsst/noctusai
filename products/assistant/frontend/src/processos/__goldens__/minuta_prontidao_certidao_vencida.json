@@ -1,0 +1,308 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/minuta/prontidao",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "pronto": false,
+        "documentos_faltando": [
+          {
+            "chave": "matricula",
+            "rotulo": "Matrícula do imóvel",
+            "parte": "imovel",
+            "etapa": "nova",
+            "etapa_rotulo": "Nova",
+            "motivo": "vencida",
+            "falta_de": [],
+            "vencida": {
+              "emitida_em": "2026-11-07",
+              "vencida_em": "2026-12-07"
+            }
+          },
+          {
+            "chave": "serasa_crednet",
+            "rotulo": "Serasa Crednet (vendedor)",
+            "parte": "vendedor",
+            "etapa": "contrato",
+            "etapa_rotulo": "Contrato",
+            "motivo": "vencida",
+            "falta_de": [],
+            "vencida": {
+              "emitida_em": "2026-11-07",
+              "vencida_em": "2026-12-07"
+            }
+          },
+          {
+            "chave": "certidao_cnd_federal",
+            "rotulo": "Receita Federal",
+            "parte": "vendedor",
+            "etapa": "contrato",
+            "etapa_rotulo": "Contrato",
+            "motivo": "vencida",
+            "falta_de": [],
+            "vencida": {
+              "emitida_em": "2026-11-07",
+              "vencida_em": "2026-12-07"
+            }
+          },
+          {
+            "chave": "certidao_trf3_sp",
+            "rotulo": "Justiça Federal – 1ª instância",
+            "parte": "vendedor",
+            "etapa": "contrato",
+            "etapa_rotulo": "Contrato",
+            "motivo": "vencida",
+            "falta_de": [],
+            "vencida": {
+              "emitida_em": "2026-11-07",
+              "vencida_em": "2026-12-07"
+            }
+          },
+          {
+            "chave": "certidao_trf3",
+            "rotulo": "Justiça Federal – 2ª instância",
+            "parte": "vendedor",
+            "etapa": "contrato",
+            "etapa_rotulo": "Contrato",
+            "motivo": "vencida",
+            "falta_de": [],
+            "vencida": {
+              "emitida_em": "2026-11-07",
+              "vencida_em": "2026-12-07"
+            }
+          },
+          {
+            "chave": "certidao_trt2_digital",
+            "rotulo": "Ação trabalhista digital",
+            "parte": "vendedor",
+            "etapa": "contrato",
+            "etapa_rotulo": "Contrato",
+            "motivo": "vencida",
+            "falta_de": [],
+            "vencida": {
+              "emitida_em": "2026-11-07",
+              "vencida_em": "2026-12-07"
+            }
+          },
+          {
+            "chave": "certidao_trt2_fisico",
+            "rotulo": "Ação trabalhista física",
+            "parte": "vendedor",
+            "etapa": "contrato",
+            "etapa_rotulo": "Contrato",
+            "motivo": "vencida",
+            "falta_de": [],
+            "vencida": {
+              "emitida_em": "2026-11-07",
+              "vencida_em": "2026-12-07"
+            }
+          },
+          {
+            "chave": "certidao_cnd_trabalhista_tst",
+            "rotulo": "Débito trabalhista (CNDT)",
+            "parte": "vendedor",
+            "etapa": "contrato",
+            "etapa_rotulo": "Contrato",
+            "motivo": "vencida",
+            "falta_de": [],
+            "vencida": {
+              "emitida_em": "2026-11-07",
+              "vencida_em": "2026-12-07"
+            }
+          },
+          {
+            "chave": "certidao_tjsp_esaj",
+            "rotulo": "TJSP – e-SAJ",
+            "parte": "vendedor",
+            "etapa": "contrato",
+            "etapa_rotulo": "Contrato",
+            "motivo": "vencida",
+            "falta_de": [],
+            "vencida": {
+              "emitida_em": "2026-11-07",
+              "vencida_em": "2026-12-07"
+            }
+          },
+          {
+            "chave": "certidao_tjsp_eproc",
+            "rotulo": "TJSP – e-Proc",
+            "parte": "vendedor",
+            "etapa": "contrato",
+            "etapa_rotulo": "Contrato",
+            "motivo": "vencida",
+            "falta_de": [],
+            "vencida": {
+              "emitida_em": "2026-11-07",
+              "vencida_em": "2026-12-07"
+            }
+          },
+          {
+            "chave": "certidao_cenprot",
+            "rotulo": "CENPROT",
+            "parte": "vendedor",
+            "etapa": "contrato",
+            "etapa_rotulo": "Contrato",
+            "motivo": "vencida",
+            "falta_de": [],
+            "vencida": {
+              "emitida_em": "2026-11-07",
+              "vencida_em": "2026-12-07"
+            }
+          },
+          {
+            "chave": "certidao_certidao_unica_sp",
+            "rotulo": "Certidão Única de Débitos (SP)",
+            "parte": "vendedor",
+            "etapa": "contrato",
+            "etapa_rotulo": "Contrato",
+            "motivo": "vencida",
+            "falta_de": [],
+            "vencida": {
+              "emitida_em": "2026-11-07",
+              "vencida_em": "2026-12-07"
+            }
+          },
+          {
+            "chave": "certidao_fgts_regularidade",
+            "rotulo": "Regularidade do FGTS (empresas)",
+            "parte": "vendedor",
+            "etapa": "contrato",
+            "etapa_rotulo": "Contrato",
+            "motivo": "vencida",
+            "falta_de": [],
+            "vencida": {
+              "emitida_em": "2026-11-07",
+              "vencida_em": "2026-12-07"
+            }
+          },
+          {
+            "chave": "cnd_iptu",
+            "rotulo": "CND de IPTU",
+            "parte": "imovel",
+            "etapa": "contrato",
+            "etapa_rotulo": "Contrato",
+            "motivo": "vencida",
+            "falta_de": [],
+            "vencida": {
+              "emitida_em": "2026-11-07",
+              "vencida_em": "2026-12-07"
+            }
+          },
+          {
+            "chave": "cnd_condominio",
+            "rotulo": "CND de condomínio",
+            "parte": "imovel",
+            "etapa": "contrato",
+            "etapa_rotulo": "Contrato",
+            "motivo": "vencida",
+            "falta_de": [],
+            "vencida": {
+              "emitida_em": "2026-11-07",
+              "vencida_em": "2026-12-07"
+            }
+          }
+        ],
+        "documentacao_completa": false,
+        "faltando": [],
+        "bloqueios": [
+          {
+            "codigo": "CERTIDAO_IMOVEL_EMISSAO_ANTIGA",
+            "mensagem": "Certidão da matrícula do imóvel foi emitida há 96 dias; precisa ter menos de 30 dias na data da assinatura."
+          },
+          {
+            "codigo": "CERTIDAO_EMISSAO_ANTIGA",
+            "mensagem": "Certidão de Débitos Relativos aos Tributos Federais e Dívida Ativa União de Fulano de Tal foi emitida há 97 dias; precisa ter menos de 30 dias na data da assinatura."
+          },
+          {
+            "codigo": "CERTIDAO_VENCIDA",
+            "mensagem": "Certidão de Débitos Relativos aos Tributos Federais e Dívida Ativa União de Fulano de Tal está vencida na data da assinatura."
+          },
+          {
+            "codigo": "CERTIDAO_EMISSAO_ANTIGA",
+            "mensagem": "Certidão da Justiça Federal – Ações e Execuções Cíveis - 1ª Instância de Fulano de Tal foi emitida há 97 dias; precisa ter menos de 30 dias na data da assinatura."
+          },
+          {
+            "codigo": "CERTIDAO_VENCIDA",
+            "mensagem": "Certidão da Justiça Federal – Ações e Execuções Cíveis - 1ª Instância de Fulano de Tal está vencida na data da assinatura."
+          },
+          {
+            "codigo": "CERTIDAO_EMISSAO_ANTIGA",
+            "mensagem": "Certidão da Justiça Federal – Ações e Execuções Cíveis – 2ª Instância de Fulano de Tal foi emitida há 97 dias; precisa ter menos de 30 dias na data da assinatura."
+          },
+          {
+            "codigo": "CERTIDAO_VENCIDA",
+            "mensagem": "Certidão da Justiça Federal – Ações e Execuções Cíveis – 2ª Instância de Fulano de Tal está vencida na data da assinatura."
+          },
+          {
+            "codigo": "CERTIDAO_EMISSAO_ANTIGA",
+            "mensagem": "Certidão de Ação Trabalhista em Tramitação Processos Digitais de Fulano de Tal foi emitida há 97 dias; precisa ter menos de 30 dias na data da assinatura."
+          },
+          {
+            "codigo": "CERTIDAO_VENCIDA",
+            "mensagem": "Certidão de Ação Trabalhista em Tramitação Processos Digitais de Fulano de Tal está vencida na data da assinatura."
+          },
+          {
+            "codigo": "CERTIDAO_EMISSAO_ANTIGA",
+            "mensagem": "Certidão de Ação Trabalhista em Tramitação Processos Físicos de Fulano de Tal foi emitida há 97 dias; precisa ter menos de 30 dias na data da assinatura."
+          },
+          {
+            "codigo": "CERTIDAO_VENCIDA",
+            "mensagem": "Certidão de Ação Trabalhista em Tramitação Processos Físicos de Fulano de Tal está vencida na data da assinatura."
+          },
+          {
+            "codigo": "CERTIDAO_EMISSAO_ANTIGA",
+            "mensagem": "Certidão de Débitos Trabalhistas de Fulano de Tal foi emitida há 97 dias; precisa ter menos de 30 dias na data da assinatura."
+          },
+          {
+            "codigo": "CERTIDAO_VENCIDA",
+            "mensagem": "Certidão de Débitos Trabalhistas de Fulano de Tal está vencida na data da assinatura."
+          },
+          {
+            "codigo": "CERTIDAO_EMISSAO_ANTIGA",
+            "mensagem": "Certidão Estadual do Distribuidor Cível do Tribunal de Justiça do Estado de São Paulo de Fulano de Tal foi emitida há 97 dias; precisa ter menos de 30 dias na data da assinatura."
+          },
+          {
+            "codigo": "CERTIDAO_VENCIDA",
+            "mensagem": "Certidão Estadual do Distribuidor Cível do Tribunal de Justiça do Estado de São Paulo de Fulano de Tal está vencida na data da assinatura."
+          },
+          {
+            "codigo": "CERTIDAO_EMISSAO_ANTIGA",
+            "mensagem": "Pesquisa junto ao Serasa, relativa a restrições financeiras e protestos com abrangência ao Estado de São Paulo de Fulano de Tal foi emitida há 97 dias; precisa ter menos de 30 dias na data da assinatura."
+          },
+          {
+            "codigo": "CERTIDAO_VENCIDA",
+            "mensagem": "Pesquisa junto ao Serasa, relativa a restrições financeiras e protestos com abrangência ao Estado de São Paulo de Fulano de Tal está vencida na data da assinatura."
+          },
+          {
+            "codigo": "CERTIDAO_EMISSAO_ANTIGA",
+            "mensagem": "Pesquisa junto ao Cenprot, relativa a protestos com abrangência ao Estado de São Paulo de Fulano de Tal foi emitida há 97 dias; precisa ter menos de 30 dias na data da assinatura."
+          },
+          {
+            "codigo": "CERTIDAO_VENCIDA",
+            "mensagem": "Pesquisa junto ao Cenprot, relativa a protestos com abrangência ao Estado de São Paulo de Fulano de Tal está vencida na data da assinatura."
+          },
+          {
+            "codigo": "CERTIDAO_EMISSAO_ANTIGA",
+            "mensagem": "Certidão Única de Débitos do Estado de São Paulo de Fulano de Tal foi emitida há 97 dias; precisa ter menos de 30 dias na data da assinatura."
+          },
+          {
+            "codigo": "CERTIDAO_VENCIDA",
+            "mensagem": "Certidão Única de Débitos do Estado de São Paulo de Fulano de Tal está vencida na data da assinatura (validade impressa: 01/12/2026)."
+          },
+          {
+            "codigo": "CERTIDAO_ESTADO_CIVIL_ANTIGA",
+            "mensagem": "A certidão de estado civil de Fulano de Tal foi emitida há 94 dias; precisa ter menos de 30 dias na data da assinatura."
+          }
+        ],
+        "confirmacoes_pendentes": [],
+        "diferencas": [],
+        "a_conferir": [],
+        "atendimento": null
+      }
+    }
+  }
+}

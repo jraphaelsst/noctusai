@@ -87,6 +87,25 @@ def _rewrite(cmd: str) -> dict:
     return verdict
 
 
+def test_rewrite_context_teaches_heavy_on_github_one_command_per_call():
+    ctx = _rewrite("cd products/x/backend && python -m pytest -q 2>&1 | tail -8")["context"]
+    assert "commit + push" in ctx and "ONE test command per call" in ctx and "REFUSED" in ctx
+    assert "NOCTUS_TEST_BACKEND=local" in ctx and "small" in ctx
+
+
+def test_the_gate_reads_the_rewritten_filtered_command_as_one_remote_test(tmp_path):
+    """The guard's `bash -c '<cmd>'` argument is exactly what remote_test reads: a trailing `2>&1 | tail` and a
+    PYTHONPATH prefix no longer make it `compound` (1381 of 2028 fallbacks, 2026-11-16..12-16)."""
+    from tools.noctus.dev import remote_test as rt
+    cmd = "cd sub && PYTHONPATH=. python -m pytest -q 2>&1 | tail -8"
+    argv = shlex.split(_rewrite(cmd)["updated_input"]["command"])
+    inner = argv[argv.index("--") + 1:]
+    (tmp_path / "sub").mkdir()
+    shape = rt.read_shape(inner, str(tmp_path))
+    assert isinstance(shape, rt.Shape) and shape.words == ["python", "-m", "pytest", "-q"]
+    assert shape.filters == [["tail", "-8"]] and shape.env == {"PYTHONPATH": "."}
+
+
 @pytest.mark.parametrize("cmd", DENY)
 def test_heavy_run_is_rewritten_not_denied(cmd):
     verdict = _rewrite(cmd)

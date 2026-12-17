@@ -49,6 +49,7 @@ class AvisosContados(AvisoService):
 
 from app.modules.pre_venda.fontes import FakeFontes
 from app.modules.processos.atendimentos import FakeAtendimentos
+from app.modules.processos.leads_das_partes import FakeLeadsSW
 from app.modules.processos.identidade import FakeIdentidade
 from app.modules.processos.imoveis_manuais import FakeCadastroImovel
 from app.modules.processos.minuta_gerada import GeradorMinuta
@@ -141,8 +142,9 @@ class Mundo:
         self.lead = VinculoDoLead(self.es, lambda org: 1)
         self.caso(CASO)
         self.atendimentos = FakeAtendimentos()          # the card hub: empty unless a test adds an atendimento
+        self.leads_sw = FakeLeadsSW()                   # the org's SW people (leads): empty unless a test adds one
         self.servico = ProcessoServico(store=self.es, cursor=self.cursor, repo=self.repo, identidade=self.identidade, avisos=self.avisos, lead=self.lead,
-                                       atendimentos=self.atendimentos,
+                                       atendimentos=self.atendimentos, leads_sw=self.leads_sw,
                                        regras_itbi={"sao_paulo": 15} if regras_itbi is None else regras_itbi, clock=clock)
         self.storage = FakeStorageBackend()
         self.aal2_ok: set[str] = set()
@@ -274,7 +276,7 @@ class Mundo:
         from app.modules.processos.documentos_etapas import checklist
 
         eventos = []
-        for e in checklist(self.servico.carregar(org, pid)):
+        for e in checklist(self.servico.carregar(org, pid), hoje=self.servico.hoje()):
             for i in e["itens"]:
                 if e["etapa"] in etapas and not i["opcional"] and i["chave"] not in menos and not i["documento_ids"] and i["situacao"] != "nao_se_aplica":
                     eventos.append(NewEvent("documento_marcado", {"categoria": i["chave"], "parte": i["parte"], "situacao": "recebido"}, metadata={"actor_id": GILSON})

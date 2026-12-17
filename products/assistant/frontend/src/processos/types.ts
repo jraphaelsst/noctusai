@@ -235,7 +235,9 @@ export interface TrilhaFicha {
   documentos?: { documento_id: string; evidencia: string | null; nome: string }[];
 }
 /** rev10: one row of the per-stage document checklist (the server decides what each stage asks). */
-export type SituacaoDocumento = "recebido" | "falta" | "nao_se_aplica";
+export type SituacaoDocumento = "recebido" | "falta" | "nao_se_aplica" | "vencida";
+/** A certidão older than the house window (30 days from its issue, owner rule 2026-12-16): when it was issued and the first day it no longer counts. */
+export interface CertidaoVencida { emitida_em: string; vencida_em: string }
 export interface ItemDocumento {
   chave: string;
   rotulo: string;
@@ -249,6 +251,8 @@ export interface ItemDocumento {
   dado: boolean;
   trilha: string | null;
   etapa: string;
+  /** Only when `situacao` is "vencida": the newest expired file of the row (redo it). */
+  vencida?: CertidaoVencida;
 }
 export interface EtapaDocumentos { etapa: string; rotulo: string; trilha: string | null; itens: ItemDocumento[]; faltando: number }
 
@@ -453,17 +457,54 @@ export interface DocumentoFaltando {
   parte: ItemDocumento["parte"];
   etapa: string;
   etapa_rotulo: string;
-  motivo: "sem_arquivo" | "marcado_sem_arquivo" | "sem_informacao";
+  motivo: "sem_arquivo" | "marcado_sem_arquivo" | "sem_informacao" | "vencida";
   /** The atendimento holds it for some of the people only: who still lacks it. */
   falta_de: string[];
+  /** Only when `motivo` is "vencida": the newest expired certidão found (sale, atendimento or SW lead). */
+  vencida?: CertidaoVencida;
 }
 export interface DiferencaMinuta { parte: "comprador" | "vendedor" | "venda"; campo: string; rotulo: string; venda: string | null; atendimento: string | null }
 export interface AtendimentoLido { atendimento_id: string; cliente_nome: string | null; contrato_id: string | null }
 /** The checklist rows the linked atendimento answers: shown as held there, never asked again. */
 export interface DocumentosDoAtendimento {
   atendimento: AtendimentoLido | null;
-  linhas: { chave: string; rotulo: string; parte: ItemDocumento["parte"]; completo: boolean; documento_ids: string[]; falta_de: string[] }[];
+  linhas: { chave: string; rotulo: string; parte: ItemDocumento["parte"]; completo: boolean; documento_ids: string[]; falta_de: string[];
+            /** Certidões found but older than 30 days: they count for nobody (whose, and when they ran out). */
+            vencidas?: (CertidaoVencida & { nome: string })[] }[];
 }
+/** A Social Wiring person (the lead's person), MASKED by SW: enough to tell homonyms apart, never a whole number (LGPD). */
+export interface PessoaDoLead {
+  cliente_id: string;
+  nome: string | null;
+  telefone?: string | null;
+  email?: string | null;
+  cpf?: string | null;
+  rg?: string | null;
+  lead_status?: string | null;
+  corretor?: string | null;
+  lead_em?: string | null;
+  lead_id?: string | null;
+}
+export type LadoDaVenda = "comprador" | "vendedor";
+export interface ParteVinculada extends PessoaDoLead { encontrado: boolean; lead_vinculado_id?: string | null; como: string | null; em: string | null; por: string | null }
+/** The ONE open atendimento of the linked people about the sale's property, while the sale has none: a suggestion the team confirms. */
+export interface AtendimentoSugerido { atendimento_id: string; cliente_id: string; cliente_nome: string | null; imoveis: string[]; criado_em: string | null }
+/** Each side of the sale and the SW people linked to it (owner decision 2026-12-16); the proposal's person is only a suggestion. */
+export interface PartesLeads { comprador: ParteVinculada[]; vendedor: ParteVinculada[]; sugestao_comprador: PessoaDoLead | null; atendimento_sugerido?: AtendimentoSugerido | null; versao: number }
+export interface CandidatoLead extends PessoaDoLead {
+  lado_nesta_venda: LadoDaVenda | null;
+  /** The person's open atendimentos (newest first, up to 3): what tells two homonyms apart. */
+  atendimentos?: { atendimento_id: string; imoveis: string[]; criado_em: string | null; do_imovel: boolean }[];
+  atendimento_do_imovel?: boolean;
+}
+/** A certidão consulta emitted for nobody whose CPF/CNPJ or name matches a linked person: offered, never attached by itself. */
+export interface CertidaoSolta {
+  consulta_id: string; nome: string | null; documento: string | null; tipo_documento: string | null; criado_em: string | null; certidoes: number;
+  motivo: "documento" | "nome"; para: { cliente_id: string; nome: string | null; lado: LadoDaVenda };
+}
+export interface DocumentoDoLead { origem: "cliente" | "certidao"; documento_id: string; cliente_id: string; pessoa: string | null; tipo: string; nome: string | null; criado_em: string | null }
+/** The checklist rows the files SW holds for the linked people answer (they count, like the card's), each with its files. */
+export interface DocumentosDosLeads { linhas: (DocumentosDoAtendimento["linhas"][number] & { documentos: DocumentoDoLead[] })[] }
 export interface AtendimentoCandidato {
   atendimento_id: string;
   cliente_nome: string | null;
