@@ -172,6 +172,8 @@
     "428_outbox.sql": "40978c1a97452696fa9143dea714999dad4ba0d3135da6a5c95660a92406de0d",
     "429_vista_saida.sql": "68a6c281606791dddac45cd0ba90c6d25409ac7c9f81e3d30623f7f4735ef710",
     "430_imovel_historico_envio_vista_reagendado.sql": "e4d17abf2df7240eb33bae22152a5e29b6df060f0156d0dfa476a23bba17213a",
-    "431_julia_videos_prontos_mensagens.sql": "13b97f613936d67ee572286b6b63f296bcb5b6997b8f45b4f935a24c8a542c9f"
+    "431_julia_videos_prontos_mensagens.sql": "13b97f613936d67ee572286b6b63f296bcb5b6997b8f45b4f935a24c8a542c9f",
+    "432_chaveiro.sql": "7e595c5fc50e2755deed65e83147801114a681d31312f61b1e2567488a427fb3",
+    "433_lead_pessoa_intencao.sql": "4dd7dd504ac3955b231e2528554487ae19638427ceb5859bd6cb1303344de78a"
   }
 }
