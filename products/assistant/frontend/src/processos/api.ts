@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import type {
   Catalogo, ColetaDocumentos, ComandoResposta, Comentario, Aliquota, DadosDasPartes, Documento, Eu, ExtracaoDocumento, Financeiro, HistoricoItem, Imovel, Lista,
   ListaParams, Membro, Metricas, Minuta, OrigemDocumento, Parceira, PeriodoPainel, Participante, ProcessoFicha, ProcessoStatus, ProntidaoMinuta, UploadInit,
-  AtendimentosDaVenda, DocumentosDoAtendimento, CandidatoLead, CertidaoSolta, DocumentosDosLeads, PartesLeads,
+  AtendimentosDaVenda, DocumentosDoAtendimento, CandidatoLead, CertidaoSolta, DocumentosDosLeads, PartesLeads, EnvolvidosDaVenda, CandidatoEmpresa,
 } from "./types";
 
 export interface VistoResposta {
@@ -91,6 +91,12 @@ export interface ProcessosApi {
   /** Nobody found: creates the person IN Social Wiring (a manual lead about the sale's property) and answers it, masked. */
   cadastrarLead(id: string, body: { nome: string; telefone?: string; email?: string }, key: string): Promise<CandidatoLead>;
   certidoesSoltas(id: string): Promise<{ consultas: CertidaoSolta[] }>;
+  /** Everyone of the sale with their role, the qualification warnings and the spouses seen in other sales (a suggestion). */
+  envolvidos(id: string): Promise<EnvolvidosDaVenda>;
+  /** Up to 10 companies of the org by razão social, nome fantasia or CNPJ (3+ characters). */
+  buscarEmpresas(id: string, q: string): Promise<{ candidatos: CandidatoEmpresa[] }>;
+  /** No company found: creates it IN Social Wiring by a valid CNPJ (an existing CNPJ answers that company). */
+  cadastrarEmpresa(id: string, body: { cnpj: string; razao_social: string }, key: string): Promise<CandidatoEmpresa>;
   vincularCertidaoSolta(id: string, consultaId: string, clienteId: string, key: string): Promise<{ consulta_id: string; cliente_id: string }>;
   /** A short-lived link to one file SW holds for a person linked to this sale. */
   documentoDoLeadAcesso(id: string, origem: "cliente" | "certidao", documentoId: string): Promise<{ url: string; expires_at: string | null }>;
@@ -170,6 +176,10 @@ export class HttpProcessosApi implements ProcessosApi {
   cadastrarLead = async (id: string, body: { nome: string; telefone?: string; email?: string }, key: string) =>
     (await api.post<{ data: CandidatoLead }>(`${BASE}/${id}/partes/leads/cadastro`, body, idem(key))).data;
   certidoesSoltas = (id: string) => this.data<{ consultas: CertidaoSolta[] }>(`/${id}/partes/leads/certidoes-soltas`);
+  envolvidos = (id: string) => this.data<EnvolvidosDaVenda>(`/${id}/partes/envolvidos`);
+  buscarEmpresas = (id: string, q: string) => this.data<{ candidatos: CandidatoEmpresa[] }>(`/${id}/partes/empresas/busca`, clean({ q }));
+  cadastrarEmpresa = async (id: string, body: { cnpj: string; razao_social: string }, key: string) =>
+    (await api.post<{ data: CandidatoEmpresa }>(`${BASE}/${id}/partes/empresas/cadastro`, body, idem(key))).data;
   vincularCertidaoSolta = async (id: string, consultaId: string, clienteId: string, key: string) =>
     (await api.post<{ data: { consulta_id: string; cliente_id: string } }>(`${BASE}/${id}/partes/leads/certidoes-soltas/${consultaId}/vincular`, { cliente_id: clienteId }, idem(key))).data;
   documentoDoLeadAcesso = async (id: string, origem: "cliente" | "certidao", documentoId: string) =>

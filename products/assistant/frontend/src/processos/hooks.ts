@@ -16,7 +16,7 @@ import { falhaDoUsuario, type Falha } from "./errors";
 import { aplicarNaLista } from "./linhas";
 import { getProcessosApi, newKey, type ConfirmarDadosBody, type MarcaDocumentoBody, type UploadDocumentoBody, type VistoResposta } from "./api";
 import type {
-  Aliquota, ComandoResposta, Comentario, Documento, Eu, Financeiro, Imovel, ListaParams, Lista, Metricas, Papel, Parceira, CertidaoSolta, PartesLeads, PeriodoPainel, ProcessoFicha, ProcessoItem,
+  Aliquota, ComandoResposta, Comentario, Documento, Eu, Financeiro, Imovel, ListaParams, Lista, Metricas, Papel, Parceira, CertidaoSolta, PartesLeads, PeriodoPainel, EnvolvidosDaVenda, LadoDaVenda, PapelNaVenda, RegimeDeBens, ProcessoFicha, ProcessoItem,
   ProcessoStatus,
 } from "./types";
 
@@ -48,6 +48,8 @@ export const processoKeys = {
   buscaLeads: (id: string, q: string) => [...processoKeys.detail(id), "partes-leads-busca", q] as const,
   documentosDosLeads: (id: string) => [...processoKeys.detail(id), "documentos-dos-leads"] as const,
   certidoesSoltas: (id: string) => [...processoKeys.detail(id), "certidoes-soltas"] as const,
+  envolvidos: (id: string) => [...processoKeys.detail(id), "envolvidos"] as const,
+  buscaEmpresas: (id: string, q: string) => [...processoKeys.detail(id), "busca-empresas", q] as const,
   financeiro: (id: string) => [...processoKeys.detail(id), "financeiro"] as const,
   aliquota: () => [...processoKeys.all, "aliquota"] as const,
   metricas: (periodo: string) => [...processoKeys.all, "metricas", periodo] as const,
@@ -114,6 +116,9 @@ export const useBuscaLeads = (id: string, q: string, enabled = true) =>
   useRead(processoKeys.buscaLeads(id, q), () => getProcessosApi().buscarLeads(id, q), { enabled: enabled && q.length >= 3, keepPrevious: true });
 export const useDocumentosDosLeads = (id: string, enabled = true) =>
   useRead(processoKeys.documentosDosLeads(id), () => getProcessosApi().documentosDosLeads(id), { enabled });
+export const useEnvolvidos = (id: string, enabled = true) => useRead(processoKeys.envolvidos(id), () => getProcessosApi().envolvidos(id), { enabled });
+export const useBuscaEmpresas = (id: string, q: string, enabled = true) =>
+  useRead(processoKeys.buscaEmpresas(id, q), () => getProcessosApi().buscarEmpresas(id, q), { enabled: enabled && q.length >= 3, keepPrevious: true });
 export const useCertidoesSoltas = (id: string, enabled = true) =>
   useRead(processoKeys.certidoesSoltas(id), () => getProcessosApi().certidoesSoltas(id), { enabled });
 export const useFinanceiro = (id: string, enabled: boolean) => useRead(processoKeys.financeiro(id), () => getProcessosApi().financeiro(id), { enabled });
@@ -142,7 +147,7 @@ function respostaTargets<T = ComandoResposta>(id: string, qc: QueryClient, daRes
 }
 /** What the contract still needs, as the server sees it: moved by a document, a mark, the link to the atendimento and any step. */
 const preparo = (id: string) => [processoKeys.prontidaoMinuta(id), processoKeys.atendimentos(id), processoKeys.documentosDoAtendimento(id),
-  processoKeys.documentosDosLeads(id), processoKeys.partesLeads(id), processoKeys.certidoesSoltas(id)];
+  processoKeys.documentosDosLeads(id), processoKeys.partesLeads(id), processoKeys.certidoesSoltas(id), processoKeys.envolvidos(id)];
 /** Derived views a command can change (history, counters): refreshed in the background, never awaited. */
 const derivados = (id: string) => [processoKeys.historico(id), processoKeys.comentarios(id), processoKeys.documentos(id), processoKeys.participantes(id), processoKeys.minuta(id), ...preparo(id)];
 
@@ -195,6 +200,40 @@ export function useVinculoDaParte(id: string) {
     targets: [
       ...respostaTargets(id, qc, (r: { resposta: ComandoResposta }) => r.resposta),
       { queryKey: processoKeys.partesLeads(id), commit: (_old: PartesLeads | undefined, r: { partes: PartesLeads }) => r.partes },
+    ],
+    invalidate: derivados(id),
+  });
+}
+
+/** A spouse (per sale), a company party, a procurador, a representante legal, an anuente / interveniente: link, swap or take off. */
+export type EnvolvidoVars =
+  | { evento: "conjuge_vinculado" | "vinculo_do_conjuge_corrigido"; payload: { conjuge_de: string; cliente_id: string; novo_cliente_id?: string | null;
+      regime_de_bens?: RegimeDeBens | null; data_casamento?: string | null } }
+  | { evento: "participante_vinculado" | "vinculo_do_participante_corrigido"; payload: { papel: Exclude<PapelNaVenda, "conjuge">; tipo: "pessoa" | "empresa"; id: string;
+      de_tipo?: "pessoa" | "empresa" | null; de_id?: string | null; lado?: LadoDaVenda | null; novo_id?: string | null } };
+
+/**
+ * Records one fact about who is in the sale. The tree is read again INSIDE the write and filled from it, so the row shows who was added the
+ * moment the drawer closes; the checklist the spouse's files answer refreshes in the background.
+ * `cadastro` = nobody found: the person is created in Social Wiring first and their id fills the payload's `cliente_id` / `id` (or the swap).
+ */
+export function useEnvolvidoDaVenda(id: string) {
+  const qc = useQueryClient();
+  return useCacheWriteMutation<{ resposta: ComandoResposta; envolvidos: EnvolvidosDaVenda }, EnvolvidoVars & { cadastro?: { nome: string; telefone?: string; email?: string } }>({
+    mutationFn: async ({ evento, payload, cadastro }) => {
+      const corpo: Record<string, unknown> = { ...payload };
+      if (cadastro) {
+        const nova = (await getProcessosApi().cadastrarLead(id, cadastro, newKey())).cliente_id;
+        const troca = evento.startsWith("vinculo_");
+        corpo[evento.includes("conjuge") ? (troca ? "novo_cliente_id" : "cliente_id") : (troca ? "novo_id" : "id")] = nova;
+      }
+      const resposta = await getProcessosApi().comando(id, evento,
+        { expected_version: versaoAtual(qc, id) ?? qc.getQueryData<EnvolvidosDaVenda>(processoKeys.envolvidos(id))?.versao, ...corpo }, newKey());
+      return { resposta, envolvidos: await getProcessosApi().envolvidos(id) };
+    },
+    targets: [
+      ...respostaTargets(id, qc, (r: { resposta: ComandoResposta }) => r.resposta),
+      { queryKey: processoKeys.envolvidos(id), commit: (_old: EnvolvidosDaVenda | undefined, r: { envolvidos: EnvolvidosDaVenda }) => r.envolvidos },
     ],
     invalidate: derivados(id),
   });

@@ -29,7 +29,7 @@ export interface PessoaHistorico {
   }[];
   negociacoes: {
     processo_id: string;
-    papeis: ("comprador" | "vendedor")[];
+    papeis: ("comprador" | "vendedor" | "conjuge" | "procurador" | "representante_legal" | "anuente" | "interveniente")[];
     imovel_codigo: string | null;
     etapa: string | null;
     estado: string | null;
