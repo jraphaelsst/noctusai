@@ -16259,8 +16259,150 @@ _LEAD_RELATORIOS_PROBES: tuple[GuardProbe, ...] = (
 )
 
 
+# ---------------------------------------------------------------------------
+# Registry — document boxes (migration 434): the product CHECKs of the two fact logs (their immutability / erasure
+# probes are derived from the seed fact-log marker), one person row per legacy row, the entry-origin CHECK and the
+# legacy row's FK to its destination. Self-provisioning where the table carries no FK (rolled back).
+# ---------------------------------------------------------------------------
+
+_DOC_CAIXA_MIGRATIONS = ("434_documentos_caixa.sql",)
+_DOC_CAIXA_FIXTURE = _table_fixture_check(f"{_SW_SCHEMA}.documento_caixa_eventos")
+_DOC_CAIXA_EVENTO = (
+    f"    INSERT INTO {_SW_SCHEMA}.documento_caixa_eventos (id, org_id, tipo_evento, caixa, tipo_documento, tabela, documento_id)\n"
+    "    VALUES (v_id, gen_random_uuid(), 'documento_guardado', 'pessoa', 'rg', 'cliente_documentos', gen_random_uuid());"
+)
+_DOC_CAIXA_LOTE = (
+    f"    INSERT INTO {_SW_SCHEMA}.documento_caixa_lotes (id, org_id, etapa, pessoas, documentos_movidos)\n"
+    "    VALUES (v_id, gen_random_uuid(), 'piloto', 1, 1);"
+)
+
+
+def _doc_caixa_probe(*, probe_id: str, guard_name: str, fragment: str, setup_and_op: str, what: str,
+                     rationale: str) -> GuardProbe:
+    frag, what_lit = _sql_lit(fragment), _sql_lit(what)
+    return GuardProbe(
+        id=probe_id, product="social-wiring", schema=_SW_SCHEMA, guard_name=guard_name, kind="write_refusal",
+        migrations=_DOC_CAIXA_MIGRATIONS, rationale=rationale,
+        sql=_do_block(f"""
+DECLARE
+  v_id uuid := gen_random_uuid();
+BEGIN
+{_DOC_CAIXA_FIXTURE}  BEGIN
+{setup_and_op}
+    RAISE EXCEPTION 'NOC_PROBE:permitted: {what_lit} succeeded — the guard did not fire';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'NOC_PROBE:permitted:%' OR SQLERRM LIKE 'NOC_PROBE:no_fixture:%' THEN
+      RAISE;
+    ELSIF SQLERRM LIKE '%{frag}%' THEN
+      RAISE EXCEPTION 'NOC_PROBE:refused: %', SQLERRM;
+    ELSE
+      RAISE EXCEPTION 'NOC_PROBE:ambiguous: unexpected error (not the guard under test): %', SQLERRM;
+    END IF;
+  END;
+END;
+"""),
+    )
+
+
+_DOC_CAIXA_PROBES: tuple[GuardProbe, ...] = (
+    _doc_caixa_probe(
+        probe_id="documento_caixa_eventos.caixa_check", guard_name="documento_caixa_eventos_caixa_check",
+        fragment="documento_caixa_eventos_caixa_check",
+        setup_and_op=_DOC_CAIXA_EVENTO.replace("'pessoa'", "'gaveta'"),
+        what="INSERT of an event naming a box that does not exist",
+        rationale="There are exactly four boxes (pessoa, empresa, imovel, negociacao); telemetry by box must not fork.",
+    ),
+    _doc_caixa_probe(
+        probe_id="documento_caixa_eventos.tipo_evento_check", guard_name="documento_caixa_eventos_tipo_evento_check",
+        fragment="documento_caixa_eventos_tipo_evento_check",
+        setup_and_op=_DOC_CAIXA_EVENTO.replace("'documento_guardado'", "'documento_sumiu'"),
+        what="INSERT of an event with an unknown type",
+        rationale="The event vocabulary is closed (guardado | movido) so every reader knows every event.",
+    ),
+    _doc_caixa_probe(
+        probe_id="documento_caixa_lotes.etapa_check", guard_name="documento_caixa_lotes_etapa_check",
+        fragment="documento_caixa_lotes_etapa_check",
+        setup_and_op=_DOC_CAIXA_LOTE.replace("'piloto'", "'tudo'"),
+        what="INSERT of a move run with an unknown rollout stage",
+        rationale="The staged rollout (piloto -> teste -> geral) is enforced from these rows; a free-text stage would bypass it.",
+    ),
+    _doc_caixa_probe(
+        probe_id="documento_caixa_lotes.pessoas_check", guard_name="documento_caixa_lotes_pessoas_check",
+        fragment="documento_caixa_lotes_pessoas_check",
+        setup_and_op=_DOC_CAIXA_LOTE.replace("'piloto', 1, 1", "'piloto', -1, 1"),
+        what="INSERT of a move run with a negative person count",
+        rationale="The gate counts the people each confirmed stage covered; a negative count would corrupt it.",
+    ),
+    _doc_caixa_probe(
+        probe_id="documento_caixa_lotes.movidos_check", guard_name="documento_caixa_lotes_movidos_check",
+        fragment="documento_caixa_lotes_movidos_check",
+        setup_and_op=_DOC_CAIXA_LOTE.replace("'piloto', 1, 1", "'piloto', 1, -1"),
+        what="INSERT of a move run with a negative moved count",
+        rationale="The run's counts are what the owner reads before approving the next stage; they cannot be negative.",
+    ),
+    _doc_caixa_probe(
+        probe_id="documento_caixa_lotes.duplicados_check", guard_name="documento_caixa_lotes_duplicados_check",
+        fragment="documento_caixa_lotes_duplicados_check",
+        setup_and_op=(
+            f"    INSERT INTO {_SW_SCHEMA}.documento_caixa_lotes (id, org_id, etapa, pessoas, documentos_movidos, duplicados)\n"
+            "    VALUES (v_id, gen_random_uuid(), 'piloto', 1, 1, -1);"
+        ),
+        what="INSERT of a move run with a negative duplicate count",
+        rationale="Duplicates linked instead of copied are reported per run; a negative count would corrupt the report.",
+    ),
+    _doc_caixa_probe(
+        probe_id="cliente_documentos.origem_entrada_check", guard_name="cliente_documentos_origem_entrada_check",
+        fragment="cliente_documentos_origem_entrada_check",
+        setup_and_op=(
+            f"    PERFORM 1 FROM {_SW_SCHEMA}.cliente_documentos LIMIT 1;\n"
+            "    IF NOT FOUND THEN\n"
+            "      RAISE EXCEPTION 'NOC_PROBE:no_fixture: no person document to copy';\n"
+            "    END IF;\n"
+            f"    INSERT INTO {_SW_SCHEMA}.cliente_documentos (org_id, cliente_id, storage_path, nome_original, mime_type,\n"
+            "      tamanho_bytes, tipo_documento, categoria_lgpd, origem_entrada)\n"
+            "    SELECT org_id, cliente_id, storage_path, nome_original, mime_type, tamanho_bytes, tipo_documento,\n"
+            f"      categoria_lgpd, 'pombo_correio' FROM {_SW_SCHEMA}.cliente_documentos LIMIT 1;"
+        ),
+        what="INSERT of a person document with an unknown entry origin",
+        rationale="How a person document arrived (upload, whatsapp, movido from a deal) is a closed set read by the screens.",
+    ),
+    _doc_caixa_probe(
+        probe_id="cliente_documentos.documento_origem_unico", guard_name="uq_sw_cliente_documentos_documento_origem",
+        fragment="uq_sw_cliente_documentos_documento_origem",
+        setup_and_op=(
+            f"    PERFORM 1 FROM {_SW_SCHEMA}.cliente_documentos WHERE documento_origem_id IS NOT NULL LIMIT 1;\n"
+            "    IF NOT FOUND THEN\n"
+            "      RAISE EXCEPTION 'NOC_PROBE:no_fixture: no moved person document yet';\n"
+            "    END IF;\n"
+            f"    INSERT INTO {_SW_SCHEMA}.cliente_documentos (org_id, cliente_id, storage_path, nome_original, mime_type,\n"
+            "      tamanho_bytes, tipo_documento, categoria_lgpd, documento_origem_id)\n"
+            "    SELECT org_id, cliente_id, storage_path, nome_original, mime_type, tamanho_bytes, tipo_documento,\n"
+            f"      categoria_lgpd, documento_origem_id FROM {_SW_SCHEMA}.cliente_documentos\n"
+            "     WHERE documento_origem_id IS NOT NULL LIMIT 1;"
+        ),
+        what="a second person row for the same moved deal document",
+        rationale="One person row per legacy row is what makes the move idempotent; a rerun must never copy a file twice.",
+    ),
+    _doc_caixa_probe(
+        probe_id="atendimento_documentos.movido_para_fk", guard_name="atendimento_documentos_movido_para_documento_id_fkey",
+        fragment="atendimento_documentos_movido_para_documento_id_fkey",
+        setup_and_op=(
+            f"    PERFORM 1 FROM {_SW_SCHEMA}.atendimento_documentos LIMIT 1;\n"
+            "    IF NOT FOUND THEN\n"
+            "      RAISE EXCEPTION 'NOC_PROBE:no_fixture: no deal document to point at a missing person row';\n"
+            "    END IF;\n"
+            f"    UPDATE {_SW_SCHEMA}.atendimento_documentos SET movido_para_documento_id = v_id\n"
+            f"     WHERE id = (SELECT id FROM {_SW_SCHEMA}.atendimento_documentos LIMIT 1);"
+        ),
+        what="a deal document marked moved to a person row that does not exist",
+        rationale="A moved deal document must point at a real person row, or the file disappears from every screen.",
+    ),
+)
+
+
 DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_LEAD_RELATORIOS_PROBES,
+    *_DOC_CAIXA_PROBES,
     *_AGENTS_BIA_PROBES,
     *_MATRICULA_PROBES,
     _ASSISTANT_EVENTOS_APPEND_ONLY_PROBE,

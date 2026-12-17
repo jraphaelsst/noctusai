@@ -639,6 +639,13 @@ _CAIXA_SEM_FONTE: dict[str, Caixa] = {
     "comprovante_pagamento": "negociacao",
     "foto_imovel": "imovel",
     "planta_imovel": "imovel",
+    # The company's own papers (owner 2026-12-16: the EMPRESA is its own entity with sócios, documents and numbers).
+    # Only `cartao_cnpj` has a store today (`empresa_documentos`, migration 167); the rest are refused by the seam
+    # ("caixa empresa ainda não disponível") until the empresa entity work (feat/sw-participantes-conjuges-empresas)
+    # lands its document types -- never parked on the person or the deal by guess.
+    "contrato_social": "empresa",
+    "alteracao_contratual": "empresa",
+    "certidao_simplificada_junta": "empresa",
 }
 
 CAIXA_DO_TIPO: dict[str, Caixa] = {
