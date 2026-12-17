@@ -73,3 +73,22 @@ def test_another_orgs_sales_never_show():
         eventos_rows=[proposta("px", imovel="IMV1", caso="caso-1", org=OUTRA)],
     )
     assert ph.montar(f, ORG, PESSOA)["negociacoes"] == []
+
+
+def test_ac_ev8_the_history_reads_every_role_from_the_one_envolvidos_fold():
+    """Owner 2026-12-16 (retrofit): the card reads the sale's ONE participant fold, so a person who is the SPOUSE in one sale and the
+    procurador in another shows those roles (a spouse is per sale), and a spouse taken off no longer shows that sale."""
+    f = ph.FakeFontesHistorico(eventos_rows=[
+        proposta("p1", imovel="IMV1"),
+        ev("p1", "parte_vinculada_ao_lead", {"lado": "vendedor", "cliente_id": OUTRA_PESSOA}),
+        ev("p1", "conjuge_vinculado", {"conjuge_de": OUTRA_PESSOA, "cliente_id": PESSOA, "regime_de_bens": "comunhao_parcial"}),
+        proposta("p2", imovel="IMV2"),
+        ev("p2", "parte_vinculada_ao_lead", {"lado": "comprador", "cliente_id": OUTRA_PESSOA}),
+        ev("p2", "participante_vinculado", {"papel": "procurador", "tipo": "pessoa", "id": PESSOA, "de_tipo": "pessoa", "de_id": OUTRA_PESSOA}),
+        proposta("p3", imovel="IMV3"),
+        ev("p3", "parte_vinculada_ao_lead", {"lado": "vendedor", "cliente_id": OUTRA_PESSOA}),
+        ev("p3", "conjuge_vinculado", {"conjuge_de": OUTRA_PESSOA, "cliente_id": PESSOA}),
+        ev("p3", "vinculo_do_conjuge_corrigido", {"conjuge_de": OUTRA_PESSOA, "cliente_id": PESSOA, "novo_cliente_id": None}),
+    ])
+    negs = {n["processo_id"]: n["papeis"] for n in ph.montar(f, ORG, PESSOA)["negociacoes"]}
+    assert negs == {"p1": ["conjuge"], "p2": ["procurador"]}

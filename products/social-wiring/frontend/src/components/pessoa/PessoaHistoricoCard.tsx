@@ -6,12 +6,17 @@
 import type { ReactNode } from "react";
 import { productUrl } from "@noctusai/lib";
 
+import { Link } from "react-router-dom";
+
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useVinculosDaPessoa } from "@/hooks/useEmpresaSocios";
 import { usePessoaHistorico } from "@/hooks/usePessoaHistorico";
 import { formatDate } from "@/lib/utils";
 
-const PAPEL: Record<string, string> = { comprador: "Comprador", vendedor: "Vendedor" };
+const PAPEL: Record<string, string> = { comprador: "Comprador", vendedor: "Vendedor", conjuge: "Cônjuge", procurador: "Procurador",
+  representante_legal: "Representante legal", anuente: "Anuente", interveniente: "Interveniente" };
+const PAPEL_NA_EMPRESA: Record<string, string> = { socio: "Sócio", administrador: "Administrador", representante_legal: "Representante legal" };
 const INTENCAO: Record<string, string> = { comprar: "Comprar", vender: "Vender" };
 
 export function processoHref(processoId: string): string {
@@ -20,6 +25,9 @@ export function processoHref(processoId: string): string {
 
 export function PessoaHistoricoCard({ clienteId }: { clienteId: string }) {
   const query = usePessoaHistorico(clienteId);
+  const vinculos = useVinculosDaPessoa(clienteId);
+  // the spouse recorded IN EACH SALE (a person may be married to X in one sale and to Y in another)
+  const conjugeDaVenda = new Map((vinculos.data?.conjuges_por_venda ?? []).map((c) => [c.processo_id, c]));
   return (
     <Card data-testid="pessoa-historico">
       <CardHeader>
@@ -71,8 +79,24 @@ export function PessoaHistoricoCard({ clienteId }: { clienteId: string }) {
                     ))}
                     {n.imovel_codigo && <span className="font-medium">{n.imovel_codigo}</span>}
                     {n.etapa && <Badge variant="outline">{n.etapa}</Badge>}
+                    {conjugeDaVenda.get(n.processo_id)?.conjuge_nome && (
+                      <span className="text-xs" data-testid={`pessoa-historico-conjuge-${n.processo_id}`}>
+                        cônjuge nesta venda: {conjugeDaVenda.get(n.processo_id)!.conjuge_nome}
+                      </span>
+                    )}
                     {n.data && <span className="ml-auto text-xs text-muted-foreground">{formatDate(n.data, false)}</span>}
                   </a>
+                </li>
+              ))}
+            </Bloco>
+            <Bloco titulo="Empresas" vazio="Nenhuma empresa." testId="pessoa-historico-empresas" n={vinculos.data?.empresas.length ?? 0}>
+              {(vinculos.data?.empresas ?? []).map((e) => (
+                <li key={e.empresa_id}>
+                  <Link to={`/empresas/${encodeURIComponent(e.empresa_id)}`} className="flex flex-wrap items-center gap-2 px-3 py-2 hover:bg-muted/50">
+                    <span className="font-medium">{e.razao_social ?? "Empresa sem nome"}</span>
+                    {e.papeis.map((p) => <Badge key={p} variant="secondary">{PAPEL_NA_EMPRESA[p] ?? p}</Badge>)}
+                    {e.participacao_pct != null && <span className="text-xs">{e.participacao_pct}%</span>}
+                  </Link>
                 </li>
               ))}
             </Bloco>

@@ -284,6 +284,10 @@ class SupabaseAtendimentos:
     def dados(self, org_id, atendimento, contrato_id, usuario_id):
         from app.modules.card_hub.contrato_gerador.carregador import carregar
 
+        # NOC-REMEDIATE[contrato-conjuge-da-venda]: the minuta's spouses still come from the linked atendimento's card
+        # (`clientes.conjuge_cliente_id`), not from the sale's `conjuge_vinculado` facts (owner 2026-12-16: the spouse is per sale).
+        # Destination: the generator reads `Processo.envolvidos` (envolvidos.conjuge_de) when the minuta generation moves onto the sale's
+        # own parties (decision D-sw-participantes-conjuges-empresas-004). — 2026-12-16
         dados, lido = carregar(self.c, UUID(org_id), UUID(atendimento.cliente_id), UUID(contrato_id) if contrato_id else None,
                                usuario_id=usuario_id, atendimento_id=UUID(atendimento.id))
         if str(lido) != atendimento.id:                                # the loader validates it; a different deal here would be a silent swap
