@@ -424,6 +424,31 @@ async def post_partes_leads_cadastro(pid: str, request: Request, caller: Caller 
     return {"data": await run_in_threadpool(partes.cadastrar, caller, pid, corpo)}
 
 
+@router.get("/{pid}/partes/envolvidos")
+@access_tier("service")
+async def get_partes_envolvidos(pid: str, caller: Caller = Depends(LER), partes: PartesDaVenda = Depends(get_partes)) -> dict[str, Any]:
+    """Everyone of the sale and their role (parties with spouse / procuradores / representantes, anuentes, intervenientes), the
+    qualification warnings and the spouses seen in other sales (a suggestion); masked (staff only)."""
+    return {"data": await run_in_threadpool(partes.envolvidos, caller, pid)}
+
+
+@router.get("/{pid}/partes/empresas/busca")
+@access_tier("service")
+async def get_partes_empresas_busca(pid: str, q: Optional[str] = Query(default=None, max_length=120), caller: Caller = Depends(LER),
+                                    partes: PartesDaVenda = Depends(get_partes)) -> dict[str, Any]:
+    """The dropdown of companies of the org matching a razão social, nome fantasia or CNPJ (staff only)."""
+    return {"data": await run_in_threadpool(partes.buscar_empresas, caller, pid, q)}
+
+
+@router.post("/{pid}/partes/empresas/cadastro", status_code=201)
+@access_tier("service")
+async def post_partes_empresas_cadastro(pid: str, request: Request, caller: Caller = Depends(ESCREVER),
+                                        partes: PartesDaVenda = Depends(get_partes)) -> dict[str, Any]:
+    """No company found: create it IN Social Wiring by its CNPJ (validated) and razão social, answered to be linked (staff only)."""
+    corpo = await _corpo(request)
+    return {"data": await run_in_threadpool(partes.cadastrar_empresa, caller, pid, corpo)}
+
+
 @router.get("/{pid}/partes/leads/certidoes-soltas")
 @access_tier("service")
 async def get_certidoes_soltas(pid: str, caller: Caller = Depends(LER), partes: PartesDaVenda = Depends(get_partes)) -> dict[str, Any]:

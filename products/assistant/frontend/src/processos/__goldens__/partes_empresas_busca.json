@@ -1,0 +1,24 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/partes/empresas/busca?q=exemplo",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "candidatos": [
+          {
+            "empresa_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Empresa Exemplo LTDA",
+            "razao_social": "Empresa Exemplo LTDA",
+            "nome_fantasia": null,
+            "cnpj": "11.222.333/••••-••",
+            "lado_nesta_venda": null
+          }
+        ]
+      }
+    }
+  }
+}

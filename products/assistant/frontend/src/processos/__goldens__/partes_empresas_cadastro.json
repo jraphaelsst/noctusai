@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/partes/empresas/cadastro",
+    "body": {
+      "cnpj": "11.444.777/0001-61",
+      "razao_social": "Outra Exemplo LTDA"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "data": {
+        "empresa_id": "00000000-0000-4000-8000-000000000002",
+        "nome": "Outra Exemplo LTDA",
+        "razao_social": "Outra Exemplo LTDA",
+        "nome_fantasia": null,
+        "cnpj": "11.444.777/••••-••"
+      }
+    }
+  }
+}

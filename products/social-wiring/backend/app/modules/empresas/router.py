@@ -15,12 +15,14 @@ route's required `motivo` query param).
 """
 from __future__ import annotations
 
-from typing import Optional
+from datetime import date
+from typing import Literal, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Query, Request, UploadFile
 from pydantic import Field
 from noctusai_lib.api import StrictHttpModel
+from noctusai_lib.api.access_tiers import access_tier
 from noctusai_lib.api.auth.session import is_org_admin_for
 
 from app.dependencies import get_core_client, get_current_user_org
@@ -30,6 +32,7 @@ from app.modules.empresas import (
     dados_service,
     documentos_service,
     extracao_service,
+    socios_service,
 )
 from app.modules.empresas.deps import (
     get_cartao_extractor_factory,
@@ -87,6 +90,60 @@ def update_empresa_route(
         is_admin=is_org_admin_for(get_core_client(), auth, request),
         **updates,
     )
+
+
+_ORG_TIER = "org-scoped via get_current_user_org; the company / person is read with the caller's org in every query"
+
+
+class SocioBody(StrictHttpModel):
+    """`POST /api/empresas/{empresa_id}/socios`: a person of the org and what they are in the company (one or more roles)."""
+
+    cliente_id: UUID
+    papeis: list[Literal["socio", "administrador", "representante_legal"]] = Field(min_length=1, max_length=3)
+    participacao_pct: Optional[float] = Field(default=None, ge=0, le=100)
+    desde: Optional[str] = Field(default=None, max_length=10)
+    ate: Optional[date] = None
+
+
+@router.get("/{empresa_id}/socios")
+@access_tier("org", reason=_ORG_TIER)
+def list_socios_route(empresa_id: UUID, auth=Depends(get_current_user_org), client=Depends(get_empresas_client)) -> dict:
+    """The company's sócios / administradores / representantes in force and the history of their changes."""
+    _user, org_id = _auth_parts(auth)
+    return socios_service.listar(client, org_id, empresa_id)
+
+
+@router.post("/{empresa_id}/socios", status_code=201)
+@access_tier("org", reason=_ORG_TIER)
+def upsert_socio_route(empresa_id: UUID, body: SocioBody, auth=Depends(get_current_user_org), client=Depends(get_empresas_client)) -> dict:
+    """Link a person to the company, or change their roles / share / dates: the row and its event in one transaction."""
+    user, org_id = _auth_parts(auth)
+    return socios_service.registrar(client, org_id, empresa_id, body.cliente_id, papeis=body.papeis, participacao_pct=body.participacao_pct,
+                                    desde=body.desde, ate=body.ate, por=getattr(user, "id", None))
+
+
+@router.delete("/{empresa_id}/socios/{cliente_id}")
+@access_tier("org", reason=_ORG_TIER)
+def delete_socio_route(empresa_id: UUID, cliente_id: UUID, auth=Depends(get_current_user_org), client=Depends(get_empresas_client)) -> dict:
+    """End the person's link to the company (kept for history, with its event)."""
+    user, org_id = _auth_parts(auth)
+    return socios_service.desvincular(client, org_id, empresa_id, cliente_id, por=getattr(user, "id", None))
+
+
+@router.get("/{empresa_id}/negociacoes")
+@access_tier("org", reason=_ORG_TIER)
+def list_negociacoes_route(empresa_id: UUID, auth=Depends(get_current_user_org), client=Depends(get_empresas_client)) -> dict:
+    """The sales the company takes part in, and as what."""
+    _user, org_id = _auth_parts(auth)
+    return socios_service.negociacoes(client, org_id, empresa_id)
+
+
+@router.get("/pessoa/{cliente_id}/vinculos")
+@access_tier("org", reason=_ORG_TIER)
+def get_vinculos_da_pessoa_route(cliente_id: UUID, auth=Depends(get_current_user_org), client=Depends(get_empresas_client)) -> dict:
+    """The person's companies and, per sale, the spouse recorded there ("casada com X na venda Z")."""
+    _user, org_id = _auth_parts(auth)
+    return socios_service.da_pessoa(client, org_id, cliente_id)
 
 
 @router.get("/{empresa_id}/checklist")

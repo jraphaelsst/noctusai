@@ -97,12 +97,29 @@ class PessoaSW:
     corretor: Optional[str] = None
     lead_em: Optional[str] = None
     lead_id: Optional[str] = None
+    #: the person's own record (`clientes.estado_civil`): the qualification asks for a spouse when it calls for one
+    estado_civil: Optional[str] = None
 
     def publico(self) -> dict[str, Any]:
         """The masked wire shape of a person (a dropdown option, a linked party)."""
         return {"cliente_id": self.cliente_id, "nome": self.nome, "telefone": mascarar_telefone(self.telefone), "email": mascarar_email(self.email),
                 "cpf": mascarar_cpf(self.cpf), "rg": mascarar_rg(self.rg), "lead_status": self.lead_status, "corretor": self.corretor, "lead_em": self.lead_em,
-                "lead_id": self.lead_id}
+                "lead_id": self.lead_id, "estado_civil": self.estado_civil}
+
+
+@dataclass(frozen=True)
+class EmpresaSW:
+    """One company of the org (`empresas`, its own box: cadastro, sócios, documents). The CNPJ is a company's, not personal data; lists still
+    show only its root (the house mask), the full number on the company's own page."""
+
+    empresa_id: str
+    cnpj: Optional[str] = None
+    razao_social: Optional[str] = None
+    nome_fantasia: Optional[str] = None
+
+    def publico(self) -> dict[str, Any]:
+        return {"empresa_id": self.empresa_id, "nome": self.razao_social or self.nome_fantasia, "razao_social": self.razao_social,
+                "nome_fantasia": self.nome_fantasia, "cnpj": mascarar_documento_qualquer(self.cnpj)}
 
 
 @dataclass(frozen=True)
@@ -166,6 +183,16 @@ class LeadsSW(Protocol):
     def vincular_consulta(self, org_id: str, consulta_id: str, cliente_id: str, usuario_id: Optional[str]) -> None:
         """Attach one consulta to a person through SW's own link (the same path as the certidões screen)."""
 
+    def empresas(self, org_id: str, ids: Sequence[str]) -> dict[str, EmpresaSW]:
+        """`{empresa_id: EmpresaSW}` for the ids that are companies OF THIS ORG."""
+
+    def buscar_empresas(self, org_id: str, termo: str, limite: int) -> list[EmpresaSW]:
+        """The org's companies whose razão social, nome fantasia or CNPJ matches `termo`."""
+
+    def cadastrar_empresa(self, org_id: str, cnpj: str, razao_social: str, usuario_id: Optional[str]) -> EmpresaSW:
+        """The company of `cnpj` IN Social Wiring, created when the org has none (SW's one creation path, `empresas.dados_service.
+        obter_ou_criar_por_cnpj`): never a second copy of a company."""
+
 
 # --------------------------------------------------------------------------- fake
 
@@ -181,7 +208,25 @@ class FakeLeadsSW:
     soltas: dict[str, list[ConsultaSolta]] = field(default_factory=dict)          # org -> consultas attached to nobody
     vinculadas: list[tuple[str, str, str]] = field(default_factory=list)          # (org, consulta, cliente)
     cadastros: list[tuple[str, str, Optional[str], str]] = field(default_factory=list)
+    firmas: dict[tuple[str, str], EmpresaSW] = field(default_factory=dict)        # (org, empresa_id) -> company
     falha: Optional[Exception] = None
+
+    def adicionar_empresa(self, org_id: str, e: EmpresaSW) -> EmpresaSW:
+        self.firmas[(org_id, e.empresa_id)] = e
+        return e
+
+    def empresas(self, org_id, ids):
+        return {i: e for i in map(str, ids) if (e := self.firmas.get((org_id, i))) is not None}
+
+    def buscar_empresas(self, org_id, termo, limite):
+        alvo, nums = dobrar(termo), digitos(termo)
+        achadas = [e for (org, _), e in self.firmas.items() if org == org_id
+                   and ((alvo and (alvo in dobrar(e.razao_social) or alvo in dobrar(e.nome_fantasia))) or (len(nums) >= 4 and nums in digitos(e.cnpj)))]
+        return sorted(achadas, key=lambda e: dobrar(e.razao_social))[:limite]
+
+    def cadastrar_empresa(self, org_id, cnpj, razao_social, usuario_id):
+        mesma = next((e for (o, _), e in self.firmas.items() if o == org_id and digitos(e.cnpj) == digitos(cnpj)), None)
+        return mesma or self.adicionar_empresa(org_id, EmpresaSW(str(uuid4()), digitos(cnpj), razao_social))
 
     def adicionar(self, org_id: str, p: PessoaSW, *, arquivos: Iterable[DocumentoSW] = (), certidoes: Iterable[Any] = ()) -> PessoaSW:
         self.gente[(org_id, p.cliente_id)] = p
@@ -239,7 +284,7 @@ class FakeLeadsSW:
 class SupabaseLeadsSW:
     """Over `clientes` (+ `leads` for the lead's status and broker, `cliente_documentos`, the certidões service). `storage` signs the URLs."""
 
-    COLUNAS = "id,nome,nome_oficial,celular,chave_canonica,chave_tipo,email,cpf,rg,conjuge_cliente_id"
+    COLUNAS = "id,nome,nome_oficial,celular,chave_canonica,chave_tipo,email,cpf,rg,conjuge_cliente_id,estado_civil"
 
     def __init__(self, client: Any, storage: Any = None) -> None:
         self.c, self.storage = client, storage
@@ -313,8 +358,42 @@ class SupabaseLeadsSW:
                 email=r.get("email") or (r.get("chave_canonica") if r.get("chave_tipo") == "email" else None),
                 cpf=r.get("cpf"), rg=r.get("rg"), conjuge_cliente_id=str(r["conjuge_cliente_id"]) if r.get("conjuge_cliente_id") else None,
                 unificado_para=fusoes.get(i), lead_status=lead.get("status"), corretor=corretores.get(str(lead.get("corretor_id"))),
-                lead_em=lead.get("created_at"), lead_id=str(lead["id"]) if lead.get("id") else None)
+                lead_em=lead.get("created_at"), lead_id=str(lead["id"]) if lead.get("id") else None, estado_civil=r.get("estado_civil"))
         return out
+
+    def empresas(self, org_id, ids):
+        from app.services import table_reads
+
+        ids = sorted({str(i) for i in ids if i})
+        if not ids:
+            return {}
+        return {str(r["id"]): EmpresaSW(str(r["id"]), r.get("cnpj"), r.get("razao_social"), r.get("nome_fantasia"))
+                for r in table_reads.in_batched_rows(self.c, "empresas", UUID(org_id), "id", ids)}
+
+    def buscar_empresas(self, org_id, termo, limite):
+        from app.services import table_reads
+
+        texto, nums = (termo or "").strip(), digitos(termo)
+        achadas: dict[str, EmpresaSW] = {}
+        consultas = []
+        if len(nums) >= 4:
+            consultas.append(("cnpj", f"%{nums}%"))
+        if any(ch.isalpha() for ch in texto):
+            padrao = "".join("_" if c in "aeioucn%_\\" else c for c in dobrar(texto))
+            consultas += [("razao_social", f"%{padrao}%"), ("nome_fantasia", f"%{padrao}%")]
+        for coluna, padrao in consultas:
+            for r in (table_reads.table(self.c, "empresas").select("id,cnpj,razao_social,nome_fantasia").eq("org_id", org_id)
+                      .ilike(coluna, padrao).order("id").limit(200).execute()).data or []:
+                e = EmpresaSW(str(r["id"]), r.get("cnpj"), r.get("razao_social"), r.get("nome_fantasia"))
+                if coluna == "cnpj" or dobrar(texto) in dobrar(e.razao_social) or dobrar(texto) in dobrar(e.nome_fantasia):
+                    achadas[e.empresa_id] = e
+        return sorted(achadas.values(), key=lambda e: dobrar(e.razao_social))[:limite]
+
+    def cadastrar_empresa(self, org_id, cnpj, razao_social, usuario_id):
+        from app.modules.empresas.dados_service import obter_ou_criar_por_cnpj
+
+        r = obter_ou_criar_por_cnpj(self.c, UUID(org_id), cnpj=cnpj, razao_social=razao_social, confirmado_por=usuario_id)
+        return EmpresaSW(str(r["id"]), r.get("cnpj"), r.get("razao_social"), r.get("nome_fantasia"))
 
     def certidoes(self, org_id, cliente_ids):
         from app.modules.card_hub.contrato_gerador.carregador import _certidao
@@ -385,15 +464,29 @@ def vinculados(p: Any) -> dict[str, list[dict[str, Any]]]:
     return {lado: list((getattr(p, "partes_leads", None) or {}).get(lado, [])) for lado in LADOS}
 
 
+def conjuges_da_venda(p: Any) -> dict[str, str]:
+    """`{cliente_id: spouse cliente_id}` recorded IN THIS SALE (both directions). The person's global `clientes.conjuge_cliente_id` is never
+    read here: a person may be married to X in one sale and to Y in another (owner 2026-12-16)."""
+    out: dict[str, str] = {}
+    for e in getattr(p, "envolvidos", None) or []:
+        if e["papel"] == "conjuge":
+            out[e["de_id"]], out[e["id"]] = e["id"], e["de_id"]
+    return out
+
+
 def pessoas_dos_lados(leads: LeadsSW, org_id: str, p: Any) -> dict[str, list[PessoaDoLead]]:
-    """The linked people of each side with their certidões, in `documentos_card`'s shape. A person no longer found reads as nobody."""
+    """The linked people of each side with their certidões, in `documentos_card`'s shape, plus each side's spouses recorded IN THIS SALE under
+    `conjuge_<lado>` (their own box: their uploads and certidões are theirs). A person no longer found reads as nobody."""
     por_lado = {lado: [v["cliente_id"] for v in vs] for lado, vs in vinculados(p).items()}
+    casais = conjuges_da_venda(p)
+    for lado in LADOS:
+        por_lado[f"conjuge_{lado}"] = [casais[c] for c in por_lado[lado] if c in casais]
     todos = sorted({c for ids in por_lado.values() for c in ids})
     if not todos:
-        return {lado: [] for lado in LADOS}
+        return {k: [] for k in por_lado}
     gente, certidoes = leads.pessoas(org_id, todos), leads.certidoes(org_id, todos)
-    return {lado: [PessoaDoLead(c, gente[c].nome, None, gente[c].conjuge_cliente_id, certidoes.get(c, [])) for c in ids if c in gente]
-            for lado, ids in por_lado.items()}
+    return {k: [PessoaDoLead(c, gente[c].nome, None, casais.get(c), certidoes.get(c, [])) for c in ids if c in gente]
+            for k, ids in por_lado.items()}
 
 
 def arquivos_de(documentos: Iterable[DocumentoSW]) -> Any:
@@ -476,6 +569,86 @@ class PartesDaVenda:
         return {"comprador": [linha(v) for v in vs["comprador"]], "vendedor": [linha(v) for v in vs["vendedor"]],
                 "sugestao_comprador": sugestao.publico() if sugestao is not None and not sugestao.unificado_para else None,
                 "atendimento_sugerido": self._atendimento_sugerido(caller.org_id, p, sorted(ids)), "versao": p.versao}
+
+    # ------------------------------------------------------------------ everyone of the sale (owner 2026-12-16)
+
+    def envolvidos(self, caller: Any, pid: str) -> dict[str, Any]:
+        """The participant tree of the sale (each party with its spouse IN THIS SALE, procuradores, representantes; anuentes / intervenientes
+        apart), the qualification warnings once the proposal is accepted (`envolvidos.pendencias_de_qualificacao`: the estado civil first,
+        then the missing spouse -- never a block) and, per party with no spouse here, the spouses recorded in OTHER sales of the org: a
+        SUGGESTION ("casada com X na venda Z: é o mesmo cônjuge?"), nothing is copied by itself."""
+        from . import envolvidos as env
+
+        p = self.base._staff(caller, pid)
+        envs = list(p.envolvidos)
+        pessoas_ids, empresas_ids = env.ids(envs, "pessoa"), env.ids(envs, "empresa")
+        gente = self.leads.pessoas(caller.org_id, pessoas_ids) if self.leads is not None and pessoas_ids else {}
+        firmas = self.leads.empresas(caller.org_id, empresas_ids) if self.leads is not None and empresas_ids else {}
+        quem = self.base._nomes(caller.org_id, {e["por"] for e in envs if e.get("por")})
+        qualificacao = p.estado == "em_andamento"
+        sugestoes = self._sugestoes_de_conjuge(caller.org_id, p, envs, gente)
+        pendencias = (env.pendencias_de_qualificacao(envs, {c: x.estado_civil for c, x in gente.items()}, {c: x.nome for c, x in gente.items()})
+                      if qualificacao else [])
+        return {**env.arvore(envs, {c: x.publico() for c, x in gente.items()}, {i: x.publico() for i, x in firmas.items()}, quem),
+                "qualificacao": {"aberta": qualificacao, "trilha": env.TRILHA_QUALIFICACAO, "pendencias": pendencias},
+                "sugestoes_de_conjuge": sugestoes, "versao": p.versao}
+
+    def _sugestoes_de_conjuge(self, org_id: str, p: Any, envs: list[dict[str, Any]], gente: Mapping[str, PessoaSW]) -> list[dict[str, Any]]:
+        from . import envolvidos as env
+
+        repo = getattr(self.base, "repo", None)
+        if repo is None or self.leads is None:
+            return []
+        out: list[dict[str, Any]] = []
+        for e in envs:
+            if e["papel"] not in LADOS or e["tipo"] != "pessoa" or env.conjuge_de(envs, e["id"]) is not None:
+                continue
+            outras = [i for i in repo.processos_do_envolvido(org_id, "pessoa", e["id"]) if i != p.id]
+            if not outras:
+                continue
+            streams = {x.id: x.envolvidos for x in self.base.carregar_varios(org_id, outras)}
+            vistos = env.conjuges_em_outras_vendas(streams, e["id"], exceto=p.id)
+            nomes = self.leads.pessoas(org_id, sorted({v["conjuge_id"] for v in vistos}))
+            for v in vistos:
+                conj = nomes.get(v["conjuge_id"])
+                if conj is None or conj.unificado_para:
+                    continue
+                out.append({"cliente_id": e["id"], "nome": (gente.get(e["id"]).nome if gente.get(e["id"]) else None), "lado": e["papel"],
+                            "conjuge": conj.publico(), "processo_id": v["processo_id"], "regime_de_bens": v["regime_de_bens"],
+                            "data_casamento": v["data_casamento"]})
+        return out
+
+    def buscar_empresas(self, caller: Any, pid: str, q: Optional[str]) -> dict[str, Any]:
+        """The company dropdown (razão social, nome fantasia or CNPJ), each saying on which side of THIS sale it already is."""
+        from . import envolvidos as env
+
+        p = self.base._staff(caller, pid)
+        termo = (q or "").strip()
+        if self.leads is None or len(dobrar(termo)) < MIN_BUSCA:
+            return {"candidatos": []}
+        ligadas = {e["id"]: e["papel"] for e in p.envolvidos if e["tipo"] == "empresa" and e["papel"] in env.LADOS}
+        return {"candidatos": [{**x.publico(), "lado_nesta_venda": ligadas.get(x.empresa_id)}
+                               for x in self.leads.buscar_empresas(caller.org_id, termo, MAX_CANDIDATOS)]}
+
+    def cadastrar_empresa(self, caller: Any, pid: str, corpo: Mapping[str, Any]) -> dict[str, Any]:
+        """No company found: it is created IN Social Wiring by its CNPJ (validated with the seed's own check) and handed back to be linked.
+        A CNPJ the org already has returns that company (never a second copy)."""
+        from noctusai_lib.integrations.documents.cnpj import is_valid, normalize
+
+        from .errors import invalid
+        from .schemas import CadastroEmpresaIn
+
+        self.base._staff(caller, pid)
+        body = _validar(CadastroEmpresaIn, corpo)
+        cnpj = normalize(body.cnpj)
+        if not is_valid(cnpj):
+            raise invalid("cnpj_invalido")
+        razao = re.sub(r"\s+", " ", body.razao_social).strip()
+        if len(dobrar(razao)) < MIN_BUSCA:
+            raise invalid("campo_invalido", chave="razao_social")
+        if self.leads is None:
+            raise invalid("empresa_nao_encontrada")
+        return self.leads.cadastrar_empresa(caller.org_id, cnpj, razao, caller.user_id).publico()
 
     # ------------------------------------------------------------------ the person's atendimentos
 
@@ -608,7 +781,7 @@ class PartesDaVenda:
 
 
 __all__ = [
-    "ConsultaSolta", "DocumentoSW", "FakeLeadsSW", "PartesDaVenda", "LADOS", "LeadsSW", "MAX_CANDIDATOS", "MAX_POR_LADO", "MIN_BUSCA", "ORIGENS", "PessoaDoLead", "PessoaSW",
+    "ConsultaSolta", "DocumentoSW", "EmpresaSW", "conjuges_da_venda", "FakeLeadsSW", "PartesDaVenda", "LADOS", "LeadsSW", "MAX_CANDIDATOS", "MAX_POR_LADO", "MIN_BUSCA", "ORIGENS", "PessoaDoLead", "PessoaSW",
     "SupabaseLeadsSW", "arquivos_de", "leitura_dos_lados", "mascarar_cpf", "mascarar_email", "mascarar_rg", "mascarar_telefone", "pessoas_dos_lados",
     "resumo_dos_documentos", "vinculados",
 ]

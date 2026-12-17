@@ -1,0 +1,61 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/partes/envolvidos",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "lados": {
+          "comprador": [],
+          "vendedor": [
+            {
+              "cliente_id": "00000000-0000-4000-8000-000000000002",
+              "nome": "Vendedora Exemplo",
+              "telefone": null,
+              "email": null,
+              "cpf": null,
+              "rg": null,
+              "lead_status": null,
+              "corretor": null,
+              "lead_em": null,
+              "lead_id": null,
+              "estado_civil": "casado",
+              "tipo": "pessoa",
+              "id": "00000000-0000-4000-8000-000000000002",
+              "papel": "vendedor",
+              "encontrado": true,
+              "lado": "vendedor",
+              "regime_de_bens": null,
+              "data_casamento": null,
+              "em": "2026-12-01T12:00:00+00:00",
+              "por": "Gilson",
+              "conjuge": null,
+              "procuradores": [],
+              "representantes": []
+            }
+          ]
+        },
+        "outros": [],
+        "qualificacao": {
+          "aberta": true,
+          "trilha": "documentos",
+          "pendencias": [
+            {
+              "cliente_id": "00000000-0000-4000-8000-000000000002",
+              "nome": "Vendedora Exemplo",
+              "lado": "vendedor",
+              "trilha": "documentos",
+              "codigo": "conjuge_faltando",
+              "estado_civil": "casado"
+            }
+          ]
+        },
+        "sugestoes_de_conjuge": [],
+        "versao": 7
+      }
+    }
+  }
+}
