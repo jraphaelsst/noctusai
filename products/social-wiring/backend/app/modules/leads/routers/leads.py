@@ -19,7 +19,7 @@ from noctusai_lib.primitives.responses import (
 )
 
 from app.dependencies import coerce_org_uuid, get_current_user_org_unified
-from app.modules.leads.deps import get_leads_client
+from app.modules.leads.deps import get_lead_funil_log, get_leads_client
 from app.modules.leads.routers.params import get_lead_filters
 from app.modules.leads.schemas import LeadCreate, LeadOut, LeadUpdate
 from app.modules.leads.services import leads_service
@@ -191,10 +191,11 @@ def delete_lead(
     lead_id: UUID,
     auth: tuple = Depends(get_current_user_org_unified),
     client: Any = Depends(get_leads_client),
+    funil_log: Any = Depends(get_lead_funil_log),
 ) -> dict:
     _, _token, raw_org = auth
     org_id = coerce_org_uuid(raw_org)
-    deleted = leads_service.delete_lead(client, org_id, lead_id)
+    deleted = leads_service.delete_lead(client, org_id, lead_id, funil_log=funil_log)
     if not deleted:
         raise NotFoundError("lead", str(lead_id))
     return deleted_response("lead", str(lead_id))

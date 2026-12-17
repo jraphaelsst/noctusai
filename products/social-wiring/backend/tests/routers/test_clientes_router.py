@@ -216,6 +216,8 @@ UNAUTHENTICATED_ROUTES = [
     ("post", f"/api/clientes/revisao/{_GRUPO}/manter-separados"),
     ("post", "/api/clientes/revisao/merge-seguros"),
     ("post", f"/api/clientes/merges/{_MERGE_ID}/desfazer"),
+    ("get", "/api/clientes/duplicados-candidatos"),
+    ("get", f"/api/clientes/{_CLIENTE_ID}/historico"),
 ]
 
 
@@ -2033,3 +2035,56 @@ class TestNegociacoesRoute:
     def test_404_unknown_cliente(self, client, scoped):
         resp = client.get(f"/api/clientes/{uuid4()}/negociacoes", headers=_auth())
         assert resp.status_code == 404, resp.text
+
+
+# ─── likely duplicates + the person's history card (2026-12-16) ──────────
+
+
+class TestDuplicadosCandidatos:
+    def test_same_cpf_and_same_name_plus_contact_are_grouped_masked(self, client, scoped):
+        _cpf, a, b = _seed_cpf_group(scoped)
+        c, d, e = str(uuid4()), str(uuid4()), str(uuid4())
+        rows = scoped.table("clientes").select("*").execute().data
+        scoped.set_table_data("clientes", rows + [
+            {**_cliente(c, "Joana  Exemplo"), "email": "joana@exemplo.test"},
+            {**_cliente(d, "joana exemplo"), "email": "JOANA@exemplo.test"},
+            {**_cliente(e, "Joana Exemplo"), "email": "outra@exemplo.test"},
+        ])
+        resp = client.get("/api/clientes/duplicados-candidatos", headers=_auth())
+        assert resp.status_code == 200, resp.text
+        grupos = resp.json()["grupos"]
+        por_motivo = {g["motivo"]: g for g in grupos}
+        assert {x["id"] for x in por_motivo["CPF"]["candidatos"]} == {a, b}
+        assert {x["id"] for x in por_motivo["NOME_E_CONTATO"]["candidatos"]} == {c, d}
+        assert por_motivo["NOME_E_CONTATO"]["contato_mascarado"] == "j***@exemplo.test"
+        assert CPF_A not in resp.text and "joana@exemplo.test" not in resp.text
+
+    def test_nothing_is_merged(self, client, scoped):
+        _seed_cpf_group(scoped)
+        client.get("/api/clientes/duplicados-candidatos", headers=_auth())
+        assert scoped.table("cliente_merges").select("*").execute().data == []
+
+
+class TestHistorico:
+    def test_returns_the_card_for_a_person_of_the_org(self, client, scoped):
+        from app.modules.leads.services.pessoa_historico import FakeFontesHistorico
+        from app.main import app
+        from app.routers.clientes_router import get_pessoa_historico_fontes
+
+        pid = str(uuid4())
+        scoped.set_table_data("clientes", [_cliente(pid, "Pessoa Teste")])
+        fontes = FakeFontesHistorico(leads_rows=[{"id": "L1", "org_id": ORG_ID, "cliente_id": pid, "funil": "comprar:visita",
+                                                  "data_entrada": "2026-02-01"}])
+        app.dependency_overrides[get_pessoa_historico_fontes] = lambda: fontes
+        try:
+            resp = client.get(f"/api/clientes/{pid}/historico", headers=_auth())
+        finally:
+            app.dependency_overrides.pop(get_pessoa_historico_fontes, None)
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert [(l["intencao"], l["estagio"]) for l in body["leads"]] == [("comprar", "visita")]
+        assert body["negociacoes"] == [] and body["atendimentos"] == []
+
+    def test_unknown_person_is_404(self, client, scoped):
+        scoped.set_table_data("clientes", [])
+        assert client.get(f"/api/clientes/{uuid4()}/historico", headers=_auth()).status_code == 404

@@ -828,6 +828,20 @@ class TestMergeAndUndo:
         assert merges[0]["nome_absorvido"] == "Luana Batista"
         assert merges[0]["touches_movidos"] == [{"origem_tabela": "leads", "origem_id": "L8"}]
 
+    def test_merge_moves_the_leads_of_the_absorbed_person(self):
+        """Migration 433: `leads.cliente_id` follows the merge (FK ON DELETE SET NULL would otherwise drop the link)."""
+        client = _scoped_client()
+        a_id, b_id = self._seed_two_review_candidates(client)
+        client.set_table_data("leads", [
+            {"id": "L8", "org_id": ORG, "cliente_id": b_id},
+            {"id": "L9", "org_id": "00000000-0000-4000-8000-0000000000ff", "cliente_id": b_id},
+        ])
+
+        svc.merge_clientes(client, ORG, cliente_id_sobrevivente=a_id, cliente_id_absorvido=b_id, motivo="C5", automatico=False)
+
+        leads = {r["id"]: r["cliente_id"] for r in client.table("leads").select("*").execute().data}
+        assert leads == {"L8": a_id, "L9": b_id}  # only this org's leads move
+
     def test_undo_recreates_an_equivalent_cliente_and_moves_the_touch_back(self):
         client = _scoped_client()
         a_id, b_id = self._seed_two_review_candidates(client)

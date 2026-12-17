@@ -50,4 +50,15 @@ def get_leads_client() -> Any:
     return cached
 
 
-__all__ = ["get_leads_client"]
+def get_lead_funil_log() -> Any:
+    """FastAPI dependency — the seed transition log over `leads.funil` (migration 433), on the same scoped client.
+
+    Tests override it with a `FakeTransitionLog` (the mock client cannot run the `lead_funil_*` RPCs)."""
+    from noctusai_lib.domain.transition_log import make_transition_log
+
+    from app.modules.leads.services.lead_funil import LOG
+
+    return make_transition_log("supabase", cfg=LOG, client=get_leads_client())
+
+
+__all__ = ["get_lead_funil_log", "get_leads_client"]
