@@ -203,7 +203,7 @@ def test_a_version_that_already_exists_stays_readable_and_editable(mundo):
 
 def test_the_table_names_only_rows_of_the_checklist_and_types_the_card_stores():
     linhas_do_checklist = {i["chave"]: i["parte"] for itens in catalogo().values() for i in itens}
-    existem = {"cliente": {f.tipo_documento for f in FONTES_REGISTRO if f.dominio == "cliente"} | {pacto_antenupcial_service.TIPO}, "atendimento": set(financiamento_service.TIPOS_DOCUMENTO),
+    existem = {"cliente": {f.tipo_documento for f in FONTES_REGISTRO if f.dominio == "cliente"} | {pacto_antenupcial_service.TIPO} | set(financiamento_service.TIPOS_DA_PESSOA), "atendimento": set(financiamento_service.TIPOS_DOCUMENTO),
                "imovel": set(imovel_documentos.TIPOS_DOCUMENTO)}
     for chave, (parte, fontes) in DO_CARD.items():
         assert linhas_do_checklist[chave] == parte, chave
