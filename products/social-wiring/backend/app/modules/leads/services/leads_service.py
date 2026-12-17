@@ -257,10 +257,15 @@ def update_lead(client: Any, org_id: UUID, lead_id: UUID, payload: dict) -> Opti
     return backfill_generated_columns(result)
 
 
-def delete_lead(client: Any, org_id: UUID, lead_id: UUID) -> bool:
+def delete_lead(client: Any, org_id: UUID, lead_id: UUID, *, funil_log: Any) -> bool:
+    """Delete one lead. Its intention/stage history (`lead_funil_events`, migration 433) is erased FIRST through the one gated
+    LGPD path (`erase_subject`): the history's FK refuses deleting a lead that still has events."""
     existing = get_lead(client, org_id, lead_id)
     if existing is None:
         return False
+    apagado = funil_log.erase_subject(str(org_id), {"entity_id": str(lead_id)}, reason="lead excluido")
+    if apagado.status != "ok":
+        raise RuntimeError(f"lead {lead_id}: historico do funil nao apagado ({apagado.code})")
     _table(client, "leads").delete().eq("id", str(lead_id)).execute()
     return True
 

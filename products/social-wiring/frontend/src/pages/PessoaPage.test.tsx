@@ -28,6 +28,9 @@ vi.mock("@/components/interesses/ProprietariosSection", () => ({
     <div data-testid="sec-propriedades">{p.titulo}</div>
   ),
 }));
+vi.mock("@/components/pessoa/PessoaHistoricoCard", () => ({
+  PessoaHistoricoCard: (p: { clienteId: string }) => <div data-testid="historico-card-mock" data-cliente={p.clienteId} />,
+}));
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";

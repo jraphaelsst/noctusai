@@ -1417,6 +1417,15 @@ def _repoint_cliente_scoped_tables(
         "org_id", str(org_id)
     ).execute()
 
+    # leads.cliente_id (migration 433) — the lead's person. The atendimento
+    # repoint above already moves every lead whose person is unambiguous
+    # (trigger `trg_leads_cliente_do_atendimento`); this also moves a lead
+    # that points at the absorbed person but whose atendimentos are
+    # ambiguous, so the absorbed row's delete never nulls a real link.
+    _t(client, "leads").update({"cliente_id": s}).eq("cliente_id", a).eq(
+        "org_id", str(org_id)
+    ).execute()
+
     # cliente_notas — uq_sw_cliente_notas_one_descricao is a PARTIAL unique
     # index on (cliente_id) WHERE tipo='descricao' AND deleted_at IS NULL
     # (migration 056). Only a live 'descricao' can collide; every
@@ -2694,6 +2703,60 @@ def list_cpf_review_groups(client: Any, org_id: UUID) -> list[dict]:
             {"chave_canonica": cpf_norm, "motivo": "CPF", "candidatos": candidatos}
         )
     return groups
+
+
+# ─── likely-duplicate people (read-only, 2026-12-16) ─────────────────────
+
+
+def _mascarar_contato(chave: str) -> str:
+    """`a***@dominio` / `+55***1234` — enough for staff to recognise, never the full value in a list."""
+    if "@" in chave:
+        local, _, dominio = chave.partition("@")
+        return f"{local[:1]}***@{dominio}"
+    return f"{chave[:3]}***{chave[-4:]}" if len(chave) > 7 else "***"
+
+
+def _contatos(row: dict) -> set[str]:
+    out = set()
+    if row.get("chave_canonica"):
+        out.add(str(row["chave_canonica"]).strip().lower())
+    tel = normalize_phone(row.get("celular")) if row.get("celular") else None
+    if tel:
+        out.add(tel)
+    if row.get("email") and "@" in str(row["email"]):
+        out.add(str(row["email"]).strip().lower())
+    return out
+
+
+def list_duplicate_candidates(client: Any, org_id: UUID) -> list[dict]:
+    """People in `org_id` that are LIKELY the same person, for a human to review — read-only, nothing is merged here (a merge is
+    still `merge_clientes`, one explicit decision). Two signals: the same check-digit-valid CPF (`list_cpf_review_groups`), or
+    the same folded name (`identidade_service.normalize_name`) AND a shared phone or e-mail. Every contact value in the answer
+    is masked; the CPF is never returned. Each group: `{motivo: CPF|NOME_E_CONTATO, candidatos: [{id, nome, ativo}],
+    contato_mascarado?}`."""
+    grupos: list[dict] = []
+    vistos: set[frozenset[str]] = set()
+    for g in list_cpf_review_groups(client, org_id):
+        ids = frozenset(str(c["id"]) for c in g["candidatos"])
+        vistos.add(ids)
+        grupos.append({"motivo": "CPF", "candidatos": [{"id": c["id"], "nome": c.get("nome"), "ativo": c.get("ativo")}
+                                                      for c in g["candidatos"]]})
+    rows = _select_all(client, "clientes", org_id, columns="id,nome,ativo,chave_canonica,celular,email")
+    por_chave: dict[tuple[str, str], list[dict]] = {}
+    for r in rows:
+        nome = ident.normalize_name(r.get("nome"))
+        if not nome:
+            continue
+        for contato in _contatos(r):
+            por_chave.setdefault((nome, contato), []).append(r)
+    for (_nome, contato), candidatos in sorted(por_chave.items()):
+        ids = frozenset(str(c["id"]) for c in candidatos)
+        if len(ids) < 2 or ids in vistos:
+            continue
+        vistos.add(ids)
+        grupos.append({"motivo": "NOME_E_CONTATO", "contato_mascarado": _mascarar_contato(contato),
+                       "candidatos": [{"id": c["id"], "nome": c.get("nome"), "ativo": c.get("ativo")} for c in candidatos]})
+    return grupos
 
 
 # ─── multi-deal read (contract §2/§3) ────────────────────────────────────

@@ -30,6 +30,7 @@ engine; see the module docstrings in ``analytics_service.py`` /
 """
 from __future__ import annotations
 
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -43,7 +44,10 @@ from noctusai_lib.testing import (
     bind_consent_module_to_mock,
 )
 
+from noctusai_lib.domain.transition_log import FakeTransitionLog
+
 from app.modules.leads.services import analytics_service, leads_service
+from app.modules.leads.services.lead_funil import LOG as LEAD_FUNIL_LOG
 from app.modules.leads.services.query import LeadFilters
 
 ORG_A = "00000000-0000-4000-8000-0000000000a1"
@@ -121,6 +125,28 @@ def _install_rpc_simulator(scoped_client) -> None:
     scoped_client.rpc = _simulated_rpc
 
 
+class FunilLogSobreMock(FakeTransitionLog):
+    """The lead-funil transition log for router tests: the seed Fake (full SQL parity) whose successful moves ALSO write
+    `leads.funil` on the mock table — what `lead_funil_transition` does to the real row in the same transaction. A lead is
+    seeded with :meth:`semear` (the mock row + the log's state row)."""
+
+    def __init__(self, scoped: Any) -> None:
+        super().__init__(LEAD_FUNIL_LOG)
+        self._scoped = scoped
+
+    def semear(self, row: dict) -> dict:
+        row = {"funil": "comprar:chegou", **row}
+        self._scoped.table("leads").insert(row).execute()
+        self.put_state_row(row["org_id"], {"id": row["id"], "funil": row["funil"]})
+        return row
+
+    def transition(self, org_id, key, **kw):  # type: ignore[override]
+        out = super().transition(org_id, key, **kw)
+        if out.status == "ok":
+            self._scoped.table("leads").update({"funil": kw["to_state"]}).eq("id", str(key)).execute()
+        return out
+
+
 @pytest.fixture
 def mock_db():
     return MockSupabaseClient()
@@ -170,8 +196,16 @@ def http_client(mock_db):
                 for n, org in enumerate((ORG_A, ORG_B))
             ],
         )
+        from app.modules.leads.deps import get_lead_funil_log
+
+        funil_log = FunilLogSobreMock(get_leads_client())
+        app.dependency_overrides[get_lead_funil_log] = lambda: funil_log
         tc = TestClient(app, raise_server_exceptions=True)
-        yield tc
+        tc.funil_log = funil_log
+        try:
+            yield tc
+        finally:
+            app.dependency_overrides.pop(get_lead_funil_log, None)
 
 
 @pytest.fixture

@@ -592,6 +592,20 @@ def list_revisao_cpf(
     return _paginate_items(visible, page, page_size)
 
 
+@router.get("/duplicados-candidatos")
+def list_duplicados_candidatos(
+    auth=Depends(get_current_user_org),
+    client=Depends(get_clientes_client),
+) -> dict:
+    """People of the org that are likely the same person (same CPF, or same folded name + a shared phone/e-mail) — READ-ONLY,
+    contacts masked, the CPF never returned. Groups already rejected in a review queue are left out. Merging stays the explicit
+    `POST .../merge` decision; nothing here merges."""
+    _user, _token, raw_org = auth
+    org_id = coerce_org_uuid(raw_org)
+    grupos = svc.list_duplicate_candidates(client, org_id)
+    return {"grupos": grupos, "total": len(grupos)}
+
+
 @router.post("/revisao-cpf/{grupo}/merge", response_model=MergeGrupoOut)
 def merge_grupo_cpf(
     grupo: str,
@@ -960,6 +974,31 @@ def get_touches_route(
         raise NotFoundError("clientes", str(cliente_id))
     result = svc.get_touches(client, org_id, cliente_id, page=page, page_size=page_size)
     return PageOut(**result)
+
+
+def get_pessoa_historico_fontes(client=Depends(get_clientes_client)) -> Any:
+    """FastAPI dependency — where the person's history card reads from (tests override it with `FakeFontesHistorico`)."""
+    from app.modules.leads.services.pessoa_historico import SupabaseFontesHistorico
+
+    return SupabaseFontesHistorico(client)
+
+
+@router.get("/{cliente_id}/historico")
+def get_historico_route(
+    cliente_id: UUID,
+    auth=Depends(get_current_user_org),
+    client=Depends(get_clientes_client),
+    fontes=Depends(get_pessoa_historico_fontes),
+) -> dict:
+    """The person page's "Histórico" card: their leads (intention + stage + date), atendimentos and negociações, each negociação
+    with the person's role in it (comprador / vendedor). Read-only, org-scoped (`pessoa_historico.montar`)."""
+    from app.modules.leads.services import pessoa_historico
+
+    _user, _token, raw_org = auth
+    org_id = coerce_org_uuid(raw_org)
+    if svc.get_cliente(client, org_id, cliente_id) is None:
+        raise NotFoundError("clientes", str(cliente_id))
+    return pessoa_historico.montar(fontes, str(org_id), str(cliente_id))
 
 
 @router.get("/{cliente_id}/negociacoes", response_model=ClienteNegociacoesOut)
