@@ -450,6 +450,19 @@ export interface ProntidaoMinuta {
   /** Read by the machine on the atendimento and not yet looked at by a person (labels only). */
   a_conferir: string[];
   atendimento: AtendimentoLido | null;
+  /** Where each party's spouse in the contract came from (2026-12-17): `venda` = recorded in this sale; `atendimento` = the card's record,
+   *  used only because the sale has no spouse yet (the screen warns). */
+  conjuges?: ConjugeMinuta[];
+}
+export interface ConjugeMinuta {
+  lado: "comprador" | "vendedor";
+  cliente_id: string;
+  nome: string | null;
+  conjuge_cliente_id: string;
+  conjuge_nome: string | null;
+  origem: "venda" | "atendimento";
+  regime_de_bens: string | null;
+  data_casamento: string | null;
 }
 export interface DocumentoFaltando {
   chave: string;
