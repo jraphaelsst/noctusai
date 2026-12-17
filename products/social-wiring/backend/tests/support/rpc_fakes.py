@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from uuid import uuid4
 
 from noctusai_lib.primitives import identificador
 from noctusai_lib.testing import MockSelectBuilder
@@ -198,3 +199,49 @@ def cs_limite_geracao_definir(client: Any, params: dict) -> MockSelectBuilder:
             "created_at": datetime.now(timezone.utc).isoformat(),
         }).execute()
     return MockSelectBuilder([{"anterior": anterior, "novo": valor, "mudou": mudou}])
+
+
+def _uma(client: Any, tabela: str, **filtros: Any) -> list[dict]:
+    return [r for r in client.table(tabela).select("*").execute().data or []  # postgrest-unbounded-ok: in-memory test double
+            if all(str(r.get(k)) == str(v) for k, v in filtros.items())]
+
+
+def empresa_socio_registrar(client: Any, params: dict) -> MockSelectBuilder:
+    """Migration 434 `social_wiring.empresa_socio_registrar(...)`: the participation row (insert, update, or revive a dismissed one) AND one
+    `empresa_eventos` row in one call; an unchanged link returns `{id, evento: null}` and writes nothing. A person / company of another org
+    raises by name (`pessoa_nao_encontrada` / `empresa_nao_encontrada`)."""
+    org, empresa, cliente = str(params["p_org"]), str(params["p_empresa"]), str(params["p_cliente"])
+    if not _uma(client, "empresas", id=empresa, org_id=org):
+        raise ValueError("P0002: empresa_nao_encontrada")
+    if not _uma(client, "clientes", id=cliente, org_id=org):
+        raise ValueError("P0002: pessoa_nao_encontrada")
+    novo = {"papeis": list(params["p_papeis"]), "participacao_pct": params.get("p_pct"), "desde": params.get("p_desde"), "ate": params.get("p_ate")}
+    [atual] = _uma(client, "cliente_empresa_participacoes", cliente_id=cliente, empresa_id=empresa) or [None]
+    if atual is None:
+        pid = str(uuid4())
+        client.table("cliente_empresa_participacoes").insert({"id": pid, "org_id": org, "cliente_id": cliente, "empresa_id": empresa,
+                                                              "origem": "manual", "descartado_em": None, **novo}).execute()
+        evento = "socio_vinculado"
+    else:
+        pid = atual["id"]
+        if all(atual.get(k) == v for k, v in novo.items()) and not atual.get("descartado_em"):
+            return MockSelectBuilder([{"id": pid, "evento": None}])
+        evento = "socio_vinculado" if atual.get("descartado_em") else "socio_alterado"
+        client.table("cliente_empresa_participacoes").update({**novo, "descartado_em": None, "descartado_por": None}).eq("id", pid).execute()
+    client.table("empresa_eventos").insert({"id": str(uuid4()), "org_id": org, "empresa_id": empresa, "evento": evento, "cliente_id": cliente,
+                                            "dados": novo, "por": params.get("p_por"),
+                                            "quando": datetime.now(timezone.utc).isoformat()}).execute()
+    return MockSelectBuilder([{"id": pid, "evento": evento}])
+
+
+def empresa_socio_desvincular(client: Any, params: dict) -> MockSelectBuilder:
+    """Migration 434 `social_wiring.empresa_socio_desvincular(...)`: dismisses the link in force and appends `socio_desvinculado`."""
+    org, empresa, cliente = str(params["p_org"]), str(params["p_empresa"]), str(params["p_cliente"])
+    linhas = [r for r in _uma(client, "cliente_empresa_participacoes", org_id=org, cliente_id=cliente, empresa_id=empresa) if not r.get("descartado_em")]
+    if not linhas:
+        return MockSelectBuilder([{"id": None, "evento": None}])
+    agora = datetime.now(timezone.utc).isoformat()
+    client.table("cliente_empresa_participacoes").update({"descartado_em": agora, "descartado_por": params.get("p_por")}).eq("id", linhas[0]["id"]).execute()
+    client.table("empresa_eventos").insert({"id": str(uuid4()), "org_id": org, "empresa_id": empresa, "evento": "socio_desvinculado",
+                                            "cliente_id": cliente, "dados": {}, "por": params.get("p_por"), "quando": agora}).execute()
+    return MockSelectBuilder([{"id": linhas[0]["id"], "evento": "socio_desvinculado"}])

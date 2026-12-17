@@ -47,6 +47,8 @@ _ALLOWED = re.compile(
     f"|{_UUID}/partes/dados"
     f"|{_UUID}/partes/leads(?:/busca|/cadastro|/certidoes-soltas)?"
     f"|{_UUID}/partes/leads/certidoes-soltas/{_UUID}/vincular"
+    f"|{_UUID}/partes/envolvidos"
+    f"|{_UUID}/partes/empresas/(?:busca|cadastro)"
     f"|{_UUID}/documentos-dos-leads"
     f"|{_UUID}/documentos-dos-leads/(?:cliente|certidao)/{_UUID}/acesso"
     f"|{_UUID}/partes/(?:comprador|vendedor)/dados"

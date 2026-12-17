@@ -67,6 +67,20 @@ MENSAGENS: dict[str, str] = {
     "lead_obrigatorio": "Toda proposta nasce de um lead. Abra o lead do cliente e use \"Fazer proposta\".",
     "lead_invalido": "Não encontrei esse lead.",
     "anuncio_sem_pendencia": "Não há nada a fazer no anúncio deste imóvel agora.",
+    "conjuge_de_fora_da_venda": "Só uma pessoa que compra ou vende nesta venda tem cônjuge registrado aqui.",
+    "conjuge_ja_vinculado": "Essa pessoa já tem cônjuge registrado nesta venda. Atualize a página.",
+    "conjuge_sem_vinculo": "Esse cônjuge não está mais registrado nesta venda. Atualize a página.",
+    "conjuge_e_a_propria_pessoa": "Uma pessoa não pode ser cônjuge de si mesma.",
+    "conjuge_de_outra_parte": "Essa pessoa já é cônjuge de outra parte desta venda.",
+    "empresa_nao_encontrada": "Não encontrei essa empresa no Social Wiring. Procure de novo e escolha da lista.",
+    "pessoa_na_parte_usa_parte_vinculada": "Para pôr uma pessoa num lado da venda, use \"Quem compra e quem vende\".",
+    "participante_sem_principal": "Diga de quem é esse procurador ou representante.",
+    "representante_so_de_empresa": "Representante legal é de uma empresa que compra ou vende nesta venda.",
+    "principal_fora_da_venda": "Essa parte não está nesta venda. Atualize a página.",
+    "participante_ja_vinculado": "Essa pessoa já está nesta venda nesse papel. Atualize a página.",
+    "participante_sem_vinculo": "Esse participante não está mais nesta venda. Atualize a página.",
+    "participante_e_o_principal": "A pessoa não pode ser procuradora ou representante de si mesma.",
+    "cnpj_invalido": "CNPJ inválido. Confira os números.",
 }
 
 

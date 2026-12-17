@@ -22,7 +22,13 @@ from app.services.documento_store import DocumentoStore, documento_base, today
 
 TABLE = "empresa_documentos"
 
-TIPOS_DOCUMENTO: tuple[str, ...] = ("cartao_cnpj",)
+#: The company's box (owner 2026-12-16: every document in ONE box by subject; a company's own documents live here, never on a person).
+#: Migration 434 widened the CHECK to the same set.
+# NOC-REMEDIATE[documento-caixa-empresa]: this minimal writer (the 167 DocumentoStore, widened types) moves onto the documentos/caixas seam when feat/sw-financiamento-docs-na-pessoa lands — 2026-12-16
+TIPOS_DOCUMENTO: tuple[str, ...] = ("cartao_cnpj", "contrato_social", "alteracao_contratual", "certidao_empresa", "procuracao_empresa",
+                                    "ata_eleicao_administrador")
+#: The types that are READ by a machine (only the Cartão CNPJ has an extractor).
+TIPOS_EXTRAIVEIS: tuple[str, ...] = ("cartao_cnpj",)
 
 #: 30 MB — same ceiling `card_hub`'s client-document surfaces use; a Cartão
 #: CNPJ is a one/two-page scan, well under it.
@@ -42,7 +48,7 @@ STORE = DocumentoStore(
 
 
 def deve_extrair(tipo_documento: str) -> bool:
-    return tipo_documento in TIPOS_DOCUMENTO
+    return tipo_documento in TIPOS_EXTRAIVEIS
 
 
 def _t(client: Any, name: str):
@@ -199,6 +205,7 @@ __all__ = [
     "STORE",
     "TABLE",
     "TIPOS_DOCUMENTO",
+    "TIPOS_EXTRAIVEIS",
     "descartar_extracao",
     "deve_extrair",
     "documento_pendente_ou_processando",

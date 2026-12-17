@@ -1,0 +1,116 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/partes/envolvidos",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "lados": {
+          "comprador": [
+            {
+              "empresa_id": "00000000-0000-4000-8000-000000000002",
+              "nome": "Empresa Exemplo LTDA",
+              "razao_social": "Empresa Exemplo LTDA",
+              "nome_fantasia": null,
+              "cnpj": "11.222.333/••••-••",
+              "tipo": "empresa",
+              "id": "00000000-0000-4000-8000-000000000002",
+              "papel": "comprador",
+              "encontrado": true,
+              "lado": "comprador",
+              "regime_de_bens": null,
+              "data_casamento": null,
+              "em": "2026-12-01T12:00:00+00:00",
+              "por": "Gilson",
+              "conjuge": null,
+              "procuradores": [],
+              "representantes": [
+                {
+                  "cliente_id": "00000000-0000-4000-8000-000000000003",
+                  "nome": "Procurador Exemplo",
+                  "telefone": null,
+                  "email": null,
+                  "cpf": null,
+                  "rg": null,
+                  "lead_status": null,
+                  "corretor": null,
+                  "lead_em": null,
+                  "lead_id": null,
+                  "estado_civil": null,
+                  "tipo": "pessoa",
+                  "id": "00000000-0000-4000-8000-000000000003",
+                  "papel": "representante_legal",
+                  "encontrado": true,
+                  "lado": "comprador",
+                  "regime_de_bens": null,
+                  "data_casamento": null,
+                  "em": "2026-12-01T12:00:01+00:00",
+                  "por": "Gilson"
+                }
+              ]
+            }
+          ],
+          "vendedor": [
+            {
+              "cliente_id": "00000000-0000-4000-8000-000000000004",
+              "nome": "Vendedora Exemplo",
+              "telefone": null,
+              "email": null,
+              "cpf": null,
+              "rg": null,
+              "lead_status": null,
+              "corretor": null,
+              "lead_em": null,
+              "lead_id": null,
+              "estado_civil": "casado",
+              "tipo": "pessoa",
+              "id": "00000000-0000-4000-8000-000000000004",
+              "papel": "vendedor",
+              "encontrado": true,
+              "lado": "vendedor",
+              "regime_de_bens": null,
+              "data_casamento": null,
+              "em": "2026-12-01T12:00:02+00:00",
+              "por": "Gilson",
+              "conjuge": {
+                "cliente_id": "00000000-0000-4000-8000-000000000005",
+                "nome": "Conjuge Exemplo",
+                "telefone": null,
+                "email": null,
+                "cpf": null,
+                "rg": null,
+                "lead_status": null,
+                "corretor": null,
+                "lead_em": null,
+                "lead_id": null,
+                "estado_civil": "casado",
+                "tipo": "pessoa",
+                "id": "00000000-0000-4000-8000-000000000005",
+                "papel": "conjuge",
+                "encontrado": true,
+                "lado": "vendedor",
+                "regime_de_bens": "comunhao_parcial",
+                "data_casamento": "2015-05-20",
+                "em": "2026-12-01T12:00:03+00:00",
+                "por": "Gilson"
+              },
+              "procuradores": [],
+              "representantes": []
+            }
+          ]
+        },
+        "outros": [],
+        "qualificacao": {
+          "aberta": true,
+          "trilha": "documentos",
+          "pendencias": []
+        },
+        "sugestoes_de_conjuge": [],
+        "versao": 10
+      }
+    }
+  }
+}

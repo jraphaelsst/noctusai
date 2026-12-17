@@ -21,6 +21,7 @@
             "corretor": "Corretor B",
             "lead_em": "2026-12-01T12:00:00+00:00",
             "lead_id": null,
+            "estado_civil": null,
             "encontrado": true,
             "lead_vinculado_id": null,
             "como": "escolha_da_equipe",
@@ -38,7 +39,8 @@
           "lead_status": "em_atendimento",
           "corretor": "Corretor A",
           "lead_em": "2026-12-01T12:00:02+00:00",
-          "lead_id": null
+          "lead_id": null,
+          "estado_civil": null
         },
         "atendimento_sugerido": {
           "atendimento_id": "00000000-0000-4000-8000-000000000004",

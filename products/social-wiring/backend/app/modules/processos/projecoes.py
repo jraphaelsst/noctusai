@@ -11,6 +11,8 @@ from noctusai_lib.domain.record_access import RecordAccessConfig, register_proje
 PROJECTION = "processo_indice"
 TABLE = "processo_indice"
 STREAM_TYPES = ("processo_venda",)
+#: migration 434: who takes part in which sale (`envolvidos.aplicar_projecao` is the Python twin of `processo_envolvidos_apply`)
+PROJECAO_ENVOLVIDOS = TABELA_ENVOLVIDOS = "processo_envolvidos"
 # Migration 408: a sale OCCUPIES its property from the accept (or the reopening) until it is cancelled/refused/withdrawn (a closed one keeps it);
 # the real index is UNIQUE (org_id, imovel_codigo) WHERE ocupa_imovel, so two concurrent accepts cannot both commit.
 _OCUPAM = ("proposta_aceita", "processo_reaberto")
@@ -67,7 +69,7 @@ def _exige_imovel_livre(table: MutableMapping[Any, Any], row: dict[str, Any]) ->
 
 
 def registrar_projecoes_fake(store: Any) -> None:
-    """Fake store only: the same two sync projections migration 397 registers on the real one."""
+    """Fake store only: the same sync projections migrations 397 and 434 register on the real one."""
     store.create_table(TABLE)
     err = store.register_projection(PROJECTION, handler=apply_indice, target=TABLE, stream_types=STREAM_TYPES, mode="sync")
     if err:
@@ -75,3 +77,9 @@ def registrar_projecoes_fake(store: Any) -> None:
     err = register_record_access(store, RecordAccessConfig(schema="social_wiring", stream_types=STREAM_TYPES))
     if err:
         raise RuntimeError(f"record_access projection refused: {err}")
+    from .envolvidos import aplicar_projecao
+
+    store.create_table(TABELA_ENVOLVIDOS)
+    err = store.register_projection(PROJECAO_ENVOLVIDOS, handler=aplicar_projecao, target=TABELA_ENVOLVIDOS, stream_types=STREAM_TYPES, mode="sync")
+    if err:
+        raise RuntimeError(f"processo_envolvidos projection refused: {err}")

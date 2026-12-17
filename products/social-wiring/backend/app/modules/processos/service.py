@@ -433,6 +433,15 @@ class ProcessoServico:
             novo = body.get("cliente_id") if evento == domain.PARTE_VINCULADA else body.get("novo_cliente_id")
             if novo is not None:
                 ctx.pessoa_sw = self.leads_sw.pessoas(caller.org_id, [str(novo)]).get(str(novo))
+        if evento in domain.EVENTOS_DOS_ENVOLVIDOS and evento not in domain.EVENTOS_DA_PARTE and self.leads_sw is not None:
+            if evento in (domain.CONJUGE_VINCULADO, domain.CONJUGE_CORRIGIDO):
+                novo, tipo = (body.get("cliente_id") if evento == domain.CONJUGE_VINCULADO else body.get("novo_cliente_id")), "pessoa"
+            else:
+                novo, tipo = (body.get("id") if evento == domain.PARTICIPANTE_VINCULADO else body.get("novo_id")), body.get("tipo")
+            if novo is not None and tipo == "pessoa":
+                ctx.pessoa_sw = self.leads_sw.pessoas(caller.org_id, [str(novo)]).get(str(novo))
+            elif novo is not None:
+                ctx.empresa_sw = self.leads_sw.empresas(caller.org_id, [str(novo)]).get(str(novo))
         dec = domain.decidir(evento, body, p, caller, ctx)
         if evento in ("imovel_vinculado", "proposta_aceita"):           # the property arrived, or time passed: one atendimento may fit now
             dec.eventos += self._vinculo_automatico(replace(p, imovel_codigo=dec.eventos[0][1].get("imovel_codigo") or p.imovel_codigo))
