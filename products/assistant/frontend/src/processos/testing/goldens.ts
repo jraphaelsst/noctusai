@@ -6,6 +6,11 @@
 import { ApiError } from "@noctusai/lib";
 
 import type { ProcessosApi } from "../api";
+import { usarRelogioDosGoldens } from "./relogio";
+
+// By construction: a file that reads a golden lives on the goldens' day (their dates are relative to the SW suite's fixed CLOCK), so no
+// date-bound golden test rots on the real calendar. Hooks registered here attach to the importing test file (vitest isolates per file).
+usarRelogioDosGoldens();
 
 interface Golden { request: { method: string; path: string; body: unknown }; response: { status: number; body: any } }
 const arquivos = import.meta.glob("../__goldens__/*.json", { eager: true, import: "default" }) as Record<string, Golden>;

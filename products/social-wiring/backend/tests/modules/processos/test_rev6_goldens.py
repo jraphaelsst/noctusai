@@ -25,6 +25,9 @@ CONTRACT_OF = ("products/assistant/frontend/src/processos/__goldens__/**",)
 RAIZ = Path(__file__).resolve().parents[6]
 PASTA = RAIZ / "products" / "assistant" / "frontend" / "src" / "processos" / "__goldens__"
 CLOCK = datetime(2026, 12, 7, 15, 0, 0, tzinfo=timezone.utc)
+#: CLOCK as data beside the goldens: the assistant's vitest pins its "today" to it (processos/testing/relogio.ts), so a golden carrying a
+#: date relative to CLOCK (a proposal valid until CLOCK + 10 days) never turns into the past on the real calendar. Not `*.json`: not a golden.
+RELOGIO = PASTA / "relogio.txt"
 
 _UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 _ISO = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)?$")
@@ -498,12 +501,15 @@ def test_goldens_estao_em_dia():
             f.unlink()
         for nome, g in gerados.items():
             (PASTA / f"{nome}.json").write_text(json.dumps(g, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        RELOGIO.write_text(CLOCK.isoformat() + "\n", encoding="utf-8")
         return
     em_disco = {f.stem: f for f in PASTA.glob("*.json")} if PASTA.is_dir() else {}
     dica = "regenere: NOC_UPDATE_GOLDENS=1 pytest tests/modules/processos/test_rev6_goldens.py (e faca commit dos arquivos)"
     assert set(em_disco) == set(gerados), f"goldens fora de sincronia: faltam {sorted(set(gerados) - set(em_disco))}, sobram {sorted(set(em_disco) - set(gerados))}. {dica}"
     velhos = [n for n, g in gerados.items() if json.loads(em_disco[n].read_text(encoding="utf-8")) != g]
     assert not velhos, f"goldens velhos: {velhos[:10]}. {dica}"
+    relogio = RELOGIO.read_text(encoding="utf-8").strip() if RELOGIO.is_file() else None
+    assert relogio == CLOCK.isoformat(), f"relogio dos goldens ({relogio}) != CLOCK ({CLOCK.isoformat()}). {dica}"
 
 
 def test_goldens_sao_deterministicos():
