@@ -119,6 +119,7 @@ from app.modules.certidoes.registry import (
     msg_falta_dados,
     parse_resultado,
     pendencia_pre_chamada,
+    resumo_cenprot,
 )
 
 logger = logging.getLogger(__name__)
@@ -457,6 +458,10 @@ async def _fetch_certidao(
     )
     if via2_inicial:
         params = {**params, "preferencia_emissao": "2via"}
+    if config.get("timeout_fonte"):
+        # The vendor's own `timeout` param: how long InfoSimples waits for the
+        # source. Declared per tipo; `config["timeout"]` (our HTTP wait) outlasts it.
+        params = {**params, "timeout": config["timeout_fonte"]}
     url = f"{INFOSIMPLES_BASE_URL}/{config['endpoint']}"
     timeout = config.get("timeout", DEFAULT_TIMEOUT)
 
@@ -493,8 +498,9 @@ async def _fetch_certidao(
             api_code = data.get("code")
 
             if api_code == 200 and data.get("data"):
-                # Most endpoints: file URL is in data[0].site_receipt
-                # CENPROT: file URL is in root-level site_receipts[0]
+                # Most endpoints (ieptb/protestos included): file URL is in
+                # data[0].site_receipt; the retired cenprot-sp/protestos put it
+                # only in the root-level site_receipts[0].
                 site_receipt = data["data"][0].get("site_receipt", "")
                 if not site_receipt:
                     site_receipts = data.get("site_receipts") or []
@@ -652,7 +658,9 @@ async def _download_file(
 
 def _cenprot_protocolo_consulta(raw_response: Optional[dict]) -> Optional[str]:
     """`data[0].protocolo_consulta` from a CENPROT 200 ("protests found")
-    response, when present.
+    response, when present. Only the retired `cenprot-sp/protestos` carried
+    it; `ieptb/protestos` (live since 2026-12-18) has no protocol, so this
+    returns `None` there and no stamp is added.
 
     Per InfoSimples docs for `cenprot-sp/protestos` (read 2026-09-14): a code
     612 ("nada consta") response has `data: []` and no protocol anywhere,
@@ -2373,7 +2381,12 @@ async def _process_single_certidao(
     analise = None
     text_for_analysis = None
     raw = result["raw_response"]
-    if raw and raw.get("data"):
+    # CENPROT (ieptb/protestos) states its own count, cartórios and values:
+    # the summary is read straight off the source — no model is asked.
+    resumo_fonte = resumo_cenprot(raw) if config["tipo"] == "cenprot" else None
+    if resumo_fonte:
+        analise = resumo_fonte
+    elif raw and raw.get("data"):
         summary_parts = []
         for item in raw["data"]:
             if isinstance(item, dict):

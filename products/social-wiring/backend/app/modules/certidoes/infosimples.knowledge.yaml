@@ -1,8 +1,8 @@
 artifact: social-wiring:certidoes:infosimples
 kind: integration
 stage: building
-last_touched: '2026-10-01'
-last_touched_by: backend-engineer
+last_touched: '2026-12-18'
+last_touched_by: integrations-engineer
 known_facts:
 - InfoSimples docs (receita-federal/pgfn) - a holder of a PCEN certidao cannot get a NEW one from the
   PGFN portal; preferencia_emissao=2via retrieves the still-valid earlier one, with the same practical
@@ -13,6 +13,12 @@ known_facts:
   it by the printed validity and asks the operator to acknowledge it.
 - data[0].tipo is the source's own verdict (Positiva com efeitos de negativa / Negativa); header.price
   + header.billable give the per-call cost.
+- '2026-12-18 - docs ieptb/protestos ("IEPTB (CENPROT) / Protestos"): the national CENPROT search, POST,
+  cpf|cnpj + GOV.BR login (login_cpf/login_senha) or an A1 certificate; the GOV.BR CPF needs an account at
+  pesquisaprotesto.com.br; daily limit per login; R$0,08 extra (example price 0.24); example timeout=600.
+  200 = data[0].{cartorios {UF: [cartorio {protestos [...]}]}, quantidade_titulos, consulta_data,
+  consulta_datahora, documento_pesquisado, site_receipt} + root site_receipts. No protocol number. SP
+  cartorios carry no detail (ieptb/protestos/detalhes-sp with obter_detalhes).'
 - '[observado] cenprot: 303 chamadas, 0 com sucesso (0%); 0 retentativas 2ª via (R$ 0).'
 - '[observado] cnd_fazenda_sp: 120 chamadas, 6 com sucesso (5%); 0 retentativas 2ª via (R$ 0).'
 - '[observado] cnd_federal: 146 chamadas, 65 com sucesso (45%); 18 retentativas 2ª via (R$ 2.4000).'
@@ -58,7 +64,16 @@ alternatives_considered:
   rejected_because: the range is too broad (outages and PCEN share it); signatures + outcome evidence
     separate them.
 manual_validation_log: []
-bugs_fixed_during_dev: []
+bugs_fixed_during_dev:
+- when: '2026-12-18'
+  bug: CENPROT never emitted - all 379 prod calls to cenprot-sp/protestos failed (355x 615 'API pausada',
+    24x 603). InfoSimples retired that SP-only endpoint when the official site was redesigned.
+  fix: registry cenprot -> ieptb/protestos with params_fn govbr + requer_credencial govbr (no login =
+    credencial_govbr pendencia, no billed call); vendor timeout=600 sent, HTTP wait 660 s; parser reads
+    quantidade_titulos/cartorios (0 = negativa, >0 = positiva, contradiction = undetermined) and
+    consulta_data as emitida_em; the operator summary comes from the source (resumo_cenprot), no AI call.
+  open: NOC-REMEDIATE[cenprot-ieptb-resposta-real] (confirm the live 200 + whether the receipt prints a
+    protocol); NOC-REMEDIATE[cenprot-ieptb-detalhes-sp] (SP protest detail via ieptb/protestos/detalhes-sp).
 related:
   kb_patterns:
   - KB § INTEGRATIONS/infosimples-certidoes.md

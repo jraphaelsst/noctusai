@@ -204,7 +204,7 @@ class TestCertidoesConfig:
             "trt2_fisico": "tribunal/trt2/ceat",
             "cnd_trabalhista_tst": "tst/cndt",
             "tjsp": "tribunal/tjsp/pedido-certidao",
-            "cenprot": "cenprot-sp/protestos",
+            "cenprot": "ieptb/protestos",
             "certidao_unica_sp": "sefaz/sp/certidao-debitos",
         }
 
@@ -1082,6 +1082,15 @@ class _FakeHttp:
         self.api_calls: list[dict] = []
         self.downloaded: list[str] = []
 
+    async def post(self, url, **kwargs):
+        """GOV.BR-login endpoints (CENPROT/IEPTB, Certidão Única) POST their
+        params as a form body — recorded like a GET's query params."""
+        assert url.startswith(service.INFOSIMPLES_BASE_URL), url
+        self.api_calls.append(kwargs.get("data") or {})
+        resp = MagicMock()
+        resp.json.return_value = self.api_payload
+        return resp
+
     async def get(self, url, **kwargs):
         if url.startswith(service.INFOSIMPLES_BASE_URL):
             self.api_calls.append(kwargs.get("params") or {})
@@ -1092,6 +1101,14 @@ class _FakeHttp:
         resp = MagicMock(status_code=self.file_status, content=self.file_body)
         resp.headers = {"content-type": self.file_content_type}
         return resp
+
+
+@pytest.fixture
+def govbr_configurado(credenciais):
+    """The org's GOV.BR login is set — CENPROT (`ieptb/protestos`) and the
+    Certidão Única are called instead of parked as `credencial_govbr`."""
+    login = {"infosimples_govbr_cpf": "98765432100", "infosimples_govbr_senha": "s3nh4"}
+    credenciais(lambda n, org_id=None: login.get(n))
 
 
 def _api_ok(file_url="https://x/f.pdf", data=None) -> dict:
@@ -1189,6 +1206,7 @@ class TestProcessSingleCertidao:
         assert http.downloaded == ["https://x/f.pdf"]
 
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("govbr_configurado")
     async def test_html_e_convertido_antes_de_gravar(self):
         db = _db(
             certidao_consultas=[_consulta_row()],
@@ -1215,6 +1233,7 @@ class TestProcessSingleCertidao:
         assert blob.data[:5] == b"%PDF-"
 
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("govbr_configurado")
     async def test_cenprot_le_o_site_receipts_da_raiz(self):
         """CENPROT puts the file URL at the ROOT, not in `data[0]`. Reachable
         now that the real `_fetch_certidao` runs in this path."""
@@ -1240,6 +1259,7 @@ class TestProcessSingleCertidao:
         assert http.downloaded == ["https://x/cenprot.html"]
 
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("govbr_configurado")
     async def test_cenprot_200_com_protocolo_e_gravado_no_pdf(self):
         """A CENPROT 200 ("protests found") response carries
         `data[0].protocolo_consulta` — the receipt itself never prints it, so
@@ -1283,6 +1303,7 @@ class TestProcessSingleCertidao:
         assert "Protocolo da consulta: 26091412345678" in texto
 
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("govbr_configurado")
     async def test_cenprot_612_nada_consta_nao_grava_protocolo(self):
         """612 ("nada consta") has no `protocolo_consulta` anywhere — the
         stamp must not be inserted for it."""
@@ -1366,6 +1387,7 @@ class TestProcessSingleCertidao:
         assert http.downloaded == []
 
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("govbr_configurado")
     async def test_nada_consta_com_recibo_grava_o_recibo(self):
         """CENPROT answers a clean search with 612 + a synthesized receipt at
         the ROOT `site_receipts` — the only document the lookup has. It must
@@ -2689,9 +2711,11 @@ class TestParseResultadoCenprot:
             "emitida_em": "2026-01-01",
         }
 
-    def test_sem_protocolo_nao_deriva_nada(self):
+    def test_sem_protocolo_nao_deriva_data(self):
+        """`ieptb/protestos` has no protocol: zero titles IS the source's
+        negativa, but no date is derived when it names no consulta date."""
         fetch_result = {"raw_response": {"data": [{"quantidade_titulos": 0}]}}
-        assert parse_resultado(CONFIG_CENPROT, fetch_result) == {}
+        assert parse_resultado(CONFIG_CENPROT, fetch_result) == {"resultado": "negativa"}
 
     def test_nada_consta_nao_chama_o_parser_de_protocolo(self):
         """612 short-circuits to `{"resultado": "negativa"}` before any
@@ -4091,6 +4115,7 @@ class TestProcessSingleCertidaoTranscricao:
         ]
 
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("govbr_configurado")
     async def test_persiste_texto_no_caminho_nada_consta_com_recibo(self):
         db = _db(
             certidao_consultas=[_consulta_row()],

@@ -147,7 +147,6 @@ PARAMS_CPF = {
     "trt2_digital": {"token", "cpf"},
     "trt2_fisico": {"token", "cpf", "nome"},
     "cnd_trabalhista_tst": {"token", "cpf"},
-    "cenprot": {"token", "cpf"},
 }
 PARAMS_CNPJ = {
     "cnd_federal": {"token", "cnpj", "preferencia_emissao"},
@@ -156,7 +155,6 @@ PARAMS_CNPJ = {
     "trt2_digital": {"token", "cnpj_raiz"},
     "trt2_fisico": {"token", "cnpj", "nome"},
     "cnd_trabalhista_tst": {"token", "cnpj"},
-    "cenprot": {"token", "cnpj"},
 }
 
 
@@ -193,7 +191,7 @@ class TestRequisicaoPorTipo:
         msg = pendencia_pre_chamada(config_for("cnd_federal"), _consulta_row(data_nascimento=None))
         assert msg and "data de nascimento" in msg
 
-    @pytest.mark.parametrize("tipo", ["certidao_unica_sp"])
+    @pytest.mark.parametrize("tipo", ["certidao_unica_sp", "cenprot"])
     def test_govbr_sem_login_nao_chama_e_com_login_vai_no_corpo(self, tipo, credenciais):
         cfg = config_for(tipo)
         credenciais(None)
@@ -204,13 +202,17 @@ class TestRequisicaoPorTipo:
         assert pendencia_pre_chamada(cfg, c) is None
         p = PARAM_BUILDERS[cfg["params_fn"]](c, "tok")
         assert {"login_cpf", "login_senha"} <= set(p) and set(p) & set(SEGREDOS_DE_PARAMS)
+        assert set(p) == {"token", "cpf", "login_cpf", "login_senha"}
 
     def test_todo_tipo_automatico_esta_coberto(self):
-        cobertos = set(PARAMS_CPF) | {"certidao_unica_sp", "tjsp"}
+        cobertos = set(PARAMS_CPF) | {"certidao_unica_sp", "cenprot", "tjsp"}
         assert {c["tipo"] for c in CERTIDOES_CONFIG} == cobertos
 
 
 # ---- 2. every real vendor answer -------------------------------------------
+
+#: CENPROT (`ieptb/protestos`) is called only with the org's GOV.BR login.
+_LOGIN_GOVBR = {"infosimples_govbr_cpf": "00000000000", "infosimples_govbr_senha": "x"}
 
 
 class TestRespostasReaisDoFornecedor:
@@ -224,7 +226,8 @@ class TestRespostasReaisDoFornecedor:
         ],
     )
     @pytest.mark.asyncio
-    async def test_recusa_de_conta_ou_fonte_nao_retenta_e_explica(self, resposta, mensagem):
+    async def test_recusa_de_conta_ou_fonte_nao_retenta_e_explica(self, resposta, mensagem, credenciais):
+        credenciais(_LOGIN_GOVBR.get)
         http = _Http(resposta)
         row = await _emitir("cenprot", http)
         assert len(http.calls) == 1, "retrying cannot change an account/vendor refusal"
@@ -239,7 +242,8 @@ class TestRespostasReaisDoFornecedor:
         assert len(http.calls) == 1 and row["erro_mensagem"] == MSG_SEM_SALDO
 
     @pytest.mark.asyncio
-    async def test_615_da_fonte_sem_pausa_continua_retentando(self):
+    async def test_615_da_fonte_sem_pausa_continua_retentando(self, credenciais):
+        credenciais(_LOGIN_GOVBR.get)
         http = _Http(R_615_FONTE)
         row = await _emitir("cenprot", http)
         assert len(http.calls) == service.MAX_RETRIES
@@ -321,7 +325,7 @@ class TestArquivosReais:
         for p in partes:
             c = _consulta_row(documento=p["cpf"], data_nascimento=p["nasc"])
             for cfg in CERTIDOES_CONFIG:
-                if cfg["tipo"] in ("tjsp", "certidao_unica_sp"):
+                if cfg["tipo"] in ("tjsp", "certidao_unica_sp", "cenprot"):
                     continue
                 assert pendencia_pre_chamada(cfg, c) is None
                 params = PARAM_BUILDERS[cfg["params_fn"]](c, "tok")

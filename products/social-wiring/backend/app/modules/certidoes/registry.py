@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import re
 from datetime import datetime, time, timedelta, timezone
+from decimal import Decimal, InvalidOperation
 from typing import Any, Optional
 
 from app.modules.certidoes.credentials import (
@@ -171,13 +172,39 @@ CERTIDOES_CONFIG = [
     {
         "tipo": "cenprot",
         "nome": "CENPROT (Protestos)",
-        "endpoint": "cenprot-sp/protestos",
+        # [docs ieptb/protestos, read 2026-12-18] "IEPTB (CENPROT) / Protestos":
+        # the national CENPROT search. Replaces `cenprot-sp/protestos`, which
+        # InfoSimples retired ("não está mais disponível desde que o site
+        # oficial foi reformulado") — prod 379/379 calls failed there (355x 615
+        # "API pausada", 24x 603). The tipo stays `cenprot`: it is the matriz /
+        # contract / DB key, not the vendor's path.
+        "endpoint": "ieptb/protestos",
         "ordem": 8,
-        "params_fn": "simples",
+        # GOV.BR login (`login_cpf` + `login_senha`, sent in the POST body) —
+        # the same org credential the Certidão Única uses. The GOV.BR CPF must
+        # hold an account at pesquisaprotesto.com.br; the source caps requests
+        # per login per day.
+        # NOC-REMEDIATE[cenprot-ieptb-detalhes-sp]: SP cartórios come back
+        # without protest detail here; the detail is `ieptb/protestos/detalhes-sp`
+        # (param `obter_detalhes`, one call per cartório). The certidão needs
+        # existence + count + receipt, which this call gives; fetch the detail
+        # when a positiva's esclarecimentos need the titles. — 2026-12-18
+        "params_fn": "govbr",
+        "requer_credencial": "govbr",
         "requer_campos": {"cpf": (), "cnpj": ()},
         "requisitos_evidencia": (
-            "docs cenprot-sp/protestos: só cpf/cnpj; falhas em prod são 615/600 da origem"
+            "docs ieptb/protestos: cpf/cnpj + login GOV.BR (login_cpf/login_senha) com conta "
+            "em pesquisaprotesto.com.br; cenprot-sp/protestos aposentado (prod 379/379 falhas 615/603)"
         ),
+        "observacao": (
+            "Pesquisa nacional de protestos (IEPTB) com o login GOV.BR do escritório — "
+            "o CPF do login precisa ter conta em pesquisaprotesto.com.br; há limite diário por login"
+        ),
+        # The docs' example asks the vendor to wait up to 600 s for the source
+        # (`timeout` param); our own HTTP wait outlasts it so we never hang up
+        # on an answer the vendor will bill.
+        "timeout_fonte": 600,
+        "timeout": 660.0,
         "parse_fn": "cenprot",
         "response_format": "html",
     },
@@ -426,7 +453,7 @@ def _build_params_trt2_fisico(consulta: dict, token: str) -> dict:
 
 
 def _build_params_simples(consulta: dict, token: str) -> dict:
-    """Simple endpoints (TST, CENPROT): token + cpf/cnpj only."""
+    """Simple endpoints (TST): token + cpf/cnpj only."""
     return _token_and_doc(consulta, token)
 
 
@@ -462,7 +489,7 @@ def _build_params_tjsp(consulta: dict, token: str) -> dict:
 
 
 def _build_params_govbr(consulta: dict, token: str) -> dict:
-    """Endpoints behind a GOV.BR login (Certidão Única de Débitos SP): token + cpf/cnpj +
+    """Endpoints behind a GOV.BR login (Certidão Única de Débitos SP, CENPROT/IEPTB): token + cpf/cnpj +
     `login_cpf` + `login_senha`. The login comes from the org credential
     store. The caller (`pendencia_pre_chamada`) has already refused to get
     here without it; a missing login sends none rather than a half pair."""
@@ -892,25 +919,134 @@ def _cenprot_protocolo_date(protocolo: Any) -> Optional[str]:
         return None
 
 
-def _parse_resultado_cenprot(raw_response: dict) -> dict:
-    """`_parse_resultado_padrao`, plus CENPROT's own fallback for the one
-    date field the generic reader cannot find on this endpoint: when no
-    `emitida_em` came off `data_emissao`/`data_consulta` (there is neither
-    on a CENPROT response), derive it from `protocolo_consulta`'s date
-    prefix instead — see `_cenprot_protocolo_date`.
+def _cenprot_cartorios(item: dict) -> Optional[list[tuple[str, dict]]]:
+    """`ieptb/protestos` `data[0].cartorios` as `[(UF, cartório), ...]`, or
+    `None` when the field is absent or not the documented `{UF: [cartório]}`."""
+    cartorios = item.get("cartorios")
+    if not isinstance(cartorios, dict):
+        return None
+    saida: list[tuple[str, dict]] = []
+    for uf, lista in cartorios.items():
+        if not isinstance(lista, list):
+            return None
+        saida.extend((str(uf), c) for c in lista if isinstance(c, dict))
+    return saida
 
-    A 612 ("nada consta") response has no `protocolo_consulta` either (see
-    `_cenprot_protocolo_consulta`'s own docstring), so this naturally adds
-    nothing for that case — `parse_resultado` never calls a `parse_fn` for
-    a `nada_consta` result in the first place.
-    """
+
+def _cenprot_titulos(item: dict) -> Optional[int]:
+    """How many protested titles `ieptb/protestos` reports, or `None` when the
+    response does not say it unambiguously.
+
+    `quantidade_titulos` is the source's own count; when it is absent the
+    protests listed under `cartorios` are counted instead. A count that
+    CONTRADICTS the cartórios (zero titles, yet a cartório listing protests —
+    or the reverse) is undetermined: a due-diligence verdict is never picked
+    between two halves of one answer that disagree."""
+    cartorios = _cenprot_cartorios(item)
+    listados = None
+    if cartorios is not None:
+        listados = sum(
+            len(c["protestos"]) if isinstance(c.get("protestos"), list) else int(c.get("quantidade") or 0)
+            for _, c in cartorios
+        )
+    quantidade = item.get("quantidade_titulos")
+    if isinstance(quantidade, bool):
+        quantidade = None
+    if isinstance(quantidade, str) and quantidade.strip().isdigit():
+        quantidade = int(quantidade.strip())
+    if isinstance(quantidade, int):
+        if listados is not None and (quantidade == 0) != (listados == 0):
+            return None
+        return quantidade
+    return listados
+
+
+def _valor_protesto(protesto: dict) -> Optional[Decimal]:
+    valor = protesto.get("valor")
+    if isinstance(valor, bool) or valor is None:
+        return None
+    try:
+        return Decimal(str(valor).strip())
+    except InvalidOperation:
+        return None
+
+
+def _brl(valor: Decimal) -> str:
+    inteiro, _, centavos = f"{valor.quantize(Decimal('0.01')):,.2f}".partition(".")
+    return f"R$ {inteiro.replace(',', '.')},{centavos}"
+
+
+def resumo_cenprot(raw_response: Optional[dict]) -> Optional[str]:
+    """One pt-BR line the operator reads instead of an AI summary: how many
+    titles, in how many cartórios / which UFs, the total value and when the
+    consulta ran — all straight from the source. `None` when the response is
+    not the documented `ieptb/protestos` shape (the generic path applies).
+
+    A total is printed only when EVERY listed protest carries a readable
+    `valor`; otherwise the line says the source did not inform it (a partial
+    sum would understate the exposure)."""
+    data = (raw_response or {}).get("data") or []
+    if not data or not isinstance(data[0], dict):
+        return None
+    item = data[0]
+    titulos = _cenprot_titulos(item)
+    if titulos is None:
+        return None
+    quando = item.get("consulta_datahora") or item.get("consulta_data")
+    sufixo = f" Consulta de {quando}." if isinstance(quando, str) and quando.strip() else ""
+    if titulos == 0:
+        return f"CENPROT (IEPTB): nenhum título protestado.{sufixo}"
+    cartorios = _cenprot_cartorios(item) or []
+    ufs = ", ".join(sorted({uf for uf, _ in cartorios}))
+    protestos = [p for _, c in cartorios for p in (c.get("protestos") or []) if isinstance(p, dict)]
+    valores = [_valor_protesto(p) for p in protestos]
+    if protestos and all(v is not None for v in valores):
+        total = f"total {_brl(sum(valores, Decimal(0)))}"  # type: ignore[arg-type] — all non-None
+    else:
+        total = "valor total não informado pela fonte"
+    onde = f" em {len(cartorios)} cartório(s) — {ufs} —" if cartorios else " —"
+    return f"CENPROT (IEPTB): {titulos} título(s) protestado(s){onde} {total}.{sufixo}"
+
+
+def _parse_resultado_cenprot(raw_response: dict) -> dict:
+    """CENPROT's reader, for both response shapes this tipo has stored.
+
+    `ieptb/protestos` (live since 2026-12-18): the source states its own
+    verdict in its count — `quantidade_titulos == 0` (no cartório listed) IS a
+    negativa, any title IS a positiva (`_cenprot_titulos`; a self-
+    contradicting or missing count stays undetermined). `emitida_em` is the
+    day the consulta ran (`consulta_data` / `consulta_datahora`) — a protest
+    search has no other emission date. No protocol number exists in this
+    response, so `numero` is never set from it (the text reader may still
+    find one printed on the receipt).
+
+    NOC-REMEDIATE[cenprot-ieptb-resposta-real]: built from the documented 200
+    example (docs ieptb/protestos, 2026-12-18), no live call observed yet —
+    confirm on the first real emission that `quantidade_titulos` /
+    `cartorios` / `consulta_data` arrive as documented and whether the receipt
+    prints a protocol the contract's "protocolo nº" can cite. — 2026-12-18
+
+    Legacy `cenprot-sp/protestos` answers (stored before the switch, re-read
+    through `config_para_leitura`): `_parse_resultado_padrao` plus the
+    `protocolo_consulta` date prefix (`_cenprot_protocolo_date`)."""
     out = _parse_resultado_padrao(raw_response)
+    data = (raw_response or {}).get("data") or []
+    if not data or not isinstance(data[0], dict):
+        return out
+    item = data[0]
     if "emitida_em" not in out:
-        data = (raw_response or {}).get("data") or []
-        if data and isinstance(data[0], dict):
-            derived = _cenprot_protocolo_date(data[0].get("protocolo_consulta"))
-            if derived:
-                out["emitida_em"] = derived
+        emitida = _primeira_data(item, ("consulta_data", "consulta_datahora"))
+        if emitida:
+            out["emitida_em"] = emitida
+    if "cartorios" in item or "quantidade_titulos" in item:
+        titulos = _cenprot_titulos(item)
+        if titulos is not None:
+            out["resultado"] = "negativa" if titulos == 0 else "positiva"
+        return out
+    if "emitida_em" not in out:
+        derived = _cenprot_protocolo_date(item.get("protocolo_consulta"))
+        if derived:
+            out["emitida_em"] = derived
     return out
 
 

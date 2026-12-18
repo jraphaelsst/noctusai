@@ -60,6 +60,19 @@ Source: `https://api.infosimples.com/consultas/docs/receita-federal/pgfn.md`.
   (`MSG_SEM_SALDO`, `MSG_API_PAUSADA`, …) with the raw answer kept in `api_response`. Prod saw 257 CENPROT
   calls answered "API pausada" and 19 "sem saldo" (vendor/account side: owner action, not a code fix). A plain
   615 without "pausada" (source momentarily down) keeps the retry loop.
+- **CENPROT moved to `ieptb/protestos` (2026-12-18).** InfoSimples retired the SP-only `cenprot-sp/protestos`
+  ("não está mais disponível desde que o site oficial foi reformulado"): prod answered 379/379 calls with 615
+  "API pausada" / 603 — not a pause, a dead endpoint. `ieptb/protestos` ("IEPTB (CENPROT) / Protestos") is the
+  national search: POST with the org's GOV.BR login (`params_fn: govbr`, `requer_credencial: govbr` — no login =
+  `credencial_govbr` pendência, no billed call); the GOV.BR CPF must hold an account at pesquisaprotesto.com.br
+  and the source caps requests per login per day. The vendor `timeout=600` is sent (`timeout_fonte`) and our
+  HTTP wait is 660 s. The answer states its own verdict: `quantidade_titulos == 0` / no `cartorios` = negativa,
+  any title = positiva (a count that contradicts the cartórios stays undetermined); `emitida_em` =
+  `consulta_data`; the operator summary is `registry.resumo_cenprot` (count, cartórios/UFs, total value) — no AI
+  call. There is NO protocol number in the response (`NOC-REMEDIATE[cenprot-ieptb-resposta-real]`: confirm on the
+  first live 200); SP cartórios carry no detail (`ieptb/protestos/detalhes-sp`,
+  `NOC-REMEDIATE[cenprot-ieptb-detalhes-sp]`). Stored legacy `cenprot-sp` answers keep their
+  `protocolo_consulta` read.
 - **Every tipo declares** `requer_campos` for both `cpf` and `cnpj` (empty allowed) plus a one-line
   `requisitos_evidencia`; `test_certidoes_requisitos.TestTodoEndpointDeclara` refuses an undeclared endpoint and
   a declared field its builder never sends. Credentials live in `registry.CREDENCIAIS` (`govbr`, `email_envio` —
@@ -81,7 +94,7 @@ Source: `https://api.infosimples.com/consultas/docs/receita-federal/pgfn.md`.
 | `trt2_fisico` | `tribunal/trt2/ceat` | `nome` | `nome` | — | docs tribunal/trt2/ceat: 'nome' obrigatório (cpf e cnpj) |
 | `cnd_trabalhista_tst` | `tst/cndt` | — | — | — | docs tribunal/tst/cndt: só cpf/cnpj; prod sem 606 |
 | `tjsp` | `tribunal/tjsp/pedido-certidao` | `nome`, `rg` | `nome` | `email_envio` | docs tribunal/tjsp/pedido-certidao: email_envio* + nome; prod 606 'rg não pode ser vazio caso cpf' (3x) |
-| `cenprot` | `cenprot-sp/protestos` | — | — | — | docs cenprot-sp/protestos: só cpf/cnpj; falhas em prod são 615/600 da origem |
+| `cenprot` | `ieptb/protestos` | — | — | `govbr` | docs ieptb/protestos: cpf/cnpj + login GOV.BR (login_cpf/login_senha) com conta em pesquisaprotesto.com.br; cenprot-sp/protestos aposentado (prod 379/379 falhas 615/603) |
 | `certidao_unica_sp` | `sefaz/sp/certidao-debitos` | — | — | `govbr` | docs sefaz/sp/certidao-debitos (SIDEB eCND) + prod 606/604: login GOV.BR (login_cpf/login_senha); nenhum dado da parte; CNPJ sai pela raiz de 8 dígitos |
 <!-- AUTOGEN:certidoes-requisitos:end -->
 
@@ -297,7 +310,7 @@ Run inside the prod `noctus-social-wiring` container through the app's own `_fet
 | `trf3` | CPF | 200, 20 s | Working. |
 | `trt2_digital` | CNPJ | 600 "erro inesperado" ×3, free | The full 14-digit CNPJ sent as `cnpj_raiz` IS accepted: 38 CNPJ successes all-time, 3 more on 2026-11-07 from real use. The 600 is specific to this one company (vendor-side "será analisado"), not a format bug. |
 | `cnd_federal` | CPF + birthdate | 615 "indisponível" ×3, free | Receita source momentarily down (44 s, then fast 615s). Transient; the same day's real use emitted fine. |
-| `cenprot` | CNPJ | 615 "API pausada" ×3, free | The vendor pause is STILL in effect. Owner support ticket needed; until then CENPROT stays manual upload. |
+| `cenprot` | CNPJ | 615 "API pausada" ×3, free | The vendor pause is STILL in effect. Owner support ticket needed; until then CENPROT stays manual upload. **Superseded 2026-12-18:** the endpoint was retired, not paused — CENPROT now calls `ieptb/protestos` (§2). |
 
 Not probed: `cnd_fazenda_sp` / `divida_ativa_sp` (need the org's gov.br login, which isn't configured; the registry parks them as `pendente` without a billed call) and `tjsp`.
 
