@@ -193,6 +193,14 @@ class LeadsSW(Protocol):
         """The company of `cnpj` IN Social Wiring, created when the org has none (SW's one creation path, `empresas.dados_service.
         obter_ou_criar_por_cnpj`): never a second copy of a company."""
 
+    def proprietarios_do_imovel(self, org_id: str, codigo: str) -> list[dict[str, Any]]:
+        """The imóvel's registered owners in force (`imovel_proprietarios`, migration 183): `[{tipo: pessoa|empresa, id, origem,
+        processo_id}]`, oldest first; empty when the código is not in the org's catalog."""
+
+    def registrar_proprietario(self, org_id: str, codigo: str, tipo: str, id_: str, processo_id: str, usuario_id: Optional[str]) -> Optional[str]:
+        """Register a seller of a sale as the imóvel's owner (origem `venda`, migration 436), the row and its `proprietario_vinculado`
+        event in one transaction. Idempotent: an owner already in force (any origem) is left as it is and None comes back."""
+
 
 # --------------------------------------------------------------------------- fake
 
@@ -209,7 +217,28 @@ class FakeLeadsSW:
     vinculadas: list[tuple[str, str, str]] = field(default_factory=list)          # (org, consulta, cliente)
     cadastros: list[tuple[str, str, Optional[str], str]] = field(default_factory=list)
     firmas: dict[tuple[str, str], EmpresaSW] = field(default_factory=dict)        # (org, empresa_id) -> company
+    donos: dict[tuple[str, str], list[dict[str, Any]]] = field(default_factory=dict)  # (org, código) -> owner rows (`imovel_proprietarios`)
+    eventos_de_dono: list[dict[str, Any]] = field(default_factory=list)            # the `proprietario_vinculado` events written
     falha: Optional[Exception] = None
+
+    def adicionar_dono(self, org_id: str, codigo: str, tipo: str, id_: str, *, origem: str = "manual") -> None:
+        self.donos.setdefault((org_id, codigo), []).append({"tipo": tipo, "id": str(id_), "origem": origem, "processo_id": None, "vivo": True})
+
+    def proprietarios_do_imovel(self, org_id, codigo):
+        return [{k: v for k, v in d.items() if k != "vivo"} for d in self.donos.get((org_id, codigo), []) if d["vivo"]]
+
+    def registrar_proprietario(self, org_id, codigo, tipo, id_, processo_id, usuario_id):
+        linhas = self.donos.setdefault((org_id, codigo), [])
+        atual = next((d for d in linhas if d["tipo"] == tipo and d["id"] == str(id_)), None)
+        if atual is not None and atual["vivo"]:
+            return None
+        if atual is None:
+            linhas.append({"tipo": tipo, "id": str(id_), "origem": "venda", "processo_id": str(processo_id), "vivo": True})
+        else:
+            atual.update(origem="venda", processo_id=str(processo_id), vivo=True)
+        self.eventos_de_dono.append({"evento": "proprietario_vinculado", "codigo": codigo, "tipo": tipo, "id": str(id_),
+                                     "processo_id": str(processo_id), "por": usuario_id})
+        return "proprietario_vinculado"
 
     def adicionar_empresa(self, org_id: str, e: EmpresaSW) -> EmpresaSW:
         self.firmas[(org_id, e.empresa_id)] = e
@@ -388,6 +417,17 @@ class SupabaseLeadsSW:
                 if coluna == "cnpj" or dobrar(texto) in dobrar(e.razao_social) or dobrar(texto) in dobrar(e.nome_fantasia):
                     achadas[e.empresa_id] = e
         return sorted(achadas.values(), key=lambda e: dobrar(e.razao_social))[:limite]
+
+    def proprietarios_do_imovel(self, org_id, codigo):
+        from app.modules.imovel_hub import proprietarios_service
+
+        return proprietarios_service.donos_para_a_venda(self.c, UUID(org_id), codigo)
+
+    def registrar_proprietario(self, org_id, codigo, tipo, id_, processo_id, usuario_id):
+        from app.modules.imovel_hub import proprietarios_service
+
+        return proprietarios_service.vincular_da_venda(self.c, UUID(org_id), codigo=codigo, tipo=tipo, id_=id_, processo_id=processo_id,
+                                                       usuario_id=usuario_id)
 
     def cadastrar_empresa(self, org_id, cnpj, razao_social, usuario_id):
         from app.modules.empresas.dados_service import obter_ou_criar_por_cnpj
@@ -591,7 +631,28 @@ class PartesDaVenda:
                       if qualificacao else [])
         return {**env.arvore(envs, {c: x.publico() for c, x in gente.items()}, {i: x.publico() for i, x in firmas.items()}, quem),
                 "qualificacao": {"aberta": qualificacao, "trilha": env.TRILHA_QUALIFICACAO, "pendencias": pendencias},
-                "sugestoes_de_conjuge": sugestoes, "versao": p.versao}
+                "sugestoes_de_conjuge": sugestoes, "sugestoes_de_vendedor": self._sugestoes_de_vendedor(caller.org_id, p, envs),
+                "versao": p.versao}
+
+    def _sugestoes_de_vendedor(self, org_id: str, p: Any, envs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """The imóvel's registered owners (`imovel_proprietarios`) not yet a party of this sale, each with its masked public shape: OFFERED as
+        sellers (one click links them, `parte_vinculada_ao_lead` / `participante_vinculado`), never linked by themselves (owner 2026-12-18)."""
+        from . import envolvidos as env
+
+        if self.leads is None or not p.imovel_codigo:
+            return []
+        sugeridos = env.sugestoes_de_vendedor(self.leads.proprietarios_do_imovel(org_id, p.imovel_codigo), envs)
+        if not sugeridos:
+            return []
+        pessoas = self.leads.pessoas(org_id, [s["id"] for s in sugeridos if s["tipo"] == "pessoa"])
+        firmas = self.leads.empresas(org_id, [s["id"] for s in sugeridos if s["tipo"] == "empresa"])
+        out: list[dict[str, Any]] = []
+        for s in sugeridos:
+            achado = pessoas.get(s["id"]) if s["tipo"] == "pessoa" else firmas.get(s["id"])
+            if achado is None or getattr(achado, "unificado_para", None):
+                continue                                  # a record merged away or gone is never offered (its survivor is its own row)
+            out.append({**achado.publico(), **s})
+        return out
 
     def _sugestoes_de_conjuge(self, org_id: str, p: Any, envs: list[dict[str, Any]], gente: Mapping[str, PessoaSW]) -> list[dict[str, Any]]:
         from . import envolvidos as env

@@ -191,7 +191,7 @@ def _simulate_product_rpcs(monkeypatch):
     pinned against its migration by a `test_migration_<NNN>_*` file), every
     other name to the mock's own behaviour. Migrations 185 (CPF lookup) and
     195 (atomic parcela reorder), 224 (cs_brain_append), 225 (reservar_transcricao), 229 (reservar_transcricao_biblioteca),
-    361 (cs_limite_geracao_definir)."""
+    361 (cs_limite_geracao_definir), 434 (empresa sócios), 436 (imóvel owners)."""
     from tests.support import rpc_fakes
 
     fakes = {
@@ -203,6 +203,8 @@ def _simulate_product_rpcs(monkeypatch):
         "cs_limite_geracao_definir": rpc_fakes.cs_limite_geracao_definir,
         "empresa_socio_registrar": rpc_fakes.empresa_socio_registrar,
         "empresa_socio_desvincular": rpc_fakes.empresa_socio_desvincular,
+        "imovel_proprietario_vincular": rpc_fakes.imovel_proprietario_vincular,
+        "imovel_proprietario_desvincular": rpc_fakes.imovel_proprietario_desvincular,
     }
     original = MockSupabaseClient.rpc
 
@@ -216,7 +218,7 @@ def _simulate_product_rpcs(monkeypatch):
     # installs the contract fakes of the product's SQL functions on it (pinned
     # by their migration tests); no product logic is neutered. Seed follow-up:
     # a public `register_rpc_simulator` on the mock would make this a registration.
-    monkeypatch.setattr(MockSupabaseClient, "rpc", rpc)  # self-patch-ok: test double cannot run SQL; contract fakes of migrations 185/195/224/225/434
+    monkeypatch.setattr(MockSupabaseClient, "rpc", rpc)  # self-patch-ok: test double cannot run SQL; contract fakes of migrations 185/195/224/225/434/436
 
 
 def pytest_configure(config):

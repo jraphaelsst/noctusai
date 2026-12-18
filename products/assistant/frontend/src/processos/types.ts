@@ -526,10 +526,16 @@ export interface ParteDoLado extends Envolvido { conjuge: Envolvido | null; proc
 export interface PendenciaDeQualificacao { cliente_id: string; nome: string | null; lado: LadoDaVenda; trilha: string; codigo: "estado_civil_desconhecido" | "conjuge_faltando"; estado_civil?: string }
 /** A spouse the person had in ANOTHER sale: offered, never copied by itself. */
 export interface SugestaoDeConjuge { cliente_id: string; nome: string | null; lado: LadoDaVenda; conjuge: PessoaDoLead; processo_id: string; regime_de_bens: RegimeDeBens | null; data_casamento: string | null }
+/** An owner registered on the sale's imóvel (Social Wiring `imovel_proprietarios`) who is not a party yet: OFFERED as seller, never linked
+ *  by itself (owner 2026-12-18). Masked like any party (`nome`, `cpf` / `cnpj` root). */
+export interface SugestaoDeVendedor {
+  tipo: "pessoa" | "empresa"; id: string; origem: "manual" | "matricula" | "atendimento" | "venda" | null; nome: string | null;
+  cpf?: string | null; cnpj?: string | null;
+}
 export interface EnvolvidosDaVenda {
   lados: Record<LadoDaVenda, ParteDoLado[]>; outros: Envolvido[];
   qualificacao: { aberta: boolean; trilha: string; pendencias: PendenciaDeQualificacao[] };
-  sugestoes_de_conjuge: SugestaoDeConjuge[]; versao: number;
+  sugestoes_de_conjuge: SugestaoDeConjuge[]; sugestoes_de_vendedor?: SugestaoDeVendedor[]; versao: number;
 }
 export interface CandidatoEmpresa extends EmpresaDaVenda { lado_nesta_venda: LadoDaVenda | null }
 /** A certidão consulta emitted for nobody whose CPF/CNPJ or name matches a linked person: offered, never attached by itself. */

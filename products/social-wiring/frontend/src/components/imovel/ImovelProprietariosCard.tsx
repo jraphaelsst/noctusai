@@ -17,6 +17,7 @@ const ORIGEM_LABEL: Record<string, string> = {
   manual: "Manual",
   matricula: "Matrícula",
   atendimento: "Atendimento",
+  venda: "Venda",
 };
 
 export function ImovelProprietariosCard({ codigo }: { codigo: string }) {

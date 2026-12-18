@@ -4,7 +4,7 @@ WRITE side: `registrar(...)` appends one row per action (a change the Vista sync
 Vista or the failure to, an approval opened or decided). The table is append-only at the grant level; nothing here updates.
 
 READ side: the SEED card_hub timeline engine (`noctusai_lib.domain.card_hub.timeline.get_timeline` + `CardHubConfig` for
-entity `imovel`) -- not a fork -- with four gatherers merged on one thread:
+entity `imovel`) -- not a fork -- with its gatherers merged on one thread:
 
   kind            source                      payload
   vista           imovel_historico            campo_atualizado | vista_prevaleceu     {campo, rotulo, de, para, acao}
@@ -12,6 +12,9 @@ entity `imovel`) -- not a fork -- with four gatherers merged on one thread:
   vista_envio     imovel_historico            enviado_ao_vista | envio_vista_falhou | envio_vista_reagendado   {campo, rotulo, de, para, acao, conversa?, detalhe?}
   alteracao       imovel_historico            campo_atualizado by a user / Julia / the system, video_youtube_definido |
                                               video_youtube_removido (campo `video_youtube`, detalhe = the motivo; any origem)
+  proprietario    imovel_historico            proprietario_vinculado | proprietario_desvinculado (migration 436)
+                                              {acao, tipo, id, nome, origem, processo_id}: an owner linked (a seller of a sale,
+                                              by hand, a backfill) or removed; ids-only rows, the name is resolved at read time
   preco           imovel_preco_historico      one entry per price that changed        {campo, rotulo, de, para, acao}
   nota            imovel_notas                {id, corpo, autor}
 
@@ -43,7 +46,9 @@ ACOES = (
     "campo_atualizado", "vista_prevaleceu", "enviado_ao_vista", "envio_vista_falhou", "aprovacao_pendente", "aprovacao_decidida",
     "video_youtube_definido", "video_youtube_removido",  # migration 371 (imovel_video_youtube_service)
     "envio_vista_reagendado", "envio_vista_ignorado",  # migration 430: a transient Vista failure retried / Vista not applicable
+    "proprietario_vinculado", "proprietario_desvinculado",  # migration 436: the imóvel's owner linked / removed (proprietarios_service)
 )
+ACOES_PROPRIETARIO = ("proprietario_vinculado", "proprietario_desvinculado")
 _TIPO_ATOR = {"vista_sync": "vista", "usuario": "usuario", "julia": "julia", "sistema": "sistema"}
 _NOME_ATOR = {"vista": "Vista", "julia": "Julia", "sistema": "Sistema"}
 _STATUS_CONFLITO = {"pendente": "pendente", "aceito": "aprovada", "rejeitado": "recusada"}
@@ -167,6 +172,32 @@ def _gather_nota(cfg: CardHubConfig, db: Any, org_id: Any, entity_id: Any, entit
     ]
 
 
+def _gather_proprietario(cfg: CardHubConfig, db: Any, org_id: Any, entity_id: Any, entity: dict) -> list[dict]:
+    """The owner links of the imóvel (migration 436). The row carries ids only (LGPD); the person's / company's name is read now, so a
+    renamed record shows its current name and a deleted one shows none."""
+    rows = [r for r in paged_rows(db, T_HISTORICO, org_id, eq_filters={"codigo_canonical": entity["codigo"]}, order_col="id")
+            if r["acao"] in ACOES_PROPRIETARIO]
+    if not rows:
+        return []
+    dados = [(r, (r.get("valor_novo") if r["acao"] == "proprietario_vinculado" else r.get("valor_anterior")) or {}) for r in rows]
+    pessoas = {str(c["id"]): c.get("nome") for c in in_batched_rows(
+        db, "clientes", org_id, "id", sorted({str(d["cliente_id"]) for _, d in dados if d.get("cliente_id")}), select="id,nome")}
+    firmas = {str(e["id"]): e.get("razao_social") or e.get("nome_fantasia") for e in in_batched_rows(
+        db, "empresas", org_id, "id", sorted({str(d["empresa_id"]) for _, d in dados if d.get("empresa_id")}),
+        select="id,razao_social,nome_fantasia")}
+    resolved = cfg.actor_resolver({str(r["ator_user_id"]) for r in rows if r.get("ator_user_id")})
+    saida = []
+    for r, d in dados:
+        tipo = d.get("tipo") or ("pessoa" if d.get("cliente_id") else "empresa")
+        id_ = str(d.get("cliente_id") or d.get("empresa_id") or "") or None
+        saida.append({
+            "id": str(r["id"]), "kind": "proprietario", "ocorrido_em": r["ocorrido_em"], "ator": _ator_de(r["origem"], r.get("ator_user_id"), resolved),
+            "payload": {"acao": r["acao"], "tipo": tipo, "id": id_, "nome": (pessoas if tipo == "pessoa" else firmas).get(id_ or ""),
+                        "origem": d.get("origem"), "processo_id": d.get("processo_id")},
+        })
+    return saida
+
+
 def _entidade(db: Any, org_id: Any, entity_id: Any) -> Optional[dict]:
     codigo = str(entity_id).strip().upper()
     rows = (db.table(T_REGISTRY).select("codigo_canonical").eq("org_id", str(org_id)).eq("codigo_canonical", codigo).limit(1).execute().data or [])
@@ -188,6 +219,7 @@ def configuracao() -> CardHubConfig:
             "vista_envio": _gatherer_historico("vista_envio", lambda r: r["acao"] in ("enviado_ao_vista", "envio_vista_falhou", "envio_vista_reagendado")),
             "alteracao": _gatherer_historico("alteracao", lambda r: (r["acao"] == "campo_atualizado" and r["origem"] != "vista_sync")
                                              or r["acao"] in ("video_youtube_definido", "video_youtube_removido")),
+            "proprietario": _gather_proprietario,
             "preco": _gather_preco,
             "nota": _gather_nota,
         },
@@ -204,4 +236,4 @@ def linha_do_tempo(db: Any, org_id: Any, codigo: str, *, cursor: Optional[str] =
     return {"items": items, "next_cursor": page["next_cursor"]}
 
 
-__all__ = ["ACOES", "ORIGENS", "configuracao", "linha_do_tempo", "montar_linha", "registrar", "registrar_varias"]
+__all__ = ["ACOES", "ACOES_PROPRIETARIO", "ORIGENS", "configuracao", "linha_do_tempo", "montar_linha", "registrar", "registrar_varias"]

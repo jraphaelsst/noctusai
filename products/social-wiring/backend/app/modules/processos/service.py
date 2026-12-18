@@ -450,6 +450,7 @@ class ProcessoServico:
 
             MinutaServico(self).antes_de_aprovar(caller, p, body)
         res = self._aplicar(caller, p, dec, chave, ctx, esperado=p.versao if esperado is not None else ANY_VERSION)
+        self._registrar_proprietarios(caller, p, dec)
         if evento == "processo_arquivado":                    # what was still waiting to go out about this case never goes out (the archiving itself tells nobody)
             self.repo.silenciar_pendentes(caller.org_id, p.id)
         self._guardar(caller, chave, h, res)
@@ -516,6 +517,26 @@ class ProcessoServico:
             else:
                 logger.error("processos: competitor %s not retired org=%s status=%s", outro, caller.org_id, out.status)
         return feitas
+
+    def _registrar_proprietarios(self, caller: Caller, p: Processo, dec: Decisao) -> None:
+        """Policy (owner 2026-12-18): a seller the command just put in a sale that HAS an imóvel is registered as that imóvel's owner
+        (`imovel_proprietarios`, origem `venda`, its event in the same SQL transaction), so the owner's record and the seller's are the same
+        link when the next negotiation happens. Idempotent (an owner in force is left as it is). Taking a seller off registers / removes
+        nothing. Runs AFTER the sale's append, like the other cross-aggregate policies: a failure here never undoes the sale's fact; it is
+        logged at error and the clientes sweep (`proprietarios_service.reconcile_de_vendas`) registers the pair on its next pass."""
+        if self.leads_sw is None:
+            return
+        codigo = next((d.get("imovel_codigo") for t, d in dec.eventos if t == "imovel_vinculado"), None) or p.imovel_codigo
+        if not codigo:
+            return
+        from . import envolvidos as env
+
+        for tipo, id_ in env.vendedores_a_registrar(dec.eventos, p.envolvidos):
+            try:
+                self.leads_sw.registrar_proprietario(caller.org_id, codigo, tipo, id_, p.id, caller.user_id)
+            except Exception:  # noqa: BLE001 -- never undoes the committed sale fact; logged loudly and healed by the sweep
+                logger.error("processos: owner not registered org=%s processo=%s tipo=%s (healed by reconcile_de_vendas)",
+                             caller.org_id, p.id, tipo, exc_info=True)
 
     def _congelar_aliquota(self, caller: Caller, pid: str) -> None:
         """D36: the NF tax rate in force the month the NF is issued is the one that counts -- freeze it on the deal."""

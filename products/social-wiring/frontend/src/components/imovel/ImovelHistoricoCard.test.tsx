@@ -54,6 +54,18 @@ describe("ImovelHistoricoCard", () => {
     expect(t).toContain("R$");
   });
 
+  it("o vínculo do proprietário (vendedor de uma venda) e a remoção aparecem no histórico", async () => {
+    m.query.mockReturnValue(q({ items: [
+      { id: "p1", kind: "proprietario", ocorrido_em: "2026-12-18T10:00:00Z", ator: { tipo: "usuario", nome: "Gil" },
+        payload: { acao: "proprietario_vinculado", tipo: "pessoa", id: "c1", nome: "Ana Exemplo", origem: "venda", processo_id: "v1" } },
+      { id: "p2", kind: "proprietario", ocorrido_em: "2026-12-17T10:00:00Z", ator: { tipo: "usuario", nome: "Gil" },
+        payload: { acao: "proprietario_desvinculado", tipo: "empresa", id: "e1", nome: null, origem: "manual", processo_id: null } },
+    ] }));
+    const t = (await render()).container.textContent ?? "";
+    expect(t).toContain("Proprietário vinculado — Ana Exemplo (vendedor de uma venda)");
+    expect(t).toContain("Proprietário removido — empresa");
+  });
+
   it("aprovação pendente: Aprovar e Manter Vista chamam o resolvedor, com link da conversa", async () => {
     const { getByTestId } = await render();
     const { fireEvent } = await import("@testing-library/react");

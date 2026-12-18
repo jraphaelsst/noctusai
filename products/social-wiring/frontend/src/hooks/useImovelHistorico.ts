@@ -23,6 +23,12 @@ export interface HistoricoPayload {
   detalhe?: string | null;
   // nota
   corpo?: string;
+  // proprietario (migration 436): the owner linked / removed; ids + the name resolved at read time
+  tipo?: "pessoa" | "empresa";
+  id?: string | null;
+  nome?: string | null;
+  origem?: string | null;
+  processo_id?: string | null;
 }
 
 export interface HistoricoItem {
