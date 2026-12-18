@@ -9,8 +9,10 @@
 --     row (ids and enums only in valor_novo / valor_anterior: never a name or a document number).
 --   * taking a seller off a sale removes NOTHING (ownership is a fact about the imóvel); only the explicit removal (the person / company page,
 --     `imovel_proprietario_desvincular`) does.
--- Backfill: the sellers in force today (`processo_envolvidos`, 434) x their sale's imóvel (`processo_indice`, 397), only for a pair that has
--- NO row at all (a human removal is never resurrected), each with its event (origem `sistema`).
+-- Backfill: the sellers in force today (`processo_envolvidos`, 434) x their sale's imóvel (`processo_indice`, 397) of OPEN sales only
+-- (`terminal` false -- not concluded / cancelled / refused / withdrawn / superseded -- and not `arquivado`, 409): a seller of a closed sale
+-- no longer owns the house. Only for a pair that has NO row at all (a human removal is never resurrected), each with its event (origem
+-- `sistema`). The hand-over at closing (buyer becomes owner) is NOT modelled here.
 -- Safe order: apply BEFORE the image (the N-1 image never writes `venda` and ignores the new column; the new image calls the functions).
 -- Additive only (a column, widened CHECKs, a new CHECK that every existing row satisfies, two functions). Idempotent.
 -- access tier: `imovel_proprietarios` and `imovel_historico` stay `org` (written only by the backend, service role); the functions are
@@ -25,8 +27,10 @@ BEGIN
   IF to_regclass('social_wiring.imovel_proprietarios') IS NULL OR to_regclass('social_wiring.imovel_historico') IS NULL THEN
     RAISE EXCEPTION 'this migration requires 183 (imovel_proprietarios) and 349 (imovel_historico) -- apply them first';
   END IF;
-  IF to_regclass('social_wiring.processo_envolvidos') IS NULL OR to_regclass('social_wiring.processo_indice') IS NULL THEN
-    RAISE EXCEPTION 'this migration requires 397 (processo_indice) and 434 (processo_envolvidos) -- apply them first';
+  IF to_regclass('social_wiring.processo_envolvidos') IS NULL OR to_regclass('social_wiring.processo_indice') IS NULL
+     OR NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'social_wiring' AND table_name = 'processo_indice'
+                    AND column_name = 'arquivado') THEN
+    RAISE EXCEPTION 'this migration requires 397 + 409 (processo_indice with arquivado) and 434 (processo_envolvidos) -- apply them first';
   END IF;
 END
 $guard$;
@@ -152,7 +156,7 @@ SELECT social_wiring.imovel_proprietario_vincular(
                e.org_id, e.tipo, e.envolvido_id, e.processo_id, upper(btrim(i.imovel_codigo)) AS codigo
           FROM social_wiring.processo_envolvidos e
           JOIN social_wiring.processo_indice i ON i.processo_id = e.processo_id AND i.org_id = e.org_id
-         WHERE e.papel = 'vendedor' AND btrim(COALESCE(i.imovel_codigo, '')) <> ''
+         WHERE e.papel = 'vendedor' AND btrim(COALESCE(i.imovel_codigo, '')) <> '' AND NOT i.terminal AND NOT i.arquivado
          ORDER BY e.org_id, upper(btrim(i.imovel_codigo)), e.tipo, e.envolvido_id, e.desde) v
   JOIN social_wiring.imovel_registry r ON r.org_id = v.org_id AND r.codigo_canonical = v.codigo
  WHERE (v.tipo = 'pessoa' AND EXISTS (SELECT 1 FROM social_wiring.clientes c WHERE c.id = v.envolvido_id AND c.org_id = v.org_id))
