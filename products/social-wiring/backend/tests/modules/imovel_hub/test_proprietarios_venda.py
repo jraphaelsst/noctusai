@@ -6,7 +6,8 @@ AC-PV7 a seller registered from a sale (origem `venda`) is listed on the imóvel
        explicit action (204 + event); the documents' origens still refuse removal.
 AC-PV8 `vincular_da_venda` is idempotent and registers nothing for a código outside the org's catalog.
 AC-PV9 the clientes sweep heal (`reconcile_de_vendas`) registers the sellers in force x their sale's imóvel for pairs with no row at all,
-       never resurrecting a removed one.
+       never resurrecting a removed one -- and only for OPEN sales (`processo_indice.terminal` false and not `arquivado`): a seller of a
+       closed sale no longer owns the house (AC-PV10, tech-lead review 2026-12-18).
 All data is synthetic."""
 from __future__ import annotations
 
@@ -86,19 +87,24 @@ def test_ac_pv9_the_sweep_registers_todays_sellers_and_never_resurrects_a_remove
     outra = cliente_row(nome="Bruno Exemplo", celular="+5511999990002", chave_canonica="+5511999990002")
     scoped.set_table_data("clientes", [cenario["cliente"], outra])
     v1, v2 = str(uuid4()), str(uuid4())
+    v3, v4 = str(uuid4()), str(uuid4())
     scoped.set_table_data("processo_indice", [
-        {"org_id": ORG_ID, "processo_id": v1, "imovel_codigo": "one1"},
-        {"org_id": ORG_ID, "processo_id": v2, "imovel_codigo": "ONE2"},
+        {"org_id": ORG_ID, "processo_id": v1, "imovel_codigo": "one1", "terminal": False, "arquivado": False},
+        {"org_id": ORG_ID, "processo_id": v2, "imovel_codigo": "ONE2", "terminal": False, "arquivado": False},
+        {"org_id": ORG_ID, "processo_id": v3, "imovel_codigo": "ONE2", "terminal": True, "arquivado": False},   # concluded / cancelled
+        {"org_id": ORG_ID, "processo_id": v4, "imovel_codigo": "ONE1", "terminal": False, "arquivado": True},   # archived
     ])
     scoped.set_table_data("processo_envolvidos", [
         {"org_id": ORG_ID, "processo_id": v1, "papel": "vendedor", "tipo": "pessoa", "envolvido_id": cid, "desde": "2026-12-01T00:00:00+00:00"},
         {"org_id": ORG_ID, "processo_id": v1, "papel": "comprador", "tipo": "pessoa", "envolvido_id": outra["id"], "desde": "2026-12-01T00:00:00+00:00"},
         {"org_id": ORG_ID, "processo_id": v2, "papel": "vendedor", "tipo": "pessoa", "envolvido_id": outra["id"], "desde": "2026-12-01T00:00:00+00:00"},
+        {"org_id": ORG_ID, "processo_id": v3, "papel": "vendedor", "tipo": "pessoa", "envolvido_id": cid, "desde": "2026-11-01T00:00:00+00:00"},
+        {"org_id": ORG_ID, "processo_id": v4, "papel": "vendedor", "tipo": "pessoa", "envolvido_id": outra["id"], "desde": "2026-11-01T00:00:00+00:00"},
     ])
     removida = proprietario("ONE2", cliente_id=outra["id"], origem="manual", deleted_at="2026-12-02T00:00:00+00:00")
     scoped.set_table_data("imovel_proprietarios", [removida])
     assert svc.reconcile_de_vendas(scoped, ORG) == {"criados": 1}
     vivos = [(r["codigo"], r["cliente_id"], r["origem"], r.get("processo_id")) for r in scoped.table("imovel_proprietarios").select("*").execute().data
              if r.get("deleted_at") is None]
-    assert vivos == [("ONE1", cid, "venda", v1)]
+    assert vivos == [("ONE1", cid, "venda", v1)]          # not (ONE2, Ana) from the closed v3, not (ONE1, Bruno) from the archived v4
     assert svc.reconcile_de_vendas(scoped, ORG) == {"criados": 0}

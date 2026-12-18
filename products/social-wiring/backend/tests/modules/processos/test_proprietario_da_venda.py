@@ -9,6 +9,8 @@ AC-PV2 idempotent: the same seller linked again (in this or another sale of the 
 AC-PV3 taking the seller off the sale (or swapping it) does NOT remove the ownership: ownership is a fact about the imóvel; the swapped-in
        seller is registered too.
 AC-PV4 a sale with no imóvel registers nothing; attaching the imóvel later registers the sellers it already has.
+AC-PV10 only an OPEN sale (not ended -- concluded / cancelled / refused / withdrawn / superseded -- and not archived) registers its seller
+       as owner: a seller of a closed sale no longer owns the house (tech-lead review 2026-12-18; the hand-over at closing is not this slice).
 AC-PV5 the imóvel's registered owners not yet in the sale are SUGGESTED as sellers in the parties read (`sugestoes_de_vendedor`); nothing is
        linked by itself; once linked, or when the owner is the buyer of this sale, it is not suggested.
 All data is synthetic."""
@@ -108,3 +110,30 @@ def test_ac_pv5_registered_owners_are_suggested_as_sellers_never_linked_by_thems
     assert CNPJ_VALIDO not in str(d["sugestoes_de_vendedor"])
     ligar(mundo, pid, "vendedor", ANA)
     assert [s["id"] for s in envolvidos(mundo, pid)["sugestoes_de_vendedor"]] == [FIRMA]
+
+
+# --------------------------------------------------------------------------- AC-PV10
+
+
+def test_ac_pv10_a_cancelled_sale_registers_no_owner(mundo):
+    gente(mundo, ANA)
+    pid = mundo.registrar()
+    mundo.aceitar(pid)
+    mundo.ok(pid, "processo_cancelado", {"motivo": "Desistiu"})
+    assert ligar(mundo, pid, "vendedor", ANA).status_code == 409     # a closed sale takes no party
+    assert donos(mundo) == [] and eventos_de_dono(mundo) == []
+
+
+def test_ac_pv10_an_archived_sale_registers_no_owner_even_through_the_policy(mundo):
+    """The policy itself refuses a closed or archived sale, so no future command (or a replay) can register through one."""
+    from app.modules.processos.domain import Decisao
+
+    gente(mundo, ANA)
+    pid = mundo.registrar()
+    mundo.ok(pid, "processo_arquivado", {"motivo": "Duplicada"})
+    p = mundo.servico.carregar(ORG, pid)
+    assert p.arquivado
+    d = Decisao()
+    d.eventos.append(("parte_vinculada_ao_lead", {"lado": "vendedor", "cliente_id": ANA}))
+    mundo.servico._registrar_proprietarios(type("C", (), {"org_id": ORG, "user_id": None})(), p, d)
+    assert donos(mundo) == [] and eventos_de_dono(mundo) == []

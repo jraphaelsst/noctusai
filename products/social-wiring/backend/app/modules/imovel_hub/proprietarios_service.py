@@ -573,18 +573,19 @@ def reconcile_de_atendimentos(client: Any, org_id: UUID) -> dict:
 
 
 def reconcile_de_vendas(client: Any, org_id: UUID) -> dict:
-    """`origem="venda"` heal: every seller in force of a sale (`processo_envolvidos`, migration 434) × that sale's imóvel
-    (`processo_indice`) registered as the imóvel's owner, for a pair with NO row at all (a human removal is never resurrected), each with
+    """`origem="venda"` heal: every seller in force of an OPEN sale (`processo_envolvidos`, migration 434; `processo_indice.terminal`
+    false and not `arquivado`) × that sale's imóvel (`processo_indice`) registered as the imóvel's owner, for a pair with NO row at all (a human removal is never resurrected), each with
     its event. The request path (`processos.service._registrar_proprietarios`) does it at link time; this is the backstop for a link whose
     registration failed. Mirrors migration 436's backfill. Called by the clientes sweep."""
     relatorio = {"criados": 0}
     codigos = {
         str(r["processo_id"]): busca_service.canonical(r["imovel_codigo"])
         for r in table_reads.paged_rows(
-            client, "processo_indice", org_id, select="processo_id,imovel_codigo", order_col="processo_id", id_key="processo_id",
-            refine=lambda q: q.not_.is_("imovel_codigo", "null"),
+            client, "processo_indice", org_id, select="processo_id,imovel_codigo,terminal,arquivado", order_col="processo_id",
+            id_key="processo_id", refine=lambda q: q.not_.is_("imovel_codigo", "null"),
         )
-        if (r.get("imovel_codigo") or "").strip()
+        # only OPEN sales: a seller of a concluded / cancelled / archived sale no longer owns the house (tech-lead review 2026-12-18)
+        if (r.get("imovel_codigo") or "").strip() and not r.get("terminal") and not r.get("arquivado")
     }
     if not codigos:
         return relatorio
