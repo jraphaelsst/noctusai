@@ -22,6 +22,7 @@ from uuid import uuid4
 
 _EMPRESA_ID = str(uuid4())
 _DOCUMENTO_ID = str(uuid4())
+_CLIENTE_ID = str(uuid4())
 
 #: The upload route (`POST .../documentos`) is multipart — sending it JSON
 #: would hit FastAPI's own body-shape rejection before auth even runs,
@@ -46,7 +47,7 @@ def test_every_empresas_route_requires_auth(anon_client):
     for method, path in sorted(paths):
         concrete = path.replace("{empresa_id}", _EMPRESA_ID).replace(
             "{documento_id}", _DOCUMENTO_ID
-        )
+        ).replace("{cliente_id}", _CLIENTE_ID)
         kwargs = {}
         # `PATCH /{empresa_id}` (slice D) takes a JSON body
         # (`EmpresaPatchBody`, every field optional) — an empty `{}` is a

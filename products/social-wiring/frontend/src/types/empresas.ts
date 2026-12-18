@@ -172,7 +172,8 @@ export interface EmpresaDocumento {
   nome_original: string;
   mime_type: string;
   tamanho_bytes: number;
-  tipo_documento: "cartao_cnpj";
+  /** The company box takes its own documents (migration 434); only the Cartão CNPJ is read by extraction. */
+  tipo_documento: "cartao_cnpj" | "contrato_social" | "alteracao_contratual" | "certidao_empresa" | "procuracao_empresa" | "ata_eleicao_administrador";
   enviado_por: AtorRef;
   created_at: string;
   extracao_status: EmpresaDocumentoExtracaoStatus | null;

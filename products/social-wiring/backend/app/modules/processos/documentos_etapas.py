@@ -143,7 +143,11 @@ def _estrada() -> dict[str, list[dict[str, Any]]]:
             *_por_pessoa("certidao_estado_civil", "Certidão de nascimento ou de casamento"),
             *_por_pessoa("pacto_antenupcial", "Pacto antenupcial (se houver)", opcional=True),
             *_por_pessoa("comprovante_endereco", "Comprovante de endereço")],
-        "documentos": [],      # nothing new: here the team checks what came in and chases what is missing
+        # the owner's QUALIFICAÇÃO (2026-12-16): after the accepted proposal, before the contract, the parties are qualified -- the spouse of
+        # each party (recorded IN THIS SALE: `envolvidos`), the procurador, the anuente, the representante. A spouse's row exists only when
+        # the sale has that spouse (`checklist` drops it otherwise); the spouse's file is in the spouse's own box (their SW person).
+        "documentos": [_item(f"identidade_conjuge_{parte}", f"Documento de identidade do cônjuge {suf} (RG e CPF, CNH ou CIN)", f"conjuge_{parte}")
+                       for parte, suf in PESSOAS],
         "contrato": [_item("serasa_crednet", "Serasa Crednet (vendedor)", "vendedor", "certidao"), *_certidoes(),
                      _item("cnd_iptu", "CND de IPTU", "imovel", "certidao"), _item("cnd_condominio", "CND de condomínio", "imovel", "certidao"),
                      _item("cartao_cnpj", "Cartão CNPJ (só se uma das partes for empresa)", "vendedor", "certidao", opcional=True),
@@ -179,6 +183,7 @@ DO_CARD: dict[str, tuple[str, tuple[tuple[str, tuple[str, ...]], ...]]] = {
     **{f"certidao_estado_civil_{p}": (p, (("cliente", ("certidao_casamento", "certidao_nascimento")),)) for p, _ in PESSOAS},
     **{f"pacto_antenupcial_{p}": (p, (("cliente", ("pacto_antenupcial",)),)) for p, _ in PESSOAS},
     **{f"comprovante_endereco_{p}": (p, (("cliente", ("comprovante_endereco",)),)) for p, _ in PESSOAS},
+    **{f"identidade_conjuge_{p}": (f"conjuge_{p}", (("cliente", ("rg", "cnh", "cin")),)) for p, _ in PESSOAS},
     "ficha_banco_comprador": ("comprador", (("cliente", ("ficha_cadastral",)),)),
     # The FGTS statement is the buyer's own (person box, migration 435); a legacy copy still on the deal answers too.
     "extrato_fgts_comprador": ("comprador", (("cliente", ("extratos_fgts",)), ("atendimento", ("extratos_fgts",)))),
@@ -276,7 +281,13 @@ def checklist(p: Processo, *, hoje: date) -> list[dict[str, Any]]:
     """The per-stage checklist of this sale on `hoje` (the office's day), stages in order. Items that do not fit the sale (a bank form in a cash
     sale) are left out."""
     financiado = bool(p.modalidade and p.modalidade in {"financiado", "fgts"})
-    return _montar(ETAPAS, financiado, _marcas_de(p.eventos), recebidos_de(p.eventos), enviados_em(p.eventos), hoje)
+    linhas = _montar(ETAPAS, financiado, _marcas_de(p.eventos), recebidos_de(p.eventos), enviados_em(p.eventos), hoje)
+    casados = {f"conjuge_{e['lado']}" for e in getattr(p, "envolvidos", ()) if e["papel"] == "conjuge" and e.get("lado")}
+    for etapa in linhas:                                  # a spouse's rows only when this sale has that spouse
+        if any(i["parte"].startswith("conjuge_") for i in etapa["itens"]):
+            etapa["itens"] = [i for i in etapa["itens"] if not i["parte"].startswith("conjuge_") or i["parte"] in casados]
+            etapa["faltando"] = sum(1 for i in etapa["itens"] if i["situacao"] in FALTANDO and not i["opcional"])
+    return linhas
 
 
 # ----------------------------------------------------------------------------- the lead (pre_venda) view of the same catalog
@@ -356,4 +367,4 @@ def faltando_para_gerar(p: Processo, no_card: Optional[Mapping[str, Any]] = None
 
 
 def marcar_valido(categoria: str, parte: str, situacao: str, validas: Iterable[str] = ()) -> bool:
-    return situacao in SITUACOES_MARCAVEIS and (categoria in (set(validas) or todas_as_chaves())) and parte in ("comprador", "vendedor", "imovel", "venda")
+    return situacao in SITUACOES_MARCAVEIS and (categoria in (set(validas) or todas_as_chaves())) and parte in ("comprador", "vendedor", "imovel", "venda", "conjuge_comprador", "conjuge_vendedor")

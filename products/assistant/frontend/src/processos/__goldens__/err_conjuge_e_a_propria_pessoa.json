@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/comandos/conjuge_vinculado",
+    "body": {
+      "conjuge_de": "00000000-0000-4000-8000-000000000002",
+      "cliente_id": "00000000-0000-4000-8000-000000000002",
+      "expected_version": 10
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "detail": "Essa pessoa já tem cônjuge registrado nesta venda. Atualize a página.",
+      "code": "conjuge_ja_vinculado"
+    }
+  }
+}

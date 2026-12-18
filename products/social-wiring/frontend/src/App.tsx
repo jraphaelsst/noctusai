@@ -95,6 +95,7 @@ const PortalRoi = lazyWithReload(() => import("@/pages/PortalRoi"));
 const ClientesBoard = lazyWithReload(() => import("@/pages/clientes/ClientesBoard"));
 const RevisaoFila = lazyWithReload(() => import("@/pages/clientes/RevisaoFila"));
 const PessoaPage = lazyWithReload(() => import("@/pages/PessoaPage"));
+const EmpresaPage = lazyWithReload(() => import("@/pages/EmpresaPage"));
 const Agendamentos = lazyWithReload(() => import("@/pages/scheduling/Agendamentos"));
 const Agenda = lazyWithReload(() => import("@/pages/agenda/Agenda"));
 const EmailPainel = lazyWithReload(() => import("@/pages/email/Painel"));
@@ -276,6 +277,8 @@ export default createProductApp({
     // `/imoveis/:codigo` next to the `imoveis` entry).
     { path: "/clientes/:id", component: PessoaPage },
     { path: "/vendedores/:id", component: PessoaPage },
+    // The EMPRESA box (2026-12-16): reached from the person's Histórico card, no nav entry.
+    { path: "/empresas/:empresaId", component: EmpresaPage },
     { path: "/email-marketing/listas", component: EmailListas },
     { path: "/email-marketing/templates", component: EmailTemplates },
     { path: "/email-marketing/campanhas", component: EmailCampanhas },

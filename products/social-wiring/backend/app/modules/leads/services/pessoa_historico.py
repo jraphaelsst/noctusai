@@ -7,9 +7,9 @@ Where the roles come from (read-only, nothing written):
   person), or a party link puts them on the buyer side;
 * vendedor — a party link puts them on the seller side, or they are a current owner (`imovel_proprietarios`) of the sale's imóvel
   (counts even with no party link);
-* party links are the facts `parte_vinculada_ao_lead{lado, cliente_id}` / `vinculo_da_parte_corrigido{lado, cliente_id,
-  novo_cliente_id|null}` on the sale's stream. They may be ABSENT (older sales, or a tree without that feature): the reader folds
-  whatever is there and never requires them.
+* every other role (cônjuge IN THAT SALE, procurador, representante legal, anuente, interveniente, and the comprador / vendedor
+  links) comes from the sale's ONE participant fold, `processos.envolvidos` (retrofit 2026-12-16: no second reading of the facts
+  here). The facts may be ABSENT (older sales): the fold reads whatever is there and never requires them.
 
 The sale's stage is the processos domain's own `etapa_exibida` over the folded stream (the same label the board shows).
 `FontesHistorico` is the port: `SupabaseFontesHistorico` reads PostgREST, `FakeFontesHistorico` serves synthetic rows and events.
@@ -23,9 +23,14 @@ from noctusai_lib.domain.event_store import StoredEvent
 
 from app.modules.leads.services import lead_funil as lf
 
+from app.modules.processos import envolvidos as envolvidos_mod
+
 STREAM_PROCESSO = "processo_venda"
-PARTE_VINCULADA, PARTE_CORRIGIDA = "parte_vinculada_ao_lead", "vinculo_da_parte_corrigido"
-LADOS = ("comprador", "vendedor")
+PARTE_VINCULADA, PARTE_CORRIGIDA = envolvidos_mod.PARTE_VINCULADA, envolvidos_mod.PARTE_CORRIGIDA
+LADOS = envolvidos_mod.LADOS
+PAPEIS = envolvidos_mod.PAPEIS
+# the event fields that can name a person in a participant fact (the fake's filter; SQL reads the projection)
+_CAMPOS_DE_PESSOA = ("cliente_id", "novo_cliente_id", "id", "novo_id")
 LIMITE = 100
 
 
@@ -40,19 +45,17 @@ class FontesHistorico(Protocol):
     def eventos(self, org_id: str, processo_ids: Sequence[str]) -> dict[str, list[StoredEvent]]: ...
 
 
+def papeis_da_pessoa(envolvidos: Iterable[dict[str, Any]], cliente_id: str) -> set[str]:
+    """Every role the person has in a sale, read off the sale's folded participants (`Processo.envolvidos`)."""
+    return {e["papel"] for e in envolvidos if e["tipo"] == "pessoa" and e["id"] == str(cliente_id)}
+
+
 def lados_vinculados(eventos: Iterable[StoredEvent], cliente_id: str) -> set[str]:
-    """The sides a person is linked to by the party-link facts, after every correction. No such fact = no side."""
-    atuais: set[tuple[str, str]] = set()
+    """The sides a person is linked to, after every correction (the one fold, `processos.envolvidos`). No such fact = no side."""
+    envs: list[dict[str, Any]] = []
     for e in eventos:
-        d = e.data or {}
-        lado, cid = d.get("lado"), d.get("cliente_id")
-        if e.event_type == PARTE_VINCULADA and lado and cid:
-            atuais.add((lado, str(cid)))
-        elif e.event_type == PARTE_CORRIGIDA and lado and cid:
-            atuais.discard((lado, str(cid)))
-            if d.get("novo_cliente_id"):
-                atuais.add((lado, str(d["novo_cliente_id"])))
-    return {lado for lado, cid in atuais if cid == str(cliente_id) and lado in LADOS}
+        envolvidos_mod.aplicar(envs, e.event_type, e.data or {}, e.occurred_at, None)
+    return papeis_da_pessoa(envs, cliente_id) & set(LADOS)
 
 
 def _negociacao(org_id: str, processo_id: str, eventos: list[StoredEvent], *, cliente_id: str, casos: set[str],
@@ -60,7 +63,7 @@ def _negociacao(org_id: str, processo_id: str, eventos: list[StoredEvent], *, cl
     from app.modules.processos import domain as proc
 
     p = proc.fold(org_id, processo_id, eventos)
-    papeis = set(lados_vinculados(eventos, cliente_id))
+    papeis = papeis_da_pessoa(p.envolvidos, cliente_id)
     if p.caso_id and str(p.caso_id) in casos:
         papeis.add("comprador")
     if p.imovel_codigo and p.imovel_codigo in imoveis:
@@ -70,7 +73,7 @@ def _negociacao(org_id: str, processo_id: str, eventos: list[StoredEvent], *, cl
     etapa = proc.etapa_exibida(p)
     return {
         "processo_id": processo_id,
-        "papeis": [lado for lado in LADOS if lado in papeis],
+        "papeis": [papel for papel in PAPEIS if papel in papeis],
         "imovel_codigo": p.imovel_codigo,
         "etapa": etapa["rotulo"],
         "estado": p.estado,
@@ -148,8 +151,12 @@ class SupabaseFontesHistorico:
         return self._eventos_ids(org_id, ("proposta_registrada",), "caso_id", caso_ids)
 
     def processos_com_vinculo(self, org_id, cliente_id):
+        """The sales where the person is (or was) a participant: the legacy party-link facts, plus the participant projection
+        (`processo_envolvidos`, migration 434) for every other role."""
         tipos = (PARTE_VINCULADA, PARTE_CORRIGIDA)
-        return self._eventos_ids(org_id, tipos, "cliente_id", [cliente_id]) | self._eventos_ids(org_id, tipos, "novo_cliente_id", [cliente_id])
+        ids = self._eventos_ids(org_id, tipos, "cliente_id", [cliente_id]) | self._eventos_ids(org_id, tipos, "novo_cliente_id", [cliente_id])
+        return ids | {str(r["processo_id"]) for r in _rows(self.c.table("processo_envolvidos").select("processo_id").eq("org_id", org_id)
+                                                             .eq("tipo", "pessoa").eq("envolvido_id", cliente_id).limit(LIMITE))}
 
     def imoveis_do_proprietario(self, org_id, cliente_id):
         return sorted({r["codigo"] for r in _rows(self.c.table("imovel_proprietarios").select("codigo").eq("org_id", org_id)
@@ -194,8 +201,7 @@ class FakeFontesHistorico:
         return self._streams(org_id, ("proposta_registrada",), lambda d: d.get("caso_id") in set(caso_ids))
 
     def processos_com_vinculo(self, org_id, cliente_id):
-        return self._streams(org_id, (PARTE_VINCULADA, PARTE_CORRIGIDA),
-                             lambda d: cliente_id in (d.get("cliente_id"), d.get("novo_cliente_id")))
+        return self._streams(org_id, envolvidos_mod.EVENTOS, lambda d: cliente_id in tuple(d.get(c) for c in _CAMPOS_DE_PESSOA))
 
     def imoveis_do_proprietario(self, org_id, cliente_id):
         return sorted({r["codigo"] for r in self.proprietarios_rows if r["org_id"] == org_id and r["cliente_id"] == cliente_id})
@@ -211,4 +217,4 @@ class FakeFontesHistorico:
         return out
 
 
-__all__ = ["FakeFontesHistorico", "FontesHistorico", "SupabaseFontesHistorico", "lados_vinculados", "montar"]
+__all__ = ["FakeFontesHistorico", "FontesHistorico", "SupabaseFontesHistorico", "lados_vinculados", "montar", "papeis_da_pessoa"]

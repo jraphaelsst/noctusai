@@ -450,6 +450,19 @@ export interface ProntidaoMinuta {
   /** Read by the machine on the atendimento and not yet looked at by a person (labels only). */
   a_conferir: string[];
   atendimento: AtendimentoLido | null;
+  /** Where each party's spouse in the contract came from (2026-12-17): `venda` = recorded in this sale; `atendimento` = the card's record,
+   *  used only because the sale has no spouse yet (the screen warns). */
+  conjuges?: ConjugeMinuta[];
+}
+export interface ConjugeMinuta {
+  lado: "comprador" | "vendedor";
+  cliente_id: string;
+  nome: string | null;
+  conjuge_cliente_id: string;
+  conjuge_nome: string | null;
+  origem: "venda" | "atendimento";
+  regime_de_bens: string | null;
+  data_casamento: string | null;
 }
 export interface DocumentoFaltando {
   chave: string;
@@ -484,6 +497,7 @@ export interface PessoaDoLead {
   corretor?: string | null;
   lead_em?: string | null;
   lead_id?: string | null;
+  estado_civil?: string | null;
 }
 export type LadoDaVenda = "comprador" | "vendedor";
 export interface ParteVinculada extends PessoaDoLead { encontrado: boolean; lead_vinculado_id?: string | null; como: string | null; em: string | null; por: string | null }
@@ -497,6 +511,27 @@ export interface CandidatoLead extends PessoaDoLead {
   atendimentos?: { atendimento_id: string; imoveis: string[]; criado_em: string | null; do_imovel: boolean }[];
   atendimento_do_imovel?: boolean;
 }
+export type PapelNaVenda = "comprador" | "vendedor" | "conjuge" | "procurador" | "representante_legal" | "anuente" | "interveniente";
+export type RegimeDeBens = "comunhao_parcial" | "comunhao_universal" | "separacao_total" | "separacao_obrigatoria" | "participacao_final_aquestos";
+/** A company of the org (its own box in SW); the CNPJ comes masked to its root. */
+export interface EmpresaDaVenda { empresa_id: string; nome: string | null; razao_social: string | null; nome_fantasia: string | null; cnpj: string | null }
+/** One person or company of the sale with their role (owner decision 2026-12-16): read from the sale's facts, masked. */
+export interface Envolvido extends Partial<PessoaDoLead>, Partial<EmpresaDaVenda> {
+  tipo: "pessoa" | "empresa"; id: string; papel: PapelNaVenda; encontrado: boolean; lado: LadoDaVenda | null;
+  regime_de_bens: RegimeDeBens | null; data_casamento: string | null; em: string | null; por: string | null; estado_civil?: string | null;
+}
+/** A party of a side with whoever belongs to it IN THIS SALE: the spouse (one, per sale), procuradores, representantes of a company. */
+export interface ParteDoLado extends Envolvido { conjuge: Envolvido | null; procuradores: Envolvido[]; representantes: Envolvido[] }
+/** A qualification warning (track Documentos, after the accept): the estado civil first, then the missing spouse. Never a block. */
+export interface PendenciaDeQualificacao { cliente_id: string; nome: string | null; lado: LadoDaVenda; trilha: string; codigo: "estado_civil_desconhecido" | "conjuge_faltando"; estado_civil?: string }
+/** A spouse the person had in ANOTHER sale: offered, never copied by itself. */
+export interface SugestaoDeConjuge { cliente_id: string; nome: string | null; lado: LadoDaVenda; conjuge: PessoaDoLead; processo_id: string; regime_de_bens: RegimeDeBens | null; data_casamento: string | null }
+export interface EnvolvidosDaVenda {
+  lados: Record<LadoDaVenda, ParteDoLado[]>; outros: Envolvido[];
+  qualificacao: { aberta: boolean; trilha: string; pendencias: PendenciaDeQualificacao[] };
+  sugestoes_de_conjuge: SugestaoDeConjuge[]; versao: number;
+}
+export interface CandidatoEmpresa extends EmpresaDaVenda { lado_nesta_venda: LadoDaVenda | null }
 /** A certidão consulta emitted for nobody whose CPF/CNPJ or name matches a linked person: offered, never attached by itself. */
 export interface CertidaoSolta {
   consulta_id: string; nome: string | null; documento: string | null; tipo_documento: string | null; criado_em: string | null; certidoes: number;

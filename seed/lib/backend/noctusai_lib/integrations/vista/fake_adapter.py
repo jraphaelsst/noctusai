@@ -18,6 +18,7 @@ integration tests against a live tenant, which is the failure
 
 from __future__ import annotations
 
+import copy
 from datetime import date
 from typing import Any, Mapping, Optional
 
@@ -168,6 +169,9 @@ class FakeVistaAdapter:
         self._erros_videos: dict[str, Exception] = {}
         #: Every `Video` relation write that would have reached Vista: `("incluir", code, link)` / `("ocultar", code, entry Codigo)`.
         self.videos_relacao_escritas: list[tuple[str, str, str]] = []
+        # Read-after-write lag of the relation (`atrasar_leitura_videos`): per code, N reads after a write still show the old one.
+        self._atraso_videos: dict[str, int] = {}
+        self._videos_defasados: dict[str, list[Any]] = {}  # code -> [pre-write relation, reads left]
         # The outbox-handler writes (lead / fotos / cliente): recorded, never sent; per-operation seeded errors.
         self._erros_escrita: dict[str, Exception] = {}
         self._leads: list[dict[str, Any]] = []
@@ -261,11 +265,37 @@ class FakeVistaAdapter:
         else:
             self._erros_videos[codigo] = erro
 
+    def atrasar_leitura_videos(self, codigo: str, leituras: int) -> None:
+        """Model Vista's eventually-consistent relation read (prod 2026-12-17, ONE8048: the entry a POST created was listed only a
+        minute later): after each `Video` relation write on `codigo`, the next `leituras` reads (`list_imovel_videos` and the
+        featured-video planning read) still show the relation as it was before the write; the next one shows it. 0 clears it."""
+        if leituras > 0:
+            self._atraso_videos[codigo] = int(leituras)
+        else:
+            self._atraso_videos.pop(codigo, None)
+            self._videos_defasados.pop(codigo, None)
+
+    def _antes_de_escrever_video(self, code: str) -> None:
+        atraso = self._atraso_videos.get(code)
+        if not atraso:
+            return
+        pendente = self._videos_defasados.get(code)
+        antiga = pendente[0] if pendente and pendente[1] > 0 else copy.deepcopy(self._relacao_dict(code))
+        self._videos_defasados[code] = [antiga, atraso]
+
+    def _relacao_lida(self, code: str) -> Any:
+        """The relation a READ sees now: the pre-write one while a lag is pending (`atrasar_leitura_videos`), else the current."""
+        pendente = self._videos_defasados.get(code)
+        if pendente and pendente[1] > 0:
+            pendente[1] -= 1
+            return copy.deepcopy(pendente[0])
+        return self._videos.get(code)
+
     async def list_imovel_videos(self, codigo: str) -> list[ImovelVideo]:
         """The seeded relation through `parse_imovel_videos`; ``[]`` when unseeded; a seeded error is raised."""
         if codigo in self._erros_videos:
             raise self._erros_videos[codigo]
-        return parse_imovel_videos(self._videos.get(codigo))
+        return parse_imovel_videos(self._relacao_lida(codigo))
 
     def permitir_escrita(self, permitido: Optional[bool], erro: Optional[Exception] = None) -> None:
         """Seed the write side: the probe verdict (`True`/`False`/`None`) and an optional error every `atualizar_imovel` raises."""
@@ -325,7 +355,9 @@ class FakeVistaAdapter:
             raise VistaNotFound(404, f"imovel {code!r} does not exist", "/imoveis/detalhes")
         if self._erro_leitura is not None:
             raise self._erro_leitura
-        return {**self._registros.get(code, {}), RELACAO_VIDEO: self._relacao_dict(code)}
+        relacao = self._relacao_dict(code)
+        lida = self._relacao_lida(code)
+        return {**self._registros.get(code, {}), RELACAO_VIDEO: relacao if lida is relacao else lida}
 
     async def _gravar_video(self, code: str, montar: Any) -> VideoDestaqueSubstituido:
         if self._escrita_permitida is False:
@@ -358,6 +390,7 @@ class FakeVistaAdapter:
     async def _destacar_video(self, code: str, video_id: str) -> None:
         self._talvez_falhar("video_relacao")
         self._talvez_falhar("video_destacar")
+        self._antes_de_escrever_video(code)
         self._entrada_video(code, video_id).update({"Destaque": "Sim", "ExibirNoSite": "Sim"})
         self.videos_relacao_escritas.append(("destacar", code, str(video_id)))
 
@@ -377,6 +410,7 @@ class FakeVistaAdapter:
     async def _incluir_video(self, code: str, link: str) -> None:
         self._talvez_falhar("video_relacao")
         self._talvez_falhar("video_incluir")
+        self._antes_de_escrever_video(code)
         relacao = self._relacao_dict(code)
         proximo = str(max([int(k) for k in relacao if k.isdigit()] or [0]) + 1)
         # Vista numbers the entry twice: `VideoCodigo` per listing, `Codigo` tenant-wide (our identity for it).
@@ -389,6 +423,7 @@ class FakeVistaAdapter:
     async def _ocultar_video(self, code: str, video_id: str) -> None:
         self._talvez_falhar("video_relacao")
         self._talvez_falhar("video_ocultar")
+        self._antes_de_escrever_video(code)
         self._entrada_video(code, video_id).update({"Destaque": "Nao", "ExibirNoSite": "Nao"})
         self.videos_relacao_escritas.append(("ocultar", code, str(video_id)))
 

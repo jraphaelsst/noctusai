@@ -22,6 +22,7 @@ from noctusai_lib.domain.record_access import Participant, fold_participants
 from noctusai_lib.domain.state_machine import Code
 
 from . import catalog
+from . import envolvidos as envolvidos_mod
 from .atendimentos import Atendimento
 from .errors import DomainError, conflict, forbidden, invalid
 
@@ -76,6 +77,11 @@ EVENTOS_DO_ATENDIMENTO = (ATENDIMENTO_VINCULADO, ATENDIMENTO_CORRIGIDO)
 #: Each person of the sale linked to their Social Wiring lead (`clientes` row; owner 2026-12-16): a person added to a side, and each swap/removal.
 PARTE_VINCULADA, PARTE_CORRIGIDA = "parte_vinculada_ao_lead", "vinculo_da_parte_corrigido"
 EVENTOS_DA_PARTE = (PARTE_VINCULADA, PARTE_CORRIGIDA)
+#: Everyone else of the sale (owner 2026-12-16, `envolvidos`): the spouse of a party IN THIS SALE, and an empresa on a side / a procurador /
+#: a representante legal / an anuente / an interveniente.
+CONJUGE_VINCULADO, CONJUGE_CORRIGIDO = envolvidos_mod.CONJUGE_VINCULADO, envolvidos_mod.CONJUGE_CORRIGIDO
+PARTICIPANTE_VINCULADO, PARTICIPANTE_CORRIGIDO = envolvidos_mod.PARTICIPANTE_VINCULADO, envolvidos_mod.PARTICIPANTE_CORRIGIDO
+EVENTOS_DOS_ENVOLVIDOS = envolvidos_mod.EVENTOS
 
 
 @dataclass
@@ -93,6 +99,7 @@ class Ctx:
     outro_aceito_no_imovel: bool = False
     atendimento: Optional[Atendimento] = None         # the card_hub atendimento the command names, read IN the caller's org (None = not found there)
     pessoa_sw: Optional[Any] = None                   # the SW person (`leads_das_partes.PessoaSW`) a party link names, read IN the caller's org
+    empresa_sw: Optional[Any] = None                  # the SW company (`leads_das_partes.EmpresaSW`) a participant link names, read IN the caller's org
     _n: int = 0
 
     def novo_id(self, nome: str) -> str:
@@ -187,7 +194,7 @@ class Processo:
     caso_id: Optional[str] = None                 # the lead's case the proposal came from (`proposta_registrada.caso_id`)
     atendimento: Optional[dict[str, Any]] = None  # the card_hub atendimento in force: {atendimento_id, contrato_id, como, em, por} (`atendimento_vinculado` / its correction)
     atendimento_decidido: bool = False            # a link was recorded at least once: from then on only the team changes it (never again by itself)
-    partes_leads: dict[str, list[dict[str, Any]]] = field(default_factory=dict)   # {lado: [{cliente_id, como, em, por}]}: each party's SW lead
+    envolvidos: list[dict[str, Any]] = field(default_factory=list)   # everyone of the sale and their role (`envolvidos.aplicar`): parties, spouses, ...
     anuncio_pendente: Optional[str] = None        # the property's ad action still owed (`retirar` | `reativar` | None): the last `anuncio_pendencia_definida`
     anuncio_fora: bool = False                    # the ad was taken off (a recorded "Feito" of `retirar`, not yet put back)
     anuncio_desde: Optional[int] = None           # the event (version) that recorded the action still owed
@@ -205,6 +212,11 @@ class Processo:
     @property
     def existe(self) -> bool:
         return self.versao > 0
+
+    @property
+    def partes_leads(self) -> dict[str, list[dict[str, Any]]]:
+        """{lado: [{cliente_id, lead_id, como, em, por}]}: the PEOPLE on each side, linked to their SW lead (a view of `envolvidos`)."""
+        return envolvidos_mod.partes_por_lado(self.envolvidos)
 
     @property
     def fase(self) -> Optional[str]:
@@ -261,13 +273,7 @@ def _apply_evento(p: Processo, e: StoredEvent) -> None:
         p.atendimento = {"atendimento_id": d["atendimento_id"], "contrato_id": d.get("contrato_id"), "como": d["como"], "em": e.occurred_at,
                          "por": ator} if d.get("atendimento_id") else None
         return
-    if t in EVENTOS_DA_PARTE:
-        lado = p.partes_leads.setdefault(d["lado"], [])
-        alvo = d.get("novo_cliente_id") if t == PARTE_CORRIGIDA else d["cliente_id"]
-        if t == PARTE_CORRIGIDA:
-            lado[:] = [v for v in lado if v["cliente_id"] != d["cliente_id"]]
-        if alvo:
-            lado.append({"cliente_id": alvo, "lead_id": d.get("lead_id"), "como": d.get("como"), "em": e.occurred_at, "por": ator})
+    if envolvidos_mod.aplicar(p.envolvidos, t, d, e.occurred_at, ator):
         return
     if t == pack.ANUNCIO_PENDENCIA_DEFINIDA:              # the ad action owed changed (recorded with the event that changed it)
         p.anuncio_pendente, p.anuncio_desde = d.get("acao"), (e.version if d.get("acao") else None)
@@ -969,13 +975,29 @@ def _h_parte_lead(evento: str, body: Mapping[str, Any], p: Processo, caller: Cal
             raise invalid("lead_nao_encontrado")
         if pessoa.unificado_para:
             raise invalid("lead_unificado", unificado_para=pessoa.unificado_para)
-        if anterior is None and len(p.partes_leads.get(lado, [])) >= MAX_POR_LADO:
+        conjuge_do_outro = next((e["lado"] for e in p.envolvidos if e["papel"] == "conjuge" and e["id"] == novo and e["lado"] != lado), None)
+        if conjuge_do_outro is not None:                           # the spouse of the other side's party is never this side's party
+            raise conflict("parte_ja_vinculada", lado=conjuge_do_outro)
+        if anterior is None and sum(1 for e in p.envolvidos if e["papel"] == lado) >= MAX_POR_LADO:
             raise invalid("partes_demais", maximo=MAX_POR_LADO)
     # the person's most recent lead at link time travels with the link (the lead the sale came through, kept even if more arrive later)
     lead_id = getattr(ctx.pessoa_sw, "lead_id", None) if novo is not None else None
     if evento == PARTE_VINCULADA:
         return Decisao(eventos=[(evento, {"lado": lado, "cliente_id": novo, "lead_id": lead_id, "como": "escolha_da_equipe"})])
     return Decisao(eventos=[(evento, {"lado": lado, "cliente_id": anterior, "novo_cliente_id": novo, "lead_id": lead_id, "como": "escolha_da_equipe"})])
+
+
+def _h_conjuge(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    """The spouse of a person of a side, IN THIS SALE (`envolvidos.decidir_conjuge`)."""
+    return Decisao(eventos=[envolvidos_mod.decidir_conjuge(evento, body, p.envolvidos, ctx.pessoa_sw)])
+
+
+def _h_participante(evento: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
+    """An empresa on a side, a procurador, a representante legal, an anuente, an interveniente (`envolvidos.decidir_participante`)."""
+    from .leads_das_partes import MAX_POR_LADO
+
+    achado = ctx.pessoa_sw if body.get("tipo") == "pessoa" else ctx.empresa_sw
+    return Decisao(eventos=[envolvidos_mod.decidir_participante(evento, body, p.envolvidos, achado, max_por_lado=MAX_POR_LADO)])
 
 
 def _mais_dias(d: date, n: int) -> date:
@@ -1318,6 +1340,7 @@ _HANDLERS = {
     "proxima_acao_definida": _h_proxima_acao, "proxima_acao_removida": _h_proxima_acao, "escrevente_definido": _h_escrevente, "imovel_vinculado": _h_imovel_vinculado,
     ATENDIMENTO_VINCULADO: _h_atendimento, ATENDIMENTO_CORRIGIDO: _h_atendimento,
     PARTE_VINCULADA: _h_parte_lead, PARTE_CORRIGIDA: _h_parte_lead,
+    CONJUGE_VINCULADO: _h_conjuge, CONJUGE_CORRIGIDO: _h_conjuge, PARTICIPANTE_VINCULADO: _h_participante, PARTICIPANTE_CORRIGIDO: _h_participante,
     "campos_da_trilha_atualizados": _h_campos, pack.CORRECAO_EVENT: _h_correcao,
     pack.ANUNCIO_RETIRADO: _h_anuncio, pack.ANUNCIO_REATIVADO: _h_anuncio,
 }

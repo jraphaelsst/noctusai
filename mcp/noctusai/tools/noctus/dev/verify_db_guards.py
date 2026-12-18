@@ -15317,6 +15317,125 @@ _SW_432_PROBES: tuple[GuardProbe, ...] = (
 )
 
 
+_M_434 = "434_empresa_socios_envolvidos.sql"
+_T_434 = (f"{_S}.empresa_eventos", f"{_S}.processo_envolvidos")
+
+
+def _sw434_probe(probe_id: str, *, guard_name: str, rationale: str, ops_sql: str, cond: str, what: str,
+                 fixtures: tuple[str, ...] = ("registry",)) -> GuardProbe:
+    # `guard_name=` stays a keyword literal at each call: the keeper reads a branch's probes from the syntax tree
+    return _sw_junction_probe(
+        probe_id=f"sw434.{probe_id}", guard_name=guard_name, migration=_M_434, rationale=rationale,
+        fixtures=fixtures, ops_sql=ops_sql, sqlstate_condition=cond, what=what, tabelas=_T_434,
+    )
+
+
+def _sw434_empresa_ins(col: str, val: str) -> str:
+    return (f"    INSERT INTO {_S}.empresas (org_id, cnpj, {col})\n"
+            f"    VALUES (v_org, '99888777000166', {val});")
+
+
+def _sw434_env_ins(**over: str) -> str:
+    vals = {"org_id": "v_org", "processo_id": "gen_random_uuid()", "papel": "'comprador'", "tipo": "'pessoa'",
+            "envolvido_id": "gen_random_uuid()", "lado": "'comprador'", "desde": "now()"}
+    vals.update(over)
+    return (f"    INSERT INTO {_S}.processo_envolvidos ({', '.join(vals)})\n"
+            f"    VALUES ({', '.join(vals.values())});")
+
+
+def _sw434_evento_ins(**over: str) -> str:
+    vals = {"org_id": "v_org", "empresa_id": "v_empresa", "evento": "'socio_vinculado'"}
+    vals.update(over)
+    return (f"    INSERT INTO {_S}.empresa_eventos ({', '.join(vals)})\n"
+            f"    VALUES ({', '.join(vals.values())});")
+
+
+#: Migration 434 -- the EMPRESA box (numbers, sócio roles, document types, its events) and who takes part in which sale.
+_SW_434_PROBES: tuple[GuardProbe, ...] = (
+    _sw434_probe(
+        "empresas.numeros_shape", guard_name="empresas_numeros_shape",
+        rationale="IE / IM / NIRE are stored as their characters only (or ISENTO): punctuation or free text breaks the lookup and the contract.",
+        ops_sql=_sw434_empresa_ins("inscricao_estadual", "'123.456.789.000'"), cond=_CHECK, what="a punctuated inscrição estadual",
+    ),
+    _sw434_probe(
+        "participacoes.papeis", guard_name="cliente_empresa_participacoes_papeis_check",
+        rationale="What a person is in a company is a closed list (sócio, administrador, representante legal); an unknown role signs nothing.",
+        ops_sql=(f"    INSERT INTO {_S}.cliente_empresa_participacoes (org_id, cliente_id, empresa_id, origem, papeis)\n"
+                 "    VALUES (v_org, v_cliente, v_empresa, 'manual', ARRAY['noc_probe_bogus']);"),
+        cond=_CHECK, what="a participation with an unknown role", fixtures=("registry", "cliente", "empresa"),
+    ),
+    _sw434_probe(
+        "documentos.tipo", guard_name="empresa_documentos_tipo_documento_check",
+        rationale="The company's box holds a closed set of document types; an unknown one is a file no checklist can count.",
+        ops_sql=(f"    INSERT INTO {_S}.empresa_documentos (org_id, empresa_id, storage_path, nome_original, mime_type, tamanho_bytes, tipo_documento)\n"
+                 "    VALUES (v_org, v_empresa, 'noc-probe', 'noc-probe.pdf', 'application/pdf', 1, 'noc_probe_bogus');"),
+        cond=_CHECK, what="a company document of an unknown type", fixtures=("registry", "empresa"),
+    ),
+    _sw434_probe(
+        "eventos.evento", guard_name="empresa_eventos_evento_check",
+        rationale="The company's event vocabulary is closed; the sócio history and its metrics count by it.",
+        ops_sql=_sw434_evento_ins(evento="'noc_probe_bogus'"), cond=_CHECK, what="a company event of an unknown type",
+        fixtures=("registry", "empresa"),
+    ),
+    _sw434_probe(
+        "eventos.dados", guard_name="empresa_eventos_dados_check",
+        rationale="An event's data is one JSON object of ids and enums; an array or a scalar is a payload nobody reads.",
+        ops_sql=_sw434_evento_ins(dados="'[]'::jsonb"), cond=_CHECK, what="a company event whose data is not an object",
+        fixtures=("registry", "empresa"),
+    ),
+    _sw434_probe(
+        "eventos.empresa_fk", guard_name="empresa_eventos_empresa_id_fkey",
+        rationale="A company event names a company that exists; an orphan event is history of nothing.",
+        ops_sql=_sw434_evento_ins(empresa_id="gen_random_uuid()"), cond=_FK, what="a company event of a nonexistent company",
+        fixtures=("registry", "empresa"),
+    ),
+    _sw434_probe(
+        "eventos.cliente_fk", guard_name="empresa_eventos_cliente_id_fkey",
+        rationale="A sócio event names a person that exists; an id from nowhere is a sócio nobody can open.",
+        ops_sql=_sw434_evento_ins(cliente_id="gen_random_uuid()"), cond=_FK, what="a sócio event of a nonexistent person",
+        fixtures=("registry", "empresa"),
+    ),
+    _sw434_probe(
+        "envolvidos.papel", guard_name="processo_envolvidos_papel_check",
+        rationale="The roles of a sale are a closed list; the projection is read by role (whose spouse, whose procurador).",
+        ops_sql=_sw434_env_ins(papel="'noc_probe_bogus'"), cond=_CHECK, what="a participant with an unknown role",
+    ),
+    _sw434_probe(
+        "envolvidos.tipo", guard_name="processo_envolvidos_tipo_check",
+        rationale="A participant is a person or a company; anything else points into no box.",
+        ops_sql=_sw434_env_ins(tipo="'noc_probe_bogus'"), cond=_CHECK, what="a participant of an unknown kind",
+    ),
+    _sw434_probe(
+        "envolvidos.de_tipo", guard_name="processo_envolvidos_de_tipo_check",
+        rationale="Whom a spouse / procurador / representante belongs to is a person or a company.",
+        ops_sql=_sw434_env_ins(de_tipo="'noc_probe_bogus'", de_id="gen_random_uuid()"), cond=_CHECK, what="a dependent of an unknown kind",
+    ),
+    _sw434_probe(
+        "envolvidos.lado", guard_name="processo_envolvidos_lado_check",
+        rationale="A side is comprador or vendedor; a third side splits every count of the sale.",
+        ops_sql=_sw434_env_ins(lado="'noc_probe_bogus'"), cond=_CHECK, what="a participant on an unknown side",
+    ),
+    _sw434_probe(
+        "envolvidos.regime", guard_name="processo_envolvidos_regime_de_bens_check",
+        rationale="The regime de bens is the seed's closed vocabulary (civil_status.REGIME_BENS_VALORES); the contract prints it.",
+        ops_sql=_sw434_env_ins(papel="'conjuge'", regime_de_bens="'noc_probe_bogus'"), cond=_CHECK, what="a spouse with an unknown regime",
+    ),
+    _sw434_probe(
+        "envolvidos.principal", guard_name="processo_envolvidos_principal",
+        rationale="A dependent names both the kind and the id of whom it belongs to, or neither; half a pointer is a broken tree.",
+        ops_sql=_sw434_env_ins(de_tipo="'pessoa'"), cond=_CHECK, what="a dependent with a kind but no id",
+    ),
+    _sw434_probe(
+        "envolvidos.pk", guard_name="processo_envolvidos_pkey",
+        rationale="One row per participant and role in force; a duplicate counts the same person twice in a sale.",
+        ops_sql=("    v_cliente := gen_random_uuid();\n    v_empresa := gen_random_uuid();\n"
+                 + _sw434_env_ins(processo_id="v_empresa", envolvido_id="v_cliente") + "\n"
+                 + _sw434_env_ins(processo_id="v_empresa", envolvido_id="v_cliente")),
+        cond=_UNIQ, what="the same participant twice in one sale and role",
+    ),
+)
+
+
 _SW_373_MIGRATION = "373_cs_direcao_producao.sql"
 _SW_373_INSERT = (
     f"    INSERT INTO {_SW362}.cs_post_eventos (org_id, post_id, tipo, dados) "
@@ -16616,6 +16735,7 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_SW_372_PROBES,
     *_SW_431_PROBES,
     *_SW_432_PROBES,
+    *_SW_434_PROBES,
     *_SW_376_PROBES,
     *_SW_381_PROBES,
     *_SW_JULIA_CAPTACAO_PROBES,

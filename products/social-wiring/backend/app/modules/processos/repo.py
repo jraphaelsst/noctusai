@@ -66,6 +66,7 @@ class ProcessoRepo(Protocol):
     def listar_indice_abertos(self, org_id: str, *, teto: int = ABERTOS_TETO) -> tuple[list[dict[str, Any]], bool]: ...
     def listar_indice_metricas(self, org_id: str, *, desde: Optional[str], teto: int) -> tuple[list[dict[str, Any]], bool]: ...
     def ids_do_participante(self, org_id: str, user_id: str) -> list[str]: ...
+    def processos_do_envolvido(self, org_id: str, tipo: str, envolvido_id: str) -> list[str]: ...
     def ids_arquivados(self, ids: Sequence[str]) -> set[str]: ...
     def imovel_ocupado_por(self, org_id: str, imovel_codigo: str, *, exceto: str) -> Optional[str]: ...
     def silenciar_pendentes(self, org_id: str, processo_id: str) -> int: ...
@@ -209,6 +210,11 @@ class FakeProcessoRepo:
                      and r["stream_type"] == "processo_venda" and r["revogado_em"] is None)
         arquivados = self.ids_arquivados(ids)
         return [i for i in ids if i not in arquivados]
+
+    def processos_do_envolvido(self, org_id, tipo, envolvido_id):
+        rows = (self.es.tables.get("processo_envolvidos") or {}).values() if self.es is not None else []
+        return sorted({r["processo_id"] for r in rows if r["org_id"] == org_id
+                       and ((r["tipo"] == tipo and r["envolvido_id"] == envolvido_id) or (r["de_tipo"] == tipo and r["de_id"] == envolvido_id))})
 
     def imovel_ocupado_por(self, org_id, imovel_codigo, *, exceto):
         rows = (self.es.tables.get(INDICE) or {}).values() if self.es is not None else []
@@ -475,6 +481,15 @@ class SupabaseProcessoRepo:
         ids = [str(r["stream_id"]) for r in rows]
         arquivados = self.ids_arquivados(ids)                  # the grant table knows nothing of archiving: subtract it from the index
         return [i for i in ids if i not in arquivados]
+
+    def processos_do_envolvido(self, org_id, tipo, envolvido_id):
+        """The sales this person / company takes part in, by any role (migration 434's `processo_envolvidos`, kept inside `es_append`)."""
+        out: set[str] = set()
+        for coluna_tipo, coluna_id in (("tipo", "envolvido_id"), ("de_tipo", "de_id")):
+            rows = (self._t("processo_envolvidos").select("processo_id").eq("org_id", org_id).eq(coluna_tipo, tipo).eq(coluna_id, envolvido_id)
+                    .limit(500).execute().data or [])
+            out.update(str(r["processo_id"]) for r in rows)
+        return sorted(out)
 
     def imovel_ocupado_por(self, org_id, imovel_codigo, *, exceto):
         """The ONE indexed read behind a blocked step: who holds the property now (migration 408's partial unique index on `ocupa_imovel`)."""

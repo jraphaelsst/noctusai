@@ -20,7 +20,7 @@ export const golden = (nome: string): Golden => {
 };
 export const dados = <T = any>(nome: string): T => golden(nome).response.body.data as T;
 
-export interface Chamada { tipo: "comando" | "registrar" | "versao" | "upload" | "dados" | "gerar" | "cadastro" | "certidao"; evento?: string; id?: string; body: Record<string, unknown>; key: string }
+export interface Chamada { tipo: "comando" | "registrar" | "versao" | "upload" | "dados" | "gerar" | "cadastro" | "cadastro_empresa" | "certidao"; evento?: string; id?: string; body: Record<string, unknown>; key: string }
 
 export function recusa(status: number, body: unknown): ApiError {
   return new ApiError(status, "recusado", body);
@@ -95,6 +95,9 @@ export function adaptador(o: Opcoes = {}) {
     documentoDoLeadAcesso: async () => { throw faltaGolden("acesso ao documento do lead"); },
     cadastrarLead: async (id: string, body: Record<string, unknown>, key: string) => { chamadas.push({ tipo: "cadastro", id, body, key }); return lido("partes_leads_cadastro"); },
     certidoesSoltas: async () => ({ consultas: [] }),
+    envolvidos: async () => lido("partes_envolvidos_vazio"),
+    buscarEmpresas: async () => lido("partes_empresas_busca"),
+    cadastrarEmpresa: async (id: string, body: Record<string, unknown>, key: string) => { chamadas.push({ tipo: "cadastro_empresa", id, body, key }); return lido("partes_empresas_cadastro"); },
     vincularCertidaoSolta: async (id: string, consulta: string, cliente: string, key: string) => {
       chamadas.push({ tipo: "certidao", id, body: { consulta_id: consulta, cliente_id: cliente }, key });
       return lido("certidao_solta_vinculada");

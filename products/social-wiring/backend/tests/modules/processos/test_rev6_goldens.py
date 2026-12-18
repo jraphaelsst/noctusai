@@ -169,6 +169,19 @@ def _certidao_vencida(c: Colecao) -> None:
     c.cap("minuta_prontidao_certidao_vencida", m.get(f"/{pid}/minuta/prontidao", GILSON))
 
 
+def _conjuge_na_minuta(c: Colecao) -> None:
+    """2026-12-17: where each spouse of the contract came from: the card's (no spouse fact on the sale yet, the screen warns), then the sale's."""
+    from .test_envolvidos import BRUNO, CARLA, conjuge
+    from .test_minuta_qualificacao_venda import carla, venda_casada
+
+    m = Mundo(clock=lambda: CLOCK)
+    pid = venda_casada(m)
+    c.cap("minuta_prontidao_conjuge_do_atendimento", m.get(f"/{pid}/minuta/prontidao", GILSON))
+    m.atendimentos.qualificados[CARLA] = carla()
+    conjuge(m, pid, BRUNO, CARLA, data_casamento="2010-02-03")
+    c.cap("minuta_prontidao_conjuge_da_venda", m.get(f"/{pid}/minuta/prontidao", GILSON))
+
+
 def _partes_leads(c: Colecao) -> None:
     """2026-12-16: each party of the sale linked to its Social Wiring person: the proposal's person suggested, the masked dropdown, the link,
     the files SW holds for the seller counting in the checklist, and the team taking a person off."""
@@ -207,6 +220,33 @@ def _partes_leads(c: Colecao) -> None:
     c.cap("documentos_dos_leads", m.get(f"/{pid}/documentos-dos-leads", GILSON))
     c.cap("err_parte_ja_vinculada", m.comando(pid, "parte_vinculada_ao_lead", {"lado": "comprador", "cliente_id": vendedora}, GILSON))
     c.cap("cmd_vinculo_da_parte_corrigido", m.comando(pid, "vinculo_da_parte_corrigido", {"lado": "vendedor", "cliente_id": vendedora}, GILSON))
+
+
+def _envolvidos(c: Colecao) -> None:
+    """2026-12-16: everyone of the sale and their role. The qualification (after the accept) asks the estado civil first, then the spouse;
+    the spouse is recorded IN THIS SALE; a company is a party (searched / created by CNPJ) with its legal representative."""
+    from app.modules.processos.leads_das_partes import EmpresaSW, PessoaSW
+
+    m = Mundo(clock=lambda: CLOCK)
+    pid = m.registrar()
+    vendedora, conjuge, procurador = ("5e5e5e5e-0000-4000-8000-0000000000e1", "5e5e5e5e-0000-4000-8000-0000000000e2",
+                                      "5e5e5e5e-0000-4000-8000-0000000000e3")
+    empresa = "e1e1e1e1-0000-4000-8000-000000000001"
+    for cid, nome, ec in ((vendedora, "Vendedora Exemplo", "casado"), (conjuge, "Conjuge Exemplo", "casado"), (procurador, "Procurador Exemplo", None)):
+        m.leads_sw.adicionar(ORG, PessoaSW(cid, nome, estado_civil=ec))
+    m.leads_sw.adicionar_empresa(ORG, EmpresaSW(empresa, "11222333000181", "Empresa Exemplo LTDA"))
+    m.comando(pid, "parte_vinculada_ao_lead", {"lado": "vendedor", "cliente_id": vendedora}, GILSON)
+    c.cap("partes_envolvidos_vazio", m.get(f"/{pid}/partes/envolvidos", GILSON))
+    m.aceitar(pid)
+    c.cap("partes_envolvidos_qualificacao", m.get(f"/{pid}/partes/envolvidos", GILSON))
+    c.cap("cmd_conjuge_vinculado", m.comando(pid, "conjuge_vinculado", {"conjuge_de": vendedora, "cliente_id": conjuge,
+                                                                        "regime_de_bens": "comunhao_parcial", "data_casamento": "2015-05-20"}, GILSON))
+    c.cap("partes_empresas_busca", m.get(f"/{pid}/partes/empresas/busca?q=exemplo", GILSON))
+    c.cap("partes_empresas_cadastro", m.post(f"/{pid}/partes/empresas/cadastro", {"cnpj": "11.444.777/0001-61", "razao_social": "Outra Exemplo LTDA"}, GILSON))
+    m.comando(pid, "participante_vinculado", {"papel": "comprador", "tipo": "empresa", "id": empresa}, GILSON)
+    m.comando(pid, "participante_vinculado", {"papel": "representante_legal", "tipo": "pessoa", "id": procurador, "de_tipo": "empresa", "de_id": empresa}, GILSON)
+    c.cap("partes_envolvidos", m.get(f"/{pid}/partes/envolvidos", GILSON))
+    c.cap("err_conjuge_e_a_propria_pessoa", m.comando(pid, "conjuge_vinculado", {"conjuge_de": vendedora, "cliente_id": vendedora}, GILSON))
 
 
 def _percorrer() -> Colecao:
@@ -374,7 +414,9 @@ def _percorrer() -> Colecao:
     _extracao_e_minuta(c)
     _atendimento_da_venda(c)
     _partes_leads(c)
+    _envolvidos(c)
     _certidao_vencida(c)
+    _conjuge_na_minuta(c)
 
     # ---- P8: the WHOLE cash sale (the escritura track, every state and command), straight to closed
     j8 = registrar("AP011", "a_vista")

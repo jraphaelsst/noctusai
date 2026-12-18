@@ -29,7 +29,7 @@ import asyncio
 import json
 import logging
 from datetime import date
-from typing import Any, Mapping, Optional
+from typing import Any, Awaitable, Callable, Mapping, Optional, Sequence
 
 import httpx
 
@@ -46,6 +46,7 @@ from noctusai_lib.domain.real_estate import (
 from noctusai_lib.integrations.vista.calibration import calibrator
 from noctusai_lib.integrations.vista.client import (
     INCLUIR_NAO_PUBLICADOS,
+    RELEITURA_ESPERAS,
     VistaClient,
     VistaConfigError,
     VistaError,
@@ -104,6 +105,7 @@ class VistaRESTAdapter:
         self, *, base_url: str, api_key: str,
         rate_bucket: str = "vista", rate_per_sec: float | None = None, rate_burst: float | None = None, pooled: bool = False,
         http_client: httpx.AsyncClient | None = None, incluir_nao_publicados: bool = INCLUIR_NAO_PUBLICADOS,
+        releitura_esperas: Sequence[float] = RELEITURA_ESPERAS, dormir: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ):
         if not base_url:
             raise VistaNotConfigured(
@@ -121,6 +123,8 @@ class VistaRESTAdapter:
         self._http_client = http_client
         # Unpublished listings visible to per-property reads (`showInternal`+`showSuspended`, vista.md § 4.1): the client's seam.
         self._incluir_nao_publicados = incluir_nao_publicados
+        # Read-after-write re-reads of the `Video` relation (`VistaClient`, `RELEITURA_ESPERAS`) + the wait seam for tests.
+        self._releitura = {"releitura_esperas": tuple(releitura_esperas), "dormir": dormir}
 
     async def get_property(self, code: str) -> PropertyData | None:
         """Fetch property data by code.
@@ -237,7 +241,7 @@ class VistaRESTAdapter:
 
     def _client(self) -> VistaClient:
         return VistaClient(self._base_url, self._api_key, http_client=self._http_client,
-                           incluir_nao_publicados=self._incluir_nao_publicados, **self._rate)
+                           incluir_nao_publicados=self._incluir_nao_publicados, **self._rate, **self._releitura)
 
     async def get_imovel(self, code: str) -> Imovel | None:
         """Full canonical listing for one code.

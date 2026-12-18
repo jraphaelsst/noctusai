@@ -12,11 +12,12 @@ calibration gap addressed by `mcp/vista/calibration.py`.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
 import time
-from typing import Any, Mapping, Optional
+from typing import Any, Awaitable, Callable, Mapping, Optional, Sequence, TypeVar
 
 import httpx
 from noctusai_lib.integrations import rate_limit
@@ -43,6 +44,13 @@ RATE_BUCKET = "vista"
 #: applied by `_request_once` to `ENDPOINTS_POR_IMOVEL` only -- `/imoveis/listar` (the catalog sync) is deliberately untouched.
 #: 🔴 Whether the WRITES (`PUT /imoveis/detalhes`, `/imoveis/videos`) honour the flags is UNPROVEN (owner attests on ONE11120).
 INCLUIR_NAO_PUBLICADOS = True
+
+#: Waits (seconds) between the re-reads of the `Video` relation after a `/imoveis/videos` write, before the write is declared not
+#: applied. Vista's relation read is EVENTUALLY consistent after a write (prod 2026-12-17 18:41 UTC, ONE8048: the read right after
+#: the POST did not list the new entry; a read a minute later did -- VideoCodigo 2, Destaque Sim). Bounded: 3 re-reads over 9 s.
+RELEITURA_ESPERAS: tuple[float, ...] = (2.0, 3.0, 4.0)
+
+_T = TypeVar("_T")
 PARAMS_NAO_PUBLICADOS = {"showInternal": 1, "showSuspended": 1}
 # NOC-REMEDIATE[vista-listar-nao-publicados]: `/imoveis/listar` stays flag-less (the catalog sync never lists pending listings); probe read-only whether the flags widen it before adding it here — 2026-12-16
 ENDPOINTS_POR_IMOVEL = frozenset({"/imoveis/detalhes", "/imoveis/videos"})
@@ -337,7 +345,13 @@ class VistaClient:
         rate_burst: Optional[float] = None,
         pooled: bool = False,
         incluir_nao_publicados: bool = INCLUIR_NAO_PUBLICADOS,
+        releitura_esperas: Sequence[float] = RELEITURA_ESPERAS,
+        dormir: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ):
+        # Read-after-write confirmation of the `Video` relation: bounded re-reads (`RELEITURA_ESPERAS`); `dormir` is the wait seam
+        # (tests inject a recorder that never sleeps).
+        self._releitura_esperas = tuple(float(e) for e in releitura_esperas)
+        self._dormir = dormir
         # Pacing: every call crosses `rate_limit.acquire_async(rate_bucket)`. The default bucket is the shared "vista" one
         # (5 rps / burst 10, env `NOC_RL_VISTA_RPS|BURST`). A multi-tenant product gives each org its OWN bucket
         # (`vista:<org_id>`) and, optionally, its own `rate_per_sec` -- one org's batch never starves another's.
@@ -1105,6 +1119,22 @@ class VistaClient:
         lido = await self.detalhes_imovel(codigo, fields=["Codigo", {RELACAO_VIDEO: list(VIDEO_SUBCAMPOS)}])
         return parse_imovel_videos((unwrap_keyed_record(lido.data, codigo) or {}).get(RELACAO_VIDEO))
 
+    async def _reler_relacao(self, codigo: str, extrair: Callable[[list[ImovelVideo]], _T],
+                             aplicado: Callable[[_T], bool]) -> tuple[_T, int]:
+        """Read the relation back after a write until `aplicado(extrair(relacao))`, re-reading after each wait of
+        `RELEITURA_ESPERAS` (Vista's read is eventually consistent after a write -- vista.md § Video relation, read-after-write
+        lag). Returns the last extracted value and how many reads it took; the caller decides what a never-applied value means.
+        Bounded by construction: 1 + len(esperas) reads, never a write."""
+        valor = extrair(await self.ler_relacao_videos(codigo))
+        leituras = 1
+        for espera in self._releitura_esperas:
+            if aplicado(valor):
+                break
+            await self._dormir(espera)
+            valor = extrair(await self.ler_relacao_videos(codigo))
+            leituras += 1
+        return valor, leituras
+
     async def cadastrar_video_imovel(self, codigo: str, video_url: str) -> VistaCallResult:
         """Add a YouTube video to the listing's `Video` relation as the featured, shown entry and PROVE it landed.
 
@@ -1113,20 +1143,38 @@ class VistaClient:
         `cadastro={"fields": {"Video": "<full URL>", "Destaque": "Sim", "ExibirNoSite": "Sim"}}`. `Video` is the FULL watch URL (a
         bare id is refused `O video 0 informado (...) não é uma URL válida.`); there is no `Tipo` in the documented payload, so none
         is sent. Vista answers `200 Ok` even when it created nothing, so the relation is read BEFORE and AFTER the POST: success
-        requires a NEW entry (an `id_vista` absent before) holding this video id, else `VistaWriteNotApplied`."""
+        requires a NEW entry (an `id_vista` absent before) holding this video id, else `VistaWriteNotApplied`. The read after the POST
+        is a bounded RE-read (`_reler_relacao`, `RELEITURA_ESPERAS`): Vista's relation read is eventually consistent after a write
+        (prod 2026-12-17, ONE8048). Idempotent: a video the relation already holds is never POSTed again (a duplicate entry) --
+        its entry is promoted (`_alterar_video`), or nothing is written when it is already featured + shown."""
         vid = youtube_id(video_url)
         if not codigo or not str(codigo).strip() or not vid:
             raise ValueError("cadastrar_video_imovel needs the imovel codigo and a YouTube link")
-        antes = {v.id_vista for v in await self.ler_relacao_videos(codigo) if v.id_vista}
+        relacao = await self.ler_relacao_videos(codigo)
+        # Idempotency: the relation already holds this video (an earlier POST whose read-back lagged, a manual add) -> never POST
+        # again (that creates a DUPLICATE entry); make the existing entry featured + shown instead, proven by its read-back.
+        proprias = [v for v in relacao if youtube_id(v.video) == vid and v.id_vista]
+        if proprias:
+            visivel = next((v for v in proprias if v.destaque and v.exibir_no_site is not False), None)
+            if visivel is not None:
+                return VistaCallResult(None, 200, 0, "/imoveis/videos", [],
+                                       detalhe=f"já estava na lista de vídeos (código {visivel.id_vista}); nada foi enviado")
+            feito = await self._alterar_video(codigo, str(proprias[0].id_vista), destaque=True, exibir=True)
+            feito.detalhe = f"já estava na lista de vídeos (código {proprias[0].id_vista}); destacado, {feito.detalhe}"
+            return feito
+        antes = {v.id_vista for v in relacao if v.id_vista}
         escrita = await self._escrever_videos("POST", {"imovel": codigo},
                                               {"Video": YOUTUBE_WATCH + vid, "Destaque": "Sim", "ExibirNoSite": "Sim"})
-        depois = await self.ler_relacao_videos(codigo)
-        novas = [v for v in depois if youtube_id(v.video) == vid and v.id_vista not in antes]
+        novas, leituras = await self._reler_relacao(
+            codigo, lambda depois: [v for v in depois if youtube_id(v.video) == vid and v.id_vista not in antes], bool)
         if not novas:
             raise VistaWriteNotApplied(
                 escrita.status,
-                f"O Vista respondeu Ok, mas o vídeo {vid} não apareceu na lista de vídeos do imóvel {codigo} (nada foi criado).",
+                f"O Vista respondeu Ok, mas o vídeo {vid} não apareceu na lista de vídeos do imóvel {codigo} "
+                f"({leituras} releituras em {sum(self._releitura_esperas):g} s; nada foi criado).",
                 "/imoveis/videos")
+        if leituras > 1:
+            logger.info("Vista Video relation POST on %s: video %s listed only on read %d (read-after-write lag)", codigo, vid, leituras)
         return escrita
 
     async def ocultar_video_imovel(self, codigo: str, id_vista: str) -> VistaCallResult:
@@ -1191,7 +1239,8 @@ class VistaClient:
         for nome, chave in chaves:
             escrita = await self._escrever_videos("PUT", {"imovel": codigo, "codigo_video": chave}, campos)
             status = escrita.status
-            depois = next((v for v in await self.ler_relacao_videos(codigo) if v.id_vista == id_vista), None)
+            depois, _ = await self._reler_relacao(
+                codigo, lambda rel: next((v for v in rel if v.id_vista == id_vista), None), _aplicado)
             if _aplicado(depois):
                 escrita.detalhe = f"endereçado por {nome} {chave}"
                 logger.info("Vista Video relation PUT on %s entry %s applied with codigo_video=%s (%s)", codigo, id_vista, chave, nome)

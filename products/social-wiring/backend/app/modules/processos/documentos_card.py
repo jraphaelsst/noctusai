@@ -86,7 +86,8 @@ def linhas_no_card(dados: Any, lados: Iterable[str], certificandos: Iterable[Any
 
 def linhas_das_pessoas(pessoas: Mapping[str, Iterable[Any]], certificandos: Iterable[Any], arquivos: Arquivos, *, hoje: date) -> dict[str, NoCard]:
     """The same rule over people given by side: the card's signers, or the people the team linked to their Social Wiring lead
-    (`leads_das_partes`). Each needs `cliente_id`, `conjuge_cliente_id`, `certidoes` and a name. Certidões are judged on `hoje`."""
+    (`leads_das_partes`). Each needs `cliente_id`, `conjuge_cliente_id`, `certidoes` and a name. Certidões are judged on `hoje`. A key
+    `conjuge_<lado>` holds that side's spouses recorded in the sale (their identity rows are theirs; see `documentos_etapas.DO_CARD`)."""
     pessoas = {lado: list(ps) for lado, ps in pessoas.items()}
     certifica = {p.cliente_id for p in certificandos}
     out: dict[str, NoCard] = {}
@@ -97,9 +98,12 @@ def linhas_das_pessoas(pessoas: Mapping[str, Iterable[Any]], certificandos: Iter
                 out[chave] = NoCard(tuple(soltos))
             continue
         de_certidao = any(onde == "certidao" for onde, _ in fontes)
-        donos = [p for p in pessoas.get(parte, ()) if not de_certidao or p.cliente_id in certifica]
+        # the spouses recorded IN THIS SALE (`conjuge_<lado>`, the parties' leads only): they answer a couple's fact, and a side's
+        # certidões are theirs too when the card's rule certifies them (they sign the deed beside their spouse)
+        casais = pessoas.get(f"conjuge_{parte}", [])
+        donos = [p for p in (*pessoas.get(parte, ()), *(casais if de_certidao else ())) if not de_certidao or p.cliente_id in certifica]
 
-        lidos = {p.cliente_id: _da_pessoa(p, donos, fontes, arquivos, hoje) for p in donos}
+        lidos = {p.cliente_id: _da_pessoa(p, [*donos, *casais], fontes, arquivos, hoje) for p in donos}
         if not any(ids or velhas for ids, velhas in lidos.values()):
             continue
         nome = {p.cliente_id: p.nome or p.nome_cadastro or "Pessoa sem nome" for p in donos}

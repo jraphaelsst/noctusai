@@ -1,10 +1,11 @@
 /**
  * What the contract still needs, next to "Gerar minuta" (owner decision 2026-12-14): the documents that are not in the system yet, grouped by
  * stage, each leading to its row of the checklist; the missing data, a second list; what stops it; and where the sale and the linked
- * atendimento disagree (both values, the sale's is the one used). Everything comes from the server's readiness.
+ * atendimento disagree (both values, the sale's is the one used); and where each spouse in the contract came from, with a warning when it is the
+ * atendimento's because the sale has none yet (2026-12-17). Everything comes from the server's readiness.
  */
 import { fData } from "../../format";
-import type { CertidaoVencida, DiferencaMinuta, DocumentoFaltando, ProntidaoMinuta } from "../../types";
+import type { CertidaoVencida, ConjugeMinuta, DiferencaMinuta, DocumentoFaltando, ProntidaoMinuta } from "../../types";
 import { Meta } from "../ui";
 
 /** The DOM id of a checklist row: the missing-document list leads to it. */
@@ -92,5 +93,38 @@ export function Diferencas({ itens, aConferir }: { itens: DiferencaMinuta[]; aCo
         </div>
       ) : null}
     </>
+  );
+}
+
+const REGIME: Record<string, string> = {
+  comunhao_parcial: "comunhão parcial", comunhao_universal: "comunhão universal", separacao_total: "separação total",
+  separacao_obrigatoria: "separação obrigatória", participacao_final_aquestos: "participação final nos aquestos",
+};
+
+/** The spouse each party carries into the contract and where it came from: the sale (as recorded in the qualification) or, while the sale has
+ *  none, the atendimento -- then a warning asks the team to record it in the sale. */
+export function ConjugesDaMinuta({ itens }: { itens: ConjugeMinuta[] }) {
+  if (!itens.length) return null;
+  const doCard = itens.filter((c) => c.origem === "atendimento");
+  return (
+    <div className="space-y-1" data-testid="minuta-conjuges">
+      <p className="text-base font-medium">Cônjuges no contrato:</p>
+      <ul className="space-y-2">
+        {itens.map((c) => {
+          const extra = [c.regime_de_bens ? REGIME[c.regime_de_bens] ?? c.regime_de_bens : "", c.data_casamento ? `casamento em ${fData(c.data_casamento)}` : ""].filter(Boolean).join(", ");
+          return (
+            <li key={`${c.lado}-${c.cliente_id}`} data-origem={c.origem}>
+              <span className="font-medium">{c.conjuge_nome ?? "Cônjuge sem nome"}</span>, cônjuge de {c.nome ?? `quem ${c.lado === "vendedor" ? "vende" : "compra"}`} ({c.lado})
+              <Meta>{c.origem === "venda" ? "Registrado nesta venda" : "Vindo do atendimento: ainda não registrado nesta venda"}{extra ? ` · ${extra}` : ""}</Meta>
+            </li>
+          );
+        })}
+      </ul>
+      {doCard.length ? (
+        <p role="note" data-testid="minuta-conjuge-do-atendimento" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          {doCard.length === 1 ? "O cônjuge acima veio do atendimento" : "Alguns cônjuges acima vieram do atendimento"}, não desta venda. Registre o cônjuge na venda, em "Cônjuges, procuradores, representantes e empresas", para o contrato usar o desta negociação.
+        </p>
+      ) : null}
+    </div>
   );
 }

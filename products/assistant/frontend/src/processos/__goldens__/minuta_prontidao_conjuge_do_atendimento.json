@@ -1,0 +1,39 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/minuta/prontidao",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "pronto": true,
+        "documentos_faltando": [],
+        "documentacao_completa": true,
+        "faltando": [],
+        "bloqueios": [],
+        "confirmacoes_pendentes": [],
+        "diferencas": [],
+        "a_conferir": [],
+        "conjuges": [
+          {
+            "lado": "vendedor",
+            "cliente_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Fulano de Tal",
+            "conjuge_cliente_id": "00000000-0000-4000-8000-000000000003",
+            "conjuge_nome": "Elisa Do Card",
+            "origem": "atendimento",
+            "regime_de_bens": "comunhao_parcial",
+            "data_casamento": "2005-06-01"
+          }
+        ],
+        "atendimento": {
+          "atendimento_id": "00000000-0000-4000-8000-000000000004",
+          "cliente_nome": "Beltrana Exemplo",
+          "contrato_id": "00000000-0000-4000-8000-000000000005"
+        }
+      }
+    }
+  }
+}

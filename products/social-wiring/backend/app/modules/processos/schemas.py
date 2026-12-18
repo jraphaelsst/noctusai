@@ -9,7 +9,7 @@ import re
 from typing import Any, Literal, Optional
 from uuid import UUID
 
-from pydantic import Field, StrictBool, StrictInt, StrictStr
+from pydantic import Field, StrictBool, StrictInt, StrictStr, field_validator
 
 from noctusai_lib.api import StrictHttpModel
 
@@ -192,6 +192,56 @@ class ParteLeadIn(Base):
     novo_cliente_id: Optional[UUID] = None
 
 
+RegimeDeBens = Literal["comunhao_parcial", "comunhao_universal", "separacao_total", "separacao_obrigatoria", "participacao_final_aquestos"]
+DataIso = Optional[StrictStr]
+
+
+def _data_iso(v: Optional[str]) -> Optional[str]:
+    from datetime import date
+
+    if v is None:
+        return None
+    try:
+        return date.fromisoformat(v).isoformat()
+    except ValueError:
+        raise ValueError("data_invalida") from None
+
+
+class ConjugeIn(Base):
+    """`conjuge_vinculado` (`cliente_id` = the spouse of `conjuge_de` IN THIS SALE) / `vinculo_do_conjuge_corrigido` (`cliente_id` = the spouse
+    linked now, `novo_cliente_id` = who replaces them -- the same one to change the regime / date; null takes the link off). The regime is the
+    seed's closed vocabulary (`civil_status.REGIME_BENS_VALORES`)."""
+    conjuge_de: UUID
+    cliente_id: UUID
+    novo_cliente_id: Optional[UUID] = None
+    regime_de_bens: Optional[RegimeDeBens] = None
+    data_casamento: DataIso = None
+
+    @field_validator("data_casamento")
+    @classmethod
+    def _data(cls, v: Optional[str]) -> Optional[str]:
+        return _data_iso(v)
+
+
+class ParticipanteIn(Base):
+    """`participante_vinculado` / `vinculo_do_participante_corrigido`: an EMPRESA on a side (`papel` comprador|vendedor, `tipo` empresa), a
+    procurador of a party / the representante legal of an EMPRESA party (`de_tipo` + `de_id`), an anuente / interveniente (optional `lado`).
+    The correction names the one linked now (`id`) and who replaces them (`novo_id`; null takes them off)."""
+    papel: Literal["comprador", "vendedor", "procurador", "anuente", "interveniente", "representante_legal"]
+    tipo: Literal["pessoa", "empresa"]
+    id: UUID
+    de_tipo: Optional[Literal["pessoa", "empresa"]] = None
+    de_id: Optional[UUID] = None
+    lado: Optional[Literal["comprador", "vendedor"]] = None
+    novo_id: Optional[UUID] = None
+
+
+class CadastroEmpresaIn(StrictHttpModel):
+    """`POST /{pid}/partes/empresas/cadastro`: a company nobody found, created IN Social Wiring by its CNPJ (validated) and razão social."""
+    cnpj: StrictStr = Field(min_length=14, max_length=18)
+    razao_social: StrictStr = Field(min_length=2, max_length=200)
+
+
 class ProximaAcaoRemovidaIn(Base):
     trilha: StrictStr
 
@@ -233,6 +283,8 @@ MODELOS: dict[str, type[Base]] = {
     "processo_cancelado": MotivoIn, "processo_reaberto": ReabertoIn, "processo_arquivado": ReabertoIn, "processo_desarquivado": ReabertoIn, "comentario_adicionado": ComentarioIn, "acesso_concedido": AcessoIn,
     "acesso_revogado": AcessoIn, "proxima_acao_definida": ProximaAcaoIn, "escrevente_definido": EscreventeDefinidoIn, "imovel_vinculado": ImovelVinculadoIn, "atendimento_vinculado": AtendimentoVinculadoIn,
     "vinculo_do_atendimento_corrigido": AtendimentoVinculadoIn, "parte_vinculada_ao_lead": ParteLeadIn, "vinculo_da_parte_corrigido": ParteLeadIn,
+    "conjuge_vinculado": ConjugeIn, "vinculo_do_conjuge_corrigido": ConjugeIn, "participante_vinculado": ParticipanteIn,
+    "vinculo_do_participante_corrigido": ParticipanteIn,
     "proxima_acao_removida": ProximaAcaoRemovidaIn,
     "campos_da_trilha_atualizados": CamposIn, "subetapa_corrigida": CorrecaoIn, "etapa_movida_manualmente": EtapaMovidaIn,
     "anuncio_retirado": Base, "anuncio_reativado": Base,
@@ -274,7 +326,7 @@ class MinutaGerarIn(Base):
 
 class DocumentoIn(StrictHttpModel):
     """POST /{id}/documentos/uploads (D26): metadata of ONE document, optionally tied to a track step as its evidence."""
-    parte: Literal["comprador", "vendedor", "imovel", "venda"]
+    parte: Literal["comprador", "vendedor", "imovel", "venda", "conjuge_comprador", "conjuge_vendedor"]
     tipo: Literal["pessoal", "certidao", "contrato"]
     nome: StrictStr = Field(min_length=1, max_length=200)
     mime: StrictStr = Field(min_length=3, max_length=100, pattern=r"^[\w.+-]+/[\w.+-]+$")
@@ -295,7 +347,7 @@ class DocumentoMarcaIn(StrictHttpModel):
     """POST /{id}/documentos/marcas (rev10): a person marks a checklist row of the sale received (e.g. an e-mail, which is no file) or not
     applicable (no prenuptial agreement), or takes the mark back (`falta`). The row is the catalog's `categoria` + `parte`; no free text."""
     categoria: StrictStr = Field(min_length=1, max_length=60)
-    parte: Literal["comprador", "vendedor", "imovel", "venda"]
+    parte: Literal["comprador", "vendedor", "imovel", "venda", "conjuge_comprador", "conjuge_vendedor"]
     situacao: Literal["recebido", "nao_se_aplica", "falta"]
 
 
