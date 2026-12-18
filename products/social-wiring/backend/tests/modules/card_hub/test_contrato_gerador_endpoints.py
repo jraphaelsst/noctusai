@@ -185,6 +185,11 @@ def _documento_estado_civil(cliente_id: str) -> dict:
     return {
         "id": str(uuid4()), "org_id": ORG_ID, "cliente_id": cliente_id,
         "tipo_documento": "certidao_casamento", "deleted_at": None,
+        # The NOT NULL file columns (migration 057): every real row has them,
+        # and the financing tab now lists the person's rows (migration 435).
+        "storage_path": f"{ORG_ID}/clientes/{cliente_id}/certidao.pdf",
+        "nome_original": "certidao.pdf", "mime_type": "application/pdf",
+        "tamanho_bytes": 10, "enviado_por": None,
         "extracao_descartada_em": None,
         "extracao_data_emissao": (hoje() - timedelta(days=10)).isoformat(),
         "extracao_data_emissao_confianca": "alta", "extracao_data_emissao_rotulo": None,

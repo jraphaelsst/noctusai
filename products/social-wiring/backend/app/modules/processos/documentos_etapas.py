@@ -185,7 +185,8 @@ DO_CARD: dict[str, tuple[str, tuple[tuple[str, tuple[str, ...]], ...]]] = {
     **{f"comprovante_endereco_{p}": (p, (("cliente", ("comprovante_endereco",)),)) for p, _ in PESSOAS},
     **{f"identidade_conjuge_{p}": (f"conjuge_{p}", (("cliente", ("rg", "cnh", "cin")),)) for p, _ in PESSOAS},
     "ficha_banco_comprador": ("comprador", (("cliente", ("ficha_cadastral",)),)),
-    "extrato_fgts_comprador": ("comprador", (("atendimento", ("extratos_fgts",)),)),
+    # The FGTS statement is the buyer's own (person box, migration 435); a legacy copy still on the deal answers too.
+    "extrato_fgts_comprador": ("comprador", (("cliente", ("extratos_fgts",)), ("atendimento", ("extratos_fgts",)))),
     "matricula": ("imovel", (("imovel", ("matricula",)),)),
     "iptu": ("imovel", (("imovel", ("guia_iptu",)),)),
     "cnd_iptu": ("imovel", (("imovel", ("cnd_iptu",)),)),
