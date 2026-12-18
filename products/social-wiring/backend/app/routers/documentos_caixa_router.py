@@ -1,10 +1,12 @@
 """Move documents stored outside their owner box into it (`app.services.documento_caixas_mover`).
 
   POST /api/documentos/caixas/mover   {cliente_ids?, imovel_codigos?, todos=false, dry_run=true, org_id?}
-      -> {data: {confirmado, etapa, lote_id, contagens{documentos,novos,duplicados,pessoas,movidos}, cliente_ids, linhas, imovel}}
+      -> {data: {confirmado, lote_id, contagens{documentos,novos,duplicados,pessoas,imoveis,movidos,sem_imovel},
+                 cliente_ids, imovel_codigos, linhas, sem_imovel}}
 
-Dry run by default (ZERO writes). Confirmed runs follow the staged rollout: piloto (1 person) -> teste (2+ people) ->
-geral (`todos`), each stage needing the previous ones confirmed (409 otherwise). Access tier: PLATFORM
+Dry run by default (ZERO writes). A confirmed run of any scope moves (no staged gate, owner 2026-12-18) and is recorded
+in `documento_caixa_lotes` as telemetry. Rows whose imóvel is not unambiguous come back under `sem_imovel`, unmoved.
+Access tier: PLATFORM
 (`require_platform_admin_or_service`; the `noctus.sw.documentos_para_caixa` MCP tool's route): strict 401 without a
 credential, 403 for anyone who is not a platform admin or a platform service key. `org_id` defaults to the caller's org.
 """
@@ -12,7 +14,7 @@ credential, 403 for anyone who is not a platform admin or a platform service key
 from typing import Any, Optional
 from uuid import UUID
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends
 from pydantic import Field
 
 from noctusai_lib.api import StrictHttpModel
@@ -42,14 +44,11 @@ async def mover(corpo: MoverIn, auth: tuple = Depends(require_platform_admin_or_
                 client: Any = Depends(get_card_hub_client),
                 storage: StorageBackend = Depends(get_storage_backend)) -> dict[str, Any]:
     org_id = corpo.org_id or coerce_org_uuid(auth[2])
-    try:
-        dados = await mover_svc.mover(
-            client, storage, org_id,
-            cliente_ids=[str(c) for c in corpo.cliente_ids], imovel_codigos=corpo.imovel_codigos, todos=corpo.todos,
-            confirmar=not corpo.dry_run, por=caller_user_id(auth),
-        )
-    except mover_svc.EtapaNaoLiberada as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from None  # detail-safe: domain-authored pt-BR stage message (EtapaNaoLiberada)
+    dados = await mover_svc.mover(
+        client, storage, org_id,
+        cliente_ids=[str(c) for c in corpo.cliente_ids], imovel_codigos=corpo.imovel_codigos, todos=corpo.todos,
+        confirmar=not corpo.dry_run, por=caller_user_id(auth),
+    )
     return {"data": dados}
 
 

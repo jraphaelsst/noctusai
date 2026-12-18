@@ -1,30 +1,28 @@
 """``noctus.sw.documentos_para_caixa`` — move social-wiring documents stored outside their owner box into it.
 
-Owner rule (2026-12-16): every document tipo has ONE owner box -- the PERSON (RG, CPF, estado civil, residência,
-renda / financiamento, certidões pessoais), the IMÓVEL (matrícula, IPTU, certidões do imóvel, condomínio, planta) or
-the NEGOCIAÇÃO (only what exists because of the deal: ITBI, proposta / contrato do banco). Before it, the funnel card's
-financing tab stored the person's own papers on the deal (``atendimento_documentos``). This tool moves each one to the
-person (``cliente_documentos``): the same stored file (never copied, never deleted), the deal kept as provenance, the
-deal row soft-deleted with a pointer to its destination, one ``documento_movido`` fact -- ONE transaction per document.
-Idempotent: a moved row is never moved again. A person who already holds the same file (same tipo and same storage path,
-or same tipo, size and sha256) gets the deal row LINKED, not a second copy.
+Owner rule (2026-12-16, widened 2026-12-18): every document tipo has ONE owner box -- the PERSON (RG, CPF, estado
+civil, residência, renda / financiamento, certidões pessoais), the IMÓVEL (matrícula, IPTU, certidões do imóvel,
+condomínio, planta, fotos) or the NEGOCIAÇÃO (only what exists because of the deal itself: ITBI, proposta / contrato do
+banco). This tool moves what is stored in the wrong box:
+  - person tipos on a deal (``atendimento_documentos``)            -> the person (``cliente_documentos``);
+  - imóvel tipos on a deal or on a person (``cliente_documentos``)  -> the NEGOTIATION'S imóvel (``imovel_documentos``).
+    A row whose imóvel is not unambiguous (no deal with an imóvel, several imóveis, an imóvel not in the registry) is
+    reported under ``sem_imovel`` and NOT moved -- never guessed.
+Each move: the same stored file (never copied, never deleted), the source kept as provenance, the source row
+soft-deleted with a pointer to its destination, one ``documento_movido`` fact -- ONE transaction per document.
+Idempotent: a moved row is never moved again. A box that already holds the same file (same tipo and same storage path,
+or same tipo, size and sha256) gets the source row LINKED, not a second copy.
 
-  confirm=False (default)  POST /api/documentos/caixas/mover {…, dry_run: true}   -> rows, targets, duplicates; ZERO writes
-  confirm=True             POST {…, dry_run: false}                                -> moves; records the run (its stage)
+  confirm=False (default)  POST /api/documentos/caixas/mover {…, dry_run: true}   -> rows, targets, duplicates,
+                                                                                    sem_imovel; ZERO writes
+  confirm=True             POST {…, dry_run: false}                                -> moves; records the run
 
-Scope: ``cliente_ids`` (people) or ``imovel_codigos`` (answered ``sem_regra_de_movimento`` until a writer stores imóvel
-papers outside the imóvel box) or ``all=True``. Returns counts and the person ids touched.
+Scope: ``cliente_ids`` (people), ``imovel_codigos`` (imóveis) or ``all=True``. Returns counts, the person ids and the
+imóvel códigos touched. No staged gate (owner 2026-12-18: "não quero criar regras que dificultem o uso agora"): any
+scope runs when confirmed. Every confirmed run is a ``documento_caixa_lotes`` fact (scope + counts) -- telemetry only.
 
-ROLLOUT PROCEDURE (owner, 2026-12-16: "um piloto pra validar, outros 2 ou 3 pra testar, e ai só dps de validar fan out")
-  1. piloto  -- pick ONE person with financing papers on a deal. Dry run:
-                  documentos_para_caixa(cliente_ids=["<uuid>"])
-               read the rows/targets/duplicates; then confirm=True. The owner opens that person's card and the deal's
-               financing tab and checks every file is there once and opens.
-  2. teste   -- 2 or 3 people (cliente_ids=[a, b, c]); dry run, confirm, owner validates the same way.
-               Refused (409) until a piloto moved >= 1 document.
-  3. geral   -- all=True; dry run first (counts only), then confirm. Refused until a piloto AND a teste moved >= 1
-               document each. Every confirmed run is a ``documento_caixa_lotes`` fact (append-only), so the order cannot
-               be skipped or rewritten.
+SUGGESTED USE (a habit, not a rule): dry-run first, read the rows and ``sem_imovel``; confirm on one person and open
+their card, the deal's financing tab and the imóvel page to see every file there once; then widen.
 Rules: products/social-wiring/backend/app/services/documento_caixas_mover.py.
 
 Config (env, repo-root ``.env``, read by ``tools.noctus.sw._config``): ``NOCTUS_SW_URL`` + ``NOCTUS_SW_SERVICE_KEY``
@@ -98,22 +96,22 @@ def documentos_para_caixa(
     resultado = dados.get("data") if isinstance(dados, dict) and "data" in dados else dados
     resultado = resultado if isinstance(resultado, dict) else {}
     return {"status": "moved" if confirm else "dry_run", "http_status": resp.status_code,
-            "etapa": resultado.get("etapa"), "contagens": resultado.get("contagens"),
-            "cliente_ids": resultado.get("cliente_ids"), "lote_id": resultado.get("lote_id"),
-            "linhas": resultado.get("linhas"), "imovel": resultado.get("imovel")}
+            "contagens": resultado.get("contagens"), "cliente_ids": resultado.get("cliente_ids"),
+            "imovel_codigos": resultado.get("imovel_codigos"), "lote_id": resultado.get("lote_id"),
+            "linhas": resultado.get("linhas"), "sem_imovel": resultado.get("sem_imovel")}
 
 
 def register(server) -> None:
     @server.tool(
         name="noctus.sw.documentos_para_caixa",
         description=("Move social-wiring documents stored outside their owner box into it (owner rule: every document tipo "
-                     "has ONE box - pessoa / imovel / negociacao). Today: the person's own financing papers stored on a deal "
-                     "-> the person (same file, deal kept as provenance, deal row soft-deleted, one event; idempotent; a "
-                     "duplicate is linked, not copied). Scope cliente_ids=[uuid,...] | imovel_codigos=[...] | all=True. "
-                     "confirm=False (default) is a dry run listing rows, targets and duplicates. Staged: piloto (1 person) "
-                     "-> teste (2+) -> all, each refused until the previous moved >= 1 document; the owner validates between "
-                     "stages. Returns counts + the person ids touched. Needs NOCTUS_SW_URL + NOCTUS_SW_SERVICE_KEY "
-                     "(fallback NOCTUS_SW_TOKEN)."),
+                     "has ONE box - pessoa / imovel / negociacao). Person tipos on a deal -> the person; imóvel tipos on a "
+                     "deal or a person -> the negotiation's imóvel (ambiguous imóvel -> reported sem_imovel, never moved). "
+                     "Same file, source kept as provenance, source row soft-deleted, one event; idempotent; a duplicate is "
+                     "linked, not copied. Scope cliente_ids=[uuid,...] | imovel_codigos=[...] | all=True. confirm=False "
+                     "(default) is a dry run listing rows, targets, duplicates and sem_imovel. No staged gate; each "
+                     "confirmed run is recorded as telemetry. Returns counts + the people and imóveis touched. Needs "
+                     "NOCTUS_SW_URL + NOCTUS_SW_SERVICE_KEY ""(fallback NOCTUS_SW_TOKEN)."),
     )
     def _documentos_para_caixa(cliente_ids: list[str] | None = None, imovel_codigos: list[str] | None = None,
                                all: bool = False, confirm: bool = False, org_id: str = "") -> dict:  # noqa: A002

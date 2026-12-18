@@ -23,10 +23,15 @@
 --                            a hard delete, and the storage object is shared (the person row points at the same path).
 --   documento_caixa_eventos  append-only, one row per stored or moved document: which box, which tipo, which
 --                            subject. Telemetry of what lands where + the move's event (EOA).
---   documento_caixa_lotes    append-only ledger of the move tool's CONFIRMED runs: the staged rollout
---                            (piloto 1 pessoa -> teste 2+ pessoas -> geral) is enforced from these rows.
---   documento_mover_para_pessoa(...)  ONE transaction: insert the person row (or link an existing duplicate), mark
---                            the legacy row moved, append the event. Idempotent.
+--   imovel_documentos        + documento_origem_id / origem_tabela (the deal or person row it was moved from;
+--                            UNIQUE: one imóvel row per legacy row) + atendimento_origem_id (provenance).
+--   cliente_documentos /     + movido_para_imovel_documento_id, (cliente:) movido_em: an imóvel-tipo row stored on
+--   atendimento_documentos     the person or the deal moves to the IMÓVEL box (owner 2026-12-18: "os documentos
+--                              relativos ao imóvel também vão para o imóvel").
+--   documento_caixa_lotes    append-only telemetry of the move tool's CONFIRMED runs (scope + counts). No gate.
+--   documento_mover_para_pessoa(...) / documento_mover_para_imovel(...)  ONE transaction each: insert the box row
+--                            (or link an existing duplicate), mark the legacy row moved, append the event.
+--                            Idempotent.
 --
 -- Safe order: apply BEFORE the image (additive; the previous image never reads the new columns/tables; the widened
 -- CHECK only adds a value). Idempotent. tier:org, service-role only.
@@ -81,6 +86,36 @@ ALTER TABLE social_wiring.atendimento_documentos
 COMMENT ON COLUMN social_wiring.atendimento_documentos.movido_para_documento_id IS
     'The person row (cliente_documentos) this deal row was moved to. The row is soft-deleted with '
     'delete_motivo=''movido_para_pessoa''; its storage object is shared, never removed. Migration 435.';
+
+-- ─── 3b. The imóvel box takes the imóvel tipos stored on a person or a deal ──
+-- (owner 2026-12-18). Destination = the negotiation's imóvel; a row whose imóvel is not unambiguous is never moved.
+
+ALTER TABLE social_wiring.imovel_documentos
+    ADD COLUMN IF NOT EXISTS documento_origem_id UUID,
+    ADD COLUMN IF NOT EXISTS origem_tabela TEXT,
+    ADD COLUMN IF NOT EXISTS atendimento_origem_id UUID
+        REFERENCES social_wiring.atendimentos (id) ON DELETE SET NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_sw_imovel_documentos_documento_origem
+    ON social_wiring.imovel_documentos (documento_origem_id)
+    WHERE documento_origem_id IS NOT NULL;
+
+COMMENT ON COLUMN social_wiring.imovel_documentos.documento_origem_id IS
+    'The cliente_documentos / atendimento_documentos row this one was moved from (documento_mover_para_imovel; '
+    'origem_tabela names which). Unique. Migration 435.';
+
+ALTER TABLE social_wiring.cliente_documentos
+    ADD COLUMN IF NOT EXISTS movido_para_imovel_documento_id UUID
+        REFERENCES social_wiring.imovel_documentos (id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS movido_em TIMESTAMPTZ;
+
+ALTER TABLE social_wiring.atendimento_documentos
+    ADD COLUMN IF NOT EXISTS movido_para_imovel_documento_id UUID
+        REFERENCES social_wiring.imovel_documentos (id) ON DELETE SET NULL;
+
+COMMENT ON COLUMN social_wiring.cliente_documentos.movido_para_imovel_documento_id IS
+    'The imóvel row (imovel_documentos) this person row was moved to; the row is soft-deleted with '
+    'delete_motivo=''movido_para_imovel'' and its storage object is shared, never removed. Migration 435.';
 
 -- ─── 4. Events: what lands in which box ──────────────────────────────────
 -- Append-only FACT log (seed `noctusai_lib.domain.fact_log`, config `app.services.documento_caixas.EVENTOS_LOG`):
@@ -229,10 +264,11 @@ CREATE INDEX IF NOT EXISTS idx_sw_documento_caixa_eventos_org_em
 CREATE INDEX IF NOT EXISTS idx_sw_documento_caixa_eventos_cliente
     ON social_wiring.documento_caixa_eventos (cliente_id) WHERE cliente_id IS NOT NULL;
 
--- ─── 5. The move tool's confirmed runs (staged rollout) ──────────────────
--- Append-only FACT log (config `app.services.documento_caixas.LOTES_LOG`): the gate reads it, nobody rewrites it.
+-- ─── 5. The move tool's confirmed runs (telemetry) ───────────────────────
+-- Append-only FACT log (config `app.services.documento_caixas.LOTES_LOG`): each confirmed run's scope and counts.
+-- Nothing reads it to allow or refuse a run (owner 2026-12-18).
 
--- fact-log-config: {"org_column":"org_id","probe_row":[["etapa","'piloto'"],["pessoas","1"],["documentos_movidos","1"]],"schema":"social_wiring","subject":[{"name":"por","type":"uuid"}],"table":"documento_caixa_lotes","tier":"org"}
+-- fact-log-config: {"org_column":"org_id","probe_row":[["pessoas","1"],["documentos_movidos","1"]],"schema":"social_wiring","subject":[{"name":"por","type":"uuid"}],"table":"documento_caixa_lotes","tier":"org"}
 
 SET search_path = social_wiring, public;
 
@@ -276,11 +312,13 @@ CREATE TRIGGER transition_log_erasures_no_truncate BEFORE TRUNCATE ON social_wir
 CREATE TABLE IF NOT EXISTS social_wiring.documento_caixa_lotes (
     id               uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id           uuid        NOT NULL,
-    etapa text NOT NULL CONSTRAINT documento_caixa_lotes_etapa_check CHECK (etapa IN ('piloto', 'teste', 'geral')),
+    todos boolean NOT NULL DEFAULT false,
     cliente_ids uuid[] NOT NULL DEFAULT '{}',
+    imovel_codigos text[] NOT NULL DEFAULT '{}',
     pessoas integer NOT NULL CONSTRAINT documento_caixa_lotes_pessoas_check CHECK (pessoas >= 0),
     documentos_movidos integer NOT NULL CONSTRAINT documento_caixa_lotes_movidos_check CHECK (documentos_movidos >= 0),
     duplicados integer NOT NULL DEFAULT 0 CONSTRAINT documento_caixa_lotes_duplicados_check CHECK (duplicados >= 0),
+    sem_imovel integer NOT NULL DEFAULT 0 CONSTRAINT documento_caixa_lotes_sem_imovel_check CHECK (sem_imovel >= 0),
     por uuid,
     created_at       timestamptz NOT NULL DEFAULT now()
 );
@@ -450,4 +488,100 @@ $$;
 
 REVOKE ALL ON FUNCTION social_wiring.documento_mover_para_pessoa(UUID, UUID, UUID, TEXT, UUID, UUID, UUID) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION social_wiring.documento_mover_para_pessoa(UUID, UUID, UUID, TEXT, UUID, UUID, UUID)
+    TO service_role;
+
+-- ─── 7. The imóvel move, in one transaction ──────────────────────────────
+--
+-- p_origem_tabela: 'cliente_documentos' or 'atendimento_documentos'. p_codigo: the negotiation's imóvel (decided by
+-- the caller; an ambiguous one is never sent). p_destino_existente: the imóvel row already holding the same file
+-- (linked, not copied). Returns the imóvel row id; a row already moved returns its destination and writes nothing.
+CREATE OR REPLACE FUNCTION social_wiring.documento_mover_para_imovel(
+    p_org UUID,
+    p_origem_tabela TEXT,
+    p_origem UUID,
+    p_codigo TEXT,
+    p_tipo TEXT,
+    p_lote UUID,
+    p_por UUID,
+    p_destino_existente UUID DEFAULT NULL
+) RETURNS UUID
+LANGUAGE plpgsql
+SET search_path = social_wiring, public
+AS $$
+DECLARE
+    v_origem RECORD;
+    v_cliente UUID;
+    v_atendimento UUID;
+    v_destino UUID;
+BEGIN
+    IF p_origem_tabela = 'cliente_documentos' THEN
+        SELECT id, storage_path, nome_original, mime_type, tamanho_bytes, retencao_ate, enviado_por, created_at,
+               deleted_at, movido_para_imovel_documento_id AS movido, cliente_id, atendimento_origem_id AS atendimento_id
+          INTO v_origem FROM social_wiring.cliente_documentos
+         WHERE id = p_origem AND org_id = p_org FOR UPDATE;
+    ELSIF p_origem_tabela = 'atendimento_documentos' THEN
+        SELECT id, storage_path, nome_original, mime_type, tamanho_bytes, retencao_ate, enviado_por, created_at,
+               deleted_at, movido_para_imovel_documento_id AS movido, NULL::uuid AS cliente_id, atendimento_id
+          INTO v_origem FROM social_wiring.atendimento_documentos
+         WHERE id = p_origem AND org_id = p_org FOR UPDATE;
+    ELSE
+        RAISE EXCEPTION 'origem % não é uma tabela de documentos movível', p_origem_tabela USING ERRCODE = 'P0001';
+    END IF;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'documento % não encontrado nesta org', p_origem USING ERRCODE = 'P0002';
+    END IF;
+    IF v_origem.movido IS NOT NULL THEN
+        RETURN v_origem.movido;
+    END IF;
+    IF v_origem.deleted_at IS NOT NULL THEN
+        RAISE EXCEPTION 'documento % foi excluído: não é movido', p_origem USING ERRCODE = 'P0001';
+    END IF;
+    PERFORM 1 FROM social_wiring.imovel_registry WHERE org_id = p_org AND codigo_canonical = p_codigo;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'imóvel % não encontrado nesta org', p_codigo USING ERRCODE = 'P0002';
+    END IF;
+    v_cliente := v_origem.cliente_id;
+    v_atendimento := v_origem.atendimento_id;
+    IF p_destino_existente IS NOT NULL THEN
+        SELECT id INTO v_destino FROM social_wiring.imovel_documentos
+         WHERE id = p_destino_existente AND org_id = p_org AND codigo = p_codigo
+           AND tipo_documento = p_tipo AND deleted_at IS NULL;
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'destino % não é um documento vivo deste imóvel e deste tipo', p_destino_existente
+                USING ERRCODE = 'P0001';
+        END IF;
+    ELSE
+        INSERT INTO social_wiring.imovel_documentos (
+            org_id, codigo, storage_path, nome_original, mime_type, tamanho_bytes, tipo_documento, retencao_ate,
+            enviado_por, created_at, documento_origem_id, origem_tabela, atendimento_origem_id)
+        VALUES (
+            p_org, p_codigo, v_origem.storage_path, v_origem.nome_original, v_origem.mime_type,
+            v_origem.tamanho_bytes, p_tipo, v_origem.retencao_ate, v_origem.enviado_por, v_origem.created_at,
+            v_origem.id, p_origem_tabela, v_atendimento)
+        RETURNING id INTO v_destino;
+    END IF;
+    IF p_origem_tabela = 'cliente_documentos' THEN
+        UPDATE social_wiring.cliente_documentos
+           SET movido_para_imovel_documento_id = v_destino, movido_em = now(), deleted_at = now(),
+               delete_motivo = 'movido_para_imovel', delete_solicitado_por = p_por
+         WHERE id = p_origem;
+    ELSE
+        UPDATE social_wiring.atendimento_documentos
+           SET movido_para_imovel_documento_id = v_destino, movido_em = now(), deleted_at = now(),
+               delete_motivo = 'movido_para_imovel', delete_solicitado_por = p_por
+         WHERE id = p_origem;
+    END IF;
+    INSERT INTO social_wiring.documento_caixa_eventos (
+        org_id, tipo_evento, caixa, tipo_documento, tabela, documento_id, cliente_id, imovel_codigo, atendimento_id,
+        origem_tabela, origem_documento_id, lote_id, duplicado, por)
+    VALUES (
+        p_org, 'documento_movido', 'imovel', p_tipo, 'imovel_documentos', v_destino, v_cliente, p_codigo,
+        v_atendimento, p_origem_tabela, v_origem.id, p_lote, p_destino_existente IS NOT NULL, p_por);
+    RETURN v_destino;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION social_wiring.documento_mover_para_imovel(UUID, TEXT, UUID, TEXT, TEXT, UUID, UUID, UUID)
+    FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION social_wiring.documento_mover_para_imovel(UUID, TEXT, UUID, TEXT, TEXT, UUID, UUID, UUID)
     TO service_role;

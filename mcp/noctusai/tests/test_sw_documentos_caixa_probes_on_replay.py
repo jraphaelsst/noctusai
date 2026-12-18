@@ -16,12 +16,13 @@ from tools.noctus.dev import verify_db_guards as vdg
 
 _SENT = re.compile(r"NOC_PROBE:(\w+):")
 _SEM_FIXTURE = {"cliente_documentos.documento_origem_unico", "atendimento_documentos.movido_para_fk",
-                "cliente_documentos.origem_entrada_check"}
+                "cliente_documentos.origem_entrada_check", "imovel_documentos.documento_origem_unico",
+                "cliente_documentos.movido_para_imovel_fk", "atendimento_documentos.movido_para_imovel_fk"}
 
 
 def test_document_box_probes_refuse_on_the_real_chain(pglite):
     probes = {p.id: p for p in vdg.DEFAULT_REGISTRY if p.migrations == ("435_documentos_caixa.sql",)}
-    assert len(probes) == 9
+    assert len(probes) == 12
     steps = mr._steps_for(Path(REPO_ROOT), "social-wiring", set(), "worktree", {})
     for pid, p in probes.items():
         steps.append({"product": "social-wiring", "file": pid, "sql": vdg.wrap_rollback_only(p.sql),

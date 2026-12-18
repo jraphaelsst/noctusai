@@ -16433,8 +16433,8 @@ _LEAD_FUNIL_PROBES: tuple[GuardProbe, ...] = (
 
 # ---------------------------------------------------------------------------
 # Registry — document boxes (migration 435): the product CHECKs of the two fact logs (their immutability / erasure
-# probes are derived from the seed fact-log marker), one person row per legacy row, the entry-origin CHECK and the
-# legacy row's FK to its destination. Self-provisioning where the table carries no FK (rolled back).
+# probes are derived from the seed fact-log marker), one person / imóvel row per legacy row, the entry-origin CHECK and
+# the legacy rows' FKs to their destination. Self-provisioning where the table carries no FK (rolled back).
 # ---------------------------------------------------------------------------
 
 _DOC_CAIXA_MIGRATIONS = ("435_documentos_caixa.sql",)
@@ -16444,8 +16444,8 @@ _DOC_CAIXA_EVENTO = (
     "    VALUES (v_id, gen_random_uuid(), 'documento_guardado', 'pessoa', 'rg', 'cliente_documentos', gen_random_uuid());"
 )
 _DOC_CAIXA_LOTE = (
-    f"    INSERT INTO {_SW_SCHEMA}.documento_caixa_lotes (id, org_id, etapa, pessoas, documentos_movidos)\n"
-    "    VALUES (v_id, gen_random_uuid(), 'piloto', 1, 1);"
+    f"    INSERT INTO {_SW_SCHEMA}.documento_caixa_lotes (id, org_id, pessoas, documentos_movidos)\n"
+    "    VALUES (v_id, gen_random_uuid(), 1, 1);"
 )
 
 
@@ -16492,35 +16492,38 @@ _DOC_CAIXA_PROBES: tuple[GuardProbe, ...] = (
         rationale="The event vocabulary is closed (guardado | movido) so every reader knows every event.",
     ),
     _doc_caixa_probe(
-        probe_id="documento_caixa_lotes.etapa_check", guard_name="documento_caixa_lotes_etapa_check",
-        fragment="documento_caixa_lotes_etapa_check",
-        setup_and_op=_DOC_CAIXA_LOTE.replace("'piloto'", "'tudo'"),
-        what="INSERT of a move run with an unknown rollout stage",
-        rationale="The staged rollout (piloto -> teste -> geral) is enforced from these rows; a free-text stage would bypass it.",
-    ),
-    _doc_caixa_probe(
         probe_id="documento_caixa_lotes.pessoas_check", guard_name="documento_caixa_lotes_pessoas_check",
         fragment="documento_caixa_lotes_pessoas_check",
-        setup_and_op=_DOC_CAIXA_LOTE.replace("'piloto', 1, 1", "'piloto', -1, 1"),
+        setup_and_op=_DOC_CAIXA_LOTE.replace("gen_random_uuid(), 1, 1", "gen_random_uuid(), -1, 1"),
         what="INSERT of a move run with a negative person count",
-        rationale="The gate counts the people each confirmed stage covered; a negative count would corrupt it.",
+        rationale="Each confirmed run records how many people it covered; a negative count would corrupt the telemetry.",
     ),
     _doc_caixa_probe(
         probe_id="documento_caixa_lotes.movidos_check", guard_name="documento_caixa_lotes_movidos_check",
         fragment="documento_caixa_lotes_movidos_check",
-        setup_and_op=_DOC_CAIXA_LOTE.replace("'piloto', 1, 1", "'piloto', 1, -1"),
+        setup_and_op=_DOC_CAIXA_LOTE.replace("gen_random_uuid(), 1, 1", "gen_random_uuid(), 1, -1"),
         what="INSERT of a move run with a negative moved count",
-        rationale="The run's counts are what the owner reads before approving the next stage; they cannot be negative.",
+        rationale="The run's counts are what the owner reads to see what moved; they cannot be negative.",
     ),
     _doc_caixa_probe(
         probe_id="documento_caixa_lotes.duplicados_check", guard_name="documento_caixa_lotes_duplicados_check",
         fragment="documento_caixa_lotes_duplicados_check",
         setup_and_op=(
-            f"    INSERT INTO {_SW_SCHEMA}.documento_caixa_lotes (id, org_id, etapa, pessoas, documentos_movidos, duplicados)\n"
-            "    VALUES (v_id, gen_random_uuid(), 'piloto', 1, 1, -1);"
+            f"    INSERT INTO {_SW_SCHEMA}.documento_caixa_lotes (id, org_id, pessoas, documentos_movidos, duplicados)\n"
+            "    VALUES (v_id, gen_random_uuid(), 1, 1, -1);"
         ),
         what="INSERT of a move run with a negative duplicate count",
         rationale="Duplicates linked instead of copied are reported per run; a negative count would corrupt the report.",
+    ),
+    _doc_caixa_probe(
+        probe_id="documento_caixa_lotes.sem_imovel_check", guard_name="documento_caixa_lotes_sem_imovel_check",
+        fragment="documento_caixa_lotes_sem_imovel_check",
+        setup_and_op=(
+            f"    INSERT INTO {_SW_SCHEMA}.documento_caixa_lotes (id, org_id, pessoas, documentos_movidos, sem_imovel)\n"
+            "    VALUES (v_id, gen_random_uuid(), 1, 1, -1);"
+        ),
+        what="INSERT of a move run with a negative not-moved (sem_imovel) count",
+        rationale="Rows left in place because their imóvel was ambiguous are reported per run; the count cannot be negative.",
     ),
     _doc_caixa_probe(
         probe_id="cliente_documentos.origem_entrada_check", guard_name="cliente_documentos_origem_entrada_check",
@@ -16568,6 +16571,52 @@ _DOC_CAIXA_PROBES: tuple[GuardProbe, ...] = (
         ),
         what="a deal document marked moved to a person row that does not exist",
         rationale="A moved deal document must point at a real person row, or the file disappears from every screen.",
+    ),
+    _doc_caixa_probe(
+        probe_id="imovel_documentos.documento_origem_unico", guard_name="uq_sw_imovel_documentos_documento_origem",
+        fragment="uq_sw_imovel_documentos_documento_origem",
+        setup_and_op=(
+            f"    PERFORM 1 FROM {_SW_SCHEMA}.imovel_documentos WHERE documento_origem_id IS NOT NULL LIMIT 1;\n"
+            "    IF NOT FOUND THEN\n"
+            "      RAISE EXCEPTION 'NOC_PROBE:no_fixture: no moved imóvel document yet';\n"
+            "    END IF;\n"
+            f"    INSERT INTO {_SW_SCHEMA}.imovel_documentos (org_id, codigo, storage_path, nome_original, mime_type,\n"
+            "      tamanho_bytes, tipo_documento, documento_origem_id)\n"
+            "    SELECT org_id, codigo, storage_path, nome_original, mime_type, tamanho_bytes, tipo_documento,\n"
+            f"      documento_origem_id FROM {_SW_SCHEMA}.imovel_documentos WHERE documento_origem_id IS NOT NULL LIMIT 1;"
+        ),
+        what="a second imóvel row for the same moved document",
+        rationale="One imóvel row per legacy row is what makes the move idempotent; a rerun must never copy a file twice.",
+    ),
+    _doc_caixa_probe(
+        probe_id="cliente_documentos.movido_para_imovel_fk",
+        guard_name="cliente_documentos_movido_para_imovel_documento_id_fkey",
+        fragment="cliente_documentos_movido_para_imovel_documento_id_fkey",
+        setup_and_op=(
+            f"    PERFORM 1 FROM {_SW_SCHEMA}.cliente_documentos LIMIT 1;\n"
+            "    IF NOT FOUND THEN\n"
+            "      RAISE EXCEPTION 'NOC_PROBE:no_fixture: no person document to point at a missing imóvel row';\n"
+            "    END IF;\n"
+            f"    UPDATE {_SW_SCHEMA}.cliente_documentos SET movido_para_imovel_documento_id = v_id\n"
+            f"     WHERE id = (SELECT id FROM {_SW_SCHEMA}.cliente_documentos LIMIT 1);"
+        ),
+        what="a person document marked moved to an imóvel row that does not exist",
+        rationale="A moved person document must point at a real imóvel row, or the file disappears from every screen.",
+    ),
+    _doc_caixa_probe(
+        probe_id="atendimento_documentos.movido_para_imovel_fk",
+        guard_name="atendimento_documentos_movido_para_imovel_documento_id_fkey",
+        fragment="atendimento_documentos_movido_para_imovel_documento_id_fkey",
+        setup_and_op=(
+            f"    PERFORM 1 FROM {_SW_SCHEMA}.atendimento_documentos LIMIT 1;\n"
+            "    IF NOT FOUND THEN\n"
+            "      RAISE EXCEPTION 'NOC_PROBE:no_fixture: no deal document to point at a missing imóvel row';\n"
+            "    END IF;\n"
+            f"    UPDATE {_SW_SCHEMA}.atendimento_documentos SET movido_para_imovel_documento_id = v_id\n"
+            f"     WHERE id = (SELECT id FROM {_SW_SCHEMA}.atendimento_documentos LIMIT 1);"
+        ),
+        what="a deal document marked moved to an imóvel row that does not exist",
+        rationale="A moved deal document must point at a real imóvel row, or the file disappears from every screen.",
     ),
 )
 

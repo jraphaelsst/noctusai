@@ -266,6 +266,63 @@ def documentos_das_pessoas(
     ]
 
 
+def imovel_da_negociacao(client: Any, org_id: UUID, atendimento_id: UUID) -> Optional[str]:
+    """The deal's imóvel (`atendimento_negociacao.imovel_codigo`, registry form), or None."""
+    rows = (
+        _t(client, "atendimento_negociacao").select("imovel_codigo")
+        .eq("org_id", str(org_id)).eq("atendimento_id", str(atendimento_id)).limit(1).execute()
+    ).data or []
+    codigo = str((rows[0].get("imovel_codigo") if rows else "") or "").strip().upper()
+    return codigo or None
+
+
+def _documento_imovel_out(item: dict) -> dict:
+    """An imóvel-box row (the imóvel page's own shape), in the tab's shape: archive-only here -- its readings live
+    on the imóvel page, so the tab neither shows nor waits on them."""
+    return {
+        "categoria_lgpd": None,
+        "retencao_ate": None,
+        **item,
+        **_CAMPOS_SEM_EXTRACAO,
+        "grupo": "imovel",
+        "caixa": "imovel",
+    }
+
+
+def documentos_do_imovel(
+    client: Any, org_id: UUID, atendimento_id: UUID, *, ja_listados: list[dict],
+) -> list[dict]:
+    """The imóvel-box rows of the deal's imóvel (owner 2026-12-18: property papers live on the imóvel and every
+    negotiation of it reads them). A row already listed -- same file, or moved from a listed row -- is skipped, so a
+    file is never listed twice. No imóvel on the deal, or one not in the registry, reads as none."""
+    codigo = imovel_da_negociacao(client, org_id, atendimento_id)
+    if codigo is None:
+        return []
+    from app.modules.imovel_hub import documentos_service as imovel_docs  # noqa: PLC0415 (import cycle via fontes)
+    from noctusai_lib.primitives.exceptions import NotFoundError  # noqa: PLC0415
+
+    try:
+        itens = imovel_docs.listar(client, org_id, codigo)["items"]
+    except NotFoundError:
+        return []
+    caminhos = {r.get("storage_path") for r in ja_listados if r.get("storage_path")}
+    ids = {str(r["id"]) for r in ja_listados}
+    from app.modules.imovel_hub import vinculo_legal  # noqa: PLC0415
+
+    linhas = {
+        str(r["id"]): r
+        for fonte in vinculo_legal.codigos_leitura(client, org_id, codigo)
+        for r in imovel_docs.STORE.listar_linhas(client, org_id, fonte)
+    }
+    fora: list[dict] = []
+    for item in itens:
+        linha = linhas.get(str(item["id"]), {})
+        if linha.get("storage_path") in caminhos or str(linha.get("documento_origem_id") or "") in ids:
+            continue
+        fora.append(_documento_imovel_out(item))
+    return fora
+
+
 def _saida(
     row: Optional[dict],
     atendimento_id: UUID,
@@ -406,6 +463,7 @@ def obter(
     documentos = [_documento_out(r, resolved) for r in linhas] + [
         _documento_pessoa_out(r, resolved) for r in da_pessoa
     ]
+    documentos += documentos_do_imovel(client, org_id, atendimento_id, ja_listados=[*linhas, *da_pessoa])
     return _saida(
         row, atendimento_id, documentos, _agente(client, org_id, row),
         tem_parcela_financiamento=_tem_parcela_financiamento(client, org_id, atendimento_id),
@@ -617,6 +675,27 @@ def _na_negociacao(
     return bool(rows) and (not vivo or not rows[0].get("deleted_at"))
 
 
+def _do_imovel(
+    client: Any, org_id: UUID, atendimento_id: UUID, documento_id: UUID, *, vivo: bool = True
+) -> Optional[str]:
+    """The código holding this imóvel-box row when it belongs to the deal's imóvel (live only unless `vivo=False`),
+    else None -- the tab acts on an imóvel row only through the imóvel's own store."""
+    codigo = imovel_da_negociacao(client, org_id, atendimento_id)
+    if codigo is None:
+        return None
+    from app.modules.imovel_hub import vinculo_legal  # noqa: PLC0415
+
+    rows = (
+        _t(client, "imovel_documentos").select("codigo,deleted_at")
+        .eq("org_id", str(org_id)).eq("id", str(documento_id)).limit(1).execute()
+    ).data or []
+    if rows and rows[0]["codigo"] in vinculo_legal.codigos_leitura(client, org_id, codigo) and (
+        not vivo or not rows[0].get("deleted_at")
+    ):
+        return str(rows[0]["codigo"])
+    return None
+
+
 def descartar_extracao(
     client: Any, org_id: UUID, cliente_id: UUID, documento_id: UUID, *,
     usuario_id: Optional[UUID],
@@ -651,14 +730,19 @@ async def url_do_documento(
     intent: str = "view",
 ) -> dict:
     atendimento_id = UUID(str(svc.resolve_atendimento_id(client, org_id, cliente_id)))
-    if not _na_negociacao(client, org_id, atendimento_id, documento_id) and _da_pessoa(
-        client, org_id, cliente_id, documento_id
-    ):
-        from app.modules.card_hub import documentos_service as docs_svc  # noqa: PLC0415
+    if not _na_negociacao(client, org_id, atendimento_id, documento_id):
+        if _da_pessoa(client, org_id, cliente_id, documento_id):
+            from app.modules.card_hub import documentos_service as docs_svc  # noqa: PLC0415
 
-        return await docs_svc.get_documento_url(
-            client, storage, org_id, cliente_id, documento_id, usuario_id=usuario_id, intent=intent,
-        )
+            return await docs_svc.get_documento_url(
+                client, storage, org_id, cliente_id, documento_id, usuario_id=usuario_id, intent=intent,
+            )
+        codigo = _do_imovel(client, org_id, atendimento_id, documento_id)
+        if codigo is not None:
+            from app.modules.imovel_hub import documentos_service as imovel_docs  # noqa: PLC0415
+
+            return await imovel_docs.url_do_documento(client, storage, org_id, codigo, documento_id,
+                                                      usuario_id=usuario_id)
     return await STORE.url(
         client,
         storage,
@@ -680,19 +764,24 @@ def remover(
     usuario_id: Optional[UUID],
 ) -> None:
     atendimento_id = UUID(str(svc.resolve_atendimento_id(client, org_id, cliente_id)))
-    if not _na_negociacao(client, org_id, atendimento_id, documento_id) and _da_pessoa(
-        client, org_id, cliente_id, documento_id
-    ):
-        import asyncio  # noqa: PLC0415
+    if not _na_negociacao(client, org_id, atendimento_id, documento_id):
+        if _da_pessoa(client, org_id, cliente_id, documento_id):
+            import asyncio  # noqa: PLC0415
 
-        from app.modules.card_hub import documentos_service as docs_svc  # noqa: PLC0415
+            from app.modules.card_hub import documentos_service as docs_svc  # noqa: PLC0415
 
-        # The sync route runs in the threadpool (no running loop): the seed's
-        # soft delete + LGPD log is async, so it runs to completion here.
-        asyncio.run(docs_svc.delete_documento(
-            client, None, org_id, cliente_id, documento_id, motivo=motivo, usuario_id=usuario_id,
-        ))
-        return
+            # The sync route runs in the threadpool (no running loop): the seed's
+            # soft delete + LGPD log is async, so it runs to completion here.
+            asyncio.run(docs_svc.delete_documento(
+                client, None, org_id, cliente_id, documento_id, motivo=motivo, usuario_id=usuario_id,
+            ))
+            return
+        codigo = _do_imovel(client, org_id, atendimento_id, documento_id)
+        if codigo is not None:
+            from app.modules.imovel_hub import documentos_service as imovel_docs  # noqa: PLC0415
+
+            imovel_docs.remover(client, org_id, codigo, documento_id, motivo=motivo, usuario_id=usuario_id)
+            return
     STORE.remover(
         client,
         org_id,
@@ -707,12 +796,16 @@ def listar_acessos(
     client: Any, org_id: UUID, cliente_id: UUID, documento_id: UUID
 ) -> dict:
     atendimento_id = UUID(str(svc.resolve_atendimento_id(client, org_id, cliente_id)))
-    if not _na_negociacao(client, org_id, atendimento_id, documento_id, vivo=False) and _da_pessoa(
-        client, org_id, cliente_id, documento_id, vivo=False
-    ):
-        from app.modules.card_hub import documentos_service as docs_svc  # noqa: PLC0415
+    if not _na_negociacao(client, org_id, atendimento_id, documento_id, vivo=False):
+        if _da_pessoa(client, org_id, cliente_id, documento_id, vivo=False):
+            from app.modules.card_hub import documentos_service as docs_svc  # noqa: PLC0415
 
-        return docs_svc.list_acessos(client, org_id, cliente_id, documento_id)
+            return docs_svc.list_acessos(client, org_id, cliente_id, documento_id)
+        codigo = _do_imovel(client, org_id, atendimento_id, documento_id, vivo=False)
+        if codigo is not None:
+            from app.modules.imovel_hub import documentos_service as imovel_docs  # noqa: PLC0415
+
+            return imovel_docs.listar_acessos(client, org_id, codigo, documento_id)
     rows = STORE.listar_acessos(client, org_id, documento_id)
     resolved = table_reads.resolve_actors(
         {r["usuario_id"] for r in rows if r.get("usuario_id")}
@@ -960,6 +1053,8 @@ __all__ = [
     "TIPOS_ESCRITURA",
     "TIPOS_FGTS",
     "TIPOS_DA_PESSOA",
+    "documentos_do_imovel",
+    "imovel_da_negociacao",
     "TIPOS_ITBI",
     "TIPOS_NEGOCIACAO",
     "TIPOS_NEGOCIACAO_EXTRAIVEIS",

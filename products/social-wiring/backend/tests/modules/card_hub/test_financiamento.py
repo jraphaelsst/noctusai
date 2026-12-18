@@ -68,7 +68,25 @@ def _seed(scoped):
     scoped.set_table_data("cliente_documentos", [])
     scoped.set_table_data("cliente_documento_acessos", [])
     scoped.set_table_data("documento_caixa_eventos", [])
+    # The imóvel box (owner 2026-12-18): the deal's imóvel rows are read too.
+    scoped.set_table_data("atendimento_negociacao", [])
+    scoped.set_table_data("imovel_registry", [])
+    scoped.set_table_data("imovel_documentos", [])
+    scoped.set_table_data("imovel_documento_acessos", [])
     return cid, aid
+
+
+def _imovel_do_negocio(scoped, aid, codigo="ONE100"):
+    scoped.set_table_data("atendimento_negociacao", [{"atendimento_id": aid, "org_id": ORG_ID, "imovel_codigo": codigo}])
+    scoped.set_table_data("imovel_registry", [{"org_id": ORG_ID, "codigo_canonical": codigo, "vinculado_a": None}])
+
+
+def _doc_do_imovel(codigo, tipo="matricula", **extra):
+    did = str(uuid4())
+    return {"id": did, "org_id": ORG_ID, "codigo": codigo, "tipo_documento": tipo, "nome_original": "m.pdf",
+            "mime_type": "application/pdf", "tamanho_bytes": 3, "storage_path": f"{ORG_ID}/imoveis/{codigo}/{did}",
+            "enviado_por": None, "deleted_at": None, "extracao_status": "pendente",
+            "created_at": "2026-01-03T00:00:00+00:00", **extra}
 
 
 def _upload(client, cid, *, tipo="certidao_casamento", arquivo=PDF):
@@ -404,6 +422,38 @@ class TestTheOwnerBox:
         assert sorted((d["id"], d["caixa"]) for d in docs) == sorted(
             [(novo, "pessoa"), (legado_id, "negociacao"), (movido_id, "negociacao")]
         )
+
+    def test_the_tab_lists_the_deals_imovel_rows_once_and_archive_only(self, client, scoped, fake_storage):
+        """Owner 2026-12-18: property papers live on the imóvel; the deal's tab reads them, never twice, and does
+        not wait on their readings (those belong to the imóvel page)."""
+        cid, aid = _seed(scoped)
+        _imovel_do_negocio(scoped, aid)
+        legado_id = str(uuid4())
+        caminho = f"{ORG_ID}/atendimentos/{aid}/{legado_id}"
+        scoped.table("atendimento_documentos").insert({
+            "id": legado_id, "org_id": ORG_ID, "atendimento_id": aid, "tipo_documento": "guia_itbi",
+            "nome_original": "g.pdf", "mime_type": "application/pdf", "tamanho_bytes": 3, "categoria_lgpd": "financeiro",
+            "storage_path": caminho, "enviado_por": None, "deleted_at": None,
+            "created_at": "2026-01-01T00:00:00+00:00", "extracao_status": None}).execute()
+        matricula = _doc_do_imovel("ONE100")
+        mesmo_arquivo = _doc_do_imovel("ONE100", "guia_iptu", storage_path=caminho)
+        outro_imovel = _doc_do_imovel("ONE999")
+        scoped.set_table_data("imovel_documentos", [matricula, mesmo_arquivo, outro_imovel])
+        docs = client.get(f"/api/clientes/{cid}/financiamento", headers=_auth()).json()["documentos"]
+        assert sorted((d["id"], d["caixa"]) for d in docs) == sorted(
+            [(legado_id, "negociacao"), (matricula["id"], "imovel")])
+        do_imovel = next(d for d in docs if d["caixa"] == "imovel")
+        assert do_imovel["grupo"] == "imovel" and do_imovel["extracao_status"] is None
+        r = client.get(f"/api/clientes/{cid}/financiamento/documentos/{matricula['id']}/url", headers=_auth())
+        assert r.status_code == 200
+        r = client.get(f"/api/clientes/{cid}/financiamento/documentos/{outro_imovel['id']}/url", headers=_auth())
+        assert r.status_code == 404
+
+    def test_a_deal_without_an_imovel_lists_no_imovel_rows(self, client, scoped, fake_storage):
+        cid, aid = _seed(scoped)
+        scoped.set_table_data("imovel_documentos", [_doc_do_imovel("ONE100")])
+        docs = client.get(f"/api/clientes/{cid}/financiamento", headers=_auth()).json()["documentos"]
+        assert docs == []
 
     def test_a_person_document_opens_deletes_and_keeps_its_log_through_the_tab(
         self, client, scoped, fake_storage

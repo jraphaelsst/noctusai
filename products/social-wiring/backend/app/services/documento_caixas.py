@@ -65,21 +65,23 @@ EVENTOS_COLUMNS: tuple[str, ...] = (
     "por uuid",
 )
 
-#: `documento_caixa_lotes`: the confirmed runs of the move tool, by rollout stage (piloto -> teste -> geral). The
-#: tool refuses `all` until a piloto and a teste run exist here; an append-only fact log, so the gate cannot be
-#: rewritten.
+#: `documento_caixa_lotes`: every CONFIRMED run of the move tool -- its scope (people, imóveis or todos) and its
+#: counts. Telemetry only: nothing reads it to allow or refuse a run (owner 2026-12-18: "não quero criar regras que
+#: dificultem o uso agora"). An append-only fact log.
 LOTES_LOG = FactLogConfig(
     schema="social_wiring",
     table=LOTES_TABLE,
     subject=(SubjectColumn("por"),),
-    probe_row=(("etapa", "'piloto'"), ("pessoas", "1"), ("documentos_movidos", "1")),
+    probe_row=(("pessoas", "1"), ("documentos_movidos", "1")),
 )
 LOTES_COLUMNS: tuple[str, ...] = (
-    "etapa text NOT NULL CONSTRAINT documento_caixa_lotes_etapa_check CHECK (etapa IN ('piloto', 'teste', 'geral'))",
+    "todos boolean NOT NULL DEFAULT false",
     "cliente_ids uuid[] NOT NULL DEFAULT '{}'",
+    "imovel_codigos text[] NOT NULL DEFAULT '{}'",
     "pessoas integer NOT NULL CONSTRAINT documento_caixa_lotes_pessoas_check CHECK (pessoas >= 0)",
     "documentos_movidos integer NOT NULL CONSTRAINT documento_caixa_lotes_movidos_check CHECK (documentos_movidos >= 0)",
     "duplicados integer NOT NULL DEFAULT 0 CONSTRAINT documento_caixa_lotes_duplicados_check CHECK (duplicados >= 0)",
+    "sem_imovel integer NOT NULL DEFAULT 0 CONSTRAINT documento_caixa_lotes_sem_imovel_check CHECK (sem_imovel >= 0)",
     "por uuid",
 )
 
