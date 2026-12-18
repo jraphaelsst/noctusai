@@ -201,6 +201,13 @@ regexes = [
   # generic-api-key fired on every such row (dev red 2026-11-05: core 099, SW 319/320/321). By
   # VALUE shape, not by path: a real secret in that file would not match a bare 64-hex checksum.
   '''[0-9]{3}[a-z]?_[A-Za-z0-9_.-]+\.sql":\s*"[0-9a-f]{64}"''',
+
+  # School course text (escola/cursos/system-design, 2026-12-17): generic-api-key read lesson
+  # prose as keys and turned every scheduled scan red. `Idempotency-Key: pedido-81-cobranca` is
+  # the lesson's example header value (aula 6.8) and "API = biblioteca/SDK" is a quiz distractor
+  # (aula 2.1). Allowlisted BY EXACT VALUE, not by path, so a real key in the course still fires.
+  '''Idempotency-Key: pedido-81-cobranca''',
+  '''API = biblioteca/SDK''',
 ]
 
 paths = [
