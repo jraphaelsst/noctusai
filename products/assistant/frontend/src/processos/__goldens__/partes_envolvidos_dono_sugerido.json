@@ -1,0 +1,44 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/processos/00000000-0000-4000-8000-000000000001/partes/envolvidos",
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "lados": {
+          "comprador": [],
+          "vendedor": []
+        },
+        "outros": [],
+        "qualificacao": {
+          "aberta": false,
+          "trilha": "documentos",
+          "pendencias": []
+        },
+        "sugestoes_de_conjuge": [],
+        "sugestoes_de_vendedor": [
+          {
+            "cliente_id": "00000000-0000-4000-8000-000000000002",
+            "nome": "Proprietaria Exemplo",
+            "telefone": null,
+            "email": null,
+            "cpf": "***.982.247-**",
+            "rg": null,
+            "lead_status": null,
+            "corretor": null,
+            "lead_em": null,
+            "lead_id": null,
+            "estado_civil": "solteiro",
+            "tipo": "pessoa",
+            "id": "00000000-0000-4000-8000-000000000002",
+            "origem": "matricula"
+          }
+        ],
+        "versao": 2
+      }
+    }
+  }
+}

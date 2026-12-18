@@ -3,7 +3,8 @@
  * IN THIS SALE (a person can be married to X in one sale and to Y in another), asked in the QUALIFICATION (track Documentos, after the
  * accept, before the contract): a missing spouse is a warning, never a block, and an unknown estado civil is asked first. A spouse the person
  * had in another sale is only offered. A company can be a party, with its representante legal. Every row is a fact of the sale; the tree,
- * the warnings and every refusal come from the server.
+ * the warnings and every refusal come from the server. The imóvel's registered owners who are not in the sale yet are OFFERED as sellers
+ * (owner 2026-12-18: the house's owner is linked to the seller's record), one click to link, never linked by themselves.
  */
 import { useId, useState } from "react";
 import { Search } from "lucide-react";
@@ -11,8 +12,8 @@ import { Search } from "lucide-react";
 import { getProcessosApi, newKey } from "../../api";
 import { falhaDoUsuario } from "../../errors";
 import { fData } from "../../format";
-import { useBuscaEmpresas, useBuscaLeads, useEnvolvidoDaVenda, useEnvolvidos, type EnvolvidoVars } from "../../hooks";
-import type { CandidatoEmpresa, Envolvido, LadoDaVenda, ParteDoLado, PessoaDoLead, RegimeDeBens } from "../../types";
+import { useBuscaEmpresas, useBuscaLeads, useEnvolvidoDaVenda, useEnvolvidos, useVinculoDaParte, type EnvolvidoVars } from "../../hooks";
+import type { CandidatoEmpresa, Envolvido, LadoDaVenda, ParteDoLado, PessoaDoLead, RegimeDeBens, SugestaoDeVendedor } from "../../types";
 import { Gaveta } from "../Gaveta";
 import { Alerta, Btn, Chip, Estados, INPUT, Meta, campoProps, cx, useDebounced } from "../ui";
 
@@ -21,6 +22,7 @@ export const REGIMES: Record<RegimeDeBens, string> = {
   comunhao_parcial: "Comunhão parcial de bens", comunhao_universal: "Comunhão universal de bens", separacao_total: "Separação total de bens",
   separacao_obrigatoria: "Separação obrigatória de bens", participacao_final_aquestos: "Participação final nos aquestos",
 };
+const ORIGEM_DO_DONO: Record<string, string> = { manual: "cadastrado à mão", matricula: "pela matrícula", atendimento: "pelo atendimento", venda: "por outra venda" };
 const nomeDe = (e: { nome?: string | null; encontrado?: boolean }) => (e.encontrado === false ? "cadastro não encontrado" : e.nome ?? "Sem nome");
 
 /** What the drawer adds: who it is for, what they are, and (for a swap) who is there now. */
@@ -110,6 +112,7 @@ function Escolha({ processoId, empresa, formId, onEscolha, onCadastro }: {
 export function EnvolvidosDaVenda({ processoId }: { processoId: string }) {
   const env = useEnvolvidos(processoId);
   const escrever = useEnvolvidoDaVenda(processoId);
+  const vincularParte = useVinculoDaParte(processoId);
   const [alvo, setAlvo] = useState<Alvo | null>(null);
   const [escolha, setEscolha] = useState<{ id: string } | null>(null);
   const [cadastro, setCadastro] = useState<Record<string, string> | null>(null);
@@ -128,6 +131,13 @@ export function EnvolvidosDaVenda({ processoId }: { processoId: string }) {
   /** The correction names who is there now (with whose procurador / representante they are) and replaces them by nobody. */
   const tirar = (e: Envolvido, de?: ParteDoLado) => enviar({ evento: "vinculo_do_participante_corrigido",
     payload: { papel: e.papel as Exclude<Envolvido["papel"], "conjuge">, tipo: e.tipo, id: e.id, novo_id: null, ...(de ? { de_tipo: de.tipo, de_id: de.id } : {}) } });
+
+  /** One click: a person owner becomes a seller of this sale (`parte_vinculada_ao_lead`), a company owner a company seller. */
+  const ligarDono = (s: SugestaoDeVendedor) => {
+    setErro(null);
+    if (s.tipo === "pessoa") vincularParte.mutate({ lado: "vendedor", cliente_id: s.id, corrige: false }, { onError: falhou });
+    else enviar({ evento: "participante_vinculado", payload: { papel: "vendedor", tipo: "empresa", id: s.id } });
+  };
 
   const pessoaNova = cadastro && !alvoEmpresa(alvo) && (cadastro.nome ?? "").trim().length >= 3 && !!((cadastro.telefone ?? "").trim() || (cadastro.email ?? "").trim());
   const empresaNova = cadastro && alvoEmpresa(alvo) && (cadastro.cnpj ?? "").replace(/\D/g, "").length === 14 && (cadastro.razao_social ?? "").trim().length >= 2;
@@ -177,6 +187,15 @@ export function EnvolvidosDaVenda({ processoId }: { processoId: string }) {
               ))}
             </ul>
           ) : null}
+          {(d.sugestoes_de_vendedor ?? []).map((s) => (
+            <div key={`${s.tipo}:${s.id}`} className="flex flex-wrap items-center justify-between gap-3 rounded-[11px] border border-dashed border-border px-4 py-3" data-testid="sugestao-vendedor">
+              <span className="min-w-0"><span className="block font-medium">{s.nome ?? (s.tipo === "empresa" ? "Uma empresa" : "Uma pessoa")} é proprietári{s.tipo === "empresa" ? "a" : "o(a)"} deste imóvel no Social Wiring. É vendedor(a) nesta venda?</span>
+                <Meta>{[s.tipo === "empresa" ? "Empresa" : "Pessoa", s.origem ? `registrado ${ORIGEM_DO_DONO[s.origem] ?? s.origem}` : null,
+                  s.tipo === "empresa" ? (s.cnpj ? `CNPJ ${s.cnpj}` : null) : (s.cpf ? `CPF ${s.cpf}` : null)].filter(Boolean).join(" · ")}</Meta></span>
+              <Btn type="button" busy={escrever.isPending || vincularParte.isPending} onClick={() => ligarDono(s)}
+                aria-label={`Ligar ${s.nome ?? "o proprietário"} como vendedor`}>Sim, ligar como vendedor</Btn>
+            </div>
+          ))}
           {d.sugestoes_de_conjuge.map((s) => {
             const parte = d.lados[s.lado].find((x) => x.id === s.cliente_id);
             return (

@@ -74,6 +74,11 @@ describe("ImovelProprietariosCard", () => {
     expect(queryByTestId("proprietario-fora-matricula-1")).toBeNull();
   });
 
+  it("names an owner registered from a sale (the seller of a negotiation, migration 436) as Venda", () => {
+    m.useProprietarios.mockReturnValue(ok([dono("1", { origem: "venda" })]));
+    expect(doRender().getByTestId("proprietario-1").textContent).toContain("Venda");
+  });
+
   it("says so when the imóvel has no registered owner", () => {
     m.useProprietarios.mockReturnValue(ok([]));
     expect(doRender().getByTestId("proprietarios-vazio")).toBeTruthy();

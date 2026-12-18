@@ -10,7 +10,7 @@
  *
  * States: loading (seed skeleton) · empty (seed) · error with retry (`QueryErrorState`, never mistaken for empty) · data.
  */
-import { ArrowRightLeft, CloudUpload, History, Loader2, MessageSquare, Tag } from "lucide-react";
+import { ArrowRightLeft, CloudUpload, History, KeyRound, Loader2, MessageSquare, Tag } from "lucide-react";
 
 import { isOrgAdmin } from "@noctusai/lib";
 import { DEFAULT_TIMELINE_RENDERERS, QueryErrorState, Timeline } from "@noctusai/lib/components";
@@ -63,6 +63,11 @@ const SUMMARY: Record<string, (p: HistoricoPayload) => string> = {
   },
   alteracao: (p) => `Alteração — ${mudanca(p)}`,
   preco: (p) => `Preço — ${mudanca(p)}`,
+  proprietario: (p) => {
+    const quem = p.nome || (p.tipo === "empresa" ? "empresa" : "pessoa");
+    const como = p.origem === "venda" ? " (vendedor de uma venda)" : "";
+    return p.acao === "proprietario_desvinculado" ? `Proprietário removido — ${quem}` : `Proprietário vinculado — ${quem}${como}`;
+  },
 };
 
 export const IMOVEL_HISTORICO_RENDERERS: TimelineRenderers = {
@@ -72,6 +77,7 @@ export const IMOVEL_HISTORICO_RENDERERS: TimelineRenderers = {
   vista_envio: { icon: CloudUpload, summary: (e) => SUMMARY.vista_envio(pay(e)) },
   alteracao: { icon: History, summary: (e) => SUMMARY.alteracao(pay(e)) },
   preco: { icon: Tag, summary: (e) => SUMMARY.preco(pay(e)) },
+  proprietario: { icon: KeyRound, summary: (e) => SUMMARY.proprietario(pay(e)) },
 };
 
 /** The seed row reads `ator.nome.trim()` and the nota renderer reads `corpo` — normalise both from the API shape. */

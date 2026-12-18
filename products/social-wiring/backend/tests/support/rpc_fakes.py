@@ -245,3 +245,62 @@ def empresa_socio_desvincular(client: Any, params: dict) -> MockSelectBuilder:
     client.table("empresa_eventos").insert({"id": str(uuid4()), "org_id": org, "empresa_id": empresa, "evento": "socio_desvinculado",
                                             "cliente_id": cliente, "dados": {}, "por": params.get("p_por"), "quando": agora}).execute()
     return MockSelectBuilder([{"id": linhas[0]["id"], "evento": "socio_desvinculado"}])
+
+
+def _historico_dono(client: Any, org: str, codigo: str, acao: str, por: Any, chave: str, dados: dict) -> None:
+    client.table("imovel_historico").insert({"id": str(uuid4()), "org_id": org, "codigo_canonical": codigo,
+                                             "ocorrido_em": datetime.now(timezone.utc).isoformat(),
+                                             "origem": "usuario" if por else "sistema", "acao": acao, "campo": "proprietario",
+                                             chave: dados, "ator_user_id": por}).execute()
+
+
+def imovel_proprietario_vincular(client: Any, params: dict) -> MockSelectBuilder:
+    """Migration 436 `social_wiring.imovel_proprietario_vincular(...)`: an owner in force is left as it is (`evento: null`); a soft-deleted
+    pair is revived only when `p_reviver`; else a new row. The row AND one `imovel_historico` `proprietario_vinculado` in one call."""
+    org, codigo = str(params["p_org"]), str(params["p_codigo"]).strip().upper()
+    cliente, empresa = params.get("p_cliente"), params.get("p_empresa")
+    if (cliente is None) == (empresa is None):
+        raise ValueError("22023: dono_pessoa_xor_empresa")
+    if not _uma(client, "imovel_registry", org_id=org, codigo_canonical=codigo):
+        raise ValueError("P0002: imovel_nao_encontrado")
+    if cliente and not _uma(client, "clientes", id=cliente, org_id=org):
+        raise ValueError("P0002: pessoa_nao_encontrada")
+    if empresa and not _uma(client, "empresas", id=empresa, org_id=org):
+        raise ValueError("P0002: empresa_nao_encontrada")
+    coluna, valor = ("cliente_id", str(cliente)) if cliente else ("empresa_id", str(empresa))
+    linhas = _uma(client, "imovel_proprietarios", org_id=org, codigo=codigo, **{coluna: valor})
+    vivo = next((r for r in linhas if r.get("deleted_at") is None), None)
+    if vivo is not None:
+        return MockSelectBuilder([{"id": vivo["id"], "evento": None}])
+    morto = max(linhas, key=lambda r: str(r.get("created_at") or ""), default=None)
+    if morto is not None and not params.get("p_reviver"):
+        return MockSelectBuilder([{"id": None, "evento": None}])
+    origem, por = params["p_origem"], params.get("p_por")
+    processo = params.get("p_processo") if origem == "venda" else None
+    if morto is not None:
+        rid = morto["id"]
+        client.table("imovel_proprietarios").update({"deleted_at": None, "origem": origem, "processo_id": processo, "created_by": por}).eq(
+            "id", rid).execute()
+    else:
+        rid = str(uuid4())
+        client.table("imovel_proprietarios").insert({"id": rid, "org_id": org, "codigo": codigo, "cliente_id": cliente, "empresa_id": empresa,
+                                                     "origem": origem, "processo_id": processo, "created_by": por,
+                                                     "created_at": datetime.now(timezone.utc).isoformat(), "deleted_at": None}).execute()
+    _historico_dono(client, org, codigo, "proprietario_vinculado", por, "valor_novo",
+                    {"proprietario_id": rid, "tipo": "pessoa" if cliente else "empresa", "cliente_id": cliente, "empresa_id": empresa,
+                     "origem": origem, "processo_id": params.get("p_processo")})
+    return MockSelectBuilder([{"id": rid, "evento": "proprietario_vinculado"}])
+
+
+def imovel_proprietario_desvincular(client: Any, params: dict) -> MockSelectBuilder:
+    """Migration 436 `social_wiring.imovel_proprietario_desvincular(...)`: soft-deletes the row in force and appends
+    `proprietario_desvinculado`; nothing in force => `{id: null, evento: null}`."""
+    org, rid = str(params["p_org"]), str(params["p_id"])
+    [r] = [x for x in _uma(client, "imovel_proprietarios", org_id=org, id=rid) if x.get("deleted_at") is None] or [None]
+    if r is None:
+        return MockSelectBuilder([{"id": None, "evento": None}])
+    client.table("imovel_proprietarios").update({"deleted_at": datetime.now(timezone.utc).isoformat()}).eq("id", rid).execute()
+    _historico_dono(client, org, str(r["codigo"]), "proprietario_desvinculado", params.get("p_por"), "valor_anterior",
+                    {"proprietario_id": rid, "tipo": "pessoa" if r.get("cliente_id") else "empresa", "cliente_id": r.get("cliente_id"),
+                     "empresa_id": r.get("empresa_id"), "origem": r.get("origem"), "processo_id": r.get("processo_id")})
+    return MockSelectBuilder([{"id": rid, "evento": "proprietario_desvinculado"}])

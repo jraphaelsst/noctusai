@@ -8902,6 +8902,7 @@ _M179 = "179_atendimento_partes_pj_e_certidoes_por_parte.sql"
 _M181 = "181_atendimento_imoveis.sql"
 _M182 = "182_cliente_imovel_interesses.sql"
 _M183 = "183_imovel_proprietarios.sql"
+_M436 = "436_proprietario_da_venda.sql"
 _S = _SW_SCHEMA
 _CHECK = "check_violation"
 _UNIQ = "unique_violation"
@@ -9066,6 +9067,20 @@ _SW_179_183_PROBES: tuple[GuardProbe, ...] = (
         ),
         sqlstate_condition=_UNIQ,
         what="two live imovel_proprietarios rows for the same (codigo, empresa)",
+    ),
+    _sw_junction_probe(
+        probe_id="imovel_proprietarios.venda_com_processo",
+        guard_name="imovel_proprietarios_venda_com_processo",
+        migration=_M436,
+        rationale="An owner registered from a sale (origem venda) names the sale that established it, and no other origem names one: "
+                  "the seller<->owner link stays traceable both ways (owner 2026-12-18).",
+        fixtures=("registry", "cliente"),
+        ops_sql=(
+            f"    INSERT INTO {_S}.imovel_proprietarios (org_id, codigo, cliente_id, origem)\n"
+            "    VALUES (v_org, v_codigo, v_cliente, 'venda');"
+        ),
+        sqlstate_condition=_CHECK,
+        what="an imovel_proprietarios row of origem venda without the sale (processo_id) that established it",
     ),
 )
 

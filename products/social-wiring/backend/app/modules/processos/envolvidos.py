@@ -307,6 +307,36 @@ def conjuges_em_outras_vendas(streams: Mapping[str, Sequence[Mapping[str, Any]]]
     return out
 
 
+def vendedores_a_registrar(eventos: Sequence[tuple[str, Mapping[str, Any]]], envolvidos_antes: Sequence[Mapping[str, Any]]) -> list[tuple[str, str]]:
+    """`[(tipo, id)]`: the sellers a command just put in the sale (a person or a company linked, or swapped in, on the seller side), and --
+    when the command attached the imóvel -- every seller the sale already had. The caller registers each as the imóvel's owner (owner
+    2026-12-18: the house's owner is linked to the seller's record). Taking a seller off yields nothing: ownership is a fact about the imóvel,
+    only an explicit action removes it."""
+    out: list[tuple[str, str]] = []
+
+    def por(tipo: str, id_: Any) -> None:
+        if id_ and (tipo, str(id_)) not in out:
+            out.append((tipo, str(id_)))
+
+    for t, d in eventos:
+        if t == "imovel_vinculado":
+            for e in envolvidos_antes:
+                if e["papel"] == "vendedor":
+                    por(e["tipo"], e["id"])
+        elif t in (PARTE_VINCULADA, PARTE_CORRIGIDA) and d.get("lado") == "vendedor":
+            por("pessoa", d.get("cliente_id") if t == PARTE_VINCULADA else d.get("novo_cliente_id"))
+        elif t in EVENTOS_DO_PARTICIPANTE and d.get("papel") == "vendedor":
+            por(str(d.get("tipo")), d.get("id") if t == PARTICIPANTE_VINCULADO else d.get("novo_id"))
+    return out
+
+
+def sugestoes_de_vendedor(donos: Sequence[Mapping[str, Any]], envolvidos: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """The imóvel's registered owners (`[{tipo, id, origem}]`, oldest first) who are not a party of this sale yet: SUGGESTED as sellers, one
+    click to link, never linked by themselves. An owner already on a side (the seller, or the buyer of this sale) is not offered."""
+    nas_partes = {(e["tipo"], e["id"]) for e in envolvidos if e["papel"] in LADOS}
+    return [{"tipo": d["tipo"], "id": str(d["id"]), "origem": d.get("origem")} for d in donos if (d["tipo"], str(d["id"])) not in nas_partes]
+
+
 # --------------------------------------------------------------------------- the projection's Python twin (migration 434)
 
 
@@ -367,5 +397,5 @@ __all__ = [
     "CONJUGE_CORRIGIDO", "CONJUGE_VINCULADO", "EVENTOS", "EVENTOS_DO_CONJUGE", "EVENTOS_DO_PARTICIPANTE", "LADOS", "PAPEIS", "PAPEIS_DO_PARTICIPANTE",
     "PARTICIPANTE_CORRIGIDO", "PARTICIPANTE_VINCULADO", "TIPOS", "TRILHA_QUALIFICACAO", "aplicar", "aplicar_projecao", "arvore", "conjuge_de",
     "conjuges_em_outras_vendas", "decidir_conjuge", "decidir_participante", "estado_civil", "estados_que_exigem_conjuge", "ids", "partes_por_lado",
-    "pendencias_de_qualificacao",
+    "pendencias_de_qualificacao", "sugestoes_de_vendedor", "vendedores_a_registrar",
 ]

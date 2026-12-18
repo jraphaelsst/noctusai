@@ -22,6 +22,7 @@ const PID = "00000000-0000-4000-8000-000000000001";
 const antes = dados<Envolvidos>("partes_envolvidos_vazio");
 const qualificacao = dados<Envolvidos>("partes_envolvidos_qualificacao");
 const completo = dados<Envolvidos>("partes_envolvidos");
+const comDono = dados<Envolvidos>("partes_envolvidos_dono_sugerido");
 const [pessoa] = dados<{ candidatos: CandidatoLead[] }>("partes_leads_busca").candidatos;
 const [empresa] = dados<{ candidatos: CandidatoEmpresa[] }>("partes_empresas_busca").candidatos;
 
@@ -69,6 +70,23 @@ describe("Cônjuges, procuradores, representantes e empresas", () => {
       body: { expected_version: qualificacao.versao, conjuge_de: vendedora.id, cliente_id: pessoa.cliente_id, regime_de_bens: "comunhao_parcial", data_casamento: null } });
     expect(await screen.findByTestId("envolvido-conjuge")).toHaveTextContent(`Cônjuge nesta venda: ${completo.lados.vendedor[0].conjuge!.nome}`);
     expect(qc.getQueryData(processoKeys.envolvidos(PID))).toEqual(completo);
+  });
+
+  it("sugere o proprietário do imóvel como vendedor e só liga com um clique da equipe", async () => {
+    const [dono] = comDono.sugestoes_de_vendedor!;
+    expect(dono).toMatchObject({ tipo: "pessoa", origem: "matricula", nome: "Proprietaria Exemplo" });
+    expect(comDono.lados.vendedor).toEqual([]);
+    const { chamadas } = api(() => comDono);
+    montarNo(<EnvolvidosDaVenda processoId={PID} />);
+    const sugestao = await screen.findByTestId("sugestao-vendedor");
+    expect(sugestao).toHaveTextContent("Proprietaria Exemplo é proprietário(a) deste imóvel no Social Wiring");
+    expect(sugestao).toHaveTextContent("registrado pela matrícula");
+    expect(chamadas.filter((c) => c.tipo === "comando")).toHaveLength(0);
+    ator.click(within(sugestao).getByRole("button", { name: "Ligar Proprietaria Exemplo como vendedor" }));
+    await waitFor(() => expect(chamadas.filter((c) => c.tipo === "comando")).toHaveLength(1));
+    expect(chamadas.find((c) => c.tipo === "comando")).toMatchObject({ evento: "parte_vinculada_ao_lead",
+      body: { expected_version: comDono.versao, lado: "vendedor", cliente_id: dono.id } });
+    for (const d of [antes, qualificacao, completo]) expect(d.sugestoes_de_vendedor).toEqual([]);
   });
 
   it("liga uma empresa como compradora e mostra o representante legal dela", async () => {
