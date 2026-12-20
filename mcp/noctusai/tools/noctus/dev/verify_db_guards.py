@@ -16560,15 +16560,20 @@ _DOC_CAIXA_PROBES: tuple[GuardProbe, ...] = (
         probe_id="cliente_documentos.documento_origem_unico", guard_name="uq_sw_cliente_documentos_documento_origem",
         fragment="uq_sw_cliente_documentos_documento_origem",
         setup_and_op=(
-            f"    PERFORM 1 FROM {_SW_SCHEMA}.cliente_documentos WHERE documento_origem_id IS NOT NULL LIMIT 1;\n"
+            # The fixture is synthesised inside the rolled-back transaction: the first copy carries a
+            # fresh origin id (v_id) and must be accepted, the second copy with the same id must be
+            # refused. Waiting for a real moved row left the probe unverifiable until the first move
+            # happened in prod (cut 40, 2026-12-20). documento_origem_id has no FK, so any uuid works.
+            f"    PERFORM 1 FROM {_SW_SCHEMA}.cliente_documentos LIMIT 1;\n"
             "    IF NOT FOUND THEN\n"
-            "      RAISE EXCEPTION 'NOC_PROBE:no_fixture: no moved person document yet';\n"
+            "      RAISE EXCEPTION 'NOC_PROBE:no_fixture: no person document to copy';\n"
             "    END IF;\n"
-            f"    INSERT INTO {_SW_SCHEMA}.cliente_documentos (org_id, cliente_id, storage_path, nome_original, mime_type,\n"
-            "      tamanho_bytes, tipo_documento, categoria_lgpd, documento_origem_id)\n"
-            "    SELECT org_id, cliente_id, storage_path, nome_original, mime_type, tamanho_bytes, tipo_documento,\n"
-            f"      categoria_lgpd, documento_origem_id FROM {_SW_SCHEMA}.cliente_documentos\n"
-            "     WHERE documento_origem_id IS NOT NULL LIMIT 1;"
+            "    FOR i IN 1..2 LOOP\n"
+            f"      INSERT INTO {_SW_SCHEMA}.cliente_documentos (org_id, cliente_id, storage_path, nome_original, mime_type,\n"
+            "        tamanho_bytes, tipo_documento, categoria_lgpd, documento_origem_id)\n"
+            "      SELECT org_id, cliente_id, storage_path, nome_original, mime_type, tamanho_bytes, tipo_documento,\n"
+            f"        categoria_lgpd, v_id FROM {_SW_SCHEMA}.cliente_documentos LIMIT 1;\n"
+            "    END LOOP;"
         ),
         what="a second person row for the same moved deal document",
         rationale="One person row per legacy row is what makes the move idempotent; a rerun must never copy a file twice.",
@@ -16591,14 +16596,17 @@ _DOC_CAIXA_PROBES: tuple[GuardProbe, ...] = (
         probe_id="imovel_documentos.documento_origem_unico", guard_name="uq_sw_imovel_documentos_documento_origem",
         fragment="uq_sw_imovel_documentos_documento_origem",
         setup_and_op=(
-            f"    PERFORM 1 FROM {_SW_SCHEMA}.imovel_documentos WHERE documento_origem_id IS NOT NULL LIMIT 1;\n"
+            # Synthesised fixture, same shape as the person probe above: two copies with one fresh origin id.
+            f"    PERFORM 1 FROM {_SW_SCHEMA}.imovel_documentos LIMIT 1;\n"
             "    IF NOT FOUND THEN\n"
-            "      RAISE EXCEPTION 'NOC_PROBE:no_fixture: no moved imóvel document yet';\n"
+            "      RAISE EXCEPTION 'NOC_PROBE:no_fixture: no imóvel document to copy';\n"
             "    END IF;\n"
-            f"    INSERT INTO {_SW_SCHEMA}.imovel_documentos (org_id, codigo, storage_path, nome_original, mime_type,\n"
-            "      tamanho_bytes, tipo_documento, documento_origem_id)\n"
-            "    SELECT org_id, codigo, storage_path, nome_original, mime_type, tamanho_bytes, tipo_documento,\n"
-            f"      documento_origem_id FROM {_SW_SCHEMA}.imovel_documentos WHERE documento_origem_id IS NOT NULL LIMIT 1;"
+            "    FOR i IN 1..2 LOOP\n"
+            f"      INSERT INTO {_SW_SCHEMA}.imovel_documentos (org_id, codigo, storage_path, nome_original, mime_type,\n"
+            "        tamanho_bytes, tipo_documento, documento_origem_id)\n"
+            "      SELECT org_id, codigo, storage_path, nome_original, mime_type, tamanho_bytes, tipo_documento,\n"
+            f"        v_id FROM {_SW_SCHEMA}.imovel_documentos LIMIT 1;\n"
+            "    END LOOP;"
         ),
         what="a second imóvel row for the same moved document",
         rationale="One imóvel row per legacy row is what makes the move idempotent; a rerun must never copy a file twice.",
