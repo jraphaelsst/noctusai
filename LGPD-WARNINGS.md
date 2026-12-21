@@ -15,6 +15,9 @@
 >
 > Philosophy + the five questions: `KNOWLEDGE-BASE/CONTEXT/PATTERNS/security/lgpd.md`.
 
+- [ ] **Property owner and spouse identity (CPF, RG, contacts, address) imported from Vista** at `products/social-wiring/backend/app/modules/imovel_hub/vendedores_vista.py` — The owner(s) of an imóvel that has a lead, and each one's spouse, are read from Vista and kept in `clientes` / `proprietario_cadastro` (migration 439). The spouse never dealt with us directly, and no retention term exists for an owner whose imóvel leaves the catalog.
+  - *Mitigation*: Authorised by the org owner on 2026-12-21 for owners of imóveis with a lead only. Field allowlist, forbidden fields refused in the adapter (password, bank, credit, income); CPF/RG masked in every read; contacts only for the office staff and the lead's broker; logs and the idempotency ledger hold no person data; `vista_visto` holds digests, which remain personal data and are deleted with the person. **Open**: define the retention term and the notice to the data subject (legal basis, art. 7 and 9).
+  - *Flagged*: 2026-12-21
 - [ ] **A checklist file filed in the person / imovel / empresa box shares ONE storage object with the sale's receipt row; the box row is written with retencao_ate NULL, so no purge clock runs on it.** at `products/social-wiring/backend/migrations/438_documentos_da_venda_caixas.sql` — Personal papers sent in a sale now stay on the person and answer in every sale of that person; erasing one row must not delete the object the other still points at.
   - *Mitigation*: Every read is access-logged on both sides; the filing is an append-only event naming origin and destination, so an erasure can find both rows. A purge must check both tables before deleting the object.
   - *Flagged*: 2026-12-21

@@ -15,11 +15,12 @@ from fastapi.responses import JSONResponse
 
 from noctusai_lib.api.access_tiers import access_tier, make_router
 
-from .deps import ESCREVER, LER, get_documentos, get_servico, guarda_hop1
+from .deps import ESCREVER, LER, get_documentos, get_servico, get_vendedores, guarda_hop1
 from .documentos import DocumentoLeadServico
 from .domain import Caller
 from .errors import invalido, lista_422
 from .service import PreVendaServico, Resultado, chave_efetiva, corpo_hash
+from .vendedores import VendedoresDoLead
 
 router = make_router(tier="service", guard=guarda_hop1, prefix="/api/assistant/pre-venda", tags=["assistant-pre-venda"])
 
@@ -182,3 +183,43 @@ async def post_documento_confirmar(caso_id: str, doc: str, request: Request, cal
 async def post_documento_acesso(caso_id: str, doc: str, caller: Caller = Depends(ESCREVER),
                                 docs: DocumentoLeadServico = Depends(get_documentos)) -> dict[str, Any]:
     return {"data": await run_in_threadpool(docs.acesso, caller, caso_id, doc)}
+
+
+# --------------------------------------------------------------------------- the sellers of a lead's imóvel (owner 2026-12-21)
+
+
+@router.get("/{caso_id}/vendedores")
+@access_tier("service")
+async def get_vendedores_lead(caso_id: str, caller: Caller = Depends(LER), vend: VendedoresDoLead = Depends(get_vendedores)) -> dict[str, Any]:
+    return {"data": await run_in_threadpool(vend.ler, caller, caso_id)}
+
+
+@router.post("/{caso_id}/vendedores")
+@access_tier("service")
+async def post_vendedor(caso_id: str, request: Request, caller: Caller = Depends(ESCREVER), vend: VendedoresDoLead = Depends(get_vendedores)) -> JSONResponse:
+    chave, corpo = _chave(request, caller), await _corpo(request)
+    return _resp(await run_in_threadpool(vend.registrar, caller, caso_id, corpo, chave, corpo_hash("POST", request.url.path, corpo, caller.user_id)))
+
+
+@router.post("/{caso_id}/vendedores/importar")
+@access_tier("service")
+async def post_vendedores_importar(caso_id: str, request: Request, caller: Caller = Depends(ESCREVER),
+                                   vend: VendedoresDoLead = Depends(get_vendedores)) -> dict[str, Any]:
+    _chave(request, caller)
+    return {"data": await vend.importar(caller, caso_id)}
+
+
+@router.put("/{caso_id}/vendedores/{vendedor_id}")
+@access_tier("service")
+async def put_vendedor(caso_id: str, vendedor_id: uuid.UUID, request: Request, caller: Caller = Depends(ESCREVER),
+                       vend: VendedoresDoLead = Depends(get_vendedores)) -> JSONResponse:
+    chave, corpo = _chave(request, caller), await _corpo(request)
+    return _resp(await run_in_threadpool(vend.editar, caller, caso_id, vendedor_id, corpo, chave, corpo_hash("PUT", request.url.path, corpo, caller.user_id)))
+
+
+@router.post("/{caso_id}/vendedores/{vendedor_id}/desvincular")
+@access_tier("service")
+async def post_vendedor_desvincular(caso_id: str, vendedor_id: uuid.UUID, request: Request, caller: Caller = Depends(ESCREVER),
+                                    vend: VendedoresDoLead = Depends(get_vendedores)) -> JSONResponse:
+    chave = _chave(request, caller)
+    return _resp(await run_in_threadpool(vend.desvincular, caller, caso_id, vendedor_id, chave, corpo_hash("POST", request.url.path, {}, caller.user_id)))

@@ -1422,6 +1422,36 @@ def _repoint_cliente_scoped_tables(
         "org_id", str(org_id)
     ).execute()
 
+    # imovel_proprietarios (183) / proprietario_cadastro (439) — both CASCADE
+    # with the absorbed cliente, so without this a merge silently lost who
+    # owns the imóvel. A row the survivor already has stays the survivor's.
+    donos = (
+        _t(client, "imovel_proprietarios").select("id,codigo,deleted_at")
+        .eq("cliente_id", a).execute()
+    ).data or []
+    if donos:
+        ja_dono = {
+            r["codigo"]
+            for r in (
+                _t(client, "imovel_proprietarios").select("codigo,deleted_at")
+                .eq("cliente_id", s).execute()
+            ).data or []
+            if r.get("deleted_at") is None
+        }
+        for row in donos:
+            if row.get("deleted_at") is None and row["codigo"] not in ja_dono:
+                _t(client, "imovel_proprietarios").update({"cliente_id": s}).eq(
+                    "id", row["id"]
+                ).execute()
+                ja_dono.add(row["codigo"])
+    if not (
+        _t(client, "proprietario_cadastro").select("id").eq("cliente_id", s)
+        .limit(1).execute()
+    ).data:
+        _t(client, "proprietario_cadastro").update({"cliente_id": s}).eq(
+            "cliente_id", a
+        ).eq("org_id", str(org_id)).execute()
+
     # leads.cliente_id (migration 433) — the lead's person. The atendimento
     # repoint above already moves every lead whose person is unambiguous
     # (trigger `trg_leads_cliente_do_atendimento`); this also moves a lead
@@ -2311,7 +2341,8 @@ def update_cliente(
                 continue
             valor_atual = atual.get(campo)
             origem_atual = atual.get(f"{campo}_origem")
-            eh_documento = bool(valor_atual) and origem_atual not in (None, "manual")
+            # a value brought from Vista is another system's typing, not a document: a person may correct it directly
+            eh_documento = bool(valor_atual) and origem_atual not in (None, "manual", "vista")
             if not eh_documento:
                 continue
             if is_admin:
@@ -2335,7 +2366,7 @@ def update_cliente(
                 continue
             valor_atual = _valor_grupo(atual, colunas)
             origem_atual = atual.get(f"{prefixo}_origem")
-            if valor_atual is None or origem_atual in (None, "manual"):
+            if valor_atual is None or origem_atual in (None, "manual", "vista"):
                 continue
             if is_admin:
                 aprovados_admin.append((campo, valor_atual, origem_atual))

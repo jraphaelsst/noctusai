@@ -37,6 +37,11 @@ ROTAS = [
     ("put", f"/api/pre-venda/{CID}/documentos/{DOC}/conteudo"),
     ("post", f"/api/pre-venda/{CID}/documentos/{DOC}/confirmar"),
     ("post", f"/api/pre-venda/{CID}/documentos/{DOC}/acesso"),
+    ("get", f"/api/pre-venda/{CID}/vendedores"),
+    ("post", f"/api/pre-venda/{CID}/vendedores"),
+    ("post", f"/api/pre-venda/{CID}/vendedores/importar"),
+    ("put", f"/api/pre-venda/{CID}/vendedores/{USER}"),
+    ("post", f"/api/pre-venda/{CID}/vendedores/{USER}/desvincular"),
 ]
 
 

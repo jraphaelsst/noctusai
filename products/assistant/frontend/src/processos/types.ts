@@ -524,13 +524,15 @@ export interface Envolvido extends Partial<PessoaDoLead>, Partial<EmpresaDaVenda
 export interface ParteDoLado extends Envolvido { conjuge: Envolvido | null; procuradores: Envolvido[]; representantes: Envolvido[] }
 /** A qualification warning (track Documentos, after the accept): the estado civil first, then the missing spouse. Never a block. */
 export interface PendenciaDeQualificacao { cliente_id: string; nome: string | null; lado: LadoDaVenda; trilha: string; codigo: "estado_civil_desconhecido" | "conjuge_faltando"; estado_civil?: string }
-/** A spouse the person had in ANOTHER sale: offered, never copied by itself. */
-export interface SugestaoDeConjuge { cliente_id: string; nome: string | null; lado: LadoDaVenda; conjuge: PessoaDoLead; processo_id: string; regime_de_bens: RegimeDeBens | null; data_casamento: string | null }
+/** A spouse the person had in ANOTHER sale, or (`processo_id` null) the one on the person's own record: offered, never copied by itself. */
+export interface SugestaoDeConjuge { cliente_id: string; nome: string | null; lado: LadoDaVenda; conjuge: PessoaDoLead; processo_id: string | null; regime_de_bens: RegimeDeBens | null; data_casamento: string | null }
 /** An owner registered on the sale's imóvel (Social Wiring `imovel_proprietarios`) who is not a party yet: OFFERED as seller, never linked
  *  by itself (owner 2026-12-18). Masked like any party (`nome`, `cpf` / `cnpj` root). */
 export interface SugestaoDeVendedor {
-  tipo: "pessoa" | "empresa"; id: string; origem: "manual" | "matricula" | "atendimento" | "venda" | null; nome: string | null;
+  tipo: "pessoa" | "empresa"; id: string; origem: "manual" | "matricula" | "atendimento" | "venda" | "vista" | null; nome: string | null;
   cpf?: string | null; cnpj?: string | null;
+  /** The spouse on the owner's own record: named here, offered as soon as the owner is a seller of the sale. */
+  conjuge?: PessoaDoLead | null;
 }
 export interface EnvolvidosDaVenda {
   lados: Record<LadoDaVenda, ParteDoLado[]>; outros: Envolvido[];

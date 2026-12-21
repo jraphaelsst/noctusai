@@ -56,7 +56,9 @@ from noctusai_lib.integrations.vista.client import (
     WRITE_PERMITTED,
     VistaNotFound,
     VistaRecordUnpublished,
+    exigir_campos_de_proprietario,
     extract_corretores_items,
+    extract_relation,
     VistaUpstreamError,
     extract_items,
     redact_api_key,
@@ -378,6 +380,25 @@ class VistaRESTAdapter:
         if not isinstance(result.data, dict):
             return []
         return parse_imovel_videos(result.data.get("Video"))
+
+    async def list_imovel_proprietarios(self, codigo: str, *, fields: list[str]) -> list[dict[str, Any]]:
+        """See the Protocol. Proven live 2026-12-21 (16 listings, one owner each). `Corretor` rides along only as the discriminator of
+        `VistaRecordUnpublished.payload_keys`, as in `list_imovel_videos`."""
+        campos = exigir_campos_de_proprietario(fields)
+        if not validate_product_code(codigo):
+            logger.warning("invalid product code format: %s", codigo)
+            return []
+        client = self._client()
+        for _ in range(4):  # a field this key rejects is dropped and the read repeated (Codigo never dropped)
+            try:
+                result = await client.detalhes_imovel(codigo, fields=["Codigo", {"proprietarios": campos}, {"Corretor": ["Codigo"]}])
+                return extract_relation(result.data, "proprietarios")
+            except VistaFieldNotAvailable as exc:
+                restantes = [c for c in campos if c not in set(exc.fields) or c == "Codigo"]
+                if restantes == campos:
+                    raise
+                campos = restantes
+        raise VistaError("Vista /imoveis/detalhes kept rejecting proprietarios fields")
 
     async def list_imoveis(
         self, *, page: int = 1, page_size: int = 50, with_detalhes: bool = False

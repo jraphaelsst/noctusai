@@ -19,7 +19,7 @@ from __future__ import annotations
 from app.modules.processos.leads_das_partes import EmpresaSW
 
 from .conftest import ORG
-from .test_envolvidos import ANA, BRUNO, CARLA, CNPJ_VALIDO, FIRMA, envolvidos, gente, ligar, participante
+from .test_envolvidos import ANA, BRUNO, CARLA, CNPJ_VALIDO, FIRMA, conjuge, envolvidos, gente, ligar, participante
 
 
 def donos(mundo, codigo="AP001"):
@@ -137,3 +137,31 @@ def test_ac_pv10_an_archived_sale_registers_no_owner_even_through_the_policy(mun
     d.eventos.append(("parte_vinculada_ao_lead", {"lado": "vendedor", "cliente_id": ANA}))
     mundo.servico._registrar_proprietarios(type("C", (), {"org_id": ORG, "user_id": None})(), p, d)
     assert donos(mundo) == [] and eventos_de_dono(mundo) == []
+
+
+# --------------------------------------------------------------------------- the owner's spouse (owner 2026-12-21)
+
+
+def test_the_suggested_owner_names_the_spouse_and_the_spouse_is_offered_once_the_owner_sells(mundo):
+    gente(mundo, BRUNO)
+    gente(mundo, ANA, over={ANA: {"conjuge_cliente_id": BRUNO}})
+    mundo.leads_sw.adicionar_dono(ORG, "AP001", "pessoa", ANA, origem="vista")
+    pid = mundo.registrar()
+    [s] = envolvidos(mundo, pid)["sugestoes_de_vendedor"]
+    assert (s["id"], s["origem"], s["conjuge"]["cliente_id"], s["conjuge"]["nome"]) == (ANA, "vista", BRUNO, "Bruno Exemplo")
+    assert envolvidos(mundo, pid)["sugestoes_de_conjuge"] == []                    # nobody is a party yet
+    ligar(mundo, pid, "vendedor", ANA)
+    d = envolvidos(mundo, pid)
+    assert [(x["cliente_id"], x["conjuge"]["cliente_id"], x["processo_id"]) for x in d["sugestoes_de_conjuge"]] == [(ANA, BRUNO, None)]
+    assert d["lados"]["vendedor"][0]["conjuge"] is None                             # offered, never linked by itself
+
+
+def test_the_same_spouse_known_from_another_sale_is_offered_once_with_the_regime(mundo):
+    gente(mundo, BRUNO)
+    gente(mundo, ANA, over={ANA: {"conjuge_cliente_id": BRUNO}})
+    z, w = mundo.registrar(), mundo.registrar()
+    ligar(mundo, z, "vendedor", ANA)
+    conjuge(mundo, z, ANA, BRUNO, regime_de_bens="comunhao_parcial")
+    ligar(mundo, w, "vendedor", ANA)
+    assert [(x["conjuge"]["cliente_id"], x["processo_id"], x["regime_de_bens"]) for x in envolvidos(mundo, w)["sugestoes_de_conjuge"]] == [
+        (BRUNO, z, "comunhao_parcial")]

@@ -1445,6 +1445,15 @@ by the same slice (§ 5.3).
   all of it. A grant is not an authorisation to ingest (§ 9): no bulk pull, no
   caching of these fields, and the MCP/adapter must keep them behind admin-gating
   (§ 5.6) and out of audit-log values (§ 5.4).
+  **Authorised exception, owner 2026-12-21:** the owner(s) and the spouse of an
+  imóvel that HAS A LEAD, CPF and RG included, one listing at a time
+  (`GET /imoveis/detalhes`, seed `list_imovel_proprietarios(codigo, fields=…)`).
+  The caller names every field; the adapter refuses login/password, bank, credit
+  and income fields before any call (`PROPRIETARIO_CAMPOS_PROIBIDOS`). Consumer:
+  social-wiring `imovel_hub/vendedores_vista.py` (allowlist `CAMPOS`), contract
+  `products/social-wiring/projects/pre-venda-CONTRACT.md` § 5d. Field names come
+  from `imoveis/listarcampos`; `proprietarios/listarcampos` is 404. The bulk
+  `/proprietarios/listar` pull stays unauthorised.
 - **`CorretorCliente`** (clients) carries broker CPF_CGC/RG — third-party PII
   riding on an otherwise "client" call; request only the sub-fields needed.
 - `historicos`/`prontuarios` are free-text (`Texto`) and may contain sensitive
@@ -2522,6 +2531,9 @@ technical detail.
   route.
 - **No `/clientes` or `/proprietarios` data pulled — still true after the
   2026-10-26 grant** (owner PII is now reachable too; § 4.8 LGPD notes).
+  Superseded in part: the `/clientes` sync is documented above, and since
+  2026-12-21 the owners of imóveis with a lead are read one listing at a time
+  (§ 4.8, authorised exception). Still no `/proprietarios` bulk pull.
 - **(2026-08-21 text)** **No `/clientes` data pulled — still true after the grant.**
   The 401 is gone, so LGPD is now the *only* thing holding this line, and it
   holds it just as firmly: **a permission grant is not authorization to

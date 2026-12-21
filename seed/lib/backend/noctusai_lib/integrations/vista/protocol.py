@@ -167,6 +167,16 @@ class VistaCRMAdapter(Protocol):
         """
         ...
 
+    async def list_imovel_proprietarios(self, codigo: str, *, fields: list[str]) -> list[dict[str, Any]]:
+        """The owners Vista keeps on one imóvel (`proprietarios` relation of `/imoveis/detalhes`): Vista's own dicts, each with its `Codigo`.
+
+        READ-ONLY. LGPD: third-party personal data -- `fields` is the caller's allowlist, and bank / password / credit fields are refused
+        before the call (`PROPRIETARIO_CAMPOS_PROIBIDOS`). A field the key rejects is dropped and the read repeated. `[]` = the listing
+        has no owner on record; an unpublished record and an unknown code PROPAGATE (`VistaRecordUnpublished` / `VistaNotFound`): "no
+        owner" and "could not look" are different answers.
+        """
+        ...
+
     async def atualizar_imovel(
         self, code: str, campos: Mapping[str, Any], *, motivo: str, autor: str, canal: str = "NoctusAI", fonte: str = "NoctusAI",
         finalidade: str = "venda", conversa_url: Optional[str] = None, rotulos: Optional[Mapping[str, str]] = None,

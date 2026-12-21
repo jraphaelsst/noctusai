@@ -8935,6 +8935,7 @@ _M181 = "181_atendimento_imoveis.sql"
 _M182 = "182_cliente_imovel_interesses.sql"
 _M183 = "183_imovel_proprietarios.sql"
 _M436 = "436_proprietario_da_venda.sql"
+_M439 = "439_vendedores_do_imovel.sql"
 _S = _SW_SCHEMA
 _CHECK = "check_violation"
 _UNIQ = "unique_violation"
@@ -9113,6 +9114,82 @@ _SW_179_183_PROBES: tuple[GuardProbe, ...] = (
         ),
         sqlstate_condition=_CHECK,
         what="an imovel_proprietarios row of origem venda without the sale (processo_id) that established it",
+    ),
+    _sw_junction_probe(
+        probe_id="proprietario_cadastro.pessoa_xor_empresa",
+        guard_name="proprietario_cadastro_pessoa_xor_empresa",
+        migration=_M439,
+        rationale="An owner record describes exactly one person or one company.",
+        fixtures=("registry", "cliente", "empresa"),
+        tabelas=("social_wiring.proprietario_cadastro",),
+        ops_sql=(
+            f"    INSERT INTO {_S}.proprietario_cadastro (org_id, cliente_id, empresa_id)\n"
+            "    VALUES (v_org, v_cliente, v_empresa);"
+        ),
+        sqlstate_condition=_CHECK,
+        what="a proprietario_cadastro row with BOTH cliente_id and empresa_id",
+    ),
+    _sw_junction_probe(
+        probe_id="proprietario_cadastro.um_por_cliente",
+        guard_name="uq_sw_proprietario_cadastro_cliente",
+        migration=_M439,
+        rationale="One owner record per person: a second one would split what we know of the same owner.",
+        fixtures=("registry", "cliente"),
+        tabelas=("social_wiring.proprietario_cadastro",),
+        ops_sql=(
+            f"    INSERT INTO {_S}.proprietario_cadastro (org_id, cliente_id)\n"
+            "    VALUES (v_org, v_cliente);\n"
+            f"    INSERT INTO {_S}.proprietario_cadastro (org_id, cliente_id)\n"
+            "    VALUES (v_org, v_cliente);"
+        ),
+        sqlstate_condition=_UNIQ,
+        what="two proprietario_cadastro rows for the same person",
+    ),
+    _sw_junction_probe(
+        probe_id="proprietario_cadastro.um_por_empresa",
+        guard_name="uq_sw_proprietario_cadastro_empresa",
+        migration=_M439,
+        rationale="One owner record per company: a second one would split what we know of the same owner.",
+        fixtures=("registry", "empresa"),
+        tabelas=("social_wiring.proprietario_cadastro",),
+        ops_sql=(
+            f"    INSERT INTO {_S}.proprietario_cadastro (org_id, empresa_id)\n"
+            "    VALUES (v_org, v_empresa);\n"
+            f"    INSERT INTO {_S}.proprietario_cadastro (org_id, empresa_id)\n"
+            "    VALUES (v_org, v_empresa);"
+        ),
+        sqlstate_condition=_UNIQ,
+        what="two proprietario_cadastro rows for the same company",
+    ),
+    _sw_junction_probe(
+        probe_id="proprietario_cadastro.um_por_codigo_do_vista",
+        guard_name="uq_sw_proprietario_cadastro_vista",
+        migration=_M439,
+        rationale="One Vista owner is one of our records: the import reads this link to never create the same person twice.",
+        fixtures=("registry", "cliente", "empresa"),
+        tabelas=("social_wiring.proprietario_cadastro",),
+        ops_sql=(
+            f"    INSERT INTO {_S}.proprietario_cadastro (org_id, cliente_id, vista_codigo)\n"
+            "    VALUES (v_org, v_cliente, 'noc_probe');\n"
+            f"    INSERT INTO {_S}.proprietario_cadastro (org_id, empresa_id, vista_codigo)\n"
+            "    VALUES (v_org, v_empresa, 'noc_probe');"
+        ),
+        sqlstate_condition=_UNIQ,
+        what="two proprietario_cadastro rows for the same Vista owner code",
+    ),
+    _sw_junction_probe(
+        probe_id="imovel_vendedores_vista.status_valido",
+        guard_name="imovel_vendedores_vista_status_valido",
+        migration=_M439,
+        rationale="The status decides whether the job reads Vista again; an unknown value would stop or repeat the reads silently.",
+        fixtures=("registry",),
+        tabelas=("social_wiring.imovel_vendedores_vista",),
+        ops_sql=(
+            f"    INSERT INTO {_S}.imovel_vendedores_vista (org_id, codigo, status)\n"
+            "    VALUES (v_org, 'NOC-PROBE', 'noc_probe_bogus');"
+        ),
+        sqlstate_condition=_CHECK,
+        what="an imovel_vendedores_vista row with an out-of-vocabulary status",
     ),
 )
 

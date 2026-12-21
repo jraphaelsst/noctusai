@@ -23,6 +23,7 @@ const ORIGEM_LABEL: Record<string, string> = {
   matricula: "Matrícula",
   atendimento: "Atendimento",
   venda: "Venda",
+  vista: "Vista",
 };
 
 function mensagemDe(err: unknown, fallback: string) {
@@ -106,7 +107,7 @@ export function ProprietariosSection({ clienteId, titulo }: ProprietariosSection
               />
               {/* manual and venda (a seller of a sale, owner 2026-12-18) are removed by this explicit action; matrícula /
                   atendimento come from a document and are corrected there */}
-              {(item.origem === "manual" || item.origem === "venda") && (
+              {(item.origem === "manual" || item.origem === "venda" || item.origem === "vista") && (
                 <Button
                   variant="ghost"
                   size="icon"
