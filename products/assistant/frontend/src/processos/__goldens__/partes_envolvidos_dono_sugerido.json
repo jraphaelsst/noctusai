@@ -34,7 +34,8 @@
             "estado_civil": "solteiro",
             "tipo": "pessoa",
             "id": "00000000-0000-4000-8000-000000000002",
-            "origem": "matricula"
+            "origem": "matricula",
+            "conjuge": null
           }
         ],
         "versao": 2
