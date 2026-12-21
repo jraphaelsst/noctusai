@@ -182,8 +182,10 @@ def _sim(v: Any) -> bool:
 
 
 def _so_digitos(v: Any) -> str:
-    d = re.sub(r"\D", "", str(v or "")).lstrip("0")
-    return d[2:] if d.startswith("55") and len(d) > 11 else d
+    """The national digits of a number too malformed to normalise (Meta writes the `+55` even on those)."""
+    t = str(v or "").strip()
+    d = re.sub(r"\D", "", t).lstrip("0")
+    return d[2:] if d.startswith("55") and (t.startswith("+") or len(d) > 11) else d
 
 
 def _corretores(item: dict) -> list[tuple[str, Optional[str]]]:
