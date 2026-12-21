@@ -50,7 +50,7 @@ _ALLOWED = re.compile(
     f"|{_UUID}/partes/envolvidos"
     f"|{_UUID}/partes/empresas/(?:busca|cadastro)"
     f"|{_UUID}/documentos-dos-leads"
-    f"|{_UUID}/documentos-dos-leads/(?:cliente|certidao)/{_UUID}/acesso"
+    f"|{_UUID}/documentos-dos-leads/(?:cliente|certidao|imovel)/{_UUID}/acesso"
     f"|{_UUID}/partes/(?:comprador|vendedor)/dados"
     f"|{_UUID}/pasta/{_UUID}(?:/acesso)?"
     ")$"

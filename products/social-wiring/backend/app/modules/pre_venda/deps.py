@@ -31,10 +31,13 @@ from .service import PreVendaServico
 @lru_cache(maxsize=1)
 def _servico_real() -> PreVendaServico:
     client = get_scoped_admin_client("social_wiring")
+    from app.modules.processos import deps as venda
+    from app.modules.processos.caixas import SupabaseCaixas
     from app.modules.processos.repo import SupabaseProcessoRepo
 
     return PreVendaServico(store=make_event_store("supabase", client=client), repo=SupabaseRepo(client), identidade=SupabaseIdentidade(get_core_client()),
-                           fontes=SupabaseFontes(client), clock=relogio_do_ambiente(), processos_repo=SupabaseProcessoRepo(client))
+                           fontes=SupabaseFontes(client), clock=relogio_do_ambiente(), processos_repo=SupabaseProcessoRepo(client),
+                           caixas=SupabaseCaixas(client), guardar_da_venda=lambda org, pid, por: venda.get_servico().guardar_nas_caixas(org, pid, por))
 
 
 def get_servico() -> PreVendaServico:

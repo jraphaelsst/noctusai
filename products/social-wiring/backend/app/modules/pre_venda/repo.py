@@ -9,6 +9,8 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional, Protocol, Sequence
 
+from app.services import documento_caixas
+
 from . import catalogo as cat
 
 CONFIG, PAPEIS, DOSSIE, IDEMP = "pre_venda_config", "pre_venda_papeis", "pre_venda_dossie", "pre_venda_idempotencia"
@@ -293,7 +295,7 @@ class SupabaseRepo:
         self._t(DOSSIE).delete().eq("org_id", org_id).eq("caso_id", caso_id).execute()
 
     def gravar_documento(self, org_id, row):
-        self._t(DOCS).upsert({**row, "org_id": org_id}, on_conflict="documento_id").execute()
+        documento_caixas.gravar_recibo(self.c, DOCS, org_id, row)
 
     def ler_documento(self, org_id, caso_id, documento_id):
         rows = self._t(DOCS).select("*").eq("org_id", org_id).eq("caso_id", caso_id).eq("documento_id", documento_id).limit(1).execute().data or []

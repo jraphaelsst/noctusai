@@ -543,9 +543,10 @@ export interface CertidaoSolta {
   consulta_id: string; nome: string | null; documento: string | null; tipo_documento: string | null; criado_em: string | null; certidoes: number;
   motivo: "documento" | "nome"; para: { cliente_id: string; nome: string | null; lado: LadoDaVenda };
 }
-export interface DocumentoDoLead { origem: "cliente" | "certidao"; documento_id: string; cliente_id: string; pessoa: string | null; tipo: string; nome: string | null; criado_em: string | null }
-/** The checklist rows the files SW holds for the linked people answer (they count, like the card's), each with its files. */
-export interface DocumentosDosLeads { linhas: (DocumentosDoAtendimento["linhas"][number] & { documentos: DocumentoDoLead[] })[] }
+export interface DocumentoDoLead { origem: "cliente" | "certidao" | "imovel"; documento_id: string; cliente_id: string | null; pessoa: string | null; tipo: string; nome: string | null; criado_em: string | null }
+/** The checklist rows the files SW holds for the linked people and for the sale's property answer (they count, like the card's), each with its
+ *  files. `sem_dono`: uploads of this sale whose owner is not known yet (they count; linking the party files them by itself). */
+export interface DocumentosDosLeads { linhas: (DocumentosDoAtendimento["linhas"][number] & { documentos: DocumentoDoLead[] })[]; sem_dono?: string[] }
 export interface AtendimentoCandidato {
   atendimento_id: string;
   cliente_nome: string | null;

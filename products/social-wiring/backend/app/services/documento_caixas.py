@@ -222,4 +222,29 @@ def registrar_guardado(
                      documento_id, caixa, exc_info=True)
 
 
-__all__ = ["EVENTOS_COLUMNS", "EVENTOS_LOG", "EVENTOS_TABLE", "LOTES_COLUMNS", "LOTES_LOG", "LOTES_TABLE", "Guardado", "Sujeitos", "TABELA_DA_CAIXA", "caixa_de", "guardar", "registrar_guardado"]
+RPC_DA_VENDA = "documento_da_venda_para_caixa"
+
+
+def gravar_recibo(client: Any, tabela: str, org_id: Any, row: dict) -> None:
+    """The one writer of a checklist upload's row (`processo_documentos` / `pre_venda_documentos`): the RECEIPT of the
+    upload, written pending before the bytes. Where the file lives is decided when it is confirmed (`guardar_da_venda`)."""
+    table_reads.table(client, tabela).upsert({**row, "org_id": str(org_id)}, on_conflict="documento_id").execute()
+
+
+def guardar_da_venda(
+    client: Any, org_id: UUID, *, origem_tabela: str, documento_id: Any, tipo_documento: str, sujeitos: Sujeitos,
+    movido: bool, por: Optional[Any],
+) -> str:
+    """File a confirmed checklist upload in the box of its tipo, by reference (same storage object): the box row, the
+    pointer on the receipt and the event are ONE transaction (migration 438). Idempotent; returns the box row's id.
+    `movido`: the file was already on the sale and its owner became known now."""
+    caixa = caixa_de(tipo_documento, sujeitos)
+    return str(client.rpc(RPC_DA_VENDA, {
+        "p_org": str(org_id), "p_origem_tabela": origem_tabela, "p_origem": str(documento_id), "p_caixa": caixa,
+        "p_tipo": tipo_documento, "p_cliente": str(sujeitos.cliente_id) if sujeitos.cliente_id else None,
+        "p_empresa": str(sujeitos.empresa_id) if sujeitos.empresa_id else None, "p_codigo": sujeitos.imovel_codigo,
+        "p_evento": "documento_movido" if movido else "documento_guardado", "p_por": str(por) if por else None,
+    }).execute().data)
+
+
+__all__ = ["EVENTOS_COLUMNS", "EVENTOS_LOG", "EVENTOS_TABLE", "LOTES_COLUMNS", "LOTES_LOG", "LOTES_TABLE", "Guardado", "Sujeitos", "TABELA_DA_CAIXA", "caixa_de", "gravar_recibo", "guardar", "guardar_da_venda", "registrar_guardado"]

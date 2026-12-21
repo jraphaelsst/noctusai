@@ -1,4 +1,4 @@
-"""SW 435 (document boxes) GuardProbes executed against the REAL social-wiring chain on PGlite.
+"""SW 435 (document boxes) and 438 (the sale checklist's files in them) GuardProbes executed against the REAL social-wiring chain on PGlite.
 
 The probes in `verify_db_guards.DEFAULT_REGISTRY` normally only run against prod; this runs their exact SQL (through
 `wrap_rollback_only`) on the replayed chain, so a probe that cannot work (wrong column, wrong guard name) fails HERE.
@@ -17,12 +17,14 @@ from tools.noctus.dev import verify_db_guards as vdg
 _SENT = re.compile(r"NOC_PROBE:(\w+):")
 _SEM_FIXTURE = {"cliente_documentos.documento_origem_unico", "atendimento_documentos.movido_para_fk",
                 "cliente_documentos.origem_entrada_check", "imovel_documentos.documento_origem_unico",
-                "cliente_documentos.movido_para_imovel_fk", "atendimento_documentos.movido_para_imovel_fk"}
+                "cliente_documentos.movido_para_imovel_fk", "atendimento_documentos.movido_para_imovel_fk",
+                "empresa_documentos.documento_origem_unico"}
+_MIGRACOES = {("435_documentos_caixa.sql",): 12, ("438_documentos_da_venda_caixas.sql",): 4}
 
 
 def test_document_box_probes_refuse_on_the_real_chain(pglite):
-    probes = {p.id: p for p in vdg.DEFAULT_REGISTRY if p.migrations == ("435_documentos_caixa.sql",)}
-    assert len(probes) == 12
+    probes = {p.id: p for p in vdg.DEFAULT_REGISTRY if p.migrations in _MIGRACOES}
+    assert {m: sum(p.migrations == m for p in probes.values()) for m in _MIGRACOES} == _MIGRACOES
     steps = mr._steps_for(Path(REPO_ROOT), "social-wiring", set(), "worktree", {})
     for pid, p in probes.items():
         steps.append({"product": "social-wiring", "file": pid, "sql": vdg.wrap_rollback_only(p.sql),

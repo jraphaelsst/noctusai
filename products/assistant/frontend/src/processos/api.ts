@@ -99,7 +99,7 @@ export interface ProcessosApi {
   cadastrarEmpresa(id: string, body: { cnpj: string; razao_social: string }, key: string): Promise<CandidatoEmpresa>;
   vincularCertidaoSolta(id: string, consultaId: string, clienteId: string, key: string): Promise<{ consulta_id: string; cliente_id: string }>;
   /** A short-lived link to one file SW holds for a person linked to this sale. */
-  documentoDoLeadAcesso(id: string, origem: "cliente" | "certidao", documentoId: string): Promise<{ url: string; expires_at: string | null }>;
+  documentoDoLeadAcesso(id: string, origem: "cliente" | "certidao" | "imovel", documentoId: string): Promise<{ url: string; expires_at: string | null }>;
   /** Generates the next contract version from the case's confirmed data; 422 `dados_faltando` lists what is missing. */
   gerarMinuta(id: string, body: { expected_version: number }, key: string): Promise<ComandoResposta>;
 }
@@ -182,7 +182,7 @@ export class HttpProcessosApi implements ProcessosApi {
     (await api.post<{ data: CandidatoEmpresa }>(`${BASE}/${id}/partes/empresas/cadastro`, body, idem(key))).data;
   vincularCertidaoSolta = async (id: string, consultaId: string, clienteId: string, key: string) =>
     (await api.post<{ data: { consulta_id: string; cliente_id: string } }>(`${BASE}/${id}/partes/leads/certidoes-soltas/${consultaId}/vincular`, { cliente_id: clienteId }, idem(key))).data;
-  documentoDoLeadAcesso = async (id: string, origem: "cliente" | "certidao", documentoId: string) =>
+  documentoDoLeadAcesso = async (id: string, origem: "cliente" | "certidao" | "imovel", documentoId: string) =>
     (await api.post<{ data: { url: string; expires_at: string | null } }>(`${BASE}/${id}/documentos-dos-leads/${origem}/${documentoId}/acesso`, {})).data;
   gerarMinuta = async (id: string, body: { expected_version: number }, key: string) =>
     (await api.post<{ data: ComandoResposta }>(`${BASE}/${id}/minuta/gerar`, body, idem(key))).data;

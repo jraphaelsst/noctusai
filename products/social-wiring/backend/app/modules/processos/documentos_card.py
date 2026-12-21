@@ -59,7 +59,16 @@ def _certidao(p: Any, tipo: str, arquivos: Arquivos, hoje: date) -> tuple[tuple[
     return ((), vencidas) if vencidas else (tuple(c.resultado_id for c in achadas), [])
 
 
-def _da_pessoa(p: Any, donos: list[Any], fontes: Iterable[tuple[str, tuple[str, ...]]], arquivos: Arquivos,
+def _valem(ids: Iterable[str], e_certidao: bool, arquivos: Arquivos, hoje: date) -> tuple[list[str], list[dict[str, str]]]:
+    """Of the plain uploads found in a box, the ones that still count and the expired certidões (the row IS a certidão: the 30-day rule)."""
+    bons, velhas = [], []
+    for i in ids:
+        v = vencimento_certidao(None, arquivos.enviados_em.get(i), hoje) if e_certidao else None
+        velhas.append(v) if v else bons.append(i)
+    return bons, velhas
+
+
+def _da_pessoa(p: Any, donos: list[Any], fontes: Iterable[tuple[str, tuple[str, ...]]], arquivos: Arquivos, e_certidao: bool,
                hoje: date) -> tuple[tuple[str, ...], list[dict[str, str]]]:
     """The files that answer one row for one person (their own, and the spouse's for what is one fact of the couple), and the expired
     certidões that no longer do."""
@@ -74,7 +83,9 @@ def _da_pessoa(p: Any, donos: list[Any], fontes: Iterable[tuple[str, tuple[str, 
                 vencidas += velhas
             elif onde == "cliente":
                 for dono in (p, *conjuges) if t in DO_CASAL else (p,):
-                    ids += arquivos.clientes.get(dono.cliente_id, {}).get(t, ())
+                    bons, velhas = _valem(arquivos.clientes.get(dono.cliente_id, {}).get(t, ()), e_certidao, arquivos, hoje)
+                    ids += bons
+                    vencidas += velhas
     return tuple(ids), ([] if ids else vencidas)
 
 
@@ -90,12 +101,14 @@ def linhas_das_pessoas(pessoas: Mapping[str, Iterable[Any]], certificandos: Iter
     `conjuge_<lado>` holds that side's spouses recorded in the sale (their identity rows are theirs; see `documentos_etapas.DO_CARD`)."""
     pessoas = {lado: list(ps) for lado, ps in pessoas.items()}
     certifica = {p.cliente_id for p in certificandos}
+    certidoes = {i["chave"] for itens in catalogo().values() for i in itens if i["tipo"] == "certidao"}
     out: dict[str, NoCard] = {}
     for chave, (parte, fontes) in DO_CARD.items():
         soltos = [i for onde, tipos in fontes if onde in ("atendimento", "imovel") for t in tipos for i in getattr(arquivos, onde).get(t, ())]
         if parte == "imovel" or soltos:
             if soltos:
-                out[chave] = NoCard(tuple(soltos))
+                bons, velhas = _valem(soltos, chave in certidoes, arquivos, hoje)
+                out[chave] = NoCard(tuple(bons), (), () if bons else tuple({"nome": "Imóvel", **v} for v in velhas))
             continue
         de_certidao = any(onde == "certidao" for onde, _ in fontes)
         # the spouses recorded IN THIS SALE (`conjuge_<lado>`, the parties' leads only): they answer a couple's fact, and a side's
@@ -103,7 +116,7 @@ def linhas_das_pessoas(pessoas: Mapping[str, Iterable[Any]], certificandos: Iter
         casais = pessoas.get(f"conjuge_{parte}", [])
         donos = [p for p in (*pessoas.get(parte, ()), *(casais if de_certidao else ())) if not de_certidao or p.cliente_id in certifica]
 
-        lidos = {p.cliente_id: _da_pessoa(p, [*donos, *casais], fontes, arquivos, hoje) for p in donos}
+        lidos = {p.cliente_id: _da_pessoa(p, [*donos, *casais], fontes, arquivos, chave in certidoes, hoje) for p in donos}
         if not any(ids or velhas for ids, velhas in lidos.values()):
             continue
         nome = {p.cliente_id: p.nome or p.nome_cadastro or "Pessoa sem nome" for p in donos}

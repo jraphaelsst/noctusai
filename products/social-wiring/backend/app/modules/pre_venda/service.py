@@ -96,10 +96,12 @@ def _juntos(*fns: Callable[[], Any]) -> list[Any]:
 
 class PreVendaServico:
     def __init__(self, *, store: Any, repo: PreVendaRepo, identidade: Any, fontes: Fontes, clock: Optional[Callable[[], datetime]] = None,
-                 processos_repo: Any = None) -> None:
+                 processos_repo: Any = None, caixas: Any = None, guardar_da_venda: Optional[Callable[[str, str, str], Any]] = None) -> None:
         self.store, self.repo, self.identidade, self.fontes = store, repo, identidade, fontes
         #: the sale's document metadata (`processo_documentos`): where a lead's files are carried, by reference, once it becomes a sale
         self.processos_repo = processos_repo
+        #: the owner boxes (`processos.caixas.Caixas`) and the sale's own filing policy `(org, processo, user)`; None = not wired, files stay put
+        self.caixas, self.guardar_da_venda = caixas, guardar_da_venda
         self.clock = clock or (lambda: datetime.now(timezone.utc))
 
     # ------------------------------------------------------------------ plumbing
@@ -652,6 +654,8 @@ class PreVendaServico:
             levar_ao_processo(store=self.store, processos_repo=self.processos_repo, docs_repo=self.repo, org_id=caller.org_id,
                               caso=self.carregar(caller.org_id, caso.id), processo_id=str(body["processo_id"]), actor_id=caller.user_id,
                               correlation_id=chave)
+            if self.guardar_da_venda is not None:                                   # the property is known now: its papers go to its box
+                self.guardar_da_venda(caller.org_id, str(body["processo_id"]), caller.user_id)
         res = Resultado(200, self._corpo_caso(caller, self.carregar(caller.org_id, caso.id), ((versao_cfg, cfg, existe), roster)))
         self._guardar(caller, chave, h, res)
         return res
