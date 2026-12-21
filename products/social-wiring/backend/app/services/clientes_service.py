@@ -91,6 +91,7 @@ from noctusai_lib.primitives.phone import normalize_phone
 from noctusai_lib.primitives.postgrest_errors import is_unique_violation
 
 from app.services import chat_cliente_link
+from app.services import documento_caixas
 from app.services import identidade_service as ident
 from app.services import identificadores as idf
 from app.services import table_reads
@@ -2577,6 +2578,8 @@ def excluir_cliente(
         client, "cliente_documentos", org_id, {"cliente_id": str(cliente_id)},
         columns="id,storage_path",
     )
+    # A file a sale / lead still shows stays in the bucket (only the person's row goes).
+    documentos = documento_caixas.arquivos_so_da_caixa(client, org_id, documentos)
 
     atendimentos_removidos = (
         _t(client, "atendimentos")

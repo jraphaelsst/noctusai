@@ -32,7 +32,7 @@ from uuid import UUID, uuid4
 
 from noctusai_lib.primitives.exceptions import NotFoundError, ValidationError_
 
-from app.services import campo_conflitos, table_reads
+from app.services import campo_conflitos, documento_caixas, table_reads
 
 TABLE = "empresas"
 
@@ -778,6 +778,8 @@ def remover_participacao(
         .eq("empresa_id", str(empresa_id))
         .execute()
     ).data or []
+    # A file a sale / lead still shows stays in the bucket (only the company's row goes).
+    documentos = documento_caixas.arquivos_so_da_caixa(client, org_id, documentos)
 
     from app.modules.certidoes import service as certidoes_svc
 
