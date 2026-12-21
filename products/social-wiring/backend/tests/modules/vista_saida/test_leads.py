@@ -197,14 +197,13 @@ def test_the_notes_typed_on_the_lead_are_never_sent():
 
 
 def test_a_channel_filled_in_later_takes_the_lead_up_again():
-    from app.modules.leads.schemas import LeadUpdate
     from app.modules.leads.services import leads_service
 
     cena = Cena()
     lead = _com_lead(cena, origem_id=None)
     cena.tick()
     assert cena.resultados() == ["sem_canal"]
-    leads_service.update_lead(cena.db, UUID(ORG), UUID(lead["id"]), LeadUpdate(origem_id=UUID(INDICACAO)))
+    leads_service.update_lead(cena.db, UUID(ORG), UUID(lead["id"]), {"origem_id": INDICACAO})
     cena.tick()
     assert cena.resultados() == ["enfileirada"] and len(cena.vista.clientes_criados) == 1
 

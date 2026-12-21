@@ -43,15 +43,15 @@ def vista_saida_comparar(
 ) -> dict[str, Any]:
     if action not in ("status", "comparar"):
         return _error("acao_invalida", "action deve ser status ou comparar.")
-    if not (1 <= dias <= 30) or not (1 <= limite <= 40) or not (1 <= max_lotes <= MAX_LOTES):
-        return _error("parametro_invalido", f"1 ≤ dias ≤ 30; 1 ≤ limite ≤ 40; 1 ≤ max_lotes ≤ {MAX_LOTES}.")
+    if not (1 <= dias <= 30) or not (1 <= limite <= 25) or not (1 <= max_lotes <= MAX_LOTES):
+        return _error("parametro_invalido", f"1 ≤ dias ≤ 30; 1 ≤ limite ≤ 25; 1 ≤ max_lotes ≤ {MAX_LOTES}.")
     cfg = sw_config("proprietário da org")
     if isinstance(cfg, dict):
         return cfg
     base, token = cfg
     lotes: list[dict[str, Any]] = []
     with bounded_client(base_url=base, headers={"Authorization": f"Bearer {token}"}, transport=_transport,
-                        deadline_s=600.0, why="read-only comparison of leads with Vista", call_site="sw.vista_saida_comparar") as c:
+                        deadline_s=1800.0, why="read-only comparison of leads with Vista", call_site="sw.vista_saida_comparar") as c:
         for _ in range(max_lotes if action == "comparar" else 0):
             r = _chamar(c, "POST", "/api/vista-saida/comparacao", {"dias": dias, "limite": limite})
             if "error" in r:

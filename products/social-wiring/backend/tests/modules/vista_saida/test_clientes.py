@@ -30,7 +30,7 @@ def test_simulation_records_exactly_what_would_be_sent_and_never_touches_vista()
     [item] = cena.itens()
     assert item["situacao"] == "simulado" and item["codigo_vista"] == "100"
     assert {c["campo"]: c["valor"] for c in item["campos"]} == {"profissao": "Arquiteta", "celular": "+5511977770003"}
-    assert cena.mensagens()[0]["payload"]["campos"] == {"Profissao": "Arquiteta", "Celular": "(11) 97777-0003"}
+    assert cena.mensagens()[0]["payload"]["campos"] == {"Profissao": "Arquiteta", "Celular": "11 97777.0003"}
     assert cena.pedidos_de_adapter == [] and cena.enviados == [] and cena.resultados() == ["simulada"]
 
 
@@ -138,7 +138,7 @@ def test_what_is_not_sent_says_why(kw, motivo):
 
 
 def test_a_phone_filled_by_a_background_job_is_not_sent_but_one_typed_is():
-    for automatico, esperado in ((True, []), (False, [("100", {"Celular": "(11) 97777-0003"})])):
+    for automatico, esperado in ((True, []), (False, [("100", {"Celular": "11 97777.0003"})])):
         cena = Cena(vista=[{**VISTA_ANA, "Celular": ""}])
         cena.db.table("clientes").update({"celular": None}).eq("id", ANA).execute()
         cena.mudar(celular="+5511977770003", automatico=automatico)
