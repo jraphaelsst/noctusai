@@ -2082,6 +2082,7 @@ decision of the owner. The switch stays `desligada`, and the sender itself refus
 - **Read-only comparison** (`comparacao.py`; owner button, `POST /api/vista-saida/comparacao`, MCP `noctus.sw.vista_saida_comparar`, daily job for orgs not
   `desligada`): for each lead we would send, does Vista have that person, who created it, on which broker, same imóvel, how many minutes apart. It works with
   the switch off and writes only our fact log. Minutes exist only when Vista has a history entry (§ 4.9): not for Senseys leads.
+  First read-only rehearsal on real leads (2026-12-21, 40 of the last 7 days, nothing stored): 34 already in Vista, 4 under another name, 2 missing; source label Senseys on 37.
 - **A new lead, when the switch is on:** create → read back → name the org's default broker (`corretor_padrao_vista`) → read back. The broker needs `POST /lead`,
   so it is sent only when no other client shares the last 8 digits; otherwise the fact says `nao_confirmado` and why.
 - **Vista already had the phone:** linked only when the whole phone and the name match what the record holds; otherwise a person says whether it is the same

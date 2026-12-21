@@ -52,6 +52,8 @@ def test_protocol_declares_the_expected_surface():
         # 2026-11-30: the outbox Vista handler's writes (one-agentic-ops S3)
         "enviar_lead",
         "cadastrar_fotos_imovel",
+        "criar_cliente",
+        "ficha_cliente",
         "atualizar_cliente",
         "buscar_clientes", "get_cliente",
         # 2026-12-15: the featured YouTube video, root field + `Video` relation (imovel-video-vista-substitui-e-mostra)

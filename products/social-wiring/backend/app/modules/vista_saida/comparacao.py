@@ -31,7 +31,8 @@ from app.modules.vista_saida.plano import COLUNAS_LEAD, Previsao, prever_lead
 logger = logging.getLogger(__name__)
 
 DIAS_PADRAO, DIAS_MAX = 3, 30
-LIMITE_PADRAO, LIMITE_MAX = 20, 40
+#: ~2.5 s per lead against the live Vista (measured 2026-12-21: 20 leads in ~55 s); above 25 a web request would time out
+LIMITE_PADRAO, LIMITE_MAX = 20, 25
 LIMITE_DIARIO = 100
 #: a lead compared this recently is not asked about again (one found is never asked again)
 REPETIR_APOS = timedelta(hours=12)
