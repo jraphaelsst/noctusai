@@ -93,6 +93,7 @@ from app.modules.certidoes.credentials import (
     resolve_key,
 )
 from app.modules.certidoes.deps import BUCKET, PREFIXO
+from app.modules.certidoes.historico import campos_acao
 from app.modules.certidoes.pedido_estado import (
     MSG_PEDIDO_SEM_RESPOSTA,
     PEDIDO_COLUNAS,
@@ -1017,7 +1018,7 @@ def soft_delete_resultado(db, org_id, resultado_id: str, usuario_id) -> Optional
     return {"consulta_id": consulta_id, "consulta_excluida": False}
 
 
-def restaurar_consulta(db, org_id, consulta_id: str) -> Optional[dict]:
+def restaurar_consulta(db, org_id, consulta_id: str, usuario_id=None) -> Optional[dict]:
     """The inverse of `soft_delete_consulta`: clears `excluida_em`/
     `excluida_por` on the consulta AND every one of its resultados. Blobs
     were never touched by the soft-delete, so a restore needs no storage
@@ -1040,9 +1041,10 @@ def restaurar_consulta(db, org_id, consulta_id: str) -> Optional[dict]:
     if not existing or existing[0].get("excluida_em") is None:
         return None
 
+    acao = campos_acao("restaurar", usuario_id)
     updated = (
         db.table(CONSULTAS)
-        .update({"excluida_em": None, "excluida_por": None})
+        .update({"excluida_em": None, "excluida_por": None, **acao})
         .eq("id", consulta_id)
         .eq("org_id", str(org_id))
         .execute()
@@ -1051,6 +1053,7 @@ def restaurar_consulta(db, org_id, consulta_id: str) -> Optional[dict]:
     db.table(RESULTADOS).update({
         "excluida_em": None,
         "excluida_por": None,
+        **acao,
     }).eq("consulta_id", consulta_id).eq("org_id", str(org_id)).execute()
 
     return updated[0] if updated else None
@@ -2964,6 +2967,7 @@ def cancelar_processamento(
     db,
     resultado_ids: Optional[Sequence[str]] = None,
     statuses: Sequence[str] = _STATUS_CANCELAVEIS,
+    usuario_id=None,
 ) -> dict:
     """Cancel in-progress certificate processing for one consulta.
 
@@ -2995,11 +2999,13 @@ def cancelar_processamento(
     if not items:
         return {"cancelados": 0}
 
+    acao = campos_acao("cancelar", usuario_id)
     item_ids = [item["id"] for item in items]
     for batch in in_batches(item_ids):
         db.table(RESULTADOS).update({
             "status": "erro",
             "erro_mensagem": MSG_CANCELADO,
+            **acao,
         }).in_("id", batch).execute()
 
     org_ids = set(item.get("org_id") for item in items if item.get("org_id"))
@@ -3018,7 +3024,8 @@ def cancelar_processamento(
 
 
 def reprocessar_resultados(
-    db, org_id, consulta_id: str, resultado_ids: Optional[Sequence[str]] = None
+    db, org_id, consulta_id: str, resultado_ids: Optional[Sequence[str]] = None,
+    usuario_id=None,
 ) -> list[str]:
     """Put the FAILED resultados of one consulta back in the pipeline, in
     place (same consulta, `erro` -> `pendente`; TJSP -> `na_fila`). Never
@@ -3050,10 +3057,11 @@ def reprocessar_resultados(
     # A two-step cell a human already filled (say, an upload that failed to be
     # read) is re-read or replaced by the human, never asked for again.
     falhas = [f for f in falhas if not (e_tipo_com_pedido(f.get("tipo")) and preenchida(f))]
+    acao = campos_acao("reprocessar", usuario_id)
     movidos: list[str] = []
     for f in [f for f in falhas if f.get("pedido_numero")]:
         retoma = pedido_recente(f, agora)
-        db.table(RESULTADOS).update(
+        campos = (
             pedidos_tjsp.campos_aguardando(
                 f["tipo"], f["pedido_numero"], f["pedido_data"], agora, buscar_ja=True
             ) if retoma else {
@@ -3061,7 +3069,10 @@ def reprocessar_resultados(
                 "pedido_numero": None, "pedido_data": None, "pedido_tentativas": None,
                 "pedido_proxima_em": None,
             }
-        ).eq("id", f["id"]).eq("org_id", str(org_id)).execute()
+        )
+        db.table(RESULTADOS).update({**campos, **acao}).eq("id", f["id"]).eq(
+            "org_id", str(org_id)
+        ).execute()
         movidos.append(f["id"])
     falhas = [f for f in falhas if f["id"] not in movidos]
     na_fila = [f["id"] for f in falhas if f.get("tipo") == TJSP_TIPO or e_tipo_com_pedido(f.get("tipo"))]
@@ -3070,7 +3081,7 @@ def reprocessar_resultados(
         ("na_fila", na_fila),
     ):
         for batch in in_batches(grupo):
-            db.table(RESULTADOS).update({"status": novo_status, "erro_mensagem": None}).in_(
+            db.table(RESULTADOS).update({"status": novo_status, "erro_mensagem": None, **acao}).in_(
                 "id", batch
             ).eq("org_id", str(org_id)).execute()
         movidos.extend(grupo)

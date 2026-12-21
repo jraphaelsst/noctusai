@@ -17,6 +17,7 @@ background InfoSimples run for the two emission routes, and sets status codes.
 from __future__ import annotations
 
 from datetime import date
+from functools import partial
 from typing import Optional
 from uuid import UUID
 
@@ -203,9 +204,9 @@ def cancelar_resultado_route(
     certidoes: CertidoesService = Depends(get_certidoes_service),
 ) -> dict:
     """Cancel ONE emission in progress (automatic consultas only)."""
-    _user, org_id = auth_parts(auth)
+    user, org_id = auth_parts(auth)
     return svc.cancelar_emissao_do_resultado(
-        client, org_id, cliente_id, str(resultado_id), cancelar=certidoes.cancelar_processamento,
+        client, org_id, cliente_id, str(resultado_id), cancelar=partial(certidoes.cancelar_processamento, usuario_id=user.id),
     )
 
 
@@ -220,10 +221,10 @@ def cancelar_parte_route(
     certidoes: CertidoesService = Depends(get_certidoes_service),
 ) -> dict:
     """Cancel every emission in progress of the party."""
-    _user, org_id = auth_parts(auth)
+    user, org_id = auth_parts(auth)
     return svc.cancelar_emissao_da_parte(
         client, org_id, cliente_id, kind, alvo_id,
-        atendimento_id=body.atendimento_id, cancelar=certidoes.cancelar_processamento,
+        atendimento_id=body.atendimento_id, cancelar=partial(certidoes.cancelar_processamento, usuario_id=user.id),
     )
 
 
@@ -240,12 +241,12 @@ def reemitir_erros_route(
     certidoes: CertidoesService = Depends(get_certidoes_service),
 ) -> dict:
     """Retry only the party's FAILED automatic cells, in place."""
-    _user, org_id = auth_parts(auth)
+    user, org_id = auth_parts(auth)
     out = svc.reemitir_com_erro(
         client, org_id, cliente_id, kind, alvo_id,
         atendimento_id=body.atendimento_id,
         check_credentials=certidoes.check_required_credentials,
-        reprocessar=certidoes.reprocessar_resultados,
+        reprocessar=partial(certidoes.reprocessar_resultados, usuario_id=user.id),
     )
     for consulta_id in out["consultas"]:
         background_tasks.add_task(certidoes.processar_consulta, consulta_id, client, storage)

@@ -5502,3 +5502,34 @@ class TestPlaceholderVazio:
             ],
         )
         assert sorted(service.ids_consultas_placeholder_vazio(db, ORG)) == ["cancelado", "vazio"]
+
+
+class TestHistoricoDizQuem:
+    """Migration 442: cancel / reprocess / restore name the person in the same update the history trigger reads."""
+
+    @staticmethod
+    def _resultado(**campos) -> dict:
+        return {"id": "resultado-1", "consulta_id": "consulta-001", "org_id": ORG, "tipo": "cnd_federal",
+                "status": "sucesso", "erro_mensagem": None, "excluida_em": None, "excluida_por": None, **campos}
+
+    def test_cancelar(self):
+        db = _db(certidao_consultas=[_consulta_row()],
+                 certidao_resultados=[self._resultado(status="processando")])
+        service.cancelar_processamento("consulta-001", ORG, db, usuario_id="user-9")
+        r = db.table("certidao_resultados").select("*").execute().data[0]
+        assert (r["acao"], r["acao_por"]) == ("cancelar", "user-9") and r["acao_em"]
+
+    def test_reprocessar(self):
+        db = _db(certidao_consultas=[_consulta_row()],
+                 certidao_resultados=[self._resultado(status="erro")])
+        assert service.reprocessar_resultados(db, ORG, "consulta-001", usuario_id="user-9")
+        r = db.table("certidao_resultados").select("*").execute().data[0]
+        assert (r["acao"], r["acao_por"]) == ("reprocessar", "user-9")
+
+    def test_restaurar(self):
+        db = _db(certidao_consultas=[_consulta_row(excluida_em="2026-12-01T10:00:00+00:00", excluida_por="user-1")],
+                 certidao_resultados=[self._resultado(excluida_em="2026-12-01T10:00:00+00:00", excluida_por="user-1")])
+        service.restaurar_consulta(db, ORG, "consulta-001", usuario_id="user-9")
+        for tabela in ("certidao_consultas", "certidao_resultados"):
+            linha = db.table(tabela).select("*").execute().data[0]
+            assert (linha["acao"], linha["acao_por"], linha["excluida_em"]) == ("restaurar", "user-9", None)

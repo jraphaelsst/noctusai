@@ -724,3 +724,7 @@ Authored 2026-12-10. Redefines `processo_indice_apply` so `imovel_vinculado` set
 ## 420 — imobiliaria_parceira — PENDING (apply BEFORE the image)
 
 Authored 2026-12-11. Partner agencies (`imobiliaria_parceira` + append-only `imobiliaria_parceira_eventos`, function `imobiliaria_parceira_cadastrar`), nullable `imovel_captacao.parceira_id` (same-org FK) and two trailing columns on `imoveis_catalogo` (`parceira_id`, `parceira_nome`). Additive and idempotent; apply with `migrate_product` before deploying the image.
+
+## 442 — certidao_eventos — PENDING (apply BEFORE the image)
+
+Authored 2026-12-21. Permanent, append-only history of every consulta and certidão (`certidao_eventos`, seed fact log), written by triggers on `certidao_consultas` / `certidao_resultados`, plus `acao` / `acao_por` / `acao_em` on both tables (who cancelled, reprocessed or restored). Seeds one `estado_inicial` row per existing consulta and certidão. The new code writes `acao*`, so apply with `migrate_product` before deploying the image. Additive and idempotent.

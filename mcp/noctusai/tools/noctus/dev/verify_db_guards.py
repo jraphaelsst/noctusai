@@ -16626,7 +16626,8 @@ _DOC_CAIXA_LOTE = (
 
 
 def _doc_caixa_probe(*, probe_id: str, guard_name: str, fragment: str, setup_and_op: str, what: str,
-                     rationale: str, migrations: tuple[str, ...] = _DOC_CAIXA_MIGRATIONS) -> GuardProbe:
+                     rationale: str, migrations: tuple[str, ...] = _DOC_CAIXA_MIGRATIONS,
+                     fixture: str = _DOC_CAIXA_FIXTURE) -> GuardProbe:
     frag, what_lit = _sql_lit(fragment), _sql_lit(what)
     return GuardProbe(
         id=probe_id, product="social-wiring", schema=_SW_SCHEMA, guard_name=guard_name, kind="write_refusal",
@@ -16635,7 +16636,7 @@ def _doc_caixa_probe(*, probe_id: str, guard_name: str, fragment: str, setup_and
 DECLARE
   v_id uuid := gen_random_uuid();
 BEGIN
-{_DOC_CAIXA_FIXTURE}  BEGIN
+{fixture}  BEGIN
 {setup_and_op}
     RAISE EXCEPTION 'NOC_PROBE:permitted: {what_lit} succeeded — the guard did not fire';
   EXCEPTION WHEN OTHERS THEN
@@ -16870,10 +16871,43 @@ _DOC_VENDA_PROBES: tuple[GuardProbe, ...] = (
 )
 
 
+# ---------------------------------------------------------------------------
+# Registry — certidão history (migration 442): the two closed vocabularies of `certidao_eventos` (its immutability and
+# erasure probes are derived from the seed fact-log marker). Self-provisioning, rolled back.
+# ---------------------------------------------------------------------------
+
+_CERT_EVENTOS_MIGRATIONS = ("442_certidao_eventos.sql",)
+_CERT_EVENTOS_FIXTURE = _table_fixture_check(f"{_SW_SCHEMA}.certidao_eventos")
+_CERT_EVENTO = (
+    f"    INSERT INTO {_SW_SCHEMA}.certidao_eventos (id, org_id, consulta_id, tipo_evento, ator)\n"
+    "    VALUES (v_id, gen_random_uuid(), gen_random_uuid(), 'consulta_criada', 'sistema');"
+)
+
+_CERT_EVENTOS_PROBES: tuple[GuardProbe, ...] = (
+    _doc_caixa_probe(
+        probe_id="certidao_eventos.tipo_evento_check", guard_name="certidao_eventos_tipo_evento_check",
+        fragment="certidao_eventos_tipo_evento_check",
+        setup_and_op=_CERT_EVENTO.replace("'consulta_criada'", "'consulta_sumiu'"),
+        what="INSERT of a certidão event with an unknown type",
+        rationale="The history's event vocabulary is closed so every reader knows every event.",
+        migrations=_CERT_EVENTOS_MIGRATIONS, fixture=_CERT_EVENTOS_FIXTURE,
+    ),
+    _doc_caixa_probe(
+        probe_id="certidao_eventos.ator_check", guard_name="certidao_eventos_ator_check",
+        fragment="certidao_eventos_ator_check",
+        setup_and_op=_CERT_EVENTO.replace("'sistema'", "'ninguem'"),
+        what="INSERT of a certidão event with an unknown actor kind",
+        rationale="Every event says whether a person or the system did it; a third value would hide who acted.",
+        migrations=_CERT_EVENTOS_MIGRATIONS, fixture=_CERT_EVENTOS_FIXTURE,
+    ),
+)
+
+
 DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_DOC_VENDA_PROBES,
     *_LEAD_RELATORIOS_PROBES,
     *_DOC_CAIXA_PROBES,
+    *_CERT_EVENTOS_PROBES,
     *_LEAD_FUNIL_PROBES,
     *_AGENTS_BIA_PROBES,
     *_MATRICULA_PROBES,

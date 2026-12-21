@@ -849,7 +849,7 @@ def reprocessar_consulta(
         raise HTTPException(status_code=422, detail=service.MSG_CONSULTA_MANUAL)
 
     # Failed resultados back in the pipeline, in place (TJSP -> na_fila).
-    svc.reprocessar_resultados(db, org_id, consulta_id)
+    svc.reprocessar_resultados(db, org_id, consulta_id, usuario_id=_user.id)
 
     background_tasks.add_task(svc.processar_consulta, consulta_id, db, storage)
 
@@ -873,7 +873,7 @@ def cancelar_consulta_processamento(
 
     _get_consulta_or_404(db, consulta_id, org_id, select="id")
 
-    result = svc.cancelar_processamento(consulta_id, str(org_id), db)
+    result = svc.cancelar_processamento(consulta_id, str(org_id), db, usuario_id=_user.id)
     return success_response(result)
 
 
@@ -941,7 +941,7 @@ def restaurar_consulta(
     _user, _token, raw_org = auth
     org_id = coerce_org_uuid(raw_org)
 
-    restored = svc.restaurar_consulta(db, org_id, consulta_id)
+    restored = svc.restaurar_consulta(db, org_id, consulta_id, usuario_id=_user.id)
     if restored is None:
         raise HTTPException(status_code=404, detail="Consulta não encontrada")
 
