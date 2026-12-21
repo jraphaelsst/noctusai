@@ -258,12 +258,20 @@ class _Escuta(_Db):
         self.vistos: list[tuple[str, object]] = []
 
     def table(self, name):
-        q = super().table(name)
-        if name == "imoveis_catalogo":
+        tabela = super().table(name)
+        if name != "imoveis_catalogo":
+            return tabela
+        original_select = tabela.select
+
+        def select(*a, **k):
+            q = original_select(*a, **k)
             original_or, original_eq = q.or_, q.eq
-            q.or_ = lambda expr, *a, **k: (self.vistos.append(("or", expr)), original_or(expr, *a, **k))[1]
+            q.or_ = lambda expr: (self.vistos.append(("or", expr)), original_or(expr))[1]
             q.eq = lambda col, val: (self.vistos.append((col, val)), original_eq(col, val))[1]
-        return q
+            return q
+
+        tabela.select = select
+        return tabela
 
 
 @pytest.mark.parametrize("pedido,clausulas,iguais", [

@@ -323,6 +323,9 @@ class _CappedTable:
     def eq(self, *_a, **_k):
         return self
 
+    def or_(self, *_a, **_k):
+        return self
+
     def range(self, lo, hi):
         self._lo, self._hi = lo, hi
         return self

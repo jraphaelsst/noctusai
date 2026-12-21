@@ -138,7 +138,7 @@ def test_a_code_gone_from_vista_is_marked_removed_in_the_registry_and_never_dele
 def test_an_unpublished_code_is_hidden_not_removed():
     db = _db(mirror=[_linha("CA0001")], registry=[_reg("CA0001")])
     a = FakeVistaAdapter(incluir_nao_publicados=False)  # a flag-less read answers the stub (vista.md § 4.1)
-    a.add_imovel(Imovel(codigo="CA0001", exibir_no_site=False))
+    a.add_imovel(Imovel(codigo="CA0001", exibir_no_site=False, data_atualizacao=date(2026, 12, 1)))
     rep = _rodar(_svc(db, a))
     assert rep.removidos == 0
     assert db.table("imoveis").select("*").execute().data[0]["exibir_no_site"] is False
