@@ -65,7 +65,7 @@ class TestRegistry:
         tipos = [c["tipo"] for c in CERTIDOES_CONFIG]
         assert UNICA in tipos
         assert not set(VELHAS) & set(tipos)
-        assert len(CERTIDOES_CONFIG) == 9
+        assert tipos.count(UNICA) == 1
 
     def test_unica_is_not_a_manual_only_type_any_more(self):
         assert UNICA not in {c["tipo"] for c in MANUAL_TIPOS_CONFIG}

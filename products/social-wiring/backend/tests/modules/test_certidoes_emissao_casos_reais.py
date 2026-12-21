@@ -205,7 +205,11 @@ class TestRequisicaoPorTipo:
         assert set(p) == {"token", "cpf", "login_cpf", "login_senha"}
 
     def test_todo_tipo_automatico_esta_coberto(self):
-        cobertos = set(PARAMS_CPF) | {"certidao_unica_sp", "cenprot", "tjsp"}
+        # The TJSP pair's exact params, CPF and CNPJ, are pinned in
+        # `certidoes/test_tjsp_esaj_pedido.py` and `test_tjsp_eproc_pedido.py`.
+        cobertos = set(PARAMS_CPF) | {
+            "certidao_unica_sp", "cenprot", "tjsp", "tjsp_esaj", "tjsp_eproc",
+        }
         assert {c["tipo"] for c in CERTIDOES_CONFIG} == cobertos
 
 
