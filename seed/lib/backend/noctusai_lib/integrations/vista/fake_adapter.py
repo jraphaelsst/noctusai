@@ -19,7 +19,7 @@ integration tests against a live tenant, which is the failure
 from __future__ import annotations
 
 import copy
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Mapping, Optional
 
 from noctusai_lib.integrations.vista.client import (
@@ -74,6 +74,7 @@ from noctusai_lib.integrations.vista.video_destaque import (
     recusa_de_duplicidade,
     youtube_id,
 )
+from noctusai_lib.primitives.timeutil import platform_tz
 from noctusai_lib.domain.real_estate import (
     Imovel,
     ImovelFoto,
@@ -530,7 +531,8 @@ class FakeVistaAdapter:
                 return parse_cliente_criado({"status": 400, "message": [
                     "O cadastro que você está tentando inserir já existe.", {"FonePrincipal": campos["FonePrincipal"], "Cliente_codigo": c["Codigo"]}]})
         codigo = self._novo_codigo()
-        self._clientes.append({"Codigo": codigo, **campos})  # no broker, as live
+        # no broker and Vista's own date, as live
+        self._clientes.append({"Codigo": codigo, "DataCadastro": datetime.now(platform_tz()).date().isoformat(), **campos})
         self._clientes_criados.append((codigo, dict(campos)))
         self._talvez_falhar("criar_cliente_resposta")  # the client landed and the answer was lost
         return parse_cliente_criado({"status": 200, "Codigo": int(codigo)})

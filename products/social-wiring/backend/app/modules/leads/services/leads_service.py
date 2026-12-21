@@ -251,8 +251,8 @@ def update_lead(client: Any, org_id: UUID, lead_id: UUID, payload: dict) -> Opti
     now = datetime.now(timezone.utc).isoformat()
     clean["updated_at"] = now
     clean["edited_at"] = now
-    resp = _table(client, "leads").update(clean).eq("id", str(lead_id)).execute()
     preenchidos = [c for c in ("origem_id", "cliente_nome", "contato") if clean.get(c) and clean[c] != existing.get(c)]
+    resp = _table(client, "leads").update(clean).eq("id", str(lead_id)).execute()
     if preenchidos:
         from app.modules.vista_saida import registro as vista_saida  # lazy: the outbound leg imports the leads package
 
