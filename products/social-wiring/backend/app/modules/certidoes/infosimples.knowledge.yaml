@@ -13,6 +13,11 @@ known_facts:
   it by the printed validity and asks the operator to acknowledge it.
 - data[0].tipo is the source's own verdict (Positiva com efeitos de negativa / Negativa); header.price
   + header.billable give the per-call cost.
+- '2026-12-18 - docs tribunal/tjsp/pedido-civel (e-Proc) answers only a protocol: data[0].{numero_pedido,
+  tipo_certidao, nome, municipio, uf, email, finalidade, site_receipt}, about R$0,26; the court e-mails the
+  certidao and no endpoint returns it. Needs email, finalidade, instancia, login_cpf/login_senha; CPF adds
+  nome; CNPJ adds razao_social + pais/uf/municipio of the head office. primeiro-grau and eproc-lista are
+  process lists, not certidoes.'
 - '2026-12-18 - docs tribunal/tjsp/pedido-certidao (modelo 4) answers only a protocol (numero_pedido,
   pedido_data, site_receipt = the receipt, also seen in prod api_response); the certidao comes from
   tribunal/tjsp/obter-certidao (numero_pedido, cpf|cnpj, pedido_data ISO): data[0].{certidao_codigo,
@@ -71,6 +76,11 @@ alternatives_considered:
     separate them.
 manual_validation_log: []
 bugs_fixed_during_dev:
+- when: '2026-12-21'
+  bug: the e-Proc certidao was requested by hand on the court's site.
+  fix: tjsp_eproc makes the pedido; the cell waits (pendencia aguardando_email_tjsp) for the uploaded PDF. A
+    company's head office comes from the public CNPJ registry.
+  open: NOC-REMEDIATE[tjsp-eproc-leitor-de-email] (owner picks the mailbox and consents to reading it).
 - when: '2026-12-21'
   bug: the legacy tjsp type stored the RECEIPT of the pedido as the certidao and read as sucesso; the office
     uploaded every e-SAJ certidao by hand.

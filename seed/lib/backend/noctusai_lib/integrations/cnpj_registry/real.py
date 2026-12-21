@@ -165,9 +165,10 @@ class RealCnpjRegistryLookup:
             return await self._buscar_brasilapi(cnpj_norm)
         except CnpjRegistryError as exc:
             primeiro_erro = exc
+            # Class only: the text carries the CNPJ and, on a malformed body,
+            # the body itself (partners' names).
             logger.info(
-                "cnpj_registry: brasilapi failed for %s (%s) — trying receitaws",
-                cnpj_norm, exc,
+                "cnpj_registry: brasilapi failed (%s) — trying receitaws", type(exc).__name__
             )
 
         try:

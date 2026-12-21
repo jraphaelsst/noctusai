@@ -92,6 +92,20 @@ Source: `https://api.infosimples.com/consultas/docs/receita-federal/pgfn.md`.
     `process_manual_extraction`, the manual upload's reader; an upload made meanwhile wins.
   - Not documented, only a live call confirms: `NOC-REMEDIATE[tjsp-esaj-resposta-real]`: the code answered while the
     PDF is not out, and whether `site_receipt` of obter-certidao is the certidão itself — 2026-12-21.
+- **TJSP e-Proc: we ask, the court e-mails (2026-12-21).** `tjsp_eproc` calls `tribunal/tjsp/pedido-civel`
+  (`email` = the org's `infosimples_email_envio`, `finalidade` "Levantamento para venda de imóvel", `instancia` 1,
+  GOV.BR login). **CPF**: `cpf` + `nome`. **CNPJ**: `cnpj` + `razao_social` + `pais` "Brasil" + `uf` + `municipio` of
+  the HEAD OFFICE (the certidão covers the CNPJ root). No endpoint returns the certidão.
+  - Head office (`certidoes/sede_empresa.py`): `atendimento_partes.pj_sede_*` when typed, else the public CNPJ
+    registry (`cnpj_registry`, now with `municipio`/`uf`/`matriz`); a branch is looked up as its matriz (`0001`).
+    Unknown = pendência `sede_empresa`, nothing billed, never guessed. `empresas` keeps no address (migration 167).
+  - After the pedido the cell is `pendente` with `pedido_numero` and pendência `aguardando_email_tjsp`; uploading the
+    PDF closes it. No polling, no queue, no cooldown (the source documents none for this endpoint).
+  - Not asked again for 30 days while open (409 `PEDIDO_EM_ABERTO`). A certidão issued on/after the pedido's day and
+    attached to another row of the same person counts as its answer (`pedido_estado.pedido_atendido`).
+  - `NOC-REMEDIATE[tjsp-eproc-leitor-de-email]`: reading the mailbox waits for the owner to choose it and consent —
+    2026-12-21. Not live-tested: the municipality spelling the source accepts (we send the registry's: upper case,
+    no accents).
 - **Every tipo declares** `requer_campos` for both `cpf` and `cnpj` (empty allowed) plus a one-line
   `requisitos_evidencia`; `test_certidoes_requisitos.TestTodoEndpointDeclara` refuses an undeclared endpoint and
   a declared field its builder never sends. Credentials live in `registry.CREDENCIAIS` (`govbr`, `email_envio` —
@@ -116,6 +130,7 @@ Source: `https://api.infosimples.com/consultas/docs/receita-federal/pgfn.md`.
 | `cenprot` | `ieptb/protestos` | — | — | `govbr` | docs ieptb/protestos: cpf/cnpj + login GOV.BR (login_cpf/login_senha) com conta em pesquisaprotesto.com.br; cenprot-sp/protestos aposentado (prod 379/379 falhas 615/603) |
 | `certidao_unica_sp` | `sefaz/sp/certidao-debitos` | — | — | `govbr` | docs sefaz/sp/certidao-debitos (SIDEB eCND) + prod 606/604: login GOV.BR (login_cpf/login_senha); nenhum dado da parte; CNPJ sai pela raiz de 8 dígitos |
 | `tjsp_esaj` | `tribunal/tjsp/pedido-certidao` | `nome`, `rg` | `nome` | `email_envio` | docs tribunal/tjsp/pedido-certidao (modelo 4) + obter-certidao; prod 606 'rg não pode ser vazio caso cpf' (3x) |
+| `tjsp_eproc` | `tribunal/tjsp/pedido-civel` | `nome` | `nome` | `govbr`, `email_envio` | docs tribunal/tjsp/pedido-civel: email + finalidade + instancia + login GOV.BR; CNPJ exige pais/uf/municipio da sede (cadastro público do CNPJ) |
 <!-- AUTOGEN:certidoes-requisitos:end -->
 
 ## 3 · The learned trigger

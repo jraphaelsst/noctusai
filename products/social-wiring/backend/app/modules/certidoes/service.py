@@ -97,6 +97,7 @@ from app.modules.certidoes.pedido_estado import (
     MSG_PEDIDO_SEM_RESPOSTA,
     PEDIDO_COLUNAS,
     e_tipo_com_pedido,
+    pedido_a_fazer,
     pedido_em_aberto,
     pedido_recente,
     preenchida,
@@ -117,10 +118,12 @@ from app.modules.certidoes.registry import (
     config_for,
     config_para_leitura,
     CREDENCIAL_GOVBR,
+    MSG_FALTA_SEDE,
     MSG_REQUER_GOVBR,
     campos_do_erro,
     e_erro_login_govbr,
     e_erro_parametro_obrigatorio,
+    credenciais_exigidas,
     e_pendencia,
     emissao_pela_consulta,
     falha_de_conta_ou_fonte,
@@ -2117,6 +2120,7 @@ async def _process_single_certidao(
     extract_text: Optional[Callable[..., Any]] = None,
     core_db: Any = None,
     agora: Optional[datetime] = None,
+    cnpj_registry_lookup: Any = None,
 ) -> None:
     """Process a single certificate: fetch → download → store → analyze → update.
 
@@ -2141,6 +2145,8 @@ async def _process_single_certidao(
     (every existing caller) lazily resolves `app.database.get_core_client()`
     at call time, matching production; a test injects a fake instead of
     patching our own `get_core_client` out of the module.
+    `cnpj_registry_lookup` is the public CNPJ registry client a tipo with
+    `requer_sede` (TJSP e-Proc) asks for the company's head office.
     → KB § PATTERNS/backend/di-test-seam.md
     """
     analyze = analyze or _analyze_with_ai
@@ -2182,6 +2188,12 @@ async def _process_single_certidao(
     # (never an error) with the pt-BR reason; manual upload stays available on
     # it. A human-locked resultado is left exactly as it is.
     pendencia = pendencia_pre_chamada(config, consulta)
+    if pendencia == MSG_FALTA_SEDE and not travado:
+        # Everything else is in place: only now is the registry worth asking.
+        from app.modules.certidoes.sede_empresa import com_sede
+
+        consulta = await com_sede(db, consulta, lookup=cnpj_registry_lookup)
+        pendencia = pendencia_pre_chamada(config, consulta)
     if pendencia:
         if not travado:
             db.table(RESULTADOS).update({
@@ -2251,7 +2263,7 @@ async def _process_single_certidao(
         # error (the cell shows the actionable message). Already billed and
         # recorded by the watcher above; if the config does not declare it,
         # say so loudly — the registry needs `requer_credencial`.
-        if config.get("requer_credencial") != CREDENCIAL_GOVBR:
+        if CREDENCIAL_GOVBR not in credenciais_exigidas(config):
             logger.warning(
                 "certidoes: tipo %s answered 606 (GOV.BR login) but its config lacks "
                 "requer_credencial='govbr' — declare it in registry.CERTIDOES_CONFIG "
@@ -2600,9 +2612,11 @@ async def processar_consulta(
     # Only process resultados that are pending (skip already succeeded ones).
     # A two-step type's `pendente` row is an upload slot, not a request
     # (`registry.status_inicial`) — those are queued apart, below.
+    # Only the e-SAJ waits for a turn; the e-Proc pedido goes out right away.
     pending = [
         r for r in resultados
-        if r["status"] == "pendente" and not e_tipo_com_pedido(r["tipo"])
+        if (pedido_a_fazer(r) and r["tipo"] not in TIPOS_FILA_TJSP)
+        or (r["status"] == "pendente" and not e_tipo_com_pedido(r["tipo"]))
     ]
     if _enfileirar_pedidos(consulta, resultados, db) and org_id:
         schedule_tjsp(org_id, db, storage)
@@ -2681,16 +2695,12 @@ async def processar_consulta(
 
 
 def _enfileirar_pedidos(consulta: dict, resultados: list[dict], db) -> bool:
-    """The REQUESTED two-step rows of a consulta (`na_fila` with no pedido yet,
-    or parked on a pendência): what is missing is said now, not when the
-    queue's turn comes; the rest waits in `na_fila`. `True` = something is
+    """The REQUESTED e-SAJ rows of a consulta (`pedido_a_fazer`): what is
+    missing is said now, not when the queue's turn comes; the rest waits in `na_fila`. `True` = something is
     queued. A human-filled row and an untouched upload slot are left alone."""
     ha_fila = False
     for r in resultados:
-        if (
-            not e_tipo_com_pedido(r["tipo"]) or r.get("pedido_numero") or preenchida(r)
-            or not (r["status"] == "na_fila" or e_pendencia(r))
-        ):
+        if r["tipo"] not in TIPOS_FILA_TJSP or not pedido_a_fazer(r):
             continue
         pendencia = pendencia_pre_chamada(config_for(r["tipo"]), consulta)
         db.table(RESULTADOS).update({
@@ -3044,10 +3054,9 @@ def reprocessar_resultados(
     for f in [f for f in falhas if f.get("pedido_numero")]:
         retoma = pedido_recente(f, agora)
         db.table(RESULTADOS).update(
-            {
-                **pedidos_tjsp.campos_aguardando(f["tipo"], f["pedido_numero"], f["pedido_data"], agora),
-                "pedido_proxima_em": agora.isoformat(),
-            } if retoma else {
+            pedidos_tjsp.campos_aguardando(
+                f["tipo"], f["pedido_numero"], f["pedido_data"], agora, buscar_ja=True
+            ) if retoma else {
                 "status": "na_fila", "erro_mensagem": None,
                 "pedido_numero": None, "pedido_data": None, "pedido_tentativas": None,
                 "pedido_proxima_em": None,
@@ -4566,7 +4575,13 @@ def _retomada_em_curso() -> bool:
 
 
 def _tipos_com_janela() -> list[str]:
-    return [c["tipo"] for c in CERTIDOES_CONFIG if c.get("janela_atendimento")]
+    """The tipos whose `na_fila` rows this sweep starts: the windowed ones, and
+    a two-step tipo with no queue of its own (e-Proc) whose request was lost to
+    a restart — the claim in `_process_single_certidao` keeps it single."""
+    return [
+        c["tipo"] for c in CERTIDOES_CONFIG
+        if c.get("janela_atendimento") or (c.get("pedido") and c["tipo"] not in TIPOS_FILA_TJSP)
+    ]
 
 
 def _fila_da_janela(db) -> list[dict]:
@@ -5069,7 +5084,7 @@ def confirmar_resultado(
         # as a pendência forever (nothing will ever process a typed cell).
         patch["status"] = "sucesso"
         patch["erro_mensagem"] = None
-    if atual.get("status") == "na_fila" and atual.get("pedido_numero"):
+    if atual.get("status") in ("na_fila", "pendente") and atual.get("pedido_numero"):
         # The human answered before the court did: stop fetching the PDF, and
         # do not leave a filled cell spinning in the queue.
         completa = all(campos.get(c, atual.get(c)) for c in ("resultado", "numero", "emitida_em"))

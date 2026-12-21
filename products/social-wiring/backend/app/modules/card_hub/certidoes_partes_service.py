@@ -59,12 +59,13 @@ from app.modules.certidoes import service as certidoes_svc
 from app.modules.certidoes.matriz_custom_rows import (
     linhas_customizadas_ativas,
 )
-from app.modules.certidoes.pedido_estado import e_slot_de_upload
+from app.modules.certidoes.pedido_estado import e_slot_de_upload, pedido_atendido
 from app.modules.certidoes.registry import (
     CONFIG_BY_TIPO,
     CUSTOM_ROW_TIPO,
     MANUAL_CONFIG_BY_TIPO,
     MATRIZ_LINHAS,
+    PENDENCIA_AGUARDANDO_EMAIL,
     ROTULO_CAMPO,
     TIPO_CERTIDAO_UNICA_SP,
     TIPOS_APOSENTADOS_PELA_UNICA,
@@ -316,10 +317,12 @@ def ultimas_tentativas(
         if (
             r.get("linha_customizada_id") or not _emissao_automatica(tipo, r)
             or r.get("status") not in _TENTATIVA_STATUS
-            or _cancelado_vazio(r) or e_pendencia(r)
+            or _cancelado_vazio(r) or (e_pendencia(r) and not certidoes_svc.pedido_em_aberto(r))
         ):
             continue
         ganhador = vencedores.get(tipo)
+        if ganhador is not None and pedido_atendido(r, ganhador):
+            continue
         if ganhador is None or ganhador.get("id") == r.get("id"):
             continue
         if str(r.get("created_at") or "") <= str(ganhador.get("created_at") or ""):
@@ -371,6 +374,7 @@ def _aguarda_humano(row: dict) -> bool:
     `processando` it is the pipeline's again."""
     return row.get("status") == "pendente" and (
         row.get("consulta_origem") == "manual" or e_slot_de_upload(row)
+        or tipo_de_pendencia(row) == PENDENCIA_AGUARDANDO_EMAIL
     )
 
 
@@ -950,9 +954,10 @@ def solicitar_emissao(
 def _tipos_com_pedido_aberto(client: Any, org_id: UUID, parte: dict) -> set[str]:
     """The two-step tipos (TJSP) already asked for this party and not answered
     yet — on ANY of its rows, also behind an older valid certidão."""
+    resultados = _resultados_da_parte(client, org_id, parte)
     return {
-        r["tipo"] for r in _resultados_da_parte(client, org_id, parte)
-        if certidoes_svc.pedido_em_aberto(r)
+        r["tipo"] for r in resultados
+        if certidoes_svc.pedido_em_aberto(r) and not any(pedido_atendido(r, o) for o in resultados)
     }
 
 

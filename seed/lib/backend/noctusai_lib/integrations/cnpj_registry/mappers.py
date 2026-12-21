@@ -46,11 +46,21 @@ def _data_br(texto: Optional[str]) -> Optional[date]:
         return None
 
 
+def _texto(valor: Any) -> Optional[str]:
+    return valor.strip() or None if isinstance(valor, str) else None
+
+
+def _matriz(rotulo: Any) -> Optional[bool]:
+    """`"MATRIZ"` / `"FILIAL"` -> bool; anything else is "not stated"."""
+    return {"MATRIZ": True, "FILIAL": False}.get((_texto(rotulo) or "").upper())
+
+
 def parse_brasilapi_response(payload: dict[str, Any], cnpj: str) -> CnpjRegistryFields:
     """`GET https://brasilapi.com.br/api/cnpj/v1/{cnpj}`'s 200 body ->
     `CnpjRegistryFields`. Fields probed live 2026-09-30: `razao_social`,
     `descricao_situacao_cadastral` (e.g. `"ATIVA"`), `data_situacao_
-    cadastral` (`"2010-03-15"`)."""
+    cadastral` (`"2010-03-15"`); 2026-12-21: `municipio`, `uf`,
+    `descricao_identificador_matriz_filial` (`"MATRIZ"` | `"FILIAL"`)."""
     situacao_bruta = payload.get("descricao_situacao_cadastral")
     return CnpjRegistryFields(
         cnpj=cnpj,
@@ -59,6 +69,9 @@ def parse_brasilapi_response(payload: dict[str, Any], cnpj: str) -> CnpjRegistry
         situacao_cadastral_bruta=situacao_bruta,
         data_situacao_cadastral=_data_iso(payload.get("data_situacao_cadastral")),
         source="brasilapi",
+        municipio=_texto(payload.get("municipio")),
+        uf=_texto(payload.get("uf")),
+        matriz=_matriz(payload.get("descricao_identificador_matriz_filial")),
         raw=payload,
     )
 
@@ -67,7 +80,8 @@ def parse_receitaws_response(payload: dict[str, Any], cnpj: str) -> CnpjRegistry
     """`GET https://receitaws.com.br/v1/cnpj/{cnpj}`'s `status="OK"` body ->
     `CnpjRegistryFields`. Fields: `nome`, `situacao` (e.g. `"ATIVA"`),
     `data_situacao` — the Brazilian `DD/MM/YYYY` order, NOT ISO (see
-    `_data_br`). `real.py` is the one that branches on `status` before
+    `_data_br`), `municipio`, `uf`, `tipo` (`"MATRIZ"` | `"FILIAL"`).
+    `real.py` is the one that branches on `status` before
     calling this — this mapper only ever sees the success shape."""
     situacao_bruta = payload.get("situacao")
     return CnpjRegistryFields(
@@ -77,6 +91,9 @@ def parse_receitaws_response(payload: dict[str, Any], cnpj: str) -> CnpjRegistry
         situacao_cadastral_bruta=situacao_bruta,
         data_situacao_cadastral=_data_br(payload.get("data_situacao")),
         source="receitaws",
+        municipio=_texto(payload.get("municipio")),
+        uf=_texto(payload.get("uf")),
+        matriz=_matriz(payload.get("tipo")),
         raw=payload,
     )
 

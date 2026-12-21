@@ -240,6 +240,8 @@ class TestTodoEndpointDeclara:
                 assert campo in registry.ROTULO_CAMPO
                 consulta = {"tipo_documento": doc, "documento": "00000000000", "org_id": None,
                             campo: "valor-sintetico"}
+                if config.get("requer_sede"):  # `pendencia_pre_chamada` guarantees it
+                    consulta |= {"sede_municipio": "CAMPINAS", "sede_uf": "SP"}
                 params = builder(consulta, "tok")
                 assert "valor-sintetico" in params.values(), (
                     f"{config['tipo']} declares {campo} for {doc} but never sends it"
@@ -247,8 +249,7 @@ class TestTodoEndpointDeclara:
 
     @pytest.mark.parametrize("config", registry.CERTIDOES_CONFIG, ids=lambda c: c["tipo"])
     def test_credencial_conhecida(self, config):
-        if config.get("requer_credencial"):
-            assert config["requer_credencial"] in registry.CREDENCIAIS
+        assert set(registry.credenciais_exigidas(config)) <= set(registry.CREDENCIAIS)
 
 
 class TestTjspEmailEnvio:

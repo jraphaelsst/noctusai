@@ -29,6 +29,10 @@ from noctusai_lib.integrations.cnpj_registry import (
     RealCnpjRegistryLookup,
     make_cnpj_registry_lookup,
 )
+from noctusai_lib.integrations.cnpj_registry.mappers import (
+    parse_brasilapi_response,
+    parse_receitaws_response,
+)
 
 CNPJ_SINTETICO = "11.222.333/0001-81"
 CNPJ_SINTETICO_NORM = "11222333000181"
@@ -229,3 +233,42 @@ def test_real_unrecognized_situacao_text_normalizes_to_none_but_keeps_raw():
     fields = asyncio.run(lookup.lookup(CNPJ_SINTETICO))
     assert fields.situacao_cadastral is None
     assert fields.situacao_cadastral_bruta == "algo desconhecido"
+
+
+class TestSede:
+    """Head-office address + matriz flag. Key names probed live 2026-12-21 on a
+    public bank's CNPJ: both sources print the same municipio/uf."""
+
+    def test_brasilapi(self):
+        f = parse_brasilapi_response({
+            "municipio": "BRASILIA", "uf": "DF", "descricao_identificador_matriz_filial": "MATRIZ",
+        }, "00000000000191")
+        assert (f.municipio, f.uf, f.matriz) == ("BRASILIA", "DF", True)
+
+    def test_receitaws(self):
+        f = parse_receitaws_response({"municipio": "BRASILIA", "uf": "DF", "tipo": "FILIAL"}, "00000000000191")
+        assert (f.municipio, f.uf, f.matriz) == ("BRASILIA", "DF", False)
+
+    def test_ausente_ou_vazio_e_none(self):
+        for parse in (parse_brasilapi_response, parse_receitaws_response):
+            f = parse({"municipio": " ", "uf": None}, "00000000000191")
+            assert (f.municipio, f.uf, f.matriz) == (None, None, None)
+
+
+def test_real_fallback_log_names_neither_the_cnpj_nor_the_source_body(caplog):
+    """A malformed body travels in the exception text (partners' names
+    included); the log line keeps only the failure's class."""
+    caplog.set_level("INFO", logger="noctusai_lib.integrations.cnpj_registry.real")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "brasilapi" in str(request.url):
+            return httpx.Response(200, json=["FULANO DE TAL"])
+        return httpx.Response(200, json={"status": "OK", "nome": "ACME", "situacao": "ATIVA"})
+
+    fields = asyncio.run(RealCnpjRegistryLookup(transport=httpx.MockTransport(handler)).lookup(CNPJ_SINTETICO))
+    assert fields.source == "receitaws"
+    linhas = " ".join(
+        r.getMessage() for r in caplog.records if r.name.endswith("cnpj_registry.real")
+    )
+    assert "CnpjRegistryUpstreamError" in linhas
+    assert CNPJ_SINTETICO_NORM not in linhas and "FULANO" not in linhas

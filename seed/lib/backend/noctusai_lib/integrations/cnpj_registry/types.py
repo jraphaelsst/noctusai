@@ -40,6 +40,12 @@ class CnpjRegistryFields:
     data_situacao_cadastral: Optional[date]
     source: str
     raw: dict[str, Any] = field(default_factory=dict)
+    #: Address of THIS establishment as the source prints it (upper case, no
+    #: accents: "SAO PAULO" / "SP"); `None` when it does not state it.
+    municipio: Optional[str] = None
+    uf: Optional[str] = None
+    #: Is this establishment the head office? `None` = the source did not say.
+    matriz: Optional[bool] = None
 
 
 @runtime_checkable

@@ -19,6 +19,7 @@ from app.modules.card_hub import certidoes_partes_service as svc
 from app.modules.card_hub import partes_service
 from app.modules.card_hub.contrato_gerador.politica import POLITICA_PADRAO
 from app.modules.card_hub.services import AmbiguousAtendimento
+from app.modules.certidoes import registry
 from app.modules.certidoes.registry import CERTIDOES_CONFIG
 from tests.modules.card_hub.conftest import ORG_ID, cliente_row
 from tests.modules.card_hub.test_certidoes_matriz import (
@@ -473,11 +474,11 @@ class TestMontar:
                        if l["automatico"]}
         assert automaticas == {
             "cnd_federal", "trf3_sp", "trf3", "trt2_digital", "trt2_fisico",
-            "cnd_trabalhista_tst", "cenprot", "certidao_unica_sp", "tjsp_esaj",
+            "cnd_trabalhista_tst", "cenprot", "certidao_unica_sp", "tjsp_esaj", "tjsp_eproc",
         }
         manuais = {l["tipo"] for l in map(svc._linha, svc.montar_linhas.__globals__["MATRIZ_LINHAS"])
                    if not l["automatico"]}
-        assert manuais == {"tjsp_eproc", "serasa", "fgts_regularidade"}
+        assert manuais == {"serasa", "fgts_regularidade"}
 
     def test_linha_customizada_nao_e_automatica_e_aparece_para_todas_as_partes(self, scoped):
         cid, aid, [vid] = _card(scoped)
@@ -584,7 +585,7 @@ class TestEmissao:
 
         esperados = [c["tipo"] for c in CERTIDOES_CONFIG if c["tipo"] != "tjsp"]
         assert sorted(r["tipo"] for r in out["resultados"]) == sorted(esperados)
-        assert {r["tipo"] for r in out["resultados"] if r["status_processamento"] != "pendente"} == {"tjsp_esaj"}
+        assert {r["tipo"] for r in out["resultados"] if r["status_processamento"] != "pendente"} == {"tjsp_esaj", "tjsp_eproc"}
         assert set(out) == {"consulta_id", "resultados", "ignoradas"} and out["ignoradas"] == []
         [consulta] = _dados(scoped, "certidao_consultas")
         assert consulta["id"] == out["consulta_id"]
@@ -646,7 +647,6 @@ class TestEmissao:
 
     @pytest.mark.parametrize("tipo,codigo,trecho", [
         ("serasa", "TIPO_NAO_AUTOMATICO", "Serasa é registrada manualmente — envie o PDF na célula."),
-        ("tjsp_eproc", "TIPO_NAO_AUTOMATICO", "TJSP e-PROC é registrada manualmente"),
         ("fgts_regularidade", "TIPO_NAO_AUTOMATICO", "é registrada manualmente"),
         ("outras_custom", "TIPO_NAO_AUTOMATICO", "é registrada manualmente"),
         ("nao_existe", "TIPO_INVALIDO", "Tipo de certidão inválido: nao_existe."),
@@ -965,3 +965,41 @@ class TestPedidoTjsp:
         )
         celula = self._parte(scoped, cid, vid)["celulas"]["tjsp_esaj"]
         assert (celula["status"], celula["emissao_automatica"], celula["pedido"]) == ("nao_constam", False, None)
+
+    def _eproc(self, rid="p1", **campos):
+        hoje = date.today()
+        return _resultado(rid, "c1", "tjsp_eproc", **{
+            "status": "pendente", "pedido_numero": "9", "pedido_data": hoje.isoformat(),
+            "erro_mensagem": registry.msg_aguardando_email("9", f"{hoje:%d/%m/%Y}"),
+            "created_at": "2026-12-01T00:00:00+00:00", **campos,
+        })
+
+    def test_eproc_aguardando_email_espera_uma_pessoa_e_nao_e_pedido_de_novo(self, scoped):
+        cid, vid = self._com(scoped, status="pendente")
+        scoped.set_table_data("certidao_resultados", [self._eproc()])
+        celula = self._parte(scoped, cid, vid)["celulas"]["tjsp_eproc"]
+        assert (celula["status"], celula["pendencia"], celula["aguarda_humano"]) == (
+            "pendente", "aguardando_email_tjsp", True,
+        )
+        assert celula["pedido"]["numero"] == "9"
+        with pytest.raises(AppException) as exc:
+            self._emitir(scoped, cid, vid, ["tjsp_eproc"])
+        assert exc.value.code == "PEDIDO_EM_ABERTO"
+
+    def test_eproc_anexado_na_certidao_antiga_encerra_o_pedido(self, scoped):
+        """The older certidão keeps the cell, so the operator attaches the new
+        PDF to IT: the pedido is answered and must not block the next one."""
+        cid, vid = self._com(scoped, status="pendente")
+        antiga = _resultado(
+            "v1", "c1", "tjsp_eproc", status="sucesso", resultado="negativa", numero="1",
+            emitida_em="2026-01-02", arquivo_url="k", created_at="2026-01-02T00:00:00+00:00",
+        )
+        scoped.set_table_data("certidao_resultados", [antiga, self._eproc()])
+        celula = self._parte(scoped, cid, vid)["celulas"]["tjsp_eproc"]
+        assert celula["resultado_id"] == "v1" and celula["ultima_tentativa"]["aguardando_pedido"] is True
+
+        scoped.set_table_data("certidao_resultados", [
+            {**antiga, "emitida_em": date.today().isoformat()}, self._eproc(),
+        ])
+        assert self._parte(scoped, cid, vid)["celulas"]["tjsp_eproc"]["ultima_tentativa"] is None
+        assert self._emitir(scoped, cid, vid, ["tjsp_eproc"])["resultados"]

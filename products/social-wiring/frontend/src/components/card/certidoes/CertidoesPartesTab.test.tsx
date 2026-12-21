@@ -927,8 +927,18 @@ describe("TJSP em dois passos (pedido + PDF)", () => {
   const pedido = { numero: "123", data: "2026-12-21" };
   const esperando = cel({ status_processamento: "na_fila", pedido, erro_mensagem: "Pedido feito no e-SAJ nº 123" });
 
-  it("e-SAJ is automatic; e-PROC, Serasa and FGTS are not", () => {
-    expect(["tjsp_esaj", "tjsp_eproc", "serasa", "fgts_regularidade"].map(tipoAutomatico)).toEqual([true, false, false, false]);
+  it("e-SAJ and e-PROC are automatic; Serasa and FGTS are not", () => {
+    expect(["tjsp_esaj", "tjsp_eproc", "serasa", "fgts_regularidade"].map(tipoAutomatico)).toEqual([true, true, false, false]);
+  });
+
+  it("an e-PROC pedido waits for the court's e-mail: a person attaches the PDF", () => {
+    const c = cel({
+      status_processamento: "pendente", pedido, aguarda_humano: true, pendencia: "aguardando_email_tjsp",
+      erro_mensagem: "Pedido feito no e-Proc nº 123",
+    });
+    expect(chipDaCelula(c).rotulo).toBe("Aguardando TJSP");
+    expect(certidaoEmAndamento(c)).toBe(false);
+    expect(jaVigenteOuEmEmissao(c)).toBe(true);
   });
 
   it("an open pedido reads as waiting, is not polled every 4 s and is not bought again", () => {

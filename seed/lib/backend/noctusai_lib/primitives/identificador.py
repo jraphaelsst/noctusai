@@ -141,6 +141,19 @@ def cnpj_dv_valido(alnum: str) -> bool:
     return s[12:] == f"{dv1}{dv2}"
 
 
+def cnpj_matriz(cnpj: str) -> Optional[str]:
+    """The head office's CNPJ (branch `0001`, check digits recomputed) of the
+    same root as `cnpj` — itself when it already is one. `None` for an invalid
+    CNPJ."""
+    s = re.sub(r"[^0-9A-Z]", "", (cnpj or "").upper())
+    if not cnpj_dv_valido(s):
+        return None
+    base = s[:8] + "0001"
+    dv1 = _cnpj_digito(base, _PESOS_CNPJ_1)
+    dv2 = _cnpj_digito(base + str(dv1), _PESOS_CNPJ_2)
+    return f"{base}{dv1}{dv2}"
+
+
 def mascara_cpf(digits: str) -> Optional[str]:
     if not re.fullmatch(r"[0-9]{11}", digits or ""):
         return None

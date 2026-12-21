@@ -137,3 +137,12 @@ class TestMaskDoc:
         from noctusai_lib.domain._organ_common import mask_doc
 
         assert mask_doc is idf.mask_doc
+
+
+def test_cnpj_matriz():
+    from noctusai_lib.primitives.identificador import cnpj_matriz
+
+    assert cnpj_matriz("11222333000181") == "11222333000181"
+    assert cnpj_matriz("11.222.333/0002-62") == "11222333000181"
+    assert cnpj_matriz("11222333000100") is None
+    assert cnpj_matriz("") is None

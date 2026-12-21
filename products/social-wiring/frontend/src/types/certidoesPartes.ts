@@ -65,9 +65,12 @@ export interface CertidaoParteCelula {
    *  `credencial_govbr`: the tipo needs the office's GOV.BR login.
    *  `credencial_email`: the tipo needs the office's e-mail de envio (TJSP).
    *  `dados_parte`: a party field the tipo requires is empty (birth date for a
-   *  CPF's CND Federal). `erro_mensagem` carries the pt-BR text. The cell stays
+   *  CPF's CND Federal).
+   *  `sede_empresa`: the company's head-office município/UF is unknown (e-Proc).
+   *  `aguardando_email_tjsp`: the e-Proc pedido is made; the certidão comes by
+   *  e-mail and is attached by hand. `erro_mensagem` carries the pt-BR text. The cell stays
    *  uploadable (Enviar PDF). */
-  pendencia?: "credencial_govbr" | "credencial_email" | "dados_parte" | null;
+  pendencia?: "credencial_govbr" | "credencial_email" | "dados_parte" | "sede_empresa" | "aguardando_email_tjsp" | null;
   /** Certidão issued in two steps (TJSP): already asked for, the court's
    *  document has not arrived. `erro_mensagem` carries the pt-BR text. Asking
    *  again would be a second billed pedido. */

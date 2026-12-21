@@ -66,7 +66,7 @@ export function chipDaCelula(c: CertidaoParteCelula): ChipInfo {
 /** Tipos the backend NEVER auto-requests (contract §1.2 `TIPO_NAO_AUTOMATICO`). */
 export function tipoAutomatico(tipo: string | null | undefined): boolean {
   if (!tipo) return false; // custom rows
-  return tipo !== "tjsp_eproc" && tipo !== "serasa" && tipo !== "fgts_regularidade";
+  return tipo !== "serasa" && tipo !== "fgts_regularidade";
 }
 
 /** `2026-11-30` → `30/11/2026` (no timezone shift — the date is already a calendar day). */

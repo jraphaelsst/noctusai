@@ -196,7 +196,7 @@ def _fan_out_tipos_manuais(
     db, consulta_id: str, org_id, *, tipo_documento: Optional[str] = None
 ) -> None:
     """Idempotently add a `pendente` placeholder resultado for each
-    manual-only type (Serasa, TJSP e-PROC, FGTS —
+    manual-only type (Serasa, FGTS —
     `registry.get_manual_tipos`) this consulta does not already carry.
 
     Shared by `vincular_parte`, `vincular_cliente` and `vincular_empresa`
@@ -595,10 +595,9 @@ def criar_consulta_manual(
 ):
     """Create a consultation the SAME shape `criar_consulta` produces — one
     `pendente` placeholder resultado per type the office checklist names,
-    twelve total for a CPF (`CERTIDOES_CONFIG`'s nine — the generic `TJSP_
-    TIPO` excluded, G12: the office splits it into e-SAJ/e-Proc instead,
-    below — PLUS `get_manual_tipos()`'s three) — but NEVER calls InfoSimples
-    and never requires its token. A CNPJ consulta gets eleven: Serasa is a
+    `CERTIDOES_CONFIG` (the generic `TJSP_TIPO` excluded, G12: the office
+    splits it into e-SAJ/e-Proc) PLUS `get_manual_tipos()` — but NEVER calls InfoSimples
+    and never requires its token. A CNPJ consulta gets no Serasa: it is a
     PF credit report and is never fanned out for one (P0c contract
     §E5/§H14).
 
@@ -669,8 +668,8 @@ def criar_consulta_manual(
 
     # 🔴 G12 (P1/883, 2026-09-25): the office rule "TJSP is always split
     # into e-SAJ and e-Proc" applies here too — this route already fans out
-    # the `tjsp_esaj`/`tjsp_eproc` pair, so the generic `CERTIDOES_CONFIG["tjsp"]` entry would be a REDUNDANT third
-    # row with no InfoSimples call to ever resolve it (unlike `criar_
+    # the `tjsp_esaj`/`tjsp_eproc` pair, so the generic
+    # `CERTIDOES_CONFIG["tjsp"]` entry would be a REDUNDANT third row with no InfoSimples call to ever resolve it (unlike `criar_
     # consulta`'s `incluir_tjsp` switch, which gates a REAL API call this
     # route never makes). Excluded unconditionally, never gated by a
     # request flag.
@@ -1301,9 +1300,9 @@ def vincular_parte(
     person who is not actually party to this atendimento.
 
     Also fans out a `pendente` placeholder resultado for each manual-only
-    type (Serasa, TJSP e-SAJ, TJSP e-PROC — `registry.get_manual_tipos`) this
-    consulta does not already carry, idempotently: the ten automated types
-    get theirs from `criar_consulta`'s own fan-out; these three have no API
+    type (Serasa — `registry.get_manual_tipos`) this
+    consulta does not already carry, idempotently: the automated types
+    get theirs from `criar_consulta`'s own fan-out; these have no API
     call to make one from, so the upload endpoint always needs a resultado_id
     to target before a human can use it.
 
@@ -1449,7 +1448,7 @@ def vincular_empresa(
     social, both of which already live on `empresas` (owner rule,
     2026-09-24); this route only records the link, never re-derives them.
 
-    Also fans out the manual-only placeholder types (TJSP e-SAJ/e-PROC —
+    Also fans out the manual-only placeholder types (FGTS —
     NOT Serasa, a CNPJ consulta's fan-out never carries it — see
     `_fan_out_tipos_manuais`). AND (via `_pos_vinculo`, shared with
     `vincular_parte`/`vincular_cliente`/`criar_consulta_manual`'s own inline

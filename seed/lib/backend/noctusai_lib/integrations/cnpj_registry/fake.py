@@ -61,6 +61,9 @@ class FakeCnpjRegistryLookup:
             situacao_cadastral_bruta="ATIVA",
             data_situacao_cadastral=date(2010, 3, 15),
             source="fake",
+            municipio="SAO PAULO",
+            uf="SP",
+            matriz=True,
             raw={},
         )
 

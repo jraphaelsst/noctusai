@@ -1,4 +1,5 @@
-"""TJSP e-SAJ, both ends of a pedido: record it, then fetch its PDF.
+"""TJSP, both ends of a pedido: record it (e-SAJ and e-Proc), then fetch its PDF
+(e-SAJ only — the e-Proc certidão arrives by e-mail and a person attaches it).
 
 `service._process_single_certidao` makes the billed pedido call; this module
 decides what its answer means (`registrar_pedido`) and, from the certidões
@@ -128,6 +129,7 @@ def _pedido_do_mesmo_documento(db, row: dict, consulta: dict, agora: datetime) -
         if c["id"] != row["id"] and not estado.preenchida(c) and c.get("status") != "sucesso"
         and estado.pedido_recente(c, agora)
         and int(c.get("pedido_tentativas") or 0) < estado.MAX_TENTATIVAS_BUSCA
+        and not any(estado.pedido_atendido(c, o) for o in candidatos)
     ]
     return max(vivos, key=lambda c: str(c.get("pedido_data") or "")) if vivos else None
 
@@ -178,14 +180,26 @@ def _gravar_aguardando(
     }).eq("id", resultado_id).in_("status", list(de_status)).is_("arquivo_url", "null").execute()
 
 
-def campos_aguardando(tipo: str, numero: str, data: Any, agora: datetime) -> dict:
-    """The columns of a row whose pedido is open and whose fetch starts over."""
+def campos_aguardando(
+    tipo: str, numero: str, data: Any, agora: datetime, *, buscar_ja: bool = False,
+) -> dict:
+    """The columns of a row whose pedido is open: the fetch starts over, or —
+    when the court e-mails the certidão — the cell waits for a person."""
+    if estado.e_pedido_por_email(tipo):
+        return {
+            "status": "pendente",
+            "pedido_numero": numero,
+            "pedido_data": str(data)[:10],
+            "pedido_tentativas": None,
+            "pedido_proxima_em": None,
+            "erro_mensagem": estado.msg_aguardando(tipo, numero, data),
+        }
     return {
         "status": "na_fila",
         "pedido_numero": numero,
         "pedido_data": str(data)[:10],
         "pedido_tentativas": 0,
-        "pedido_proxima_em": estado.proxima_busca(0, agora).isoformat(),
+        "pedido_proxima_em": (agora if buscar_ja else estado.proxima_busca(0, agora)).isoformat(),
         "erro_mensagem": estado.msg_aguardando(tipo, numero, data),
     }
 

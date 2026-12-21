@@ -270,6 +270,34 @@ CERTIDOES_CONFIG = [
         "parse_fn": "padrao",
         "response_format": "pdf",
     },
+    {
+        "tipo": "tjsp_eproc",
+        "nome": "TJSP e-PROC",
+        "endpoint": "tribunal/tjsp/pedido-civel",
+        "ordem": 13,
+        # CPF: cpf + nome. CNPJ: cnpj + razao_social + pais/uf/municipio of the
+        # head office (`requer_sede`; the certidão covers the CNPJ root).
+        "params_fn": "tjsp_eproc",
+        "requer_campos": {"cpf": ("nome",), "cnpj": ("nome",)},
+        "requer_sede": True,
+        "requer_credencial": ("govbr", "email_envio"),
+        "requisitos_evidencia": (
+            "docs tribunal/tjsp/pedido-civel: email + finalidade + instancia + login GOV.BR; "
+            "CNPJ exige pais/uf/municipio da sede (cadastro público do CNPJ)"
+        ),
+        "observacao": (
+            "O sistema faz o pedido; o TJSP manda a certidão por e-mail e o PDF é anexado à mão"
+        ),
+        "pedido": True,
+        # NOC-REMEDIATE[tjsp-eproc-leitor-de-email]: the court e-mails the
+        # certidão and InfoSimples has no endpoint that returns it, so a person
+        # attaches the PDF. Reading the mailbox needs the owner to choose which
+        # one and to consent to it being read — 2026-12-21
+        "pedido_por_email": True,
+        "max_tentativas": 1,
+        "parse_fn": "padrao",
+        "response_format": "pdf",
+    },
 ]
 
 # --------------- Retired types (Certidão Única de Débitos) ---------------
@@ -316,7 +344,7 @@ CONFIG_APOSENTADA_BY_TIPO: dict[str, dict] = {c["tipo"]: c for c in CERTIDOES_AP
 # `criar_consulta`'s fan-out iterates `CERTIDOES_CONFIG` — every item,
 # a frontend-facing contract (`test_fan_out_grava_um_resultado_por_tipo` pins
 # the count). These have no `endpoint`/`params_fn`: there is no InfoSimples
-# call to make for a Serasa report, a TJSP e-PROC certidão or an FGTS
+# call to make for a Serasa report or an FGTS
 # regularity certificate, only a resultado placeholder a human fills by hand via `POST /resultados/
 # {id}/upload`. `vincular_parte`/`vincular_cliente`/`vincular_empresa`
 # (routers/certidoes.py) fan these out onto a consulta once it is linked to
@@ -349,7 +377,6 @@ CONFIG_APOSENTADA_BY_TIPO: dict[str, dict] = {c["tipo"]: c for c in CERTIDOES_AP
 # (migration 170's pairing CHECK), never a registry-catalogue `tipo`.
 MANUAL_TIPOS_CONFIG = [
     {"tipo": "serasa", "nome": "Serasa", "ordem": 11, "aplicavel_a": ("cpf",)},
-    {"tipo": "tjsp_eproc", "nome": "TJSP e-PROC", "ordem": 13},
     {
         "tipo": "fgts_regularidade",
         "nome": "Regularidade do FGTS (empresas)",
@@ -380,7 +407,7 @@ TJSP_ESAJ_TIPO = "tjsp_esaj"
 #: The types asking the SAME source — one queue and one cooldown per org.
 TIPOS_FILA_TJSP: tuple[str, ...] = (TJSP_TIPO, TJSP_ESAJ_TIPO)
 #: The TJSP types the "Certidão TJSP" switch of a Nova Consulta turns on.
-TIPOS_TJSP_SOLICITAVEIS: tuple[str, ...] = (TJSP_ESAJ_TIPO,)
+TIPOS_TJSP_SOLICITAVEIS: tuple[str, ...] = (TJSP_ESAJ_TIPO, "tjsp_eproc")
 
 
 # --------------- Parameter Builders ---------------
@@ -549,6 +576,32 @@ def _build_params_govbr(consulta: dict, token: str) -> dict:
     return params
 
 
+#: What the office writes on every e-Proc request (a mandatory field).
+FINALIDADE_EPROC = "Levantamento para venda de imóvel"
+
+
+def _build_params_tjsp_eproc(consulta: dict, token: str) -> dict:
+    """`tribunal/tjsp/pedido-civel`: token + cpf/cnpj + GOV.BR login + e-mail +
+    finalidade + instancia 1 (Primeiro Grau). A company also sends its head
+    office (`sede_municipio`/`sede_uf`, laid over the consulta by
+    `sede_empresa`)."""
+    params = _build_params_govbr(consulta, token)
+    org_id = consulta.get("org_id")
+    email = resolve_key(INFOSIMPLES_EMAIL_ENVIO, org_id) if org_id else None
+    if email:
+        params["email"] = email
+    params["finalidade"] = FINALIDADE_EPROC
+    params["instancia"] = "1"
+    if consulta["tipo_documento"] == "cpf":
+        params["nome"] = consulta["nome"]
+    else:
+        params["razao_social"] = consulta["nome"]
+        params["pais"] = "Brasil"
+        params["uf"] = consulta["sede_uf"]
+        params["municipio"] = consulta["sede_municipio"]
+    return params
+
+
 #: Param keys that are secrets: a request carrying one is sent in the POST
 #: body (never in a URL that httpx/proxies log), and the keys are never echoed
 #: into the watcher's stored `params`.
@@ -668,18 +721,45 @@ CREDENCIAIS: dict[str, tuple[Any, str, str]] = {
 }
 
 
+def credenciais_exigidas(config: dict) -> tuple[str, ...]:
+    """`requer_credencial` as a tuple — one org credential or several."""
+    valor = config.get("requer_credencial") or ()
+    return (valor,) if isinstance(valor, str) else tuple(valor)
+
+
+#: A company whose head office's municipality is not known. Never guessed.
+PENDENCIA_SEDE_EMPRESA = "sede_empresa"
+MSG_FALTA_SEDE = (
+    "Falta o município/UF da sede da empresa (não encontrado no cadastro público do CNPJ) — "
+    "peça de novo mais tarde ou envie o PDF manualmente"
+)
+
+#: The pedido is made and the certidão comes by e-mail: a person attaches it.
+PENDENCIA_AGUARDANDO_EMAIL = "aguardando_email_tjsp"
+_EMAIL_PREFIXO = "Pedido feito no e-Proc nº "
+_EMAIL_SUFIXO = " — o TJSP envia a certidão por e-mail; anexe o PDF aqui quando chegar"
+
+
+def msg_aguardando_email(numero: str, dia: str) -> str:
+    return f"{_EMAIL_PREFIXO}{numero} em {dia}{_EMAIL_SUFIXO}"
+
+
 def pendencia_pre_chamada(config: dict, consulta: dict) -> Optional[str]:
     """The pt-BR message when `config`'s tipo cannot be emitted for this
     consulta — an org credential or a party field it declares is missing —
     so InfoSimples must NOT be called. `None` = go ahead."""
-    credencial = config.get("requer_credencial")
-    if credencial:
+    for credencial in credenciais_exigidas(config):
         configurada, mensagem, _ = CREDENCIAIS[credencial]
         if not configurada(consulta.get("org_id")):
             return mensagem
     faltam = campos_faltantes(config, consulta)
     if faltam:
         return msg_falta_dados(faltam, consulta.get("nome"))
+    if (
+        config.get("requer_sede") and consulta.get("tipo_documento") == "cnpj"
+        and not (consulta.get("sede_municipio") and consulta.get("sede_uf"))
+    ):
+        return MSG_FALTA_SEDE
     return None
 
 
@@ -785,7 +865,8 @@ def campos_do_erro(raw_response: Any) -> list[str]:
 
 def tipo_de_pendencia(row: Optional[dict]) -> Optional[str]:
     """Which pendência this resultado row is parked on (`credencial_govbr` |
-    `credencial_email` | `dados_parte`), or `None`. Pending for a reason a human fixes — never an
+    `credencial_email` | `dados_parte` | `sede_empresa` |
+    `aguardando_email_tjsp`), or `None`. Pending for a reason a human fixes — never an
     error. Recognised by the status + the message shape this module writes."""
     if not row or row.get("status") != "pendente":
         return None
@@ -795,6 +876,10 @@ def tipo_de_pendencia(row: Optional[dict]) -> Optional[str]:
             return pendencia
     if msg.startswith(_FALTA_PREFIXO) and msg.endswith(_FALTA_SUFIXO):
         return PENDENCIA_DADOS_PARTE
+    if msg == MSG_FALTA_SEDE:
+        return PENDENCIA_SEDE_EMPRESA
+    if msg.startswith(_EMAIL_PREFIXO) and msg.endswith(_EMAIL_SUFIXO):
+        return PENDENCIA_AGUARDANDO_EMAIL
     return None
 
 
@@ -813,6 +898,7 @@ PARAM_BUILDERS = {
     "simples": _build_params_simples,
     "tjsp": _build_params_tjsp,
     "tjsp_obter": _build_params_tjsp_obter,
+    "tjsp_eproc": _build_params_tjsp_eproc,
 }
 
 
@@ -1270,7 +1356,7 @@ def get_certidoes_tipos() -> list[dict]:
 
 
 def get_manual_tipos() -> list[dict]:
-    """The manual-upload-only certidão types — Serasa, TJSP e-PROC, FGTS —
+    """The manual-upload-only certidão types — Serasa, FGTS —
     as a catalogue SEPARATE from `get_certidoes_tipos()`.
 
     See `MANUAL_TIPOS_CONFIG`'s own comment for why these are not folded into
@@ -1378,7 +1464,7 @@ def _requisitos_de(config: dict, documentos: tuple[str, ...]) -> list[dict]:
 
 def _observacao(config: dict) -> Optional[str]:
     partes = []
-    if config.get("requer_credencial") == CREDENCIAL_GOVBR:
+    if CREDENCIAL_GOVBR in credenciais_exigidas(config):
         partes.append("Requer login GOV.BR do escritório")
     if config.get("observacao"):
         partes.append(config["observacao"])
@@ -1408,7 +1494,6 @@ def requisitos_catalogo() -> list[dict]:
     saida = []
     for config, fonte, documentos in todos:
         linha = linhas.get(config["tipo"])
-        credencial = config.get("requer_credencial")
         observacao = _observacao(config)
         if fonte == FONTE_MANUAL:
             observacao = " · ".join(filter(None, ["Envio manual do PDF (sem emissão automática)", observacao]))
@@ -1420,7 +1505,7 @@ def requisitos_catalogo() -> list[dict]:
             "requisitos": _requisitos_de(config, documentos),
             # The contract's `credencial` names only the GOV.BR login; TJSP's
             # delivery e-mail is said in `observacao` (its `observacao` key).
-            "credencial": CREDENCIAL_GOVBR if credencial == CREDENCIAL_GOVBR else None,
+            "credencial": CREDENCIAL_GOVBR if CREDENCIAL_GOVBR in credenciais_exigidas(config) else None,
             "observacao": observacao,
         })
     return saida
@@ -1445,7 +1530,7 @@ def renderizar_tabela_requisitos() -> str:
     for c in CERTIDOES_CONFIG:
         linhas.append(
             f"| `{c['tipo']}` | `{c['endpoint']}` | {campos(c, 'cpf')} | {campos(c, 'cnpj')} | "
-            f"{('`' + c['requer_credencial'] + '`') if c.get('requer_credencial') else '—'} | "
+            f"{', '.join(f'`{x}`' for x in credenciais_exigidas(c)) or '—'} | "
             f"{c['requisitos_evidencia']} |"
         )
     return "\n".join(linhas)
@@ -1483,7 +1568,12 @@ __all__ = [
     "TJSP_ESAJ_TIPO",
     "TJSP_TIPO",
     "aplicavel_a_tipo_documento",
+    "MSG_FALTA_SEDE",
+    "PENDENCIA_AGUARDANDO_EMAIL",
+    "PENDENCIA_SEDE_EMPRESA",
     "config_for",
+    "credenciais_exigidas",
+    "msg_aguardando_email",
     "config_para_leitura",
     "configs_solicitaveis",
     "status_inicial",

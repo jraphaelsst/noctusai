@@ -154,11 +154,11 @@ def _consulta_row(**overrides) -> dict:
 
 
 class TestCertidoesConfig:
-    def test_tem_10_tipos(self):
-        assert len(CERTIDOES_CONFIG) == 10
+    def test_tem_11_tipos(self):
+        assert len(CERTIDOES_CONFIG) == 11
 
     def test_ordens_sequenciais(self):
-        assert [c["ordem"] for c in CERTIDOES_CONFIG] == [*range(1, 10), 12]
+        assert [c["ordem"] for c in CERTIDOES_CONFIG] == [*range(1, 10), 12, 13]
 
     def test_todos_tem_campos_obrigatorios(self):
         for config in CERTIDOES_CONFIG:
@@ -194,6 +194,7 @@ class TestCertidoesConfig:
             ("cenprot", 8),
             ("certidao_unica_sp", 9),
             ("tjsp_esaj", 12),
+            ("tjsp_eproc", 13),
         ]
 
     def test_endpoints_identicos_ao_erp(self):
@@ -208,6 +209,7 @@ class TestCertidoesConfig:
             "cenprot": "ieptb/protestos",
             "certidao_unica_sp": "sefaz/sp/certidao-debitos",
             "tjsp_esaj": "tribunal/tjsp/pedido-certidao",
+            "tjsp_eproc": "tribunal/tjsp/pedido-civel",
         }
 
     def test_config_for_desconhecido_retorna_none(self):
@@ -217,7 +219,7 @@ class TestCertidoesConfig:
 
 class TestGetCertidoesTipos:
     def test_retorna_lista(self):
-        assert len(get_certidoes_tipos()) == 10
+        assert len(get_certidoes_tipos()) == 11
 
     def test_cada_item_tem_tipo_nome_ordem(self):
         for item in get_certidoes_tipos():
@@ -2570,7 +2572,7 @@ class TestRegistryEstruturado:
             "nao_emitida", "negativa_com_homonimos",
         }
 
-    def test_manual_tipos_tem_tres_itens_sem_endpoint(self):
+    def test_manual_tipos_tem_dois_itens_sem_endpoint(self):
         """Certidões matriz tab (Levantamento de Certidões.xlsx): row 5.13
         (`fgts_regularidade`) added to the original three. `outras_1`/
         `outras_2` — this module's first, now-replaced pass at rows
@@ -2578,10 +2580,10 @@ class TestRegistryEstruturado:
         them, never reached dev/prod (unmerged branch), nothing orphaned.
         `certidao_unica_sp` (Resolução Conjunta SFP/PGE nº 1/2026) is NOT here
         any more: it is an AUTOMATIC type (manual upload still works on it,
-        like on every automatic one); `tjsp_esaj` left for the same reason."""
-        assert len(MANUAL_TIPOS_CONFIG) == 3
+        like on every automatic one); the TJSP pair left for the same reason."""
+        assert len(MANUAL_TIPOS_CONFIG) == 2
         assert {c["tipo"] for c in MANUAL_TIPOS_CONFIG} == {
-            "serasa", "tjsp_eproc", "fgts_regularidade",
+            "serasa", "fgts_regularidade",
         }
         for config in MANUAL_TIPOS_CONFIG:
             assert "endpoint" not in config
@@ -2591,14 +2593,14 @@ class TestRegistryEstruturado:
         """🔴 `criar_consulta`'s fan-out iterates the automated types; a manual one never leaks in."""
         tipos = {c["tipo"] for c in get_certidoes_tipos()}
         assert tipos.isdisjoint({
-            "serasa", "tjsp_eproc", "fgts_regularidade",
+            "serasa", "fgts_regularidade",
         })
-        assert len(get_certidoes_tipos()) == 10
+        assert len(get_certidoes_tipos()) == 11
 
     def test_get_manual_tipos_retorna_tipo_nome_ordem(self):
         for item in get_manual_tipos():
             assert set(item) == {"tipo", "nome", "ordem"}
-        assert [c["ordem"] for c in get_manual_tipos()] == [11, 13, 14]
+        assert [c["ordem"] for c in get_manual_tipos()] == [11, 14]
 
     def test_manual_config_for_desconhecido_retorna_none(self):
         assert manual_config_for("nao_existe") is None

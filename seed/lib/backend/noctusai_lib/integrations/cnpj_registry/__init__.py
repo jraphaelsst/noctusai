@@ -29,7 +29,7 @@ ARCHITECTURE.md`.
     try:
         fields = await lookup.lookup(empresa["cnpj"])
     except CnpjRegistryError as exc:
-        logger.warning("cnpj_registry: lookup failed for %s: %s", empresa["cnpj"], exc)
+        logger.warning("cnpj_registry: lookup failed (%s)", type(exc).__name__)  # exc text carries the CNPJ
         return  # leave situacao_cadastral untouched — never a guess
     # fields.situacao_cadastral is one of the five migration-167 values, or
     # None if the source's own text didn't match — see `types.py`.

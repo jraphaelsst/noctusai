@@ -421,6 +421,11 @@ export function ParteSecao(p: ParteSecaoProps) {
                             {c.ultima_tentativa.em ? ` (${formatDate(c.ultima_tentativa.em)})` : ""} — evidência anterior mantida
                           </p>
                         )}
+                        {c.ultima_tentativa?.aguardando_pedido && (
+                          <p className="mt-0.5 max-w-xs text-xs text-muted-foreground" data-testid={`parte-novo-pedido-${parte.chave}-${linha.chave}`}>
+                            Novo pedido feito ao TJSP, aguardando a certidão — a anterior continua aqui até ela chegar
+                          </p>
+                        )}
                         {(c.pendencia || c.pedido) && c.erro_mensagem && (
                           <p className="mt-0.5 text-xs text-muted-foreground" data-testid={`parte-pendencia-${parte.chave}-${linha.chave}`}>
                             {c.erro_mensagem}
