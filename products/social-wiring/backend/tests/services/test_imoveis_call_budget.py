@@ -43,7 +43,7 @@ def _vista(*codigos_datas):
 
 
 def _espelho(*codigos, data="2026-11-02"):
-    return _db(mirror=[_linha(c, data_atualizacao=data) for c in codigos], registry=[_reg(c) for c in codigos])
+    return _db(mirror=[_linha(c, data_atualizacao=data, sincronizado_em="2026-11-03T12:00:00+00:00") for c in codigos], registry=[_reg(c) for c in codigos])
 
 
 def _rodar(svc, **kw):

@@ -116,10 +116,10 @@ def test_the_listar_and_detalhes_paths_build_the_same_row():
 
 def test_an_unchanged_data_atualizacao_costs_no_detalhes_call_and_no_write():
     """The change signal sees the code is unchanged: no detalhes call, nothing rewritten (`forcar` still re-reads)."""
-    db = _db(mirror=[_linha("CA0001", data_atualizacao="2026-11-02", valor_venda=555.0)], registry=[_reg("CA0001")])
+    db = _db(mirror=[_linha("CA0001", data_atualizacao="2026-11-02", valor_venda=555.0, sincronizado_em="2026-11-03T12:00:00+00:00")], registry=[_reg("CA0001")])
     rep = _rodar(_svc(db, _vista("CA0001")))
     [row] = db.table("imoveis").select("*").execute().data
-    assert row["valor_venda"] == 555.0 and row["sincronizado_em"] == "2026-10-23T00:00:00+00:00"
+    assert row["valor_venda"] == 555.0 and row["sincronizado_em"] == "2026-11-03T12:00:00+00:00"
     assert (rep.inalterados, rep.atualizados, rep.upserted) == (0, 0, 0) and rep.chamadas == {"sinal": 1}
     forcado = _rodar(_svc(db, _vista("CA0001")), forcar=True)
     assert forcado.atualizados == 1 and db.table("imoveis").select("*").execute().data[0]["valor_venda"] == 200.0

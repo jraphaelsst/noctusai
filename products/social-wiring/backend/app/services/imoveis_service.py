@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from typing import Any, Callable, Optional
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from noctusai_lib.domain.real_estate import Imovel, PropertyData, imovel_to_property_data, parse_corretores
 from noctusai_lib.integrations.vista.client import VistaNotFound, VistaRecordUnpublished
@@ -103,6 +104,8 @@ _CATALOGO = "imoveis_catalogo"
 # mirror of the ACTIVE Vista catalog; this survives an imóvel leaving it, and
 # is what leads/vendas/campanhas actually reference.
 _REGISTRY_TABLE = "imovel_registry"
+#: One row per refresh run (migration 316; written by `imoveis_atualizacao_service`).
+_EXECUCOES = "imoveis_sync_execucoes"
 
 # Vista tolerated concurrency 8 with no throttling in the 2026-08-03
 # measurement (24-call batches: 20.1s serial → 4.3s at 4 → 3.1s at 8, zero
@@ -123,6 +126,17 @@ REMOVIDOS_MIN_ABS = 50
 _LOTE = 100
 #: Fields only `listar` carries: a detalhes-only refresh keeps the mirror's existing value for them.
 _CAMPOS_SO_LISTAR = ("foto_destaque", "banheiro_social", "codigo_imobiliaria")
+#: The mirror columns a `listar` row is authoritative for (seed `CANDIDATE_IMOVEL_LIST_FIELDS`). Not here on purpose: `finalidades` and
+#: `corretores` (listar carries a poorer version than detalhes) and `data_atualizacao` (see `_parcial_com_espelho`).
+_CAMPOS_DO_LISTAR = (
+    "titulo", "categoria", "status", "cidade", "bairro", "logradouro", "cep", "uf", "valor_venda", "valor_locacao",
+    "area_total", "area_privativa", "area_construida", "dormitorios", "suites", "vagas", "latitude", "longitude",
+    "data_cadastro", *_CAMPOS_SO_LISTAR,
+)
+#: Vista keys only `/imoveis/detalhes` sends: a payload with none of them is a bare listar row.
+_CHAVES_DE_DETALHES = frozenset({"Caracteristicas", "Numero", "ExibirNoSite", "DescricaoWeb"})
+#: `DataAtualizacao` is a DATE in the agency's own day.
+_FUSO_VISTA = ZoneInfo("America/Sao_Paulo")
 
 # `Imovel` field name → the Vista wire key it was coerced from, for the two
 # fields `normalize_place_name` canonicalizes (seed
@@ -212,6 +226,24 @@ def _difere(a: Any, b: Any) -> bool:
         return str(a) != str(b)
 
 
+def _conteudo_mudou(atual: dict, row: dict) -> bool:
+    """Whether a freshly read row says anything the mirror row does not. `DataAtualizacao` has day precision, so equal dates prove
+    nothing. A `vista_raw` key the read did not carry (the listar-only ones) is not a change."""
+    if any(_difere(atual.get(c), row[c]) for c in COLUNAS_VISTA - _ROW_ONLY_COLUMNS - {"vista_raw"}):
+        return True
+    bruto = atual.get("vista_raw") or {}
+    return any(bruto.get(k) != v for k, v in (row["vista_raw"] or {}).items())
+
+
+def _lido_apos_o_dia(linha: dict, dia: date) -> bool:
+    """Whether the mirror row was last read AFTER `dia` was over: only then can no later edit of that same day be missing."""
+    try:
+        lido = datetime.fromisoformat(str(linha.get("sincronizado_em")))
+    except ValueError:  # never read, or unreadable stamp: read it again
+        return False
+    return (lido if lido.tzinfo else lido.replace(tzinfo=timezone.utc)).astimezone(_FUSO_VISTA).date() > dia
+
+
 @dataclass
 class RefreshCodigo:
     """What `ImovelSyncService.refresh_codigo` did for one code."""
@@ -237,9 +269,10 @@ class SyncReport:
 
     `detalhes_failed` exists so a report can never claim a clean run it did
     not have. An imóvel whose detalhes call failed is still upserted from its
-    listar row (better a partial imóvel than a missing one), but it lands
-    WITHOUT caracteristicas, so silently counting it as synced would make the
-    amenity filter quietly incomplete.
+    listar row, over the detail-only columns we already hold
+    (`_parcial_com_espelho`); a NEW one lands WITHOUT caracteristicas, so
+    silently counting it as synced would make the amenity filter quietly
+    incomplete.
     """
 
     total_reported: int = 0
@@ -248,6 +281,8 @@ class SyncReport:
     detalhes_fetched: int = 0
     detalhes_failed: list[str] = field(default_factory=list)
     page_failures: list[str] = field(default_factory=list)
+    # Hidden imóveis NOT written because the pause notices were unreadable (`_aplicar_pausa`): the run is incomplete, they are retried.
+    retidos_codigos: list[str] = field(default_factory=list)
     started_at: Optional[str] = None
     finished_at: Optional[str] = None
     duration_seconds: float = 0.0
@@ -294,7 +329,7 @@ class SyncReport:
         reported separately by `as_dict` and logged loudly; it is never
         hidden, just not self-referential.
         """
-        return not self.page_failures and not self.detalhes_failed
+        return not self.page_failures and not self.detalhes_failed and not self.retidos_codigos
 
     @property
     def status_final(self) -> str:
@@ -313,7 +348,8 @@ class SyncReport:
             "removidos_exclusivos": self.removidos_exclusivos[:100],
             "pausados_codigos": self.pausados_codigos[:100],
             "novos_vista_codigos": self.novos_vista_codigos[:100],
-            "falhas": len(self.detalhes_failed) + len(self.page_failures),
+            "falhas": len(self.detalhes_failed) + len(self.page_failures) + len(self.retidos_codigos),
+            "retidos_codigos": self.retidos_codigos[:100],
             "descobertos": self.descobertos,
             "sonda_falhas": self.sonda_falhas,
             "chamadas": dict(self.chamadas),
@@ -861,16 +897,48 @@ class ImovelSyncService:
     def _e_vitrine(linha: dict) -> bool:
         return (linha.get("status") or "").strip().lower() in STATUS_VITRINE and linha.get("exibir_no_site") is not False
 
-    async def _sinal_de_mudanca(self, espelho: dict[str, dict], report: SyncReport) -> Optional[dict[str, str]]:
-        """norm(codigo) -> codigo of every imóvel Vista changed (or that we do not know) since the mirror's newest
-        `data_atualizacao`, from ONE `list_changed_since` read (paged only while the rows are newer than the watermark).
+    def _inicio_do_sinal(self, org_id: UUID, escopo: str, marca: date) -> Optional[date]:
+        """The date the change signal must start at so it cannot pass over a code an earlier run failed on.
 
-        `None` = the signal is unusable and the caller walks everything: nothing to compare against, listar silent
+        `marca` (the mirror's newest `data_atualizacao`) moves with whatever landed, so on its own it hides an older change that did
+        NOT land. The last COMPLETE run that covers `escopo` (`imoveis_sync_execucoes`: a listar run, or a per-code run of that scope
+        or `todos`) vouches for everything before it started: begin at the earlier of the two. Runs recorded but none complete =>
+        `None` (nothing vouches: the caller walks everything). No run recorded at all => `marca`."""
+        def execucoes(*status: str) -> Any:
+            return (
+                self._client.schema(_SCHEMA).table(_EXECUCOES).select("iniciado_em").eq("org_id", str(org_id)).in_("status", list(status))
+            )
+
+        def ultima(q: Any) -> list[dict]:
+            return q.order("iniciado_em", desc=True).limit(1).execute().data or []
+
+        completas = [
+            *ultima(execucoes("ok").eq("caminho", "listar")),
+            *ultima(execucoes("ok").eq("caminho", "detalhes").in_("escopo", sorted({escopo, "todos"}))),
+        ]
+        if completas:
+            inicio = max(datetime.fromisoformat(str(r["iniciado_em"])) for r in completas)
+            return min(marca, inicio.astimezone(_FUSO_VISTA).date())
+        return None if ultima(execucoes("ok", "incompleto", "falhou", "removidos_excessivos")) else marca
+
+    async def _sinal_de_mudanca(
+        self, org_id: UUID, escopo: str, espelho: dict[str, dict], report: SyncReport,
+    ) -> Optional[dict[str, str]]:
+        """norm(codigo) -> codigo of every imóvel Vista changed (or that we do not know) since `_inicio_do_sinal`, from ONE
+        `list_changed_since` read (paged only while the rows are newer than the watermark).
+
+        A code whose date matches the mirror's is skipped only when the mirror read it after that day was over: the date has day
+        precision, so an edit later the same day looks identical.
+
+        `None` = the signal is unusable and the caller walks everything: nothing to compare against, no complete run yet, listar silent
         (`total == 0` -- never read as "nothing changed"), or the call failed (recorded on `report.sonda_falhas`)."""
         marcas = [str(r["data_atualizacao"])[:10] for r in espelho.values() if r.get("data_atualizacao")]
         if not marcas:
             return None
-        marca = date.fromisoformat(max(marcas))
+        marca = self._inicio_do_sinal(org_id, escopo, date.fromisoformat(max(marcas)))
+        if marca is None:
+            logger.warning("imoveis change signal: no complete run covers %s for org=%s -- full per-code walk", escopo, org_id)
+            return None
         report.chamadas["sinal"] = report.chamadas.get("sinal", 0) + 1
         try:
             pagina = await self._adapter.list_changed_since(marca)
@@ -887,8 +955,9 @@ class ImovelSyncService:
             norm = imovel.codigo.strip().upper()
             atual = espelho.get(norm)
             if (
-                atual is not None and atual.get("sincronizado_em") and imovel.data_atualizacao is not None
+                atual is not None and imovel.data_atualizacao is not None
                 and str(atual.get("data_atualizacao") or "")[:10] == imovel.data_atualizacao.isoformat()
+                and _lido_apos_o_dia(atual, imovel.data_atualizacao)
             ):
                 continue
             mudados[norm] = imovel.codigo
@@ -912,7 +981,7 @@ class ImovelSyncService:
         Writes ONLY Vista columns of `imoveis` (`_assert_so_vista`) and the lifecycle columns of `imovel_registry`;
         never deletes a row. A code Vista no longer has is marked removed in the registry the way the sweep marks it
         (`ativo_no_vista=false`, `delistado_em`, snapshot) -- behind a circuit breaker -- and a transport failure is a
-        reported failure, never a removal. A code whose detalhes `DataAtualizacao` equals the mirror's is only touched
+        reported failure, never a removal. A code whose detalhes say nothing new is only touched
         (`sincronizado_em`), unless `forcar`.
         """
         if escopo not in ("vitrine", "resto", "todos"):
@@ -927,7 +996,7 @@ class ImovelSyncService:
         fora = self._removidos_no_registro(org_id)
         # The change signal (1 cheap listar call): only changed / unknown codes are read with detalhes. `None` = no signal
         # (forced, empty mirror, listar silent or failing) => the full per-code walk, exactly as before.
-        mudados = None if forcar else await self._sinal_de_mudanca(espelho, report)
+        mudados = None if forcar else await self._sinal_de_mudanca(org_id, escopo, espelho, report)
         alvo: list[str] = []
         for norm, linha in espelho.items():
             vitrine = self._e_vitrine(linha) and norm not in fora
@@ -980,6 +1049,14 @@ class ImovelSyncService:
 
         mudaram: list[Imovel] = []
         iguais: list[str] = []
+        mesma_data = [] if forcar else [
+            linha["codigo"] for codigo, im in obtidos.items()
+            if (linha := espelho.get(codigo.strip().upper())) and im.data_atualizacao is not None and linha.get("sincronizado_em")
+            and str(linha.get("data_atualizacao") or "")[:10] == im.data_atualizacao.isoformat()
+        ]
+        inteiras = self._linhas_espelho(org_id, mesma_data)
+        # `None` = unreadable: a hidden code then never counts as equal and `_aplicar_pausa` holds it back.
+        pausados = (self._avisos(report, "pausados", imovel_ref_avisos.codigos_pausados, org_id) if inteiras else None) or set()
         self._novas_run, self._tinha_espelho = [], bool(espelho)
         for codigo, imovel in obtidos.items():
             atual = espelho.get(codigo.strip().upper())
@@ -989,10 +1066,11 @@ class ImovelSyncService:
                 mudaram.append(imovel)
                 continue
             imovel = self._mesclar_com_espelho(imovel, atual)
-            if (
-                not forcar and imovel.data_atualizacao is not None and atual.get("sincronizado_em")
-                and str(atual.get("data_atualizacao") or "")[:10] == imovel.data_atualizacao.isoformat()
-            ):
+            inteira = inteiras.get(atual["codigo"])
+            row = _imovel_to_row(imovel, org_id, synced_at)
+            if codigo.strip().upper() in pausados:
+                row["exibir_no_site"] = False
+            if inteira is not None and not _conteudo_mudou(inteira, row):
                 iguais.append(imovel.codigo)
             else:
                 report.atualizados += 1
@@ -1002,10 +1080,11 @@ class ImovelSyncService:
         for imovel in mudaram:
             _record_place_name_variants(imovel, place_name_variants)
         self.gravar_imoveis(org_id, mudaram, synced_at, report)
+        report.atualizados -= len(report.retidos_codigos)  # held back: not written, so not updated
         for i in range(0, len(iguais), _LOTE):
             self._table().update({"sincronizado_em": synced_at}).eq("org_id", str(org_id)).in_("codigo", iguais[i:i + _LOTE]).execute()
         self._reativar_registro(org_id, [im.codigo for im in obtidos.values()], synced_at, report)
-        await self._divergencias(list(obtidos.values()))
+        await self._divergencias(self._sem_retidos(list(obtidos.values()), report))
         self._fechar_divergencias(report)
 
         self._marcar_removidos(org_id, sumiram, ocultos, espelho, synced_at, report, caminhados=len(buscados))
@@ -1054,13 +1133,42 @@ class ImovelSyncService:
                 imovel = imovel.model_copy(update={campo: atual[campo]})
         return imovel
 
+    def _linhas_espelho(self, org_id: UUID, codigos: list[str]) -> dict[str, dict]:
+        """codigo -> the WHOLE mirror row of each of `codigos` we hold."""
+        linhas: dict[str, dict] = {}
+        for i in range(0, len(codigos), _LOTE):
+            for r in self._table().select("*").eq("org_id", str(org_id)).in_("codigo", codigos[i:i + _LOTE]).execute().data or []:
+                linhas[r["codigo"]] = r
+        return linhas
+
+    @staticmethod
+    def _parcial_com_espelho(imovel: Imovel, atual: Optional[dict]) -> Imovel:
+        """An imóvel known only from its `listar` row: apply what listar carries, keep every other column the mirror holds.
+
+        `data_atualizacao` stays the mirror's (None for a new imóvel): it dates the DETAILS we hold, so the change signal still sees
+        the code as pending and reads it again."""
+        if atual is None:
+            return imovel.model_copy(update={"data_atualizacao": None})
+        base = {c: atual[c] for c in COLUNAS_VISTA - _ROW_ONLY_COLUMNS if atual.get(c) is not None}
+        base |= {c: v for c in _CAMPOS_DO_LISTAR if (v := getattr(imovel, c)) is not None}
+        base["vista_raw"] = {**(atual.get("vista_raw") or {}), **{
+            k: v for k, v in imovel.vista_raw.items() if v not in (None, "") and k not in ("DataAtualizacao", "Corretor")
+        }}
+        return Imovel.model_validate({**base, "codigo": imovel.codigo})
+
+    @staticmethod
+    def _sem_retidos(imoveis: list[Imovel], report: SyncReport) -> list[Imovel]:
+        return [im for im in imoveis if im.codigo not in report.retidos_codigos]
+
     def gravar_imoveis(self, org_id: UUID, imoveis: list[Imovel], synced_at: str, report: SyncReport) -> None:
         """Upsert the Vista columns of `imoveis` + the registry identity, in batches (the one write path of the per-code
         refresh). Writes Vista columns ONLY (`_assert_so_vista`); the registry insert is `DO NOTHING` on conflict."""
         for i in range(0, len(imoveis), _LOTE):
             lote = imoveis[i:i + _LOTE]
-            rows = [_imovel_to_row(im, org_id, synced_at) for im in lote]
-            self._aplicar_pausa(org_id, rows, report)
+            rows = self._aplicar_pausa(org_id, [_imovel_to_row(im, org_id, synced_at) for im in lote], report)
+            lote = self._sem_retidos(lote, report)
+            if not rows:
+                continue
             _assert_so_vista(rows)
             self._div_antes(lote)
             self._table().upsert(rows, on_conflict="org_id,codigo").execute()
@@ -1110,8 +1218,10 @@ class ImovelSyncService:
             if atual is not None and c in novo_row and _difere(atual.get(c), novo_row.get(c))
         }
         self.gravar_imoveis(org_id, [imovel], synced_at, report)
+        if report.retidos_codigos:
+            saida.mudancas = {}  # held back (`_aplicar_pausa`): nothing was written
         self._reativar_registro(org_id, [imovel.codigo], synced_at, report)
-        await self._divergencias([imovel])
+        await self._divergencias(self._sem_retidos([imovel], report))
         self._fechar_divergencias(report)
         self._fim_de_run_avisos(org_id, report, [imovel.codigo])
         report.finished_at = datetime.now(timezone.utc).isoformat()
@@ -1131,15 +1241,23 @@ class ImovelSyncService:
             logger.error("imoveis sync: ref notice step %r failed (%s)", o_que, exc, exc_info=True)
             return None
 
-    def _aplicar_pausa(self, org_id: UUID, rows: list[dict], report: SyncReport) -> None:
+    def _aplicar_pausa(self, org_id: UUID, rows: list[dict], report: SyncReport) -> list[dict]:
         """A code with an open (or confirmed-gone) `ref_sumiu_no_vista` notice stays PAUSED: the upsert must not flip `exibir_no_site`
-        back from Vista. Vista's value is not applied; a human restores or confirms (`imovel_ref_avisos.resolver`)."""
+        back from Vista. Vista's value is not applied; a human restores or confirms (`imovel_ref_avisos.resolver`).
+
+        Returns the rows to write. When the notices are unreadable nobody can tell a paused imóvel from a hidden one, so a row that
+        would un-hide an imóvel is HELD BACK whole (`report.retidos_codigos`, run incomplete) and the next run takes it again; every
+        other row is written."""
         pausados = self._avisos(report, "pausados", imovel_ref_avisos.codigos_pausados, org_id)
-        if not pausados:
-            return
+        if pausados is None:
+            mostrariam = [r["codigo"] for r in rows if r.get("exibir_no_site") is not False]
+            ocultos = {c for c, r in self._linhas_espelho(org_id, mostrariam).items() if r.get("exibir_no_site") is False}
+            report.retidos_codigos.extend(sorted(ocultos))
+            return [r for r in rows if r["codigo"] not in ocultos]
         for row in rows:
             if str(row.get("codigo") or "").strip().upper() in pausados:
                 row["exibir_no_site"] = False
+        return rows
 
     def _ativos_do_registro(self, _db: Any, org_id: UUID) -> set[str]:
         """Canonical codes the registry currently has as active in Vista (paged: PostgREST caps a select at 1000 rows)."""
@@ -1324,14 +1442,19 @@ class ImovelSyncService:
         report: SyncReport,
         place_name_variants: dict[str, dict[str, set[str]]],
     ) -> None:
+        completos: set[str] = set()
         if with_detalhes:
-            imoveis = await self._enrich(imoveis, report)
+            imoveis, completos = await self._enrich(imoveis, report)
+        parciais = [i.codigo for i in imoveis if i.codigo not in completos]
+        if parciais:
+            espelho = self._linhas_espelho(org_id, parciais)
+            imoveis = [i if i.codigo in completos else self._parcial_com_espelho(i, espelho.get(i.codigo)) for i in imoveis]
         for imovel in imoveis:
             _record_place_name_variants(imovel, place_name_variants)
-        rows = [_imovel_to_row(i, org_id, synced_at) for i in imoveis]
+        rows = self._aplicar_pausa(org_id, [_imovel_to_row(i, org_id, synced_at) for i in imoveis], report)
+        imoveis = self._sem_retidos(imoveis, report)
         if not rows:
             return
-        self._aplicar_pausa(org_id, rows, report)
         novas = self._detectar_novas(org_id, rows, report)
         _assert_so_vista(rows)
         self._div_antes(imoveis)
@@ -1422,15 +1545,17 @@ class ImovelSyncService:
             org_id, report.registry_ativos, report.registry_delistados,
         )
 
-    async def _enrich(self, imoveis: list[Imovel], report: SyncReport) -> list[Imovel]:
-        """Re-fetch each imóvel with detalhes, in place.
+    async def _enrich(self, imoveis: list[Imovel], report: SyncReport) -> tuple[list[Imovel], set[str]]:
+        """Re-fetch each imóvel with detalhes, in place. Returns the page and the codes that WERE read whole.
 
         A failure here downgrades ONE imóvel to its listar-only shape and is
         recorded in `report.detalhes_failed` — it never drops the imóvel and
-        never aborts the page.
+        never aborts the page. The caller lays the listar-only ones over the
+        mirror (`_parcial_com_espelho`).
         """
         sem = asyncio.Semaphore(self._concurrency)
         out: list[Imovel] = list(imoveis)
+        completos: set[str] = set()
 
         async def enrich_one(index: int, imovel: Imovel) -> None:
             async with sem:
@@ -1442,18 +1567,22 @@ class ImovelSyncService:
                     report.detalhes_failed.append(imovel.codigo)
                     logger.warning(
                         "imoveis sync: detalhes failed for %s (%s) — "
-                        "storing listar-only row without caracteristicas",
+                        "keeping the detail-only columns we already hold",
                         imovel.codigo, type(exc).__name__,
                     )
                     return
                 if full is not None:
                     out[index] = full
+                    if not full.vista_raw or _CHAVES_DE_DETALHES & full.vista_raw.keys():
+                        completos.add(full.codigo)
+                    else:  # the adapter answers the bare listar row when Vista refuses the details (404 / unpublished stub)
+                        logger.warning("imoveis sync: Vista gave no detalhes for %s -- keeping the ones we already hold", full.codigo)
                     report.detalhes_fetched += 1
                 else:
                     report.detalhes_failed.append(imovel.codigo)
 
         await asyncio.gather(*(enrich_one(i, im) for i, im in enumerate(imoveis)))
-        return out
+        return out, completos
 
 
 def build_imoveis_service(client: Any) -> ImoveisService:
