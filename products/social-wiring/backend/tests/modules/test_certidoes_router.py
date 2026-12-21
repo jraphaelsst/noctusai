@@ -322,6 +322,42 @@ class TestListarConsultas:
         body = client.get(f"{BASE}/consultas?page=1&page_size=10").json()
         assert "total" in body or "total" in body.get("pagination", {})
 
+    def test_paginas_cobrem_tudo_sem_repetir_e_resumo_conta_o_conjunto(
+        self, client, certidoes_db
+    ):
+        """120 consultas with the same `created_at`: walking the pages returns
+        each exactly once, and `resumo` does not depend on the page."""
+        db, _ = certidoes_db
+        status = ["concluida"] * 100 + ["erro"] * 15 + ["processando"] * 5
+        _seed(db, consultas=[
+            _consulta(id=f"c{i:03d}", status=s) for i, s in enumerate(status)
+        ])
+        corpos = [client.get(f"{BASE}/consultas?page={p}").json() for p in (1, 2, 3)]
+        ids = [c["id"] for b in corpos for c in b["data"]]
+        assert len(ids) == 120 and len(set(ids)) == 120
+        assert corpos[2]["pagination"]["total_pages"] == 3
+        for b in corpos:
+            assert b["resumo"] == {"pendentes": 5, "concluidas": 100, "erros": 15}
+
+    def test_resumo_usa_o_status_mostrado_na_consulta_manual(self, client, certidoes_db):
+        """A human-complete manual consulta is stored `pendente` but SHOWN
+        `concluida`; the card must agree with the row, on any page."""
+        db, _ = certidoes_db
+        _seed(
+            db,
+            consultas=[
+                _consulta(id="nova", status="erro", created_at="2026-03-09T10:00:00+00:00"),
+                _consulta(id="manual", origem="manual", total_certidoes=2),
+            ],
+            resultados=[
+                _resultado(id="m1", consulta_id="manual", status="sucesso"),
+                _resultado(id="m2", consulta_id="manual", status="sucesso", ordem=2),
+            ],
+        )
+        body = client.get(f"{BASE}/consultas?page=1&page_size=1").json()
+        assert [c["id"] for c in body["data"]] == ["nova"]
+        assert body["resumo"] == {"pendentes": 0, "concluidas": 1, "erros": 1}
+
     def test_recupera_trabalho_encalhado_uma_vez_por_minuto(
         self, client, certidoes_db, override_service
     ):

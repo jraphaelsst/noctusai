@@ -434,7 +434,11 @@ def listar_consultas(
     storage: StorageBackend = Depends(get_storage_backend),
     svc: CertidoesService = Depends(get_certidoes_service),
 ):
-    """List certificate consultation requests, newest first."""
+    """List certificate consultation requests, newest first, one page at a time.
+
+    `resumo` counts the WHOLE filtered set, never just the page: the screen's
+    summary cards would otherwise change as the operator turns pages.
+    """
     _user, _token, raw_org = auth
     org_id = coerce_org_uuid(raw_org)
 
@@ -461,14 +465,19 @@ def listar_consultas(
             query = query.or_(busca_or_filter(busca))
         return query
 
-    count_result = _scoped(
-        db.table(CONSULTAS).select("id", count="exact")
-    ).execute()
-    total = count_result.count if count_result.count is not None else 0
+    # Every filtered row, slim: gives the exact total AND the summary counts.
+    todas = service._all_rows(
+        lambda start, end: _scoped(
+            db.table(CONSULTAS).select("id, status, origem, total_certidoes")
+        ).order("id").range(start, end).execute().data,
+        f"certidao_consultas resumo for org_id={org_id}",
+    )
+    total = len(todas)
 
     result = (
         _scoped(db.table(CONSULTAS).select("*"))
         .order("created_at", desc=True)
+        .order("id")  # tie-breaker: a row must not repeat or vanish across pages
         .range(offset, offset + validated_page_size - 1)
         .execute()
     )
@@ -477,16 +486,35 @@ def listar_consultas(
     # Success/error counts per consulta. Both the URL-length and the row-cap
     # hazards live on this read — see `service.status_counts_por_consulta`,
     # which owns both.
-    if consultas:
+    # A manual consulta's shown status depends on its counts, so the ones the
+    # summary must judge are read together with the page's.
+    manuais_abertas = [
+        c["id"] for c in todas
+        if service.e_consulta_manual(c) and c.get("status") in ("pendente", "erro")
+    ]
+    ids_contagem = list(dict.fromkeys([c["id"] for c in consultas] + manuais_abertas))
+    success_counts: dict[str, int] = {}
+    if ids_contagem:
         success_counts, erro_counts = svc.status_counts_por_consulta(
-            [c["id"] for c in consultas], org_id, db
+            ids_contagem, org_id, db
         )
         for c in consultas:
             c["concluidas"] = success_counts.get(c["id"], 0)
             c["erros"] = erro_counts.get(c["id"], 0)
             c["status"] = service.status_efetivo_consulta(c)
 
-    return paginated_response(consultas, total, validated_page, validated_page_size)
+    efetivos = [
+        service.status_efetivo_consulta({**c, "concluidas": success_counts.get(c["id"], 0)})
+        for c in todas
+    ]
+    return {
+        **paginated_response(consultas, total, validated_page, validated_page_size),
+        "resumo": {
+            "pendentes": sum(s in ("pendente", "processando") for s in efetivos),
+            "concluidas": efetivos.count("concluida"),
+            "erros": efetivos.count("erro"),
+        },
+    }
 
 
 @router.post("/consultas")

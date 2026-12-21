@@ -143,6 +143,18 @@ const makeResultado = (overrides: Record<string, any> = {}) => ({
   ...overrides,
 });
 
+/** `GET /consultas` envelope around `rows`; counts default to the rows given. */
+const pagina = (rows: any[], over: Record<string, any> = {}) => ({
+  data: rows,
+  pagination: { page: 1, page_size: 50, total: rows.length, total_pages: 1, ...over.pagination },
+  resumo: {
+    pendentes: rows.filter((r) => ["pendente", "processando"].includes(r.status)).length,
+    concluidas: rows.filter((r) => r.status === "concluida").length,
+    erros: rows.filter((r) => r.status === "erro").length,
+    ...over.resumo,
+  },
+});
+
 const queryStub = (overrides: Record<string, any> = {}) => ({
   data: undefined,
   isPending: false,
@@ -155,7 +167,7 @@ const queryStub = (overrides: Record<string, any> = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: [] }));
+  mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: pagina([]) }));
   mockUseCertidaoConsulta.mockReturnValue(queryStub({ data: null }));
   mockUseTjspFila.mockReturnValue(queryStub({ data: undefined }));
 });
@@ -212,7 +224,7 @@ describe("Certidoes — loading / empty / error / success", () => {
   });
 
   it("renders the consulta card with name, document, progress and status", async () => {
-    mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: [makeConsulta()] }));
+    mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: pagina([makeConsulta()]) }));
     const { getByText, getByTestId } = await renderCertidoes();
     const { within } = await import("@testing-library/react");
     expect(getByText("Maria Souza")).toBeTruthy();
@@ -225,11 +237,11 @@ describe("Certidoes — loading / empty / error / success", () => {
   it("counts the summary cards off the consultas in view", async () => {
     mockUseCertidaoConsultas.mockReturnValue(
       queryStub({
-        data: [
+        data: pagina([
           makeConsulta({ id: "a", status: "processando" }),
           makeConsulta({ id: "b", status: "concluida" }),
           makeConsulta({ id: "c", status: "erro" }),
-        ],
+        ]),
       }),
     );
     const { getByText, getAllByText } = await renderCertidoes();
@@ -239,10 +251,71 @@ describe("Certidoes — loading / empty / error / success", () => {
   });
 });
 
+describe("Certidoes — paginação", () => {
+  const comPaginas = () =>
+    mockUseCertidaoConsultas.mockImplementation((f: any) =>
+      queryStub({
+        data: pagina([makeConsulta({ id: `p${f.page}`, nome: `Pessoa da página ${f.page}` })], {
+          pagination: { page: f.page, total: 343, total_pages: 7 },
+          resumo: { pendentes: 2, concluidas: 340, erros: 1 },
+        }),
+      }),
+    );
+
+  it("reaches the older consultas through the next pages", async () => {
+    comPaginas();
+    const { getByLabelText, getByText, getByTestId, fireEvent } = await renderCertidoes();
+    expect(getByTestId("consultas-pagination").textContent).toContain("Página 1 de 7 (343 consultas)");
+    expect((getByLabelText("Página anterior") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(getByLabelText("Próxima página"));
+    expect(getByText("Pessoa da página 2")).toBeTruthy();
+    expect(mockUseCertidaoConsultas).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 2, pageSize: 50 }),
+    );
+  });
+
+  it("shows server-wide counts, not the counts of the page", async () => {
+    comPaginas();
+    const { getByText } = await renderCertidoes();
+    expect(getByText("343")).toBeTruthy();
+    expect(getByText("340")).toBeTruthy();
+  });
+
+  it("goes back to page 1 when the search changes", async () => {
+    comPaginas();
+    const { getByLabelText, getByTestId, fireEvent } = await renderCertidoes();
+    fireEvent.click(getByLabelText("Próxima página"));
+    fireEvent.change(getByTestId("busca-input"), { target: { value: "Ana" } });
+    expect(mockUseCertidaoConsultas).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1, busca: "Ana" }),
+    );
+  });
+
+  it("steps back when the current page no longer exists", async () => {
+    mockUseCertidaoConsultas.mockImplementation((f: any) =>
+      queryStub({
+        data:
+          f.page === 1
+            ? pagina([makeConsulta()], { pagination: { total: 51, total_pages: 2 } })
+            : pagina([], { pagination: { page: 2, total: 50, total_pages: 1 } }),
+      }),
+    );
+    const { getByLabelText, getByText, fireEvent } = await renderCertidoes();
+    fireEvent.click(getByLabelText("Próxima página"));
+    expect(getByText("Maria Souza")).toBeTruthy();
+  });
+
+  it("hides the controls when everything fits on one page", async () => {
+    mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: pagina([makeConsulta()]) }));
+    const { queryByTestId } = await renderCertidoes();
+    expect(queryByTestId("consultas-pagination")).toBeNull();
+  });
+});
+
 describe("Certidoes — no lying loading states", () => {
   it("keeps the list mounted during a refetch and flags it as refreshing", async () => {
     mockUseCertidaoConsultas.mockReturnValue(
-      queryStub({ data: [makeConsulta()], isPending: false, isFetching: true }),
+      queryStub({ data: pagina([makeConsulta()]), isPending: false, isFetching: true }),
     );
     const { getByTestId, getByText } = await renderCertidoes();
     // The 3s progress poll must NOT blank the table.
@@ -253,7 +326,7 @@ describe("Certidoes — no lying loading states", () => {
 
   it("keeps showing data when a refresh fails, with an inline banner", async () => {
     mockUseCertidaoConsultas.mockReturnValue(
-      queryStub({ data: [makeConsulta()], isError: true, error: new Error("timeout") }),
+      queryStub({ data: pagina([makeConsulta()]), isError: true, error: new Error("timeout") }),
     );
     const { getByTestId, getByText, queryByTestId } = await renderCertidoes();
     expect(getByTestId("consultas-stale-error")).toBeTruthy();
@@ -315,7 +388,7 @@ describe("Certidoes — TJSP queue and cooldown", () => {
 
 describe("Certidoes — detail dialog", () => {
   const openDetalhe = async () => {
-    mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: [makeConsulta()] }));
+    mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: pagina([makeConsulta()]) }));
     const r = await renderCertidoes();
     r.fireEvent.click(r.getByText("Detalhes"));
     return r;
@@ -440,7 +513,7 @@ describe("Certidoes — detail dialog", () => {
 
 describe("Certidoes — retrieval", () => {
   it("routes a per-file download through the proxy helper", async () => {
-    mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: [makeConsulta()] }));
+    mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: pagina([makeConsulta()]) }));
     mockUseCertidaoConsulta.mockReturnValue(
       queryStub({
         data: makeConsulta({
@@ -466,7 +539,7 @@ describe("Certidoes — retrieval", () => {
     mockMintUrl.mockImplementation((_vars: unknown, opts: { onSuccess: (r: unknown) => void }) =>
       opts.onSuccess({ url: "https://signed.example/tjsp.pdf", expires_at: null }),
     );
-    mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: [makeConsulta()] }));
+    mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: pagina([makeConsulta()]) }));
     mockUseCertidaoConsulta.mockReturnValue(
       queryStub({
         data: makeConsulta({
@@ -496,7 +569,7 @@ describe("Certidoes — retrieval", () => {
   });
 
   it("downloads the whole consulta as a ZIP", async () => {
-    mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: [makeConsulta()] }));
+    mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: pagina([makeConsulta()]) }));
     mockAuthenticatedFetch.mockResolvedValue({
       ok: true,
       blob: async () => new Blob(["zip"]),
@@ -513,7 +586,7 @@ describe("Certidoes — retrieval", () => {
   });
 
   it("toasts the backend detail when the ZIP download fails", async () => {
-    mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: [makeConsulta()] }));
+    mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: pagina([makeConsulta()]) }));
     mockAuthenticatedFetch.mockResolvedValue({
       ok: false,
       json: async () => ({ detail: "Nenhuma certidao concluida" }),
@@ -530,7 +603,7 @@ describe("Certidoes — retrieval", () => {
 describe("Certidoes — recovery paths", () => {
   it("cancels an in-flight consulta", async () => {
     mockUseCertidaoConsultas.mockReturnValue(
-      queryStub({ data: [makeConsulta({ status: "processando" })] }),
+      queryStub({ data: pagina([makeConsulta({ status: "processando" })]) }),
     );
     const { getByText, fireEvent } = await renderCertidoes();
     fireEvent.click(getByText("Cancelar"));
@@ -539,7 +612,7 @@ describe("Certidoes — recovery paths", () => {
 
   it("reprocesses a failed consulta", async () => {
     mockUseCertidaoConsultas.mockReturnValue(
-      queryStub({ data: [makeConsulta({ status: "erro" })] }),
+      queryStub({ data: pagina([makeConsulta({ status: "erro" })]) }),
     );
     const { getByText, fireEvent } = await renderCertidoes();
     fireEvent.click(getByText("Reprocessar"));
@@ -547,7 +620,7 @@ describe("Certidoes — recovery paths", () => {
   });
 
   it("confirms before deleting", async () => {
-    mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: [makeConsulta()] }));
+    mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: pagina([makeConsulta()]) }));
     const { getByLabelText, getByTestId, queryByTestId, fireEvent } = await renderCertidoes();
     expect(queryByTestId("alert-dialog")).toBeNull();
     fireEvent.click(getByLabelText("Excluir consulta Maria Souza"));
@@ -558,7 +631,7 @@ describe("Certidoes — recovery paths", () => {
   });
 
   it("uploads a manual PDF for a failed certificate via the seed multipart client", async () => {
-    mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: [makeConsulta()] }));
+    mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: pagina([makeConsulta()]) }));
     mockUseCertidaoConsulta.mockReturnValue(
       queryStub({
         data: makeConsulta({ resultados: [makeResultado({ status: "erro" })] }),
@@ -581,7 +654,7 @@ describe("Certidoes — recovery paths", () => {
   });
 
   it("rejects a non-PDF upload without calling the API", async () => {
-    mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: [makeConsulta()] }));
+    mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: pagina([makeConsulta()]) }));
     mockUseCertidaoConsulta.mockReturnValue(
       queryStub({
         data: makeConsulta({ resultados: [makeResultado({ status: "erro" })] }),

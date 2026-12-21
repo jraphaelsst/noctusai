@@ -23,7 +23,7 @@
 import { tipoArquivoAceito } from "@noctusai/lib";
 import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { listOps, useCacheWriteMutation } from "@noctusai/lib/cache-writes";
+import { listOps, pageOps, useCacheWriteMutation } from "@noctusai/lib/cache-writes";
 import { toast } from "sonner";
 import { useAuthStore } from "@noctusai/seed/infra";
 import { handOffToPolling, jobPolling } from "@noctusai/lib";
@@ -201,11 +201,21 @@ export interface ConsultaManualCreateData extends ConsultaCreateData {
 export interface FiltrosConsultas {
   busca?: string;
   status?: string;
+  /** 1-indexed; the server answers page 1 when omitted. */
+  page?: number;
+  pageSize?: number;
+}
+
+/** `GET /consultas`: one page of rows plus counts over the WHOLE filtered set. */
+export interface CertidaoConsultasPage {
+  data: CertidaoConsulta[];
+  pagination: { page: number; page_size: number; total: number; total_pages: number };
+  resumo: { pendentes: number; concluidas: number; erros: number };
 }
 
 // ─── Queries ─────────────────────────────────────────────────────────────────
 
-export function useCertidaoConsultas(filtros?: FiltrosConsultas) {
+export function useCertidaoConsultas(filtros?: FiltrosConsultas, opts?: { enabled?: boolean }) {
   const { user } = useAuthStore();
 
   return useQuery({
@@ -214,15 +224,16 @@ export function useCertidaoConsultas(filtros?: FiltrosConsultas) {
       const params: Record<string, string> = {};
       if (filtros?.busca) params.busca = filtros.busca;
       if (filtros?.status && filtros.status !== "todos") params.status = filtros.status;
-      const result = await api.get("/api/certidoes/consultas", params);
-      return (result.data || []) as CertidaoConsulta[];
+      if (filtros?.page) params.page = String(filtros.page);
+      if (filtros?.pageSize) params.page_size = String(filtros.pageSize);
+      return (await api.get("/api/certidoes/consultas", params)) as CertidaoConsultasPage;
     },
-    enabled: !!user,
+    enabled: !!user && (opts?.enabled ?? true),
     staleTime: 30 * 1000, // 30s — data changes during processing
     // Poll every 3s for real-time progress updates (also in a background tab).
     ...jobPolling(
-      (data: CertidaoConsulta[] | undefined) =>
-        !!data?.some((c) => c.status === "pendente" || c.status === "processando"),
+      (page: CertidaoConsultasPage | undefined) =>
+        !!page?.data.some((c) => c.status === "pendente" || c.status === "processando"),
       3000,
     ),
     // Key includes the filters — without this, typing in the search box
@@ -292,7 +303,7 @@ export function useCreateConsulta() {
       {
         queryKey: CONSULTAS_KEY,
         match: "prefix",
-        commit: (old: CertidaoConsulta[] | undefined, saved) => listOps.replace(old, saved.id, saved, "prepend"),
+        commit: (old: CertidaoConsultasPage | undefined, saved) => pageOps.prependNewest(old, saved),
       },
     ],
     onSuccess: () => {
@@ -332,7 +343,7 @@ export function useDeleteConsulta() {
       {
         queryKey: CONSULTAS_KEY,
         match: "prefix",
-        optimistic: (old: CertidaoConsulta[] | undefined) => listOps.remove(old, id),
+        optimistic: (old: CertidaoConsultasPage | undefined) => pageOps.remove(old, id),
       },
     ],
     onSuccess: () => {
@@ -422,7 +433,7 @@ const consultaTargets = (id: string) => [
   {
     queryKey: CONSULTAS_KEY,
     match: "prefix" as const,
-    commit: (old: CertidaoConsulta[] | undefined, saved: CertidaoConsulta) => listOps.patch(old, id, saved),
+    commit: (old: CertidaoConsultasPage | undefined, saved: CertidaoConsulta) => pageOps.patch(old, id, saved),
   },
   {
     queryKey: ["certidao-consulta", id],
@@ -578,7 +589,7 @@ export function useCriarConsultaManual() {
       {
         queryKey: CONSULTAS_KEY,
         match: "prefix",
-        commit: (old: CertidaoConsulta[] | undefined, saved) => listOps.replace(old, saved.id, saved, "prepend"),
+        commit: (old: CertidaoConsultasPage | undefined, saved) => pageOps.prependNewest(old, saved),
       },
     ],
     // The new placeholder resultados show in the listing of whoever it was linked to.

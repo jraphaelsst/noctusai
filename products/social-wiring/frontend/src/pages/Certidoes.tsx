@@ -43,6 +43,8 @@ import {
   Check,
   CheckCircle,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Copy,
   Download,
@@ -127,6 +129,8 @@ import { RESULTADO_VALOR_LABELS, RESULTADO_VALOR_VARIANT } from "@/types/certido
 
 // --------------- Constants ---------------
 
+const PAGE_SIZE = 50;
+
 const CONSULTA_STATUS_CONFIG: Record<
   string,
   { label: string; variant: "default" | "secondary" | "outline" | "destructive" }
@@ -173,6 +177,7 @@ type ConsultaFormData = z.infer<typeof consultaSchema>;
 export default function Certidoes() {
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState("todos");
+  const [page, setPage] = useState(1);
   const [dialogAberto, setDialogAberto] = useState(false);
   // TJSP automation is opt-in per consulta and OFF by default — the office
   // does not use it yet. Off ⇒ the backend creates no TJSP resultado at all.
@@ -184,11 +189,24 @@ export default function Certidoes() {
   const consultasQuery = useCertidaoConsultas({
     busca: busca || undefined,
     status: filtroStatus !== "todos" ? filtroStatus : undefined,
+    page,
+    pageSize: PAGE_SIZE,
   });
   // Memoised, not a bare `?? []`: the fallback allocates a new array on every
   // render, which would make the `summary` memo below recompute every render
   // (it is keyed on this) — ERP carries that bug and eslint flags it.
-  const consultas = useMemo(() => consultasQuery.data ?? [], [consultasQuery.data]);
+  const consultas = useMemo(() => consultasQuery.data?.data ?? [], [consultasQuery.data]);
+  const totalConsultas = consultasQuery.data?.pagination.total ?? 0;
+  const totalPages = Math.max(1, consultasQuery.data?.pagination.total_pages ?? 1);
+
+  // Deleting the last row of the last page leaves `page` past the end: step
+  // back instead of showing "nenhuma consulta" over a populated list. Not
+  // while the previous page's data stands in for the one being loaded.
+  useEffect(() => {
+    if (consultasQuery.data && !consultasQuery.isPlaceholderData && page > totalPages) {
+      setPage(totalPages);
+    }
+  }, [consultasQuery.data, consultasQuery.isPlaceholderData, page, totalPages]);
 
   // Two loading signals off `data`, never `isLoading` and never a bare
   // `isFetching` — KB § PATTERNS/frontend/lying-loading-state.md. The skeleton
@@ -264,14 +282,8 @@ export default function Certidoes() {
 
   const tipoDocumento = watch("tipo_documento");
 
-  const summary = useMemo(() => {
-    const pendentes = consultas.filter(
-      (c) => c.status === "pendente" || c.status === "processando",
-    ).length;
-    const concluidas = consultas.filter((c) => c.status === "concluida").length;
-    const erros = consultas.filter((c) => c.status === "erro").length;
-    return { pendentes, concluidas, erros, total: consultas.length };
-  }, [consultas]);
+  // Counted by the server over every page, not over the rows on screen.
+  const summary = consultasQuery.data?.resumo ?? { pendentes: 0, concluidas: 0, erros: 0 };
 
   const handleCreate = (data: ConsultaFormData) => {
     // Built field-by-field rather than `{...data, overrides}` (ERP's shape) for
@@ -471,7 +483,7 @@ export default function Certidoes() {
             <FileCheck className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{summary.total}</div>
+            <div className="text-2xl font-bold">{totalConsultas}</div>
           </CardContent>
         </Card>
       </div>
@@ -555,12 +567,21 @@ export default function Certidoes() {
               <Input
                 placeholder="Buscar por nome ou documento..."
                 value={busca}
-                onChange={(e) => setBusca(e.target.value)}
+                onChange={(e) => {
+                  setBusca(e.target.value);
+                  setPage(1);
+                }}
                 className="pl-10"
                 data-testid="busca-input"
               />
             </div>
-            <Select value={filtroStatus} onValueChange={setFiltroStatus}>
+            <Select
+              value={filtroStatus}
+              onValueChange={(v) => {
+                setFiltroStatus(v);
+                setPage(1);
+              }}
+            >
               <SelectTrigger className="w-[180px]">
                 <SelectValue />
               </SelectTrigger>
@@ -744,6 +765,35 @@ export default function Certidoes() {
               </Card>
             );
           })}
+        </div>
+      )}
+
+      {/* Hidden on a single page; stays while the next page loads. */}
+      {consultas.length > 0 && totalPages > 1 && (
+        <div className="flex items-center justify-between" data-testid="consultas-pagination">
+          <p className="text-sm text-muted-foreground">
+            Página {page} de {totalPages} ({totalConsultas} consultas)
+          </p>
+          <div className="flex gap-1">
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Página anterior"
+              disabled={page === 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Próxima página"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       )}
 

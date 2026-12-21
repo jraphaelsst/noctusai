@@ -131,9 +131,13 @@ describe("optimistic: the change is drawn while the request is in flight", () =>
   it("certidões: excluir consulta leaves every cached filter of the list", async () => {
     const key = ["certidao-consultas", { busca: "x" }];
     api.delete.mockReturnValue(defer().promise);
-    const { qc, result } = mount(() => useDeleteConsulta(), [[key, [{ id: "q1" }, { id: "q2" }]]]);
+    const { qc, result } = mount(() => useDeleteConsulta(), [
+      [key, { data: [{ id: "q1" }, { id: "q2" }], pagination: { page: 1, total: 2 } }],
+    ]);
     act(() => result.current.mutate("q1"));
-    await waitFor(() => expect(qc.getQueryData(key)).toEqual([{ id: "q2" }]));
+    await waitFor(() =>
+      expect(qc.getQueryData(key)).toEqual({ data: [{ id: "q2" }], pagination: { page: 1, total: 1 } }),
+    );
   });
 
   it("matriz: renomear a linha customizada relabels it", async () => {
