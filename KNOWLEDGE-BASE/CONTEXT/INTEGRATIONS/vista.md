@@ -2023,6 +2023,20 @@ date until the agency leaves it. Built and tested on the Fake adapter only: **no
 formats Vista stores (phone mask, marital status labels, date), that `Observacoes` is the client note the team sees, and what Vista does with
 `anuncio` / `veiculo` of a `/lead` from us.
 
+## 6e. Vista -> social-wiring: leads that are born in Vista (`leads/services/vista_leads_leitura.py`, 2026-12-21)
+
+Read-only, off by default per org. `list_clientes(filter_={"DataCadastro": [">=", d]}, order={"Codigo": "desc"})`: order by `Codigo`, because
+ordering by `DataCadastro` repeats rows across pages (47 of 50 measured). `DataCadastro` is a date, so the window overlaps and clients are
+skipped by code. Contract: `products/social-wiring/projects/ad-lead-intake-CONTRACT.md` § 9.
+
+**A client who returns keeps the old `DataCadastro`** and is not seen by this reading. What was measured live (counts only, 2026-12-21):
+
+- `/clientes/listar` ACCEPTS a filter on the history relation: `{"historicos": {"Data": [">=", d], "Assunto": "Novo atendimento"}}`. For 8
+  days: 244 clients, 122 of them registered before the window. Same cost as the reading itself (about 3 more pages for 8 days).
+- The entry carries `Data` and `Hora`, but `VeiculodeCaptacao` was empty in 34 of the 42 entries read: the channel of a return is mostly unknown.
+- `/negocios/listar` is weaker: 70 deals since 07/12 against 16 of old clients; most returns open no new deal.
+- Not proven: that the two conditions on `historicos` are matched on the SAME entry (38 of 43 clients read had one that satisfies both).
+
 ## 7. Future MCP design notes
 
 When an in-repo MCP server is built (or the external-environment one

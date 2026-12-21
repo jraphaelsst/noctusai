@@ -253,6 +253,26 @@ the agency already has in Vista and the contract/qualification checklist is comp
 profession and address; minimisation = allowlist + fill-empty-only + masked identity values in notices + no values in dry-run output. CPF / RG are a heavier category (identity documents): they stay behind `importar_identidade`, **default OFF**,
 until the owner records a legal read (see open questions). Retention follows the `clientes` row (anonymised/deleted with it; links and notices cascade). The notice rows hold the two differing values so a human can decide: tier org, service-role only.
 
+## 9. Leads born in Vista -> here, read-only (`vista_leads_leitura`, migration 441; owner 2026-12-21)
+
+Laís, the portals, Instagram and referrals create the client in Vista; the lead also lands here, with nothing changed for them. Vista is only read.
+
+* **Switch** `vista_leads_config` (`ativa` default false, `desde`, `cursor_em`). Job `vista_leads_leitura`, every 30 min, per-org lease, 100 leads per run.
+* **One lead per client**: `external_source='vista'`, `external_lead_id=Codigo`, fixed id, `data_entrada=DataCadastro`, broker by `vista_codigo`. The
+  window re-reads 3 days before the cursor; a client already recorded (`vista_leads_eventos`, one `cliente_lido` fact) is skipped.
+* **Channel** = `FONTE_DO_ROTULO` (GrupoZapLais, PropWebsiteLais, ImovelWebLais, WhatsAppLais, PropEmailLais, ImovelWeb, INSTAGRAM_JOSI, ...), then the
+  org's own aliases. Unknown to both: no channel, raw label kept, `needs_review`, counted. Mapping an alias later re-links those leads.
+* **Senseys**: the Meta lead is here (exact phone, or the same unreadable number) = recorded, no second lead. Not here after one day = imported
+  under `senseys` and counted as `senseys_perdido`.
+* **Not imported**: test records, owners who are not clients, people deleted here, clients our own outbound leg created.
+* **Silent**: no notice, no Julia, no card (migration 441 on `spawn_funil_card_on_lead`), no pré-venda case unless the org lists the channel in
+  `entrada.fontes`; never captured by `vista_saida` and no `vista_cliente_links` row. Several people for one client = the existing `match_ambiguo` notice.
+* **Endpoints** (`/api/leads/vista-leads`, tier org): `POST /executar` (admin; `dry_run=true` default, `desde` for a dry run, `limite`; a real run is 409
+  while off) · `GET /resumo` (member) · `PUT /config` (admin, `{ativa, desde?}`). Answers and facts hold counts, codes and labels only.
+* **Records / metrics**: outcome per client, leads per channel that never passed through us, Senseys losses, unknown labels, unusable contacts.
+* **Limits**: a returning client keeps the old date and is not seen (`INTEGRATIONS/vista.md` § 6e); there is no arrival time, only a date.
+* **LGPD**: same controller and purpose as § 8; name, phone, e-mail and broker only. Retention follows the lead and the person.
+
 ## 7. For the next slices
 
 * FE "Leads interessados" reads `GET /api/leads/ad-intake/imovel/{codigo}/leads`; pending corretor warnings from `GET /corretor-divergencias`.

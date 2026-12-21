@@ -463,16 +463,17 @@ class VistaRESTAdapter:
         return extract_corretores_items(result.data)
 
     async def list_clientes(
-        self, *, page: int = 1, page_size: int = 50, fields: list[str] | None = None
+        self, *, page: int = 1, page_size: int = 50, fields: list[Any] | None = None, filter_: dict | None = None, order: dict | None = None
     ) -> tuple[list[dict], dict]:
         client = self._client()
         campos = list(fields or ["Codigo", "Nome"])
         for _ in range(4):  # a field this key rejects is dropped and the page re-asked (Codigo never dropped)
             try:
-                result = await client.listar_clientes(fields=campos, page=page, page_size=page_size)
+                result = await client.listar_clientes(fields=campos, filter_=filter_, order=order, page=page, page_size=page_size)
                 break
             except VistaFieldNotAvailable as exc:
-                restantes = [c for c in campos if c not in set(exc.fields) or c == "Codigo"]
+                # a relation (`{"CorretorCliente": [...]}`) is rejected by its own name
+                restantes = [c for c in campos if (next(iter(c)) if isinstance(c, dict) else c) not in exc.fields or c == "Codigo"]
                 if restantes == campos:
                     raise
                 campos = restantes

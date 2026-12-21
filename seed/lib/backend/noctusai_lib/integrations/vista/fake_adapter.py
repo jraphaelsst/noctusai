@@ -123,6 +123,21 @@ def _match(actual: Any, wanted: Any) -> bool:
     return _norm(actual) == _norm(wanted)
 
 
+def _chave_de_ordem(valor: Any) -> tuple[int, str]:
+    """Numeric strings compare as numbers (Vista's `Codigo`), everything else as text."""
+    t = str(valor or "")
+    return (len(t), t) if t.isdigit() else (0, t)
+
+
+def _cliente_casa(valor: Any, regra: Any) -> bool:
+    if not isinstance(regra, list):
+        return str(valor or "") == str(regra)
+    if len(regra) == 2 and regra[0] in (">=", "<=", ">", "<"):
+        v, alvo = str(valor or ""), str(regra[1])
+        return bool(v) and {">=": v >= alvo, "<=": v <= alvo, ">": v > alvo, "<": v < alvo}[regra[0]]
+    raise NotImplementedError(f"FakeVistaAdapter.list_clientes: filter rule {regra!r}")
+
+
 class FakeVistaAdapter:
     """In-memory ``VistaCRMAdapter`` stand-in.
 
@@ -226,15 +241,20 @@ class FakeVistaAdapter:
         self._clientes.append(dict(cliente))
 
     async def list_clientes(
-        self, *, page: int = 1, page_size: int = 50, fields: Optional[list[str]] = None
+        self, *, page: int = 1, page_size: int = 50, fields: Optional[list[Any]] = None, filter_: Optional[dict] = None, order: Optional[dict] = None
     ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-        """Paginate the seeded clients; `fields` projects each row (plus `Codigo`) and is recorded in `clientes_fields_asked`."""
+        """Paginate the seeded clients; `fields` projects each row (plus `Codigo`) and is recorded in `clientes_fields_asked`.
+        `filter_` supports equality and `[op, value]`; an operator the Fake does not know raises (never a silent "everything matches")."""
         self.clientes_fields_asked.append(list(fields) if fields is not None else None)
-        total = len(self._clientes)
+        achados = [c for c in self._clientes if all(_cliente_casa(c.get(k), v) for k, v in (filter_ or {}).items())]
+        for campo, sentido in reversed(list((order or {}).items())):
+            achados.sort(key=lambda c: _chave_de_ordem(c.get(campo)), reverse=str(sentido).lower() == "desc")
+        nomes = {n for f in (fields or []) for n in (f if isinstance(f, dict) else (f,))} | {"Codigo"}
+        total = len(achados)
         inicio = max(0, (page - 1) * page_size)
         itens = []
-        for c in self._clientes[inicio : inicio + page_size]:
-            itens.append(dict(c) if fields is None else {k: v for k, v in c.items() if k in set(fields) | {"Codigo"}})
+        for c in achados[inicio : inicio + page_size]:
+            itens.append(dict(c) if fields is None else {k: v for k, v in c.items() if k in nomes})
         return itens, {"total": total, "paginas": max(1, (total + page_size - 1) // page_size), "pagina": page, "quantidade": page_size}
 
     # ── Foto surface ──

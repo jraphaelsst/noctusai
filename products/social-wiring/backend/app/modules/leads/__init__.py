@@ -38,6 +38,7 @@ def register() -> Any:
         meta_ingest,
         sources,
         vista_clientes,
+        vista_leads,
     )
     from app.modules.leads.relatorios import cadastros_router as relatorios_cadastros_router
     from app.modules.leads.relatorios import router as relatorios_router
@@ -60,6 +61,7 @@ def register() -> Any:
             relatorios_cadastros_router.router,
             ad_lead_intake.router,
             vista_clientes.router,
+            vista_leads.router,
             analytics.router,
             sources.router,
             atendentes.router,

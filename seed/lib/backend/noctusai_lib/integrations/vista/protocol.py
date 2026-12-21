@@ -107,12 +107,16 @@ class VistaCRMAdapter(Protocol):
         ...
 
     async def list_clientes(
-        self, *, page: int = 1, page_size: int = 50, fields: Optional[list[str]] = None
+        self, *, page: int = 1, page_size: int = 50, fields: Optional[list[Any]] = None, filter_: Optional[dict] = None, order: Optional[dict] = None
     ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         """One page of Vista's clients (`/clientes/listar`, 50 per page max): `(raw items, pagination)`, same shape as
         `list_corretores`. READ-ONLY (the client writes are `atualizar_cliente` / `enviar_lead`, below). Items are Vista's own dicts; `fields` is the
         projection asked (a field the key rejects is dropped and the page re-asked -- the item then lacks it). LGPD: this is
-        third-party personal data -- ask only for the fields the caller will use. A transport / auth failure raises."""
+        third-party personal data -- ask only for the fields the caller will use. A transport / auth failure raises.
+
+        `filter_` / `order` are Vista's own `pesquisa.filter` / `pesquisa.order` (e.g. `{"DataCadastro": [">=", "2026-12-01"]}` with
+        `{"Codigo": "desc"}`: ordering by `DataCadastro` repeats rows across pages, `Codigo` does not). A field may be a relation
+        (`{"CorretorCliente": ["Codigo", "Nome"]}`). No match is an empty page, never an error."""
         ...
 
     async def list_destaques(self) -> list[str]:
