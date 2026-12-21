@@ -178,6 +178,12 @@ export function CertidoesPartePanel({
       : resultadosParte;
 
   const consultas = useCertidaoConsultas();
+  // The list is paginated: the party's OWN consulta may be older than page 1,
+  // so it is searched by document rather than hoped for among the newest.
+  const consultasDoDocumento = useCertidaoConsultas(
+    { busca: documento ?? undefined },
+    { enabled: !!documento },
+  );
   const vincularParte = useVincularParte();
   const vincularCliente = useVincularCliente();
   const vincularEmpresa = useVincularEmpresa();
@@ -266,7 +272,13 @@ export function CertidoesPartePanel({
   const documentoParte = digitos(documento);
   const mesmoDocumento = (c: { documento: string }) =>
     documentoParte.length > 0 && digitos(c.documento) === documentoParte;
-  const consultasDisponiveis = (consultas.data ?? [])
+  const candidatas = new Map(
+    [
+      ...(documento ? (consultasDoDocumento.data?.data ?? []) : []),
+      ...(consultas.data?.data ?? []),
+    ].map((c) => [c.id, c]),
+  );
+  const consultasDisponiveis = [...candidatas.values()]
     .filter((c) => !c.atendimento_parte_id && !c.cliente_id && !c.empresa_id)
     .sort((a, b) => Number(mesmoDocumento(b)) - Number(mesmoDocumento(a)));
 

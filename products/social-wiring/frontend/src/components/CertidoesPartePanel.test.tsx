@@ -127,6 +127,18 @@ const makeResultado = (overrides: Record<string, any> = {}) => ({
   ...overrides,
 });
 
+/** `GET /consultas` envelope around `rows`; counts default to the rows given. */
+const pagina = (rows: any[], over: Record<string, any> = {}) => ({
+  data: rows,
+  pagination: { page: 1, page_size: 50, total: rows.length, total_pages: 1, ...over.pagination },
+  resumo: {
+    pendentes: rows.filter((r) => ["pendente", "processando"].includes(r.status)).length,
+    concluidas: rows.filter((r) => r.status === "concluida").length,
+    erros: rows.filter((r) => r.status === "erro").length,
+    ...over.resumo,
+  },
+});
+
 const queryStub = (overrides: Record<string, any> = {}) => ({
   data: undefined,
   isPending: false,
@@ -139,7 +151,7 @@ const queryStub = (overrides: Record<string, any> = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: [] }));
+  mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: pagina([]) }));
   // All three hooks are ALWAYS called (rules-of-hooks — see the component's
   // own docblock); the two not selected by `clienteId`/`atendimentoParteId`/
   // `empresaId` still need a well-shaped stub so accessing them never throws.
@@ -255,10 +267,10 @@ describe("CertidoesPartePanel — vincular consulta", () => {
     mockUseResultadosPorParte.mockReturnValue(queryStub({ data: [] }));
     mockUseCertidaoConsultas.mockReturnValue(
       queryStub({
-        data: [
+        data: pagina([
           { id: "c1", nome: "Maria", documento: "111", atendimento_parte_id: null },
           { id: "c2", nome: "João", documento: "222", atendimento_parte_id: "outra-parte" },
-        ],
+        ]),
       }),
     );
     const { getByTestId, getByText, queryByText, fireEvent } = await renderPanel();
@@ -271,10 +283,10 @@ describe("CertidoesPartePanel — vincular consulta", () => {
     mockUseResultadosPorParte.mockReturnValue(queryStub({ data: [] }));
     mockUseCertidaoConsultas.mockReturnValue(
       queryStub({
-        data: [
+        data: pagina([
           { id: "c1", nome: "Outra Pessoa", documento: "222.222.222-22", atendimento_parte_id: null },
           { id: "c2", nome: "Maria", documento: "111.111.111-11", atendimento_parte_id: null },
-        ],
+        ]),
       }),
     );
     const { getByTestId, getByText, fireEvent } = await renderPanel({ documento: "11111111111" });
@@ -286,9 +298,24 @@ describe("CertidoesPartePanel — vincular consulta", () => {
     expect(getByText(/mesmo CPF\/CNPJ aparecem primeiro/)).toBeTruthy();
   });
 
+  it("finds the party's own consulta even when it is not on the first page", async () => {
+    mockUseResultadosPorParte.mockReturnValue(queryStub({ data: [] }));
+    mockUseCertidaoConsultas.mockImplementation((f?: any) =>
+      queryStub({
+        data: f?.busca
+          ? pagina([{ id: "antiga", nome: "Maria Antiga", documento: "111.111.111-11" }])
+          : pagina([{ id: "nova", nome: "Outra", documento: "222" }]),
+      }),
+    );
+    const { getByTestId, fireEvent } = await renderPanel({ documento: "11111111111" });
+    fireEvent.click(getByTestId("certidoes-parte-empty").querySelector("button")!);
+    const itens = getByTestId("dialog").querySelectorAll('option:not([value=""])');
+    expect(itens[0].textContent).toMatch(/Maria Antiga.*\(mesmo documento\)/);
+  });
+
   it("no longer sends the operator to the Certidões page when nothing is available", async () => {
     mockUseResultadosPorParte.mockReturnValue(queryStub({ data: [] }));
-    mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: [] }));
+    mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: pagina([]) }));
     const { getByTestId } = await renderPanel();
     getByTestId("certidoes-parte-empty").querySelector("button")!.click();
     const { waitFor } = await import("@testing-library/react");
@@ -299,7 +326,7 @@ describe("CertidoesPartePanel — vincular consulta", () => {
   it("calls useVincularParte with the chosen consulta id and this panel's parte id", async () => {
     mockUseResultadosPorParte.mockReturnValue(queryStub({ data: [] }));
     mockUseCertidaoConsultas.mockReturnValue(
-      queryStub({ data: [{ id: "c1", nome: "Maria", documento: "111", atendimento_parte_id: null }] }),
+      queryStub({ data: pagina([{ id: "c1", nome: "Maria", documento: "111", atendimento_parte_id: null }]) }),
     );
     const { getByTestId, fireEvent } = await renderPanel();
     fireEvent.click(getByTestId("certidoes-parte-empty").querySelector("button")!);
@@ -582,7 +609,7 @@ describe("CertidoesPartePanel — titular routing (clienteId)", () => {
     mockUseResultadosPorCliente.mockReturnValue(queryStub({ data: [] }));
     mockUseCertidaoConsultas.mockReturnValue(
       queryStub({
-        data: [{ id: "c1", nome: "Maria", documento: "111", atendimento_parte_id: null, cliente_id: null }],
+        data: pagina([{ id: "c1", nome: "Maria", documento: "111", atendimento_parte_id: null, cliente_id: null }]),
       }),
     );
     const { getByTestId, fireEvent } = await renderPanel({ clienteId: "cliente-1" });
@@ -600,11 +627,11 @@ describe("CertidoesPartePanel — titular routing (clienteId)", () => {
     mockUseResultadosPorCliente.mockReturnValue(queryStub({ data: [] }));
     mockUseCertidaoConsultas.mockReturnValue(
       queryStub({
-        data: [
+        data: pagina([
           { id: "c1", nome: "Livre", documento: "000", atendimento_parte_id: null, cliente_id: null },
           { id: "c2", nome: "JaVinculadaParte", documento: "111", atendimento_parte_id: "outra-parte", cliente_id: "outra-parte-cliente" },
           { id: "c3", nome: "JaVinculadaTitular", documento: "222", atendimento_parte_id: null, cliente_id: "outro-cliente" },
-        ],
+        ]),
       }),
     );
     const { getByTestId, getByText, queryByText, fireEvent } = await renderPanel({ clienteId: "cliente-1" });
