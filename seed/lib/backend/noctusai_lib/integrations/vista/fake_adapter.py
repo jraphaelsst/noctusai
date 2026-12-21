@@ -29,11 +29,11 @@ from noctusai_lib.integrations.vista.client import (
     VistaPermissionDenied,
     VistaRecordUnpublished,
     VistaWriteNotApplied,
-    validate_cliente_novo_payload,
     validate_cliente_update_payload,
     validate_fotos_payload,
     validate_imovel_update_payload,
     validate_lead_payload,
+    validate_cliente_novo_payload,
 )
 from noctusai_lib.integrations.vista.clientes import (
     CAMPOS_TELEFONE,
