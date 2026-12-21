@@ -62,14 +62,15 @@ const clienteBase = (clienteId: string) => `/api/clientes/${encodeURIComponent(c
  *  VALUES — never a polling signal.) */
 export function certidaoEmAndamento(c: CertidaoParteCelula): boolean {
   const s = c.status_processamento;
-  if (s === "processando" || s === "na_fila") return true;
+  // A TJSP pedido waits hours or days for its PDF — polling every 4 s would not help.
+  if ((s === "processando" || s === "na_fila") && !c.pedido) return true;
   // A re-emission in flight behind older valid evidence (the winner keeps the cell).
-  const t = c.ultima_tentativa?.status;
+  const t = c.ultima_tentativa?.aguardando_pedido ? undefined : c.ultima_tentativa?.status;
   if (t === "processando" || t === "na_fila" || t === "pendente") return true;
   // A live emission's re-read keeps `sucesso`; its own marker says "running".
   if (c.releitura?.em_andamento) return true;
   // An untouched manual placeholder (`aguarda_humano`) is waiting on a person.
-  return s === "pendente" && !c.aguarda_humano;
+  return s === "pendente" && !c.aguarda_humano && !c.pedido;
 }
 
 export function partesTemEmAndamento(data: CertidoesPartesResponse | undefined): boolean {

@@ -94,11 +94,11 @@ from app.modules.certidoes.deps import (
 )
 from app.modules.certidoes import matriz_custom_rows
 from app.modules.certidoes.registry import (
-    CERTIDOES_CONFIG,
-    TJSP_TIPO,
     aplicavel_a_tipo_documento,
+    configs_solicitaveis,
     get_certidoes_tipos,
     get_manual_tipos,
+    status_inicial,
 )
 from app.modules.certidoes.schemas import (
     ConsultaCreate,
@@ -196,7 +196,7 @@ def _fan_out_tipos_manuais(
     db, consulta_id: str, org_id, *, tipo_documento: Optional[str] = None
 ) -> None:
     """Idempotently add a `pendente` placeholder resultado for each
-    manual-only type (Serasa, TJSP e-SAJ, TJSP e-PROC —
+    manual-only type (Serasa, TJSP e-PROC, FGTS —
     `registry.get_manual_tipos`) this consulta does not already carry.
 
     Shared by `vincular_parte`, `vincular_cliente` and `vincular_empresa`
@@ -519,11 +519,7 @@ def criar_consulta(
         )
 
     # `incluir_tjsp` is a request switch, not a consulta column.
-    configs = [
-        config
-        for config in CERTIDOES_CONFIG
-        if body.incluir_tjsp or config["tipo"] != TJSP_TIPO
-    ]
+    configs = configs_solicitaveis(com_tjsp=body.incluir_tjsp)
 
     # Auto-link to the single cliente/empresa this document identifies, so the
     # consulta shows on that lead card's Certidões tab (ambiguous -> unlinked).
@@ -556,7 +552,7 @@ def criar_consulta(
             "tipo": config["tipo"],
             "nome_display": config["nome"],
             "ordem": config["ordem"],
-            "status": "pendente",
+            "status": status_inicial(config),
         }
         for config in configs
     ]
@@ -673,13 +669,12 @@ def criar_consulta_manual(
 
     # 🔴 G12 (P1/883, 2026-09-25): the office rule "TJSP is always split
     # into e-SAJ and e-Proc" applies here too — this route already fans out
-    # the manual `tjsp_esaj`/`tjsp_eproc` pair (`manuais` above), so the
-    # generic `CERTIDOES_CONFIG["tjsp"]` entry would be a REDUNDANT third
+    # the `tjsp_esaj`/`tjsp_eproc` pair, so the generic `CERTIDOES_CONFIG["tjsp"]` entry would be a REDUNDANT third
     # row with no InfoSimples call to ever resolve it (unlike `criar_
     # consulta`'s `incluir_tjsp` switch, which gates a REAL API call this
     # route never makes). Excluded unconditionally, never gated by a
     # request flag.
-    configs = [config for config in CERTIDOES_CONFIG if config["tipo"] != TJSP_TIPO]
+    configs = configs_solicitaveis()
 
     consulta_data = {
         **body.model_dump(

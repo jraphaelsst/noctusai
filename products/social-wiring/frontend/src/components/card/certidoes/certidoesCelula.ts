@@ -38,6 +38,8 @@ export function chipDaCelula(c: CertidaoParteCelula): ChipInfo {
   if (c.opcional && c.status === "pendente" && !c.resultado && !c.status_processamento) {
     return { rotulo: "Opcional", tom: "na" };
   }
+  // Asked at the court; the PDF takes hours or days — not a read in flight.
+  if (c.pedido) return { rotulo: "Aguardando TJSP", tom: "pendente" };
   if (c.status_processamento === "processando" || c.status_processamento === "na_fila") {
     return { rotulo: "Processando", tom: "processando" };
   }
@@ -64,8 +66,7 @@ export function chipDaCelula(c: CertidaoParteCelula): ChipInfo {
 /** Tipos the backend NEVER auto-requests (contract §1.2 `TIPO_NAO_AUTOMATICO`). */
 export function tipoAutomatico(tipo: string | null | undefined): boolean {
   if (!tipo) return false; // custom rows
-  if (tipo.startsWith("tjsp")) return false;
-  return tipo !== "serasa" && tipo !== "fgts_regularidade";
+  return tipo !== "tjsp_eproc" && tipo !== "serasa" && tipo !== "fgts_regularidade";
 }
 
 /** `2026-11-30` → `30/11/2026` (no timezone shift — the date is already a calendar day). */
@@ -168,6 +169,7 @@ export function podeReemitirComErro(c: CertidaoParteCelula): boolean {
 /** Valid in date, or being emitted now: "emitir todas" does NOT buy it again. */
 export function jaVigenteOuEmEmissao(c: CertidaoParteCelula | undefined): boolean {
   if (!c || c.status === "na") return false;
+  if (c.pedido) return true;
   if (c.status_processamento && EM_VOO.has(c.status_processamento)) return true;
   return c.status_processamento === "sucesso" && !c.stale_para_contrato;
 }

@@ -165,7 +165,7 @@ CERTIDOES_CONFIG = [
             "docs tribunal/tjsp/pedido-certidao: email_envio* + nome; prod 606 "
             "'rg não pode ser vazio caso cpf' (3x)"
         ),
-        "observacao": "TJSP entrega por e-mail (e-mail de envio do escritório, 1 pedido a cada 30 min)",
+        "observacao": "Tipo antigo (guardava só o recibo do pedido); hoje o TJSP é pedido como e-SAJ e e-PROC",
         "parse_fn": "padrao",
         "response_format": "pdf",
     },
@@ -240,6 +240,36 @@ CERTIDOES_CONFIG = [
         "parse_fn": "unica_sp",
         "response_format": "pdf",
     },
+    {
+        "tipo": "tjsp_esaj",
+        "nome": "TJSP e-SAJ",
+        "endpoint": "tribunal/tjsp/pedido-certidao",
+        "ordem": 12,
+        # modelo 4 (Cível em geral) = "Certidão Estadual de Distribuições
+        # Cíveis". CPF: nome_completo + RG (a CIN holder sends `cin`); CNPJ:
+        # razão social, no RG. The same request the generic `tjsp` made.
+        "params_fn": "tjsp",
+        "requer_campos": {"cpf": ("nome", "rg"), "cnpj": ("nome",)},
+        "requer_credencial": "email_envio",
+        "requisitos_evidencia": (
+            "docs tribunal/tjsp/pedido-certidao (modelo 4) + obter-certidao; prod 606 "
+            "'rg não pode ser vazio caso cpf' (3x)"
+        ),
+        "observacao": (
+            "Dois passos: o pedido (1 a cada 45 min para todo o escritório) e a busca automática "
+            "do PDF quando o TJSP liberar"
+        ),
+        # Two-step issue (`pedido_estado`): `endpoint` only asks; the PDF comes
+        # from `endpoint_busca`, polled by the sweep.
+        "pedido": True,
+        "endpoint_busca": "tribunal/tjsp/obter-certidao",
+        "params_fn_busca": "tjsp_obter",
+        # Neither call is retried in place: the pedido is billed and not
+        # idempotent, the busca has its own spaced attempts.
+        "max_tentativas": 1,
+        "parse_fn": "padrao",
+        "response_format": "pdf",
+    },
 ]
 
 # --------------- Retired types (Certidão Única de Débitos) ---------------
@@ -283,12 +313,11 @@ CONFIG_APOSENTADA_BY_TIPO: dict[str, dict] = {c["tipo"]: c for c in CERTIDOES_AP
 # --------------- Manual-upload-only types ---------------
 #
 # 🔴 DELIBERATELY SEPARATE FROM `CERTIDOES_CONFIG`, NOT FOLDED IN.
-# `criar_consulta`'s fan-out iterates `CERTIDOES_CONFIG` verbatim — nine items,
-# an existing frontend-facing contract (`test_fan_out_grava_um_resultado_por_
-# tipo` pins the count) this change does not touch. These have no
-# `endpoint`/`params_fn`: there is no InfoSimples call to make for a Serasa
-# report, a TJSP e-SAJ/e-PROC screenshot or an FGTS regularity certificate,
-# only a resultado placeholder a human fills by hand via `POST /resultados/
+# `criar_consulta`'s fan-out iterates `CERTIDOES_CONFIG` — every item,
+# a frontend-facing contract (`test_fan_out_grava_um_resultado_por_tipo` pins
+# the count). These have no `endpoint`/`params_fn`: there is no InfoSimples
+# call to make for a Serasa report, a TJSP e-PROC certidão or an FGTS
+# regularity certificate, only a resultado placeholder a human fills by hand via `POST /resultados/
 # {id}/upload`. `vincular_parte`/`vincular_cliente`/`vincular_empresa`
 # (routers/certidoes.py) fan these out onto a consulta once it is linked to
 # a party/titular/empresa, lazily and idempotently — see `_fan_out_tipos_
@@ -320,7 +349,6 @@ CONFIG_APOSENTADA_BY_TIPO: dict[str, dict] = {c["tipo"]: c for c in CERTIDOES_AP
 # (migration 170's pairing CHECK), never a registry-catalogue `tipo`.
 MANUAL_TIPOS_CONFIG = [
     {"tipo": "serasa", "nome": "Serasa", "ordem": 11, "aplicavel_a": ("cpf",)},
-    {"tipo": "tjsp_esaj", "nome": "TJSP e-SAJ", "ordem": 12},
     {"tipo": "tjsp_eproc", "nome": "TJSP e-PROC", "ordem": 13},
     {
         "tipo": "fgts_regularidade",
@@ -344,7 +372,15 @@ INFOSIMPLES_BASE_URL = "https://api.infosimples.com/api/v2/consultas"
 # TJSP has a rate limit of 1 request per 30 minutes per email.
 # We use 45 minutes to add a safety margin.
 TJSP_COOLDOWN_SECONDS = 45 * 60
+#: The LEGACY generic type: it asked the e-SAJ and stored only the receipt. Never
+#: requested any more (the office rule splits TJSP into e-SAJ + e-PROC, G12);
+#: its stored rows keep being read, and queued/failed ones keep being processed.
 TJSP_TIPO = "tjsp"
+TJSP_ESAJ_TIPO = "tjsp_esaj"
+#: The types asking the SAME source — one queue and one cooldown per org.
+TIPOS_FILA_TJSP: tuple[str, ...] = (TJSP_TIPO, TJSP_ESAJ_TIPO)
+#: The TJSP types the "Certidão TJSP" switch of a Nova Consulta turns on.
+TIPOS_TJSP_SOLICITAVEIS: tuple[str, ...] = (TJSP_ESAJ_TIPO,)
 
 
 # --------------- Parameter Builders ---------------
@@ -465,14 +501,16 @@ def _build_params_tjsp(consulta: dict, token: str) -> dict:
     if consulta.get("nome"):
         name_key = "nome_completo" if consulta["tipo_documento"] == "cpf" else "razao_social"
         params[name_key] = consulta["nome"]
-    if consulta.get("data_nascimento"):
-        params["birthdate"] = consulta["data_nascimento"]
     params["modelo"] = "4"
     # email_envio is required by the TJSP endpoint
     org_id = consulta.get("org_id")
     email = resolve_key(INFOSIMPLES_EMAIL_ENVIO, org_id) if org_id else None
     if email:
         params["email_envio"] = email
+    if consulta["tipo_documento"] != "cpf":
+        return params  # a company has no RG, birth date or parents
+    if consulta.get("data_nascimento"):
+        params["birthdate"] = consulta["data_nascimento"]
     # "Não serão processadas as análises de pedidos que tiverem o campo RG
     # preenchido com o número do CPF" (docs): a CIN holder goes as `cin`.
     if _rg_e_o_cpf(consulta):
@@ -486,6 +524,16 @@ def _build_params_tjsp(consulta: dict, token: str) -> dict:
     if consulta.get("nome_pai"):
         params["nome_pai"] = consulta["nome_pai"]
     return params
+
+
+def _build_params_tjsp_obter(consulta: dict, token: str) -> dict:
+    """`tribunal/tjsp/obter-certidao`: token + cpf/cnpj + the pedido's number and
+    date (ISO). `pedido_*` are laid over the consulta by the caller."""
+    return {
+        **_token_and_doc(consulta, token),
+        "numero_pedido": consulta["pedido_numero"],
+        "pedido_data": str(consulta["pedido_data"])[:10],
+    }
 
 
 def _build_params_govbr(consulta: dict, token: str) -> dict:
@@ -764,6 +812,7 @@ PARAM_BUILDERS = {
     "trt2_fisico": _build_params_trt2_fisico,
     "simples": _build_params_simples,
     "tjsp": _build_params_tjsp,
+    "tjsp_obter": _build_params_tjsp_obter,
 }
 
 
@@ -1196,6 +1245,22 @@ def config_para_leitura(tipo: Optional[str]) -> Optional[dict]:
     return CONFIG_BY_TIPO.get(tipo) or CONFIG_APOSENTADA_BY_TIPO.get(tipo)
 
 
+def configs_solicitaveis(*, com_tjsp: bool = True) -> list[dict]:
+    """The types a NEW automatic emission may ask for: every automated one
+    except the legacy generic `tjsp`; `com_tjsp=False` leaves the TJSP out."""
+    return [
+        c for c in CERTIDOES_CONFIG
+        if c["tipo"] != TJSP_TIPO and (com_tjsp or c["tipo"] not in TIPOS_TJSP_SOLICITAVEIS)
+    ]
+
+
+def status_inicial(config: dict) -> str:
+    """The status a REQUESTED resultado is born with. A two-step type goes
+    straight to `na_fila`: its `pendente` rows are upload slots nobody asked
+    the court about, and must never turn into a billed pedido."""
+    return "na_fila" if config.get("pedido") else "pendente"
+
+
 def get_certidoes_tipos() -> list[dict]:
     """Return the list of available certificate types for the frontend."""
     return [
@@ -1205,8 +1270,8 @@ def get_certidoes_tipos() -> list[dict]:
 
 
 def get_manual_tipos() -> list[dict]:
-    """The manual-upload-only certidão types — Serasa, TJSP e-SAJ, TJSP
-    e-PROC — as a catalogue SEPARATE from `get_certidoes_tipos()`.
+    """The manual-upload-only certidão types — Serasa, TJSP e-PROC, FGTS —
+    as a catalogue SEPARATE from `get_certidoes_tipos()`.
 
     See `MANUAL_TIPOS_CONFIG`'s own comment for why these are not folded into
     the nine-item automated catalogue.
@@ -1412,11 +1477,16 @@ __all__ = [
     "RESULTADO_VALUES",
     "TIPOS_APOSENTADOS_PELA_UNICA",
     "TIPO_CERTIDAO_UNICA_SP",
+    "TIPOS_FILA_TJSP",
+    "TIPOS_TJSP_SOLICITAVEIS",
     "TJSP_COOLDOWN_SECONDS",
+    "TJSP_ESAJ_TIPO",
     "TJSP_TIPO",
     "aplicavel_a_tipo_documento",
     "config_for",
     "config_para_leitura",
+    "configs_solicitaveis",
+    "status_inicial",
     "janela_aberta",
     "msg_aguardando_janela",
     "proxima_abertura",

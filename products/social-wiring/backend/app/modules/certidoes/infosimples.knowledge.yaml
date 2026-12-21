@@ -1,7 +1,7 @@
 artifact: social-wiring:certidoes:infosimples
 kind: integration
 stage: building
-last_touched: '2026-12-18'
+last_touched: '2026-12-21'
 last_touched_by: integrations-engineer
 known_facts:
 - InfoSimples docs (receita-federal/pgfn) - a holder of a PCEN certidao cannot get a NEW one from the
@@ -13,6 +13,12 @@ known_facts:
   it by the printed validity and asks the operator to acknowledge it.
 - data[0].tipo is the source's own verdict (Positiva com efeitos de negativa / Negativa); header.price
   + header.billable give the per-call cost.
+- '2026-12-18 - docs tribunal/tjsp/pedido-certidao (modelo 4) answers only a protocol (numero_pedido,
+  pedido_data, site_receipt = the receipt, also seen in prod api_response); the certidao comes from
+  tribunal/tjsp/obter-certidao (numero_pedido, cpf|cnpj, pedido_data ISO): data[0].{certidao_codigo,
+  conseguiu_emitir_certidao_negativa, emissao_data, mensagem, numero_pedido, site_receipt}, about R$0,20.
+  Source limit: 1 pedido per 30 min. CPF needs nome_completo + rg (or cin) and may answer with homonyms;
+  CNPJ needs razao_social only. What obter-certidao answers before the PDF is out is not documented.'
 - '2026-12-18 - docs ieptb/protestos ("IEPTB (CENPROT) / Protestos"): the national CENPROT search, POST,
   cpf|cnpj + GOV.BR login (login_cpf/login_senha) or an A1 certificate; the GOV.BR CPF needs an account at
   pesquisaprotesto.com.br; daily limit per login; R$0,08 extra (example price 0.24); example timeout=600.
@@ -65,6 +71,12 @@ alternatives_considered:
     separate them.
 manual_validation_log: []
 bugs_fixed_during_dev:
+- when: '2026-12-21'
+  bug: the legacy tjsp type stored the RECEIPT of the pedido as the certidao and read as sucesso; the office
+    uploaded every e-SAJ certidao by hand.
+  fix: tjsp_esaj in two steps (pedido, then obter-certidao polled by the sweep, 12 attempts), state in
+    certidao_resultados.pedido_* (migration 437); the PDF is read like a manual upload.
+  open: NOC-REMEDIATE[tjsp-esaj-resposta-real] (confirm the answer while waiting and the PDF link live).
 - when: '2026-12-18'
   bug: CENPROT never emitted - all 379 prod calls to cenprot-sp/protestos failed (355x 615 'API pausada',
     24x 603). InfoSimples retired that SP-only endpoint when the official site was redesigned.

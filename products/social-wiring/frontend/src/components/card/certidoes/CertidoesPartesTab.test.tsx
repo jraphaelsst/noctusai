@@ -36,6 +36,7 @@ vi.mock("@/components/PessoaDocumentosPanel", () => ({
 import { rolarAteAlvo } from "@/hooks/useRolarAteAlvo";
 import { alvoSubtabCertidoes, grupoDoAlvoCertidoes } from "../destinoDoContrato";
 import { certidaoEmAndamento, partesTemEmAndamento } from "@/hooks/useCertidoesPartes";
+import { chipDaCelula, jaVigenteOuEmEmissao, tipoAutomatico } from "./certidoesCelula";
 import { CertidoesPartesTab } from "./CertidoesPartesTab";
 
 function cel(over: Partial<CertidaoParteCelula> = {}): CertidaoParteCelula {
@@ -919,5 +920,28 @@ describe("certidões: célula manual, releitura honesta, data inferida", () => {
     open("c:cli-1");
     expect(screen.getByTestId("parte-data-inferida-c:cli-1-cnd_federal").textContent).toContain("metadados do PDF");
     expect(screen.queryByTestId("parte-data-inferida-c:cli-1-serasa")).toBeNull();
+  });
+});
+
+describe("TJSP em dois passos (pedido + PDF)", () => {
+  const pedido = { numero: "123", data: "2026-12-21" };
+  const esperando = cel({ status_processamento: "na_fila", pedido, erro_mensagem: "Pedido feito no e-SAJ nº 123" });
+
+  it("e-SAJ is automatic; e-PROC, Serasa and FGTS are not", () => {
+    expect(["tjsp_esaj", "tjsp_eproc", "serasa", "fgts_regularidade"].map(tipoAutomatico)).toEqual([true, false, false, false]);
+  });
+
+  it("an open pedido reads as waiting, is not polled every 4 s and is not bought again", () => {
+    expect(chipDaCelula(esperando).rotulo).toBe("Aguardando TJSP");
+    expect(certidaoEmAndamento(esperando)).toBe(false);
+    expect(jaVigenteOuEmEmissao(esperando)).toBe(true);
+    // Still queued to be asked: that one IS moving.
+    expect(certidaoEmAndamento(cel({ status_processamento: "na_fila", pedido: null }))).toBe(true);
+  });
+
+  it("a re-emission waiting behind older evidence does not poll either", () => {
+    const tentativa = { status: "na_fila" as const, erro: null, em: null, resultado_id: "r" };
+    const c = cel({ status_processamento: "sucesso", ultima_tentativa: { ...tentativa, aguardando_pedido: true } });
+    expect(certidaoEmAndamento(c)).toBe(false);
   });
 });

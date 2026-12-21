@@ -194,11 +194,11 @@ def _seed(db, consultas=None, resultados=None):
 
 
 class TestListarTipos:
-    def test_retorna_os_nove_tipos(self, client, certidoes_db):
+    def test_retorna_os_dez_tipos(self, client, certidoes_db):
         resp = client.get(f"{BASE}/tipos")
         assert resp.status_code == 200
         data = resp.json()["data"]
-        assert len(data) == 9
+        assert len(data) == 10
         assert data[0]["tipo"] == "cnd_federal"
         assert data[0]["nome"] == "CND Federal (Receita)"
 
@@ -428,15 +428,19 @@ class TestCriarConsulta:
         # `inserted_payloads` FLATTENS a list-insert into one row per element.
         inserted = db.table("certidao_resultados").inserted_payloads
         assert len(inserted) == 9
+        # The generic legacy `tjsp` is never asked for again: TJSP is e-SAJ.
         assert {r["tipo"] for r in inserted} == {
             c["tipo"] for c in service.CERTIDOES_CONFIG
-        }
-        assert sorted(r["ordem"] for r in inserted) == list(range(1, 10))
+        } - {"tjsp"}
+        assert sorted(r["ordem"] for r in inserted) == [1, 2, 3, 4, 5, 6, 8, 9, 12]
         # The retired SP pair is never fanned out again (Certidão Única).
         assert not {"cnd_fazenda_sp", "divida_ativa_sp"} & {r["tipo"] for r in inserted}
         assert "certidao_unica_sp" in {r["tipo"] for r in inserted}
         assert all(r["org_id"] == CALLER_ORG for r in inserted)
-        assert all(r["status"] == "pendente" for r in inserted)
+        # A two-step type is born queued: its `pendente` is an upload slot.
+        assert {r["tipo"]: r["status"] for r in inserted if r["status"] != "pendente"} == {
+            "tjsp_esaj": "na_fila",
+        }
 
     def test_tjsp_desativado_por_padrao_nao_cria_resultado_tjsp(
         self, client, certidoes_db, override_service, 
@@ -449,13 +453,13 @@ class TestCriarConsulta:
         assert resp.status_code == 200
         inserted = db.table("certidao_resultados").inserted_payloads
         assert len(inserted) == 8
-        assert "tjsp" not in {r["tipo"] for r in inserted}
+        assert not {"tjsp", "tjsp_esaj"} & {r["tipo"] for r in inserted}
         # The switch is a request flag, never a consulta column.
         consulta_rows = db.table("certidao_consultas").inserted_payloads
         assert all("incluir_tjsp" not in r for r in consulta_rows)
         assert resp.json()["data"]["total_certidoes"] == 8
 
-    def test_tjsp_ativado_cria_resultado_tjsp(self, client, certidoes_db, override_service, credenciais):
+    def test_tjsp_ativado_cria_resultado_esaj(self, client, certidoes_db, override_service, credenciais):
         db, _ = certidoes_db
         _seed(db)
         override_service(processar_consulta=AsyncMock())
@@ -463,7 +467,7 @@ class TestCriarConsulta:
         resp = client.post(f"{BASE}/consultas", json=self._payload(incluir_tjsp=True))
         assert resp.status_code == 200
         inserted = db.table("certidao_resultados").inserted_payloads
-        assert "tjsp" in {r["tipo"] for r in inserted}
+        assert "tjsp_esaj" in {r["tipo"] for r in inserted}
         assert resp.json()["data"]["total_certidoes"] == 9
 
     def test_dispara_o_processamento_em_background(self, client, certidoes_db, override_service, credenciais):
@@ -594,8 +598,8 @@ class TestCriarConsultaManual:
         proc.assert_not_awaited()
 
     def test_fan_out_grava_onze_resultados(self, client, certidoes_db):
-        """The eight automated types (generic `tjsp` excluded, G12) PLUS the
-        three CPF-applicable manual-only ones (`fgts_regularidade` excluded
+        """The nine automated types (generic `tjsp` excluded, G12) PLUS the
+        two CPF-applicable manual-only ones (`fgts_regularidade` excluded
         — CNPJ-only) — `vincular_parte`'s eventual shape, produced up front
         instead of lazily on link."""
         db, _ = certidoes_db
@@ -605,7 +609,7 @@ class TestCriarConsultaManual:
         assert len(inserted) == 11
         tipos = {r["tipo"] for r in inserted}
         assert tipos == {c["tipo"] for c in service.CERTIDOES_CONFIG if c["tipo"] != "tjsp"} | {
-            "serasa", "tjsp_esaj", "tjsp_eproc",
+            "serasa", "tjsp_eproc",
         }
         assert "tjsp" not in tipos
         assert all(r["status"] == "pendente" for r in inserted)
@@ -1288,7 +1292,7 @@ class TestVincularParte:
         assert data["atendimento_parte_id"] == PARTE_ID
         assert data["cliente_id"] == "cliente-001"
 
-    def test_faz_fan_out_dos_tres_tipos_manuais_aplicaveis_a_cpf(self, client, certidoes_db):
+    def test_faz_fan_out_dos_tipos_manuais_aplicaveis_a_cpf(self, client, certidoes_db):
         """`fgts_regularidade` is CNPJ-only (matriz row 5.13) — a CPF consulta's
         fan-out carries the other five manual types, not that one."""
         db, _ = certidoes_db
@@ -1302,7 +1306,7 @@ class TestVincularParte:
             r["tipo"]
             for r in db.table("certidao_resultados").select("*").execute().data
         }
-        assert tipos == {"serasa", "tjsp_esaj", "tjsp_eproc"}
+        assert tipos == {"serasa", "tjsp_eproc"}
 
     def test_g13_aplica_crednet_pendente_apos_vincular(self, client, certidoes_db):
         """P1/883 (2026-09-25): `vincular_parte` must apply an already-
@@ -1339,7 +1343,7 @@ class TestVincularParte:
             json={"atendimento_parte_id": PARTE_ID},
         )
         rows = db.table("certidao_resultados").select("*").execute().data
-        assert len(rows) == 3  # serasa, tjsp_esaj, tjsp_eproc
+        assert len(rows) == 2  # serasa, tjsp_eproc
 
     def test_nao_duplica_tipos_ja_existentes(self, client, certidoes_db):
         """A consulta already carrying the ten automated resultados (the
@@ -1499,7 +1503,7 @@ class TestVincularCliente:
         assert resp.status_code == 200
         assert resp.json()["data"]["cliente_id"] == CLIENTE_ID
 
-    def test_faz_fan_out_dos_tres_tipos_manuais_aplicaveis_a_cpf(self, client, certidoes_db):
+    def test_faz_fan_out_dos_tipos_manuais_aplicaveis_a_cpf(self, client, certidoes_db):
         db, _ = certidoes_db
         _seed(db, consultas=[_consulta()])
         db.set_table_data("clientes", [_cliente()])
@@ -1511,7 +1515,7 @@ class TestVincularCliente:
             r["tipo"]
             for r in db.table("certidao_resultados").select("*").execute().data
         }
-        assert tipos == {"serasa", "tjsp_esaj", "tjsp_eproc"}
+        assert tipos == {"serasa", "tjsp_eproc"}
 
     def test_g13_aplica_crednet_pendente_apos_vincular(self, client, certidoes_db):
         """P1/883 (2026-09-25): `vincular_cliente`'s sibling of the
@@ -1544,7 +1548,7 @@ class TestVincularCliente:
             json={"cliente_id": CLIENTE_ID},
         )
         rows = db.table("certidao_resultados").select("*").execute().data
-        assert len(rows) == 3  # serasa, tjsp_esaj, tjsp_eproc
+        assert len(rows) == 2  # serasa, tjsp_eproc
 
     def test_cliente_inexistente_e_404(self, client, certidoes_db):
         db, _ = certidoes_db

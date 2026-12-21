@@ -73,6 +73,25 @@ Source: `https://api.infosimples.com/consultas/docs/receita-federal/pgfn.md`.
   first live 200); SP cartórios carry no detail (`ieptb/protestos/detalhes-sp`,
   `NOC-REMEDIATE[cenprot-ieptb-detalhes-sp]`). Stored legacy `cenprot-sp` answers keep their
   `protocolo_consulta` read.
+- **TJSP e-SAJ in two steps (2026-12-21, migration 437).** `tjsp_esaj` = "Certidão Estadual de Distribuições
+  Cíveis". Step 1, `tribunal/tjsp/pedido-certidao` (modelo 4, `email_envio`), only returns a protocol
+  (`numero_pedido`, `pedido_data`); step 2, `tribunal/tjsp/obter-certidao` (`numero_pedido`, cpf/cnpj,
+  `pedido_data` ISO), returns the PDF once the court releases it. The legacy `tjsp` type stored the RECEIPT as if
+  it were the certidão; it is never requested any more, its rows keep reading. **CPF**: `nome_completo` + RG (or
+  `cin`), and the PDF may carry the homonym clause (`negativa_com_homonimos`), so the verdict comes from the PDF
+  text, never from `conseguiu_emitir_certidao_negativa`. **CNPJ**: `razao_social` + CNPJ, no RG, no homonyms.
+  - State: `certidao_resultados.pedido_*` + `pedido_estado.py`. `na_fila` without a number = waiting its turn;
+    with a number = waiting for the PDF; `pendente` = the operator's upload slot, never turned into a pedido. A
+    pedido alone is never `sucesso`, and a 612 to a pedido is an error, not a negativa.
+  - One queue and one 45-min cooldown per org, shared with legacy `tjsp` (same source, 1 request / 30 min).
+  - The pedido is billed and not idempotent: single attempt, claimed by a conditional UPDATE, no re-request while
+    one is open (409 `PEDIDO_EM_ABERTO`), the same document's open pedido (30 days) is reused, and a lost answer
+    becomes an error that says the pedido may exist.
+  - Fetch: `pedidos_tjsp.buscar_pedidos`, from the 5-min sweep, 12 spaced attempts (10 min to 24 h, ~5 days), then
+    an error naming the pedido; "tentar de novo" resumes the same one. The PDF goes through
+    `process_manual_extraction`, the manual upload's reader; an upload made meanwhile wins.
+  - Not documented, only a live call confirms: `NOC-REMEDIATE[tjsp-esaj-resposta-real]`: the code answered while the
+    PDF is not out, and whether `site_receipt` of obter-certidao is the certidão itself — 2026-12-21.
 - **Every tipo declares** `requer_campos` for both `cpf` and `cnpj` (empty allowed) plus a one-line
   `requisitos_evidencia`; `test_certidoes_requisitos.TestTodoEndpointDeclara` refuses an undeclared endpoint and
   a declared field its builder never sends. Credentials live in `registry.CREDENCIAIS` (`govbr`, `email_envio` —
@@ -96,6 +115,7 @@ Source: `https://api.infosimples.com/consultas/docs/receita-federal/pgfn.md`.
 | `tjsp` | `tribunal/tjsp/pedido-certidao` | `nome`, `rg` | `nome` | `email_envio` | docs tribunal/tjsp/pedido-certidao: email_envio* + nome; prod 606 'rg não pode ser vazio caso cpf' (3x) |
 | `cenprot` | `ieptb/protestos` | — | — | `govbr` | docs ieptb/protestos: cpf/cnpj + login GOV.BR (login_cpf/login_senha) com conta em pesquisaprotesto.com.br; cenprot-sp/protestos aposentado (prod 379/379 falhas 615/603) |
 | `certidao_unica_sp` | `sefaz/sp/certidao-debitos` | — | — | `govbr` | docs sefaz/sp/certidao-debitos (SIDEB eCND) + prod 606/604: login GOV.BR (login_cpf/login_senha); nenhum dado da parte; CNPJ sai pela raiz de 8 dígitos |
+| `tjsp_esaj` | `tribunal/tjsp/pedido-certidao` | `nome`, `rg` | `nome` | `email_envio` | docs tribunal/tjsp/pedido-certidao (modelo 4) + obter-certidao; prod 606 'rg não pode ser vazio caso cpf' (3x) |
 <!-- AUTOGEN:certidoes-requisitos:end -->
 
 ## 3 · The learned trigger

@@ -64,7 +64,7 @@ from typing import Any, Callable, Optional
 from noctusai_lib.api import scheduler as seed_scheduler
 
 from app.dependencies import get_admin_client, get_scoped_admin_client
-from app.modules.certidoes import service
+from app.modules.certidoes import pedidos_tjsp, service
 from app.modules.certidoes.deps import storage_for
 
 logger = logging.getLogger(__name__)
@@ -128,6 +128,8 @@ async def sweep_stranded(
         service.schedule_all_pending_tjsp(db, storage)
         # A Certidão Única waiting for SIDEB's window (business days 06-21h).
         service.agendar_retomada_janela(db, storage)
+        # A TJSP e-SAJ pedido waiting for its PDF.
+        pedidos_tjsp.agendar_busca_pedidos(db, storage)
     except Exception as exc:  # noqa: BLE001 - scheduler job must not die
         logger.error("certidoes sweep: run failed: %s", exc, exc_info=True)
 

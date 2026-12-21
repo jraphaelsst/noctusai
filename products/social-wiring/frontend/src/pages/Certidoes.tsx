@@ -832,10 +832,10 @@ export default function Certidoes() {
 
             <div className="flex items-center justify-between rounded-md border p-3">
               <div className="space-y-0.5">
-                <Label htmlFor="nova-consulta-incluir-tjsp">Certidão TJSP (automação)</Label>
+                <Label htmlFor="nova-consulta-incluir-tjsp">Certidão TJSP e-SAJ (automação)</Label>
                 <p className="text-xs text-muted-foreground">
                   {incluirTjsp
-                    ? "Ativada — a certidão TJSP será solicitada ao InfoSimples (exige RG)."
+                    ? "Ativada — o pedido é feito ao TJSP (pessoa física exige RG) e o PDF é buscado sozinho quando sair."
                     : "Desativada — a certidão TJSP não será solicitada nesta consulta."}
                 </p>
               </div>

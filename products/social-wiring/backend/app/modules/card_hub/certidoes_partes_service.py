@@ -59,8 +59,8 @@ from app.modules.certidoes import service as certidoes_svc
 from app.modules.certidoes.matriz_custom_rows import (
     linhas_customizadas_ativas,
 )
+from app.modules.certidoes.pedido_estado import e_slot_de_upload
 from app.modules.certidoes.registry import (
-    CERTIDOES_CONFIG,
     CONFIG_BY_TIPO,
     CUSTOM_ROW_TIPO,
     MANUAL_CONFIG_BY_TIPO,
@@ -68,10 +68,12 @@ from app.modules.certidoes.registry import (
     ROTULO_CAMPO,
     TIPO_CERTIDAO_UNICA_SP,
     TIPOS_APOSENTADOS_PELA_UNICA,
-    TJSP_TIPO,
+    TIPOS_FILA_TJSP,
     aplicavel_a_tipo_documento,
     campos_faltantes,
+    configs_solicitaveis,
     e_pendencia,
+    status_inicial,
     tipo_de_pendencia,
 )
 from app.services import table_reads
@@ -329,6 +331,8 @@ def ultimas_tentativas(
                 "erro": r.get("erro_mensagem") if r["status"] == "erro" else None,
                 "em": r.get("updated_at") or r.get("created_at"),
                 "resultado_id": r.get("id"),
+                # Asked at the court and waiting for it: nothing to poll for.
+                "aguardando_pedido": bool(r.get("pedido_numero") and certidoes_svc.pedido_em_aberto(r)),
                 "_criada": r.get("created_at") or "",
             }
     for t in out.values():
@@ -347,6 +351,7 @@ def _na(tipo: Optional[str]) -> dict:
         "confirmado": False, "analise_ia": None, "erro_mensagem": None,
         "segunda_via": False, "pcen": None, "pendencia": None,
         "aguarda_humano": False, "emissao_automatica": False, "ultima_tentativa": None,
+        "pedido": None,
     }
 
 
@@ -364,7 +369,9 @@ def _aguarda_humano(row: dict) -> bool:
     (migration 147): nothing will ever process it, only a person can fill it —
     the FE must not keep polling on it. Once an upload flips it to
     `processando` it is the pipeline's again."""
-    return row.get("status") == "pendente" and row.get("consulta_origem") == "manual"
+    return row.get("status") == "pendente" and (
+        row.get("consulta_origem") == "manual" or e_slot_de_upload(row)
+    )
 
 
 def _emissao_automatica(tipo: Optional[str], row: dict) -> bool:
@@ -376,7 +383,7 @@ def _emissao_automatica(tipo: Optional[str], row: dict) -> bool:
     # act on live rows only).
     return (
         bool(row.get("id")) and tipo in CONFIG_BY_TIPO and row.get("tipo", tipo) in CONFIG_BY_TIPO
-        and row.get("consulta_origem") != "manual"
+        and row.get("consulta_origem") != "manual" and not e_slot_de_upload(row)
     )
 
 
@@ -452,6 +459,12 @@ def montar_celula(
         # (the org has no GOV.BR login for this tipo) | `dados_parte` (a party
         # field the tipo requires is empty); `erro_mensagem` carries the text.
         "pendencia": tipo_de_pendencia(row),
+        # A two-step certidão (TJSP) already asked for: the court's protocol,
+        # while the document has not arrived. `erro_mensagem` carries the text.
+        "pedido": (
+            {"numero": row["pedido_numero"], "data": row.get("pedido_data")}
+            if row.get("pedido_numero") and certidoes_svc.pedido_em_aberto(row) else None
+        ),
     }
 
 
@@ -546,7 +559,8 @@ def montar_parte(
         )
         celula["opcional"] = _opcional(parte, linha.get("tipo"), celula["status"], exigencias)
         celulas[chave] = celula
-        lendo = celula["status_processamento"] in _LENDO
+        # Waiting days for the court's PDF is a pendente, not a read in flight.
+        lendo = celula["status_processamento"] in _LENDO and not celula["pedido"]
         if celula["status_processamento"] == "erro" or (
             celula["ultima_tentativa"] and celula["ultima_tentativa"]["status"] == "erro"
         ):
@@ -801,7 +815,7 @@ def _requisitos_faltantes(client: Any, org_id: UUID, partes: list[dict]) -> dict
     PF party cannot be emitted for yet, judged by the SAME `campos_faltantes`
     the pipeline's pre-call check runs on the consulta these fields would be
     copied into (`_dados_consulta`). One batched clientes read."""
-    exigentes = [c for c in CERTIDOES_CONFIG if (c.get("requer_campos") or {}).get("cpf")]
+    exigentes = [c for c in configs_solicitaveis() if (c.get("requer_campos") or {}).get("cpf")]
     pf = [p for p in partes if p["tipo_pessoa"] == "PF" and p.get("cliente_id")]
     if not exigentes or not pf:
         return {}
@@ -858,7 +872,7 @@ def _criar_consulta_automatica(
     resultados = client.table(RESULTADOS).insert([
         {
             "consulta_id": consulta["id"], "org_id": str(org_id), "tipo": c["tipo"],
-            "nome_display": c["nome"], "ordem": c["ordem"], "status": "pendente",
+            "nome_display": c["nome"], "ordem": c["ordem"], "status": status_inicial(c),
         }
         for c in configs
     ]).execute().data or []
@@ -869,7 +883,7 @@ def _criar_consulta_automatica(
     return {
         "consulta_id": consulta["id"],
         "resultados": [
-            {"resultado_id": r["id"], "tipo": r["tipo"], "status_processamento": "pendente"}
+            {"resultado_id": r["id"], "tipo": r["tipo"], "status_processamento": r["status"]}
             for r in resultados
         ],
     }
@@ -911,11 +925,13 @@ def solicitar_emissao(
         # date (or being emitted right now) is skipped, and said so. A tipo
         # picked by name is the operator's explicit choice and goes through.
         celulas = _parte_montada(client, org_id, alvo, partes, parte)["celulas"]
+        abertos = _tipos_com_pedido_aberto(client, org_id, parte)
+        solicitaveis = [c["tipo"] for c in configs_solicitaveis()]
         ignoradas = [
-            c["tipo"] for c in CERTIDOES_CONFIG
-            if c["tipo"] != TJSP_TIPO and _vigente_ou_em_andamento(celulas.get(c["tipo"]))
+            t for t in solicitaveis
+            if t in abertos or _vigente_ou_em_andamento(celulas.get(t))
         ]
-        tipos = [c["tipo"] for c in CERTIDOES_CONFIG if c["tipo"] != TJSP_TIPO and c["tipo"] not in ignoradas]
+        tipos = [t for t in solicitaveis if t not in ignoradas]
         if not tipos:
             raise AppException(
                 code="NADA_A_EMITIR",
@@ -923,10 +939,40 @@ def solicitar_emissao(
                 status_code=409,
                 details={"ignoradas": ignoradas},
             )
+    else:
+        _recusar_pedido_repetido(client, org_id, parte, tipos)
     out = solicitar_emissao_da_parte(
         client, org_id, parte, tipos=tipos, user_id=user_id, check_credentials=check_credentials,
     )
     return {**out, "ignoradas": ignoradas}
+
+
+def _tipos_com_pedido_aberto(client: Any, org_id: UUID, parte: dict) -> set[str]:
+    """The two-step tipos (TJSP) already asked for this party and not answered
+    yet — on ANY of its rows, also behind an older valid certidão."""
+    return {
+        r["tipo"] for r in _resultados_da_parte(client, org_id, parte)
+        if certidoes_svc.pedido_em_aberto(r)
+    }
+
+
+def _recusar_pedido_repetido(client: Any, org_id: UUID, parte: dict, tipos: list[str]) -> None:
+    """409 when a tipo picked by name has an open pedido at the court: each one
+    is billed, and a second does not make the certidão come sooner."""
+    if not any((CONFIG_BY_TIPO.get(t) or {}).get("pedido") for t in tipos):
+        return
+    repetidos = [t for t in tipos if t in _tipos_com_pedido_aberto(client, org_id, parte)]
+    if repetidos:
+        nomes = " e ".join(CONFIG_BY_TIPO[t]["nome"] for t in repetidos)
+        raise AppException(
+            code="PEDIDO_EM_ABERTO",
+            message=(
+                f"Já existe um pedido em aberto: {nomes}. Aguarde a certidão chegar "
+                "ou envie o PDF na célula."
+            ),
+            status_code=409,
+            details={"tipos": repetidos},
+        )
 
 
 def _vigente_ou_em_andamento(celula: Optional[dict]) -> bool:
@@ -966,7 +1012,7 @@ def solicitar_emissao_da_parte(
     consulta; `parte` needs `tipo_pessoa`, `nome`, `documento`, `cliente_id` /
     `empresa_id` and (optionally) `parte_id`."""
     if tipos is None:
-        configs = [c for c in CERTIDOES_CONFIG if c["tipo"] != TJSP_TIPO]
+        configs = configs_solicitaveis()
     else:
         configs = [_tipo_automatico(t) for t in dict.fromkeys(tipos)]
     if not configs:
@@ -1092,6 +1138,7 @@ def reemitir(
     if parte is None:
         raise NotFoundError("Resultado")
     config = _tipo_automatico(resultado["tipo"])
+    _recusar_pedido_repetido(client, org_id, parte, [config["tipo"]])
     _dados_consulta(client, org_id, parte)
     _preflight_credenciais(check_credentials, org_id)
     return _criar_consulta_automatica(client, org_id, user_id, parte, [config])
@@ -1418,7 +1465,7 @@ def reemitir_com_erro(
     return {
         "reemitidos": len(movidos),
         "consultas": list(por_consulta),
-        "tem_tjsp": any(r.get("tipo") == TJSP_TIPO and r["id"] in movidos for r in falhas),
+        "tem_tjsp": any(r.get("tipo") in TIPOS_FILA_TJSP and r["id"] in movidos for r in falhas),
         "parte": _parte_montada(client, org_id, alvo, partes, parte),
     }
 

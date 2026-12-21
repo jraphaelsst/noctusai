@@ -54,11 +54,8 @@ from pydantic import BaseModel, Field
 
 from app.modules.card_hub import certidoes_partes_service as partes_svc
 from app.modules.certidoes import service as certidoes_svc
-from app.modules.certidoes.registry import (
-    CERTIDOES_CONFIG,
-    MANUAL_CONFIG_BY_TIPO,
-    TJSP_TIPO,
-)
+from app.modules.certidoes.pedido_estado import e_tipo_com_pedido
+from app.modules.certidoes.registry import MANUAL_CONFIG_BY_TIPO, configs_solicitaveis
 from app.services import table_reads
 
 logger = logging.getLogger(__name__)
@@ -361,10 +358,14 @@ def vendedores(client: Any, org_id: UUID, atendimento: dict, codigo: Optional[st
 
 
 def _tipos_automaticos() -> list[str]:
-    return [c["tipo"] for c in CERTIDOES_CONFIG if c["tipo"] != TJSP_TIPO]
+    return [c["tipo"] for c in configs_solicitaveis()]
 
 
 def _em_voo(resultado: dict, agora: datetime) -> bool:
+    if e_tipo_com_pedido(resultado.get("tipo")):
+        # A TJSP pedido waits days for its document: it is in flight for as
+        # long as it is open, never "orphaned" after a few minutes.
+        return certidoes_svc.pedido_em_aberto(resultado)
     if resultado.get("status") not in _EM_ANDAMENTO:
         return False
     criado = _parse_ts(resultado.get("created_at"))
@@ -392,7 +393,7 @@ def _plano(parte: dict, resultados: list[dict], hoje: date, agora: datetime) -> 
         else:
             faltando.append(tipo)
     manuais = []
-    for tipo in dict.fromkeys([TJSP_TIPO, *MANUAL_CONFIG_BY_TIPO]):
+    for tipo in MANUAL_CONFIG_BY_TIPO:
         if not partes_svc._aplicavel({"tipo": tipo}, parte):
             continue
         vencedor = por_tipo.get(tipo)

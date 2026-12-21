@@ -421,7 +421,7 @@ export function ParteSecao(p: ParteSecaoProps) {
                             {c.ultima_tentativa.em ? ` (${formatDate(c.ultima_tentativa.em)})` : ""} — evidência anterior mantida
                           </p>
                         )}
-                        {c.pendencia && c.erro_mensagem && (
+                        {(c.pendencia || c.pedido) && c.erro_mensagem && (
                           <p className="mt-0.5 text-xs text-muted-foreground" data-testid={`parte-pendencia-${parte.chave}-${linha.chave}`}>
                             {c.erro_mensagem}
                           </p>
@@ -435,7 +435,7 @@ export function ParteSecao(p: ParteSecaoProps) {
                       <td className="p-2 align-top">
                         {!na && (
                           <div className="flex flex-wrap items-center gap-1">
-                            {auto && c.resultado_id && !c.pendencia && (
+                            {auto && c.resultado_id && !c.pendencia && !c.pedido && (
                               <Button size="sm" variant={c.stale_para_contrato ? "default" : "ghost"} className="h-7 px-2 text-xs"
                                 onClick={() => pedirReemissao(c.resultado_id as string, linha)}
                                 data-testid={`parte-reemitir-${parte.chave}-${linha.chave}`}>

@@ -228,6 +228,7 @@ class TestUltimaTentativa:
         assert c["resultado_id"] == "v" and c["status_processamento"] == "sucesso"
         assert c["ultima_tentativa"] == {
             "status": "erro", "erro": "A API foi pausada", "em": "2026-10-24T20:30", "resultado_id": "e",
+            "aguardando_pedido": False,
         }
 
     def test_sucesso_novo_vence_e_nao_ha_tentativa(self):
@@ -288,7 +289,7 @@ class TestRequisitosFaltantes:
         vend = next(p for p in out["partes"] if p["cliente_id"] == vid)
         # TJSP refuses a CPF without RG (prod 606) — declared too.
         assert vend["requisitos_faltantes"] == {
-            "cnd_federal": ["data de nascimento"], "tjsp": ["RG"],
+            "cnd_federal": ["data de nascimento"], "tjsp_esaj": ["RG"],
         }
 
     def test_pf_com_data_de_nascimento_e_rg_nao_lista_nada(self, scoped):
@@ -328,6 +329,7 @@ class TestMontar:
             "stale_para_contrato", "arquivo_url", "tem_arquivo", "arquivo_manual", "pode_reler", "releitura", "arquivo_nome", "origem", "emitida_em_origem",
             "confirmado", "analise_ia", "erro_mensagem", "segunda_via", "pcen", "pendencia", "opcional",
             "aguarda_humano", "emissao_automatica", "ultima_tentativa", "tipo_legado",
+            "pedido",
         }
 
     def test_idade_contra_assinatura_data_do_contrato_e_hoje_se_ausente(self, scoped):
@@ -471,11 +473,11 @@ class TestMontar:
                        if l["automatico"]}
         assert automaticas == {
             "cnd_federal", "trf3_sp", "trf3", "trt2_digital", "trt2_fisico",
-            "cnd_trabalhista_tst", "cenprot", "certidao_unica_sp",
+            "cnd_trabalhista_tst", "cenprot", "certidao_unica_sp", "tjsp_esaj",
         }
         manuais = {l["tipo"] for l in map(svc._linha, svc.montar_linhas.__globals__["MATRIZ_LINHAS"])
                    if not l["automatico"]}
-        assert manuais == {"tjsp_esaj", "tjsp_eproc", "serasa", "fgts_regularidade"}
+        assert manuais == {"tjsp_eproc", "serasa", "fgts_regularidade"}
 
     def test_linha_customizada_nao_e_automatica_e_aparece_para_todas_as_partes(self, scoped):
         cid, aid, [vid] = _card(scoped)
@@ -573,7 +575,7 @@ def _sem_credencial_faltando(_org):
 
 
 class TestEmissao:
-    def test_sem_tipos_emite_os_automaticos_sem_tjsp(self, scoped):
+    def test_sem_tipos_emite_os_automaticos_sem_o_tjsp_generico(self, scoped):
         cid, aid, [vid] = _card(scoped)
         out = svc.solicitar_emissao(
             scoped, ORG_ID, cid, "pessoa", vid, tipos=None, atendimento_id=None,
@@ -582,7 +584,7 @@ class TestEmissao:
 
         esperados = [c["tipo"] for c in CERTIDOES_CONFIG if c["tipo"] != "tjsp"]
         assert sorted(r["tipo"] for r in out["resultados"]) == sorted(esperados)
-        assert all(r["status_processamento"] == "pendente" for r in out["resultados"])
+        assert {r["tipo"] for r in out["resultados"] if r["status_processamento"] != "pendente"} == {"tjsp_esaj"}
         assert set(out) == {"consulta_id", "resultados", "ignoradas"} and out["ignoradas"] == []
         [consulta] = _dados(scoped, "certidao_consultas")
         assert consulta["id"] == out["consulta_id"]
@@ -644,7 +646,7 @@ class TestEmissao:
 
     @pytest.mark.parametrize("tipo,codigo,trecho", [
         ("serasa", "TIPO_NAO_AUTOMATICO", "Serasa é registrada manualmente — envie o PDF na célula."),
-        ("tjsp_esaj", "TIPO_NAO_AUTOMATICO", "TJSP e-SAJ é registrada manualmente"),
+        ("tjsp_eproc", "TIPO_NAO_AUTOMATICO", "TJSP e-PROC é registrada manualmente"),
         ("fgts_regularidade", "TIPO_NAO_AUTOMATICO", "é registrada manualmente"),
         ("outras_custom", "TIPO_NAO_AUTOMATICO", "é registrada manualmente"),
         ("nao_existe", "TIPO_INVALIDO", "Tipo de certidão inválido: nao_existe."),
@@ -902,3 +904,64 @@ class TestGarantirCelula:
         with pytest.raises(AppException) as exc:
             svc.garantir_celula(scoped, ORG_ID, cid, **self._args(cid, vid, "nao-existe"))
         assert exc.value.status_code == 422
+
+
+class TestPedidoTjsp:
+    """The two-step TJSP certidão on the card: an open pedido is shown, never
+    counted as done and never asked for twice."""
+
+    ESPERANDO = {
+        "status": "na_fila", "pedido_numero": "123", "pedido_data": "2026-09-30",
+        "pedido_solicitado_em": "2026-09-30T12:00:00+00:00",
+        "erro_mensagem": "Pedido feito no e-SAJ nº 123 em 30/09/2026",
+    }
+
+    def _com(self, scoped, **campos):
+        cid, _aid, [vid] = _card(scoped)
+        scoped.set_table_data("certidao_consultas", [{**_consulta("c1", cliente_id=vid), "origem": "cpf"}])
+        scoped.set_table_data("certidao_resultados", [_resultado("r1", "c1", "tjsp_esaj", **campos)])
+        return cid, vid
+
+    def _parte(self, scoped, cid, vid):
+        out = svc.montar(scoped, ORG_ID, cid, hoje=HOJE)
+        return next(p for p in out["partes"] if p["cliente_id"] == vid)
+
+    def _emitir(self, scoped, cid, vid, tipos):
+        return svc.solicitar_emissao(
+            scoped, ORG_ID, cid, "pessoa", vid, tipos=tipos, atendimento_id=None,
+            user_id=str(uuid4()), check_credentials=_sem_credencial_faltando,
+        )
+
+    def test_pedido_em_aberto_e_pendente_com_o_protocolo(self, scoped):
+        cid, vid = self._com(scoped, **self.ESPERANDO)
+        parte = self._parte(scoped, cid, vid)
+        celula = parte["celulas"]["tjsp_esaj"]
+        assert celula["pedido"] == {"numero": "123", "data": "2026-09-30"}
+        assert celula["status"] == "pendente" and "123" in celula["erro_mensagem"]
+        # Days of waiting are not "relendo".
+        assert parte["totais"]["processando"] == 0 and parte["totais"]["relendo"] == 0
+
+    @pytest.mark.parametrize("campos", [ESPERANDO, {"status": "na_fila"}, {"status": "processando"}])
+    def test_pedir_de_novo_pelo_nome_e_409_e_emitir_tudo_pula(self, scoped, campos):
+        cid, vid = self._com(scoped, **campos)
+        with pytest.raises(AppException) as exc:
+            self._emitir(scoped, cid, vid, ["tjsp_esaj"])
+        assert (exc.value.status_code, exc.value.code) == (409, "PEDIDO_EM_ABERTO")
+        assert "tjsp_esaj" in self._emitir(scoped, cid, vid, None)["ignoradas"]
+
+    def test_slot_de_upload_antigo_continua_do_operador(self, scoped):
+        """The `pendente` cell an automatic consulta got before the type was
+        automated: a person's, not an emission — and it can be requested."""
+        cid, vid = self._com(scoped, status="pendente")
+        celula = self._parte(scoped, cid, vid)["celulas"]["tjsp_esaj"]
+        assert (celula["aguarda_humano"], celula["emissao_automatica"], celula["pedido"]) == (True, False, None)
+        [novo] = self._emitir(scoped, cid, vid, ["tjsp_esaj"])["resultados"]
+        assert novo["status_processamento"] == "na_fila"
+
+    def test_upload_antigo_continua_lendo_igual(self, scoped):
+        cid, vid = self._com(
+            scoped, status="sucesso", resultado="negativa", numero="1", emitida_em="2026-09-20",
+            arquivo_url=f"{ORG_ID}/certidoes/c1/tjsp_esaj_x.pdf",
+        )
+        celula = self._parte(scoped, cid, vid)["celulas"]["tjsp_esaj"]
+        assert (celula["status"], celula["emissao_automatica"], celula["pedido"]) == ("nao_constam", False, None)

@@ -84,6 +84,7 @@ from app.modules.card_hub.contrato_gerador.dados import (
     signatarios,
 )
 from app.modules.certidoes import service as certidoes_svc
+from app.modules.certidoes.pedido_estado import e_tipo_com_pedido
 from app.modules.imovel_hub import busca_service, dados_service
 from app.modules.imovel_hub import documentos_service as imovel_docs_svc
 from app.modules.imovel_hub import vinculo_legal
@@ -156,6 +157,19 @@ def _consulta_tipo_documento(r: dict) -> Optional[str]:
     if len(digitos) == 14:
         return "cnpj"
     return None
+
+
+def _certidoes_emitidas(rows: list[dict]) -> list[Certidao]:
+    """`rows` as contract certidões, minus the rows that are only a REQUEST to
+    the court (a TJSP pedido waiting for its PDF, or one that failed): a
+    protocol is not a certidão, and must not hide the certidão on file."""
+    return [
+        _certidao(r) for r in rows
+        if not (
+            e_tipo_com_pedido(r.get("tipo")) and r.get("status") in ("na_fila", "processando", "erro")
+            and not certidoes_svc.tem_evidencia(r)
+        )
+    ]
 
 
 def _certidao(r: dict) -> Certidao:
@@ -301,7 +315,7 @@ def _empresas(
                 dados_origem=row.get("dados_origem"),
                 dados_confirmado_em=_data(row.get("dados_confirmado_em")),
                 owners=donos,
-                certidoes=[_certidao(r) for r in _certidoes_da_empresa(client, org_id, empresa_id)],
+                certidoes=_certidoes_emitidas(_certidoes_da_empresa(client, org_id, empresa_id)),
             )
         )
     nao_confirmadas.sort(key=lambda p: (p.cliente_id, p.cnpj, p.empresa_id))
@@ -437,7 +451,7 @@ def _pessoa(
         certidao_estado_civil_emitida_em=_data(certidao_ec.get("emitida_em")),
         faltando_qualificacao=list(completude.get("faltando") or []),
         avisos_qualificacao=list(completude.get("avisos") or []),
-        certidoes=[_certidao(r) for r in brutas],
+        certidoes=_certidoes_emitidas(brutas),
         # Migration 193.
         identidade_tipo=row.get("identidade_tipo"),
         pacto=_pacto(row),
@@ -473,9 +487,9 @@ def _partes_juridicas(client: Any, org_id: UUID, atendimento_id: UUID) -> list[P
                 nire=pj.get("nire"),
                 sede=_endereco(sede, prefixo=""),
                 situacao_cadastral=pj.get("situacao_cadastral"),
-                certidoes=[
-                    _certidao(r) for r in _certidoes_da_empresa(client, org_id, pj["empresa_id"])
-                ],
+                certidoes=_certidoes_emitidas(
+                    _certidoes_da_empresa(client, org_id, pj["empresa_id"])
+                ),
             )
         )
     return saida

@@ -93,6 +93,14 @@ from app.modules.certidoes.credentials import (
     resolve_key,
 )
 from app.modules.certidoes.deps import BUCKET, PREFIXO
+from app.modules.certidoes.pedido_estado import (
+    MSG_PEDIDO_SEM_RESPOSTA,
+    PEDIDO_COLUNAS,
+    e_tipo_com_pedido,
+    pedido_em_aberto,
+    pedido_recente,
+    preenchida,
+)
 from app.modules.certidoes.registry import (
     CERTIDOES_CONFIG,
     INFOSIMPLES_BASE_URL,
@@ -103,6 +111,8 @@ from app.modules.certidoes.registry import (
     TJSP_COOLDOWN_SECONDS,
     TIPO_CERTIDAO_UNICA_SP,
     TIPOS_APOSENTADOS_PELA_UNICA,
+    TIPOS_FILA_TJSP,
+    TJSP_ESAJ_TIPO,
     TJSP_TIPO,
     config_for,
     config_para_leitura,
@@ -149,7 +159,9 @@ RESULTADO_COLUNAS_SEM_TEXTO = (
     "pcen_ciente_por,pcen_ciente_em,pcen_ciente_validade,pcen_duvida_por,pcen_duvida_em,"
     # Migration 170: a custom matriz row's cell is found by this id — without it
     # the card's grid could never resolve the cell of a custom row.
-    "linha_customizada_id"
+    "linha_customizada_id,"
+    # Migration 437: the protocol of a two-step TJSP certidão and its fetch state.
+    + ",".join(PEDIDO_COLUNAS)
 )
 
 MAX_RETRIES = 3
@@ -483,7 +495,11 @@ async def _fetch_certidao(
         observacoes.append(obs)
         return obs
 
-    for attempt in range(1, MAX_RETRIES + 1):
+    # A type can forbid the in-place retry (a pedido is billed and NOT
+    # idempotent: a timeout may hide one that was accepted).
+    max_tentativas = config.get("max_tentativas", MAX_RETRIES)
+
+    for attempt in range(1, max_tentativas + 1):
         t0 = time.monotonic()
         try:
             if any(k in params for k in SEGREDOS_DE_PARAMS):
@@ -605,7 +621,7 @@ async def _fetch_certidao(
 
             logger.warning(
                 "InfoSimples %s attempt %d/%d failed: %s",
-                config["tipo"], attempt, MAX_RETRIES, last_error,
+                config["tipo"], attempt, max_tentativas, last_error,
             )
 
         except Exception as e:
@@ -615,16 +631,16 @@ async def _fetch_certidao(
                 _observar(None, None, t0, erro=f"{type(e).__name__}: {e}")
             logger.warning(
                 "InfoSimples %s attempt %d/%d exception: %s",
-                config["tipo"], attempt, MAX_RETRIES, e,
+                config["tipo"], attempt, max_tentativas, e,
             )
 
         # Wait before retrying (exponential: 2s, 4s)
-        if attempt < MAX_RETRIES:
+        if attempt < max_tentativas:
             await asyncio.sleep(2 ** attempt)
 
     logger.error(
         "InfoSimples %s failed after %d attempts: %s",
-        config["tipo"], MAX_RETRIES, last_error,
+        config["tipo"], max_tentativas, last_error,
     )
     return {
         "success": False,
@@ -2055,6 +2071,38 @@ async def _extract_pdf_text(
 # --------------- One certificate ---------------
 
 
+def _lancar_custo(
+    org_id: Optional[str], tipo: str, raw_response: Optional[dict], resultado_id: str,
+    core_db: Any = None,
+) -> None:
+    """Book one InfoSimples call, success or not: a "nada consta" (612) or a
+    definitive 4xx still consumed a billed call at the source; only a call that
+    never got a parseable response (`raw_response=None`) has nothing to bill.
+    Never breaks the issuance: every skip path is a WARNING, not a silent
+    no-op, and `book_infosimples_cost` never raises."""
+    if raw_response is None:
+        return
+    if core_db is None:
+        # 🔴 Resolved INSIDE the never-break boundary. Outside it, a
+        # ledger client that cannot be built (no SUPABASE_URL — CI) raised
+        # straight through and failed the certidão itself: 17 red tests on
+        # 922c6831, green locally only because a worktree's .env symlink
+        # supplied the URL. Booking a cost must never cost the certidão.
+        try:
+            from app.database import get_core_client
+            core_db = get_core_client()
+        except Exception as exc:  # noqa: BLE001 - booking is best-effort
+            logger.warning(
+                "infosimples cost_ledger: core client unavailable, consulta %s "
+                "not booked: %s", resultado_id, exc,
+            )
+    if core_db is not None:
+        cost_ledger.book_infosimples_cost(
+            core_db, org_id=org_id, tipo=tipo, raw_response=raw_response,
+            reference_id=resultado_id,
+        )
+
+
 async def _process_single_certidao(
     config: dict,
     consulta: dict,
@@ -2156,14 +2204,25 @@ async def _process_single_certidao(
         _atualizar_status_consulta(consulta_id, org_id, db)
         return
 
-    # Update status to processando and record when the API call is about to
-    # happen. api_requested_at survives status resets (reprocessing) so the
-    # TJSP cooldown is always enforced — even after a resultado is reset from
-    # "erro" to "na_fila".
-    db.table(RESULTADOS).update({
-        "status": "processando",
-        "api_requested_at": datetime.now(timezone.utc).isoformat(),
-    }).eq("id", resultado_id).execute()
+    if config.get("pedido"):
+        # A two-step type: the call below only ASKS, is billed, and must never
+        # be made twice — the row is claimed, not just marked.
+        from app.modules.certidoes import pedidos_tjsp
+
+        if not pedidos_tjsp.reivindicar(
+            db, resultado_id, consulta, agora or datetime.now(timezone.utc)
+        ):
+            _atualizar_status_consulta(consulta_id, org_id, db)
+            return
+    else:
+        # Update status to processando and record when the API call is about to
+        # happen. api_requested_at survives status resets (reprocessing) so the
+        # TJSP cooldown is always enforced — even after a resultado is reset from
+        # "erro" to "na_fila".
+        db.table(RESULTADOS).update({
+            "status": "processando",
+            "api_requested_at": datetime.now(timezone.utc).isoformat(),
+        }).eq("id", resultado_id).execute()
 
     # Fetch from InfoSimples — with what the watcher has learned (never blocks:
     # both loaders fall back to today's behaviour on any failure).
@@ -2185,36 +2244,7 @@ async def _process_single_certidao(
     if any(not o.get("sucesso") for o in observacoes):
         aprendizado.aprender(db, org_id, config["tipo"])
 
-    # Book the InfoSimples spend regardless of success/erro — a "nada
-    # consta" (612) or a definitive 4xx API error still consumed a billed
-    # call at the source; only a call that never got a parseable response
-    # (raw_response=None — network/timeout on every retry) has nothing to
-    # bill. Never breaks certidão issuance: `book_infosimples_cost` never
-    # raises and every skip path is a WARNING log, not a silent no-op.
-    if result.get("raw_response") is not None:
-        _core_db = core_db
-        if _core_db is None:
-            # 🔴 Resolved INSIDE the never-break boundary. Outside it, a
-            # ledger client that cannot be built (no SUPABASE_URL — CI) raised
-            # straight through and failed the certidão itself: 17 red tests on
-            # 922c6831, green locally only because a worktree's .env symlink
-            # supplied the URL. Booking a cost must never cost the certidão.
-            try:
-                from app.database import get_core_client
-                _core_db = get_core_client()
-            except Exception as exc:  # noqa: BLE001 - booking is best-effort
-                logger.warning(
-                    "infosimples cost_ledger: core client unavailable, consulta %s "
-                    "not booked: %s", resultado_id, exc,
-                )
-    if result.get("raw_response") is not None and _core_db is not None:
-        cost_ledger.book_infosimples_cost(
-            _core_db,
-            org_id=org_id,
-            tipo=config["tipo"],
-            raw_response=result["raw_response"],
-            reference_id=resultado_id,
-        )
+    _lancar_custo(org_id, config["tipo"], result.get("raw_response"), resultado_id, core_db)
 
     if not result["success"] and e_erro_login_govbr(result.get("raw_response")):
         # Provider demands a GOV.BR login: a credential pendência, never an
@@ -2258,6 +2288,15 @@ async def _process_single_certidao(
                 "erro_mensagem": msg_falta_dados(campos, consulta.get("nome")),
                 "api_response": result["raw_response"],
             }).eq("id", resultado_id).execute()
+        _atualizar_status_consulta(consulta_id, org_id, db)
+        return
+
+    if config.get("pedido"):
+        # The answer is a protocol, never the certidão: nothing below (which
+        # stores and reads a document, or takes a 612 for "nada consta") applies.
+        pedidos_tjsp.registrar_pedido(
+            db, config, result, resultado_id, agora or datetime.now(timezone.utc)
+        )
         _atualizar_status_consulta(consulta_id, org_id, db)
         return
 
@@ -2443,7 +2482,7 @@ def _atualizar_status_consulta(consulta_id: str, org_id: Optional[str], db) -> N
     """
     query = (
         db.table(RESULTADOS)
-        .select("tipo, status, erro_mensagem, " + ", ".join(_COLUNAS_EVIDENCIA))
+        .select("tipo, status, erro_mensagem, pedido_numero, " + ", ".join(_COLUNAS_EVIDENCIA))
         .eq("consulta_id", consulta_id)
         .is_("excluida_em", "null")
     )
@@ -2465,6 +2504,9 @@ def _atualizar_status_consulta(consulta_id: str, org_id: Optional[str], db) -> N
         if r["status"] in ("pendente", "processando", "na_fila")
         and not resultado_concluido(r)
         and not e_pendencia(r)
+        # Asked at the court, waiting (hours, days) for its PDF: nothing here
+        # is running, so the screens must not keep polling for it.
+        and not (r.get("pedido_numero") and pedido_em_aberto(r))
     )
 
     if still_pending > 0:
@@ -2542,7 +2584,8 @@ async def processar_consulta(
             "Configure em Configurações → Chaves de API."
         )
         logger.error("InfoSimples token missing for consulta %s", consulta_id)
-        resultado_ids = [r["id"] for r in resultados]
+        # Not a row whose pedido is already at the court: it lost nothing.
+        resultado_ids = [r["id"] for r in resultados if not r.get("pedido_numero")]
         for batch in in_batches(resultado_ids):
             db.table(RESULTADOS).update({
                 "status": "erro",
@@ -2554,8 +2597,15 @@ async def processar_consulta(
         }).eq("id", consulta_id).execute()
         return
 
-    # Only process resultados that are pending (skip already succeeded ones)
-    pending = [r for r in resultados if r["status"] == "pendente"]
+    # Only process resultados that are pending (skip already succeeded ones).
+    # A two-step type's `pendente` row is an upload slot, not a request
+    # (`registry.status_inicial`) — those are queued apart, below.
+    pending = [
+        r for r in resultados
+        if r["status"] == "pendente" and not e_tipo_com_pedido(r["tipo"])
+    ]
+    if _enfileirar_pedidos(consulta, resultados, db) and org_id:
+        schedule_tjsp(org_id, db, storage)
 
     tjsp_pending = [r for r in pending if r["tipo"] == TJSP_TIPO]
     non_tjsp_pending = [r for r in pending if r["tipo"] != TJSP_TIPO]
@@ -2630,7 +2680,31 @@ async def processar_consulta(
     _atualizar_status_consulta(consulta_id, org_id, db)
 
 
+def _enfileirar_pedidos(consulta: dict, resultados: list[dict], db) -> bool:
+    """The REQUESTED two-step rows of a consulta (`na_fila` with no pedido yet,
+    or parked on a pendência): what is missing is said now, not when the
+    queue's turn comes; the rest waits in `na_fila`. `True` = something is
+    queued. A human-filled row and an untouched upload slot are left alone."""
+    ha_fila = False
+    for r in resultados:
+        if (
+            not e_tipo_com_pedido(r["tipo"]) or r.get("pedido_numero") or preenchida(r)
+            or not (r["status"] == "na_fila" or e_pendencia(r))
+        ):
+            continue
+        pendencia = pendencia_pre_chamada(config_for(r["tipo"]), consulta)
+        db.table(RESULTADOS).update({
+            "status": "pendente" if pendencia else "na_fila", "erro_mensagem": pendencia,
+        }).eq("id", r["id"]).execute()
+        ha_fila = ha_fila or not pendencia
+    return ha_fila
+
+
 # --------------- Recovery ---------------
+
+
+def _pedido_interrompido(item: dict) -> bool:
+    return e_tipo_com_pedido(item.get("tipo")) and not item.get("arquivo_url")
 
 
 def recover_stale_processando(
@@ -2729,15 +2803,19 @@ def recover_stale_processando(
         len(terminal), STALE_PROCESSANDO_SECONDS,
     )
 
-    stale_ids = [item["id"] for item in terminal]
-    for batch in in_batches(stale_ids):
-        db.table(RESULTADOS).update({
-            "status": "erro",
-            "erro_mensagem": (
-                "Processamento expirou — a automação foi interrompida. "
-                "Tente reprocessar ou faça upload manual."
-            ),
-        }).in_("id", batch).execute()
+    for mensagem, stale_ids in (
+        (
+            "Processamento expirou — a automação foi interrompida. "
+            "Tente reprocessar ou faça upload manual.",
+            [i["id"] for i in terminal if not _pedido_interrompido(i)],
+        ),
+        # The answer to a billed pedido was lost: say it may exist.
+        (MSG_PEDIDO_SEM_RESPOSTA, [i["id"] for i in terminal if _pedido_interrompido(i)]),
+    ):
+        for batch in in_batches(stale_ids):
+            db.table(RESULTADOS).update({
+                "status": "erro", "erro_mensagem": mensagem,
+            }).in_("id", batch).execute()
 
     consultas: dict[str, Optional[str]] = {}
     for item in terminal:
@@ -2817,7 +2895,7 @@ def recover_stuck_processando(db) -> None:
     def _page(start: int, end: int):
         return (
             db.table(RESULTADOS)
-            .select("id, tipo, consulta_id, org_id")
+            .select("id, tipo, consulta_id, org_id, arquivo_url")
             .eq("status", "processando")
             .order("id")
             .range(start, end)
@@ -2831,8 +2909,21 @@ def recover_stuck_processando(db) -> None:
 
     logger.warning("Recovering %d stuck 'processando' items on startup", len(items))
 
+    # A two-step row never goes back to a queue by itself: its call may have
+    # reached the court, and asking again is a second billed pedido. One with a
+    # file was being READ — `recover_stale_processando` resumes that.
+    interrompidos = [item["id"] for item in items if _pedido_interrompido(item)]
+    for batch in in_batches(interrompidos):
+        db.table(RESULTADOS).update({
+            "status": "erro", "erro_mensagem": MSG_PEDIDO_SEM_RESPOSTA,
+        }).in_("id", batch).execute()
+    items_com_pedido = {item["id"] for item in items if e_tipo_com_pedido(item["tipo"])}
+
     tjsp_ids = [item["id"] for item in items if item["tipo"] == TJSP_TIPO]
-    non_tjsp_ids = [item["id"] for item in items if item["tipo"] != TJSP_TIPO]
+    non_tjsp_ids = [
+        item["id"] for item in items
+        if item["tipo"] != TJSP_TIPO and item["id"] not in items_com_pedido
+    ]
 
     for batch in in_batches(non_tjsp_ids):
         db.table(RESULTADOS).update({
@@ -2929,18 +3020,45 @@ def reprocessar_resultados(
     would make `processar_consulta` fire the request now, and a premature TJSP
     call RESETS their 30-minute counter — the retry would push the real
     attempt further away rather than closer.
+
+    A two-step row that already holds a recent pedido resumes FETCHING it (the
+    attempts start over) — never a second pedido; an old one is dropped and
+    asked again.
     """
+    from app.modules.certidoes import pedidos_tjsp
+
+    agora = datetime.now(timezone.utc)
     falhas = (
-        db.table(RESULTADOS).select("id, tipo").eq("consulta_id", consulta_id)
+        db.table(RESULTADOS).select(
+            "id, tipo, arquivo_url, confirmado_por, resultado_origem, " + ", ".join(PEDIDO_COLUNAS)
+        ).eq("consulta_id", consulta_id)
         .eq("org_id", str(org_id)).eq("status", "erro").is_("excluida_em", "null").execute()
     ).data or []
     if resultado_ids is not None:
         alvo = {str(i) for i in resultado_ids}
         falhas = [f for f in falhas if f["id"] in alvo]
+    # A two-step cell a human already filled (say, an upload that failed to be
+    # read) is re-read or replaced by the human, never asked for again.
+    falhas = [f for f in falhas if not (e_tipo_com_pedido(f.get("tipo")) and preenchida(f))]
     movidos: list[str] = []
+    for f in [f for f in falhas if f.get("pedido_numero")]:
+        retoma = pedido_recente(f, agora)
+        db.table(RESULTADOS).update(
+            {
+                **pedidos_tjsp.campos_aguardando(f["tipo"], f["pedido_numero"], f["pedido_data"], agora),
+                "pedido_proxima_em": agora.isoformat(),
+            } if retoma else {
+                "status": "na_fila", "erro_mensagem": None,
+                "pedido_numero": None, "pedido_data": None, "pedido_tentativas": None,
+                "pedido_proxima_em": None,
+            }
+        ).eq("id", f["id"]).eq("org_id", str(org_id)).execute()
+        movidos.append(f["id"])
+    falhas = [f for f in falhas if f["id"] not in movidos]
+    na_fila = [f["id"] for f in falhas if f.get("tipo") == TJSP_TIPO or e_tipo_com_pedido(f.get("tipo"))]
     for novo_status, grupo in (
-        ("pendente", [f["id"] for f in falhas if f.get("tipo") != TJSP_TIPO]),
-        ("na_fila", [f["id"] for f in falhas if f.get("tipo") == TJSP_TIPO]),
+        ("pendente", [f["id"] for f in falhas if f["id"] not in na_fila]),
+        ("na_fila", na_fila),
     ):
         for batch in in_batches(grupo):
             db.table(RESULTADOS).update({"status": novo_status, "erro_mensagem": None}).in_(
@@ -4127,7 +4245,29 @@ def _get_tjsp_last_request_at(org_id: str, db) -> Optional[datetime]:
     Fetches recent TJSP resultados and filters NULLs in Python rather than
     relying on supabase-py's `.not_.is_()` filter, which can silently return
     NULL rows depending on the client version.
+
+    The e-SAJ type asks the SAME source, so the later of the two counts; its
+    own column (`pedido_solicitado_em`) is read, because a manual upload moves
+    `api_requested_at` too.
     """
+    candidatos = [
+        t for t in (_ultimo_pedido_tjsp_legado(org_id, db), _ultimo_pedido_esaj(org_id, db)) if t
+    ]
+    return max(candidatos) if candidatos else None
+
+
+def _ultimo_pedido_esaj(org_id: str, db) -> Optional[datetime]:
+    corte = datetime.now(timezone.utc) - timedelta(seconds=TJSP_COOLDOWN_SECONDS)
+    rows = (
+        db.table(RESULTADOS).select("id, pedido_solicitado_em").eq("tipo", TJSP_ESAJ_TIPO)
+        .eq("org_id", str(org_id)).gte("pedido_solicitado_em", corte.isoformat())
+        .order("pedido_solicitado_em", desc=True).limit(1).execute()
+    ).data or []
+    valor = rows[0].get("pedido_solicitado_em") if rows else None
+    return datetime.fromisoformat(str(valor).replace("Z", "+00:00")) if valor else None
+
+
+def _ultimo_pedido_tjsp_legado(org_id: str, db) -> Optional[datetime]:
     result = db.table(RESULTADOS).select(
         "id, api_requested_at"
     ).eq("tipo", TJSP_TIPO).eq("org_id", str(org_id)).order(
@@ -4213,11 +4353,12 @@ async def _process_single_tjsp_item(
         _atualizar_status_consulta(consulta_id, org_id, db)
         return
 
-    config = config_for(TJSP_TIPO)
+    tipo = resultado.get("tipo") or TJSP_TIPO
+    config = config_for(tipo)
     if not config:
         logger.error(
             "TJSP queue: %r is not in CERTIDOES_CONFIG — resultado %s left queued",
-            TJSP_TIPO, resultado["id"],
+            tipo, resultado["id"],
         )
         return
 
@@ -4333,11 +4474,15 @@ def schedule_tjsp_for_org(
     if existing and not existing.done():
         return  # Already scheduled
 
+    # A row whose pedido is already made is `na_fila` too — waiting for its
+    # PDF (`pedidos_tjsp`), not for a turn to ask.
     queued = db.table(RESULTADOS).select(
-        "id, consulta_id, org_id"
-    ).eq("tipo", TJSP_TIPO).eq("status", "na_fila").eq(
+        "id, consulta_id, org_id, tipo"
+    ).in_("tipo", list(TIPOS_FILA_TJSP)).eq("status", "na_fila").eq(
         "org_id", str(org_id)
-    ).order("created_at").limit(1).execute()
+    ).is_("pedido_numero", "null").is_("excluida_em", "null").order(
+        "created_at"
+    ).limit(1).execute()
 
     items = queued.data or []
     if not items:
@@ -4376,8 +4521,10 @@ def schedule_all_pending_tjsp(
         return (
             db.table(RESULTADOS)
             .select("id, org_id")
-            .eq("tipo", TJSP_TIPO)
+            .in_("tipo", list(TIPOS_FILA_TJSP))
             .eq("status", "na_fila")
+            .is_("pedido_numero", "null")
+            .is_("excluida_em", "null")
             .order("id")
             .range(start, end)
             .execute()
@@ -4612,8 +4759,9 @@ def queued_tjsp_for_org(org_id: Any, db) -> list[dict]:
         return (
             db.table(RESULTADOS)
             .select("id, consulta_id, created_at")
-            .eq("tipo", TJSP_TIPO)
+            .in_("tipo", list(TIPOS_FILA_TJSP))
             .eq("status", "na_fila")
+            .is_("pedido_numero", "null")
             .eq("org_id", str(org_id))
             .order("created_at")
             .range(start, end)
@@ -4892,7 +5040,7 @@ def confirmar_resultado(
     """
     existing = (
         db.table(RESULTADOS)
-        .select("id, status, numero, emitida_em, resultado")
+        .select("id, status, numero, emitida_em, resultado, pedido_numero")
         .eq("id", resultado_id)
         .eq("org_id", str(org_id))
         .is_("excluida_em", "null")
@@ -4921,6 +5069,14 @@ def confirmar_resultado(
         # as a pendência forever (nothing will ever process a typed cell).
         patch["status"] = "sucesso"
         patch["erro_mensagem"] = None
+    if atual.get("status") == "na_fila" and atual.get("pedido_numero"):
+        # The human answered before the court did: stop fetching the PDF, and
+        # do not leave a filled cell spinning in the queue.
+        completa = all(campos.get(c, atual.get(c)) for c in ("resultado", "numero", "emitida_em"))
+        patch.update({
+            "status": "sucesso" if completa else "pendente",
+            "erro_mensagem": None, "pedido_proxima_em": None,
+        })
     updated = (
         db.table(RESULTADOS)
         .update(patch)
@@ -5441,6 +5597,7 @@ __all__ = [
     "executar_releitura",
     "kwargs_extracao_releitura",
     "mais_recente_por_tipo",
+    "pedido_em_aberto",
     "pode_reler",
     "preparar_releitura",
     "releitura_em_andamento",

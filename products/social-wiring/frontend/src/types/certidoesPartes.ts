@@ -68,6 +68,10 @@ export interface CertidaoParteCelula {
    *  CPF's CND Federal). `erro_mensagem` carries the pt-BR text. The cell stays
    *  uploadable (Enviar PDF). */
   pendencia?: "credencial_govbr" | "credencial_email" | "dados_parte" | null;
+  /** Certidão issued in two steps (TJSP): already asked for, the court's
+   *  document has not arrived. `erro_mensagem` carries the pt-BR text. Asking
+   *  again would be a second billed pedido. */
+  pedido?: { numero: string; data: string | null } | null;
   /** Empty AND optional for this deal (owner 2026-10-21: CRF/FGTS and the
    *  antigos proprietários' certidões are not required unless the deal opts
    *  in). Optional for older payloads. */
@@ -86,6 +90,8 @@ export interface CertidaoParteCelula {
     erro: string | null;
     em: string | null;
     resultado_id: string | null;
+    /** Asked at the court (TJSP), waiting for the PDF: nothing to poll for. */
+    aguardando_pedido?: boolean;
   } | null;
 }
 
