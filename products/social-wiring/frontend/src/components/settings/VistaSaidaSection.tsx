@@ -64,6 +64,7 @@ const MOTIVOS: Record<string, string> = {
   sem_nome: "Lead sem nome",
   sem_contato: "Lead sem telefone ou e-mail",
   sem_telefone: "Lead só com e-mail (o Vista exige telefone)",
+  nasceu_no_vista: "Lead que veio do próprio Vista",
   registro_removido: "Cadastro removido antes do envio",
   envio_mudou: "O envio foi ligado ou desligado antes de preparar",
 };

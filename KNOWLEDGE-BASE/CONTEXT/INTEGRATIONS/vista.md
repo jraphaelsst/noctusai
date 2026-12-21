@@ -2077,7 +2077,8 @@ decision of the owner. The switch stays `desligada`, and the sender itself refus
   Leads: `registro.registrar_lead(porta=)` at four doors: `digitado`, `venda` (a buyer registered in a sale, who may have no channel), `meta`, `julia`. A bulk
   backfill and a lead from before the switch (`modo_desde`) are not captured. A lead closed for a missing field is taken up again when it is filled in.
 - **Not sent, with the reason recorded:** a value that came from Vista, one of unknown origin, a cleared field, a client with no Vista link, a lead
-  from a portal or the site (Vista already receives those), a lead with no channel, name or phone.
+  from a portal or the site (Vista already receives those), a lead with no channel, name or phone, a lead born in Vista
+  (`leads.external_source='vista'`; also left out of the comparison below).
 - **Simulation** records per lead the route, the field names, the target broker and where `Interesse` came from (`vista_saida_mudancas.detalhe`).
 - **Read-only comparison** (`comparacao.py`; owner button, `POST /api/vista-saida/comparacao`, MCP `noctus.sw.vista_saida_comparar`, daily job for orgs not
   `desligada`): for each lead we would send, does Vista have that person, who created it, on which broker, same imóvel, how many minutes apart. It works with

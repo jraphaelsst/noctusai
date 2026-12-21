@@ -40,7 +40,7 @@ VEICULO_DA_VENDA = "Venda NoctusAI"
 #: Vista's own words for `Interesse` (`/clientes/listarConteudo`, read 2026-12-21): Locação, Venda, Venda e Aluguel, Visita, Aluguel
 INTERESSE = {"venda": "Venda", "locacao": "Locação"}
 INTERESSE_DO_IMOVEL = {"Venda": "Venda", "Aluguel": "Locação", "Venda e Aluguel": "Venda e Aluguel"}
-COLUNAS_LEAD = "id, cliente_id, cliente_nome, contato, contato_norm, contato_tipo, codigo_imovel, transacao, origem_id, created_at"
+COLUNAS_LEAD = "id, cliente_id, cliente_nome, contato, contato_norm, contato_tipo, codigo_imovel, transacao, origem_id, external_source, created_at"
 #: A lead from one of these reaches Vista by itself (the portals and the agency's site post to it): sending it would duplicate it.
 CATEGORIA_PORTAL = "portal"
 SLUGS_ALIMENTAM_VISTA = frozenset({"site"})
@@ -214,6 +214,8 @@ def prever_lead(client: Any, org_id: str, lead: dict, *, porta: Optional[str], c
     """The one place that decides whether and how a lead goes to Vista (the planner and the comparison both ask it).
 
     `lidos` = what this run already read (channels, imóveis), so a batch asks once per value and not once per lead."""
+    if lead.get("external_source") == registro.FONTE_VISTA:
+        return Previsao("nasceu_no_vista")
     lidos = {} if lidos is None else lidos
     canal = None
     if lead.get("origem_id"):

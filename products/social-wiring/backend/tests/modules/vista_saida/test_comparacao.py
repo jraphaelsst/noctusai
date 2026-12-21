@@ -72,6 +72,15 @@ def test_a_lead_we_would_not_send_is_counted_with_its_reason_and_costs_no_vista_
     assert r["fora"] == {"canal_alimenta_vista": 1} and fato is None
 
 
+def test_a_lead_born_in_vista_is_left_out_of_the_comparison_and_the_others_stay():
+    cena = Cena(modo=None, vista=[_vista()])
+    cena.lead(created_at=CHEGOU.isoformat(), external_source="vista")
+    for fonte in (None, "meta-lead-ads"):
+        cena.lead(created_at=CHEGOU.isoformat(), external_source=fonte)
+    r = cena.ponte.comparar(ORG)
+    assert (r["comparados"], r["fora"]) == (2, {}), "not read at all: the 1000-lead read is for the leads that reached us first"
+
+
 def test_a_found_lead_is_not_asked_about_again_and_a_missing_one_is_after_a_while():
     _, _, cena = _comparar([])
     assert cena.ponte.comparar(ORG)["fora"] == {"ja_comparado": 1}
