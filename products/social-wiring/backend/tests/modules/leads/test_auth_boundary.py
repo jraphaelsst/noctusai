@@ -71,6 +71,10 @@ _ROUTES = [
     ("post", f"/api/leads/vista-clientes/avisos/{_ALIAS_ID}/resolver", {"json": {"acao": "ignorada"}}),
     ("get", "/api/leads/vista-clientes/config", {}),
     ("put", "/api/leads/vista-clientes/config", {"json": {"importar_identidade": False}}),
+    # Leads born in Vista (read-only on Vista): calls Vista, creates leads, holds the switch.
+    ("post", "/api/leads/vista-leads/executar", {}),
+    ("get", "/api/leads/vista-leads/resumo", {}),
+    ("put", "/api/leads/vista-leads/config", {"json": {"ativa": False}}),
 ]
 
 

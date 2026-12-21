@@ -15365,6 +15365,58 @@ def _sw434_evento_ins(**over: str) -> str:
             f"    VALUES ({', '.join(vals.values())});")
 
 
+#: Migration 441 -- leads born in Vista, read-only: the switch, one fact per client, and the trigger that keeps them off the board.
+_M_441 = "441_vista_leads_leitura.sql"
+_T_441 = (f"{_S}.vista_leads_config", f"{_S}.vista_leads_eventos")
+_SW_441_PROBES: tuple[GuardProbe, ...] = (
+    _sw_junction_probe(
+        probe_id="sw441.vista_leads_config.desde", guard_name="vista_leads_config_desde", migration=_M_441,
+        rationale="Turning the reading on without a first date would make the first run choose how far back to import people.",
+        fixtures=(), tabelas=_T_441, sqlstate_condition=_CHECK, what="the reading turned on without a first date",
+        ops_sql=f"    INSERT INTO {_S}.vista_leads_config (org_id, ativa) VALUES (gen_random_uuid(), true);",
+    ),
+    _sw_junction_probe(
+        probe_id="sw441.vista_leads_eventos.lido", guard_name="vista_leads_eventos_lido", migration=_M_441,
+        rationale="A fact about a client names the client and what became of it: without the code the same person would be imported again.",
+        fixtures=(), tabelas=_T_441, sqlstate_condition=_CHECK, what="a client fact without its Vista code",
+        ops_sql=f"    INSERT INTO {_S}.vista_leads_eventos (org_id, tipo) VALUES (gen_random_uuid(), 'cliente_lido');",
+    ),
+    _sw_junction_probe(
+        probe_id="sw441.vista_leads_eventos.cliente_unique", guard_name="uq_vista_leads_cliente_lido", migration=_M_441,
+        rationale="The reading window overlaps on purpose, so every client is seen several times; this index is what keeps it one lead.",
+        fixtures=(), tabelas=_T_441, sqlstate_condition=_UNIQ, what="the same Vista client read twice",
+        ops_sql=(f"    INSERT INTO {_S}.vista_leads_eventos (org_id, tipo, vista_codigo, resultado)\n"
+                 "    SELECT o.id, 'cliente_lido', 'noc-probe', 'importado' FROM (SELECT gen_random_uuid() AS id) o, generate_series(1, 2);"),
+    ),
+    GuardProbe(
+        id="sw441.spawn_funil_card.vista_sem_card", product="social-wiring", schema=_SW_SCHEMA, guard_name="spawn_funil_card",
+        kind="write_allowed", migrations=(_M_441,),
+        rationale="A lead read from Vista opens no card, and every other lead still opens exactly one: both halves, through the real trigger.",
+        sql=_do_block("""
+DECLARE
+  v_org uuid := gen_random_uuid();
+  v_vista uuid := gen_random_uuid();
+  v_outro uuid := gen_random_uuid();
+  v_n_vista int;
+  v_n_outro int;
+BEGIN
+  IF to_regclass('social_wiring.vista_leads_eventos') IS NULL THEN
+    RAISE EXCEPTION 'NOC_PROBE:no_fixture: social_wiring.vista_leads_eventos does not exist (migration 441 not applied)';
+  END IF;
+  INSERT INTO social_wiring.leads (id, org_id, data_entrada, external_source, external_lead_id) VALUES (v_vista, v_org, CURRENT_DATE, 'vista', 'noc-probe');
+  INSERT INTO social_wiring.leads (id, org_id, data_entrada) VALUES (v_outro, v_org, CURRENT_DATE);
+  SELECT count(*) INTO v_n_vista FROM social_wiring.atendimentos WHERE lead_id = v_vista;
+  SELECT count(*) INTO v_n_outro FROM social_wiring.atendimentos WHERE lead_id = v_outro;
+  IF v_n_vista = 0 AND v_n_outro = 1 THEN
+    RAISE EXCEPTION 'NOC_PROBE:allowed: no card for the Vista lead, one for the other';
+  END IF;
+  RAISE EXCEPTION 'NOC_PROBE:violation: cards for the Vista lead=% (want 0), for the other=% (want 1)', v_n_vista, v_n_outro;
+END;
+"""),
+    ),
+)
+
+
 #: Migration 434 -- the EMPRESA box (numbers, sócio roles, document types, its events) and who takes part in which sale.
 _SW_434_PROBES: tuple[GuardProbe, ...] = (
     _sw434_probe(
@@ -16874,6 +16926,7 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_SW_431_PROBES,
     *_SW_432_PROBES,
     *_SW_434_PROBES,
+    *_SW_441_PROBES,
     *_SW_376_PROBES,
     *_SW_381_PROBES,
     *_SW_JULIA_CAPTACAO_PROBES,

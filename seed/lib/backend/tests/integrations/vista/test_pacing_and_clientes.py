@@ -1,6 +1,8 @@
 """Vista client pacing + backoff (NOC-REMEDIATE[rate-limit] closed) and the `list_clientes` seam."""
 from __future__ import annotations
 
+import json
+
 import httpx
 import pytest
 
@@ -9,6 +11,7 @@ from noctusai_lib.integrations.vista import (
     FakeVistaAdapter,
     VistaClient,
     VistaRateLimited,
+    VistaRESTAdapter,
     VistaUpstreamError,
     get_vista_adapter_for_org,
 )
@@ -112,3 +115,34 @@ async def test_fake_list_clientes_paginates_and_projects():
     itens, pag = await fake.list_clientes(page=2, page_size=3, fields=["Codigo", "Nome"])
     assert [i["Codigo"] for i in itens] == ["4", "5", "6"] and pag["total"] == 7 and pag["paginas"] == 3
     assert "SenhaWeb" not in itens[0]
+
+
+@pytest.mark.asyncio
+async def test_fake_list_clientes_filters_orders_and_projects_a_relation():
+    fake = FakeVistaAdapter(clientes=[
+        {"Codigo": c, "DataCadastro": d, "Celular": "x", "CorretorCliente": {"1": {"Codigo": "1"}}} for c, d in (("9", "2026-12-01"), ("10", "2026-12-20"), ("11", "2026-12-21"))])
+    itens, pag = await fake.list_clientes(fields=["Codigo", {"CorretorCliente": ["Codigo"]}], filter_={"DataCadastro": [">=", "2026-12-20"]}, order={"Codigo": "desc"})
+    assert [i["Codigo"] for i in itens] == ["11", "10"] and pag["total"] == 2 and set(itens[0]) == {"Codigo", "CorretorCliente"}
+    with pytest.raises(NotImplementedError):
+        await fake.list_clientes(filter_={"Nome": ["like", "%a%"]})
+
+
+@pytest.mark.asyncio
+async def test_real_list_clientes_sends_filter_and_order_and_drops_a_rejected_relation():
+    def responder(req, n):
+        if n == 1:
+            return httpx.Response(400, json={"status": 400, "message": ["Campo CorretorCliente n\u00e3o est\u00e1 dispon\u00edvel."]})
+        return httpx.Response(200, json={"1": {"Codigo": "1"}, "total": 1, "paginas": 1})
+
+    vistos: list[httpx.Request] = []
+
+    def wrap(req):
+        vistos.append(req)
+        return responder(req, len(vistos))
+
+    adapter = VistaRESTAdapter(base_url="https://x.vistahost.com.br", api_key=KEY, http_client=httpx.AsyncClient(transport=httpx.MockTransport(wrap)))
+    itens, _ = await adapter.list_clientes(
+        fields=["Codigo", {"CorretorCliente": ["Codigo"]}], filter_={"DataCadastro": [">=", "2026-12-20"]}, order={"Codigo": "desc"})
+    primeiro, segundo = (json.loads(r.url.params["pesquisa"]) for r in vistos)
+    assert itens == [{"Codigo": "1"}] and primeiro["filter"] == {"DataCadastro": [">=", "2026-12-20"]} and primeiro["order"] == {"Codigo": "desc"}
+    assert {"CorretorCliente": ["Codigo"]} in primeiro["fields"] and segundo["fields"] == ["Codigo"]
