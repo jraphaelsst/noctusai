@@ -1,0 +1,102 @@
+{
+  "request": {
+    "body": {
+      "celular": "+5511988880001",
+      "conjuge": {
+        "nome": "Davi Exemplo"
+      },
+      "estado_civil": "casado",
+      "nome": "Carla Exemplo"
+    },
+    "method": "POST",
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/vendedores"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "imovel": {
+          "codigo": "AP001",
+          "titulo": "Apartamento 3 quartos"
+        },
+        "no_catalogo": true,
+        "pendentes": [],
+        "pode_editar": true,
+        "vendedores": [
+          {
+            "cnpj": null,
+            "conjuge": {
+              "cpf": null,
+              "data_nascimento": null,
+              "email": null,
+              "endereco": {
+                "bairro": null,
+                "cep": null,
+                "cidade": null,
+                "complemento": null,
+                "logradouro": null,
+                "numero": null,
+                "uf": null
+              },
+              "estado_civil": null,
+              "falta": [
+                "telefone",
+                "email",
+                "cpf",
+                "rg",
+                "estado_civil"
+              ],
+              "id": "00000000-0000-4000-8000-000000000003",
+              "nacionalidade": null,
+              "nome": "Davi Exemplo",
+              "outros_telefones": [],
+              "profissao": null,
+              "regime_bens": null,
+              "rg": null,
+              "rg_orgao_expedidor": null,
+              "telefone": null
+            },
+            "cpf": null,
+            "data_nascimento": null,
+            "do_vista": false,
+            "email": null,
+            "endereco": {
+              "bairro": null,
+              "cep": null,
+              "cidade": null,
+              "complemento": null,
+              "logradouro": null,
+              "numero": null,
+              "uf": null
+            },
+            "estado_civil": "casado",
+            "falta": [
+              "email",
+              "cpf",
+              "rg"
+            ],
+            "id": "00000000-0000-4000-8000-000000000002",
+            "nacionalidade": null,
+            "nome": "Carla Exemplo",
+            "observacoes": null,
+            "origem": "manual",
+            "outros_telefones": [],
+            "pode_tirar": true,
+            "profissao": null,
+            "regime_bens": null,
+            "rg": null,
+            "rg_orgao_expedidor": null,
+            "telefone": "+5511988880001",
+            "tipo": "pessoa",
+            "veiculo_captacao": null
+          }
+        ],
+        "vista": {
+          "importado_em": "2026-12-01T12:00:01+00:00",
+          "status": "ok",
+          "tentado_em": "2026-12-01T12:00:00+00:00"
+        }
+      }
+    },
+    "status": 201
+  }
+}

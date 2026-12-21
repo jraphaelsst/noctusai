@@ -191,6 +191,20 @@ def construir() -> dict[str, dict[str, Any]]:
     g.cap("err_422_doc_sem_responsavel", m.chamar("POST", f"/{banco}/documentos/uploads", GERENTE, {
         "categoria": "matricula", "nome": "m.pdf", "mime": "application/pdf", "tamanho_bytes": 4}))
 
+    # the sellers of the lead's imóvel: nothing known yet, brought from Vista, registered / fixed / taken off by hand, and the refusals
+    m.com_vendedores()
+    vend = f"/{banco}/vendedores"
+    g.cap("vendedores_vazio", m.get(vend, GERENTE))
+    g.cap("vendedores_admin_so_le", m.get(vend, LEITOR))
+    dona = g.cap("vendedores_importar", m.chamar("POST", f"{vend}/importar", GERENTE, {})).json()["data"]["vendedores"][0]["id"]
+    g.cap("vendedores", m.get(vend, GERENTE))
+    g.cap("vendedor_editar", m.chamar("PUT", f"{vend}/{dona}", GERENTE, {"profissao": "Arquiteta", "conjuge": {"email": "bruno@exemplo.test"}}))
+    g.cap("err_422_vendedor_cpf", m.chamar("PUT", f"{vend}/{dona}", GERENTE, {"cpf": "11111111111"}))
+    g.cap("err_403_vendedor_admin", m.chamar("POST", vend, LEITOR, {"nome": "Carla Exemplo"}))
+    g.cap("vendedor_tirar", m.chamar("POST", f"{vend}/{dona}/desvincular", GERENTE, {}))
+    g.cap("vendedor_registrar", m.chamar("POST", vend, GERENTE, {"nome": "Carla Exemplo", "celular": "+5511988880001", "estado_civil": "casado",
+                                                                 "conjuge": {"nome": "Davi Exemplo"}}))
+
     g.cap("put_configuracao", m.chamar("PUT", "/configuracao", DONO, {"versao_base": 1, "conteudo": {"ativo": True, "motivos": [{"chave": "sem_interesse", "rotulo": "Sem interesse"}]}}))
     g.cap("put_equipe", m.chamar("PUT", f"/equipe/{LEITOR}", DONO, {"papeis": ["gerencia"]}))
 

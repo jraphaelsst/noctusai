@@ -22,7 +22,7 @@ export const REGIMES: Record<RegimeDeBens, string> = {
   comunhao_parcial: "Comunhão parcial de bens", comunhao_universal: "Comunhão universal de bens", separacao_total: "Separação total de bens",
   separacao_obrigatoria: "Separação obrigatória de bens", participacao_final_aquestos: "Participação final nos aquestos",
 };
-const ORIGEM_DO_DONO: Record<string, string> = { manual: "cadastrado à mão", matricula: "pela matrícula", atendimento: "pelo atendimento", venda: "por outra venda" };
+const ORIGEM_DO_DONO: Record<string, string> = { manual: "cadastrado à mão", matricula: "pela matrícula", atendimento: "pelo atendimento", venda: "por outra venda", vista: "pelo Vista" };
 const nomeDe = (e: { nome?: string | null; encontrado?: boolean }) => (e.encontrado === false ? "cadastro não encontrado" : e.nome ?? "Sem nome");
 
 /** What the drawer adds: who it is for, what they are, and (for a swap) who is there now. */
@@ -191,7 +191,8 @@ export function EnvolvidosDaVenda({ processoId }: { processoId: string }) {
             <div key={`${s.tipo}:${s.id}`} className="flex flex-wrap items-center justify-between gap-3 rounded-[11px] border border-dashed border-border px-4 py-3" data-testid="sugestao-vendedor">
               <span className="min-w-0"><span className="block font-medium">{s.nome ?? (s.tipo === "empresa" ? "Uma empresa" : "Uma pessoa")} é proprietári{s.tipo === "empresa" ? "a" : "o(a)"} deste imóvel no Social Wiring. É vendedor(a) nesta venda?</span>
                 <Meta>{[s.tipo === "empresa" ? "Empresa" : "Pessoa", s.origem ? `registrado ${ORIGEM_DO_DONO[s.origem] ?? s.origem}` : null,
-                  s.tipo === "empresa" ? (s.cnpj ? `CNPJ ${s.cnpj}` : null) : (s.cpf ? `CPF ${s.cpf}` : null)].filter(Boolean).join(" · ")}</Meta></span>
+                  s.tipo === "empresa" ? (s.cnpj ? `CNPJ ${s.cnpj}` : null) : (s.cpf ? `CPF ${s.cpf}` : null),
+                  s.conjuge?.nome ? `Cônjuge: ${s.conjuge.nome}` : null].filter(Boolean).join(" · ")}</Meta></span>
               <Btn type="button" busy={escrever.isPending || vincularParte.isPending} onClick={() => ligarDono(s)}
                 aria-label={`Ligar ${s.nome ?? "o proprietário"} como vendedor`}>Sim, ligar como vendedor</Btn>
             </div>
@@ -199,8 +200,8 @@ export function EnvolvidosDaVenda({ processoId }: { processoId: string }) {
           {d.sugestoes_de_conjuge.map((s) => {
             const parte = d.lados[s.lado].find((x) => x.id === s.cliente_id);
             return (
-              <div key={`${s.cliente_id}:${s.processo_id}`} className="flex flex-wrap items-center justify-between gap-3 rounded-[11px] border border-dashed border-border px-4 py-3" data-testid="sugestao-conjuge">
-                <span className="min-w-0"><span className="block font-medium">{s.nome ?? "A pessoa"} foi registrada como casada com {s.conjuge.nome ?? "outra pessoa"} em outra venda. É o mesmo cônjuge?</span>
+              <div key={`${s.cliente_id}:${s.processo_id ?? "cadastro"}`} className="flex flex-wrap items-center justify-between gap-3 rounded-[11px] border border-dashed border-border px-4 py-3" data-testid="sugestao-conjuge">
+                <span className="min-w-0"><span className="block font-medium">{s.nome ?? "A pessoa"} foi registrada como casada com {s.conjuge.nome ?? "outra pessoa"} {s.processo_id ? "em outra venda" : "no cadastro dela"}. É o mesmo cônjuge?</span>
                   <Meta>{s.regime_de_bens ? REGIMES[s.regime_de_bens] : "Regime não informado"}</Meta></span>
                 <Btn type="button" busy={escrever.isPending} disabled={!parte} onClick={() => parte && enviar({ evento: "conjuge_vinculado",
                   payload: { conjuge_de: parte.id, cliente_id: s.conjuge.cliente_id, regime_de_bens: s.regime_de_bens, data_casamento: s.data_casamento } })}>Sim, é o mesmo</Btn>

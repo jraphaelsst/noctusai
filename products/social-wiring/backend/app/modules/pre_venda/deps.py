@@ -26,6 +26,7 @@ from .errors import DomainError
 from .fontes import SupabaseFontes
 from .repo import SupabaseRepo
 from .service import PreVendaServico
+from .vendedores import VendedoresDoLead
 
 
 @lru_cache(maxsize=1)
@@ -45,6 +46,13 @@ def get_servico() -> PreVendaServico:
 def get_documentos(svc: PreVendaServico = Depends(get_servico), storage: Any = Depends(get_storage)) -> DocumentoLeadServico:
     """DI seam: the lead documents over the same service + the private blob store the sale's documents use."""
     return DocumentoLeadServico(svc, storage, svc.processos_repo)
+
+
+def get_vendedores(svc: PreVendaServico = Depends(get_servico)) -> VendedoresDoLead:
+    """DI seam: the sellers of a lead's imóvel over the same service, the scoped client and the org's own Vista adapter."""
+    from app.services.vista_credenciais import adapter_ou_none
+
+    return VendedoresDoLead(svc, get_scoped_admin_client("social_wiring"), adapter_ou_none)
 
 
 def require_assistant_bff(scope: str) -> Callable[..., Any]:

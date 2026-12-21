@@ -54,6 +54,11 @@ News may be recorded before the due day. A visit counts (`visitas`) only when co
 | GET `/numeros` | staff | | `{data: {totais, por_situacao[], por_corretor[], encerramentos[], silencio}}` |
 | GET `/{id}` | staff | | `{data: <case body, section 6>}` |
 | POST `/{id}/comandos/{comando}` | per command | `{expected_version, ...fields}` | `{data: <case body>}` |
+| GET `/{id}/vendedores` | staff, and the lead's own broker | | `{data: <sellers body, section 5d>}` |
+| POST `/{id}/vendedores` | `coordenacao`, `gerencia`, `dono` | `{nome, ...person fields, observacoes?, conjuge?}` | `201 {data: <sellers body>}` |
+| PUT `/{id}/vendedores/{vendedor_id}` | same | only the keys that change; `null` clears | `{data: <sellers body>}` |
+| POST `/{id}/vendedores/{vendedor_id}/desvincular` | same | `{}` | `{data: <sellers body>}` |
+| POST `/{id}/vendedores/importar` | same | `{}` | `{data: <sellers body>}`; `vista.status` says what Vista answered |
 
 "staff" = `dono`, `admin`, `coordenacao`, `gerencia`.
 
@@ -193,3 +198,26 @@ volta_em?}` (`origem` `banco`|`conosco`), `credito_recusado {proximo, volta_em?}
 now carries `forma_pagamento`. Metrics from event diffs: time in the credit column, approval rate (aprovado / (aprovado + recusado)), approvals by origin,
 refusals by what came next. The proposal form carries the approval over so the person is not asked twice (the composition field of the sale is owned by the
 sale-steps branch; the carry-over is wired to its contract name).
+
+## 5d. The sellers of the lead's imóvel (2026-12-21)
+
+The lead buys. Who sells is the owner of the imóvel the campaign advertised, and the owner's spouse. They belong to the IMÓVEL (`imovel_proprietarios`),
+not to the lead: registered once, every lead of the imóvel shows them. Migration 439.
+
+`<sellers body>` = `{imovel: {codigo, titulo}|null, no_catalogo, vendedores: [V], vista: {status, tentado_em, importado_em}|null, pode_editar, pendentes?[]}`.
+
+* `V` for a person = `P & {tipo: "pessoa", origem, pode_tirar, do_vista, observacoes, veiculo_captacao, conjuge: P|null}` where `P = {id, nome, telefone,
+  outros_telefones[], email, cpf (masked), rg (masked), rg_orgao_expedidor, data_nascimento, estado_civil, regime_bens, profissao, nacionalidade,
+  endereco{cep, logradouro, numero, complemento, bairro, cidade, uf}, falta[]}`. `falta` = keys still missing for a contract.
+* `V` for a company = `{tipo: "empresa", id, nome, cnpj, telefone, outros_telefones[], email, conjuge: null, falta: []}` plus the common fields.
+* `origem` = `manual|matricula|atendimento|venda|vista`.
+* **Who.** Read: staff and the lead's own broker; anybody else 404. Write: `coordenacao`, `gerencia`, `dono`; `admin` and the broker only read.
+* **Write body** (person fields): `nome, celular, email, cpf, rg, rg_orgao_expedidor, data_nascimento, estado_civil, regime_bens, profissao, nacionalidade,
+  endereco{...}`; the same inside `conjuge`. 422 names each field in `campos: [{chave, mensagem}]`, the spouse's prefixed `conjuge.`.
+  `pendentes` = fields a document had answered, held until an admin confirms.
+* **Vista.** `vista.status` = `lendo|ok|sem_proprietario|nao_publicado|nao_encontrado|ambiguo|incompleto|erro`. Job `pre_venda_vendedores_vista` (every 10
+  minutes, 5 imóveis per org) reads each imóvel that has a lead, once; `importar` asks again now. An empty field is filled; a different value of ours is
+  kept and becomes a `campo_divergente` notice. An owner taken off by hand never comes back. Nothing is written to Vista.
+  `proprietario_cadastro.vista_visto` keeps a digest per field of the last value seen, for a later three-way comparison.
+* **Errors.** 409 `lead_sem_imovel`, `vendedor_em_conflito`, `vista_nao_configurado`; 404 `vendedor_nao_encontrado`; 422 `campo_invalido`.
+* **Measures.** Owners linked per origin and date, imóveis per `vista.status`, time from the lead's arrival to a known seller, sellers with `falta` empty.

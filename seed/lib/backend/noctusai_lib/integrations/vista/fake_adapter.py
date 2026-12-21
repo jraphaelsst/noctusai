@@ -29,6 +29,7 @@ from noctusai_lib.integrations.vista.client import (
     VistaPermissionDenied,
     VistaRecordUnpublished,
     VistaWriteNotApplied,
+    exigir_campos_de_proprietario,
     validate_cliente_update_payload,
     validate_fotos_payload,
     validate_imovel_update_payload,
@@ -164,6 +165,9 @@ class FakeVistaAdapter:
         self._atualizacoes: list[tuple[str, dict[str, Any]]] = []
         self._registros: dict[str, dict[str, Any]] = {}
         self._erro_leitura: Optional[Exception] = None
+        #: codigo -> the owners of the listing (raw), or the error its read raises; and every read asked: `(codigo, fields)`.
+        self._proprietarios: dict[str, list[dict[str, Any]] | Exception] = {}
+        self.proprietarios_pedidos: list[tuple[str, list[str]]] = []
         # The `Video` relation, raw (dict-keyed or list, Vista's shape) + per-code errors (unpublished / unknown / 404).
         self._videos: dict[str, Any] = {}
         self._erros_videos: dict[str, Exception] = {}
@@ -249,6 +253,22 @@ class FakeVistaAdapter:
     async def list_imovel_fotos(self, codigo: str) -> list[ImovelFoto]:
         """Read-only photo gallery for one imóvel; ``[]`` when unseeded."""
         return parse_imovel_fotos(self._fotos.get(codigo, {}))
+
+    # ── Owners (`proprietarios` relation) ──
+
+    def add_imovel_proprietarios(self, codigo: str, proprietarios: list[dict[str, Any]] | Exception) -> None:
+        """Seed one listing's owners (Vista's own dicts) or the error its read raises (unpublished / unknown / down)."""
+        self._proprietarios[codigo] = proprietarios
+
+    async def list_imovel_proprietarios(self, codigo: str, *, fields: list[str]) -> list[dict[str, Any]]:
+        campos = exigir_campos_de_proprietario(fields)
+        self.proprietarios_pedidos.append((codigo, list(campos)))
+        achado = self._proprietarios.get(codigo)
+        if isinstance(achado, Exception):
+            raise achado
+        if achado is None and codigo not in self._imoveis:
+            raise VistaNotFound(404, f"imovel {codigo!r} does not exist", "/imoveis/detalhes")
+        return [{k: v for k, v in p.items() if k in campos} for p in (achado or [])]
 
     # ── Video surface ──
 

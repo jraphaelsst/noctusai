@@ -22,6 +22,10 @@ MENSAGENS: dict[str, str] = {
     "expected_version_obrigatorio": "Informe expected_version.",
     "idempotency_key_obrigatoria": "Informe o cabeçalho Idempotency-Key.",
     "idempotency_key_reuse": "Esta Idempotency-Key já foi usada com outro conteúdo.",
+    "lead_sem_imovel": "Este lead não tem um imóvel do nosso cadastro.",
+    "vendedor_nao_encontrado": "Este vendedor não está mais neste imóvel.",
+    "vendedor_em_conflito": "Não foi possível salvar este vendedor.",
+    "vista_nao_configurado": "O Vista não está configurado para esta empresa.",
     "servico_indisponivel": "Serviço indisponível. Tente novamente.",
 }
 

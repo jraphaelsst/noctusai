@@ -17,6 +17,7 @@ import { DocumentosLead } from "@/leads/components/DocumentosLead";
 import { Estados } from "@/leads/components/Estados";
 import { GavetaDaAcao } from "@/leads/components/Gavetas";
 import { ProximoPasso } from "@/leads/components/ProximoPasso";
+import { VendedoresDoLead } from "@/leads/components/VendedoresDoLead";
 import { PARAMS_TAREFAS, ehEquipe, leadKeys, useCasoLead, useConfiguracaoLead, useEuLead, useListaLeads, useRodarLead } from "@/leads/hooks";
 import type { CasoLead, CreditoLead, FormaPagamento, ImovelDaProposta } from "@/leads/types";
 
@@ -81,6 +82,7 @@ export default function LeadFicha() {
             { key: "resumo", label: "Resumo", render: () => (
               <ResumoLead caso={c} aoAbrir={ativo ? abrir : undefined}>
                 <ProximoPasso caso={c} ativo={ativo} rodar={rodar} aoAbrir={abrir} aoProposta={irParaProposta} aoFeito={feito} falhaAqui={!aberta} />
+                <VendedoresDoLead casoId={c.id} ativo={ativo} />
               </ResumoLead>
             ) },
             { key: "cliente", label: "Cliente", render: () => <ClienteLead caso={c} configuracao={configuracao.data} aoEditar={pode("salvar_perfil") ? () => abrir("salvar_perfil") : null} /> },
