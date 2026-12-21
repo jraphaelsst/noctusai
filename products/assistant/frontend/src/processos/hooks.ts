@@ -194,14 +194,16 @@ export function useVinculoDaParte(id: string) {
       const payload = corrige ? { lado, cliente_id, novo_cliente_id: novo_cliente_id ?? null } : { lado, cliente_id };
       const resposta = await getProcessosApi().comando(id, corrige ? "vinculo_da_parte_corrigido" : "parte_vinculada_ao_lead",
         // the parties' view carries the stream version too: the Documentos tab may not hold the ficha
-        { expected_version: versaoAtual(qc, id) ?? qc.getQueryData<PartesLeads>(processoKeys.partesLeads(id))?.versao, ...payload }, newKey());
+        { expected_version: versaoAtual(qc, id) ?? qc.getQueryData<PartesLeads>(processoKeys.partesLeads(id))?.versao
+            ?? qc.getQueryData<EnvolvidosDaVenda>(processoKeys.envolvidos(id))?.versao, ...payload }, newKey());
       return { resposta, partes: await getProcessosApi().partesLeads(id) };
     },
     targets: [
       ...respostaTargets(id, qc, (r: { resposta: ComandoResposta }) => r.resposta),
       { queryKey: processoKeys.partesLeads(id), commit: (_old: PartesLeads | undefined, r: { partes: PartesLeads }) => r.partes },
     ],
-    invalidate: derivados(id),
+    // the people of a side are also the parties of "everyone of the sale" (and its owner suggestions): read again in the background
+    invalidate: [...derivados(id), processoKeys.envolvidos(id)],
   });
 }
 

@@ -48,7 +48,7 @@ export interface InteresseCriarBody {
   origem?: "manual" | "campanha" | "permuta";
 }
 
-/** CONTRACT §4.2 (`origem ∈ manual|matricula|atendimento`). */
+/** CONTRACT §4.2 (`origem ∈ manual|matricula|atendimento|venda`; `venda` = a seller of a sale, migration 436). */
 export type PropriedadeItem = ImovelLinhaPessoa;
 
 export interface ItemsTotal<T> {
@@ -68,7 +68,7 @@ export interface ProprietarioDoImovel {
   documento: string | null;
   celular: string | null;
   email: string | null;
-  origem: "manual" | "matricula" | "atendimento";
+  origem: "manual" | "matricula" | "atendimento" | "venda";
   /** The matrícula names owners and this row did not come from it. */
   fora_da_matricula?: boolean;
   created_at: string | null;

@@ -246,6 +246,13 @@ def _envolvidos(c: Colecao) -> None:
     m.comando(pid, "participante_vinculado", {"papel": "comprador", "tipo": "empresa", "id": empresa}, GILSON)
     m.comando(pid, "participante_vinculado", {"papel": "representante_legal", "tipo": "pessoa", "id": procurador, "de_tipo": "empresa", "de_id": empresa}, GILSON)
     c.cap("partes_envolvidos", m.get(f"/{pid}/partes/envolvidos", GILSON))
+    # 2026-12-18: the imóvel's registered owner who is not in the sale yet is OFFERED as seller (never linked by itself)
+    m2 = Mundo(clock=lambda: CLOCK)
+    pid2 = m2.registrar()
+    dono = "5e5e5e5e-0000-4000-8000-0000000000e4"
+    m2.leads_sw.adicionar(ORG, PessoaSW(dono, "Proprietaria Exemplo", cpf="52998224725", estado_civil="solteiro"))
+    m2.leads_sw.adicionar_dono(ORG, "AP001", "pessoa", dono, origem="matricula")
+    c.cap("partes_envolvidos_dono_sugerido", m2.get(f"/{pid2}/partes/envolvidos", GILSON))
     c.cap("err_conjuge_e_a_propria_pessoa", m.comando(pid, "conjuge_vinculado", {"conjuge_de": vendedora, "cliente_id": vendedora}, GILSON))
 
 

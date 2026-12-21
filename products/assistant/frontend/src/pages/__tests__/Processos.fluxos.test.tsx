@@ -209,6 +209,15 @@ describe("a case: roles and sections", () => {
 });
 
 describe("nova proposta", () => {
+  // The golden request carries valida_ate 2026-12-17 and the form refuses a
+  // validity in the past, so the suite pins "today" before that day. Only Date
+  // is faked: the async waits keep real timers.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-10T12:00:00-03:00"));
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
   async function preencher() {
     await irAoPagamento();
     await pagarFinanciado("100000000");

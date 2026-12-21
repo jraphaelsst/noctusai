@@ -167,6 +167,7 @@ def _register_media_wiring() -> ModuleRegistration:
     from app.routers.imovel_video_youtube_router import router as imovel_video_youtube_router
     from app.routers.imovel_videos_vista_import_router import router as imovel_videos_vista_import_router
     from app.routers.imovel_video_youtube_reenvio_router import router as imovel_video_youtube_reenvio_router
+    from app.routers.documentos_caixa_router import router as documentos_caixa_router
     from app.routers.julia_especificacoes_router import router as julia_especificacoes_router
     from app.routers.julia_contatos_setoriais_router import router as julia_contatos_setoriais_router
     from app.routers.julia_conhecimento_editor_router import router as julia_conhecimento_editor_router
@@ -343,6 +344,7 @@ def _register_media_wiring() -> ModuleRegistration:
             imovel_video_youtube_router,
             imovel_videos_vista_import_router,
             imovel_video_youtube_reenvio_router,
+            documentos_caixa_router,
             julia_especificacoes_router,
             julia_contatos_setoriais_router,
             julia_conhecimento_editor_router,

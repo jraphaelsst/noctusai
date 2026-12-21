@@ -458,6 +458,10 @@ def _reconcile_imoveis(client: Any, org_id: UUID, report: BackfillReport) -> Non
         report.proprietarios_criados = proprietarios_service.reconcile_de_atendimentos(
             client, org_id
         )["criados"]
+        # a seller of a sale is the imóvel's owner (owner 2026-12-18): heals a link-time registration that failed
+        report.proprietarios_criados += proprietarios_service.reconcile_de_vendas(
+            client, org_id
+        )["criados"]
     except Exception:
         report.imoveis_reconcile_falhou = True
         logger.error(

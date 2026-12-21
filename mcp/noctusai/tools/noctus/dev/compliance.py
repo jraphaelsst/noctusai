@@ -9114,6 +9114,78 @@ def check_http_call_without_timeout(repo_root: Path | None = None, paths: list[s
 
 
 # ---------------------------------------------------------------------------
+# Keeper: documento_grava_pela_caixa (2026-12-16) -- a social-wiring document is stored only through the box seam.
+# Owner rule: every document tipo has ONE owner box (pessoa / empresa / imovel / negociacao; catalog
+# `fontes.CAIXA_DO_TIPO`). CONSTRUCTION: `app/services/documento_caixas.py::guardar` picks the box from the tipo and
+# refuses an unclassified tipo or a missing subject; this is the backstop. AST predicate in `documento_caixa_predicate.py`
+# (insert/upsert into a document table, or a call into a box store's write entry point, outside the seam).
+# Escape: `# NOC-REMEDIATE[documento-caixa]: <why>; tracked: <where> -- YYYY-MM-DD`. RATCHET:
+# `mcp/noctusai/tests/documento_grava_pela_caixa_baseline.json` ({"files": {relpath: count}}), shrink-only via
+# `--refresh-documento-grava-pela-caixa-baseline`. The listed legacy sites are the follow-up slices.
+# ---------------------------------------------------------------------------
+
+_DGC_BASELINE_REL = ("mcp", "noctusai", "tests", "documento_grava_pela_caixa_baseline.json")
+
+
+def _dgc_load_baseline(root: Path) -> dict[str, int]:
+    try:
+        data = json.loads(root.joinpath(*_DGC_BASELINE_REL).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {str(k): int(v) for k, v in dict(data.get("files", {})).items()}
+
+
+def refresh_documento_grava_pela_caixa_baseline(repo_root: Path | None = None) -> dict[str, int]:
+    """Write the baseline. First run records the current legacy sites; afterwards it only SHRINKS
+    (min(current, recorded); fixed files drop out) -- a new site is never ratified here."""
+    from tools.noctus.dev import documento_caixa_predicate as _dgc
+
+    root = repo_root or REPO_ROOT
+    current = {rel: len(h) for rel, h in _dgc.scan(root).items()}
+    path = root.joinpath(*_DGC_BASELINE_REL)
+    if path.exists():
+        old = _dgc_load_baseline(root)
+        new = {p: min(c, old[p]) for p, c in current.items() if p in old}
+    else:
+        new = current
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"files": dict(sorted(new.items()))}, indent=2) + "\n", encoding="utf-8")
+    return new
+
+
+def check_documento_grava_pela_caixa(repo_root: Path | None = None, paths: list[str] | None = None) -> list[dict]:
+    """A social-wiring document is stored only through `app/services/documento_caixas.py::guardar`, which puts it
+    in the owner box of its tipo. Flags (AST) any insert/upsert into a document table and any call into a box
+    store's write entry point outside the seam, above the file's ratchet baseline. ``paths`` narrows REPORTING.
+    Severity high."""
+    from tools.noctus.dev import documento_caixa_predicate as _dgc
+
+    root = repo_root or REPO_ROOT
+    baseline = _dgc_load_baseline(root)
+    scope = {p.replace("\\", "/") for p in paths} if paths else None
+    issues: list[dict] = []
+    for rel, hits in _dgc.scan(root).items():
+        if scope is not None and rel not in scope:
+            continue
+        allowed = baseline.get(rel, 0)
+        if len(hits) <= allowed:
+            continue
+        where = ", ".join(f"L{a.linha} {a.o_que}" for a in hits[:6])
+        issues.append({
+            "severity": "high",
+            "file": rel,
+            "issue": (
+                f"{len(hits)} document write(s) outside the box seam (baseline {allowed}): {where}. Every document "
+                "tipo has ONE owner box (owner rule 2026-12-16); store it with "
+                "`app.services.documento_caixas.guardar(tipo_documento=..., sujeitos=Sujeitos(...))`, which picks the "
+                "box from `fontes.CAIXA_DO_TIPO` and records where it landed. A justified exception: "
+                "`# NOC-REMEDIATE[documento-caixa]: <why>; tracked: <where> -- YYYY-MM-DD`."
+            ),
+        })
+    return issues
+
+
+# ---------------------------------------------------------------------------
 # Keeper: config_sem_tela (2026-12-10) -- an owner/admin CONFIGURATION or PERMISSION write endpoint that no frontend calls.
 # Same failure 3x in one day (assistant: pre_venda `PUT /equipe/{user_id}` role grants, `PUT /configuracao` lead config, processos
 # owner-only `processo_arquivado`), each fixed by hand-writing to the prod DB. It is `product-internal-wiring` ("a page owns its

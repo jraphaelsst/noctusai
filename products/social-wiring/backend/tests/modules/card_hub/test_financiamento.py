@@ -2,8 +2,11 @@
 
 WHAT THESE PIN
 --------------
-- one set per ATENDIMENTO, not per person (a certidão de casamento belongs to
-  the transaction, not to either spouse);
+- 🔴 the tab is a screen, not a store (migration 435): the person's papers
+  (certidão de casamento, IR, FGTS...) land in the PERSON box
+  (`cliente_documentos`, the deal kept as provenance) and the deal's own
+  papers (ITBI, proposta/contrato) in `atendimento_documentos`; the tab
+  lists both plus legacy deal rows not yet moved, never a file twice;
 - `situacao` is three-valued — "pendente" is not "recusado";
 - 🔴 every CONTENT read appends to the access log, and listing metadata does
   NOT. An imposto de renda com recibo de entrega is a person's full declared
@@ -25,7 +28,7 @@ import pytest
 from noctusai_lib.primitives.exceptions import ValidationError_
 
 from app.modules.card_hub import financiamento_service as svc
-from tests.modules.card_hub.conftest import ORG_ID, cliente_row
+from tests.modules.card_hub.conftest import ORG_ID, cliente_row, documento_tipo_row
 
 PDF = ("ir.pdf", b"%PDF-1.7 fake", "application/pdf")
 
@@ -57,7 +60,33 @@ def _seed(scoped):
     scoped.set_table_data("atendimento_financiamento", [])
     scoped.set_table_data("atendimento_documentos", [])
     scoped.set_table_data("atendimento_documento_acessos", [])
+    # The person box (migration 435): the person tipos of this tab are
+    # `cliente_documento_tipos` rows, stored in `cliente_documentos`.
+    scoped.set_table_data("cliente_documento_tipos", [
+        documento_tipo_row(t, categoria="financeiro", retencao_dias=None) for t in svc.TIPOS_DA_PESSOA
+    ])
+    scoped.set_table_data("cliente_documentos", [])
+    scoped.set_table_data("cliente_documento_acessos", [])
+    scoped.set_table_data("documento_caixa_eventos", [])
+    # The imóvel box (owner 2026-12-18): the deal's imóvel rows are read too.
+    scoped.set_table_data("atendimento_negociacao", [])
+    scoped.set_table_data("imovel_registry", [])
+    scoped.set_table_data("imovel_documentos", [])
+    scoped.set_table_data("imovel_documento_acessos", [])
     return cid, aid
+
+
+def _imovel_do_negocio(scoped, aid, codigo="ONE100"):
+    scoped.set_table_data("atendimento_negociacao", [{"atendimento_id": aid, "org_id": ORG_ID, "imovel_codigo": codigo}])
+    scoped.set_table_data("imovel_registry", [{"org_id": ORG_ID, "codigo_canonical": codigo, "vinculado_a": None}])
+
+
+def _doc_do_imovel(codigo, tipo="matricula", **extra):
+    did = str(uuid4())
+    return {"id": did, "org_id": ORG_ID, "codigo": codigo, "tipo_documento": tipo, "nome_original": "m.pdf",
+            "mime_type": "application/pdf", "tamanho_bytes": 3, "storage_path": f"{ORG_ID}/imoveis/{codigo}/{did}",
+            "enviado_por": None, "deleted_at": None, "extracao_status": "pendente",
+            "created_at": "2026-01-03T00:00:00+00:00", **extra}
 
 
 def _upload(client, cid, *, tipo="certidao_casamento", arquivo=PDF):
@@ -206,7 +235,7 @@ class TestDocuments:
         """🔴 Migration 057's object-RLS policies match on the FIRST path
         segment. A key shaped any other way is readable across orgs."""
         cid, aid = _seed(scoped)
-        _upload(client, cid)
+        _upload(client, cid, tipo="comprovante_itbi")  # a deal (negociação) document
         rows = scoped.table("atendimento_documentos").select("*").execute().data
         assert rows
         assert rows[0]["storage_path"].startswith(f"{ORG_ID}/atendimentos/{aid}/")
@@ -331,3 +360,111 @@ class TestEachSurfaceNamesItsOwnAccessLog:
 
         assert imovel_docs.STORE.acessos_table == "imovel_documento_acessos"
         assert svc.STORE.acessos_table == "atendimento_documento_acessos"
+
+
+class TestTheOwnerBox:
+    """Owner rule 2026-12-16: every document tipo has ONE owner box."""
+
+    def test_a_persons_document_is_stored_on_the_person_with_the_deal_as_provenance(
+        self, client, scoped, fake_storage
+    ):
+        cid, aid = _seed(scoped)
+        r = _upload(client, cid, tipo="imposto_renda_com_recibo")
+        assert r.status_code == 200
+        assert r.json()["caixa"] == "pessoa"
+        assert scoped.table("atendimento_documentos").select("*").execute().data == []
+        rows = scoped.table("cliente_documentos").select("*").execute().data
+        assert [(x["cliente_id"], x["tipo_documento"], x["atendimento_origem_id"]) for x in rows] == [
+            (cid, "imposto_renda_com_recibo", aid)
+        ]
+        assert rows[0]["storage_path"].startswith(f"{ORG_ID}/clientes/{cid}/")
+
+    def test_a_deal_document_stays_on_the_deal(self, client, scoped, fake_storage):
+        cid, aid = _seed(scoped)
+        r = _upload(client, cid, tipo="comprovante_itbi")
+        assert r.json()["caixa"] == "negociacao"
+        assert scoped.table("cliente_documentos").select("*").execute().data == []
+        assert len(scoped.table("atendimento_documentos").select("*").execute().data) == 1
+
+    def test_each_stored_document_appends_one_box_event(self, client, scoped, fake_storage):
+        cid, aid = _seed(scoped)
+        _upload(client, cid, tipo="extratos_fgts")
+        _upload(client, cid, tipo="comprovante_itbi")
+        eventos = scoped.table("documento_caixa_eventos").select("*").execute().data
+        assert sorted((e["tipo_evento"], e["caixa"], e["tipo_documento"]) for e in eventos) == [
+            ("documento_guardado", "negociacao", "comprovante_itbi"),
+            ("documento_guardado", "pessoa", "extratos_fgts"),
+        ]
+
+    def test_the_tab_lists_person_and_legacy_deal_rows_without_duplicates(
+        self, client, scoped, fake_storage
+    ):
+        cid, aid = _seed(scoped)
+        novo = _upload(client, cid, tipo="carteira_trabalho").json()["id"]
+        legado_id, movido_id = str(uuid4()), str(uuid4())
+        base = {"org_id": ORG_ID, "atendimento_id": aid, "nome_original": "x.pdf", "mime_type": "application/pdf",
+                "tamanho_bytes": 3, "categoria_lgpd": "financeiro", "enviado_por": None, "deleted_at": None,
+                "created_at": "2026-01-01T00:00:00+00:00", "extracao_status": None}
+        scoped.table("atendimento_documentos").insert([
+            {**base, "id": legado_id, "storage_path": f"{ORG_ID}/atendimentos/{aid}/{legado_id}",
+             "tipo_documento": "certidao_casamento"},
+            {**base, "id": movido_id, "storage_path": f"{ORG_ID}/atendimentos/{aid}/{movido_id}",
+             "tipo_documento": "extratos_fgts"},
+        ]).execute()
+        # A legacy row and its person copy both live (mid-move): the file is listed once.
+        scoped.table("cliente_documentos").insert({
+            "id": str(uuid4()), "org_id": ORG_ID, "cliente_id": cid, "tipo_documento": "extratos_fgts",
+            "storage_path": f"{ORG_ID}/atendimentos/{aid}/{movido_id}", "nome_original": "x.pdf",
+            "mime_type": "application/pdf", "tamanho_bytes": 3, "categoria_lgpd": "financeiro",
+            "documento_origem_id": movido_id, "deleted_at": None, "created_at": "2026-01-02T00:00:00+00:00",
+        }).execute()
+        docs = client.get(f"/api/clientes/{cid}/financiamento", headers=_auth()).json()["documentos"]
+        assert sorted((d["id"], d["caixa"]) for d in docs) == sorted(
+            [(novo, "pessoa"), (legado_id, "negociacao"), (movido_id, "negociacao")]
+        )
+
+    def test_the_tab_lists_the_deals_imovel_rows_once_and_archive_only(self, client, scoped, fake_storage):
+        """Owner 2026-12-18: property papers live on the imóvel; the deal's tab reads them, never twice, and does
+        not wait on their readings (those belong to the imóvel page)."""
+        cid, aid = _seed(scoped)
+        _imovel_do_negocio(scoped, aid)
+        legado_id = str(uuid4())
+        caminho = f"{ORG_ID}/atendimentos/{aid}/{legado_id}"
+        scoped.table("atendimento_documentos").insert({
+            "id": legado_id, "org_id": ORG_ID, "atendimento_id": aid, "tipo_documento": "guia_itbi",
+            "nome_original": "g.pdf", "mime_type": "application/pdf", "tamanho_bytes": 3, "categoria_lgpd": "financeiro",
+            "storage_path": caminho, "enviado_por": None, "deleted_at": None,
+            "created_at": "2026-01-01T00:00:00+00:00", "extracao_status": None}).execute()
+        matricula = _doc_do_imovel("ONE100")
+        mesmo_arquivo = _doc_do_imovel("ONE100", "guia_iptu", storage_path=caminho)
+        outro_imovel = _doc_do_imovel("ONE999")
+        scoped.set_table_data("imovel_documentos", [matricula, mesmo_arquivo, outro_imovel])
+        docs = client.get(f"/api/clientes/{cid}/financiamento", headers=_auth()).json()["documentos"]
+        assert sorted((d["id"], d["caixa"]) for d in docs) == sorted(
+            [(legado_id, "negociacao"), (matricula["id"], "imovel")])
+        do_imovel = next(d for d in docs if d["caixa"] == "imovel")
+        assert do_imovel["grupo"] == "imovel" and do_imovel["extracao_status"] is None
+        r = client.get(f"/api/clientes/{cid}/financiamento/documentos/{matricula['id']}/url", headers=_auth())
+        assert r.status_code == 200
+        r = client.get(f"/api/clientes/{cid}/financiamento/documentos/{outro_imovel['id']}/url", headers=_auth())
+        assert r.status_code == 404
+
+    def test_a_deal_without_an_imovel_lists_no_imovel_rows(self, client, scoped, fake_storage):
+        cid, aid = _seed(scoped)
+        scoped.set_table_data("imovel_documentos", [_doc_do_imovel("ONE100")])
+        docs = client.get(f"/api/clientes/{cid}/financiamento", headers=_auth()).json()["documentos"]
+        assert docs == []
+
+    def test_a_person_document_opens_deletes_and_keeps_its_log_through_the_tab(
+        self, client, scoped, fake_storage
+    ):
+        cid, aid = _seed(scoped)
+        did = _upload(client, cid, tipo="imposto_renda_com_recibo").json()["id"]
+        r = client.get(f"/api/clientes/{cid}/financiamento/documentos/{did}/url", headers=_auth())
+        assert r.status_code == 200
+        r = client.delete(f"/api/clientes/{cid}/financiamento/documentos/{did}?motivo=errado", headers=_auth())
+        assert r.status_code == 204
+        log = client.get(f"/api/clientes/{cid}/financiamento/documentos/{did}/acessos", headers=_auth()).json()
+        assert [i["acao"] for i in log["items"]] == ["delete", "view"]
+        docs = client.get(f"/api/clientes/{cid}/financiamento", headers=_auth()).json()["documentos"]
+        assert docs == []

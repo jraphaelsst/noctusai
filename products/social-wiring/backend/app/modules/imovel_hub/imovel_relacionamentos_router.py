@@ -71,9 +71,10 @@ def remover_propriedade_cliente_route(
     auth=Depends(get_current_user_org),
     client=Depends(get_imovel_hub_client),
 ) -> Response:
-    _user, org_id = auth_parts(auth)
+    user, org_id = auth_parts(auth)
     proprietarios_service.remover(
-        client, org_id, propriedade_id=propriedade_id, cliente_id=cliente_id
+        client, org_id, propriedade_id=propriedade_id, cliente_id=cliente_id,
+        usuario_id=getattr(user, "id", None),
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -112,9 +113,10 @@ def remover_propriedade_empresa_route(
     auth=Depends(get_current_user_org),
     client=Depends(get_imovel_hub_client),
 ) -> Response:
-    _user, org_id = auth_parts(auth)
+    user, org_id = auth_parts(auth)
     proprietarios_service.remover(
-        client, org_id, propriedade_id=propriedade_id, empresa_id=empresa_id
+        client, org_id, propriedade_id=propriedade_id, empresa_id=empresa_id,
+        usuario_id=getattr(user, "id", None),
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

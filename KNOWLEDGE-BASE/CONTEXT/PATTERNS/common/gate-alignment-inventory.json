@@ -1066,6 +1066,15 @@
    "new": false,
    "declared": "2026-11-14"
   },
+  "keeper:check-documento-grava-pela-caixa": {
+   "mechanism": "write-path: products/social-wiring/backend/app/services/documento_caixas.py::guardar",
+   "owner": "backend-engineer",
+   "placement": "warn",
+   "standard": "",
+   "new": true,
+   "declared": "2026-12-16",
+   "source": "products/social-wiring/backend/app/modules/card_hub/proveniencia/fontes.py"
+  },
   "keeper:check-eight-way-sync": {
    "severity": "",
    "kind": "keeper",
@@ -4220,6 +4229,18 @@
    "branch": "chore/keeper-config-sem-tela",
    "gates": [
     "keeper:check-config-sem-tela"
+   ]
+  },
+  {
+   "id": "D56",
+   "decision": "A social-wiring document is stored only through documento_caixas.guardar, in the owner box of its tipo (owner rule 2026-12-16)",
+   "home": "products/social-wiring/backend/app/modules/card_hub/proveniencia/fontes.py",
+   "construction": "write-path: products/social-wiring/backend/app/services/documento_caixas.py::guardar",
+   "gate": "keeper:check-documento-grava-pela-caixa",
+   "telemetry": "cli exit wrapper -> guard-events.ndjson",
+   "branch": "pending:keeper:check-documento-grava-pela-caixa",
+   "gates": [
+    "keeper:check-documento-grava-pela-caixa"
    ]
   }
  ]

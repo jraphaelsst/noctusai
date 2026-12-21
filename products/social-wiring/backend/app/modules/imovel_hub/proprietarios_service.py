@@ -3,12 +3,24 @@
 Contract `atendimento-partes-imoveis` §4.2. Feeds the person page "Imóveis que
 possui", the batched read per imóvel (`por_codigos`) and permuta intros.
 An owner is a PF (`cliente_id`) XOR a PJ (`empresa_id`); one LIVE row per
-(imóvel, owner); `origem` ∈ manual | matricula | atendimento.
+(imóvel, owner); `origem` ∈ manual | matricula | atendimento | venda.
+
+Every link and every removal is an event of the imóvel's action register
+(`imovel_historico` `proprietario_vinculado` / `proprietario_desvinculado`),
+written by the SQL functions of migration 436 in the SAME transaction as the
+row (`imovel_proprietario_vincular` / `imovel_proprietario_desvincular`).
 
 WHO WRITES WHAT
 ---------------
-* `manual`        — a human, through the HTTP surface. The ONLY origem a human
-                    may remove (§4.2: derived rows ⇒ 409 `PROPRIEDADE_DERIVADA`).
+* `manual`        — a human, through the HTTP surface.
+* `venda`         — a seller (person or company) linked to a sale that has an
+                    imóvel (`processos` policy `_registrar_proprietarios`, via
+                    `vincular_da_venda`; owner 2026-12-18). Taking the seller off
+                    the sale removes NOTHING: ownership is a fact about the
+                    imóvel. `reconcile_de_vendas` heals a failed registration.
+                    `manual` and `venda` are the origens a human may remove
+                    (the explicit action); the others are derived from a
+                    document (§4.2: ⇒ 409 `PROPRIEDADE_DERIVADA`).
 * `atendimento`   — migration 183 backfilled historical vendedor partes ×
                     negociação imóvel; `reconcile_de_atendimentos` keeps that
                     true going forward (called from the clientes sweep).
@@ -76,6 +88,13 @@ CLIENTES_TABLE = "clientes"
 ORIGEM_MANUAL = "manual"
 ORIGEM_MATRICULA = "matricula"
 ORIGEM_ATENDIMENTO = "atendimento"
+ORIGEM_VENDA = "venda"
+#: the origens a human may remove (the explicit action, owner 2026-12-18); the rest come from a document
+ORIGENS_REMOVIVEIS = (ORIGEM_MANUAL, ORIGEM_VENDA)
+RPC_VINCULAR = "imovel_proprietario_vincular"
+RPC_DESVINCULAR = "imovel_proprietario_desvincular"
+#: sales per `processo_envolvidos` read in `reconcile_de_vendas` (each has a handful of sellers: far under the 1 000-row cap)
+_LOTE_VENDAS = 100
 
 
 def _t(client: Any, name: str):
@@ -157,6 +176,35 @@ def _linhas_do_par(client: Any, org_id: UUID, codigo: str, coluna: str, valor: s
     )
 
 
+def _rpc_um(client: Any, nome: str, params: dict) -> dict:
+    data = client.rpc(nome, params).execute().data
+    if isinstance(data, list):
+        data = data[0] if data else {}
+    return data or {}
+
+
+def _vincular(
+    client: Any,
+    org_id: UUID,
+    *,
+    codigo: str,
+    coluna: str,
+    valor: str,
+    origem: str,
+    processo_id: Optional[str] = None,
+    usuario_id: Optional[Any] = None,
+    reviver: bool = True,
+) -> dict:
+    """Migration 436 `imovel_proprietario_vincular`: the row (insert, or revive a soft-deleted pair when `reviver`) AND its
+    `proprietario_vinculado` event in one transaction. `{id, evento}`; `evento` None when an owner in force already existed."""
+    return _rpc_um(client, RPC_VINCULAR, {
+        "p_org": str(org_id), "p_codigo": codigo,
+        "p_cliente": valor if coluna == "cliente_id" else None, "p_empresa": valor if coluna == "empresa_id" else None,
+        "p_origem": origem, "p_processo": str(processo_id) if processo_id else None,
+        "p_por": str(usuario_id) if usuario_id else None, "p_reviver": reviver,
+    })
+
+
 def adicionar(
     client: Any,
     org_id: UUID,
@@ -166,7 +214,7 @@ def adicionar(
     empresa_id: Optional[UUID] = None,
     usuario_id: Optional[Any] = None,
 ) -> dict:
-    """§4.2 `POST` — origem `manual`; revives a soft-deleted pair."""
+    """§4.2 `POST` — origem `manual`; revives a soft-deleted pair. Row + event in one transaction (migration 436)."""
     coluna, valor = _coluna_dono(cliente_id, empresa_id)
     if cliente_id:
         ensure_cliente(client, org_id, cliente_id)
@@ -178,27 +226,10 @@ def adicionar(
     if any(r.get("deleted_at") is None for r in existentes):
         raise ConflictError("Este imóvel já consta como propriedade.", resource=TABLE)
 
-    por_usuario = str(usuario_id) if usuario_id else None
-    if existentes:
-        alvo = max(existentes, key=lambda r: str(r.get("created_at") or ""))
-        patch = {"deleted_at": None, "origem": ORIGEM_MANUAL, "created_by": por_usuario}
-        _t(client, TABLE).update(patch).eq("org_id", str(org_id)).eq(
-            "id", str(alvo["id"])
-        ).execute()
-        row = {**alvo, **patch}
-    else:
-        row = {
-            "id": str(uuid4()),
-            "org_id": str(org_id),
-            "codigo": canonico,
-            "cliente_id": str(cliente_id) if cliente_id else None,
-            "empresa_id": str(empresa_id) if empresa_id else None,
-            "origem": ORIGEM_MANUAL,
-            "created_by": por_usuario,
-            "created_at": rel.agora(),
-            "deleted_at": None,
-        }
-        _t(client, TABLE).insert(row).execute()
+    out = _vincular(client, org_id, codigo=canonico, coluna=coluna, valor=valor, origem=ORIGEM_MANUAL, usuario_id=usuario_id)
+    if not out.get("evento"):                         # someone registered it between our read and the write
+        raise ConflictError("Este imóvel já consta como propriedade.", resource=TABLE)
+    row = next(r for r in _linhas_do_par(client, org_id, canonico, coluna, valor) if str(r["id"]) == str(out["id"]))
     imovel = busca_service.enriquecer(client, org_id, [canonico]).get(canonico)
     return rel.linha_pessoa(row, imovel)
 
@@ -210,8 +241,10 @@ def remover(
     propriedade_id: UUID,
     cliente_id: Optional[UUID] = None,
     empresa_id: Optional[UUID] = None,
+    usuario_id: Optional[Any] = None,
 ) -> None:
-    """§4.2 `DELETE` — soft; only `origem="manual"` (derived ⇒ 409)."""
+    """§4.2 `DELETE` — soft, the explicit removal of an ownership: `manual` or `venda` (a seller taken off a sale keeps it; this is the
+    action that removes it). Derived from a document (matrícula / atendimento) ⇒ 409. Row + `proprietario_desvinculado` in one transaction."""
     coluna, valor = _coluna_dono(cliente_id, empresa_id)
     rows = (
         _vivas(
@@ -226,7 +259,7 @@ def remover(
     ).data or []
     if not rows:
         raise NotFoundError("propriedade", str(propriedade_id))
-    if rows[0].get("origem") != ORIGEM_MANUAL:
+    if rows[0].get("origem") not in ORIGENS_REMOVIVEIS:
         raise AppException(
             code="PROPRIEDADE_DERIVADA",
             message=(
@@ -235,9 +268,53 @@ def remover(
             ),
             status_code=409,
         )
-    _t(client, TABLE).update({"deleted_at": rel.agora()}).eq(
-        "org_id", str(org_id)
-    ).eq("id", str(propriedade_id)).execute()
+    _rpc_um(client, RPC_DESVINCULAR, {"p_org": str(org_id), "p_id": str(propriedade_id),
+                                       "p_por": str(usuario_id) if usuario_id else None})
+
+
+# ── the sale side (owner 2026-12-18: the house's owner IS the seller's record) ──
+
+
+def donos_para_a_venda(client: Any, org_id: UUID, codigo: str) -> list[dict]:
+    """The imóvel's owners in force as the sale needs them: `[{tipo: pessoa|empresa, id, origem, processo_id}]`, oldest first (a Vista
+    código linked to a manual imóvel also lists the manual one's, `vinculo_legal`). A código outside the org's catalog has none."""
+    canonico = busca_service.canonical(codigo or "")
+    if not _no_catalogo(client, org_id, canonico):
+        return []
+    return [
+        {"tipo": "pessoa" if r.get("cliente_id") else "empresa", "id": str(r.get("cliente_id") or r.get("empresa_id")),
+         "origem": r.get("origem"), "processo_id": str(r["processo_id"]) if r.get("processo_id") else None}
+        for r in _donos_do_imovel(client, org_id, canonico)
+    ]
+
+
+def vincular_da_venda(
+    client: Any,
+    org_id: UUID,
+    *,
+    codigo: str,
+    tipo: str,
+    id_: str,
+    processo_id: str,
+    usuario_id: Optional[Any] = None,
+) -> Optional[str]:
+    """A seller linked to a sale becomes the imóvel's owner (origem `venda`, the sale's id, its event): the evento, or None when an owner
+    in force already existed (any origem: left as it is). A código outside the catalog registers nothing (a partnership sale's property
+    is not ours to own) and says so in the log."""
+    canonico = busca_service.canonical(codigo or "")
+    if not _no_catalogo(client, org_id, canonico):
+        logger.info("proprietarios: venda %s names a código outside the catalog; no owner registered", processo_id)
+        return None
+    coluna = "cliente_id" if tipo == "pessoa" else "empresa_id"
+    return _vincular(client, org_id, codigo=canonico, coluna=coluna, valor=str(id_), origem=ORIGEM_VENDA, processo_id=processo_id,
+                     usuario_id=usuario_id).get("evento")
+
+
+def _no_catalogo(client: Any, org_id: UUID, canonico: str) -> bool:
+    return bool(canonico) and bool((
+        _t(client, busca_service.REGISTRY_TABLE).select("codigo_canonical").eq("org_id", str(org_id))
+        .eq("codigo_canonical", canonico).limit(1).execute()
+    ).data)
 
 
 # ── imóvel-side reads ──────────────────────────────────────────────────
@@ -492,6 +569,58 @@ def reconcile_de_atendimentos(client: Any, org_id: UUID) -> dict:
                     criado_em=p.get("created_at"),
                 ):
                     relatorio["criados"] += 1
+    return relatorio
+
+
+def reconcile_de_vendas(client: Any, org_id: UUID) -> dict:
+    """`origem="venda"` heal: every seller in force of an OPEN sale (`processo_envolvidos`, migration 434; `processo_indice.terminal`
+    false and not `arquivado`) × that sale's imóvel (`processo_indice`) registered as the imóvel's owner, for a pair with NO row at all (a human removal is never resurrected), each with
+    its event. The request path (`processos.service._registrar_proprietarios`) does it at link time; this is the backstop for a link whose
+    registration failed. Mirrors migration 436's backfill. Called by the clientes sweep."""
+    relatorio = {"criados": 0}
+    codigos = {
+        str(r["processo_id"]): busca_service.canonical(r["imovel_codigo"])
+        for r in table_reads.paged_rows(
+            client, "processo_indice", org_id, select="processo_id,imovel_codigo,terminal,arquivado", order_col="processo_id",
+            id_key="processo_id", refine=lambda q: q.not_.is_("imovel_codigo", "null"),
+        )
+        # only OPEN sales: a seller of a concluded / cancelled / archived sale no longer owns the house (tech-lead review 2026-12-18)
+        if (r.get("imovel_codigo") or "").strip() and not r.get("terminal") and not r.get("arquivado")
+    }
+    if not codigos:
+        return relatorio
+    # `processo_envolvidos` has no single unique column for the pager's dedupe: read it per batch of sales (a sale has a handful of
+    # sellers, `MAX_POR_LADO`), so a batch never reaches PostgREST's row cap.
+    vendedores: list[dict] = []
+    ids = sorted(codigos)
+    for i in range(0, len(ids), _LOTE_VENDAS):
+        vendedores += (
+            _t(client, "processo_envolvidos").select("processo_id,tipo,envolvido_id,desde").eq("org_id", str(org_id))
+            .eq("papel", "vendedor").in_("processo_id", ids[i:i + _LOTE_VENDAS]).limit(1000).execute()
+        ).data or []
+    if not vendedores:
+        return relatorio
+    registrados = {
+        str(r["codigo_canonical"])
+        for r in table_reads.in_batched_rows(
+            client, busca_service.REGISTRY_TABLE, org_id, "codigo_canonical", sorted(set(codigos.values())),
+            select="codigo_canonical", order_col="codigo_canonical",
+        )
+    }
+    existentes = _pares_existentes(client, org_id)
+    for v in sorted(vendedores, key=lambda x: str(x.get("desde") or "")):
+        codigo = codigos.get(str(v["processo_id"]))
+        if codigo not in registrados:
+            continue
+        coluna = "cliente_id" if v["tipo"] == "pessoa" else "empresa_id"
+        chave = (codigo, coluna, str(v["envolvido_id"]))
+        if chave in existentes:
+            continue
+        out = _vincular(client, org_id, codigo=codigo, coluna=coluna, valor=str(v["envolvido_id"]), origem=ORIGEM_VENDA,
+                        processo_id=str(v["processo_id"]), reviver=False)
+        existentes.add(chave)
+        if out.get("evento"):
+            relatorio["criados"] += 1
     return relatorio
 
 
@@ -850,6 +979,9 @@ __all__ = [
     "main",
     "por_codigos",
     "reconcile_de_atendimentos",
+    "reconcile_de_vendas",
+    "donos_para_a_venda",
+    "vincular_da_venda",
     "remover",
     "run_backfill_matricula",
 ]

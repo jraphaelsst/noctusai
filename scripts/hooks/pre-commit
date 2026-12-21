@@ -1501,6 +1501,16 @@ if [[ -n "$STAGED_HCT" ]] && have_py; then
         || echo "[pre-commit] WARNING (shadow): http_call_without_timeout — use tools/noctus/dev/_http.py (urlopen_read / client_timeout) or pass timeout=. KB § PATTERNS/architect/mcp-tool-conventions.md." >&2
 fi
 
+# ─── 6e-quinquies-bis-2b. Social-wiring document stored outside the box seam (WARN-first SHADOW, ratchet) ─
+# Keeper `check_documento_grava_pela_caixa`: every document tipo has ONE owner box (owner rule 2026-12-16); a document
+# is stored only through products/social-wiring/backend/app/services/documento_caixas.py::guardar. Legacy sites are
+# baselined (mcp/noctusai/tests/documento_grava_pela_caixa_baseline.json, shrink-only) and are the follow-up slices.
+STAGED_DGC=$(git diff --cached --name-only --diff-filter=ACMR 2>/dev/null | grep -E '^products/social-wiring/backend/app/.*\.py$' || true)
+if [[ -n "$STAGED_DGC" ]] && have_py; then
+    "$PY" "$CLI" --check-documento-grava-pela-caixa --paths "$(echo "$STAGED_DGC" | paste -sd, -)" --worktree-path "$REPO_ROOT" \
+        || echo "[pre-commit] WARNING (shadow): documento_grava_pela_caixa — store the document with app.services.documento_caixas.guardar (the owner box of its tipo)." >&2
+fi
+
 # ─── 6e-quinquies-bis-3. Config/permission endpoint with no screen (blocking, ratchet) ─
 # Keeper `check_config_sem_tela` + `KB § PATTERNS/frontend/product-internal-wiring.md § 2c`.
 # An owner/admin config or permission WRITE endpoint (PUT /configuracao, PUT /equipe/{id}, an owner-only command) that

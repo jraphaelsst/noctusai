@@ -1,8 +1,16 @@
-"""Financiamento / Escritura — the deal's closing paperwork (migration 078).
+"""Financiamento / Escritura — the deal's closing paperwork tab (migration 078).
 
-One set per ATENDIMENTO, not per person: a certidão de casamento belongs to
-the transaction rather than to either spouse, and filing it under one of them
-would make it invisible from the other's card.
+🔴 WHERE THE FILES LIVE (owner rule 2026-12-16, migration 435). The tab is a
+SCREEN, not a store: each upload goes to the owner box of its tipo
+(`app.services.documento_caixas.guardar`, catalog `fontes.CAIXA_DO_TIPO`).
+The person's own papers (certidão de casamento, pacto, comprovantes de
+residência, IR, carteira de trabalho, extratos do FGTS) are stored on the
+PERSON (`cliente_documentos`, the deal kept as `atendimento_origem_id`), so
+every negotiation of that person reads the same file; only the deal's own
+papers (guia/comprovante de ITBI, proposta/contrato de financiamento) stay on
+the deal (`atendimento_documentos`). `obter` lists both, plus the legacy
+person-tipo rows still on the deal until `noctus.sw.documentos_para_caixa`
+moves them (a moved row is soft-deleted, so nothing is listed twice).
 
 🔴 THESE DOCUMENTS ARE LGPD-RELEVANT
 ------------------------------------
@@ -33,7 +41,8 @@ from noctusai_lib.primitives.exceptions import ValidationError_
 
 from app.modules.card_hub import services as svc
 from app.modules.card_hub.deps import BUCKET, get_card_hub_client
-from app.services import documento_retencao, table_reads
+from app.modules.card_hub.proveniencia import fontes
+from app.services import documento_caixas, documento_retencao, table_reads
 from app.services.documento_store import DocumentoStore, documento_base, now_iso
 
 logger = logging.getLogger(__name__)
@@ -198,7 +207,120 @@ def _documento_out(row: dict, resolved: dict) -> dict:
         "extracao_descartada_por": table_reads.actor(
             resolved, row.get("extracao_descartada_por")
         ),
+        # Which box holds the row: `negociacao` (this deal) or `pessoa` (see
+        # `_documento_pessoa_out`). Legacy person-tipo rows still on the deal
+        # read `negociacao` until they are moved.
+        "caixa": "negociacao",
     }
+
+
+#: The tipos of this tab that live on the PERSON (migration 435) — derived
+#: from the box catalog, never a second list.
+TIPOS_DA_PESSOA: tuple[str, ...] = tuple(
+    t for t in TIPOS_DOCUMENTO if fontes.caixa_do_tipo(t) == "pessoa"
+)
+
+
+#: The person tipos of this tab are archive-only: no extraction lifecycle.
+_CAMPOS_SEM_EXTRACAO: dict[str, None] = {
+    "extracao_status": None,
+    "extracao_fonte": None,
+    "extracao_erro": None,
+    "extracao_aviso": None,
+    "extracao_dados": None,
+    "extracao_descartada_em": None,
+    "extracao_descartada_por": None,
+}
+
+
+def _documento_pessoa_out(row: dict, resolved: dict) -> dict:
+    """A person-box row, in the same shape the tab renders."""
+    return {
+        **documento_base(row, resolved),
+        "grupo": _grupo(row["tipo_documento"]),
+        "categoria_lgpd": row.get("categoria_lgpd"),
+        "retencao_ate": row.get("retencao_ate"),
+        **_CAMPOS_SEM_EXTRACAO,
+        "caixa": "pessoa",
+        "atendimento_origem_id": row.get("atendimento_origem_id"),
+    }
+
+
+def documentos_das_pessoas(
+    client: Any, org_id: UUID, cliente_ids: list, *, excluir_origens: frozenset | set = frozenset(),
+) -> list[dict]:
+    """The live person-box rows of this tab's tipos for these people (the
+    deal's people: a list, so participant roles plug in later). A row moved
+    from a deal row still listed (`excluir_origens`) is skipped: the deal row
+    wins until the move marks it, so a file is never listed twice."""
+    ids = sorted({str(c) for c in cliente_ids if c})
+    if not ids:
+        return []
+    rows = table_reads.in_batched_rows(client, "cliente_documentos", org_id, "cliente_id", ids)
+    origens = {str(o) for o in excluir_origens}
+    return [
+        r for r in rows
+        if not r.get("deleted_at")
+        and r.get("tipo_documento") in TIPOS_DA_PESSOA
+        and str(r.get("documento_origem_id") or "") not in origens
+    ]
+
+
+def imovel_da_negociacao(client: Any, org_id: UUID, atendimento_id: UUID) -> Optional[str]:
+    """The deal's imóvel (`atendimento_negociacao.imovel_codigo`, registry form), or None."""
+    rows = (
+        _t(client, "atendimento_negociacao").select("imovel_codigo")
+        .eq("org_id", str(org_id)).eq("atendimento_id", str(atendimento_id)).limit(1).execute()
+    ).data or []
+    codigo = str((rows[0].get("imovel_codigo") if rows else "") or "").strip().upper()
+    return codigo or None
+
+
+def _documento_imovel_out(item: dict) -> dict:
+    """An imóvel-box row (the imóvel page's own shape), in the tab's shape: archive-only here -- its readings live
+    on the imóvel page, so the tab neither shows nor waits on them."""
+    return {
+        "categoria_lgpd": None,
+        "retencao_ate": None,
+        **item,
+        **_CAMPOS_SEM_EXTRACAO,
+        "grupo": "imovel",
+        "caixa": "imovel",
+    }
+
+
+def documentos_do_imovel(
+    client: Any, org_id: UUID, atendimento_id: UUID, *, ja_listados: list[dict],
+) -> list[dict]:
+    """The imóvel-box rows of the deal's imóvel (owner 2026-12-18: property papers live on the imóvel and every
+    negotiation of it reads them). A row already listed -- same file, or moved from a listed row -- is skipped, so a
+    file is never listed twice. No imóvel on the deal, or one not in the registry, reads as none."""
+    codigo = imovel_da_negociacao(client, org_id, atendimento_id)
+    if codigo is None:
+        return []
+    from app.modules.imovel_hub import documentos_service as imovel_docs  # noqa: PLC0415 (import cycle via fontes)
+    from noctusai_lib.primitives.exceptions import NotFoundError  # noqa: PLC0415
+
+    try:
+        itens = imovel_docs.listar(client, org_id, codigo)["items"]
+    except NotFoundError:
+        return []
+    caminhos = {r.get("storage_path") for r in ja_listados if r.get("storage_path")}
+    ids = {str(r["id"]) for r in ja_listados}
+    from app.modules.imovel_hub import vinculo_legal  # noqa: PLC0415
+
+    linhas = {
+        str(r["id"]): r
+        for fonte in vinculo_legal.codigos_leitura(client, org_id, codigo)
+        for r in imovel_docs.STORE.listar_linhas(client, org_id, fonte)
+    }
+    fora: list[dict] = []
+    for item in itens:
+        linha = linhas.get(str(item["id"]), {})
+        if linha.get("storage_path") in caminhos or str(linha.get("documento_origem_id") or "") in ids:
+            continue
+        fora.append(_documento_imovel_out(item))
+    return fora
 
 
 def _saida(
@@ -333,11 +455,15 @@ def obter(
     atendimento_id = UUID(str(svc.resolve_atendimento_id(client, org_id, cliente_id, atendimento_id)))
     row = _linha(client, org_id, atendimento_id)
     linhas = STORE.listar_linhas(client, org_id, atendimento_id)
+    da_pessoa = documentos_das_pessoas(client, org_id, [cliente_id], excluir_origens={r["id"] for r in linhas})
     resolved = table_reads.resolve_actors(
-        {r["enviado_por"] for r in linhas if r.get("enviado_por")}
+        {r["enviado_por"] for r in [*linhas, *da_pessoa] if r.get("enviado_por")}
         | {r["extracao_descartada_por"] for r in linhas if r.get("extracao_descartada_por")}
     )
-    documentos = [_documento_out(r, resolved) for r in linhas]
+    documentos = [_documento_out(r, resolved) for r in linhas] + [
+        _documento_pessoa_out(r, resolved) for r in da_pessoa
+    ]
+    documentos += documentos_do_imovel(client, org_id, atendimento_id, ja_listados=[*linhas, *da_pessoa])
     return _saida(
         row, atendimento_id, documentos, _agente(client, org_id, row),
         tem_parcela_financiamento=_tem_parcela_financiamento(client, org_id, atendimento_id),
@@ -450,8 +576,47 @@ async def upload(
     tipo_documento: str,
     enviado_por: Optional[UUID],
 ) -> dict:
+    """An upload on this tab goes to the owner box of its tipo (module
+    docstring): the person's papers to the person, the deal's to the deal.
+    The tab still accepts only its own tipos (`dps` is never one)."""
+    if tipo_documento not in TIPOS_DOCUMENTO:
+        raise ValidationError_(
+            f"tipo_documento inválido: {tipo_documento!r}", field="tipo_documento"
+        )
     atendimento_id = UUID(str(svc.resolve_atendimento_id(client, org_id, cliente_id)))
-    row = await STORE.guardar(
+    guardado = await documento_caixas.guardar(
+        client, storage, org_id,
+        tipo_documento=tipo_documento,
+        sujeitos=documento_caixas.Sujeitos(cliente_id=cliente_id, atendimento_id=atendimento_id),
+        filename=filename, content_type=content_type, data=data, enviado_por=enviado_por,
+    )
+    if guardado.caixa == "pessoa":
+        # The person store already returns the listed shape (actors resolved).
+        return {**_CAMPOS_SEM_EXTRACAO, **guardado.documento,
+                "grupo": _grupo(tipo_documento), "caixa": "pessoa",
+                "atendimento_origem_id": str(atendimento_id)}
+    row = guardado.documento
+    resolved = table_reads.resolve_actors(
+        {row["enviado_por"]} if row.get("enviado_por") else set()
+    )
+    return _documento_out(row, resolved)
+
+
+async def guardar_na_negociacao(
+    client: Any,
+    storage: StorageBackend,
+    org_id: UUID,
+    atendimento_id: UUID,
+    *,
+    filename: str,
+    content_type: str,
+    data: bytes,
+    tipo_documento: str,
+    enviado_por: Optional[UUID],
+) -> dict:
+    """The NEGOCIAÇÃO box's store (`documento_caixas.guardar` back end):
+    validate, put, insert one `atendimento_documentos` row. Returns the row."""
+    return await STORE.guardar(
         client,
         storage,
         org_id,
@@ -475,17 +640,60 @@ async def upload(
             # `pendente` at upload — the sweep's claim path, same reasoning
             # every sibling extraction lifecycle gives: a job that never
             # starts must be visibly waiting, not invisibly lost. `None` for
-            # `comprovante_itbi` (archive-only, §H10) and for every escritura/
-            # FGTS tipo — this column stays a real "not applicable" rather
-            # than a fake `pendente` a sweep would spin on forever.
+            # `comprovante_itbi` (archive-only, §H10) — this column stays a
+            # real "not applicable" rather than a fake `pendente` a sweep
+            # would spin on forever.
             "extracao_status": "pendente" if deve_extrair(tipo_documento) else None,
             "extracao_tentativas": 0,
         },
     )
-    resolved = table_reads.resolve_actors(
-        {row["enviado_por"]} if row["enviado_por"] else set()
-    )
-    return _documento_out(row, resolved)
+
+
+def _da_pessoa(
+    client: Any, org_id: UUID, cliente_id: UUID, documento_id: UUID, *, vivo: bool = True
+) -> Optional[dict]:
+    """The person-box row of this tab with this id (live only unless
+    `vivo=False`: a deleted document's access log stays readable), or None."""
+    rows = (
+        _t(client, "cliente_documentos").select("*")
+        .eq("org_id", str(org_id)).eq("cliente_id", str(cliente_id)).eq("id", str(documento_id))
+        .limit(1).execute()
+    ).data or []
+    if rows and (not vivo or not rows[0].get("deleted_at")) and rows[0].get("tipo_documento") in TIPOS_DA_PESSOA:
+        return rows[0]
+    return None
+
+
+def _na_negociacao(
+    client: Any, org_id: UUID, atendimento_id: UUID, documento_id: UUID, *, vivo: bool = True
+) -> bool:
+    rows = (
+        _t(client, DOCUMENTOS_TABLE).select("id,deleted_at")
+        .eq("org_id", str(org_id)).eq("atendimento_id", str(atendimento_id)).eq("id", str(documento_id))
+        .limit(1).execute()
+    ).data or []
+    return bool(rows) and (not vivo or not rows[0].get("deleted_at"))
+
+
+def _do_imovel(
+    client: Any, org_id: UUID, atendimento_id: UUID, documento_id: UUID, *, vivo: bool = True
+) -> Optional[str]:
+    """The código holding this imóvel-box row when it belongs to the deal's imóvel (live only unless `vivo=False`),
+    else None -- the tab acts on an imóvel row only through the imóvel's own store."""
+    codigo = imovel_da_negociacao(client, org_id, atendimento_id)
+    if codigo is None:
+        return None
+    from app.modules.imovel_hub import vinculo_legal  # noqa: PLC0415
+
+    rows = (
+        _t(client, "imovel_documentos").select("codigo,deleted_at")
+        .eq("org_id", str(org_id)).eq("id", str(documento_id)).limit(1).execute()
+    ).data or []
+    if rows and rows[0]["codigo"] in vinculo_legal.codigos_leitura(client, org_id, codigo) and (
+        not vivo or not rows[0].get("deleted_at")
+    ):
+        return str(rows[0]["codigo"])
+    return None
 
 
 def descartar_extracao(
@@ -522,6 +730,19 @@ async def url_do_documento(
     intent: str = "view",
 ) -> dict:
     atendimento_id = UUID(str(svc.resolve_atendimento_id(client, org_id, cliente_id)))
+    if not _na_negociacao(client, org_id, atendimento_id, documento_id):
+        if _da_pessoa(client, org_id, cliente_id, documento_id):
+            from app.modules.card_hub import documentos_service as docs_svc  # noqa: PLC0415
+
+            return await docs_svc.get_documento_url(
+                client, storage, org_id, cliente_id, documento_id, usuario_id=usuario_id, intent=intent,
+            )
+        codigo = _do_imovel(client, org_id, atendimento_id, documento_id)
+        if codigo is not None:
+            from app.modules.imovel_hub import documentos_service as imovel_docs  # noqa: PLC0415
+
+            return await imovel_docs.url_do_documento(client, storage, org_id, codigo, documento_id,
+                                                      usuario_id=usuario_id)
     return await STORE.url(
         client,
         storage,
@@ -543,6 +764,24 @@ def remover(
     usuario_id: Optional[UUID],
 ) -> None:
     atendimento_id = UUID(str(svc.resolve_atendimento_id(client, org_id, cliente_id)))
+    if not _na_negociacao(client, org_id, atendimento_id, documento_id):
+        if _da_pessoa(client, org_id, cliente_id, documento_id):
+            import asyncio  # noqa: PLC0415
+
+            from app.modules.card_hub import documentos_service as docs_svc  # noqa: PLC0415
+
+            # The sync route runs in the threadpool (no running loop): the seed's
+            # soft delete + LGPD log is async, so it runs to completion here.
+            asyncio.run(docs_svc.delete_documento(
+                client, None, org_id, cliente_id, documento_id, motivo=motivo, usuario_id=usuario_id,
+            ))
+            return
+        codigo = _do_imovel(client, org_id, atendimento_id, documento_id)
+        if codigo is not None:
+            from app.modules.imovel_hub import documentos_service as imovel_docs  # noqa: PLC0415
+
+            imovel_docs.remover(client, org_id, codigo, documento_id, motivo=motivo, usuario_id=usuario_id)
+            return
     STORE.remover(
         client,
         org_id,
@@ -556,7 +795,17 @@ def remover(
 def listar_acessos(
     client: Any, org_id: UUID, cliente_id: UUID, documento_id: UUID
 ) -> dict:
-    _ = svc.resolve_atendimento_id(client, org_id, cliente_id)
+    atendimento_id = UUID(str(svc.resolve_atendimento_id(client, org_id, cliente_id)))
+    if not _na_negociacao(client, org_id, atendimento_id, documento_id, vivo=False):
+        if _da_pessoa(client, org_id, cliente_id, documento_id, vivo=False):
+            from app.modules.card_hub import documentos_service as docs_svc  # noqa: PLC0415
+
+            return docs_svc.list_acessos(client, org_id, cliente_id, documento_id)
+        codigo = _do_imovel(client, org_id, atendimento_id, documento_id, vivo=False)
+        if codigo is not None:
+            from app.modules.imovel_hub import documentos_service as imovel_docs  # noqa: PLC0415
+
+            return imovel_docs.listar_acessos(client, org_id, codigo, documento_id)
     rows = STORE.listar_acessos(client, org_id, documento_id)
     resolved = table_reads.resolve_actors(
         {r["usuario_id"] for r in rows if r.get("usuario_id")}
@@ -803,12 +1052,17 @@ __all__ = [
     "TIPOS_DOCUMENTO",
     "TIPOS_ESCRITURA",
     "TIPOS_FGTS",
+    "TIPOS_DA_PESSOA",
+    "documentos_do_imovel",
+    "imovel_da_negociacao",
     "TIPOS_ITBI",
     "TIPOS_NEGOCIACAO",
     "TIPOS_NEGOCIACAO_EXTRAIVEIS",
     "atualizar",
     "configure",
     "descartar_extracao",
+    "documentos_das_pessoas",
+    "guardar_na_negociacao",
     "deve_extrair",
     "listar_acessos",
     "obter",

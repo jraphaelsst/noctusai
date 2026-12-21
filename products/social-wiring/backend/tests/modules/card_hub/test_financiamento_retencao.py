@@ -234,7 +234,8 @@ class TestVarredura:
 class TestUploadNaoCarimba:
     def test_upload_leaves_retencao_ate_null(self, client, scoped, fake_storage):
         """The clock starts at the deal's close, not at the upload — so a
-        freshly uploaded document must carry no expiry at all."""
+        freshly uploaded document must carry no expiry at all. A DEAL-box
+        tipo (migration 435): person-box tipos are stored on the person."""
         from tests.modules.card_hub.conftest import cliente_row
 
         cid, aid = str(uuid4()), str(uuid4())
@@ -247,7 +248,7 @@ class TestUploadNaoCarimba:
         resp = client.post(
             f"/api/clientes/{cid}/financiamento/documentos",
             files={"file": ("ir.pdf", b"%PDF-1.7 fake", "application/pdf")},
-            data={"tipo_documento": "certidao_casamento"},
+            data={"tipo_documento": "comprovante_itbi"},
             headers={"Authorization": "Bearer test-token"},
         )
 
