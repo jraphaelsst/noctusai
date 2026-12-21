@@ -102,7 +102,9 @@ def _distratar(db, aid, parte):
 
 
 def _tipos(db, aid) -> list[str]:
-    rows = db.query("SELECT tipo FROM social_wiring.atendimento_negocio_eventos WHERE atendimento_id = $1 ORDER BY quando, tipo",
+    # PGlite's clock has millisecond precision, so an estorno and the reversal it causes can carry the same `quando`; the table is
+    # append-only, so `ctid` is the insertion order.
+    rows = db.query("SELECT tipo FROM social_wiring.atendimento_negocio_eventos WHERE atendimento_id = $1 ORDER BY quando, ctid",
                     [aid])
     return [r["tipo"] for r in rows]
 
