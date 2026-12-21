@@ -6,11 +6,12 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime, time
-from typing import Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 from uuid import UUID
 
 from pydantic import AwareDatetime, Field, StrictBool, StrictInt, StrictStr, field_validator
 
+from noctusai_lib.integrations.documents import cpf as cpf_doc
 from noctusai_lib.primitives.phone import normalize_phone
 
 from noctusai_lib.api import StrictHttpModel
@@ -228,6 +229,131 @@ class DocumentoLeadIn(StrictHttpModel):
 
 
 assert set(DocumentoLeadIn.model_fields["canal"].annotation.__args__[0].__args__) == set(cat.CANAIS_DOCUMENTO), "one channel list"
+
+
+# --------------------------------------------------------------------------- the sellers of the lead's imóvel (migration 439)
+
+
+Curto = Optional[Annotated[StrictStr, Field(max_length=120)]]
+Fone = Optional[Annotated[StrictStr, Field(max_length=40)]]
+
+MENSAGENS_VENDEDOR = {
+    "nome": "Digite o nome completo.", "celular": "Digite o telefone com DDD.", "email": "Confira o e-mail.", "cpf": "Confira o CPF.",
+    "data_nascimento": "Confira a data de nascimento.", "endereco.uf": "Use a sigla do estado, com duas letras.", "endereco.cep": "O CEP tem 8 números.",
+}
+MENSAGENS_VENDEDOR |= {f"conjuge.{k}": v for k, v in MENSAGENS_VENDEDOR.items()}
+
+
+class EnderecoIn(StrictHttpModel):
+    cep: Curto = None
+    logradouro: Optional[Annotated[StrictStr, Field(max_length=200)]] = None
+    numero: Curto = None
+    complemento: Curto = None
+    bairro: Curto = None
+    cidade: Curto = None
+    uf: Curto = None
+
+    @field_validator("cep")
+    @classmethod
+    def _cep(cls, v: Optional[str]) -> Optional[str]:
+        if v and v.strip() and len(so_digitos(v)) != 8:
+            raise ValueError("cep")
+        return v
+
+    @field_validator("uf")
+    @classmethod
+    def _uf(cls, v: Optional[str]) -> Optional[str]:
+        if v and v.strip() and not re.fullmatch(r"[A-Za-z]{2}", v.strip()):
+            raise ValueError("uf")
+        return v.strip().upper() if v else v
+
+
+class PessoaVendedorIn(StrictHttpModel):
+    """An owner or a spouse. Only the keys SENT change; `null` or blank clears. CPF and RG are read masked, so the form leaves them out
+    unless a person typed a new one."""
+
+    nome: Curto = None
+    celular: Fone = None
+    email: Optional[Annotated[StrictStr, Field(max_length=200)]] = None
+    cpf: Optional[Annotated[StrictStr, Field(max_length=20)]] = None
+    rg: Optional[Annotated[StrictStr, Field(max_length=30)]] = None
+    rg_orgao_expedidor: Optional[Annotated[StrictStr, Field(max_length=30)]] = None
+    data_nascimento: Optional[date] = None
+    estado_civil: Optional[Literal["solteiro", "casado", "divorciado", "viuvo", "separado_judicialmente", "uniao_estavel"]] = None
+    regime_bens: Optional[Literal["comunhao_parcial", "comunhao_universal", "separacao_total", "separacao_obrigatoria", "participacao_final_aquestos"]] = None
+    profissao: Curto = None
+    nacionalidade: Curto = None
+    endereco: Optional[EnderecoIn] = None
+
+    @field_validator("nome")
+    @classmethod
+    def _nome(cls, v: Optional[str]) -> str:
+        v = " ".join((v or "").split())
+        if not v:
+            raise ValueError("nome")                            # a name is changed, never cleared
+        return v
+
+    @field_validator("celular")
+    @classmethod
+    def _fone(cls, v: Optional[str]) -> Optional[str]:
+        if not v or not v.strip():
+            return None
+        n = normalize_phone(v)
+        if not n:
+            raise ValueError("celular")
+        return n
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v: Optional[str]) -> Optional[str]:
+        v = (v or "").strip().lower()
+        if v and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", v):
+            raise ValueError("email")
+        return v or None
+
+    @field_validator("cpf")
+    @classmethod
+    def _cpf(cls, v: Optional[str]) -> Optional[str]:
+        if not v or not v.strip():
+            return None
+        if not cpf_doc.is_valid(v):
+            raise ValueError("cpf")
+        d = so_digitos(v)
+        return f"{d[:3]}.{d[3:6]}.{d[6:9]}-{d[9:]}"
+
+    @field_validator("data_nascimento")
+    @classmethod
+    def _nascimento(cls, v: Optional[date]) -> Optional[date]:
+        if v is not None and not (date(1900, 1, 1) <= v <= date.today()):
+            raise ValueError("data_nascimento")
+        return v
+
+    def campos(self) -> dict[str, Any]:
+        """The keys sent, in the names of the record (`endereco_*` flat, dates as text, blank = None)."""
+        enviados = self.model_dump(exclude_unset=True, mode="json")
+        endereco = enviados.pop("endereco", None)
+        conjuge = enviados.pop("conjuge", None)
+        saida = {k: (v.strip() or None) if isinstance(v, str) else v for k, v in enviados.items()}
+        saida.update({f"endereco_{k}": (v.strip() or None) if isinstance(v, str) else v for k, v in (endereco or {}).items()})
+        if conjuge:
+            saida["conjuge"] = self.conjuge.campos()            # type: ignore[attr-defined]
+        return saida
+
+
+class VendedorIn(PessoaVendedorIn):
+    telefone_principal: Fone = None
+    telefone_residencial: Fone = None
+    telefone_comercial: Fone = None
+    telefone_exterior: Fone = None
+    email_comercial: Optional[Annotated[StrictStr, Field(max_length=200)]] = None
+    cnh: Curto = None
+    observacoes: Optional[Annotated[StrictStr, Field(max_length=2000)]] = None
+    #: the spouse: completed when the owner already has one here, registered (and tied both ways) when not
+    conjuge: Optional[PessoaVendedorIn] = None
+
+
+class VendedorNovoIn(VendedorIn):
+    nome: Annotated[StrictStr, Field(max_length=120)]
 
 
 def so_digitos(texto: str) -> str:

@@ -3,7 +3,7 @@
 Contract `atendimento-partes-imoveis` §4.2. Feeds the person page "Imóveis que
 possui", the batched read per imóvel (`por_codigos`) and permuta intros.
 An owner is a PF (`cliente_id`) XOR a PJ (`empresa_id`); one LIVE row per
-(imóvel, owner); `origem` ∈ manual | matricula | atendimento | venda.
+(imóvel, owner); `origem` ∈ manual | matricula | atendimento | venda | vista.
 
 Every link and every removal is an event of the imóvel's action register
 (`imovel_historico` `proprietario_vinculado` / `proprietario_desvinculado`),
@@ -18,7 +18,9 @@ WHO WRITES WHAT
                     `vincular_da_venda`; owner 2026-12-18). Taking the seller off
                     the sale removes NOTHING: ownership is a fact about the
                     imóvel. `reconcile_de_vendas` heals a failed registration.
-                    `manual` and `venda` are the origens a human may remove
+* `vista`         — the owner Vista keeps on the listing (`vendedores_vista`,
+                    migration 439); a pair a person removed never comes back.
+                    `manual`, `venda` and `vista` are the origens a human may remove
                     (the explicit action); the others are derived from a
                     document (§4.2: ⇒ 409 `PROPRIEDADE_DERIVADA`).
 * `atendimento`   — migration 183 backfilled historical vendedor partes ×
@@ -89,8 +91,9 @@ ORIGEM_MANUAL = "manual"
 ORIGEM_MATRICULA = "matricula"
 ORIGEM_ATENDIMENTO = "atendimento"
 ORIGEM_VENDA = "venda"
+ORIGEM_VISTA = "vista"
 #: the origens a human may remove (the explicit action, owner 2026-12-18); the rest come from a document
-ORIGENS_REMOVIVEIS = (ORIGEM_MANUAL, ORIGEM_VENDA)
+ORIGENS_REMOVIVEIS = (ORIGEM_MANUAL, ORIGEM_VENDA, ORIGEM_VISTA)
 RPC_VINCULAR = "imovel_proprietario_vincular"
 RPC_DESVINCULAR = "imovel_proprietario_desvincular"
 #: sales per `processo_envolvidos` read in `reconcile_de_vendas` (each has a handful of sellers: far under the 1 000-row cap)

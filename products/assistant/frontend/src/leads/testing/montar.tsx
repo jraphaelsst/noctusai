@@ -8,6 +8,8 @@ import { ABAS_LEADS } from "@/pages/leads/abas";
 import LeadsLista from "@/pages/leads/LeadsLista";
 import LeadFicha from "@/pages/leads/LeadFicha";
 import { cliente } from "@/processos/testing/montar";
+import { getVendedoresApi, HttpVendedoresApi, setVendedoresApi } from "../vendedores";
+import { vendedoresApi } from "./vendedores";
 
 /** Where "Virou proposta" lands: shows the state it carries, so a test can read what the form would be filled with. */
 function ProcessoNovo() {
@@ -17,6 +19,8 @@ function ProcessoNovo() {
 
 export function montarLeads(path: string) {
   const qc = cliente();
+  // The "Vendedores" block reads its own seam: a test that did not choose its answer gets the empty golden, never the network.
+  if (getVendedoresApi() instanceof HttpVendedoresApi) setVendedoresApi(vendedoresApi("vendedores_vazio").api);
   render(
     <QueryClientProvider client={qc}>
       <ConfirmProvider>

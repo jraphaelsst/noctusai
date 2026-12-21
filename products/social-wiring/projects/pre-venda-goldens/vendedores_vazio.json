@@ -1,0 +1,22 @@
+{
+  "request": {
+    "body": null,
+    "method": "GET",
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/vendedores"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "imovel": {
+          "codigo": "AP001",
+          "titulo": "Apartamento 3 quartos"
+        },
+        "no_catalogo": true,
+        "pode_editar": true,
+        "vendedores": [],
+        "vista": null
+      }
+    },
+    "status": 200
+  }
+}

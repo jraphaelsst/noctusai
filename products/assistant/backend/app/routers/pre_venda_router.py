@@ -35,6 +35,8 @@ _ALLOWED = re.compile(
     r"|documentos/responsabilidades"
     f"|{_UUID}/documentos|{_UUID}/documentos/uploads"
     f"|{_UUID}/documentos/{_UUID}/(?:conteudo|confirmar|acesso)"
+    f"|{_UUID}/vendedores|{_UUID}/vendedores/importar"
+    f"|{_UUID}/vendedores/{_UUID}|{_UUID}/vendedores/{_UUID}/desvincular"
     ")$"
 )
 _MAX_BODY = 100_000  # a note or a next step is at most a few hundred characters; bigger than this is not this API

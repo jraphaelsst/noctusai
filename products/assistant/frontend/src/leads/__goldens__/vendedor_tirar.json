@@ -1,0 +1,27 @@
+{
+  "request": {
+    "body": {},
+    "method": "POST",
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/vendedores/00000000-0000-4000-8000-000000000002/desvincular"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "imovel": {
+          "codigo": "AP001",
+          "titulo": "Apartamento 3 quartos"
+        },
+        "no_catalogo": true,
+        "pendentes": [],
+        "pode_editar": true,
+        "vendedores": [],
+        "vista": {
+          "importado_em": "2026-12-01T12:00:01+00:00",
+          "status": "ok",
+          "tentado_em": "2026-12-01T12:00:00+00:00"
+        }
+      }
+    },
+    "status": 200
+  }
+}

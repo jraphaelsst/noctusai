@@ -1,0 +1,93 @@
+{
+  "request": {
+    "body": {
+      "conjuge": {
+        "email": "bruno@exemplo.test"
+      },
+      "profissao": "Arquiteta"
+    },
+    "method": "PUT",
+    "path": "/api/assistant/pre-venda/00000000-0000-4000-8000-000000000001/vendedores/00000000-0000-4000-8000-000000000002"
+  },
+  "response": {
+    "body": {
+      "data": {
+        "imovel": {
+          "codigo": "AP001",
+          "titulo": "Apartamento 3 quartos"
+        },
+        "no_catalogo": true,
+        "pendentes": [],
+        "pode_editar": true,
+        "vendedores": [
+          {
+            "cnpj": null,
+            "conjuge": {
+              "cpf": "***735",
+              "data_nascimento": null,
+              "email": "bruno@exemplo.test",
+              "endereco": {
+                "bairro": null,
+                "cep": null,
+                "cidade": null,
+                "complemento": null,
+                "logradouro": null,
+                "numero": null,
+                "uf": null
+              },
+              "estado_civil": null,
+              "falta": [
+                "rg",
+                "estado_civil"
+              ],
+              "id": "00000000-0000-4000-8000-000000000003",
+              "nacionalidade": null,
+              "nome": "Bruno Exemplo",
+              "outros_telefones": [],
+              "profissao": null,
+              "regime_bens": null,
+              "rg": null,
+              "rg_orgao_expedidor": null,
+              "telefone": "+5511999990002"
+            },
+            "cpf": "***725",
+            "data_nascimento": null,
+            "do_vista": true,
+            "email": "ana@exemplo.test",
+            "endereco": {
+              "bairro": null,
+              "cep": null,
+              "cidade": null,
+              "complemento": null,
+              "logradouro": null,
+              "numero": null,
+              "uf": null
+            },
+            "estado_civil": "casado",
+            "falta": [],
+            "id": "00000000-0000-4000-8000-000000000002",
+            "nacionalidade": null,
+            "nome": "Ana Exemplo da Silva",
+            "observacoes": null,
+            "origem": "vista",
+            "outros_telefones": [],
+            "pode_tirar": true,
+            "profissao": "Arquiteta",
+            "regime_bens": "comunhao_parcial",
+            "rg": "***789",
+            "rg_orgao_expedidor": "SSP/SP",
+            "telefone": "+5511999990001",
+            "tipo": "pessoa",
+            "veiculo_captacao": "Indicação"
+          }
+        ],
+        "vista": {
+          "importado_em": "2026-12-01T12:00:01+00:00",
+          "status": "ok",
+          "tentado_em": "2026-12-01T12:00:00+00:00"
+        }
+      }
+    },
+    "status": 200
+  }
+}

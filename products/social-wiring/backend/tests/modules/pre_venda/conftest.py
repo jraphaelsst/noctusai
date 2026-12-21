@@ -18,7 +18,9 @@ from fastapi.testclient import TestClient
 from noctusai_lib.api.auth.session import AuthContext
 from noctusai_lib.domain.event_store import FakeEventStore
 from noctusai_lib.integrations.storage import FakeStorageBackend
+from noctusai_lib.integrations.vista import FakeVistaAdapter
 from noctusai_lib.primitives.exceptions import http_exception_handler
+from noctusai_lib.testing import MockSupabaseClient
 
 from app.dependencies import get_auth_context
 from app.modules.pre_venda import deps
@@ -30,6 +32,7 @@ from app.modules.pre_venda.projecoes import registrar_projecoes_fake
 from app.modules.pre_venda.repo import FakePreVendaRepo
 from app.modules.pre_venda.router import router
 from app.modules.pre_venda.service import PreVendaServico
+from app.modules.pre_venda.vendedores import VendedoresDoLead
 from app.modules.processos.assertion import AssertionVerifier, request_hash
 from app.modules.processos.caixas import FakeCaixas
 from app.modules.processos.identidade import FakeIdentidade
@@ -68,6 +71,16 @@ async def fake_get_auth_context(request: Request) -> AuthContext:
         raise HTTPException(status_code=401, detail="Invalid or missing credentials")
     return AuthContext(org_id=t.get("org_id", ORG), caller_kind="product", user_id=None, scopes=t["scopes"], raw_token=cred, api_token_id="tk",
                        issuer=t["issuer"])
+
+
+#: the tables the sellers of a lead's imóvel touch (migration 439 and the ones it reuses)
+TABELAS_VENDEDORES = ("clientes", "empresas", "imovel_proprietarios", "imovel_historico", "imovel_dados", "proprietario_cadastro", "imovel_vendedores_vista",
+                      "vista_cliente_avisos", "vista_cliente_links", "vista_saida_mudancas", "obx_mensagens", "cliente_campo_conflitos")
+#: one owner as Vista answers it (invented)
+DONA_VISTA = {"Codigo": "901", "Nome": "Ana Exemplo da Silva", "Celular": "", "FonePrincipal": "(11) 99999-0001", "EmailResidencial": "ana@exemplo.test",
+              "CPFCNPJ": "529.982.247-25", "RG": "12.345.678-9", "RGEmissor": "SSP/SP", "TipoPessoa": "Física", "Sexo": "F", "EstadoCivil": "Casada",
+              "RegimeCasamento": "Comunhão Parcial de Bens", "VeiculoCaptacao": "Indicação", "NomeConjuge": "Bruno Exemplo", "CPFConjuge": "111.444.777-35",
+              "CelularConjuge": "(11) 99999-0002"}
 
 
 class Relogio:
@@ -125,6 +138,18 @@ class Mundo:
         """The sale's own filing policy over the same stores (production: `processos.deps.get_servico().guardar_nas_caixas`)."""
         ProcessoServico(store=self.es, cursor=None, repo=self.proc_repo, identidade=self.identidade, avisos=None, lead=None,
                         caixas=self.caixas).guardar_nas_caixas(org, pid, por)
+
+    # -- the sellers of the lead's imóvel
+
+    def com_vendedores(self) -> None:
+        """The sellers' tables (the mock checks every write against the migrations), AP001 in the catalog and its owner in Vista."""
+        self.db = MockSupabaseClient().schema("social_wiring")
+        for t in TABELAS_VENDEDORES:
+            self.db.set_table_data(t, [])
+        self.db.set_table_data("imovel_registry", [{"org_id": ORG, "codigo_canonical": "AP001", "codigo_display": "AP001"}])
+        self.vista = FakeVistaAdapter()
+        self.vista.add_imovel_proprietarios("AP001", [DONA_VISTA])
+        self.client.app.dependency_overrides[deps.get_vendedores] = lambda: VendedoresDoLead(self.servico, self.db, lambda org: self.vista)
 
     # -- configuration
 

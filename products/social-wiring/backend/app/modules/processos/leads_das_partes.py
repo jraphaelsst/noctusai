@@ -669,7 +669,8 @@ class PartesDaVenda:
 
     def _sugestoes_de_vendedor(self, org_id: str, p: Any, envs: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """The imóvel's registered owners (`imovel_proprietarios`) not yet a party of this sale, each with its masked public shape: OFFERED as
-        sellers (one click links them, `parte_vinculada_ao_lead` / `participante_vinculado`), never linked by themselves (owner 2026-12-18)."""
+        sellers (one click links them, `parte_vinculada_ao_lead` / `participante_vinculado`), never linked by themselves (owner 2026-12-18).
+        `conjuge` = the spouse on the owner's own record, named so the team knows who else signs (owner 2026-12-21)."""
         from . import envolvidos as env
 
         if self.leads is None or not p.imovel_codigo:
@@ -679,12 +680,15 @@ class PartesDaVenda:
             return []
         pessoas = self.leads.pessoas(org_id, [s["id"] for s in sugeridos if s["tipo"] == "pessoa"])
         firmas = self.leads.empresas(org_id, [s["id"] for s in sugeridos if s["tipo"] == "empresa"])
+        casados = {i: c for i, x in pessoas.items() if (c := x.conjuge_cliente_id)}
+        conjuges = self.leads.pessoas(org_id, sorted(set(casados.values()))) if casados else {}
         out: list[dict[str, Any]] = []
         for s in sugeridos:
             achado = pessoas.get(s["id"]) if s["tipo"] == "pessoa" else firmas.get(s["id"])
             if achado is None or getattr(achado, "unificado_para", None):
                 continue                                  # a record merged away or gone is never offered (its survivor is its own row)
-            out.append({**achado.publico(), **s})
+            conj = conjuges.get(casados.get(s["id"], ""))
+            out.append({**achado.publico(), **s, "conjuge": conj.publico() if conj is not None and not conj.unificado_para else None})
         return out
 
     def _sugestoes_de_conjuge(self, org_id: str, p: Any, envs: list[dict[str, Any]], gente: Mapping[str, PessoaSW]) -> list[dict[str, Any]]:
@@ -694,9 +698,15 @@ class PartesDaVenda:
         if repo is None or self.leads is None:
             return []
         out: list[dict[str, Any]] = []
-        for e in envs:
-            if e["papel"] not in LADOS or e["tipo"] != "pessoa" or env.conjuge_de(envs, e["id"]) is not None:
-                continue
+        sem_conjuge = [e for e in envs if e["papel"] in LADOS and e["tipo"] == "pessoa" and env.conjuge_de(envs, e["id"]) is None]
+        no_cadastro = {e["id"]: c for e in sem_conjuge if (x := gente.get(e["id"])) is not None and (c := x.conjuge_cliente_id)}
+        do_cadastro = self.leads.pessoas(org_id, sorted(set(no_cadastro.values()))) if no_cadastro else {}
+        for e in sem_conjuge:
+            # the spouse on the person's OWN record first (owner 2026-12-21: the seller's spouse comes with the property's owner)
+            registrado = do_cadastro.get(no_cadastro.get(e["id"], ""))
+            if registrado is not None and not registrado.unificado_para:
+                out.append({"cliente_id": e["id"], "nome": gente[e["id"]].nome, "lado": e["papel"], "conjuge": registrado.publico(), "processo_id": None,
+                            "regime_de_bens": None, "data_casamento": None})
             outras = [i for i in repo.processos_do_envolvido(org_id, "pessoa", e["id"]) if i != p.id]
             if not outras:
                 continue
@@ -707,6 +717,9 @@ class PartesDaVenda:
                 conj = nomes.get(v["conjuge_id"])
                 if conj is None or conj.unificado_para:
                     continue
+                if registrado is not None and v["conjuge_id"] == registrado.cliente_id:
+                    # the same person said twice: one suggestion, with what the other sale knew (regime, date)
+                    out[:] = [s for s in out if not (s["cliente_id"] == e["id"] and s["processo_id"] is None)]
                 out.append({"cliente_id": e["id"], "nome": (gente.get(e["id"]).nome if gente.get(e["id"]) else None), "lado": e["papel"],
                             "conjuge": conj.publico(), "processo_id": v["processo_id"], "regime_de_bens": v["regime_de_bens"],
                             "data_casamento": v["data_casamento"]})

@@ -1403,6 +1403,19 @@ def validate_imovel_update_payload(codigo: str, campos: Mapping[str, Any]) -> No
         raise ValueError("atualizar_imovel: a field name is blank")
 
 
+#: Never read from an owner's record, whoever asks: site credentials, bank data and credit analysis.
+PROPRIETARIO_CAMPOS_PROIBIDOS: frozenset[str] = frozenset({
+    "SenhaWeb", "UsuarioWeb", "Banco", "Agencia", "Conta", "CreditoSituacao", "CreditoMensagem", "CODIGO_CREDPAGO"})
+
+
+def exigir_campos_de_proprietario(fields: Sequence[str]) -> list[str]:
+    """The owner projection (always with `Codigo`), or ValueError on a forbidden field. Shared by the Real and the Fake adapter."""
+    proibidos = PROPRIETARIO_CAMPOS_PROIBIDOS & set(fields)
+    if proibidos:
+        raise ValueError(f"owner fields never read from Vista: {sorted(proibidos)}")
+    return list(dict.fromkeys(["Codigo", *fields]))
+
+
 def validate_cliente_update_payload(codigo: Any, campos: Mapping[str, Any]) -> None:
     """Refuse an empty/blank client update before it costs a round-trip (shared by Real and Fake)."""
     if not codigo or not str(codigo).strip():
