@@ -25,7 +25,7 @@ ALTER TABLE social_wiring.vista_saida_mudancas ADD COLUMN IF NOT EXISTS reaberta
 ALTER TABLE social_wiring.vista_saida_mudancas DROP CONSTRAINT IF EXISTS vista_saida_mudancas_porta;
 ALTER TABLE social_wiring.vista_saida_mudancas ADD CONSTRAINT vista_saida_mudancas_porta CHECK (porta IS NULL OR porta IN ('digitado', 'venda', 'meta', 'julia'));
 ALTER TABLE social_wiring.vista_saida_mudancas DROP CONSTRAINT IF EXISTS vista_saida_mudancas_resultado_check;
-ALTER TABLE social_wiring.vista_saida_mudancas ADD CONSTRAINT vista_saida_mudancas_resultado_check CHECK (resultado IS NULL OR resultado IN ('enfileirada', 'simulada', 'sem_mudanca', 'veio_do_vista', 'origem_desconhecida', 'campo_vazio', 'valor_nao_enviavel', 'sem_vinculo', 'sem_canal', 'canal_alimenta_vista', 'sem_nome', 'sem_contato', 'registro_removido', 'envio_mudou', 'sem_telefone'));
+ALTER TABLE social_wiring.vista_saida_mudancas ADD CONSTRAINT vista_saida_mudancas_resultado_check CHECK (resultado IS NULL OR resultado IN ('enfileirada', 'simulada', 'sem_mudanca', 'veio_do_vista', 'origem_desconhecida', 'campo_vazio', 'valor_nao_enviavel', 'sem_vinculo', 'sem_canal', 'canal_alimenta_vista', 'sem_nome', 'sem_contato', 'registro_removido', 'envio_mudou', 'sem_telefone', 'nasceu_no_vista'));
 
 -- fact-log-config: {"org_column":"org_id","probe_row":[["momento","'entrega'"],["resultado","'criado'"]],"schema":"social_wiring","subject":[{"name":"cliente_id","type":"uuid"},{"name":"lead_id","type":"uuid"}],"table":"vista_saida_verificacoes","tier":"org"}
 

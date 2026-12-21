@@ -181,6 +181,7 @@ def test_a_lead_from_before_the_switch_is_not_captured():
     ({"origem_id": ZAP}, "canal_alimenta_vista"), ({"origem_id": SITE}, "canal_alimenta_vista"), ({"origem_id": None}, "sem_canal"),
     ({"cliente_nome": " "}, "sem_nome"), ({"contato": "sem telefone", "contato_norm": None}, "sem_contato"),
     ({"contato": "caio@x.com", "contato_norm": "caio@x.com"}, "sem_telefone"),
+    ({"external_source": "vista"}, "nasceu_no_vista"),
 ])
 def test_a_lead_that_is_not_sent_says_why(kw, motivo):
     cena = Cena()

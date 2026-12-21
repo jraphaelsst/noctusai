@@ -40,13 +40,15 @@ TIPO_CLIENTE, TIPO_LEAD = "cliente", "lead"
 #: how the lead got here (migration 440). A portal or the agency's site is not a door of ours: Vista receives those by itself.
 PORTA_DIGITADO, PORTA_VENDA, PORTA_META, PORTA_JULIA = "digitado", "venda", "meta", "julia"
 PORTAS = (PORTA_DIGITADO, PORTA_VENDA, PORTA_META, PORTA_JULIA)
+#: `leads.external_source` of a lead the read-only intake copied FROM Vista (migration 441): never compared with Vista, never sent back
+FONTE_VISTA = "vista"
 #: what to do with the brokers of a client Vista ALREADY had. Only `manter` exists: another policy is the owner's answer to give.
 MANTER_CORRETOR = "manter"
 POLITICAS_CORRETOR = (MANTER_CORRETOR,)
 #: what became of a captured change (the CHECK of migration 440). Everything but the first two means "nothing was queued".
 RESULTADOS = (
     "enfileirada", "simulada", "sem_mudanca", "veio_do_vista", "origem_desconhecida", "campo_vazio", "valor_nao_enviavel", "sem_vinculo",
-    "sem_canal", "canal_alimenta_vista", "sem_nome", "sem_contato", "registro_removido", "envio_mudou", "sem_telefone",
+    "sem_canal", "canal_alimenta_vista", "sem_nome", "sem_contato", "registro_removido", "envio_mudou", "sem_telefone", "nasceu_no_vista",
 )
 #: a lead closed for one of these is taken up again when somebody fills the missing field in
 INCOMPLETOS = {"sem_canal": "origem_id", "sem_nome": "cliente_nome", "sem_contato": "contato", "sem_telefone": "contato"}
