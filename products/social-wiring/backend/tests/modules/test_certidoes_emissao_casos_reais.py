@@ -329,7 +329,7 @@ class TestArquivosReais:
         for p in partes:
             c = _consulta_row(documento=p["cpf"], data_nascimento=p["nasc"])
             for cfg in CERTIDOES_CONFIG:
-                if cfg["tipo"] in ("tjsp", "certidao_unica_sp", "cenprot"):
+                if cfg.get("requer_credencial"):  # needs an org secret, see above
                     continue
                 assert pendencia_pre_chamada(cfg, c) is None
                 params = PARAM_BUILDERS[cfg["params_fn"]](c, "tok")

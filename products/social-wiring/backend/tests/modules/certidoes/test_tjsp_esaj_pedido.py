@@ -174,7 +174,12 @@ class TestPedido:
         await _pedir(db, http)
         caminho, params = http.chamadas[0]
         assert caminho == PEDIDO and params["modelo"] == "4" and params["email_envio"] == "a@b.c"
-        assert params["nome_completo"] and params["rg"] == "123456789" and "razao_social" not in params
+        assert params["nome_completo"] and params["rg"] == "123456789"
+        # `_pf()` also holds birth date, gender and the parents' names.
+        assert set(params) == {
+            "token", "cpf", "nome_completo", "rg", "modelo", "email_envio", "birthdate", "genero",
+            "nome_mae", "nome_pai",
+        }
         row = _linha(db)
         assert row["status"] == "na_fila" and row["resultado"] is None and row["arquivo_url"] is None
         assert (row["pedido_numero"], row["pedido_data"]) == ("12345678", "2026-12-21")
