@@ -7,6 +7,7 @@ Every wire shape asserted here was established against Vista's public sandbox
 from __future__ import annotations
 
 import json
+from urllib.parse import parse_qs
 
 import httpx
 import pytest
@@ -30,6 +31,11 @@ DENIED_401 = '{"status":401,"message":"Permiss\\u00e3o Negada: \\"%s\\" M\\u00e9
 MISSING_401 = '{"status":401,"message":"Voc\\u00ea deve informar os dados em json no par\\u00e2metro \\"cadastro\\""}'
 FORMAT_400 = '{"status":400,"message":"O formato dos dados n\\u00e3o est\\u00e1 correto. \\u00c9 necess\\u00e1rio informar um JSON String."}'
 OWNER_403 = '{"status":403,"message":"A chave de API n\\u00e3o possui as permiss\\u00f5es necess\\u00e1rias para acessar os dados do propriet\\u00e1rio."}'
+
+
+def corpo(req: httpx.Request) -> dict:
+    """The `cadastro` of a form-body write."""
+    return json.loads(parse_qs(req.content.decode())["cadastro"][0])
 
 
 def _client(status: int, body: str, seen: list[httpx.Request] | None = None) -> VistaClient:
@@ -138,7 +144,7 @@ async def test_lead_wire_shape() -> None:
     (req,) = seen
     assert req.method == "POST"
     assert req.url.path == "/lead"  # top level — `/clientes/lead` is 404
-    assert json.loads(req.url.params["cadastro"]) == {"lead": {**LEAD, "anuncio": "CA2830"}}
+    assert "cadastro" not in req.url.params and corpo(req) == {"lead": {**LEAD, "anuncio": "CA2830"}}  # personal data never in the URL
     assert result.data["Codigo"] == 54129
 
 

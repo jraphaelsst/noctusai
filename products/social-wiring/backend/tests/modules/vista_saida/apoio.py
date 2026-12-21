@@ -37,9 +37,10 @@ class Cena:
         self.db.set_table_data("vista_cliente_links", [{
             "id": str(uuid4()), "org_id": ORG, "cliente_id": ANA, "vista_codigo": "100", "casado_por": "telefone", "campos_preenchidos": [], "flags": {},
             "created_at": (agora - timedelta(days=30)).isoformat(), "ultima_sync_em": (agora - timedelta(days=30)).isoformat()}])
-        for t in ("vista_cliente_avisos", "vista_saida_mudancas", "vista_saida_eventos", "leads", "vista_clientes_sync_estado", "vista_divergencias_config"):
+        for t in ("vista_cliente_avisos", "vista_saida_mudancas", "vista_saida_eventos", "vista_saida_verificacoes", "imoveis", "leads", "vista_clientes_sync_estado", "vista_divergencias_config"):
             self.db.set_table_data(t, [])
-        self.db.set_table_data("vista_saida_config", [{"org_id": ORG, "modo": modo}] if modo else [])
+        self.db.set_table_data("vista_saida_config", [{"org_id": ORG, "modo": modo, "modo_desde": (agora - timedelta(days=1)).isoformat(), "corretor_padrao_vista": "16",
+                                                        "corretor_existente": "manter"}] if modo else [])
         self.db.set_table_data("lead_sources", [
             {"id": SITE, "org_id": ORG, "slug": "site", "label": "Site", "categoria": "direto"},
             {"id": INDICACAO, "org_id": ORG, "slug": "indicacao", "label": "Indicação", "categoria": "direto"},
@@ -47,8 +48,11 @@ class Cena:
         self.vista = adapter or FakeVistaAdapter(clientes=[dict(c) for c in (vista if vista is not None else [VISTA_ANA])])
         self.store = build_outbox_store(registro.OUTBOX_CFG, use_fake=True)
         self.pedidos_de_adapter: list[str] = []
+        #: `(org, stopped, without broker)` per notice to the owners
+        self.notificacoes: list[tuple] = []
         self.relogio = [agora + timedelta(seconds=5)]
-        self.ponte = Ponte(self.db, store=self.store, adapter_for_org=self._adapter, clock=lambda: self.relogio[0])
+        self.ponte = Ponte(self.db, store=self.store, adapter_for_org=self._adapter, clock=lambda: self.relogio[0],
+                           notificar=lambda *a: self.notificacoes.append(a))
 
     def _adapter(self, org_id: str) -> Any:
         self.pedidos_de_adapter.append(org_id)
@@ -72,7 +76,8 @@ class Cena:
 
     def lead(self, org: str = ORG, **kw: Any) -> dict:
         row = {"id": str(uuid4()), "org_id": org, "cliente_nome": "Caio Lima", "contato": "11 98888-0002", "contato_norm": "+5511988880002",
-               "contato_tipo": "telefone", "codigo_imovel": "ONE100", "transacao": "venda", "origem_id": INDICACAO, **kw}
+               "contato_tipo": "telefone", "codigo_imovel": "ONE100", "transacao": "venda", "origem_id": INDICACAO,
+               "created_at": datetime.now(timezone.utc).isoformat(), **kw}
         self.db.table("leads").insert(row).execute()
         return row
 

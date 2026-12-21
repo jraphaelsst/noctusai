@@ -18,7 +18,8 @@ KEY = "0123456789abcdef0123456789ab644c"
 UPD = dict(motivo="cliente pediu", autor="Julia", canal="WhatsApp")
 
 
-@pytest.mark.parametrize("name", ["enviar_lead", "cadastrar_fotos_imovel", "atualizar_cliente", "buscar_clientes", "get_cliente"])
+@pytest.mark.parametrize("name", ["enviar_lead", "cadastrar_fotos_imovel", "atualizar_cliente", "buscar_clientes", "get_cliente",
+                                  "criar_cliente", "ficha_cliente"])
 def test_fake_and_real_share_the_signature(name):
     assert list(inspect.signature(getattr(FakeVistaAdapter, name)).parameters) == \
         list(inspect.signature(getattr(VistaRESTAdapter, name)).parameters)
@@ -93,13 +94,15 @@ async def test_real_atualizar_cliente_refuses_setting_the_note_directly_and_a_fa
 
 
 @pytest.mark.asyncio
-async def test_real_buscar_clientes_filters_on_email_or_celular():
+async def test_real_buscar_clientes_filters_on_email_or_the_end_of_the_phone():
     seen: list = []
     a = _real(lambda r: httpx.Response(200, json={"501": {"Codigo": 501, "Nome": "Ana"}, "total": 1, "paginas": 1, "pagina": 1}), seen)
     assert await a.buscar_clientes(email=" ana@x.com ") == [{"Codigo": "501", "Nome": "Ana"}]
     assert json.loads(seen[-1].url.params["pesquisa"])["filter"] == {"EmailResidencial": "ana@x.com"}
-    await a.buscar_clientes(fone="51999990001")
-    assert json.loads(seen[-1].url.params["pesquisa"])["filter"] == {"Celular": "51999990001"}
+    seen.clear()
+    assert await a.buscar_clientes(fone="+5551999990001") == [{"Codigo": "501", "Nome": "Ana"}]  # one client found by three fields
+    assert [json.loads(r.url.params["pesquisa"])["filter"] for r in seen] == [
+        {c: ["like", "%9999.0001"]} for c in ("FonePrincipal", "Celular", "FoneResidencial")]
     with pytest.raises(ValueError):
         await a.buscar_clientes()
 
@@ -174,3 +177,62 @@ async def test_real_atualizar_cliente_never_writes_over_a_note_it_could_not_read
     with pytest.raises(VistaUpstreamError):
         await _real(answer, seen).atualizar_cliente("501", {"Profissao": "médica"}, **UPD)
     assert {r.method for r in seen} == {"GET"}
+
+
+NOVO = {"Nome": "Caio", "FonePrincipal": "51 98888.7777", "Interesse": "Venda", "VeiculoCaptacao": "NoctusAI"}
+RECUSA = {"status": 400, "message": ["O cadastro que você está tentando inserir já existe.", {"FonePrincipal": "51 98888.7777", "Cliente_codigo": "19155"}]}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status, corpo, codigo, existente", [
+    (200, {"status": 200, "message": "Ok", "Codigo": "700"}, "700", False), (201, {"status": 201, "message": "CREATED", "Codigo": 700}, "700", False),
+    (400, RECUSA, "19155", True), (200, RECUSA, "19155", True),
+])
+async def test_real_criar_cliente_sends_the_person_in_the_body_and_reads_both_answers(status, corpo, codigo, existente):
+    seen: list = []
+    r = await _real(lambda _: httpx.Response(status, json=corpo), seen).criar_cliente(NOVO)
+    [req] = seen
+    assert (r.codigo, r.existente) == (codigo, existente)
+    assert req.method == "POST" and req.url.path == "/clientes/detalhes" and _cadastro(req) == {"fields": NOVO}
+    assert list(req.url.params) == ["key"] and "Caio" not in str(req.url)
+
+
+@pytest.mark.asyncio
+async def test_real_criar_cliente_any_other_refusal_raises_and_never_logs_the_person(caplog):
+    a = _real(lambda _: httpx.Response(400, json={"status": 400, "message": "telefone 51 98888.7777 inválido"}), [])
+    with pytest.raises(VistaUpstreamError):
+        await a.criar_cliente(NOVO)
+    assert "98888" not in caplog.text and "/clientes/detalhes" in caplog.text
+    with pytest.raises(VistaUpstreamError):
+        await _real(lambda _: httpx.Response(200, json={"status": 200, "message": "Ok"}), []).criar_cliente(NOVO)  # no code = not created
+
+
+@pytest.mark.asyncio
+async def test_real_ficha_cliente_survives_vistas_not_found_for_an_empty_relation():
+    """Live 2026-12-21: a relation without rows answers "client not found" while the client is there; `listar` just omits the client."""
+    def answer(req: httpx.Request) -> httpx.Response:
+        pedido = req.url.params["pesquisa"]
+        if req.url.path == "/clientes/listar":
+            assert json.loads(pedido)["filter"] == {"Codigo": "501"}
+            linha = {"Codigo": "501", "historicos": {"1": {"Data": "2026-12-21", "Hora": "15:16:34", "VeiculodeCaptacao": "PropWebsiteLais"}}}
+            return httpx.Response(200, json={"501": linha} if com_historico else {"status": "200", "message": "A pesquisa não retornou resultados."})
+        if "CorretorCliente" in pedido or req.url.params["cliente"] == "9":
+            return httpx.Response(400, json={"status": 400, "message": "O cliente solicitado não foi encontrado."})
+        return httpx.Response(200, json={"Codigo": "501", "Nome": "Ana", "FonePrincipal": "51 99999.0001", "VeiculoCaptacao": "[Senseys] ONE1", "DataCadastro": "2026-12-21"})
+
+    com_historico = False
+    ficha = await _real(answer, []).ficha_cliente("501", historico=True)
+    assert (ficha.corretores, ficha.historico, ficha.telefones, ficha.veiculo) == ((), (), ("51 99999.0001",), "[Senseys] ONE1")
+    com_historico = True
+    [entrada] = (await _real(answer, []).ficha_cliente("501", historico=True)).historico
+    assert entrada.quando.isoformat() == "2026-12-21T15:16:34" and entrada.veiculo == "PropWebsiteLais" and entrada.imovel is None
+    with pytest.raises(VistaNotFound):
+        await _real(answer, []).ficha_cliente("9")
+
+
+@pytest.mark.asyncio
+async def test_the_fake_lead_overwrites_the_client_it_matches_loosely_as_vista_does():
+    f = FakeVistaAdapter(clientes=[{"Codigo": "1", "Nome": "Outra Pessoa", "FonePrincipal": "21 99999.0001", "VeiculoCaptacao": "Indicação"}])
+    r = await f.enviar_lead({"nome": "Ana", "fone": "51 99999.0001", "mensagem": "m", "veiculo": "NoctusAI", "corretor": "16"})
+    ficha = await f.ficha_cliente("1")
+    assert r.existente and r.cliente_codigo == "1" and ficha.veiculo == "NoctusAI" and ficha.corretores == ("16",)

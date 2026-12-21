@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import logging
 from collections import defaultdict
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
@@ -21,7 +22,7 @@ from noctusai_lib.domain.outbox import OutboxService
 from noctusai_lib.domain.outbox.errors import OutboxError
 from noctusai_lib.domain.outbox.store import T_MENSAGENS, OutboxStore
 from noctusai_lib.domain.outbox.types import STATUS_ENTREGUE, STATUS_MORTA, Mensagem
-from noctusai_lib.integrations.vista.outbox_handler import DESTINO_VISTA, OP_CLIENTE_CRIAR_VIA_LEAD, OP_CLIENTES_ATUALIZAR
+from noctusai_lib.integrations.vista.outbox_handler import DESTINO_VISTA, OP_CLIENTE_CRIAR, OP_CLIENTES_ATUALIZAR
 
 from app.modules.leads.services import vista_clientes_sync as entrada
 from app.modules.vista_saida import formatos, registro
@@ -32,8 +33,14 @@ CANAL = "social-wiring"
 AUTOR = "social-wiring"
 MOTIVO_CLIENTE = "Cadastro alterado no social-wiring"
 MOTIVO_LEAD = "Lead cadastrado no social-wiring"
-MENSAGEM_LEAD = "Lead cadastrado pela equipe no social-wiring."
+MENSAGEM_LEAD = "Lead recebido pelo social-wiring."
+ROTA_CRIAR = "POST /clientes/detalhes"
+#: the source label of a buyer registered while opening a sale, when nobody named a channel
+VEICULO_DA_VENDA = "Venda NoctusAI"
+#: Vista's own words for `Interesse` (`/clientes/listarConteudo`, read 2026-12-21): Locação, Venda, Venda e Aluguel, Visita, Aluguel
 INTERESSE = {"venda": "Venda", "locacao": "Locação"}
+INTERESSE_DO_IMOVEL = {"Venda": "Venda", "Aluguel": "Locação", "Venda e Aluguel": "Venda e Aluguel"}
+COLUNAS_LEAD = "id, cliente_id, cliente_nome, contato, contato_norm, contato_tipo, codigo_imovel, transacao, origem_id, created_at"
 #: A lead from one of these reaches Vista by itself (the portals and the agency's site post to it): sending it would duplicate it.
 CATEGORIA_PORTAL = "portal"
 SLUGS_ALIMENTAM_VISTA = frozenset({"site"})
@@ -54,9 +61,12 @@ def planejar_org(client: Any, svc: OutboxService, store: OutboxStore, org_id: st
         contagem[resultado] += len(ids)
 
     grupos: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    corretor: Optional[str] = None  # read once, and only when there is a lead
     for m in marcas:
         if m["tipo"] == registro.TIPO_LEAD:
-            fechar([str(m["id"])], *_planejar_lead(client, svc, org_id, m))
+            if corretor is None:
+                corretor = registro.ler_config(client, org_id)["corretor_padrao_vista"] or ""
+            fechar([str(m["id"])], *_planejar_lead(client, svc, org_id, m, corretor or None))
         else:
             grupos[(str(m["cliente_id"]), m["modo"])].append(m)
     for (cliente_id, modo), grupo in grupos.items():
@@ -179,36 +189,86 @@ def _liberar_substituidas(svc: OutboxService, org_id: str, anteriores: list[Mens
             svc.reenfileirar(org_id, m.id, autor=AUTOR, motivo="Substituída por uma alteração mais nova")
 
 
-# ─── leads typed by hand ─────────────────────────────────────────────────
+# ─── new leads ───────────────────────────────────────────────────────────
 
 
-def _planejar_lead(client: Any, svc: OutboxService, org_id: str, marca: dict) -> tuple[str, dict]:
-    lead_id, modo = str(marca["lead_id"]), marca["modo"]
-    lead = (client.table("leads").select("id, cliente_nome, contato, contato_norm, contato_tipo, codigo_imovel, transacao, origem_id")
-            .eq("org_id", org_id).eq("id", lead_id).limit(1).execute().data or [None])[0]
-    if lead is None:
-        return "registro_removido", {}
-    if not lead.get("origem_id"):
-        return "sem_canal", {}  # an unnamed channel could be a portal Vista already receives
-    canal = (client.table("lead_sources").select("slug, label, categoria").eq("org_id", org_id).eq("id", str(lead["origem_id"])).limit(1).execute().data or [None])[0]
-    if canal is None:
-        return "sem_canal", {}
-    if canal.get("categoria") == CATEGORIA_PORTAL or canal.get("slug") in SLUGS_ALIMENTAM_VISTA:
-        return "canal_alimenta_vista", {"canal": canal.get("slug")}
+@dataclass(frozen=True)
+class Previsao:
+    """What this lead would become in Vista. `motivo` = why nothing would be sent (then the rest is empty)."""
+
+    motivo: Optional[str] = None
+    canal: Optional[str] = None
+    #: Vista field -> value, the body of `POST /clientes/detalhes`
+    campos: dict[str, str] = field(default_factory=dict)
+    imovel: Optional[str] = None
+    corretor: Optional[str] = None
+    #: where `Interesse` came from: the lead, its imóvel, or the default
+    interesse_de: Optional[str] = None
+
+    def nomes(self) -> dict[str, Any]:
+        """The recordable part: names of fields, codes and routes, never a value of the person."""
+        return {"rota": ROTA_CRIAR, "campos": sorted(self.campos), "corretor": self.corretor, "interesse_de": self.interesse_de, "canal": self.canal}
+
+
+def prever_lead(client: Any, org_id: str, lead: dict, *, porta: Optional[str], corretor: Optional[str], lidos: Optional[dict] = None) -> Previsao:
+    """The one place that decides whether and how a lead goes to Vista (the planner and the comparison both ask it).
+
+    `lidos` = what this run already read (channels, imóveis), so a batch asks once per value and not once per lead."""
+    lidos = {} if lidos is None else lidos
+    canal = None
+    if lead.get("origem_id"):
+        canal = _uma(client, lidos, "lead_sources", "slug, label, categoria", org_id, "id", str(lead["origem_id"]))
+    if canal is None and porta != registro.PORTA_VENDA:
+        return Previsao("sem_canal")  # an unnamed channel could be a portal Vista already receives
+    if canal and (canal.get("categoria") == CATEGORIA_PORTAL or canal.get("slug") in SLUGS_ALIMENTAM_VISTA):
+        return Previsao("canal_alimenta_vista", canal=canal.get("slug"))
+    slug = canal.get("slug") if canal else None
     nome = entrada._txt(lead.get("cliente_nome"))
     if not nome:
-        return "sem_nome", {}
+        return Previsao("sem_nome", canal=slug)
     contato = lead.get("contato_norm") or lead.get("contato")
-    email = entrada.normalizar("email", contato)
-    fone = None if email else formatos.telefone_para_vista(contato)
-    if not (email or fone):
-        return "sem_contato", {}
-    corpo = {"nome": nome, "email": email, "fone": fone, "mensagem": MENSAGEM_LEAD, "veiculo": canal.get("label") or canal["slug"],
-             "anuncio": lead.get("codigo_imovel"), "interesse": INTERESSE.get(lead.get("transacao") or "")}
-    _enfileirar(svc, org_id, modo, OP_CLIENTE_CRIAR_VIA_LEAD, {
-        "lead_id": lead_id, "cliente_id": str(marca["cliente_id"]) if marca.get("cliente_id") else None, **{k: v for k, v in corpo.items() if v},
+    if entrada.normalizar("email", contato):
+        return Previsao("sem_telefone", canal=slug)  # Vista refuses a client without FonePrincipal
+    fone = formatos.telefone_para_vista(contato)
+    if not fone:
+        return Previsao("sem_contato", canal=slug)
+    interesse, de = _interesse(client, org_id, lead, lidos)
+    return Previsao(canal=slug, imovel=entrada._txt(lead.get("codigo_imovel")), corretor=corretor, interesse_de=de, campos={
+        "Nome": nome, "FonePrincipal": fone, "Interesse": interesse, "Cliente": "Sim",
+        "VeiculoCaptacao": (canal.get("label") or canal["slug"]) if canal else VEICULO_DA_VENDA})
+
+
+def _uma(client: Any, lidos: dict, tabela: str, colunas: str, org_id: str, coluna: str, valor: str) -> Optional[dict]:
+    if (tabela, valor) not in lidos:
+        lidos[tabela, valor] = (client.table(tabela).select(colunas).eq("org_id", org_id).eq(coluna, valor).limit(1).execute().data or [None])[0]
+    return lidos[tabela, valor]
+
+
+def _interesse(client: Any, org_id: str, lead: dict, lidos: dict) -> tuple[str, str]:
+    if lead.get("transacao") in INTERESSE:
+        return INTERESSE[lead["transacao"]], "lead"
+    if lead.get("codigo_imovel"):
+        imovel = _uma(client, lidos, "imoveis", "status", org_id, "codigo", lead["codigo_imovel"]) or {}
+        if imovel.get("status") in INTERESSE_DO_IMOVEL:
+            return INTERESSE_DO_IMOVEL[imovel["status"]], "imovel"
+    return INTERESSE["venda"], "padrao"
+
+
+def _planejar_lead(client: Any, svc: OutboxService, org_id: str, marca: dict, corretor: Optional[str]) -> tuple[str, dict]:
+    lead_id, modo = str(marca["lead_id"]), marca["modo"]
+    lead = (client.table("leads").select(COLUNAS_LEAD).eq("org_id", org_id).eq("id", lead_id).limit(1).execute().data or [None])[0]
+    if lead is None:
+        return "registro_removido", {}
+    p = prever_lead(client, org_id, lead, porta=marca.get("porta"), corretor=corretor)
+    if p.motivo:
+        return p.motivo, {"canal": p.canal} if p.canal else {}
+    cliente_id = marca.get("cliente_id") or lead.get("cliente_id")
+    corpo = {"nome": p.campos["Nome"], "fone": p.campos["FonePrincipal"], "veiculo": p.campos["VeiculoCaptacao"], "interesse": p.campos["Interesse"],
+             "anuncio": p.imovel, "corretor": p.corretor}
+    _enfileirar(svc, org_id, modo, OP_CLIENTE_CRIAR, {
+        "lead_id": lead_id, "cliente_id": str(cliente_id) if cliente_id else None, "campos": p.campos, **{k: v for k, v in corpo.items() if v},
     }, idem_key=f"vista_saida:lead:{lead_id}", motivo=MOTIVO_LEAD, ref=f"lead:{lead_id}")
-    return ("enfileirada" if modo == registro.LIGADA else "simulada"), {"canal": canal.get("slug")}
+    return ("enfileirada" if modo == registro.LIGADA else "simulada"), p.nomes()
 
 
 # ─── shared ──────────────────────────────────────────────────────────────
@@ -235,11 +295,4 @@ def _json(v: Any) -> Any:
     return v if v is None or isinstance(v, (str, int, float, bool)) else str(v)
 
 
-def _quando(v: Any) -> Optional[datetime]:
-    if isinstance(v, datetime):
-        return v if v.tzinfo else v.replace(tzinfo=timezone.utc)
-    try:
-        d = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+_quando = registro.instante

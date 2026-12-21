@@ -41,6 +41,7 @@ from noctusai_lib.primitives.exceptions import AppException
 from noctusai_lib.primitives.phone import normalize_phone
 
 from app.modules.leads.services import dimensions_service, leads_service
+from app.modules.vista_saida import registro as vista_saida
 from app.services import (
     assistant_valor_service as valor,
     chat_cliente_link,
@@ -345,7 +346,9 @@ def _criar(client: Any, org_id: UUID | str, contato: dict[str, Any], telefone: s
     }
     lead = leads_service.create_lead(client, UUID(str(org_id)), payload)
     # the DB trigger `spawn_funil_card` created the card on that INSERT; this resolves the pessoa synchronously
-    return lead, clientes_service.attach_lead_now(client, UUID(str(org_id)), lead)
+    cliente_id = clientes_service.attach_lead_now(client, UUID(str(org_id)), lead)
+    vista_saida.registrar_lead(client, org_id, lead, cliente_id, porta=vista_saida.PORTA_JULIA)
+    return lead, cliente_id
 
 
 def garantir_cliente(client: Any, org_id: UUID | str, contato: dict[str, Any], *, agora: Optional[datetime] = None) -> Optional[str]:

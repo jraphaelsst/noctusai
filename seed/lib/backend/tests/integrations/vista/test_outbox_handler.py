@@ -36,7 +36,7 @@ def msg(operacao: str, payload: dict, **kw) -> Mensagem:
 
 
 def test_supported_operations_and_agenda_is_not(handler):
-    assert set(OPERACOES) == {"imoveis.atualizar", "imoveis.fotos", "lead.enviar", "clientes.atualizar", "cliente.criar_via_lead"}
+    assert set(OPERACOES) == {"imoveis.atualizar", "imoveis.fotos", "lead.enviar", "clientes.atualizar", "cliente.criar", "cliente.criar_via_lead"}
     assert all(handler.suporta(op) for op in OPERACOES)
     assert not handler.suporta("agenda.criar") and not handler.suporta("imoveis.excluir")
 
@@ -105,6 +105,19 @@ async def test_clientes_atualizar_writes_with_a_dated_observacoes_note(handler, 
     assert refused.resultado == "definitivo"  # the note is ours to compose, never set directly
     missing = await handler.entregar(msg("clientes.atualizar", {"codigo": "999", "campos": {"Profissao": "x"}}))
     assert missing.resultado == "definitivo"
+
+
+@pytest.mark.asyncio
+async def test_cliente_criar_creates_once_and_names_the_client_that_already_has_the_phone(handler, fake):
+    campos = {"Nome": "Caio", "FonePrincipal": "51 98888.7777", "Interesse": "Venda", "VeiculoCaptacao": "NoctusAI"}
+    novo = await handler.entregar(msg("cliente.criar", {"campos": campos}))
+    assert novo.resultado == "entregue" and novo.resposta["existente"] is False
+    de_novo = await handler.entregar(msg("cliente.criar", {"campos": campos}))
+    assert de_novo.resposta == {"cliente_codigo": novo.resposta["cliente_codigo"], "existente": True} and len(fake.clientes_criados) == 1
+    sem_fone = await handler.entregar(msg("cliente.criar", {"campos": {**campos, "FonePrincipal": ""}}))
+    assert sem_fone.resultado == "definitivo" and "FonePrincipal" in sem_fone.erro
+    fake.falhar_escrita("criar_cliente", VistaTimeout("/clientes/detalhes"))
+    assert (await handler.entregar(msg("cliente.criar", {"campos": campos}))).resultado == "transitorio"  # a re-send cannot duplicate
 
 
 @pytest.mark.asyncio

@@ -29,16 +29,26 @@ from noctusai_lib.integrations.vista.client import (
     VistaPermissionDenied,
     VistaRecordUnpublished,
     VistaWriteNotApplied,
+    validate_cliente_novo_payload,
     validate_cliente_update_payload,
     validate_fotos_payload,
     validate_imovel_update_payload,
     validate_lead_payload,
 )
+from noctusai_lib.integrations.vista.clientes import (
+    CAMPOS_TELEFONE,
+    REL_HISTORICO,
+    ClienteVista,
+    final_do_telefone,
+    parse_cliente_vista,
+)
 from noctusai_lib.integrations.vista.escritas import (
+    ClienteCriado,
     FotosCadastradas,
     LeadEnviado,
     descricao_fotos as _descricao_fotos,
     exigir_um_criterio as _exigir_um_criterio,
+    parse_cliente_criado,
     parse_fotos_resposta,
     parse_lead_resposta,
 )
@@ -191,6 +201,8 @@ class FakeVistaAdapter:
         self._erros_escrita: dict[str, Exception] = {}
         self._leads: list[dict[str, Any]] = []
         self._lead_sem_codigo = False
+        self._ignora_corretor = False
+        self._clientes_criados: list[tuple[str, dict[str, Any]]] = []
         self._proximo_cliente = 90001
         self._fotos_enviadas: list[tuple[str, dict[str, str]]] = []
         self._fotos_falhas: set[str] = set()
@@ -473,10 +485,10 @@ class FakeVistaAdapter:
     # ── Writes for the outbox handler (2026-11-30): lead / fotos / cliente ──
 
     def falhar_escrita(self, operacao: str, erro: Optional[Exception]) -> None:
-        """Make ONE write raise `erro` (`enviar_lead` / `cadastrar_fotos_imovel` / `anotar_fotos` (the note after the photos) /
+        """Make ONE write raise `erro` (`enviar_lead` / `criar_cliente` / `criar_cliente_resposta` (the client landed, its answer was lost) / `cadastrar_fotos_imovel` / `anotar_fotos` (the note after the photos) /
         `atualizar_cliente` / `buscar_clientes` / `video_relacao` (EVERY `Video` relation step of the featured-video writes) /
         `video_incluir` / `video_destacar` / `video_ocultar` (just that step -- the others still land))
-        or the `get_cliente` read; None clears it."""
+        or the `get_cliente` / `ficha_cliente` read; None clears it."""
         if erro is None:
             self._erros_escrita.pop(operacao, None)
         else:
@@ -509,29 +521,65 @@ class FakeVistaAdapter:
         """Make these photo keys fail (Vista could not fetch the URL -> a 207 for that key)."""
         self._fotos_falhas = set(chaves)
 
-    def _cliente_por(self, *, email: Optional[str], fone: Optional[str]) -> Optional[dict[str, Any]]:
-        alvo_fone = "".join(ch for ch in (fone or "") if ch.isdigit())
-        for c in self._clientes:
-            if email and str(c.get("EmailResidencial") or "").strip().lower() == email.strip().lower():
-                return c
-            if alvo_fone and "".join(ch for ch in str(c.get("Celular") or "") if ch.isdigit()) == alvo_fone:
-                return c
-        return None
+    def ignorar_corretor(self, ativo: bool = True) -> None:
+        """Model Vista answering "Ok" to a `/lead` that names a broker without assigning it (seen live on the PUT route)."""
+        self._ignora_corretor = ativo
+
+    @property
+    def clientes_criados(self) -> list[tuple[str, dict[str, Any]]]:
+        """Every client `POST /clientes/detalhes` created: `(codigo, campos)`."""
+        return self._clientes_criados
+
+    def _clientes_por(self, *, email: Optional[str], fone: Optional[str]) -> list[dict[str, Any]]:
+        """Vista's own loose match: the e-mail, or the phone's last eight digits in any of its phone fields."""
+        alvo = final_do_telefone(fone)
+        return [c for c in self._clientes if (email and str(c.get("EmailResidencial") or "").strip().lower() == email.strip().lower())
+                or (alvo and any(final_do_telefone(c.get(f)) == alvo for f in CAMPOS_TELEFONE))]
+
+    def _novo_codigo(self) -> str:
+        codigo = str(self._proximo_cliente)
+        self._proximo_cliente += 1
+        return codigo
+
+    async def criar_cliente(self, campos: Mapping[str, Any]) -> ClienteCriado:
+        validate_cliente_novo_payload(campos)  # same validator as the Real
+        self._talvez_falhar("criar_cliente")
+        digitos = "".join(ch for ch in str(campos["FonePrincipal"]) if ch.isdigit())
+        for c in self._clientes_por(email=None, fone=campos["FonePrincipal"]):
+            if any("".join(ch for ch in str(c.get(f) or "") if ch.isdigit()) == digitos for f in CAMPOS_TELEFONE):
+                return parse_cliente_criado({"status": 400, "message": [
+                    "O cadastro que você está tentando inserir já existe.", {"FonePrincipal": campos["FonePrincipal"], "Cliente_codigo": c["Codigo"]}]})
+        codigo = self._novo_codigo()
+        self._clientes.append({"Codigo": codigo, **campos})  # no broker, as live
+        self._clientes_criados.append((codigo, dict(campos)))
+        self._talvez_falhar("criar_cliente_resposta")  # the client landed and the answer was lost
+        return parse_cliente_criado({"status": 200, "Codigo": int(codigo)})
+
+    async def ficha_cliente(self, codigo: str, *, historico: bool = False) -> ClienteVista:
+        self._talvez_falhar("ficha_cliente")
+        cliente = next((c for c in self._clientes if str(c.get("Codigo")) == str(codigo)), None)
+        if cliente is None:
+            raise VistaNotFound(404, f"cliente {codigo!r} does not exist", "/clientes/detalhes")
+        return parse_cliente_vista(cliente if historico else {k: v for k, v in cliente.items() if k != REL_HISTORICO})
 
     async def enviar_lead(self, lead: Mapping[str, Any]) -> LeadEnviado:
         validate_lead_payload(lead)  # same validator as the Real
         self._talvez_falhar("enviar_lead")
         self._leads.append(dict(lead))
-        existente = self._cliente_por(email=lead.get("email"), fone=lead.get("fone"))
-        if existente is None:  # Vista creates the client from the lead
-            existente = {"Codigo": str(self._proximo_cliente), "Nome": lead.get("nome"),
+        achados = self._clientes_por(email=lead.get("email"), fone=lead.get("fone"))
+        if not achados:  # Vista creates the client from the lead
+            existente = {"Codigo": self._novo_codigo(), "Nome": lead.get("nome"), "VeiculoCaptacao": lead.get("veiculo"),
                          "EmailResidencial": lead.get("email"), "Celular": lead.get("fone")}
-            self._proximo_cliente += 1
             self._clientes.append(existente)
             mensagem = "Ok."
-        else:
+        else:  # live 2026-12-21: it lands on the first loose match and overwrites its source label
+            existente = achados[0]
+            existente["VeiculoCaptacao"] = lead.get("veiculo")
             mensagem = "O cadastro foi encontrado."
-        corpo: dict[str, Any] = {"status": 200, "message": mensagem, "Corretor": 1}
+        if lead.get("corretor") and not self._ignora_corretor:
+            corretor = str(lead["corretor"])
+            existente["CorretorCliente"] = {**(existente.get("CorretorCliente") or {}), corretor: {"Codigo": corretor}}
+        corpo: dict[str, Any] = {"status": 200, "message": mensagem, "Corretor": lead.get("corretor") or 1}
         if not self._lead_sem_codigo:
             corpo["Codigo"] = int(existente["Codigo"])
         return parse_lead_resposta(corpo)
@@ -593,8 +641,7 @@ class FakeVistaAdapter:
     ) -> list[dict[str, Any]]:
         _exigir_um_criterio(email, fone)
         self._talvez_falhar("buscar_clientes")
-        achado = self._cliente_por(email=email, fone=fone)
-        return [{"Codigo": str(achado["Codigo"]), "Nome": achado.get("Nome")}][:limite] if achado else []
+        return [{"Codigo": str(c["Codigo"]), "Nome": c.get("Nome")} for c in self._clientes_por(email=email, fone=fone)][:limite]
 
     def set_destaques(self, codes: list[str]) -> None:
         self._destaques = list(codes)

@@ -53,6 +53,7 @@ from .client import (
     VistaPermissionDenied,
     _assert_detalhes_describes_record,
     unwrap_keyed_record,
+    validate_cliente_novo_payload,
     validate_cliente_update_payload,
     validate_fotos_payload,
     validate_imovel_update_payload,
@@ -467,6 +468,10 @@ class FakeVistaClient:
         self._resolve("/clientes/detalhes", ["cadastro", "cliente", "key"])
         self.cliente_updates.append((str(codigo), a_enviar))
         return linha
+
+    async def criar_cliente(self, campos: Mapping[str, Any]) -> VistaCallResult:
+        validate_cliente_novo_payload(campos)
+        return self._resolve("/clientes/detalhes", ["cadastro", "key"])
 
     async def enviar_lead(self, lead: Mapping[str, Any]) -> VistaCallResult:
         validate_lead_payload(lead)

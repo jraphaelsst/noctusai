@@ -6,34 +6,39 @@
   3. a field holding a value we did not know means somebody changed it in Vista: nothing is written over it, a divergence opens for a person;
   4. an unknown outcome of the PUT is checked once by reading again; still unknown => a person, never a second blind write.
 
+A NEW LEAD is created through the route that refuses duplicates, never through `POST /lead` first (that one merges into any client with a
+similar phone and overwrites its source label), and nothing is believed until it is read back (`_lead`, `_corretor`).
+
 RULE 3 IS THE TECH LEAD'S DEFAULT, NOT AN OWNER ANSWER (2026-12-14). The owner's 2026-11-04 rule "Vista wins" keeps governing changes that
 originate in Vista (the inbound sync). `resposta` / events / logs carry field NAMES only, never a value.
 """
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping, Optional
 from uuid import uuid4
 
-from noctusai_lib.domain.outbox.store import T_EVENTS, OutboxStore
-from noctusai_lib.domain.outbox.types import EVENT_TENTATIVA, RESULTADO_ENTREGUE, RESULTADO_INCERTO, DeliveryResult, Mensagem
+from noctusai_lib.domain.outbox.types import RESULTADO_ENTREGUE, RESULTADO_INCERTO, DeliveryResult, Mensagem
 from noctusai_lib.integrations import rate_limit
-from noctusai_lib.integrations.vista import VistaCRMAdapter
+from noctusai_lib.integrations.documents.name import chave_nome, nomes_compativeis
+from noctusai_lib.integrations.vista import ClienteVista, VistaCRMAdapter
 from noctusai_lib.integrations.vista.client import VistaError
 from noctusai_lib.integrations.vista.observacoes import _limpo
 from noctusai_lib.integrations.vista.outbox_handler import (
-    DESTINO_VISTA, OP_CLIENTE_CRIAR_VIA_LEAD, OP_CLIENTES_ATUALIZAR, AdapterForOrg, classificar_leitura, vista_outbox_handler,
+    DESTINO_VISTA, OP_CLIENTE_CRIAR, OP_CLIENTES_ATUALIZAR, AdapterForOrg, classificar_leitura, vista_outbox_handler,
 )
 
 from app.modules.leads.services import vista_clientes_sync as entrada
 from app.modules.vista_saida import formatos, registro
-from app.modules.vista_saida.plano import COLUNAS_CLIENTE
+from app.modules.vista_saida.plano import COLUNAS_CLIENTE, MENSAGEM_LEAD
 
 logger = logging.getLogger(__name__)
 
 PREFIXO_DIVERGENCIA = "divergencia: "
-OPERACOES = (OP_CLIENTES_ATUALIZAR, OP_CLIENTE_CRIAR_VIA_LEAD)
+#: Vista already has this phone and nothing proves it is the same person: somebody says so before anything is linked
+PREFIXO_DUPLICADO = "cadastro_duplicado: "
+OPERACOES = (OP_CLIENTES_ATUALIZAR, OP_CLIENTE_CRIAR)
 BLOCO = set(entrada.BLOCO_ENDERECO)
 
 
@@ -59,17 +64,18 @@ class SaidaHandler:
 
     destino = DESTINO_VISTA
 
-    def __init__(self, client: Any, store: OutboxStore, adapter_for_org: AdapterForOrg) -> None:
+    def __init__(self, client: Any, adapter_for_org: AdapterForOrg) -> None:
         self._client = client
-        self._store = store
         self._adapter_for_org = adapter_for_org
-        self._vista = vista_outbox_handler(adapter_for_org, fonte="NoctusAI", retry_seguro=())
+        self._vista = vista_outbox_handler(adapter_for_org, fonte="NoctusAI", retry_seguro=(OP_CLIENTE_CRIAR,))
 
     def suporta(self, operacao: str) -> bool:
         return operacao in OPERACOES
 
     async def entregar(self, mensagem: Mensagem) -> DeliveryResult:
         client = self._client
+        if not self._ligado(mensagem.org_id):  # the outbox asks the switch too; this one holds for any other caller
+            return DeliveryResult.transitorio("o envio ao Vista não está ligado")
         if mensagem.operacao == OP_CLIENTES_ATUALIZAR:
             r = await self._cliente(client, mensagem)
         else:
@@ -174,26 +180,94 @@ class SaidaHandler:
             client.table(entrada.T_AVISOS).update({"status": "resolvida", "nota": "vista_saida: valor igual nos dois sistemas",
                                                    "resolvido_em": datetime.now(timezone.utc).isoformat()}).eq("org_id", m.org_id).in_("id", ids).execute()
 
-    # -- lead ----------------------------------------------------------------------------------------------------------
+    # -- new lead ------------------------------------------------------------------------------------------------------
 
     async def _lead(self, client: Any, m: Mensagem) -> DeliveryResult:
-        if self._tentativa_sem_desfecho(m):
-            return DeliveryResult.incerto("uma tentativa anterior foi interrompida antes da resposta: o lead pode já estar no Vista")
-        r = await self._vista.entregar(m)
-        codigo = (r.resposta or {}).get("cliente_codigo")
-        if r.resultado != RESULTADO_ENTREGUE or not codigo:
-            return r
-        try:
-            vinculo = self._vincular(client, m, str(codigo))
-        except Exception as exc:  # noqa: BLE001 -- the lead IS in Vista: a failed link must never send it again. Loud, with ids.
-            logger.error("vista saida: lead %s reached Vista as client %s but the link was not stored: %s", m.payload.get("lead_id"), codigo, type(exc).__name__, exc_info=True)
-            vinculo = "falhou"
-        return DeliveryResult.entregue({"codigo": str(codigo), "ja_existia_no_vista": bool((r.resposta or {}).get("existente")), "vinculo": vinculo})
+        """Create the client, read it back, name the broker, record what is really there.
 
-    def _tentativa_sem_desfecho(self, m: Mensagem) -> bool:
-        """The worker died between sending and recording: this claim's predecessor has no outcome, so it may have landed."""
-        eventos = [e["evento"] for e in self._store.tables.select(T_EVENTS, m.org_id, eq={"mensagem_id": m.id}, order=[("created_at", False)])]
-        return eventos[-2:] == [EVENT_TENTATIVA, EVENT_TENTATIVA]
+        Vista refuses a phone it already has, so a re-send after an unknown outcome is safe: it comes back as `existente`."""
+        p = m.payload
+        r = await self._vista.entregar(m)
+        if r.resultado != RESULTADO_ENTREGUE:
+            return r
+        codigo, existente = str((r.resposta or {}).get("cliente_codigo") or ""), bool((r.resposta or {}).get("existente"))
+        if not codigo:
+            return DeliveryResult.definitivo(f"{PREFIXO_DUPLICADO}o Vista já tem este telefone e não disse em qual cadastro")
+        adapter = self._adapter_for_org(m.org_id)
+        try:
+            ficha = await adapter.ficha_cliente(codigo)
+        except (VistaError, ValueError, rate_limit.RetryLater) as exc:
+            return classificar_leitura(exc)  # nothing is lost: the re-send is refused as a duplicate and lands on the same client
+        resposta: dict[str, Any] = {"codigo": codigo, "ja_existia_no_vista": existente}
+        if existente:
+            decisao = self._decisao(client, m)
+            if decisao == registro.OUTRA_PESSOA:
+                return DeliveryResult.entregue({**resposta, "nao_enviado": registro.OUTRA_PESSOA})
+            if decisao != registro.MESMA_PESSOA and not self._ja_ligados(client, m, codigo) and not mesma_pessoa(p, ficha):
+                return DeliveryResult.definitivo(f"{PREFIXO_DUPLICADO}o Vista já tem um cadastro com este telefone em outro nome", resposta)
+        nosso = not existente or _criado_por_nos(m, ficha)
+        motivo = None
+        if nosso:
+            corretor, motivo = await self._corretor(adapter, m, ficha)
+        else:
+            corretor = registro.CORRETOR_MANTIDO  # `corretor_existente` = manter: the brokers of a client Vista already had are not ours to change
+        try:
+            vinculo = self._vincular(client, m, codigo)
+        except Exception as exc:  # noqa: BLE001 -- the client IS in Vista: a failed link must not undo that. Loud, with ids.
+            logger.error("vista saida: lead %s reached Vista as client %s but the link was not stored: %s", p.get("lead_id"), codigo, type(exc).__name__, exc_info=True)
+            vinculo = "falhou"
+        resultado = registro.CRIADO if nosso else registro.JA_EXISTIA
+        registro.registrar_verificacao(
+            client, m.org_id, registro.MOMENTO_ENTREGA, resultado, corretor=corretor, motivo=motivo, cliente_id=p.get("cliente_id"), lead_id=p.get("lead_id"),
+            mensagem_id=m.id, vista_codigo=codigo, corretor_previsto=p.get("corretor"), imovel_nosso=p.get("anuncio"))
+        return DeliveryResult.entregue({**resposta, "vinculo": vinculo, "verificacao": resultado, "corretor": corretor, "motivo": motivo})
+
+    async def _corretor(self, adapter: VistaCRMAdapter, m: Mensagem, ficha: ClienteVista) -> tuple[str, Optional[str]]:
+        """Put the org's default broker on the client WE just created. `(outcome, reason when it is not confirmed)`.
+
+        Vista has no route that gives a first broker to a client: the edit route answers "Ok" and changes nothing. `POST /lead` naming a
+        broker does it, but it lands on ANY client with a similar phone and overwrites that client's source label. So it is sent only when
+        ours is the one client sharing the phone's last digits, and only the read-back afterwards counts as proof."""
+        p, alvo = m.payload, str(m.payload.get("corretor") or "")
+        if not alvo:
+            return registro.CORRETOR_SEM_PADRAO, None
+        if alvo in ficha.corretores:
+            return registro.CORRETOR_CONFIRMADO, None
+        try:
+            parecidos = {str(c["Codigo"]) for c in await adapter.buscar_clientes(fone=p["fone"], limite=10)}
+            if parecidos != {ficha.codigo}:
+                return registro.CORRETOR_NAO_CONFIRMADO, "telefone_parecido" if parecidos - {ficha.codigo} else "cadastro_nao_achado_na_busca"
+            if not self._ligado(m.org_id):
+                return registro.CORRETOR_NAO_CONFIRMADO, "envio_desligado"
+            lead = {"nome": p["nome"], "fone": p["fone"], "mensagem": MENSAGEM_LEAD, "veiculo": p["veiculo"], "corretor": alvo,
+                    **{k: p[k] for k in ("anuncio", "interesse") if p.get(k)}}
+            try:
+                caiu_em = (await adapter.enviar_lead(lead)).cliente_codigo
+            except (VistaError, rate_limit.RetryLater) as exc:  # never sent twice: the read below says whether it landed
+                logger.warning("vista saida %s: naming the broker had no clear answer (%s)", m.id, type(exc).__name__)
+                caiu_em = ficha.codigo
+            if caiu_em and caiu_em != ficha.codigo:
+                logger.error("vista saida %s: the broker of client %s was asked for but Vista answered with client %s", m.id, ficha.codigo, caiu_em)
+                return registro.CORRETOR_NAO_CONFIRMADO, "caiu_em_outro_cadastro"
+            depois = await adapter.ficha_cliente(ficha.codigo)
+        except (VistaError, ValueError, rate_limit.RetryLater) as exc:
+            logger.warning("vista saida %s: the broker could not be checked (%s)", m.id, type(exc).__name__)
+            return registro.CORRETOR_NAO_CONFIRMADO, "leitura_falhou"
+        return (registro.CORRETOR_CONFIRMADO, None) if alvo in depois.corretores else (registro.CORRETOR_NAO_CONFIRMADO, "vista_nao_atribuiu")
+
+    def _ligado(self, org_id: str) -> bool:
+        return registro.ler_modo(self._client, org_id) == registro.LIGADA
+
+    def _decisao(self, client: Any, m: Mensagem) -> Optional[str]:
+        """What a person said about the client Vista already had with this phone."""
+        linhas = (client.table(registro.T_VERIFICACOES).select("resultado").eq("org_id", m.org_id).eq("mensagem_id", m.id)
+                  .eq("momento", registro.MOMENTO_DECISAO).order("ocorrido_em", desc=True).limit(1).execute().data or [])
+        return linhas[0]["resultado"] if linhas else None
+
+    def _ja_ligados(self, client: Any, m: Mensagem, codigo: str) -> bool:
+        cliente_id = m.payload.get("cliente_id")
+        return bool(cliente_id and client.table(entrada.T_LINKS).select("id").eq("org_id", m.org_id).eq("cliente_id", str(cliente_id))
+                    .eq("vista_codigo", codigo).limit(1).execute().data)
 
     def _vincular(self, client: Any, m: Mensagem, codigo: str) -> str:
         cliente_id = m.payload.get("cliente_id")
@@ -210,10 +284,35 @@ class SaidaHandler:
                 "tipo": entrada.TIPO_AMBIGUO, "vista_codigo": codigo, "cliente_id": None, "candidatos": sorted({str(cliente_id), str(donos[0]["cliente_id"])})})
             registro.registrar_evento(client, org, registro.EV_VINCULO_CONFLITO, **ids)
             return "codigo_de_outra_pessoa"
-        por = "email" if m.payload.get("email") else "telefone"
-        entrada._gravar_link(client, org, None, codigo, str(cliente_id), por, {}, [])  # type: ignore[arg-type]
+        entrada._gravar_link(client, org, None, codigo, str(cliente_id), "telefone", {}, [])  # type: ignore[arg-type]
         registro.registrar_evento(client, org, registro.EV_VINCULO, **ids)
         return "criado"
+
+
+def mesmo_telefone(fone: Any, ficha: ClienteVista) -> bool:
+    """The whole number, area code included: the last digits alone belong to several people."""
+    alvo = entrada.normalizar("celular", fone)
+    return bool(alvo) and any(entrada.normalizar("celular", t) == alvo for t in ficha.telefones)
+
+
+def mesma_pessoa(p: Mapping[str, Any], ficha: ClienteVista) -> bool:
+    """Proven by what the record itself holds: the same phone AND a name that can be the same person's. Anything less, a person decides."""
+    return mesmo_telefone(p.get("fone"), ficha) and nomes_compativeis_curto(p.get("nome"), ficha.nome)
+
+
+def nomes_compativeis_curto(a: Any, b: Any) -> bool:
+    """`nomes_compativeis`, plus the lead who only gave a first name: on the same phone, "Ana" is "Ana Souza"."""
+    if nomes_compativeis(a, b):
+        return True
+    ka, kb = chave_nome(a).split(), chave_nome(b).split()
+    return bool(ka and kb and ka[0] == kb[0] and len(ka[0]) > 2 and 1 in (len(ka), len(kb)))
+
+
+def _criado_por_nos(m: Mensagem, ficha: ClienteVista) -> bool:
+    """An earlier attempt of this message created it and the answer was lost: our label, no broker, and no older than the message."""
+    criado = registro.instante(m.created_at)
+    return bool(criado and not ficha.corretores and ficha.veiculo == m.payload.get("veiculo") and ficha.data_cadastro
+                and ficha.data_cadastro >= (criado - timedelta(days=1)).date().isoformat())
 
 
 def _mudou_no_vista(alteracao: Mapping[str, Any], registro_vista: dict, aceitos: list[Any]) -> bool:

@@ -2,6 +2,7 @@
 
 ``noctus.sw.ad_lead_intake`` — status / backfill of the ad-lead intake (Meta form lead -> property + corretor).
 ``noctus.sw.vista_clientes_sync`` — status / bounded sync of Vista clientes into our lead people (fill-empty-only; owner-triggered).
+``noctus.sw.vista_saida_comparar`` — read-only comparison of our leads with what Vista holds (owner token; never writes in Vista).
 ``noctus.sw.imoveis_sync`` — status / run of the Vista imóveis refresh (the scheduled 2-hourly job's manual twin).
 ``noctus.sw.imovel_videos_vista_import`` — dry_run / run / status of the import of Vista's videos into the imóvel YouTube field (platform admin).
 ``noctus.sw.imovel_video_youtube_reenviar`` — dry_run / send of a field video that never reached Vista (platform admin; idempotent).
@@ -29,6 +30,7 @@ def register_all(server) -> None:
         meta_ads_account_report,
         meta_ads_report,
         vista_clientes_sync,
+        vista_saida_comparar,
     )
 
     ad_lead_intake.register(server)
@@ -40,6 +42,7 @@ def register_all(server) -> None:
     meta_ads_account_report.register(server)
     meta_ads_report.register(server)
     vista_clientes_sync.register(server)
+    vista_saida_comparar.register(server)
 
 
 __all__ = ["register_all"]

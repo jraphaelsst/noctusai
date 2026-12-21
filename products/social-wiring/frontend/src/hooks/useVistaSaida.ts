@@ -7,6 +7,8 @@
  *   POST /api/vista-saida/itens/{id}/tentar-de-novo    → {data: item}
  *   POST /api/vista-saida/itens/{id}/decidir {escolha} → {data: item}
  *
+ *   POST /api/vista-saida/comparacao {dias, limite}    → {data: {comparados, restantes, …}} (reads Vista, writes nothing there)
+ *
  * Owner only (403 `exclusivo_proprietario`). The worker runs every 5 minutes, so a queued item is re-read each minute while it waits.
  */
 import { useQuery } from "@tanstack/react-query";
@@ -34,6 +36,34 @@ export interface VistaSaidaResumo {
   aguardando_preparo: number;
   /** The counts cover only the latest 1000 items. */
   parcial: boolean;
+  /** Vista code of the broker put on a client we create there. */
+  corretor_padrao: string | null;
+  corretor_existente: "manter";
+  /** What was found in Vista after each delivery. */
+  verificacoes: Record<
+    "criado" | "ja_existia" | "duvidoso" | "falhou" | "corretor_confirmado" | "corretor_nao_confirmado" | "corretor_mantido" | "corretor_sem_padrao",
+    number
+  >;
+  comparacao: VistaSaidaComparacao;
+}
+
+export type VistaSaidaOrigem = "nosso" | "senseys" | "lais" | "outro" | "sem_rotulo";
+
+/** The leads that reached us against what Vista holds (the latest answer per lead, last `dias` days). */
+export interface VistaSaidaComparacao {
+  leads: number;
+  dias: number;
+  ultima_em: string | null;
+  encontrados: number;
+  nao_encontrados: number;
+  duvidosos: number;
+  por_origem: Partial<Record<VistaSaidaOrigem, number>>;
+  por_corretor: Record<string, number>;
+  imovel_igual: number;
+  imovel_diferente: number;
+  /** Median minutes between our arrival and Vista's; only the leads whose hour Vista keeps (`com_hora`). */
+  minutos_mediana: number | null;
+  com_hora: number;
 }
 
 export interface VistaSaidaCampo {
@@ -56,13 +86,30 @@ export interface VistaSaidaItem {
   tentativas: number;
   criado_em: string | null;
   erro: string | null;
-  /** Sending again may create a second lead in Vista. */
-  pode_duplicar: boolean;
+  /** What a person has to answer: which value wins, or whether the client Vista already had is this person. */
+  decisao: "valor" | "cadastro" | null;
+  /** What was read back in Vista after the delivery. */
+  verificacao: { resultado: string; corretor: string | null; motivo: string | null; em: string } | null;
+  /** What the read-only comparison found in Vista for this lead. */
+  comparacao: {
+    resultado: "encontrado" | "nao_encontrado" | "duvidoso";
+    origem: VistaSaidaOrigem | null;
+    veiculo: string | null;
+    codigo_vista: string | null;
+    corretores: string[];
+    imovel: string | null;
+    imovel_confere: boolean | null;
+    minutos: number | null;
+    vista_data: string | null;
+    em: string;
+  } | null;
 }
+
+export type VistaSaidaEscolha = "enviar_nosso" | "manter_vista" | "mesma_pessoa" | "outra_pessoa";
 
 export type VistaSaidaAcao =
   | { id: string; acao: "tentar" }
-  | { id: string; acao: "decidir"; escolha: "enviar_nosso" | "manter_vista" };
+  | { id: string; acao: "decidir"; escolha: VistaSaidaEscolha };
 
 const URL = "/api/vista-saida";
 export const VISTA_SAIDA_RESUMO_KEY = ["sw", "vista-saida", "resumo"] as const;
@@ -102,6 +149,16 @@ export function useMudarModoVistaSaida() {
     mutationFn: async (modo) => (await api.put<{ data: VistaSaidaResumo }>(`${URL}/modo`, { modo })).data,
     targets: [{ queryKey: VISTA_SAIDA_RESUMO_KEY, commit: (_old: VistaSaidaResumo | undefined, salvo) => salvo }],
     invalidate: [[...VISTA_SAIDA_ITENS_KEY]],
+  });
+}
+
+/** One batch of the read-only comparison. The summary and the items carry the result, so both are re-read. */
+export function useCompararVistaSaida() {
+  return useCacheWriteMutation<{ comparados: number; restantes: number; erros: Record<string, number> }, void>({
+    mutationFn: async () =>
+      (await api.post<{ data: { comparados: number; restantes: number; erros: Record<string, number> } }>(`${URL}/comparacao`, { dias: 7, limite: 20 })).data,
+    targets: [],
+    invalidate: [[...VISTA_SAIDA_RESUMO_KEY], [...VISTA_SAIDA_ITENS_KEY]],
   });
 }
 
