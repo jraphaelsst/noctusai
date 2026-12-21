@@ -252,6 +252,11 @@ def update_lead(client: Any, org_id: UUID, lead_id: UUID, payload: dict) -> Opti
     clean["updated_at"] = now
     clean["edited_at"] = now
     resp = _table(client, "leads").update(clean).eq("id", str(lead_id)).execute()
+    preenchidos = [c for c in ("origem_id", "cliente_nome", "contato") if clean.get(c) and clean[c] != existing.get(c)]
+    if preenchidos:
+        from app.modules.vista_saida import registro as vista_saida  # lazy: the outbound leg imports the leads package
+
+        vista_saida.lead_completado(client, org_id, lead_id, preenchidos)
     rows = list(resp.data or [])
     result = rows[0] if rows else {**existing, **clean}
     return backfill_generated_columns(result)

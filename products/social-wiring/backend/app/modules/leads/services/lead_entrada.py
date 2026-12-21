@@ -37,8 +37,9 @@ def vincular_imovel_do_lead(client: Any, org_id: UUID, row: dict) -> dict:
     return {"atendimento_id": atendimento_id, "imoveis": codigos.get(atendimento_id, [])}
 
 
-def criar_lead_manual(client: Any, org_id: UUID, body: LeadCreate) -> tuple[dict, dict]:
-    """Returns ``(row, vinculo)``. The caller schedules the person-layer sweep (a ``BackgroundTask`` on the web door)."""
+def criar_lead_manual(client: Any, org_id: UUID, body: LeadCreate, *, porta: str = vista_saida.PORTA_DIGITADO) -> tuple[dict, dict]:
+    """Returns ``(row, vinculo)``. ``porta`` = the door it came through (``vista_saida.PORTAS``: a sale registers its buyer without a channel).
+    The caller schedules the person-layer sweep (a ``BackgroundTask`` on the web door)."""
     from app.services import clientes_service
 
     payload = body.model_dump(mode="json", exclude_unset=True)
@@ -46,7 +47,7 @@ def criar_lead_manual(client: Any, org_id: UUID, body: LeadCreate) -> tuple[dict
     # nothing behind.
     payload["codigo_imovel"] = atendimento_imoveis_service.resolver_codigo_para_lead(client, org_id, body.codigo_imovel or "")
     row = leads_service.create_lead(client, org_id, payload)
-    vista_saida.registrar_lead_manual(client, org_id, row, clientes_service.attach_lead_now(client, org_id, row))
+    vista_saida.registrar_lead(client, org_id, row, clientes_service.attach_lead_now(client, org_id, row), porta=porta)
     return row, vincular_imovel_do_lead(client, org_id, row)
 
 

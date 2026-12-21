@@ -55,6 +55,13 @@ PARAMS_NAO_PUBLICADOS = {"showInternal": 1, "showSuspended": 1}
 # NOC-REMEDIATE[vista-listar-nao-publicados]: `/imoveis/listar` stays flag-less (the catalog sync never lists pending listings); probe read-only whether the flags widen it before adding it here — 2026-12-16
 ENDPOINTS_POR_IMOVEL = frozenset({"/imoveis/detalhes", "/imoveis/videos"})
 
+#: Writes that carry `cadastro` in the form BODY, as the tenant's own spec says (`/doc/`, 2026-12-21). In the URL a long payload is cut
+#: by Vista's firewall (HTML 400 from Azion) and a person's data lands in every access log on the way. The imóvel writes keep the
+#: query-string shape they are proven with in production (videos, prices): move one only together with a live proof.
+ENDPOINTS_CADASTRO_NO_CORPO = frozenset({"/clientes/detalhes", "/lead"})
+#: Families whose error bodies quote a person's phone or name: the body is never logged.
+PREFIXOS_COM_PESSOA = ("/clientes", "/lead", "/proprietarios")
+
 KEY_REDACTION_PLACEHOLDER = "<VISTA_API_KEY:redacted>"
 
 
@@ -443,17 +450,20 @@ class VistaClient:
             params.update(PARAMS_NAO_PUBLICADOS)
         if pesquisa is not None:
             params["pesquisa"] = json.dumps(pesquisa, separators=(",", ":"))
+        corpo: dict[str, Any] = {}
         if cadastro is not None:
-            # Writes carry their payload in the QUERY string as `cadastro`,
-            # with an empty body — the only shape Vista accepts (vista.md § 4.7).
-            params["cadastro"] = json.dumps(cadastro, separators=(",", ":"))
+            texto = json.dumps(cadastro, separators=(",", ":"))
+            if endpoint in ENDPOINTS_CADASTRO_NO_CORPO:
+                corpo = {"data": {"cadastro": texto}}
+            else:
+                params["cadastro"] = texto
         if showtotal:
             params["showtotal"] = 1
 
         url = f"{self._base_url}{endpoint}"
         headers = {"Accept": "application/json"}
         # Sorted, key-only — never values (LGPD: vista.md § 5.4).
-        params_keys = sorted(params.keys())
+        params_keys = sorted({*params, *(["cadastro"] if cadastro is not None else [])})
 
         started = time.perf_counter()
         try:
@@ -464,12 +474,12 @@ class VistaClient:
                 shared = http_pool.shared_async_client()
             if shared is not None:
                 resp = await shared.request(
-                    method, url, params=params, headers=headers, timeout=self._timeout
+                    method, url, params=params, headers=headers, timeout=self._timeout, **corpo
                 )
             else:
                 async with httpx.AsyncClient(timeout=self._timeout) as client:
                     resp = await client.request(
-                        method, url, params=params, headers=headers
+                        method, url, params=params, headers=headers, **corpo
                     )
         except httpx.TimeoutException as e:
             # httpx renders the full request URL — which carries ?key=<secret>.
@@ -491,7 +501,8 @@ class VistaClient:
         # 207 = a write where some items failed (per-photo fetch errors on
         # `/imoveis/fotos`). The request itself succeeded; the per-item
         # verdicts are in the body, so it is returned, not raised.
-        if resp.status_code in (200, 207):
+        # 201 = created (`/proprietarios/inserir`, live 2026-12-21).
+        if resp.status_code in (200, 201, 207):
             try:
                 data = resp.json()
             except json.JSONDecodeError as e:
@@ -534,7 +545,8 @@ class VistaClient:
                 logger.info("Vista %s rejected fields %r", endpoint, fields)
                 raise VistaFieldNotAvailable(fields, body_text, endpoint)
 
-        logger.warning("Vista %s returned %d: %s", endpoint, resp.status_code, body_text[:200])
+        com_pessoa = endpoint.startswith(PREFIXOS_COM_PESSOA)
+        logger.warning("Vista %s returned %d: %s", endpoint, resp.status_code, "(body not logged: personal data)" if com_pessoa else body_text[:200])
         raise VistaUpstreamError(resp.status_code, body_text, endpoint)
 
     # ─── Domain-level helpers ───────────────────────────────────────────
@@ -1286,6 +1298,15 @@ class VistaClient:
         await self._put_detalhes("/clientes/detalhes", {"cliente": codigo}, a_enviar)
         return linha
 
+    async def criar_cliente(self, campos: Mapping[str, Any]) -> VistaCallResult:
+        """Create a client -- `POST /clientes/detalhes` with `cadastro={"fields": {...}}` (proven live 2026-12-21, vista.md § 4.9).
+
+        Required: `Nome`, `FonePrincipal`, `Interesse`, `VeiculoCaptacao` (checked first). Unlike `/lead` it NEVER merges: a phone Vista
+        already holds is refused with 400 `[message, {"FonePrincipal", "Cliente_codigo"}]`, so a re-send cannot duplicate or overwrite
+        anybody. The new client has no broker. LGPD: writes a third party's personal data into the agency's CRM."""
+        validate_cliente_novo_payload(campos)
+        return await self._request("/clientes/detalhes", method="POST", cadastro={"fields": dict(campos)})
+
     async def enviar_lead(self, lead: Mapping[str, Any]) -> VistaCallResult:
         """Submit an inbound lead — `POST /lead` (top level, NOT `/clientes/lead`).
 
@@ -1298,6 +1319,12 @@ class VistaClient:
         - Vista de-duplicates: a lead matching an existing client answers
           `"O cadastro foi encontrado."` instead of `"Ok."`. Both return
           `Codigo` (the client id) and `Corretor` (the assigned broker).
+        - 🔴 the match is LOOSE (a similar phone is enough) and it WRITES on
+          the client it finds: `VeiculoCaptacao` is replaced and history
+          entries are added (live 2026-12-21). To create a client use
+          `criar_cliente`; use this only once no other client shares the
+          phone's last digits.
+        - `corretor` (a broker code) ADDS that broker to the client.
         - unknown keys are accepted silently, and `anuncio` (the listing code)
           is not validated — the caller owns correctness of both.
 
@@ -1413,6 +1440,17 @@ def validate_cliente_update_payload(codigo: Any, campos: Mapping[str, Any]) -> N
         raise ValueError("atualizar_cliente: a field name is blank")
     if OBS_CLIENTE in campos:
         raise ValueError(f"atualizar_cliente: `{OBS_CLIENTE}` is the note field -- it is written by the note rule, never set directly")
+
+
+#: what `POST /clientes/detalhes` refuses to go without, plus the source label (without it nobody can tell where the client came from)
+CLIENTE_NOVO_OBRIGATORIOS: tuple[str, ...] = ("Nome", "FonePrincipal", "Interesse", "VeiculoCaptacao")
+
+
+def validate_cliente_novo_payload(campos: Mapping[str, Any]) -> None:
+    """Refuse a client creation missing a required field before it costs a round-trip (shared by Real and Fake)."""
+    faltam = [c for c in CLIENTE_NOVO_OBRIGATORIOS if not str(campos.get(c) or "").strip()]
+    if faltam:
+        raise ValueError(f"criar_cliente is missing required field(s): {', '.join(faltam)}")
 
 
 def validate_lead_payload(lead: Mapping[str, Any]) -> None:

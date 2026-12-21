@@ -63,11 +63,25 @@ from noctusai_lib.integrations.vista.client import (
     unwrap_keyed_record,
     validate_fotos_payload,
 )
+from noctusai_lib.integrations.vista.clientes import (
+    CAMPOS_FICHA,
+    CAMPOS_HISTORICO,
+    CAMPOS_TELEFONE,
+    REL_CORRETORES,
+    REL_HISTORICO,
+    ClienteVista,
+    filtro_de_telefone,
+    nao_encontrado,
+    parse_cliente_vista,
+)
 from noctusai_lib.integrations.vista.escritas import (
+    ClienteCriado,
     FotosCadastradas,
     LeadEnviado,
+    cliente_recusado,
     descricao_fotos,
     exigir_um_criterio,
+    parse_cliente_criado,
     parse_fotos_resposta,
     parse_lead_resposta,
 )
@@ -710,6 +724,41 @@ class VistaRESTAdapter:
 
     # -- writes for the outbox handler (2026-11-30, one-agentic-ops S3) -------------------------------------------------
 
+    async def criar_cliente(self, campos: Mapping[str, Any]) -> ClienteCriado:
+        """See the Protocol. Vista's duplicate refusal arrives as an HTTP 400: it is an answer here, not an error."""
+        try:
+            result = await self._client().criar_cliente(campos)
+        except VistaUpstreamError as exc:
+            recusa = cliente_recusado(exc)
+            if recusa is None:
+                raise
+            return recusa
+        return parse_cliente_criado(result.data)
+
+    async def ficha_cliente(self, codigo: str, *, historico: bool = False) -> ClienteVista:
+        """See the Protocol. Each relation is read on its own: Vista answers "client not found" when the client has no row in it, so only
+        the plain read decides whether the client exists. The history comes from `listar`: `detalhes` drops its `Data` in silence."""
+        base = await self._ler_cliente(codigo, list(CAMPOS_FICHA))
+        if not base:
+            raise VistaNotFound(404, f"cliente {codigo!r} does not exist", "/clientes/detalhes")
+        base[REL_CORRETORES] = (await self._ler_cliente(codigo, ["Codigo", {REL_CORRETORES: ["Codigo"]}])).get(REL_CORRETORES)
+        if historico:
+            lido = await self._client().listar_clientes(
+                fields=["Codigo", {REL_HISTORICO: list(CAMPOS_HISTORICO)}], filter_={"Codigo": str(codigo)}, page=1, page_size=1)
+            achado = next((i for i in extract_corretores_items(lido.data)[0] if str(i.get("Codigo")) == str(codigo)), {})
+            base[REL_HISTORICO] = achado.get(REL_HISTORICO)
+        return parse_cliente_vista(base)
+
+    async def _ler_cliente(self, codigo: str, campos: list[Any]) -> dict[str, Any]:
+        """One `/clientes/detalhes` read; `{}` when Vista says the client (or the relation asked for) is not there."""
+        try:
+            lido = await self._client().detalhes_cliente(codigo, fields=campos)
+        except VistaUpstreamError as exc:
+            if nao_encontrado(exc):
+                return {}
+            raise
+        return dict(unwrap_keyed_record(lido.data, codigo) or {})
+
     async def enviar_lead(self, lead: Mapping[str, Any]) -> LeadEnviado:
         """`POST /lead` -> the client the lead landed on (created, or matched by Vista's de-dup). See the Protocol."""
         result = await self._client().enviar_lead(lead)
@@ -758,14 +807,17 @@ class VistaRESTAdapter:
     async def buscar_clientes(
         self, *, email: Optional[str] = None, fone: Optional[str] = None, limite: int = 5
     ) -> list[dict[str, Any]]:
-        """`/clientes/listar` filtered on `EmailResidencial` or `Celular` (field names from `/clientes/listarcampos`, vista.md
-        § 4.2). UNPROVEN live: the filter on these two fields and the `Celular` format (digits? mask?) must be checked on the
-        sandbox before relying on it -- a phone search that misses is why the handler prefers the `Codigo` `/lead` echoes."""
+        """See the Protocol. Vista has no OR filter, so a phone is one read per phone field (`%4417.2683`, proven live 2026-12-21)."""
         exigir_um_criterio(email, fone)
-        filtro = {"EmailResidencial": email.strip()} if email and email.strip() else {"Celular": (fone or "").strip()}
-        result = await self._client().listar_clientes(fields=["Codigo", "Nome"], filter_=filtro, page=1, page_size=max(1, min(limite, 50)))
-        itens, _ = extract_corretores_items(result.data)
-        return [{"Codigo": str(i.get("Codigo")), "Nome": i.get("Nome")} for i in itens if i.get("Codigo") is not None][:limite]
+        filtros: list[dict[str, Any]] = (
+            [{"EmailResidencial": email.strip()}] if email and email.strip() else [{c: filtro_de_telefone(fone)} for c in CAMPOS_TELEFONE])
+        achados: dict[str, dict[str, Any]] = {}
+        for filtro in filtros:
+            result = await self._client().listar_clientes(fields=["Codigo", "Nome"], filter_=filtro, page=1, page_size=max(1, min(limite, 50)))
+            for i in extract_corretores_items(result.data)[0]:
+                if i.get("Codigo") is not None:
+                    achados.setdefault(str(i["Codigo"]), {"Codigo": str(i["Codigo"]), "Nome": i.get("Nome")})
+        return list(achados.values())[:limite]
 
     async def update_property_video_url(
         self,

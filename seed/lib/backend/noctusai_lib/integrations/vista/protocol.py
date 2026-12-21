@@ -28,7 +28,8 @@ from typing import Any, Mapping, Optional, Protocol
 
 from noctusai_lib.domain.real_estate import Imovel, ImovelFoto, ImovelPage, ImovelVideo, PropertyData
 from noctusai_lib.integrations.vista.video_destaque import DiferencasVideo, VideoDestaqueSubstituido
-from noctusai_lib.integrations.vista.escritas import FotosCadastradas, LeadEnviado
+from noctusai_lib.integrations.vista.escritas import ClienteCriado, FotosCadastradas, LeadEnviado
+from noctusai_lib.integrations.vista.clientes import ClienteVista
 
 
 class VistaCRMAdapter(Protocol):
@@ -219,9 +220,22 @@ class VistaCRMAdapter(Protocol):
     # -- writes added 2026-11-30 (project one-agentic-ops S3: the outbox Vista handler) ---------------------------------
     # Every write keeps the owner rule (2026-11-04): a non-empty `motivo` + `autor`, and a dated note left behind.
 
+    async def criar_cliente(self, campos: Mapping[str, Any]) -> ClienteCriado:
+        """Create a client (`POST /clientes/detalhes`, vista.md § 4.9) from Vista field names. Required: `Nome`, `FonePrincipal`
+        (`99 99999.9999`), `Interesse`, `VeiculoCaptacao` (refused before any call). A phone Vista already holds comes back as
+        `existente=True` with that client's code and NOTHING written: re-sending is safe. The caller must prove it is the same
+        person before linking. LGPD: the caller holds the legal basis."""
+        ...
+
+    async def ficha_cliente(self, codigo: str, *, historico: bool = False) -> ClienteVista:
+        """The client's contact, source label, brokers and (with `historico`) its dated history entries, never their text.
+        Raises `VistaNotFound` when the client does not exist. A read: always safe to retry."""
+        ...
+
     async def enviar_lead(self, lead: Mapping[str, Any]) -> LeadEnviado:
-        """`POST /lead` (vista.md § 4.7): Vista creates -- or, matching by e-mail/phone, finds -- the CLIENT the lead lands on and
-        answers its `Codigo`. This is the ONLY way to create a client on Vista (there is no client-create route). Required:
+        """`POST /lead` (vista.md § 4.7): Vista creates -- or, matching LOOSELY by e-mail/phone, finds -- the CLIENT the lead lands on
+        and answers its `Codigo`. 🔴 On a match it overwrites that client's `VeiculoCaptacao`: to create a client use
+        `criar_cliente`. `corretor` (a broker code) adds that broker to the client. Required:
         `nome`, `mensagem`, `veiculo`, `email` or `fone` (refused before any call). LGPD: writes a third party's personal data
         into the agency's CRM -- the caller holds the legal basis. Raises the typed Vista error on any refusal."""
         ...
@@ -252,6 +266,7 @@ class VistaCRMAdapter(Protocol):
     async def buscar_clientes(
         self, *, email: Optional[str] = None, fone: Optional[str] = None, limite: int = 5
     ) -> list[dict[str, Any]]:
-        """Clients matching an e-mail (`EmailResidencial`) or a phone (`Celular`) -- `Codigo` + `Nome` only (LGPD: the minimum).
-        Resolves the client a `POST /lead` landed on when Vista did not echo its `Codigo`. Exactly one of `email` / `fone`."""
+        """Clients matching an e-mail (`EmailResidencial`) or sharing a phone's LAST EIGHT DIGITS (`FonePrincipal`, `Celular` or
+        `FoneResidencial`) -- `Codigo` + `Nome` only (LGPD: the minimum). A phone hit is a candidate, not a proof: the area code may
+        differ (`ficha_cliente` tells). Exactly one of `email` / `fone`."""
         ...

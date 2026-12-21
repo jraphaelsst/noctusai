@@ -1492,11 +1492,11 @@ END;
 )
 
 
-def _vista_saida_probe(id_: str, *, guard_name: str, rationale: str, operacao: str, permitido: str) -> GuardProbe:
-    """One refused write on the outbound-to-Vista tables (migration 429), inside a throwaway org."""
+def _vista_saida_probe(id_: str, *, guard_name: str, rationale: str, operacao: str, permitido: str, migration: str = "429_vista_saida.sql") -> GuardProbe:
+    """One refused write on the outbound-to-Vista tables (migrations 429 and 440), inside a throwaway org."""
     return GuardProbe(
         id=id_, product="social-wiring", schema=_SW_SCHEMA, guard_name=guard_name, kind="write_refusal",
-        migrations=("429_vista_saida.sql",), rationale=rationale,
+        migrations=(migration,), rationale=rationale,
         sql=_do_block(f"""
 DECLARE
   v_org uuid;
@@ -1545,6 +1545,38 @@ _VISTA_SAIDA_PROBES = (
         operacao=f"INSERT INTO {_SW_SCHEMA}.vista_saida_mudancas (org_id, tipo, lead_id, modo) "
         "SELECT v_org, 'lead', l.id, 'simulacao' FROM (SELECT gen_random_uuid() AS id) l, generate_series(1, 2);",
         permitido="the same lead was captured twice",
+    ),
+    _vista_saida_probe(
+        "vista_saida_config.corretor_existente.check", guard_name="vista_saida_config_corretor_existente", migration="440_vista_saida_validacao.sql",
+        rationale="Changing the brokers of a client the agency already had is a decision the owner has not made: only `manter` is accepted until then.",
+        operacao=f"INSERT INTO {_SW_SCHEMA}.vista_saida_config (org_id, corretor_existente) VALUES (v_org, 'noc-probe');",
+        permitido="an unknown policy for existing clients was accepted",
+    ),
+    _vista_saida_probe(
+        "vista_saida_mudancas.porta.check", guard_name="vista_saida_mudancas_porta", migration="440_vista_saida_validacao.sql",
+        rationale="A portal lead reaches Vista by itself: the doors that may capture a lead are a closed list, so a portal can never be one of them.",
+        operacao=f"INSERT INTO {_SW_SCHEMA}.vista_saida_mudancas (org_id, tipo, lead_id, modo, porta) "
+        "VALUES (v_org, 'lead', gen_random_uuid(), 'simulacao', 'noc-probe');",
+        permitido="an unknown door was accepted",
+    ),
+    _vista_saida_probe(
+        "vista_saida_mudancas.resultado.check", guard_name="vista_saida_mudancas_resultado_check", migration="440_vista_saida_validacao.sql",
+        rationale="Why a captured lead was not sent is a closed list the screen translates; an unknown reason would be shown to nobody.",
+        operacao=f"INSERT INTO {_SW_SCHEMA}.vista_saida_mudancas (org_id, tipo, lead_id, modo, processada_em, resultado) "
+        "VALUES (v_org, 'lead', gen_random_uuid(), 'simulacao', now(), 'noc-probe');",
+        permitido="an unknown outcome was accepted",
+    ),
+    _vista_saida_probe(
+        "vista_saida_verificacoes.alvo.check", guard_name="vista_saida_verificacoes_alvo", migration="440_vista_saida_validacao.sql",
+        rationale="A comparison with Vista is about one lead: without it the count of leads found there would include rows about nobody.",
+        operacao=f"INSERT INTO {_SW_SCHEMA}.vista_saida_verificacoes (org_id, momento, resultado) VALUES (v_org, 'comparacao', 'encontrado');",
+        permitido="a comparison naming no lead was accepted",
+    ),
+    _vista_saida_probe(
+        "vista_saida_verificacoes.motivo.check", guard_name="vista_saida_verificacoes_motivo", migration="440_vista_saida_validacao.sql",
+        rationale="The log is append-only and Vista's error text can quote a person's phone (LGPD): a reason is a code of ours, never free text.",
+        operacao=f"INSERT INTO {_SW_SCHEMA}.vista_saida_verificacoes (org_id, momento, resultado, motivo) VALUES (v_org, 'entrega', 'falhou', 'NOC probe 11 9');",
+        permitido="free text was accepted as a reason",
     ),
 )
 

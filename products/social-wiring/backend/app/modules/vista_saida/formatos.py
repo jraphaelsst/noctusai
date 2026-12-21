@@ -13,7 +13,7 @@ ROTULOS: dict[str, str] = {
 }
 assert set(ROTULOS) == set(entrada.CAMPOS_EXPORTAVEIS)
 
-#: our token -> the label written in Vista. UNPROVEN: Vista's own vocabulary for this field was never read (see vista.md § 6g).
+#: our token -> the label written in Vista. "Casado" was written and read back live (2026-12-21); the others are UNPROVEN.
 _ESTADO_CIVIL = {
     "solteiro": "Solteiro", "casado": "Casado", "divorciado": "Divorciado", "viuvo": "Viúvo", "separado_judicialmente": "Separado judicialmente",
     "uniao_estavel": "União estável",
@@ -21,7 +21,7 @@ _ESTADO_CIVIL = {
 
 
 def telefone_para_vista(valor: Any) -> Optional[str]:
-    """A Brazilian number as `(11) 99999-0001`; any other country keeps its international digits. None when it is not a phone."""
+    """A Brazilian number as `11 99999.0001`, the way Vista stores it (vista.md § 4.9); any other country keeps its international digits. None when it is not a phone."""
     from noctusai_lib.primitives.phone import normalize_phone
 
     n = normalize_phone(str(valor or "")) or ""
@@ -30,7 +30,7 @@ def telefone_para_vista(valor: Any) -> Optional[str]:
         return None
     if d.startswith("55") and len(d) in (12, 13):
         ddd, numero = d[2:4], d[4:]
-        return f"({ddd}) {numero[:-4]}-{numero[-4:]}"
+        return f"{ddd} {numero[:-4]}.{numero[-4:]}"
     return f"+{d}"
 
 

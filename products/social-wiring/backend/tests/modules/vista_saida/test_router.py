@@ -13,7 +13,7 @@ from .apoio import ORG, Cena
 BASE = "/api/vista-saida"
 ITEM = str(uuid4())
 ROTAS = [("get", BASE, None), ("put", f"{BASE}/modo", {"modo": "ligada"}), ("get", f"{BASE}/itens", None),
-         ("post", f"{BASE}/itens/{ITEM}/tentar-de-novo", None), ("post", f"{BASE}/itens/{ITEM}/decidir", {"escolha": "enviar_nosso"})]
+         ("post", f"{BASE}/itens/{ITEM}/tentar-de-novo", None), ("post", f"{BASE}/itens/{ITEM}/decidir", {"escolha": "enviar_nosso"}), ("post", f"{BASE}/comparacao", {})]
 
 
 class Sessao:
@@ -57,7 +57,7 @@ def outro_papel(request):
 
 @pytest.mark.parametrize("metodo, url, corpo", ROTAS)
 def test_no_session_is_401(anon_client, metodo, url, corpo):
-    assert anon_client.request(metodo.upper(), url, **({"json": corpo} if corpo else {})).status_code == 401
+    assert anon_client.request(metodo.upper(), url, **({"json": corpo} if corpo is not None else {})).status_code == 401
 
 
 def test_only_the_owner_reads_or_changes_it(outro_papel):
@@ -85,7 +85,14 @@ def test_the_owner_sees_it_off_turns_it_on_and_follows_an_item(dono):
     assert dono.cena.enviados == [("100", {"Profissao": "Arquiteta"})]
 
 
+def test_the_owner_compares_with_the_sending_off(dono):
+    r = dono.req("post", f"{BASE}/comparacao", {"dias": 7, "limite": 5})
+    assert r.status_code == 200 and r.json()["data"]["comparados"] == 0
+    assert dono.req("get", BASE).json()["data"]["modo"] == "desligada"
+
+
 def test_bad_input_is_refused(dono):
+    assert dono.req("post", f"{BASE}/comparacao", {"limite": 500}).status_code == 422
     assert dono.req("put", f"{BASE}/modo", {"modo": "talvez"}).status_code == 422
     assert dono.req("get", f"{BASE}/itens?situacao=x").status_code == 422
     assert dono.req("post", f"{BASE}/itens/{ITEM}/tentar-de-novo").status_code == 404

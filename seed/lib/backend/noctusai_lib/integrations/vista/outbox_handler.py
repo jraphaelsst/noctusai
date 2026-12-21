@@ -11,12 +11,14 @@ Operation matrix (payload keys):
     imoveis.fotos            POST /imoveis/fotos  + dated note                   {codigo, fotos: {chave: url}, finalidade?, canal?}
     lead.enviar              POST /lead                                          {lead: {nome, mensagem, veiculo, email|fone, ...}}
     clientes.atualizar       PUT /clientes/detalhes + dated Observacoes          {codigo, campos, canal?, conversa_url?, rotulos?}
+    cliente.criar            POST /clientes/detalhes (refuses a duplicate)       {campos: {Nome, FonePrincipal, Interesse, VeiculoCaptacao, ...}}
     cliente.criar_via_lead   POST /lead, then the client code (echoed, else searched by e-mail/phone)
                                                                                  {nome, mensagem, veiculo, email|fone, ...lead keys}
     agenda.*  (and anything else)  -> nao_suportado (no write route on this tenant; the consumer opens a demand)
 
-Vista has NO client-create route: a client is created by posting a LEAD (Vista creates it, or finds it by e-mail/phone -- it
-de-duplicates) -- `cliente.criar_via_lead` returns `{"cliente_codigo", "existente", "corretor", "resolvido_por"}` so the consumer
+`cliente.criar` is THE way to create a client (proven live 2026-12-21): a phone Vista already holds is refused, nothing is written on
+that client and its code comes back (`existente`). `cliente.criar_via_lead` posts a LEAD instead: Vista matches loosely and overwrites
+the source label of the client it finds, so a new consumer does not start there. It returns `{"cliente_codigo", "existente", "corretor", "resolvido_por"}` so the consumer
 writes its `vista_cliente_links` row.
 
 Retry classes (canon §5 -- no blind retry of a write whose outcome is unknown):
@@ -54,10 +56,11 @@ OP_IMOVEIS_ATUALIZAR = "imoveis.atualizar"
 OP_IMOVEIS_FOTOS = "imoveis.fotos"
 OP_LEAD_ENVIAR = "lead.enviar"
 OP_CLIENTES_ATUALIZAR = "clientes.atualizar"
+OP_CLIENTE_CRIAR = "cliente.criar"
 OP_CLIENTE_CRIAR_VIA_LEAD = "cliente.criar_via_lead"
-OPERACOES = (OP_IMOVEIS_ATUALIZAR, OP_IMOVEIS_FOTOS, OP_LEAD_ENVIAR, OP_CLIENTES_ATUALIZAR, OP_CLIENTE_CRIAR_VIA_LEAD)
-#: re-sending after an unknown outcome lands on the same Vista client (Vista de-duplicates leads by e-mail/phone)
-RETRY_SAFE = (OP_LEAD_ENVIAR, OP_CLIENTE_CRIAR_VIA_LEAD)
+OPERACOES = (OP_IMOVEIS_ATUALIZAR, OP_IMOVEIS_FOTOS, OP_LEAD_ENVIAR, OP_CLIENTES_ATUALIZAR, OP_CLIENTE_CRIAR, OP_CLIENTE_CRIAR_VIA_LEAD)
+#: re-sending after an unknown outcome lands on the same Vista client (a creation is refused as a duplicate; a lead is matched)
+RETRY_SAFE = (OP_LEAD_ENVIAR, OP_CLIENTE_CRIAR, OP_CLIENTE_CRIAR_VIA_LEAD)
 #: the lead keys `cliente.criar_via_lead` forwards (anything else in the payload is ignored, never sent)
 LEAD_KEYS = ("nome", "mensagem", "veiculo", "email", "fone", "anuncio", "interesse", "midia")
 
@@ -135,6 +138,9 @@ class VistaDeliveryHandler:
             linha = await adapter.atualizar_cliente(
                 codigo, dict(campos), canal=str(p.get("canal") or "NoctusAI"), **nota, **_opcionais(p, "conversa_url", "rotulos"))
             return DeliveryResult.entregue({"codigo": codigo, "nota": linha})
+        if op == OP_CLIENTE_CRIAR:
+            novo = await adapter.criar_cliente(dict(_exigir(p, "campos", Mapping)))
+            return DeliveryResult.entregue({"cliente_codigo": novo.codigo, "existente": novo.existente})
         # OP_CLIENTE_CRIAR_VIA_LEAD
         lead = {k: p[k] for k in LEAD_KEYS if p.get(k)}
         r = await adapter.enviar_lead(lead)
@@ -186,7 +192,7 @@ def vista_outbox_handler(
 
 
 __all__ = [
-    "AdapterForOrg", "DESTINO_VISTA", "LEAD_KEYS", "OPERACOES", "OP_CLIENTES_ATUALIZAR", "OP_CLIENTE_CRIAR_VIA_LEAD",
+    "AdapterForOrg", "DESTINO_VISTA", "LEAD_KEYS", "OPERACOES", "OP_CLIENTES_ATUALIZAR", "OP_CLIENTE_CRIAR", "OP_CLIENTE_CRIAR_VIA_LEAD",
     "OP_IMOVEIS_ATUALIZAR", "OP_IMOVEIS_FOTOS", "OP_LEAD_ENVIAR", "PayloadInvalido", "RETRY_SAFE", "VistaDeliveryHandler",
     "classificar_leitura", "vista_outbox_handler",
 ]

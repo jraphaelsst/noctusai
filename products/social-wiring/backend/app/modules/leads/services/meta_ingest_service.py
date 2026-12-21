@@ -70,6 +70,7 @@ from app.modules.leads.importer.resolvers import resolve_corretor
 from app.modules.meta_ads.services.campanha_resolucao import resolver_campanha
 from app.modules.leads.services import ad_lead_intake_service, dimensions_service, leads_service, meta_form_aliases
 from app.modules.leads.services.query import backfill_generated_columns
+from app.modules.vista_saida import registro as vista_saida
 from app.services import clientes_service
 
 logger = logging.getLogger(__name__)
@@ -367,6 +368,8 @@ def ingest_meta_lead(
     # §1.3 — the card's titular exists before this returns (the same synchronous
     # attach the manual "Novo lead" uses). Never raises; the sweep is the net.
     cliente_id = clientes_service.attach_lead_now(client, org_id, lead)
+    if notificar:  # a bulk backfill brings leads from the past: they are not news for Vista either
+        vista_saida.registrar_lead(client, org_id, lead, cliente_id, porta=vista_saida.PORTA_META, chegou_em=meta_lead.get("created_time"))
 
     # §1.2 — the imóvel comes from the CAMPAIGN first; the form's REF answer is
     # the fallback; neither ⇒ imovel_pendente. Never a guess.
