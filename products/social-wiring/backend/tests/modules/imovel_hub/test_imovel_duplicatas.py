@@ -374,7 +374,7 @@ class TestHooks:
         cenario(scoped)
         scoped.set_rpc_data("sweep_imovel_registry", [{"marcados_ativos": 1, "marcados_delistados": 0}])
         adapter = FakeVistaAdapter()
-        adapter.add_imovel(Imovel(codigo="ONE9999", categoria="Casa"))
+        adapter.add_imovel(Imovel(codigo="ONE9999", categoria="Casa", status="Venda"))
 
         class _Cliente:
             def schema(self, _n):
@@ -392,9 +392,9 @@ class TestHooks:
 
     def test_sync_completo_roda_a_deteccao_com_o_catalogo_novo(self, client, scoped):
         cenario(scoped, manual_dados=ENDERECO_MANUAL)
-        # a genuinely EMPTY catalog: an empty listar over a mirror that HAS rows is the Vista-outage case the sync now refuses
-        # (status listar_vazio, no sweep, no detection) -- see test_imoveis_sync_detalhes.py
         scoped.set_table_data("imoveis", [])
+        adapter = FakeVistaAdapter()  # one listing: Vista answers an empty catalog with a 404, which is not a complete run
+        adapter.add_imovel(Imovel(codigo="ONE9999", categoria="Casa", status="Venda"))
         scoped.set_rpc_data("sweep_imovel_registry", [{"marcados_ativos": 1, "marcados_delistados": 0}])
         chamadas = []
 
@@ -404,11 +404,10 @@ class TestHooks:
 
         asyncio.run(
             ImovelSyncService(
-                _Cliente(), FakeVistaAdapter(),
+                _Cliente(), adapter,
                 duplicate_detector=lambda c, o, codigos=None: chamadas.append((o, codigos)),
             ).sync(ORG, with_detalhes=False)
         )
-        # an empty fake catalog still counts as a complete run
         assert chamadas == [(ORG, None)]
 
     def test_sync_incompleto_nao_roda_a_deteccao(self, client, scoped):

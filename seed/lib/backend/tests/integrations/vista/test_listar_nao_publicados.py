@@ -52,7 +52,7 @@ def test_the_real_adapter_passes_the_flags_on_both_listing_reads_and_reads_exibi
         def _client(self) -> VistaClient:
             return client
 
-    adapter = _Real("https://t-rest.vistahost.com.br", "k" * 8)
+    adapter = _Real(base_url="https://t-rest.vistahost.com.br", api_key="k" * 8)
 
     async def chamar():
         padrao = await adapter.list_imoveis()

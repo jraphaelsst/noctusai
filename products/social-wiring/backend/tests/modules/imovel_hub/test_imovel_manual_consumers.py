@@ -247,7 +247,7 @@ class TestIsolamento:
             for t in ("imovel_registry", "imovel_captacao", "imovel_dados")
         }
         adapter = FakeVistaAdapter()
-        adapter.add_imovel(Imovel(codigo="ONE1000", categoria="Casa"))
+        adapter.add_imovel(Imovel(codigo="ONE1000", categoria="Casa", status="Venda"))
         rec = _TocaSo(scoped)
         # The possível-duplicado step (§8.6) is a separate post-sync step with its
         # own tests (`test_imovel_duplicatas.py`); this isolation claim is about

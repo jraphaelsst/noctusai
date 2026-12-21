@@ -184,6 +184,9 @@ class _FakeListTable:
     def eq(self, *_a, **_kw):
         return self
 
+    def or_(self, *_a, **_kw):
+        return self
+
     def order(self, *_a, **_kw):
         return self
 
