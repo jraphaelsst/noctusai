@@ -29,6 +29,7 @@ citados (`../../METODOLOGIA.md` §8); a aula não tem teto de tempo e narra o "A
 |---|---|
 | [`GRADE.md`](GRADE.md) | público, objetivo, os 18 módulos (M0–M17) e as 159 aulas com objetivo, pré-requisito, ementa coberta e fonte; a tabela de numeração v0 → v1; o mapa do caderno antigo para as aulas novas; as ondas de escrita e a checagem de pré-requisitos por script; as decisões do dono e as em aberto |
 | `modulo-N/` | (`modulo-0/` em escrita; os outros a criar) ficha do módulo e uma pasta por aula com `roteiro.md` e `banco-de-perguntas.md`, como no curso de System Design |
+| [`aulas-da-parceria/`](aulas-da-parceria/) | o texto integral das aulas dadas em conversa ao dono, bloco a bloco, com a aula do curso a que cada uma corresponde; material de produção dos roteiros |
 | [`../../METODOLOGIA.md`](../../METODOLOGIA.md) | o método que vale para todo curso da escola |
 | `../../../project-history/plans/escola-investimentos/` | a pesquisa por trás do curso (`00`–`11`) |
 
