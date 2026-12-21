@@ -2,7 +2,7 @@
  * `<VistaSaidaSection/>` — "Envio de clientes e leads ao Vista" block of the Vista card (owner only; nothing renders for anyone else).
  *
  * Three states: desligada / simulação (records what would go, sends nothing) / ligada. Turning it on asks first: Vista is the agency's
- * live system. Below, the queue: what waits, what went, what failed and what needs a person, each with its action. It governs people
+ * live system. The comparison ("O que o Vista já tem") only reads Vista and works in any state. Below, the queue: what waits, what went, what failed and what needs a person, each with its action. It governs people
  * only; editing imóveis in Vista keeps its own switch in "Sincronização com o Vista".
  */
 import { useState } from "react";
@@ -23,12 +23,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   useAgirNoItemVistaSaida,
+  useCompararVistaSaida,
   useMudarModoVistaSaida,
   useVistaSaida,
   useVistaSaidaItens,
   type VistaSaidaAcao,
+  type VistaSaidaComparacao,
   type VistaSaidaItem,
   type VistaSaidaModo,
+  type VistaSaidaOrigem,
   type VistaSaidaSituacao,
 } from "@/hooks/useVistaSaida";
 import { mensagemErroServidor } from "@/lib/erroServidor";
@@ -60,8 +63,30 @@ const MOTIVOS: Record<string, string> = {
   canal_alimenta_vista: "Lead de portal ou do site, que o Vista já recebe",
   sem_nome: "Lead sem nome",
   sem_contato: "Lead sem telefone ou e-mail",
+  sem_telefone: "Lead só com e-mail (o Vista exige telefone)",
   registro_removido: "Cadastro removido antes do envio",
   envio_mudou: "O envio foi ligado ou desligado antes de preparar",
+};
+
+const ORIGENS: Record<VistaSaidaOrigem, string> = {
+  nosso: "social-wiring",
+  senseys: "Senseys",
+  lais: "Laís",
+  outro: "outro canal",
+  sem_rotulo: "origem não informada",
+};
+
+const VERIFICACOES: Record<string, string> = {
+  criado: "Criado no Vista",
+  ja_existia: "Já existia no Vista",
+  duvidoso: "O Vista tem outro nome com este telefone",
+  falhou: "Não entrou no Vista",
+};
+const CORRETORES: Record<string, string> = {
+  confirmado: "corretor padrão confirmado",
+  nao_confirmado: "corretor padrão não confirmado",
+  mantido: "corretores mantidos",
+  sem_padrao: "sem corretor padrão definido",
 };
 
 function quando(iso: string | null): string {
@@ -108,7 +133,8 @@ function Conteudo() {
         <div>
           <h4 className="text-sm font-medium">Envio de clientes e leads ao Vista</h4>
           <p className="text-xs text-muted-foreground">
-            Leva ao Vista o contato e o cadastro dos clientes ligados a ele e os leads digitados pela equipe. CPF, RG,
+            Leva ao Vista o contato e o cadastro dos clientes ligados a ele e os leads novos (digitados,
+            de formulários da Meta e da Julia). Leads de portal e do site ficam de fora: o Vista já os recebe. CPF, RG,
             documentos e dados financeiros nunca são enviados. Imóveis não passam por aqui.
           </p>
         </div>
@@ -146,6 +172,8 @@ function Conteudo() {
           Não foi possível atualizar. Os números podem estar desatualizados.
         </p>
       )}
+
+      <Comparacao dados={data.comparacao} />
 
       <div className="flex flex-wrap gap-2" data-testid="vista-saida-contagem">
         {visiveis.map(({ situacao, rotulo }) => (
@@ -189,7 +217,7 @@ function Conteudo() {
           <AlertDialogHeader>
             <AlertDialogTitle>Ligar o envio ao Vista?</AlertDialogTitle>
             <AlertDialogDescription>
-              A partir de agora, o que a equipe mudar no cadastro de clientes ligados ao Vista e os leads digitados aqui
+              A partir de agora, o que a equipe mudar no cadastro de clientes ligados ao Vista e os leads novos
               serão gravados no Vista da empresa. O que foi mudado antes, ou só simulado, não é enviado.
               {data.contagem.parado > 0 && ` Há ${data.contagem.parado} item(ns) parado(s) que voltam para a fila.`}
             </AlertDialogDescription>
@@ -210,6 +238,74 @@ function Conteudo() {
       </AlertDialog>
     </section>
   );
+}
+
+function Comparacao({ dados }: { dados: VistaSaidaComparacao }) {
+  const comparar = useCompararVistaSaida();
+  const origens = Object.entries(dados.por_origem) as [VistaSaidaOrigem, number][];
+  const corretores = Object.entries(dados.por_corretor).sort((a, b) => b[1] - a[1]);
+  const falhas = Object.values(comparar.data?.erros ?? {}).reduce((a, b) => a + b, 0);
+  return (
+    <div className="space-y-2 rounded-md border p-2 text-xs" data-testid="vista-saida-comparacao">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h5 className="text-sm font-medium">O que o Vista já tem</h5>
+          <p className="text-muted-foreground">Procura no Vista os leads que chegaram aqui. Só lê, nunca grava no Vista.</p>
+        </div>
+        <Button size="sm" variant="outline" disabled={comparar.isPending} onClick={() => comparar.mutate()} data-testid="vista-saida-comparar">
+          {comparar.isPending && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+          Comparar agora
+        </Button>
+      </div>
+      {dados.leads === 0 ? (
+        <p className="text-muted-foreground">Nenhum lead comparado nos últimos {dados.dias} dias.</p>
+      ) : (
+        <ul className="space-y-0.5">
+          <li>
+            Últimos {dados.dias} dias: {dados.leads} comparados, {dados.encontrados} no Vista, {dados.nao_encontrados} fora do Vista
+            {dados.duvidosos > 0 && `, ${dados.duvidosos} com outro nome no mesmo telefone`}.
+          </li>
+          {origens.length > 0 && <li>Quem criou: {origens.map(([o, n]) => `${ORIGENS[o] ?? o} ${n}`).join(", ")}.</li>}
+          {corretores.length > 0 && (
+            <li>Corretor no Vista (código): {corretores.map(([c, n]) => `${c === "nenhum" ? "sem corretor" : c} ${n}`).join(", ")}.</li>
+          )}
+          {dados.imovel_igual + dados.imovel_diferente > 0 && (
+            <li>
+              Mesmo imóvel em {dados.imovel_igual}, imóvel diferente em {dados.imovel_diferente}.
+            </li>
+          )}
+          {dados.minutos_mediana !== null && (
+            <li>
+              Diferença típica de chegada: {dados.minutos_mediana} min (medida em {dados.com_hora}; nos demais o Vista só guarda o dia).
+            </li>
+          )}
+          <li className="text-muted-foreground">Última comparação: {quando(dados.ultima_em)}</li>
+        </ul>
+      )}
+      {comparar.data && (
+        <p role="status">
+          {comparar.data.comparados} comparados agora{comparar.data.restantes > 0 && `, faltam ${comparar.data.restantes}`}
+          {falhas > 0 && `. O Vista não respondeu em ${falhas}`}.
+        </p>
+      )}
+      {comparar.isError && (
+        <p className="font-medium text-destructive" role="alert">
+          {mensagemErroServidor(comparar.error, "Não foi possível comparar com o Vista.")}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** What Vista showed for one lead, in one sentence. */
+function achadoNoVista(c: NonNullable<VistaSaidaItem["comparacao"]>): string {
+  if (c.resultado === "nao_encontrado") return "Ainda não está no Vista.";
+  if (c.resultado === "duvidoso") return `O Vista tem outro nome com este telefone (cadastro ${c.codigo_vista}).`;
+  const partes = [`Já está no Vista (cadastro ${c.codigo_vista})`, `criado por ${ORIGENS[c.origem ?? "sem_rotulo"]}`];
+  partes.push(c.corretores.length ? `corretor ${c.corretores.join(", ")}` : "sem corretor");
+  if (c.imovel_confere === false) partes.push(`imóvel ${c.imovel}`);
+  if (c.minutos !== null) partes.push(c.minutos >= 0 ? `${c.minutos} min depois daqui` : `${-c.minutos} min antes daqui`);
+  return `${partes.join(", ")}.`;
 }
 
 function Itens({ filtro }: { filtro: VistaSaidaSituacao | null }) {
@@ -291,8 +387,25 @@ function Item({
           </div>
         ))}
       </dl>
+      {item.verificacao && (
+        <p>
+          {VERIFICACOES[item.verificacao.resultado] ?? item.verificacao.resultado}
+          {item.verificacao.corretor && `, ${CORRETORES[item.verificacao.corretor] ?? item.verificacao.corretor}`}.
+        </p>
+      )}
+      {item.comparacao && <p className="text-muted-foreground">{achadoNoVista(item.comparacao)}</p>}
       {item.erro && <p className="text-destructive">{item.erro}</p>}
-      {item.situacao === "esperando_pessoa" && (
+      {item.decisao === "cadastro" && (
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" disabled={ocupado} onClick={() => onAgir({ id: item.id, acao: "decidir", escolha: "mesma_pessoa" })}>
+            É a mesma pessoa
+          </Button>
+          <Button size="sm" variant="outline" disabled={ocupado} onClick={() => onAgir({ id: item.id, acao: "decidir", escolha: "outra_pessoa" })}>
+            É outra pessoa
+          </Button>
+        </div>
+      )}
+      {item.decisao === "valor" && (
         <div className="flex flex-wrap gap-2">
           <Button size="sm" disabled={ocupado} onClick={() => onAgir({ id: item.id, acao: "decidir", escolha: "enviar_nosso" })}>
             Enviar o nosso valor
@@ -309,9 +422,6 @@ function Item({
       )}
       {item.situacao === "falhou" && (
         <div className="space-y-1">
-          {item.pode_duplicar && (
-            <p className="font-medium">Se este lead já estiver no Vista, tentar de novo cria um segundo.</p>
-          )}
           <Button size="sm" variant="outline" disabled={ocupado} onClick={() => onAgir({ id: item.id, acao: "tentar" })}>
             Tentar de novo
           </Button>

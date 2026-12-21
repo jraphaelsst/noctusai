@@ -483,7 +483,8 @@ class SupabaseLeadsSW:
         from app.modules.leads.services.lead_entrada import criar_lead_manual
         from app.services import table_reads
 
-        row, _ = criar_lead_manual(self.c, UUID(org_id), LeadCreate(data_entrada=hoje, codigo_imovel=codigo_imovel, cliente_nome=nome, contato=contato))
+        row, _ = criar_lead_manual(self.c, UUID(org_id), LeadCreate(data_entrada=hoje, codigo_imovel=codigo_imovel, cliente_nome=nome, contato=contato),
+                                   porta="venda")
         # `criar_lead_manual` attaches the person synchronously (`attach_lead_now`): read the row back for the person it resolved to
         lido = (table_reads.table(self.c, "leads").select("id,cliente_id").eq("org_id", org_id).eq("id", str(row["id"])).limit(1).execute()).data or []
         cliente_id = (lido[0].get("cliente_id") if lido else None) or row.get("cliente_id")

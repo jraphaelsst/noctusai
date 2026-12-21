@@ -13,6 +13,7 @@ Wire shapes (vista.md § 4.7, derived on the sandbox tenant):
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Optional
 
@@ -50,6 +51,44 @@ def _str_or_none(value: Any) -> Optional[str]:
     if value is None or (isinstance(value, str) and not value.strip()):
         return None
     return str(value)
+
+
+@dataclass(frozen=True)
+class ClienteCriado:
+    """`POST /clientes/detalhes` answered. `existente` = Vista REFUSED to create: it already has a client with this phone, and `codigo`
+    is that client's (None when the refusal did not name it). Nothing was written on it."""
+
+    codigo: Optional[str]
+    existente: bool
+
+
+def parse_cliente_criado(data: Any) -> ClienteCriado:
+    """The creation reply. Vista sends the duplicate refusal as `{"status": 400, "message": [text, {"Cliente_codigo": ...}]}`; any other
+    soft error raises `VistaUpstreamError`, and so does a success that names no client."""
+    corpo = data if isinstance(data, Mapping) else {}
+    mensagem = corpo.get("message")
+    if isinstance(mensagem, list):
+        for parte in mensagem:
+            if isinstance(parte, Mapping) and "Cliente_codigo" in parte:
+                return ClienteCriado(codigo=_str_or_none(parte.get("Cliente_codigo")), existente=True)
+    status = corpo.get("status")
+    codigo = _str_or_none(corpo.get("Codigo"))
+    if str(status or "200").isdigit() and int(status or 200) >= 400:
+        raise VistaUpstreamError(int(status), "a criação do cliente foi recusada", "/clientes/detalhes")
+    if codigo is None:
+        raise VistaUpstreamError(200, "a criação do cliente não devolveu o código", "/clientes/detalhes")
+    return ClienteCriado(codigo=codigo, existente=False)
+
+
+def cliente_recusado(exc: VistaUpstreamError) -> Optional[ClienteCriado]:
+    """The duplicate refusal inside an HTTP 400, or None when the 400 is about something else."""
+    if exc.status != 400:
+        return None
+    try:
+        lido = parse_cliente_criado(json.loads(exc.body))
+    except (ValueError, VistaUpstreamError):
+        return None
+    return lido if lido.existente else None
 
 
 def parse_lead_resposta(data: Any) -> LeadEnviado:
@@ -97,6 +136,6 @@ def exigir_um_criterio(email: Optional[str], fone: Optional[str]) -> None:
 
 
 __all__ = [
-    "FotosCadastradas", "LeadEnviado", "MENSAGEM_CADASTRO_ENCONTRADO", "descricao_fotos", "exigir_um_criterio",
-    "parse_fotos_resposta", "parse_lead_resposta",
+    "ClienteCriado", "FotosCadastradas", "LeadEnviado", "MENSAGEM_CADASTRO_ENCONTRADO", "cliente_recusado", "descricao_fotos", "exigir_um_criterio",
+    "parse_cliente_criado", "parse_fotos_resposta", "parse_lead_resposta",
 ]

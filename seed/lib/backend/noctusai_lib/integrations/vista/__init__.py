@@ -87,7 +87,8 @@ from .client import (
     validate_listarcampos_family,
     validate_negocios_scope,
 )
-from .escritas import FotosCadastradas, LeadEnviado
+from .clientes import ClienteVista, RegistroHistorico, final_do_telefone
+from .escritas import ClienteCriado, FotosCadastradas, LeadEnviado
 from .factory import make_vista_client
 from .fake import FakeVistaClient
 from .fake_adapter import FakeVistaAdapter
@@ -131,8 +132,13 @@ __all__ = [
     "FakeVistaClient",
     "make_vista_client",
     # Write replies (lead / fotos) the outbox handler reads
+    "ClienteCriado",
     "FotosCadastradas",
     "LeadEnviado",
+    # One client as a typed read (contact, source label, brokers, dated history)
+    "ClienteVista",
+    "RegistroHistorico",
+    "final_do_telefone",
     "VistaCallResult",
     "extract_items",
     # `/corretores/listar`'s `{items, meta}` envelope (2026-10-26) — mapped

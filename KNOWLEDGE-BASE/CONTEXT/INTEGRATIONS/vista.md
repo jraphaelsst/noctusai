@@ -481,16 +481,17 @@ the request.
 
 | Op | Method | Path | ID param | This tenant | Public docs | Notes |
 |---|---|---|---|---|---|---|
-| List | GET | `/imoveis/listar` | — | ✅ | 📖 | ~1,783 properties on this tenant 2026-05-03 (count fluctuates as listings come and go). |
+| List | GET | `/imoveis/listar` | — | ✅ | 📖 | 2,017 properties without flags; **14,204** with top-level `showInternal=1` + `showSuspended=1` (2026-12-21, § 4.9). |
 | Detail | GET | `/imoveis/detalhes` | `?imovel=` | ✅ | 📖 | `Foto` field NOT available on detalhes — use `FotoDestaque` from listar instead. |
 | List enum content | GET | `/imoveis/listarConteudo` | — | ✅ | ❓ | Returns enum values for fields like `Status`, `Categoria`, `Cidade`, `Bairro`. Drives filter dropdowns. |
 | Photos | GET | `/imoveis/fotos` | `?imovel=` | ⚠️ **405** | 📖 | **Corrected 2026-09-11: this row said 404/"not enabled for this tier". It is 405** — `Method Not Allowed (Allow: POST, PUT, DELETE)`, i.e. the route EXISTS and is **write-only**, which is what the prose in § 4.2 said all along. There is no GET read for photos (workaround stands: `FotoDestaque` from `/imoveis/listar`), but treating it as "absent" understated the surface — it is write-capable, `DELETE` included. **Full POST contract + permission verdicts → § 4.7.** |
 | Documents | GET | `/imoveis/anexos` | `?imovel=` | ❓ | 📖 | Not probed. |
 | History | GET | `/imoveis/historicos` | `?imovel=` | ❓ | 📖 | Public-doc spelling is `historicos`; we also tried `historico` → 404. |
 | Available fields | GET | `/imoveis/campos` | — | ❓ | 📖 | Returns field-name reference. Not probed. |
-| Create | POST | `/imoveis/cadastrar` | — | ❌ 404 | 📖 | Probed 2026-09-11 — also 404 under the documented `/imoveis/cadastrar`. Absent. |
-| Update | PUT | ~~`/imoveis/alterar`~~ → `/imoveis/update` | `?imovel=` | ❌ 404 | 📖 | **`alterar` was OUR name, never Vista's** — the docs say `/imoveis/update`. Both 404 (2026-09-11). |
-| Add photo | POST | `/imoveis/fotos` | `?imovel=` | ✅ **405 = exists** | 📖 | **Not `cadfoto` (404) nor `/imoveis/fotos/cadastrar` (404).** The live route is the flat resource with `POST/PUT/DELETE`. **Our key: DENIED** (re-probed 2026-09-16). Client: `cadastrar_fotos_imovel` · MCP: `vista.imoveis.add_photos` — § 4.7. |
+| Create | POST | **`/imoveis/detalhes`** | — | 📖 in the tenant's own spec, never tried live | 📖 | `/imoveis/cadastrar` is 404: creation is POST on `detalhes` (§ 4.9). |
+| Delete | DELETE | `/imoveis/detalhes` | `?imovel=` | 📖 in the tenant's own spec, never tried live | 📖 | No code of ours calls it. |
+| Update | PUT | **`/imoveis/detalhes`** | `?imovel=` | ✅ | 📖 | In production (§ 4.8). `/imoveis/alterar` (our invention) and `/imoveis/update` are both 404. |
+| Add photo | POST | `/imoveis/fotos` | `?imovel=` | ✅ **405 = exists** | 📖 | **Not `cadfoto` (404) nor `/imoveis/fotos/cadastrar` (404).** The live route is the flat resource with `POST/PUT/DELETE`. **Our key: PERMITTED** since 2026-10-26 (denied until then). Client: `cadastrar_fotos_imovel` · MCP: `vista.imoveis.add_photos` — § 4.7. |
 | Add doc | POST | ~~`/imoveis/caddoc`~~ | `?imovel=` | ❌ 404 | 📖 | Also 404 as `/imoveis/documentos` and `/imoveis/documentos/cadastrar`. |
 | Add history | POST | ~~`/imoveis/cadhis`~~ | `?imovel=` | ❌ 404 | 📖 | Also 404 as `/imoveis/historico` and `/imoveis/historico/cadastrar`. |
 | Register owner | POST | ~~`/imoveis/cadprop`~~ | `?imovel=` | ❌ 404 | 📖 | Also 404 as `/imoveis/proprietario` and `/imoveis/proprietario/cadastrar`. |
@@ -773,12 +774,12 @@ row is still 404 after the same grant.
 | History | GET | `/clientes/historico` | `?cliente=` | ❌ 404 as a *route* — **but history exists as the `historicos` relation on `/clientes/listar`/`detalhes` (✅, 2026-10-26; see correction block)** | 📖 | `vista.clientes.history` |
 | Favorites | GET | `/clientes/favoritos` | `?cliente=` | ❌ 404 | 📖 |
 | Available fields | GET | `/clientes/campos` | — | ❌ 404 — **the real route is `/clientes/listarcampos` ✅ 200 (91 fields + relations, 2026-10-26)** | 📖 | `vista.diagnostics.list_fields` |
-| Create | POST | `/clientes/cadastrar` | — | ❌ 404 | 📖 |
-| Update | PUT | `/clientes/update` | `?cliente=` | ❌ 404 | 📖 |
+| **Create** | **POST** | **`/clientes/detalhes`** | — | ✅ proven live 2026-12-21 (§ 4.9) | 📖 | `/clientes/cadastrar` is 404. Client: `criar_cliente` |
+| **Update** | **PUT** | **`/clientes/detalhes`** | `?cliente=` | ✅ proven live 2026-12-21 (§ 4.9) | 📖 | `/clientes/update` is 404. Client: `atualizar_cliente` |
 | Add history | POST | `/clientes/cadhis` | `?cliente=` | ❌ 404 | 📖 |
-| Assign broker | POST | `/clientes/cadcor` | `?cliente=` | ❌ 404 | 📖 |
+| Assign broker | — | no route of its own | — | ⚠️ replace a known one on PUT; add the first only through `POST /lead` (§ 4.9) | 📖 | `/clientes/cadcor` is 404 |
 | ~~Submit lead~~ | ~~POST~~ | ~~`/clientes/lead`~~ | — | ❌ 404 | 📖 | **Wrong name — see `/lead` below.** |
-| **Submit lead** | **POST** | **`/lead`** (top-level) | — | ✅ **405 = exists, write-only** | 📖 | Confirmed 2026-09-11 by GET → `405 (Allow: POST)`. **Our key: PERMITTED** (empty-POST probe 2026-09-16). Contract derived on the sandbox — § 4.7. Client: `enviar_lead` · MCP: `vista.leads.submit`. |
+| **Submit lead** | **POST** | **`/lead`** (top-level) | — | ✅ **405 = exists, write-only** | 📖 | Confirmed 2026-09-11 by GET → `405 (Allow: POST)`. **Our key: PERMITTED** (empty-POST probe 2026-09-16). Contract — § 4.7. ⚠️ Merges into any client with a similar phone and overwrites its source: create with `POST /clientes/detalhes` (§ 4.9). Client: `enviar_lead` · MCP: `vista.leads.submit`. |
 | **Add attachment** | **POST** | **`/clientes/anexos`** | — | ✅ **405 = exists, write-only** | — | Confirmed 2026-09-11 by GET → `405 (Allow: POST)`. **Our key: ~~DENIED~~ (2026-09-16) → PERMITTED (2026-10-26, empty POST → `400 formato`, past the auth check).** No write tool — no consumer needs it. |
 
 > **🔴 Two route names in the pre-2026-08-21 table were OUR typos, not
@@ -1118,9 +1119,9 @@ turned out to be the common case.
 
 ### 4.7 The WRITE surface — `/imoveis/fotos`, and the permission split
 
-**Mapped 2026-09-11.** Three routes on this tenant accept writes:
-`/lead` (POST) · `/imoveis/fotos` (POST, PUT, **DELETE**) · `/clientes/anexos`
-(POST). Everything else is absent (§ 4.2 retraction block).
+**Mapped 2026-09-11** as three routes: `/lead` (POST) · `/imoveis/fotos` (POST,
+PUT, **DELETE**) · `/clientes/anexos` (POST). **Superseded 2026-12-21: there are
+many more, and the full list is in the tenant's own spec — § 4.9.**
 
 #### The photo-upload contract — ✅ PROVEN end-to-end on the sandbox
 
@@ -1294,7 +1295,13 @@ Header: Accept: application/json              Body: EMPTY
   `veiculo` is the lead *source* label shown to the agency.
 - `200 {"message":"Ok.","Codigo":<cliente>,"Corretor":<id>,"message_integration":{…}}`
   for a new client; `200 {"message":"O cadastro foi encontrado.", …}` when
-  Vista matched an existing client (by phone/e-mail) — it de-duplicates.
+  Vista matched an existing client (by phone/e-mail).
+- 🔴 **That match is loose and it writes (live 2026-12-21).** A lead whose phone
+  only resembled another client's landed on THAT client: its `VeiculoCaptacao` was
+  overwritten and a history entry added. Never use `/lead` to create a person:
+  create with `POST /clientes/detalhes`, which refuses a duplicate (§ 4.9), and
+  send `/lead` only when no other client shares the last digits of the phone.
+- `"corretor":"<code>"` adds that broker to the client it lands on.
 - **Not validated:** unknown keys are ignored silently and `anuncio` accepts a
   non-existent code. The caller owns both.
 - `/clientes/lead` stays 404 — the route is top-level.
@@ -1339,8 +1346,8 @@ families need the standard `key` param; top-level params are called out because
   `enviado` with the partial detail and the named record's status read from Vista (flags on: suspended records are visible).
 - **`/imoveis/prontuario` (history) is GET-only** — a write cannot carry a comment into Vista's own history; the note goes into the property's INTERNAL OBSERVATIONS instead (next bullet), mirrored in OUR `imovel_historico.detalhe`.
 - **RULE (owner 2026-11-04, binding): never edit Vista data without a reason and without leaving a note behind.** `VistaClient.atualizar_imovel` / the adapters (Fake+Real) REQUIRE a non-empty `motivo` + an author label and refuse without them. In the SAME `PUT … cadastro.fields` they write the updated `ObsVenda` (sale; `ObsLocacao` for rental, presumed twin — unverified) read via `detalhes` immediately before the PUT (a failed read writes NOTHING; `listar` is silent, only `detalhes` per code works). The team's pattern (`observacoes.py`): header lines first, then a dated log NEWEST FIRST, `DD/MM/YY <fonte> informa <o quê>. (<autor>)` (variants `DD/MM/YYYY - texto (CY)`, `DD/MM/YY: texto`; a dated line = leading `\d{2}/\d{2}/\d{2,4}`). Ours — `DD/MM/YY <fonte> informa via <canal>: <campo> <antes> → <depois>. <motivo>. Conversa: <url> (NoctusAI)`, one line, no phone/e-mail — is inserted before the first dated line (none: after the header with one blank line; empty field: just the line); the header is never modified. Examples (anonymized): `18/09/26 Parceiro informa Venda SUSPENSA em 11/09/2026. (Atendente)` · `04/11/26 Proprietário informa via WhatsApp (Julia): valor de venda 900000 → 850000. proprietário confirmou o valor e o Vista estava diferente. Conversa: https://app.example/julia/conversas?contato=ID (NoctusAI)`. The `mcp/vista` write tools (photos, leads) do not take `motivo` yet: `NOC-REMEDIATE[vista-mcp-escrita-motivo-nota]`.
-- **Client (cliente) edits — same rule, docs only (probe 2026-11-04, owner-approved, empty request on a non-existent code, no write):** `PUT /clientes/detalhes?cliente=<codigo>` → `401 "Você deve informar os dados em json no parâmetro \"cadastro\""` = past the permission check, so editing clients is **PERMITTED** for key `…644c`. `POST /clientes/detalhes` → `400 "informar os dados no indice fields"` is a READ, not a create. Creating a client/lead stays `POST /lead` (permitted). The reason + note rule applies to client edits too: the note field is clientes **`Observacoes`**, same dated-line pattern (header first, newest-first dated log, our line before the first dated line, read the current value right before the PUT, a failed read writes nothing). Code since 2026-11-30: `VistaClient.atualizar_cliente` / `VistaCRMAdapter.atualizar_cliente` (Fake + Real; refuses setting `Observacoes` directly). **Live limits (operator sessions, 2026-11-29/30; see `vista-agent/knowledge/api.md`):** a client's broker is NOT writable (`PUT` with `Corretor` → 200 "Ok", nothing changes; `CorretorCliente`/`CodigoCorretor`/`Corretor_Codigo` → "campo não disponível" — transfers are UI-only "Repassar"); an old record with a duplicated phone answers any PUT `400 "…gera duplicidade… Fones"`; **`Status` IS writable but Vista accepts ANY string** — write only the canonical labels (`Ativo`, `Inativado`, `Já alugou`, `Já comprou`) and count the value afterwards; `CorretorCliente` shows only the MAIN broker (partners hidden) and the `Corretor` filter is broader than the relation; `DataAtualizacao` is not a valid client field; `/clientes/listar` throws intermittent nginx 502 (retry). **Still owed on the sandbox tenant before the first production client write:** the PUT itself (200 vs soft error body), that `Observacoes` is the field Vista shows as the client note, and the `/clientes/listar` filter on `EmailResidencial` / `Celular` + the stored phone format (mask or digits) that `buscar_clientes` relies on.
-- **Creating a listing is UNCONFIRMED**: `POST /imoveis/detalhes` is allowed by `Allow`, but no empty POST was answered past the permission check on a create shape, so no create is built.
+- **Client (cliente) edits — same rule, docs only (probe 2026-11-04, owner-approved, empty request on a non-existent code, no write):** `PUT /clientes/detalhes?cliente=<codigo>` → `401 "Você deve informar os dados em json no parâmetro \"cadastro\""` = past the permission check, so editing clients is **PERMITTED** for key `…644c`. `POST /clientes/detalhes` CREATES a client (the empty probe's `400 "informar os dados no indice fields"` was misread here as "a read" until 2026-12-21, § 4.9). The reason + note rule applies to client edits too: the note field is clientes **`Observacoes`**, same dated-line pattern (header first, newest-first dated log, our line before the first dated line, read the current value right before the PUT, a failed read writes nothing). Code since 2026-11-30: `VistaClient.atualizar_cliente` / `VistaCRMAdapter.atualizar_cliente` (Fake + Real; refuses setting `Observacoes` directly). **Live limits (operator sessions, 2026-11-29/30; see `vista-agent/knowledge/api.md`):** a client's broker is NOT writable (`PUT` with `Corretor` → 200 "Ok", nothing changes; `CorretorCliente`/`CodigoCorretor`/`Corretor_Codigo` → "campo não disponível" — transfers are UI-only "Repassar"); an old record with a duplicated phone answers any PUT `400 "…gera duplicidade… Fones"`; **`Status` IS writable but Vista accepts ANY string** — write only the canonical labels (`Ativo`, `Inativado`, `Já alugou`, `Já comprou`) and count the value afterwards; `CorretorCliente` shows only the MAIN broker (partners hidden) and the `Corretor` filter is broader than the relation; `DataAtualizacao` is not a valid client field; `/clientes/listar` throws intermittent nginx 502 (retry). **Still owed on the sandbox tenant before the first production client write:** the PUT itself (200 vs soft error body), that `Observacoes` is the field Vista shows as the client note, and the `/clientes/listar` filter on `EmailResidencial` / `Celular` + the stored phone format (mask or digits) that `buscar_clientes` relies on.
+- **Creating a listing**: `POST /imoveis/detalhes` is in the tenant's own spec (§ 4.9) but was never tried live, so no create is built.
 - Never run a real write in a test or a probe: the `FakeVistaAdapter` records `atualizacoes`, the Real client is only exercised through `httpx.MockTransport`.
 
 #### `listarcampos` — the field catalogs (use these FIRST)
@@ -1446,6 +1453,60 @@ by the same slice (§ 5.3).
   reachable from the ERP key (§ 4.7) — writes stay opt-in.
 - Record new categories in `LGPD-WARNINGS.md` before any intake; the data-category
   intake (`KB § PATTERNS/security/lgpd.md`) still gates ingestion.
+
+---
+
+### 4.9 The tenant's own spec, and what live tests proved (2026-12-21)
+
+**Read this first: the full contract is public per tenant** at `https://<tenant>-rest.vistahost.com.br/doc/`, inside
+`<script id="swagger-data">`. Look there before probing a guessed name. The spec sends `cadastro` in the **body**; the query string works on
+some routes and not on others (table below).
+
+| Family | Writes in the spec |
+|---|---|
+| imóveis | `/imoveis/detalhes` POST PUT DELETE · `/imoveis/proposta` · note: "somente imóveis criados pela mesma chave de API podem ser alterados" (a video write on another's record succeeded all the same) |
+| clientes | `/clientes/detalhes` POST PUT, **no DELETE** |
+| proprietários | `/proprietarios/inserir` POST · `/proprietarios/atualizar` PUT |
+| negócios | `/negocios/detalhes` POST PUT DELETE · `/negocios/visita` POST PUT · `/negocios/atividades` · `/negocios/etapas` PUT · `/negocios/fechar` POST · `/propostas/inserir` |
+| agenda | `/agenda/detalhes` POST PUT DELETE · `/agenda/cancelar` PUT |
+| chaves | `/retiradas/detalhes` POST DELETE (permanent) · `/retiradas/devolver` POST |
+| other | `/registrar/historico` · `/feedback/visita` · `/webhook/{action}` |
+
+**`cadastro` transport.** Form body: proven live on `/retiradas/detalhes` (its URL form is refused by the CDN with an HTML 400). Query string:
+proven live on `/clientes/detalhes`, `/lead`, `/imoveis/*`. Our client sends `/clientes/detalhes` and `/lead` in the body, so personal data stays
+out of URLs and access logs; that body form follows the spec and is **UNPROVEN live on these two routes**.
+
+**Clients**
+- Create: `POST /clientes/detalhes`, `cadastro={"fields":{…}}`. `Interesse` and `FonePrincipal` are required (400 without them), so a lead with only an
+  e-mail cannot be created. Success returns `Codigo` and **no broker**. A phone Vista already has = `400 [message, {"FonePrincipal":…,"Cliente_codigo":…}]`,
+  nothing written: that makes a re-send safe.
+- `FonePrincipal` is stored as `99 99999.9999`. `Interesse` accepts Locação, Venda, Venda e Aluguel, Visita, Aluguel or empty.
+- Update: `Profissao`, `EstadoCivil` "Casado", `DataNascimento` `YYYY-MM-DD`, `Status` "Inativado" were written and read back. Refused with 400 when the
+  phone is duplicated in another record.
+- Broker: `idCorretorAlterar` + `idCorretorNovo` works only when the first names the broker already there. Blank, alone, or as `Corretor` the answer is
+  **200 "Ok" and nothing changed**; `CorretorCliente` as a field = 400. The first broker goes in only through `POST /lead` with `corretor`, or by creating a
+  deal (the deal's broker is added). Always read it back.
+- Search: `filter` `["like","%4417.2683"]` works on `FonePrincipal`, `Celular`, `FoneResidencial`; `EmailResidencial` works by equality. Nothing found =
+  200 with a `message`, no records.
+- 🔴 **A relation with no rows answers "O cliente solicitado não foi encontrado" (400) on `detalhes`, and drops the client from `listar`.** Read the record
+  first and each relation apart, or a client without history looks deleted.
+- 🔴 **`historicos.Data` comes only from `/clientes/listar`**; `detalhes` drops it without saying so (`Hora`, `VeiculodeCaptacao`, `Referenciaimovel` do come).
+- `DataCadastro` is a date. The hour exists only in `historicos`, which leads captured by Laís have and leads pushed by Senseys do not.
+- Who created it: `VeiculoCaptacao` (`[Senseys] <imóvel>`, `GrupoZapLais`, `WhatsAppLais`, `ImovelWebLais`, `Instagram`, …).
+
+**Deals, visits, owners.** `POST /negocios/detalhes` (pipe 1 Venda starts at stage 1, pipe 2 Locação at stage 5); PUT `Status` "Perdido" closes it.
+`POST /negocios/visita` with `Realizada` "Nao"; cancel with PUT `Acao:"Cancelar"` and `numero_visita` = the activity code. `POST /proprietarios/inserir`
+answers **201**; `PUT /proprietarios/atualizar?proprietario=`; an owner is read through `listar` only. `/pipes/listar` needs `Empresa` and returned `[]`.
+
+**Keys.** `/chaveiros/listarcampos` (Codigo, Chaveiro, Situacao, Departamento, CodigoAgencia, Imovel; 79 positions) and `/retiradas/listarcampos` exist.
+`POST /retiradas/detalhes` works; `/retiradas/devolver` answered 500 "erro ao montar sua consulta" to 12 payload shapes: **return a key in the Vista screen**.
+There is no route-of-visits ("roteiro") object.
+
+**Listing counts.** 2,017 without flags, 14,204 with `showInternal=1` + `showSuspended=1` (Suspenso 4,528 · Vendido Terceiros 4,041 · the three live
+statuses 3,110). `listar` is no longer silent on this key (§ 6c was written when it was).
+
+**Webhook** events: CADASTRAR/ATUALIZAR/ATIVAR/DESATIVAR_IMOVEL, CADASTRAR_CORRETOR, TOKEN_ZAP, CADASTRAR/ATUALIZAR/EXCLUIR_CLIENTE,
+CADASTRAR_PROPRIETARIO. None is registered.
 
 ---
 
@@ -1998,30 +2059,45 @@ During every refresh (either path) the sync handles each difference between Vist
 
 ---
 
-## 6d. social-wiring -> Vista: the outbound leg (`modules/vista_saida`, 2026-12-14)
+## 6d. social-wiring -> Vista: the outbound leg (`modules/vista_saida`, 2026-12-14; validation mode 2026-12-21)
 
 Owner goal (2026-12-14): the team works in social-wiring or the assistant, social-wiring is where data lives, and it keeps Vista up to
-date until the agency leaves it. Built and tested on the Fake adapter only: **no write of this leg has touched a real Vista record yet.**
+date until the agency leaves it.
+
+🔴 **Owner 2026-12-21: nothing is sent yet.** Laís and the Senseys campaigns already create the records in Vista; a third writer would collide with
+them. First our side is validated (does every lead reach us, and is it the same one Vista has?); taking over the sending is a later, separate
+decision of the owner. The switch stays `desligada`, and the sender itself refuses unless it is `ligada`. **This leg has never written to a real Vista.**
 
 - **Switch** `vista_saida_config.modo`, per org, owner only: `desligada` (default) / `simulacao` / `ligada`. It governs PEOPLE only.
   `vista_divergencias_config.vista_escrita_ativa` keeps governing the imóvel writes (prices, YouTube). The queue refuses imóvel operations, so
   the two can never disagree about one record.
 - **What goes:** `CAMPOS_EXPORTAVEIS` (name, phone, e-mail, birth date, marital status, profession, address), next to the inbound allowlist.
-  Never CPF, RG, documents or financial data. And a lead typed by a person, as `cliente.criar_via_lead`; the link is stored after.
-- **Capture:** a trigger on `clientes` (migration 429), so every screen and the document reading are covered, in the change's own transaction.
+  Never CPF, RG, documents or financial data. And a new lead, as `cliente.criar`.
+- **Capture.** Clients: a trigger on `clientes` (migration 429), so every screen and the document reading are covered, in the change's own transaction.
+  Leads: `registro.registrar_lead(porta=)` at four doors: `digitado`, `venda` (a buyer registered in a sale, who may have no channel), `meta`, `julia`. A bulk
+  backfill and a lead from before the switch (`modo_desde`) are not captured. A lead closed for a missing field is taken up again when it is filled in.
 - **Not sent, with the reason recorded:** a value that came from Vista, one of unknown origin, a cleared field, a client with no Vista link, a lead
-  from a portal or the site (Vista already receives those), a lead with no channel, name or contact.
-- **Compare before writing:** Vista is read first. A value we never knew means somebody changed it there: nothing is written over it and a person
-  decides. This is the **tech lead's default, not an owner answer**; the owner's "Vista wins" (2026-11-04) still governs changes that start in Vista.
+  from a portal or the site (Vista already receives those), a lead with no channel, name or phone.
+- **Simulation** records per lead the route, the field names, the target broker and where `Interesse` came from (`vista_saida_mudancas.detalhe`).
+- **Read-only comparison** (`comparacao.py`; owner button, `POST /api/vista-saida/comparacao`, MCP `noctus.sw.vista_saida_comparar`, daily job for orgs not
+  `desligada`): for each lead we would send, does Vista have that person, who created it, on which broker, same imóvel, how many minutes apart. It works with
+  the switch off and writes only our fact log. Minutes exist only when Vista has a history entry (§ 4.9): not for Senseys leads.
+- **A new lead, when the switch is on:** create → read back → name the org's default broker (`corretor_padrao_vista`) → read back. The broker needs `POST /lead`,
+  so it is sent only when no other client shares the last 8 digits; otherwise the fact says `nao_confirmado` and why.
+- **Vista already had the phone:** linked only when the whole phone and the name match what the record holds; otherwise a person says whether it is the same
+  person. Either way its brokers and source are not touched (`corretor_existente='manter'`; any other policy is the owner's to decide).
+- **Facts** `vista_saida_verificacoes` (migration 440, append-only; codes, labels and times, never a person's data): created / already there / in doubt / failed, and
+  the broker's outcome. A delivery that stops, or a broker not confirmed, notifies the org's owners and admins in the app.
+- **Compare before writing** (client edits): Vista is read first. A value we never knew means somebody changed it there: nothing is written over it and a
+  person decides. This is the **tech lead's default, not an owner answer**; the owner's "Vista wins" (2026-11-04) still governs changes that start in Vista.
   The address is decided whole.
-- **Unknown outcome** (timeout, 5xx): a client update is read back once; otherwise, and always for a lead, it stops for a person. Never a blind re-send.
+- **Unknown outcome** (timeout, 5xx): a client edit is read back once, otherwise it stops for a person. A creation is sent again: Vista refuses the duplicate.
 - **Inbound sync** leaves a field alone while our change to it waits.
 - **The two imóvel prices still go by direct PUT.** `enviar_ao_vista`'s callers use the answer at once (the history row, the approval it opens,
   "Vista wins" in the same run); a queue would change that behaviour and that history.
 
-**Still owed before the first real org is `ligada`** (one record, with the owner's go-ahead): the success body of `PUT /clientes/detalhes`, the
-formats Vista stores (phone mask, marital status labels, date), that `Observacoes` is the client note the team sees, and what Vista does with
-`anuncio` / `veiculo` of a `/lead` from us.
+**Still unproven before a first real org is `ligada`:** `cadastro` in the body on `/clientes/detalhes` and `/lead`; the marital status labels other than "Casado";
+that `Observacoes` is the note the team sees.
 
 ## 6e. Vista -> social-wiring: leads that are born in Vista (`leads/services/vista_leads_leitura.py`, 2026-12-21)
 
@@ -2066,6 +2142,11 @@ ships):
 ---
 
 ## 8. Change log
+
+### 2026-12-21 — the tenant's own spec found; client creation is `POST /clientes/detalhes` (§ 4.9); the outbound leg enters validation (§ 6d)
+
+Corrected: "creating a client stays `POST /lead`" (it merges into similar phones and overwrites the source), the create / update / photo rows of § 4.1 and § 4.2,
+the listing counts. Seed: `criar_cliente`, `ficha_cliente`, form-body `cadastro` for the two personal-data routes, `cliente.criar` in the delivery handler.
 
 ### 2026-12-17 — `/imoveis/videos` read-after-write lag: bounded re-read + no duplicate POST (§ Video relation)
 
