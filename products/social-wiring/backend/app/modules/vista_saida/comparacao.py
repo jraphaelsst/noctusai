@@ -59,7 +59,10 @@ async def comparar(
     org_id = str(org_id)
     cfg = registro.ler_config(client, org_id)
     leads = (client.table("leads").select(f"{COLUNAS_LEAD}, import_batch_id, meta_lead_id").eq("org_id", org_id)
+             # a lead copied FROM Vista would always be "found" there. `neq` alone would also drop the leads with no source at all
+             .or_(f"external_source.is.null,external_source.neq.{registro.FONTE_VISTA}")
              .gte("created_at", (agora - timedelta(days=dias)).isoformat()).order("created_at", desc=True).limit(1000).execute().data or [])
+    leads = [l for l in leads if l.get("external_source") != registro.FONTE_VISTA]  # same rule as the query, which the test double cannot apply
     vistos = _ja_comparados(client, org_id, agora - timedelta(days=dias), agora)
     portas = _portas(client, org_id, [str(l["id"]) for l in leads])
     nossos = {str(r["vista_codigo"]) for r in _fatos(client, org_id, registro.MOMENTO_ENTREGA, colunas="vista_codigo, resultado")
