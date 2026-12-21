@@ -10,13 +10,14 @@ import threading
 import uuid
 from itertools import islice
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional, Protocol, Sequence
+from typing import Any, Mapping, Optional, Protocol, Sequence
 
 from noctusai_lib.api.auth._blocking import run_parallel
 from noctusai_lib.api.request_memo import memoize_for_request
 from noctusai_lib.domain.event_store import LoadedStream, StoredEvent
 from noctusai_lib.integrations.persistence.paging import iter_paged_rows
 
+from app.modules.condominios import nomes as condominio_nomes
 from app.services import documento_caixas
 
 from . import negociacao_imovel
@@ -25,7 +26,7 @@ TEXTOS, COMENTARIOS, IDEMP = "processo_textos", "processo_comentarios", "process
 INDICE, FIN, FIN_HIST, ALIQUOTA = "processo_indice", "processo_financeiro", "processo_financeiro_historico", "financeiro_aliquota_nf"
 # `imoveis_catalogo` = the Vista mirror UNION the manual captação (`fonte` vista|manual): a partner sale's hand-registered property is a property here too.
 ENVIOS, PREFS, IMOVEIS = "aviso_envios", "aviso_preferencias", "imoveis_catalogo"
-_COLUNAS_IMOVEL = "codigo,titulo,bairro,valor_venda,corretores,parceira_id,parceira_nome"   # the two partner columns: migration 420
+_COLUNAS_IMOVEL = "codigo,titulo,empreendimento,bairro,valor_venda,corretores,parceira_id,parceira_nome"   # the two partner columns: migration 420
 DOCS, DOC_ACESSOS = "processo_documentos", "processo_documento_acessos"
 MINUTAS = "processo_minuta_versoes"
 EXTRACOES, CONFIRMADOS = "processo_documento_extracoes", "processo_dados_confirmados"
@@ -540,8 +541,12 @@ class SupabaseProcessoRepo:
         def lote(i: int) -> list[dict[str, Any]]:
             return (self._t(IMOVEIS).select(_COLUNAS_IMOVEL).eq("org_id", org_id)
                     .in_("codigo", codigos[i:i + LOTE]).execute().data or [])
-        for rows in run_parallel(*(lambda i=i: lote(i) for i in range(0, len(codigos), LOTE))) if codigos else []:
-            out.update({str(r["codigo"]): _imovel(r) for r in rows})
+        if not codigos:
+            return out
+        nomes, *lotes = run_parallel(lambda: condominio_nomes.nomes_por_codigo(self.c, org_id, codigos),
+                                     *(lambda i=i: lote(i) for i in range(0, len(codigos), LOTE)))
+        for rows in lotes:
+            out.update({str(r["codigo"]): _imovel(r, nomes) for r in rows})
         return out
 
     def congelar_aliquota(self, org_id, processo_id, aliquota_bps, por):
@@ -553,8 +558,7 @@ class SupabaseProcessoRepo:
             self._t(FIN).update({"aliquota_nf_congelada_bps": aliquota_bps}).eq("org_id", org_id).eq("processo_id", processo_id).execute()
 
     def ler_imovel(self, org_id, codigo):
-        rows = self._t(IMOVEIS).select(_COLUNAS_IMOVEL).eq("org_id", org_id).eq("codigo", codigo).limit(1).execute().data or []
-        return _imovel(rows[0]) if rows else None
+        return self.ler_imoveis(org_id, [codigo]).get(codigo)
 
     def buscar_imoveis(self, org_id, q, limite):
         consulta = self._t(IMOVEIS).select(_COLUNAS_IMOVEL).eq("org_id", org_id).gt("valor_venda", 0)
@@ -684,9 +688,10 @@ class SupabaseProcessoRepo:
         return q.order("criado_em", desc=True).limit(500).execute().data or []
 
 
-def _imovel(r: dict[str, Any]) -> dict[str, Any]:
+def _imovel(r: dict[str, Any], nomes: Mapping[str, str] = {}) -> dict[str, Any]:   # noqa: B006 (read-only default)
     valor = r.get("valor_venda")
-    return {"codigo": r["codigo"], "titulo": r.get("titulo"), "bairro": r.get("bairro"),
+    return {"codigo": r["codigo"], "titulo": r.get("titulo"), "condominio": condominio_nomes.condominio_de(str(r["codigo"]), r.get("empreendimento"), nomes),
+            "bairro": r.get("bairro"),
             "parceira": {"id": str(r["parceira_id"]), "nome": r.get("parceira_nome")} if r.get("parceira_id") else None,
             "valor_tabela_centavos": int(round(float(valor) * 100)) if valor is not None else None,
             "corretor_principal": ({"nome": (r.get("corretores") or [{}])[0].get("nome")} if r.get("corretores") else None)}

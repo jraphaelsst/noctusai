@@ -7,6 +7,7 @@
 import { useId, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 
+import { Escolhas, SIM_NAO, ordemDosBancos } from "@/processos/components/ComposicaoForm";
 import { Gaveta, Pergunta } from "@/processos/components/Gaveta";
 import { Alerta, Btn, Field, INPUT, Meta, TEXTAREA, campoProps, cx } from "@/processos/components/ui";
 import { useConfiguracaoLead, useCorretores } from "../hooks";
@@ -410,11 +411,35 @@ export function GavetaPerfil(b: Base) {
 /**
  * "Quer fazer proposta": a short dialog, one question per step, plain buttons. How does the person pay? Cash goes on to the proposal.
  * Financed asks whether the credit is already approved: approved in the bank's own app goes on to the proposal, not yet sends the lead to the
- * "Aprovação de crédito" column.
+ * "Aprovação de crédito" column -- after one last screen with what decides the documents to ask (bank, FGTS, CLT; Marina 2026-12-21). None of
+ * the three is required: an unanswered one never holds the lead.
  */
 export function GavetaQuerProposta(b: Base) {
   const [financiado, setFinanciado] = useState(false);
+  const [pedindo, setPedindo] = useState(false);
+  const [banco, setBanco] = useState(b.caso.credito?.banco ?? "");
+  const [fgts, setFgts] = useState("");
+  const [clt, setClt] = useState("");
+  const id = `cred-${useId().replace(/:/g, "")}`;
   const busy = b.rodar.isPending;
+  const bancos = ordemDosBancos((campo(b.acao, "banco")?.opcoes ?? []));
+  const pedir = () => b.rodar.run("pedir_credito", { ...(banco ? { banco } : {}), ...(fgts ? { usa_fgts: fgts === "sim" } : {}), ...(clt ? { clt: clt === "sim" } : {}) },
+    fechar(b, "Crédito pedido. O lead foi para Aprovação de crédito."));
+  if (pedindo) return (
+    <Pergunta aberta aoFechar={b.aoFechar} titulo="Sobre o financiamento">
+      <div className="grid gap-5" data-testid="pedir-credito">
+        <Falha r={b.rodar} />
+        <Meta>As respostas dizem quais documentos pedir. Se ainda não souber, deixe em branco.</Meta>
+        {bancos.length ? <Escolhas id={`${id}-banco`} legenda="Qual banco?" value={banco} onChange={setBanco} opcoes={bancos} erro={b.rodar.falha?.campos.banco} /> : null}
+        <Escolhas id={`${id}-fgts`} legenda="Vai usar o FGTS?" value={fgts} onChange={setFgts} opcoes={SIM_NAO} />
+        <Escolhas id={`${id}-clt`} legenda="O comprador é CLT?" value={clt} onChange={setClt} opcoes={SIM_NAO} />
+        <div className="flex flex-wrap gap-3">
+          <Btn type="button" variant="primary" busy={busy} onClick={pedir}>Pedir o crédito</Btn>
+          <Btn type="button" variant="outline" disabled={busy} onClick={() => setPedindo(false)}>Voltar</Btn>
+        </div>
+      </div>
+    </Pergunta>
+  );
   return (
     <Pergunta aberta aoFechar={b.aoFechar} titulo={financiado ? "O crédito já está aprovado?" : "Como o cliente vai pagar?"}>
       <div className="grid gap-3" data-testid="quer-proposta">
@@ -422,7 +447,7 @@ export function GavetaQuerProposta(b: Base) {
         {financiado ? (
           <>
             <Btn type="button" variant="primary" disabled={busy} onClick={() => b.rodar.run("credito_ja_aprovado", {}, { onSuccess: () => { b.aoFechar(); b.aoProposta?.("financiado"); } })}>Já está aprovado no app do banco</Btn>
-            <Btn type="button" variant="outline" disabled={busy} onClick={() => b.rodar.run("pedir_credito", {}, fechar(b, "Crédito pedido. O lead foi para Aprovação de crédito."))}>Ainda não</Btn>
+            <Btn type="button" variant="outline" disabled={busy} onClick={() => setPedindo(true)}>Ainda não</Btn>
           </>
         ) : (
           <>

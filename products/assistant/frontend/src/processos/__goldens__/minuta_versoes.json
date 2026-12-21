@@ -4,7 +4,7 @@
     "path": "/api/processos/00000000-0000-4000-8000-000000000001/minuta/versoes",
     "body": {
       "documento_id": "00000000-0000-4000-8000-000000000002",
-      "expected_version": 47
+      "expected_version": 43
     }
   },
   "response": {
@@ -12,10 +12,10 @@
     "body": {
       "data": {
         "processo_id": "00000000-0000-4000-8000-000000000001",
-        "versao": 48,
+        "versao": 44,
         "eventos": [
           {
-            "seq": 48,
+            "seq": 44,
             "nome": "contrato_versao_gerada",
             "em": "2026-12-01T12:00:00+00:00"
           }
@@ -23,7 +23,7 @@
         "visao": "ficha",
         "ficha": {
           "processo_id": "00000000-0000-4000-8000-000000000001",
-          "versao": 48,
+          "versao": 44,
           "versao_minuta": null,
           "fase": "em_andamento",
           "estado": "em_andamento",
@@ -73,7 +73,7 @@
           "cancelamento": null,
           "imovel": {
             "codigo": "AP001",
-            "titulo": "Apartamento 1",
+            "titulo": "AP001 - Apartamento 1",
             "valor_tabela_centavos": 100000000
           },
           "comprador": {
@@ -86,6 +86,7 @@
           },
           "valor_proposto_centavos": 97000000,
           "escrevente": null,
+          "corretor_parceiro": null,
           "etapa_principal": {
             "trilha": "sinal",
             "rotulo": "Sinal",
@@ -291,41 +292,13 @@
               "trilha": null,
               "itens": [
                 {
-                  "chave": "ficha_banco_comprador",
-                  "rotulo": "Formulário do banco do comprador",
+                  "chave": "identidade_comprador",
+                  "rotulo": "Documento de identidade do comprador (RG e CPF, CNH ou CIN)",
                   "parte": "comprador",
                   "tipo": "pessoal",
                   "situacao": "recebido",
                   "documento_ids": [
                     "00000000-0000-4000-8000-000000000004"
-                  ],
-                  "opcional": false,
-                  "dado": false,
-                  "trilha": null,
-                  "etapa": "nova"
-                },
-                {
-                  "chave": "comprovante_renda_comprador",
-                  "rotulo": "Comprovante de renda do comprador",
-                  "parte": "comprador",
-                  "tipo": "pessoal",
-                  "situacao": "recebido",
-                  "documento_ids": [
-                    "00000000-0000-4000-8000-000000000005"
-                  ],
-                  "opcional": false,
-                  "dado": false,
-                  "trilha": null,
-                  "etapa": "nova"
-                },
-                {
-                  "chave": "extrato_fgts_comprador",
-                  "rotulo": "Extrato do FGTS do comprador",
-                  "parte": "comprador",
-                  "tipo": "pessoal",
-                  "situacao": "recebido",
-                  "documento_ids": [
-                    "00000000-0000-4000-8000-000000000006"
                   ],
                   "opcional": false,
                   "dado": false,
@@ -341,6 +314,46 @@
                   "documento_ids": [],
                   "opcional": false,
                   "dado": true,
+                  "trilha": null,
+                  "etapa": "nova"
+                },
+                {
+                  "chave": "certidao_estado_civil_comprador",
+                  "rotulo": "Certidão de casamento do comprador (se não for casado, a de nascimento)",
+                  "parte": "comprador",
+                  "tipo": "pessoal",
+                  "situacao": "recebido",
+                  "documento_ids": [
+                    "00000000-0000-4000-8000-000000000005"
+                  ],
+                  "opcional": false,
+                  "dado": false,
+                  "trilha": null,
+                  "etapa": "nova"
+                },
+                {
+                  "chave": "pacto_antenupcial_comprador",
+                  "rotulo": "Pacto antenupcial (se houver) do comprador",
+                  "parte": "comprador",
+                  "tipo": "pessoal",
+                  "situacao": "falta",
+                  "documento_ids": [],
+                  "opcional": true,
+                  "dado": false,
+                  "trilha": null,
+                  "etapa": "nova"
+                },
+                {
+                  "chave": "comprovante_endereco_comprador",
+                  "rotulo": "Comprovante de residência do comprador (do mês atual)",
+                  "parte": "comprador",
+                  "tipo": "pessoal",
+                  "situacao": "recebido",
+                  "documento_ids": [
+                    "00000000-0000-4000-8000-000000000006"
+                  ],
+                  "opcional": false,
+                  "dado": false,
                   "trilha": null,
                   "etapa": "nova"
                 },
@@ -381,9 +394,9 @@
               "trilha": null,
               "itens": [
                 {
-                  "chave": "identidade_comprador",
-                  "rotulo": "Documento de identidade (RG e CPF, CNH ou CIN) do comprador",
-                  "parte": "comprador",
+                  "chave": "identidade_vendedor",
+                  "rotulo": "Documento de identidade do vendedor (RG e CPF, CNH ou CIN)",
+                  "parte": "vendedor",
                   "tipo": "pessoal",
                   "situacao": "recebido",
                   "documento_ids": [
@@ -395,8 +408,8 @@
                   "etapa": "em_negociacao"
                 },
                 {
-                  "chave": "identidade_vendedor",
-                  "rotulo": "Documento de identidade (RG e CPF, CNH ou CIN) do vendedor",
+                  "chave": "certidao_estado_civil_vendedor",
+                  "rotulo": "Certidão de casamento do vendedor (se não for casado, a de nascimento)",
                   "parte": "vendedor",
                   "tipo": "pessoal",
                   "situacao": "recebido",
@@ -404,46 +417,6 @@
                     "00000000-0000-4000-8000-000000000010"
                   ],
                   "opcional": false,
-                  "dado": false,
-                  "trilha": null,
-                  "etapa": "em_negociacao"
-                },
-                {
-                  "chave": "certidao_estado_civil_comprador",
-                  "rotulo": "Certidão de nascimento ou de casamento do comprador",
-                  "parte": "comprador",
-                  "tipo": "pessoal",
-                  "situacao": "recebido",
-                  "documento_ids": [
-                    "00000000-0000-4000-8000-000000000011"
-                  ],
-                  "opcional": false,
-                  "dado": false,
-                  "trilha": null,
-                  "etapa": "em_negociacao"
-                },
-                {
-                  "chave": "certidao_estado_civil_vendedor",
-                  "rotulo": "Certidão de nascimento ou de casamento do vendedor",
-                  "parte": "vendedor",
-                  "tipo": "pessoal",
-                  "situacao": "recebido",
-                  "documento_ids": [
-                    "00000000-0000-4000-8000-000000000012"
-                  ],
-                  "opcional": false,
-                  "dado": false,
-                  "trilha": null,
-                  "etapa": "em_negociacao"
-                },
-                {
-                  "chave": "pacto_antenupcial_comprador",
-                  "rotulo": "Pacto antenupcial (se houver) do comprador",
-                  "parte": "comprador",
-                  "tipo": "pessoal",
-                  "situacao": "falta",
-                  "documento_ids": [],
-                  "opcional": true,
                   "dado": false,
                   "trilha": null,
                   "etapa": "em_negociacao"
@@ -461,27 +434,13 @@
                   "etapa": "em_negociacao"
                 },
                 {
-                  "chave": "comprovante_endereco_comprador",
-                  "rotulo": "Comprovante de endereço do comprador",
-                  "parte": "comprador",
-                  "tipo": "pessoal",
-                  "situacao": "recebido",
-                  "documento_ids": [
-                    "00000000-0000-4000-8000-000000000013"
-                  ],
-                  "opcional": false,
-                  "dado": false,
-                  "trilha": null,
-                  "etapa": "em_negociacao"
-                },
-                {
                   "chave": "comprovante_endereco_vendedor",
-                  "rotulo": "Comprovante de endereço do vendedor",
+                  "rotulo": "Comprovante de residência do vendedor (do mês atual)",
                   "parte": "vendedor",
                   "tipo": "pessoal",
                   "situacao": "recebido",
                   "documento_ids": [
-                    "00000000-0000-4000-8000-000000000014"
+                    "00000000-0000-4000-8000-000000000011"
                   ],
                   "opcional": false,
                   "dado": false,
@@ -510,7 +469,7 @@
                   "tipo": "certidao",
                   "situacao": "recebido",
                   "documento_ids": [
-                    "00000000-0000-4000-8000-000000000015"
+                    "00000000-0000-4000-8000-000000000012"
                   ],
                   "opcional": false,
                   "dado": false,
@@ -524,7 +483,7 @@
                   "tipo": "certidao",
                   "situacao": "recebido",
                   "documento_ids": [
-                    "00000000-0000-4000-8000-000000000016"
+                    "00000000-0000-4000-8000-000000000013"
                   ],
                   "opcional": false,
                   "dado": false,
@@ -538,7 +497,7 @@
                   "tipo": "certidao",
                   "situacao": "recebido",
                   "documento_ids": [
-                    "00000000-0000-4000-8000-000000000017"
+                    "00000000-0000-4000-8000-000000000014"
                   ],
                   "opcional": false,
                   "dado": false,
@@ -552,7 +511,7 @@
                   "tipo": "certidao",
                   "situacao": "recebido",
                   "documento_ids": [
-                    "00000000-0000-4000-8000-000000000018"
+                    "00000000-0000-4000-8000-000000000015"
                   ],
                   "opcional": false,
                   "dado": false,
@@ -566,7 +525,7 @@
                   "tipo": "certidao",
                   "situacao": "recebido",
                   "documento_ids": [
-                    "00000000-0000-4000-8000-000000000019"
+                    "00000000-0000-4000-8000-000000000016"
                   ],
                   "opcional": false,
                   "dado": false,
@@ -580,7 +539,7 @@
                   "tipo": "certidao",
                   "situacao": "recebido",
                   "documento_ids": [
-                    "00000000-0000-4000-8000-000000000020"
+                    "00000000-0000-4000-8000-000000000017"
                   ],
                   "opcional": false,
                   "dado": false,
@@ -594,7 +553,7 @@
                   "tipo": "certidao",
                   "situacao": "recebido",
                   "documento_ids": [
-                    "00000000-0000-4000-8000-000000000021"
+                    "00000000-0000-4000-8000-000000000018"
                   ],
                   "opcional": false,
                   "dado": false,
@@ -608,7 +567,7 @@
                   "tipo": "certidao",
                   "situacao": "recebido",
                   "documento_ids": [
-                    "00000000-0000-4000-8000-000000000022"
+                    "00000000-0000-4000-8000-000000000019"
                   ],
                   "opcional": false,
                   "dado": false,
@@ -622,7 +581,7 @@
                   "tipo": "certidao",
                   "situacao": "recebido",
                   "documento_ids": [
-                    "00000000-0000-4000-8000-000000000023"
+                    "00000000-0000-4000-8000-000000000020"
                   ],
                   "opcional": false,
                   "dado": false,
@@ -636,7 +595,7 @@
                   "tipo": "certidao",
                   "situacao": "recebido",
                   "documento_ids": [
-                    "00000000-0000-4000-8000-000000000024"
+                    "00000000-0000-4000-8000-000000000021"
                   ],
                   "opcional": false,
                   "dado": false,
@@ -650,21 +609,7 @@
                   "tipo": "certidao",
                   "situacao": "recebido",
                   "documento_ids": [
-                    "00000000-0000-4000-8000-000000000025"
-                  ],
-                  "opcional": false,
-                  "dado": false,
-                  "trilha": "contrato",
-                  "etapa": "contrato"
-                },
-                {
-                  "chave": "certidao_fgts_regularidade",
-                  "rotulo": "Regularidade do FGTS (empresas)",
-                  "parte": "vendedor",
-                  "tipo": "certidao",
-                  "situacao": "recebido",
-                  "documento_ids": [
-                    "00000000-0000-4000-8000-000000000026"
+                    "00000000-0000-4000-8000-000000000022"
                   ],
                   "opcional": false,
                   "dado": false,
@@ -678,7 +623,7 @@
                   "tipo": "certidao",
                   "situacao": "recebido",
                   "documento_ids": [
-                    "00000000-0000-4000-8000-000000000027"
+                    "00000000-0000-4000-8000-000000000023"
                   ],
                   "opcional": false,
                   "dado": false,
@@ -692,7 +637,7 @@
                   "tipo": "certidao",
                   "situacao": "recebido",
                   "documento_ids": [
-                    "00000000-0000-4000-8000-000000000028"
+                    "00000000-0000-4000-8000-000000000024"
                   ],
                   "opcional": false,
                   "dado": false,
@@ -1199,7 +1144,7 @@
           "agora": {
             "frase": "Esperando o pagamento do sinal.",
             "com_quem": {
-              "user_id": "00000000-0000-4000-8000-000000000029",
+              "user_id": "00000000-0000-4000-8000-000000000025",
               "nome": "Marina"
             },
             "prazo": null

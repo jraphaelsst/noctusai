@@ -14,7 +14,7 @@ import { deComposicao, resumoCondicoes, toComposicao } from "@/processos/compone
 import { linhasDoPagamento } from "@/processos/valores";
 import { adaptador, dados } from "@/processos/testing/goldens";
 import { ator, montar } from "@/processos/testing/montar";
-import { irAoPagamento } from "@/processos/testing/gestos";
+import { irAoPagamento, responder } from "@/processos/testing/gestos";
 
 afterEach(() => { cleanup(); setProcessosApi(null); });
 
@@ -68,10 +68,10 @@ describe("Pagamento: os valores ficam à vista", () => {
   it("FGTS 'Sim' reveals an optional value; 'Não' hides it again", async () => {
     await pagamento();
     expect(screen.queryByLabelText("Valor do FGTS")).toBeNull();
-    fireEvent.click(screen.getByLabelText("Sim"));
+    responder("FGTS?", "Sim");
     ator.type(screen.getByLabelText("Valor do FGTS"), "5000000");
     expect(screen.getByTestId("saldo")).toHaveTextContent(/950\.000,00/);
-    fireEvent.click(screen.getByLabelText("Não"));
+    responder("FGTS?", "Não");
     expect(screen.queryByLabelText("Valor do FGTS")).toBeNull();
     expect(screen.getByTestId("saldo")).toHaveTextContent(/1\.000\.000,00/);
   });
@@ -82,7 +82,7 @@ describe("Pagamento: os valores ficam à vista", () => {
     fireEvent.click(screen.getByLabelText("Em até 48 horas"));
     ator.type(screen.getByLabelText("Entrada"), "15000000");
     ator.choose(screen.getByLabelText("Quando a entrada é paga"), "na_assinatura");
-    fireEvent.click(screen.getByLabelText("Sim"));
+    responder("FGTS?", "Sim");
     ator.click(screen.getByRole("button", { name: "Continuar" }));
     const conferir = await screen.findByTestId("conferir");
     const linha = (rotulo: string) => within(conferir).getByText(rotulo).closest("div")!;
@@ -95,6 +95,24 @@ describe("Pagamento: os valores ficam à vista", () => {
     const comp = (chamadas[0]!.body as any).composicao;
     expect(comp).toMatchObject({ fgts_centavos: 0, usa_fgts: true, saldo: { valor_centavos: 80_000_000, via: "financiamento_bancario" } });
     expect(comp.entradas).toEqual([{ valor_centavos: 15_000_000, marco: "na_assinatura" }]);
+  });
+
+  it("permuta and CLT: the swap's value leaves the balance, both are sent and read back; unanswered sends nothing", async () => {
+    const chamadas = await pagamento();
+    expect(screen.queryByLabelText("Valor do imóvel dado em permuta")).toBeNull();
+    responder("Tem permuta?", "Sim");
+    ator.type(screen.getByLabelText("Valor do imóvel dado em permuta"), "30000000");
+    expect(screen.getByTestId("saldo")).toHaveTextContent(/700\.000,00/);
+    responder("O comprador é CLT?", "Não");
+    ator.click(screen.getByRole("button", { name: "Continuar" }));
+    const conferir = await screen.findByTestId("conferir");
+    expect(within(conferir).getByText("Imóvel em permuta").closest("div")).toHaveTextContent(/300\.000,00/);
+    expect(within(conferir).getByText("Comprador é CLT").closest("div")).toHaveTextContent("Não");
+    await registrarDoResumo();
+    await waitFor(() => expect(chamadas).toHaveLength(1));
+    const comp = (chamadas[0]!.body as any).composicao;
+    expect(comp).toMatchObject({ permuta_centavos: 30_000_000, comprador_clt: false, saldo: { valor_centavos: 70_000_000 } });
+    expect(comp).not.toHaveProperty("tem_permuta");                                    // the amount says it
   });
 
   it("without FGTS the body has no usa_fgts and the row says Não", async () => {
@@ -119,6 +137,14 @@ describe("composição: o texto e o estado", () => {
     expect(toComposicao(deComposicao(sim))).toMatchObject({ fgts_centavos: 0, usa_fgts: true });
     const comValor = { ...antiga, fgts_centavos: 5_000_000, usa_fgts: true };
     expect(toComposicao(deComposicao(comValor))).not.toHaveProperty("usa_fgts");           // the amount says it
+  });
+
+  it("a swap without a value and the CLT answer survive the round trip; an old composition has neither", () => {
+    const velha = toComposicao(deComposicao(antiga));
+    for (const k of ["tem_permuta", "permuta_centavos", "comprador_clt"]) expect(velha).not.toHaveProperty(k);
+    const nova = { ...antiga, saldo: { ...antiga.saldo, via: "financiamento_bancario" }, tem_permuta: true, comprador_clt: true };
+    expect(toComposicao(deComposicao(nova))).toMatchObject({ tem_permuta: true, comprador_clt: true });
+    expect(linhasDoPagamento(nova).find((l) => l.rotulo === "Imóvel em permuta")?.valor).toBe("Sim, valor a definir");
   });
 
   it("the rows read the same for a typed proposal and one the server returned", () => {

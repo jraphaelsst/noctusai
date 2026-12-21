@@ -372,7 +372,7 @@
         "parados": [
           {
             "processo_id": "00000000-0000-4000-8000-000000000003",
-            "imovel_titulo": "Imovel AP006",
+            "imovel_titulo": "AP006 - Imovel AP006",
             "comprador_nome": "Comprador E",
             "status": {
               "codigo": "nova",
@@ -382,7 +382,7 @@
           },
           {
             "processo_id": "00000000-0000-4000-8000-000000000004",
-            "imovel_titulo": "Imovel AP007",
+            "imovel_titulo": "AP007 - Imovel AP007",
             "comprador_nome": "Comprador F",
             "status": {
               "codigo": "nova",

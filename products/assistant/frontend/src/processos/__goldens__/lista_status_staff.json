@@ -22,7 +22,7 @@
           "valor_proposto_centavos": 100000000,
           "imovel": {
             "codigo": "AP007",
-            "titulo": "Imovel AP007"
+            "titulo": "AP007 - Imovel AP007"
           },
           "comprador_nome": "Comprador F",
           "corretor": {
@@ -82,7 +82,7 @@
           "valor_proposto_centavos": 100000000,
           "imovel": {
             "codigo": "AP006",
-            "titulo": "Imovel AP006"
+            "titulo": "AP006 - Imovel AP006"
           },
           "comprador_nome": "Comprador E",
           "corretor": {
@@ -177,7 +177,7 @@
           "valor_proposto_centavos": 100000000,
           "imovel": {
             "codigo": "AP004",
-            "titulo": "Imovel AP004"
+            "titulo": "AP004 - Imovel AP004"
           },
           "comprador_nome": "Comprador D",
           "corretor": {
@@ -300,7 +300,7 @@
           "valor_proposto_centavos": 100000000,
           "imovel": {
             "codigo": "AP003",
-            "titulo": "Imovel AP003"
+            "titulo": "AP003 - Imovel AP003"
           },
           "comprador_nome": "Comprador C",
           "corretor": {
@@ -388,7 +388,7 @@
           "valor_proposto_centavos": 100000000,
           "imovel": {
             "codigo": "AP005",
-            "titulo": "Imovel AP005"
+            "titulo": "AP005 - Imovel AP005"
           },
           "comprador_nome": "Comprador B",
           "corretor": {
@@ -428,7 +428,7 @@
         {
           "visao": "completa",
           "processo_id": "00000000-0000-4000-8000-000000000010",
-          "versao": 72,
+          "versao": 68,
           "fase": "encerrado",
           "modalidade": "financiado",
           "status": {
@@ -474,7 +474,7 @@
           "valor_proposto_centavos": 100000000,
           "imovel": {
             "codigo": "AP001",
-            "titulo": "Apartamento 1"
+            "titulo": "AP001 - Apartamento 1"
           },
           "comprador_nome": "Comprador A",
           "corretor": {

@@ -9,6 +9,10 @@ import uuid
 from datetime import timedelta
 from typing import Any, Optional
 
+from noctusai_lib.domain.real_estate.processo_venda import BANCOS
+
+from app.modules.processos.rotulos import rotulo_opcao
+
 from . import catalogo as cat
 from . import domain
 from .domain import Caller, Caso, Ctx
@@ -45,6 +49,8 @@ def campos_do_comando(comando: str, motivos: list[tuple[str, str]], corretores: 
         return [_campo("motivo_chave", "enum", True, motivos), _campo("motivo", "texto")] if motivos else [_campo("motivo", "texto", True)]
     if comando == "registrar_proposta":
         return [_campo("processo_id", "uuid", True), _campo("forma_pagamento", "enum", False, [("financiado", "Financiado"), ("a_vista", "À vista")])]
+    if comando == "pedir_credito":
+        return [_campo("banco", "enum", False, [(b, rotulo_opcao(b)) for b in BANCOS]), _campo("usa_fgts", "booleano"), _campo("clt", "booleano")]
     if comando == "recusar_credito":
         return [_campo("proximo", "enum", True, [("tentar_de_novo", "Tentar de novo"), ("pagar_a_vista", "Pagar à vista"), ("encerrar", "Encerrar o atendimento")]),
                 _campo("volta_em", "data"), _campo("motivo_chave", "enum", False, motivos), _campo("motivo", "texto")]

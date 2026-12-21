@@ -53,6 +53,11 @@ class ComposicaoIn(StrictHttpModel):
     # "FGTS: Sim" without a value yet. Optional and backward compatible: absent on every older event; read as "uses FGTS" when
     # `fgts_centavos` > 0 as well (see domain.usa_fgts).
     usa_fgts: Optional[StrictBool] = None
+    # Marina 2026-12-21: known at the act of the proposal. A salaried buyer (CLT) proves income with payslips, anybody else with bank statements.
+    comprador_clt: Optional[StrictBool] = None
+    # A swap: the buyer gives a property as part of the payment, so each side is buyer AND seller. With a value the amount says it (like the FGTS).
+    tem_permuta: Optional[StrictBool] = None
+    permuta_centavos: StrictInt = Field(default=0, ge=0)
     saldo: SaldoIn
     banco: Optional[StrictStr] = None
     banco_texto: Optional[StrictStr] = Field(default=None, max_length=120)
@@ -92,6 +97,7 @@ class PropostaRegistradaIn(StrictHttpModel):
     comprador_telefone: Optional[StrictStr] = None
     comprador_documento: Optional[StrictStr] = None
     escrevente: Optional[EscreventeIn] = None     # cash sales only (domain: 422 escrevente_so_a_vista); optional, can be set later
+    corretor_parceiro_nome: Optional[StrictStr] = Field(default=None, max_length=120)    # the outside broker of a partnership (not a user): a name
 
 
 class AvaliacaoIn(Base):

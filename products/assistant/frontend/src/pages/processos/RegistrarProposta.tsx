@@ -27,7 +27,7 @@ import {
 } from "@/processos/components/ComposicaoForm";
 import { Alerta, Btn, Estados, FOCO, Field, INPUT, ListSkeleton, Meta, PAGE, TEXTAREA, campoProps, cx, useAoAbrir, useDebounced } from "@/processos/components/ui";
 
-type Erros = ErrosComposicao & { escrevente?: string; imovel?: string; corretor?: string; comprador?: string; tel?: string; doc?: string; validade?: string };
+type Erros = ErrosComposicao & { escrevente?: string; imovel?: string; corretor?: string; parceiro?: string; comprador?: string; tel?: string; doc?: string; validade?: string };
 type Passo = 1 | 2 | 3 | 4;
 
 const reais = (c: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(c / 100);
@@ -36,14 +36,14 @@ const PASSOS: [Passo, string][] = [[1, "Imóvel"], [2, "Comprador"], [3, "Pagame
 /** Which server field belongs to which field on screen. */
 const CAMPO_DO_SERVIDOR: Record<string, keyof Erros> = {
   imovel_codigo: "imovel", comprador_nome: "comprador", comprador_telefone: "tel", comprador_documento: "doc", validade: "validade",
-  banco: "banco", banco_texto: "bancoTexto", origem_financiamento: "origem", credito_aprovado_origem: "credito", valor_proposto_centavos: "valor", escrevente: "escrevente",
+  banco: "banco", banco_texto: "bancoTexto", origem_financiamento: "origem", credito_aprovado_origem: "credito", valor_proposto_centavos: "valor", escrevente: "escrevente", corretor_parceiro_nome: "parceiro",
 };
 const ORDEM: [keyof Erros, string][] = [
-  ["imovel", "np-imovel-busca"], ["corretor", "np-corretor"], ["comprador", "np-comprador"], ["tel", "p-tel"], ["doc", "p-doc"], ["valor", "np-pag-valor"], ["sinal", "np-pag-sinal"], ["sinalVenc", "np-pag-sinal-venc"],
+  ["imovel", "np-imovel-busca"], ["corretor", "np-corretor"], ["parceiro", "np-parceiro"], ["comprador", "np-comprador"], ["tel", "p-tel"], ["doc", "p-doc"], ["valor", "np-pag-valor"], ["sinal", "np-pag-sinal"], ["sinalVenc", "np-pag-sinal-venc"],
   ["sinalData", "np-pag-sinal-data"], ["entradas", "np-pag-ent-0"], ["entradasMarco", "np-pag-ent-0-marco"], ["entradasData", "np-pag-ent-0-data"], ["banco", "np-pag-banco"], ["bancoTexto", "np-pag-banco-texto"], ["origem", "np-pag-origem"], ["credito", "np-pag-credito"], ["escrevente", "np-pag-escrevente-nome"], ["validade", "p-validade"],
 ];
 /** The step a field lives in (a server refusal sends the person back to it). */
-const PASSO_DO_CAMPO = (k: string): Passo => (k === "corretor" ? 4 : k === "imovel" ? 1 : k === "comprador" || k === "tel" || k === "doc" ? 2 : 3);
+const PASSO_DO_CAMPO = (k: string): Passo => (k === "corretor" || k === "parceiro" ? 4 : k === "imovel" ? 1 : k === "comprador" || k === "tel" || k === "doc" ? 2 : 3);
 
 const Opcional = ({ onClick, children }: { onClick: () => void; children: React.ReactNode }) => (
   <button type="button" onClick={onClick} className={cx("inline-flex min-h-11 items-center gap-2 rounded-md px-1 text-base font-medium text-primary hover:underline", FOCO)}>
@@ -95,8 +95,11 @@ export default function RegistrarProposta() {
   const [tel, setTel] = useState("");
   const [doc, setDoc] = useState("");
   const [maisComprador, setMaisComprador] = useState(false);
-  const [comp, setComp] = useState<ComposicaoState>(() => ({ ...composicaoVazia(), credito: creditoInicial(lead), ...(lead?.forma === "financiado" ? { via: "financiamento_bancario" as const } : {}) }));
+  const [comp, setComp] = useState<ComposicaoState>(() => ({ ...composicaoVazia(), credito: creditoInicial(lead), banco: lead?.credito?.banco ?? "", fgtsUsa: !!lead?.credito?.usa_fgts,
+    clt: lead?.credito?.clt == null ? "" : lead.credito.clt ? "sim" : "nao", ...(lead?.forma === "financiado" ? { via: "financiamento_bancario" as const } : {}) }));
   const [escrevente, setEscrevente] = useState<EscreventeState>(escreventeVazio());
+  const [comParceiro, setComParceiro] = useState(false);
+  const [parceiro, setParceiro] = useState("");
   const [validade, setValidade] = useState("");
   const [obs, setObs] = useState("");
   const [comValidade, setComValidade] = useState(false);
@@ -158,6 +161,7 @@ export default function RegistrarProposta() {
     const e: Erros = {};
     if (p === 1 && !imovel && !semImovel) e.imovel = "Escolha o imóvel da proposta.";
     if (p === 4 && staff && corretores.length > 0 && !corretorEfetivo) e.corretor = "Escolha o corretor da proposta.";
+    if (p === 4 && comParceiro && !parceiro.trim()) e.parceiro = "Digite o nome do corretor parceiro.";
     if (p === 2) {
       if (!comprador.trim()) e.comprador = "Digite o nome do comprador.";
       if (tel && !toE164(tel)) e.tel = "O telefone está incompleto. Digite o DDD e o número.";
@@ -218,6 +222,7 @@ export default function RegistrarProposta() {
       ...(validade ? { validade } : {}),
       ...(obs.trim() ? { condicoes: obs.trim() } : {}),
       ...(staff && corretorEfetivo ? { corretor_user_id: corretorEfetivo } : {}),
+      ...(comParceiro && parceiro.trim() ? { corretor_parceiro_nome: parceiro.trim() } : {}),
       ...(tel ? { comprador_telefone: toE164(tel) } : {}),
       ...(doc ? { comprador_documento: doc } : {}),
       ...(comp.via === "escritura" && escrevente.codigo ? { escrevente: toEscrevente(escrevente) } : {}),     // cash only: a financed sale never carries it
@@ -384,6 +389,17 @@ export default function RegistrarProposta() {
                 O corretor do lead{sugerida?.corretor_nome ? ` (${sugerida.corretor_nome})` : ""} não tem acesso à plataforma. Escolha quem acompanha a venda.
               </p>
             ) : null}
+            <div className="space-y-3">
+              <label className="flex min-h-11 items-center gap-3 font-medium">
+                <input type="checkbox" className="h-5 w-5 accent-primary" checked={comParceiro} onChange={(e) => { setComParceiro(e.target.checked); if (!e.target.checked) setParceiro(""); }} />
+                Tem corretor parceiro
+              </label>
+              {comParceiro ? (
+                <Field id="np-parceiro" label="Nome do corretor parceiro" erro={erros.parceiro}>
+                  <input {...campoProps("np-parceiro", erros.parceiro)} className={INPUT} value={parceiro} maxLength={120} autoComplete="off" onChange={(e) => setParceiro(e.target.value)} />
+                </Field>
+              ) : null}
+            </div>
             {falha ? <Alerta>{falha.mensagem}</Alerta> : null}
             {perguntarValor && comp.valor && imovel?.valor_tabela_centavos ? (
               <ConfirmarValor valor={comp.valor} tabela={imovel.valor_tabela_centavos}

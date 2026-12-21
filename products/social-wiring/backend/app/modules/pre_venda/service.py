@@ -13,7 +13,7 @@ import json
 import logging
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Optional
 
 from pydantic import ValidationError
@@ -21,6 +21,8 @@ from pydantic import ValidationError
 from noctusai_lib.api.auth._blocking import run_parallel
 from noctusai_lib.domain.event_store import ANY_VERSION, NewEvent
 from noctusai_lib.primitives.accents import fold_accents
+
+from app.modules.condominios.nomes import titulo_do_caso
 
 from . import acoes, catalogo as cat, domain, ficha, schemas
 from .domain import Caller, Caso, Ctx
@@ -313,7 +315,12 @@ class PreVendaServico:
             if anterior:
                 dados["caso_anterior_id"] = str(anterior["caso_id"])
             ev = NewEvent("lead_recebido", dados, event_id=str(uuid.uuid5(uuid.UUID(caso_id), "lead_recebido")), metadata=meta, occurred_at=chegou.isoformat())
-            out = self.store.append(org, cat.STREAM, caso_id, [ev], expected_version=0)
+            eventos = [ev]
+            if corretor:                          # who registers the lead already chose the broker: that IS the designation, never asked again
+                eventos.append(NewEvent("corretor_designado", {"corretor_id": corretor, "config_versao": versao_cfg,
+                                                               "volta_em": (domain.hoje_de(agora) + timedelta(days=1)).isoformat()},
+                                        event_id=str(uuid.uuid5(uuid.UUID(caso_id), "corretor_designado")), metadata=meta, occurred_at=chegou.isoformat()))
+            out = self.store.append(org, cat.STREAM, caso_id, eventos, expected_version=0)
             if out.status == "refused" and out.code == "projection_failed":       # lost a race to another case of the same person: this lead is a re-entry
                 outro = self.repo.caso_aberto_da_pessoa(org, cliente)
                 if outro:
@@ -348,7 +355,7 @@ class PreVendaServico:
             return None
         i = imoveis.get(codigo)
         # a launch name with no Vista record is shown as the property's NAME: no reference, no error
-        return {"codigo": codigo, "titulo": i.get("titulo") if i else codigo, "valor_centavos": (i or {}).get("valor_centavos"),
+        return {"codigo": codigo, "titulo": titulo_do_caso(codigo, i), "valor_centavos": (i or {}).get("valor_centavos"),
                 "referencia": ficha.referencia_do_imovel(codigo, i)}
 
     def imovel_ficha(self, caller: Caller, codigo: str) -> dict[str, Any]:
@@ -482,7 +489,8 @@ class PreVendaServico:
             "passo_livre": livre, "passo_padrao": cat.TAREFA_DA_SITUACAO.get(caso.situacao) if domain._acompanhavel(caso) else None,
             "captador": captador, "responsavel": ficha.responsavel_do_caso(caso.corretor_id, caso.aberto, str(cfg.entrada.responsavel_id) if cfg.entrada.responsavel_id else None, ativos),
             "forma_pagamento": caso.forma_pagamento,
-            "credito": {"aprovado": bool(caso.credito_aprovado_origem), "origem": caso.credito_aprovado_origem, "aprovado_em": caso.credito_aprovado_em, "recusas": caso.credito_recusas},
+            "credito": {"aprovado": bool(caso.credito_aprovado_origem), "origem": caso.credito_aprovado_origem, "aprovado_em": caso.credito_aprovado_em, "recusas": caso.credito_recusas,
+                        "banco": caso.banco, "usa_fgts": caso.usa_fgts, "clt": caso.clt},
             "historico": historico, "acoes": lista_acoes, "processos": list(caso.processos),
             "proposta_sugerida": {"cliente_id": caso.cliente_id, "cliente_nome": pessoa.get("nome"), "imovel_codigo": caso.imovel_codigo,
                                   "imovel_titulo": (imovel or {}).get("titulo"), "valor_centavos": (imovel or {}).get("valor_centavos"),

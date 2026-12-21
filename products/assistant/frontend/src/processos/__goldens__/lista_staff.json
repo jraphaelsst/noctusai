@@ -52,7 +52,7 @@
           "valor_proposto_centavos": 100000000,
           "imovel": {
             "codigo": "AP002",
-            "titulo": "Casa 2"
+            "titulo": "AP002 - Casa 2"
           },
           "comprador_nome": "Helena Vasconcelos Teste",
           "corretor": {
@@ -169,7 +169,7 @@
           "valor_proposto_centavos": 100000000,
           "imovel": {
             "codigo": "AP003",
-            "titulo": "Sobrado 3"
+            "titulo": "AP003 - Sobrado 3"
           },
           "comprador_nome": "Helena Vasconcelos Teste",
           "corretor": {

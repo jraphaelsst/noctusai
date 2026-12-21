@@ -11,39 +11,30 @@
         "pronto": false,
         "documentos_faltando": [
           {
-            "chave": "ficha_banco_comprador",
-            "rotulo": "Formulário do banco do comprador",
-            "parte": "comprador",
-            "etapa": "nova",
-            "etapa_rotulo": "Nova",
-            "motivo": "sem_arquivo",
-            "falta_de": []
-          },
-          {
-            "chave": "comprovante_renda_comprador",
-            "rotulo": "Comprovante de renda do comprador",
-            "parte": "comprador",
-            "etapa": "nova",
-            "etapa_rotulo": "Nova",
-            "motivo": "sem_arquivo",
-            "falta_de": []
-          },
-          {
-            "chave": "extrato_fgts_comprador",
-            "rotulo": "Extrato do FGTS do comprador",
-            "parte": "comprador",
-            "etapa": "nova",
-            "etapa_rotulo": "Nova",
-            "motivo": "sem_arquivo",
-            "falta_de": []
-          },
-          {
             "chave": "email_comprador",
             "rotulo": "E-mail do comprador",
             "parte": "comprador",
             "etapa": "nova",
             "etapa_rotulo": "Nova",
             "motivo": "sem_informacao",
+            "falta_de": []
+          },
+          {
+            "chave": "certidao_estado_civil_comprador",
+            "rotulo": "Certidão de casamento do comprador (se não for casado, a de nascimento)",
+            "parte": "comprador",
+            "etapa": "nova",
+            "etapa_rotulo": "Nova",
+            "motivo": "sem_arquivo",
+            "falta_de": []
+          },
+          {
+            "chave": "comprovante_endereco_comprador",
+            "rotulo": "Comprovante de residência do comprador (do mês atual)",
+            "parte": "comprador",
+            "etapa": "nova",
+            "etapa_rotulo": "Nova",
+            "motivo": "sem_arquivo",
             "falta_de": []
           },
           {
@@ -66,17 +57,8 @@
           },
           {
             "chave": "identidade_vendedor",
-            "rotulo": "Documento de identidade (RG e CPF, CNH ou CIN) do vendedor",
+            "rotulo": "Documento de identidade do vendedor (RG e CPF, CNH ou CIN)",
             "parte": "vendedor",
-            "etapa": "em_negociacao",
-            "etapa_rotulo": "Em negociação",
-            "motivo": "sem_arquivo",
-            "falta_de": []
-          },
-          {
-            "chave": "certidao_estado_civil_comprador",
-            "rotulo": "Certidão de nascimento ou de casamento do comprador",
-            "parte": "comprador",
             "etapa": "em_negociacao",
             "etapa_rotulo": "Em negociação",
             "motivo": "sem_arquivo",
@@ -84,7 +66,7 @@
           },
           {
             "chave": "certidao_estado_civil_vendedor",
-            "rotulo": "Certidão de nascimento ou de casamento do vendedor",
+            "rotulo": "Certidão de casamento do vendedor (se não for casado, a de nascimento)",
             "parte": "vendedor",
             "etapa": "em_negociacao",
             "etapa_rotulo": "Em negociação",
@@ -92,17 +74,8 @@
             "falta_de": []
           },
           {
-            "chave": "comprovante_endereco_comprador",
-            "rotulo": "Comprovante de endereço do comprador",
-            "parte": "comprador",
-            "etapa": "em_negociacao",
-            "etapa_rotulo": "Em negociação",
-            "motivo": "sem_arquivo",
-            "falta_de": []
-          },
-          {
             "chave": "comprovante_endereco_vendedor",
-            "rotulo": "Comprovante de endereço do vendedor",
+            "rotulo": "Comprovante de residência do vendedor (do mês atual)",
             "parte": "vendedor",
             "etapa": "em_negociacao",
             "etapa_rotulo": "Em negociação",
@@ -202,15 +175,6 @@
           {
             "chave": "certidao_certidao_unica_sp",
             "rotulo": "Certidão Única de Débitos (SP)",
-            "parte": "vendedor",
-            "etapa": "contrato",
-            "etapa_rotulo": "Contrato",
-            "motivo": "sem_arquivo",
-            "falta_de": []
-          },
-          {
-            "chave": "certidao_fgts_regularidade",
-            "rotulo": "Regularidade do FGTS (empresas)",
             "parte": "vendedor",
             "etapa": "contrato",
             "etapa_rotulo": "Contrato",

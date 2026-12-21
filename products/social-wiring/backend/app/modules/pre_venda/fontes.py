@@ -9,6 +9,8 @@ from typing import Any, Optional, Protocol, Sequence
 
 from noctusai_lib.api.auth._blocking import run_parallel
 
+from app.modules.condominios import nomes as condominio_nomes
+
 
 class Fontes(Protocol):
     def leads_pendentes(self, org_id: str, desde: datetime, fontes: Sequence[str], limite: int) -> list[dict[str, Any]]:
@@ -26,7 +28,7 @@ class Fontes(Protocol):
         """The roster broker (`lead_corretores.id`, active) whose login is `user_id` (`lead_corretores.user_id`, migration 101), else None:
         the only way a login becomes "the broker of this lead" (trusted row, never what the BFF says)."""
     def imoveis(self, org_id: str, codigos: Sequence[str]) -> dict[str, dict[str, Any]]:
-        """`{codigo: {titulo, valor_centavos, codigo_norm, dormitorios, cidade, finalidades}}` for the property codes that exist
+        """`{codigo: {titulo, condominio, valor_centavos, codigo_norm, dormitorios, cidade, finalidades}}` for the property codes that exist
         (`valor_centavos` None when there is no price)."""
     def corretores_dos_imoveis(self, org_id: str, canonicos: Sequence[str]) -> dict[str, list[dict[str, Any]]]:
         """`{codigo_norm: [imovel_corretores rows still on the property]}`: `{corretor_id, vista_corretor_codigo, nome, papel, principal_origem}`.
@@ -94,8 +96,8 @@ class FakeFontes:
         self.roster.setdefault(org_id, []).append({"id": cid, "nome": nome, "ativo": ativo})
 
     def adicionar_imovel(self, org_id: str, codigo: str, titulo: str = "Imóvel de teste", valor_centavos: Optional[int] = None, *, dormitorios: Optional[int] = None,
-                         cidade: Optional[str] = None, finalidades: Sequence[str] = ()) -> None:
-        self.catalogo[(org_id, codigo)] = {"titulo": titulo, "valor_centavos": valor_centavos, "codigo_norm": codigo.strip().upper(), "dormitorios": dormitorios,
+                         cidade: Optional[str] = None, finalidades: Sequence[str] = (), condominio: Optional[str] = None) -> None:
+        self.catalogo[(org_id, codigo)] = {"titulo": titulo, "condominio": condominio, "valor_centavos": valor_centavos, "codigo_norm": codigo.strip().upper(), "dormitorios": dormitorios,
                                            "cidade": cidade, "finalidades": list(finalidades)}
 
     def adicionar_corretor_do_imovel(self, org_id: str, codigo: str, corretor_id: Optional[str], *, papel: str = "parceiro", principal_origem: Optional[str] = None,
@@ -236,12 +238,14 @@ class SupabaseFontes:
     def imoveis(self, org_id, codigos):
         codigos = sorted({c for c in codigos if c})
         out: dict[str, dict[str, Any]] = {}
+        nomes = condominio_nomes.nomes_por_codigo(self.c, org_id, codigos)
         for i in range(0, len(codigos), 100):
-            rows = (self.c.table("imoveis").select("codigo,codigo_norm,titulo,valor_venda,valor_locacao,dormitorios,cidade,finalidades")
+            rows = (self.c.table("imoveis").select("codigo,codigo_norm,titulo,empreendimento,valor_venda,valor_locacao,dormitorios,cidade,finalidades")
                     .eq("org_id", org_id).in_("codigo", codigos[i:i + 100]).execute().data or [])
             for r in rows:
                 valor = r.get("valor_venda") or r.get("valor_locacao")
-                out[str(r["codigo"])] = {"titulo": r.get("titulo"), "valor_centavos": int(round(float(valor) * 100)) if valor is not None else None,
+                out[str(r["codigo"])] = {"titulo": r.get("titulo"), "condominio": condominio_nomes.condominio_de(str(r["codigo"]), r.get("empreendimento"), nomes),
+                                         "valor_centavos": int(round(float(valor) * 100)) if valor is not None else None,
                                          "codigo_norm": r.get("codigo_norm") or str(r["codigo"]).strip().upper(), "dormitorios": r.get("dormitorios"),
                                          "cidade": r.get("cidade"), "finalidades": list(r.get("finalidades") or [])}
         return out

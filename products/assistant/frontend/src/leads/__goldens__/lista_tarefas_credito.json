@@ -72,7 +72,7 @@
           "imovel": {
             "codigo": "AP001",
             "referencia": "AP001",
-            "titulo": "Apartamento 3 quartos",
+            "titulo": "AP001 - Apartamento 3 quartos",
             "valor_centavos": 45000000
           },
           "rotulo": "Visita marcada",
@@ -99,7 +99,7 @@
           "imovel": {
             "codigo": "AP004",
             "referencia": "AP004",
-            "titulo": "Casa de condomínio com piscina",
+            "titulo": "AP004 - Casa de condomínio com piscina",
             "valor_centavos": 90000000
           },
           "rotulo": "Com o corretor",
@@ -126,7 +126,7 @@
           "imovel": {
             "codigo": "AP001",
             "referencia": "AP001",
-            "titulo": "Apartamento 3 quartos",
+            "titulo": "AP001 - Apartamento 3 quartos",
             "valor_centavos": 45000000
           },
           "rotulo": "Aprovação de crédito",

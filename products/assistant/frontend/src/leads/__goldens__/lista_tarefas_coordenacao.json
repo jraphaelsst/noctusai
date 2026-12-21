@@ -42,7 +42,7 @@
           "imovel": {
             "codigo": "AP001",
             "referencia": "AP001",
-            "titulo": "Apartamento 3 quartos",
+            "titulo": "AP001 - Apartamento 3 quartos",
             "valor_centavos": 45000000
           },
           "rotulo": "Novo",

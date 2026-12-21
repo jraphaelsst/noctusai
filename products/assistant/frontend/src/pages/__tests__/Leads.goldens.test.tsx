@@ -159,15 +159,19 @@ describe("the question of each situation", () => {
     expect(estado.lead.forma).toBe("a_vista");
   });
 
-  it("financed and not approved yet: 'Ainda não' asks for the credit and sends no body but the version", async () => {
+  it("financed and not approved yet: 'Ainda não' asks what decides the documents, all optional, and then asks for the credit", async () => {
     const { chamadas } = await abrirFicha("cmd_visita_resultado");
     clicar(await botao("Quer fazer proposta"));
     clicar(await screen.findByRole("button", { name: "Financiado" }));
     expect(await screen.findByRole("dialog", { name: "O crédito já está aprovado?" })).toBeInTheDocument();
     clicar(await screen.findByRole("button", { name: "Ainda não" }));
+    clicar(within(await screen.findByRole("group", { name: "Vai usar o FGTS?" })).getByRole("radio", { name: "Sim" }));
+    clicar(within(screen.getByRole("group", { name: "O comprador é CLT?" })).getByRole("radio", { name: "Não" }));
+    clicar(await screen.findByRole("button", { name: "Pedir o crédito" }));
     await waitFor(() => expect(chamadas).toHaveLength(1));
+    expect(chamadas[0]!.body).toMatchObject({ usa_fgts: true, clt: false });
+    expect(chamadas[0]!.body).not.toHaveProperty("banco");
     expect(chamadas[0]!.comando).toBe("pedir_credito");
-    expect(Object.keys(chamadas[0]!.body)).toEqual(Object.keys(golden("cmd_pedir_credito").request.body));
   });
 
   it("financed and already approved in the bank's app: records it, then opens Nova proposta carrying the form of payment", async () => {

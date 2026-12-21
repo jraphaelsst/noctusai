@@ -12,7 +12,7 @@ vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), err
 import { setProcessosApi, type ProcessosApi } from "@/processos/api";
 import { adaptador, dados, golden, recusa } from "@/processos/testing/goldens";
 import { ator, montar } from "@/processos/testing/montar";
-import { abrirDetalhes, abrirPasso, conferirERegistrar, irAoPagamento, pagarFinanciado } from "@/processos/testing/gestos";
+import { abrirDetalhes, abrirPasso, conferirERegistrar, irAoPagamento, pagarFinanciado, responder } from "@/processos/testing/gestos";
 import { reais } from "@/processos/format";
 import { toast } from "sonner";
 
@@ -217,7 +217,7 @@ describe("nova proposta", () => {
     ator.type(screen.getByLabelText("Valor total da proposta"), "100000000");
     ator.type(await screen.findByLabelText("Entrada"), "15000000");
     ator.choose(screen.getByLabelText("Quando a entrada é paga"), "na_assinatura");
-    fireEvent.click(screen.getByLabelText("Sim"));
+    responder("FGTS?", "Sim");
     ator.type(await screen.findByLabelText("Valor do FGTS"), "5000000");
     abrirDetalhes();
     fireEvent.click(screen.getByRole("button", { name: /Adicionar validade/ }));

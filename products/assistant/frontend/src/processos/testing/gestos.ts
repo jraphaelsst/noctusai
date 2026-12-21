@@ -1,6 +1,6 @@
 /** Gestures of the rev8 screens, shared by the Processos tests: a step wherever it lives (header, tab, "Mais ações") and the Nova proposta steps. */
 import { expect } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 
 import { dados } from "./goldens";
 import { ator } from "./montar";
@@ -37,6 +37,10 @@ export async function abrirPasso(rotulo: string): Promise<HTMLElement> {
   fireEvent.click(visivel ?? botoesDe(rotulo)[0]!);
   return screen.findByRole("form", { name: rotulo });
 }
+
+/** Answers a Sim/Não question of the payment step by its own legend (there are several on the same screen). */
+export const responder = (pergunta: string, resposta: "Sim" | "Não") =>
+  fireEvent.click(within(screen.getByRole("group", { name: pergunta })).getByLabelText(resposta));
 
 /** Nova proposta up to the payment step: the property, then the buyer. */
 export async function irAoPagamento(comprador = "Helena Vasconcelos Teste") {

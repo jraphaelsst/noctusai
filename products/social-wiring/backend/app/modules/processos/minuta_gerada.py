@@ -103,6 +103,7 @@ def parcelas(p: Processo) -> list[Any]:
     for e in comp.get("entradas") or []:
         quando = minuta_atendimento.em_dias(e["dias"], e.get("apos")) if e.get("marco") == "dias_corridos" and e.get("dias") else _rotulo(e.get("marco"))
         add("intermediaria", e.get("valor_centavos"), evento=quando, vencimento=e.get("data"))
+    add("permuta", comp.get("permuta_centavos"))
     saldo = comp.get("saldo") or {}
     if saldo.get("via") == "financiamento_bancario":
         fgts = comp.get("fgts_centavos") or 0

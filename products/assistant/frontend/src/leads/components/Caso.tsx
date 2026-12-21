@@ -74,10 +74,9 @@ function Etapas({ c }: { c: CasoLead }) {
   );
 }
 
-/** The ad title and, apart from it, the Vista reference (a launch name has none: it is just the name). */
+/** The case title the server composes: `REF - condomínio` (a launch name has no reference: it is just the name). */
 export function ImovelDoTitulo({ imovel }: { imovel: CasoLead["imovel"] }) {
-  if (!imovel) return <>Sem imóvel</>;
-  return <>{imovel.referencia ? <span className="mr-2 inline-block rounded-md bg-muted px-1.5 py-0.5 text-sm font-semibold tabular-nums text-foreground" data-testid="referencia">{imovel.referencia}</span> : null}{imovel.titulo}</>;
+  return <>{imovel ? imovel.titulo : "Sem imóvel"}</>;
 }
 
 export function CabecalhoLead({ caso, voltar, aoEscolher, comMenu, children }: { caso: CasoLead; voltar: string; aoEscolher: (comando: string) => void; comMenu: boolean; children?: React.ReactNode }) {

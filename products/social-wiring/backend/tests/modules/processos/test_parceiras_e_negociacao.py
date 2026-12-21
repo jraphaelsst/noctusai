@@ -242,3 +242,17 @@ def test_a_leitura_do_hub_nao_distingue_a_origem_do_imovel():
     base = {"org_id": "o", "arquivado": False, "terminal": False, "ocupa_imovel": False}
     linhas = [{**base, "imovel_codigo": "ONE10640"}, {**base, "imovel_codigo": "SW-0001"}, {**base, "imovel_codigo": "SW-0002", "terminal": True}]
     assert negociacao_imovel.codigos_em_negociacao(_Cadeia(linhas), "o", ["ONE10640", "SW-0001", "SW-0002", "SW-0003", None]) == {"ONE10640", "SW-0001"}
+
+
+# ----------------------------------------------------------------------------- the partner broker of the proposal (Marina 2026-12-21)
+
+
+def test_o_corretor_parceiro_fica_na_proposta_e_aparece_na_ficha(mundo):
+    pid = mundo.registrar(corretor_parceiro_nome="  Parceiro de Teste ")
+    assert mundo.get(f"/{pid}", GILSON).json()["data"]["corretor_parceiro"] == "Parceiro de Teste"
+    evento = mundo.servico.carregar(ORG, pid).eventos[0]
+    assert "Parceiro" not in str(evento.data)                      # the name lives in the text table; the event holds its id
+
+
+def test_sem_corretor_parceiro_a_ficha_diz_que_nao_ha(mundo):
+    assert mundo.get(f"/{mundo.registrar()}", GILSON).json()["data"]["corretor_parceiro"] is None

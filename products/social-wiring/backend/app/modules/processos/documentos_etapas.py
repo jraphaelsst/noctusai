@@ -1,6 +1,13 @@
 """What each stage collects -- the company's minimum documentation template -- as ONE catalog for the lead (pre_venda) AND the sale
-(owner brief 2026-12-08 rev10; stage map 2026-12-11: identity before the visit, credit papers after it, registry + IPTU before the proposal,
-marriage certificate only once there is a deal).
+(owner brief 2026-12-08 rev10; stage map 2026-12-11; WHICH document in WHICH case, owner + Marina 2026-12-21).
+
+THE CASES (2026-12-21). The buyer's four basic papers (identity, marriage certificate or, only when not married, birth certificate, proof of
+residence) and the e-mail come WITH the proposal, always; a cash deal asks nothing more of the buyer. A financing made with the agency asks the
+rest at once, before the proposal: with FGTS or at Caixa, income tax + receipt, work card, 3 payslips (CLT only: nobody else has them, and the bank
+statements that replace them in a RENTAL are only offered here, "se o banco pedir") and the proof of residence of 12 months ago; the FGTS statement
+only when FGTS is used. Any other bank without FGTS approves on its own and asks nothing more. A financing NOT made with the agency asks only
+the basic papers. The seller owes the basic papers and the certidões. In a swap (permuta) each side is buyer AND seller: the buyer owes the
+certidões too, and the property given in exchange owes its own papers. What decides is `CasoDosDocumentos`; the table is `_CONDICOES`.
 
 DERIVED, never a second list: the certidoes come from the registry that already owns them (`certidoes.registry`); the lead stages are
 `primeiro_contato`, `antes_da_visita`, `credito`, `proposta` (`ETAPAS_LEAD`, read by `pre_venda`), the sale's are `nova`, `em_negociacao`,
@@ -21,9 +28,12 @@ The event `documento_marcado` carries ids/enums only (`categoria`, `parte`, `sit
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Iterable, Mapping, Optional
+from typing import Any, Callable, Iterable, Mapping, Optional
 from zoneinfo import ZoneInfo
+
+from noctusai_lib.domain.real_estate import processo_venda as pack
 
 from app.modules.card_hub.contrato_gerador.politica import POLITICA_PADRAO
 from app.modules.certidoes import registry
@@ -77,24 +87,80 @@ ETAPAS: tuple[tuple[str, str, Optional[str]], ...] = (
 PESSOAS = (("comprador", "do comprador"), ("vendedor", "do vendedor"))
 
 
-def _item(chave: str, rotulo: str, parte: str, tipo: str = "pessoal", *, so_financiado: bool = False, so_a_vista: bool = False,
-          dado: bool = False, opcional: bool = False) -> dict[str, Any]:
-    return {"chave": chave, "rotulo": rotulo, "parte": parte, "tipo": tipo, "so_financiado": so_financiado, "so_a_vista": so_a_vista,
-            "dado": dado, "opcional": opcional}
+@dataclass(frozen=True)
+class CasoDosDocumentos:
+    """The answers that decide which documents a deal asks. None = nobody said yet: a row that hangs on it is shown, but owes nothing."""
+
+    financiado: bool = False
+    conosco: Optional[bool] = None            # the financing is made with the agency (False = the buyer runs it alone: only the basic papers)
+    banco: Optional[str] = None
+    usa_fgts: Optional[bool] = None
+    clt: Optional[bool] = None
+    permuta: bool = False
 
 
-def _por_pessoa(chave: str, rotulo: str, **kw: Any) -> list[dict[str, Any]]:
-    return [_item(f"{chave}_{parte}", f"{rotulo} {suf}", parte, **kw) for parte, suf in PESSOAS]
+def _e(*xs: Optional[bool]) -> Optional[bool]:
+    """AND over yes / no / unknown."""
+    return False if False in xs else None if None in xs else True
+
+
+def _ou(*xs: Optional[bool]) -> Optional[bool]:
+    """OR over yes / no / unknown."""
+    return True if True in xs else None if None in xs else False
+
+
+def _credito(c: CasoDosDocumentos) -> bool:
+    return c.financiado and c.conosco is not False
+
+
+def _fgts_ou_caixa(c: CasoDosDocumentos) -> Optional[bool]:
+    return _e(_credito(c), _ou(c.usa_fgts, None if c.banco is None else c.banco == "caixa"))
+
+
+#: `quando` of a row -> does this deal ask it? True / False / None (not known yet: shown as optional).
+_CONDICOES: dict[str, Callable[[CasoDosDocumentos], Optional[bool]]] = {
+    "sempre": lambda c: True,
+    "financiado": lambda c: c.financiado,
+    "a_vista": lambda c: not c.financiado,
+    "credito_conosco": _credito,
+    "fgts": lambda c: _e(_credito(c), c.usa_fgts),
+    "fgts_ou_caixa": _fgts_ou_caixa,
+    "fgts_ou_caixa_clt": lambda c: _e(_fgts_ou_caixa(c), c.clt is not False),      # payslips are the default until somebody says otherwise
+    "fgts_ou_caixa_nao_clt": lambda c: _e(_fgts_ou_caixa(c), None if c.clt is None else not c.clt),
+    "permuta": lambda c: c.permuta,
+    "permuta_financiada": lambda c: c.permuta and c.financiado,
+    "permuta_a_vista": lambda c: c.permuta and not c.financiado,
+}
+
+
+def _item(chave: str, rotulo: str, parte: str, tipo: str = "pessoal", *, quando: str = "sempre", dado: bool = False,
+          opcional: bool = False) -> dict[str, Any]:
+    return {"chave": chave, "rotulo": rotulo, "parte": parte, "tipo": tipo, "quando": quando, "dado": dado, "opcional": opcional}
+
+
+def _basicos(parte: str) -> list[dict[str, Any]]:
+    """The basic papers of a person, "sempre o básico e para qualquer coisa vai ser necessário" (Marina 2026-12-21)."""
+    suf = dict(PESSOAS)[parte]
+    return [_item(f"identidade_{parte}", f"Documento de identidade {suf} (RG e CPF, CNH ou CIN)", parte),
+            _item(f"certidao_estado_civil_{parte}", f"Certidão de casamento {suf} (se não for casado, a de nascimento)", parte),
+            _item(f"pacto_antenupcial_{parte}", f"Pacto antenupcial (se houver) {suf}", parte, opcional=True),
+            _item(f"comprovante_endereco_{parte}", f"Comprovante de residência {suf} (do mês atual)", parte)]
 
 
 # Operation's answers 2026-12-08: "Serasa" and "Serasa Crednet" are ONE item (Crednet is the query type on Serasa's site), and SP's two state
 # certificates (Fazenda + Divida Ativa) became ONE joint certificate (`certidao_unica_sp`, which the contract generator already models): the
 # checklist shows only that one, never the old pair, and a single Serasa row.
-_FORA_DO_CHECKLIST = frozenset({"serasa", "cnd_fazenda_sp", "divida_ativa_sp"})
+# The FGTS regularity is a company's paper (registry `aplicavel_a` cnpj; owner 2026-10-21: optional): only its own optional row asks for it.
+_FORA_DO_CHECKLIST = frozenset({"serasa", "cnd_fazenda_sp", "divida_ativa_sp", "fgts_regularidade"})
 # Categories that satisfy ONE item: the Crednet upload and the registry's `serasa` cell are the same document.
 CATEGORIAS_EQUIVALENTES: dict[str, tuple[str, ...]] = {"serasa_crednet": ("serasa_crednet", "certidao_serasa", "serasa"),
+                                                       # the old required row (until 2026-12-21), asked of every person by mistake
+                                                       "fgts_regularidade": ("fgts_regularidade", "certidao_fgts_regularidade"),
                                                        # the old proposal row "CPF do comprador" (key kept: its uploads still count)
-                                                       "identidade_comprador": ("identidade_comprador", "cpf_comprador")}
+                                                       "identidade_comprador": ("identidade_comprador", "cpf_comprador"),
+                                                       # the old row "Comprovante de renda" (until 2026-12-21): what was sent there still counts
+                                                       "holerites_comprador": ("holerites_comprador", "comprovante_renda_comprador"),
+                                                       "extrato_bancario_comprador": ("extrato_bancario_comprador", "comprovante_renda_comprador")}
 
 
 def _certidoes() -> list[dict[str, Any]]:
@@ -103,6 +169,18 @@ def _certidoes() -> list[dict[str, Any]]:
     linhas += [(c["tipo"], c["nome"]) for c in registry.MANUAL_TIPOS_CONFIG if c["tipo"] not in {t for t, _ in linhas}]
     linhas = [(t, r) for t, r in linhas if t not in _FORA_DO_CHECKLIST]
     return [_item(f"certidao_{t}", r, "vendedor", "certidao") for t, r in linhas]
+
+
+def _certidoes_da_permuta() -> list[dict[str, Any]]:
+    """In a swap the buyer sells too: the same certidões, asked of the buyer."""
+    return [_item(f"{i['chave']}_comprador", f"{i['rotulo']} (comprador, na permuta)", "comprador", "certidao", quando="permuta")
+            for i in (_item("serasa_crednet", "Serasa Crednet", "vendedor", "certidao"), *_certidoes())]
+
+
+def _itbi_da_permuta(quando: str) -> list[dict[str, Any]]:
+    """The seller receives a property as well: that second transfer has its own tax."""
+    return [_item("guia_itbi_permuta", "Guia do ITBI do imóvel dado em permuta", "venda", "contrato", quando=quando),
+            _item("comprovante_itbi_permuta", "Comprovante do ITBI do imóvel dado em permuta", "venda", "contrato", quando=quando)]
 
 
 #: the lead stages (pre_venda), in the owner's order (map of 2026-12-11): what is collected BEFORE a sale exists. `trilha` is always None.
@@ -124,25 +202,31 @@ ETAPAS_DO_COMANDO_LEAD: dict[str, tuple[str, ...]] = {
 def _estrada() -> dict[str, list[dict[str, Any]]]:
     """THE company's minimum documentation template, one list per stage of the road (lead stages, then the sale's). Every other view is
     drawn from this: the sale's `nova` stage is derived (see `catalogo`), nothing is typed twice."""
+    comprador = _basicos("comprador")
     return {
         "primeiro_contato": [_item("nome_comprador", "Nome do comprador", "comprador", dado=True),
                              _item("telefone_comprador", "Telefone do comprador", "comprador", dado=True),
                              _item("modalidade", "Como vai pagar (financiado ou à vista)", "venda", dado=True),
                              _item("email_comprador", "E-mail do comprador (se tiver)", "comprador", dado=True, opcional=True)],
-        "antes_da_visita": [_item("identidade_comprador", "Documento de identidade do comprador (RG e CPF, CNH ou CIN)", "comprador")],
-        "credito": [_item("ficha_banco_comprador", "Formulário do banco do comprador", "comprador", so_financiado=True),
-                    _item("comprovante_renda_comprador", "Comprovante de renda do comprador", "comprador", so_financiado=True),
-                    _item("extrato_fgts_comprador", "Extrato do FGTS do comprador", "comprador", so_financiado=True),
-                    _item("comprovante_endereco_comprador", "Comprovante de endereço do comprador", "comprador", so_financiado=True)],
+        "antes_da_visita": comprador[:1],
+        # everything a financing made with the agency needs, asked ONCE and before the proposal ("já pode enfiar tudo no começo")
+        "credito": [_item("imposto_renda_comprador", "Imposto de renda do comprador com o recibo de entrega", "comprador", quando="fgts_ou_caixa"),
+                    _item("carteira_trabalho_comprador", "Carteira de trabalho do comprador", "comprador", quando="fgts_ou_caixa"),
+                    _item("holerites_comprador", "Três últimos holerites do comprador", "comprador", quando="fgts_ou_caixa_clt"),
+                    _item("extrato_bancario_comprador", "Extrato bancário do comprador dos últimos 6 meses (quem não é CLT, se o banco pedir)",
+                          "comprador", quando="fgts_ou_caixa_nao_clt", opcional=True),
+                    _item("comprovante_endereco_12m_comprador", "Comprovante de residência do comprador de 12 meses atrás (o mesmo mês do ano passado)",
+                          "comprador", quando="fgts_ou_caixa"),
+                    _item("extrato_fgts_comprador", "Extrato do FGTS do comprador", "comprador", quando="fgts"),
+                    _item("ficha_banco_comprador", "Formulário do banco do comprador (se o banco pedir)", "comprador", quando="credito_conosco", opcional=True)],
         # moved EARLIER (owner 2026-12-11): confirm the seller owns the property before offering
-        "proposta": [_item("email_comprador", "E-mail do comprador", "comprador", dado=True),
-                     _item("matricula", "Matrícula do imóvel", "imovel", "certidao"), _item("iptu", "IPTU do imóvel", "imovel")],
-        # the marriage certificate waits until there is a deal
-        "em_negociacao": [
-            *_por_pessoa("identidade", "Documento de identidade (RG e CPF, CNH ou CIN)"),
-            *_por_pessoa("certidao_estado_civil", "Certidão de nascimento ou de casamento"),
-            *_por_pessoa("pacto_antenupcial", "Pacto antenupcial (se houver)", opcional=True),
-            *_por_pessoa("comprovante_endereco", "Comprovante de endereço")],
+        # the buyer's basic papers arrive WITH the proposal (owner + Marina 2026-12-21; until then they waited for a deal)
+        "proposta": [_item("email_comprador", "E-mail do comprador", "comprador", dado=True), *comprador[1:],
+                     _item("matricula", "Matrícula do imóvel", "imovel", "certidao"), _item("iptu", "IPTU do imóvel", "imovel"),
+                     _item("matricula_permuta", "Matrícula do imóvel dado em permuta", "imovel", "certidao", quando="permuta"),
+                     _item("iptu_permuta", "IPTU do imóvel dado em permuta", "imovel", quando="permuta")],
+        # the seller's: usually already in their record by now
+        "em_negociacao": _basicos("vendedor"),
         # the owner's QUALIFICAÇÃO (2026-12-16): after the accepted proposal, before the contract, the parties are qualified -- the spouse of
         # each party (recorded IN THIS SALE: `envolvidos`), the procurador, the anuente, the representante. A spouse's row exists only when
         # the sale has that spouse (`checklist` drops it otherwise); the spouse's file is in the spouse's own box (their SW person).
@@ -151,14 +235,19 @@ def _estrada() -> dict[str, list[dict[str, Any]]]:
         "contrato": [_item("serasa_crednet", "Serasa Crednet (vendedor)", "vendedor", "certidao"), *_certidoes(),
                      _item("cnd_iptu", "CND de IPTU", "imovel", "certidao"), _item("cnd_condominio", "CND de condomínio", "imovel", "certidao"),
                      _item("cartao_cnpj", "Cartão CNPJ (só se uma das partes for empresa)", "vendedor", "certidao", opcional=True),
-                     _item("fgts_regularidade", "Regularidade do FGTS (só se uma das partes for empresa)", "vendedor", "certidao", opcional=True)],
+                     _item("fgts_regularidade", "Regularidade do FGTS (só se uma das partes for empresa)", "vendedor", "certidao", opcional=True),
+                     *_certidoes_da_permuta(),
+                     _item("cnd_iptu_permuta", "CND de IPTU do imóvel dado em permuta", "imovel", "certidao", quando="permuta"),
+                     _item("cnd_condominio_permuta", "CND de condomínio do imóvel dado em permuta", "imovel", "certidao", quando="permuta")],
         "sinal": [_item("comprovante_sinal", "Comprovante do sinal", "venda", "contrato")],
-        "financiamento": [_item("contrato_banco", "Contrato do banco", "venda", "contrato", so_financiado=True),
-                          _item("guia_itbi", "Guia do ITBI (depois da assinatura do contrato do banco)", "venda", "contrato", so_financiado=True),
-                          _item("comprovante_itbi", "Comprovante do ITBI", "venda", "contrato", so_financiado=True)],
-        "escritura": [_item("guia_itbi", "Guia do ITBI", "venda", "contrato", so_a_vista=True),
-                      _item("comprovante_itbi", "Comprovante do ITBI", "venda", "contrato", so_a_vista=True),
-                      _item("escritura_digitalizada", "Escritura digitalizada (quando voltar do cartório)", "venda", "contrato", so_a_vista=True)],
+        "financiamento": [_item("contrato_banco", "Contrato do banco", "venda", "contrato", quando="financiado"),
+                          _item("guia_itbi", "Guia do ITBI (depois da assinatura do contrato do banco)", "venda", "contrato", quando="financiado"),
+                          _item("comprovante_itbi", "Comprovante do ITBI", "venda", "contrato", quando="financiado"),
+                          *_itbi_da_permuta("permuta_financiada")],
+        "escritura": [_item("guia_itbi", "Guia do ITBI", "venda", "contrato", quando="a_vista"),
+                      _item("comprovante_itbi", "Comprovante do ITBI", "venda", "contrato", quando="a_vista"),
+                      _item("escritura_digitalizada", "Escritura digitalizada (quando voltar do cartório)", "venda", "contrato", quando="a_vista"),
+                      *_itbi_da_permuta("permuta_a_vista")],
         "qualquer": [_item("comprovante_pagamento", "Outros comprovantes de pagamento", "venda", "contrato", opcional=True),
                      _item("aditivo_contrato", "Aditivo do contrato", "venda", "contrato", opcional=True),
                      _item("planta", "Planta do imóvel (se o comprador pedir)", "imovel", "contrato", opcional=True)],
@@ -167,11 +256,10 @@ def _estrada() -> dict[str, list[dict[str, Any]]]:
 
 def catalogo() -> dict[str, list[dict[str, Any]]]:
     """`{etapa: [item...]}` for EVERY stage, lead and sale (the modality only filters it, see `checklist` / `checklist_lead`).
-    The sale's `nova` (a sale may start without a lead) = the file/data rows of the lead stages from the visit on, minus the rows the
-    accepted proposal asks again (the buyer's identity and address are asked once, at `em_negociacao`)."""
+    The sale's `nova` (a sale may start without a lead) = the file/data rows of the lead stages from the visit on: everything of the buyer's
+    side that comes with the proposal. Each row is asked at one stage only."""
     e = _estrada()
-    depois = {i["chave"] for i in e["em_negociacao"]}
-    nova = [i for etapa in ("antes_da_visita", "credito", "proposta") for i in e[etapa] if i["chave"] not in depois]
+    nova = [i for etapa in ("antes_da_visita", "credito", "proposta") for i in e[etapa]]
     return {**e, "nova": nova}
 
 
@@ -184,12 +272,15 @@ DO_CARD: dict[str, tuple[str, tuple[tuple[str, tuple[str, ...]], ...]]] = {
     **{f"identidade_{p}": (p, (("cliente", ("rg", "cnh", "cin", "documento_identidade")),)) for p, _ in PESSOAS},
     **{f"certidao_estado_civil_{p}": (p, (("cliente", ("certidao_casamento", "certidao_nascimento", "certidao_estado_civil")),)) for p, _ in PESSOAS},
     **{f"pacto_antenupcial_{p}": (p, (("cliente", ("pacto_antenupcial",)),)) for p, _ in PESSOAS},
-    **{f"comprovante_endereco_{p}": (p, (("cliente", ("comprovante_endereco",)),)) for p, _ in PESSOAS},
+    **{f"comprovante_endereco_{p}": (p, (("cliente", ("comprovante_endereco", "comprovante_residencia")),)) for p, _ in PESSOAS},
     **{f"identidade_conjuge_{p}": (f"conjuge_{p}", (("cliente", ("rg", "cnh", "cin", "documento_identidade")),)) for p, _ in PESSOAS},
     "ficha_banco_comprador": ("comprador", (("cliente", ("ficha_cadastral",)),)),
     "comprovante_renda_comprador": ("comprador", (("cliente", ("comprovante_renda",)),)),
     # The FGTS statement is the buyer's own (person box, migration 435); a legacy copy still on the deal answers too.
     "extrato_fgts_comprador": ("comprador", (("cliente", ("extratos_fgts",)), ("atendimento", ("extratos_fgts",)))),
+    "imposto_renda_comprador": ("comprador", (("cliente", ("imposto_renda_com_recibo",)), ("atendimento", ("imposto_renda_com_recibo",)))),
+    "carteira_trabalho_comprador": ("comprador", (("cliente", ("carteira_trabalho",)), ("atendimento", ("carteira_trabalho",)))),
+    "comprovante_endereco_12m_comprador": ("comprador", (("cliente", ("comprovante_residencia_1ano",)), ("atendimento", ("comprovante_residencia_1ano",)))),
     "matricula": ("imovel", (("imovel", ("matricula",)),)),
     "iptu": ("imovel", (("imovel", ("guia_iptu",)),)),
     "cnd_iptu": ("imovel", (("imovel", ("cnd_iptu",)),)),
@@ -197,12 +288,17 @@ DO_CARD: dict[str, tuple[str, tuple[tuple[str, tuple[str, ...]], ...]]] = {
     "planta": ("imovel", (("imovel", ("planta_imovel",)),)),
     "serasa_crednet": ("vendedor", (("cliente", ("serasa_crednet",)), ("certidao", ("serasa",)))),
     **{i["chave"]: (i["parte"], (("certidao", (t,)), *([] if t == "fgts_regularidade" else [("cliente", (t,))]))) for i in _certidoes() for t in [i["chave"].removeprefix("certidao_")]},
+    # a swap: the same certidões, held by the buyer (the card certifies the buyers of a swap too)
+    "serasa_crednet_comprador": ("comprador", (("cliente", ("serasa_crednet",)), ("certidao", ("serasa",)))),
+    **{f"{i['chave']}_comprador": ("comprador", (("certidao", (t,)), *([] if t == "fgts_regularidade" else [("cliente", (t,))]))) for i in _certidoes() for t in [i["chave"].removeprefix("certidao_")]},
     "contrato_banco": ("venda", (("atendimento", ("contrato_financiamento",)),)),
     "guia_itbi": ("venda", (("atendimento", ("guia_itbi",)),)),
     "comprovante_itbi": ("venda", (("atendimento", ("comprovante_itbi",)),)),
 }
 #: Card types that are one fact of a couple: the file of either spouse answers for both, when both sign.
-DO_CASAL = frozenset({"certidao_casamento", "pacto_antenupcial", "comprovante_endereco"})
+DO_CASAL = frozenset({"certidao_casamento", "pacto_antenupcial", "comprovante_endereco", "comprovante_residencia"})
+#: Card types a MARRIED person may not answer with: the marriage certificate is the one that counts (Marina 2026-12-21).
+SO_DE_SOLTEIRO = frozenset({"certidao_nascimento"})
 
 
 def todas_as_chaves() -> frozenset[str]:
@@ -247,7 +343,7 @@ def recebidos_de(eventos: Iterable[Any]) -> dict[tuple[str, str], list[str]]:
     return out
 
 
-def _montar(etapas: Iterable[tuple[str, str, Optional[str]]], financiado: bool, marcas: dict[tuple[str, str], str],
+def _montar(etapas: Iterable[tuple[str, str, Optional[str]]], caso: CasoDosDocumentos, marcas: dict[tuple[str, str], str],
             recebidos: dict[tuple[str, str], list[str]], datas: Mapping[str, Any], hoje: date, dados: Optional[dict[str, bool]] = None) -> list[dict[str, Any]]:
     """The rows of `etapas`, drawn from the ONE catalog. `dados` (lead): data rows are received when the record has them (nobody types).
     A certidão row counts only its files younger than `VALIDADE_CERTIDAO_DIAS` on `hoje`; with only older ones it is `vencida` (a warning, like
@@ -257,7 +353,8 @@ def _montar(etapas: Iterable[tuple[str, str, Optional[str]]], financiado: bool, 
     for etapa, rotulo, trilha in etapas:
         itens = []
         for it in cat[etapa]:
-            if (it["so_financiado"] and not financiado) or (it["so_a_vista"] and financiado):
+            pede = _CONDICOES[it["quando"]](caso)
+            if pede is False:
                 continue
             pares = [(c, it["parte"]) for c in CATEGORIAS_EQUIVALENTES.get(it["chave"], (it["chave"],))]
             ids = [i for par in pares for i in recebidos.get(par, [])]
@@ -268,7 +365,7 @@ def _montar(etapas: Iterable[tuple[str, str, Optional[str]]], financiado: bool, 
             situacao = ("nao_se_aplica" if marca == "nao_se_aplica" else "recebido" if (ids or tem_dado or (marca == "recebido" and not vencidas))
                         else "vencida" if vencidas else "falta")
             item = {"chave": it["chave"], "rotulo": it["rotulo"], "parte": it["parte"], "tipo": it["tipo"], "situacao": situacao,
-                    "documento_ids": [i for i in ids if i], "opcional": it["opcional"], "dado": it["dado"], "trilha": trilha, "etapa": etapa}
+                    "documento_ids": [i for i in ids if i], "opcional": it["opcional"] or pede is None, "dado": it["dado"], "trilha": trilha, "etapa": etapa}
             if situacao == "vencida":
                 item["vencida"] = mais_recente(vencidas.values())
             itens.append(item)
@@ -281,11 +378,25 @@ def _montar(etapas: Iterable[tuple[str, str, Optional[str]]], financiado: bool, 
 FALTANDO = ("falta", "vencida")
 
 
+def caso_da_venda(p: Processo) -> CasoDosDocumentos:
+    """What decides the documents of a sale, read from its terms: the accepted ones, else those of the last round. The form of payment counts from
+    the proposal on (its documents come with it)."""
+    from .domain import tem_permuta, usa_fgts
+
+    rodadas = getattr(p, "rodadas", None)
+    comp = getattr(p, "composicao_final", None) or (rodadas[-1].composicao if rodadas else None) or {}
+    forma = p.modalidade or getattr(p, "forma", None)
+    # who runs the financing: said outright, else where the credit was approved (the bank's own app = the buyer runs it alone)
+    conosco = {"vai_fazer_com_a_one": True, "com_a_one": True, "ja_aprovado_fora": False, "app_do_banco": False}.get(
+        comp.get("origem_financiamento") or comp.get("credito_aprovado_origem") or "")
+    return CasoDosDocumentos(financiado=forma in pack.MODALIDADES_FINANCIAMENTO, conosco=conosco, banco=comp.get("banco"),
+                             usa_fgts=forma == "fgts" or usa_fgts(comp), clt=comp.get("comprador_clt"), permuta=tem_permuta(comp, forma))
+
+
 def checklist(p: Processo, *, hoje: date) -> list[dict[str, Any]]:
     """The per-stage checklist of this sale on `hoje` (the office's day), stages in order. Items that do not fit the sale (a bank form in a cash
     sale) are left out."""
-    financiado = bool(p.modalidade and p.modalidade in {"financiado", "fgts"})
-    linhas = _montar(ETAPAS, financiado, _marcas_de(p.eventos), recebidos_de(p.eventos), enviados_em(p.eventos), hoje)
+    linhas = _montar(ETAPAS, caso_da_venda(p), _marcas_de(p.eventos), recebidos_de(p.eventos), enviados_em(p.eventos), hoje)
     casados = {f"conjuge_{e['lado']}" for e in getattr(p, "envolvidos", ()) if e["papel"] == "conjuge" and e.get("lado")}
     for etapa in linhas:                                  # a spouse's rows only when this sale has that spouse
         if any(i["parte"].startswith("conjuge_") for i in etapa["itens"]):
@@ -297,11 +408,17 @@ def checklist(p: Processo, *, hoje: date) -> list[dict[str, Any]]:
 # ----------------------------------------------------------------------------- the lead (pre_venda) view of the same catalog
 
 
-def checklist_lead(eventos: Iterable[Any], forma_pagamento: Optional[str], dados: dict[str, bool], *, hoje: date) -> list[dict[str, Any]]:
+def caso_do_lead(c: Any) -> CasoDosDocumentos:
+    """The same answers for a lead case (`pre_venda.domain.Caso`). Credit approved in the bank's own app = the buyer runs the financing alone."""
+    return CasoDosDocumentos(financiado=c.forma_pagamento == "financiado", conosco={"banco": False, "conosco": True}.get(c.credito_aprovado_origem or ""),
+                             banco=c.banco, usa_fgts=c.usa_fgts, clt=c.clt)
+
+
+def checklist_lead(eventos: Iterable[Any], caso: CasoDosDocumentos, dados: dict[str, bool], *, hoje: date) -> list[dict[str, Any]]:
     """The lead stages of the catalog for ONE lead case: its own uploads (`documento_anexado` on the case stream) and the data the record
-    holds (`dados`: name, phone, how it pays, e-mail). The credit rows only once the lead is financed (owner: financed only)."""
+    holds (`dados`: name, phone, how it pays, e-mail). The credit rows only for a financing made with the agency (`caso`)."""
     eventos = list(eventos)
-    return _montar(ETAPAS_LEAD, forma_pagamento == "financiado", _marcas_de(eventos), recebidos_de(eventos), enviados_em(eventos), hoje, dados)
+    return _montar(ETAPAS_LEAD, caso, _marcas_de(eventos), recebidos_de(eventos), enviados_em(eventos), hoje, dados)
 
 
 def etapa_do_lead(situacao: str, forma_pagamento: Optional[str]) -> Optional[str]:

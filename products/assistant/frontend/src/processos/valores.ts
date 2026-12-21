@@ -13,6 +13,8 @@ export interface LinhaValor {
   quando?: string;
 }
 
+/** A swap: an amount, or the explicit "sim" without one yet. */
+export const temPermuta = (c: Pick<Composicao, "permuta_centavos" | "tem_permuta">): boolean => !!c.tem_permuta || (c.permuta_centavos ?? 0) > 0;
 /** "FGTS: Sim" without an amount is "Sim, valor a definir"; an old composition (no key) with no amount is "Não". */
 export const usaFgts = (c: Pick<Composicao, "fgts_centavos" | "usa_fgts">): boolean => !!c.usa_fgts || (c.fgts_centavos ?? 0) > 0;
 
@@ -41,6 +43,9 @@ export function linhasDoPagamento(c: Composicao, catalogo?: Catalogo): LinhaValo
     linhas.push({ rotulo: "Outras parcelas", valor: `${outras.length} · ${brl(outras.reduce((a, e) => a + e.valor_centavos, 0))}` });
   }
   linhas.push({ rotulo: "FGTS", valor: c.fgts_centavos > 0 ? brl(c.fgts_centavos) : usaFgts(c) ? "Sim, valor a definir" : "Não" });
+  // a deal without a swap says nothing about it: most deals have none
+  if (temPermuta(c)) linhas.push({ rotulo: "Imóvel em permuta", valor: c.permuta_centavos ? brl(c.permuta_centavos) : "Sim, valor a definir" });
+  if (financiado && c.comprador_clt != null) linhas.push({ rotulo: "Comprador é CLT", valor: c.comprador_clt ? "Sim" : "Não" });
   linhas.push({ rotulo: financiado ? "Valor do financiamento" : "Saldo na escritura", valor: brl(c.saldo.valor_centavos) });
   return linhas;
 }

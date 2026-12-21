@@ -56,6 +56,8 @@ _PEDE: dict[str, Any] = {
                               # rev10: the number of days until the keys is in the contract: typed here, NEVER a default
                               _p("chaves_prazo_dias", "inteiro", "data", False, "Dias até a entrega das chaves (do contrato)")],
     "chaves_agendadas": lambda: [_p("chaves_data", "data", "data", False, "Data da entrega das chaves")],
+    # owner + Marina 2026-12-21: how long the notary takes to return the deed (Carapicuíba: 30 days or more); typed, NEVER a default
+    "escritura_assinada": lambda: [_p("escritura_prazo_devolucao_dias", "inteiro", "data", False, "Prazo do cartório para devolver a escritura (em dias)")],
     "nota_fiscal_emitida": lambda: [_p("nota_fiscal_numero", "texto", "data", True), _p("nota_fiscal_data_emissao", "data", "data", True)],
     "registro_protocolado": lambda: [_p("data_entrada_cartorio", "data", "data", True), _p("protocolo", "texto", "data", True)],
 }

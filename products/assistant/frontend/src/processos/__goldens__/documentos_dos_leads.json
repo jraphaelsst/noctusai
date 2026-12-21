@@ -11,7 +11,7 @@
         "linhas": [
           {
             "chave": "identidade_vendedor",
-            "rotulo": "Documento de identidade (RG e CPF, CNH ou CIN) do vendedor",
+            "rotulo": "Documento de identidade do vendedor (RG e CPF, CNH ou CIN)",
             "parte": "vendedor",
             "completo": true,
             "documento_ids": [

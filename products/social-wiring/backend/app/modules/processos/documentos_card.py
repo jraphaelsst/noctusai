@@ -18,7 +18,7 @@ from datetime import date
 from typing import Any, Iterable, Mapping, Optional
 
 from .atendimentos import Arquivos
-from .documentos_etapas import DO_CARD, DO_CASAL, catalogo, vencimento_certidao
+from .documentos_etapas import DO_CARD, DO_CASAL, SO_DE_SOLTEIRO, catalogo, vencimento_certidao
 
 
 @dataclass(frozen=True)
@@ -68,6 +68,13 @@ def _valem(ids: Iterable[str], e_certidao: bool, arquivos: Arquivos, hoje: date)
     return bons, velhas
 
 
+def _casado(p: Any) -> bool:
+    """Known to be married (nothing recorded = not judged)."""
+    from app.modules.card_hub.documento_checklist_service import _estado_civil_normalizado
+
+    return _estado_civil_normalizado(getattr(p, "estado_civil", None)) == "casado"
+
+
 def _da_pessoa(p: Any, donos: list[Any], fontes: Iterable[tuple[str, tuple[str, ...]]], arquivos: Arquivos, e_certidao: bool,
                hoje: date) -> tuple[tuple[str, ...], list[dict[str, str]]]:
     """The files that answer one row for one person (their own, and the spouse's for what is one fact of the couple), and the expired
@@ -82,6 +89,8 @@ def _da_pessoa(p: Any, donos: list[Any], fontes: Iterable[tuple[str, tuple[str, 
                 ids += achados
                 vencidas += velhas
             elif onde == "cliente":
+                if t in SO_DE_SOLTEIRO and (conjuges or _casado(p)):
+                    continue
                 for dono in (p, *conjuges) if t in DO_CASAL else (p,):
                     bons, velhas = _valem(arquivos.clientes.get(dono.cliente_id, {}).get(t, ()), e_certidao, arquivos, hoje)
                     ids += bons

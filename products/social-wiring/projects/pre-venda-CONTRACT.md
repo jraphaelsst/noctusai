@@ -199,6 +199,11 @@ now carries `forma_pagamento`. Metrics from event diffs: time in the credit colu
 refusals by what came next. The proposal form carries the approval over so the person is not asked twice (the composition field of the sale is owned by the
 sale-steps branch; the carry-over is wired to its contract name).
 
+**2026-12-21 (owner + Marina).** `pedir_credito` accepts three OPTIONAL answers that decide which documents to ask: `banco` (the sale's bank list), `usa_fgts`, `clt`.
+`credito_pedido` carries the ones given, the case returns them in `credito {banco, usa_fgts, clt}` (null = not asked) and the proposal form starts from them. The buyer's basic
+papers moved to the lead's `proposta` stage; the `credito` stage holds only what a financing made with the agency asks (rev11 of the sale contract has the table). A lead
+registered by hand with a broker is born `com_corretor` (`corretor_designado` in the same append).
+
 ## 5d. The sellers of the lead's imóvel (2026-12-21)
 
 The lead buys. Who sells is the owner of the imóvel the campaign advertised, and the owner's spouse. They belong to the IMÓVEL (`imovel_proprietarios`),

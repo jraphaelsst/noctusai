@@ -22,7 +22,7 @@
           "valor_proposto_centavos": 100000000,
           "imovel": {
             "codigo": "AP003",
-            "titulo": "Sobrado 3"
+            "titulo": "AP003 - Sobrado 3"
           },
           "comprador_nome": "Helena Vasconcelos Teste",
           "corretor": {
@@ -73,7 +73,7 @@
           "valor_proposto_centavos": 100000000,
           "imovel": {
             "codigo": "AP003",
-            "titulo": "Sobrado 3"
+            "titulo": "AP003 - Sobrado 3"
           },
           "comprador_nome": "Helena Vasconcelos Teste",
           "corretor": {
@@ -124,7 +124,7 @@
           "valor_proposto_centavos": 100000000,
           "imovel": {
             "codigo": "AP003",
-            "titulo": "Sobrado 3"
+            "titulo": "AP003 - Sobrado 3"
           },
           "comprador_nome": "Helena Vasconcelos Teste",
           "corretor": {
@@ -164,7 +164,7 @@
         {
           "visao": "completa",
           "processo_id": "00000000-0000-4000-8000-000000000006",
-          "versao": 85,
+          "versao": 81,
           "fase": "encerrado",
           "modalidade": "financiado",
           "status": {
@@ -210,7 +210,7 @@
           "valor_proposto_centavos": 97000000,
           "imovel": {
             "codigo": "AP001",
-            "titulo": "Apartamento 1"
+            "titulo": "AP001 - Apartamento 1"
           },
           "comprador_nome": "Helena Vasconcelos Teste",
           "corretor": {

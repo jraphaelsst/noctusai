@@ -9,6 +9,7 @@ import { Plus, X } from "lucide-react";
 import { DateField, MoneyInput } from "@noctusai/lib/inputs";
 
 import { brl } from "../format";
+import { temPermuta } from "../valores";
 import type { Catalogo, Composicao, Opcao } from "../types";
 import { FOCO, Field, INPUT, Meta, campoProps, cx } from "./ui";
 
@@ -33,18 +34,23 @@ export interface ComposicaoState {
   origem: string;
   /** "Crédito já aprovado?": "app_do_banco" | "com_a_one" | "nao" (answered No) | "" (not answered). A financed proposal is never registered without it. */
   credito: string;
+  /** "O comprador é CLT?": "sim" | "nao" | "" (nobody said). Financed only; a CLT buyer sends payslips. */
+  clt: string;
+  /** "Tem permuta?" answered "Sim": a property goes as part of the payment. The amount may stay blank, like the FGTS. */
+  permutaTem: boolean;
+  permuta: number | null;
 }
 
 /** The server requires `sinal.vencimento` even for a zero down payment: this valid value goes out silently when there is no down payment. */
 export const VENC_PADRAO = "na_assinatura";
 
 export const composicaoVazia = (): ComposicaoState => ({
-  valor: null, sinal: null, sinalVenc: "", sinalData: "", entradas: [], fgts: null, fgtsUsa: false, via: "", banco: "", bancoTexto: "", origem: "", credito: "",
+  valor: null, sinal: null, sinalVenc: "", sinalData: "", entradas: [], fgts: null, fgtsUsa: false, via: "", banco: "", bancoTexto: "", origem: "", credito: "", clt: "", permutaTem: false, permuta: null,
 });
 
 /** Total minus what is already allocated: the balance that goes to the bank (or to the deed). */
 export const saldoDe = (s: ComposicaoState): number =>
-  (s.valor ?? 0) - (s.sinal ?? 0) - s.entradas.reduce((a, e) => a + (e.valor ?? 0), 0) - (s.fgts ?? 0);
+  (s.valor ?? 0) - (s.sinal ?? 0) - s.entradas.reduce((a, e) => a + (e.valor ?? 0), 0) - (s.fgts ?? 0) - (s.permuta ?? 0);
 
 export type ErrosComposicao = Partial<Record<"valor" | "sinal" | "sinalVenc" | "sinalData" | "saldo" | "banco" | "bancoTexto" | "origem" | "credito" | "via", string>> & {
   entradas?: Record<number, string>;
@@ -87,7 +93,7 @@ export function validarComposicao(s: ComposicaoState, invalidas: DatasInvalidas 
     }
   });
   if (!s.via) e.via = "Escolha como será o pagamento.";
-  if (s.valor && saldoDe(s) < 0) e.saldo = "Os valores somam mais que o total da proposta. Diminua o sinal, as parcelas ou o FGTS.";
+  if (s.valor && saldoDe(s) < 0) e.saldo = "Os valores somam mais que o total da proposta. Diminua o sinal, as parcelas, o FGTS ou a permuta.";
   if (s.via === "financiamento_bancario") {
     if (!s.banco) e.banco = "Escolha o banco.";
     if (s.banco === "outro" && !s.bancoTexto.trim()) e.bancoTexto = "Diga qual é o banco.";
@@ -108,6 +114,8 @@ export function toComposicao(s: ComposicaoState): Composicao {
     fgts_centavos: s.fgts ?? 0,
     // "FGTS: Sim" with no amount yet; with an amount the amount says it, and "Não" is simply the absence of both.
     ...(s.fgtsUsa && !s.fgts ? { usa_fgts: true } : {}),
+    ...(s.permuta ? { permuta_centavos: s.permuta } : s.permutaTem ? { tem_permuta: true } : {}),
+    ...(fin && s.clt ? { comprador_clt: s.clt === "sim" } : {}),
     saldo: { valor_centavos: Math.max(0, saldoDe(s)), via: s.via || "escritura" },
     ...(fin ? { banco: s.banco, ...(s.banco === "outro" ? { banco_texto: s.bancoTexto.trim() } : {}), ...(s.origem ? { origem_financiamento: s.origem } : {}),
       ...(s.credito === "app_do_banco" || s.credito === "com_a_one" ? { credito_aprovado_origem: s.credito } : {}) } : {}),
@@ -120,7 +128,8 @@ export function deComposicao(c: Composicao): ComposicaoState {
     valor: c.valor_proposto_centavos, sinal: c.sinal.valor_centavos || null, sinalVenc: c.sinal.vencimento, sinalData: c.sinal.data ?? "",
     entradas: c.entradas.map((e) => ({ valor: e.valor_centavos, marco: e.marco, data: e.data ?? "", dias: e.dias ?? null, apos: e.apos ?? "" })), fgts: c.fgts_centavos || null, fgtsUsa: !!c.usa_fgts || c.fgts_centavos > 0,
     via: c.saldo.via as ComposicaoState["via"], banco: c.banco ?? "", bancoTexto: c.banco_texto ?? "", origem: c.origem_financiamento ?? "",
-    credito: c.credito_aprovado_origem ?? "",
+    credito: c.credito_aprovado_origem ?? "", clt: c.comprador_clt == null ? "" : c.comprador_clt ? "sim" : "nao",
+    permutaTem: temPermuta(c), permuta: c.permuta_centavos || null,
   };
 }
 
@@ -197,9 +206,11 @@ function ViaCards({ id, value, onChange, erro }: { id: string; value: Composicao
   );
 }
 
+export const SIM_NAO: Opcao[] = [{ valor: "sim", rotulo: "Sim" }, { valor: "nao", rotulo: "Não" }];
+
 const ORDEM_BANCOS = ["caixa", "itau", "bradesco", "santander", "banco_do_brasil"];
 /** The wizard lists the banks the way the approved screen does: Caixa, Itaú, Bradesco, Santander, Banco do Brasil, then the others, "Outro" last. */
-function ordemDosBancos(bancos: Opcao[]): Opcao[] {
+export function ordemDosBancos(bancos: Opcao[]): Opcao[] {
   const peso = (b: Opcao) => (b.valor === "outro" ? 1000 : ORDEM_BANCOS.indexOf(b.valor) >= 0 ? ORDEM_BANCOS.indexOf(b.valor) : 100);
   return [...bancos].sort((a, b) => peso(a) - peso(b));
 }
@@ -215,6 +226,8 @@ export function resumoCondicoes(s: ComposicaoState, catalogo: Catalogo): string 
   if (outras.length) partes.push(outras.length === 1 ? "mais 1 parcela" : `mais ${outras.length} parcelas`);
   if (s.fgts) partes.push(`FGTS ${brl(s.fgts)}`);
   else if (s.fgtsUsa) partes.push("FGTS (valor a definir)");
+  if (s.permuta) partes.push(`permuta ${brl(s.permuta)}`);
+  else if (s.permutaTem) partes.push("permuta (valor a definir)");
   if (s.valor != null) partes.push(`${fin ? "financiamento" : "saldo na escritura"} ${brl(Math.max(0, saldoDe(s)))}`);
   return partes.join(" · ");
 }
@@ -251,10 +264,11 @@ export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia
   // The optional parts of the plain (drawer) form start closed unless the proposal already has them.
   const [comSinal, setComSinal] = useState((value.sinal ?? 0) > 0);
   const [comFgts, setComFgts] = useState(value.fgtsUsa);
+  const [comPermuta, setComPermuta] = useState(value.permutaTem);
   const [comParcelas, setComParcelas] = useState(value.entradas.length > 0);
   /** Paying cash drops everything that only belongs to a financed sale (the bank, who it is made with), so nothing stale is sent. */
   const trocarVia = (v: ComposicaoState["via"]) => set(v === "escritura"
-    ? { via: v, banco: "", bancoTexto: "", origem: "", credito: "", entradas: value.entradas.map((e) => (e.marco.includes("financiamento") ? { ...e, marco: "", dias: null, apos: "" } : e.apos.includes("financiamento") ? { ...e, apos: "" } : e)) }
+    ? { via: v, banco: "", bancoTexto: "", origem: "", credito: "", clt: "", entradas: value.entradas.map((e) => (e.marco.includes("financiamento") ? { ...e, marco: "", dias: null, apos: "" } : e.apos.includes("financiamento") ? { ...e, apos: "" } : e)) }
     : { via: v, entradas: value.entradas.map((e) => (catalogo.marcos_da_entrada.some((m) => m.valor === e.marco && m.so === "a_vista") ? { ...e, marco: "", dias: null, apos: "" }
         : catalogo.marcos_da_entrada.some((m) => m.valor === e.apos && m.so === "a_vista") ? { ...e, apos: "" } : e)) });
   const setEntrada = (i: number, patch: Partial<ComposicaoState["entradas"][number]>) =>
@@ -357,6 +371,8 @@ export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia
           ) : null}
           <Escolhas id={`${id}-credito`} legenda="Crédito já aprovado?" botoes value={value.credito} onChange={(v) => set({ credito: v })} erro={erros.credito}
             opcoes={[...(catalogo.origens_credito ?? []).map((o) => ({ valor: o.valor, rotulo: `Sim, ${o.rotulo.charAt(0).toLowerCase()}${o.rotulo.slice(1)}` })), { valor: "nao", rotulo: "Ainda não" }]} />
+          <Escolhas id={`${id}-clt`} legenda="O comprador é CLT?" botoes value={value.clt} onChange={(v) => set({ clt: v })}
+            dica="Quem é CLT comprova a renda com os três últimos holerites." opcoes={SIM_NAO} />
         </div>
       ) : null}
 
@@ -389,12 +405,20 @@ export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia
             ) : null}
           </div>
 
+          <div className="space-y-3">
+            <Escolhas id={`${id}-permuta-tem`} legenda="Tem permuta?" dica="Quando um imóvel entra como parte do pagamento." value={value.permutaTem ? "sim" : "nao"}
+              onChange={(v) => set(v === "sim" ? { permutaTem: true } : { permutaTem: false, permuta: null })} opcoes={SIM_NAO} />
+            {value.permutaTem ? (
+              <div className={SEED_GRANDE}><MoneyInput id={`${id}-permuta`} label="Valor do imóvel dado em permuta" hint="Opcional. Pode deixar em branco se ainda não souber." value={value.permuta} onChange={(v) => set({ permuta: v })} /></div>
+            ) : null}
+          </div>
+
           <div role="status" data-testid="saldo" className={cx("rounded-lg border px-4 py-3", saldo < 0 ? "border-destructive bg-destructive/10" : "border-border bg-muted/40")}>
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 text-base">
               <span className="font-medium">{rotuloSaldo}</span>
               <strong className="tabular-nums">{value.valor == null ? "—" : brl(Math.max(0, saldo))}</strong>
             </div>
-            <p className="mt-1 text-sm text-muted-foreground">Calculado: o total menos o sinal, a entrada e o FGTS.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Calculado: o total menos o sinal, a entrada, o FGTS e a permuta.</p>
           </div>
           {erros.saldo ? <p role="alert" className="text-base font-medium">{erros.saldo}</p> : null}
 
@@ -429,6 +453,13 @@ export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia
           </div>
         ) : <div><Mais onClick={() => { setComFgts(true); set({ fgtsUsa: true }); }}>Adicionar FGTS</Mais></div>}
 
+        {comPermuta ? (
+          <div className="w-full space-y-2">
+            <div className={SEED_GRANDE}><MoneyInput id={`${id}-permuta`} label="Valor do imóvel dado em permuta" hint="Pode deixar em branco se ainda não souber." value={value.permuta} onChange={(v) => set({ permuta: v })} /></div>
+            <Tirar onClick={() => { setComPermuta(false); set({ permuta: null, permutaTem: false }); }}>Tirar a permuta</Tirar>
+          </div>
+        ) : <div><Mais onClick={() => { setComPermuta(true); set({ permutaTem: true }); }}>Adicionar permuta</Mais></div>}
+
         {comParcelas ? (
           <div className="w-full space-y-4">
             {value.entradas.map((_, i) => parcela(i, `Parcela ${i + 1}`, (v) => setEntrada(i, { valor: v }), tirarParcela(i, true)))}
@@ -441,6 +472,7 @@ export function ComposicaoForm({ id, value, onChange, erros, catalogo, travarVia
         <span><span className="text-muted-foreground">Total </span><strong className="tabular-nums">{value.valor == null ? "—" : brl(value.valor)}</strong></span>
         {(value.sinal ?? 0) > 0 ? <span><span className="text-muted-foreground">Sinal </span><strong className="tabular-nums">{brl(value.sinal)}</strong></span> : null}
         {(value.fgts ?? 0) > 0 ? <span><span className="text-muted-foreground">FGTS </span><strong className="tabular-nums">{brl(value.fgts)}</strong></span> : null}
+        {(value.permuta ?? 0) > 0 ? <span><span className="text-muted-foreground">Permuta </span><strong className="tabular-nums">{brl(value.permuta)}</strong></span> : null}
         <span className="font-medium">{fin ? "Saldo que o banco financia" : value.via ? "Saldo a pagar na escritura" : "Saldo"}: {value.valor == null ? "—" : <strong className="tabular-nums">{brl(Math.max(0, saldo))}</strong>}</span>
       </div>
       {erros.saldo ? <p role="alert" className="text-base font-medium">{erros.saldo}</p> : null}

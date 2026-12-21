@@ -16,6 +16,8 @@ from typing import Any, Iterable, Mapping, Optional
 from noctusai_lib.domain.real_estate import processo_venda as pack
 from noctusai_lib.domain.state_machine import Code
 
+from app.modules.condominios.nomes import titulo_do_caso
+
 from . import catalog, documentos_etapas, rotulos
 from .domain import (
     Caller, Processo, Rodada, etapa_exibida, etapa_principal, fatos, prazo_situacao, proxima_acao_mais_urgente, responsavel_atual,
@@ -39,7 +41,7 @@ SEM_IMOVEL_TITULO = "Sem imóvel vinculado"
 
 def _titulo_do_imovel(p: Processo, imovel: Optional[Mapping[str, Any]]) -> Optional[str]:
     """What the screens print as the property's name. A sale registered without one (partnership) says so in plain words, never a blank."""
-    return SEM_IMOVEL_TITULO if not p.imovel_codigo else (imovel or {}).get("titulo")
+    return SEM_IMOVEL_TITULO if not p.imovel_codigo else titulo_do_caso(p.imovel_codigo, imovel)
 
 
 def eventos_publicos() -> tuple[str, ...]:
@@ -58,6 +60,8 @@ def _pessoa(nomes: Mapping[str, Mapping[str, Any]], uid: Optional[str]) -> Optio
 def ids_de_texto(p: Processo) -> set[str]:
     """Every text-body id the process references (so ONE read resolves them all)."""
     ids: set[str] = {p.comprador_texto_id} if p.comprador_texto_id else set()
+    if p.corretor_parceiro_texto_id:
+        ids.add(p.corretor_parceiro_texto_id)
     if (p.escrevente or {}).get("nome_texto_id"):
         ids.add(p.escrevente["nome_texto_id"])
     for e in p.eventos:
@@ -226,7 +230,7 @@ def ficha(p: Processo, *, caller: Caller, hoje: date, nomes: Mapping[str, Mappin
         "imovel": {"codigo": p.imovel_codigo, "titulo": _titulo_do_imovel(p, imovel), "valor_tabela_centavos": (imovel or {}).get("valor_tabela_centavos")},
         "comprador": {"nome": textos.get(p.comprador_texto_id or "")}, "vendedor": None,
         "corretor": _pessoa(nomes, p.corretor_user_id), "valor_proposto_centavos": p.valor_proposto_centavos,
-        "escrevente": escrevente_visto(p, textos),
+        "escrevente": escrevente_visto(p, textos), "corretor_parceiro": textos.get(p.corretor_parceiro_texto_id or ""),
         "etapa_principal": ep, "etapa_manual": etapa_manual(p, nomes, textos), "regua": regua(p), "trilhas": trilhas, "documentos_por_etapa": documentos_etapas.checklist(p, hoje=hoje),
         "proposta": {"rodada_atual": ult.n if ult else None, "ultima": _rodada(ult, nomes, textos) if ult else None,
                      "rodadas": [_rodada(r, nomes, textos) for r in p.rodadas],

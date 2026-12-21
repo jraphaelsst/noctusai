@@ -802,7 +802,8 @@ class ProcessoServico:
             nomes_q = self._nomes(caller.org_id, {p.corretor_user_id or "" for p in escolhidos}) if caller.is_staff else {}
 
             def casa(p: Processo) -> bool:
-                alvo = [p.imovel_codigo or "", (imoveis.get(p.imovel_codigo) or {}).get("titulo") or ""]
+                im = imoveis.get(p.imovel_codigo) or {}
+                alvo = [p.imovel_codigo or "", im.get("titulo") or "", im.get("condominio") or ""]
                 if caller.is_staff:
                     alvo += [textos_all.get(p.comprador_texto_id or "", ""), (nomes_q.get(p.corretor_user_id or "") or {}).get("nome") or ""]
                 return any(termo in dobrar(a) for a in alvo)

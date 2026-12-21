@@ -70,7 +70,9 @@ export interface PropostaSugerida {
 
 export type FormaPagamento = "financiado" | "a_vista";
 export type OrigemCredito = "banco" | "conosco";
-export interface CreditoLead { aprovado: boolean; origem: OrigemCredito | null; aprovado_em: string | null; recusas: number }
+export interface CreditoLead { aprovado: boolean; origem: OrigemCredito | null; aprovado_em: string | null; recusas: number;
+  /** What decides the documents of the financing, as far as somebody said (null = not asked): carried into the proposal form. */
+  banco?: string | null; usa_fgts?: boolean | null; clt?: boolean | null }
 
 /** The property a proposal starts with: a visited property, or `perguntar` = the form asks which one. */
 export type ImovelDaProposta = Imovel | "perguntar";

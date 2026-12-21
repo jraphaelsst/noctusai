@@ -71,6 +71,7 @@ export interface Caso {
   /** Sinal, Entrada, FGTS and the financing balance of the agreed (else the latest) proposal, as `[label, text]`; empty when the server does not carry it. */
   valoresDoPagamento: [string, string][];
   /** The clerk of a cash sale as the server says it (`null` = none chosen); `podeEscrevente` = this person may set it on this sale. */
+  corretorParceiro?: string | null;
   escrevente?: { codigo: string; rotulo: string; nome: string | null } | null;
   podeEscrevente?: boolean;
   podeVincularImovel?: boolean;
@@ -178,7 +179,7 @@ export function montarCaso(ficha: ProcessoFicha | undefined, status: ProcessoSta
       etapaAtual: ficha.regua?.find((e) => e.estado === "em_andamento")?.trilha ?? null,
       concorrentes: ficha.concorrentes?.length ?? 0,
       proximaAcao: proximaAcaoDe(ficha),
-      escrevente: ficha.escrevente ?? null, podeEscrevente: !!ficha.pode?.definir_escrevente, podeVincularImovel: !!ficha.pode?.vincular_imovel,
+      corretorParceiro: ficha.corretor_parceiro ?? null, escrevente: ficha.escrevente ?? null, podeEscrevente: !!ficha.pode?.definir_escrevente, podeVincularImovel: !!ficha.pode?.vincular_imovel,
       arquivado: !!ficha.arquivado, podeArquivar: !!ficha.pode?.arquivar, podeDesarquivar: !!ficha.pode?.desarquivar,
       anuncio: ficha.anuncio ?? null,
     };

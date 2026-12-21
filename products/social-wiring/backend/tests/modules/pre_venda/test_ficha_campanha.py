@@ -26,13 +26,21 @@ def _eventos(mundo, cid):
     return mundo.servico.carregar(ORG, cid).eventos
 
 
-# ----------------------------------------------------------------------------- 1. the reference apart from the title
+# ----------------------------------------------------------------------------- 1. the title: reference and condomínio
 
 
-def test_referencia_vem_separada_do_titulo(mundo):
+def test_titulo_do_lead_e_referencia_e_condominio(mundo):
+    """Owner 2026-12-21: `REF - condomínio`; the ad title only stands in when the property has no condomínio."""
+    _vista(mundo, "ONE0002", titulo="Casa ampla com piscina", condominio="São Paulo II")
+    cid = mundo.caso(imovel="ONE0002")
+    assert mundo.ler(cid)["imovel"]["titulo"] == "ONE0002 - São Paulo II"
+    assert mundo.get("?aba=todos").json()["itens"][0]["imovel"]["titulo"] == "ONE0002 - São Paulo II"
+
+
+def test_sem_condominio_o_titulo_e_referencia_e_anuncio(mundo):
     _vista(mundo, "ONE0001", titulo="Casa ampla com piscina")
     cid = mundo.caso(imovel="ONE0001")
-    assert mundo.ler(cid)["imovel"] == {"codigo": "ONE0001", "titulo": "Casa ampla com piscina", "valor_centavos": 90000000, "referencia": "ONE0001"}
+    assert mundo.ler(cid)["imovel"] == {"codigo": "ONE0001", "titulo": "ONE0001 - Casa ampla com piscina", "valor_centavos": 90000000, "referencia": "ONE0001"}
 
 
 def test_lancamento_sem_registro_no_vista_e_so_um_nome(mundo):

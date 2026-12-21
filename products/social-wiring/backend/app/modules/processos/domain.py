@@ -198,6 +198,7 @@ class Processo:
     anuncio_pendente: Optional[str] = None        # the property's ad action still owed (`retirar` | `reativar` | None): the last `anuncio_pendencia_definida`
     anuncio_fora: bool = False                    # the ad was taken off (a recorded "Feito" of `retirar`, not yet put back)
     anuncio_desde: Optional[int] = None           # the event (version) that recorded the action still owed
+    corretor_parceiro_texto_id: Optional[str] = None      # the outside broker who shares the sale (a typed name, never a user)
     escrevente: Optional[dict[str, Any]] = None   # {codigo, nome_texto_id}: the clerk of a CASH sale (`proposta_registrada` / `escrevente_definido`); dropped when the form turns financed
     arquivamento: Optional[dict[str, Any]] = None  # {motivo_texto_id, em, por} of the archiving in force
     etapa_manual: Optional[dict[str, Any]] = None  # the board position a person chose (see `etapa_exibida`): {para, de, derivada, motivo_texto_id, em, por}
@@ -263,6 +264,7 @@ def _apply_evento(p: Processo, e: StoredEvent) -> None:
         p.rodadas = [Rodada(1, "comprador", d["composicao"], d.get("validade"), e.occurred_at, ator, banco_texto_id=d.get("banco_texto_id"))]
         p.proxima_acao_proposta = d.get("proxima_acao")
         p.escrevente = d.get("escrevente") or None
+        p.corretor_parceiro_texto_id = d.get("corretor_parceiro_texto_id")
         p.caso_id = d.get("caso_id")                         # None only for a processo registered before the lead became required
         return
     if t == "imovel_vinculado":
@@ -596,6 +598,7 @@ def validar_composicao(comp: Mapping[str, Any], *, forma: Optional[str] = None, 
     sinal = dict(comp["sinal"])
     entradas = [dict(e) for e in comp.get("entradas") or []]
     fgts = comp.get("fgts_centavos") or 0
+    permuta = comp.get("permuta_centavos") or 0
     saldo = dict(comp["saldo"])
     via = saldo["via"]
     if via not in ("financiamento_bancario", "escritura"):
@@ -630,7 +633,7 @@ def validar_composicao(comp: Mapping[str, Any], *, forma: Optional[str] = None, 
             raise invalid("campo_invalido", "A data da entrada é obrigatória (e só vale) quando o marco é uma data.", chave=f"entradas[{i}].data")
         if e["valor_centavos"] <= 0:
             raise invalid("campo_invalido", "Valor inválido para entrada.valor_centavos.", chave=f"entradas[{i}].valor_centavos")
-    soma = sinal["valor_centavos"] + sum(e["valor_centavos"] for e in entradas) + fgts + saldo["valor_centavos"]
+    soma = sinal["valor_centavos"] + sum(e["valor_centavos"] for e in entradas) + fgts + permuta + saldo["valor_centavos"]
     if soma != valor:
         raise invalid("composicao_nao_confere", esperado=valor, soma=soma, diferenca_centavos=valor - soma)
     assinatura = comp.get("assinatura_financiamento_data")
@@ -671,6 +674,12 @@ def validar_composicao(comp: Mapping[str, Any], *, forma: Optional[str] = None, 
     out = {"valor_proposto_centavos": valor, "sinal": sinal, "entradas": entradas, "fgts_centavos": fgts, "saldo": saldo}
     if comp.get("usa_fgts") is True and fgts == 0:
         out["usa_fgts"] = True            # "FGTS: Sim, valor a definir". With a value the amount says it; false is the default: neither is stored.
+    if permuta:
+        out["permuta_centavos"] = permuta
+    elif comp.get("tem_permuta") is True:
+        out["tem_permuta"] = True         # "Permuta: Sim, valor a definir", the same shape as the FGTS
+    if financiado and comp.get("comprador_clt") is not None:
+        out["comprador_clt"] = comp["comprador_clt"]
     for k in ("banco", "origem_financiamento", "assinatura_financiamento_data"):
         if comp.get(k) is not None:
             out[k] = comp[k]
@@ -688,6 +697,12 @@ def usa_fgts(comp: Optional[Mapping[str, Any]]) -> bool:
     """Whether a composition says the buyer uses FGTS: an amount, or the explicit "sim" without one yet. Old events carry neither key."""
     c = comp or {}
     return bool(c.get("usa_fgts")) or (c.get("fgts_centavos") or 0) > 0
+
+
+def tem_permuta(comp: Optional[Mapping[str, Any]], modalidade: Optional[str] = None) -> bool:
+    """Whether the deal is a swap: a value for the property given in exchange, the explicit "sim" without one, or the `permuta` modality."""
+    c = comp or {}
+    return modalidade == "permuta" or bool(c.get("tem_permuta")) or (c.get("permuta_centavos") or 0) > 0
 
 
 def forma_da_composicao(comp: Mapping[str, Any], atual: Optional[str]) -> Optional[str]:
@@ -872,11 +887,13 @@ def decidir_criacao(body: Mapping[str, Any], caller: Caller, ctx: Ctx, processo_
     _texto(ctx, d, "comprador_documento", "comprador_documento", body.get("comprador_documento"))
     banco_txt = _texto(ctx, d, "banco_texto", "banco_texto", body["composicao"].get("banco_texto")) if comp.get("banco") == "outro" else None
     escrevente = _escrevente(ctx, d, body.get("escrevente"), forma)
+    parceiro = _texto(ctx, d, "corretor_parceiro_nome", "corretor_parceiro_nome", (body.get("corretor_parceiro_nome") or "").strip() or None)
     dono = _donos_ou_erro(ctx)
     d.eventos.append(("proposta_registrada", {
         "para": para, "imovel_codigo": codigo_imovel, "sem_imovel": sem_imovel, "corretor_user_id": corretor, "forma": forma,
         "validade": body.get("validade"), "composicao": _sem_texto_livre(comp), "comprador_texto_id": comprador,
         "condicoes_texto_id": condicoes, "banco_texto_id": banco_txt, "origem": "corretor" if not caller.is_staff else "equipe", "escrevente": escrevente,
+        **({"corretor_parceiro_texto_id": parceiro} if parceiro else {}),
         "proxima_acao": _meta_proxima(dono, "avaliar_proposta", _mais_dias(ctx.hoje, 1)),
         "caso_id": body["caso_id"],                         # the lead the proposal comes from: IN the first event (one append, one transaction)
     }))
@@ -1367,6 +1384,10 @@ _OBRIGATORIOS: dict[str, tuple[str, ...]] = {
 }
 
 
+#: The longest term a notary's return may be typed with (a typo guard, not a business rule).
+PRAZO_DEVOLUCAO_MAX_DIAS = 365
+
+
 def _decidir_edge_da_trilha(evento: str, chave: str, body: Mapping[str, Any], p: Processo, caller: Caller, ctx: Ctx) -> Decisao:
     if p.fase != "em_andamento":
         raise conflict("transicao_invalida", de=p.estado, para=None)
@@ -1380,6 +1401,9 @@ def _decidir_edge_da_trilha(evento: str, chave: str, body: Mapping[str, Any], p:
     faltando = [c for c in _OBRIGATORIOS.get(evento, ()) if campos.get(c) in (None, "")]
     if faltando:
         raise invalid("campo_invalido", f"Informe: {', '.join(faltando)}.", chave=faltando[0], faltando=faltando)
+    prazo_devolucao = campos.get("escritura_prazo_devolucao_dias") if evento == "escritura_assinada" else None
+    if prazo_devolucao is not None and not 1 <= prazo_devolucao <= PRAZO_DEVOLUCAO_MAX_DIAS:
+        raise invalid("campo_invalido", f"O prazo de devolução deve ficar entre 1 e {PRAZO_DEVOLUCAO_MAX_DIAS} dias.", chave="escritura_prazo_devolucao_dias")
     if evento == "itbi_guia_emitida":
         municipio_id = campos["itbi_municipio"]
         municipio = next((t.texto for t in d.textos if t.id == municipio_id), None)
@@ -1404,6 +1428,10 @@ def _decidir_edge_da_trilha(evento: str, chave: str, body: Mapping[str, Any], p:
     if body.get("documento_ids"):
         data["documento_ids"] = [str(x) for x in body["documento_ids"]]
     d.eventos.append((evento, data))
+    if prazo_devolucao is not None:                                # the typed days become the track's deadline, counted from the signing
+        tid = _texto(ctx, d, "proxima_acao", "proxima_acao", f"Prazo: {catalog.rotulo_trilha(chave)}")
+        d.eventos.append(("proxima_acao_definida", {"trilha": chave, "proxima_acao": {
+            "responsavel_user_id": None, "texto_id": tid, "prazo": _mais_dias(ctx.hoje, prazo_devolucao).isoformat()}}))
     d.congelar_aliquota = evento == "nota_fiscal_emitida"
     # `etapa_mudou` goes to the corretor when the DERIVED main stage changes (contract § 9)
     depois = _simular(p, evento, data)

@@ -215,12 +215,13 @@ CAMPOS: dict[str, str] = {
     "rodada": "Rodada", "usa_fgts": "Usa FGTS", "valor": "Valor", "valor_financiado": "Valor financiado", "vencimento": "Vencimento",
     "versao_gerada_em": "Versão gerada em", "versao_vigente": "Versão em vigor",
     "registro_via": "Registro", "chaves_prazo_dias": "Dias até a entrega das chaves",
+    "escritura_prazo_devolucao_dias": "Prazo do cartório para devolver a escritura (em dias)",
 }
 
 OPCOES: dict[str, str] = {
     "app_do_banco": "No aplicativo do banco", "aprovado_em_outro_lugar": "Já aprovado em outro lugar", "com_a_one": "Pela One",
     "ja_aprovado_fora": "Já aprovado fora", "vai_fazer_com_a_one": "Vai fazer com a imobiliária",
-    "ate_24h": "Em até 24 horas", "ate_48h": "Em até 48 horas", "data": "Em uma data", "na_assinatura": "Na assinatura",
+    "ate_24h": "Em até 24 horas", "ate_48h": "Em até 48 horas", "data": "Em uma data", "na_assinatura": "Na assinatura do contrato particular",
     "na_entrega_das_certidoes_dos_vendedores": "Na entrega das certidões dos vendedores",
     "na_assinatura_do_contrato_de_financiamento": "Na assinatura do contrato do financiamento",
     "na_apresentacao_do_boleto": "Na apresentação do boleto", "na_assinatura_da_escritura": "Na assinatura da escritura",
@@ -284,9 +285,7 @@ def rotulo_campo(codigo: str) -> str:
     return CAMPOS.get(codigo) or _humano(codigo)
 
 
-#: "When is an installment paid": the label of each marco (the down payment keeps its own "Na assinatura") and, for the EVENT marcos,
-#: the phrase a `dias_corridos` installment counts from ("30 dias corridos após a assinatura do contrato particular").
-ROTULOS_DOS_MARCOS: dict[str, str] = {"na_assinatura": "Na assinatura do contrato particular"}
+#: For the EVENT marcos of an installment, the phrase a `dias_corridos` installment counts from ("30 dias corridos após a assinatura do contrato particular").
 APOS_DOS_MARCOS: dict[str, str] = {
     "na_assinatura": "após a assinatura do contrato particular",
     "na_entrega_das_certidoes_dos_vendedores": "após a entrega das certidões dos vendedores",
@@ -297,7 +296,7 @@ APOS_DOS_MARCOS: dict[str, str] = {
 
 
 def rotulo_marco(codigo: str) -> str:
-    return ROTULOS_DOS_MARCOS.get(codigo) or rotulo_opcao(codigo)
+    return rotulo_opcao(codigo)
 
 
 def rotulo_opcao(codigo: str) -> str:

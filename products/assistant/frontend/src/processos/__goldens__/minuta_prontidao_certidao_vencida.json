@@ -167,19 +167,6 @@
             }
           },
           {
-            "chave": "certidao_fgts_regularidade",
-            "rotulo": "Regularidade do FGTS (empresas)",
-            "parte": "vendedor",
-            "etapa": "contrato",
-            "etapa_rotulo": "Contrato",
-            "motivo": "vencida",
-            "falta_de": [],
-            "vencida": {
-              "emitida_em": "2026-11-07",
-              "vencida_em": "2026-12-07"
-            }
-          },
-          {
             "chave": "cnd_iptu",
             "rotulo": "CND de IPTU",
             "parte": "imovel",

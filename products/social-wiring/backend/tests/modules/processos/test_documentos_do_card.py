@@ -19,7 +19,7 @@ from .test_vinculo_atendimento import atendimento, card_v1, confirmar, gerar, pr
 
 VENDEDOR, COMPRADORA = fx.vendedor().cliente_id, fx.compradora().cliente_id
 # the FGTS certificate is a company's in the generator's rule and a seller's row in the checklist: no person of the card can hold it
-CERTIDOES_DO_CHECKLIST = tuple(c for c in DO_CARD if c.startswith("certidao_") and not c.startswith("certidao_estado_civil") and c != "certidao_fgts_regularidade")
+CERTIDOES_DO_CHECKLIST = tuple(c for c in DO_CARD if c.startswith("certidao_") and not c.endswith("_comprador") and not c.startswith("certidao_estado_civil") and c != "certidao_fgts_regularidade")
 
 
 def card_com_certidoes(*pessoas_extra):
@@ -56,7 +56,7 @@ def test_a_document_of_the_card_satisfies_the_gate_and_says_where_it_came_from(m
     assert set(faltam(mundo, pid)) == {"identidade_vendedor", "matricula"}
     no_card(mundo, {VENDEDOR: {"cnh": ("d1",)}}, imovel={"matricula": ("m1",)})
     assert faltam(mundo, pid) == {} and prontidao(mundo, pid)["pronto"]
-    assert linhas(mundo, pid)["identidade_vendedor"] == {"chave": "identidade_vendedor", "rotulo": "Documento de identidade (RG e CPF, CNH ou CIN) do vendedor",
+    assert linhas(mundo, pid)["identidade_vendedor"] == {"chave": "identidade_vendedor", "rotulo": "Documento de identidade do vendedor (RG e CPF, CNH ou CIN)",
                                                              "parte": "vendedor", "completo": True, "documento_ids": ["d1"], "falta_de": [],
                                                              "vencidas": []}
     assert linhas(mundo, pid)["matricula"]["completo"]

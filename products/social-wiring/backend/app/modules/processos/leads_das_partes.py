@@ -157,6 +157,7 @@ class PessoaDoLead:
     nome_cadastro: Optional[str] = None
     conjuge_cliente_id: Optional[str] = None
     certidoes: list[Any] = field(default_factory=list)
+    estado_civil: Optional[str] = None
 
 
 class LeadsSW(Protocol):
@@ -552,7 +553,7 @@ def pessoas_dos_lados(leads: LeadsSW, org_id: str, p: Any) -> dict[str, list[Pes
     if not todos:
         return {k: [] for k in por_lado}
     gente, certidoes = leads.pessoas(org_id, todos), leads.certidoes(org_id, todos)
-    return {k: [PessoaDoLead(c, gente[c].nome, None, casais.get(c), certidoes.get(c, [])) for c in ids if c in gente]
+    return {k: [PessoaDoLead(c, gente[c].nome, None, casais.get(c), certidoes.get(c, []), gente[c].estado_civil) for c in ids if c in gente]
             for k, ids in por_lado.items()}
 
 

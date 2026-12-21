@@ -55,6 +55,7 @@ export function Resumo({ caso, faltando, linhaPublica, passos, ctx }: { caso: Ca
     ["Pagamento", caso.pagamento],
     ["Banco (agente financeiro)", caso.banco],
     ...(caso.escrevente ? ([["Escrevente", caso.escrevente.nome ?? caso.escrevente.rotulo]] as [string, React.ReactNode][]) : []),
+    ["Corretor parceiro", caso.corretorParceiro ?? null],
     ...caso.valoresDoPagamento,
     ["Responsável", quem?.nome ?? null],
     ...icones.fatos,

@@ -137,6 +137,13 @@ class ProcessoIn(Base):
     forma_pagamento: Optional[Literal["financiado", "a_vista"]] = None
 
 
+class PedirCreditoIn(Base):
+    """What decides the documents of the financing (Marina 2026-12-21). All optional: an unanswered one never stops the step."""
+    banco: Optional[StrictStr] = Field(default=None, max_length=40)
+    usa_fgts: Optional[StrictBool] = None
+    clt: Optional[StrictBool] = None
+
+
 class RecusarCreditoIn(Base):
     proximo: Literal["tentar_de_novo", "pagar_a_vista", "encerrar"]
     volta_em: Optional[date] = None                      # only "tentar_de_novo"
@@ -206,7 +213,7 @@ class VazioIn(Base):
 MODELOS: dict[str, type[Base]] = {
     "designar": DesignarIn, "marcar_visita": MarcarVisitaIn, "visita_resultado": VisitaResultadoIn, "continuar_conversa": ContinuarConversaIn,
     "marcar_sem_resposta": VazioIn, "cliente_respondeu": VazioIn, "tentar_depois": TentarDepoisIn, "encerrar": EncerrarIn, "reabrir": VazioIn,
-    "registrar_proposta": ProcessoIn, "pedir_credito": VazioIn, "credito_ja_aprovado": VazioIn, "aprovar_credito": VazioIn, "recusar_credito": RecusarCreditoIn,
+    "registrar_proposta": ProcessoIn, "pedir_credito": PedirCreditoIn, "credito_ja_aprovado": VazioIn, "aprovar_credito": VazioIn, "recusar_credito": RecusarCreditoIn,
     "conferir": ConferirIn, "anotar": AnotarIn, "salvar_perfil": SalvarPerfilIn,
     "remarcar": RemarcarIn, "definir_passo": DefinirPassoIn,
 }

@@ -26,7 +26,7 @@
           "arquivado": false,
           "imovel": {
             "codigo": "AP001",
-            "titulo": "Apartamento 1"
+            "titulo": "AP001 - Apartamento 1"
           },
           "etapa_didatica": {
             "rotulo": "Proposta",

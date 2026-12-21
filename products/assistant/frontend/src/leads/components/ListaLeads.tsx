@@ -26,8 +26,8 @@ const CAMPO = WORK_TOOLBAR_FIELD;
 const VISOES = [["lista", "Lista"], ["kanban", "Kanban"]] as const;
 const COLUNAS_ABERTAS: Situacao[] = ORDEM_SITUACOES.filter((s) => s !== "encerrado");
 
-/** The property on a row: its reference first when it has one (same line, same size: the row does not grow), else just the name. */
-const imovelDaLinha = (i: ItemLead["imovel"]): React.ReactNode => (i ? <>{i.referencia ? <><span className="tabular-nums">{i.referencia}</span> · </> : null}<span>{i.titulo}</span></> : "Sem imóvel");
+/** The property on a row: the title the server composes (`REF - condomínio`, or just a launch's name). */
+const imovelDaLinha = (i: ItemLead["imovel"]): React.ReactNode => (i ? <span>{i.titulo}</span> : "Sem imóvel");
 
 /** What to do now: the task, else where the lead stands (an ended one says why: the reason the person chose). */
 const oQueFazer = (i: ItemLead): string => i.tarefa ?? (i.encerramento?.motivo ? `${i.rotulo}: ${i.encerramento.motivo}` : i.rotulo);

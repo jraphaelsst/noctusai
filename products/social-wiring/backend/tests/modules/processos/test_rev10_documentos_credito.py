@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from app.modules.processos import documentos_etapas as de
 
-from .conftest import CORRETOR_A, GILSON, composicao_financiada, proposta
+from .conftest import CORRETOR_A, GILSON, ORG, composicao_financiada, proposta
 
 HOJE = date(2026, 12, 16)      # any day: these events carry no date, so no certidão here ages
 
@@ -51,7 +51,7 @@ def test_marks_are_recorded_and_a_missing_document_warns_without_blocking(mundo)
     r = mundo.post(f"/{pid}/documentos/marcas", {"categoria": "pacto_antenupcial_comprador", "parte": "comprador", "situacao": "nao_se_aplica"}, GILSON)
     assert r.status_code in (200, 201), r.text
     ficha = mundo.get(f"/{pid}", GILSON).json()["data"]
-    nova = next(e for e in ficha["documentos_por_etapa"] if e["etapa"] == "em_negociacao")
+    nova = next(e for e in ficha["documentos_por_etapa"] if e["etapa"] == "nova")
     pacto = next(i for i in nova["itens"] if i["chave"] == "pacto_antenupcial_comprador")
     assert pacto["situacao"] == "nao_se_aplica"
     avisados = [i for i in ficha["passos_possiveis"] if i.get("documentos_faltando")]
@@ -68,3 +68,17 @@ def test_a_financed_proposal_needs_the_credit_already_approved(mundo):
     assert r.status_code == 422 and r.json()["code"] == "credito_aprovado_obrigatorio", r.text
     ok = mundo.post("", proposta(composicao=composicao_financiada(credito_aprovado_origem="com_a_one")), CORRETOR_A)
     assert ok.status_code == 201, ok.text
+
+
+def test_the_swap_and_the_clt_answer_are_stored_and_the_sum_counts_the_property_given(mundo):
+    comp = composicao_financiada(credito_aprovado_origem="com_a_one", comprador_clt=False, permuta_centavos=20_000_000,
+                                 saldo={"valor_centavos": 55_000_000, "via": "financiamento_bancario"})
+    r = mundo.post("", proposta(composicao=comp), CORRETOR_A)
+    assert r.status_code == 201, r.text
+    pid = r.json()["data"]["processo_id"]
+    guardada = mundo.servico.carregar(ORG, pid).rodadas[-1].composicao
+    assert guardada["permuta_centavos"] == 20_000_000 and guardada["comprador_clt"] is False and "tem_permuta" not in guardada
+    itens = {i["chave"] for e in mundo.get(f"/{pid}", GILSON).json()["data"]["documentos_por_etapa"] for i in e["itens"]}
+    assert {"extrato_bancario_comprador", "matricula_permuta", "serasa_crednet_comprador"} <= itens and "holerites_comprador" not in itens
+    errada = mundo.post("", proposta(composicao=composicao_financiada(permuta_centavos=1)), CORRETOR_A)
+    assert errada.status_code == 422 and errada.json()["code"] == "composicao_nao_confere"

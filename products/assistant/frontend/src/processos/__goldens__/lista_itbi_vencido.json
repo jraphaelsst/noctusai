@@ -52,7 +52,7 @@
           "valor_proposto_centavos": 100000000,
           "imovel": {
             "codigo": "AP002",
-            "titulo": "Casa 2"
+            "titulo": "AP002 - Casa 2"
           },
           "comprador_nome": "Helena Vasconcelos Teste",
           "corretor": {
@@ -123,7 +123,7 @@
         {
           "visao": "completa",
           "processo_id": "00000000-0000-4000-8000-000000000004",
-          "versao": 59,
+          "versao": 55,
           "fase": "em_andamento",
           "modalidade": "financiado",
           "status": {
@@ -169,7 +169,7 @@
           "valor_proposto_centavos": 100000000,
           "imovel": {
             "codigo": "AP012",
-            "titulo": "Cobertura 12"
+            "titulo": "AP012 - Cobertura 12"
           },
           "comprador_nome": "Helena Vasconcelos Teste",
           "corretor": {
@@ -303,7 +303,7 @@
           "valor_proposto_centavos": 100000000,
           "imovel": {
             "codigo": "AP003",
-            "titulo": "Sobrado 3"
+            "titulo": "AP003 - Sobrado 3"
           },
           "comprador_nome": "Helena Vasconcelos Teste",
           "corretor": {

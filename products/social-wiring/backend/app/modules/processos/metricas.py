@@ -17,6 +17,8 @@ from zoneinfo import ZoneInfo
 
 from noctusai_lib.domain.real_estate import processo_venda as pack
 
+from app.modules.condominios.nomes import titulo_do_caso
+
 from . import catalog, views
 from .domain import Processo, balde_de_prazo, responsavel_atual
 
@@ -300,7 +302,7 @@ def calcular(processos: list[Processo], *, periodo: str, hoje: date, tabela: Map
             parados.append((f, (hoje - d).days))
     parados.sort(key=lambda fd: (-fd[1], fd[0].p.id))
     nomes_dos_compradores = compradores(sorted({f.p.comprador_texto_id for f, _ in parados[:TOP_PARADOS] if f.p.comprador_texto_id})) if parados else {}
-    parados_out = [{"processo_id": f.p.id, "imovel_titulo": (imoveis.get(f.p.imovel_codigo or "") or {}).get("titulo"),
+    parados_out = [{"processo_id": f.p.id, "imovel_titulo": titulo_do_caso(f.p.imovel_codigo, imoveis.get(f.p.imovel_codigo or "")),
                     "comprador_nome": nomes_dos_compradores.get(f.p.comprador_texto_id or ""), "status": f.status, "dias_sem_movimento": n}
                    for f, n in parados[:TOP_PARADOS]]
 

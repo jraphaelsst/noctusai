@@ -14,7 +14,7 @@
           "fase": "proposta",
           "imovel": {
             "codigo": "AP006",
-            "titulo": "Imovel AP006"
+            "titulo": "AP006 - Imovel AP006"
           },
           "status": {
             "codigo": "nova",
@@ -39,7 +39,7 @@
           "fase": "cancelado",
           "imovel": {
             "codigo": "AP003",
-            "titulo": "Imovel AP003"
+            "titulo": "AP003 - Imovel AP003"
           },
           "status": {
             "codigo": "cancelada",
@@ -99,7 +99,7 @@
           "fase": "encerrado",
           "imovel": {
             "codigo": "AP001",
-            "titulo": "Apartamento 1"
+            "titulo": "AP001 - Apartamento 1"
           },
           "status": {
             "codigo": "concluida",

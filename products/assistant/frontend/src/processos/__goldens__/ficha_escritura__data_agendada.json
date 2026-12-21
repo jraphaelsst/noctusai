@@ -54,7 +54,7 @@
         "cancelamento": null,
         "imovel": {
           "codigo": "AP011",
-          "titulo": "Sobrado 11",
+          "titulo": "AP011 - Sobrado 11",
           "valor_tabela_centavos": 100000000
         },
         "comprador": {
@@ -67,6 +67,7 @@
         },
         "valor_proposto_centavos": 100000000,
         "escrevente": null,
+        "corretor_parceiro": null,
         "etapa_principal": {
           "trilha": "documentos",
           "rotulo": "Documentos e certidões",
@@ -225,6 +226,18 @@
             "trilha": null,
             "itens": [
               {
+                "chave": "identidade_comprador",
+                "rotulo": "Documento de identidade do comprador (RG e CPF, CNH ou CIN)",
+                "parte": "comprador",
+                "tipo": "pessoal",
+                "situacao": "falta",
+                "documento_ids": [],
+                "opcional": false,
+                "dado": false,
+                "trilha": null,
+                "etapa": "nova"
+              },
+              {
                 "chave": "email_comprador",
                 "rotulo": "E-mail do comprador",
                 "parte": "comprador",
@@ -233,6 +246,42 @@
                 "documento_ids": [],
                 "opcional": false,
                 "dado": true,
+                "trilha": null,
+                "etapa": "nova"
+              },
+              {
+                "chave": "certidao_estado_civil_comprador",
+                "rotulo": "Certidão de casamento do comprador (se não for casado, a de nascimento)",
+                "parte": "comprador",
+                "tipo": "pessoal",
+                "situacao": "falta",
+                "documento_ids": [],
+                "opcional": false,
+                "dado": false,
+                "trilha": null,
+                "etapa": "nova"
+              },
+              {
+                "chave": "pacto_antenupcial_comprador",
+                "rotulo": "Pacto antenupcial (se houver) do comprador",
+                "parte": "comprador",
+                "tipo": "pessoal",
+                "situacao": "falta",
+                "documento_ids": [],
+                "opcional": true,
+                "dado": false,
+                "trilha": null,
+                "etapa": "nova"
+              },
+              {
+                "chave": "comprovante_endereco_comprador",
+                "rotulo": "Comprovante de residência do comprador (do mês atual)",
+                "parte": "comprador",
+                "tipo": "pessoal",
+                "situacao": "falta",
+                "documento_ids": [],
+                "opcional": false,
+                "dado": false,
                 "trilha": null,
                 "etapa": "nova"
               },
@@ -261,7 +310,7 @@
                 "etapa": "nova"
               }
             ],
-            "faltando": 3
+            "faltando": 6
           },
           {
             "etapa": "em_negociacao",
@@ -269,33 +318,9 @@
             "trilha": null,
             "itens": [
               {
-                "chave": "identidade_comprador",
-                "rotulo": "Documento de identidade (RG e CPF, CNH ou CIN) do comprador",
-                "parte": "comprador",
-                "tipo": "pessoal",
-                "situacao": "falta",
-                "documento_ids": [],
-                "opcional": false,
-                "dado": false,
-                "trilha": null,
-                "etapa": "em_negociacao"
-              },
-              {
                 "chave": "identidade_vendedor",
-                "rotulo": "Documento de identidade (RG e CPF, CNH ou CIN) do vendedor",
+                "rotulo": "Documento de identidade do vendedor (RG e CPF, CNH ou CIN)",
                 "parte": "vendedor",
-                "tipo": "pessoal",
-                "situacao": "falta",
-                "documento_ids": [],
-                "opcional": false,
-                "dado": false,
-                "trilha": null,
-                "etapa": "em_negociacao"
-              },
-              {
-                "chave": "certidao_estado_civil_comprador",
-                "rotulo": "Certidão de nascimento ou de casamento do comprador",
-                "parte": "comprador",
                 "tipo": "pessoal",
                 "situacao": "falta",
                 "documento_ids": [],
@@ -306,24 +331,12 @@
               },
               {
                 "chave": "certidao_estado_civil_vendedor",
-                "rotulo": "Certidão de nascimento ou de casamento do vendedor",
+                "rotulo": "Certidão de casamento do vendedor (se não for casado, a de nascimento)",
                 "parte": "vendedor",
                 "tipo": "pessoal",
                 "situacao": "falta",
                 "documento_ids": [],
                 "opcional": false,
-                "dado": false,
-                "trilha": null,
-                "etapa": "em_negociacao"
-              },
-              {
-                "chave": "pacto_antenupcial_comprador",
-                "rotulo": "Pacto antenupcial (se houver) do comprador",
-                "parte": "comprador",
-                "tipo": "pessoal",
-                "situacao": "falta",
-                "documento_ids": [],
-                "opcional": true,
                 "dado": false,
                 "trilha": null,
                 "etapa": "em_negociacao"
@@ -341,20 +354,8 @@
                 "etapa": "em_negociacao"
               },
               {
-                "chave": "comprovante_endereco_comprador",
-                "rotulo": "Comprovante de endereço do comprador",
-                "parte": "comprador",
-                "tipo": "pessoal",
-                "situacao": "falta",
-                "documento_ids": [],
-                "opcional": false,
-                "dado": false,
-                "trilha": null,
-                "etapa": "em_negociacao"
-              },
-              {
                 "chave": "comprovante_endereco_vendedor",
-                "rotulo": "Comprovante de endereço do vendedor",
+                "rotulo": "Comprovante de residência do vendedor (do mês atual)",
                 "parte": "vendedor",
                 "tipo": "pessoal",
                 "situacao": "falta",
@@ -365,7 +366,7 @@
                 "etapa": "em_negociacao"
               }
             ],
-            "faltando": 6
+            "faltando": 3
           },
           {
             "etapa": "documentos",
@@ -512,18 +513,6 @@
                 "etapa": "contrato"
               },
               {
-                "chave": "certidao_fgts_regularidade",
-                "rotulo": "Regularidade do FGTS (empresas)",
-                "parte": "vendedor",
-                "tipo": "certidao",
-                "situacao": "falta",
-                "documento_ids": [],
-                "opcional": false,
-                "dado": false,
-                "trilha": "contrato",
-                "etapa": "contrato"
-              },
-              {
                 "chave": "cnd_iptu",
                 "rotulo": "CND de IPTU",
                 "parte": "imovel",
@@ -572,7 +561,7 @@
                 "etapa": "contrato"
               }
             ],
-            "faltando": 14
+            "faltando": 13
           },
           {
             "etapa": "sinal",
@@ -830,7 +819,15 @@
             "trilha": "escritura",
             "rotulo": "Escritura assinada",
             "tipo": "secundario",
-            "pede": [],
+            "pede": [
+              {
+                "chave": "escritura_prazo_devolucao_dias",
+                "rotulo": "Prazo do cartório para devolver a escritura (em dias)",
+                "tipo": "inteiro",
+                "onde": "data",
+                "obrigatorio": false
+              }
+            ],
             "bloqueado": null,
             "confirmar": null
           },

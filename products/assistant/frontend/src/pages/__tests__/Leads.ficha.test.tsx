@@ -29,13 +29,12 @@ async function abrirFicha(nome: string, opcoes: Parameters<typeof adaptador>[0] 
 }
 
 describe("a campaign lead, before it is distributed", () => {
-  it("shows the reference apart from the title, the captador and who it waits under", async () => {
+  it("titles the case with the reference and the property, and shows the captador and who it waits under", async () => {
     const { detalhes } = await abrirFicha("ficha_campanha");
     const titulo = screen.getByRole("heading", { level: 1 }).parentElement!;
-    expect(within(titulo).getByTestId("referencia")).toHaveTextContent("AP004");
-    expect(titulo).toHaveTextContent("Casa de condomínio com piscina");
+    expect(titulo).toHaveTextContent("AP004 - Casa de condomínio com piscina");   // `REF - condomínio`; this property has none, so its own name
     expect(within(detalhes).getByText("Referência").nextElementSibling).toHaveTextContent("AP004");
-    expect(within(detalhes).getByText("Imóvel").nextElementSibling).toHaveTextContent(/^Casa de condomínio com piscina$/);   // no "(AP004)" glued to the title
+    expect(within(detalhes).getByText("Imóvel").nextElementSibling).toHaveTextContent(/^AP004 - Casa de condomínio com piscina$/);
     expect(within(detalhes).getByText("Captador").nextElementSibling).toHaveTextContent("Corretor B");
     expect(within(detalhes).getByText("Responsável").nextElementSibling).toHaveTextContent("Corretor A");
     expect(within(detalhes).queryByText("Corretor")).toBeNull();

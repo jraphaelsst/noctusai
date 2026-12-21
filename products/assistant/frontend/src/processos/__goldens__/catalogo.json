@@ -112,7 +112,7 @@
         "sinal_vencimentos": [
           {
             "valor": "na_assinatura",
-            "rotulo": "Na assinatura"
+            "rotulo": "Na assinatura do contrato particular"
           },
           {
             "valor": "ate_24h",
@@ -580,7 +580,7 @@
                 "opcoes": [
                   {
                     "valor": "na_assinatura",
-                    "rotulo": "Na assinatura"
+                    "rotulo": "Na assinatura do contrato particular"
                   },
                   {
                     "valor": "ate_24h",
@@ -1026,6 +1026,11 @@
                 "chave": "pendencias",
                 "rotulo": "Pendências",
                 "tipo": "texto"
+              },
+              {
+                "chave": "escritura_prazo_devolucao_dias",
+                "rotulo": "Prazo do cartório para devolver a escritura (em dias)",
+                "tipo": "inteiro"
               }
             ],
             "guardas": []

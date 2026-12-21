@@ -123,7 +123,57 @@
             "rotulo": "Fazer proposta"
           },
           {
-            "campos": [],
+            "campos": [
+              {
+                "chave": "banco",
+                "obrigatorio": false,
+                "opcoes": [
+                  {
+                    "rotulo": "Itaú",
+                    "valor": "itau"
+                  },
+                  {
+                    "rotulo": "Bradesco",
+                    "valor": "bradesco"
+                  },
+                  {
+                    "rotulo": "Santander",
+                    "valor": "santander"
+                  },
+                  {
+                    "rotulo": "Caixa",
+                    "valor": "caixa"
+                  },
+                  {
+                    "rotulo": "Banco do Brasil",
+                    "valor": "banco_do_brasil"
+                  },
+                  {
+                    "rotulo": "C6 Bank",
+                    "valor": "c6"
+                  },
+                  {
+                    "rotulo": "Inter",
+                    "valor": "inter"
+                  },
+                  {
+                    "rotulo": "Outro",
+                    "valor": "outro"
+                  }
+                ],
+                "tipo": "enum"
+              },
+              {
+                "chave": "usa_fgts",
+                "obrigatorio": false,
+                "tipo": "booleano"
+              },
+              {
+                "chave": "clt",
+                "obrigatorio": false,
+                "tipo": "booleano"
+              }
+            ],
             "comando": "pedir_credito",
             "rotulo": "Pedir o crédito"
           },
@@ -191,8 +241,11 @@
         "credito": {
           "aprovado": false,
           "aprovado_em": null,
+          "banco": null,
+          "clt": null,
           "origem": null,
-          "recusas": 0
+          "recusas": 0,
+          "usa_fgts": null
         },
         "encerramento": null,
         "entrou_em": "2026-12-01T12:00:00+00:00",
@@ -245,7 +298,7 @@
         "imovel": {
           "codigo": "AP001",
           "referencia": "AP001",
-          "titulo": "Apartamento 3 quartos",
+          "titulo": "AP001 - Apartamento 3 quartos",
           "valor_centavos": 45000000
         },
         "origem": {
@@ -265,7 +318,7 @@
           "corretor_id": "00000000-0000-4000-8000-000000000002",
           "corretor_nome": "Corretor B",
           "imovel_codigo": "AP001",
-          "imovel_titulo": "Apartamento 3 quartos",
+          "imovel_titulo": "AP001 - Apartamento 3 quartos",
           "valor_centavos": 45000000
         },
         "proximo_passo": "O corretor vai ligar com a simulação",
@@ -285,7 +338,7 @@
           {
             "codigo": "AP001",
             "referencia": "AP001",
-            "titulo": "Apartamento 3 quartos",
+            "titulo": "AP001 - Apartamento 3 quartos",
             "valor_centavos": 45000000
           }
         ],

@@ -15,9 +15,9 @@ from tests.modules.card_hub import contrato_gerador_fixtures as fx
 from .conftest import GILSON, ORG
 
 
-def venda(mundo, *, modalidade="financiado", menos=()):
+def venda(mundo, *, modalidade="financiado", menos=(), **over):
     """Complete DATA (the generator's fixture) and every document in the system but `menos`."""
-    pid = mundo.processo_em_andamento(modalidade, contrato_aberto=True)
+    pid = mundo.processo_em_andamento(modalidade, contrato_aberto=True, **over)
     mundo.gerador = GeradorMinuta(mundo.servico, carregar_imovel=lambda *a: None, adapter=get_docx_render_adapter(real=True),
                                   politica=fx.politica_variante(1), hoje=lambda: fx.REFERENCIA, montar=lambda p, conf, imovel: fx.variante(1))
     mundo.documentar(pid, menos=menos)
@@ -81,11 +81,13 @@ def test_a_data_row_is_satisfied_by_its_mark(mundo):
     assert prontidao(mundo, pid)["documentos_faltando"] == []
 
 
-@pytest.mark.parametrize("modalidade,pede", [("financiado", True), ("a_vista", False)])
-def test_the_bank_papers_are_asked_only_of_a_financed_sale(mundo, modalidade, pede):
-    pid = venda(mundo, modalidade=modalidade, menos=("ficha_banco_comprador", "comprovante_renda_comprador"))
-    chaves = {f["chave"] for f in prontidao(mundo, pid)["documentos_faltando"]}
-    assert chaves == ({"ficha_banco_comprador", "comprovante_renda_comprador"} if pede else set())
+@pytest.mark.parametrize("credito,pede", [("com_a_one", True), ("app_do_banco", False)])
+def test_the_credit_papers_are_asked_only_when_the_agency_runs_the_financing(mundo, credito, pede):
+    from .conftest import composicao_financiada
+
+    papeis = ("imposto_renda_comprador", "holerites_comprador", "extrato_fgts_comprador")           # the default terms: Caixa, with FGTS
+    pid = venda(mundo, menos=papeis, composicao=composicao_financiada(credito_aprovado_origem=credito))
+    assert {f["chave"] for f in prontidao(mundo, pid)["documentos_faltando"]} == (set(papeis) if pede else set())
 
 
 def test_documents_of_the_later_stages_do_not_stop_it(mundo):

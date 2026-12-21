@@ -204,6 +204,11 @@ export interface Composicao {
   fgts_centavos: number;
   /** "FGTS: Sim" without an amount yet. Absent on older proposals (then only `fgts_centavos` says it). */
   usa_fgts?: boolean;
+  /** Financed only: does the buyer work under CLT? Decides payslips or bank statements. Absent = nobody said. */
+  comprador_clt?: boolean;
+  /** A property goes as part of the payment (each side is buyer and seller). With an amount only `permuta_centavos` travels. */
+  tem_permuta?: boolean;
+  permuta_centavos?: number;
   saldo: { valor_centavos: number; via: "financiamento_bancario" | "escritura" };
   banco?: string | null;
   banco_texto?: string | null;
@@ -287,6 +292,8 @@ export interface ProcessoFicha {
   vendedor: { nome: string } | null;
   corretor: PessoaRef;
   valor_proposto_centavos: number | null;
+  /** The outside broker who shares the sale (a typed name). */
+  corretor_parceiro?: string | null;
   /** The clerk of a CASH sale; `nome` is the typed name when `codigo` is "outro". `null` = none chosen (it is optional). */
   escrevente?: { codigo: string; rotulo: string; nome: string | null } | null;
   etapa_principal: EtapaPrincipal;

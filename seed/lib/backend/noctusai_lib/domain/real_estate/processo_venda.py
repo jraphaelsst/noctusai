@@ -366,7 +366,9 @@ TRILHAS: tuple[TrilhaDef, ...] = (
         _c("cartorio", "referencia"), _c("escrevente", "referencia"), _c("data_hora", "data"),
         _c("partes_confirmadas", "booleano"), _c("itbi_municipio", "referencia"), _c("itbi_valor", "valor"), _c("itbi_data_emissao", "data"),
         _c("itbi_prazo_legal", "data"), _c("itbi_data_paga", "data"), _c("itbi_guia", "referencia"),
-        _c("itbi_comprovante", "referencia"), _c("pendencias", "referencia")),
+        _c("itbi_comprovante", "referencia"), _c("pendencias", "referencia"),
+        # Days the notary takes to give the signed deed back: it varies by city, so it is typed, never a default.
+        _c("escritura_prazo_devolucao_dias", "inteiro")),
         modalidades=MODALIDADES_ESCRITURA),
     TrilhaDef("registro", "Registro", 5, _T5, (
         _c("cartorio", "referencia"), _c("data_entrada_cartorio", "data"), _c("protocolo", "referencia"),

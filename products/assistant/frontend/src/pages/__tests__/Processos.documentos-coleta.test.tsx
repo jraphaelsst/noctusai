@@ -22,7 +22,7 @@ function etapas(): EtapaDocumentos[] {
   return dados<ProcessoFicha>("ficha_contrato__em_redacao").documentos_por_etapa ?? [];
 }
 
-const ROTULO = "Escolher o arquivo: Documento de identidade (RG e CPF, CNH ou CIN) do comprador";
+const ROTULO = "Escolher o arquivo: Documento de identidade do comprador (RG e CPF, CNH ou CIN)";
 const escolher = (input: HTMLElement) => fireEvent.change(input, { target: { files: [new File(["%PDF"], "rg.pdf", { type: "application/pdf" })] } });
 
 describe("Documentos da venda: quem deveria ter coletado", () => {

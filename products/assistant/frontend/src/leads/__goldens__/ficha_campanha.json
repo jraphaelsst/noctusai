@@ -109,8 +109,11 @@
         "credito": {
           "aprovado": false,
           "aprovado_em": null,
+          "banco": null,
+          "clt": null,
           "origem": null,
-          "recusas": 0
+          "recusas": 0,
+          "usa_fgts": null
         },
         "encerramento": null,
         "entrou_em": "2026-12-01T12:00:00+00:00",
@@ -127,7 +130,7 @@
         "imovel": {
           "codigo": "AP004",
           "referencia": "AP004",
-          "titulo": "Casa de condomínio com piscina",
+          "titulo": "AP004 - Casa de condomínio com piscina",
           "valor_centavos": 90000000
         },
         "origem": {
@@ -152,7 +155,7 @@
           "corretor_id": null,
           "corretor_nome": null,
           "imovel_codigo": "AP004",
-          "imovel_titulo": "Casa de condomínio com piscina",
+          "imovel_titulo": "AP004 - Casa de condomínio com piscina",
           "valor_centavos": 90000000
         },
         "proximo_passo": null,

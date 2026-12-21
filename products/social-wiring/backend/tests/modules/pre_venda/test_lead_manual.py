@@ -74,11 +74,13 @@ def test_abre_o_caso_na_hora_mesmo_com_a_entrada_desligada(mundo):
     r = criar(mundo, {**CORPO, "imovel_codigo": "AP001", "corretor_id": BR_A}, COORD)
     assert r.status_code == 201, r.text
     d = r.json()["data"]
-    assert d["reentrada"] is False and d["situacao"] == "novo" and d["origem"] == {"slug": "zap", "label": "ZAP"}
+    assert d["reentrada"] is False and d["situacao"] == "com_corretor" and d["origem"] == {"slug": "zap", "label": "ZAP"}
     caso = mundo.ler(d["caso_id"])
-    assert caso["situacao"] == "novo" and caso["corretor"]["id"] == BR_A and caso["imovel"]["codigo"] == "AP001"
+    assert caso["situacao"] == "com_corretor" and caso["corretor"]["id"] == BR_A and caso["imovel"]["codigo"] == "AP001"
+    # the broker was chosen on the form (Marina 2026-12-21: "ele pede de novo"): the next task is not to choose one again
+    assert caso["acoes"][0]["comando"] != "designar"
     assert caso["origem"]["fonte"] == "zap" and caso["cliente"]["nome"] == "Cliente Teste"
-    assert mundo.get("?aba=todos").json()["contagens"]["situacoes"]["novo"] == 1             # the board counts it at once (the projection ran)
+    assert mundo.get("?aba=todos").json()["contagens"]["situacoes"]["com_corretor"] == 1     # the board counts it at once (the projection ran)
 
 
 def test_historico_diz_quem_criou_e_que_foi_a_mao(mundo):

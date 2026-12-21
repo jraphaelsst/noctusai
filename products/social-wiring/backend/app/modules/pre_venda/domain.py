@@ -11,6 +11,8 @@ from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, Optional, Sequence
 from zoneinfo import ZoneInfo
 
+from noctusai_lib.domain.real_estate.processo_venda import BANCOS
+
 from . import catalogo as cat
 from .errors import MENSAGENS, conflito, invalido
 
@@ -143,6 +145,10 @@ class Caso:
     #: approved credit: where it came from (`banco` = the client's own bank app, `conosco` = through the agency) and the day; None = not approved
     credito_aprovado_origem: Optional[str] = None
     credito_aprovado_em: Optional[str] = None
+    #: what decides the documents of the financing, as far as somebody said (None = not asked): the bank, FGTS in the deal, salaried (CLT)
+    banco: Optional[str] = None
+    usa_fgts: Optional[bool] = None
+    clt: Optional[bool] = None
     credito_recusas: int = 0
     proximo_passo_id: Optional[str] = None
     #: the free-text next step of THIS case (a note; the standard step stays); a standard step completed returns the case to the standard wording
@@ -205,6 +211,7 @@ def dobrar(caso: Caso, tipo: str, d: dict[str, Any], em: str) -> None:
         _muda(caso, "com_corretor", d["volta_em"], em)
     elif tipo == "credito_pedido":                              # "Quer fazer proposta" -> financed -> credit not approved yet: the card goes to its own column
         caso.forma_pagamento = "financiado"
+        caso.banco, caso.usa_fgts, caso.clt = (d.get(k) if d.get(k) is not None else getattr(caso, k) for k in ("banco", "usa_fgts", "clt"))
         caso.visita_em = caso.visita_hora = None
         _muda(caso, "credito", d["volta_em"], em)
     elif tipo == "credito_aprovado":                           # the stage does not change: from "Já visitou" the proposal follows at once; from the credit column it is next
@@ -483,7 +490,11 @@ def decidir(comando: str, body: dict[str, Any], c: Caso, ctx: Ctx) -> Decisao:
         if c.credito_aprovado_origem:
             raise conflito("transicao_invalida")                      # already approved: the proposal is next, there is nothing to ask
         if comando == "pedir_credito":
-            return Decisao([ev("credito_pedido", volta_em=iso(amanha))])
+            banco = body.get("banco")
+            if banco is not None and banco not in BANCOS:
+                raise invalido("campo_invalido", campos=[{"chave": "banco", "mensagem": "Escolha um banco da lista."}])
+            ditos = {k: body[k] for k in ("banco", "usa_fgts", "clt") if body.get(k) is not None}
+            return Decisao([ev("credito_pedido", volta_em=iso(amanha), **ditos)])
         return Decisao([ev("credito_aprovado", origem="banco", aprovado_em=iso(hoje))])
     if comando == "aprovar_credito":
         _de(c, "credito")

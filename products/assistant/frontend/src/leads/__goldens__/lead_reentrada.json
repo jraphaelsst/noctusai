@@ -16,6 +16,60 @@
             {
               "campos": [
                 {
+                  "chave": "data",
+                  "obrigatorio": true,
+                  "tipo": "data"
+                },
+                {
+                  "chave": "hora",
+                  "obrigatorio": false,
+                  "tipo": "hora"
+                },
+                {
+                  "chave": "imovel_codigo",
+                  "obrigatorio": false,
+                  "tipo": "texto"
+                }
+              ],
+              "comando": "marcar_visita",
+              "rotulo": "Visita marcada"
+            },
+            {
+              "campos": [
+                {
+                  "chave": "proximo_passo",
+                  "obrigatorio": true,
+                  "tipo": "texto_longo"
+                },
+                {
+                  "chave": "volta_em",
+                  "obrigatorio": true,
+                  "tipo": "data"
+                }
+              ],
+              "comando": "continuar_conversa",
+              "principal": true,
+              "rotulo": "Continua conversando"
+            },
+            {
+              "campos": [],
+              "comando": "marcar_sem_resposta",
+              "rotulo": "O cliente não responde"
+            },
+            {
+              "campos": [
+                {
+                  "chave": "volta_em",
+                  "obrigatorio": true,
+                  "tipo": "data"
+                }
+              ],
+              "comando": "tentar_depois",
+              "rotulo": "Tentar depois"
+            },
+            {
+              "campos": [
+                {
                   "chave": "motivo_chave",
                   "obrigatorio": true,
                   "opcoes": [
@@ -64,6 +118,66 @@
             {
               "campos": [
                 {
+                  "chave": "banco",
+                  "obrigatorio": false,
+                  "opcoes": [
+                    {
+                      "rotulo": "Itaú",
+                      "valor": "itau"
+                    },
+                    {
+                      "rotulo": "Bradesco",
+                      "valor": "bradesco"
+                    },
+                    {
+                      "rotulo": "Santander",
+                      "valor": "santander"
+                    },
+                    {
+                      "rotulo": "Caixa",
+                      "valor": "caixa"
+                    },
+                    {
+                      "rotulo": "Banco do Brasil",
+                      "valor": "banco_do_brasil"
+                    },
+                    {
+                      "rotulo": "C6 Bank",
+                      "valor": "c6"
+                    },
+                    {
+                      "rotulo": "Inter",
+                      "valor": "inter"
+                    },
+                    {
+                      "rotulo": "Outro",
+                      "valor": "outro"
+                    }
+                  ],
+                  "tipo": "enum"
+                },
+                {
+                  "chave": "usa_fgts",
+                  "obrigatorio": false,
+                  "tipo": "booleano"
+                },
+                {
+                  "chave": "clt",
+                  "obrigatorio": false,
+                  "tipo": "booleano"
+                }
+              ],
+              "comando": "pedir_credito",
+              "rotulo": "Pedir o crédito"
+            },
+            {
+              "campos": [],
+              "comando": "credito_ja_aprovado",
+              "rotulo": "Crédito já aprovado no banco"
+            },
+            {
+              "campos": [
+                {
                   "chave": "texto",
                   "obrigatorio": true,
                   "tipo": "texto_longo"
@@ -82,6 +196,28 @@
               ],
               "comando": "salvar_perfil",
               "rotulo": "Salvar perfil"
+            },
+            {
+              "campos": [
+                {
+                  "chave": "volta_em",
+                  "obrigatorio": true,
+                  "tipo": "data"
+                }
+              ],
+              "comando": "remarcar",
+              "rotulo": "Mudar a próxima data"
+            },
+            {
+              "campos": [
+                {
+                  "chave": "texto",
+                  "obrigatorio": false,
+                  "tipo": "texto"
+                }
+              ],
+              "comando": "definir_passo",
+              "rotulo": "Escrever o próximo passo"
             }
           ],
           "atrasado_dias": 0,
@@ -98,8 +234,11 @@
           "credito": {
             "aprovado": false,
             "aprovado_em": null,
+            "banco": null,
+            "clt": null,
             "origem": null,
-            "recusas": 0
+            "recusas": 0,
+            "usa_fgts": null
           },
           "encerramento": null,
           "entrou_em": "2026-12-01T12:00:00+00:00",
@@ -115,6 +254,12 @@
               "autor": "Coord Teste",
               "quando": "2026-12-01T12:00:00+00:00",
               "registrado_em": null,
+              "texto": "Corretor escolhido: Corretor A"
+            },
+            {
+              "autor": "Coord Teste",
+              "quando": "2026-12-01T12:00:00+00:00",
+              "registrado_em": null,
               "texto": "Lead cadastrado à mão"
             }
           ],
@@ -122,7 +267,7 @@
           "imovel": {
             "codigo": "AP001",
             "referencia": "AP001",
-            "titulo": "Apartamento 3 quartos",
+            "titulo": "AP001 - Apartamento 3 quartos",
             "valor_centavos": 45000000
           },
           "origem": {
@@ -130,7 +275,7 @@
             "rotulo": "ZAP"
           },
           "passo_livre": null,
-          "passo_padrao": "Escolher o corretor",
+          "passo_padrao": "Perguntar ao corretor",
           "perfil": {},
           "perfil_campanha": {
             "imovel_visto": "Apartamento 3 quartos (AP001)"
@@ -142,25 +287,25 @@
             "corretor_id": "00000000-0000-4000-8000-000000000004",
             "corretor_nome": "Corretor A",
             "imovel_codigo": "AP001",
-            "imovel_titulo": "Apartamento 3 quartos",
+            "imovel_titulo": "AP001 - Apartamento 3 quartos",
             "valor_centavos": 45000000
           },
           "proximo_passo": null,
           "reentrada_em": "2026-12-01T12:00:00+00:00",
           "reentradas": 1,
           "responsavel": null,
-          "rotulo": "Novo",
-          "situacao": "novo",
+          "rotulo": "Com o corretor",
+          "situacao": "com_corretor",
           "situacao_desde": "2026-12-01T12:00:00+00:00",
-          "tarefa": "Escolher o corretor",
+          "tarefa": null,
           "terminal": false,
-          "versao": 2,
+          "versao": 3,
           "visita_em": null,
           "visita_hora": null,
           "visita_imovel": null,
           "visitados": [],
           "visitas": 0,
-          "volta_em": null
+          "volta_em": "2026-12-19"
         },
         "caso_id": "00000000-0000-4000-8000-000000000001",
         "cliente_id": "00000000-0000-4000-8000-000000000003",
@@ -170,7 +315,7 @@
           "slug": "site"
         },
         "reentrada": true,
-        "situacao": "novo"
+        "situacao": "com_corretor"
       }
     },
     "status": 200

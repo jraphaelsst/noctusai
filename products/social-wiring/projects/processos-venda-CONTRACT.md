@@ -610,3 +610,30 @@ Implemented in `products/social-wiring/backend/app/modules/processos/` (migratio
 - Applicability guards (`registro_pela_one`, `registro_pelo_banco`, `itbi_a_fazer`, `itbi_ja_pago`, ...) HIDE a step (no button); precondition guards still block it with a sentence. `trilhas_para` is unchanged; a new initial state affects only sales opened after this change (the event carries `trilhas`). Old streams fold as stored; replay tests cover them. Side effect: states that used to be final (contract `assinado`, `registro_concluido`, `escritura_assinada`, `nota_fiscal_emitida`) now have a next step, so a sale that already finished shows one more step on that track.
 - **Documents per stage** (`documentos_etapas.py`): `GET /{pid}` (ficha) carries `documentos_por_etapa: [{etapa, rotulo, trilha, itens: [{chave, rotulo, parte, tipo, situacao: recebido|falta|nao_se_aplica, documento_ids, opcional, dado, trilha, etapa}], faltando}]`. `POST /{pid}/documentos/marcas {categoria, parte, situacao}` appends `documento_marcado` (ids and enums only) for "not applicable", "received" of a data row (e-mail) and undo. A step whose stage still lacks documents carries `documentos_faltando` and a sentence in `confirmar`: it WARNS and never blocks. Upload is the existing three-call flow with `categoria` = the row key.
 - Catalog `versao 2026-12-08.1`.
+
+---
+
+## Appendix — rev11 (2026-12-21, owner + Marina): the documents of each case, the notary's return term, the title, the partner broker
+
+**Documents per case** (`documentos_etapas.CasoDosDocumentos`, one catalog for lead and sale; a missing one still only warns):
+
+| Case | The buyer owes |
+|---|---|
+| any deal, with the proposal | e-mail, identity, marriage certificate (birth certificate only when not married), proof of residence of the current month |
+| cash; financing NOT made with the agency; financing at another bank without FGTS | nothing more |
+| financing with the agency at Caixa | + income tax and its receipt, work card, 3 last payslips (CLT only), proof of residence of 12 months ago |
+| financing with the agency using FGTS (any bank) | the Caixa list + FGTS statement |
+
+The seller owes the basic papers (`em_negociacao`) and the certidões (`contrato`). A swap: the buyer owes the certidões too (`<certidão>_comprador`), the property
+given in exchange its own `matricula_permuta`, `iptu_permuta`, `cnd_iptu_permuta`, `cnd_condominio_permuta`, and there are two ITBI (`guia_itbi_permuta`, `comprovante_itbi_permuta`).
+Until an answer is known, the row that hangs on it comes with `opcional: true`. New keys: `imposto_renda_comprador`, `carteira_trabalho_comprador`, `holerites_comprador`,
+`extrato_bancario_comprador` (always optional), `comprovante_endereco_12m_comprador`. The retired `comprovante_renda_comprador` stays valid and answers the payslips.
+
+**Composition**, all optional: `comprador_clt` (bool, financed only), `tem_permuta` (bool, "yes, value to be defined"), `permuta_centavos` (int, enters the sum check and
+becomes a `permuta` installment of the contract). Who runs the financing is read from `origem_financiamento`, else `credito_aprovado_origem`.
+
+**`escritura_assinada`** accepts `escritura_prazo_devolucao_dias` (1..365, optional, never defaulted): stored on the track and turned into its deadline (`proxima_acao_definida`,
+signing day + days). **`POST /`** accepts `corretor_parceiro_nome` (<= 120; the event carries only the text id); the ficha returns `corretor_parceiro` (name or null).
+**`imovel.titulo`** is `<reference> - <condomínio>` everywhere (sale, lead, board, search); without a condomínio, `<reference> - <ad title>`.
+
+Metrics enabled: deals with a swap, FGTS and CLT share, what is missing per case, days the notary really takes against the typed term.

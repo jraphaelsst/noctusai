@@ -82,8 +82,7 @@ contrato já existem no `card_hub` (card do atendimento). Estas notas registram 
 
 Os dois valem ao mesmo tempo; nenhum foi mudado. Casos em aberto, para o dono decidir:
 
-- **FGTS:** o checklist exige `certidao_fgts_regularidade` de todo vendedor; o `avaliar` só a conhece para empresas, e opcional. Nenhuma pessoa do card
-  consegue satisfazê-la: a equipe precisa enviar o arquivo ou marcar "não se aplica" em cada venda.
+- **FGTS (resolvido em 2026-12-21):** só a linha opcional `fgts_regularidade`, para empresa; o checklist não exige mais de pessoa física.
 - **Só no `avaliar`:** certidões do comprador em permuta, de antigos donos e de empresas ligadas ao vendedor. Aparecem como dado que falta, não como
   linha do checklist.
 - **Vendedor empresa:** não há linha do checklist ligada a documentos de empresa do card.

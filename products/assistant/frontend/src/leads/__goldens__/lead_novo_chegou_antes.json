@@ -103,8 +103,11 @@
           "credito": {
             "aprovado": false,
             "aprovado_em": null,
+            "banco": null,
+            "clt": null,
             "origem": null,
-            "recusas": 0
+            "recusas": 0,
+            "usa_fgts": null
           },
           "encerramento": null,
           "entrou_em": "2026-12-01T12:00:00+00:00",
