@@ -30,7 +30,7 @@ from noctusai_lib.domain.event_store import ANY_VERSION, NewEvent
 from noctusai_lib.domain.real_estate.processo_venda import PROCESSO_VENDA_STREAM_TYPE as PROCESSO_STREAM
 
 from app.modules import documentos_coleta as coleta
-from app.modules.processos import documentos_etapas as de
+from app.modules.processos import caixas, documentos_etapas as de
 
 from . import catalogo as cat, schemas
 from .domain import Caller, Caso, hoje_de
@@ -92,7 +92,8 @@ def levar_ao_processo(*, store: Any, processos_repo: Any, docs_repo: Any, org_id
             "documento_id": pdoc, "processo_id": processo_id, "parte": row["parte"], "tipo": row["tipo"], "categoria": row["categoria"],
             "trilha": None, "subetapa": None, "evidencia": None, "nome": row["nome"], "mime": row["mime"], "tamanho_bytes": row["tamanho_bytes"],
             "storage_key": row["storage_key"], "estado": "confirmado", "enviado_por": row["enviado_por"], "confirmado_em": row.get("confirmado_em"),
-            **coleta.campos_de(row)})
+            **coleta.campos_de(row),
+            **({k: row[k] for k in ("caixa", "caixa_documento_id", "caixa_em")} if row.get("caixa_documento_id") else {})})   # already filed: same box
         data = {"documento_id": pdoc, "parte": row["parte"], "tipo": row["tipo"], "categoria": row["categoria"], "trilha": None, "subetapa": None,
                 "evidencia": None, "sha256": f.get("sha256"), "origem": "lead", "caso_id": caso.id, "origem_documento_id": f["documento_id"],
                 **coleta.campos_de(f)}
@@ -277,9 +278,25 @@ class DocumentoLeadServico:
             logger.error("pre_venda: documento_anexado refused org=%s status=%s", caller.org_id, out.status)
             raise erro(503, "servico_indisponivel")
         self.base.repo.marcar_documento(caller.org_id, doc, "confirmado")
+        self._na_caixa(caller, caso, {**row, "estado": "confirmado"})
         if caso.processos and self.processos_repo is not None:    # the lead is already a sale: the new file goes there too
             atual = self.base.carregar(caller.org_id, caso.id)
             for pid in atual.processos:
                 levar_ao_processo(store=self.base.store, processos_repo=self.processos_repo, docs_repo=self.base.repo, org_id=caller.org_id,
                                   caso=atual, processo_id=pid, actor_id=caller.user_id, correlation_id=chave)
+                if self.base.guardar_da_venda is not None:
+                    self.base.guardar_da_venda(caller.org_id, pid, caller.user_id)
         return self._publico({**row, "estado": "confirmado"})
+
+    def _na_caixa(self, caller: Caller, caso: Caso, row: dict[str, Any]) -> None:
+        """The buyer's papers go to the lead's PERSON right away (the lead already says who it is), so they answer in every sale of that person.
+        The property's wait for the sale, which says which property it is. Never refuses the upload: a failure is logged and the sale files it."""
+        if self.base.caixas is None or not caso.cliente_id:
+            return
+        d = caixas.destino(row, [{"papel": "comprador", "lado": "comprador", "tipo": "pessoa", "id": caso.cliente_id}], None)
+        if d is None or d.sujeitos is None:
+            return
+        try:
+            self.base.caixas.guardar(caller.org_id, caixas.DOCS_DO_LEAD, row["documento_id"], d, movido=False, por=caller.user_id)
+        except Exception:  # noqa: BLE001 -- the upload is already a fact; the file stays on the lead, readable
+            logger.exception("pre_venda: file %s of case %s not filed in its box (org %s)", row["documento_id"], caso.id, caller.org_id)

@@ -16465,11 +16465,11 @@ _DOC_CAIXA_LOTE = (
 
 
 def _doc_caixa_probe(*, probe_id: str, guard_name: str, fragment: str, setup_and_op: str, what: str,
-                     rationale: str) -> GuardProbe:
+                     rationale: str, migrations: tuple[str, ...] = _DOC_CAIXA_MIGRATIONS) -> GuardProbe:
     frag, what_lit = _sql_lit(fragment), _sql_lit(what)
     return GuardProbe(
         id=probe_id, product="social-wiring", schema=_SW_SCHEMA, guard_name=guard_name, kind="write_refusal",
-        migrations=_DOC_CAIXA_MIGRATIONS, rationale=rationale,
+        migrations=migrations, rationale=rationale,
         sql=_do_block(f"""
 DECLARE
   v_id uuid := gen_random_uuid();
@@ -16644,7 +16644,73 @@ _DOC_CAIXA_PROBES: tuple[GuardProbe, ...] = (
 )
 
 
+# Registry — the sale's / the lead's checklist files in their owner box (migration 438): the parte list widened with the
+# spouses, the all-or-none pointer to the box row, one company row per origin row. CHECKs fire before any FK, so the
+# rows are synthesised whole.
+_DOC_VENDA_MIGRATIONS = ("438_documentos_da_venda_caixas.sql",)
+
+
+def _doc_venda_insert(parte: str, caixa: str) -> str:
+    return (
+        f"    INSERT INTO {_SW_SCHEMA}.processo_documentos (documento_id, org_id, processo_id, parte, tipo, nome, mime,\n"
+        "      tamanho_bytes, storage_key, estado, enviado_por, caixa)\n"
+        f"    VALUES (v_id, gen_random_uuid(), gen_random_uuid(), '{parte}', 'pessoal', 'a.pdf', 'application/pdf',\n"
+        f"      1, 'noc-probe', 'confirmado', gen_random_uuid(), {caixa});"
+    )
+
+
+_DOC_VENDA_PROBES: tuple[GuardProbe, ...] = (
+    _doc_caixa_probe(
+        probe_id="processo_documentos.parte_check", guard_name="processo_documentos_parte_check",
+        fragment="processo_documentos_parte_check", setup_and_op=_doc_venda_insert("vizinho", "NULL"),
+        what="INSERT of a sale document of a side that does not exist",
+        rationale="The side says whose box the file goes to; an unknown side would leave a personal paper with no owner.",
+        migrations=_DOC_VENDA_MIGRATIONS,
+    ),
+    _doc_caixa_probe(
+        probe_id="processo_documentos.caixa_check", guard_name="processo_documentos_caixa_check",
+        fragment="processo_documentos_caixa_check", setup_and_op=_doc_venda_insert("vendedor", "'pessoa'"),
+        what="INSERT of a sale document that names a box but no row in it",
+        rationale="A receipt that says it was filed must point at the filed row, or the file is lost between the two.",
+        migrations=_DOC_VENDA_MIGRATIONS,
+    ),
+    _doc_caixa_probe(
+        probe_id="pre_venda_documentos.caixa_check", guard_name="pre_venda_documentos_caixa_check",
+        fragment="pre_venda_documentos_caixa_check",
+        setup_and_op=(
+            f"    INSERT INTO {_SW_SCHEMA}.pre_venda_documentos (documento_id, org_id, caso_id, parte, tipo, categoria, etapa, nome,\n"
+            "      mime, tamanho_bytes, storage_key, enviado_por, responsavel_coleta_tipo, caixa)\n"
+            "    VALUES (v_id, gen_random_uuid(), gen_random_uuid(), 'comprador', 'pessoal', 'identidade_comprador', 'credito', 'a.pdf',\n"
+            "      'application/pdf', 1, 'noc-probe', gen_random_uuid(), 'escritorio', 'pessoa');"
+        ),
+        what="INSERT of a lead document that names a box but no row in it",
+        rationale="A receipt that says it was filed must point at the filed row, or the file is lost between the two.",
+        migrations=_DOC_VENDA_MIGRATIONS,
+    ),
+    _doc_caixa_probe(
+        probe_id="empresa_documentos.documento_origem_unico", guard_name="uq_sw_empresa_documentos_documento_origem",
+        fragment="uq_sw_empresa_documentos_documento_origem",
+        setup_and_op=(
+            f"    PERFORM 1 FROM {_SW_SCHEMA}.empresas LIMIT 1;\n"
+            "    IF NOT FOUND THEN\n"
+            "      RAISE EXCEPTION 'NOC_PROBE:no_fixture: no company to file a document of';\n"
+            "    END IF;\n"
+            "    FOR i IN 1..2 LOOP\n"
+            f"      INSERT INTO {_SW_SCHEMA}.empresa_documentos (org_id, empresa_id, storage_path, nome_original, mime_type,\n"
+            "        tamanho_bytes, tipo_documento, documento_origem_id)\n"
+            "      SELECT org_id, id, 'noc-probe', 'a.pdf', 'application/pdf', 1, 'certidao_empresa', v_id\n"
+            f"        FROM {_SW_SCHEMA}.empresas LIMIT 1;\n"
+            "    END LOOP;"
+        ),
+        what="a second company row for the same sale document",
+        rationale="One company row per origin row is what makes filing idempotent; a rerun must never file a paper twice.",
+        migrations=_DOC_VENDA_MIGRATIONS,
+    ),
+)
+
+
 DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
+    *_DOC_VENDA_PROBES,
     *_LEAD_RELATORIOS_PROBES,
     *_DOC_CAIXA_PROBES,
     *_LEAD_FUNIL_PROBES,

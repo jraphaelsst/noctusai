@@ -6,6 +6,11 @@ Flow (the storage Protocol has no signed-upload verb, so the bytes pass through 
 signed URL after the role+participation check and logs EVERY issuance. Staff only (dono/admin); a corretor never touches documents.
 The event carries ids/enums only: no file name, no free text.
 
+WHERE THE FILE LIVES (owner 2026-12-18, `caixas`): confirming it files it in its owner's box -- the person's papers and certidões on the person,
+the property's on the imóvel, a company's on the empresa -- by reference, the row here staying as the receipt; only what is born of the deal
+(sinal, ITBI, contrato) stays on the sale. No owner known yet = nothing refused: it stays here, marked `sem_dono`, and is filed by itself when the
+party is linked (`ProcessoServico.guardar_nas_caixas`).
+
 A checklist document (`categoria` set) records WHO SHOULD HAVE COLLECTED it and, optionally, who handed it over and how -- the lead's
 vocabulary and rule (`app.modules.documentos_coleta`), so the lead and the sale read the same way. The screen pre-fills the processo's broker
 (`GET /documentos/coleta`: the roster broker whose login is the case's corretor).
@@ -27,6 +32,7 @@ from noctusai_lib.domain.real_estate import processo_venda as pack
 from app.modules import documentos_coleta as coleta
 
 from . import documentos_etapas, schemas
+from .caixas import sem_dono
 from .domain import Caller
 from .errors import DomainError, forbidden, invalid, lista_422
 from .service import ProcessoServico, Resultado, STREAM
@@ -139,7 +145,10 @@ class DocumentoServico:
             logger.error("processos: documento_anexado refused org=%s status=%s", caller.org_id, out.status)
             raise DomainError(503, "servico_indisponivel")
         self.base.repo.marcar_documento(caller.org_id, doc, "confirmado")
-        return self._publico({**row, "estado": "confirmado"})
+        row = {**row, "estado": "confirmado"}
+        if self.base.guardar_nas_caixas(caller.org_id, p.id, caller.user_id):      # filed in its owner's box; else it stays here, "sem dono definido"
+            row = {**(self.base.repo.ler_documento(caller.org_id, p.id, doc) or row), "estado": "confirmado"}
+        return self._publico(row)
 
     def marcar(self, caller: Caller, pid: str, corpo: dict[str, Any], chave: str) -> dict[str, Any]:
         """rev10: mark ONE row of the stage checklist (received without a file / not applicable / back to missing). A mark never blocks a step."""
@@ -162,7 +171,7 @@ class DocumentoServico:
 
     def _publico(self, r: dict[str, Any]) -> dict[str, Any]:
         return {k: r.get(k) for k in ("documento_id", "parte", "tipo", "categoria", "trilha", "subetapa", "evidencia", "nome", "mime",
-                                      "tamanho_bytes", "estado", "enviado_por", *coleta.CAMPOS, "criado_em", "confirmado_em")}
+                                      "tamanho_bytes", "estado", "enviado_por", *coleta.CAMPOS, "criado_em", "confirmado_em", "caixa")} | {"sem_dono": sem_dono(r)}
 
     def coleta(self, caller: Caller, pid: str) -> dict[str, Any]:
         """What the upload form needs to say who should have collected a document: the roster (active brokers), the broker of THIS case

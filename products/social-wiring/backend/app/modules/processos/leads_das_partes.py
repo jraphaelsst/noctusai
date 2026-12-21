@@ -30,7 +30,7 @@ MAX_POR_LADO = 10
 MAX_CANDIDATOS = 10
 #: The shortest search worth running (a name fragment; numbers have their own floor in `identificadores`).
 MIN_BUSCA = 3
-ORIGENS = ("cliente", "certidao")
+ORIGENS = ("cliente", "certidao", "imovel")
 #: How far back a consulta attached to nobody is still offered to a linked person.
 DIAS_CERTIDOES_SOLTAS = 30
 
@@ -124,14 +124,16 @@ class EmpresaSW:
 
 @dataclass(frozen=True)
 class DocumentoSW:
-    """One file SW holds for a person: an upload on the person (`cliente`, typed by the card) or the file of a certidão the team emitted."""
+    """One file SW holds in an owner box of this sale: an upload on the person (`cliente`, typed by the card), the file of a certidão the team
+    emitted (`certidao`), or a paper of the property (`imovel`: nobody's, `cliente_id` None)."""
 
-    origem: str          # cliente | certidao
+    origem: str          # cliente | certidao | imovel
     id: str
-    cliente_id: str
+    cliente_id: Optional[str]
     tipo: str            # the card's document type, or the certidão tipo
     nome: Optional[str] = None
     criado_em: Optional[str] = None
+    imovel_codigo: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -169,6 +171,9 @@ class LeadsSW(Protocol):
 
     def documentos(self, org_id: str, cliente_ids: Sequence[str]) -> list[DocumentoSW]:
         """The files SW holds for exactly these people: their uploads (not deleted) and the stored file of each of their certidões."""
+
+    def documentos_do_imovel(self, org_id: str, codigo: str) -> list[DocumentoSW]:
+        """The files of the property's own box that count for a sale (origem `imovel`)."""
 
     async def acesso(self, org_id: str, documento: DocumentoSW, usuario_id: Optional[str]) -> dict[str, Any]:
         """A short-lived signed URL for one file of `documentos`, the access logged like on SW's own screens."""
@@ -216,6 +221,7 @@ class FakeLeadsSW:
     soltas: dict[str, list[ConsultaSolta]] = field(default_factory=dict)          # org -> consultas attached to nobody
     vinculadas: list[tuple[str, str, str]] = field(default_factory=list)          # (org, consulta, cliente)
     cadastros: list[tuple[str, str, Optional[str], str]] = field(default_factory=list)
+    do_imovel: dict[tuple[str, str], list[DocumentoSW]] = field(default_factory=dict)   # (org, código) -> the property's files
     firmas: dict[tuple[str, str], EmpresaSW] = field(default_factory=dict)        # (org, empresa_id) -> company
     donos: dict[tuple[str, str], list[dict[str, Any]]] = field(default_factory=dict)  # (org, código) -> owner rows (`imovel_proprietarios`)
     eventos_de_dono: list[dict[str, Any]] = field(default_factory=list)            # the `proprietario_vinculado` events written
@@ -285,6 +291,16 @@ class FakeLeadsSW:
 
     def documentos(self, org_id, cliente_ids):
         return [d for c in cliente_ids for d in self.arquivos.get((org_id, c), [])]
+
+    def documentos_do_imovel(self, org_id, codigo):
+        return list(self.do_imovel.get((org_id, codigo), []))
+
+    def receber(self, org_id: str, caixa: str, dono: str, id_: str, tipo: str, nome: Optional[str], criado_em: Optional[str]) -> None:
+        """A file the checklist filed in an owner box (`caixas.FakeCaixas`): from now on every sale of that owner reads it."""
+        if caixa == "pessoa":
+            self.arquivos.setdefault((org_id, dono), []).append(DocumentoSW("cliente", id_, dono, tipo, nome, criado_em))
+        elif caixa == "imovel":
+            self.do_imovel.setdefault((org_id, dono), []).append(DocumentoSW("imovel", id_, None, tipo, nome, criado_em, dono))
 
     async def acesso(self, org_id, documento, usuario_id):
         self.acessos.append((org_id, documento.origem, documento.id))
@@ -456,6 +472,12 @@ class SupabaseLeadsSW:
                     for r in certidoes_svc.certidoes_por_cliente(self.c, org, c) if is_storage_key(r.get("arquivo_url"))]
         return out
 
+    def documentos_do_imovel(self, org_id, codigo):
+        from .atendimentos import arquivos_do_imovel
+
+        return [DocumentoSW("imovel", str(r["id"]), None, r["tipo_documento"], r.get("nome_original"), r.get("created_at"), str(r["codigo"]))
+                for r in arquivos_do_imovel(self.c, UUID(org_id), codigo)]
+
     def cadastrar(self, org_id, nome, contato, codigo_imovel, hoje):
         from app.modules.leads.schemas import LeadCreate
         from app.modules.leads.services.lead_entrada import criar_lead_manual
@@ -490,6 +512,10 @@ class SupabaseLeadsSW:
         usuario = UUID(usuario_id) if usuario_id else None
         if documento.origem == "cliente":
             return await do_cliente.get_documento_url(self.c, self.storage, UUID(org_id), UUID(documento.cliente_id), UUID(documento.id), usuario_id=usuario)
+        if documento.origem == "imovel":
+            from app.modules.imovel_hub import documentos_service as do_imovel
+
+            return await do_imovel.url_do_documento(self.c, self.storage, UUID(org_id), documento.imovel_codigo, UUID(documento.id), usuario_id=usuario)
         r = await certidoes_svc.mint_resultado_url(self.c, self.storage, UUID(org_id), documento.id, usuario_id=usuario)
         if not r or r.get("error"):
             raise LookupError("certidão sem arquivo")
@@ -530,27 +556,34 @@ def pessoas_dos_lados(leads: LeadsSW, org_id: str, p: Any) -> dict[str, list[Pes
 
 
 def arquivos_de(documentos: Iterable[DocumentoSW]) -> Any:
-    """The `documentos_card.Arquivos` of the linked people: uploads by person and type, the certidão results that have a file."""
+    """The `documentos_card.Arquivos` of the sale's owner boxes: uploads by person and type, the certidão results that have a file, the
+    property's files by type."""
     from .atendimentos import Arquivos
 
     clientes: dict[str, dict[str, tuple[str, ...]]] = {}
     certidoes: dict[str, Optional[str]] = {}
+    imovel: dict[str, tuple[str, ...]] = {}
+    enviados: dict[str, Optional[str]] = {}
     for d in documentos:
-        if d.origem == "cliente":
+        if d.origem != "certidao":
+            enviados[d.id] = d.criado_em
+        if d.origem == "imovel":
+            imovel[d.tipo] = (*imovel.get(d.tipo, ()), d.id)
+        elif d.origem == "cliente":
             por_tipo = clientes.setdefault(d.cliente_id, {})
             por_tipo[d.tipo] = (*por_tipo.get(d.tipo, ()), d.id)
         else:
             certidoes[d.id] = d.criado_em          # the age of a certidão whose issue date is unknown
-    return Arquivos(clientes=clientes, certidoes=frozenset(certidoes), certidoes_em=certidoes)
+    return Arquivos(clientes=clientes, imovel=imovel, certidoes=frozenset(certidoes), certidoes_em=certidoes, enviados_em=enviados)
 
 
 def leitura_dos_lados(leads: Optional[LeadsSW], org_id: str, p: Any) -> tuple[dict[str, list[PessoaDoLead]], list[DocumentoSW]]:
-    """The linked people and every file SW holds for them (one read of each)."""
+    """The linked people and every file SW holds for them and for the sale's property (one read of each)."""
     if leads is None:
         return {lado: [] for lado in LADOS}, []
     pessoas = pessoas_dos_lados(leads, org_id, p)
     ids = [x.cliente_id for xs in pessoas.values() for x in xs]
-    return pessoas, (leads.documentos(org_id, ids) if ids else [])
+    return pessoas, [*(leads.documentos(org_id, ids) if ids else []), *(leads.documentos_do_imovel(org_id, p.imovel_codigo) if p.imovel_codigo else [])]
 
 
 def resumo_dos_documentos(linhas: Mapping[str, Any], documentos: Sequence[DocumentoSW], pessoas: Mapping[str, list[PessoaDoLead]]) -> list[dict[str, Any]]:
@@ -818,24 +851,25 @@ class PartesDaVenda:
         return {"consulta_id": consulta_id, "cliente_id": cliente_id}
 
     def documentos(self, caller: Any, pid: str) -> dict[str, Any]:
-        """The checklist rows the linked people's SW files answer, each with its files (to open from the sale)."""
+        """The checklist rows the files of the owner boxes answer (the linked people's and the property's), each with its files (to open from the
+        sale), and which of this sale's own uploads still have no owner (`sem_dono`: they count all the same; linking the party files them)."""
+        from .caixas import sem_dono
         from .documentos_card import linhas_das_pessoas
 
         p = self.base._staff(caller, pid)
         pessoas, docs = leitura_dos_lados(self.leads, caller.org_id, p)
         linhas = linhas_das_pessoas(pessoas, [x for xs in pessoas.values() for x in xs], arquivos_de(docs), hoje=self.base.hoje())
-        return {"linhas": resumo_dos_documentos(linhas, docs, pessoas)}
+        return {"linhas": resumo_dos_documentos(linhas, docs, pessoas),
+                "sem_dono": [r["documento_id"] for r in self.base.repo.listar_documentos(caller.org_id, p.id) if sem_dono(r)]}
 
     def documento(self, caller: Any, pid: str, origem: str, doc: str) -> DocumentoSW:
-        """One file of a person linked to THIS sale; anything else is the same 404 (never says another person's file exists)."""
+        """One file of a person of THIS sale (a linked party or the spouse recorded in it) or of its property; anything else is the same 404
+        (never says another person's file exists)."""
         from .errors import DomainError
 
         p = self.base._staff(caller, pid)
-        ids = [v["cliente_id"] for vs in vinculados(p).values() for v in vs]
-        if origem not in ORIGENS:
-            ids = []
-        achado = next((d for d in (self.leads.documentos(caller.org_id, ids) if self.leads is not None and ids else [])
-                       if d.origem == origem and d.id == doc), None)
+        docs = leitura_dos_lados(self.leads, caller.org_id, p)[1] if origem in ORIGENS else []
+        achado = next((d for d in docs if d.origem == origem and d.id == doc), None)
         if achado is None:
             raise DomainError(404, "documento_do_lead_nao_encontrado")
         return achado

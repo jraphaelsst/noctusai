@@ -5,8 +5,6 @@
     "products/social-wiring/backend/app/modules/imovel_hub/router.py": 1,
     "products/social-wiring/backend/app/modules/matriculas/arquivos_service.py": 1,
     "products/social-wiring/backend/app/modules/matriculas/router.py": 2,
-    "products/social-wiring/backend/app/modules/pre_venda/repo.py": 1,
-    "products/social-wiring/backend/app/modules/processos/repo.py": 1,
     "products/social-wiring/backend/app/services/documento_intake_service.py": 1
   }
 }

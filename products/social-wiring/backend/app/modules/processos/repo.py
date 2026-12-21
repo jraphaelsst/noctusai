@@ -17,6 +17,8 @@ from noctusai_lib.api.request_memo import memoize_for_request
 from noctusai_lib.domain.event_store import LoadedStream, StoredEvent
 from noctusai_lib.integrations.persistence.paging import iter_paged_rows
 
+from app.services import documento_caixas
+
 from . import negociacao_imovel
 
 TEXTOS, COMENTARIOS, IDEMP = "processo_textos", "processo_comentarios", "processo_idempotencia"
@@ -297,7 +299,7 @@ class FakeProcessoRepo:
         self.aliquota[org_id] = {"org_id": org_id, "aliquota_bps": aliquota_bps, "competencia": competencia, "atualizado_por": por, "atualizado_em": _agora()}
 
     def gravar_documento(self, org_id, row):
-        self.docs[row["documento_id"]] = {**row, "org_id": org_id, "criado_em": _agora()}
+        self.docs[row["documento_id"]] = {"criado_em": _agora(), **self.docs.get(row["documento_id"], {}), **row, "org_id": org_id}
 
     def ler_documento(self, org_id, processo_id, documento_id):
         d = self.docs.get(documento_id)
@@ -606,7 +608,7 @@ class SupabaseProcessoRepo:
                                   "atualizado_em": _agora()}, on_conflict="org_id").execute()
 
     def gravar_documento(self, org_id, row):
-        self._t(DOCS).upsert({**row, "org_id": org_id}, on_conflict="documento_id").execute()
+        documento_caixas.gravar_recibo(self.c, DOCS, org_id, row)
 
     def ler_documento(self, org_id, processo_id, documento_id):
         rows = self._t(DOCS).select("*").eq("org_id", org_id).eq("processo_id", processo_id).eq("documento_id", documento_id).limit(1).execute().data or []

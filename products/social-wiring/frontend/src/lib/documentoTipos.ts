@@ -56,6 +56,20 @@ export const TIPO_LABEL_CLIENTE: Record<string, string> = {
   cnh: "CNH",
   cin: "CIN — Carteira de Identidade Nacional",
   serasa_crednet: "Serasa Crednet",
+  // Migration 438 — what the sale checklist files in the person's box.
+  documento_identidade: "Documento de identidade",
+  certidao_estado_civil: "Certidão de estado civil",
+  comprovante_renda: "Comprovante de renda",
+  cnd_federal: "Certidão da Receita Federal",
+  trf3_sp: "Certidão da Justiça Federal (1ª instância)",
+  trf3: "Certidão da Justiça Federal (2ª instância)",
+  trt2_digital: "Certidão trabalhista digital",
+  trt2_fisico: "Certidão trabalhista física",
+  cnd_trabalhista_tst: "Certidão de débitos trabalhistas (CNDT)",
+  tjsp_esaj: "Certidão TJSP e-SAJ",
+  tjsp_eproc: "Certidão TJSP e-Proc",
+  cenprot: "Certidão CENPROT",
+  certidao_unica_sp: "Certidão Única de Débitos (SP)",
 };
 
 /** `empresa_documentos` — a company's own file (P0c contract migration

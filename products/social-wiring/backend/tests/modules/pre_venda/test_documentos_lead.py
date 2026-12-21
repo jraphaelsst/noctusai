@@ -276,3 +276,35 @@ def test_a_missing_document_never_blocks_the_step_it_only_warns(m):
     assert "Matrícula do imóvel" in d["avisos"]["registrar_proposta"]
     _abrir_processo(m)
     assert m.comando(cid, "registrar_proposta", {"processo_id": PROC, "forma_pagamento": "a_vista"}, GERENTE).status_code == 200
+
+
+# ---------------------------------------------------------------- the owner's box (owner 2026-12-18)
+
+
+def test_the_buyers_paper_goes_to_the_leads_person_and_the_propertys_waits_for_the_sale(m):
+    cid = _lead(m)
+    doc = _enviar(m, cid)
+    (g,) = m.caixas.guardados
+    assert (g["caixa"], g["dono"], g["tipo"]) == ("pessoa", m.servico.carregar(ORG, cid).cliente_id, "documento_identidade")
+    assert m.repo.docs[doc]["caixa_documento_id"] == g["id"] and m.repo.docs[doc]["estado"] == "confirmado"
+    assert m.chamar("POST", f"/{cid}/documentos/{doc}/confirmar", COORD).status_code == 200 and len(m.caixas.eventos) == 1
+
+
+def test_a_box_that_fails_never_refuses_the_leads_upload(m):
+    cid = _lead(m)
+    m.caixas.falha = RuntimeError("caixa fora do ar")
+    doc = _enviar(m, cid)
+    assert m.repo.docs[doc]["estado"] == "confirmado" and not m.repo.docs[doc].get("caixa_documento_id")
+
+
+def test_a_filed_paper_carried_into_the_sale_keeps_its_box_and_the_matricula_is_filed_on_the_property(m):
+    cid = _a_vista_ate_visita(m)
+    _enviar(m, cid, GERENTE)
+    _enviar(m, cid, GERENTE, categoria="matricula")
+    assert [g["caixa"] for g in m.caixas.guardados] == ["pessoa"]                                     # the lead does not say which property it is
+    m.es.append(ORG, PROCESSO_VENDA_STREAM_TYPE, PROC, [NewEvent("processo_aberto", {"processo_id": PROC}),
+                                                          NewEvent("imovel_vinculado", {"imovel_codigo": "AP001"})], expected_version=0)
+    m.ok(cid, "registrar_proposta", {"processo_id": PROC, "forma_pagamento": "a_vista"}, GERENTE)
+    ds = {d["categoria"]: d for d in m.proc_repo.docs.values() if d["processo_id"] == PROC}
+    assert ds["identidade_comprador"]["caixa_documento_id"] == m.caixas.guardados[0]["id"]
+    assert ds["matricula"]["caixa"] == "imovel" and [(g["caixa"], g["dono"]) for g in m.caixas.guardados[1:]] == [("imovel", "AP001")]

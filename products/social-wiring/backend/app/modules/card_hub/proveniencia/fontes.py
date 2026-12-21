@@ -481,6 +481,20 @@ ROTULOS_TIPO_DOCUMENTO: dict[str, str] = {
     "guia_itbi": "Guia do ITBI",
     "proposta_financiamento": "Proposta de financiamento",
     "contrato_financiamento": "Contrato de financiamento imobiliário",
+    # What the sale checklist files in the person's box (`TIPO_DO_CHECKLIST`, migration 438).
+    "documento_identidade": "Documento de identidade",
+    "certidao_estado_civil": "Certidão de estado civil",
+    "comprovante_renda": "Comprovante de renda",
+    "cnd_federal": "Certidão da Receita Federal",
+    "trf3_sp": "Certidão da Justiça Federal (1ª instância)",
+    "trf3": "Certidão da Justiça Federal (2ª instância)",
+    "trt2_digital": "Certidão trabalhista digital",
+    "trt2_fisico": "Certidão trabalhista física",
+    "cnd_trabalhista_tst": "Certidão de débitos trabalhistas (CNDT)",
+    "tjsp_esaj": "Certidão TJSP e-SAJ",
+    "tjsp_eproc": "Certidão TJSP e-Proc",
+    "cenprot": "Certidão CENPROT",
+    "certidao_unica_sp": "Certidão Única de Débitos (SP)",
 }
 
 #: The table a `<campo>_documento_id` resolved into, mapped onto the
@@ -650,6 +664,23 @@ _CAIXA_SEM_FONTE: dict[str, Caixa] = {
     "certidao_empresa": "empresa",
     "procuracao_empresa": "empresa",
     "ata_eleicao_administrador": "empresa",
+    # The sale checklist's coarse tipos (migration 438): one row of it takes "RG e CPF, CNH ou CIN" or "certidão de
+    # nascimento ou de casamento", so the file is filed under what the team SAID it is; the precise tipo is never
+    # guessed from a file name.
+    "documento_identidade": "pessoa",
+    "certidao_estado_civil": "pessoa",
+    "comprovante_renda": "pessoa",
+    # The person's certidões uploaded by hand on the checklist, under the registry's own names.
+    "cnd_federal": "pessoa",
+    "trf3_sp": "pessoa",
+    "trf3": "pessoa",
+    "trt2_digital": "pessoa",
+    "trt2_fisico": "pessoa",
+    "cnd_trabalhista_tst": "pessoa",
+    "tjsp_esaj": "pessoa",
+    "tjsp_eproc": "pessoa",
+    "cenprot": "pessoa",
+    "certidao_unica_sp": "pessoa",
 }
 
 CAIXA_DO_TIPO: dict[str, Caixa] = {
@@ -672,6 +703,58 @@ def caixa_do_tipo(tipo_documento: str) -> Caixa:
             f"tipo_documento {tipo_documento!r} não tem caixa no catálogo "
             "(app/modules/card_hub/proveniencia/fontes.py::CAIXA_DO_TIPO)"
         ) from None
+
+
+# ─── The checklist's rows -> the tipo of the box (owner 2026-12-18) ───────
+#
+# "Fica na negociação só o que for da negociação em si." One explicit entry per
+# row of the lead / sale checklist (`processos.documentos_etapas`), `None` = the
+# file is born of THIS deal and stays on it. WHO the person of a row is comes
+# from the row's `parte` + the sale's envolvidos (`processos.caixas`). A row
+# missing here fails `test_documentos_nas_caixas_catalogo`.
+
+TIPO_DO_CHECKLIST: dict[str, str | None] = {
+    **{f"identidade_{p}": "documento_identidade" for p in ("comprador", "vendedor", "conjuge_comprador", "conjuge_vendedor")},
+    "cpf_comprador": "cpf",
+    **{f"certidao_estado_civil_{p}": "certidao_estado_civil" for p in ("comprador", "vendedor")},
+    **{f"pacto_antenupcial_{p}": "pacto_antenupcial" for p in ("comprador", "vendedor")},
+    **{f"comprovante_endereco_{p}": "comprovante_endereco" for p in ("comprador", "vendedor")},
+    "ficha_banco_comprador": "ficha_cadastral",
+    "comprovante_renda_comprador": "comprovante_renda",
+    "extrato_fgts_comprador": "extratos_fgts",
+    "serasa_crednet": "serasa_crednet",
+    "certidao_serasa": "serasa_crednet",
+    "serasa": "serasa_crednet",
+    **{f"certidao_{t}": t for t in ("cnd_federal", "trf3_sp", "trf3", "trt2_digital", "trt2_fisico", "cnd_trabalhista_tst",
+                                    "tjsp_esaj", "tjsp_eproc", "cenprot", "certidao_unica_sp")},
+    "matricula": "matricula",
+    "iptu": "guia_iptu",
+    "cnd_iptu": "cnd_iptu",
+    "cnd_condominio": "cnd_condominio",
+    "planta": "planta_imovel",
+    "cartao_cnpj": "cartao_cnpj",
+    "fgts_regularidade": "certidao_empresa",
+    "certidao_fgts_regularidade": "certidao_empresa",
+    # Born of the deal: stay in `processo_documentos`.
+    "comprovante_sinal": None,
+    "contrato_banco": None,
+    "guia_itbi": None,
+    "comprovante_itbi": None,
+    "escritura_digitalizada": None,
+    "comprovante_pagamento": None,
+    "aditivo_contrato": None,
+}
+
+#: The certidão of a side that is a company, filed on the company under its one coarse tipo.
+CERTIDAO_DA_EMPRESA = "certidao_empresa"
+
+#: Uploads that name no checklist row (the older coarse `processo_documentos.tipo`), by (tipo, side of a person): the
+#: person's catch-all. Every other pair (contrato, a paper of the venda or the imóvel with no name) stays on the sale.
+TIPO_SEM_CATEGORIA: dict[tuple[str, str], str] = {
+    (tipo, parte): "outro"
+    for tipo in ("pessoal", "certidao")
+    for parte in ("comprador", "vendedor", "conjuge_comprador", "conjuge_vendedor")
+}
 
 
 def tipos_da_caixa(caixa: Caixa) -> frozenset[str]:

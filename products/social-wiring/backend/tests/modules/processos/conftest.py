@@ -35,6 +35,7 @@ from noctusai_lib.primitives.exceptions import http_exception_handler
 from app.dependencies import get_auth_context
 from app.modules.processos import deps
 from app.modules.processos.assertion import AssertionVerifier, request_hash
+from app.modules.processos.caixas import FakeCaixas
 from app.modules.processos.avisos import AvisoService, FakeStaffLineSender
 
 
@@ -143,8 +144,9 @@ class Mundo:
         self.caso(CASO)
         self.atendimentos = FakeAtendimentos()          # the card hub: empty unless a test adds an atendimento
         self.leads_sw = FakeLeadsSW()                   # the org's SW people (leads): empty unless a test adds one
+        self.caixas = FakeCaixas({"processo_documentos": self.repo.docs}, self.leads_sw)       # the owner boxes the checklist files go to
         self.servico = ProcessoServico(store=self.es, cursor=self.cursor, repo=self.repo, identidade=self.identidade, avisos=self.avisos, lead=self.lead,
-                                       atendimentos=self.atendimentos, leads_sw=self.leads_sw,
+                                       atendimentos=self.atendimentos, leads_sw=self.leads_sw, caixas=self.caixas,
                                        regras_itbi={"sao_paulo": 15} if regras_itbi is None else regras_itbi, clock=clock)
         self.storage = FakeStorageBackend()
         self.aal2_ok: set[str] = set()

@@ -8,7 +8,7 @@ import pytest
 
 from app.modules.card_hub import financiamento_service, pacto_antenupcial_service
 from app.modules.card_hub.contrato_gerador.frases import CERTIDAO_UNICA_SP, CERTIDOES_SUBSTITUIDAS_PELA_UNICA_SP
-from app.modules.card_hub.proveniencia.fontes import FONTES_REGISTRO
+from app.modules.card_hub.proveniencia.fontes import FONTES_REGISTRO, TIPO_DO_CHECKLIST, caixa_do_tipo
 from app.modules.imovel_hub import documentos_service as imovel_documentos
 from app.modules.processos.documentos_card import Arquivos
 from app.modules.processos.documentos_etapas import DO_CARD, catalogo, checklist
@@ -205,6 +205,9 @@ def test_the_table_names_only_rows_of_the_checklist_and_types_the_card_stores():
     linhas_do_checklist = {i["chave"]: i["parte"] for itens in catalogo().values() for i in itens}
     existem = {"cliente": {f.tipo_documento for f in FONTES_REGISTRO if f.dominio == "cliente"} | {pacto_antenupcial_service.TIPO} | set(financiamento_service.TIPOS_DA_PESSOA), "atendimento": set(financiamento_service.TIPOS_DOCUMENTO),
                "imovel": set(imovel_documentos.TIPOS_DOCUMENTO)}
+    do_checklist = {t for t in TIPO_DO_CHECKLIST.values() if t}                       # what the checklist itself files in the boxes (2026-12-18)
+    existem["cliente"] |= {t for t in do_checklist if caixa_do_tipo(t) == "pessoa"}
+    existem["imovel"] |= {t for t in do_checklist if caixa_do_tipo(t) == "imovel"}
     for chave, (parte, fontes) in DO_CARD.items():
         assert linhas_do_checklist[chave] == parte, chave
         for onde, tipos in fontes:

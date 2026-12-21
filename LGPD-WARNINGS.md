@@ -15,6 +15,9 @@
 >
 > Philosophy + the five questions: `KNOWLEDGE-BASE/CONTEXT/PATTERNS/security/lgpd.md`.
 
+- [ ] **A checklist file filed in the person / imovel / empresa box shares ONE storage object with the sale's receipt row; the box row is written with retencao_ate NULL, so no purge clock runs on it.** at `products/social-wiring/backend/migrations/438_documentos_da_venda_caixas.sql` — Personal papers sent in a sale now stay on the person and answer in every sale of that person; erasing one row must not delete the object the other still points at.
+  - *Mitigation*: Every read is access-logged on both sides; the filing is an append-only event naming origin and destination, so an erasure can find both rows. A purge must check both tables before deleting the object.
+  - *Flagged*: 2026-12-21
 - [ ] **Person-box financing documents (IR com recibo, carteira de trabalho, extratos FGTS, comprovantes de residência, pacto) have retencao_dias NULL: no automatic expiry once moved from the deal (whose clock ran from the deal's close per Lei 9.613/98 art.10 III).** at `products/social-wiring/backend/migrations/435_documentos_caixa.sql` — A person-anchored upload clock could expire a file before 5 years after the LAST deal that used it; there is no per-person 'last deal closed' anchor yet, so keeping indefinitely is the safe default until legal review.
   - *Mitigation*: Legal review to define a person-level anchor (latest closed atendimento citing the document via atendimento_origem_id / events) and a sweep; until then documents only leave by explicit LGPD delete.
   - *Flagged*: 2026-12-17

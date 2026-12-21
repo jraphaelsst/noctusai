@@ -8,7 +8,8 @@
     "status": 200,
     "body": {
       "data": {
-        "linhas": []
+        "linhas": [],
+        "sem_dono": []
       }
     }
   }

@@ -76,10 +76,11 @@ def _erros_422(exc: ValidationError) -> Exception:
 class ProcessoServico:
     def __init__(self, *, store: Any, cursor: Any, repo: ProcessoRepo, identidade: Identidade, avisos: AvisoService, lead: VinculoDoLead,
                  atendimentos: Optional[Atendimentos] = None, regras_itbi: Optional[dict[str, int]] = None, clock: Optional[Callable[[], datetime]] = None,
-                 leads_sw: Optional[Any] = None) -> None:
+                 leads_sw: Optional[Any] = None, caixas: Optional[Any] = None) -> None:
         self.store, self.cursor, self.repo, self.identidade, self.avisos, self.lead = store, cursor, repo, identidade, avisos, lead
         self.atendimentos = atendimentos             # the card hub side of a sale (None = not wired: no sale is linked by itself)
         self.leads_sw = leads_sw                     # the SW people each party is linked to (`leads_das_partes.LeadsSW`; None = not wired)
+        self.caixas = caixas                         # the owner boxes a checklist file is filed in (`caixas.Caixas`; None = not wired: it stays on the sale)
         self.teto_metricas = metricas.TETO_CASOS     # cases one `GET /metricas` may read (a DI value: tests lower it)
         self.regras_itbi = dict(regras_itbi if regras_itbi is not None else pack.REGRAS_ITBI)
         self.clock = clock or (lambda: datetime.now(timezone.utc))
@@ -451,6 +452,8 @@ class ProcessoServico:
             MinutaServico(self).antes_de_aprovar(caller, p, body)
         res = self._aplicar(caller, p, dec, chave, ctx, esperado=p.versao if esperado is not None else ANY_VERSION)
         self._registrar_proprietarios(caller, p, dec)
+        if any(t == "imovel_vinculado" or t in domain.EVENTOS_DOS_ENVOLVIDOS for t, _ in dec.eventos):
+            self.guardar_nas_caixas(caller.org_id, p.id, caller.user_id, movido=True)      # an owner may be known now
         if evento == "processo_arquivado":                    # what was still waiting to go out about this case never goes out (the archiving itself tells nobody)
             self.repo.silenciar_pendentes(caller.org_id, p.id)
         self._guardar(caller, chave, h, res)
@@ -538,6 +541,36 @@ class ProcessoServico:
             except Exception:  # noqa: BLE001 -- never undoes the committed sale fact; logged loudly and healed by the sweep
                 logger.error("processos: owner not registered org=%s processo=%s tipo=%s (healed by reconcile_de_vendas)",
                              caller.org_id, p.id, tipo, exc_info=True)
+
+    def guardar_nas_caixas(self, org_id: str, pid: str, por: Optional[str], *, movido: bool = False) -> int:
+        """Policy (owner 2026-12-18): every confirmed file of the sale whose owner is known is filed in the owner's box (`caixas.destino`); the
+        rest stays on the sale, "sem dono definido", until this runs again with the owner linked. Runs after an upload is confirmed, after a
+        party / spouse / property is linked and after the lead's files arrive; idempotent. Like every cross-aggregate policy it runs AFTER the
+        fact and never undoes it: a file that could not be filed stays on the sale, logged at error, and the next run tries it again.
+        Returns how many were filed."""
+        if self.caixas is None:
+            return 0
+        from .caixas import DOCS_DA_VENDA, destino
+
+        feitos = 0
+        try:
+            soltos = [r for r in self.repo.listar_documentos(org_id, pid) if r["estado"] == "confirmado" and not r.get("caixa_documento_id")]
+            if not soltos:
+                return 0
+            p = domain.fold(org_id, pid, self.store.load(org_id, STREAM, pid).events)
+        except Exception:  # noqa: BLE001 -- the upload / the link is already a fact; logged loudly, healed by the next run
+            logger.exception("processos: files of processo %s not looked at for their boxes (org %s)", pid, org_id)
+            return 0
+        for r in soltos:
+            d = destino(r, p.envolvidos, p.imovel_codigo)
+            if d is None or d.sujeitos is None:
+                continue
+            try:
+                self.caixas.guardar(org_id, DOCS_DA_VENDA, r["documento_id"], d, movido=movido, por=por)
+                feitos += 1
+            except Exception:  # noqa: BLE001 -- same: the file stays on the sale, readable and counted
+                logger.exception("processos: file %s of processo %s not filed in box %s (org %s)", r["documento_id"], pid, d.caixa, org_id)
+        return feitos
 
     def _congelar_aliquota(self, caller: Caller, pid: str) -> None:
         """D36: the NF tax rate in force the month the NF is issued is the one that counts -- freeze it on the deal."""

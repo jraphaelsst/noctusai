@@ -179,20 +179,24 @@ def catalogo() -> dict[str, list[dict[str, Any]]]:
 #: file belongs to one person), `certidao` (the file of a certidão result, by person), `imovel` and `atendimento` (the file belongs to the deal).
 #: ONE table, and it is closed: a card type that is not named here answers nothing. Read by `documentos_card`; the keys are the catalog's.
 DO_CARD: dict[str, tuple[str, tuple[tuple[str, tuple[str, ...]], ...]]] = {
-    **{f"identidade_{p}": (p, (("cliente", ("rg", "cnh", "cin")),)) for p, _ in PESSOAS},
-    **{f"certidao_estado_civil_{p}": (p, (("cliente", ("certidao_casamento", "certidao_nascimento")),)) for p, _ in PESSOAS},
+    # `documento_identidade` / `certidao_estado_civil` / `comprovante_renda` and the certidões under `cliente` are what the checklist itself files
+    # in the person's box (`fontes.TIPO_DO_CHECKLIST`, migration 438): sent in one sale, they answer in every sale of that person.
+    **{f"identidade_{p}": (p, (("cliente", ("rg", "cnh", "cin", "documento_identidade")),)) for p, _ in PESSOAS},
+    **{f"certidao_estado_civil_{p}": (p, (("cliente", ("certidao_casamento", "certidao_nascimento", "certidao_estado_civil")),)) for p, _ in PESSOAS},
     **{f"pacto_antenupcial_{p}": (p, (("cliente", ("pacto_antenupcial",)),)) for p, _ in PESSOAS},
     **{f"comprovante_endereco_{p}": (p, (("cliente", ("comprovante_endereco",)),)) for p, _ in PESSOAS},
-    **{f"identidade_conjuge_{p}": (f"conjuge_{p}", (("cliente", ("rg", "cnh", "cin")),)) for p, _ in PESSOAS},
+    **{f"identidade_conjuge_{p}": (f"conjuge_{p}", (("cliente", ("rg", "cnh", "cin", "documento_identidade")),)) for p, _ in PESSOAS},
     "ficha_banco_comprador": ("comprador", (("cliente", ("ficha_cadastral",)),)),
+    "comprovante_renda_comprador": ("comprador", (("cliente", ("comprovante_renda",)),)),
     # The FGTS statement is the buyer's own (person box, migration 435); a legacy copy still on the deal answers too.
     "extrato_fgts_comprador": ("comprador", (("cliente", ("extratos_fgts",)), ("atendimento", ("extratos_fgts",)))),
     "matricula": ("imovel", (("imovel", ("matricula",)),)),
     "iptu": ("imovel", (("imovel", ("guia_iptu",)),)),
     "cnd_iptu": ("imovel", (("imovel", ("cnd_iptu",)),)),
     "cnd_condominio": ("imovel", (("imovel", ("cnd_condominio",)),)),
+    "planta": ("imovel", (("imovel", ("planta_imovel",)),)),
     "serasa_crednet": ("vendedor", (("cliente", ("serasa_crednet",)), ("certidao", ("serasa",)))),
-    **{i["chave"]: (i["parte"], (("certidao", (i["chave"].removeprefix("certidao_"),)),)) for i in _certidoes()},
+    **{i["chave"]: (i["parte"], (("certidao", (t,)), *([] if t == "fgts_regularidade" else [("cliente", (t,))]))) for i in _certidoes() for t in [i["chave"].removeprefix("certidao_")]},
     "contrato_banco": ("venda", (("atendimento", ("contrato_financiamento",)),)),
     "guia_itbi": ("venda", (("atendimento", ("guia_itbi",)),)),
     "comprovante_itbi": ("venda", (("atendimento", ("comprovante_itbi",)),)),

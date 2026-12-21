@@ -31,8 +31,10 @@ from app.modules.pre_venda.repo import FakePreVendaRepo
 from app.modules.pre_venda.router import router
 from app.modules.pre_venda.service import PreVendaServico
 from app.modules.processos.assertion import AssertionVerifier, request_hash
+from app.modules.processos.caixas import FakeCaixas
 from app.modules.processos.identidade import FakeIdentidade
 from app.modules.processos.repo import FakeProcessoRepo
+from app.modules.processos.service import ProcessoServico
 
 ORG = "00000000-0000-4000-8000-0000000000a1"
 OUTRA_ORG = "00000000-0000-4000-8000-0000000000b2"
@@ -104,8 +106,9 @@ class Mundo:
         self.repo.gravar_papeis(ORG, GERENTE, ["gerencia"], "t")
         self.storage = FakeStorageBackend()                       # the private bucket (lead files)
         self.proc_repo = FakeProcessoRepo(self.es, None)           # the sale's document metadata (where lead files are carried)
+        self.caixas = FakeCaixas({"pre_venda_documentos": self.repo.docs, "processo_documentos": self.proc_repo.docs})    # the owner boxes
         self.servico = PreVendaServico(store=self.es, repo=self.repo, identidade=self.identidade, fontes=self.fontes, clock=self.relogio,
-                                       processos_repo=self.proc_repo)
+                                       processos_repo=self.proc_repo, caixas=self.caixas, guardar_da_venda=self._guardar_da_venda)
         self.intake = IntakeServico(store=self.es, repo=self.repo, fontes=self.fontes, clock=self.relogio)
         self.verifier = AssertionVerifier({KID: self.chave_privada.public_key()})
         app = FastAPI()
@@ -117,6 +120,11 @@ class Mundo:
         app.dependency_overrides[deps.get_verifier] = lambda: self.verifier
         self.client = TestClient(app, raise_server_exceptions=False)
         self._n = 0
+
+    def _guardar_da_venda(self, org: str, pid: str, por: str) -> None:
+        """The sale's own filing policy over the same stores (production: `processos.deps.get_servico().guardar_nas_caixas`)."""
+        ProcessoServico(store=self.es, cursor=None, repo=self.proc_repo, identidade=self.identidade, avisos=None, lead=None,
+                        caixas=self.caixas).guardar_nas_caixas(org, pid, por)
 
     # -- configuration
 

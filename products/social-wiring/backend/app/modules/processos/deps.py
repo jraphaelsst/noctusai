@@ -31,6 +31,7 @@ from app.dependencies import get_admin_client, get_auth_context, get_core_client
 
 from .assertion import AssertionVerifier, parse_keys
 from .atendimentos import SupabaseAtendimentos
+from .caixas import SupabaseCaixas
 from .leads_das_partes import PartesDaVenda, SupabaseLeadsSW
 from .avisos import AvisoService, DryRunStaffLineSender, JuliaStaffLineSender
 from .domain import Caller
@@ -74,7 +75,7 @@ def _servico_real() -> ProcessoServico:
     return ProcessoServico(store=store, cursor=make_read_cursor_store("supabase", client=client),
                            repo=repo, identidade=identidade, avisos=AvisoService(repo, identidade, sender),
                            lead=VinculoDoLead(store, lambda org: int((pre_venda.ler_config(org) or {}).get("versao") or 0)),
-                           atendimentos=SupabaseAtendimentos(client), leads_sw=SupabaseLeadsSW(client, _storage_real()),
+                           atendimentos=SupabaseAtendimentos(client), leads_sw=SupabaseLeadsSW(client, _storage_real()), caixas=SupabaseCaixas(client),
                            clock=relogio_do_ambiente())
 
 

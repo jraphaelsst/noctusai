@@ -95,6 +95,8 @@ class Arquivos:
     certidoes: frozenset[str] = frozenset()                                                  # certidão result ids that have a file
     #: certidão result id -> when its file entered the system: the age of a certidão whose issue date is unknown (`documentos_etapas.vencimento_certidao`)
     certidoes_em: Mapping[str, Any] = field(default_factory=dict)
+    #: file id (`clientes` / `imovel`) -> when it entered the system: a certidão filed as a plain upload ages from there (it has no issue date)
+    enviados_em: Mapping[str, Any] = field(default_factory=dict)
 
 
 class Atendimentos(Protocol):
@@ -340,26 +342,33 @@ class SupabaseAtendimentos:
         return gente, firmas
 
     def arquivos(self, org_id, atendimento, cliente_ids, codigo, certidao_ids):
-        from app.modules.card_hub.contrato_gerador.derivacao import TIPO_VISUALIZACAO
         from app.modules.card_hub.financiamento_service import STORE as DO_ATENDIMENTO
         from app.modules.certidoes.service import is_storage_key
-        from app.modules.imovel_hub import documentos_service as do_imovel
         from app.services import table_reads
 
         org, clientes = UUID(org_id), {}
         for r in table_reads.in_batched_rows(self.c, "cliente_documentos", org, "cliente_id", sorted(set(cliente_ids))) if cliente_ids else []:
             if not r.get("deleted_at"):
                 clientes.setdefault(str(r["cliente_id"]), []).append(r)
-        # a closed matrícula, or one only for viewing, is not the certidão the contract is made from (the generator's own rule)
-        imovel = [r for r in (do_imovel._linhas_do_imovel(self.c, org, codigo) if codigo else [])
-                  if not (r["tipo_documento"] == "matricula" and (r.get("matricula_encerrada") or r.get("tipo_documento_matricula") == TIPO_VISUALIZACAO))]
+        imovel = arquivos_do_imovel(self.c, org, codigo)
         resultados = table_reads.in_batched_rows(self.c, "certidao_resultados", org, "id", sorted(set(certidao_ids))) if certidao_ids else []
         return Arquivos(
             clientes={c: _por_tipo(linhas) for c, linhas in clientes.items()},
             atendimento=_por_tipo(DO_ATENDIMENTO.listar_linhas(self.c, org, atendimento.id)),
             imovel=_por_tipo(imovel),
             certidoes=frozenset(str(r["id"]) for r in resultados if is_storage_key(r.get("arquivo_url"))),    # a link at the issuer is not a file here
-            certidoes_em={str(r["id"]): r.get("created_at") for r in resultados})
+            certidoes_em={str(r["id"]): r.get("created_at") for r in resultados},
+            enviados_em={str(r["id"]): r.get("created_at") for linhas in (*clientes.values(), imovel) for r in linhas})
+
+
+def arquivos_do_imovel(client: Any, org: UUID, codigo: Optional[str]) -> list[dict[str, Any]]:
+    """The files of the property's box that count for a sale: a closed matrícula, or one only for viewing, is not the certidão the contract is
+    made from (the generator's own rule)."""
+    from app.modules.card_hub.contrato_gerador.derivacao import TIPO_VISUALIZACAO
+    from app.modules.imovel_hub import documentos_service as do_imovel
+
+    return [r for r in (do_imovel._linhas_do_imovel(client, org, codigo) if codigo else [])
+            if not (r["tipo_documento"] == "matricula" and (r.get("matricula_encerrada") or r.get("tipo_documento_matricula") == TIPO_VISUALIZACAO))]
 
 
 def _por_tipo(linhas: Iterable[dict[str, Any]]) -> dict[str, tuple[str, ...]]:

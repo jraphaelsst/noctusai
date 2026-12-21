@@ -26,6 +26,8 @@
         "canal": "whatsapp",
         "criado_em": "2026-12-01T12:00:00+00:00",
         "confirmado_em": null,
+        "caixa": null,
+        "sem_dono": true,
         "extracao": "em_andamento"
       }
     }
