@@ -41,7 +41,9 @@ RATE_BUCKET = "vista"
 #: Per-property calls see UNPUBLISHED records too (2026-12-16, live read-only probe on `oneconsu-rest`, ONE11120 = Pendente /
 #: ExibirNoSite Nao): `/imoveis/detalhes` answers `[]` with neither flag, with only one of them, and the full record with BOTH
 #: `showInternal=1` + `showSuspended=1` (vista.md § 4.1). The ONE seam: `VistaClient(incluir_nao_publicados=...)`, default ON,
-#: applied by `_request_once` to `ENDPOINTS_POR_IMOVEL` only -- `/imoveis/listar` (the catalog sync) is deliberately untouched.
+#: applied by `_request_once` to `ENDPOINTS_POR_IMOVEL` only. `/imoveis/listar` takes them per call (`listar_imoveis(incluir_nao_publicados=True)`,
+#: default OFF): 2026-12-21, live and read-only, flag-less = 2,017 published; with both = 14,204, sold and suspended ones included. A caller
+#: that shows listings to the public must never ask for them.
 #: 🔴 Whether the WRITES (`PUT /imoveis/detalhes`, `/imoveis/videos`) honour the flags is UNPROVEN (owner attests on ONE11120).
 INCLUIR_NAO_PUBLICADOS = True
 
@@ -52,7 +54,6 @@ RELEITURA_ESPERAS: tuple[float, ...] = (2.0, 3.0, 4.0)
 
 _T = TypeVar("_T")
 PARAMS_NAO_PUBLICADOS = {"showInternal": 1, "showSuspended": 1}
-# NOC-REMEDIATE[vista-listar-nao-publicados]: `/imoveis/listar` stays flag-less (the catalog sync never lists pending listings); probe read-only whether the flags widen it before adding it here — 2026-12-16
 ENDPOINTS_POR_IMOVEL = frozenset({"/imoveis/detalhes", "/imoveis/videos"})
 
 KEY_REDACTION_PLACEHOLDER = "<VISTA_API_KEY:redacted>"
@@ -547,7 +548,10 @@ class VistaClient:
         order: Optional[dict] = None,
         page: int = 1,
         page_size: int = DEFAULT_PAGE_SIZE,
+        incluir_nao_publicados: bool = False,
     ) -> VistaCallResult:
+        """One catalog page: PUBLISHED listings only, unless `incluir_nao_publicados` (then unpublished, sold and suspended ones too:
+        read `ExibirNoSite` + `Status` on every row before showing it to anyone)."""
         pesquisa: dict[str, Any] = {
             "fields": fields,
             "paginacao": {"pagina": page, "quantidade": min(page_size, DEFAULT_PAGE_SIZE)},
@@ -556,7 +560,9 @@ class VistaClient:
             pesquisa["filter"] = filter_
         if order:
             pesquisa["order"] = order
-        return await self._request("/imoveis/listar", pesquisa=pesquisa, showtotal=True)
+        return await self._request(
+            "/imoveis/listar", pesquisa=pesquisa, extra_params=dict(PARAMS_NAO_PUBLICADOS) if incluir_nao_publicados else None, showtotal=True,
+        )
 
     async def detalhes_imovel(self, codigo: str, *, fields: list[Any]) -> VistaCallResult:
         result = await self._request(

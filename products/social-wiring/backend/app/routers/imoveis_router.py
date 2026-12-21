@@ -93,6 +93,12 @@ async def list_imoveis(
     possivel_duplicado: Optional[bool] = Query(
         None, description="true = only imóveis with a pending possible-duplicate pair."
     ),
+    situacao: Optional[Literal["disponiveis", "indisponiveis", "todos"]] = Query(
+        None, description="Default: disponiveis (for sale or rent), or todos when `status` / `search` is given."
+    ),
+    tipo: Optional[Literal["imoveis", "empreendimentos", "todos"]] = Query(
+        None, description="Default: imoveis (no developments), or todos when `categoria` / `search` is given."
+    ),
     auth=Depends(get_current_user_org),
     db=Depends(get_admin_client),
     hub=Depends(get_imovel_hub_client),
@@ -110,6 +116,8 @@ async def list_imoveis(
         search=search,
         caracteristicas=caracteristicas,
         possivel_duplicado=possivel_duplicado,
+        situacao=situacao,
+        tipo=tipo,
     )
     # INTERNAL screens only (this route is staff-authenticated): the red "Em negociação" flag, derived from the open proposals of the page's
     # properties (one indexed read). It is NOT a column of `imoveis_catalogo` and never reaches a public feed (see `negociacao_imovel`).

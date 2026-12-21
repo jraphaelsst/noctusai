@@ -45,7 +45,7 @@ DESTAQUES_MAX = 3
 OVERFETCH = 60
 #: Allow-list for the empreendimento tool (a subset of `COLUNAS` + the two development columns).
 COLUNAS_EMPREENDIMENTO = (
-    "codigo, titulo, categoria, empreendimento, construtora, bairro, cidade, valor_venda, valor_locacao, "
+    "codigo, titulo, categoria, status, empreendimento, construtora, bairro, cidade, valor_venda, valor_locacao, "
     "dormitorios, area_privativa, exibir_no_site"
 )
 OVERFETCH_EMPREENDIMENTO = 200

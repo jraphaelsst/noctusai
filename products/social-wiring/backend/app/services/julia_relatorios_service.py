@@ -34,6 +34,7 @@ from noctusai_lib.primitives.accents import fold_accents_ascii
 from noctusai_lib.primitives.exceptions import AppException
 
 from app.services import julia_acesso
+from app.services.julia_catalogo_service import publicado
 
 TZ = ZoneInfo("America/Sao_Paulo")
 OPERACOES = ("compra", "aluguel")
@@ -215,8 +216,8 @@ def _imoveis_por_codigo(client: Any, org_id: UUID, codigos: Iterable[str]) -> di
 
 def _prateleira(client: Any, org_id: UUID, operacao: str) -> list[dict[str, Any]]:
     alvo = _FINALIDADE[operacao]
-    rows = _todos(client, "imoveis", org_id, "codigo, categoria, finalidades, exibir_no_site", id_key="codigo")
-    return [r for r in rows if r.get("exibir_no_site") is not False and alvo in (r.get("finalidades") or [])]
+    rows = _todos(client, "imoveis", org_id, "codigo, categoria, status, finalidades, exibir_no_site", id_key="codigo")
+    return [r for r in rows if publicado(r) and alvo in (r.get("finalidades") or [])]
 
 
 def _pct(n: int, total: int) -> float:

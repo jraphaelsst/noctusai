@@ -70,9 +70,12 @@ class VistaCRMAdapter(Protocol):
         ...
 
     async def list_imoveis(
-        self, *, page: int = 1, page_size: int = 50, with_detalhes: bool = False
+        self, *, page: int = 1, page_size: int = 50, with_detalhes: bool = False,
+        incluir_nao_publicados: bool = False, filter_: Optional[dict[str, Any]] = None,
     ) -> ImovelPage:
-        """One page of the catalog.
+        """One page of the catalog: PUBLISHED listings, or every one Vista has with `incluir_nao_publicados` (unpublished, sold,
+        rented, suspended: a mirror's view, never a public one). `filter_` is Vista's own (`{"Status": ["Venda", "Aluguel"]}`,
+        `{"Codigo": [...]}`); no match raises `VistaNotFound`.
 
         `with_detalhes` costs one extra HTTP call per imóvel and is what
         populates `caracteristicas` + `FinalidadeStatus`-derived
@@ -90,11 +93,12 @@ class VistaCRMAdapter(Protocol):
         """
         ...
 
-    async def list_changed_since(self, since: date, *, page_size: int = 50) -> ImovelPage:
+    async def list_changed_since(self, since: date, *, page_size: int = 50, incluir_nao_publicados: bool = False) -> ImovelPage:
         """THE cheap change signal: `/imoveis/listar` ordered `DataAtualizacao desc`, paged only until an item is older
         than `since` (so a run where nothing changed costs ONE call). `items` are the listar rows (no detalhes) with
         `data_atualizacao >= since`; `total` is the whole catalog's size on the first page (0 ⇒ listar is silent --
         the caller must not read an empty page as "nothing changed"); `page` is the number of pages actually read.
+        `incluir_nao_publicados` widens it like `list_imoveis` (without it, an imóvel that was unpublished or sold is simply absent).
         A transport / auth failure raises."""
         ...
 

@@ -220,8 +220,8 @@ export interface GerarResultado {
    *  Reported because dropping them silently reads as "no matches". */
   imoveis_nao_resolvidos: string[];
   /** Listings in the catalog but out of the market for a swap, by código:
-   *  delisted in Vista, rental only, or the owner does not accept a swap. */
-  imoveis_indisponiveis: Record<string, "fora_do_vista" | "so_aluguel" | "nao_aceita_permuta">;
+   *  gone from Vista, sold / suspended, rental only, or the owner does not accept a swap. */
+  imoveis_indisponiveis: Record<string, "fora_do_vista" | "fora_do_mercado" | "so_aluguel" | "nao_aceita_permuta">;
   /** A full run first brings the registry in step with Vista; null on a run for one ativo. */
   sincronizacao_vista: { inseridos: number; pausados: number; reativados: number } | null;
   /** The semantic layer's run before scoring; null on a run for one ativo. When `disponivel` is false the run

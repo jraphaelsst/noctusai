@@ -332,7 +332,7 @@ export default function Permutas() {
       if (indisponiveis.length > 0) {
         avisos.push(
           `${indisponiveis.length} imóvel(is) ficaram fora do matching por não estarem disponíveis para ` +
-            `permuta (fora do Vista, só aluguel ou o proprietário não aceita permuta): ` +
+            `permuta (fora do Vista, vendido ou suspenso, só aluguel ou o proprietário não aceita permuta): ` +
             `${indisponiveis.slice(0, 5).join(", ")}${indisponiveis.length > 5 ? "…" : ""}`,
         );
       }

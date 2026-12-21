@@ -39,11 +39,12 @@ def _t(client: Any, table: str):
 
 
 def _ofertados_no_vista(client: Any, org: str) -> dict[str, dict]:
-    """Catalog listings flagged `aceita_permuta = true`, by código."""
+    """Catalog listings flagged `aceita_permuta = true`, by código. `exibir_no_site`: the job never offers an unpublished listing by
+    itself (a person may still register one by hand)."""
     linhas = iter_paged_rows(
         lambda start, end: (
             _t(client, "imoveis")
-            .select("codigo,status,aceita_permuta")
+            .select("codigo,status,aceita_permuta,exibir_no_site")
             .eq("org_id", org)
             .eq("aceita_permuta", True)
             .order("codigo")
@@ -78,7 +79,7 @@ def sincronizar_vista(client: Any, org_id: Any) -> dict:
     registros = adapter.registros_por_codigo(client, org, ofertados)
     disponiveis = {
         codigo for codigo, imovel in ofertados.items()
-        if adapter.motivo_indisponivel(imovel, registros.get(adapter.canonico(codigo))) is None
+        if imovel.get("exibir_no_site") is not False and adapter.motivo_indisponivel(imovel, registros.get(adapter.canonico(codigo))) is None
     }
 
     ativos = _ativos_imovel(client, org)

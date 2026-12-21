@@ -2,7 +2,7 @@
 
 Selection (what the old static-site script published): Vista `Exclusivo = Sim` -- the `exclusivo` column, coerced by the
 sync normalizer from the same `Exclusivo` key that `vista_raw` keeps --, listed on the site
-(`ImovelSyncService._e_vitrine`: status in STATUS_VITRINE and `exibir_no_site` not false), and not removed in
+(`ImovelSyncService._e_vitrine`: `status_na_vitrine` and `exibir_no_site` not false), and not removed in
 `imovel_registry` (`ativo_no_vista=false` with `delistado_em`). Newest `data_cadastro` first.
 
 The output carries PUBLIC listing fields only -- no broker, owner, street/number, phone or internal column. The set of keys

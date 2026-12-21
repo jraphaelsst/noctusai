@@ -591,9 +591,13 @@ class FakeVistaAdapter:
             raise VistaRecordUnpublished(code, "/imoveis/detalhes", ["Corretor"], {"Corretor": relacao})
         return imovel.model_copy(update={"foto_destaque": None, "banheiro_social": None, "codigo_imobiliaria": None})
 
-    async def list_changed_since(self, since: date, *, page_size: int = 50) -> ImovelPage:
+    def _listados(self, incluir_nao_publicados: bool) -> list[Imovel]:
+        """What `/imoveis/listar` shows: an unpublished code is invisible without the flags."""
+        return [i for i in self._imoveis.values() if incluir_nao_publicados or i.exibir_no_site is not False]
+
+    async def list_changed_since(self, since: date, *, page_size: int = 50, incluir_nao_publicados: bool = False) -> ImovelPage:
         """Seeded imóveis newest-first with `data_atualizacao >= since` (same contract as the Real)."""
-        publicados = [i for i in self._imoveis.values() if i.exibir_no_site is not False]  # an unpublished code is invisible to listar
+        publicados = self._listados(incluir_nao_publicados)
         todos = sorted((i for i in publicados if i.data_atualizacao is not None), key=lambda i: i.data_atualizacao, reverse=True)
         novos = [i for i in todos if i.data_atualizacao >= since]
         pages = max(1, (len(publicados) + page_size - 1) // page_size)
@@ -602,6 +606,19 @@ class FakeVistaAdapter:
 
     async def list_destaques(self) -> list[str]:
         return list(getattr(self, "_destaques", []))
+
+    @staticmethod
+    def _filtrar(items: list[Imovel], filter_: Optional[dict]) -> list[Imovel]:
+        for key, wanted in (filter_ or {}).items():
+            if key == "ExibirNoSite":
+                want_pub = _norm(wanted) == "sim"
+                items = [i for i in items if (i.exibir_no_site is not False) == want_pub]
+            elif key in _FILTER_ATTRS:
+                attr = _FILTER_ATTRS[key]
+                items = [i for i in items if _match(getattr(i, attr), wanted)]
+            else:
+                raise ValueError(f"FakeVistaAdapter: unsupported filter key {key!r}")
+        return items
 
     async def search_imoveis(
         self,
@@ -618,16 +635,7 @@ class FakeVistaAdapter:
         `ValueError` rather than silently matching everything -- a Fake that ignores a filter would
         let a consumer's wrong filter pass its tests. `with_detalhes` is accepted and ignored.
         """
-        items = list(self._imoveis.values())
-        for key, wanted in (filter_ or {}).items():
-            if key == "ExibirNoSite":
-                want_pub = _norm(wanted) == "sim"
-                items = [i for i in items if (i.exibir_no_site is not False) == want_pub]
-            elif key in _FILTER_ATTRS:
-                attr = _FILTER_ATTRS[key]
-                items = [i for i in items if _match(getattr(i, attr), wanted)]
-            else:
-                raise ValueError(f"FakeVistaAdapter.search_imoveis: unsupported filter key {key!r}")
+        items = self._filtrar(list(self._imoveis.values()), filter_)
         for key, direction in (order or {}).items():
             attr = _FILTER_ATTRS.get(key)
             if attr is None:
@@ -637,16 +645,20 @@ class FakeVistaAdapter:
         return ImovelPage(items=items[:max_results], total=total, page=1, pages=max(1, (total + 49) // 50))
 
     async def list_imoveis(
-        self, *, page: int = 1, page_size: int = 50, with_detalhes: bool = False
+        self, *, page: int = 1, page_size: int = 50, with_detalhes: bool = False,
+        incluir_nao_publicados: bool = False, filter_: Optional[dict] = None,
     ) -> ImovelPage:
-        """Paginate the seeded imóveis in insertion order.
+        """Paginate the seeded imóveis in insertion order: published ones, or all with `incluir_nao_publicados`. A `filter_` that
+        matches nothing raises `VistaNotFound`, as Vista does.
 
         `with_detalhes` is accepted and ignored: the Fake's imóveis are
         already whole, so there is no second call to make. Honouring the
         signature still matters — a consumer that passes it must not break
         when swapped onto the Fake, which is the point of the seam.
         """
-        items = list(self._imoveis.values())
+        items = self._filtrar(self._listados(incluir_nao_publicados), filter_)
+        if filter_ and not items:
+            raise VistaNotFound(404, "A pesquisa não retornou resultados.", "/imoveis/listar")
         total = len(items)
         pages = max(1, (total + page_size - 1) // page_size)
         start = max(0, (page - 1) * page_size)

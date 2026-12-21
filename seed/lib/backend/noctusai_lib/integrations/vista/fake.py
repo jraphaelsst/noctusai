@@ -148,8 +148,9 @@ class FakeVistaClient:
         order: Optional[dict] = None,
         page: int = 1,
         page_size: int = DEFAULT_PAGE_SIZE,
+        incluir_nao_publicados: bool = False,
     ) -> VistaCallResult:
-        return self._resolve("/imoveis/listar", ["key", "pesquisa", "showtotal"])
+        return self._resolve("/imoveis/listar", ["key", "pesquisa", "showtotal", *(PARAMS_NAO_PUBLICADOS if incluir_nao_publicados else ())])
 
     async def detalhes_imovel(
         self, codigo: str, *, fields: list[Any]

@@ -9,9 +9,9 @@ import asyncio
 from datetime import date
 
 import pytest
-from noctusai_lib.domain.real_estate import Imovel, ImovelPage
+from noctusai_lib.domain.real_estate import Imovel
 from noctusai_lib.integrations.vista import FakeVistaAdapter
-from noctusai_lib.integrations.vista.client import VistaUpstreamError
+from noctusai_lib.integrations.vista.client import VistaNotFound, VistaUpstreamError
 
 from tests.services.test_imoveis_sync_detalhes import ORG, _Db, _linha, _reg, _svc
 
@@ -42,31 +42,31 @@ def _db(*mirror, execucoes=()):
 
 
 class _Vista(FakeVistaAdapter):
-    """The Fake with what the wire really does on `listar`: published records only, WITHOUT the detail-only fields."""
+    """The Fake with what the wire really does on `listar`: rows WITHOUT the detail-only fields. `lidos` = every detalhes call."""
 
     SO_DETALHES = {"caracteristicas": frozenset(), "caracteristicas_raw": {}, "descricao_web": None, "numero": None,
-                   "empreendimento": None, "exibir_no_site": None, "valor_iptu": None}
+                   "empreendimento": None, "valor_iptu": None}
 
     def __init__(self, *imoveis):
         super().__init__()
         self.lidos: list[str] = []
         self.falham: set[str] = set()
+        self.sem_detalhes: set[str] = set()  # listed, but detalhes answers 404
+        self.filtros: list[dict] = []
         for i in imoveis:
             self.add_imovel(i)
 
-    async def list_imoveis(self, *, page=1, page_size=50, with_detalhes=False):
-        itens = [i.model_copy(update=self.SO_DETALHES) for i in self._imoveis.values() if i.exibir_no_site is not False]
-        return ImovelPage(items=itens, total=len(itens), page=1, pages=1)
-
-    async def get_imovel(self, code):
-        if code in self.falham:
-            raise VistaUpstreamError(500, "boom", "/imoveis/detalhes")
-        return await super().get_imovel(code)
+    async def list_imoveis(self, **kw):
+        self.filtros.append(kw.get("filter_"))
+        pagina = await super().list_imoveis(**kw)
+        return pagina.model_copy(update={"items": [i.model_copy(update=self.SO_DETALHES) for i in pagina.items]})
 
     async def refresh_imovel(self, code):
         self.lidos.append(code)
         if code in self.falham:
             raise VistaUpstreamError(500, "boom", "/imoveis/detalhes")
+        if code in self.sem_detalhes:
+            raise VistaNotFound(404, "no such record", "/imoveis/detalhes")
         return await super().refresh_imovel(code)
 
 
@@ -115,7 +115,7 @@ def test_an_identical_record_is_still_counted_unchanged():
 
 def test_a_paused_imovel_with_no_other_change_is_unchanged_and_stays_hidden():
     class _SemSinal(_Vista):  # listar failing: every code is walked, the paused one included
-        async def list_changed_since(self, since, *, page_size=50):
+        async def list_changed_since(self, since, **_kw):
             raise VistaUpstreamError(500, "boom", "/imoveis/listar")
 
     db = _db(_linha("CA0001", data_atualizacao="2026-10-01"))
@@ -146,7 +146,7 @@ def test_an_unreadable_notices_table_never_unhides_a_paused_imovel(caminho):
     else:
         rep = _listar(db, a) if caminho == "listar" else _detalhes(db, a, escopo="todos")
         assert _row(db, "CA0002")["valor_venda"] == 200.0  # a visible imóvel is still refreshed
-        assert rep.upserted == 1 and rep.atualizados == (1 if caminho == "detalhes" else 0)
+        assert rep.upserted == 1 and rep.atualizados == 1
     linha = _row(db, "CA0001")
     assert linha["exibir_no_site"] is False
     assert linha["data_atualizacao"] == "2026-10-01"  # not marked as read: the next run takes it again
@@ -178,6 +178,16 @@ def test_a_failed_detalhes_read_keeps_the_detail_only_columns_and_applies_the_li
     assert linha["data_atualizacao"] == "2026-10-01"
 
 
+def test_a_failed_read_of_a_same_day_edit_is_retried_by_the_next_listing_run():
+    db = _db(_linha("CA0001", data_atualizacao="2026-11-02", sincronizado_em=MESMO_DIA))
+    a = _Vista(_im("CA0001", numero="7"))
+    a.falham = {"CA0001"}
+    _listar(db, a)
+    a.falham = set()
+    _listar(db, a)  # the dates are equal: only the untouched read stamp says the details are still missing
+    assert _row(db, "CA0001")["numero"] == "7"
+
+
 def test_a_new_imovel_whose_detalhes_failed_is_stored_and_read_again_by_the_next_run():
     db = _db(_linha("CA0001", data_atualizacao="2026-11-02", sincronizado_em=DIA_SEGUINTE, valor_venda=200.0))
     a = _Vista(_im("CA0001"), _im("CA0009", numero="9"))
@@ -190,9 +200,10 @@ def test_a_new_imovel_whose_detalhes_failed_is_stored_and_read_again_by_the_next
 
 
 def test_a_record_vista_answers_without_details_does_not_blank_them_either():
-    """The adapter swallows a 404 / unpublished stub on detalhes and answers the bare listar row: no exception, nothing 'failed'."""
+    """Listed, but detalhes answers 404: there are no details to read, which is not a failure and not a reason to blank ours."""
     db = _db(_completa("CA0001"))
     a = _Vista(_im("CA0001", vista_raw={"Codigo": "CA0001", "ValorVenda": "200"}))
+    a.sem_detalhes = {"CA0001"}
     rep = _listar(db, a)
     linha = _row(db, "CA0001")
     assert rep.detalhes_failed == [] and linha["valor_venda"] == 200.0

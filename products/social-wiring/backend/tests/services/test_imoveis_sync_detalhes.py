@@ -64,7 +64,7 @@ def _db(*, mirror=(), registry=()):
     db = _Db()
     db.set_table_data("imoveis", [dict(r) for r in mirror])
     db.set_table_data("imovel_registry", [dict(r) for r in registry])
-    for t in ("vista_divergencias_config", "imovel_campo_conflitos", "imovel_captacao", "imovel_dados", "julia_proprietarios_contatos", "imovel_historico"):
+    for t in ("vista_divergencias_config", "imovel_campo_conflitos", "imovel_captacao", "imovel_dados", "julia_proprietarios_contatos", "imovel_historico", "imovel_ref_avisos"):
         db.set_table_data(t, [])
     return db
 
@@ -135,13 +135,15 @@ def test_a_code_gone_from_vista_is_marked_removed_in_the_registry_and_never_dele
     assert len(db.table("imoveis").select("*").execute().data) == 1  # the mirror row stays
 
 
-def test_an_unpublished_code_is_removed_and_hidden():
+def test_an_unpublished_code_is_hidden_not_removed():
     db = _db(mirror=[_linha("CA0001")], registry=[_reg("CA0001")])
     a = FakeVistaAdapter(incluir_nao_publicados=False)  # a flag-less read answers the stub (vista.md § 4.1)
     a.add_imovel(Imovel(codigo="CA0001", exibir_no_site=False))
     rep = _rodar(_svc(db, a))
-    assert rep.removidos == 1
+    assert rep.removidos == 0
     assert db.table("imoveis").select("*").execute().data[0]["exibir_no_site"] is False
+    assert db.table("imovel_registry").select("*").execute().data[0]["ativo_no_vista"] is True
+    assert db.table("imovel_ref_avisos").select("*").execute().data == []
 
 
 def test_an_unpublished_code_read_with_the_flags_stays_and_is_hidden():

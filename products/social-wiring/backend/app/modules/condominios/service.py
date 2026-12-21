@@ -25,6 +25,7 @@ from noctusai_lib.primitives.accents import fold_accents
 
 from app.modules.condominios import normalizacao as norm
 from app.services.table_reads import paged_rows, table
+from app.services.vista_status import status_fora_do_mercado
 
 CONDOMINIOS = "condominios"
 ALIASES = "condominio_aliases"
@@ -220,7 +221,7 @@ def _stats(client: Any, org_id: UUID) -> tuple[dict[str, dict], list[dict]]:
         s["imoveis"] += 1
         if not im.get("condominio_id"):
             s["aliases_imoveis"][norm.alias_key(im.get("empreendimento_efetivo"))] += 1
-        if im.get("valor_venda"):
+        if im.get("valor_venda") and not status_fora_do_mercado(im.get("status")):
             s["ativos"] += 1
         p = _preco_m2(im)
         if p is not None:

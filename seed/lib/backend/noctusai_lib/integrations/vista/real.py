@@ -366,7 +366,8 @@ class VistaRESTAdapter:
         return parse_imovel_videos(result.data.get("Video"))
 
     async def list_imoveis(
-        self, *, page: int = 1, page_size: int = 50, with_detalhes: bool = False
+        self, *, page: int = 1, page_size: int = 50, with_detalhes: bool = False,
+        incluir_nao_publicados: bool = False, filter_: dict | None = None,
     ) -> ImovelPage:
         """One page of the catalog.
 
@@ -378,7 +379,7 @@ class VistaRESTAdapter:
         client = self._client()
         fields = await calibrator.get_imovel_list_fields(client)
         result = await client.listar_imoveis(
-            fields=fields, page=page, page_size=page_size
+            fields=fields, filter_=filter_, page=page, page_size=page_size, incluir_nao_publicados=incluir_nao_publicados,
         )
         rows, pagination = extract_items(result.data)
 
@@ -416,14 +417,15 @@ class VistaRESTAdapter:
             pages=int(pagination.get("paginas") or 1),
         )
 
-    async def list_changed_since(self, since: date, *, page_size: int = 50) -> ImovelPage:
+    async def list_changed_since(self, since: date, *, page_size: int = 50, incluir_nao_publicados: bool = False) -> ImovelPage:
         client = self._client()
         fields = await calibrator.get_imovel_list_fields(client)
         items: list[Imovel] = []
         page_no, total, pages = 1, 0, 1
         while True:
             result = await client.listar_imoveis(
-                fields=fields, order={"DataAtualizacao": "desc"}, page=page_no, page_size=page_size
+                fields=fields, order={"DataAtualizacao": "desc"}, page=page_no, page_size=page_size,
+                incluir_nao_publicados=incluir_nao_publicados,
             )
             rows, pagination = extract_items(result.data)
             if page_no == 1:

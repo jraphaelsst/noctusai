@@ -77,6 +77,8 @@ CANDIDATE_IMOVEL_LIST_FIELDS: list[Any] = [
     "Latitude", "Longitude",
     "DataCadastro", "DataAtualizacao",
     "Slug", "PalavrasChave", "CodigoImobiliaria",
+    # Whether the listing is on the public site: the one field that tells an unpublished row apart in a flagged listing.
+    "ExibirNoSite",
     # Nested relation — sub-field set is showcase-proven on `oneconsu-rest`.
     # Other tenants may accept additional sub-fields (Fone, Creci) — Phase 2
     # adds nested-sub-field calibration.

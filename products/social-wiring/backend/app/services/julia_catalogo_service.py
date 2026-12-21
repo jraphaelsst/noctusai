@@ -46,6 +46,7 @@ from noctusai_lib.domain.real_estate import Imovel
 from noctusai_lib.primitives.exceptions import AppException
 
 from app.services import julia_busca_imoveis as busca
+from app.services.vista_status import status_fora_do_mercado
 
 logger = logging.getLogger(__name__)
 
@@ -71,8 +72,9 @@ MAX_REGIOES_SERVIDOR = 3
 
 
 def publicado(row: dict[str, Any]) -> bool:
-    """Julia never offers a listing the agency hides from its own site (`exibir_no_site` is nullable: NULL = shown)."""
-    return row.get("exibir_no_site") is not False
+    """Julia never offers a listing the agency hides from its own site (`exibir_no_site` is nullable: NULL = shown), nor one that is not
+    for sale or rent any more: the mirror also holds unpublished, sold, rented and suspended imóveis. `row` must carry both columns."""
+    return row.get("exibir_no_site") is not False and not status_fora_do_mercado(row.get("status"))
 
 
 class CatalogoImoveis(Protocol):

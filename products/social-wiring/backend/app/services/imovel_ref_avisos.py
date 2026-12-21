@@ -6,6 +6,7 @@
                       `confirmada_sumiu` the sync cannot flip it back (`codigos_pausados` + `ImovelSyncService._aplicar_pausa`),
                       so a code that reappears in Vista is NEVER silently restored -- the notice gets a note (and a confirmed-gone one
                       reopens) and a human decides. Resolutions: `restaurar` (unpause + clear) | `confirmar_sumiu` (stays paused).
+                      A ref Vista still has but does not PUBLISH is not gone: its notice is closed (`encerrar_nao_publicados`).
   ref_nova_no_vista   a ref Vista has that we did not: created on our side as before, recorded here (informational, `ciente` closes it).
 
 One OPEN (`pendente`) notice per (imóvel, tipo) -- a partial unique index backs it. ONE in-app warning per sync run per tipo
@@ -147,6 +148,22 @@ def anotar_reaparecimentos(db: Any, org_id: Any, codigos_vistos: Iterable[str]) 
     return anotados
 
 
+def encerrar_nao_publicados(db: Any, org_id: Any, codigos_vistos: Iterable[str]) -> list[str]:
+    """Vista HAS these codes, only not on the public site (unpublished, sold, suspended...): an open "sumiu do Vista" notice on one was
+    wrong, so it is closed (`restaurada`, with a note) and Vista decides the imóvel's visibility again. Nothing goes public by this: the
+    code is not on the site in Vista either. A notice a HUMAN confirmed is left alone. Returns the codes closed."""
+    vistos = {_canon(c) for c in codigos_vistos if c}
+    encerrados: list[str] = []
+    for r in _linhas(db, org_id, TIPO_SUMIU, (ST_PENDENTE,)):
+        if str(r["codigo_canonical"]) not in vistos:
+            continue
+        agora = _agora()
+        notas = [*(r.get("notas") or []), {"em": agora, "tipo": "nao_publicado", "texto": "o imóvel está no Vista, só não está publicado no site; aviso encerrado pela sincronização"}]
+        _t(db).update({"status": ST_RESTAURADA, "notas": notas, "resolvido_em": agora}).eq("org_id", str(org_id)).eq("id", str(r["id"])).execute()
+        encerrados.append(str(r["codigo_canonical"]))
+    return encerrados
+
+
 def _notificar(db: Any, org_id: Any, tipo: str, codigos: list[str]) -> int:
     """ONE in-app warning for a run's batch (owners + admins). Never raises; stamps `notificado_em` on the rows it covered."""
     try:
@@ -201,6 +218,6 @@ def resolver(db: Any, org_id: Any, aviso_id: Any, acao: str, user_id: Any = None
 
 
 __all__ = [
-    "ACOES", "AcaoInvalida", "TIPO_NOVA", "TIPO_SUMIU", "anotar_reaparecimentos", "codigos_pausados", "listar", "registrar_novas",
+    "ACOES", "AcaoInvalida", "TIPO_NOVA", "TIPO_SUMIU", "anotar_reaparecimentos", "codigos_pausados", "encerrar_nao_publicados", "listar", "registrar_novas",
     "registrar_sumiram", "resolver",
 ]

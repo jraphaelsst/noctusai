@@ -110,3 +110,9 @@ def test_static_routes_are_declared_before_the_catch_all():
         assert paths.index(static) < catch_all, (
             f"{static} is declared after /{{codigo}} and will be shadowed"
         )
+
+
+@pytest.mark.parametrize("query", ["situacao=vendidos", "tipo=terrenos"])
+def test_an_unknown_catalog_view_is_refused(client, query):
+    """A misspelt view must not silently fall back to another one."""
+    assert client.get(f"/api/imoveis?{query}").status_code == 422

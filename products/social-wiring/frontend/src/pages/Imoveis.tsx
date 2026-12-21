@@ -52,6 +52,7 @@ import EditPlaceholderButton from "@/components/imovel/EditPlaceholderButton";
 import ImovelDuplicadoBadge from "@/components/imovel/ImovelDuplicadoBadge";
 import ImovelManualBadge from "@/components/imovel/ImovelManualBadge";
 import ImovelManualModal from "@/components/imovel/ImovelManualModal";
+import NaoPublicadoBadge from "@/components/imovel/NaoPublicadoBadge";
 import VistaAtualizacaoLine from "@/components/imovel/VistaAtualizacaoLine";
 import { useEffectiveSSOContext } from "@noctusai/lib/design-system";
 import { isOrgAdmin } from "@noctusai/lib";
@@ -74,6 +75,12 @@ const PAGE_SIZE = 24;
 const TOP_CARACTERISTICAS = 12;
 
 const ALL = "__all__";
+
+const SITUACOES: { value: NonNullable<ImovelFilters["situacao"]>; label: string }[] = [
+  { value: "disponiveis", label: "Disponíveis" },
+  { value: "indisponiveis", label: "Vendidos, alugados e suspensos" },
+  { value: "todos", label: "Todas as situações" },
+];
 
 export default function Imoveis() {
   const [filters, setFilters] = useState<ImovelFilters>({
@@ -107,6 +114,8 @@ export default function Imoveis() {
       filters.bairro ||
       filters.search ||
       filters.possivel_duplicado ||
+      filters.situacao ||
+      filters.tipo ||
       (filters.caracteristicas?.length ?? 0) > 0,
   );
   const isEmpty = !loading && (page?.items.length ?? 0) === 0;
@@ -199,17 +208,18 @@ export default function Imoveis() {
               />
             </div>
 
+            <SituacaoSelect filters={filters} onChange={(situacao) => patch({ situacao })} />
             <FilterSelect
               label="Status"
               value={filters.status}
               options={filtros.data?.status ?? []}
-              onChange={(v) => patch({ status: v })}
+              onChange={(v) => patch({ status: v, situacao: undefined })}
             />
             <FilterSelect
               label="Categoria"
               value={filters.categoria}
               options={filtros.data?.categoria ?? []}
-              onChange={(v) => patch({ categoria: v })}
+              onChange={(v) => patch({ categoria: v, tipo: undefined })}
             />
             <FilterSelect
               label="Cidade"
@@ -217,6 +227,22 @@ export default function Imoveis() {
               options={filtros.data?.cidade ?? []}
               onChange={(v) => patch({ cidade: v })}
             />
+
+            <Button
+              type="button"
+              variant={filters.tipo === "empreendimentos" ? "default" : "outline"}
+              size="sm"
+              aria-pressed={filters.tipo === "empreendimentos"}
+              onClick={() =>
+                patch({
+                  tipo: filters.tipo === "empreendimentos" ? undefined : "empreendimentos",
+                  categoria: undefined,
+                })
+              }
+              data-testid="filtro-empreendimentos"
+            >
+              Empreendimentos
+            </Button>
 
             <Button
               type="button"
@@ -317,6 +343,34 @@ export default function Imoveis() {
 }
 
 // ─── Pieces ───────────────────────────────────────────────────────────────
+
+/** Which imóveis the grid shows. A status or a search answers for every situation, so the select says so. */
+function SituacaoSelect({
+  filters,
+  onChange,
+}: {
+  filters: ImovelFilters;
+  onChange: (v: ImovelFilters["situacao"]) => void;
+}) {
+  const padrao = filters.status || filters.search ? "todos" : "disponiveis";
+  return (
+    <Select
+      value={filters.situacao ?? padrao}
+      onValueChange={(v) => onChange(v === padrao ? undefined : (v as ImovelFilters["situacao"]))}
+    >
+      <SelectTrigger className="w-[190px]" aria-label="Situação" data-testid="filtro-situacao">
+        <SelectValue placeholder="Situação" />
+      </SelectTrigger>
+      <SelectContent>
+        {SITUACOES.map((s) => (
+          <SelectItem key={s.value} value={s.value}>
+            {s.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
 
 function FilterSelect({
   label,
@@ -472,6 +526,8 @@ function ImovelCard({ imovel }: { imovel: Imovel }) {
               <Metric icon={<Ruler className="h-3.5 w-3.5" />} value={formatArea(imovel.area_total)} />
             )}
           </div>
+
+          {imovel.exibir_no_site === false && <NaoPublicadoBadge />}
 
           {badges.length > 0 && (
             <div className="flex flex-wrap gap-1.5 pt-1">

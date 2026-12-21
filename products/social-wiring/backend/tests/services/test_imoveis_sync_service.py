@@ -105,7 +105,7 @@ class _FakeClient:
 
 
 def _imovel(codigo: str, **kw) -> Imovel:
-    return Imovel(codigo=codigo, **kw)
+    return Imovel(**{"codigo": codigo, "status": "Venda", **kw})  # only for-sale / for-rent codes are imported
 
 
 def _adapter_with(n: int) -> FakeVistaAdapter:
@@ -163,9 +163,9 @@ def test_report_is_incomplete_when_a_detalhes_call_fails():
     async def boom(code):
         if code == "ONE1001":
             raise RuntimeError("upstream 500")
-        return await FakeVistaAdapter.get_imovel(adapter, code)
+        return await FakeVistaAdapter.refresh_imovel(adapter, code)
 
-    adapter.get_imovel = boom  # type: ignore[assignment]
+    adapter.refresh_imovel = boom  # type: ignore[assignment]
 
     svc = ImovelSyncService(client, adapter)
     report = asyncio.run(svc.sync(ORG, with_detalhes=True))
@@ -190,10 +190,10 @@ def test_page_failure_is_recorded_not_swallowed():
     adapter = _adapter_with(6)
     original = adapter.list_imoveis
 
-    async def flaky(*, page=1, page_size=50, with_detalhes=False):
+    async def flaky(*, page=1, **kw):
         if page == 2:
             raise RuntimeError("network reset")
-        return await original(page=page, page_size=page_size, with_detalhes=with_detalhes)
+        return await original(page=page, **kw)
 
     adapter.list_imoveis = flaky  # type: ignore[assignment]
 
@@ -473,8 +473,8 @@ class TestRegistryMaintenance:
 
         original = svc._fetch_page
 
-        async def _flaky(page_no, page_size, report):
-            page = await original(page_no, page_size, report)
+        async def _flaky(page_no, page_size, report, filtro):
+            page = await original(page_no, page_size, report, filtro)
             report.page_failures.append("page 99: simulated")
             return page
 

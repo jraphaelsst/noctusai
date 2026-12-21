@@ -314,3 +314,45 @@ describe("Imoveis — S6 possível duplicado", () => {
     );
   });
 });
+
+describe("Imoveis — what the default view leaves out (owner 2026-12-21)", () => {
+  const ultimos = () => mockUseImoveis.mock.calls.at(-1)![0];
+
+  it("says an imóvel is not published on the site, only when Vista said so", async () => {
+    mockUseImoveis.mockReturnValue({
+      data: makePage([
+        makeImovel({ codigo: "CA0001", exibir_no_site: false }),
+        makeImovel({ codigo: "CA0002", exibir_no_site: true }),
+        makeImovel({ codigo: "CA0003", exibir_no_site: null }),
+      ]),
+      isPending: false,
+      isError: false,
+    });
+    const { getAllByText } = await renderImoveis();
+    expect(getAllByText("Não publicado no site")).toHaveLength(1);
+  });
+
+  it("asks for the developments with its own button and goes back to the default", async () => {
+    mockUseImoveis.mockReturnValue({ data: makePage([makeImovel()]), isPending: false, isError: false });
+    const { getByTestId, fireEvent } = await renderImoveis();
+    expect(ultimos()).toEqual({ page: 1, page_size: 24 }); // the server's default view: available, no developments
+
+    fireEvent.click(getByTestId("filtro-empreendimentos"));
+    expect(ultimos()).toMatchObject({ tipo: "empreendimentos", page: 1 });
+    expect(getByTestId("filtro-empreendimentos").getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(getByTestId("filtro-empreendimentos"));
+    expect(ultimos().tipo).toBeUndefined();
+  });
+
+  it("shows which situation the list is in, and that a search looks in all of them", async () => {
+    mockUseImoveis.mockReturnValue({ data: makePage([makeImovel()]), isPending: false, isError: false });
+    const { getByTestId, getByPlaceholderText, fireEvent } = await renderImoveis();
+    expect(getByTestId("filtro-situacao").textContent).toContain("Disponíveis");
+
+    const busca = getByPlaceholderText("Código, título ou bairro…");
+    fireEvent.change(busca, { target: { value: "CA0001" } });
+    fireEvent.keyDown(busca, { key: "Enter" });
+    expect(getByTestId("filtro-situacao").textContent).toContain("Todas as situações");
+  });
+});

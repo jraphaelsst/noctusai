@@ -175,6 +175,10 @@ export interface ImovelFilters {
   search?: string;
   caracteristicas?: string[];
   possivel_duplicado?: boolean;
+  /** Undefined = the server's default: for sale or rent only (everything when `status` or `search` is set). */
+  situacao?: "disponiveis" | "indisponiveis" | "todos";
+  /** Undefined = the server's default: no developments (everything when `categoria` or `search` is set). */
+  tipo?: "imoveis" | "empreendimentos" | "todos";
 }
 
 export interface FiltroOptions {
@@ -203,6 +207,8 @@ function buildQuery(f: ImovelFilters): string {
   if (f.bairro) params.set("bairro", f.bairro);
   if (f.search) params.set("search", f.search);
   if (f.possivel_duplicado) params.set("possivel_duplicado", "true");
+  if (f.situacao) params.set("situacao", f.situacao);
+  if (f.tipo) params.set("tipo", f.tipo);
   // Repeated key, not comma-joined — FastAPI's `Query(None)` on a list
   // parses `?caracteristicas=a&caracteristicas=b`, and a comma-joined
   // string would arrive as one slug named "a,b" that matches nothing.

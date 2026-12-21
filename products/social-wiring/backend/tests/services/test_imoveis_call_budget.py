@@ -26,9 +26,9 @@ class _Contando(FakeVistaAdapter):
         self.listar = 0
         self.detalhes: list[str] = []
 
-    async def list_changed_since(self, since, *, page_size=50):
+    async def list_changed_since(self, since, **kw):
         self.listar += 1
-        return await super().list_changed_since(since, page_size=page_size)
+        return await super().list_changed_since(since, **kw)
 
     async def refresh_imovel(self, code):
         self.detalhes.append(code)

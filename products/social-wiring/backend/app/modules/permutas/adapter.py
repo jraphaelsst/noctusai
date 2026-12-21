@@ -47,6 +47,8 @@ from typing import Any, Iterable, Optional
 
 from noctusai_lib.domain.real_estate.permuta import PERCENTUAL_NEGOCIAVEL, resolver_lugares
 
+from app.services.vista_status import status_fora_do_mercado
+
 logger = logging.getLogger(__name__)
 
 SCHEMA = "social_wiring"
@@ -295,6 +297,7 @@ def identidade_proprietario(ativo: dict) -> Optional[str]:
 INDISPONIVEL_FORA_DO_VISTA = "fora_do_vista"
 INDISPONIVEL_SO_ALUGUEL = "so_aluguel"
 INDISPONIVEL_SEM_PERMUTA = "nao_aceita_permuta"
+INDISPONIVEL_FORA_DO_MERCADO = "fora_do_mercado"  # still in Vista, but sold / rented / suspended / pending
 
 
 def motivo_indisponivel(imovel: dict, registro: Optional[dict]) -> Optional[str]:
@@ -304,6 +307,8 @@ def motivo_indisponivel(imovel: dict, registro: Optional[dict]) -> Optional[str]
     not "delisted". `aceita_permuta` None (Vista never set it) is not a no either."""
     if registro is not None and registro.get("ativo_no_vista") is False:
         return INDISPONIVEL_FORA_DO_VISTA
+    if status_fora_do_mercado(imovel.get("status")):
+        return INDISPONIVEL_FORA_DO_MERCADO
     if str(imovel.get("status") or "").strip().lower() == "aluguel":
         return INDISPONIVEL_SO_ALUGUEL
     if imovel.get("aceita_permuta") is False:
