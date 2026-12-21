@@ -247,4 +247,21 @@ def guardar_da_venda(
     }).execute().data)
 
 
-__all__ = ["EVENTOS_COLUMNS", "EVENTOS_LOG", "EVENTOS_TABLE", "LOTES_COLUMNS", "LOTES_LOG", "LOTES_TABLE", "Guardado", "Sujeitos", "TABELA_DA_CAIXA", "caixa_de", "gravar_recibo", "guardar", "guardar_da_venda", "registrar_guardado"]
+def arquivos_so_da_caixa(client: Any, org_id: UUID, documentos: list[dict]) -> list[dict]:
+    """The `documentos` (box rows, by `id`) whose stored file nobody else needs. A checklist file is ONE storage object
+    named by the box row and by the receipt of the sale / lead (migration 438): deleting the person or the company
+    erases their box row, never the file a negotiation still shows. Call it BEFORE the delete."""
+    ids = [str(d["id"]) for d in documentos]
+    em_uso = {
+        str(r["caixa_documento_id"])
+        for tabela in ("processo_documentos", "pre_venda_documentos")
+        for r in table_reads.in_batched_rows(
+            client, tabela, org_id, "caixa_documento_id", ids,
+            select="documento_id,caixa_documento_id,estado", order_col="documento_id",
+        )
+        if r.get("estado") != "removido"
+    }
+    return [d for d in documentos if str(d["id"]) not in em_uso]
+
+
+__all__ = ["EVENTOS_COLUMNS", "EVENTOS_LOG", "EVENTOS_TABLE", "LOTES_COLUMNS", "LOTES_LOG", "LOTES_TABLE", "Guardado", "Sujeitos", "TABELA_DA_CAIXA", "arquivos_so_da_caixa", "caixa_de", "gravar_recibo", "guardar", "guardar_da_venda", "registrar_guardado"]

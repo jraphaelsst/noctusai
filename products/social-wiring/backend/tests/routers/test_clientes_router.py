@@ -1243,6 +1243,29 @@ class TestExcluirCliente:
         assert get_clientes_client().table("clientes").select("*").execute().data == []
         assert get_clientes_client().table("atendimentos").select("*").execute().data == []
 
+    @pytest.mark.parametrize("tabela", ["processo_documentos", "pre_venda_documentos"])
+    def test_a_file_a_sale_still_shows_is_not_erased_with_the_person(
+        self, admin_client, raising_storage, tabela
+    ):
+        """Migration 438: the person's box row and the sale's receipt name ONE storage object. The person goes, the
+        sale's file stays; `raising_storage` reports every delete that was tried, so only `so_dela.pdf` was."""
+        a1, d1, d2 = str(uuid4()), str(uuid4()), str(uuid4())
+        c = get_clientes_client()
+        c.set_table_data("clientes", [_cliente(a1, "Ana")])
+        c.set_table_data("cliente_documentos", [
+            _documento(d1, a1, storage_path="da_venda.pdf"), _documento(d2, a1, storage_path="so_dela.pdf"),
+        ])
+        c.set_table_data("atendimentos", [])
+        c.set_table_data("cliente_merges", [])
+        c.set_table_data(tabela, [{
+            "documento_id": str(uuid4()), "org_id": ORG_ID, "estado": "confirmado", "storage_key": "da_venda.pdf",
+            "caixa": "pessoa", "caixa_documento_id": d1,
+        }])
+
+        resp = admin_client.delete(f"/api/clientes/{a1}", headers=_auth())
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["storage_falhas"] == ["so_dela.pdf"]
+
     def test_delete_tombstones_each_source_and_reports_the_count(
         self, admin_client, fake_storage
     ):

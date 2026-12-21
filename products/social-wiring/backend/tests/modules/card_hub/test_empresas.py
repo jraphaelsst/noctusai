@@ -419,6 +419,26 @@ class TestHttpDelete:
         )
         assert [p["cliente_id"] for p in restantes] == [outro_cliente]
 
+    def test_a_file_a_sale_still_shows_is_not_erased_with_the_company(self, client, scoped):
+        """Migration 438: the company's box row and the sale's receipt name ONE storage object."""
+        cid, empresa = str(uuid4()), _empresa()
+        _seed_tables(scoped)
+        scoped.set_table_data("clientes", [cliente_row(cid, nome="Titular")])
+        scoped.set_table_data("empresas", [empresa])
+        scoped.set_table_data("cliente_empresa_participacoes", [_participacao(cid, empresa["id"])])
+        docs = [{"id": str(uuid4()), "org_id": ORG_ID, "empresa_id": empresa["id"], "storage_path": k}
+                for k in ("da_venda.pdf", "so_dela.pdf")]
+        scoped.set_table_data("empresa_documentos", docs)
+        scoped.set_table_data("processo_documentos", [{
+            "documento_id": str(uuid4()), "org_id": ORG_ID, "estado": "confirmado", "storage_key": "da_venda.pdf",
+            "caixa": "empresa", "caixa_documento_id": docs[0]["id"],
+        }])
+
+        out = svc.remover(scoped, ORG_ID, cid, empresa["id"])
+
+        assert out["empresa_removida"] is True
+        assert [d["storage_path"] for d in out["documentos"]] == ["so_dela.pdf"]
+
     def test_admin_unlink_last_participacao_deletes_empresa_and_storage(
         self, client, scoped
     ):
