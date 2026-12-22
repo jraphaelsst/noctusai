@@ -67,7 +67,7 @@ export interface TeamPolicyContract {
  * a send failure) — `email_motivo` says why.
  */
 export interface TeamInviteResponse {
-  data: TeamInvitation & { token?: string };
+  data: TeamInvitation;
   email_enviado: boolean;
   email_motivo?: string;
 }

@@ -33,6 +33,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 
 from noctusai_lib.domain.invitations import (
     create_invitation,
+    invitation_for_inviter,
     validate_invitation,
     accept_invitation,
     cancel_invitation,
@@ -392,7 +393,7 @@ def _create_team_router(
                 invited_by=inviter_name,
                 base_url=base_url,
             )
-            response: dict = {"data": invite, "email_enviado": email_enviado}
+            response: dict = {"data": invitation_for_inviter(invite), "email_enviado": email_enviado}
             if not email_enviado:
                 response["email_motivo"] = (
                     "Servico de e-mail nao configurado"
@@ -544,8 +545,8 @@ def _create_team_router(
                     except Exception as cleanup_exc:
                         logger.error(
                             "team.accept: could not roll back orphan identity %s (%s) — "
-                            "a retry for %s will report the email as already registered",
-                            user_id, cleanup_exc, email,
+                            "a retry of invitation %s will report the email as already registered",
+                            user_id, cleanup_exc, inv.get("id"),
                         )
                 # An HTTPException is a decision (the 409 for "already in another
                 # org") and travels as-is. Anything else is an infrastructure

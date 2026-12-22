@@ -140,8 +140,16 @@ def create_invitation(
     if not result.data:
         raise HTTPException(status_code=500, detail="Erro ao criar convite")
 
-    logger.info("Invitation created for %s to org=%s role=%s", email, org_id, role)
+    logger.info("Invitation created for org=%s role=%s", org_id, role)
     return result.data[0] if isinstance(result.data, list) else result.data
+
+
+def invitation_for_inviter(invitation: dict) -> dict:
+    """The row without its token, for the answer to whoever invited.
+
+    The token reaches the invitee by e-mail only: accepting with it is what proves they own the address
+    (`provision_invited_identity` creates a confirmed identity on that basis)."""
+    return {key: value for key, value in invitation.items() if key != "token"}
 
 
 def validate_invitation(db, table: str, token: str) -> dict:

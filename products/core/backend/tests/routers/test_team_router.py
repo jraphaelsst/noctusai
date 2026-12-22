@@ -82,6 +82,8 @@ class TestInviteMember:
             "role": "member",
         })
         assert resp.status_code == 200
+        # The token is the invitee's proof of e-mail; the inviter must not see it.
+        assert "mock-token" not in resp.text
 
     def test_invite_without_permission(self, client):
         mock_sb = client.mock_supabase

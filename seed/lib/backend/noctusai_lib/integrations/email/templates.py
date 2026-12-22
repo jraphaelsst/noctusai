@@ -57,7 +57,7 @@ def _send(to: str, subject: str, html: str) -> bool:
     """Send an email via Resend or log it if not configured."""
     client = _get_resend()
     if not client:
-        logger.info("Email (not sent — no provider): to=%s subject=%s", to, subject)
+        logger.info("Email not sent: no provider configured")
         return False
 
     try:
@@ -67,10 +67,10 @@ def _send(to: str, subject: str, html: str) -> bool:
             "subject": subject,
             "html": html,
         })
-        logger.info("Email sent: to=%s subject=%s", to, subject)
+        logger.info("Email sent")
         return True
     except Exception as exc:
-        logger.error("Failed to send email to %s: %s", to, exc)
+        logger.error("Failed to send email: %s", type(exc).__name__)
         return False
 
 

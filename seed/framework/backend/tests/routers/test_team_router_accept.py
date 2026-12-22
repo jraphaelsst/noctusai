@@ -383,7 +383,9 @@ class TestInviteEndpoint:
         )
         body = resp.json()
         assert body["data"]["email"] == "invitee@test.com"
-        assert body["data"]["token"], "invite must carry a token for the email link"
+        # The token is the invitee's proof of e-mail: an admin who read it here could accept as anyone.
+        assert "token" not in body["data"]
+        assert mock_db.table("invitations").inserted_payloads[0]["token"] not in resp.text
         assert set(mock_db._tables) == {"invitations"}
 
     def test_invite_duplicate_pending_returns_409(self, team_app, client, auth_header):

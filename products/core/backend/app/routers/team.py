@@ -55,6 +55,7 @@ from noctusai_lib.api.rate_limit_policies import DEFAULT_AUTH_RL
 from noctusai_lib.primitives.roles import ADMIN_ROLES
 from noctusai_lib.domain.invitations import (
     create_invitation,
+    invitation_for_inviter,
     validate_invitation,
     cancel_invitation,
     list_pending_invitations,
@@ -281,7 +282,7 @@ async def convidar_membro(
     except Exception as exc:
         logger.warning(f"Failed to send invitation email: {exc}")
 
-    return {"data": invite_record}
+    return {"data": invitation_for_inviter(invite_record)}
 
 
 @router.delete("/{user_id}")

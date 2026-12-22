@@ -76,7 +76,10 @@ attacker's address instead of the one that was actually invited.
 
 **`email_confirm: True` on create.** The invitation email already proved the
 address receives mail. A second confirmation round-trip strands the user
-mid-flow with no way back.
+mid-flow with no way back. That only holds while the token reaches the invitee **by
+e-mail alone**: `POST /api/team/invite` answers without it (`invitation_for_inviter`,
+2026-12-22). Until then the inviting admin could read it, accept in the invitee's
+place and own a confirmed identity on an address they never controlled.
 
 **`role` stays `"user"`.** `org_role` is authority inside one org; `role` is
 platform-wide. An org admin inviting someone must not be able to mint a platform

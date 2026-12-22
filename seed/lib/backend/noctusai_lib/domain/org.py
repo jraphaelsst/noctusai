@@ -208,8 +208,8 @@ def provision_invited_identity(
     existing_id = find_auth_user_id_by_email(db, email)
     if existing_id:
         logger.info(
-            "provision_invited_identity: email=%s already has identity %s — linking",
-            email, existing_id,
+            "provision_invited_identity: identity %s already exists — linking",
+            existing_id,
         )
         return existing_id, False
 
@@ -225,7 +225,7 @@ def provision_invited_identity(
         # A create that races another accept (or an identity the lookup could
         # not see) lands here. Re-check before failing: if the identity now
         # exists, the caller's intent is satisfied.
-        logger.warning("provision_invited_identity: create_user failed for %s (%s)", email, exc)
+        logger.warning("provision_invited_identity: create_user failed (%s)", exc)
         raced_id = find_auth_user_id_by_email(db, email)
         if raced_id:
             return raced_id, False
@@ -236,7 +236,7 @@ def provision_invited_identity(
         raise HTTPException(status_code=500, detail="Erro ao criar usuario")
 
     user_id = str(new_user.id)
-    logger.info("provision_invited_identity: created identity %s for %s", user_id, email)
+    logger.info("provision_invited_identity: created identity %s", user_id)
     return user_id, True
 
 
