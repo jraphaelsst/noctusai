@@ -27,5 +27,5 @@
       "@noctusai/seed": ["../../../seed/framework/frontend/src/index.ts"]
     }
   },
-  "include": ["src", "../../../seed/lib/frontend/src", "../../../seed/framework/frontend/src"]
+  "include": ["src", "portal", "../../../seed/lib/frontend/src", "../../../seed/framework/frontend/src"]
 }
