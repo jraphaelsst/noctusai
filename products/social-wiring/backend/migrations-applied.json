@@ -184,6 +184,7 @@
     "440_vista_saida_validacao.sql": "7b967cec11e3925f872f371692c3d66b21b298082a019e1aeb18c44816c539e8",
     "441_vista_leads_leitura.sql": "69de703a0557bb427c9aa75bddc0014904474951f029c2131b61d721f3c603f2",
     "442_certidao_eventos.sql": "20d0ff9c6ba858dc74591fbfcd7cb54e93d23cbd39e1e3461686be6360cfd616",
-    "443_registros_excluidos.sql": "dd253ec5a3cb97ec09a9ada4ff1ad51e328380a51e27093881659ac36e05d2df"
+    "443_registros_excluidos.sql": "dd253ec5a3cb97ec09a9ada4ff1ad51e328380a51e27093881659ac36e05d2df",
+    "444_vista_leads_retornos.sql": "68d6293f67fe44550a2ec006d957e7503228fdf87751fc369504598d45890500"
   }
 }
