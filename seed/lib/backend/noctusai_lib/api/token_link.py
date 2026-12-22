@@ -5,7 +5,7 @@ the org sent to ONE person: a content-approval link, a published-report link. KB
 The controls every such route needs, and where each lives:
 
 * **server-generated high-entropy token** -- the DB default (``gen_random_uuid()``, 122 bits) or ``secrets.token_urlsafe``;
-  never a caller-supplied value. :func:`resolve_token_link` refuses a token that is not a UUID (a malformed link is a 404
+  never a caller-supplied value. :func:`resolve_token_link` refuses a token of the wrong shape (UUID, or ``parse=``; a malformed link is a 404
   and never a DB round-trip).
 * **server-checked expiry that FAILS CLOSED** -- :func:`resolve_token_link` treats a missing or unparsable expiry as expired
   (``require_expiry=True``); a link with no end date is a credential that never dies.
@@ -55,16 +55,20 @@ def resolve_token_link(
     expires_field: str = "expires_at",
     require_expiry: bool = True,
     now: Optional[datetime] = None,
+    parse: Optional[Callable[[str], Optional[str]]] = None,
 ) -> Mapping[str, Any]:
     """The row ``token`` opens, or :class:`TokenLinkNotFound` / :class:`TokenLinkGone`. Fail closed throughout.
 
     ``fetch(canonical_token)`` is the product's read (one admin-client query by the token column). A token that does not
     parse as a UUID is not looked up at all. A row whose expiry is missing (when ``require_expiry``) or unparsable counts as
-    EXPIRED -- never as "no expiry"."""
+    EXPIRED -- never as "no expiry". ``parse`` replaces the UUID shape for a longer server-generated token (e.g. 256 bits
+    from ``secrets.token_urlsafe``): it returns the canonical token, or ``None`` for a malformed one."""
     try:
-        canonical = str(UUID(str(token)))
+        canonical = parse(str(token)) if parse is not None else str(UUID(str(token)))
     except (ValueError, AttributeError, TypeError):
-        raise TokenLinkNotFound("link not found") from None
+        canonical = None
+    if canonical is None:
+        raise TokenLinkNotFound("link not found")
     row = fetch(canonical)
     if row is None:
         raise TokenLinkNotFound("link not found")

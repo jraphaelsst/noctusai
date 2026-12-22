@@ -42,7 +42,7 @@ SCHEMA = "nosnolimiar"
 _organ_auth = make_organ_auth(get_current_user_org, lambda: _db.get_core_client(), context="Conexões de WhatsApp")
 
 
-def _connection_store():
+def connection_store():
     return build_whatsapp_connection_store(get_admin_client(), encryption_key=settings.encryption_key, schema=SCHEMA)
 
 
@@ -74,7 +74,7 @@ router.include_router(
     create_whatsapp_connections_router(
         deps=None,
         settings=settings,
-        store_factory=_connection_store,
+        store_factory=connection_store,
         get_current_user_org=_organ_auth.admin,
         waha_base_url=settings.nosnolimiar_waha_base_url or None,
         resolve_webhook_base_url=_webhook_base_url,
@@ -89,7 +89,7 @@ router.include_router(
 router.include_router(
     create_whatsapp_inbox_router(
         chat_store_factory=_chat_store,
-        connection_store_factory=_connection_store,
+        connection_store_factory=connection_store,
         get_current_user_org=get_current_user_org,
         on_new_chat=on_new_chat,
         on_message=on_message,

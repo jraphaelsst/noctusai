@@ -18,11 +18,26 @@ Funil: **Lead → Atendimento → Negociação → Fechado**. Cada etapa tem uma
 
 **Liga/desliga por app (fase de testes)**: cada conexão tem um interruptor (`PUT /api/whatsapp/connections/{id}/enabled`). Desligado, o Nós no Limiar ignora a linha (o webhook responde `disabled` e não grava nada; enviar dá 409) — outros apps no mesmo número continuam respondendo. Uma conexão `borrower` usa a sessão de WhatsApp de outro app: parear/reiniciar/desconectar ficam bloqueados. Com o app desligado, "Apagar dados de teste" (`POST .../purge`, digitando o nome da conexão) apaga conversas, mensagens e os leads automáticos que ninguém editou; leads editados são mantidos, sem o vínculo com a conversa. Detalhes: `KB § INTEGRATIONS/whatsapp.md`.
 
+## Entre Sessões (o app da paciente)
+
+Segundo app ASGI sobre a mesma imagem e o mesmo schema: `app.portal_main:app`. Monta **só** `/api/portal/*` + health e o seu próprio bundle (`frontend/dist-portal`); o boot falha se a tabela de rotas não for exatamente a lista permitida. Nada da equipe existe ali. Contrato: `projects/entre-sessoes/CONTRACT.md`. Órgão da seed: `noctusai_lib.domain.client_portal` (migration `027_client_portal.sql`); textos e nomes em `backend/app/portal/`.
+
+- **Convite → conta → confirmação.** A equipe gera um link de uso único (72 h; o banco guarda só o sha256). Quem usa o link fica em `aguardando_confirmacao` e não vê **nada** até a clínica confirmar que a conta é da paciente (`/api/portal-admin/clients/{id}/access/confirm`). Uma conta por paciente, uma paciente por conta. Login anterior ao convite perde todas as outras formas de entrar.
+- **Isolamento.** Paciente e organização vêm sempre da linha da conta (`require_patient`), nunca do pedido. Até 3 contas ativas enquanto o termo não tiver versão aprovada por advogado.
+- **Agenda.** `/api/portal-admin/calendar`: sessões, horários semanais previstos e horários livres num só lugar; a Mônica publica um horário livre e coloca uma paciente dentro dele. Quem ocupa um horário compara e move a versão da agenda na mesma transação, então duas pessoas nunca ficam com a mesma hora. A paciente vê só as sessões dela e, ao pedir para remarcar, até 6 horários livres.
+- **Remarcação.** Pedido → confirmação, contraproposta ou recusa (`/api/portal-admin/reschedule`); a sessão antiga, a nova e o pedido mudam juntos ou não mudam. Se a equipe mexe na sessão, o pedido aberto é encerrado.
+- **Texto cifrado.** O que a paciente escreve só entra no banco cifrado, com uma chave por paciente (`backend/campos_sensiveis.json` lista as colunas; tabelas em `028_field_crypto.sql`). Sem o arquivo de chaves-mestras as rotas com texto respondem 503.
+- **Diário.** Rascunho só dela; ao concluir, quem tem autorização lê. Editar depois guarda uma versão pendente, também só dela, até publicar de novo (`app/portal/diary.py`, `030_diary.sql`).
+- **Apagar tudo.** `DELETE /api/portal-admin/clients/{id}/portal-data` apaga textos, foto e acesso e destrói a chave dela; cadastro, sessões e financeiro ficam.
+- **Financeiro dela.** `GET /api/portal/finance`, só consulta; `open_cents` inclui o atrasado.
+- **Avisos à clínica.** Sino e WhatsApp, sem nome nem conteúdo (`app/portal/notices.py`, job a cada minuto); falha fica gravada em `portal_notices` com o motivo (`linha_desconectada`, `sem_numero`…).
+- **Quem lê.** Autorização nominal (`clinician_grants`, `/api/portal-admin/clinicians`); ser administrador não basta e o suporte da NoctusAI não entra.
+
 ## Stack
 
 - **Backend**: FastAPI via `create_product_app()` (porta 8020); `mount_leads` (gancho `on_stage_entered` → paciente), `mount_clients` (pacientes, sessões, horários, pagamentos, resumo do mês, histórico, anotação clínica) e a tarefa diária `app/scheduler.py` (`nosnolimiar_sessoes_materializar`, 00:10 + ao subir: cria a sessão da semana seguinte, idempotente, recupera dias perdidos), conexões + caixa de entrada do WhatsApp (`app/routers/whatsapp_router.py`), proxy `/api/contexto`, `mount_finance`.
 - **Frontend**: React via `createProductApp()` + `createProductLayout()` (porta 8240).
-- **Banco**: Supabase, schema `nosnolimiar` (migrations 001–026: leads, pacientes (`clients`, `client_sessions`, `client_schedules`, `client_payments`, `client_events` — log imutável, só INSERT/SELECT —, `client_session_notes` — anotação clínica, só service role; 025 revisão do órgão `clients`; 026 `cancelada` → `cancelada_paciente`), `whatsapp_connections|chats|messages`, finance (012 + rev2 020: `fin_ledger_signed_sum`, tables service-role only), `status_pagina`; 023 renames the schema `monica` → `nosnolimiar`).
+- **Banco**: Supabase, schema `nosnolimiar` (migrations 001–030: leads, pacientes (`clients`, `client_sessions`, `client_schedules`, `client_payments`, `client_events` — log imutável, só INSERT/SELECT —, `client_session_notes` — anotação clínica, só service role; 025 revisão do órgão `clients`; 026 `cancelada` → `cancelada_paciente`), `whatsapp_connections|chats|messages`, finance (012 + rev2 020: `fin_ledger_signed_sum`, tables service-role only), `status_pagina`; 023 renames the schema `monica` → `nosnolimiar`).
 
 ## Configuração (nomes; valores só no `.env` do servidor)
 
@@ -35,12 +50,17 @@ Funil: **Lead → Atendimento → Negociação → Fechado**. Cada etapa tem uma
 | `REDIS_URL` | tempo real da caixa de entrada (SSE entre workers). Sem Redis e sem a opção abaixo, o boot em produção recusa |
 | `NOSNOLIMIAR_INBOX_REALTIME_IN_PROCESS` | `true` declara 1 worker (sem Redis) |
 | `AGENTS_URL` / `PRODUCT_URL_AGENTS` | onde fica o produto `agents` (Contexto); `AGENTS_ALLOW_FAKE=true` só em dev |
+| `NOSNOLIMIAR_NOTICE_PHONE` | WhatsApp (E.164) que recebe os avisos do Entre Sessões; vazio = aviso registrado como falho, o sino continua |
+| `NOSNOLIMIAR_PORTAL_URL` | endereço público do app da paciente (links de convite); default `https://entresessoes.noctusai.com` |
+| `NOSNOLIMIAR_PORTAL_SPA_DIR` | bundle do app da paciente (default `frontend/dist-portal`) |
+| `NOCTUS_FIELD_CRYPTO_KEYS_FILE` | arquivo das chaves-mestras que cifram o que a paciente escreve (os dois apps; default `/run/secrets/noctus_field_crypto_keys`) |
 | `NOSNOLIMIAR_AGENT_KEY` | chave da definição de agente do Contexto (default `nosnolimiar-leads`) |
 
 ## Rodando
 
 ```bash
 uvicorn app.main:app --reload --port 8020 --app-dir products/nosnolimiar/backend
+uvicorn app.portal_main:app --reload --port 8021 --app-dir products/nosnolimiar/backend   # Entre Sessões
 cd products/nosnolimiar/frontend && npm run dev
 ```
 

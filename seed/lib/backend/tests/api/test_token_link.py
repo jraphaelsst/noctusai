@@ -67,3 +67,13 @@ def test_z_suffix_and_naive_timestamps_parse():
 def test_fingerprint_never_contains_the_token():
     fp = token_fingerprint(TOK)
     assert TOK not in fp and TOK[:8] not in fp and fp.startswith("tok:")
+
+
+def test_parse_replaces_the_uuid_shape():
+    row = {"expires_at": (NOW + timedelta(days=1)).isoformat()}
+    only_long = lambda t: t if len(t) == 43 else None  # noqa: E731
+    fetch = _fetch(row)
+    assert resolve_token_link("a" * 43, fetch, now=NOW, parse=only_long) is row
+    with pytest.raises(TokenLinkNotFound):
+        resolve_token_link(TOK, fetch, now=NOW, parse=only_long)
+    assert fetch.calls == ["a" * 43]

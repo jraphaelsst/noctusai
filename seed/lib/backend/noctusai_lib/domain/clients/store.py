@@ -102,6 +102,9 @@ class ClientsStore(Protocol):
     def schedules_due(self, org_id: str, through: str, *, client_id: Optional[str] = None) -> list[dict]:
         """ACTIVE schedules whose `materialized_until` is NULL or before `through` (YYYY-MM-DD)."""
 
+    def active_schedules(self, org_id: str) -> list[dict]:
+        """Every ACTIVE schedule of the org, whatever its cursor, by id."""
+
     def orgs_with_due_schedules(self, through: str) -> list[str]:
         """Distinct orgs holding an ACTIVE schedule due at `through` (the daily job's work list), sorted."""
 
@@ -264,6 +267,9 @@ class FakeClientsStore:
             and (client_id is None or r["client_id"] == str(client_id))
         ]
         return deepcopy(sorted(rows, key=lambda r: r["id"]))
+
+    def active_schedules(self, org_id: str) -> list[dict]:
+        return deepcopy(sorted((r for r in self._own("schedules", org_id) if r.get("active")), key=lambda r: r["id"]))
 
     def orgs_with_due_schedules(self, through: str) -> list[str]:
         return sorted({

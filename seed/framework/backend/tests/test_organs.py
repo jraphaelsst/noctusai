@@ -255,6 +255,22 @@ def test_clients_organ_is_registered_and_mounts_with_strict_401():
                       config=ClientsConfig(), finance_cfg=FinanceConfig(schema="other"))
 
 
+def test_client_portal_organ_is_registered_and_needs_the_clients_organ():
+    from noctusai_lib.domain.client_portal import client_portal_guard_probes, client_portal_migration
+
+    spec = ORGAN_REGISTRY["client_portal"]
+    assert spec.migration("crm") == client_portal_migration("crm") and spec.requires == ("clients",)
+    assert spec.guard_probes("crm") == client_portal_guard_probes("crm")
+
+
+def test_field_crypto_is_registered_so_a_product_renders_it_and_its_guards_are_probed():
+    from noctusai_lib.security.field_crypto import field_crypto_migration
+    from noctusai_lib.security.field_crypto.guards import field_crypto_guard_probes
+
+    spec = ORGAN_REGISTRY["field_crypto"]
+    assert spec.migration("crm") == field_crypto_migration("crm") and spec.guard_probes("crm") == field_crypto_guard_probes("crm")
+
+
 def test_activities_organ_is_registered_mounts_with_strict_401_and_needs_no_other_organ():
     from noctusai_lib.domain.pipeline.market_presets import REAL_ESTATE_PRESET
     from noctusai_seed.organs import mount_activities

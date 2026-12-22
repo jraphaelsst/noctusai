@@ -99,6 +99,7 @@ def create_product_app(
     modules: Sequence[Any] = (),
     module_auth_dependency: Optional[Callable[..., Any]] = None,
     module_enablement: Optional[Any] = None,
+    platform_routers: bool = True,
 ) -> FastAPI:
     """Create a fully configured FastAPI app for a NoctusAI product.
 
@@ -248,6 +249,9 @@ def create_product_app(
             default to ``noctusai_lib.api.middleware.KEEP_DEFAULT_MAX_BODY``
             instead of omitting it. See
             ``noctusai_seed.upload_route_overrides``.
+        platform_routers: ``False`` leaves out the routers the factory adds by itself ("mfa", "me",
+            "supabase_breaker"), so the app exposes exactly what it lists plus the health probes. Only for an app whose
+            users are not org members (a client portal); a staff product keeps the default ``True``.
         audit_sink: Override for the ``noctusai_lib.api.audit.AuditSink``
             ``AuditMiddleware`` records through. Default ``None`` builds one
             via ``make_audit_sink`` (Real when ``settings.audit_trail_enabled``
@@ -761,12 +765,14 @@ def create_product_app(
         # half of the M2 gate, so opting out would strand an enforced admin.
         names=[
             *standard_routers,
-            *(() if "mfa" in standard_routers else ("mfa",)),
-            # "me" (round 2) rides on EVERY product: the seed SPA's access check
+            # `platform_routers=False` (an app for people who are not org members, e.g. a client portal) leaves all three
+            # out: nobody there has an org, an admin role or the seed staff SPA these serve.
+            *(() if "mfa" in standard_routers or not platform_routers else ("mfa",)),
+            # "me" (round 2) rides on EVERY staff product: the seed SPA's access check
             # reads it, so opting out would strand it.
-            *(() if "me" in standard_routers else ("me",)),
+            *(() if "me" in standard_routers or not platform_routers else ("me",)),
             # "supabase_breaker" rides on EVERY product: the platform-admin re-arm surface of the request breaker.
-            *(() if "supabase_breaker" in standard_routers else ("supabase_breaker",)),
+            *(() if "supabase_breaker" in standard_routers or not platform_routers else ("supabase_breaker",)),
         ],
         team_policy=team,
     ):

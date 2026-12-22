@@ -1,0 +1,61 @@
+{
+  "v": 1,
+  "campos": [
+    {
+      "coluna": "nosnolimiar.diary_entries.answer",
+      "cofre": "pessoa",
+      "finalidades": [
+        "atendimento"
+      ]
+    },
+    {
+      "coluna": "nosnolimiar.diary_entries.did",
+      "cofre": "pessoa",
+      "finalidades": [
+        "atendimento"
+      ]
+    },
+    {
+      "coluna": "nosnolimiar.diary_entries.extra",
+      "cofre": "pessoa",
+      "finalidades": [
+        "atendimento"
+      ]
+    },
+    {
+      "coluna": "nosnolimiar.diary_entries.happened",
+      "cofre": "pessoa",
+      "finalidades": [
+        "atendimento"
+      ]
+    },
+    {
+      "coluna": "nosnolimiar.diary_entries.mind",
+      "cofre": "pessoa",
+      "finalidades": [
+        "atendimento"
+      ]
+    },
+    {
+      "coluna": "nosnolimiar.diary_entries.pending",
+      "cofre": "pessoa",
+      "finalidades": [
+        "atendimento"
+      ]
+    },
+    {
+      "coluna": "nosnolimiar.reschedule_requests.preference_text",
+      "cofre": "pessoa",
+      "finalidades": [
+        "atendimento"
+      ]
+    },
+    {
+      "coluna": "nosnolimiar.reschedule_requests.reply_text",
+      "cofre": "pessoa",
+      "finalidades": [
+        "atendimento"
+      ]
+    }
+  ]
+}

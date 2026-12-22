@@ -12287,6 +12287,36 @@ END;
 )
 
 
+# Nós no Limiar migration 030 (the patients' diary of Entre Sessões).
+def _nosnolimiar_diary_probe(check: str, columns: str, values: str, what: str, rationale: str) -> GuardProbe:
+    return _fresh_org_write_refusal_probe(
+        product="nosnolimiar", schema=_NOSNOLIMIAR_SCHEMA, exists_table="diary_entries", exists_migration="030_diary.sql",
+        declare_vars=("v_client uuid := gen_random_uuid()",), probe_id=f"nosnolimiar.{check}", guard_name=check,
+        setup_sql=(f"INSERT INTO {_NOSNOLIMIAR_SCHEMA}.clients (id, org_id, name, status) VALUES (v_client, v_org, 'noc probe', 'ativo');",),
+        attack_sql=f"INSERT INTO {_NOSNOLIMIAR_SCHEMA}.diary_entries (org_id, client_id, {columns}) VALUES (v_org, v_client, {values});",
+        what=what, rationale=rationale, migrations=("030_diary.sql",),
+    )
+
+
+_NOSNOLIMIAR_DIARY_PROBES = (
+    _nosnolimiar_diary_probe(
+        "diary_entries_sealed", "happened", "'texto aberto'", "storing a diary text in the clear",
+        "What a patient writes to her therapist is health data: only an encrypted token may ever reach the table."),
+    _nosnolimiar_diary_probe(
+        "diary_entries_status", "status, concluded_at, happened, question_id, bring", "'publicada', now(), 'enc:v1:x', 'p1', 'sim'", "a diary entry with an unknown status",
+        "Who may read an entry is decided by its status; an unknown one would have no rule."),
+    _nosnolimiar_diary_probe(
+        "diary_entries_concluded", "status", "'concluida'", "a concluded diary entry without its answers",
+        "A concluded entry is what the therapist reads: it always has its date and its three required answers."),
+    _nosnolimiar_diary_probe(
+        "diary_entries_bring", "bring", "'depois'", "an unknown answer to 'take it to the session?'",
+        "The answer is one of three and is read as such by the therapist's screen."),
+    _nosnolimiar_diary_probe(
+        "diary_entries_pending", "pending", "'enc:v1:x'", "a pending edit on a draft",
+        "An unpublished edit only exists on a concluded entry; elsewhere it would be text nobody knows is there."),
+)
+
+
 _M_JULIA_ENVIO = "270_lais_envio.sql"
 _T_JULIA_ENVIO = (
     f"{_S}.julia_contatos", f"{_S}.julia_envio_regras", f"{_S}.julia_envio_politicas", f"{_S}.julia_envio_entregas",
@@ -17118,6 +17148,7 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     _COMMERCE_COUPON_CODE_UNIQUE_PROBE,
     *_ORBITY_018_PROBES,
     _NOSNOLIMIAR_WA_WEBHOOK_TOKEN_UNIQUE_PROBE,
+    *_NOSNOLIMIAR_DIARY_PROBES,
     *_AGENTS_BROWSER_LOCKDOWN_PROBES,
     *_CORE_BROWSER_LOCKDOWN_PROBES,
     *_IGIG_BROWSER_LOCKDOWN_PROBES,

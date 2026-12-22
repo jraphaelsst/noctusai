@@ -155,6 +155,14 @@ DEP_TIERS: dict[str, str] = {
     "approver_dep": "org",
     "get_caller": "org",
     "_authenticated": "org",
+    # client portal (`noctusai_lib.domain.client_portal`): a client's own login. NOT an org member: she reaches only the
+    # rows of the ONE client her account row names (org + client come from that row, never from the request).
+    "portal_identity": "org",       # valid login; invite claim + logout only
+    "require_portal_link": "org",   # + a link, even unconfirmed; `GET /me` only, which then answers nothing but its status
+    "require_patient_link": "org",  # + account confirmed by the staff
+    "require_patient": "org",       # + current consent
+    "require_clinician": "org",     # staff member with a by-name grant to read what clients write
+    "require_own_org_admin": "org", # org admin, platform support acting there excluded
     # factories: the tier of what they BUILD (require_scopes is refined by its arguments)
     "make_get_current_user": "org",
     "make_get_current_user_org": "org",
