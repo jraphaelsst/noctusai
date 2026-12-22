@@ -171,6 +171,12 @@ describe("Acesso da paciente", () => {
     expect(api.post).toHaveBeenCalledWith("/api/portal-admin/clients/p1/suspend", {});
   });
 
+  it("shows that the patient asked to close the account", async () => {
+    gets["/api/portal-admin/clients/p1/access"] = { data: acesso({ state: "ativa", email: "bia@exemplo.com", closure_requested_at: "2026-12-22T13:00:00Z" }) };
+    abrir(ABA);
+    expect(await screen.findByText(/Ela pediu para encerrar a conta em/)).toBeInTheDocument();
+  });
+
   it("erasing needs the word typed", async () => {
     gets["/api/portal-admin/clients/p1/access"] = { data: acesso({ state: "ativa", email: "bia@exemplo.com" }) };
     abrir(ABA);

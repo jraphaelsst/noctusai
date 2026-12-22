@@ -19,6 +19,8 @@ export interface Acesso {
   /** Who used the invite, while the clinic has not confirmed the account. */
   claimed_email?: string | null;
   claimed_at?: string | null;
+  /** She asked for the account to be closed; open until someone erases her data. */
+  closure_requested_at?: string | null;
 }
 
 /** The link exists only in this answer: it is never stored nor put in the query cache. */
@@ -106,10 +108,7 @@ export const portalKeys = {
 
 /** Who may read: GET the list, PUT / DELETE one person (both answer the list). */
 export const LEITORAS = `${BASE}/clinicians`;
-/**
- * §11 S11 asks for the erase without naming its route, and the backend has not published it yet.
- * NOC-REMEDIATE[portal-admin-routes]: align with the backend's final erase path — 2026-12-22
- */
+/** Erases what she wrote, the photo and the access (§11 S11). */
 export const rotaDeApagar = (clientId: string) => `${BASE}/clients/${clientId}/portal-data`;
 
 export const PEDIDOS_PATH = "/pacientes/remarcacoes";

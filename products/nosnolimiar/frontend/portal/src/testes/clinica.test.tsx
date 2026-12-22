@@ -129,6 +129,13 @@ describe("perfil", () => {
     expect(screen.queryByRole("button", { name: perfil.encerrar.botao })).toBeNull();
   });
 
+  it("S10: a closure asked before is still shown when she comes back", async () => {
+    servidor.estado.me.closure_requested_at = "2026-12-20T09:00:00-03:00";
+    abrir("/perfil");
+    expect(await screen.findByText(perfil.encerrar.enviado)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: perfil.encerrar.botao })).toBeNull();
+  });
+
   it("the circle in the header opens the profile, with initials until there is a photo", async () => {
     abrir("/");
     const circulo = await screen.findByRole("link", { name: geral.abrirPerfil });

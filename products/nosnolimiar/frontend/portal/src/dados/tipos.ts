@@ -13,6 +13,8 @@ export interface MeAtiva {
   birth_date: string | null;
   photo_url: string | null;
   consent_pending: boolean;
+  /** She asked for the account to be closed and the clinic has not done it yet. */
+  closure_requested_at: string | null;
   clinic_name: string;
 }
 

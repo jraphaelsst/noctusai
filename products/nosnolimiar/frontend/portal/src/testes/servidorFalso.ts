@@ -50,11 +50,11 @@ const CAMPOS_ME = ["name", "phone", "birth_date"];
 export interface Chamada { metodo: string; caminho: string; corpo: unknown }
 type Resposta = { status: number; corpo?: unknown };
 const ok = (data: unknown, status = 200): Resposta => ({ status, corpo: { data } });
-const erro = (status: number, code: string, extra: object = {}): Resposta => ({ status, corpo: { detail: { code, message: `servidor: ${code}`, ...extra } } });
+const erro = (status: number, code: string, extra: object = {}): Resposta => ({ status, corpo: { error: { code, message: `servidor: ${code}`, details: extra } } });
 
 export function criarServidorFalso() {
   const estado = {
-    me: { status: "ativa", name: "Ana Souza", email: EMAIL, phone: "+5511912345678", birth_date: "1990-05-10", photo_url: null, consent_pending: false, clinic_name: "Nós no Limiar" } as Record<string, unknown>,
+    me: { status: "ativa", name: "Ana Souza", email: EMAIL, phone: "+5511912345678", birth_date: "1990-05-10", photo_url: null, consent_pending: false, closure_requested_at: null, clinic_name: "Nós no Limiar" } as Record<string, unknown>,
     vinculo: true,
     suspensa: false,
     encerramento: false,
@@ -103,6 +103,7 @@ export function criarServidorFalso() {
     }
     if (caminho === "/me/closure-request") {
       estado.encerramento = true;
+      estado.me.closure_requested_at = as(0, 9);
       return { status: 204 };
     }
     if (caminho === "/me/photo") {

@@ -42,7 +42,7 @@ export default function Perfil() {
           <Link to="/termo" className="link">{t.termo.ver}</Link>
         </section>
         <Acesso />
-        <Encerrar />
+        <Encerrar pedido={me.closure_requested_at !== null} />
       </div>
     </div>
   );
@@ -185,7 +185,7 @@ function Acesso() {
   );
 }
 
-function Encerrar() {
+function Encerrar({ pedido }: { pedido: boolean }) {
   const pedir = usePedirEncerramento();
   const confirmar = useConfirm();
   const c = t.encerrar;
@@ -196,8 +196,8 @@ function Encerrar() {
     <section className="pilha" aria-labelledby="encerrar">
       <h2 id="encerrar" className="titulo-secao">{c.titulo}</h2>
       <p>{c.texto}</p>
-      <p role="status">{pedir.isSuccess && <strong>{c.enviado}</strong>}</p>
-      {!pedir.isSuccess && (
+      <p role="status">{pedido && <strong>{c.enviado}</strong>}</p>
+      {!pedido && (
         <button type="button" className="botao botao--contorno" disabled={pedir.isPending} onClick={() => void aoPedir()}>
           {pedir.isPending ? c.enviando : c.botao}
         </button>

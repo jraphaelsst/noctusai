@@ -80,7 +80,7 @@ export function useApagarTudo(clientId: string) {
       {
         queryKey: portalKeys.acesso(clientId),
         commit: (old: Acesso | undefined) =>
-          listOps.merge(old, { state: "sem_acesso", invite_expires_at: null, linked_at: null, email: null, last_seen_at: null, claimed_email: null, claimed_at: null }),
+          listOps.merge(old, { state: "sem_acesso", invite_expires_at: null, linked_at: null, email: null, last_seen_at: null, claimed_email: null, claimed_at: null, closure_requested_at: null }),
       },
       { queryKey: portalKeys.diario(clientId), commit: (old: Diario | undefined) => (old ? { entries: [], changes: [] } : old) },
     ],

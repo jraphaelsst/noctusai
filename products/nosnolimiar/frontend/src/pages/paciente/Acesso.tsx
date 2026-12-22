@@ -164,6 +164,12 @@ export function Acesso({ client }: { client: Client }) {
           </dl>
         )}
 
+        {a.closure_requested_at && (
+          <WorkAlert>
+            Ela pediu para encerrar a conta em {quando(a.closure_requested_at)}. Fale com ela e, se for isso mesmo, use “Apagar anotações e acesso” abaixo.
+          </WorkAlert>
+        )}
+
         {/* Once shown it stays until used or cancelled: a late refetch must not take away a link that cannot be seen again. */}
         {convite && (a.state === "convidada" || a.state === "sem_acesso") && <LinkDoConvite convite={convite} quando={quando} />}
         {falha ? <WorkAlert>{textoDaFalha(falha)}</WorkAlert> : null}

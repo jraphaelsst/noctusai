@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useCacheWriteMutation } from "@noctusai/lib/cache-writes";
 import { useApi } from "../infra/dependencias";
 import { codigoDe } from "../infra/api";
@@ -43,10 +43,18 @@ export function useSalvarMe() {
   });
 }
 
-/** Idempotent on the server while the request is open. Nothing on screen depends on it, so there is no cache to write. */
+/** Idempotent on the server while the request is open; it answers 204, so the instant is ours until `/me` is read again. */
 export function usePedirEncerramento() {
   const api = useApi();
-  return useMutation({ mutationFn: () => api.post<void>("/me/closure-request", {}) });
+  return useCacheWriteMutation<void, void>({
+    mutationFn: () => api.post<void>("/me/closure-request", {}),
+    targets: [
+      {
+        queryKey: meChaves.all,
+        commit: (antes: Me | undefined) => (ehAtiva(antes) ? { ...antes, closure_requested_at: antes.closure_requested_at ?? new Date().toISOString() } : antes),
+      },
+    ],
+  });
 }
 
 /** `null` removes the photo. */
