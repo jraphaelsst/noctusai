@@ -16,11 +16,14 @@ PostgREST gives one transaction per call, and every state change here must land 
 take the invite AND create the account, or neither). An op that expects one row and matches none aborts the batch.
 SECURITY INVOKER, service role only: it can do nothing the service role could not already do row by row.
 
-`portal_reset_login(user, provider)` ends every way into a login except the identity just used (see `service.claim`).
+`portal_reset_login(user, provider)` ends every way into a login except the identity just used (see `service.claim`),
+counts again and fails if one stayed.
 It refuses a login that has a `public.noctus_users` row: staff credentials are never touched from here.
 
 No table has a policy or grant for `anon` / `authenticated` -- and the schema's DEFAULT PRIVILEGES, which hand
-`authenticated` read/write on every new table, are revoked here for the tables of every later migration too.
+`authenticated` read/write on every new table, are revoked here for the tables of every later migration too. FUNCTIONS are
+different: PostgreSQL itself grants EXECUTE on every new function to PUBLIC, database-wide, and a per-schema default
+cannot take that away. Each function carries its own REVOKE, and a test asks the whole schema for one that does not.
 """
 from __future__ import annotations
 
@@ -165,33 +168,87 @@ GRANT EXECUTE ON FUNCTION {s}.{name}(JSONB) TO service_role;
 """
 
 
+#: rows of the auth service that let somebody into a login, whatever its password: every one is deleted by the reset
+#: (names from the service's own migrations). The optional ones exist only in newer versions of it.
+AUTH_WAYS_IN = ("one_time_tokens", "flow_state", "mfa_factors", "refresh_tokens", "sessions")
+AUTH_WAYS_IN_OPTIONAL = ("webauthn_credentials", "webauthn_challenges", "oauth_authorizations", "oauth_consents")
+#: a change or a link somebody started on the login. The service reads these as text: '' is empty, NULL breaks it.
+AUTH_PENDING_TEXT = (
+    "confirmation_token", "recovery_token", "reauthentication_token", "email_change", "email_change_token_new", "email_change_token_current",
+    "phone_change", "phone_change_token",
+)
+#: a confirmed phone opens the login by SMS, so it goes too
+AUTH_PENDING_NULL = ("email_change_sent_at", "phone_change_sent_at", "phone", "phone_confirmed_at")
+
+
 def portal_reset_login_sql(schema: str) -> str:
     s = schema
-    return f"""-- A login that existed before the invite may have been created by somebody else with the client's address: drop every
--- identity but the one just used and every session (the refresh tokens go with them). The caller replaces the password
--- through the auth API first. SECURITY DEFINER because `auth` belongs to the auth service; it can only ever reach a login
--- that is NOT a platform / clinic user.
+    deletes = "\n".join(f"    DELETE FROM auth.{t} x WHERE x.user_id = p_user{'::text' if t == 'refresh_tokens' else ''};" for t in AUTH_WAYS_IN)
+    counts = "\n         + ".join(f"(SELECT count(*) FROM auth.{t} x WHERE x.user_id = p_user{'::text' if t == 'refresh_tokens' else ''})" for t in AUTH_WAYS_IN)
+    sets = ", ".join([*(f"{c} = ''" for c in AUTH_PENDING_TEXT), *(f"{c} = NULL" for c in AUTH_PENDING_NULL), "email_change_confirm_status = 0"])
+    still = " OR ".join([*(f"COALESCE(u.{c}, '') <> ''" for c in AUTH_PENDING_TEXT), *(f"u.{c} IS NOT NULL" for c in AUTH_PENDING_NULL)])
+    columns = _in((*AUTH_PENDING_TEXT, *AUTH_PENDING_NULL, "email_change_confirm_status"))
+    return f"""-- A login that existed before the invite may have been prepared by somebody else with the client's address: end every
+-- way into it but the identity just used -- the other identities, sessions, refresh and one-time tokens, codes of a
+-- sign-in under way, second factors, passkeys, and an e-mail or phone change nobody finished. Then count again and FAIL
+-- if anything stayed. The caller replaces the password through the auth API before and after. SECURITY DEFINER because
+-- `auth` belongs to the auth service; it can only ever reach a login that is NOT a platform / clinic user.
 CREATE OR REPLACE FUNCTION {s}.{RESET_RPC}(p_user UUID, p_keep_provider TEXT) RETURNS VOID
 LANGUAGE plpgsql SECURITY DEFINER
 {definer_search_path(s)}
 AS $fn$
+DECLARE
+    v_table TEXT;
+    v_n     BIGINT;
+    v_left  BIGINT := 0;
 BEGIN
     IF EXISTS (SELECT 1 FROM public.noctus_users u WHERE u.id = p_user) THEN
         RAISE EXCEPTION '{RESET_RPC}: staff login' USING ERRCODE = 'insufficient_privilege';
     END IF;
+    UPDATE auth.users u SET {sets} WHERE u.id = p_user;
+{deletes}
     DELETE FROM auth.identities i WHERE i.user_id = p_user AND i.provider IS DISTINCT FROM p_keep_provider;
-    DELETE FROM auth.sessions x WHERE x.user_id = p_user;
+    FOREACH v_table IN ARRAY ARRAY[{_in(AUTH_WAYS_IN_OPTIONAL)}]::text[] LOOP
+        CONTINUE WHEN to_regclass('auth.' || v_table) IS NULL;
+        EXECUTE format('DELETE FROM auth.%I x WHERE x.user_id = $1', v_table) USING p_user;
+        EXECUTE format('SELECT count(*) FROM auth.%I x WHERE x.user_id = $1', v_table) INTO v_n USING p_user;
+        v_left := v_left + v_n;
+    END LOOP;
+    SELECT v_left
+         + {counts}
+         + (SELECT count(*) FROM auth.identities i WHERE i.user_id = p_user AND i.provider IS DISTINCT FROM p_keep_provider)
+         + (SELECT count(*) FROM auth.users u WHERE u.id = p_user AND ({still}))
+      INTO v_left;
+    IF v_left > 0 THEN
+        RAISE EXCEPTION '{RESET_RPC}: something was left' USING ERRCODE = 'P0001';
+    END IF;
 END;
 $fn$;
 REVOKE EXECUTE ON FUNCTION {s}.{RESET_RPC}(UUID, TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION {s}.{RESET_RPC}(UUID, TEXT) TO service_role;
--- Fail the migration, not the first patient, if this database does not let the function's owner do it.
+-- Fail the migration, not the first patient, when this database is not what the function expects: a table or column with
+-- another name, a missing privilege, or row security that would hide the rows from both the DELETE and the count.
+-- (No `auth.sessions` = a replay harness without the auth service, not a Supabase project.)
 DO $chk$
+DECLARE
+    v_table  TEXT;
+    v_column TEXT;
 BEGIN
-    IF to_regclass('auth.sessions') IS NOT NULL
-       AND NOT (has_table_privilege('auth.sessions', 'DELETE') AND has_table_privilege('auth.identities', 'DELETE')) THEN
-        RAISE EXCEPTION '{RESET_RPC}: the migration role cannot delete auth sessions / identities';
+    IF to_regclass('auth.sessions') IS NULL THEN
+        RETURN;
     END IF;
+    FOREACH v_table IN ARRAY ARRAY[{_in(("users", "identities", *AUTH_WAYS_IN, *AUTH_WAYS_IN_OPTIONAL))}]::text[] LOOP
+        CONTINUE WHEN to_regclass('auth.' || v_table) IS NULL AND v_table = ANY (ARRAY[{_in(AUTH_WAYS_IN_OPTIONAL)}]::text[]);
+        IF NOT has_table_privilege('auth.' || v_table, 'SELECT')
+           OR NOT has_table_privilege('auth.' || v_table, CASE WHEN v_table = 'users' THEN 'UPDATE' ELSE 'DELETE' END)
+           OR row_security_active('auth.' || v_table) THEN
+            RAISE EXCEPTION '{RESET_RPC}: the migration role cannot clear auth.%', v_table;
+        END IF;
+        PERFORM has_column_privilege('auth.' || v_table, CASE WHEN v_table = 'users' THEN 'id' ELSE 'user_id' END, 'SELECT');
+    END LOOP;
+    FOREACH v_column IN ARRAY ARRAY[{columns}]::text[] LOOP
+        PERFORM has_column_privilege('auth.users', v_column, 'UPDATE');  -- raises when there is no such column
+    END LOOP;
 END;
 $chk$;
 """
@@ -310,7 +367,9 @@ def client_portal_ddl(schema: str) -> str:
     stamps = """    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()"""
     return f"""-- New tables / sequences of this schema stop being born readable by a logged-in browser. A migration that wants one of
--- them readable says so with its own GRANT.
+-- them readable says so with its own GRANT. This does NOT close new FUNCTIONS: PostgreSQL grants EXECUTE on them to
+-- PUBLIC for the whole database, which a per-schema default cannot undo, so every function needs its own
+-- `REVOKE EXECUTE ... FROM PUBLIC, anon, authenticated` (the line below only removes this schema's own extra grants).
 ALTER DEFAULT PRIVILEGES IN SCHEMA {s} REVOKE ALL ON TABLES FROM PUBLIC, anon, authenticated;
 ALTER DEFAULT PRIVILEGES IN SCHEMA {s} REVOKE ALL ON SEQUENCES FROM PUBLIC, anon, authenticated;
 ALTER DEFAULT PRIVILEGES IN SCHEMA {s} REVOKE ALL ON FUNCTIONS FROM PUBLIC, anon, authenticated;

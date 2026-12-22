@@ -7,6 +7,7 @@ from io import BytesIO
 import pytest
 from PIL import Image
 
+from noctusai_lib.primitives.exceptions import AppException
 from noctusai_lib.primitives.tasks import run_coro_sync
 from noctusai_lib.security.field_crypto import AberturaFalhou, CofreFragmentado
 
@@ -69,3 +70,58 @@ def test_only_an_admin_of_her_clinic_erases(w, who, status):
     cid = busy_client(w)
     assert erase(w, cid, who).status_code == status
     assert w.store.select("portal_accounts", eq={"org_id": ORG_A, "client_id": cid})
+
+
+# -- the ordinary delete (AC24) ----------------------------------------------------------------------
+
+
+def refused(w, cid: str) -> None:
+    with pytest.raises(AppException) as err:
+        w.clients.delete(ORG_A, cid)
+    assert (err.value.status_code, err.value.code) == (409, "TEM_DADOS_NO_PORTAL")
+    assert "Apagar anotações e acesso" in err.value.message
+    assert w.clients.get(ORG_A, cid)
+
+
+def test_ac24_a_client_with_a_portal_is_not_deleted_before_her_data_is_erased(w):
+    cid = busy_client(w)
+    refused(w, cid)
+    assert len(photos(w, cid)) == 1 and w.http.get("/api/portal/me", headers=w.h("ana")).status_code == 200
+    assert erase(w, cid).status_code == 204
+    [session] = w.clients.store.sessions_of_clients(ORG_A, [cid])
+    assert session  # her record stays until the staff delete it as they always did
+    w.clients.delete(ORG_A, cid)
+    assert w.clients.store.get_client(ORG_A, cid) is None
+
+
+@pytest.mark.parametrize("left", ["account", "photo", "vault"])
+def test_ac24_any_one_of_them_is_enough(w, left):
+    cid = w.client()
+    if left == "account":
+        w.linked("ana", client=cid, confirm=False)
+    elif left == "photo":
+        run_coro_sync(lambda: w.storage.put(bucket="photos", key=f"{ORG_A}/{cid}/old.png", data=b"x", content_type="image/png"))
+    else:
+        w.res.sealer.seal(ORG_A, cid, "reschedule_requests", cid, {"reply_text": "oi"})
+    refused(w, cid)
+    assert erase(w, cid).status_code == 204
+    w.clients.delete(ORG_A, cid)
+
+
+def test_ac24_a_client_who_never_had_a_portal_is_deleted_as_before(w):
+    cid, other = w.client(), w.linked("bia")
+    w.svc.create_invite(ORG_A, cid, actor=None)  # an unused link is not her data
+    w.clients.delete(ORG_A, cid)
+    assert w.clients.store.get_client(ORG_A, cid) is None and w.clients.get(ORG_A, other)
+
+
+def test_ac24_the_vault_is_looked_up_without_the_master_keys(w):
+    """An ordinary delete must not stop working because this server has no encryption keys."""
+    from noctusai_lib.domain.client_portal import ClientSealer
+    from noctusai_lib.security.field_crypto import ChavesIndisponiveis, FakeKeyStore
+
+    def no_keys():
+        raise ChavesIndisponiveis("no keys here")
+
+    keys = FakeKeyStore()
+    assert ClientSealer(no_keys, "x", key_store=lambda: keys).has_vault(ORG_A, w.client()) is False

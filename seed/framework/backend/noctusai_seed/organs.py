@@ -1304,6 +1304,7 @@ def mount_clients(
     config: Any,
     finance_cfg: Any = None,
     prefix: str = "/api/clients",
+    delete_guard: Any = None,
 ) -> MountedOrgan:
     """Build the clients router for one product. `config` is the product's `ClientsConfig` (statuses, session
     statuses, payment methods and nouns are DATA).
@@ -1312,6 +1313,8 @@ def mount_clients(
     finance-touching deletes / manual payments are allowed only for an org admin. Charged sessions are booked through
     `SupabaseFinanceBooking` over the product's finance tables (`finance_cfg`, default `FinanceConfig(schema)`) -- the
     host must mount the finance organ too; with `config.finance_enabled=False` nothing is booked (`NoopFinanceBooking`).
+    `delete_guard(org_id, client_id)` raises to refuse deleting a client the host still keeps data about elsewhere (e.g. a
+    client portal); without one, deleting is what it always was.
     """
     from noctusai_lib.domain.clients import build_clients_store, create_clients_router
     from noctusai_lib.domain.finance import FinanceConfig, NoopFinanceBooking, SupabaseFinanceBooking
@@ -1331,6 +1334,7 @@ def mount_clients(
         config=config,
         booking_factory=booking_factory,
         prefix=prefix,
+        delete_guard=delete_guard,
     )
     return MountedOrgan(name="clients", routers=(router,))
 

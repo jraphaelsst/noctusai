@@ -33,7 +33,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Optional, Sequence
 
-__all__ = ["BRIDGE_JS", "REQUIRE_REAL_PG_ENV", "PgliteClient", "PgliteError", "PgliteRestClient", "RealPgUnavailable", "node_dir",
+__all__ = ["BRIDGE_JS", "REQUIRE_REAL_PG_ENV", "PgliteClient", "PgliteError", "PgliteRestClient", "RealPgUnavailable", "browser_executable_functions", "node_dir",
            "pglite_available", "pglite_replay_skipif", "real_pg_required", "stubs_path"]
 
 #: seed/lib/backend/noctusai_lib/testing/pglite.py -> repo root
@@ -240,6 +240,15 @@ class PgliteClient:
 
     def __exit__(self, *exc: Any) -> None:
         self.close()
+
+
+def browser_executable_functions(db: PgliteClient, schema: str) -> list[str]:
+    """The functions of `schema` a browser may call through PostgREST (`anon` / `authenticated` hold EXECUTE, PUBLIC's
+    grant included). Over the whole schema on purpose: a list of known functions misses the one somebody adds."""
+    rows = db.query("SELECT p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' AS f FROM pg_proc p "
+                    "WHERE p.pronamespace = $1::regnamespace AND (has_function_privilege('anon', p.oid, 'EXECUTE') "
+                    "OR has_function_privilege('authenticated', p.oid, 'EXECUTE')) ORDER BY 1", [schema])
+    return [r["f"] for r in rows]
 
 
 class _Table:

@@ -6,6 +6,7 @@ import logging
 import re
 from datetime import timedelta
 from pathlib import Path
+from typing import get_args
 
 import pytest
 
@@ -13,7 +14,7 @@ from noctusai_lib.domain.client_portal import SupabasePortalStore
 from noctusai_lib.security.field_crypto import AberturaFalhou
 from noctusai_lib.testing.migrations import migration_path
 
-from app.portal.catalogo import PERGUNTAS
+from app.portal.catalogo import Emocao, PERGUNTAS
 from app.portal.diary_sql import DIARY_TABLE, diary_migration
 
 from .conftest import ANY_ID, MIGRATIONS, ORG_A
@@ -244,6 +245,47 @@ def test_ac15_the_rows_hold_only_ciphertext_and_a_swapped_one_does_not_open(p):
             diary.present({**rows[target], column: stolen})
 
 
+SEALED = ("happened", "mind", "emotions", "did", "question_id", "question_text", "answer", "awakened_ids", "extra", "bring", "pending")
+
+
+def test_ac25_what_she_ticked_is_as_unreadable_as_what_she_typed(p):
+    """In a draft, in a published entry and in an edit she has not sent, on every column."""
+    p.patient("ana")
+    draft, entry = write(p), concluded(p)
+    p.call("ana", "PATCH", f"/diary/{entry['id']}", {"emotions": ["paz"], "bring": "nao"})
+    rows = {str(r["id"]): r for r in p.store.select(DIARY_TABLE, eq={"org_id": ORG_A})}
+    for column in SEALED:
+        assert rows[entry["id"]][column].startswith("enc:v1:"), column
+    assert all(rows[draft["id"]][c].startswith("enc:v1:") for c in SEALED if c != "pending")
+    got = p.call("ana", "GET", f"/diary/{entry['id']}").json()["data"]
+    assert {k: got[k] for k in FULL} == FULL and got["pending"] == {**FULL, "emotions": ["paz"], "bring": "nao"}
+    assert got["question_text"] == PERGUNTAS["p3"]
+
+
+def test_ac25_the_size_of_a_sealed_choice_says_nothing_about_it(p):
+    """Encryption keeps the length: without padding, "talvez" would differ from "sim", and each question from the others."""
+    p.patient("ana")
+    for q, bring, emotions, awakened in (("p1", "sim", ["paz"], []), ("p2", "talvez", ["raiva", "nao-sei", "frustracao"], ["d1"]),
+                                         ("p4", "nao", ["medo"], ["d1", "d2", "d3", "d4", "d5", "d6"])):
+        write(p, question_id=q, bring=bring, emotions=emotions, awakened_ids=awakened)
+    rows = p.store.select(DIARY_TABLE, eq={"org_id": ORG_A})
+    assert len({len(r[c]) for r in rows for c in ("question_id", "question_text", "bring", "emotions", "awakened_ids") if r[c]}) == 1
+    # the biggest pick there is still fits: every feeling at once, every question
+    assert max(len(json.dumps(v)) for v in (list(get_args(Emocao)), *PERGUNTAS.values())) <= 512
+
+
+@pytest.mark.parametrize("column", SEALED)
+def test_ac25_the_table_refuses_a_clear_value(pg_db, column):
+    from noctusai_lib.testing.pglite import PgliteError
+
+    row = {"status": "'concluida'", "concluded_at": "now()", "happened": "'enc:v1:x'", "question_id": "'enc:v1:x'", "bring": "'enc:v1:x'", column: "'sim'"}
+    with pytest.raises(PgliteError, match="diary_entries_sealed"):
+        pg_db.exec(f"""DO $t$ DECLARE v_c uuid := gen_random_uuid(); BEGIN
+            INSERT INTO nosnolimiar.clients (id, org_id, name, status) VALUES (v_c, gen_random_uuid(), 'x', 'ativo');
+            INSERT INTO nosnolimiar.{DIARY_TABLE} (org_id, client_id, {', '.join(row)}) VALUES (gen_random_uuid(), v_c, {', '.join(row.values())});
+        END $t$;""")
+
+
 def test_ac11_nothing_she_wrote_and_no_name_reaches_a_log_an_event_or_a_notice(p, caplog):
     caplog.set_level(logging.DEBUG)
     cid = p.patient("ana", phone="+5511999990000")
@@ -255,6 +297,31 @@ def test_ac11_nothing_she_wrote_and_no_name_reaches_a_log_an_event_or_a_notice(p
     kept = json.dumps([p.store.select(t, eq={"org_id": ORG_A}) for t in ("portal_events", "portal_notices")], default=str, ensure_ascii=False)
     for secret in (*TEXTS, "segredo novo", "Ana", p.users["ana"][1]):
         assert secret not in caplog.text and secret not in kept, secret
+
+
+def test_ac24_the_clinic_cannot_delete_a_patient_whose_diary_is_still_there(p):
+    cid = p.patient("ana")
+    concluded(p)
+    delete = lambda: p.staff.delete(f"/api/clients/{cid}", headers=p.h("monica"))  # noqa: E731
+    refused = delete()
+    assert (refused.status_code, refused.json()["error"]["code"]) == (409, "TEM_DADOS_NO_PORTAL")
+    assert "Apagar anotações e acesso" in refused.json()["error"]["message"]
+    assert p.staff.delete(f"/api/portal-admin/clients/{cid}/portal-data", headers=p.h("monica")).status_code == 204
+    assert delete().status_code == 204
+
+
+def test_ac24_an_entry_alone_is_enough(p):
+    """Whatever else is gone: the guard asks the product's own table too."""
+    from app.portal.staff import client_delete_guard
+
+    cid = p.patient("ana")
+    concluded(p)
+    only = type("OnlyDiary", (), {"select": lambda _s, t, **k: p.store.select(t, **k) if t == DIARY_TABLE else []})()
+    p.svc.store, p.svc.photos = only, None
+    p.wiring.sealer.shred(ORG_A, cid, "test")  # no key left either
+    with pytest.raises(Exception) as err:
+        client_delete_guard(p.wiring)(ORG_A, cid)
+    assert err.value.code == "TEM_DADOS_NO_PORTAL"
 
 
 def test_ac16_erasing_the_patient_takes_the_diary_even_with_money_on_her_record(p):
@@ -298,11 +365,12 @@ def test_the_questions_are_the_official_ones_word_for_word():
 
 
 def test_every_text_column_is_declared_sensitive():
-    from app.portal.diary_sql import PENDING, TEXT_COLUMNS
+    from app.portal.diary_sql import SEALED_COLUMNS
     from app.portal.wiring import SENSITIVE_COLUMNS
 
     declared = {c["coluna"] for c in json.loads(SENSITIVE_COLUMNS.read_text())["campos"]}
-    assert {f"nosnolimiar.{DIARY_TABLE}.{c}" for c in (*TEXT_COLUMNS, PENDING)} <= declared
+    assert {f"nosnolimiar.{DIARY_TABLE}.{c}" for c in SEALED_COLUMNS} <= declared
+    assert set(SEALED_COLUMNS) == set(SEALED)
 
 
 def test_production_writes_through_the_functions_that_know_the_diary():

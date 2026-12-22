@@ -23,11 +23,12 @@ from noctusai_lib.domain.client_portal import (
     PORTAL_TABLES, CalendarService, ClientPortalService, ClientSealer, FakePortalAuthAdmin, FakePortalStore, PhotoBox,
     RescheduleService, client_portal_ddl, make_require_patient,
 )
-from noctusai_lib.domain.clients import ClientsService, FakeClientsStore, SupabaseClientsStore, clients_migration
+from noctusai_lib.domain.clients import ClientsService, FakeClientsStore, SupabaseClientsStore, clients_migration, create_clients_router
 from noctusai_lib.domain.finance import FakeFinanceBooking
 from noctusai_lib.integrations.storage import FakeStorageBackend
 from noctusai_lib.primitives.exceptions import AppException, app_exception_handler, http_exception_handler, validation_exception_handler
 from noctusai_lib.security.field_crypto import ChavesMestras, FakeKeyStore, FieldCrypto, carregar_registro, gerar_arquivo_chaves
+from noctusai_lib.testing.auth_schema import AUTH_LOGIN_TABLES_SQL
 from noctusai_lib.testing.migrations import migration_path
 from noctusai_lib.testing.pglite import PgliteClient, PgliteRestClient, pglite_available
 from noctusai_seed.rate_limit import create_product_limiter
@@ -36,7 +37,7 @@ from app.config import settings
 from app.crm import CLIENTS_CONFIG
 from app.portal.diary import DiaryService
 from app.portal.diary_sql import DIARY_TABLE
-from app.portal.staff import build_staff_routers
+from app.portal.staff import build_staff_routers, client_delete_guard
 from app.portal.terms import TERMS
 from app.portal.wiring import PORTAL_CONFIG, SENSITIVE_COLUMNS, PortalWiring, portal_store
 from app.services.clients_service import SCHEMA
@@ -86,7 +87,7 @@ def staff_admin(a: tuple = Depends(staff_auth)) -> tuple:
     return a
 
 
-def staff_app(wiring: PortalWiring) -> FastAPI:
+def staff_app(wiring: PortalWiring, clients_store: Any) -> FastAPI:
     app = FastAPI()
     for exc, handler in ((AppException, app_exception_handler), (HTTPException, http_exception_handler),
                          (RequestValidationError, validation_exception_handler)):
@@ -94,6 +95,9 @@ def staff_app(wiring: PortalWiring) -> FastAPI:
     core = CoreDb()
     for r in build_staff_routers(wiring, auth=staff_auth, admin=staff_admin, get_core_client=lambda: core):
         app.include_router(r)
+    app.include_router(create_clients_router(  # as `mount_clients` does in `app.main`
+        store_factory=lambda: clients_store, get_current_user_org=staff_auth, admin_dependency=staff_admin, config=CLIENTS_CONFIG,
+        delete_guard=client_delete_guard(wiring)))
     return app
 
 
@@ -105,9 +109,9 @@ def pg_db():
         db.exec(f"""CREATE SCHEMA {SCHEMA};
             ALTER DEFAULT PRIVILEGES IN SCHEMA {SCHEMA} GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO authenticated;
             ALTER DEFAULT PRIVILEGES IN SCHEMA {SCHEMA} GRANT ALL ON TABLES TO service_role;
-            CREATE TABLE IF NOT EXISTS auth.sessions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid);
             CREATE TABLE IF NOT EXISTS public.noctus_users (id uuid PRIMARY KEY);
             CREATE OR REPLACE FUNCTION public.current_org_id_for(text) RETURNS uuid LANGUAGE sql AS 'SELECT NULL::uuid';""")
+        db.exec(AUTH_LOGIN_TABLES_SQL)
         db.exec(clients_migration(SCHEMA, CLIENTS_CONFIG))
         db.exec(client_portal_ddl(SCHEMA))
         diary = migration_path(MIGRATIONS, "diary").read_text(encoding="utf-8")
@@ -199,6 +203,6 @@ def p(tmp_path, store) -> Portal:
                           diary_factory=lambda: DiaryService(svc, sealer), sealer=sealer)
     portal = Portal(clock, store, clients, svc, auth, wiring, users)
     portal.http = TestClient(build_portal_app(wiring, spa_dir=str(tmp_path), rate_limiter=create_product_limiter(settings)), raise_server_exceptions=False)
-    portal.staff = TestClient(staff_app(wiring), raise_server_exceptions=False)
+    portal.staff = TestClient(staff_app(wiring, rows), raise_server_exceptions=False)
     svc.grant_clinician(ORG_A, STAFF["monica"][0], actor=None)
     return portal

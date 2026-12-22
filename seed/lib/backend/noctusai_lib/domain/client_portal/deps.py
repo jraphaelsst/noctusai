@@ -1,6 +1,7 @@
 """The portal's FastAPI gates.
 
-    portal_identity       valid login, younger than `session_max_days` (401 otherwise) -- claim and logout: no client yet
+    portal_identity       valid login, younger than `session_max_days` (401 otherwise) -- ONLY claim and logout, which have
+                          no client yet: it says who signed in, never that she may see anything
     require_portal_link   + a link, confirmed or still waiting (403 SEM_VINCULO) -- `GET /me` only
     require_patient_link  + confirmed (403 AGUARDANDO_CONFIRMACAO) -- `/consent`
     require_patient       + the current consent (403 TERMO_PENDENTE) -- everything else
@@ -40,7 +41,7 @@ def identity_of(user: Any, token: str) -> tuple[PortalIdentity, Any]:
     providers = tuple(sorted({str(p) for p in (getattr(i, "provider", None) for i in getattr(user, "identities", None) or []) if p}))
     who = PortalIdentity(
         user_id=str(user.id), email=getattr(user, "email", None), email_confirmed=bool(getattr(user, "email_confirmed_at", None)),
-        created_at=as_dt(getattr(user, "created_at", None)), provider=_provider(method, providers), providers=providers, token=token,
+        created_at=as_dt(getattr(user, "created_at", None)), provider=_provider(method, providers), method=method, providers=providers, token=token,
     )
     return who, (datetime.fromtimestamp(epoch, timezone.utc) if epoch else None)
 

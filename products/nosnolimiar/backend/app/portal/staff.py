@@ -9,6 +9,7 @@ from noctusai_lib.domain.client_portal import (
 from noctusai_lib.domain.org_memberships import get_membership
 
 from app.portal.diary_router import create_diary_admin_router
+from app.portal.diary_sql import DIARY_TABLE
 from app.portal.wiring import PortalWiring
 
 
@@ -31,4 +32,14 @@ def build_staff_routers(wiring: PortalWiring, *, auth: Callable[..., Any], admin
     ]
 
 
-__all__ = ["build_staff_routers"]
+def client_delete_guard(wiring: PortalWiring) -> Callable[[str, str], None]:
+    """The clients organ's `delete_guard`: a patient with an account, entries, a photo or a key is erased by "Apagar
+    anotações e acesso" first (409 `TEM_DADOS_NO_PORTAL`)."""
+
+    def guard(org_id: str, client_id: str) -> None:
+        wiring.service_factory().refuse_client_delete(org_id, client_id, wiring.sealer, tables=(DIARY_TABLE,))
+
+    return guard
+
+
+__all__ = ["build_staff_routers", "client_delete_guard"]

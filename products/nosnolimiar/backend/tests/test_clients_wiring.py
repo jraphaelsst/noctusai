@@ -95,3 +95,14 @@ def test_closing_a_lead_creates_one_patient(client):
     (patient,) = patients.json()["data"]
     assert (patient["name"], patient["phone"], patient["status"], patient["tags"]) == ("Lia", "+5511994573387", "ativo", ["indicação"])
     assert patient["lead_id"] == lead_id
+
+
+def test_a_patient_with_a_door_open_is_not_deleted_by_the_ordinary_delete(client, auth_org_id):
+    """The guard is wired in the real app (`app.main`); without it the row goes and her photo and key stay behind."""
+    client.mock_supabase.set_table_data("noctus_users", [{"id": "test-user-123", "org_id": auth_org_id, "org_role": "owner", "role": "member"}])
+    patient = client.post("/api/clients", json={"name": "Lia"}).json()["data"]
+    account = {"id": str(uuid.uuid4()), "org_id": auth_org_id, "client_id": patient["id"], "status": "ativa"}
+    client.mock_supabase.set_table_data("portal_accounts", [account])
+    refused = client.delete(f"/api/clients/{patient['id']}")
+    assert (refused.status_code, refused.json()["error"]["code"]) == (409, "TEM_DADOS_NO_PORTAL"), refused.text
+    assert client.get(f"/api/clients/{patient['id']}").status_code == 200

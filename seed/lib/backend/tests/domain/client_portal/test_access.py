@@ -5,11 +5,12 @@ import json
 import secrets
 import threading
 from datetime import timedelta
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 
-from noctusai_lib.domain.client_portal import PortalConflict, PortalIdentity, Terms
+from noctusai_lib.domain.client_portal import PortalConflict, PortalIdentity, SupabasePortalAuthAdmin, Terms
 from noctusai_lib.domain.client_portal.service import token_hash
 
 from .conftest import MEMBER_ID, ORG_A, ORG_B, T0
@@ -24,7 +25,8 @@ def code(resp) -> str:
 
 
 def who(**kw) -> PortalIdentity:
-    base = dict(user_id=str(uuid4()), email=None, email_confirmed=True, created_at=T0 + timedelta(minutes=1), provider="email", providers=("email",))
+    base = dict(user_id=str(uuid4()), email=None, email_confirmed=True, created_at=T0 + timedelta(minutes=1), provider="email", providers=("email",),
+                method="password")
     return PortalIdentity(**{**base, **kw})
 
 
@@ -121,6 +123,21 @@ def test_s11_the_fourth_confirmation_waits_for_the_approved_text(w):
     assert w.staff.post(path, json={}, headers=w.h("admin")).json()["data"]["state"] == "ativa"
 
 
+def test_s11_two_simultaneous_confirmations_do_not_pass_the_cap(w):
+    """Two active, two waiting: both confirmations saw room for one more, and the other one commits first."""
+    for name in ("a", "b"):
+        w.linked(name, consent=False)
+    third, fourth = (w.linked(name, confirm=False) for name in ("c", "d"))
+    real = w.svc.store
+    w.svc.store = Interleaved(real, lambda: w.svc.confirm_access(ORG_A, third, actor=None))
+    with pytest.raises(Exception) as err:
+        w.svc.confirm_access(ORG_A, fourth, actor=None)
+    assert err.value.code == "LIMITE_PILOTO"
+    active = real.select("portal_accounts", eq={"org_id": ORG_A, "status": "ativa"})
+    assert len(active) == 3 and fourth not in {str(a["client_id"]) for a in active}
+    assert w.events().count("conta_confirmada") == 3
+
+
 def test_ac13_an_older_login_loses_every_other_way_in(w):
     """Somebody prepared an account with her address before the invite; she arrives by Google."""
     cid = w.client()
@@ -138,8 +155,8 @@ def test_ac13_an_older_login_loses_every_other_way_in(w):
 @pytest.mark.parametrize("kw,keep", [
     (dict(created_at=T0 - timedelta(seconds=1)), "email"),                       # older than the invite
     (dict(created_at=None), "email"),                                            # age unknown: not trusted
-    (dict(providers=("email", "google"), provider="google"), "google"),          # newer, but with a second way in
-    (dict(provider=None, providers=("azure", "google")), None),                  # cannot tell which one she used
+    (dict(providers=("email", "google"), provider="google", method="oauth"), "google"),          # newer, but with a second way in
+    (dict(provider=None, providers=("azure", "google"), method="oauth"), None),                  # cannot tell which one she used
 ])
 def test_ac13_when_credentials_are_replaced(w, kw, keep):
     token, _ = w.svc.create_invite(ORG_A, w.client(), actor=None)
@@ -147,6 +164,22 @@ def test_ac13_when_credentials_are_replaced(w, kw, keep):
     with pytest.raises(Exception) as err:
         w.svc.claim(ident, token)
     assert err.value.code == "REAUTENTICAR" and w.auth.resets == [(ident.user_id, keep)]
+
+
+#: what the auth provider writes in a session that no password opened (confirming the address, a reset link, a magic link)
+@pytest.mark.parametrize("method", ["otp", "recovery", "email/signup", "magiclink", "invite", "sso/saml", ""])
+@pytest.mark.parametrize("created", [timedelta(minutes=1), -timedelta(days=30)], ids=["newer", "older"])
+def test_ac21_an_email_login_claims_only_after_typing_its_password(w, method, created):
+    """Somebody else may have chosen the password of this address; whoever only opened a link has not proved it is hers."""
+    cid = w.client()
+    token, _ = w.svc.create_invite(ORG_A, cid, actor=None)
+    w.login("ana", method=method, created=T0 + created)
+    refused = w.claim("ana", token)
+    assert (refused.status_code, code(refused)) == (409, "ENTRE_COM_SENHA")
+    assert w.store.select("portal_accounts", eq={"client_id": cid}) == [] and w.auth.resets == w.auth.sign_outs == []
+    assert w.events() == ["convite_criado"]
+    w.login("ana", method="password")  # the same link still works, once she signed in with her password
+    assert w.claim("ana", token).status_code == 200
 
 
 def test_ac13_a_fresh_login_only_ends_its_other_sessions(w):
@@ -235,6 +268,21 @@ def test_ac4_of_two_concurrent_claims_one_wins(w):
     [account] = real.select("portal_accounts", eq={"client_id": cid})
     assert account["user_id"] == bia.user_id
     assert w.events().count("convite_usado") == 1
+
+
+def test_ac4_an_invite_revoked_in_the_middle_of_a_claim_opens_nothing(w):
+    """The claim has read the invite as pending; the staff revoke it before the claim writes."""
+    cid = w.client()
+    token, _ = w.svc.create_invite(ORG_A, cid, actor=None)
+    real = w.svc.store
+    w.svc.store = Interleaved(real, lambda: w.svc.revoke_invite(ORG_A, cid, actor=None))
+    with pytest.raises(Exception) as err:
+        w.svc.claim(who(), token)
+    assert err.value.code == "CONVITE_INVALIDO"
+    assert real.select("portal_accounts", eq={"client_id": cid}) == []
+    [invite] = real.select("portal_invites", eq={"client_id": cid})
+    assert (invite["status"], invite.get("used_by")) == ("revogado", None)
+    assert w.events() == ["convite_criado", "convite_revogado"]
 
 
 @pytest.mark.parametrize("store", ["fake"], indirect=True)  # PGlite has one connection: the interleaved test covers it
@@ -372,6 +420,33 @@ def test_staff_routes_gates_and_org_scope(w, method, suffix):
     assert (other.status_code, code(other)) == (404, "NOT_FOUND")
 
 
+@pytest.mark.parametrize("method,suffix", [r for r in STAFF_ROUTES if r[1] != "access"])
+def test_ac23_platform_support_acting_in_the_clinic_cannot_open_or_close_the_door(w, method, suffix):
+    waiting = suffix.startswith("access/")
+    if suffix == "invite":
+        cid = w.client()
+        w.svc.create_invite(ORG_A, cid, actor=None)
+    else:
+        cid = w.linked("ana", confirm=not waiting)
+    if suffix == "reactivate":
+        w.svc.set_suspended(ORG_A, cid, True, actor=None)
+    before = w.svc.access(ORG_A, cid), w.events()
+    path, body = f"/api/portal-admin/clients/{cid}/{suffix}", {} if method == "POST" else None
+    assert w.staff.request(method, path, json=body, headers=w.h("support")).status_code == 403
+    assert (w.svc.access(ORG_A, cid), w.events()) == before
+    assert w.staff.request(method, path, json=body, headers=w.h("admin")).status_code in (200, 201, 204)
+
+
+def test_every_grant_of_the_reading_right_rings(w):
+    for _ in range(2):
+        w.svc.grant_clinician(ORG_A, MEMBER_ID, actor=None)  # the second one grants nothing
+    w.svc.revoke_clinician(ORG_A, MEMBER_ID, actor=None)
+    w.svc.grant_clinician(ORG_A, MEMBER_ID, actor=None)
+    rung = w.store.select("portal_notices", eq={"org_id": ORG_A})
+    assert [(n["kind"], n["client_id"], n["bell_status"], n["whatsapp_status"]) for n in rung] == [
+        ("leitura_autorizada", None, "pendente", "pendente")] * 2
+
+
 def test_ac14_reading_is_granted_by_name(w):
     path = f"/api/portal-admin/clinicians/{MEMBER_ID}"
     with pytest.raises(Exception) as err:
@@ -415,3 +490,25 @@ def test_ac11_no_name_or_token_in_events_or_logs(w, caplog):
     kept = w.store.select("portal_events", eq={"org_id": ORG_A}) + w.store.select("portal_notices", eq={"org_id": ORG_A})
     seen = caplog.text + json.dumps(kept)
     assert not [s for s in (token, token_hash(token), "Nome Secreto", "ana@example.com") if s in seen]
+
+
+@pytest.mark.parametrize("scope", ["global", "", "todos"])
+def test_the_portal_can_never_end_every_session_of_a_login(scope):
+    """The provider's own default ends the login's sessions in every product. No portal route needs that."""
+    asked = []
+    admin = SimpleNamespace(sign_out=lambda token, *, scope: asked.append((token, scope)))
+    real = SupabasePortalAuthAdmin(lambda: SimpleNamespace(auth=SimpleNamespace(admin=admin)), lambda: None)
+    for allowed in ("local", "others"):
+        real.sign_out("t", scope=allowed)
+    with pytest.raises(ValueError):
+        real.sign_out("t", scope=scope)
+    assert asked == [("t", "local"), ("t", "others")]
+
+
+def test_a_staff_login_only_ever_ends_the_session_it_is_using_here(w):
+    uid = w.login("monica")
+    w.auth.staff.add(uid)
+    token, _ = w.svc.create_invite(ORG_A, w.client(), actor=None)
+    assert w.claim("monica", token).status_code == 409
+    assert w.http.post("/api/portal/logout", json={}, headers=w.h("monica")).status_code == 204
+    assert w.auth.sign_outs == [(w.users["monica"][1], "local")]

@@ -122,3 +122,17 @@ def test_a_text_she_writes_goes_through_the_registered_columns(p):
     s = p.clients.create_session(ORG_A, cid, {"starts_at": p.clock() + timedelta(days=3), "duration_min": 50})
     r = p.call("ana", "POST", "/reschedule", {"session_id": str(s["id"]), "preference_text": "à noite"})
     assert r.status_code == 201 and r.json()["data"]["preference_text"] == "à noite"
+
+
+def test_s14_only_claim_and_logout_are_guarded_by_the_login_alone(p):
+    """`portal_identity` says who signed in, not whose data she may see: every other route needs the account."""
+    def guards(dependant) -> set:
+        return {dependant.call, *(g for d in dependant.dependencies for g in guards(d))}
+
+    gates, alone = p.wiring.gates, set()
+    for route in p.http.app.routes:
+        if isinstance(route, APIRoute) and route.path.startswith("/api/portal/"):
+            used = guards(route.dependant)
+            if gates.portal_identity in used and not used & {gates.require_portal_link, gates.require_patient_link, gates.require_patient}:
+                alone |= {(m, route.path) for m in route.methods}
+    assert alone == {("POST", "/api/portal/invites/claim"), ("POST", "/api/portal/logout")}

@@ -64,7 +64,7 @@ def _field_crypto() -> FieldCrypto:
     return FieldCrypto(make_key_store(client=get_admin_client()), carregar_chaves_mestras(), registro=carregar_registro(SENSITIVE_COLUMNS))
 
 
-SEALER = ClientSealer(_field_crypto, SCHEMA)
+SEALER = ClientSealer(_field_crypto, SCHEMA, key_store=lambda: make_key_store(client=get_admin_client()))
 
 
 def _reschedule() -> RescheduleService:
