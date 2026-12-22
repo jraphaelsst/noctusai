@@ -16,6 +16,14 @@ This file is the single contract. BE builds TO it, FE consumes TO it. A change h
 - Seed organ `noctusai_lib.domain.client_portal` (Fake + Supabase store + factory, migration renderer, guard probes):
   accounts, invites, consents, availability, reschedule requests. Product-local: diary, texts, notices wiring.
 
+### Names (owner, 2026-12-22)
+
+- **Nós no Limiar** = the company, and the product name Mônica and the admins see: logo area, page title, notices, e-mails to staff.
+- **Entre Sessões** = the patients' app name: logo area, page title, manifest/home-screen name, Google consent screen,
+  invite page, e-mails to patients. The company may appear there only as a discreet credit ("um app da Nós no Limiar").
+- Staff screens never use "Entre Sessões" as a brand or menu title: the patient-page section is "Acesso da paciente"
+  and "Anotações da paciente". `Me.clinic_name` = "Nós no Limiar".
+
 ## 2 · Identity and access (floors, not trade-offs)
 
 - A patient is a Supabase Auth user linked by `portal_accounts.user_id` to ONE client row of ONE org. Never an org
@@ -143,7 +151,7 @@ every screen. Web manifest + icons, `display: standalone`. No service worker, no
 Before the first entry the screen says plainly that Mônica reads what is concluded. Google sign-in must work from the
 iPhone home-screen icon: use a full-page redirect, never a popup.
 
-Staff: patient page gains "Entre Sessões" (access + invite link to copy + concluded entries + changes) · "Pedidos de
+Staff: patient page gains "Acesso da paciente" (access + invite link to copy) and "Anotações da paciente" (concluded entries + changes) · "Pedidos de
 remarcação" list · "Horários de atendimento" (week editor + blocks). New nav rows need a `status_pagina` row.
 
 Seed header (all products): avatar menu opens by TAP as well as hover, and offers a photo upload when the host passes
