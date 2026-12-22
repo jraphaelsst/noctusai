@@ -70,6 +70,17 @@ def test_read_aal_issued():
     assert read_aal_issued(None) is None
 
 
+def test_read_sign_in_is_the_first_factor_and_fails_closed():
+    from noctusai_lib.api.auth.mfa.aal import read_sign_in
+
+    amr = [{"method": "totp", "timestamp": 50}, {"method": "oauth", "timestamp": 200}, {"method": "password", "timestamp": 100}]
+    assert read_sign_in(_jwt(sub="u-1", amr=amr), user_id="u-1") == ("password", 100)
+    assert read_sign_in(_jwt(sub="u-1", amr=amr), user_id="u-2") == (None, None)
+    for claims in ({}, {"amr": []}, {"amr": ["password"]}, {"amr": [{"method": "password"}]}, {"amr": [{"method": "totp", "timestamp": 5}]}):
+        assert read_sign_in(_jwt(sub="u-1", **claims), user_id="u-1") == (None, None)
+    assert read_sign_in(None, user_id="u-1") == (None, None)
+
+
 # ── AuthContext.aal population ──────────────────────────────────────────
 def test_authcontext_aal_defaults_none():
     ctx = AuthContext(org_id=uuid4(), caller_kind="product", user_id=None, scopes=[],

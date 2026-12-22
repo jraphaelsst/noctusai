@@ -84,6 +84,22 @@ def read_session_claims(access_token: Optional[str], *, user_id: Any) -> tuple[O
     return (str(sid) if sid else None), _aal_of(claims)
 
 
+def read_sign_in(access_token: Optional[str], *, user_id: Any) -> tuple[Optional[str], Optional[int]]:
+    """``(method, epoch)`` of the FIRST factor this login used (the ``amr`` claim: ``password`` / ``oauth`` / ``otp`` /
+    ``recovery`` ...). The epoch is the sign-in itself: a refresh keeps it, so it bounds a session's absolute age. Same
+    binding rule as :func:`read_aal`; anything unknown is ``(None, None)`` and callers fail closed."""
+    if not access_token or user_id is None:
+        return None, None
+    claims = _claims(access_token)
+    if str(claims.get("sub")) != str(user_id):
+        return None, None
+    entries = [e for e in claims.get("amr") or [] if isinstance(e, dict) and isinstance(e.get("timestamp"), int) and e.get("method") not in ("totp", "mfa/phone")]
+    if not entries:
+        return None, None
+    first = min(entries, key=lambda e: e["timestamp"])
+    return str(first.get("method") or "") or None, first["timestamp"]
+
+
 def read_aal_issued(access_token: Optional[str]) -> Optional[Aal]:
     """The ``aal`` of a token the auth provider issued to US (server-side).
 
@@ -94,4 +110,4 @@ def read_aal_issued(access_token: Optional[str]) -> Optional[Aal]:
     return _aal_of(_claims(access_token))
 
 
-__all__ = ["Aal", "read_aal", "read_aal_issued", "read_session_claims"]
+__all__ = ["Aal", "read_aal", "read_aal_issued", "read_session_claims", "read_sign_in"]

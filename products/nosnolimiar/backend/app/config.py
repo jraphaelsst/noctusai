@@ -5,6 +5,8 @@ Extends the framework's ProductSettings -- the CRM of Mônica Tangerino's psycho
 that differs between dev and prod and has no safe shared default is EMPTY here and fails loud when used (a 503
 with a clear message), never a silent Fake in a real deploy (KB § PATTERNS/devops/deploy-config-contract.md).
 """
+from pathlib import Path
+
 from noctusai_seed import ProductSettings
 
 
@@ -40,6 +42,12 @@ class SeedSettings(ProductSettings):
     agents_allow_fake: bool = False
     # The agent DEFINITION whose org specs this page edits (Nós no Limiar's future lead agent -- not activated anywhere).
     nosnolimiar_agent_key: str = "nosnolimiar-leads"
+
+    # -- Entre Sessões (the patients' app, `app.portal_main:app`) ------------------------------------
+    # Public address of the patients' app: the invite links the staff copy point here.
+    nosnolimiar_portal_url: str = "https://entresessoes.noctusai.com"
+    # The patients' own SPA bundle (`frontend/portal` -> `dist-portal/`). Never SERVE_SPA_DIR: that is the staff bundle.
+    nosnolimiar_portal_spa_dir: str = str(Path(__file__).resolve().parents[2] / "frontend" / "dist-portal")
 
 
 settings = SeedSettings()

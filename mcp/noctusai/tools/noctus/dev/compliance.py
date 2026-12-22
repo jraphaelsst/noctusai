@@ -28190,6 +28190,14 @@ _LGC_UNGATED_ALLOWLIST: dict[str, str] = {
         "/api/me/access must answer has_access=false instead of 403 (the SPA's "
         "pre-flight that routes an unlicensed org to /sem-acesso)"
     ),
+    "seed/lib/backend/noctusai_lib/domain/client_portal/deps.py": (
+        "client portal gates: RECEIVES the ungated validator by injection and adds its own authorization (a confirmed "
+        "portal_accounts row); the product that passes it needs its own entry here"
+    ),
+    "products/nosnolimiar/backend/app/portal/wiring.py": (
+        "the patients' app (Entre Sessões): a patient belongs to NO org, so the org licence gate would refuse her; what "
+        "authorizes her is her confirmed portal_accounts row, read from the DB on every request (require_patient)"
+    ),
 }
 #: Files that DEFINE the ungated variants (not uses).
 _LGC_UNGATED_DEFINERS = frozenset({

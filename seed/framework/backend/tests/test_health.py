@@ -415,3 +415,15 @@ class TestVersionEndpoint:
         monkeypatch.delenv("NOCTUS_BUILD_SHA", raising=False)
         c = _bare_app(HealthEndpointConfig())
         assert c.get("/_version").json()["build_sha"] is None
+
+
+def test_platform_routers_false_leaves_only_what_was_asked_for(minimal_settings):
+    """An app for people outside the org model opts out of the routers the factory adds by itself."""
+    from noctusai_seed import create_product_app
+
+    def paths(**kw):
+        app = create_product_app(name="Test", schema="test", settings=minimal_settings, standard_routers=["health"], version="1", **kw)
+        return {r.path for r in app.routes if getattr(r, "path", "").startswith("/api")}
+
+    assert paths(platform_routers=False) == {"/api/health"}
+    assert {"/api/me/access", "/api/health"} < paths()

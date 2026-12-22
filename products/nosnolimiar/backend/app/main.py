@@ -16,10 +16,13 @@ Everything domain-shaped is a SEED organ mounted here, no product-local re-imple
 """
 from noctusai_lib.integrations.whatsapp import parse_line_policy, register_line_policy
 from noctusai_seed import create_product_app
+from noctusai_seed.organ_auth import make_organ_auth
 from noctusai_seed.organs import mount_clients, mount_finance, mount_leads
 from app.config import settings
 from app.dependencies import _db, get_admin_client, get_current_user_org
 from app.crm import CLIENTS_CONFIG, LEADS_CONFIG
+from app.portal.staff import build_staff_routers
+from app.portal.wiring import production_wiring
 from app.rate_limit import limiter
 from app.routers.contexto_router import router as contexto_router
 from app.routers.whatsapp_router import router as whatsapp_router
@@ -37,6 +40,8 @@ if settings.nosnolimiar_waha_base_url and settings.nosnolimiar_waha_line_policy:
 # Register the daily session-materialization job at import time, before `scheduler_startup()` fires in the lifespan.
 configure_scheduler()
 
+_portal_auth = make_organ_auth(get_current_user_org, lambda: _db.get_core_client(), context="Acesso da paciente")
+
 app = create_product_app(
     name="Nós no Limiar",
     schema="nosnolimiar",
@@ -47,7 +52,15 @@ app = create_product_app(
     # Fail the boot in a deploy without the Fernet key: the WhatsApp connections store refuses to persist
     # a WAHA api key in the clear (503), so the QR page would be dead.
     required_prod_config=["ENCRYPTION_KEY"],
-    routers=[whatsapp_router, contexto_router],
+    routers=[
+        whatsapp_router,
+        contexto_router,
+        # Staff side of the patients' app (Entre Sessões): invites, access. The patients' own routes live ONLY in
+        # `app.portal_main:app`.
+        *build_staff_routers(
+            production_wiring(), auth=_portal_auth.auth, admin=_portal_auth.admin, get_core_client=lambda: _db.get_core_client(),
+        ),
+    ],
     # Finance organ (accounts, entries, DRE, reconciliation): one-call seed mount. Tables `fin_*` are
     # rendered by `noctus.dev.render_organ_migration` (migrations/012_finance.sql). Gateway sync stays
     # 503-not-configured until a product supplies `get_charge_operations`.

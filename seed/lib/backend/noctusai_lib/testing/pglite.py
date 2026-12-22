@@ -16,8 +16,8 @@ those calls by running the rendered SQL functions on a fresh PGlite. Promoted 20
     db.close()
 
 Limits (by construction, not by accident): PGlite is ONE connection, so nothing here can interleave two
-transactions -- a concurrency proof needs a real server (`noctusai_lib.testing.pgserver`). Only `.rpc()` is
-modelled; table builders (`.table().select()`) are not.
+transactions -- a concurrency proof needs a real server (`noctusai_lib.testing.pgserver`). `PgliteClient`
+models `.rpc()` only; `PgliteRestClient(db)` adds the read builder (`.table().select().eq()...`), not table writes.
 
 Needs `node` on PATH and the toolkit's PGlite install (`mcp/noctusai/node/node_modules/@electric-sql`, the
 same pin `noctus.dev.migration_replay` uses). `NOCTUS_PGLITE_NODE_DIR` overrides the node directory.
@@ -33,7 +33,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Optional, Sequence
 
-__all__ = ["BRIDGE_JS", "REQUIRE_REAL_PG_ENV", "PgliteClient", "PgliteError", "RealPgUnavailable", "node_dir",
+__all__ = ["BRIDGE_JS", "REQUIRE_REAL_PG_ENV", "PgliteClient", "PgliteError", "PgliteRestClient", "RealPgUnavailable", "node_dir",
            "pglite_available", "pglite_replay_skipif", "real_pg_required", "stubs_path"]
 
 #: seed/lib/backend/noctusai_lib/testing/pglite.py -> repo root
@@ -240,3 +240,74 @@ class PgliteClient:
 
     def __exit__(self, *exc: Any) -> None:
         self.close()
+
+
+class _Select:
+    """`client.table(t).select("*")` + filters / order / range, as SQL. Reads only: writes go through `rpc`."""
+
+    def __init__(self, pg: PgliteClient, table: str) -> None:
+        self.pg, self.table, self.where, self.params, self.orders, self.window = pg, table, [], [], [], ""
+
+    def select(self, _cols: str = "*") -> "_Select":
+        return self
+
+    def _cond(self, col: str, op: str, value: Any) -> "_Select":
+        self.params.append(value)
+        self.where.append(f"{col} {op} ${len(self.params)}")
+        return self
+
+    def eq(self, col, v):
+        return self._cond(col, "=", v)
+
+    def neq(self, col, v):
+        return self._cond(col, "<>", v)
+
+    def gte(self, col, v):
+        return self._cond(col, ">=", v)
+
+    def lt(self, col, v):
+        return self._cond(col, "<", v)
+
+    def lte(self, col, v):
+        return self._cond(col, "<=", v)
+
+    def gt(self, col, v):
+        return self._cond(col, ">", v)
+
+    def is_(self, col, _null):
+        self.where.append(f"{col} IS NULL")
+        return self
+
+    def in_(self, col, values):
+        marks = []
+        for v in values:
+            self.params.append(v)
+            marks.append(f"${len(self.params)}")
+        self.where.append(f"{col} IN ({', '.join(marks)})")
+        return self
+
+    def order(self, col, *, desc=False):
+        self.orders.append(f"{col} {'DESC' if desc else 'ASC'}")
+        return self
+
+    def range(self, a, b):
+        self.window = f"LIMIT {b - a + 1} OFFSET {a}"
+        return self
+
+    def execute(self) -> Any:
+        order = f"ORDER BY {', '.join(self.orders)}" if self.orders else ""
+        sql = f"SELECT to_jsonb(t.*) AS r FROM {self.pg.schema}.{self.table} t WHERE {' AND '.join(self.where) or 'true'} {order} {self.window}"
+        return SimpleNamespace(data=[row["r"] for row in self.pg.query(sql, self.params)])
+
+
+class PgliteRestClient:
+    """A PgliteClient with the read builder a Supabase store uses beside its RPCs (`table().select().eq()...execute()`)."""
+
+    def __init__(self, pg: PgliteClient) -> None:
+        self.pg = pg
+
+    def table(self, name: str) -> _Query:
+        return _Select(self.pg, name)
+
+    def rpc(self, name: str, params: dict):
+        return self.pg.rpc(name, params)

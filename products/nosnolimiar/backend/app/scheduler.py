@@ -17,23 +17,13 @@ import asyncio
 import logging
 
 from noctusai_lib.api import scheduler as seed_scheduler
-from noctusai_lib.domain.clients import ClientsService, build_clients_store
-from noctusai_lib.domain.finance import FinanceConfig, NoopFinanceBooking, SupabaseFinanceBooking
+from noctusai_lib.domain.clients import ClientsService
 
-from app.crm import CLIENTS_CONFIG
-from app.dependencies import get_admin_client
+from app.services.clients_service import build_service
 
 logger = logging.getLogger(__name__)
 
 SESSIONS_JOB = "nosnolimiar_sessoes_materializar"
-_SCHEMA = "nosnolimiar"
-
-
-def build_service() -> ClientsService:
-    """The clients service over the live tables (the job's collaborators; tests build their own over a Fake store)."""
-    admin = get_admin_client()
-    booking = SupabaseFinanceBooking(admin, FinanceConfig(schema=_SCHEMA)) if CLIENTS_CONFIG.finance_enabled else NoopFinanceBooking()
-    return ClientsService(build_clients_store(admin, CLIENTS_CONFIG), CLIENTS_CONFIG, booking)
 
 
 def materialize_sessions(service: ClientsService | None = None, *, motivo: str = "agendado") -> dict[str, int]:

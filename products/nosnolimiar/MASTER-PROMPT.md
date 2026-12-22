@@ -62,3 +62,7 @@ cd products/nosnolimiar/frontend && npx vitest run && npx vite build
 ## Dependencies
 
 - Backend: `noctusai_lib` + `noctusai_seed`; Frontend: `@noctusai/lib` + `@noctusai/seed`.
+
+## Entre Sessões (app da paciente)
+
+`app.portal_main:app` é um SEGUNDO app: só `/api/portal/*` + health, boot falha se houver rota a mais. Nunca montar um router da equipe nele, nem um router dele em `app.main`. Paciente/organização vêm da conta (`require_patient`), nunca do pedido; id de outra paciente responde 404. Nada escrito pela paciente vai para log, evento, aviso ou URL. Para a equipe o produto é "Nós no Limiar"; para a paciente é "Entre Sessões". Contrato: `projects/entre-sessoes/CONTRACT.md`.

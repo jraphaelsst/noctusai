@@ -1,0 +1,64 @@
+"""
+Entre Sessões -- the PATIENTS' app. A second ASGI app over the same image, product and schema as `app.main`.
+
+Run with: uvicorn app.portal_main:app --reload --port 8021
+
+It mounts `/api/portal/*` and the health probes, and nothing else: no staff router, no scheduler, no `team`, none of the
+routers the factory adds by itself (`platform_routers=False`). The boot FAILS if the route table is not exactly
+`PORTAL_ROUTES`. Its container gets a named list of environment variables, never the platform's `.env`.
+"""
+from __future__ import annotations
+
+from typing import Optional
+
+from fastapi import FastAPI
+
+from noctusai_lib.domain.client_portal import (
+    IDENTITY_ROUTES, PORTAL_PREFIX, PortalHeadersMiddleware, assert_exact_routes, create_portal_identity_routers,
+)
+from noctusai_seed import create_product_app
+
+from app.config import settings
+from app.portal.wiring import CLINIC_NAME, PORTAL_APP_NAME, PortalWiring, production_wiring
+from app.rate_limit import limiter
+
+HEALTH_ROUTES = (("GET", "/api/health"), ("GET", "/_health"), ("GET", "/_ready"), ("GET", "/_version"))
+PORTAL_ROUTES = (*IDENTITY_ROUTES, *HEALTH_ROUTES, ("MOUNT", "/"))
+#: FastAPI's own, only with DEBUG on
+_DEBUG_ROUTES = (("GET", "/docs"), ("GET", "/docs/oauth2-redirect"), ("GET", "/redoc"), ("GET", "/openapi.json"))
+
+
+def portal_csp(supabase_url: str) -> str:
+    """ENFORCED. No inline script, no third party: the page talks to itself and to our auth / storage host only."""
+    ours = supabase_url.rstrip("/")
+    return "; ".join([
+        "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "font-src 'self' data:",
+        f"img-src 'self' data: blob: {ours}", f"connect-src 'self' {ours}", "manifest-src 'self'", "frame-src 'none'",
+        "frame-ancestors 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'self'",
+    ])
+
+
+def build_portal_app(wiring: Optional[PortalWiring] = None, *, spa_dir: Optional[str] = None) -> FastAPI:
+    w = wiring or production_wiring()
+    app = create_product_app(
+        name=PORTAL_APP_NAME,
+        schema="nosnolimiar",
+        settings=settings,
+        version="0.1.0",
+        limiter=limiter,
+        standard_routers=["health"],
+        platform_routers=False,
+        routers=create_portal_identity_routers(
+            gates=w.gates, service_factory=w.service_factory, config=w.config, clinic_name=CLINIC_NAME, rate_limit=limiter.limit,
+            forget_token=w.forget_token,
+        ),
+        # ALWAYS explicit: the image's SERVE_SPA_DIR points at the STAFF bundle, which must never be served here.
+        serve_spa=spa_dir or settings.nosnolimiar_portal_spa_dir,
+    )
+    app.title = PORTAL_APP_NAME  # the factory brands it "NoctusAI ... API"
+    app.add_middleware(PortalHeadersMiddleware, prefix=PORTAL_PREFIX, csp=portal_csp(settings.supabase_url))
+    assert_exact_routes(app, (*PORTAL_ROUTES, *(_DEBUG_ROUTES if app.docs_url else ())))
+    return app
+
+
+app = build_portal_app()
