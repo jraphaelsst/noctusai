@@ -1,0 +1,12 @@
+{
+  "name": "nosnolimiar-e2e",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "description": "Entre Sessões, end to end: the clinic's and the patient's real apps over a real Postgres (run.sh).",
+  "devDependencies": {
+    "@playwright/test": "1.65.0",
+    "@types/node": "^20.19.0",
+    "typescript": "^5.9.0"
+  }
+}
