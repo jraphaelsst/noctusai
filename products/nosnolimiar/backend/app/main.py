@@ -21,7 +21,7 @@ from noctusai_seed.organs import mount_clients, mount_finance, mount_leads
 from app.config import settings
 from app.dependencies import _db, get_admin_client, get_current_user_org
 from app.crm import CLIENTS_CONFIG, LEADS_CONFIG
-from app.portal.staff import build_staff_routers
+from app.portal.staff import build_staff_routers, client_delete_guard
 from app.portal.wiring import production_wiring
 from app.rate_limit import limiter
 from app.routers.contexto_router import router as contexto_router
@@ -42,6 +42,8 @@ configure_scheduler()
 
 _portal_auth = make_organ_auth(get_current_user_org, lambda: _db.get_core_client(), context="Acesso da paciente")
 
+_PORTAL = production_wiring()
+
 app = create_product_app(
     name="Nós no Limiar",
     schema="nosnolimiar",
@@ -58,7 +60,7 @@ app = create_product_app(
         # Staff side of the patients' app (Entre Sessões): invites, access. The patients' own routes live ONLY in
         # `app.portal_main:app`.
         *build_staff_routers(
-            production_wiring(), auth=_portal_auth.auth, admin=_portal_auth.admin, get_core_client=lambda: _db.get_core_client(),
+            _PORTAL, auth=_portal_auth.auth, admin=_portal_auth.admin, get_core_client=lambda: _db.get_core_client(),
         ),
     ],
     # Finance organ (accounts, entries, DRE, reconciliation): one-call seed mount. Tables `fin_*` are
@@ -80,6 +82,7 @@ app = create_product_app(
             get_admin_client=get_admin_client,
             get_core_client=lambda: _db.get_core_client(),
             config=CLIENTS_CONFIG,
+            delete_guard=client_delete_guard(_PORTAL),
         ),
     ],
     lifespan_startup=scheduler_startup,

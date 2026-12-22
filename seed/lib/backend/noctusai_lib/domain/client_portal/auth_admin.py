@@ -9,6 +9,7 @@ from typing import Any, Callable, Optional, Protocol
 from .sql import RESET_RPC
 
 logger = logging.getLogger(__name__)
+SIGN_OUT_SCOPES = ("local", "others")
 
 
 class PortalAuthAdmin(Protocol):
@@ -16,10 +17,12 @@ class PortalAuthAdmin(Protocol):
         """The login has a platform / clinic profile. Raises when it cannot tell (the caller must not guess)."""
 
     def reset_credentials(self, user_id: str, *, keep_provider: Optional[str]) -> None:
-        """New random password, no identity but `keep_provider`, no session. Raises unless ALL of it happened."""
+        """New random password, no identity but `keep_provider`, no session, token, second factor or pending change. Raises
+        unless ALL of it happened."""
 
     def sign_out(self, token: str, *, scope: str) -> None:
-        """End sessions of the token's login: `local` (this one), `others`, `global`."""
+        """End sessions of the token's login: `local` (this one) or `others`. Never `global`: a login may have sessions in
+        other products, and nothing here may end those of the one who is asking."""
 
     def email_of(self, user_id: str) -> Optional[str]:
         """The login's e-mail, for display; None when the provider does not answer (logged)."""
@@ -60,11 +63,16 @@ class SupabasePortalAuthAdmin:
     def reset_credentials(self, user_id: str, *, keep_provider: Optional[str]) -> None:
         if self.is_staff_login(user_id):
             raise PermissionError("staff login")
-        self._core().auth.admin.update_user_by_id(user_id, {"password": secrets.token_urlsafe(48)})
-        self._product().rpc(RESET_RPC, {"p_user": user_id, "p_keep_provider": keep_provider}).execute()
+        # Twice: whoever is still signed in during the first round can set a password of their own and sign in with it.
+        # After it nobody is, so the second round's password is one that nobody knows and its sessions are none.
+        for _ in range(2):
+            self._core().auth.admin.update_user_by_id(user_id, {"password": secrets.token_urlsafe(48)})
+            self._product().rpc(RESET_RPC, {"p_user": user_id, "p_keep_provider": keep_provider}).execute()
 
     def sign_out(self, token: str, *, scope: str) -> None:
-        self._core().auth.admin.sign_out(token, scope)
+        if scope not in SIGN_OUT_SCOPES:
+            raise ValueError(f"sign_out scope must be one of {SIGN_OUT_SCOPES}")
+        self._core().auth.admin.sign_out(token, scope=scope)
 
     def email_of(self, user_id: str) -> Optional[str]:
         try:

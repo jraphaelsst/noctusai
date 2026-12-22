@@ -8,7 +8,7 @@ unreadable at once, backups included. Without the master keys every call is refu
 from __future__ import annotations
 
 import logging
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 from noctusai_lib.security.field_crypto import CampoCtx, ChavesIndisponiveis, FieldCrypto
 from noctusai_lib.security.field_crypto.contexto import decodificar
@@ -22,10 +22,12 @@ FINALIDADE = "atendimento"
 
 
 class ClientSealer:
-    """`crypto_factory`: called per use, so the app boots (and serves everything else) when the keys are missing."""
+    """`crypto_factory`: called per use, so the app boots (and serves everything else) when the keys are missing.
+    `key_store`: where the vaults are listed; given, `has_vault` needs no master key (default: the engine's own store)."""
 
-    def __init__(self, crypto_factory: Callable[[], FieldCrypto], schema: str) -> None:
+    def __init__(self, crypto_factory: Callable[[], FieldCrypto], schema: str, *, key_store: Optional[Callable[[], Any]] = None) -> None:
         self._make = crypto_factory
+        self._key_store = key_store or (lambda: self._crypto().store)
         self._schema = schema
 
     def _crypto(self) -> FieldCrypto:
@@ -35,11 +37,22 @@ class ClientSealer:
             logger.exception("client_portal: field_crypto keys unavailable")
             raise cifra_indisponivel() from exc
 
-    def _vault(self, crypto: FieldCrypto, org_id: str, client_id: str) -> str:
-        for cofre_id in crypto.store.cofres_do_titular(org_id, _TITULAR, client_id):
-            cofre = crypto.store.cofre(cofre_id)
+    @staticmethod
+    def _live_vault(store: Any, org_id: str, client_id: str) -> Optional[str]:
+        for cofre_id in store.cofres_do_titular(org_id, _TITULAR, client_id):
+            cofre = store.cofre(cofre_id)
             if cofre is not None and cofre.fragmentado_em is None:
                 return cofre_id
+        return None
+
+    def has_vault(self, org_id: str, client_id: str) -> bool:
+        """She has a key that was not shredded: something she wrote may still be readable somewhere."""
+        return self._live_vault(self._key_store(), org_id, client_id) is not None
+
+    def _vault(self, crypto: FieldCrypto, org_id: str, client_id: str) -> str:
+        found = self._live_vault(crypto.store, org_id, client_id)
+        if found is not None:
+            return found
         # Two first texts at the same instant may make two vaults: both are hers, and each token names its own.
         return crypto.criar_cofre(org_id, "pessoa", titulares=[(_TITULAR, client_id)]).id
 

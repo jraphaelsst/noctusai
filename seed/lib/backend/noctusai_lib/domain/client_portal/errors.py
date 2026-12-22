@@ -20,6 +20,8 @@ TERMO_DESATUALIZADO = "TERMO_DESATUALIZADO"
 CONVITE_INVALIDO = "CONVITE_INVALIDO"
 CONTA_JA_VINCULADA = "CONTA_JA_VINCULADA"
 EMAIL_NAO_CONFIRMADO = "EMAIL_NAO_CONFIRMADO"
+ENTRE_COM_SENHA = "ENTRE_COM_SENHA"
+TEM_DADOS_NO_PORTAL = "TEM_DADOS_NO_PORTAL"
 PEDIDO_ABERTO = "PEDIDO_ABERTO"
 HORARIO_INDISPONIVEL = "HORARIO_INDISPONIVEL"
 SESSAO_NAO_REMARCAVEL = "SESSAO_NAO_REMARCAVEL"
@@ -88,10 +90,10 @@ def sessao_nao_remarcavel() -> ClientPortalError:
 
 
 __all__ = [
-    "AGUARDANDO_CONFIRMACAO", "CIFRA_INDISPONIVEL", "CONTA_DE_EQUIPE", "CONTA_JA_VINCULADA", "CONTA_SUSPENSA", "CONVITE_INVALIDO", "ClientPortalError", "DATA_INVALIDA", "EMAIL_NAO_CONFIRMADO",
+    "AGUARDANDO_CONFIRMACAO", "CIFRA_INDISPONIVEL", "CONTA_DE_EQUIPE", "CONTA_JA_VINCULADA", "CONTA_SUSPENSA", "CONVITE_INVALIDO", "ClientPortalError", "DATA_INVALIDA", "EMAIL_NAO_CONFIRMADO", "ENTRE_COM_SENHA",
     "ESTADO_INVALIDO", "FOTO_INVALIDA", "HORARIO_INDISPONIVEL", "HORARIO_OBRIGATORIO", "HORARIO_OCUPADO", "LIMITE_DE_PEDIDOS",
     "LIMITE_PILOTO", "PEDIDO_ABERTO", "REAUTENTICAR", "SEM_VINCULO", "SESSAO_NAO_REMARCAVEL", "SOMENTE_TERAPEUTA",
-    "TERMO_DESATUALIZADO", "TERMO_PENDENTE", "aguardando_confirmacao", "cifra_indisponivel", "conflict", "conta_ja_vinculada", "conta_suspensa", "convite_invalido",
+    "TEM_DADOS_NO_PORTAL", "TERMO_DESATUALIZADO", "TERMO_PENDENTE", "aguardando_confirmacao", "cifra_indisponivel", "conflict", "conta_ja_vinculada", "conta_suspensa", "convite_invalido",
     "estado_invalido", "forbidden", "horario_indisponivel", "invalid", "not_found", "sem_vinculo",
     "sessao_nao_remarcavel", "somente_terapeuta", "termo_pendente",
 ]

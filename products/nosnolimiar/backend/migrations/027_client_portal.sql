@@ -5,7 +5,9 @@ SET search_path = nosnolimiar, public;
 SET lock_timeout = '5s';
 
 -- New tables / sequences of this schema stop being born readable by a logged-in browser. A migration that wants one of
--- them readable says so with its own GRANT.
+-- them readable says so with its own GRANT. This does NOT close new FUNCTIONS: PostgreSQL grants EXECUTE on them to
+-- PUBLIC for the whole database, which a per-schema default cannot undo, so every function needs its own
+-- `REVOKE EXECUTE ... FROM PUBLIC, anon, authenticated` (the line below only removes this schema's own extra grants).
 ALTER DEFAULT PRIVILEGES IN SCHEMA nosnolimiar REVOKE ALL ON TABLES FROM PUBLIC, anon, authenticated;
 ALTER DEFAULT PRIVILEGES IN SCHEMA nosnolimiar REVOKE ALL ON SEQUENCES FROM PUBLIC, anon, authenticated;
 ALTER DEFAULT PRIVILEGES IN SCHEMA nosnolimiar REVOKE ALL ON FUNCTIONS FROM PUBLIC, anon, authenticated;
@@ -397,31 +399,75 @@ $fn$;
 REVOKE EXECUTE ON FUNCTION nosnolimiar.portal_apply(JSONB) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION nosnolimiar.portal_apply(JSONB) TO service_role;
 
--- A login that existed before the invite may have been created by somebody else with the client's address: drop every
--- identity but the one just used and every session (the refresh tokens go with them). The caller replaces the password
--- through the auth API first. SECURITY DEFINER because `auth` belongs to the auth service; it can only ever reach a login
--- that is NOT a platform / clinic user.
+-- A login that existed before the invite may have been prepared by somebody else with the client's address: end every
+-- way into it but the identity just used -- the other identities, sessions, refresh and one-time tokens, codes of a
+-- sign-in under way, second factors, passkeys, and an e-mail or phone change nobody finished. Then count again and FAIL
+-- if anything stayed. The caller replaces the password through the auth API before and after. SECURITY DEFINER because
+-- `auth` belongs to the auth service; it can only ever reach a login that is NOT a platform / clinic user.
 CREATE OR REPLACE FUNCTION nosnolimiar.portal_reset_login(p_user UUID, p_keep_provider TEXT) RETURNS VOID
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog, nosnolimiar, pg_temp
 AS $fn$
+DECLARE
+    v_table TEXT;
+    v_n     BIGINT;
+    v_left  BIGINT := 0;
 BEGIN
     IF EXISTS (SELECT 1 FROM public.noctus_users u WHERE u.id = p_user) THEN
         RAISE EXCEPTION 'portal_reset_login: staff login' USING ERRCODE = 'insufficient_privilege';
     END IF;
-    DELETE FROM auth.identities i WHERE i.user_id = p_user AND i.provider IS DISTINCT FROM p_keep_provider;
+    UPDATE auth.users u SET confirmation_token = '', recovery_token = '', reauthentication_token = '', email_change = '', email_change_token_new = '', email_change_token_current = '', phone_change = '', phone_change_token = '', email_change_sent_at = NULL, phone_change_sent_at = NULL, phone = NULL, phone_confirmed_at = NULL, email_change_confirm_status = 0 WHERE u.id = p_user;
+    DELETE FROM auth.one_time_tokens x WHERE x.user_id = p_user;
+    DELETE FROM auth.flow_state x WHERE x.user_id = p_user;
+    DELETE FROM auth.mfa_factors x WHERE x.user_id = p_user;
+    DELETE FROM auth.refresh_tokens x WHERE x.user_id = p_user::text;
     DELETE FROM auth.sessions x WHERE x.user_id = p_user;
+    DELETE FROM auth.identities i WHERE i.user_id = p_user AND i.provider IS DISTINCT FROM p_keep_provider;
+    FOREACH v_table IN ARRAY ARRAY['webauthn_credentials', 'webauthn_challenges', 'oauth_authorizations', 'oauth_consents']::text[] LOOP
+        CONTINUE WHEN to_regclass('auth.' || v_table) IS NULL;
+        EXECUTE format('DELETE FROM auth.%I x WHERE x.user_id = $1', v_table) USING p_user;
+        EXECUTE format('SELECT count(*) FROM auth.%I x WHERE x.user_id = $1', v_table) INTO v_n USING p_user;
+        v_left := v_left + v_n;
+    END LOOP;
+    SELECT v_left
+         + (SELECT count(*) FROM auth.one_time_tokens x WHERE x.user_id = p_user)
+         + (SELECT count(*) FROM auth.flow_state x WHERE x.user_id = p_user)
+         + (SELECT count(*) FROM auth.mfa_factors x WHERE x.user_id = p_user)
+         + (SELECT count(*) FROM auth.refresh_tokens x WHERE x.user_id = p_user::text)
+         + (SELECT count(*) FROM auth.sessions x WHERE x.user_id = p_user)
+         + (SELECT count(*) FROM auth.identities i WHERE i.user_id = p_user AND i.provider IS DISTINCT FROM p_keep_provider)
+         + (SELECT count(*) FROM auth.users u WHERE u.id = p_user AND (COALESCE(u.confirmation_token, '') <> '' OR COALESCE(u.recovery_token, '') <> '' OR COALESCE(u.reauthentication_token, '') <> '' OR COALESCE(u.email_change, '') <> '' OR COALESCE(u.email_change_token_new, '') <> '' OR COALESCE(u.email_change_token_current, '') <> '' OR COALESCE(u.phone_change, '') <> '' OR COALESCE(u.phone_change_token, '') <> '' OR u.email_change_sent_at IS NOT NULL OR u.phone_change_sent_at IS NOT NULL OR u.phone IS NOT NULL OR u.phone_confirmed_at IS NOT NULL))
+      INTO v_left;
+    IF v_left > 0 THEN
+        RAISE EXCEPTION 'portal_reset_login: something was left' USING ERRCODE = 'P0001';
+    END IF;
 END;
 $fn$;
 REVOKE EXECUTE ON FUNCTION nosnolimiar.portal_reset_login(UUID, TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION nosnolimiar.portal_reset_login(UUID, TEXT) TO service_role;
--- Fail the migration, not the first patient, if this database does not let the function's owner do it.
+-- Fail the migration, not the first patient, when this database is not what the function expects: a table or column with
+-- another name, a missing privilege, or row security that would hide the rows from both the DELETE and the count.
+-- (No `auth.sessions` = a replay harness without the auth service, not a Supabase project.)
 DO $chk$
+DECLARE
+    v_table  TEXT;
+    v_column TEXT;
 BEGIN
-    IF to_regclass('auth.sessions') IS NOT NULL
-       AND NOT (has_table_privilege('auth.sessions', 'DELETE') AND has_table_privilege('auth.identities', 'DELETE')) THEN
-        RAISE EXCEPTION 'portal_reset_login: the migration role cannot delete auth sessions / identities';
+    IF to_regclass('auth.sessions') IS NULL THEN
+        RETURN;
     END IF;
+    FOREACH v_table IN ARRAY ARRAY['users', 'identities', 'one_time_tokens', 'flow_state', 'mfa_factors', 'refresh_tokens', 'sessions', 'webauthn_credentials', 'webauthn_challenges', 'oauth_authorizations', 'oauth_consents']::text[] LOOP
+        CONTINUE WHEN to_regclass('auth.' || v_table) IS NULL AND v_table = ANY (ARRAY['webauthn_credentials', 'webauthn_challenges', 'oauth_authorizations', 'oauth_consents']::text[]);
+        IF NOT has_table_privilege('auth.' || v_table, 'SELECT')
+           OR NOT has_table_privilege('auth.' || v_table, CASE WHEN v_table = 'users' THEN 'UPDATE' ELSE 'DELETE' END)
+           OR row_security_active('auth.' || v_table) THEN
+            RAISE EXCEPTION 'portal_reset_login: the migration role cannot clear auth.%', v_table;
+        END IF;
+        PERFORM has_column_privilege('auth.' || v_table, CASE WHEN v_table = 'users' THEN 'id' ELSE 'user_id' END, 'SELECT');
+    END LOOP;
+    FOREACH v_column IN ARRAY ARRAY['confirmation_token', 'recovery_token', 'reauthentication_token', 'email_change', 'email_change_token_new', 'email_change_token_current', 'phone_change', 'phone_change_token', 'email_change_sent_at', 'phone_change_sent_at', 'phone', 'phone_confirmed_at', 'email_change_confirm_status']::text[] LOOP
+        PERFORM has_column_privilege('auth.users', v_column, 'UPDATE');  -- raises when there is no such column
+    END LOOP;
 END;
 $chk$;
 

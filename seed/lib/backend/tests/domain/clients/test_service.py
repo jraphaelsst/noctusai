@@ -208,6 +208,23 @@ def test_delete_client_refused_with_finance(svc):
         svc.get(ORG_A, free["id"])
 
 
+def test_the_host_may_refuse_a_delete_after_the_money_was_checked(store, booking, clock):
+    asked = []
+
+    def guard(org_id, client_id):
+        asked.append((org_id, client_id))
+        raise ClientsError("TEM_MAIS", "Há mais coisas deste cadastro.", 409)
+
+    svc = ClientsService(store, CFG, booking, clock=clock, delete_guard=guard)
+    paid, free = _client(svc), svc.create(ORG_A, {"name": "Sem dinheiro"})
+    svc.create_session(ORG_A, paid["id"], {"starts_at": _at(date(2026, 11, 3), 10), "status": "realizada", "price_cents": 1})
+    for cid, code in ((paid["id"], CLIENTE_COM_FINANCEIRO), (free["id"], "TEM_MAIS")):
+        with pytest.raises(ClientsError) as e:
+            svc.delete(ORG_A, cid)
+        assert _code(e) == code and svc.get(ORG_A, cid)
+    assert asked == [(ORG_A, free["id"])]
+
+
 # -- payments ----------------------------------------------------------------------------------------
 
 

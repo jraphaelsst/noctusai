@@ -1,13 +1,16 @@
 """The staff's HTTP surface of the client portal (`/api/portal-admin`), mounted ONLY on the staff app.
 
     GET    /clients/{client_id}/access                          [staff]  -> access card
-    POST   /clients/{client_id}/invite                          [admin]  -> 201 {url, expires_at}  (the token is shown once)
-    DELETE /clients/{client_id}/invite                          [admin]  -> 204
-    POST   /clients/{client_id}/access/confirm · /access/reject [admin]  -> access card
-    POST   /clients/{client_id}/suspend · /reactivate           [admin]  -> access card
+    POST   /clients/{client_id}/invite                          [own-org admin]  -> 201 {url, expires_at}  (the token is shown once)
+    DELETE /clients/{client_id}/invite                          [own-org admin]  -> 204
+    POST   /clients/{client_id}/access/confirm · /access/reject [own-org admin]  -> access card
+    POST   /clients/{client_id}/suspend · /reactivate           [own-org admin]  -> access card
     DELETE /clients/{client_id}/portal-data                     [own-org admin] -> 204, erases texts, photo and access for good
     GET    /clinicians                                          [admin]  -> [{user_id, granted_at}]
-    PUT · DELETE /clinicians/{user_id}                          [own-org admin, never acting support] -> the list
+    PUT · DELETE /clinicians/{user_id}                          [own-org admin] -> the list
+
+`own-org admin` = an admin of the clinic itself. Platform support acting in its org can see that a client has access, and can
+neither open, close nor confirm it, nor say who reads.
 """
 from __future__ import annotations
 
@@ -49,7 +52,7 @@ def create_portal_access_admin_router(
         return _access(staff_of(auth)[0], client_id)
 
     @router.post("/clients/{client_id}/invite", status_code=201, name="portal_admin_invite")
-    def invite_route(client_id: UUID, body: EmptyBody, response: Response, auth: Any = Depends(require_org_admin_dep)) -> dict:
+    def invite_route(client_id: UUID, body: EmptyBody, response: Response, auth: Any = Depends(require_own_org_admin)) -> dict:
         org_id, uid = staff_of(auth)
         token, expires_at = service_factory().create_invite(org_id, str(client_id), actor=uid)
         response.headers["Cache-Control"] = "no-store"
@@ -57,31 +60,31 @@ def create_portal_access_admin_router(
         return success_response({"url": f"{portal_url.rstrip('/')}/convite#{token}", "expires_at": expires_at})
 
     @router.delete("/clients/{client_id}/invite", status_code=204, name="portal_admin_invite_revoke")
-    def revoke_route(client_id: UUID, auth: Any = Depends(require_org_admin_dep)) -> Response:
+    def revoke_route(client_id: UUID, auth: Any = Depends(require_own_org_admin)) -> Response:
         org_id, uid = staff_of(auth)
         service_factory().revoke_invite(org_id, str(client_id), actor=uid)
         return Response(status_code=204)
 
     @router.post("/clients/{client_id}/access/confirm", name="portal_admin_confirm")
-    def confirm_route(client_id: UUID, body: EmptyBody, auth: Any = Depends(require_org_admin_dep)) -> dict:
+    def confirm_route(client_id: UUID, body: EmptyBody, auth: Any = Depends(require_own_org_admin)) -> dict:
         org_id, uid = staff_of(auth)
         service_factory().confirm_access(org_id, str(client_id), actor=uid)
         return _access(org_id, client_id)
 
     @router.post("/clients/{client_id}/access/reject", name="portal_admin_reject")
-    def reject_route(client_id: UUID, body: EmptyBody, auth: Any = Depends(require_org_admin_dep)) -> dict:
+    def reject_route(client_id: UUID, body: EmptyBody, auth: Any = Depends(require_own_org_admin)) -> dict:
         org_id, uid = staff_of(auth)
         service_factory().reject_access(org_id, str(client_id), actor=uid)
         return _access(org_id, client_id)
 
     @router.post("/clients/{client_id}/suspend", name="portal_admin_suspend")
-    def suspend_route(client_id: UUID, body: EmptyBody, auth: Any = Depends(require_org_admin_dep)) -> dict:
+    def suspend_route(client_id: UUID, body: EmptyBody, auth: Any = Depends(require_own_org_admin)) -> dict:
         org_id, uid = staff_of(auth)
         service_factory().set_suspended(org_id, str(client_id), True, actor=uid)
         return _access(org_id, client_id)
 
     @router.post("/clients/{client_id}/reactivate", name="portal_admin_reactivate")
-    def reactivate_route(client_id: UUID, body: EmptyBody, auth: Any = Depends(require_org_admin_dep)) -> dict:
+    def reactivate_route(client_id: UUID, body: EmptyBody, auth: Any = Depends(require_own_org_admin)) -> dict:
         org_id, uid = staff_of(auth)
         service_factory().set_suspended(org_id, str(client_id), False, actor=uid)
         return _access(org_id, client_id)
