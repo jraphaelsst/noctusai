@@ -7,6 +7,8 @@
  */
 const CHAVE_CONVITE = "es.convite";
 const CHAVE_CONTINUAR = "es.convite.continuar";
+const CHAVE_EMAIL = "es.convite.email";
+const CHAVE_RECUPERANDO = "es.recuperando";
 const FORMATO_TOKEN = /^[A-Za-z0-9._~-]{16,512}$/;
 
 export interface Retorno {
@@ -32,6 +34,7 @@ export function capturarConvite(janela: Window = window): boolean {
   if (!token) return false;
   janela.sessionStorage.setItem(CHAVE_CONVITE, token);
   janela.sessionStorage.removeItem(CHAVE_CONTINUAR);
+  janela.sessionStorage.removeItem(CHAVE_EMAIL);
   janela.history.replaceState(janela.history.state, "", janela.location.pathname);
   return true;
 }
@@ -51,8 +54,19 @@ export const convite = {
   esquecer() {
     sessionStorage.removeItem(CHAVE_CONVITE);
     sessionStorage.removeItem(CHAVE_CONTINUAR);
+    sessionStorage.removeItem(CHAVE_EMAIL);
   },
+  /** The address waiting for confirmation: a reload comes back to the same step, with the e-mail filled in. */
+  email: () => sessionStorage.getItem(CHAVE_EMAIL),
+  esperarEmail: (email: string | null) => (email ? sessionStorage.setItem(CHAVE_EMAIL, email) : sessionStorage.removeItem(CHAVE_EMAIL)),
   /** She started signing in from the invite page: on the way back, claim without asking again. */
   marcarContinuar: () => sessionStorage.setItem(CHAVE_CONTINUAR, "1"),
   deveContinuar: () => sessionStorage.getItem(CHAVE_CONTINUAR) === "1",
+};
+
+/** She opened a recovery link in this tab and has not saved the new password yet. Survives a reload. */
+export const recuperacao = {
+  comecar: () => sessionStorage.setItem(CHAVE_RECUPERANDO, "1"),
+  emCurso: () => sessionStorage.getItem(CHAVE_RECUPERANDO) === "1",
+  terminar: () => sessionStorage.removeItem(CHAVE_RECUPERANDO),
 };

@@ -190,6 +190,36 @@ describe("Acesso da paciente", () => {
     await waitFor(() => expect(api.delete).toHaveBeenCalledTimes(1));
   });
 
+  // AC-24 (the screen half)
+  it("deleting the record while she has data in the app says what comes first, and leads there", async () => {
+    api.delete.mockRejectedValue(new ApiError(409, "x", { error: { code: "TEM_DADOS_NO_PORTAL", message: "texto do servidor" } }));
+    abrir("/pacientes/p1?aba=dados");
+    fireEvent.click(await screen.findByTestId("client-delete"));
+    await confirmar("Excluir");
+    const aviso = await screen.findByText(/Apagar anotações e acesso.*volte aqui/);
+    expect(aviso).not.toHaveTextContent("texto do servidor");
+    fireEvent.click(screen.getByRole("link", { name: /Acesso da paciente/ }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/pacientes/p1?aba=acesso");
+    expect(await screen.findByTestId("acesso-da-paciente")).toBeInTheDocument();
+  });
+
+  it("both erase texts say the login stays and opens nothing, never that the account is erased", async () => {
+    abrir(ABA);
+    expect(await screen.findByText(/login dela \(e-mail e senha\) continua, mas não abre mais nada/)).toBeInTheDocument();
+    fireEvent.click(await botao("Apagar anotações e acesso"));
+    const dialogo = await screen.findByRole("dialog");
+    expect(dialogo).toHaveTextContent(/login dela \(e-mail e senha\) continua existindo, mas não abre mais nada aqui/);
+    expect(document.body).not.toHaveTextContent(/apaga[^.]*\ba conta\b/i);
+  });
+
+  // AC-23 (the screen half)
+  it("support refused at the door reads why", async () => {
+    api.post.mockRejectedValue(recusa(403, "QUALQUER_CODIGO"));
+    abrir(ABA);
+    fireEvent.click(await botao("Criar link de convite"));
+    expect(await screen.findByText(/O suporte não pode fazer isto/)).toBeInTheDocument();
+  });
+
   it("someone who is not an admin sees the state and no action", async () => {
     state.isAdmin = false;
     abrir(ABA);

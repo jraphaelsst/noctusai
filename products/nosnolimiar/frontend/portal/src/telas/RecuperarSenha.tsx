@@ -1,8 +1,9 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { useDependencias } from "../infra/dependencias";
+import { convite, recuperacao } from "../infra/enderecoInicial";
 import { mensagemDeAcesso } from "../infra/erroDeAcesso";
 import { pedirLinkSchema } from "../infra/senhas";
 import { useSessao } from "../infra/sessao";
@@ -19,6 +20,12 @@ export default function RecuperarSenha() {
   const { fase, recuperando, problema } = useSessao();
   const navegar = useNavigate();
   const avisar = useAvisar();
+  const salvou = () => {
+    recuperacao.terminar();
+    avisar(t.salva);
+    // With an invite in hand the new password still has to be used once (contract §14): that step is on /convite.
+    navegar(convite.ler() ? "/convite" : "/", { replace: true });
+  };
   return (
     <Moldura sair={fase === "dentro"}>
       <div className="pilha">
@@ -26,7 +33,7 @@ export default function RecuperarSenha() {
         {fase === "carregando" ? (
           <Carregando />
         ) : fase === "dentro" && recuperando ? (
-          <FormularioSenhaNova aoSalvar={() => { avisar(t.salva); navegar("/", { replace: true }); }} />
+          <FormularioSenhaNova aoSalvar={salvou} />
         ) : (
           <>
             {problema && <Recusa>{problema === "outro-navegador" ? acesso.outroNavegador : acesso.linkVencido}</Recusa>}
@@ -40,7 +47,11 @@ export default function RecuperarSenha() {
 
 function PedirLink() {
   const { supabase } = useDependencias();
-  const form = useForm<{ email: string }>({ resolver: zodResolver(pedirLinkSchema), defaultValues: { email: "" } });
+  const { email } = useSessao();
+  const { state } = useLocation();
+  const digitado = (state as { email?: string } | null)?.email;
+  const temConvite = convite.ler() !== null;
+  const form = useForm<{ email: string }>({ resolver: zodResolver(pedirLinkSchema), defaultValues: { email: digitado || email || convite.email() || "" } });
   const pedir = useMutation({
     mutationFn: async ({ email }: { email: string }) => {
       const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/recuperar-senha` });
@@ -54,7 +65,7 @@ function PedirLink() {
       {pedir.isError && <Recusa>{mensagemDeAcesso(pedir.error)}</Recusa>}
       <button type="submit" className="botao" disabled={pedir.isPending}>{pedir.isPending ? t.enviando : t.botao}</button>
       <p role="status">{pedir.isSuccess ? t.enviado : ""}</p>
-      <Link to="/entrar" className="link">{t.voltar}</Link>
+      <Link to={temConvite ? "/convite" : "/entrar"} className="link">{temConvite ? t.voltarConvite : t.voltar}</Link>
     </form>
   );
 }
