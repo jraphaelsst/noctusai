@@ -178,6 +178,10 @@
     "434_empresa_socios_envolvidos.sql": "db27a016137ffabc493f657e072622e6e90df7d8f69800a04ad310fab0e81b39",
     "435_documentos_caixa.sql": "7037f309761c3fd2928454f291f00e4cfb74112e23467d327aac1de788466c2f",
     "436_proprietario_da_venda.sql": "5095a0d3aa8e2dba8078f07b327869d7c036c9e300847f516e834fafcb62727b",
-    "437_certidao_pedido_tjsp.sql": "f407132329efa531149dcb71d2a4d3d3f1ceda8ea7697625755b4ffefd51f35b"
+    "437_certidao_pedido_tjsp.sql": "f407132329efa531149dcb71d2a4d3d3f1ceda8ea7697625755b4ffefd51f35b",
+    "438_documentos_da_venda_caixas.sql": "83645855b1fe86956d2b043ca945cef77f7d9d6c12ca65cdb0113ab02b72fa70",
+    "439_vendedores_do_imovel.sql": "0b58d4eb89c2f54d8b5cbc7daeb3b2d91127886d3f57f946e38d82094264c7fd",
+    "440_vista_saida_validacao.sql": "7b967cec11e3925f872f371692c3d66b21b298082a019e1aeb18c44816c539e8",
+    "441_vista_leads_leitura.sql": "69de703a0557bb427c9aa75bddc0014904474951f029c2131b61d721f3c603f2"
   }
 }
