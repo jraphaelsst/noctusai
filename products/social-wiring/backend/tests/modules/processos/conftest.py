@@ -259,15 +259,15 @@ class Mundo:
         assert r.status_code == 200, f"{evento}: {r.status_code} {r.text}"
         return r.json()["data"]
 
-    def aceitar(self, pid: str, modalidade: str = "financiado") -> dict:
+    def aceitar(self, pid: str, modalidade: str = "financiado", composicao: Optional[dict[str, Any]] = None) -> dict:
         self.ok(pid, "proposta_avaliacao_iniciada")
         self.ok(pid, "proposta_avaliada")
-        comp = composicao_financiada() if modalidade == "financiado" else composicao_a_vista()
+        comp = composicao or (composicao_financiada() if modalidade == "financiado" else composicao_a_vista())
         return self.ok(pid, "proposta_aceita", {"modalidade": modalidade, "composicao": comp})
 
     def processo_em_andamento(self, modalidade: str = "financiado", *, contrato_aberto: bool = False, **over: Any) -> str:
         pid = self.registrar(**over)
-        self.aceitar(pid, modalidade)
+        self.aceitar(pid, modalidade, over.get("composicao"))          # the accepted terms are the proposal's own when the test names them
         if contrato_aberto:
             self.abrir_contrato(pid)
         return pid

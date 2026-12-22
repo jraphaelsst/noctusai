@@ -721,6 +721,16 @@ TIPO_DO_CHECKLIST: dict[str, str | None] = {
     **{f"comprovante_endereco_{p}": "comprovante_endereco" for p in ("comprador", "vendedor")},
     "ficha_banco_comprador": "ficha_cadastral",
     "comprovante_renda_comprador": "comprovante_renda",
+    # the financing-with-the-agency papers of the buyer (owner + Marina 2026-12-21)
+    "holerites_comprador": "comprovante_renda",
+    "extrato_bancario_comprador": "comprovante_renda",
+    "imposto_renda_comprador": "imposto_renda_com_recibo",
+    "carteira_trabalho_comprador": "carteira_trabalho",
+    "comprovante_endereco_12m_comprador": "comprovante_residencia_1ano",
+    # a swap: the buyer sells too, so the buyer's certidões go to the buyer's box
+    "serasa_crednet_comprador": "serasa_crednet",
+    **{f"certidao_{t}_comprador": t for t in ("cnd_federal", "trf3_sp", "trf3", "trt2_digital", "trt2_fisico", "cnd_trabalhista_tst",
+                                              "tjsp_esaj", "tjsp_eproc", "cenprot", "certidao_unica_sp")},
     "extrato_fgts_comprador": "extratos_fgts",
     "serasa_crednet": "serasa_crednet",
     "certidao_serasa": "serasa_crednet",
@@ -743,6 +753,8 @@ TIPO_DO_CHECKLIST: dict[str, str | None] = {
     "escritura_digitalizada": None,
     "comprovante_pagamento": None,
     "aditivo_contrato": None,
+    # a swap: the property given in exchange is not the advertised one (its box is unknown) and its ITBI is the deal's
+    **{k: None for k in ("matricula_permuta", "iptu_permuta", "cnd_iptu_permuta", "cnd_condominio_permuta", "guia_itbi_permuta", "comprovante_itbi_permuta")},
 }
 
 #: The certidão of a side that is a company, filed on the company under its one coarse tipo.

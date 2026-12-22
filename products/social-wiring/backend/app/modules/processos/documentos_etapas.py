@@ -223,8 +223,8 @@ def _estrada() -> dict[str, list[dict[str, Any]]]:
         # the buyer's basic papers arrive WITH the proposal (owner + Marina 2026-12-21; until then they waited for a deal)
         "proposta": [_item("email_comprador", "E-mail do comprador", "comprador", dado=True), *comprador[1:],
                      _item("matricula", "Matrícula do imóvel", "imovel", "certidao"), _item("iptu", "IPTU do imóvel", "imovel"),
-                     _item("matricula_permuta", "Matrícula do imóvel dado em permuta", "imovel", "certidao", quando="permuta"),
-                     _item("iptu_permuta", "IPTU do imóvel dado em permuta", "imovel", quando="permuta")],
+                     _item("matricula_permuta", "Matrícula do imóvel dado em permuta", "venda", "certidao", quando="permuta"),
+                     _item("iptu_permuta", "IPTU do imóvel dado em permuta", "venda", quando="permuta")],
         # the seller's: usually already in their record by now
         "em_negociacao": _basicos("vendedor"),
         # the owner's QUALIFICAÇÃO (2026-12-16): after the accepted proposal, before the contract, the parties are qualified -- the spouse of
@@ -237,8 +237,8 @@ def _estrada() -> dict[str, list[dict[str, Any]]]:
                      _item("cartao_cnpj", "Cartão CNPJ (só se uma das partes for empresa)", "vendedor", "certidao", opcional=True),
                      _item("fgts_regularidade", "Regularidade do FGTS (só se uma das partes for empresa)", "vendedor", "certidao", opcional=True),
                      *_certidoes_da_permuta(),
-                     _item("cnd_iptu_permuta", "CND de IPTU do imóvel dado em permuta", "imovel", "certidao", quando="permuta"),
-                     _item("cnd_condominio_permuta", "CND de condomínio do imóvel dado em permuta", "imovel", "certidao", quando="permuta")],
+                     _item("cnd_iptu_permuta", "CND de IPTU do imóvel dado em permuta", "venda", "certidao", quando="permuta"),
+                     _item("cnd_condominio_permuta", "CND de condomínio do imóvel dado em permuta", "venda", "certidao", quando="permuta")],
         "sinal": [_item("comprovante_sinal", "Comprovante do sinal", "venda", "contrato")],
         "financiamento": [_item("contrato_banco", "Contrato do banco", "venda", "contrato", quando="financiado"),
                           _item("guia_itbi", "Guia do ITBI (depois da assinatura do contrato do banco)", "venda", "contrato", quando="financiado"),
@@ -275,7 +275,9 @@ DO_CARD: dict[str, tuple[str, tuple[tuple[str, tuple[str, ...]], ...]]] = {
     **{f"comprovante_endereco_{p}": (p, (("cliente", ("comprovante_endereco", "comprovante_residencia")),)) for p, _ in PESSOAS},
     **{f"identidade_conjuge_{p}": (f"conjuge_{p}", (("cliente", ("rg", "cnh", "cin", "documento_identidade")),)) for p, _ in PESSOAS},
     "ficha_banco_comprador": ("comprador", (("cliente", ("ficha_cadastral",)),)),
-    "comprovante_renda_comprador": ("comprador", (("cliente", ("comprovante_renda",)),)),
+    # the payslips and the bank statements replaced the one "Comprovante de renda" row (2026-12-21): what the person's box holds under it answers both
+    "holerites_comprador": ("comprador", (("cliente", ("comprovante_renda",)),)),
+    "extrato_bancario_comprador": ("comprador", (("cliente", ("comprovante_renda",)),)),
     # The FGTS statement is the buyer's own (person box, migration 435); a legacy copy still on the deal answers too.
     "extrato_fgts_comprador": ("comprador", (("cliente", ("extratos_fgts",)), ("atendimento", ("extratos_fgts",)))),
     "imposto_renda_comprador": ("comprador", (("cliente", ("imposto_renda_com_recibo",)), ("atendimento", ("imposto_renda_com_recibo",)))),

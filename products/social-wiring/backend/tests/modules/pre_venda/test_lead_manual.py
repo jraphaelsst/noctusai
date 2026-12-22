@@ -78,7 +78,7 @@ def test_abre_o_caso_na_hora_mesmo_com_a_entrada_desligada(mundo):
     caso = mundo.ler(d["caso_id"])
     assert caso["situacao"] == "com_corretor" and caso["corretor"]["id"] == BR_A and caso["imovel"]["codigo"] == "AP001"
     # the broker was chosen on the form (Marina 2026-12-21: "ele pede de novo"): the next task is not to choose one again
-    assert caso["acoes"][0]["comando"] != "designar"
+    assert [a["comando"] for a in caso["acoes"] if a.get("principal")] == ["continuar_conversa"]      # the highlighted step (the screen reads `principal`)
     assert caso["origem"]["fonte"] == "zap" and caso["cliente"]["nome"] == "Cliente Teste"
     assert mundo.get("?aba=todos").json()["contagens"]["situacoes"]["com_corretor"] == 1     # the board counts it at once (the projection ran)
 

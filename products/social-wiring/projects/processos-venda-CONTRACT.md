@@ -628,6 +628,10 @@ The seller owes the basic papers (`em_negociacao`) and the certidões (`contrato
 given in exchange its own `matricula_permuta`, `iptu_permuta`, `cnd_iptu_permuta`, `cnd_condominio_permuta`, and there are two ITBI (`guia_itbi_permuta`, `comprovante_itbi_permuta`).
 Until an answer is known, the row that hangs on it comes with `opcional: true`. New keys: `imposto_renda_comprador`, `carteira_trabalho_comprador`, `holerites_comprador`,
 `extrato_bancario_comprador` (always optional), `comprovante_endereco_12m_comprador`. The retired `comprovante_renda_comprador` stays valid and answers the payslips.
+**Where each file goes** (`fontes.TIPO_DO_CHECKLIST`): the new buyer papers go to the person's box (`holerites`/`extrato_bancario` as `comprovante_renda`,
+`imposto_renda_com_recibo`, `carteira_trabalho`, `comprovante_residencia_1ano`), and so do the buyer's swap certidões. The rows of the property given in exchange are
+`parte: "venda"` and stay on the sale: that property is not the advertised one, so the imóvel box (and its matrícula) must never answer them.
+A married person's `certidao_nascimento` answers nothing (`SO_DE_SOLTEIRO`); a single person's does.
 
 **Composition**, all optional: `comprador_clt` (bool, financed only), `tem_permuta` (bool, "yes, value to be defined"), `permuta_centavos` (int, enters the sum check and
 becomes a `permuta` installment of the contract). Who runs the financing is read from `origem_financiamento`, else `credito_aprovado_origem`.

@@ -107,7 +107,14 @@ def test_a_couple_shares_the_marriage_certificate_and_the_address_but_not_the_id
     assert faltam(mundo, pid)["identidade_vendedor"]["falta_de"] == ["Conjuge de Tal"]
     assert set(faltam(mundo, pid)) == {"identidade_vendedor"}
     no_card(mundo, {VENDEDOR: {"certidao_nascimento": ("k1",), "comprovante_endereco": ("e1",), "rg": ("d1",)}, "cli-v2": {"rg": ("d2",)}})
-    assert faltam(mundo, pid)["certidao_estado_civil_vendedor"]["falta_de"] == ["Conjuge de Tal"]      # a birth certificate is one person's
+    # married: only the marriage certificate counts, a birth certificate answers nothing for either spouse (Marina 2026-12-21)
+    assert "certidao_estado_civil_vendedor" in faltam(mundo, pid) and "certidao_estado_civil_vendedor" not in linhas(mundo, pid)
+
+
+def test_a_single_persons_birth_certificate_answers_the_civil_status_row(mundo):
+    pid = sem(mundo, "certidao_estado_civil_vendedor", card=card_com_certidoes())
+    no_card(mundo, {VENDEDOR: {"certidao_nascimento": ("k1",)}})
+    assert "certidao_estado_civil_vendedor" not in faltam(mundo, pid)
 
 
 def test_the_certidoes_of_the_card_count_only_with_their_file(mundo):
