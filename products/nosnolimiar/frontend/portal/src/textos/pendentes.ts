@@ -104,11 +104,11 @@ export const acesso = {
     },
     confirmarSenha: {
       titulo: "Agora, entre com sua senha",
-      texto: "Pedimos sua senha só desta vez, antes de ligar sua conta ao convite. Assim temos certeza de que só você abre o seu diário.",
+      texto: "Pedimos sua senha só desta vez, antes de ligar sua conta ao convite. Assim confirmamos que a conta é mesmo sua.",
       botao: "Entrar e usar o convite",
     },
     senhaRecusada: {
-      texto: "Se você tem certeza da senha, este e-mail pode já ter tido outra. Crie uma senha nova: o link vai para o seu e-mail, que só você abre. Depois, entre com ela e seguimos daqui.",
+      texto: "Se você tem certeza da senha, este e-mail pode já ter tido outra. Crie uma senha nova: o link vai para o seu e-mail. Depois, entre com ela e seguimos daqui.",
       botao: "Criar uma senha nova",
     },
     naoLigou: "Sua senha está certa, mas não conseguimos ligar a conta ao convite. Seu convite continua valendo. Fale com a Mônica.",
