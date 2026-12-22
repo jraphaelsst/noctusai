@@ -728,3 +728,7 @@ Authored 2026-12-11. Partner agencies (`imobiliaria_parceira` + append-only `imo
 ## 442 — certidao_eventos — PENDING (apply BEFORE the image)
 
 Authored 2026-12-21. Permanent, append-only history of every consulta and certidão (`certidao_eventos`, seed fact log), written by triggers on `certidao_consultas` / `certidao_resultados`, plus `acao` / `acao_por` / `acao_em` on both tables (who cancelled, reprocessed or restored). Seeds one `estado_inicial` row per existing consulta and certidão. The new code writes `acao*`, so apply with `migrate_product` before deploying the image. Additive and idempotent.
+
+## 443 — registros_excluidos — PENDING (independent of the image)
+
+Authored 2026-12-22. Append-only `registros_excluidos` (seed fact log): an AFTER DELETE trigger on 68 business tables (cliente, lead, atendimento and everything their delete cascades to, empresa, permuta, imóvel notes and papers, contact lists) keeps the whole deleted row with its cliente / atendimento / lead / empresa. Drops the foreign keys that made `empresa_eventos` refuse a delete (RESTRICT) and made `permuta_qualificacao_eventos` vanish with its subject (CASCADE). No code reads or writes it yet, so it can be applied at any time with `migrate_product`. Additive and idempotent.
