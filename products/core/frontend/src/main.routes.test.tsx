@@ -55,5 +55,6 @@ describe("core routes", () => {
     expect(pub("/esqueci-senha")).toBeDefined();
     expect(pub("/redefinir-senha")).toBeDefined();
     expect(route("/esqueci-senha")).toBeUndefined();
+    expect(pub("/confirmar-email")).toBeDefined();
   });
 });

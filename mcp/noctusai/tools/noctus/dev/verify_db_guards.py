@@ -16930,7 +16930,47 @@ _CERT_EVENTOS_PROBES: tuple[GuardProbe, ...] = (
 )
 
 
+def _signup_request_probe(*, guard_name: str, rationale: str, **wrong: str) -> GuardProbe:
+    """Core 136: INSERT one throwaway sign-up request with the `wrong` values (no fixture needed: no FK)."""
+    values = {"status": "'pending'", "org_type": "'individual'", **wrong}
+    return GuardProbe(
+        id=f"signup_requests.{guard_name}", product="core", schema="public", guard_name=guard_name, kind="write_refusal",
+        migrations=("products/core/backend/migrations/136_signup_requests.sql",), rationale=rationale,
+        sql=_do_block(f"""
+BEGIN
+  BEGIN
+    INSERT INTO public.signup_requests (org_id, link_digest, resend_digest, expires_at, {", ".join(values)})
+    VALUES (gen_random_uuid(), gen_random_uuid()::text, gen_random_uuid()::text, now(), {", ".join(values.values())});
+    RAISE EXCEPTION 'NOC_PROBE:permitted: INSERT into public.signup_requests succeeded — the constraint under test did not fire';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'NOC_PROBE:permitted:%' THEN
+      RAISE;
+    ELSIF SQLERRM LIKE '%constraint "{guard_name}"%' THEN
+      RAISE EXCEPTION 'NOC_PROBE:refused: %', SQLERRM;
+    ELSE
+      RAISE EXCEPTION 'NOC_PROBE:ambiguous: unexpected error (not the guard under test): %', SQLERRM;
+    END IF;
+  END;
+END;
+"""),
+    )
+
+
+_SIGNUP_REQUEST_PROBES: tuple[GuardProbe, ...] = (
+    _signup_request_probe(guard_name="signup_requests_status",
+                          rationale="The state vocabulary is what the retention sweep and the link page branch on.",
+                          status="'noc-probe'"),
+    _signup_request_probe(guard_name="signup_requests_org_type",
+                          rationale="The confirmation copies org_type into organizations, which has the same CHECK: a bad value "
+                          "would only fail after the identity exists.", org_type="'noc-probe'"),
+    _signup_request_probe(guard_name="signup_requests_closed_keeps_no_secret",
+                          rationale="A closed request keeps neither the address nor the password digest (LGPD).",
+                          status="'confirmed'", email="'noc-probe@invalid.example'"),
+)
+
+
 DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
+    *_SIGNUP_REQUEST_PROBES,
     *_DOC_VENDA_PROBES,
     *_LEAD_RELATORIOS_PROBES,
     *_DOC_CAIXA_PROBES,

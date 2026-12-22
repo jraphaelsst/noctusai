@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 
-/** Whole seconds left until a deadline set by `start(seconds)`; 0 when idle/finished. */
-export function useCountdown() {
-  const [deadline, setDeadline] = useState<number | null>(null);
+/** Whole seconds left until a deadline set by `start(seconds)` or `initialSeconds`; 0 when idle/finished. */
+export function useCountdown(initialSeconds = 0) {
+  const [deadline, setDeadline] = useState<number | null>(() => (initialSeconds > 0 ? Date.now() + initialSeconds * 1000 : null));
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {

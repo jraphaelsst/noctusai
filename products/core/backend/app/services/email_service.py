@@ -8,6 +8,7 @@ logged but not sent (graceful degradation for local development).
 import asyncio
 import logging
 from concurrent.futures import ThreadPoolExecutor
+from html import escape
 from typing import Callable, Optional
 
 from noctusai_lib.integrations.email import OutgoingEmail
@@ -77,8 +78,8 @@ def send_invitation_email(
     html = f"""
     <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
         <h2>Você foi convidado!</h2>
-        <p><strong>{invited_by}</strong> convidou você para fazer parte da organização
-        <strong>{org_name}</strong> na plataforma NoctusAI.</p>
+        <p><strong>{escape(invited_by)}</strong> convidou você para fazer parte da organização
+        <strong>{escape(org_name)}</strong> na plataforma NoctusAI.</p>
         <p>
             <a href="{invite_url}"
                style="display: inline-block; padding: 12px 24px; background: #2563eb;
@@ -94,14 +95,38 @@ def send_invitation_email(
     return _send(to, subject, html)
 
 
+def send_signup_confirmation(to: str, link: str) -> bool:
+    """The sign-up confirmation link. Carries NOTHING the signer typed: anyone can type someone else's
+    address, so a name or company here would let a stranger write to them through us."""
+    html = f"""
+    <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2>Confirme seu e-mail</h2>
+        <p>Recebemos um pedido para criar uma conta NoctusAI com este endereço.
+        Para concluir, abra o link e escolha sua senha.</p>
+        <p>
+            <a href="{escape(link)}"
+               style="display: inline-block; padding: 12px 24px; background: #2563eb;
+                      color: white; text-decoration: none; border-radius: 6px;">
+                Confirmar e-mail
+            </a>
+        </p>
+        <p style="color: #666; font-size: 14px;">
+            O link vale por 24 horas. Se você não pediu esta conta, ignore esta mensagem:
+            nada é criado sem a sua confirmação.
+        </p>
+    </div>
+    """
+    return _send(to, "Confirme seu e-mail — NoctusAI", html)
+
+
 def send_welcome_email(to: str, user_name: str, org_name: str) -> bool:
     """Send a welcome email after signup."""
     subject = f"Bem-vindo à NoctusAI, {user_name}!"
     html = f"""
     <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
         <h2>Bem-vindo à NoctusAI!</h2>
-        <p>Olá <strong>{user_name}</strong>,</p>
-        <p>Sua organização <strong>{org_name}</strong> foi criada com sucesso.</p>
+        <p>Olá <strong>{escape(user_name)}</strong>,</p>
+        <p>Sua organização <strong>{escape(org_name)}</strong> foi criada com sucesso.</p>
         <p>Próximos passos:</p>
         <ol>
             <li>Complete o onboarding da sua organização</li>
@@ -151,7 +176,7 @@ def send_billing_alert(
         <h2>Alerta de Cobrança</h2>
         <p>Olá,</p>
         <p>{message}</p>
-        <p><strong>Organização:</strong> {org_name}</p>
+        <p><strong>Organização:</strong> {escape(org_name)}</p>
         <p style="color: #666; font-size: 14px;">
             Caso tenha dúvidas, entre em contato com o suporte.
         </p>
@@ -168,16 +193,19 @@ def send_owner_brief(to: str, subject: str, html: str) -> bool:
 
 
 def _send(to: str, subject: str, html: str) -> bool:
-    """Send an email via Resend or log it if not configured."""
+    """Send an email via Resend or log it if not configured.
+
+    Neither the address nor the subject is logged (LGPD: a subject carries names); callers log their own ids."""
     sender = _get_sender()
     if not sender:
-        logger.info("Email (not sent — no provider): to=%s subject=%s", to, subject)
+        logger.info("Email not sent: no provider configured")
         return False
 
     try:
         _run_blocking(lambda: sender.send(OutgoingEmail(to=[to], subject=subject, html=html)))
-        logger.info("Email sent: to=%s subject=%s", to, subject)
+        logger.info("Email sent")
         return True
     except Exception as exc:
-        logger.error("Failed to send email to %s: %s", to, exc)
+        # The provider's text can echo the recipient; the address is taken out before logging.
+        logger.error("Failed to send email: %s", str(exc).replace(to, "<address>"))
         return False

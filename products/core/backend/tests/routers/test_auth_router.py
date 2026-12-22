@@ -18,29 +18,9 @@ from noctusai_lib.testing import handler_status
 # ---------------------------------------------------------------------------
 
 class TestSignup:
-    def test_signup_success(self, client):
-        mock_sb = client.mock_supabase
-
-        # Mock: auth.admin.create_user returns a user
-        mock_auth_user = MockUser(id="new-user-id", email="new@example.com")
-        mock_auth_response = MagicMock()
-        mock_auth_response.user = mock_auth_user
-        mock_sb.auth.admin.create_user = MagicMock(return_value=mock_auth_response)
-
-        # Mock: org insert returns created org
-        mock_sb.set_table_data("organizations", [{"id": "org-1", "nome": "Test Corp"}])
-        mock_sb.set_table_data("noctus_users", [])
-
-        resp = client.post("/api/auth/signup", json={
-            "nome": "Test User",
-            "email": "new@example.com",
-            "password": "password123",
-            "empresa": "Test Corp",
-        })
-        assert resp.status_code == 200
-        data = resp.json()
-        assert "data" in data
-        assert data["data"]["user_id"] == "new-user-id"
+    def test_signup_success_asks_for_the_confirmation(self, signup_world):
+        data = signup_world.signup(email="new@example.com").json()["data"]
+        assert data["estado"] == "confirmacao_pendente" and data["email"] == "new@example.com"
 
     def test_signup_missing_fields(self, client):
         resp = client.post("/api/auth/signup", json={
@@ -139,7 +119,7 @@ class TestLogin:
     def test_login_invalid_credentials(self, client):
         mock_sb = client.mock_supabase
         mock_sb.auth.sign_in_with_password = MagicMock(
-            side_effect=Exception("Invalid login credentials")
+            side_effect=AuthApiError("Invalid login credentials", 400, "invalid_credentials")
         )
 
         resp = client.post("/api/auth/login", json={

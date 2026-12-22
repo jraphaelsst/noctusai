@@ -32,6 +32,18 @@ function setup(subscribe: (body: any) => unknown) {
 }
 
 describe('Pricing', () => {
+  it('opens on the plan and cycle chosen at sign-up (?plan_price_id=)', async () => {
+    const http = fakeHttp({
+      'GET /api/billing/plans': () => ({ data: CATALOG }),
+      'POST /api/billing/subscribe': () => ({
+        data: { subscription_id: 's1', checkout_url: 'https://checkout.stripe.com/c/s1', gateway: 'stripe', mode: 'test', pix_qr: null },
+      }),
+    });
+    render(renderWithBilling(http, <Pricing onRedirect={vi.fn()} />, ['/pricing?plan_price_id=py']));
+    fireEvent.click(await screen.findByRole('button', { name: 'Continuar para o pagamento' }));
+    await waitFor(() => expect((http.calls.find((c) => c.method === 'POST')!.body as any).plan_price_id).toBe('py'));
+  });
+
   it('subscribes with Stripe (yearly) and redirects to the checkout', async () => {
     const { http, onRedirect } = setup(() => ({
       data: { subscription_id: 's1', checkout_url: 'https://checkout.stripe.com/c/s1', gateway: 'stripe', mode: 'test', pix_qr: null },

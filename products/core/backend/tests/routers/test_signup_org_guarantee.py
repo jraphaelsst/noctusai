@@ -10,157 +10,47 @@ Every account-creation path (email signup + OAuth callback) MUST:
 No path may leave a user orgless.
 """
 import pytest
-from unittest.mock import MagicMock, call, patch
-
-from tests.conftest import MockUser, MockUserResponse
+from unittest.mock import MagicMock
 
 
-# ---------------------------------------------------------------------------
-# Helper
-# ---------------------------------------------------------------------------
-
-def _make_auth_response(user_id: str = "new-user-999", email: str = "u@example.com"):
-    mock_user = MockUser(id=user_id, email=email)
-    resp = MagicMock()
-    resp.user = mock_user
-    return resp
-
+ANA = "ana@corp.com"
 
 # ===========================================================================
-# Email signup path
+# Email signup path -- the three legs land together when the link is confirmed
 # ===========================================================================
 
 class TestEmailSignupOrgGuarantee:
-    """POST /api/auth/signup — must produce org + noctus_users + metadata stamp."""
+    """POST /api/auth/signup + /signup/confirmar — org + noctus_users + metadata stamp, or nothing."""
 
-    def test_signup_creates_org_and_profile(self, client):
-        """Happy path: new user gets org + noctus_users row.
-        The mock auto-generates IDs for inserts; we check that BOTH legs
-        (user_id + org_id) are present and non-empty in the response.
-        """
-        mock_sb = client.mock_supabase
-        mock_sb.auth.admin.create_user = MagicMock(
-            return_value=_make_auth_response(user_id="uid-1")
-        )
-        # The organizations insert uses the mock's auto-id, not seeded data
-        mock_sb.set_table_data("noctus_users", [])
+    def _create(self, world, **extra):
+        assert world.signup(**extra).status_code == 200
+        resp = world.confirm(world.outbox.token(ANA))
+        assert resp.status_code == 200, resp.text
+        return resp.json()["data"]
 
-        resp = client.post("/api/auth/signup", json={
-            "nome": "Ana Souza",
-            "email": "ana@corp.com",
-            "password": "s3cr3t123",
-            "empresa": "Corp Test",
-        })
-        assert resp.status_code == 200
-        data = resp.json()["data"]
-        # Both legs confirmed: user_id from Supabase auth, org_id from insert
-        assert data["user_id"] == "uid-1"
-        assert data["org_id"], "org_id must be non-empty — org MUST be created at signup"
+    def test_signup_creates_org_and_profile(self, signup_world):
+        data = self._create(signup_world)
+        (profile,), (org,) = signup_world.rows("noctus_users"), signup_world.rows("organizations")
+        assert profile["id"] == org["owner_id"] == data["user_id"]
+        assert profile["org_id"] == org["id"] == data["org_id"]
 
-    def test_signup_stamps_user_metadata_org_id(self, client):
-        """user_metadata.org_id MUST be set — this is what RLS reads from the JWT.
+    def test_signup_stamps_user_metadata_org_id(self, signup_world):
+        data = self._create(signup_world)
+        assert signup_world.auth.users[data["user_id"]]["user_metadata"]["org_id"] == data["org_id"]
 
-        auth.jwt()->>'org_id' in Supabase RLS resolves from user_metadata embedded
-        in the JWT. If update_user_by_id is not called with an org_id, new users
-        will have no org_id in their JWT and RLS will strip all their data.
-        """
-        mock_sb = client.mock_supabase
-        mock_sb.auth.admin.create_user = MagicMock(
-            return_value=_make_auth_response(user_id="uid-2")
-        )
-        mock_sb.set_table_data("noctus_users", [])
+    @pytest.mark.parametrize("extra,prefix,users", [
+        ({}, "indv_", 1),
+        ({"org_type": "individual"}, "indv_", 1),
+        ({"org_type": "company", "number_of_users": 50}, "comp_", 50),
+    ])
+    def test_org_type_and_slug_prefix(self, signup_world, extra, prefix, users):
+        self._create(signup_world, **extra)
+        (org,) = signup_world.rows("organizations")
+        assert org["slug"].startswith(prefix) and org["number_of_users"] == users
 
-        resp = client.post("/api/auth/signup", json={
-            "nome": "Pedro Lima",
-            "email": "pedro@biz.com",
-            "password": "pass1234",
-            "empresa": "Biz",
-        })
-        assert resp.status_code == 200
-
-        # The org_id in the response IS the id that was stamped into user_metadata
-        org_id_in_response = resp.json()["data"]["org_id"]
-        assert org_id_in_response, "org_id must be in response"
-
-        # Verify update_user_by_id was called with org_id in user_metadata
-        calls = mock_sb.auth.admin.update_user_by_id.call_args_list
-        assert len(calls) >= 1, "update_user_by_id must be called to stamp org_id"
-        # update_user_by_id(user_id, {user_metadata: {org_id: ...}})
-        last_positional_args = calls[-1][0]
-        assert len(last_positional_args) >= 2, "Must pass (user_id, metadata_dict)"
-        metadata_arg = last_positional_args[1]
-        assert "user_metadata" in metadata_arg
-        assert metadata_arg["user_metadata"].get("org_id") == org_id_in_response, (
-            "org_id stamped into user_metadata MUST match the org created at signup "
-            "— RLS keys on auth.jwt()->>'org_id'"
-        )
-
-    def test_signup_individual_slug_prefixed(self, client):
-        """Individual org signup → slug starts with 'indv_'."""
-        mock_sb = client.mock_supabase
-        mock_sb.auth.admin.create_user = MagicMock(
-            return_value=_make_auth_response(user_id="uid-3")
-        )
-
-        inserted_orgs = []
-
-        original_builder = mock_sb._builder_for
-
-        def capture_insert(table_name, data=None):
-            builder = original_builder(table_name, data=data)
-            return builder
-
-        # Track what was inserted into organizations
-        mock_sb.set_table_data("organizations", [{"id": "org-indv", "nome": "My Shop"}])
-        mock_sb.set_table_data("noctus_users", [])
-
-        resp = client.post("/api/auth/signup", json={
-            "nome": "Maria",
-            "email": "maria@shop.com",
-            "password": "pass123",
-            "empresa": "My Shop",
-            "org_type": "individual",
-        })
-        assert resp.status_code == 200
-
-    def test_signup_company_slug_prefixed(self, client):
-        """Company org signup → slug starts with 'comp_'."""
-        mock_sb = client.mock_supabase
-        mock_sb.auth.admin.create_user = MagicMock(
-            return_value=_make_auth_response(user_id="uid-4")
-        )
-        mock_sb.set_table_data("organizations", [{"id": "org-comp", "nome": "Big Corp Ltda"}])
-        mock_sb.set_table_data("noctus_users", [])
-
-        resp = client.post("/api/auth/signup", json={
-            "nome": "Carlos",
-            "email": "carlos@bigcorp.com",
-            "password": "pass123",
-            "empresa": "Big Corp Ltda",
-            "org_type": "company",
-            "number_of_users": 50,
-        })
-        assert resp.status_code == 200
-        data = resp.json()["data"]
-        assert data["user_id"] == "uid-4"
-
-    def test_signup_default_org_type_is_individual(self, client):
-        """org_type defaults to 'individual' if not supplied — never orgless."""
-        mock_sb = client.mock_supabase
-        mock_sb.auth.admin.create_user = MagicMock(
-            return_value=_make_auth_response(user_id="uid-5")
-        )
-        mock_sb.set_table_data("noctus_users", [])
-
-        # No org_type supplied
-        resp = client.post("/api/auth/signup", json={
-            "nome": "Joao",
-            "email": "joao@example.com",
-            "password": "pass5678",
-            "empresa": "Default Org",
-        })
-        assert resp.status_code == 200
-        assert resp.json()["data"]["org_id"], "org_id must be non-empty even when org_type not supplied"
+    def test_before_the_confirmation_there_is_no_leg_at_all(self, signup_world):
+        signup_world.signup()
+        assert (signup_world.auth.users, signup_world.rows("organizations"), signup_world.rows("noctus_users")) == ({}, [], [])
 
     def test_signup_invalid_org_type_rejected(self, client):
         """Invalid org_type is rejected at schema level (422)."""
@@ -298,37 +188,25 @@ class TestSignupWithPlanPrice:
         return {"nome": "Ana", "email": "ana@corp.com", "password": "s3cr3t123",
                 "empresa": "Corp", "plan_price_id": self.PRICE, **extra}
 
-    def test_valid_price_returns_the_subscribe_next_step(self, client):
-        mock_sb = client.mock_supabase
-        self._seed(mock_sb)
-        mock_sb.auth.admin.create_user = MagicMock(return_value=_make_auth_response(user_id="uid-9"))
-        resp = client.post("/api/auth/signup", json=self._body())
-        assert resp.status_code == 200
-        assert resp.json()["data"]["next_step"] == {"action": "subscribe", "plan_price_id": self.PRICE}
-
     def test_audience_mismatch_fails_before_any_account_is_created(self, client):
         mock_sb = client.mock_supabase
         self._seed(mock_sb, audience="company")
-        mock_sb.auth.admin.create_user = MagicMock(return_value=_make_auth_response())
+        mock_sb.auth.admin.create_user = MagicMock()
         resp = client.post("/api/auth/signup", json=self._body(org_type="individual"))
         assert resp.status_code == 422
         mock_sb.auth.admin.create_user.assert_not_called()
+        assert mock_sb.table("signup_requests").inserted_payloads == []
         assert mock_sb.table("organizations").inserted_payloads == []
 
     def test_inactive_price_is_404_and_creates_nothing(self, client):
         mock_sb = client.mock_supabase
         self._seed(mock_sb, ativo=False)
-        mock_sb.auth.admin.create_user = MagicMock(return_value=_make_auth_response())
+        mock_sb.auth.admin.create_user = MagicMock()
         resp = client.post("/api/auth/signup", json=self._body())
         assert resp.status_code == 404
         mock_sb.auth.admin.create_user.assert_not_called()
+        assert mock_sb.table("signup_requests").inserted_payloads == []
 
-    def test_signup_without_price_has_no_next_step(self, client):
-        mock_sb = client.mock_supabase
-        mock_sb.set_table_data("noctus_users", [])
-        mock_sb.auth.admin.create_user = MagicMock(return_value=_make_auth_response(user_id="uid-2"))
-        body = self._body()
-        body.pop("plan_price_id")
-        resp = client.post("/api/auth/signup", json=body)
-        assert resp.status_code == 200
-        assert "next_step" not in resp.json()["data"]
+    def test_signup_without_price_has_no_next_step(self, signup_world):
+        signup_world.signup()
+        assert "next_step" not in signup_world.confirm(signup_world.outbox.token(ANA)).json()["data"]

@@ -16,7 +16,7 @@ Central auth and administration hub for the NoctusAI multi-product SaaS platform
 ## Key Domains
 
 ### Auth and Identity
-- **auth** -- login, signup, password reset, token refresh. The core SPA owns its own refresh chain: every refresh goes through `refreshCoreSession()` (`frontend/src/lib/api.ts`), serialised across tabs by a Web Lock. `POST /api/auth/logout` defaults to scope `global` (the explicit "Sair"); the inactivity timer uses `?scope=local` so a forgotten core tab never signs the user out of the products (2026-10-23).
+- **auth** -- login, signup, password reset, token refresh. Sign-up creates the account only when the e-mailed link is confirmed (`services/signup_confirmation.py`, migration 136; `KB § PRODUCTS/core/SIGNUP-ONBOARDING-JOURNEY.md` §1a). The core SPA owns its own refresh chain: every refresh goes through `refreshCoreSession()` (`frontend/src/lib/api.ts`), serialised across tabs by a Web Lock. `POST /api/auth/logout` defaults to scope `global` (the explicit "Sair"); the inactivity timer uses `?scope=local` so a forgotten core tab never signs the user out of the products (2026-10-23).
 - **oauth** -- third-party OAuth provider flows
 - **sso** -- SSO token creation/verification for cross-product access (5-min short-lived JWT)
 - **sso_public** (`GET /api/sso/produto/{slug}`, `app/routers/sso_public.py`, tier public/auth) -- `{slug, nome, icone, landing_url}` of an ACTIVE product for core's central login (`/login?produto=&next=&prompt=none|login`, `/esqueci-senha`, `/redefinir-senha`); contract `products/core/docs/sso-entry-contract.md`, design `sso-session-lifecycle-2026-11` (S3, dormant until the seed points at it)

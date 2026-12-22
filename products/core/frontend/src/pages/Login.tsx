@@ -4,6 +4,7 @@ import { MfaChallengeDialog } from '@noctusai/lib/components';
 import { api, createLoginMfaTransport, setToken, storeMfaTokens } from '../lib/api';
 import type { MfaVerifyResult } from '@noctusai/lib';
 import { useAuth } from '../lib/auth-context';
+import { ConfirmacaoPendente, pendenteDoLogin, type Pendente } from '../components/ConfirmacaoPendente';
 import { useSsoProduto } from '../hooks/useSsoProduto';
 import {
   clearStashedSsoEntry,
@@ -141,6 +142,8 @@ function CoreCredentialsForm({ entry, produto, initialError = '', onSignedIn }: 
   // Login challenge (platform-admin-mfa M5): set when the password step answered
   // `mfa_required` — holds the pending aal1 token, which is NOT stored yet.
   const [mfaPending, setMfaPending] = useState<string | null>(null);
+  // Signed up, or signed in with the right password, before confirming the address.
+  const [pendente, setPendente] = useState<Pendente | null>(null);
   const navigate = useNavigate();
   const { refresh, logout, user: liveUser } = useAuth();
   const mfaTransport = useMemo(
@@ -178,8 +181,15 @@ function CoreCredentialsForm({ entry, produto, initialError = '', onSignedIn }: 
         await endLiveSession();
       }
       if (isSignup) {
-        await api.post('/api/auth/signup', { nome, email, password, empresa });
-        // After signup, auto-login
+        const planPriceId = searchParams.get('plan_price_id');
+        const { data } = await api.post('/api/auth/signup', {
+          nome, email, password, empresa,
+          ...(planPriceId ? { plan_price_id: planPriceId } : {}),
+          ...(entry ? { produto: entry.produto, ...(entry.next ? { next: entry.next } : {}) } : {}),
+        });
+        // Nothing to sign in to yet: the account is created when the e-mailed link is confirmed.
+        setPendente({ email: data.email, reenvio: data.reenvio, envio: data });
+        return;
       }
       const res = await api.post('/api/auth/login', { email, password });
       if (res.mfa_required) {
@@ -195,6 +205,11 @@ function CoreCredentialsForm({ entry, produto, initialError = '', onSignedIn }: 
       await refresh();
       if (onSignedIn) await onSignedIn(); else navigate('/');
     } catch (err: any) {
+      const aguardando = isSignup ? null : pendenteDoLogin(err, email);
+      if (aguardando) {
+        setPendente(aguardando);
+        return;
+      }
       // Signup can be closed from Website → Configurações (backend answers
       // 403 `signup_closed`); point the visitor at the waitlist instead of
       // echoing the machine code.
@@ -262,7 +277,13 @@ function CoreCredentialsForm({ entry, produto, initialError = '', onSignedIn }: 
           <p className="text-sm text-muted-foreground">Plataforma de Produtos Digitais AI-First</p>
         </div>
 
-        {/* Form */}
+        {pendente ? (
+          <ConfirmacaoPendente
+            pendente={pendente}
+            onTrocarEmail={() => { setPendente(null); setIsSignup(true); }}
+            onVoltar={() => { setPendente(null); setIsSignup(false); }}
+          />
+        ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           <h2 className="text-lg font-semibold text-foreground">
             {produto && !isSignup ? `Entrar no ${produto.nome}` : isSignup ? 'Criar conta' : 'Entrar'}
@@ -360,9 +381,10 @@ function CoreCredentialsForm({ entry, produto, initialError = '', onSignedIn }: 
             {isSignup ? 'Já tem conta? Entrar' : 'Não tem conta? Criar agora'}
           </button>
         </form>
+        )}
 
         {/* OAuth Section */}
-        {oauthProviders.length > 0 && (
+        {!pendente && oauthProviders.length > 0 && (
           <div className="mt-6">
             <div className="relative my-4">
               <div className="absolute inset-0 flex items-center">

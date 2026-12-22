@@ -38,6 +38,15 @@ LICENSE_LOG = TransitionLogConfig(
     state_updated_at_column=None,
 )
 
+#: One row per sign-up attempt (migration 136). `org_id` is the id RESERVED for the organization the
+#: confirmation creates -- the row exists before the organization does.
+SIGNUP_REQUEST_LOG = TransitionLogConfig(
+    schema="public",
+    aggregate="signup_request",
+    state_table="signup_requests",
+    state_column="status",
+)
+
 #: The intent name of a subscription status move — the one place it is decided.
 _SUBSCRIPTION_EVENT: dict[str, str] = {
     "trial": "trial_started",
@@ -88,6 +97,11 @@ def license_log(db: Any) -> TransitionLog:
     return make_transition_log("supabase", cfg=LICENSE_LOG, client=db)
 
 
+def signup_request_log(db: Any) -> TransitionLog:
+    """Production sign-up request history over the service-role (public schema) client."""
+    return make_transition_log("supabase", cfg=SIGNUP_REQUEST_LOG, client=db)
+
+
 class LifecycleWriteRefused(RuntimeError):
     """The transition log refused a write (stale state, not found, invalid input)."""
 
@@ -110,10 +124,12 @@ __all__ = [
     "LICENSE_LOG",
     "LICENSE_REVOKED",
     "LifecycleWriteRefused",
+    "SIGNUP_REQUEST_LOG",
     "SUBSCRIPTION_LOG",
     "license_event_data",
     "license_log",
     "require_ok",
+    "signup_request_log",
     "subscription_event_data",
     "subscription_event_type",
     "subscription_log",

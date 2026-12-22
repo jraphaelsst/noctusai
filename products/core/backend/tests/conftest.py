@@ -96,12 +96,24 @@ class MockSupabaseClient(_SharedMockSupabaseClient):
     _LIFECYCLE_RPCS = (
         "license_record_created", "license_transition",
         "subscription_record_created", "subscription_transition",
+        "signup_request_record_created", "signup_request_transition",
     )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for name in self._LIFECYCLE_RPCS:
             self.set_rpc_data(name, {"status": "ok", "event": {}})
+
+    def set_rpc_handler(self, name, handler):
+        """Answer ``rpc(name, params)`` with ``handler(params)`` -- for an RPC whose answer depends on
+        the state the test has built so far (`tests/signup_world.py`). `set_rpc_data` stays static."""
+        self.__dict__.setdefault("_rpc_handlers", {})[name] = handler
+
+    def rpc(self, name, params=None):
+        handler = self.__dict__.get("_rpc_handlers", {}).get(name)
+        if handler is not None:
+            self.set_rpc_data(name, handler(dict(params or {})))
+        return super().rpc(name, params)
 
     def set_table_data(self, name, data):
         """Set mock data for a specific table. Delegates to the parent
@@ -696,3 +708,18 @@ def _core_site_env(monkeypatch):
     """Core's own URL (the same-site guard's reference). Local-dev shape:
     localhost == localhost regardless of port, matching the fixtures' url_base."""
     monkeypatch.setenv("PRODUCT_URL_CORE", "http://localhost:8000")
+
+
+@pytest.fixture
+def signup_world(client):
+    """Sign-up end to end over the fakes of `tests/signup_world.py`: mail, Supabase Auth, transition log."""
+    from app.services import email_service, signup_confirmation
+    from tests.signup_world import Outbox, SignupWorld
+
+    outbox = Outbox()
+    previous_sender = email_service.set_sender_factory(lambda: outbox)
+    world = SignupWorld(client, outbox)
+    previous_log = signup_confirmation.set_log_factory(lambda _db: world.log)
+    yield world
+    signup_confirmation.set_log_factory(previous_log)
+    email_service.set_sender_factory(previous_sender)

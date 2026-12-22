@@ -15,6 +15,7 @@ O Core é a central da NoctusAI: é onde a organização entra, vê os produtos 
 
 ## Telas
 
+- **Criar conta**: depois de preencher o cadastro, a pessoa recebe um e-mail com um link e a tela mostra "Confirme seu e-mail". A conta só passa a existir quando ela abre o link, digita a senha (pode ser a mesma do cadastro) e toca em "Confirmar e entrar". Antes disso não dá para entrar: o login mostra a mesma tela "Confirme seu e-mail". O link vale 24 horas; se vencer, a própria página do link tem "Enviar um novo link". Se a mensagem não chegou: olhar o spam, conferir o endereço ("Usar outro e-mail") ou tocar em "Enviar de novo" (1 minuto entre envios, até 5 por hora). O link abre em qualquer aparelho. Quem já tinha conta não precisa confirmar nada.
 - **Equipe** (`/team`): lista os membros da organização. O botão "Convidar membro" abre uma janela para informar o e-mail e o papel; o convidado recebe um e-mail com o link. Em cada membro há a opção de remover ("Remover membro"), que pede confirmação. Só administradores da organização gerenciam a equipe.
 - **Configurações da Conta** (`/settings`): seus dados pessoais e a seção "Segurança" (senha). A tela **Segurança** (`/security`) trata da verificação em duas etapas.
 - **Configurações da Organização** (`/org-settings`): preferências da organização. Daqui se chega à **Identidade da marca** (`/org-settings/identidade`) e a **Créditos e uso** (`/org-settings/creditos`).

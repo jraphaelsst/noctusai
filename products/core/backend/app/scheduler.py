@@ -74,6 +74,7 @@ CREDITS_DEBIT_JOB = "core_credits_debit"
 OWNER_BRIEF_JOB = "core_owner_daily_brief"
 AGENT_INBOX_TICK_JOB = "core_agent_inbox_tick"  # == app.services.platform_watch.sources.TICK_JOB (the watch never reports on itself)
 RUNS_RETENTION_JOB = "core_scheduler_runs_retention"
+SIGNUP_RETENTION_JOB = "core_signup_requests_retention"
 ANTHROPIC_USAGE_JOB = "anthropic_usage_snapshot"
 RUNS_RETENTION_OK_DAYS = 14
 RUNS_RETENTION_ERROR_DAYS = 90
@@ -188,6 +189,16 @@ async def scheduler_runs_retention_job(db: Optional[Any] = None, now: Optional[d
     return result
 
 
+async def signup_requests_retention_job(db: Optional[Any] = None) -> dict:
+    """Empty sign-up requests nobody confirmed. Not wrapped in a catch-all: a failure must reach the run ledger."""
+    from app.services.signup_confirmation import sweep_abandoned
+
+    client = db if db is not None else get_admin_client()
+    result = {"expired": await asyncio.to_thread(sweep_abandoned, client)}
+    logger.info("Signup requests retention: %s", result)
+    return result
+
+
 def _notify_admins(title: str, message: str, metadata: dict) -> None:
     notify_platform_admins(get_admin_client(), kind="ai_usage_source_unavailable", title=title, message=message,
                            metadata=metadata)
@@ -228,6 +239,7 @@ def configure() -> None:
     # poll-budget: 5min; ~10 calls/tick idle (1 switch read; 3 collection reads; the organ's timers/sweep/sends/claim; 1 outbox drain; a tick WITH candidates adds ~5 reads: runs, 2 dead-letter lists, mode, counted); worst ~4,300/day; max added delay 0 (an agent needs the 15 min wait anyway); idle=fixed (OFF = 1 read/tick; a failure is only ever e-mailed 15 min late, so 5 min is the floor of useful)
     register(AGENT_INBOX_TICK_JOB, agent_inbox_tick_job, minutes=5, misfire_grace_time=30)
     register(RUNS_RETENTION_JOB, scheduler_runs_retention_job, cron="15 4 * * *", misfire_grace_time=3600)
+    register(SIGNUP_RETENTION_JOB, signup_requests_retention_job, cron="45 3 * * *", misfire_grace_time=3600)
 
 
 __all__ = [
@@ -240,6 +252,7 @@ __all__ = [
     "CREDITS_DEBIT_JOB",
     "OWNER_BRIEF_JOB",
     "RUNS_RETENTION_JOB",
+    "SIGNUP_RETENTION_JOB",
     "PTAX_JOB",
     "STORAGE_SNAPSHOT_JOB",
     "WEBHOOK_RETENTION_JOB",
@@ -249,6 +262,7 @@ __all__ = [
     "credits_debit_job",
     "owner_brief_job",
     "scheduler_runs_retention_job",
+    "signup_requests_retention_job",
     "ptax_job",
     "start_scheduler",
     "stop_scheduler",

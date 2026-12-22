@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api, isAuthenticated, setToken } from '../lib/api';
 import { useAuth } from '../lib/auth-context';
+import { ConfirmacaoPendente, pendenteDoLogin, type Pendente } from '../components/ConfirmacaoPendente';
 
 type InviteStatus = 'loading' | 'ready' | 'accepting' | 'accepted' | 'error' | 'needs-login';
 
@@ -21,6 +22,7 @@ export function AcceptInvite() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [signupMode, setSignupMode] = useState(false);
+  const [pendente, setPendente] = useState<Pendente | null>(null);
 
   useEffect(() => {
     if (!inviteToken) {
@@ -71,17 +73,11 @@ export function AcceptInvite() {
     setStatus('accepting');
 
     try {
-      // Sign up via the auth endpoint (returns { data: { user_id, org_id } } — no token)
-      await api.post('/api/auth/signup', { nome, email, password, empresa: nome });
-
-      // Login to get the access token
-      const loginRes = await api.post('/api/auth/login', { email, password });
-      if (loginRes.access_token) {
-        setToken(loginRes.access_token);
-      }
-
-      // Now accept the invite
-      await acceptInvite(nome);
+      // The account is created when the e-mailed link is confirmed; that page then comes back to this invitation.
+      const { data } = await api.post('/api/auth/signup', { nome, email, password, empresa: nome, convite: inviteToken });
+      setPendente({ email: data.email, reenvio: data.reenvio, envio: data });
+      setSubmitting(false);
+      setStatus('needs-login');
     } catch (err: any) {
       setError(err.message || 'Erro ao criar conta');
       setSubmitting(false);
@@ -104,7 +100,9 @@ export function AcceptInvite() {
       // Now accept the invite
       await acceptInvite();
     } catch (err: any) {
-      setError(err.message || 'Erro ao fazer login');
+      const aguardando = pendenteDoLogin(err, email);
+      if (aguardando) setPendente(aguardando);
+      else setError(err.message || 'Erro ao fazer login');
       setSubmitting(false);
       setStatus('needs-login');
     }
@@ -192,7 +190,13 @@ export function AcceptInvite() {
           <div className="mb-4 rounded-md bg-danger-light px-4 py-3 text-sm text-destructive">{error}</div>
         )}
 
-        {signupMode ? (
+        {pendente ? (
+          <ConfirmacaoPendente
+            pendente={pendente}
+            onTrocarEmail={() => { setPendente(null); setSignupMode(true); }}
+            onVoltar={() => { setPendente(null); setSignupMode(false); }}
+          />
+        ) : signupMode ? (
           <form onSubmit={handleSignupAndAccept} className="space-y-4">
             <h2 className="text-lg font-semibold text-foreground">
               Criar conta e aceitar convite

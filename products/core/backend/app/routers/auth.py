@@ -1,7 +1,8 @@
 """
 Auth Router — Login, Signup, Session for NoctusAI.
 
-POST  /api/auth/signup   — Register new user + org
+POST  /api/auth/signup   — Ask for an account (mails a confirmation link)
+GET/POST /api/auth/signup/confirmar/{token}, POST /signup/reenviar/{token} — the link's life
 POST  /api/auth/login    — Email/password login
 GET   /api/auth/me       — Get current user profile + org
 POST  /api/auth/logout   — Invalidate session
@@ -16,14 +17,23 @@ from app.config import settings
 from app.database import get_admin_client
 from app.dependencies import get_current_user
 from app.rate_limit import limiter
-from app.services import login_mfa, org_provisioning
+from app.services import email_service, login_mfa, org_provisioning, signup_confirmation
 from app.schemas.products import PRODUCT_PUBLIC_KEYS as _PUBLIC_PRODUCT_KEYS
-from app.schemas.auth import SignupRequest, LoginRequest, ProfileUpdate, PasswordChange, RefreshRequest
+from app.schemas.auth import (
+    LoginRequest,
+    PasswordChange,
+    ProfileUpdate,
+    RefreshRequest,
+    SignupConfirm,
+    SignupRequest,
+)
 from noctusai_lib.api.auth import auth_provider_unavailable, is_authoritative_token_rejection
 from noctusai_lib.api.auth.org_selection import make_org_selection_store
+from noctusai_lib.domain.invitations import validate_invitation
 from noctusai_lib.primitives.phone import normalize_phone
 from noctusai_lib.config.product_urls import resolve_product_url
 from noctusai_lib.api.access_tiers import access_tier
+from noctusai_lib.api.token_link import TokenLinkError, resolve_token_link
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/auth", tags=["Auth"])
@@ -37,7 +47,10 @@ _make_org_slug = org_provisioning.make_org_slug
 @access_tier('public', reason='self-serve signup', category='auth')
 @limiter.limit("10/minute")
 async def signup(request: Request, body: SignupRequest):
-    """Register a new user and create their organization.
+    """Ask for an account: records the request and mails a confirmation link.
+
+    NOTHING is created yet -- no identity, organization or profile. The link's holder creates them, with
+    their own password, through POST /signup/confirmar (app/services/signup_confirmation.py).
 
     Self-serve billing: with `plan_price_id`, the chosen price is validated
     (sellable, audience fits `org_type`) before anything is created, and the
@@ -79,71 +92,93 @@ async def signup(request: Request, body: SignupRequest):
         except BillingError as exc:
             raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
-    # 1. Create Supabase auth user
-    try:
-        auth_response = (await anyio.to_thread.run_sync(lambda: db.auth.admin.create_user({
-            "email": body.email,
-            "password": body.password,
-            "email_confirm": True,
-        })))
-        user = auth_response.user
-        if not user:
-            raise HTTPException(status_code=400, detail="Erro ao criar usuário")
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Erro no cadastro: {str(e)}")
+    email = signup_confirmation.normalize_email(body.email)
 
-    # 2. Create organization with org_type, number_of_users, and prefixed slug.
-    #    Slug format: 'indv_<base>' for individuals, 'comp_<base>' for companies.
-    org = (await anyio.to_thread.run_sync(lambda: org_provisioning.create_owned_org(
-        db, owner_id=user.id, nome=body.empresa.strip(), slug_base=body.empresa.strip(),
-        org_type=body.org_type, category="normal", number_of_users=body.number_of_users,
-    )))
-
-    # 3. Create user profile linked to org
-    profile_data = {
-        "id": user.id,
-        "email": body.email,
-        "nome": body.nome.strip().title(),
-        "org_id": org["id"],
-        "role": "user",
-        "org_role": "owner",  # Org creator is owner of their org
-    }
-    (await anyio.to_thread.run_sync(db.table("noctus_users").insert(profile_data).execute))
-
-    # 4. Sync org_id to auth user_metadata so product backends can read it
-    try:
-        (await anyio.to_thread.run_sync(lambda: db.auth.admin.update_user_by_id(user.id, {"user_metadata": {"org_id": org["id"]}})))
-    except Exception as e:
-        logger.warning(
-            "auth: user_metadata sync failed for user_id=%s (%s); request continues",
-            user.id, e,
+    def _start() -> dict:
+        invitation_id = None
+        if body.convite:
+            invite = validate_invitation(db, "invitations", body.convite)
+            if (invite.get("email") or "").strip().lower() != email:
+                raise HTTPException(status_code=403, detail="Este convite foi enviado para outro e-mail")
+            invitation_id = invite["id"]
+        return signup_confirmation.start(
+            db, email=email, password=body.password, nome=body.nome, empresa=body.empresa,
+            org_type=body.org_type, number_of_users=body.number_of_users,
+            plan_price_id=chosen_price["id"] if chosen_price else None,
+            produto=body.produto, next_path=body.next, invitation_id=invitation_id,
         )
 
-    # Log signup with user_id (UUID), not email — emails are LGPD personal data.
-    logger.info("auth: new signup user_id=%s org_id=%s", user.id, org["id"])
+    return {"data": await anyio.to_thread.run_sync(_start)}
 
-    # Audit log and welcome email (best-effort)
+
+@router.post("/signup/reenviar/{token}")
+@access_tier('public', reason='resend the sign-up confirmation, only to the address on the request', category='token-link')
+@limiter.limit("10/minute")
+def resend_signup_confirmation(request: Request, token: str):
+    """`token` is the handle returned by sign-up / login, or an expired link."""
+    db = get_admin_client()
+    try:
+        row = resolve_token_link(token, lambda t: signup_confirmation.row_by_link_or_handle(db, t),
+                                 expires_field=signup_confirmation.RENEWABLE_UNTIL)
+    except TokenLinkError as exc:
+        raise signup_confirmation.link_refusal(exc) from None
+    return {"data": signup_confirmation.resend(db, row)}
+
+
+@router.get("/signup/confirmar/{token}")
+@access_tier('public', reason='sign-up confirmation page: the e-mailed link is the credential', category='token-link')
+@limiter.limit("30/minute")
+def inspect_signup_link(request: Request, token: str):
+    """State of a confirmation link, for the page. Never confirms: mail scanners open links."""
+    db = get_admin_client()
+    try:
+        row = resolve_token_link(token, lambda t: signup_confirmation.row_by_link(db, t),
+                                 expires_field=signup_confirmation.RENEWABLE_UNTIL)
+    except TokenLinkError as exc:
+        raise signup_confirmation.link_refusal(exc) from None
+    return {"data": signup_confirmation.inspect(row)}
+
+
+@router.post("/signup/confirmar/{token}")
+@access_tier('public', reason='sign-up confirmation: the e-mailed link is the credential', category='token-link')
+@limiter.limit("10/minute")
+async def confirm_signup(request: Request, token: str, body: SignupConfirm):
+    """Prove the address: creates the account, organization and profile, with the password sent HERE.
+
+    The client then signs in through the ordinary login and follows `next_step` / `produto`."""
+    db = get_admin_client()
+
+    def _confirm() -> dict:
+        row = resolve_token_link(token, lambda t: signup_confirmation.row_by_link(db, t),
+                                 expires_field=signup_confirmation.RENEWABLE_UNTIL)
+        return signup_confirmation.confirm(db, row, password=body.password, nome=body.nome, empresa=body.empresa)
+
+    try:
+        data = await anyio.to_thread.run_sync(_confirm)
+    except HTTPException:
+        raise
+    except TokenLinkError as exc:
+        raise signup_confirmation.link_refusal(exc) from None
+    except Exception as exc:
+        # Surfaced as "try again": the link stays valid and confirm() resumes where it stopped.
+        logger.exception("auth: signup confirmation failed (%s)", type(exc).__name__)
+        raise signup_confirmation.refusal(
+            503, "confirmacao_indisponivel",
+            "Não foi possível concluir agora. Tente de novo em instantes; o seu link continua valendo.") from exc
+
+    user_id, org_id = data["user_id"], data["org_id"]
     try:
         from app.services import audit_service
         await audit_service.log(
-            user_id=user.id, org_id=org["id"],
-            action="signup", resource_type="user", resource_id=user.id,
+            user_id=user_id, org_id=org_id,
+            action="signup", resource_type="user", resource_id=user_id,
             request=request,
         )
     except Exception as exc:
-        logger.warning("auth: signup audit log failed for user_id=%s (%s); request continues", user.id, exc)
-    try:
-        from app.services.email_service import send_welcome_email
-        send_welcome_email(to=body.email, user_name=body.nome.strip().title(), org_name=org["nome"])
-    except Exception as exc:
-        # Log user_id (UUID), NOT body.email — emails are LGPD personal data
-        # and shouldn't persist in operator log streams. Same rule as the
-        # surrounding audit-log warnings (which all use user_id=%s).
-        logger.warning("auth: welcome email send failed for user_id=%s (%s); request continues", user.id, exc)
-
-    data = {"user_id": user.id, "org_id": org["id"]}
-    if chosen_price is not None:
-        data["next_step"] = {"action": "subscribe", "plan_price_id": chosen_price["id"]}
+        logger.warning("auth: signup audit log failed for user_id=%s (%s); request continues", user_id, exc)
+    org_nome, nome = data.pop("org_nome"), data.pop("nome")
+    if not email_service.send_welcome_email(to=data["email"], user_name=nome, org_name=org_nome):
+        logger.warning("auth: welcome email not sent for user_id=%s; request continues", user_id)
     return {"data": data}
 
 
@@ -158,44 +193,72 @@ async def login(request: Request, body: LoginRequest):
             "email": body.email,
             "password": body.password,
         })))
-        if not response.session:
-            raise HTTPException(status_code=401, detail="Credenciais inválidas")
+    except Exception as exc:
+        if not is_authoritative_token_rejection(exc):
+            # An outage is not a wrong password.
+            raise auth_provider_unavailable(exc) from exc
+        raise await _login_refusal(body, exc) from exc
+    if not response.session:
+        raise HTTPException(status_code=401, detail=_WRONG_CREDENTIALS)
 
-        # Audit log (best-effort)
-        try:
-            from app.services import audit_service
-            await audit_service.log(
-                user_id=str(response.user.id), org_id=None,
-                action="login", resource_type="user", resource_id=str(response.user.id),
-                request=request,
-            )
-        except Exception as exc:
-            logger.warning("auth: login audit log failed for user_id=%s (%s); login proceeds", response.user.id, exc)
+    # Audit log (best-effort)
+    try:
+        from app.services import audit_service
+        await audit_service.log(
+            user_id=str(response.user.id), org_id=None,
+            action="login", resource_type="user", resource_id=str(response.user.id),
+            request=request,
+        )
+    except Exception as exc:
+        logger.warning("auth: login audit log failed for user_id=%s (%s); login proceeds", response.user.id, exc)
 
-        # Enforce concurrent session cap (best-effort)
-        try:
-            admin_db = get_admin_client()
-            (await anyio.to_thread.run_sync(admin_db.rpc("enforce_session_cap", {"p_user_id": str(response.user.id)}).execute))
-        except Exception as exc:
-            logger.warning("auth: enforce_session_cap RPC failed for user_id=%s (%s); login proceeds", response.user.id, exc)
+    # Enforce concurrent session cap (best-effort)
+    try:
+        admin_db = get_admin_client()
+        (await anyio.to_thread.run_sync(admin_db.rpc("enforce_session_cap", {"p_user_id": str(response.user.id)}).execute))
+    except Exception as exc:
+        logger.warning("auth: enforce_session_cap RPC failed for user_id=%s (%s); login proceeds", response.user.id, exc)
 
-        # MFA discovery (platform-admin-mfa M5). With verified factors the
-        # tokens below are the aal1 session: the SPA must challenge via
-        # POST /api/auth/mfa/verify before treating the user as signed in.
-        mfa_factors = await login_mfa.verified_factors(request, response.session.access_token)
+    # MFA discovery (platform-admin-mfa M5). With verified factors the
+    # tokens below are the aal1 session: the SPA must challenge via
+    # POST /api/auth/mfa/verify before treating the user as signed in.
+    mfa_factors = await login_mfa.verified_factors(request, response.session.access_token)
 
-        return {
-            "access_token": response.session.access_token,
-            "refresh_token": response.session.refresh_token,
-            "user": {
-                "id": response.user.id,
-                "email": response.user.email,
-            },
-            "mfa_required": bool(mfa_factors),
-            "mfa_factors": mfa_factors,
-        }
-    except Exception as e:
-        raise HTTPException(status_code=401, detail="Email ou senha incorretos")
+    return {
+        "access_token": response.session.access_token,
+        "refresh_token": response.session.refresh_token,
+        "user": {
+            "id": response.user.id,
+            "email": response.user.email,
+        },
+        "mfa_required": bool(mfa_factors),
+        "mfa_factors": mfa_factors,
+    }
+
+
+_WRONG_CREDENTIALS = "Email ou senha incorretos"
+
+
+async def _login_refusal(body: LoginRequest, exc: Exception) -> HTTPException:
+    """401 for everyone, except whoever typed the RIGHT password of a sign-up still waiting for its e-mail.
+
+    Someone without the password gets the same body and the same work whether the address is pending,
+    registered or unknown (`pending_with_password` always computes one digest)."""
+    if getattr(exc, "code", None) == "email_not_confirmed":
+        # Supabase says this only after a right password. No request of ours stands behind it (an account
+        # begun outside core), so there is nothing to resend: signing up again mails a link that finishes it.
+        return signup_confirmation.refusal(
+            403, "email_not_confirmed",
+            "Esta conta ainda não confirmou o e-mail. Use \"Criar agora\" com o mesmo endereço para receber um link.")
+    db = get_admin_client()
+    row = await anyio.to_thread.run_sync(lambda: signup_confirmation.pending_with_password(
+        db, body.email.strip().lower(), body.password))
+    if row is None:
+        return HTTPException(status_code=401, detail=_WRONG_CREDENTIALS)
+    return signup_confirmation.refusal(
+        403, "email_not_confirmed",
+        "Falta confirmar seu e-mail. Abra o link que enviamos para ativar a conta.",
+        reenvio=signup_confirmation.resend_handle(row))
 
 
 @router.get("/me")

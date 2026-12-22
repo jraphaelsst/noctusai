@@ -102,7 +102,7 @@ async def oauth_callback(
         profile = existing.data[0]
         org = (await anyio.to_thread.run_sync(db.table("organizations").select("*").eq("id", profile["org_id"]).single().execute))
 
-        logger.info(f"OAuth login: existing user {email} via {body.provider}")
+        logger.info("OAuth login: existing user_id=%s via %s", user_id, body.provider)
         return {
             "data": {
                 "user": profile,
@@ -164,7 +164,7 @@ async def oauth_callback(
     except Exception as e:
         logger.warning(f"Failed to sync org_id to user_metadata: {e}")
 
-    logger.info(f"OAuth signup: new user {email} via {body.provider}, org={org['id']}")
+    logger.info("OAuth signup: new user_id=%s via %s, org=%s", user_id, body.provider, org["id"])
     return {
         "data": {
             "user": profile,

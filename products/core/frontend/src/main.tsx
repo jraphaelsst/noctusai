@@ -33,6 +33,7 @@ const APIKeys = lazy(() => import('./pages/APIKeys').then(m => ({ default: m.API
 const Onboarding = lazy(() => import('./pages/Onboarding').then(m => ({ default: m.Onboarding })));
 const EsqueciSenha = lazy(() => import('./pages/EsqueciSenha').then(m => ({ default: m.EsqueciSenha })));
 const RedefinirSenha = lazy(() => import('./pages/RedefinirSenha').then(m => ({ default: m.RedefinirSenha })));
+const ConfirmarEmail = lazy(() => import('./pages/ConfirmarEmail').then(m => ({ default: m.ConfirmarEmail })));
 const Chamados = lazy(() => import('./pages/Chamados'));
 const AcceptInvite = lazy(() => import('./pages/AcceptInvite').then(m => ({ default: m.AcceptInvite })));
 
@@ -54,6 +55,8 @@ const App = createProductApp({
     // Central-login recovery (sso-entry contract). PUBLIC on purpose; keep above any catch-all.
     { path: '/esqueci-senha', component: EsqueciSenha },
     { path: '/redefinir-senha', component: RedefinirSenha },
+    // The link of the sign-up e-mail. PUBLIC: it opens on any device, signed out.
+    { path: '/confirmar-email', component: ConfirmarEmail },
   ],
   routes: [
     { path: '/', component: Dashboard },

@@ -15,8 +15,8 @@
  * "Mais Popular" highlight (`features.mais_popular`, or the `pro` slug the
  * old page keyed on), and the per-plan feature list.
  */
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Input, Skeleton } from '@noctusai/lib/design-system';
 import { CoreHeader } from '../components/layout/CoreHeader';
 import {
@@ -96,6 +96,8 @@ export function Pricing({ onRedirect = redirectTo }: { onRedirect?: (url: string
   const { data, isPending, isFetching, error } = usePublicCatalog();
   const [cycle, setCycle] = useState<BillingCycle>('monthly');
   const [selected, setSelected] = useState<BillingPlan | null>(null);
+  const [params] = useSearchParams();
+  const planPriceId = params.get('plan_price_id');
   const [gateway, setGateway] = useState<Gateway | null>(null);
   const [method, setMethod] = useState<Method>('card');
   const [taxId, setTaxId] = useState('');
@@ -110,6 +112,18 @@ export function Pricing({ onRedirect = redirectTo }: { onRedirect?: (url: string
   const digits = taxId.replace(/\D/g, '');
   const needsTaxId = chosenGateway === 'asaas';
   const taxIdOk = !needsTaxId || digits.length === 11 || digits.length === 14;
+
+  // The plan chosen at sign-up arrives as `?plan_price_id=`: open straight on its payment step.
+  const preselected = useRef(false);
+  useEffect(() => {
+    if (preselected.current || !data) return; // once: a refetch must not undo what the visitor picks
+    preselected.current = true;
+    const plan = data.plans.find((p) => p.prices.some((pr) => pr.id === planPriceId));
+    const price = plan?.prices.find((pr) => pr.id === planPriceId);
+    if (!plan || !price || price.amount_cents === 0) return;
+    setCycle(price.billing_cycle);
+    setSelected(plan);
+  }, [data, planPriceId]);
 
   const priceFor = (plan: BillingPlan) => plan.prices.find((p) => p.billing_cycle === cycle);
 

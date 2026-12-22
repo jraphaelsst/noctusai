@@ -173,3 +173,19 @@ class TestSendOwnerBrief:
     def test_goes_through_the_same_channel(self, resend):
         assert send_owner_brief("owner@e.com", "Brief", "<p>x</p>") is True
         assert resend.bodies[0]["subject"] == "Brief"
+
+
+def test_what_a_person_typed_is_text_never_markup(resend):
+    send_invitation_email(to="a@x.com", org_name="<img src=x>", invite_token="t", invited_by="<a href=evil>")
+    send_welcome_email(to="a@x.com", user_name="<b>", org_name="<i>")
+    html = "".join(b["html"] for b in resend.bodies)
+    assert "<img" not in html and "<a href=evil>" not in html and "<b>" not in html and "<i>" not in html
+
+
+@pytest.mark.parametrize("status", [200, 500])
+def test_the_address_never_reaches_the_logs(resend, caplog, status):
+    resend.status = status
+    with caplog.at_level("DEBUG", logger="app"):
+        _send("pessoa@example.com", "Oi, Pessoa", "<p>pessoa</p>")
+    assert "Failed" in caplog.text or "sent" in caplog.text
+    assert "pessoa@example.com" not in caplog.text and "Oi, Pessoa" not in caplog.text

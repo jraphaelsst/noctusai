@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import json
 from types import SimpleNamespace
+from gotrue.errors import AuthApiError
 from unittest.mock import MagicMock
 
 import pytest
@@ -115,7 +116,8 @@ class TestLoginChallenge:
 
     def test_bad_credentials_still_401(self, client, gate):
         gate("off", FakeMfaClient())
-        client.mock_supabase.auth.sign_in_with_password = MagicMock(side_effect=Exception("nope"))
+        client.mock_supabase.auth.sign_in_with_password = MagicMock(
+            side_effect=AuthApiError("Invalid login credentials", 400, "invalid_credentials"))
         assert _login(client).status_code == 401
 
     def test_challenge_completes_through_the_m3_router_not_a_parallel_endpoint(self, client, gate):

@@ -31,7 +31,7 @@ present, else `location.replace(redirect_url)`. `redirect_url` is server-built a
 (strict `<base>/sso#token=<t>`, legacy `<base>/sso?token=<t>`); in both, `&next=` extends the token's own
 parameter list, which is exactly what the seed `SSOCallback.readNextFromLocation` reads (`#next=` / `?next=`).
 
-After password login, the MFA challenge, signup auto-login and an OAuth round trip, core **continues to the
+After password login, the MFA challenge, a confirmed sign-up (`/confirmar-email` carries `produto` + `next` from the sign-up form, on any device) and an OAuth round trip, core **continues to the
 product (launch)** instead of `/`. OAuth: `produto`/`next`/`prompt` are stashed in `sessionStorage` key
 `noctus:sso-entry` (JSON `{produto, next, prompt, at}`, 10 min TTL) before leaving for the provider and consumed on
 return (`oauth.py` fixes `redirect_to=/login`).
