@@ -2116,13 +2116,31 @@ Read-only, off by default per org. `list_clientes(filter_={"DataCadastro": [">="
 ordering by `DataCadastro` repeats rows across pages (47 of 50 measured). `DataCadastro` is a date, so the window overlaps and clients are
 skipped by code. Contract: `products/social-wiring/projects/ad-lead-intake-CONTRACT.md` § 9.
 
-**A client who returns keeps the old `DataCadastro`** and is not seen by this reading. What was measured live (counts only, 2026-12-21):
+**A client who returns keeps the old `DataCadastro`**, so since 2026-12-22 each run makes a SECOND read of the same window (migration 444,
+contract § 9 "Returns"): `list_clientes(fields=[..., {"historicos": ["Data", "Hora", "Assunto", "VeiculodeCaptacao", "Referenciaimovel"]}],
+filter_={"historicos": {"Data": [">=", d], "Assunto": "Novo atendimento"}}, order={"Codigo": "desc"})`. Each (client, entry date) after the
+registration day is one lead (`Codigo@YYYY-MM-DD`). How Vista answers it (measured 2026-12-22, read-only, counts only):
+
+- It pages one row PER ENTRY and merges a client's entries inside the page (`total` 96 rows -> 31 clients on page 1 of 3 days), so a client's
+  entries can span two pages: the reader joins them by entry `Codigo`. The relation comes back holding ONLY the matching entries.
+- `Assunto` matches case-insensitively ("Novo Atendimento" came back). The entry has no broker field (`/clientes/listarcampos` -> `historicos`:
+  Data, Hora, Assunto, Pendente, Texto, Codigoimovel, Referenciaimovel, VeiculodeCaptacao, Imovel, DataRetorno, Aceitacao, Lead, ValorProposta,
+  MotivoLost, Statusvisita): the broker is the client's.
+- Run through the shipped reader (`_ler_janela` + `retornos_de`), window of 8 days (from 2026-12-14): 138 new clients (3 pages) and 119 clients
+  with a "Novo atendimento" (6 pages); 101 returns (client, day) from 90 clients; 48 days were the registration itself (not returns); 35 returns
+  had no channel on the entry and took the client's label; by channel senseys 41, imovel-web 24, zap 17, whatsapp 13, instagram 2, e-mail 1,
+  site 1, indicação 1, none 1. Window of 3 days: 34 returns from 30 clients, 2 + 2 pages. Of the Senseys returns, how many are already here as a
+  Meta lead is decided by the run (not measured here: no database read).
+- `FakeVistaAdapter.list_clientes` models the relation filter (one entry matching every condition; only those entries returned).
+
+Measured before (2026-12-21):
 
 - `/clientes/listar` ACCEPTS a filter on the history relation: `{"historicos": {"Data": [">=", d], "Assunto": "Novo atendimento"}}`. For 8
   days: 244 clients, 122 of them registered before the window. Same cost as the reading itself (about 3 more pages for 8 days).
 - The entry carries `Data` and `Hora`, but `VeiculodeCaptacao` was empty in 34 of the 42 entries read: the channel of a return is mostly unknown.
 - `/negocios/listar` is weaker: 70 deals since 07/12 against 16 of old clients; most returns open no new deal.
-- Not proven: that the two conditions on `historicos` are matched on the SAME entry (38 of 43 clients read had one that satisfies both).
+- Not proven: that the two conditions on `historicos` are matched on the SAME entry (38 of 43 clients read had one that satisfies both). The reader
+  re-checks every entry (date in the window AND the subject), so a client matched across two entries yields no return, only a read.
 
 ## 7. Future MCP design notes
 
@@ -2153,6 +2171,12 @@ ships):
 ---
 
 ## 8. Change log
+
+### 2026-12-22 — returning clients become leads (§ 6e); the Fake filters on a relation
+
+`vista_leads_leitura` reads the clients with a "Novo atendimento" history entry in its window too (one lead per client + date, migration 444).
+`FakeVistaAdapter.list_clientes` gained the relation filter (`{"historicos": {...}}`): one entry matching every condition, the relation
+returned with only those entries, text matched case-insensitively.
 
 ### 2026-12-21 — the tenant's own spec found; client creation is `POST /clientes/detalhes` (§ 4.9); the outbound leg enters validation (§ 6d)
 

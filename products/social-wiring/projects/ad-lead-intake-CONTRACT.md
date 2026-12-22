@@ -253,13 +253,23 @@ the agency already has in Vista and the contract/qualification checklist is comp
 profession and address; minimisation = allowlist + fill-empty-only + masked identity values in notices + no values in dry-run output. CPF / RG are a heavier category (identity documents): they stay behind `importar_identidade`, **default OFF**,
 until the owner records a legal read (see open questions). Retention follows the `clientes` row (anonymised/deleted with it; links and notices cascade). The notice rows hold the two differing values so a human can decide: tier org, service-role only.
 
-## 9. Leads born in Vista -> here, read-only (`vista_leads_leitura`, migration 441; owner 2026-12-21)
+## 9. Leads born in Vista -> here, read-only (`vista_leads_leitura`, migrations 441 + 444; owner 2026-12-21, returns 2026-12-22)
 
 Laís, the portals, Instagram and referrals create the client in Vista; the lead also lands here, with nothing changed for them. Vista is only read.
 
 * **Switch** `vista_leads_config` (`ativa` default false, `desde`, `cursor_em`). Job `vista_leads_leitura`, every 30 min, per-org lease, 100 leads per run.
 * **One lead per client**: `external_source='vista'`, `external_lead_id=Codigo`, fixed id, `data_entrada=DataCadastro`, broker by `vista_codigo`. The
   window re-reads 3 days before the cursor; a client already recorded (`vista_leads_eventos`, one `cliente_lido` fact) is skipped.
+* **Returns** (owner 2026-12-22): a client who contacts the agency again keeps the old `DataCadastro`. Each run ALSO reads the clients with a
+  `historicos` entry `Assunto="Novo atendimento"` since the same window start. Each (client, entry date) is ONE more lead of the same person:
+  `external_lead_id=Codigo@YYYY-MM-DD`, fixed id per (org, code, date), `data_entrada` = the entry date, one `retorno_lido` fact (unique per org +
+  code + date; `cliente_lido` stays one per code). An entry on the registration day (or older) is the registration itself, never a return
+  (`mesmo_dia_do_cadastro`). Channel: the day's first entry naming one (`VeiculodeCaptacao`), else the client's label (`canal_do_cadastro`); none =
+  the unknown-channel rule (`sem_canal`). Broker: the client's (the entry has no broker field). Property: the entry's `Referenciaimovel` / ONE code.
+  The person: the first lead's person when it is here (its phone is used first), else the same attach. Same exclusions as below; a person deleted
+  here keeps their returns out. A Senseys return is "already here" only when a Meta lead with its phone arrived within one day of the return.
+  The dry run reports them apart under `retornos` (`lidos`, `ja_lidos`, `novos`, `resultado`, `por_fonte`, `sem_canal`, `canal_do_cadastro`, ...).
+  If Vista drops the history relation, `sem_historico` is counted, the status is `historico_indisponivel` and the cursor does not move.
 * **Channel** = `FONTE_DO_ROTULO` (GrupoZapLais, PropWebsiteLais, ImovelWebLais, WhatsAppLais, PropEmailLais, ImovelWeb, INSTAGRAM_JOSI, ...), then the
   org's own aliases. Unknown to both: no channel, raw label kept, `needs_review`, counted. Mapping an alias later re-links those leads.
 * **Senseys**: the Meta lead is here (exact phone, or the same unreadable number) = recorded, no second lead. Not here after one day = imported
@@ -269,8 +279,10 @@ Laís, the portals, Instagram and referrals create the client in Vista; the lead
   `entrada.fontes`; never captured by `vista_saida` and no `vista_cliente_links` row. Several people for one client = the existing `match_ambiguo` notice.
 * **Endpoints** (`/api/leads/vista-leads`, tier org): `POST /executar` (admin; `dry_run=true` default, `desde` for a dry run, `limite`; a real run is 409
   while off) · `GET /resumo` (member) · `PUT /config` (admin, `{ativa, desde?}`). Answers and facts hold counts, codes and labels only.
-* **Records / metrics**: outcome per client, leads per channel that never passed through us, Senseys losses, unknown labels, unusable contacts.
-* **Limits**: a returning client keeps the old date and is not seen (`INTEGRATIONS/vista.md` § 6e); there is no arrival time, only a date.
+* **Records / metrics**: outcome per client and per return, leads per channel that never passed through us, returning clients per channel and
+  without one, Senseys losses, unknown labels, unusable contacts.
+* **Limits**: there is no arrival time, only a date; several returns of one client on one day are one lead. That Vista matches both history
+  conditions on the SAME entry is not proven: the code re-checks each entry itself, so a mismatch only costs pages (`INTEGRATIONS/vista.md` § 6e).
 * **LGPD**: same controller and purpose as § 8; name, phone, e-mail and broker only. Retention follows the lead and the person.
 
 ## 7. For the next slices

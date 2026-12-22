@@ -30,6 +30,7 @@ from noctusai_lib.integrations.vista.client import (
     VistaRecordUnpublished,
     VistaWriteNotApplied,
     exigir_campos_de_proprietario,
+    extract_relation,
     validate_cliente_update_payload,
     validate_fotos_payload,
     validate_imovel_update_payload,
@@ -142,12 +143,27 @@ def _chave_de_ordem(valor: Any) -> tuple[int, str]:
 
 
 def _cliente_casa(valor: Any, regra: Any) -> bool:
+    if isinstance(regra, dict):  # a relation (`historicos`): some ONE entry matches every condition
+        return bool(_entradas_que_casam(valor, regra))
     if not isinstance(regra, list):
         return str(valor or "") == str(regra)
     if len(regra) == 2 and regra[0] in (">=", "<=", ">", "<"):
         v, alvo = str(valor or ""), str(regra[1])
         return bool(v) and {">=": v >= alvo, "<=": v <= alvo, ">": v > alvo, "<": v < alvo}[regra[0]]
     raise NotImplementedError(f"FakeVistaAdapter.list_clientes: filter rule {regra!r}")
+
+
+def _entradas_que_casam(relacao: Any, regras: dict) -> dict[str, dict]:
+    """The entries of a relation that match EVERY condition (dict-keyed like Vista). Measured live 2026-12-22 on `historicos`: the list
+    answers with the relation holding only the matching entries, and text equality ignores case ("Novo Atendimento" for "Novo atendimento").
+    That both conditions hold on the SAME entry is this double's reading; Vista's is not proven (vista.md § 6e)."""
+    def casa(entrada: dict, campo: str, regra: Any) -> bool:
+        if isinstance(regra, list):
+            return _cliente_casa(entrada.get(campo), regra)
+        return str(entrada.get(campo) or "").strip().casefold() == str(regra).strip().casefold()
+
+    entradas = extract_relation({"r": relacao}, "r")
+    return {str(e.get("Codigo") or n): dict(e) for n, e in enumerate(entradas, 1) if all(casa(e, k, v) for k, v in regras.items())}
 
 
 class FakeVistaAdapter:
@@ -270,7 +286,9 @@ class FakeVistaAdapter:
         total = len(achados)
         inicio = max(0, (page - 1) * page_size)
         itens = []
+        relacoes = {k: v for k, v in (filter_ or {}).items() if isinstance(v, dict)}
         for c in achados[inicio : inicio + page_size]:
+            c = {**c, **{k: _entradas_que_casam(c.get(k), v) for k, v in relacoes.items()}}
             itens.append(dict(c) if fields is None else {k: v for k, v in c.items() if k in nomes})
         return itens, {"total": total, "paginas": max(1, (total + page_size - 1) // page_size), "pagina": page, "quantidade": page_size}
 

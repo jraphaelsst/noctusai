@@ -15527,6 +15527,32 @@ END;
 )
 
 
+
+#: Migration 444 -- clients who RETURN become leads too: one fact per (client, entry date), and that fact must name both.
+_M_444 = "444_vista_leads_retornos.sql"
+_SW_444_PROBES: tuple[GuardProbe, ...] = (
+    _sw_junction_probe(
+        probe_id="sw444.vista_leads_eventos.tipo", guard_name="vista_leads_eventos_tipo_check", migration=_M_444,
+        rationale="The log takes only the kinds of fact the reading writes; widening it for returns must not open it to anything else.",
+        fixtures=(), tabelas=_T_441, sqlstate_condition=_CHECK, what="a fact of a kind the reading never writes",
+        ops_sql=f"    INSERT INTO {_S}.vista_leads_eventos (org_id, tipo) VALUES (gen_random_uuid(), 'noc_probe');",
+    ),
+    _sw_junction_probe(
+        probe_id="sw444.vista_leads_eventos.retorno", guard_name="vista_leads_eventos_retorno", migration=_M_444,
+        rationale="A return fact without its date cannot say which return was read: the next run would import that return again.",
+        fixtures=(), tabelas=_T_441, sqlstate_condition=_CHECK, what="a return fact without the date of the return",
+        ops_sql=(f"    INSERT INTO {_S}.vista_leads_eventos (org_id, tipo, vista_codigo, resultado)\n"
+                 "    VALUES (gen_random_uuid(), 'retorno_lido', 'noc-probe', 'importado');"),
+    ),
+    _sw_junction_probe(
+        probe_id="sw444.vista_leads_eventos.retorno_unique", guard_name="uq_vista_leads_retorno_lido", migration=_M_444,
+        rationale="The window overlaps on purpose, so each return is seen several times; this index keeps it ONE lead per client and date.",
+        fixtures=(), tabelas=_T_441, sqlstate_condition=_UNIQ, what="the same return of a Vista client read twice",
+        ops_sql=(f"    INSERT INTO {_S}.vista_leads_eventos (org_id, tipo, vista_codigo, vista_data, resultado)\n"
+                 "    SELECT o.id, 'retorno_lido', 'noc-probe', DATE '2026-12-20', 'importado' FROM (SELECT gen_random_uuid() AS id) o, generate_series(1, 2);"),
+    ),
+)
+
 #: Migration 434 -- the EMPRESA box (numbers, sócio roles, document types, its events) and who takes part in which sale.
 _SW_434_PROBES: tuple[GuardProbe, ...] = (
     _sw434_probe(
@@ -17071,6 +17097,7 @@ DEFAULT_REGISTRY: tuple[GuardProbe, ...] = (
     *_SW_432_PROBES,
     *_SW_434_PROBES,
     *_SW_441_PROBES,
+    *_SW_444_PROBES,
     *_SW_376_PROBES,
     *_SW_381_PROBES,
     *_SW_JULIA_CAPTACAO_PROBES,
