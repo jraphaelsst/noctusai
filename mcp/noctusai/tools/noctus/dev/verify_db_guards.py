@@ -15442,6 +15442,7 @@ _SW_432_PROBES: tuple[GuardProbe, ...] = (
 
 
 _M_434 = "434_empresa_socios_envolvidos.sql"
+_M_443 = "443_registros_excluidos.sql"
 _T_434 = (f"{_S}.empresa_eventos", f"{_S}.processo_envolvidos")
 
 
@@ -15559,17 +15560,17 @@ _SW_434_PROBES: tuple[GuardProbe, ...] = (
         ops_sql=_sw434_evento_ins(dados="'[]'::jsonb"), cond=_CHECK, what="a company event whose data is not an object",
         fixtures=("registry", "empresa"),
     ),
-    _sw434_probe(
-        "eventos.empresa_fk", guard_name="empresa_eventos_empresa_id_fkey",
-        rationale="A company event names a company that exists; an orphan event is history of nothing.",
-        ops_sql=_sw434_evento_ins(empresa_id="gen_random_uuid()"), cond=_FK, what="a company event of a nonexistent company",
-        fixtures=("registry", "empresa"),
+    _sw_junction_probe(
+        probe_id="sw443.eventos.empresa_fk", guard_name="empresa_eventos_sujeito_existe", migration=_M_443,
+        rationale="A company event names a company that exists; an orphan event is history of nothing when it is written; the subject may be deleted later and the history stays (443).",
+        fixtures=("registry", "empresa"), tabelas=_T_434, sqlstate_condition=_FK, what="a company event of a nonexistent company",
+        ops_sql=_sw434_evento_ins(empresa_id="gen_random_uuid()"),
     ),
-    _sw434_probe(
-        "eventos.cliente_fk", guard_name="empresa_eventos_cliente_id_fkey",
-        rationale="A sócio event names a person that exists; an id from nowhere is a sócio nobody can open.",
-        ops_sql=_sw434_evento_ins(cliente_id="gen_random_uuid()"), cond=_FK, what="a sócio event of a nonexistent person",
-        fixtures=("registry", "empresa"),
+    _sw_junction_probe(
+        probe_id="sw443.eventos.cliente_fk", guard_name="empresa_eventos_sujeito_existe", migration=_M_443,
+        rationale="A sócio event names a person that exists; an id from nowhere is a sócio nobody can open when it is written; the subject may be deleted later and the history stays (443).",
+        fixtures=("registry", "empresa"), tabelas=_T_434, sqlstate_condition=_FK, what="a sócio event of a nonexistent person",
+        ops_sql=_sw434_evento_ins(cliente_id="gen_random_uuid()"),
     ),
     _sw434_probe(
         "envolvidos.papel", guard_name="processo_envolvidos_papel_check",
