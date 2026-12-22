@@ -16931,14 +16931,14 @@ _CERT_EVENTOS_PROBES: tuple[GuardProbe, ...] = (
 
 
 def _signup_request_probe(*, guard_name: str, rationale: str, **wrong: str) -> GuardProbe:
-    """Core 136: INSERT one throwaway sign-up request with the `wrong` values (no fixture needed: no FK)."""
+    """Core 136: INSERT one throwaway sign-up request with the `wrong` values (no FK: the only fixture is the table)."""
     values = {"status": "'pending'", "org_type": "'individual'", **wrong}
     return GuardProbe(
         id=f"signup_requests.{guard_name}", product="core", schema="public", guard_name=guard_name, kind="write_refusal",
         migrations=("products/core/backend/migrations/136_signup_requests.sql",), rationale=rationale,
         sql=_do_block(f"""
 BEGIN
-  BEGIN
+{_table_fixture_check('public.signup_requests')}  BEGIN
     INSERT INTO public.signup_requests (org_id, link_digest, resend_digest, expires_at, {", ".join(values)})
     VALUES (gen_random_uuid(), gen_random_uuid()::text, gen_random_uuid()::text, now(), {", ".join(values.values())});
     RAISE EXCEPTION 'NOC_PROBE:permitted: INSERT into public.signup_requests succeeded — the constraint under test did not fire';
