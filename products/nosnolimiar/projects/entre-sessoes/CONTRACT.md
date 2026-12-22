@@ -239,3 +239,48 @@ ciphertext fails. AC16 erasing a client that has finance leaves no entry, photo 
 Go-live list: core sign-up fix + Google flag · exact redirect URLs in Supabase (no wildcard) · core OAuth callback
 refuses patients · backup decided + one restore drill · field-crypto key escrow · RIPD · iPhone home-screen login
 tested on a real device.
+
+## 12 · Mônica's calendar (owner, 2026-12-22) — REPLACES the window/block editor of §3, §7 and §9
+
+Google-Calendar-like: she sees EVERY hour that is hers, taken or free, and clicking an event opens it. A free hour is an
+event she publishes; filling it means putting a patient inside that event. A patient sees only her own sessions, plus
+the free hours offered when she asks to reschedule.
+
+**Tables.** `availability_windows` and `availability_blocks` are DROPPED from the design. Instead:
+- `availability_slots`: recurrence `semanal|unica` · weekday (semanal) or slot_date (unica) · start_time · duration_min
+  · starts_on · ends_on null · status `aberto|preenchido|encerrado` · filled_schedule_id/filled_session_id null
+- `availability_slot_exceptions`: slot_id · occurrence_date · UNIQUE(slot_id, occurrence_date) ("not this week")
+
+Patients stay in the EXISTING `clients` table (Pacientes list/detail); no second patient table is created.
+
+**Free slot (replaces §6's definition).** An occurrence of an `aberto` slot, without exception, that overlaps no live
+session of any client and no future occurrence of an active weekly schedule. AC7 still holds. A one-off reschedule into
+a weekly free slot takes only that date. The hour the patient leaves is NOT published automatically.
+
+**Staff API (`/api/portal-admin/calendar`).**
+
+| Route | Gate | Body → data |
+|---|---|---|
+| `GET ?from=&to=` (≤ 62 days) | staff | `[Event]` |
+| `POST /slots` | admin | `{recurrence, date, start_time, duration_min, ends_on?}` → 201 slot; overlap 409 `HORARIO_OCUPADO` |
+| `PATCH /slots/{id}` | admin | `{start_time?, duration_min?, date?, ends_on?, scope}` |
+| `DELETE /slots/{id}?scope=&date=` | admin | 204 |
+| `POST /slots/{id}/fill` | admin | `{client_id, mode:"semanal"|"unica", date, price_cents?}` → `{schedule_id|null, session_id|null}` |
+| `POST /events` | admin | `{client_id, recurrence, date, start_time, duration_min, price_cents?}` — a taken hour created directly |
+
+`scope` = `esta | esta_e_seguintes | todas`.
+`Event {key, kind:"sessao|previsto|livre", starts_at, duration_min, recurring, client_id, client_name, session_id, schedule_id, slot_id, status, status_label, open_request_id}`
+`previsto` = a future occurrence of a patient's weekly schedule whose session is not created yet (sessions exist only
+one week ahead), so the panorama is complete. Fill `semanal` on a weekly slot creates the client's weekly schedule and
+marks the slot `preenchido`; `unica` creates one session and leaves the weekly slot open on other dates. Fill is one
+transaction or fully compensated: never a schedule with the slot still open, never two patients in one occurrence.
+
+**Screen.** One calendar (week on desktop, day/agenda on phone; month as overview): taken, forecast and free are told
+apart by more than colour. Click an empty hour → create: free hour or a patient's hour, once or weekly. Click a free
+event → details + "Colocar paciente" (search existing or "Nova paciente" inline, which uses the existing create) + edit
++ remove. Click a taken event → the existing session detail (status, reschedule, notes, payment). Drag is optional and
+never the only way. Start from the seed `calendar` organ (`seed/lib/frontend/src/calendar`) and the clients agenda;
+extend by declared additive seams, do not fork.
+
+AC17 patient B never sees A's sessions, nor that an hour is taken, by whom or why. AC18 two concurrent fills of one
+occurrence → one 200, one 409. AC19 the calendar shows a weekly patient three weeks ahead as `previsto`.
