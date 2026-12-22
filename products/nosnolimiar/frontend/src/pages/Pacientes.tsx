@@ -2,22 +2,30 @@
  * `/pacientes/*` -- the seed clients organ (noun "Paciente" comes from the backend's `ClientsConfig`):
  *   - `/pacientes`          the list (search, situação, etiquetas); `?lead=<id>` resolves the patient converted from
  *                           that lead (`GET /api/clients?lead_id=`) and redirects to it;
- *   - `/pacientes/agenda`   "Sessões": the week across every patient (open a session: status, observações, anotações clínicas
- *                           for the therapist only, payment, history) + the month summary;
- *   - `/pacientes/:id`      one patient: Sessões · Atendimento semanal · Financeiro · Dados (`?aba=` keeps the tab in the URL).
+ *   - `/pacientes/agenda`   the calendar: every hour, taken, forecast and free (`./Agenda`) + the month summary;
+ *   - `/pacientes/remarcacoes` the patients' requests to reschedule (`./Remarcacoes`);
+ *   - `/pacientes/:id`      one patient: the organ's tabs + Acesso da paciente · Anotações da paciente (`?aba=`).
  * `isAdmin` is the UX gate only -- the server enforces admin on deletes and payments.
  */
 import * as React from "react";
 import { Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ClientDetailPage, ClientsAgenda, ClientsList, type ClientDetailTab } from "@noctusai/lib";
+import { ClientDetailPage, ClientsList, type ClientDetailExtraTab } from "@noctusai/lib";
 import { Tabs, TabsList, TabsTrigger, useIsOrgAdmin } from "@noctusai/lib/design-system";
 
 import { clientsHooks, PACIENTES_PATH, patientPath } from "@/lib/crm";
+import { Agenda } from "@/pages/Agenda";
+import { Acesso } from "@/pages/paciente/Acesso";
+import { Anotacoes } from "@/pages/paciente/Anotacoes";
+import { Remarcacoes } from "@/pages/Remarcacoes";
 
 const AGENDA_PATH = `${PACIENTES_PATH}/agenda`;
-const TABS: ClientDetailTab[] = ["sessoes", "agenda", "financeiro", "dados"];
+const EXTRA_TABS: ClientDetailExtraTab[] = [
+  { value: "acesso", label: "Acesso da paciente", render: (c) => <Acesso client={c} /> },
+  { value: "anotacoes", label: "Anotações da paciente", render: (c) => <Anotacoes clientId={c.id} /> },
+];
+const TABS = ["sessoes", "agenda", "financeiro", "dados", ...EXTRA_TABS.map((t) => t.value)];
 
-function PacientesHeader({ view }: { view: "lista" | "agenda" }) {
+function PacientesHeader() {
   const navigate = useNavigate();
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -25,10 +33,10 @@ function PacientesHeader({ view }: { view: "lista" | "agenda" }) {
         <h1 className="text-2xl font-bold text-foreground">Pacientes</h1>
         <p className="text-sm text-muted-foreground">Quem você atende: sessões, atendimento semanal e financeiro.</p>
       </div>
-      <Tabs value={view} onValueChange={(v) => navigate(v === "agenda" ? AGENDA_PATH : PACIENTES_PATH)}>
+      <Tabs value="lista" onValueChange={(v) => navigate(v === "agenda" ? AGENDA_PATH : PACIENTES_PATH)}>
         <TabsList aria-label="Visualização dos pacientes">
           <TabsTrigger value="lista" data-testid="pacientes-view-lista">Lista</TabsTrigger>
-          <TabsTrigger value="agenda" data-testid="pacientes-view-agenda">Sessões</TabsTrigger>
+          <TabsTrigger value="agenda" data-testid="pacientes-view-agenda">Agenda</TabsTrigger>
         </TabsList>
       </Tabs>
     </div>
@@ -66,20 +74,9 @@ function Lista() {
   const leadId = params.get("lead");
   return (
     <div className="space-y-4" data-testid="pacientes-page">
-      <PacientesHeader view="lista" />
+      <PacientesHeader />
       {leadId && <LeadRedirect leadId={leadId} />}
       <ClientsList hooks={clientsHooks} onOpenClient={(c) => navigate(patientPath(c.id))} />
-    </div>
-  );
-}
-
-function Agenda() {
-  const navigate = useNavigate();
-  const isAdmin = useIsOrgAdmin();
-  return (
-    <div className="space-y-4" data-testid="pacientes-agenda-page">
-      <PacientesHeader view="agenda" />
-      <ClientsAgenda hooks={clientsHooks} isAdmin={isAdmin} onOpenClient={(id) => navigate(patientPath(id))} />
     </div>
   );
 }
@@ -88,14 +85,15 @@ function Detalhe() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const aba = params.get("aba");
-  const tab = TABS.includes(aba as ClientDetailTab) ? (aba as ClientDetailTab) : "sessoes";
+  const aba = params.get("aba") ?? "";
+  const tab = TABS.includes(aba) ? aba : "sessoes";
   return (
     <ClientDetailPage
       hooks={clientsHooks}
       clientId={id}
       isAdmin={useIsOrgAdmin()}
       tab={tab}
+      extraTabs={EXTRA_TABS}
       onTabChange={(next) => setParams(next === "sessoes" ? {} : { aba: next }, { replace: true })}
       onBack={() => navigate(PACIENTES_PATH)}
       onDeleted={() => navigate(PACIENTES_PATH, { replace: true })}
@@ -108,6 +106,7 @@ export default function Pacientes() {
     <Routes>
       <Route index element={<Lista />} />
       <Route path="agenda" element={<Agenda />} />
+      <Route path="remarcacoes" element={<Remarcacoes />} />
       <Route path=":id" element={<Detalhe />} />
     </Routes>
   );

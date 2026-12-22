@@ -1,12 +1,14 @@
 /**
  * `/configuracoes/*` -- settings, one tab per sub-route (the seed `SectionTabsPage`). Designed to grow: a new
- * section is one entry in `SECTIONS`. Today: Conexões (the WhatsApp QR line, admin only).
+ * section is one entry in `SECTIONS`. Today: Conexões (the WhatsApp QR line) and who may read
+ * the patients' entries, both admin only.
  */
 import { SectionTabsPage, WhatsAppConnectionsPage, type SectionTab } from "@noctusai/lib/components";
 import { useIsOrgAdmin } from "@noctusai/lib/design-system";
-import { Smartphone } from "lucide-react";
+import { BookLock, Smartphone } from "lucide-react";
 
 import { connectionsHooks } from "@/lib/crm";
+import { Leitura } from "@/pages/Leitura";
 
 function Conexoes({ isAdmin }: { isAdmin: boolean }) {
   if (!isAdmin) {
@@ -33,6 +35,7 @@ export default function Configuracoes() {
   const isAdmin = useIsOrgAdmin();
   const sections: SectionTab[] = [
     { key: "conexoes", label: "Conexões", icon: <Smartphone className="h-4 w-4" />, render: () => <Conexoes isAdmin={isAdmin} /> },
+    { key: "leitura", label: "Quem lê as anotações", icon: <BookLock className="h-4 w-4" />, render: () => <Leitura isAdmin={isAdmin} /> },
   ];
   return <SectionTabsPage basePath="/configuracoes" title="Configurações" description="Ajustes da sua conta." sections={sections} />;
 }

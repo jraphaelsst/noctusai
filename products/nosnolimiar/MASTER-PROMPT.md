@@ -34,10 +34,15 @@ products/nosnolimiar/frontend/src/
   App.tsx                 → nav groups Principal / Leads / Pacientes / Gestão / Configurações (status_pagina route keys)
   lib/crm.ts              → the hooks, built once: createLeadsHooks, createWhatsAppInboxHooks, createWhatsAppConnectionsHooks, createOrgSpecsHooks, createClientsHooks
   pages/Leads.tsx         → /leads/* Funil + Lista sharing one filter state
-  pages/Pacientes.tsx     → /pacientes/* seed ClientsList / ClientsAgenda / ClientDetailPage (tab in ?aba=), ?lead= resolves a converted lead
+  lib/portalAdmin.ts      → /api/portal-admin wire types, query keys, refusals in plain words, diary labels
+  lib/agenda.ts           → calendar events -> grid items (clinic zone) + each write's effect on a cached range
+  hooks/usePortalAdmin.ts → access, entries, reschedule requests, calendar, who may read
+  pages/Pacientes.tsx     → /pacientes/* seed ClientsList / ClientDetailPage (tab in ?aba=, + pages/paciente/ Acesso and Anotacoes), ?lead= resolves a converted lead
+  pages/Agenda.tsx        → /pacientes/agenda calendar (seed TimeGrid / MonthView / ScheduleView, drawers in pages/agenda/)
+  pages/Remarcacoes.tsx   → /pacientes/remarcacoes reschedule requests
   pages/Conversas.tsx     → seed WhatsAppInbox, ?chat= deep link, "Ver lead" header slot, `allowDeleteChat` ("Apagar dados", admin; the agent-pause switch is NOT enabled: no agent answers on this inbox)
   pages/Contexto.tsx      → seed OrgSpecsForm
-  pages/Configuracoes.tsx → seed SectionTabsPage (sub-routes), section Conexões (admin only)
+  pages/Configuracoes.tsx → seed SectionTabsPage (sub-routes), sections Conexões and "Quem lê as anotações" (pages/Leitura.tsx), admin only
 ```
 
 ### Database (schema `nosnolimiar`)
