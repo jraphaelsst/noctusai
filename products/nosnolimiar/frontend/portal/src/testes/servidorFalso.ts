@@ -16,10 +16,10 @@ const as = (dias: number, h: number, m = 0) => {
 };
 
 const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
-export function sessaoAuth(segundos = 3600) {
+export function sessaoAuth(segundos = 3600, metodo = "password") {
   const exp = Math.floor(Date.now() / 1000) + segundos;
   return {
-    access_token: `${b64({ alg: "HS256" })}.${b64({ sub: "u1", exp, session_id: "s1" })}.x`,
+    access_token: `${b64({ alg: "HS256" })}.${b64({ sub: "u1", exp, session_id: "s1", amr: [{ method: metodo, timestamp: exp - segundos }] })}.x`,
     refresh_token: "r1",
     token_type: "bearer",
     expires_in: segundos,
@@ -68,6 +68,12 @@ export function criarServidorFalso() {
       { session_starts_at: as(-10, 14, 30), amount_cents: 20000, settled_cents: 20000, due_date: null, status: "settled", overdue: false },
     ] },
     google: false,
+    /** The password stored on her address. A different one than she types = somebody registered first. */
+    senha: "senha-correta",
+    /** How the session in use was opened; a claim needs `password` or `oauth` (contract §14). */
+    metodo: "password",
+    /** What the next e-mail link / Google round trip opens. */
+    metodoDoLink: "email/signup",
     /** Next answer for `"POST /invites/claim"` and the like, once per entry. `"rede"` drops the connection. */
     proximas: {} as Record<string, Array<Resposta | "rede">>,
     chamadas: [] as Chamada[],
@@ -80,6 +86,7 @@ export function criarServidorFalso() {
     if (caminho === "/invites/inspect") return corpo.token === TOKEN_CONVITE ? ok({ status: "valido" }) : erro(404, "CONVITE_INVALIDO");
     if (caminho === "/invites/claim") {
       if (corpo.token !== TOKEN_CONVITE) return erro(404, "CONVITE_INVALIDO");
+      if (!["password", "oauth"].includes(estado.metodo)) return erro(409, "ENTRE_COM_SENHA");
       estado.vinculo = true;
       estado.me = { ...estado.me, status: "aguardando_confirmacao" };
       return ok({ status: "aguardando_confirmacao" });
@@ -166,10 +173,13 @@ export function criarServidorFalso() {
   function acesso(metodo: string, caminho: string, corpo: Record<string, unknown>): Resposta {
     if (caminho === "/settings") return { status: 200, corpo: { external: { google: estado.google } } };
     if (caminho === "/token") {
-      if (corpo.password && corpo.password !== "senha-correta") return { status: 400, corpo: { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" } };
-      return { status: 200, corpo: sessaoAuth() };
+      if (corpo.auth_code) estado.metodo = estado.metodoDoLink;
+      else if (corpo.password && corpo.password !== estado.senha) return { status: 400, corpo: { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" } };
+      else if (corpo.password) estado.metodo = "password";
+      return { status: 200, corpo: sessaoAuth(3600, estado.metodo) };
     }
     if (caminho === "/signup") return { status: 200, corpo: { id: "u1", email: corpo.email, aud: "authenticated", app_metadata: {}, user_metadata: {}, identities: [], created_at: as(0, 9) } };
+    if (caminho === "/user" && corpo.password) estado.senha = corpo.password as string;
     if (caminho === "/user") return { status: 200, corpo: sessaoAuth().user };
     if (caminho === "/logout") return { status: 204 };
     return { status: 200, corpo: {} };

@@ -29,6 +29,20 @@ export function apagarSessaoLocal(): void {
   for (const chave of chaves) if (chave?.startsWith(CHAVE_SESSAO)) localStorage.removeItem(chave);
 }
 
+/** A password or Google opened this session. Anything else in the token's `amr` is an e-mail link. */
+const COM_PROVA = ["password", "oauth"];
+
+/** Was this session opened by a link from an e-mail (confirmation, recovery)? Only picks the screen: the server decides. */
+export function abertaPorLink(token: string): boolean {
+  try {
+    const corpo = (token.split(".")[1] ?? "").replace(/-/g, "+").replace(/_/g, "/");
+    const { amr } = JSON.parse(atob(corpo)) as { amr?: Array<{ method?: string }> };
+    return Array.isArray(amr) && amr.length > 0 && !amr.some((a) => COM_PROVA.includes(a.method ?? ""));
+  } catch {
+    return false; // unreadable: the server answers ENTRE_COM_SENHA and she lands on the same step
+  }
+}
+
 /** Is Google really on at the auth server? Unknown counts as off: a dead button would strand her on an error page. */
 export async function googleLigado(url: string, chave: string): Promise<boolean> {
   const resposta = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: chave } });

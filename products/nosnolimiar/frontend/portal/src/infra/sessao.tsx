@@ -1,13 +1,16 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useDependencias } from "./dependencias";
 import { atividade } from "./atividade";
-import { apagarSessaoLocal } from "./supabase";
+import { recuperacao } from "./enderecoInicial";
+import { abertaPorLink, apagarSessaoLocal } from "./supabase";
 
 export type ProblemaRetorno = "link-vencido" | "outro-navegador" | "google";
 
 export interface Sessao {
   fase: "carregando" | "fora" | "dentro";
   email: string | null;
+  /** An e-mail link opened this session, not a password nor Google: the invite asks for the password first. */
+  porLink: boolean;
   /** She came back from a password-recovery link and may set a new one. */
   recuperando: boolean;
   /** The round trip through Google or an e-mail link failed, and why. */
@@ -16,7 +19,7 @@ export interface Sessao {
   saiuPorTempo: boolean;
 }
 
-const INICIAL: Sessao = { fase: "carregando", email: null, recuperando: false, problema: null, saiuPorTempo: false };
+const INICIAL: Sessao = { fase: "carregando", email: null, porLink: false, recuperando: false, problema: null, saiuPorTempo: false };
 const Contexto = createContext<Sessao>(INICIAL);
 
 function problemaDe(erro: string): ProblemaRetorno {
@@ -32,7 +35,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     const { data } = supabase.auth.onAuthStateChange((evento, atual) => {
       if (evento === "INITIAL_SESSION") return; // the start below decides
       setSessao((antes) =>
-        antes.fase === "carregando" ? antes : { ...antes, fase: atual ? "dentro" : "fora", email: atual?.user.email ?? null },
+        antes.fase === "carregando" ? antes : { ...antes, fase: atual ? "dentro" : "fora", email: atual?.user.email ?? null, porLink: Boolean(atual) && abertaPorLink(atual!.access_token) },
       );
     });
     return () => data.subscription.unsubscribe();
@@ -50,8 +53,10 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         else {
           atividade.registrar();
           recuperando = (data as { redirectType?: string | null }).redirectType === "recovery" || window.location.pathname === "/recuperar-senha";
+          if (recuperando) recuperacao.comecar();
+          else recuperacao.terminar();
         }
-      }
+      } else recuperando = recuperacao.emCurso();
       const { data } = await supabase.auth.getSession();
       let atual = data.session;
       const saiuPorTempo = Boolean(atual) && atividade.expirou(config.minutosSemUso);
@@ -63,8 +68,12 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         atual = null;
       }
       if (atual) atividade.registrar();
-      else atividade.esquecer();
-      setSessao({ fase: atual ? "dentro" : "fora", email: atual?.user.email ?? null, recuperando, problema, saiuPorTempo });
+      else {
+        atividade.esquecer();
+        recuperacao.terminar();
+        recuperando = false;
+      }
+      setSessao({ fase: atual ? "dentro" : "fora", email: atual?.user.email ?? null, porLink: Boolean(atual) && abertaPorLink(atual!.access_token), recuperando, problema, saiuPorTempo });
     })().catch((erro: unknown) => {
       console.error("[sessao] falha ao iniciar", erro instanceof Error ? erro.name : "erro");
       setSessao({ ...INICIAL, fase: "fora" });

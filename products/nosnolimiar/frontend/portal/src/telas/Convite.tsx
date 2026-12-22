@@ -14,6 +14,7 @@ import { useConferirConvite, useUsarConvite } from "../dados/useAcesso";
 import { BotaoGoogle } from "../componentes/BotaoGoogle";
 import { Campo, Carregando, FalarComMonica, Falha, Recusa, RecusaDe, Titulo, useTituloDaPagina } from "../componentes/basicos";
 import { CampoSenha } from "../componentes/CampoSenha";
+import { ConfirmarSenha } from "../componentes/ConfirmarSenha";
 import { FormularioEntrar } from "../componentes/FormularioEntrar";
 import { Moldura } from "../componentes/moldura";
 import { acesso, erros } from "../textos/pendentes";
@@ -77,14 +78,20 @@ function ConviteInvalido() {
   );
 }
 
-/** Signed in, with an invite in hand. Claims by itself only when she signed in from this very page. */
+/**
+ * Signed in, with an invite in hand. Claims by itself only when she signed in from this very page, and never with a
+ * session opened by an e-mail link: there she types her password first (contract §14, AC21).
+ */
 function Ligar() {
-  const { email } = useSessao();
+  const { email, porLink } = useSessao();
   const { supabase } = useDependencias();
   const navegar = useNavigate();
   const usar = useUsarConvite();
   const [recusa, setRecusa] = useState<string | null>(null);
   const comecou = useRef(false);
+  const [pedirSenha, setPedirSenha] = useState(porLink);
+  /** The password was just accepted here: a second ENTRE_COM_SENHA would only send her round in circles. */
+  const senhaAceita = useRef(false);
 
   const esquecerConta = async () => {
     const { error } = await supabase.auth.signOut({ scope: "local" });
@@ -94,6 +101,7 @@ function Ligar() {
 
   const ligar = () => {
     setRecusa(null);
+    setPedirSenha(false);
     usar.mutate(undefined, {
       onSuccess: () => {
         conviteGuardado.esquecer();
@@ -106,6 +114,9 @@ function Ligar() {
           conviteGuardado.esquecer();
           navegar("/entrar?motivo=reautenticar", { replace: true });
           void esquecerConta();
+        } else if (codigo === "ENTRE_COM_SENHA") {
+          if (senhaAceita.current) setRecusa(t.naoLigou);
+          else setPedirSenha(true);
         } else if (codigo === "CONVITE_INVALIDO") {
           conviteGuardado.esquecer();
         } else if (codigo === "CONTA_DE_EQUIPE") {
@@ -116,13 +127,27 @@ function Ligar() {
   };
 
   useEffect(() => {
-    if (comecou.current || !conviteGuardado.deveContinuar()) return;
+    if (comecou.current || porLink || !conviteGuardado.deveContinuar()) return;
     comecou.current = true;
     ligar();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
   }, []);
 
   if (codigoDe(usar.error) === "CONVITE_INVALIDO") return <ConviteInvalido />;
+  if (pedirSenha) {
+    return (
+      <ConfirmarSenha
+        aoEntrar={() => {
+          senhaAceita.current = true;
+          ligar();
+        }}
+        aoTrocar={() => {
+          conviteGuardado.esperarEmail(null);
+          void esquecerConta();
+        }}
+      />
+    );
+  }
   if (usar.isPending || usar.isSuccess) return <><p role="status">{t.ligando}</p><Carregando /></>;
   return (
     <>
@@ -134,6 +159,7 @@ function Ligar() {
       ) : (
         !recusa && <button type="button" className="botao" onClick={ligar}>{t.outraConta.usar}</button>
       )}
+      {recusa === t.naoLigou && <FalarComMonica />}
       <button type="button" className="botao botao--contorno" onClick={() => void esquecerConta()}>{t.outraConta.trocar}</button>
     </>
   );
@@ -141,8 +167,15 @@ function Ligar() {
 
 function CriarOuEntrar() {
   const [modo, setModo] = useState<"criar" | "entrar">("criar");
-  const [enviadoPara, setEnviadoPara] = useState<string | null>(null);
-  if (enviadoPara) return <ConfirmeEmail email={enviadoPara} aoCorrigir={() => setEnviadoPara(null)} aoEntrar={() => { setEnviadoPara(null); setModo("entrar"); }} />;
+  const [enviadoPara, setEnviadoPara] = useState(() => conviteGuardado.email());
+  const [email, setEmail] = useState<string | null>(null);
+  const esperar = (endereco: string | null) => {
+    conviteGuardado.esperarEmail(endereco);
+    setEnviadoPara(endereco);
+  };
+  if (enviadoPara) {
+    return <ConfirmeEmail email={enviadoPara} aoCorrigir={() => esperar(null)} aoEntrar={() => { setEmail(enviadoPara); setEnviadoPara(null); setModo("entrar"); }} />;
+  }
   return (
     <div className="abertura">
       <img src={capa} alt="" width={440} height={782} className="abertura__capa" />
@@ -151,7 +184,7 @@ function CriarOuEntrar() {
         <Titulo>{modo === "criar" ? t.titulo : acesso.entrar.titulo}</Titulo>
         {modo === "criar" && <p>{t.texto}</p>}
         <BotaoGoogle voltarPara="/convite" antes={conviteGuardado.marcarContinuar} />
-        {modo === "criar" ? <CriarConta aoEnviar={setEnviadoPara} /> : <FormularioEntrar antes={conviteGuardado.marcarContinuar} />}
+        {modo === "criar" ? <CriarConta aoEnviar={esperar} /> : <FormularioEntrar antes={conviteGuardado.marcarContinuar} emailInicial={email} comConvite />}
         <button type="button" className="botao botao--texto" onClick={() => setModo(modo === "criar" ? "entrar" : "criar")}>
           {modo === "criar" ? t.jaTenho : t.querCriar}
         </button>

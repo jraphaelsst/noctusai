@@ -48,6 +48,8 @@ export interface ClientDetailPageProps {
   tab?: ClientDetailTab | (string & {});
   onTabChange?: (tab: ClientDetailTab | (string & {})) => void;
   extraTabs?: ClientDetailExtraTab[];
+  /** The host's own delete refusals (a code only that product raises): what it returns replaces the organ's message. */
+  renderDeleteRefusal?: (code: string, client: Client) => React.ReactNode;
 }
 
 /** The status a client is CLOSED with: `encerrado` when configured, else the last configured status. */
@@ -55,13 +57,14 @@ function closedStatus(config: ClientsConfigData | undefined) {
   return config?.statuses.find((s) => s.slug === 'encerrado') ?? config?.statuses[config.statuses.length - 1];
 }
 
-function DataTab({ hooks, client, isAdmin, onDeleted }: { hooks: ClientsHooks; client: Client; isAdmin: boolean; onDeleted?: () => void }) {
+function DataTab({ hooks, client, isAdmin, onDeleted, renderDeleteRefusal }: Pick<ClientDetailPageProps, 'hooks' | 'onDeleted' | 'renderDeleteRefusal'> & { client: Client; isAdmin: boolean }) {
   const confirm = useConfirm();
   const { data: config } = hooks.useClientsConfig();
   const del = hooks.useDeleteClient();
   const update = hooks.useUpdateClient();
   const vars = nounVars(config);
   const [error, setError] = React.useState<string | null>(null);
+  const [refusal, setRefusal] = React.useState<React.ReactNode>(null);
   const [blocked, setBlocked] = React.useState(false);
   const closed = closedStatus(config);
 
@@ -69,11 +72,18 @@ function DataTab({ hooks, client, isAdmin, onDeleted }: { hooks: ClientsHooks; c
     const ok = await confirm({ title: t('data.delete_title', vars), description: t('data.delete_body'), confirmLabel: t('common.delete'), tone: 'danger' });
     if (!ok) return;
     setError(null);
+    setRefusal(null);
     setBlocked(false);
     del.mutate(client.id, {
       onSuccess: () => onDeleted?.(),
       onError: (err) => {
-        setBlocked(apiErrorCode(err)?.toUpperCase() === 'CLIENTE_COM_FINANCEIRO');
+        const code = apiErrorCode(err)?.toUpperCase();
+        const own = code ? renderDeleteRefusal?.(code, client) : null;
+        if (own) {
+          setRefusal(own);
+          return;
+        }
+        setBlocked(code === 'CLIENTE_COM_FINANCEIRO');
         setError(clientsErrorText(err, 'data.delete_error', vars));
       },
     });
@@ -95,6 +105,11 @@ function DataTab({ hooks, client, isAdmin, onDeleted }: { hooks: ClientsHooks; c
       {isAdmin && (
         <div className="space-y-2">
           <FormError message={error} />
+          {refusal && (
+            <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              {refusal}
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             {blocked && closed && client.status !== closed.slug && (
               <Button variant="outline" onClick={closeInstead} disabled={update.isPending} data-testid="client-close-instead">
@@ -112,7 +127,7 @@ function DataTab({ hooks, client, isAdmin, onDeleted }: { hooks: ClientsHooks; c
   );
 }
 
-export function ClientDetailPage({ hooks, clientId, isAdmin = false, onBack, onDeleted, tab: controlled, onTabChange, extraTabs = [] }: ClientDetailPageProps) {
+export function ClientDetailPage({ hooks, clientId, isAdmin = false, onBack, onDeleted, tab: controlled, onTabChange, extraTabs = [], renderDeleteRefusal }: ClientDetailPageProps) {
   const { data: config } = hooks.useClientsConfig();
   const q = hooks.useClient(clientId);
   const [local, setLocal] = React.useState<string>('sessoes');
@@ -205,7 +220,7 @@ export function ClientDetailPage({ hooks, clientId, isAdmin = false, onBack, onD
           <ClientFinanceTab hooks={hooks} client={client} isAdmin={isAdmin} />
         </TabsContent>
         <TabsContent value="dados" className="pt-3">
-          <DataTab hooks={hooks} client={client} isAdmin={isAdmin} onDeleted={onDeleted} />
+          <DataTab hooks={hooks} client={client} isAdmin={isAdmin} onDeleted={onDeleted} renderDeleteRefusal={renderDeleteRefusal} />
         </TabsContent>
         {extraTabs.map((x) => (
           <TabsContent key={x.value} value={x.value} className="pt-3">
