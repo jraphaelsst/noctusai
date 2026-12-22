@@ -74,6 +74,7 @@ _OPEN = ("open", "partial")
 #: `(org_id, client_id)`: raises to refuse deleting a client the host still keeps something about, outside these tables
 DeleteGuard = Callable[[str, str], None]
 _CANCELLED = "cancelled"
+_MOVED = "remarcada"
 
 _CLIENT_FIELDS = (
     "name", "phone", "email", "doc", "birth_date", "status", "tags", "notes",
@@ -890,9 +891,9 @@ class ClientsService:
         The series is untouched: the slot's next occurrence is generated as usual, this one is never regenerated."""
         org_id = str(org_id)
         current = self._session(org_id, session_id)
-        if "remarcada" not in self.config.session_status_slugs:
+        if _MOVED not in self.config.session_status_slugs:
             raise invalid("status", "Esta agenda não tem o status remarcada.", STATUS_INVALIDO)
-        self.update_session(org_id, session_id, {"status": "remarcada"}, user_id=user_id)
+        self.update_session(org_id, session_id, {"status": _MOVED}, user_id=user_id)
         return self.create_session(
             org_id, current["client_id"],
             {"starts_at": starts_at, "duration_min": current["duration_min"], "price_cents": current.get("price_cents"),
@@ -969,7 +970,8 @@ class ClientsService:
         money = self._money(live, self.today())
         return {
             "month": f"{year:04d}-{month:02d}",
-            "sessions": len(rows),
+            # a moved session is counted once, where it now is: the `remarcada` row only marks the hour it left
+            "sessions": len(rows) - by_status.get(_MOVED, 0),
             "by_status": by_status,
             "charged_cents": sum(int(e["amount_cents"]) for e in live),
             "received_cents": money["paid_cents"],
