@@ -198,8 +198,7 @@ describe("the list", () => {
     setPreVendaApi(adaptador({ lista: { todos: "lista_tarefas_passo_livre" } }).api);
     montarLeads("/leads/todos");
     expect(await screen.findByText("Mandar a planta pelo WhatsApp do corretor")).toBeInTheDocument();
-    expect(screen.getAllByText("AP004").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Casa de condomínio com piscina").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("AP004 - Casa de condomínio com piscina").length).toBeGreaterThan(0);     // the reference leads the title (2026-12-21)
   });
 });
 

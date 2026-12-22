@@ -387,7 +387,7 @@ describe("the list", () => {
     montarLeads("/leads");
     const lista = await screen.findByTestId("lista-leads");
     expect(within(lista).getByText("Escolher o corretor")).toBeInTheDocument();
-    expect(within(lista).getByText("Apartamento 3 quartos")).toBeInTheDocument();
+    expect(within(lista).getByText("AP001 - Apartamento 3 quartos")).toBeInTheDocument();     // "REF - condomínio / título" (2026-12-21)
     await waitFor(() => expect(screen.getByRole("tab", { name: /Minhas tarefas/ })).toHaveTextContent("1 para fazer"));
     semCodigoCru(textoVisivel());
   });

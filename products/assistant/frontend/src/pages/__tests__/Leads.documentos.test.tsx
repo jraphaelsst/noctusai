@@ -35,10 +35,12 @@ describe("Documentos of a lead", () => {
   it("shows every lead stage of the template and what is still missing", async () => {
     const { painel } = await abrirDocumentos();
     const g = dados("documentos_lead");
-    for (const e of g.etapas) expect(within(painel).getByRole("heading", { name: new RegExp(e.rotulo) })).toBeInTheDocument();
+    for (const e of g.etapas.filter((x) => x.itens.length > 0)) expect(within(painel).getByRole("heading", { name: new RegExp(e.rotulo) })).toBeInTheDocument();
     const antes = painel.querySelector('[data-etapa="antes_da_visita"]') as HTMLElement;
     expect(within(antes).getByText("Ainda falta")).toBeInTheDocument();
-    expect(painel.querySelector('[data-etapa="credito"]')).not.toBeNull();             // a financed lead: the credit papers are asked
+    // credit approved in the bank's own app: the buyer runs the financing alone, so no credit paper is asked (owner + Marina 2026-12-21)
+    expect(g.etapas.find((x) => x.etapa === "credito")?.itens).toEqual([]);
+    expect(painel.querySelector('[data-etapa="credito"]')).toBeNull();
   });
 
   it("pre-fills who should have collected it with the lead's broker and sends the golden's body", async () => {
