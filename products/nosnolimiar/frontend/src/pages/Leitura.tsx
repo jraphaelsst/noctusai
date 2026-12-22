@@ -6,7 +6,11 @@ import { toast } from "sonner";
 import { useQuando } from "@/hooks/useClinica";
 import { useAutorizarLeitura, useLeitoras } from "@/hooks/usePortalAdmin";
 import { teamHooks } from "@/lib/crm";
-import { textoDaFalha } from "@/lib/portalAdmin";
+import { codigoDe, textoDaFalha } from "@/lib/portalAdmin";
+
+/** Here `SOMENTE_TERAPEUTA` answers support staff acting on the account: only its own admins choose who reads. */
+const textoDaMudanca = (err: unknown) =>
+  codigoDe(err) === "SOMENTE_TERAPEUTA" ? "Só quem administra esta conta escolhe quem lê. O suporte não pode mudar isto." : textoDaFalha(err);
 
 export function Leitura({ isAdmin }: { isAdmin: boolean }) {
   const equipe = teamHooks.useTeamRoster(isAdmin);
@@ -39,7 +43,7 @@ export function Leitura({ isAdmin }: { isAdmin: boolean }) {
   return (
     <WorkScreen data-testid="leitura-page">
       <p>As anotações das pacientes são íntimas. Administrar a conta não basta para ler: autorize só quem atende.</p>
-      {mudar.isError && <WorkAlert>{textoDaFalha(mudar.error)}</WorkAlert>}
+      {mudar.isError && <WorkAlert>{textoDaMudanca(mudar.error)}</WorkAlert>}
       {equipe.data.length === 0 ? (
         <WorkEmpty>Ninguém na equipe ainda. Convide em Gestão, Equipe.</WorkEmpty>
       ) : (

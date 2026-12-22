@@ -104,15 +104,13 @@ export const portalKeys = {
   agenda: (from: string, to: string) => ["portal-admin", "agenda", from, to] as const,
 };
 
+/** Who may read: GET the list, PUT / DELETE one person (both answer the list). */
+export const LEITORAS = `${BASE}/clinicians`;
 /**
- * Routes §11 asks for without naming them (who may read, erase). Provisional until the backend fixes them.
- * NOC-REMEDIATE[portal-admin-routes]: align with the backend's final paths — 2026-12-22
+ * §11 S11 asks for the erase without naming its route, and the backend has not published it yet.
+ * NOC-REMEDIATE[portal-admin-routes]: align with the backend's final erase path — 2026-12-22
  */
-export const ROTAS_PROVISORIAS = {
-  leitoras: `${BASE}/clinicians`,
-  leitora: (userId: string) => `${BASE}/clinicians/${userId}`,
-  apagar: (clientId: string) => `${BASE}/clients/${clientId}/portal-data`,
-};
+export const rotaDeApagar = (clientId: string) => `${BASE}/clients/${clientId}/portal-data`;
 
 export const PEDIDOS_PATH = "/pacientes/remarcacoes";
 export const LEITURA_PATH = "/configuracoes/leitura";
@@ -123,6 +121,7 @@ const POR_CODIGO: Record<string, string> = {
   HORARIO_OCUPADO: "Esse horário já está ocupado. Escolha outro.",
   HORARIO_INDISPONIVEL: "Esse horário já está ocupado. Escolha outro.",
   ESTADO_INVALIDO: "Isto mudou enquanto você olhava. Atualizamos a tela: confira como está agora.",
+  CONTA_JA_VINCULADA: "Esta paciente já tem uma conta ligada ao cadastro. Atualizamos a tela.",
   LIMITE_PILOTO:
     "O período de teste aceita até 3 pacientes com acesso. Para liberar mais, o termo de consentimento precisa ser aprovado por um advogado.",
   SOMENTE_TERAPEUTA: "Só quem foi autorizada pode ler as anotações das pacientes.",

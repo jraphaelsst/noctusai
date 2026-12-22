@@ -382,6 +382,23 @@ describe("Agenda", () => {
     );
   });
 
+  it("on a phone there is no week of seven columns, and the month marks the days with hours", async () => {
+    const media = { matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    vi.stubGlobal("matchMedia", () => media);
+    try {
+      const { unmount } = abrir("/pacientes/agenda?v=semana&d=2026-12-28");
+      expect(await livre()).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Semana" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Dia" })).toHaveAttribute("aria-pressed", "true");
+      unmount();
+      abrir("/pacientes/agenda?v=mes&d=2026-12-28");
+      fireEvent.click(await screen.findByRole("button", { name: "Segunda-feira, 28 de dezembro, com horários" }));
+      expect(screen.getByTestId("where")).toHaveTextContent("v=dia&d=2026-12-28");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("a forecast says why it is not a session yet; pending requests are linked", async () => {
     gets["/api/portal-admin/reschedule"] = { data: [pedido()] };
     abrir(DIA);
@@ -414,10 +431,20 @@ describe("Quem lê as anotações", () => {
     abrirLeitura();
     const linha = await screen.findByTestId("leitora-u1");
     gets["/api/portal-admin/clinicians"] = () => new Promise(() => {});
+    api.put.mockResolvedValueOnce({ data: [{ user_id: "u1", granted_at: "2026-12-22T10:00:00-03:00" }] });
     fireEvent.click(within(linha).getByRole("button", { name: /Autorizar/ }));
     await confirmar("Autorizar leitura");
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith("/api/portal-admin/clinicians", { user_id: "u1" }));
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith("/api/portal-admin/clinicians/u1", {}));
     expect(await within(screen.getByTestId("leitora-u1")).findByRole("button", { name: /Retirar/ })).toBeInTheDocument();
+  });
+
+  it("support acting on the account is told why it cannot authorize anyone", async () => {
+    abrirLeitura();
+    const linha = await screen.findByTestId("leitora-u1");
+    api.put.mockRejectedValueOnce(recusa(403, "SOMENTE_TERAPEUTA"));
+    fireEvent.click(within(linha).getByRole("button", { name: /Autorizar/ }));
+    await confirmar("Autorizar leitura");
+    expect(await screen.findByText(/Só quem administra esta conta/)).toBeInTheDocument();
   });
 
   it("is for admins only", async () => {

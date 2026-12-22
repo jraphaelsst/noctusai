@@ -6,7 +6,7 @@ import { keepPreviousData, useQuery, type QueryKey, type UseQueryResult } from "
 import { comHorario, comHorarioMudado, comPaciente, semHorario, type NovoHorario } from "@/lib/agenda";
 import { api } from "@/lib/api";
 import {
-  BASE, portalKeys, ROTAS_PROVISORIAS, type Acesso, type Alcance, type Convite, type Diario, type EventoDaAgenda, type Leitora, type Pedido,
+  BASE, LEITORAS, portalKeys, rotaDeApagar, type Acesso, type Alcance, type Convite, type Diario, type EventoDaAgenda, type Leitora, type Pedido,
   type Repeticao,
 } from "@/lib/portalAdmin";
 
@@ -75,7 +75,7 @@ export function useAcaoDoAcesso(clientId: string) {
 /** Erases the entries, the photo and the access; the patient's record and money stay. */
 export function useApagarTudo(clientId: string) {
   return useCacheWriteMutation<unknown, void>({
-    mutationFn: () => api.delete(ROTAS_PROVISORIAS.apagar(clientId)),
+    mutationFn: () => api.delete(rotaDeApagar(clientId)),
     targets: [
       {
         queryKey: portalKeys.acesso(clientId),
@@ -206,20 +206,12 @@ export function useRetirarHorario(tz: string) {
 // ---- who may read the entries -----------------------------------------------------------------------
 
 export function useLeitoras(enabled: boolean) {
-  return sinais(useQuery<Leitora[]>({ queryKey: portalKeys.leitoras, queryFn: () => dados(api.get(ROTAS_PROVISORIAS.leitoras)), enabled }));
+  return sinais(useQuery<Leitora[]>({ queryKey: portalKeys.leitoras, queryFn: () => dados(api.get(LEITORAS)), enabled }));
 }
 
 export function useAutorizarLeitura() {
-  return useCacheWriteMutation<unknown, { userId: string; autorizar: boolean }>({
-    mutationFn: ({ userId, autorizar }) => (autorizar ? api.post(ROTAS_PROVISORIAS.leitoras, { user_id: userId }) : api.delete(ROTAS_PROVISORIAS.leitora(userId))),
-    targets: [
-      {
-        queryKey: portalKeys.leitoras,
-        commit: (old: Leitora[] | undefined, _r, { userId, autorizar }) => {
-          const outras = listOps.remove(old, userId, "user_id");
-          return autorizar ? listOps.append(outras, { user_id: userId, granted_at: new Date().toISOString() }) : outras;
-        },
-      },
-    ],
+  return useCacheWriteMutation<Leitora[], { userId: string; autorizar: boolean }>({
+    mutationFn: ({ userId, autorizar }) => dados(autorizar ? api.put(`${LEITORAS}/${userId}`, {}) : api.delete(`${LEITORAS}/${userId}`)),
+    targets: [{ queryKey: portalKeys.leitoras, commit: (_old: Leitora[] | undefined, lista) => lista }],
   });
 }

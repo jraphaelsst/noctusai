@@ -38,7 +38,7 @@ products/nosnolimiar/frontend/src/
   lib/agenda.ts           → calendar events -> grid items (clinic zone) + each write's effect on a cached range
   hooks/usePortalAdmin.ts → access, entries, reschedule requests, calendar, who may read
   pages/Pacientes.tsx     → /pacientes/* seed ClientsList / ClientDetailPage (tab in ?aba=, + pages/paciente/ Acesso and Anotacoes), ?lead= resolves a converted lead
-  pages/Agenda.tsx        → /pacientes/agenda calendar (seed TimeGrid / MonthView / ScheduleView, drawers in pages/agenda/)
+  pages/Agenda.tsx        → /pacientes/agenda calendar (seed TimeGrid / MonthView / ScheduleView; phone: day, list, MiniMonth with marks; drawers in pages/agenda/)
   pages/Remarcacoes.tsx   → /pacientes/remarcacoes reschedule requests
   pages/Conversas.tsx     → seed WhatsAppInbox, ?chat= deep link, "Ver lead" header slot, `allowDeleteChat` ("Apagar dados", admin; the agent-pause switch is NOT enabled: no agent answers on this inbox)
   pages/Contexto.tsx      → seed OrgSpecsForm

@@ -5,7 +5,7 @@
  */
 import * as React from "react";
 import { clientsAddDays as addDays, ClientsMonthSummary, SessionDetailDialog, zonedParts } from "@noctusai/lib";
-import { StagePill, ViewSwitch, WORK_SECONDARY_TRIGGER, WorkButton, WorkHeader, WorkReadError, WorkScreen, WorkSkeleton } from "@noctusai/lib/components";
+import { StagePill, ViewSwitch, WORK_SECONDARY_TRIGGER, WorkButton, WorkHeader, WorkReadError, WorkScreen, WorkSkeleton, WorkTag } from "@noctusai/lib/components";
 import { formatRange, longDate, MiniMonth, monthGrid, MonthView, parseYmd, periodTitle, ScheduleView, shiftPeriod, TimeGrid, viewDays, ymd, type GridItem } from "@noctusai/lib/calendar";
 import { useIsOrgAdmin } from "@noctusai/lib/design-system";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
@@ -14,7 +14,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Janela } from "@/components/Janela";
 import { useAgora, useCelular } from "@/hooks/useClinica";
 import { useAgenda, usePedidos } from "@/hooks/usePortalAdmin";
-import { COR_LIVRE, corDoToken, itemDaAgenda } from "@/lib/agenda";
+import { COR_LIVRE, corDoToken, etiquetaDe, itemDaAgenda } from "@/lib/agenda";
 import { clientsHooks, patientPath } from "@/lib/crm";
 import { PEDIDOS_PATH, type EventoDaAgenda } from "@/lib/portalAdmin";
 import { CriarHorario, HorarioLivre, SessaoPrevista, type Rascunho } from "@/pages/agenda/Gavetas";
@@ -74,7 +74,9 @@ export function Agenda() {
   const agora = useAgora(tz);
   const [params, setParams] = useSearchParams();
   const v = params.get("v");
-  const vista: Vista = VISTAS.some(([o]) => o === v) ? (v as Vista) : celular ? "dia" : "semana";
+  // Seven columns do not fit a phone: there the week is the list, and one day at a time is the grid.
+  const vistas = celular ? VISTAS.filter(([o]) => o !== "semana") : VISTAS;
+  const vista: Vista = vistas.some(([o]) => o === v) ? (v as Vista) : celular ? "dia" : "semana";
   const d = params.get("d") ?? "";
   const hoje = ymd(agora);
   const dia = /^\d{4}-\d{2}-\d{2}$/.test(d) && ymd(parseYmd(d)) === d ? d : hoje;
@@ -101,6 +103,10 @@ export function Agenda() {
     return (agenda.data ?? []).map((e) => itemDaAgenda(e, tz, (s) => corDoToken(cores.get(s ?? "")))).filter((i): i is GridItem => !!i);
   }, [agenda.data, config.data, tz]);
   const abrir = (item: GridItem) => setAberto(eventos.get(item.key) ?? null);
+  const rotuloDoTipo = (key: string) => {
+    const e = eventos.get(key);
+    return e && etiquetaDe({ ...e, open_request_id: null });
+  };
   const comuns = { items: itens, now: agora, onOpen: abrir, onToggleTask: nada };
   const doMes = itens.filter((i) => i.day.slice(0, 7) === dia.slice(0, 7));
 
@@ -118,7 +124,8 @@ export function Agenda() {
             <button type="button" onClick={open} className="flex min-h-11 w-full flex-wrap items-center gap-x-4 gap-y-1 rounded-md px-3 py-2 text-left hover:bg-accent focus-visible:outline-3 focus-visible:outline-primary/55">
               <span className="text-muted-foreground">{formatRange(it)}</span>
               <span className="font-semibold">{it.titulo}</span>
-              <StagePill color={it.cor} label={it.etiqueta} />
+              <StagePill color={it.cor} label={rotuloDoTipo(it.key) ?? it.etiqueta} />
+              {eventos.get(it.key)?.open_request_id && <WorkTag tone="warn">Pediu para remarcar</WorkTag>}
             </button>
           )}
         />
@@ -128,7 +135,7 @@ export function Agenda() {
       const livres = doMes.filter((i) => i.estilo === "livre").length;
       return (
         <div className="space-y-4">
-          <MiniMonth anchor={ancora} now={agora} range={{ from: dia, to: dia }} onPick={(x) => ir({ v: "dia", d: ymd(x) })} />
+          <MiniMonth anchor={ancora} now={agora} range={{ from: "", to: "" }} onPick={(x) => ir({ v: "dia", d: ymd(x) })} marks={new Set(itens.map((i) => i.day))} onMonthChange={(x) => ir({ d: ymd(x) })} />
           <p>Neste mês: {doMes.length - livres} com paciente, {livres} livres. Toque num dia para abrir.</p>
         </div>
       );
@@ -184,7 +191,7 @@ export function Agenda() {
           <button type="button" className={`${WORK_SECONDARY_TRIGGER} px-3`} aria-label="Próximo período" onClick={() => mover(1)}><ChevronRight className="h-5 w-5" aria-hidden="true" /></button>
         </div>
         <h2 className="min-w-0 flex-1 text-lg font-semibold" aria-live="polite">{titulo}</h2>
-        <ViewSwitch options={VISTAS} value={vista} onChange={(x: Vista) => ir({ v: x })} label="Como ver a agenda" />
+        <ViewSwitch options={vistas} value={vista} onChange={(x: Vista) => ir({ v: x })} label="Como ver a agenda" />
       </div>
       <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm" aria-label="Legenda">
         <Marca estilo="border border-l-4 bg-primary/20">Sessão marcada</Marca>
