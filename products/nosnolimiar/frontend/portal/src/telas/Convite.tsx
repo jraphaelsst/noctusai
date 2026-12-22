@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
@@ -11,6 +11,7 @@ import { criarContaSchema } from "../infra/senhas";
 import { useSessao } from "../infra/sessao";
 import { apagarSessaoLocal } from "../infra/supabase";
 import { useConferirConvite, useUsarConvite } from "../dados/useAcesso";
+import { useMe } from "../dados/useMe";
 import { BotaoGoogle } from "../componentes/BotaoGoogle";
 import { Campo, Carregando, FalarComMonica, Falha, Recusa, RecusaDe, Titulo, useTituloDaPagina } from "../componentes/basicos";
 import { CampoSenha } from "../componentes/CampoSenha";
@@ -66,7 +67,12 @@ function ComConvite() {
 }
 
 function ConviteInvalido() {
+  const { fase } = useSessao();
+  const me = useMe({ ativo: fase === "dentro" });
   useEffect(() => conviteGuardado.esquecer(), []);
+  if (fase === "dentro" && me.isPending) return <Carregando />;
+  // Another tab of hers already used this link: her account is the answer, not "ask for a new one".
+  if (me.data && me.data.status !== "sem_vinculo") return <Navigate to="/" replace />;
   return (
     <>
       <Titulo focar>{t.invalido.titulo}</Titulo>
