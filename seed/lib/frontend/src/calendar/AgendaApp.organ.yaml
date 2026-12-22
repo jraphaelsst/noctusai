@@ -12,8 +12,10 @@ known_facts:
   - "Data seam: the AgendaApi interface (api.ts). createRestAgendaApi(http) targets /api/agenda/* + /api/tarefas/*; createFakeAgendaApi() is the in-memory Fake for tests. Every write is a useCacheWriteMutation (hooks.ts): an event is placed into every cached range it overlaps; completion cascades through the cached subtree; a delete removes the subtree."
   - "Guest/contact rows expose a renderContactAction slot (the host plugs its WhatsApp chat button there). Router-agnostic: state/onStateChange let the host keep view/date/mode in the URL."
   - "No reference-product assets: seed tokens only (chart-1..8 for calendar/event colours), lucide icons, pt-BR copy."
+  - "Host items (2026-12-22): a product draws its OWN hours on TimeGrid / MonthView / ScheduleView with GridItem.estilo (marcado / previsto / livre), .etiqueta (the word, said first) and .travado (opens, never dragged); TimeGrid.hideAllDay + cellHint, ScheduleView.renderItem + emptyText. All optional: without them nothing changes. First use: nosnolimiar /pacientes/agenda."
 
-errors_encountered: []
+errors_encountered:
+  - "2026-12-22: TimeGrid listened to pointerup only. A finger that scrolled the grid ended in pointercancel, the gesture stayed 'pressing' and no later tap created anything. Now pointercancel cancels it."
 
 drifts_surfaced:
   - "REST paths in createRestAgendaApi are provisional until the backend contract lands (NOC-REMEDIATE[agenda-rest-contract])."

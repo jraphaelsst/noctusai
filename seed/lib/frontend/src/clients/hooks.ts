@@ -55,6 +55,8 @@ export interface ClientsHooksOptions {
   base?: string;
   /** Base path of the finance organ (its accounts feed the payment dialog; default `/api/finance`). */
   financeBase?: string;
+  /** The host's own views built from sessions / schedules (e.g. a calendar): refreshed after every write that moves them. */
+  sessionInvalidates?: QueryKey[];
 }
 
 export const clientsKeys = {
@@ -112,6 +114,7 @@ function onFirstPage(old: unknown, fn: (rows: Client[]) => Client[] | undefined)
 export function createClientsHooks(api: ClientsApi, options: ClientsHooksOptions = {}) {
   const BASE = options.base ?? '/api/clients';
   const FIN = options.financeBase ?? '/api/finance';
+  const hostViews = options.sessionInvalidates ?? [];
   const unwrap = async <T,>(p: Promise<ClientsEnvelope<T>>): Promise<T> => (await p).data;
 
   // ---- reads -------------------------------------------------------------
@@ -249,7 +252,7 @@ export function createClientsHooks(api: ClientsApi, options: ClientsHooksOptions
 
   // ---- client writes -----------------------------------------------------
   /** What a client edit makes stale beyond its own row: tags, the lead lookup, agenda chips (name). */
-  const clientDerived: QueryKey[] = [clientsKeys.tags, ['clients', 'by-lead'], clientsKeys.sessions];
+  const clientDerived: QueryKey[] = [clientsKeys.tags, ['clients', 'by-lead'], clientsKeys.sessions, ...hostViews];
 
   function useCreateClient() {
     const qc = useQueryClient();
@@ -293,13 +296,13 @@ export function createClientsHooks(api: ClientsApi, options: ClientsHooksOptions
         { queryKey: clientsKeys.sessions, match: 'prefix', optimistic: (old: unknown) => (Array.isArray(old) ? (old as Session[]).filter((s) => s.client_id !== id) : old) },
         { queryKey: clientsKeys.detail(id) },
       ],
-      invalidate: [clientsKeys.tags, ['clients', 'by-lead']],
+      invalidate: [clientsKeys.tags, ['clients', 'by-lead'], ...hostViews],
     });
   }
 
   // ---- session writes ----------------------------------------------------
   /** A session write changes the client's server-derived summary + finance: they refresh with it. */
-  const sessionDerived = (clientId: string): QueryKey[] => [clientsKeys.detail(clientId), clientsKeys.finance(clientId), clientsKeys.lists, clientsKeys.monthSummaries];
+  const sessionDerived = (clientId: string): QueryKey[] => [clientsKeys.detail(clientId), clientsKeys.finance(clientId), clientsKeys.lists, clientsKeys.monthSummaries, ...hostViews];
 
   function useCreateSession() {
     return useCacheWriteMutation<Session, { clientId: string } & SessionInput>({

@@ -232,3 +232,28 @@ describe('client + schedule writes', () => {
     expect(api.patch).toHaveBeenCalledWith('/api/clients/schedules/h1', { active: false });
   });
 });
+
+describe('sessionInvalidates', () => {
+  it('a session, schedule or client write refreshes the host views built from sessions', async () => {
+    const calendar = ['host', 'calendar'] as const;
+    const api = makeApi({
+      'PATCH /api/clients/sessions/s1': env(session({ id: 's1' })),
+      'DELETE /api/clients/schedules/sc1': null,
+      'PATCH /api/clients/c1': env(ana),
+    });
+    const hooks = createClientsHooks(api, { sessionInvalidates: [calendar] });
+    const qc = makeClient();
+    const stale = () => qc.getQueryState(calendar)!.isInvalidated;
+    const fresh = () => qc.setQueryData(calendar, []);
+    const { result } = renderHook(() => ({ s: hooks.useUpdateSession(), sc: hooks.useDeleteSchedule(), c: hooks.useUpdateClient() }), { wrapper: wrapperFor(qc) });
+    fresh();
+    await act(() => result.current.s.mutateAsync({ id: 's1', client_id: 'c1', status: 'realizada' }));
+    expect(stale()).toBe(true);
+    fresh();
+    await act(() => result.current.sc.mutateAsync({ id: 'sc1', client_id: 'c1' }));
+    expect(stale()).toBe(true);
+    fresh();
+    await act(() => result.current.c.mutateAsync({ id: 'c1', name: 'Ana' }));
+    expect(stale()).toBe(true);
+  });
+});

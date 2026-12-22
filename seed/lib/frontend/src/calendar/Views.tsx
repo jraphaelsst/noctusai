@@ -111,15 +111,22 @@ function MonthItem({ item, onOpen, onToggleTask }: { item: GridItem; onOpen: Ite
     );
   }
   return (
-    <button type="button" onClick={(e) => onOpen(item, rectOf(e))} className="flex w-full items-center gap-1 truncate rounded px-1 text-left text-[11px] leading-5 hover:bg-accent">
-      {item.kind === 'tarefa' ? <TaskCircle done={item.concluida} onToggle={() => onToggleTask(item)} title={item.titulo} light={false} /> : <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: item.cor }} aria-hidden />}
+    <button type="button" aria-label={item.etiqueta ? `${item.etiqueta}: ${item.titulo}, ${formatRange(item)}` : undefined} onClick={(e) => onOpen(item, rectOf(e))} className="flex w-full items-center gap-1 truncate rounded px-1 text-left text-[11px] leading-5 hover:bg-accent">
+      {item.kind === 'tarefa' ? <TaskCircle done={item.concluida} onToggle={() => onToggleTask(item)} title={item.titulo} light={false} /> : <span className="h-2 w-2 shrink-0 rounded-full" style={item.estilo && item.estilo !== 'marcado' ? { border: `1.5px ${item.estilo === 'livre' ? 'dashed' : 'solid'} ${item.cor}` } : { background: item.cor }} aria-hidden />}
       <span className="shrink-0 text-muted-foreground">{formatHM(item.start)}</span>
       <span className={cn('truncate', item.concluida && 'line-through')}>{item.titulo}</span>
     </button>
   );
 }
 
-export function ScheduleView({ from, days = 30, items, now, onOpen, onToggleTask }: ItemViewProps & { from: Date; days?: number }) {
+export function ScheduleView({ from, days = 30, items, now, onOpen, onToggleTask, renderItem, emptyText }: ItemViewProps & {
+  from: Date;
+  days?: number;
+  /** Draws one row (the host's own shape, e.g. for a phone); call `open` to open the item. */
+  renderItem?: (item: GridItem, open: (e: React.SyntheticEvent) => void) => React.ReactNode;
+  /** Replaces the "Nada agendado..." sentence. */
+  emptyText?: React.ReactNode;
+}) {
   const rows = Array.from({ length: days }, (_, i) => addDays(from, i))
     .map((d) => ({ d, list: itemsOn(items, ymd(d)) }))
     .filter((r) => r.list.length);
@@ -128,7 +135,7 @@ export function ScheduleView({ from, days = 30, items, now, onOpen, onToggleTask
   let nowMarked = false;
   return (
     <div className="h-full overflow-y-auto p-2" data-testid="agenda-schedule">
-      {rows.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">Nada agendado nos próximos {days} dias. Clique em “Criar” para adicionar um evento.</p>}
+      {rows.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">{emptyText ?? <>Nada agendado nos próximos {days} dias. Clique em “Criar” para adicionar um evento.</>}</p>}
       <ol className="divide-y divide-border">
         {rows.map(({ d, list }) => (
           <li key={ymd(d)} className="flex gap-4 py-2">
@@ -150,11 +157,13 @@ export function ScheduleView({ from, days = 30, items, now, onOpen, onToggleTask
                         <span className="absolute -left-1.5 -top-[5px] h-3 w-3 rounded-full bg-destructive" />
                       </div>
                     )}
+                    {renderItem ? renderItem(it, (e) => onOpen(it, rectOf(e))) : (
                     <button type="button" onClick={(e) => onOpen(it, rectOf(e))} className="flex w-full items-center gap-3 rounded-full px-3 py-1.5 text-left text-sm hover:bg-accent">
                       {it.kind === 'tarefa' ? <TaskCircle done={it.concluida} onToggle={() => onToggleTask(it)} title={it.titulo} light={false} /> : <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: it.cor }} aria-hidden />}
                       <span className="w-36 shrink-0 text-muted-foreground">{it.allDay ? 'Dia inteiro' : formatRange(it)}</span>
                       <span className={cn('truncate', it.concluida && 'line-through')}>{it.titulo}</span>
                     </button>
+                    )}
                   </li>
                 );
               })}

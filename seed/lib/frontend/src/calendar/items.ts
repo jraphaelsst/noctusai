@@ -30,6 +30,23 @@ export interface GridItem {
   hasGuests: boolean;
   evento?: Evento;
   tarefa?: Tarefa;
+  // ---- host items (a product drawing its OWN hours; omitted = the agenda's look and behaviour) ----
+  /** How the item is drawn: tinted (`marcado`), outlined (`previsto`, not a fact yet) or dashed (`livre`, open). Default: solid colour. */
+  estilo?: 'marcado' | 'previsto' | 'livre';
+  /** What the item IS, in words: written on it and said first by screen readers, in place of "Evento". */
+  etiqueta?: string;
+  /** Opens on click, tap or Enter; never dragged nor resized. */
+  travado?: boolean;
+}
+
+/** Colours of an item with an `estilo`: dark text on a light surface, a bar in its colour. */
+export function hostItemStyle(item: Pick<GridItem, 'estilo' | 'cor'>): Record<string, string> {
+  const border = `${item.estilo === 'livre' ? '1.5px dashed' : '1px solid'} ${item.cor}`;
+  return {
+    background: item.estilo === 'marcado' ? `color-mix(in srgb, ${item.cor} 18%, hsl(var(--card)))` : 'hsl(var(--card))',
+    border,
+    ...(item.estilo === 'livre' ? {} : { borderLeft: `4px solid ${item.cor}` }),
+  };
 }
 
 const UNTITLED = '(Sem título)';

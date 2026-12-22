@@ -27,6 +27,15 @@ import type { Client, ClientsConfigData } from './types';
 
 export type ClientDetailTab = 'sessoes' | 'agenda' | 'financeiro' | 'dados';
 
+/** A section the HOST adds after the organ's own tabs (what only that product has). */
+export interface ClientDetailExtraTab {
+  /** Its tab value (and `?aba=` when the host keeps the tab in the URL). */
+  value: string;
+  label: string;
+  /** Mounted only while the tab is open. */
+  render: (client: Client) => React.ReactNode;
+}
+
 export interface ClientDetailPageProps {
   hooks: ClientsHooks;
   clientId: string;
@@ -36,8 +45,9 @@ export interface ClientDetailPageProps {
   /** After a delete (host navigates away). */
   onDeleted?: () => void;
   /** Controlled tab (e.g. from the URL); local state when omitted. */
-  tab?: ClientDetailTab;
-  onTabChange?: (tab: ClientDetailTab) => void;
+  tab?: ClientDetailTab | (string & {});
+  onTabChange?: (tab: ClientDetailTab | (string & {})) => void;
+  extraTabs?: ClientDetailExtraTab[];
 }
 
 /** The status a client is CLOSED with: `encerrado` when configured, else the last configured status. */
@@ -102,14 +112,14 @@ function DataTab({ hooks, client, isAdmin, onDeleted }: { hooks: ClientsHooks; c
   );
 }
 
-export function ClientDetailPage({ hooks, clientId, isAdmin = false, onBack, onDeleted, tab: controlled, onTabChange }: ClientDetailPageProps) {
+export function ClientDetailPage({ hooks, clientId, isAdmin = false, onBack, onDeleted, tab: controlled, onTabChange, extraTabs = [] }: ClientDetailPageProps) {
   const { data: config } = hooks.useClientsConfig();
   const q = hooks.useClient(clientId);
-  const [local, setLocal] = React.useState<ClientDetailTab>('sessoes');
+  const [local, setLocal] = React.useState<string>('sessoes');
   const tab = controlled ?? local;
   const setTab = (next: string) => {
-    if (controlled === undefined) setLocal(next as ClientDetailTab);
-    onTabChange?.(next as ClientDetailTab);
+    if (controlled === undefined) setLocal(next);
+    onTabChange?.(next);
   };
   const vars = nounVars(config);
   const tz = tzOf(config);
@@ -167,12 +177,18 @@ export function ClientDetailPage({ hooks, clientId, isAdmin = false, onBack, onD
         <StatTile label={t('detail.open')} value={formatCents(s.open_cents)} tone={s.overdue_cents > 0 ? 'destructive' : undefined} testId="client-open" />
       </div>
       <Tabs value={tab} onValueChange={setTab}>
+        {/* On a narrow screen the row scrolls sideways instead of overflowing the page. */}
+        <div className="-mx-1 max-w-full overflow-x-auto px-1 pb-1">
         <TabsList aria-label={client.name}>
           <TabsTrigger value="sessoes" data-testid="client-tab-sessoes">{t('detail.tab_sessions')}</TabsTrigger>
           <TabsTrigger value="agenda" data-testid="client-tab-agenda">{t('detail.tab_schedules')}</TabsTrigger>
           <TabsTrigger value="financeiro" data-testid="client-tab-financeiro">{t('detail.tab_finance')}</TabsTrigger>
           <TabsTrigger value="dados" data-testid="client-tab-dados">{t('detail.tab_data')}</TabsTrigger>
+          {extraTabs.map((x) => (
+            <TabsTrigger key={x.value} value={x.value} data-testid={`client-tab-${x.value}`}>{x.label}</TabsTrigger>
+          ))}
         </TabsList>
+        </div>
         <TabsContent value="sessoes" className="pt-3">
           <ClientSessionsTab hooks={hooks} client={client} isAdmin={isAdmin} />
         </TabsContent>
@@ -185,6 +201,11 @@ export function ClientDetailPage({ hooks, clientId, isAdmin = false, onBack, onD
         <TabsContent value="dados" className="pt-3">
           <DataTab hooks={hooks} client={client} isAdmin={isAdmin} onDeleted={onDeleted} />
         </TabsContent>
+        {extraTabs.map((x) => (
+          <TabsContent key={x.value} value={x.value} className="pt-3">
+            {x.render(client)}
+          </TabsContent>
+        ))}
       </Tabs>
     </div>
   );
