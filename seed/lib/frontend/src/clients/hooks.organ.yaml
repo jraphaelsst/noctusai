@@ -13,6 +13,8 @@ known_facts:
   - "Loading contract: read hooks return showSkeleton = isPending && !data and isRefreshing = isFetching && !!data (lying-loading-state.md); never isLoading. Personal reads keyed by id carry no placeholderData."
   - "Dates and times are shown and typed in the ORG zone (format.zonedParts / zonedIso), never the browser's; instants go to the API with the zone's offset."
 
+  - "sessionInvalidates (2026-12-22): query keys of host views built from sessions / schedules (nosnolimiar's calendar), invalidated after every session, schedule and client write."
+
 errors_encountered: []
 
 drifts_surfaced: []

@@ -12,6 +12,7 @@ export {
   paymentStatusOf,
   PAYMENT_STATUS as CLIENT_PAYMENT_STATUS,
   SCHEDULE_STATUS as CLIENT_SCHEDULE_STATUS,
+  todayIn as clientsTodayIn,
   weekStartOf,
   zonedIso,
   zonedParts,
@@ -20,7 +21,7 @@ export { clientsErrorText, nounVars as clientsNounVars } from './parts';
 export { ClientsList } from './ClientsList';
 export type { ClientsListProps } from './ClientsList';
 export { ClientDetailPage } from './ClientDetailPage';
-export type { ClientDetailPageProps, ClientDetailTab } from './ClientDetailPage';
+export type { ClientDetailExtraTab, ClientDetailPageProps, ClientDetailTab } from './ClientDetailPage';
 export { ClientsAgenda } from './ClientsAgenda';
 export type { ClientsAgendaProps } from './ClientsAgenda';
 export { ClientForm, ClientFormDialog } from './ClientForm';

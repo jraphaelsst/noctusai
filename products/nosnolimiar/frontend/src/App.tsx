@@ -11,7 +11,7 @@ import infra from '@noctusai/seed/infra';
 import { stripNavRoutes, type NavGroupWithRoute } from "@noctusai/lib";
 import type { NavGroup } from "@noctusai/lib/design-system";
 import {
-  BookOpenText, Boxes, CalendarDays, Filter, HeartHandshake, Home, Kanban, LayoutDashboard, List, MessageCircle, Settings, Smartphone,
+  BookLock, BookOpenText, Boxes, CalendarClock, CalendarDays, Filter, HeartHandshake, Home, Kanban, LayoutDashboard, List, MessageCircle, Settings, Smartphone,
   Users, Wallet,
 } from "lucide-react";
 
@@ -22,7 +22,7 @@ const AcceptInvite = lazy(() => import("@/pages/AcceptInvite"));
 const ForgotPassword = lazy(() => import("@/pages/ForgotPassword"));
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
 const Leads = lazy(() => import("@/pages/Leads"));
-// Clients organ (seed) -- `/pacientes/*`: list, week agenda, one patient (sessões / agenda fixa / financeiro / dados).
+// Clients organ (seed) -- `/pacientes/*`: list, calendar, reschedule requests, one patient.
 const Pacientes = lazy(() => import("@/pages/Pacientes"));
 const Conversas = lazy(() => import("@/pages/Conversas"));
 const Contexto = lazy(() => import("@/pages/Contexto"));
@@ -61,7 +61,8 @@ const NAV_GROUPS: NavGroupWithRoute[] = [
     icon: HeartHandshake,
     items: [
       { name: "Lista", href: "/pacientes", icon: List, route: "pacientes" },
-      { name: "Sessões", href: "/pacientes/agenda", icon: CalendarDays, route: "pacientes_agenda" },
+      { name: "Agenda", href: "/pacientes/agenda", icon: CalendarDays, route: "pacientes_agenda" },
+      { name: "Pedidos de remarcação", href: "/pacientes/remarcacoes", icon: CalendarClock, route: "pacientes_remarcacoes" },
     ],
   },
   {
@@ -77,7 +78,10 @@ const NAV_GROUPS: NavGroupWithRoute[] = [
     key: "configuracoes",
     label: "Configurações",
     icon: Settings,
-    items: [{ name: "Conexões", href: "/configuracoes/conexoes", icon: Smartphone, route: "conexoes" }],
+    items: [
+      { name: "Conexões", href: "/configuracoes/conexoes", icon: Smartphone, route: "conexoes" },
+      { name: "Quem lê as anotações", href: "/configuracoes/leitura", icon: BookLock, route: "configuracoes_leitura" },
+    ],
   },
 ];
 

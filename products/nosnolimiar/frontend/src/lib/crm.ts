@@ -4,21 +4,24 @@
  * query cache per resource.
  */
 import { createClientsHooks, createLeadsHooks, createWhatsAppConnectionsHooks, createWhatsAppInboxHooks, leadsKeys } from "@noctusai/lib";
-import { createOrgSpecsHooks } from "@noctusai/lib/components";
+import { createOrgSpecsHooks, createTeamHooks } from "@noctusai/lib/components";
 
 import { api, getAuthToken } from "@/lib/api";
+import { portalKeys } from "@/lib/portalAdmin";
 
 /** The agent definition whose org specs the Contexto page edits (Mônica's future lead agent; not activated). */
 export const CONTEXTO_AGENT_KEY = "nosnolimiar-leads";
 
 export const leadsHooks = createLeadsHooks(api);
 /** Pacientes (the seed clients organ over `/api/clients`; the noun "Paciente" is the backend config). */
-export const clientsHooks = createClientsHooks(api);
+export const clientsHooks = createClientsHooks(api, { sessionInvalidates: [portalKeys.agendas] });
 /** A purge deletes / detaches leads: the board and the list refresh with it. */
 export const connectionsHooks = createWhatsAppConnectionsHooks(api, { purgeInvalidates: [leadsKeys.all] });
 export const inboxHooks = createWhatsAppInboxHooks(api, { getAuthToken });
 /** `/api/contexto` is nosnolimiar's own proxy to the agents org specs (it forwards the user's bearer). */
 export const contextoHooks = createOrgSpecsHooks(api, { path: () => "/api/contexto" });
+
+export const teamHooks = createTeamHooks(api);
 
 export const CONVERSAS_PATH = "/conversas";
 export const CONEXOES_PATH = "/configuracoes/conexoes";

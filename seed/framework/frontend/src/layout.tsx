@@ -117,6 +117,10 @@ export interface LayoutEnrichment {
   canEditEmail?: boolean;
   /** Custom profile update handler (overrides default auth.updateUser) */
   onUpdateProfile?: (data: { name: string; email: string; phone: string }) => Promise<void>;
+  /** Sends the user's new photo: adds the photo actions to the avatar menu (return the promise; refresh `userAvatar`). */
+  onUploadPhoto?: (file: File) => Promise<unknown>;
+  /** Removes the user's photo (offered only with `onUploadPhoto`, while there is a `userAvatar`). */
+  onRemovePhoto?: () => Promise<unknown>;
   /** Custom theme persistence callback (e.g. save to DB) */
   onThemePersist?: (theme: string) => void;
   /** Initial theme from DB (overrides localStorage) */
@@ -610,6 +614,8 @@ export function createProductLayout(config: ProductLayoutConfig) {
             canEditEmail={enrichment.canEditEmail}
             onUpdateProfile={handleUpdateProfile}
             onUpdatePassword={handleUpdatePassword}
+            onUploadPhoto={enrichment.onUploadPhoto}
+            onRemovePhoto={enrichment.onRemovePhoto}
           />
         )}
       >

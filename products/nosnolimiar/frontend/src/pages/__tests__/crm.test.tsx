@@ -102,6 +102,7 @@ function route(path: string, q?: Record<string, unknown>): unknown {
   if (p === "/api/clients/tags") return { data: ["online"] };
   if (p === "/api/clients") return { data: q?.lead_id === "l9" ? [] : [PACIENTE], next_cursor: null };
   if (p === "/api/clients/sessions") return { data: [] };
+  if (p === "/api/portal-admin/calendar" || p === "/api/portal-admin/reschedule") return { data: [] };
   if (p === "/api/clients/p1") return { data: PACIENTE };
   if (p === "/api/clients/p1/sessions") return { data: [] };
   if (p === "/api/whatsapp/connections") return [CONNECTION];
@@ -232,10 +233,10 @@ describe("Pacientes", () => {
     expect(await screen.findByTestId("pacientes-lead-sem-paciente")).toBeInTheDocument();
   });
 
-  it("/pacientes/agenda reads one week of sessions", async () => {
+  it("/pacientes/agenda reads one week of the calendar", async () => {
     renderAt("/pacientes/agenda", "/pacientes/*", <Pacientes />);
-    expect(await screen.findByTestId("clients-agenda")).toBeInTheDocument();
-    await waitFor(() => expect(getsTo("/api/clients/sessions").length).toBeGreaterThan(0));
+    expect(await screen.findByTestId("pacientes-agenda-page")).toBeInTheDocument();
+    await waitFor(() => expect(getsTo("/api/portal-admin/calendar").length).toBeGreaterThan(0));
   });
 
   it("/pacientes/:id opens the patient; the tab lives in ?aba=", async () => {

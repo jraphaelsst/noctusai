@@ -6,14 +6,18 @@ organ_version: "1.0"
 validation_status: emerging
 
 known_facts:
-  - "Full-featured header: hamburger toggle (mobile), user HoverCard (avatar/name/role/edit profile/change password), dark/light theme toggle, logout. Products pass user data and callbacks — zero product-specific imports in this component."
+  - "Full-featured header: hamburger toggle (mobile), avatar menu (avatar/name/role/photo/edit profile/change password), dark/light theme toggle, logout. Products pass user data and callbacks — zero product-specific imports in this component."
   - "The header control always signs out (the former logoutBehavior/platformUrl 'redirect' branch was removed 2026-11-08); 'Voltar ao NoctusAI' is a separate, icon-only Sidebar-footer control (aria-label + title; seed BackToCore, 2026-11-08). A product sign-out lands on the product's OWN landing ('/', seed product-landing.ts), not core's."
   - "logoutScope ('global' default | 'local') declares what onLogout revokes; the sign-out label is DERIVED from it via LOGOUT_LABELS (global → 'Sair de todos os dispositivos'). Callers pass the SAME value their onLogout uses (framework layout: one LOGOUT_SCOPE constant for both signOut({scope}) and the Header). Replaced the free-text logoutLabel prop on 2026-10-09."
   - "actions slot enables product-specific content (e.g. NotificationBell) without forking the component. variant prop ('default' | 'dark') controls the header bar color for products with dark sidebar that extends to the header."
   - "5 import sites from @noctusai/lib/design-system in products (core Layout.tsx + 4 more) plus indirect consumption via createProductLayout — highest explicit import count of the shell trio."
   - "Colocated test Header.test.tsx (2026-10-09): label follows logoutScope; redirect is labelled as navigation."
 
-errors_encountered: []
+  - "Avatar menu = a controlled Popover on a real <button> (2026-12-22): opens by tap, click, Enter/Space and mouse hover. A hover opens it in passing (mouse pointers only; leaving closes it after 150 ms; focus never moves); a click, tap, key press or any interaction inside pins it until Esc / outside click."
+  - "onUploadPhoto adds 'Enviar foto' / 'Trocar foto' to the menu (JPG/PNG/WebP up to 5 MB, refusal shown by UploadErro) and onRemovePhoto adds 'Remover foto' while there is an avatar. Both omitted = the menu says nothing about photos. Hosts on createProductLayout pass them through LayoutEnrichment."
+
+errors_encountered:
+  - "2026-12-22: the menu was a Radix HoverCard on a div: a finger could not open it and its controls were out of the tab order (HoverCard sets tabindex -1 on its content), so profile, password, theme and sign-out were unreachable by touch and keyboard. Replaced by the Popover above."
 
 drifts_surfaced:
   - "2026-10-09: the free-text logoutLabel prop let 5 hand-configured core headers diverge (only 1 said 'Sair de todos os dispositivos' while all revoked globally). Fixed by construction: core CoreHeader (one binding) + label derived from logoutScope in this organ. No keeper added: the drift was a free-text label, now impossible; a 'N>=3 identical <Header> configs' keeper would also flag legitimately different configs. The organ keeper (check_canonical_organ_consumption) already covers local re-implementations of Header."

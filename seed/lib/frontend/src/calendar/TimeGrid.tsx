@@ -14,7 +14,7 @@ import * as React from 'react';
 import { cn } from '../utils';
 import { DRAG_IDLE, dragReducer, type DragOutcome } from './drag';
 import type { Draft } from './draft';
-import type { GridItem } from './items';
+import { hostItemStyle, type GridItem } from './items';
 import {
   ALL_DAY_LANE_PX,
   cardHeight,
@@ -55,6 +55,10 @@ export interface TimeGridProps {
   onDayHeader?: (day: Date) => void;
   /** Ref to the draft block (the quick-create popover ignores presses on it). */
   draftRef?: React.Ref<HTMLDivElement>;
+  /** Leave out the all-day row (a host whose items always have an hour). */
+  hideAllDay?: boolean;
+  /** What Enter on an empty day does, for screen readers (default "Enter cria um evento."). */
+  cellHint?: string;
 }
 
 export const paleOf = (cor: string, pct = 22) => `color-mix(in srgb, ${cor} ${pct}%, transparent)`;
@@ -93,10 +97,10 @@ export function allDayLanes(items: GridItem[], days: string[]): { item: GridItem
 }
 
 const itemLabel = (it: GridItem, day: Date) =>
-  `${it.kind === 'evento' ? 'Evento' : it.kind === 'tarefa' ? 'Tarefa' : 'Prazo'}: ${it.titulo}, ${longDate(day)}${it.allDay ? ', dia inteiro' : `, ${formatRange(it)}`}${it.concluida ? ', concluída' : ''}`;
+  `${it.etiqueta ?? (it.kind === 'evento' ? 'Evento' : it.kind === 'tarefa' ? 'Tarefa' : 'Prazo')}: ${it.titulo}, ${longDate(day)}${it.allDay ? ', dia inteiro' : `, ${formatRange(it)}`}${it.concluida ? ', concluída' : ''}`;
 
 export function TimeGrid(props: TimeGridProps) {
-  const { days, items, now, draft, selectedKey, dimPast, onCreate, onOpen, onMove, onResize, onToggleTask, onSelect, onDayHeader, draftRef } = props;
+  const { days, items, now, draft, selectedKey, dimPast, onCreate, onOpen, onMove, onResize, onToggleTask, onSelect, onDayHeader, draftRef, hideAllDay = false, cellHint = 'Enter cria um evento.' } = props;
   const [drag, dispatch] = React.useReducer(dragReducer, DRAG_IDLE);
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const colRefs = React.useRef<(HTMLDivElement | null)[]>([]);
@@ -180,10 +184,14 @@ export function TimeGrid(props: TimeGridProps) {
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    // The browser took the finger's gesture over (a scroll): no `pointerup` will come.
+    const cancel = () => dispatch({ type: 'cancel' });
+    window.addEventListener('pointercancel', cancel);
     window.addEventListener('keydown', key);
     return () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
       window.removeEventListener('keydown', key);
     };
   }, [live, pointAt]);
@@ -196,7 +204,7 @@ export function TimeGrid(props: TimeGridProps) {
     const card = target.closest<HTMLElement>('[data-item-key]');
     if (card) {
       const it = byKey.get(card.dataset.itemKey!);
-      if (!it) return;
+      if (!it || it.travado) return; // a locked item is a plain button: its own click opens it
       e.preventDefault();
       const part = target.closest('[data-resize]') ? 'resize' : 'body';
       // Deadline chips are not draggable (they follow the task).
@@ -227,7 +235,7 @@ export function TimeGrid(props: TimeGridProps) {
       onOpen(it, rectFromEvent(e));
       return;
     }
-    if (!e.altKey || it.kind === 'prazo') return;
+    if (!e.altKey || it.kind === 'prazo' || it.travado) return;
     const dur = it.end - it.start;
     if (e.shiftKey && it.kind === 'evento' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
       e.preventDefault();
@@ -287,7 +295,7 @@ export function TimeGrid(props: TimeGridProps) {
         </div>
       </div>
       {/* All-day row */}
-      <div className="relative z-10 flex border-b border-border shadow-[0_2px_3px_-2px_hsl(var(--foreground)/0.15)]">
+      {!hideAllDay && <div className="relative z-10 flex border-b border-border shadow-[0_2px_3px_-2px_hsl(var(--foreground)/0.15)]">
         <div className="flex w-[57px] shrink-0 items-start justify-end pr-2 pt-1 text-[10px] text-muted-foreground">{gmtLabel(now)}</div>
         <div className="relative grid flex-1" style={{ gridTemplateColumns: cols, minHeight: laneCount * ALL_DAY_LANE_PX + 4 }}>
           {dayKeys.map((k, i) => (
@@ -324,7 +332,7 @@ export function TimeGrid(props: TimeGridProps) {
             </div>
           )}
         </div>
-      </div>
+      </div>}
       {/* Hours */}
       <div ref={scrollRef} className="relative min-h-0 flex-1 overflow-y-auto">
         <div className="flex">
@@ -355,7 +363,7 @@ export function TimeGrid(props: TimeGridProps) {
                   }}
                   role="gridcell"
                   tabIndex={0}
-                  aria-label={`${longDate(d)}. Enter cria um evento.`}
+                  aria-label={`${longDate(d)}. ${cellHint}`}
                   onKeyDown={(e) => onColumnKey(di, e)}
                   className="relative border-l border-border first:border-l-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   style={{
@@ -380,6 +388,14 @@ export function TimeGrid(props: TimeGridProps) {
                         label={itemLabel(it, d)}
                         onKeyDown={(e) => onCardKey(it, e)}
                         onToggle={() => onToggleTask(it)}
+                        onClick={
+                          it.travado
+                            ? (e) => {
+                                onSelect(it.key);
+                                onOpen(it, rectFromEvent(e));
+                              }
+                            : undefined
+                        }
                       />
                     );
                   })}
@@ -444,7 +460,7 @@ function Ghost({ range, title, cor, task }: { range: MinuteRange; title: string;
   );
 }
 
-function TimedCard({ item, depth, zIndex, faded, past, selected, label, onKeyDown, onToggle }: { item: GridItem; depth: number; zIndex: number; faded: boolean; past: boolean; selected: boolean; label: string; onKeyDown: (e: React.KeyboardEvent) => void; onToggle: () => void }) {
+function TimedCard({ item, depth, zIndex, faded, past, selected, label, onKeyDown, onToggle, onClick }: { item: GridItem; depth: number; onClick?: (e: React.MouseEvent) => void; zIndex: number; faded: boolean; past: boolean; selected: boolean; label: string; onKeyDown: (e: React.KeyboardEvent) => void; onToggle: () => void }) {
   const dur = item.end - item.start;
   const isTask = item.kind === 'tarefa';
   const height = cardHeight(isTask ? 30 : dur);
@@ -458,15 +474,17 @@ function TimedCard({ item, depth, zIndex, faded, past, selected, label, onKeyDow
       aria-pressed={selected}
       data-item-key={item.key}
       data-testid={`agenda-item-${item.key}`}
+      data-estilo={item.estilo}
       onKeyDown={onKeyDown}
+      onClick={onClick}
       className={cn(
         'group absolute cursor-pointer overflow-hidden rounded-md px-2 py-0.5 text-xs outline outline-1 outline-card focus-visible:ring-2 focus-visible:ring-ring',
-        done ? 'text-foreground' : 'text-white',
+        done || item.estilo ? 'text-foreground' : 'text-white',
         faded && 'opacity-50',
         past && !faded && 'opacity-60',
         selected && 'ring-2 ring-ring',
       )}
-      style={{ top: cardTop(item.start), height, left: pos.left, width: pos.width, zIndex, background: done ? paleOf(item.cor) : item.cor }}
+      style={{ top: cardTop(item.start), height, left: pos.left, width: pos.width, zIndex, ...(item.estilo ? hostItemStyle(item) : { background: done ? paleOf(item.cor) : item.cor }) }}
     >
       {isTask ? (
         <div className="flex h-full items-center gap-1">
@@ -477,14 +495,16 @@ function TimedCard({ item, depth, zIndex, faded, past, selected, label, onKeyDow
       ) : isCompact(dur) ? (
         <div className="truncate">
           <span className="font-medium">{item.titulo}</span>, {formatHM(item.start)}
+          {item.etiqueta && item.etiqueta !== item.titulo ? <> · <span>{item.etiqueta}</span></> : null}
         </div>
       ) : (
         <>
           <div className="font-medium leading-tight [overflow-wrap:anywhere]">{item.titulo}</div>
+          {item.etiqueta && item.etiqueta !== item.titulo ? <div className="truncate">{item.etiqueta}</div> : null}
           <div className="opacity-90">{formatRange(item)}</div>
         </>
       )}
-      {item.kind === 'evento' && <div data-resize className="absolute inset-x-0 bottom-0 cursor-ns-resize" style={{ height: RESIZE_HANDLE_PX }} aria-hidden />}
+      {item.kind === 'evento' && !item.travado && <div data-resize className="absolute inset-x-0 bottom-0 cursor-ns-resize" style={{ height: RESIZE_HANDLE_PX }} aria-hidden />}
     </div>
   );
 }

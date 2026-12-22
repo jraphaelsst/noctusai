@@ -26,12 +26,9 @@ vi.mock('../NotificationBell', () => ({
   NotificationBell: () => <div data-testid="bell" />,
 }));
 
-/** The logout button lives in the profile HoverCard; open it via the trigger. */
+/** The logout button lives in the avatar menu. */
 function openProfile() {
-  const trigger = screen.getByText('Administrador').closest('div[class*="cursor-pointer"]') as HTMLElement;
-  fireEvent.pointerEnter(trigger, { pointerType: 'mouse' });
-  fireEvent.mouseEnter(trigger);
-  fireEvent.focus(trigger);
+  fireEvent.click(screen.getByRole('button', { name: /Menu da conta/ }));
 }
 
 function renderHeader(actions?: React.ReactNode) {
