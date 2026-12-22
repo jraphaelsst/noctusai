@@ -96,11 +96,11 @@ export function EsqueciSenha() {
                 className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm text-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary"
               />
               {fieldError && (
-                <p id="esqueci-email-erro" className="text-sm text-danger-foreground">{fieldError}</p>
+                <p id="esqueci-email-erro" className="text-sm text-destructive">{fieldError}</p>
               )}
             </div>
             {error && (
-              <div role="alert" className="rounded-md bg-danger-light px-3 py-2 text-sm text-danger-foreground">
+              <div role="alert" className="rounded-md bg-danger-light px-3 py-2 text-sm text-destructive">
                 {error}
                 {blocked && <span> Tente de novo em {secondsLeft}s.</span>}
               </div>

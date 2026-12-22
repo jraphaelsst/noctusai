@@ -351,7 +351,7 @@ function CoreCredentialsForm({ entry, produto, initialError = '', onSignedIn }: 
           </div>
 
           {error && (
-            <div role="alert" className="rounded-md bg-danger-light px-3 py-2 text-sm text-danger-foreground">
+            <div role="alert" className="rounded-md bg-danger-light px-3 py-2 text-sm text-destructive">
               {error}
             </div>
           )}

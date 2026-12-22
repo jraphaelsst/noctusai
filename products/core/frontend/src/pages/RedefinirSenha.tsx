@@ -4,7 +4,7 @@
  * After the reset the user signs in with the new password through core's normal login (so a
  * second factor is never skipped) and continues into the product they came from.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, setRefreshToken, setToken } from '../lib/api';
 import { useAuth } from '../lib/auth-context';
@@ -29,12 +29,11 @@ export function RedefinirSenha() {
   const query = entryQuery(entry);
   const navigate = useNavigate();
   const { refresh } = useAuth();
-  // Read once and take the tokens out of the address bar / history right away.
-  const [tokens] = useState<RecoveryTokens | null>(() => {
-    const t = readRecoveryTokens();
-    if (t) window.history.replaceState(null, '', window.location.pathname + window.location.search);
-    return t;
-  });
+  // Read once, then take the tokens out of the address bar / history. Reading is pure: a render may repeat.
+  const [tokens] = useState<RecoveryTokens | null>(readRecoveryTokens);
+  useEffect(() => {
+    if (tokens) window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  }, [tokens]);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [errors, setErrors] = useState<{ password?: string; confirm?: string }>({});
@@ -126,7 +125,7 @@ export function RedefinirSenha() {
         <Field id="redefinir-senha" label="Nova senha" value={password} onChange={setPassword} error={errors.password} />
         <Field id="redefinir-confirmar" label="Confirmar nova senha" value={confirm} onChange={setConfirm} error={errors.confirm} />
         {error && (
-          <div role="alert" className="rounded-md bg-danger-light px-3 py-2 text-sm text-danger-foreground">
+          <div role="alert" className="rounded-md bg-danger-light px-3 py-2 text-sm text-destructive">
             {error}{' '}
             <Link to={`/login${query}`} className="underline">Ir para o login</Link>
           </div>
@@ -170,7 +169,7 @@ function Field({ id, label, value, onChange, error }: {
         aria-describedby={error ? `${id}-erro` : undefined}
         className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm text-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary"
       />
-      {error && <p id={`${id}-erro`} className="text-sm text-danger-foreground">{error}</p>}
+      {error && <p id={`${id}-erro`} className="text-sm text-destructive">{error}</p>}
     </div>
   );
 }

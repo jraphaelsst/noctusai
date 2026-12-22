@@ -1,5 +1,6 @@
 /** The page the sign-up e-mail opens: proves the address, then continues the journey the person started. */
 import '@testing-library/jest-dom/vitest';
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -65,6 +66,17 @@ describe('confirming', () => {
     expect(await screen.findByText('ana@exemplo.com')).toBeInTheDocument();
     expect(window.location.hash).toBe('');
     expect(h.apiPost).not.toHaveBeenCalled();
+  });
+
+  it('keeps the link through a repeated render, a remount and a page reload', async () => {
+    window.history.replaceState(null, '', '/confirmar-email#token=tok-1');
+    const page = <StrictMode><MemoryRouter><ConfirmarEmail /></MemoryRouter></StrictMode>;
+    const first = render(page);
+    expect(await screen.findByText('ana@exemplo.com')).toBeInTheDocument();
+    first.unmount();
+    render(page);
+    expect(window.location.hash).toBe('');
+    expect(await screen.findByText('ana@exemplo.com')).toBeInTheDocument();
   });
 
   it('sends the password typed HERE, signs in and lands on the home', async () => {

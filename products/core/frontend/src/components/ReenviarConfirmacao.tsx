@@ -49,7 +49,7 @@ export function ReenviarConfirmacao({ token, inicial, rotulo = 'Enviar de novo' 
   return (
     <div className="space-y-3">
       {error && (
-        <div role="alert" className="rounded-md bg-danger-light px-3 py-2 text-sm text-danger-foreground">{error}</div>
+        <div role="alert" className="rounded-md bg-danger-light px-3 py-2 text-sm text-destructive">{error}</div>
       )}
       <p role="status" className="text-sm text-foreground empty:hidden">
         {sent && 'Enviamos um novo link. Abra a mensagem mais recente.'}

@@ -27,9 +27,13 @@ type Tela =
 
 const LINK = 'block w-full h-10 leading-10 rounded-md bg-primary text-center text-sm font-medium text-primary-foreground hover:bg-primary/90';
 
-/** The link carries the token in the fragment, which browsers never send to a server. */
-function tokenDaUrl(): string | null {
-  return new URLSearchParams(window.location.hash.replace(/^#/, '')).get('token');
+/**
+ * The link carries the token in the fragment, which browsers never send to a server. It then moves to this
+ * history entry's state, out of the address bar, so a reload still finds it. Pure: a render may repeat.
+ */
+function tokenDoLink(): string | null {
+  return new URLSearchParams(window.location.hash.replace(/^#/, '')).get('token')
+    ?? (window.history.state as { confirmacao?: string } | null)?.confirmacao ?? null;
 }
 
 function entrada(c: { produto: string | null; next: string | null }): SsoEntry | null {
@@ -53,12 +57,10 @@ function telaDoErro(err: unknown): Tela['em'] | null {
  * the account's, so whoever only typed this address in a sign-up form has no way in.
  */
 export function ConfirmarEmail() {
-  // Read once and take the token out of the address bar / history right away.
-  const [token] = useState(() => {
-    const t = tokenDaUrl();
-    if (t) window.history.replaceState(null, '', window.location.pathname + window.location.search);
-    return t;
-  });
+  const [token] = useState(tokenDoLink);
+  useEffect(() => {
+    if (token) window.history.replaceState({ ...window.history.state, confirmacao: token }, '', window.location.pathname + window.location.search);
+  }, [token]);
   const [tela, setTela] = useState<Tela>(token ? { em: 'carregando' } : { em: 'invalido' });
 
   const carregar = useCallback(async () => {
@@ -118,7 +120,7 @@ export function ConfirmarEmail() {
       return (
         <Shell>
           <p className="text-sm text-foreground">
-            Este link venceu. Podemos enviar outro para <strong className="break-all">{tela.cadastro.email}</strong>.
+            Este link venceu. Podemos enviar outro para <strong className="wrap-anywhere">{tela.cadastro.email}</strong>.
           </p>
           <ReenviarConfirmacao token={token!} rotulo="Enviar um novo link" />
         </Shell>
@@ -224,7 +226,7 @@ function Formulario({ token, cadastro, onTela }: { token: string; cadastro: Cada
     <Shell>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <p className="text-sm text-foreground">
-          Falta pouco: escolha a senha da conta <strong className="break-all">{cadastro.email}</strong>.
+          Falta pouco: escolha a senha da conta <strong className="wrap-anywhere">{cadastro.email}</strong>.
         </p>
         <Campo id="confirmar-nome" label="Seu nome" value={nome} onChange={setNome} autoComplete="name" />
         <Campo id="confirmar-empresa" label="Nome da empresa" value={empresa} onChange={setEmpresa} autoComplete="organization" />
@@ -233,7 +235,7 @@ function Formulario({ token, cadastro, onTela }: { token: string; cadastro: Cada
           autoComplete="new-password" error={erroSenha} hint="Pode ser a mesma que você digitou no cadastro."
         />
         {error && (
-          <div role="alert" className="rounded-md bg-danger-light px-3 py-2 text-sm text-danger-foreground">{error}</div>
+          <div role="alert" className="rounded-md bg-danger-light px-3 py-2 text-sm text-destructive">{error}</div>
         )}
         <button
           type="submit"
@@ -286,7 +288,7 @@ function Campo({ id, label, value, onChange, type = 'text', autoComplete, error,
         aria-describedby={nota ? `${id}-nota` : undefined}
         className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm text-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary"
       />
-      {nota && <p id={`${id}-nota`} className={`text-sm ${error ? 'text-danger-foreground' : 'text-muted-foreground'}`}>{nota}</p>}
+      {nota && <p id={`${id}-nota`} className={`text-sm ${error ? 'text-destructive' : 'text-muted-foreground'}`}>{nota}</p>}
     </div>
   );
 }

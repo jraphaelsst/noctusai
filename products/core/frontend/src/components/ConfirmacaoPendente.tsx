@@ -27,7 +27,7 @@ export function ConfirmacaoPendente({ pendente, onTrocarEmail, onVoltar }: {
       <h2 className="text-lg font-semibold text-foreground">Confirme seu e-mail</h2>
       <p className="text-sm text-foreground">
         {naoSaiu ? 'Falta confirmar o endereço ' : envio ? 'Enviamos um link para ' : 'Sua conta ainda não foi confirmada. Enviamos um link para '}
-        <strong className="break-all">{email}</strong>
+        <strong className="wrap-anywhere">{email}</strong>
         {naoSaiu ? '.' : '. Abra a mensagem e toque no link para ativar a conta.'}
       </p>
       <p className="text-sm text-muted-foreground">
