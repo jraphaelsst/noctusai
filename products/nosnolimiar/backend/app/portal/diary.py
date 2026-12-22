@@ -188,7 +188,7 @@ class DiaryService:
                 changed = {f: v for f, v in pending.items() if shown[f] != v}
                 values = {**self._columns(ctx, entry_id, changed), PENDING: None, "edited_at": now.isoformat()}
                 told = [self._event(ctx, "anotacao_editada", entry_id, now),
-                        notice(ctx.org_id, "anotacao_editada", client_id=ctx.client_id, ref_id=entry_id, whatsapp=False)]
+                        notice(ctx.org_id, "anotacao_editada", client_id=ctx.client_id, ref_id=entry_id)]
             saved = self._change(ctx, row, values, now, told)
             if saved is not None:
                 return self.present(saved)
@@ -208,7 +208,7 @@ class DiaryService:
                    delete(TABLE, {"org_id": ctx.org_id, "client_id": ctx.client_id, "id": entry_id, "status": row["status"]})]
             if row["status"] == CONCLUIDA:
                 ops += [self._event(ctx, "anotacao_apagada", entry_id, now),
-                        notice(ctx.org_id, "anotacao_apagada", client_id=ctx.client_id, ref_id=entry_id, whatsapp=False)]
+                        notice(ctx.org_id, "anotacao_apagada", client_id=ctx.client_id, ref_id=entry_id)]
             try:
                 self.store.apply(ops)
                 return

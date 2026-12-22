@@ -73,7 +73,7 @@ def test_ac4_an_invite_works_once_and_is_stored_only_as_a_hash(w):
     assert (other.status_code, code(other)) == (404, "CONVITE_INVALIDO")
     assert w.events() == ["convite_criado", "convite_usado"]
     [bell] = w.store.select("portal_notices", eq={"org_id": ORG_A})
-    assert (bell["kind"], bell["bell_status"], bell["whatsapp_status"]) == ("conta_aguardando", "pendente", "nao_se_aplica")
+    assert (bell["kind"], bell["bell_status"], bell["whatsapp_status"]) == ("conta_aguardando", "pendente", "pendente")
 
 
 def test_ac12_a_stranger_with_a_valid_link_sees_nothing_before_or_after(w):

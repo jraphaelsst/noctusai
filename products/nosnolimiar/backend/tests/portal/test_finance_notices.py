@@ -85,7 +85,7 @@ def test_the_news_reaches_the_bell_and_the_line_without_a_name(p):
     p.call("ana", "POST", f"/diary/{e['id']}/conclude", {})
     client = Client("WORKING")
     core, rows = deliver(p, whatsapp_channel(lambda: Lines(line()), PHONE, client_factory=lambda **k: client))
-    assert {r["bell_status"] for r in rows} == {"enviado"} and client.sent == [(PHONE, WHATSAPP_TEXT)]
+    assert {r["bell_status"] for r in rows} == {"enviado"} and client.sent == [(PHONE, WHATSAPP_TEXT)] * 2  # the account to confirm, the entry
     [told] = [n for n in core.sent if n["metadata"]["link"].endswith("anotacoes")]
     assert told["metadata"]["link"] == f"/pacientes/{cid}?aba=anotacoes" and told["user_id"] == STAFF["monica"][0]
     assert "Ana" not in str(core.sent) and "segredo" not in str(core.sent)
@@ -102,8 +102,8 @@ def test_ac10_whatsapp_failing_leaves_her_action_saved_and_a_recorded_failure(p,
     assert p.call("ana", "POST", f"/diary/{e['id']}/conclude", {}).status_code == 200
     client = Client(status)
     _, rows = deliver(p, whatsapp_channel(lambda: Lines(*lines), phone, client_factory=lambda **k: client))
-    [failed] = [r for r in rows if r["whatsapp_status"] == "falhou"]
-    assert (failed["kind"], failed["bell_status"], failed["reason"]) == ("anotacao_concluida", "enviado", f"whatsapp:{reason}")
+    assert sorted((r["kind"], r["bell_status"], r["whatsapp_status"], r["reason"]) for r in rows) == [
+        (kind, "enviado", "falhou", f"whatsapp:{reason}") for kind in ("anotacao_concluida", "conta_aguardando")]
     [saved] = p.call("ana", "GET", "/diary").json()["data"]
     assert client.sent == [] and (saved["id"], saved["status"]) == (e["id"], "concluida")
 
@@ -111,7 +111,7 @@ def test_ac10_whatsapp_failing_leaves_her_action_saved_and_a_recorded_failure(p,
 def test_nobody_to_tell_is_a_failure_not_a_success(p):
     p.patient("ana")
     _, rows = deliver(p, whatsapp_channel(lambda: Lines(), PHONE), Core([]))
-    assert rows and {(r["bell_status"], r["reason"]) for r in rows} == {("falhou", "bell:sem_destinatario")}
+    assert rows and {(r["bell_status"], r["reason"]) for r in rows} == {("falhou", "bell:sem_destinatario;whatsapp:linha_desconectada")}
 
 
 def test_the_fake_transport_has_the_calls_the_channel_makes():

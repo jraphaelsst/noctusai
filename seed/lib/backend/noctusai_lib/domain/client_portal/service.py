@@ -255,7 +255,7 @@ class ClientPortalService:
                                                "status": AGUARDANDO, "linked_at": now.isoformat()}),
                     event(org_id, "convite_usado", client_id=client_id, actor_kind=PACIENTE, actor=who.user_id, ref_id=usable["id"],
                           data={"reautenticar": reset}, at=now),
-                    notice(org_id, "conta_aguardando", client_id=client_id, ref_id=account_id, whatsapp=False),
+                    notice(org_id, "conta_aguardando", client_id=client_id, ref_id=account_id),
                 ])
             except PortalConflict:
                 continue  # lost a race: read again and answer from what is there now
@@ -314,7 +314,7 @@ class ClientPortalService:
             update("clients", {"org_id": ctx.org_id, "id": ctx.client_id}, {**changed, "updated_at": now.isoformat()}),
             event(ctx.org_id, "perfil_alterado", client_id=ctx.client_id, actor_kind=PACIENTE, actor=ctx.user_id, ref_id=ctx.account["id"],
                   data={"campos": sorted(changed)}, at=now),
-            notice(ctx.org_id, "perfil_alterado", client_id=ctx.client_id, ref_id=ctx.account["id"], whatsapp=False),
+            notice(ctx.org_id, "perfil_alterado", client_id=ctx.client_id, ref_id=ctx.account["id"]),
         ])
 
     def photo_url(self, ctx: PatientContext) -> Optional[str]:

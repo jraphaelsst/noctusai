@@ -126,7 +126,7 @@ def test_ac6_staff_see_only_what_was_concluded_and_only_marks_of_what_changed(p)
     assert p.store.select(DIARY_TABLE, eq={"org_id": ORG_A}) == []
     data = read(p, cid).json()["data"]
     assert data == {"entries": [], "changes": [{"kind": "apagada", "entry_id": entry["id"], "occurred_at": "2026-12-21T09:00:00-03:00"}]}
-    assert notices(p, cid) == [("anotacao_apagada", "nao_se_aplica"), ("anotacao_concluida", "pendente")]
+    assert notices(p, cid) == [("anotacao_apagada", "pendente"), ("anotacao_concluida", "pendente")]
 
 
 def test_ac20_an_edit_of_a_concluded_entry_is_hers_alone_until_she_publishes_it(p):
@@ -145,7 +145,7 @@ def test_ac20_an_edit_of_a_concluded_entry_is_hers_alone_until_she_publishes_it(
     assert published["happened"] == "versão nova" and published["pending"] is None and published["edited_at"] == "2026-12-21T10:00:00-03:00"
     data = read(p, cid).json()["data"]
     assert (data["entries"][0]["happened"], data["entries"][0]["question_text"]) == ("versão nova", PERGUNTAS["p1"])
-    assert [c["kind"] for c in data["changes"]] == ["editada"] and ("anotacao_editada", "nao_se_aplica") in notices(p, cid)
+    assert [c["kind"] for c in data["changes"]] == ["editada"] and ("anotacao_editada", "pendente") in notices(p, cid)
 
 
 CHANGED = {

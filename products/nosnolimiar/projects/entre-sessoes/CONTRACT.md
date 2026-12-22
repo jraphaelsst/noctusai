@@ -133,7 +133,8 @@ open (either) ─ cancel (patient) → cancelada
 
 ## 8 · Notices to Mônica
 
-- Bell + WhatsApp: new concluded entry, new reschedule request or patient reply. Bell only: entry edited/deleted.
+- Bell + WhatsApp for every kind of notice (owner, 2026-12-22: everything on both, balance later): entry concluded, edited
+  or deleted; reschedule asked, answered, accepted or cancelled; account waiting, profile changed, closure asked.
 - WhatsApp text has no name and no content: "Há uma novidade no Nós no Limiar. Entre no sistema para ver."
 - A notice failure never fails the patient's action, and is recorded as failed (no silent error). Today the clinic
   line has no WhatsApp session, so "not connected" is a normal, visible state.

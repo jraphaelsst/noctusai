@@ -38,7 +38,7 @@ def test_s7_a_profile_edit_says_which_fields_changed_and_tells_the_clinic(w):
     [ev] = w.store.select("portal_events", eq={"org_id": ORG_A, "kind": "perfil_alterado"})
     assert ev["data"] == {"campos": ["birth_date", "name", "phone"]}
     [told] = w.store.select("portal_notices", eq={"org_id": ORG_A, "kind": "perfil_alterado"})
-    assert (told["bell_status"], told["whatsapp_status"]) == ("pendente", "nao_se_aplica")
+    assert (told["bell_status"], told["whatsapp_status"]) == ("pendente", "pendente")
 
 
 def test_an_edit_that_changes_nothing_records_nothing(w):

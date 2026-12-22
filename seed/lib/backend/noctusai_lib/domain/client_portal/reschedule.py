@@ -157,7 +157,7 @@ class RescheduleService:
         row = self._request(ctx.org_id, request_id, REQUEST_OPEN, client_id=ctx.client_id)
         moved, after = self._move(row, "cancelada", {})
         self._apply([moved, self._said(ctx, request_id, "remarcacao_cancelada"),
-                     notice(ctx.org_id, "remarcacao_cancelada", client_id=ctx.client_id, ref_id=request_id, whatsapp=False)])
+                     notice(ctx.org_id, "remarcacao_cancelada", client_id=ctx.client_id, ref_id=request_id)])
         return self.present(after)
 
     def accept(self, ctx: PatientContext, request_id: str) -> dict:
