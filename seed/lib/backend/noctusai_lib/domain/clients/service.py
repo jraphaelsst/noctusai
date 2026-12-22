@@ -71,6 +71,8 @@ MAX_AGENDA_DAYS = 62
 #: the longest clinical note one session takes
 MAX_CLINICAL_NOTE_CHARS = 20_000
 _OPEN = ("open", "partial")
+#: `(org_id, client_id)`: raises to refuse deleting a client the host still keeps something about, outside these tables
+DeleteGuard = Callable[[str, str], None]
 _CANCELLED = "cancelled"
 
 _CLIENT_FIELDS = (
@@ -102,11 +104,14 @@ class ClientsService:
         booking: Optional[FinanceBooking] = None,
         *,
         clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+        delete_guard: Optional[DeleteGuard] = None,
     ) -> None:
+        """`delete_guard`: what else the host keeps about a client (default: nothing); see `delete`."""
         self.store = store
         self.config = config
         self.booking: FinanceBooking = booking if booking is not None else NoopFinanceBooking()
         self._clock = clock
+        self._delete_guard = delete_guard
 
     # -- time ---------------------------------------------------------------------------------------
 
@@ -397,6 +402,7 @@ class ClientsService:
         return self.get(org_id, client_id, is_admin=is_admin)
 
     def delete(self, org_id: str, client_id: str) -> None:
+        """409 when money is linked to her, or when the host's `delete_guard` refuses (it raises its own error)."""
         org_id = str(org_id)
         self._client(org_id, client_id)
         if self.store.booked_sessions_of_client(org_id, str(client_id)):
@@ -404,6 +410,8 @@ class ClientsService:
                 CLIENTE_COM_FINANCEIRO,
                 "Há lançamentos financeiros ligados a este cadastro; altere o status para encerrado em vez de excluir.",
             )
+        if self._delete_guard is not None:
+            self._delete_guard(org_id, str(client_id))
         if not self.store.delete_client(org_id, str(client_id)):
             raise not_found(self.config.noun_singular)
 

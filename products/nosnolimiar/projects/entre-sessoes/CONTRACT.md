@@ -300,3 +300,26 @@ occurrence → one 200, one 409. AC19 the calendar shows a weekly patient three 
   when `overdue_cents > 0` a line inside "Em aberto": "sendo R$ X em atraso". Never two cards adding the same debt.
 - **Header.** The avatar circle (photo or initials) sits beside "Sair" and opens the profile (owner asked for it).
 - **Home.** "Escrever um registro" is visible without scrolling at 360×640.
+
+## 14 · Fixes from the code security review (2026-12-22, before day 1)
+
+- **Claim needs a password login (F1).** With the e-mail identity, `POST /invites/claim` accepts only a session whose sign-in
+  method is `password`. Any other method (confirmation link, recovery link, magic link) → 409 `ENTRE_COM_SENHA`, and the
+  invite stays usable. Someone may have planted a password on her address first; a password login proves the stored one is
+  hers. Portal: after the confirmation or recovery link she types her password once, then the claim runs. The Google
+  path keeps its rule. AC21.
+- **The credential reset leaves nothing behind (F2, F3, F9).** Password replaced before AND after the sessions go; one-time
+  tokens, second factors and pending e-mail/phone changes are cleared too; the function re-counts and raises if anything
+  remains. The privilege pre-check of migration 027 covers every `auth` table it touches. AC22.
+- **Support cannot open the door (F4).** Invite, revoke, confirm, reject, suspend and reactivate require an admin of the
+  clinic itself, like erase and grant. AC23.
+- **Deleting a patient (F5).** The ordinary client delete → 409 `TEM_DADOS_NO_PORTAL` while she has an account, entries, a
+  photo or a key vault; the message sends the staff to "Apagar anotações e acesso" first. AC24.
+- **Granting the reading right rings (F6).** Bell + WhatsApp notice kind `leitura_autorizada`, no names; opens
+  `/configuracoes/leitura`.
+- **Everything she answers is sealed (F7).** `emotions`, `question_id`, `awakened_ids` and `bring` are encrypted like the
+  texts, in drafts, published entries and pending edits. AC25.
+- **Functions (F8).** No function of the schema is executable by `anon` or `authenticated`: tested over the whole schema.
+  `portal_identity` alone may guard only claim and logout (F11).
+- **Erasure and her login.** Erasing ends her access and removes what she wrote; the login itself (e-mail, password) stays,
+  because the address may be used by another NoctusAI product. The staff screen says so.

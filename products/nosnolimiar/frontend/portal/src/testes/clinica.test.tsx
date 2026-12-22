@@ -13,6 +13,8 @@ describe("remarcar", () => {
     tocar(remarcar.enviar);
     expect(await screen.findByText(remarcar.enviado)).toBeInTheDocument();
     expect(servidor.chamadas("POST /reschedule")[0]?.corpo).toEqual({ session_id: "s-proxima", starts_at: servidor.estado.horarios[0]!.starts_at });
+    // The page she is leaving shows the same words for a moment: wait for the home.
+    await screen.findByText(/que bom ter você aqui!/);
     expect(await screen.findByText(remarcar.situacao.aguardando_clinica)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: inicio.remarcar })).toBeNull();
   });

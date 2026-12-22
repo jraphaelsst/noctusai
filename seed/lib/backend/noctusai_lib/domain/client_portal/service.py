@@ -9,6 +9,8 @@
 * A login that already existed when the invite was sent, or that has a second way in, may have been prepared by somebody
   else with her address: every credential but the identity just used dies and she signs in again (`REAUTENTICAR`). A
   staff login is refused before anything is touched.
+* By e-mail, only a session opened with the PASSWORD claims (`ENTRE_COM_SENHA`): an account can be created with her address
+  and a password somebody else chose, and she would only confirm it by opening a link.
 * Every state change writes its intent event in the same transaction. Event `data` never carries text.
 """
 from __future__ import annotations
@@ -19,7 +21,7 @@ import re
 import secrets
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Mapping, Optional
+from typing import Any, Callable, Mapping, Optional, Sequence
 from uuid import uuid4
 
 from noctusai_lib.api.token_link import TokenLinkError, resolve_token_link
@@ -29,7 +31,7 @@ from noctusai_lib.domain.leads.store import as_dt
 from .auth_admin import PortalAuthAdmin
 from .config import ClientPortalConfig, Terms
 from .errors import (
-    CONTA_DE_EQUIPE, DATA_INVALIDA, EMAIL_NAO_CONFIRMADO, LIMITE_PILOTO, REAUTENTICAR, TERMO_DESATUALIZADO, aguardando_confirmacao, conflict,
+    CONTA_DE_EQUIPE, DATA_INVALIDA, EMAIL_NAO_CONFIRMADO, ENTRE_COM_SENHA, LIMITE_PILOTO, REAUTENTICAR, TEM_DADOS_NO_PORTAL, TERMO_DESATUALIZADO, aguardando_confirmacao, conflict,
     conta_ja_vinculada, conta_suspensa, convite_invalido, estado_invalido, forbidden, invalid, not_found,
     sem_vinculo, somente_terapeuta, termo_pendente,
 )
@@ -56,6 +58,8 @@ class PortalIdentity:
     #: the identity used to sign in now (`email`, `google`); None when it cannot be told
     provider: Optional[str] = None
     providers: tuple[str, ...] = ()
+    #: how she signed in, as the auth provider wrote it (`password`, `oauth`, `otp`, `recovery`, ...)
+    method: Optional[str] = None
     token: str = field(default="", repr=False)
 
 
@@ -228,6 +232,8 @@ class ClientPortalService:
         old credentials died: she must sign in again."""
         if not who.email_confirmed:
             raise forbidden(EMAIL_NAO_CONFIRMADO, "Confirme seu e-mail para continuar.")
+        if who.method not in ("password", "oauth"):
+            raise conflict(ENTRE_COM_SENHA, "Entre com seu e-mail e sua senha para abrir o convite.")
         reset = False
         for _ in range(3):
             usable, found = self._open_invite(token)
@@ -464,6 +470,14 @@ class ClientPortalService:
             self.photos.remove_all(org_id, client_id)
         sealer.shred(org_id, client_id, "erasure of the client's texts")  # what a backup still holds is unreadable
 
+    def refuse_client_delete(self, org_id: str, client_id: str, sealer: ClientSealer, *, tables: Sequence[str] = ()) -> None:
+        """The clients organ's `delete_guard`: the ordinary delete cascades over the rows but would leave her photo and her
+        key behind, and nobody could erase them afterwards. `tables`: the product's own with `(org_id, client_id)`."""
+        hers = {"org_id": org_id, "client_id": client_id}
+        if (any(self.store.select(t, eq=hers) for t in ("portal_accounts", *tables))
+                or (self.photos is not None and self.photos.any(org_id, client_id)) or sealer.has_vault(org_id, client_id)):
+            raise conflict(TEM_DADOS_NO_PORTAL, "Este cadastro tem dados no portal. Use antes \"Apagar anotações e acesso\" e depois exclua.")
+
     # -- clinicians ----------------------------------------------------------------------------------
 
     def clinicians(self, org_id: str) -> list[dict]:
@@ -475,11 +489,13 @@ class ClientPortalService:
             raise somente_terapeuta()
 
     def grant_clinician(self, org_id: str, user_id: str, *, actor: Optional[str]) -> None:
+        """Every new grant rings: a reading right given in silence is one nobody would question."""
         grant_id = str(uuid4())
         try:
             self.store.apply([
                 insert("clinician_grants", {"id": grant_id, "org_id": org_id, "user_id": user_id, "granted_by": actor}),
                 event(org_id, "terapeuta_autorizada", actor_kind=EQUIPE, actor=actor, ref_id=user_id, at=self.now()),
+                notice(org_id, "leitura_autorizada", client_id=None, ref_id=grant_id),
             ])
         except PortalConflict:
             return  # already granted

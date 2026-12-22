@@ -11,7 +11,7 @@
     GET    /sessions/{id}/events           -> {data: [event]}          (the session's history, no note text)
     GET|PUT /sessions/{id}/clinical-note [therapist]  -> {data: {body, ...}}   (403 for any other role; 404 if the organ has it off)
     PATCH  /schedules/{id} · DELETE /schedules/{id} (204)
-    GET    /{id} · PATCH /{id} · DELETE /{id} [admin] (204; 409 CLIENTE_COM_FINANCEIRO)
+    GET    /{id} · PATCH /{id} · DELETE /{id} [admin] (204; 409 CLIENTE_COM_FINANCEIRO, or the host's `delete_guard`)
     GET    /{id}/sessions ?from=&to=&status=   -> {data: [session]}  (starts_at desc)
     POST   /{id}/sessions                  -> 201 {data: session}
     GET    /{id}/schedules · POST /{id}/schedules (201)
@@ -41,7 +41,7 @@ from .errors import FILTRO_INVALIDO, invalid
 from .schemas import (
     ClientBody, ClientPatch, ClinicalNoteBody, PaymentBody, RescheduleBody, ScheduleBody, SchedulePatch, SessionBody, SessionPatch,
 )
-from .service import ClientsService
+from .service import ClientsService, DeleteGuard
 from .store import ClientFilters, ClientsStore
 from noctusai_lib.api.access_tiers import access_tier
 
@@ -60,6 +60,7 @@ def create_clients_router(
     tags: Optional[list[str]] = None,
     resolve_org_id: Callable[[Any], str] = str,
     clock: Optional[Callable[[], datetime]] = None,
+    delete_guard: Optional[DeleteGuard] = None,
 ) -> APIRouter:
     router = APIRouter(prefix=prefix, tags=tags or ["clients"])
     # The clinical note is for the therapist ONLY: by default the org admin (`admin_dependency`); a host with a narrower
@@ -70,7 +71,7 @@ def create_clients_router(
         user, _token, raw_org = auth
         booking = booking_factory() if booking_factory else None
         # The clock is the service's seam; the router forwards it so a test can pin "now" (default: wall clock).
-        service = ClientsService(store_factory(), config, booking, **({"clock": clock} if clock else {}))
+        service = ClientsService(store_factory(), config, booking, delete_guard=delete_guard, **({"clock": clock} if clock else {}))
         uid = str(getattr(user, "id", None) or "") or None
         return service, resolve_org_id(raw_org), uid, bool(getattr(auth, "is_admin", False))
 

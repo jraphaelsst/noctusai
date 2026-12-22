@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { Janela } from "@/components/Janela";
 import { useQuando } from "@/hooks/useClinica";
 import { useAcaoDoAcesso, useAcesso, useApagarTudo, useCancelarConvite, useCriarConvite, type AcaoDoAcesso } from "@/hooks/usePortalAdmin";
-import { textoDaFalha, type Convite, type EstadoDoAcesso } from "@/lib/portalAdmin";
+import { textoDaFalhaDeAcesso, type Convite, type EstadoDoAcesso } from "@/lib/portalAdmin";
 
 const ESTADO: Record<EstadoDoAcesso, { rotulo: string; tom: WorkTone }> = {
   sem_acesso: { rotulo: "Sem acesso", tom: "muted" },
@@ -69,13 +69,14 @@ function ApagarTudo({ client, onClose }: { client: Client; onClose: () => void }
     <Janela onClose={onClose} title="Apagar anotações e acesso" semFechar>
       <form onSubmit={enviar} className="space-y-4">
         <p>
-          Isto apaga para sempre todas as anotações de {client.name}, a foto e a conta de acesso. Não dá para desfazer. O cadastro, as sessões e o
-          financeiro continuam.
+          Isto apaga para sempre todas as anotações de {client.name}, a foto e o acesso dela ao Entre Sessões. Não dá para desfazer. O cadastro, as
+          sessões e o financeiro continuam.
         </p>
+        <p>O login dela (e-mail e senha) continua existindo, mas não abre mais nada aqui.</p>
         <WorkField id="apagar-palavra" label="Digite APAGAR para continuar">
           <input {...fieldProps("apagar-palavra")} value={palavra} onChange={(e) => setPalavra(e.target.value)} autoComplete="off" className={WORK_INPUT} />
         </WorkField>
-        {apagar.isError && <WorkAlert>{textoDaFalha(apagar.error, "Não foi possível apagar. Tente de novo.")}</WorkAlert>}
+        {apagar.isError && <WorkAlert>{textoDaFalhaDeAcesso(apagar.error, "Não foi possível apagar. Tente de novo.")}</WorkAlert>}
         <div className="flex flex-wrap gap-2.5">
           <WorkButton type="submit" variant="outline" busy={apagar.isPending} disabled={!pode || apagar.isPending} className="border-destructive font-bold">
             Apagar para sempre
@@ -172,7 +173,7 @@ export function Acesso({ client }: { client: Client }) {
 
         {/* Once shown it stays until used or cancelled: a late refetch must not take away a link that cannot be seen again. */}
         {convite && (a.state === "convidada" || a.state === "sem_acesso") && <LinkDoConvite convite={convite} quando={quando} />}
-        {falha ? <WorkAlert>{textoDaFalha(falha)}</WorkAlert> : null}
+        {falha ? <WorkAlert>{textoDaFalhaDeAcesso(falha)}</WorkAlert> : null}
 
         {isAdmin ? (
           <div className="flex flex-wrap gap-2.5">
@@ -230,7 +231,7 @@ export function Acesso({ client }: { client: Client }) {
       {isAdmin && (
         <WorkCard>
           <h2 className="text-lg font-semibold">Apagar os dados do Entre Sessões</h2>
-          <p>Use quando a paciente pedir para encerrar. Apaga as anotações, a foto e a conta; o cadastro e o financeiro continuam.</p>
+          <p>Use quando a paciente pedir para encerrar. Apaga as anotações, a foto e o acesso. O login dela (e-mail e senha) continua, mas não abre mais nada; o cadastro e o financeiro também continuam.</p>
           <WorkButton type="button" variant="outline" className="border-destructive" onClick={() => setApagando(true)}>
             Apagar anotações e acesso
           </WorkButton>

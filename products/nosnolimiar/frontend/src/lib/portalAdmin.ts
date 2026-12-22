@@ -1,6 +1,6 @@
 /**
  * The staff side of the patients' app: wire types, query keys, official diary labels and what each refusal means in
- * plain words. Contract: `products/nosnolimiar/projects/entre-sessoes/CONTRACT.md` §7, §11 (wins) and §12.
+ * plain words. Contract: `products/nosnolimiar/projects/entre-sessoes/CONTRACT.md` §7, §11 (wins), §12 and §14.
  */
 import { apiErrorCode, apiErrorStatus, describeFailure } from "@noctusai/lib";
 
@@ -116,6 +116,9 @@ export const LEITURA_PATH = "/configuracoes/leitura";
 
 // ---- refusals in plain words ------------------------------------------------------------------------
 
+export const TEM_DADOS_NO_PORTAL =
+  "Esta paciente ainda tem conta, anotações ou foto no Entre Sessões. Use primeiro “Apagar anotações e acesso” na aba “Acesso da paciente”.";
+
 const POR_CODIGO: Record<string, string> = {
   HORARIO_OCUPADO: "Esse horário já está ocupado. Escolha outro.",
   HORARIO_INDISPONIVEL: "Esse horário já está ocupado. Escolha outro.",
@@ -123,6 +126,7 @@ const POR_CODIGO: Record<string, string> = {
   CONTA_JA_VINCULADA: "Esta paciente já tem uma conta ligada ao cadastro. Atualizamos a tela.",
   LIMITE_PILOTO:
     "O período de teste aceita até 3 pacientes com acesso. Para liberar mais, o termo de consentimento precisa ser aprovado por um advogado.",
+  TEM_DADOS_NO_PORTAL,
   SOMENTE_TERAPEUTA: "Só quem foi autorizada pode ler as anotações das pacientes.",
 };
 
@@ -139,6 +143,10 @@ export function textoDaFalha(err: unknown, fallback = "Não foi possível salvar
   if (status === 422) return "Algum dado não foi aceito. Confira as datas e os horários.";
   return status === null || status >= 500 ? `${fallback} ${describeFailure(err)}` : fallback;
 }
+
+/** On the access tab a 403 is about who administers the clinic (contract §14: support cannot open the door), not about reading. */
+export const textoDaFalhaDeAcesso = (err: unknown, fallback?: string): string =>
+  apiErrorStatus(err) === 403 ? "Só quem administra esta clínica pode mudar o acesso da paciente. O suporte não pode fazer isto." : textoDaFalha(err, fallback);
 
 // ---- official diary labels (guia `04-textos-oficiais.md`, verbatim) -----------------------------------
 

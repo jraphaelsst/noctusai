@@ -6,6 +6,15 @@ import { acesso, erros, espera, geral, semConvite, termo } from "../textos/pende
 
 const digitar = (rotulo: string, valor: string) => fireEvent.change(screen.getByLabelText(rotulo), { target: { value: valor } });
 const tocar = (nome: string | RegExp) => fireEvent.click(screen.getByRole("button", { name: nome }));
+const passoSenha = acesso.convite.confirmarSenha;
+async function criarConta() {
+  await screen.findByRole("heading", { name: acesso.convite.titulo });
+  digitar(acesso.campos.email, "ana@example.com");
+  digitar(acesso.campos.senha, "senha-correta");
+  digitar(acesso.campos.repetir, "senha-correta");
+  tocar(acesso.convite.criar);
+  await screen.findByRole("heading", { name: acesso.confirmeEmail.titulo });
+}
 const conviteUrl = `/convite#${TOKEN_CONVITE}`;
 
 describe("convite", () => {
@@ -41,16 +50,137 @@ describe("convite", () => {
     expect(servidor.chamadas("POST auth:/signup")).toHaveLength(0);
   });
 
-  it("claims by itself when she comes back from the confirmation link in the same tab, then waits for the clinic", async () => {
+  // AC-21 (the screen half), the whole way in one tab
+  it("confirmation link: never claims by itself; she types her password once, e-mail filled in, and it is done", async () => {
     servidor.estado.vinculo = false;
+    const primeira = abrir(conviteUrl, { dentro: false });
+    await criarConta();
+    primeira.unmount();
+    abrir("/convite?code=abc", { dentro: false });
+    expect(await screen.findByRole("heading", { name: passoSenha.titulo })).toBeInTheDocument();
+    expect(servidor.chamadas("POST /invites/claim")).toHaveLength(0);
+    expect(screen.getByLabelText(acesso.campos.email)).toHaveValue("ana@example.com");
+    expect(window.location.search).toBe("");
+    digitar(acesso.campos.senha, "senha-correta");
+    tocar(passoSenha.botao);
+    expect(await screen.findByRole("heading", { name: espera.titulo })).toBeInTheDocument();
+    expect(servidor.chamadas("POST /invites/claim")).toHaveLength(1);
+    expect(guardadoNoAparelho()).not.toContain(TOKEN_CONVITE);
+    expect(sessionStorage.getItem("es.convite.email")).toBeNull();
+  });
+
+  // AC-21
+  it("a reload half way comes back to the same step, before and after the confirmation", async () => {
+    servidor.estado.vinculo = false;
+    const primeira = abrir(conviteUrl, { dentro: false });
+    await criarConta();
+    primeira.unmount();
+    const segunda = abrir("/convite", { dentro: false });
+    expect(await screen.findByRole("heading", { name: acesso.confirmeEmail.titulo })).toBeInTheDocument();
+    expect(screen.getByText("ana@example.com")).toBeInTheDocument();
+    segunda.unmount();
+    const terceira = abrir("/convite?code=abc", { dentro: false });
+    await screen.findByRole("heading", { name: passoSenha.titulo });
+    terceira.unmount();
+    abrir("/convite", { dentro: false });
+    expect(await screen.findByRole("heading", { name: passoSenha.titulo })).toBeInTheDocument();
+    digitar(acesso.campos.senha, "senha-correta");
+    tocar(passoSenha.botao);
+    expect(await screen.findByRole("heading", { name: espera.titulo })).toBeInTheDocument();
+  });
+
+  // AC-21
+  it("somebody planted a password: hers is refused, a new one is offered, and it opens the way", async () => {
+    servidor.estado.vinculo = false;
+    servidor.estado.senha = "senha-de-outra-pessoa";
+    sessionStorage.setItem("es.convite", TOKEN_CONVITE);
+    localStorage.setItem("entre-sessoes.auth-code-verifier", JSON.stringify("verificador"));
+    const primeira = abrir("/convite?code=abc", { dentro: false });
+    await screen.findByRole("heading", { name: passoSenha.titulo });
+    digitar(acesso.campos.senha, "a-que-ela-criou");
+    tocar(passoSenha.botao);
+    expect(await screen.findByText(acesso.convite.senhaRecusada.texto)).toBeInTheDocument();
+    expect(servidor.chamadas("POST /invites/claim")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("link", { name: acesso.convite.senhaRecusada.botao }));
+    expect(await screen.findByLabelText(acesso.campos.email)).toHaveValue("ana@example.com");
+    expect(window.location.href).not.toContain("ana");
+    tocar(acesso.recuperar.botao);
+    await screen.findByText(acesso.recuperar.enviado);
+    primeira.unmount();
+
+    // The recovery link, then a reload before she saved the new password.
+    servidor.estado.metodoDoLink = "recovery";
+    const segunda = abrir("/recuperar-senha?code=def", { dentro: false });
+    await screen.findByLabelText(acesso.campos.senhaNova);
+    segunda.unmount();
+    abrir("/recuperar-senha", { dentro: false });
+    fireEvent.change(await screen.findByLabelText(acesso.campos.senhaNova), { target: { value: "senha nova longa" } });
+    digitar(acesso.campos.repetir, "senha nova longa");
+    tocar(acesso.recuperar.salvar);
+    expect(await screen.findByRole("heading", { name: passoSenha.titulo })).toBeInTheDocument();
+    expect(servidor.chamadas("POST /invites/claim")).toHaveLength(0);
+    digitar(acesso.campos.senha, "senha nova longa");
+    tocar(passoSenha.botao);
+    expect(await screen.findByRole("heading", { name: espera.titulo })).toBeInTheDocument();
+    expect(JSON.stringify(servidor.estado.chamadas.filter((c) => c.caminho.startsWith("auth:")))).not.toContain(TOKEN_CONVITE);
+  });
+
+  // AC-21
+  it("another device: the link explains itself, the invite opened there takes her password and claims", async () => {
+    servidor.estado.vinculo = false;
+    const primeira = abrir("/convite?code=abc", { dentro: false });
+    await screen.findByText(acesso.outroNavegador);
+    primeira.unmount();
+    abrir(conviteUrl, { dentro: false });
+    fireEvent.click(await screen.findByRole("button", { name: acesso.convite.jaTenho }));
+    digitar(acesso.campos.email, "ana@example.com");
+    digitar(acesso.campos.senha, "errada");
+    tocar(acesso.entrar.botao);
+    expect(await screen.findByText(acesso.convite.senhaRecusada.texto)).toBeInTheDocument();
+    digitar(acesso.campos.senha, "senha-correta");
+    tocar(acesso.entrar.botao);
+    expect(await screen.findByRole("heading", { name: espera.titulo })).toBeInTheDocument();
+    expect(servidor.chamadas("POST /invites/claim")).toHaveLength(1);
+  });
+
+  // AC-21
+  it("the link opened in a new tab: the invite tapped again goes to the password step", async () => {
+    servidor.estado.vinculo = false;
+    localStorage.setItem("entre-sessoes.auth-code-verifier", JSON.stringify("verificador"));
+    const primeira = abrir("/convite?code=abc", { dentro: false });
+    expect(await screen.findByText(acesso.voltouSemConvite)).toBeInTheDocument();
+    primeira.unmount();
+    abrir(conviteUrl, { dentro: false });
+    expect(await screen.findByRole("heading", { name: passoSenha.titulo })).toBeInTheDocument();
+    expect(servidor.chamadas("POST /invites/claim")).toHaveLength(0);
+  });
+
+  // AC-21
+  it("ENTRE_COM_SENHA goes to the password step with the invite kept, and never round in circles", async () => {
+    servidor.estado.vinculo = false;
+    const recusa = servidor.erro(409, "ENTRE_COM_SENHA");
+    servidor.estado.proximas["POST /invites/claim"] = [recusa, recusa];
+    abrir(conviteUrl);
+    fireEvent.click(await screen.findByRole("button", { name: acesso.convite.outraConta.usar }));
+    expect(await screen.findByRole("heading", { name: passoSenha.titulo })).toBeInTheDocument();
+    expect(sessionStorage.getItem("es.convite")).toBe(TOKEN_CONVITE);
+    digitar(acesso.campos.senha, "senha-correta");
+    tocar(passoSenha.botao);
+    expect(await screen.findByText(acesso.convite.naoLigou)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: geral.falarComMonica })).toBeInTheDocument();
+    expect(servidor.chamadas("POST /invites/claim")).toHaveLength(2);
+    expect(sessionStorage.getItem("es.convite")).toBe(TOKEN_CONVITE);
+  });
+
+  it("back from Google in the same tab, it claims by itself", async () => {
+    servidor.estado.vinculo = false;
+    servidor.estado.metodoDoLink = "oauth";
     sessionStorage.setItem("es.convite", TOKEN_CONVITE);
     sessionStorage.setItem("es.convite.continuar", "1");
     localStorage.setItem("entre-sessoes.auth-code-verifier", JSON.stringify("verificador"));
     abrir("/convite?code=abc", { dentro: false });
     expect(await screen.findByRole("heading", { name: espera.titulo })).toBeInTheDocument();
     expect(servidor.chamadas("POST /invites/claim")).toHaveLength(1);
-    expect(guardadoNoAparelho()).not.toContain(TOKEN_CONVITE);
-    expect(window.location.search).toBe("");
   });
 
   it("asks before linking an account that was already open on this device", async () => {

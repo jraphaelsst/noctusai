@@ -33,6 +33,7 @@ from noctusai_lib.domain.finance import FakeFinanceBooking
 from noctusai_lib.integrations.storage import FakeStorageBackend
 from noctusai_lib.primitives.exceptions import AppException, app_exception_handler, http_exception_handler, validation_exception_handler
 from noctusai_lib.security.field_crypto import ChavesMestras, FakeKeyStore, FieldCrypto, gerar_arquivo_chaves
+from noctusai_lib.testing.auth_schema import AUTH_LOGIN_TABLES_SQL
 from noctusai_lib.testing.pglite import PgliteClient, PgliteRestClient, pglite_available
 
 ORG_A = "5b0e8f7a-1c2d-4e3f-9a8b-7c6d5e4f3a2b"
@@ -69,9 +70,9 @@ def pg_db():
             ALTER DEFAULT PRIVILEGES IN SCHEMA {SCHEMA} GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO authenticated;
             ALTER DEFAULT PRIVILEGES IN SCHEMA {SCHEMA} GRANT ALL ON TABLES TO service_role;
             ALTER DEFAULT PRIVILEGES IN SCHEMA {SCHEMA} GRANT ALL ON SEQUENCES TO authenticated;
-            CREATE TABLE IF NOT EXISTS auth.sessions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid);
             CREATE TABLE IF NOT EXISTS public.noctus_users (id uuid PRIMARY KEY);
             CREATE OR REPLACE FUNCTION public.current_org_id_for(text) RETURNS uuid LANGUAGE sql AS 'SELECT NULL::uuid';""")
+        db.exec(AUTH_LOGIN_TABLES_SQL)
         db.exec(clients_migration(SCHEMA, CLIENTS_CFG))
         db.exec(client_portal_ddl(SCHEMA))
         yield db
@@ -183,7 +184,8 @@ def own_org_admin(a: tuple = Depends(staff_admin)) -> tuple:
 def w(store, clock) -> World:
     # the clients organ on the SAME database as the portal: a batch of ours writes its rows too
     rows = store.clients if isinstance(store, FakePortalStore) else SupabaseClientsStore(store._client, CLIENTS_CFG)
-    clients = ClientsService(rows, CLIENTS_CFG, FakeFinanceBooking(), clock=clock)
+    clients = ClientsService(rows, CLIENTS_CFG, FakeFinanceBooking(), clock=clock,
+                             delete_guard=lambda org_id, client_id: svc.refuse_client_delete(org_id, client_id, sealer))
     auth, storage = FakePortalAuthAdmin(), FakeStorageBackend()
     svc = ClientPortalService(store, clients, ClientPortalConfig(), TERMS, auth, photos=PhotoBox(storage, "photos"), clock=clock)
     crypto = FieldCrypto(FakeKeyStore(), ChavesMestras.from_value(gerar_arquivo_chaves()))

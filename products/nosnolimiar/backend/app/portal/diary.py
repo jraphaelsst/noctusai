@@ -3,8 +3,8 @@
 * A draft is hers alone. Concluding shows it to the clinicians who were granted by name. Editing a concluded entry only
   stores a pending edit, hers alone too: they keep reading the published text until she concludes again. A published edit
   and a delete leave their date behind, never the previous text. Deleting is a real DELETE.
-* What she types is sealed (`ClientSealer`) and leaves this module only in the answer to her or to a clinician: events and
-  notices carry ids.
+* What she types and what she picks is sealed (`ClientSealer`), every pick padded to one size so that the size tells nothing,
+  and leaves this module only in the answer to her or to a clinician: events and notices carry ids.
 * Every write also touches her account row, which must still be `ativa`: an erasure running at the same moment either
   waits for the entry and takes it, or makes the write fail.
 """
@@ -23,7 +23,7 @@ from noctusai_lib.domain.client_portal.store import Op, delete, insert, update
 from noctusai_lib.domain.leads.store import as_dt
 
 from app.portal.catalogo import PERGUNTAS
-from app.portal.diary_sql import DIARY_TABLE as TABLE, PENDING, TEXT_COLUMNS as TEXTS
+from app.portal.diary_sql import CHOICE_COLUMNS as CHOICES, DIARY_TABLE as TABLE, PENDING, TEXT_COLUMNS as TEXTS
 
 RASCUNHO, CONCLUIDA = "rascunho", "concluida"
 ANOTACAO_INCOMPLETA = "ANOTACAO_INCOMPLETA"
@@ -32,6 +32,9 @@ FIELDS = ("happened", "mind", "emotions", "did", "question_id", "answer", "awake
 _REQUIRED = ("happened", "question_id", "bring")
 _CHANGES = {"anotacao_editada": "editada", "anotacao_apagada": "apagada"}
 _TRIES = 3
+_LISTS = ("emotions", "awakened_ids")
+#: longer than any pick; JSON ignores the spaces after it
+_CHOICE_SIZE = 512
 
 
 def _incomplete(fields: Sequence[str]) -> ClientPortalError:
@@ -74,10 +77,15 @@ class DiaryService:
         return {
             "id": rid, "status": row["status"], "session_id": str(row["session_id"]) if row.get("session_id") else None,
             **{c: self.sealer.open(org_id, TABLE, rid, c, row.get(c)) for c in TEXTS},
-            **{c: row.get(c) for c in ("question_id", "question_text", "bring")},
-            **{c: list(row.get(c) or []) for c in ("emotions", "awakened_ids")},
+            **{c: self._choice(c, self.sealer.open(org_id, TABLE, rid, c, row.get(c))) for c in CHOICES},
             **{c: self.portal.local(row.get(c)) for c in ("created_at", "updated_at", "concluded_at", "edited_at")},
         }
+
+    @staticmethod
+    def _choice(column: str, opened: Optional[str]) -> Any:
+        if opened is None:
+            return [] if column in _LISTS else None
+        return json.loads(opened)
 
     def own(self, ctx: PatientContext) -> list[dict]:
         return [self.present(r) for r in self._rows(ctx)]
@@ -100,7 +108,7 @@ class DiaryService:
     def _clean(data: Mapping[str, Any]) -> dict[str, Any]:
         """What was sent, as the entry shows it (a blank text is no text)."""
         out = {k: ((v if v and v.strip() else None) if k in TEXTS else v) for k, v in data.items()}
-        out.update({k: list(out[k] or []) for k in ("emotions", "awakened_ids") if k in out})
+        out.update({k: list(out[k] or []) for k in _LISTS if k in out})
         return out
 
     @staticmethod
@@ -110,12 +118,13 @@ class DiaryService:
         return {**fields, "question_text": PERGUNTAS[fields["question_id"]] if fields["question_id"] else None}
 
     def _columns(self, ctx: PatientContext, entry_id: str, fields: Mapping[str, Any]) -> dict[str, Any]:
-        fields = self._with_question(fields)
-        return {**fields, **self.sealer.seal(ctx.org_id, ctx.client_id, TABLE, entry_id, {k: v for k, v in fields.items() if k in TEXTS})}
+        """Every field she fills in, sealed. Nothing picked is stored like nothing typed: NULL."""
+        clear = {k: (json.dumps(v).ljust(_CHOICE_SIZE) if v else None) if k in CHOICES else v for k, v in self._with_question(fields).items()}
+        return self.sealer.seal(ctx.org_id, ctx.client_id, TABLE, entry_id, clear)
 
     def create(self, ctx: PatientContext, data: Mapping[str, Any]) -> dict:
         now, entry_id = self.portal.now(), str(uuid4())
-        row = {"id": entry_id, "org_id": ctx.org_id, "client_id": ctx.client_id, "status": RASCUNHO, "emotions": [], "awakened_ids": [],
+        row = {"id": entry_id, "org_id": ctx.org_id, "client_id": ctx.client_id, "status": RASCUNHO,
                **self._columns(ctx, entry_id, self._clean(data)), "created_at": now.isoformat(), "updated_at": now.isoformat()}
         try:
             return self.present(self.store.apply([self._alive(ctx, now), insert(TABLE, row)])[1])

@@ -12303,14 +12303,11 @@ _NOSNOLIMIAR_DIARY_PROBES = (
         "diary_entries_sealed", "happened", "'texto aberto'", "storing a diary text in the clear",
         "What a patient writes to her therapist is health data: only an encrypted token may ever reach the table."),
     _nosnolimiar_diary_probe(
-        "diary_entries_status", "status, concluded_at, happened, question_id, bring", "'publicada', now(), 'enc:v1:x', 'p1', 'sim'", "a diary entry with an unknown status",
+        "diary_entries_status", "status, concluded_at, happened, question_id, bring", "'publicada', now(), 'enc:v1:x', 'enc:v1:x', 'enc:v1:x'", "a diary entry with an unknown status",
         "Who may read an entry is decided by its status; an unknown one would have no rule."),
     _nosnolimiar_diary_probe(
         "diary_entries_concluded", "status", "'concluida'", "a concluded diary entry without its answers",
         "A concluded entry is what the therapist reads: it always has its date and its three required answers."),
-    _nosnolimiar_diary_probe(
-        "diary_entries_bring", "bring", "'depois'", "an unknown answer to 'take it to the session?'",
-        "The answer is one of three and is read as such by the therapist's screen."),
     _nosnolimiar_diary_probe(
         "diary_entries_pending", "pending", "'enc:v1:x'", "a pending edit on a draft",
         "An unpublished edit only exists on a concluded entry; elsewhere it would be text nobody knows is there."),

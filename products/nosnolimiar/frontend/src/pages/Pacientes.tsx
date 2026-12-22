@@ -8,11 +8,12 @@
  * `isAdmin` is the UX gate only -- the server enforces admin on deletes and payments.
  */
 import * as React from "react";
-import { Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ClientDetailPage, ClientsList, type ClientDetailExtraTab } from "@noctusai/lib";
 import { Tabs, TabsList, TabsTrigger, useIsOrgAdmin } from "@noctusai/lib/design-system";
 
 import { clientsHooks, PACIENTES_PATH, patientPath } from "@/lib/crm";
+import { TEM_DADOS_NO_PORTAL } from "@/lib/portalAdmin";
 import { Agenda } from "@/pages/Agenda";
 import { Acesso } from "@/pages/paciente/Acesso";
 import { Anotacoes } from "@/pages/paciente/Anotacoes";
@@ -23,6 +24,16 @@ const EXTRA_TABS: ClientDetailExtraTab[] = [
   { value: "acesso", label: "Acesso da paciente", render: (c) => <Acesso client={c} /> },
   { value: "anotacoes", label: "Anotações da paciente", render: (c) => <Anotacoes clientId={c.id} /> },
 ];
+/** Deleting the record is refused while she still has something in the patients' app (contract §14). */
+const recusaDeExcluir = (code: string, { id }: { id: string }) =>
+  code === "TEM_DADOS_NO_PORTAL" ? (
+    <>
+      <p>{TEM_DADOS_NO_PORTAL} Depois, volte aqui para excluir o cadastro.</p>
+      <Link to={`${patientPath(id)}?aba=acesso`} className="inline-flex min-h-11 items-center font-semibold underline">
+        Abrir “Acesso da paciente”
+      </Link>
+    </>
+  ) : null;
 const TABS = ["sessoes", "agenda", "financeiro", "dados", ...EXTRA_TABS.map((t) => t.value)];
 
 function PacientesHeader() {
@@ -94,6 +105,7 @@ function Detalhe() {
       isAdmin={useIsOrgAdmin()}
       tab={tab}
       extraTabs={EXTRA_TABS}
+      renderDeleteRefusal={recusaDeExcluir}
       onTabChange={(next) => setParams(next === "sessoes" ? {} : { aba: next }, { replace: true })}
       onBack={() => navigate(PACIENTES_PATH)}
       onDeleted={() => navigate(PACIENTES_PATH, { replace: true })}

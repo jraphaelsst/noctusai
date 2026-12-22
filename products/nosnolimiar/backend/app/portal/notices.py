@@ -18,6 +18,7 @@ from noctusai_lib.primitives.tasks import run_coro_sync
 PRODUCT = "nosnolimiar"
 WHATSAPP_TEXT = "Há uma novidade no Nós no Limiar. Entre no sistema para ver."
 _REQUESTS = "/pacientes/remarcacoes"
+_READERS = "/configuracoes/leitura"
 _ACCESS, _DIARY = "/pacientes/{client_id}?aba=acesso", "/pacientes/{client_id}?aba=anotacoes"
 #: kind -> (title, message, page)
 KINDS: dict[str, tuple[str, str, str]] = {
@@ -30,6 +31,7 @@ KINDS: dict[str, tuple[str, str, str]] = {
     "remarcacao_cancelada": ("Pedido de remarcação cancelado", "Uma paciente desistiu de remarcar.", _REQUESTS),
     "conta_aguardando": ("Acesso para confirmar", "Uma conta foi criada pelo convite. Confirme se é mesmo a paciente.", _ACCESS),
     "perfil_alterado": ("Cadastro alterado", "Uma paciente atualizou os próprios dados.", _ACCESS),
+    "leitura_autorizada": ("Leitura autorizada", "Alguém foi autorizado a ler as anotações das pacientes. Confira se está certo.", _READERS),
     "encerramento_pedido": ("Pedido de encerramento de conta", "Uma paciente pediu para encerrar a conta dela.", _ACCESS),
 }
 

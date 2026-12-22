@@ -9,7 +9,28 @@
       ]
     },
     {
+      "coluna": "nosnolimiar.diary_entries.awakened_ids",
+      "cofre": "pessoa",
+      "finalidades": [
+        "atendimento"
+      ]
+    },
+    {
+      "coluna": "nosnolimiar.diary_entries.bring",
+      "cofre": "pessoa",
+      "finalidades": [
+        "atendimento"
+      ]
+    },
+    {
       "coluna": "nosnolimiar.diary_entries.did",
+      "cofre": "pessoa",
+      "finalidades": [
+        "atendimento"
+      ]
+    },
+    {
+      "coluna": "nosnolimiar.diary_entries.emotions",
       "cofre": "pessoa",
       "finalidades": [
         "atendimento"
@@ -38,6 +59,20 @@
     },
     {
       "coluna": "nosnolimiar.diary_entries.pending",
+      "cofre": "pessoa",
+      "finalidades": [
+        "atendimento"
+      ]
+    },
+    {
+      "coluna": "nosnolimiar.diary_entries.question_id",
+      "cofre": "pessoa",
+      "finalidades": [
+        "atendimento"
+      ]
+    },
+    {
+      "coluna": "nosnolimiar.diary_entries.question_text",
       "cofre": "pessoa",
       "finalidades": [
         "atendimento"

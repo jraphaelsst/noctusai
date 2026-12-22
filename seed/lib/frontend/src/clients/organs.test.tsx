@@ -198,6 +198,21 @@ describe('ClientDetailPage', () => {
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/api/clients/c1', { status: 'encerrado' }));
   });
 
+  it('dados: the host explains a refusal only it knows; the ones it does not know keep the organ message', async () => {
+    let code = 'SO_DO_PRODUTO';
+    const api = makeApi(routes({ 'DELETE /api/clients/c1': () => Promise.reject(new ApiError(409, 'x', { error: { code, message: 'x' } })) }));
+    const explain = (c: string, client: { name: string }) => (c === 'SO_DO_PRODUTO' ? <a href="/outro">Resolva {client.name} antes</a> : null);
+    render(<ClientDetailPage hooks={createClientsHooks(api)} clientId="c1" tab="dados" isAdmin renderDeleteRefusal={explain} />, { wrapper: wrapperFor() });
+    await userEvent.click(await screen.findByTestId('client-delete'));
+    await userEvent.click(lastButton('Excluir'));
+    expect(within(await screen.findByRole('alert')).getByRole('link', { name: /^Resolva .+ antes$/ })).toBeInTheDocument();
+    code = 'CLIENTE_COM_FINANCEIRO';
+    await userEvent.click(screen.getByTestId('client-delete'));
+    await userEvent.click(lastButton('Excluir'));
+    expect(await screen.findByText(/não pode ser excluído\. Encerre-o/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Resolva/ })).not.toBeInTheDocument();
+  });
+
   it('dados: a non-admin edits but cannot delete; only changed fields are sent', async () => {
     const api = makeApi(routes({ 'PATCH /api/clients/c1': env({ ...ana, notes: 'x' }) }));
     render(<ClientDetailPage hooks={createClientsHooks(api)} clientId="c1" tab="dados" />, { wrapper: wrapperFor() });
