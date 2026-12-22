@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { GridItem } from './items';
 import { TimeGrid, type TimeGridProps } from './TimeGrid';
-import { MonthView, ScheduleView } from './Views';
+import { MiniMonth, MonthView, ScheduleView } from './Views';
 
 afterEach(cleanup);
 const NOW = new Date(2026, 11, 21, 9, 0);
@@ -88,6 +88,15 @@ describe('ScheduleView and MonthView host items', () => {
     expect(onOpen).toHaveBeenCalledWith(free, expect.anything());
     rerender(<ScheduleView {...base} items={[]} onOpen={onOpen} from={NOW} days={7} emptyText="Nenhum horário." />);
     expect(screen.getByText('Nenhum horário.')).toBeInTheDocument();
+  });
+
+  it('MiniMonth: marks says which days have something, and onMonthChange tells the host the month shown', () => {
+    const onMonthChange = vi.fn();
+    render(<MiniMonth anchor={NOW} now={NOW} range={{ from: '', to: '' }} onPick={vi.fn()} marks={new Set(['2026-12-28'])} onMonthChange={onMonthChange} />);
+    expect(screen.getByRole('button', { name: 'Segunda-feira, 28 de dezembro, com horários' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Terça-feira, 29 de dezembro' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Próximo mês' }));
+    expect(onMonthChange).toHaveBeenCalledWith(new Date(2027, 0, 1));
   });
 
   it('the month says the etiqueta, so free and taken differ by more than colour', () => {

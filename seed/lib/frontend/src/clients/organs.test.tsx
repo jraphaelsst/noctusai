@@ -229,6 +229,19 @@ describe('ClientDetailPage', () => {
     expect(onTabChange).toHaveBeenCalledWith('acesso');
   });
 
+  it('the open tab is brought into sight in the sideways row (a deep link on a phone)', async () => {
+    const seen: string[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) { seen.push(this.getAttribute('data-testid') ?? ''); };
+    try {
+      render(<ClientDetailPage hooks={createClientsHooks(makeApi(routes()))} clientId="c1" tab="acesso" extraTabs={[{ value: 'acesso', label: 'Acesso', render: () => null }]} />, { wrapper: wrapperFor() });
+      await screen.findByTestId('client-tab-acesso');
+      await waitFor(() => expect(seen).toContain('client-tab-acesso'));
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
   it('a missing client says so', async () => {
     const api = makeApi({ 'GET /api/clients/zz': () => Promise.reject(new ApiError(404, 'não encontrado')) });
     render(<ClientDetailPage hooks={createClientsHooks(api)} clientId="zz" />, { wrapper: wrapperFor() });

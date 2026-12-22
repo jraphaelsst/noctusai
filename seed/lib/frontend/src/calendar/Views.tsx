@@ -185,7 +185,7 @@ export function YearView({ year, now, onPickDay }: { year: number; now: Date; on
   );
 }
 
-function MiniMonthGrid({ month, now, onPick, selected, highlight, title }: { month: Date; now: Date; onPick: (d: Date) => void; selected?: Date; highlight?: (d: Date) => boolean; title?: boolean }) {
+function MiniMonthGrid({ month, now, onPick, selected, highlight, title, marks }: { marks?: ReadonlySet<string>; month: Date; now: Date; onPick: (d: Date) => void; selected?: Date; highlight?: (d: Date) => boolean; title?: boolean }) {
   const weeks = monthGrid(month);
   return (
     <div>
@@ -213,14 +213,15 @@ function MiniMonthGrid({ month, now, onPick, selected, highlight, title }: { mon
                     <button
                       type="button"
                       onClick={() => onPick(d)}
-                      aria-label={longDate(d)}
+                      aria-label={marks?.has(ymd(d)) ? `${longDate(d)}, com horários` : longDate(d)}
                       aria-current={today ? 'date' : undefined}
                       className={cn(
-                        'mx-auto flex h-6 w-6 items-center justify-center rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+                        'relative mx-auto flex h-6 w-6 items-center justify-center rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
                         today ? 'bg-primary text-primary-foreground' : sel ? 'bg-primary/20' : d.getMonth() !== month.getMonth() ? 'text-muted-foreground' : 'hover:bg-accent',
                       )}
                     >
                       {d.getDate()}
+                      {marks?.has(ymd(d)) && <span aria-hidden className="absolute -bottom-0.5 h-1 w-1 rounded-full bg-primary" />}
                     </button>
                   </td>
                 );
@@ -234,25 +235,39 @@ function MiniMonthGrid({ month, now, onPick, selected, highlight, title }: { mon
 }
 
 /** Left-rail mini-month: prev/next, today circled, the visible range tinted. */
-export function MiniMonth({ anchor, now, range, onPick }: { anchor: Date; now: Date; range: { from: string; to: string }; onPick: (d: Date) => void }) {
+export function MiniMonth({ anchor, now, range, onPick, marks, onMonthChange }: {
+  anchor: Date;
+  now: Date;
+  range: { from: string; to: string };
+  onPick: (d: Date) => void;
+  /** Days (`YYYY-MM-DD`) that have something: a dot under the number, "com horários" in its name. */
+  marks?: ReadonlySet<string>;
+  /** The arrows changed the month shown (first day): a host that loads by month follows it. */
+  onMonthChange?: (month: Date) => void;
+}) {
   const [month, setMonth] = React.useState(() => startOfMonth(anchor));
   React.useEffect(() => setMonth(startOfMonth(anchor)), [anchor]);
+  const go = (n: 1 | -1) => {
+    const next = addMonths(month, n);
+    setMonth(next);
+    onMonthChange?.(next);
+  };
   return (
     <div className="px-2" data-testid="agenda-minimonth">
       <div className="mb-1 flex items-center justify-between">
-        <span className="pl-1 text-sm font-medium capitalize">
+        <span className="inline-block pl-1 text-sm font-medium first-letter:uppercase">
           {MONTH_NAMES[month.getMonth()]} de {month.getFullYear()}
         </span>
         <div className="flex">
-          <IconButton label="Mês anterior" onClick={() => setMonth(addMonths(month, -1))} className="h-7 w-7">
+          <IconButton label="Mês anterior" onClick={() => go(-1)} className="h-7 w-7">
             <ChevronLeft className="h-4 w-4" />
           </IconButton>
-          <IconButton label="Próximo mês" onClick={() => setMonth(addMonths(month, 1))} className="h-7 w-7">
+          <IconButton label="Próximo mês" onClick={() => go(1)} className="h-7 w-7">
             <ChevronRight className="h-4 w-4" />
           </IconButton>
         </div>
       </div>
-      <MiniMonthGrid month={month} now={now} onPick={onPick} selected={anchor} highlight={(d) => ymd(d) >= range.from && ymd(d) < range.to} />
+      <MiniMonthGrid month={month} now={now} onPick={onPick} selected={anchor} highlight={(d) => ymd(d) >= range.from && ymd(d) < range.to} marks={marks} />
     </div>
   );
 }

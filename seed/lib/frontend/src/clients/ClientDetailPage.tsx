@@ -121,6 +121,12 @@ export function ClientDetailPage({ hooks, clientId, isAdmin = false, onBack, onD
     if (controlled === undefined) setLocal(next);
     onTabChange?.(next);
   };
+  // A deep link can open a tab that sits outside a phone's width: bring it into sight.
+  const tabRow = React.useRef<HTMLDivElement>(null);
+  const loaded = !!q.data;
+  React.useEffect(() => {
+    tabRow.current?.querySelector('[role="tab"][data-state="active"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+  }, [tab, loaded]);
   const vars = nounVars(config);
   const tz = tzOf(config);
   const client = q.data;
@@ -178,7 +184,7 @@ export function ClientDetailPage({ hooks, clientId, isAdmin = false, onBack, onD
       </div>
       <Tabs value={tab} onValueChange={setTab}>
         {/* On a narrow screen the row scrolls sideways instead of overflowing the page. */}
-        <div className="-mx-1 max-w-full overflow-x-auto px-1 pb-1">
+        <div ref={tabRow} className="-mx-1 max-w-full overflow-x-auto px-1 pb-1">
         <TabsList aria-label={client.name}>
           <TabsTrigger value="sessoes" data-testid="client-tab-sessoes">{t('detail.tab_sessions')}</TabsTrigger>
           <TabsTrigger value="agenda" data-testid="client-tab-agenda">{t('detail.tab_schedules')}</TabsTrigger>
