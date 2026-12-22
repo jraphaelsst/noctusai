@@ -1,0 +1,165 @@
+# Entre Sessões — build contract (patient door of `nosnolimiar`)
+
+Owner go: 2026-12-22. Target: 2027-01-01, 2–3 patients. Live spec: https://claude.ai/artifact/MGsDaukTHe3tA3Tk3PM31F
+Cut date 2026-12-30, cut order: WhatsApp → photo → finance → reschedule. Never cut: isolation, consent, urgency text.
+This file is the single contract. BE builds TO it, FE consumes TO it. A change here is announced to every slice.
+
+## 1 · Shape
+
+- NOT a new product. Same repo product, same image, same DB schema `nosnolimiar`.
+- **Two ASGI apps.** Staff = `app.main:app` (unchanged host). Patient = `app.portal_main:app`, which mounts ONLY
+  `/api/portal/*` + health and serves its own SPA bundle. Staff routers (clients, leads, finance, whatsapp, contexto,
+  team) are NOT importable routes there: a test asserts the exact route allowlist.
+- **Two SPA bundles.** `frontend/portal/` (own `index.html`, `vite.portal.config.ts` → `dist-portal/`). It may import
+  the seed design system, never `frontend/src/pages/*`; a test asserts no staff route string is in the built bundle.
+- Host: `entresessoes.noctusai.com` (published only after Mônica's review + the owner's confirmation).
+- Seed organ `noctusai_lib.domain.client_portal` (Fake + Supabase store + factory, migration renderer, guard probes):
+  accounts, invites, consents, availability, reschedule requests. Product-local: diary, texts, notices wiring.
+
+## 2 · Identity and access (floors, not trade-offs)
+
+- A patient is a Supabase Auth user linked by `portal_accounts.user_id` to ONE client row of ONE org. Never an org
+  member, never a `noctus_users` org row created by us, never a staff role.
+- `require_patient` = valid JWT → active `portal_accounts` row → `(user_id, org_id, client_id)`. No JWT/invalid: 401.
+  Valid JWT without an active link: 403 `SEM_VINCULO`. Without current consent: 403 `TERMO_PENDENTE` on every route
+  except `/me`, `/consent`, `/invites/*`, `/logout`.
+- `client_id`/`org_id` NEVER come from the request. An id that belongs to someone else answers 404, same as absent.
+- All new tables: RLS enabled, NO policy or grant for `anon`/`authenticated`, service role only, `tier:org` comment.
+- Staff routes keep `get_current_user_org`; reading diary entries needs the therapist gate used by the clinical note.
+  A patient JWT on any staff route is refused (test, strict status).
+- No entry text, name or token in logs, events, notifications, URLs or page titles. `Cache-Control: no-store` on
+  every `/api/portal/*` response. Rate limits on invite and reschedule writes. No AI reads an entry.
+
+## 3 · Tables (schema `nosnolimiar`; next free migration = 027)
+
+| Table | Columns (besides id, org_id, created_at, updated_at) |
+|---|---|
+| `portal_accounts` | client_id FK cascade · user_id · status `ativa|suspensa` · photo_path · linked_at · last_seen_at · UNIQUE(client_id) · UNIQUE(user_id) |
+| `portal_invites` | client_id FK cascade · token_hash UNIQUE · status `pendente|usado|revogado` · expires_at (7 days) · used_at · used_by · created_by · one `pendente` per client |
+| `portal_consents` | client_id FK cascade · user_id · version · text_sha256 · accepted_at (append-only) |
+| `availability_windows` | weekday 0–6 (Monday = 0, same as `client_schedules`) · start_time · end_time (> start) |
+| `availability_blocks` | starts_at · ends_at (> starts) · reason (staff only) |
+| `reschedule_requests` | client_id · session_id FK · status (§6) · requested_starts_at null · preference_text null · proposed_starts_at null · reply_text null · new_session_id null · resolved_at · one OPEN per session |
+| `diary_entries` | client_id FK cascade · session_id null (next session at conclusion) · status `rascunho|concluida` · happened · mind · emotions text[] · did · question_id · question_text · answer · awakened_ids text[] · extra · bring · concluded_at · edited_at |
+| `portal_events` | append-only (INSERT/SELECT only): client_id · actor_kind `paciente|equipe|sistema` · actor · kind · ref_id · data jsonb (ids, enums, dates; NEVER text) · occurred_at |
+
+Event kinds: `convite_criado convite_revogado convite_usado termo_aceito conta_suspensa conta_reativada perfil_alterado
+foto_alterada anotacao_concluida anotacao_editada anotacao_apagada remarcacao_pedida remarcacao_contraproposta
+remarcacao_confirmada remarcacao_recusada remarcacao_cancelada disponibilidade_alterada`.
+Metrics: invite→account rate · days from invite to first entry · concluded entries per patient/week · reschedule
+outcome share and time to answer.
+
+## 4 · Envelope and errors
+
+Success `{"data": …}`. Error `{"detail": {"code", "message"}}`, message in pt-BR (match the clients organ's error shape
+exactly; if it differs from this line, the organ wins and this line is corrected). Datetimes ISO-8601 with offset,
+America/Sao_Paulo. Request models reject unknown fields (422).
+
+## 5 · Patient API (`/api/portal`, portal app only)
+
+| Route | Auth | Body → data |
+|---|---|---|
+| `POST /invites/inspect` | public, token-link helper | `{token}` → `{status:"valido"}`; expired/used/revoked/unknown all 404 `CONVITE_INVALIDO` |
+| `POST /invites/claim` | JWT, verified e-mail | `{token}` → `Me`. Atomic. 404 `CONVITE_INVALIDO`; 409 `CONTA_JA_VINCULADA`. Repeat by the same user on the same invite is idempotent |
+| `GET /me` | JWT + link | `Me` |
+| `PATCH /me` | patient | `{name?, phone?, birth_date?}` → `Me`. `email` is not a field (422) |
+| `PUT /me/photo` · `DELETE /me/photo` | patient | multipart `file` (jpeg/png/webp, ≤ 5 MB, re-encoded, metadata stripped, private bucket) → `Me` |
+| `GET /consent` | JWT + link | `{version, title, body_md, accepted_at|null}` |
+| `POST /consent` | JWT + link | `{version}` → `Me`; 409 `TERMO_DESATUALIZADO` |
+| `GET /sessions` | patient | `{next: Session|null, past: [Session]}` (past desc) |
+| `GET /reschedule/slots?session_id=` | patient | `[{starts_at, duration_min}]`, next 14 days, ≥ 24 h ahead |
+| `POST /reschedule` | patient | `{session_id, starts_at}` XOR `{session_id, preference_text}` (≤ 500) → 201 `Request`; 409 `PEDIDO_ABERTO`, `HORARIO_INDISPONIVEL`, `SESSAO_NAO_REMARCAVEL` |
+| `GET /reschedule` | patient | `[Request]` |
+| `POST /reschedule/{id}/accept` · `/reply` · `/cancel` | patient | `{}` · `{starts_at}` XOR `{preference_text}` · `{}` → `Request`; 409 `ESTADO_INVALIDO` |
+| `GET /diary` | patient | `[Entry]` own, drafts included, newest first |
+| `POST /diary` | patient | `EntryInput` partial → 201 draft `Entry` |
+| `GET·PATCH·DELETE /diary/{id}` | patient | `Entry` · partial → `Entry` · 204 (hard delete) |
+| `POST /diary/{id}/conclude` | patient | `{}` → `Entry`; 422 `ANOTACAO_INCOMPLETA` with `fields` (happened, question_id, bring required) |
+| `GET /finance` | patient | `{paid_cents, open_cents, overdue_cents, entries:[{session_starts_at, amount_cents, settled_cents, due_date, status, overdue}]}` |
+
+```
+Me      {name, email, phone, birth_date, photo_url (signed, short)|null, consent_pending: bool, clinic_name}
+Session {id, starts_at, duration_min, status, status_label, open_request_id|null, entries_count}
+Request {id, session_id, session_starts_at, status, requested_starts_at, preference_text, proposed_starts_at, reply_text, created_at, updated_at}
+Entry   {id, status, session_id, happened, mind, emotions[], did, question_id, question_text, answer, awakened_ids[], extra, bring, created_at, updated_at, concluded_at, edited_at}
+```
+Never in a patient response: `sessions.notes`, clinical note (not even its existence), prices of future sessions,
+other patients, block reasons, internal ids beyond the ones above.
+
+Diary limits and catalogs = `projects/app/entre-sessoes/guia-diario-entre-sessoes/` (`registro.v2.schema.json`,
+`04-textos-oficiais.md`), ids fixed, texts VERBATIM. Exceptions pending Mônica's approval, kept in one file
+(`portal/src/textos/pendentes.ts`) so she can review them together: step 7's hint (the official one says nothing is
+sent unless she decides, false in this design), "Como usar", the consent text, and every new string.
+
+## 6 · Reschedule state machine
+
+```
+pedido → aguardando_clinica ─ confirmar ─→ confirmada
+                            ─ recusar ───→ recusada
+                            ─ contraproposta → aguardando_paciente ─ accept → confirmada
+                                                                   ─ reply  → aguardando_clinica
+open (either) ─ cancel (patient) → cancelada
+```
+- Only a FUTURE `agendada` session can be requested. The session keeps its time until `confirmada`.
+- Confirming (either side) re-checks the slot, moves the state by compare-and-set, then calls the clients organ's
+  `reschedule_session`. If that call fails the request returns to its previous open state and the error is raised;
+  never a `confirmada` without `new_session_id`, never two new sessions for one request (test both).
+- Staff may confirm/propose outside the availability windows, never over another live session (409).
+- **Free slot** = inside a window, minus blocks, minus every live session of any client, minus every ACTIVE weekly
+  schedule's future occurrences (sessions are only created one week ahead, so sessions alone would offer another
+  patient's fixed hour). A schedule occurrence already moved/cancelled as a session does not block.
+
+## 7 · Staff API (`/api/portal-admin`, staff app only)
+
+| Route | Gate | Body → data |
+|---|---|---|
+| `GET /clients/{client_id}/access` | staff | `{state:"sem_acesso|convidada|ativa|suspensa", invite_expires_at, linked_at, email, last_seen_at}` |
+| `POST /clients/{client_id}/invite` | admin | `{}` → 201 `{url, expires_at}`. URL = `https://<portal>/convite#<token>` (fragment, never a query); shown once; revokes the previous pending one |
+| `DELETE /clients/{client_id}/invite` | admin | 204 |
+| `POST /clients/{client_id}/suspend` · `/reactivate` | admin | `{}` → access |
+| `GET /clients/{client_id}/diary` | therapist | `{entries:[Entry (concluded only)], changes:[{kind:"editada|apagada", entry_id, occurred_at}]}` |
+| `GET·PUT /availability` | staff · admin | `{windows:[{weekday,start_time,end_time}]}` (PUT replaces all; overlap 422) |
+| `GET·POST /availability/blocks` · `DELETE /availability/blocks/{id}` | staff · admin | `{starts_at, ends_at, reason?}` |
+| `GET /reschedule?status=open|all` | staff | `[Request + {client_id, client_name}]` |
+| `POST /reschedule/{id}/confirm` · `/propose` · `/decline` | admin | `{starts_at?}` (required for a free-text request) · `{starts_at, reply_text?}` · `{reply_text?}` → Request |
+
+## 8 · Notices to Mônica
+
+- Bell + WhatsApp: new concluded entry, new reschedule request or patient reply. Bell only: entry edited/deleted.
+- WhatsApp text has no name and no content: "Há uma novidade no Nós no Limiar. Entre no sistema para ver."
+- A notice failure never fails the patient's action, and is recorded as failed (no silent error). Today the clinic
+  line has no WhatsApp session, so "not connected" is a normal, visible state.
+- The patient sees outcomes inside the app. The staff request card offers "Avisar no WhatsApp" (`wa.me` link, neutral
+  text, Mônica presses send).
+
+## 9 · Screens
+
+Patient, mobile-first (360 px → tablet → desktop; targets ≥ 44 px; WCAG 2.2 AA; design system v2.1 tokens):
+`/convite` (create account: Google | e-mail + password) · `/entrar` · `/recuperar-senha` · `/termo` · `/` (next
+session, open request, "Escrever") · `/diario`, `/diario/novo` (7 steps, draft autosaved), `/diario/:id` · `/sessoes`
+(past, with each one's entries) · `/remarcar/:sessionId` (free slots + "Outro") · `/financeiro` · `/perfil` (photo,
+data, e-mail locked, password, how to save to the home screen, sign out). Urgency text + 192/188 `tel:` links on
+every screen. Web manifest + icons, `display: standalone`. No service worker, no entry text in localStorage.
+Before the first entry the screen says plainly that Mônica reads what is concluded. Google sign-in must work from the
+iPhone home-screen icon: use a full-page redirect, never a popup.
+
+Staff: patient page gains "Entre Sessões" (access + invite link to copy + concluded entries + changes) · "Pedidos de
+remarcação" list · "Horários de atendimento" (week editor + blocks). New nav rows need a `status_pagina` row.
+
+Seed header (all products): avatar menu opens by TAP as well as hover, and offers a photo upload when the host passes
+`onUploadPhoto`. Additive props only.
+
+## 10 · Acceptance criteria (each named in its test)
+
+- AC1 patient A gets 404 on every id of patient B (sessions, requests, entries) and never sees B in any list or slot.
+- AC2 the portal app exposes exactly the §5 routes + health; a patient JWT is refused on every staff route.
+- AC3 no JWT → strict 401 on every non-public portal route.
+- AC4 an invite works once, expires, is revocable, is stored only as a hash; two concurrent claims → one winner.
+- AC5 nothing but `/me`, `/consent`, `/invites/*` answers before the current consent version is accepted.
+- AC6 a draft is invisible to staff; conclusion makes it visible; edit shows the current text plus "editada"; delete
+  removes the row and leaves only "apagada" with its date.
+- AC7 a slot held by another patient's weekly schedule three weeks ahead is never offered.
+- AC8 the §6 machine: every illegal transition 409; no duplicate session; no confirmed request without a new session.
+- AC9 finance shows only the patient's own entries and no write route exists.
+- AC10 a WhatsApp failure leaves the patient's action saved and a recorded failed notice.
+- AC11 no response, log or event carries clinical notes, administrative notes or entry text outside its own route.
