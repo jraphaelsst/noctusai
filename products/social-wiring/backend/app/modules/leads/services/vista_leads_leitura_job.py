@@ -20,7 +20,7 @@ def run(*, client: Any = None, adapter_factory: Any = None, lease_fn: Any = None
     from app.dependencies import get_admin_client, get_scoped_admin_client
     from app.services import sync_lease, vista_credenciais
 
-    # poll-budget: cron 1800s; 1 calls/tick while no org is on; worst 48/day idle; with one active org ~2 Vista pages + ~15 reads/tick, +~10 calls per new lead (max 100 leads/tick); idle=cron
+    # poll-budget: cron 1800s; 1 calls/tick while no org is on; worst 48/day idle; with one active org ~2 Vista pages for new clients + ~2 for returns + ~15 reads/tick, +~10 calls per new lead (max 100 leads/tick, returns included); idle=cron
     client = client or get_scoped_admin_client()
     relatorio: dict[str, Any] = {}
     for org in leitura.orgs_ativas(client):

@@ -128,6 +128,23 @@ async def test_fake_list_clientes_filters_orders_and_projects_a_relation():
 
 
 @pytest.mark.asyncio
+async def test_fake_list_clientes_filters_on_one_history_entry_and_returns_only_the_entries_that_match():
+    """Measured live 2026-12-22: a filter on `historicos` keeps the clients with one entry matching every condition, the relation comes
+    back holding only those entries, and `Assunto` matches whatever its case ("Novo Atendimento" came back for "Novo atendimento")."""
+    hist = lambda *e: {str(n): {"Codigo": str(n), "Data": d, "Assunto": a} for n, (d, a) in enumerate(e, 1)}  # noqa: E731
+    fake = FakeVistaAdapter(clientes=[
+        {"Codigo": "1", "historicos": hist(("2026-12-20", "Novo Atendimento"), ("2026-12-01", "Novo atendimento"), ("2026-12-21", "Visita"))},
+        {"Codigo": "2", "historicos": hist(("2026-12-01", "Novo atendimento"), ("2026-12-21", "Visita"))},
+        {"Codigo": "3"}])
+    regra = {"historicos": {"Data": [">=", "2026-12-15"], "Assunto": "Novo atendimento"}}
+    itens, pag = await fake.list_clientes(fields=["Codigo", {"historicos": ["Data", "Assunto"]}], filter_=regra)
+    assert [i["Codigo"] for i in itens] == ["1"] and pag["total"] == 1
+    assert [e["Data"] for e in itens[0]["historicos"].values()] == ["2026-12-20"]
+    with pytest.raises(NotImplementedError):
+        await fake.list_clientes(filter_={"historicos": {"Texto": ["like", "%a%"]}})
+
+
+@pytest.mark.asyncio
 async def test_real_list_clientes_sends_filter_and_order_and_drops_a_rejected_relation():
     def responder(req, n):
         if n == 1:
