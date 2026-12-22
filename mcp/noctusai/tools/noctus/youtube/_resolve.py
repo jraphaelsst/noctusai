@@ -8,9 +8,13 @@ All read tools accept an ``account`` parameter that can be:
     (fails with a structured error if there are zero or multiple)
 
 The resolver is intentionally narrow: it only queries accounts with
-``provider = 'youtube'`` and ``status = 'active'``.  Inactive / errored
-accounts are excluded so that tools never accidentally report stale data
-from a disconnected channel.
+``provider = 'youtube'`` and ``status = 'validated'``.  The status lifecycle
+is social-wiring's ``integration_accounts.status`` CHECK (migration
+``008_integration_accounts_client_channel.sql``: wiring -> validating ->
+validated | error | disconnected); only ``validated`` is a usable connected
+account -- the same filter social-wiring's own YouTube snapshot scheduler
+(``app/modules/youtube/scheduler.py``) uses.  Wiring / errored / disconnected
+accounts are excluded so tools never report stale data from a dead channel.
 
 If resolution fails the tool should return a dict with ``"error": "account_not_found"``
 rather than raising, so the agent can surface the issue gracefully.
@@ -24,7 +28,10 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 _PROVIDER = "youtube"
-_ACTIVE_STATUS = "active"
+# The one usable value of social_wiring.integration_accounts.status (see the
+# module docstring). There is no 'active' in that CHECK: filtering on it
+# matched no row ever, so every tool answered account_not_found.
+_USABLE_STATUS = "validated"
 
 
 def _is_uuid(s: str) -> bool:
@@ -59,7 +66,7 @@ def resolve_account(client, account: str | None) -> dict | None:
             "id, account_label, channel_info, status, org_id, created_at"
         )
         .eq("provider", _PROVIDER)
-        .eq("status", _ACTIVE_STATUS)
+        .eq("status", _USABLE_STATUS)
     )
 
     if account and _is_uuid(account):
@@ -73,12 +80,12 @@ def resolve_account(client, account: str | None) -> dict | None:
     rows: list[dict[str, Any]] = resp.data or []
 
     if len(rows) == 0:
-        logger.warning("resolve_account: no active YouTube account found for specifier=%r", account)
+        logger.warning("resolve_account: no validated YouTube account found for specifier=%r", account)
         return None
     if len(rows) > 1 and not account:
         # Multiple accounts, no specifier — ambiguous
         logger.warning(
-            "resolve_account: multiple active YouTube accounts (%d) and no specifier; "
+            "resolve_account: multiple validated YouTube accounts (%d) and no specifier; "
             "caller must pass account label or id",
             len(rows),
         )

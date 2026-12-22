@@ -35,12 +35,13 @@ def _fake_account(
     account_id: str = "aaaaaaaa-0000-0000-0000-000000000001",
     label: str = "my-channel",
     channel_info: dict | None = None,
+    status: str = "validated",
 ) -> dict:
     return {
         "id": account_id,
         "account_label": label,
         "channel_info": channel_info or {"title": "My Channel", "channelId": "UCtest"},
-        "status": "active",
+        "status": status,
         "org_id": "bbbbbbbb-0000-0000-0000-000000000001",
         "created_at": "2026-01-01T00:00:00+00:00",
     }
@@ -70,17 +71,24 @@ def _make_client(accounts=None, snapshots=None, videos=None, shorts=None, vid_sn
     }
 
     def _table(name):
-        resp_data = data_map.get(name, [])
+        rows = list(data_map.get(name, []))
         chain = MagicMock()
-        # Every chained method returns the same chain object
+        # Every chained method returns the same chain object; ``.eq`` really
+        # filters, so a resolver querying the wrong column value finds nothing
+        # (the 'active' vs 'validated' bug hid behind a filter-blind fake).
         chain.select.return_value = chain
-        chain.eq.return_value = chain
+
+        def _eq(col, val):
+            rows[:] = [r for r in rows if col not in r or r[col] == val]
+            return chain
+
+        chain.eq.side_effect = _eq
         chain.order.return_value = chain
         chain.limit.return_value = chain
         chain.gte.return_value = chain
         chain.lte.return_value = chain
         chain.ilike.return_value = chain
-        chain.execute.return_value = _supabase_resp(resp_data)
+        chain.execute.side_effect = lambda: _supabase_resp(rows)
         return chain
 
     client = MagicMock()
@@ -121,6 +129,22 @@ def test_resolve_account_auto_select_ambiguous():
     assert result is not None
     assert result.get("error") == "ambiguous"
     assert result["count"] == 2
+
+
+def test_resolve_account_finds_validated_account():
+    """social-wiring writes connected accounts as status='validated'
+    (migration 008 CHECK); the resolver must find them."""
+    acc = _fake_account(status="validated")
+    client = _make_client(accounts=[acc])
+    assert resolve_account(client, None)["id"] == acc["id"]
+    assert resolve_account(client, acc["id"])["id"] == acc["id"]
+
+
+def test_resolve_account_skips_unusable_statuses():
+    """wiring / validating / error / disconnected accounts are never resolved."""
+    for st in ("wiring", "validating", "error", "disconnected"):
+        client = _make_client(accounts=[_fake_account(status=st)])
+        assert resolve_account(client, None) is None, st
 
 
 def test_resolve_account_not_found():
