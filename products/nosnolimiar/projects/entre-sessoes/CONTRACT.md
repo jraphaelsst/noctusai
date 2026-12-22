@@ -171,3 +171,71 @@ Seed header (all products): avatar menu opens by TAP as well as hover, and offer
 - AC9 finance shows only the patient's own entries and no write route exists.
 - AC10 a WhatsApp failure leaves the patient's action saved and a recorded failed notice.
 - AC11 no response, log or event carries clinical notes, administrative notes or entry text outside its own route.
+
+## 11 · Security amendments (review of 2026-12-22) — these WIN over any section above
+
+**S1 Clinic confirms the account (all).** `portal_accounts.status` = `aguardando_confirmacao | ativa | suspensa`. A claim
+creates `aguardando_confirmacao`. In that state `GET /me` returns only `{status}`, and every other route 403
+`AGUARDANDO_CONFIRMACAO`; nothing from the client record leaks, not even the name. `Me` gains `status`. Staff: access
+state gains `aguardando_confirmacao` + `claimed_email`, `claimed_at`; routes `POST /clients/{id}/access/confirm` and
+`/access/reject` (admin; reject removes the link and allows a new invite). UI prompt: "Confirme com a paciente por
+outro canal que esta conta é dela". A claim notifies the bell. Token ≥ 256 bits; validity **72 h**, not 7 days.
+Events + `conta_confirmada`, `conta_rejeitada`.
+
+**S2 Old accounts (BE, FE).** "Verified e-mail" is NOT proof: core sign-up confirms any address. If the auth user
+predates the invite, claim removes every identity except the one used now, randomizes the password, revokes all
+sessions and answers 409 `REAUTENTICAR` (with the link kept in `aguardando_confirmacao`); FE sends her to Google or to
+password recovery. EXCEPTION: an auth user with a `noctus_users` row is NoctusAI/clinic staff — never touch its
+credentials; refuse with 409 `CONTA_DE_EQUIPE`. Google button ships OFF until core stops confirming unproven e-mails.
+
+**S3 Portal container (BE; compose at release).** Own container, same image, `uvicorn app.portal_main:app`; NO root
+`env_file`, only a named allowlist; no scheduler; no WAHA/connector key. Notices: the portal writes an outbox row, the
+STAFF app sends. `serve_spa` passed explicitly (the image's `SERVE_SPA_DIR` is the staff bundle).
+
+**S4 Who reads (BE, FE staff).** Diary needs `require_clinician` = explicit per-user grant in this org (new table
+`clinician_grants`, granted by an org admin, evented). Admin role alone, and any org-picker/acting session (NoctusAI
+support included), gets 403 `SOMENTE_TERAPEUTA`. Each read writes `anotacao_lida` (actor, entry ids, time) BEFORE
+answering; audit write fails → read fails. `preference_text` field label: "não escreva nada íntimo aqui".
+The existing clinical-note route keeps its present gate in this slice; moving it is a separate owner decision.
+
+**S5 Exact routes (BE).** `create_product_app` always adds `mfa`, `me`, `supabase_breaker`: add an additive seed
+opt-out; portal boot FAILS if its route table ≠ allowlist. `require_patient` uses the license-ungated identity
+dependency (keeper entry with reason) and reads account status from the DB on every request.
+
+**S6 Grants (BE).** Verified live: the schema's DEFAULT PRIVILEGES give `authenticated` read/write on every new table.
+027 does `REVOKE ALL … FROM PUBLIC, anon, authenticated` on each new table and revokes that default (tables and
+sequences); new functions lose EXECUTE for those roles. Test with `has_table_privilege` after replay.
+
+**S7 Object scope (BE).** Every id from the patient is loaded by `(org_id, client_id, id)`; one identical 404 body.
+Responses are strict models built field by field, never organ dicts. Consent exemptions are exactly `GET /me`,
+`GET/POST /consent`, `POST /invites/claim`, `POST /logout` (204, revokes this session, `Clear-Site-Data`). `PATCH /me`
+records which fields changed and notifies the clinic. The account binds to `user_id`; e-mail is display only.
+
+**S8 Reschedule is one transaction (BE).** Confirm/accept call ONE service-role-only SQL function: per-org lock →
+request state → session still `agendada` and future → slot free → old session `remarcada` → new session →
+`new_session_id` + events. Booking follows and is retryable. A staff change to the session closes its open request.
+Slots: max 6, max 2 per day; "outside", "busy" and "blocked" give one identical 409. Per account: 5 requests/day.
+
+**S9 Session on a shared phone (FE portal, BE headers).** Idle logout after 15 min (config), also on resume; max 7
+days, server-enforced. "Sair" on every screen = this device + cache cleared; "Sair de todos os aparelhos" in profile.
+Quick exit on every diary step: neutral site at once, signed out. PKCE. Invite token: sessionStorage only, deleted
+after claim, never in `redirect_to`; if it is missing after an e-mail round trip, ask her to open the invite again.
+CSP ENFORCED on the portal host (no inline script; connect-src self + our Supabase), `Referrer-Policy: no-referrer`,
+no third-party script. Entries always render as plain text, on both sides.
+
+**S10 Data at rest and erasure (BE, FE).** Encrypt `happened, mind, did, answer, extra` and `preference_text,
+reply_text` with `noctusai_lib.security.field_crypto`, bound to table+row+column, own key. Staff action "Apagar
+anotações e acesso": real DELETE of entries, photo, link, consents' personal refs — works even when finance exists;
+finance stays; `portal_events` refs nulled through one sanctioned function. Patient can ask for closure in the profile.
+
+**S11 Cap.** Config `max_active_accounts = 3`; the 4th confirm is 409 `LIMITE_PILOTO` until a lawyer-approved consent
+version is recorded.
+
+Additional criteria: AC12 stranger claims a valid link → no data before confirm, none after reject. AC13 pre-registered
+password and old refresh token are dead after claim; a staff account is untouched. AC14 org admin without grant and
+acting support get 403; a clinician read leaves exactly one audit row. AC15 raw rows hold only ciphertext; swapped
+ciphertext fails. AC16 erasing a client that has finance leaves no entry, photo or link.
+
+Go-live list: core sign-up fix + Google flag · exact redirect URLs in Supabase (no wildcard) · core OAuth callback
+refuses patients · backup decided + one restore drill · field-crypto key escrow · RIPD · iPhone home-screen login
+tested on a real device.
