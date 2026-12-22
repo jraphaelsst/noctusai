@@ -10,7 +10,7 @@ export interface PortalApi {
   get<T>(caminho: string, params?: Record<string, string>): Promise<T>;
   post<T>(caminho: string, corpo?: unknown): Promise<T>;
   patch<T>(caminho: string, corpo: unknown): Promise<T>;
-  enviarArquivo<T>(caminho: string, form: FormData): Promise<T>;
+  enviarArquivo<T>(caminho: string, arquivo: File): Promise<T>;
   apagar<T>(caminho: string): Promise<T>;
 }
 
@@ -30,12 +30,13 @@ export function criarApi(supabase: SupabaseClient, aoPerderSessao: () => void, e
     post: (caminho, corpo) => abrir(cliente.post(BASE + caminho, corpo ?? {})),
     patch: (caminho, corpo) => abrir(cliente.patch(BASE + caminho, corpo)),
     apagar: (caminho) => abrir(cliente.delete(BASE + caminho)),
-    async enviarArquivo(caminho, form) {
-      // The contract's photo route is PUT + multipart and the seed's `upload()` is POST only. `Response` writes the
-      // multipart body and its boundary; `putRaw` keeps the seed's token refresh and error handling.
-      const envelope = new Response(form);
-      const contentType = envelope.headers.get("content-type") ?? "multipart/form-data";
-      return abrir(cliente.putRaw!(BASE + caminho, await envelope.blob(), { contentType }));
+    async enviarArquivo(caminho, arquivo) {
+      // The contract's photo route is PUT + multipart and the seed's `upload()` is POST only; `putRaw` keeps the seed's
+      // token refresh and error handling. The file goes under a fixed name: hers may say something about her.
+      const limite = `----es${crypto.randomUUID()}`;
+      const inicio = `--${limite}\r\nContent-Disposition: form-data; name="file"; filename="foto"\r\nContent-Type: ${arquivo.type}\r\n\r\n`;
+      const corpo = new Blob([inicio, arquivo, `\r\n--${limite}--\r\n`]);
+      return abrir(cliente.putRaw!(BASE + caminho, corpo, { contentType: `multipart/form-data; boundary=${limite}` }));
     },
   };
 }

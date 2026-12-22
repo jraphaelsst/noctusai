@@ -173,6 +173,7 @@ describe("porta", () => {
     expect(await screen.findByRole("heading", { name: semConvite.titulo })).toBeInTheDocument();
   });
 
+  // AC-5 (the screen half: no other screen opens before the current version is accepted)
   it("the consent text comes first, and accepting it opens the door", async () => {
     servidor.estado.me.consent_pending = true;
     abrir("/diario");

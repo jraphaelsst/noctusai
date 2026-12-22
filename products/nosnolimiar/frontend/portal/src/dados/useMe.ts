@@ -46,12 +46,7 @@ export function useSalvarMe() {
 export function useSalvarFoto() {
   const api = useApi();
   return useCacheWriteMutation<Me, File | null>({
-    mutationFn: (arquivo) => {
-      if (!arquivo) return api.apagar<Me>("/me/photo");
-      const form = new FormData();
-      form.append("file", arquivo);
-      return api.enviarArquivo<Me>("/me/photo", form);
-    },
+    mutationFn: (arquivo) => (arquivo ? api.enviarArquivo<Me>("/me/photo", arquivo) : api.apagar<Me>("/me/photo")),
     targets: [{ queryKey: meChaves.all, commit: (_antes, me) => me }],
   });
 }

@@ -64,6 +64,7 @@ describe("sessões e financeiro", () => {
     expect(await screen.findByText("Minha mãe ligou.")).toBeInTheDocument();
   });
 
+  // AC-9 (the screen half: her own entries, nothing to press)
   it("shows money in reais, overdue in words, and no way to pay or edit", async () => {
     abrir("/financeiro");
     expect(await screen.findByText(/R\$\s400,00/)).toBeInTheDocument();
@@ -88,9 +89,12 @@ describe("perfil", () => {
     const entrada = await screen.findByLabelText(perfil.foto.escolher, { selector: "input" });
     fireEvent.change(entrada, { target: { files: [new File(["x"], "a.pdf", { type: "application/pdf" })] } });
     expect(await screen.findByText(perfil.foto.tipo)).toBeInTheDocument();
-    fireEvent.change(entrada, { target: { files: [new File(["x"], "a.png", { type: "image/png" })] } });
+    fireEvent.change(entrada, { target: { files: [new File(["bytes"], "nome intimo.png", { type: "image/png" })] } });
     expect(await screen.findByRole("img", { name: perfil.foto.alt })).toBeInTheDocument();
     expect(servidor.chamadas("PUT /me/photo")).toHaveLength(1);
+    const leitor = new FileReader();
+    leitor.readAsText(servidor.chamadas("PUT /me/photo")[0]!.corpo as Blob);
+    await waitFor(() => expect(leitor.result).toMatch(/^--(\S+)\r\nContent-Disposition: form-data; name="file"; filename="foto"\r\nContent-Type: image\/png\r\n\r\nbytes\r\n--\1--\r\n$/));
   });
 
   it("signs out of every device, and says so when it could not", async () => {
