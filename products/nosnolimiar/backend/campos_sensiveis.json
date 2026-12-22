@@ -1,0 +1,19 @@
+{
+  "v": 1,
+  "campos": [
+    {
+      "coluna": "nosnolimiar.reschedule_requests.preference_text",
+      "cofre": "pessoa",
+      "finalidades": [
+        "atendimento"
+      ]
+    },
+    {
+      "coluna": "nosnolimiar.reschedule_requests.reply_text",
+      "cofre": "pessoa",
+      "finalidades": [
+        "atendimento"
+      ]
+    }
+  ]
+}

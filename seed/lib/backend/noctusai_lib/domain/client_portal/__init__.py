@@ -11,6 +11,8 @@ Mount the client's routers on an app of their OWN (`create_product_app(..., plat
 """
 from .admin_router import PORTAL_ADMIN_PREFIX, create_portal_access_admin_router, staff_of
 from .auth_admin import FakePortalAuthAdmin, PortalAuthAdmin, SupabasePortalAuthAdmin, build_portal_auth_admin
+from .calendar import CalendarService
+from .calendar_router import create_portal_calendar_admin_router
 from .config import ClientPortalConfig, Terms
 from .deps import (
     PatientGates, PortalHeadersMiddleware, assert_exact_routes, make_own_org_admin, make_require_clinician, make_require_patient,
@@ -18,18 +20,22 @@ from .deps import (
 from .errors import ClientPortalError
 from .guards import client_portal_guard_probes
 from .photos import PhotoBox
+from .reschedule import RescheduleService
 from .router import (
-    IDENTITY_ROUTES, PORTAL_PREFIX, PROFILE_BODY_LIMITS, PROFILE_ROUTES, create_portal_identity_routers, create_portal_profile_router,
-    present_me,
+    IDENTITY_ROUTES, PORTAL_PREFIX, PROFILE_BODY_LIMITS, PROFILE_ROUTES, SESSION_ROUTES, create_portal_identity_routers,
+    create_portal_profile_router, create_portal_sessions_router, present_me,
 )
+from .sealer import ClientSealer
 from .service import ClientPortalService, PatientContext, PortalIdentity
 from .sql import (
     CLIENT_PORTAL_MIGRATION_HEADER, PORTAL_TABLES, client_portal_ddl, client_portal_migration, photo_bucket, portal_apply_sql,
-    portal_table_acl,
+    portal_erase_sql, portal_table_acl,
 )
 from .store import FakePortalStore, Op, PortalConflict, PortalLimit, PortalStore, SupabasePortalStore, build_portal_store
 
 __all__ = [
+    "CalendarService", "ClientSealer", "RescheduleService", "SESSION_ROUTES", "create_portal_calendar_admin_router",
+    "create_portal_sessions_router",
     "CLIENT_PORTAL_MIGRATION_HEADER", "ClientPortalConfig", "ClientPortalError", "ClientPortalService", "FakePortalAuthAdmin",
     "FakePortalStore", "IDENTITY_ROUTES", "Op", "PORTAL_ADMIN_PREFIX", "PORTAL_PREFIX", "PORTAL_TABLES", "PROFILE_BODY_LIMITS", "PROFILE_ROUTES",
     "PatientContext",
@@ -37,5 +43,5 @@ __all__ = [
     "SupabasePortalAuthAdmin", "SupabasePortalStore", "Terms", "assert_exact_routes", "build_portal_auth_admin", "build_portal_store",
     "client_portal_ddl", "client_portal_guard_probes", "client_portal_migration", "create_portal_access_admin_router",
     "create_portal_identity_routers", "create_portal_profile_router", "make_own_org_admin", "make_require_clinician", "make_require_patient", "photo_bucket", "portal_apply_sql",
-    "portal_table_acl", "present_me", "staff_of",
+    "portal_erase_sql", "portal_table_acl", "present_me", "staff_of",
 ]

@@ -39,7 +39,7 @@ def test_history_is_append_only_for_the_service_role(pg_db, table, privilege, al
     assert row["ok"] is allowed
 
 
-@pytest.mark.parametrize("fn", ["portal_apply(jsonb)", "portal_reset_login(uuid, text)"])
+@pytest.mark.parametrize("fn", ["portal_apply(jsonb)", "portal_reset_login(uuid, text)", "portal_erase(uuid, uuid, uuid)"])
 @pytest.mark.parametrize("role,allowed", [("service_role", True), ("anon", False), ("authenticated", False)])
 def test_only_the_service_role_runs_the_functions(pg_db, fn, role, allowed):
     [row] = pg_db.query("SELECT has_function_privilege($1, $2, 'EXECUTE') AS ok", [role, f"{SCHEMA}.{fn}"])
@@ -81,3 +81,9 @@ def test_every_unique_and_check_of_the_ddl_has_a_probe():
     declared = set(re.findall(r"CREATE UNIQUE INDEX IF NOT EXISTS (\w+)", sql)) | set(re.findall(r"CONSTRAINT (\w+) CHECK", sql))
     probes = client_portal_guard_probes("x")
     assert {p.guard_name for p in probes} == declared and len(probes) == len(declared)
+
+
+@pytest.mark.parametrize("probe", client_portal_guard_probes(SCHEMA), ids=lambda p: p.probe_key)
+def test_every_guard_refuses_what_its_probe_tries(pg_db, probe):
+    with pytest.raises(PgliteError, match=probe.refusal_fragment):
+        pg_db.exec(f"DO $p$ DECLARE v_org uuid := gen_random_uuid(); {probe.declare} BEGIN {probe.body} END $p$;")

@@ -14,8 +14,8 @@ from typing import Optional
 from fastapi import FastAPI
 
 from noctusai_lib.domain.client_portal import (
-    IDENTITY_ROUTES, PORTAL_PREFIX, PROFILE_BODY_LIMITS, PROFILE_ROUTES, PortalHeadersMiddleware, assert_exact_routes,
-    create_portal_identity_routers, create_portal_profile_router,
+    IDENTITY_ROUTES, PORTAL_PREFIX, PROFILE_BODY_LIMITS, PROFILE_ROUTES, SESSION_ROUTES, PortalHeadersMiddleware, assert_exact_routes,
+    create_portal_identity_routers, create_portal_profile_router, create_portal_sessions_router,
 )
 from noctusai_seed import create_product_app
 
@@ -24,7 +24,7 @@ from app.portal.wiring import CLINIC_NAME, PORTAL_APP_NAME, PortalWiring, produc
 from app.rate_limit import limiter
 
 HEALTH_ROUTES = (("GET", "/api/health"), ("GET", "/_health"), ("GET", "/_ready"), ("GET", "/_version"))
-PORTAL_ROUTES = (*IDENTITY_ROUTES, *PROFILE_ROUTES, *HEALTH_ROUTES, ("MOUNT", "/"))
+PORTAL_ROUTES = (*IDENTITY_ROUTES, *PROFILE_ROUTES, *SESSION_ROUTES, *HEALTH_ROUTES, ("MOUNT", "/"))
 #: FastAPI's own, only with DEBUG on
 _DEBUG_ROUTES = (("GET", "/docs"), ("GET", "/docs/oauth2-redirect"), ("GET", "/redoc"), ("GET", "/openapi.json"))
 
@@ -50,7 +50,10 @@ def build_portal_app(wiring: Optional[PortalWiring] = None, *, spa_dir: Optional
         limiter=limiter,
         standard_routers=["health"],
         platform_routers=False,
-        routers=[*create_portal_identity_routers(**common, forget_token=w.forget_token), create_portal_profile_router(**common)],
+        routers=[
+            *create_portal_identity_routers(**common, forget_token=w.forget_token), create_portal_profile_router(**common),
+            create_portal_sessions_router(gates=w.gates, reschedule_factory=w.reschedule_factory, config=w.config, rate_limit=limiter.limit),
+        ],
         max_body_path_overrides=PROFILE_BODY_LIMITS,
         # ALWAYS explicit: the image's SERVE_SPA_DIR points at the STAFF bundle, which must never be served here.
         serve_spa=spa_dir or settings.nosnolimiar_portal_spa_dir,

@@ -21,9 +21,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.testclient import TestClient
 
 from noctusai_lib.domain.client_portal import (
-    PORTAL_TABLES, ClientPortalConfig, ClientPortalService, FakePortalAuthAdmin, FakePortalStore, PhotoBox, PortalHeadersMiddleware,
+    PORTAL_TABLES, CalendarService, ClientPortalConfig, ClientPortalService, ClientSealer, FakePortalAuthAdmin, FakePortalStore, PhotoBox, PortalHeadersMiddleware, RescheduleService,
     SupabasePortalStore, Terms, client_portal_ddl, create_portal_access_admin_router, create_portal_identity_routers,
-    create_portal_profile_router,
+    create_portal_calendar_admin_router, create_portal_profile_router, create_portal_sessions_router,
     make_require_patient,
 )
 from noctusai_lib.domain.clients import (
@@ -32,6 +32,7 @@ from noctusai_lib.domain.clients import (
 from noctusai_lib.domain.finance import FakeFinanceBooking
 from noctusai_lib.integrations.storage import FakeStorageBackend
 from noctusai_lib.primitives.exceptions import AppException, app_exception_handler, http_exception_handler, validation_exception_handler
+from noctusai_lib.security.field_crypto import ChavesMestras, FakeKeyStore, FieldCrypto, gerar_arquivo_chaves
 from noctusai_lib.testing.pglite import PgliteClient, PgliteRestClient, pglite_available
 
 ORG_A = "5b0e8f7a-1c2d-4e3f-9a8b-7c6d5e4f3a2b"
@@ -104,6 +105,7 @@ class World:
     svc: ClientPortalService
     auth: FakePortalAuthAdmin
     storage: FakeStorageBackend
+    res: RescheduleService
     #: login name -> (user, token)
     users: dict = field(default_factory=dict)
     http: Optional[TestClient] = None
@@ -122,6 +124,9 @@ class World:
             created_at=created or self.clock.at + timedelta(minutes=1), identities=[SimpleNamespace(provider=p) for p in providers],
         ), jwt(uid, self.clock.at, method))
         return uid
+
+    def portal_local(self, value: Any) -> Optional[str]:
+        return self.svc.local(value)
 
     def h(self, name: str) -> dict:
         return {"Authorization": f"Bearer {name}"}
@@ -181,7 +186,13 @@ def w(store, clock) -> World:
     clients = ClientsService(rows, CLIENTS_CFG, FakeFinanceBooking(), clock=clock)
     auth, storage = FakePortalAuthAdmin(), FakeStorageBackend()
     svc = ClientPortalService(store, clients, ClientPortalConfig(), TERMS, auth, photos=PhotoBox(storage, "photos"), clock=clock)
-    world = World(store, clock, clients, svc, auth, storage)
+    crypto = FieldCrypto(FakeKeyStore(), ChavesMestras.from_value(gerar_arquivo_chaves()))
+    sealer = ClientSealer(lambda: crypto, SCHEMA)
+
+    def reschedule() -> RescheduleService:  # as production does: one per request, over whatever store `svc` has now
+        return RescheduleService(CalendarService(svc), sealer)
+
+    world = World(store, clock, clients, svc, auth, storage, reschedule())
 
     def login_auth(authorization: Optional[str] = Header(None)) -> tuple:
         found = world.users.get((authorization or "").removeprefix("Bearer "))
@@ -194,12 +205,15 @@ def w(store, clock) -> World:
     for r in create_portal_identity_routers(gates=gates, service_factory=lambda: svc, config=svc.config, clinic_name="Clínica"):
         app.include_router(r)
     app.include_router(create_portal_profile_router(gates=gates, service_factory=lambda: svc, config=svc.config, clinic_name="Clínica"))
+    app.include_router(create_portal_sessions_router(gates=gates, reschedule_factory=reschedule, config=svc.config))
     app.add_middleware(PortalHeadersMiddleware, prefix="/api/portal", csp="default-src 'self'")
     world.http = TestClient(app)
     admin_app = handlers(FastAPI())
     admin_app.include_router(create_portal_access_admin_router(
         service_factory=lambda: svc, get_current_user_org=staff_auth, require_org_admin_dep=staff_admin,
         require_own_org_admin=own_org_admin, is_member=lambda org, uid: (org, uid) == (ORG_A, MEMBER_ID),
-        portal_url="https://portal.example/"))
+        portal_url="https://portal.example/", sealer=sealer))
+    admin_app.include_router(create_portal_calendar_admin_router(
+        reschedule_factory=reschedule, get_current_user_org=staff_auth, require_org_admin_dep=staff_admin))
     world.staff = TestClient(admin_app)
     return world

@@ -30,10 +30,11 @@ from .auth_admin import PortalAuthAdmin
 from .config import ClientPortalConfig, Terms
 from .errors import (
     CONTA_DE_EQUIPE, DATA_INVALIDA, EMAIL_NAO_CONFIRMADO, LIMITE_PILOTO, REAUTENTICAR, TERMO_DESATUALIZADO, aguardando_confirmacao, conflict,
-    conta_ja_vinculada, convite_invalido, estado_invalido, forbidden, invalid, not_found,
+    conta_ja_vinculada, conta_suspensa, convite_invalido, estado_invalido, forbidden, invalid, not_found,
     sem_vinculo, somente_terapeuta, termo_pendente,
 )
 from .photos import PhotoBox
+from .sealer import ClientSealer
 from .store import Op, PortalConflict, PortalLimit, PortalStore, assert_max, delete, insert, lock, update
 
 logger = logging.getLogger(__name__)
@@ -124,11 +125,13 @@ class ClientPortalService:
         return rows[0] if rows else None
 
     def context_for(self, who: PortalIdentity, *, consent: bool = True, pending: bool = False) -> PatientContext:
-        """The caller's client, or 403: `SEM_VINCULO` (no link, or suspended), `AGUARDANDO_CONFIRMACAO` (unless `pending`),
-        `TERMO_PENDENTE`. Read from the database on every request, so a suspension takes effect at once."""
+        """The caller's client, or 403: `SEM_VINCULO` (never linked, rejected or erased), `CONTA_SUSPENSA`,
+        `AGUARDANDO_CONFIRMACAO` (unless `pending`), `TERMO_PENDENTE`. Read from the database on every request, so a suspension takes effect at once."""
         account = self._account(user_id=who.user_id)
-        if account is None or account["status"] == SUSPENSA:
+        if account is None:
             raise sem_vinculo()
+        if account["status"] == SUSPENSA:
+            raise conta_suspensa()
         if account["status"] != ATIVA and not pending:
             raise aguardando_confirmacao()
         ctx = PatientContext(who.user_id, who.email, str(account["org_id"]), str(account["client_id"]), account)
@@ -354,9 +357,15 @@ class ClientPortalService:
         except Exception:  # noqa: BLE001 -- see the docstring
             logger.exception("client_portal: photo object left behind org=%s path=%s", org_id, path)
 
+    def _closure_asked_at(self, account: Mapping[str, Any]) -> Optional[str]:
+        asked = self.store.select("portal_events", eq={"org_id": str(account["org_id"]), "kind": "encerramento_pedido", "ref_id": str(account["id"])},
+                                  order="occurred_at")
+        return self.local(asked[0]["occurred_at"]) if asked else None
+
     def ask_closure(self, ctx: PatientContext) -> None:
-        """She asks for her account to be closed and what she wrote to be erased; the staff do it. Asking twice is one request."""
-        if self.store.select("portal_events", eq={"org_id": ctx.org_id, "kind": "encerramento_pedido", "ref_id": ctx.account["id"]}):
+        """She asks for her account to be closed and what she wrote to be erased; the staff do it. The request is open until
+        they do, and asking again while it is open is the same request."""
+        if self._closure_asked_at(ctx.account) is not None:
             return
         now = self.now()
         self.store.apply([
@@ -389,6 +398,7 @@ class ClientPortalService:
             "last_seen_at": self.local(account.get("last_seen_at")) if account else None,
             "claimed_email": email if waiting else None,
             "claimed_at": self.local(account["linked_at"]) if waiting else None,
+            "closure_requested_at": self._closure_asked_at(account) if account else None,
         }
 
     def _move_account(self, org_id: str, account: Mapping[str, Any], to: str, kind: str, *, actor: Optional[str],
@@ -441,6 +451,18 @@ class ClientPortalService:
         if account["status"] != source:
             raise estado_invalido()
         self._move_account(org_id, account, target, "conta_suspensa" if suspended else "conta_reativada", actor=actor)
+
+    def erase_client(self, org_id: str, client_id: str, sealer: ClientSealer, *, actor: Optional[str]) -> None:
+        """Erase what she wrote, her photo and her access; her record, sessions and money stay. Every step is safe to repeat
+        and a failure is raised, so the staff press the button again until it answers."""
+        client_id = str(self.client_row(org_id, client_id)["id"])
+        try:
+            self.store.erase_client(org_id, client_id, actor=actor)
+        except PortalConflict as exc:
+            raise not_found("Cadastro") from exc
+        if self.photos is not None:  # after the account: from here on nobody can store another one
+            self.photos.remove_all(org_id, client_id)
+        sealer.shred(org_id, client_id, "erasure of the client's texts")  # what a backup still holds is unreadable
 
     # -- clinicians ----------------------------------------------------------------------------------
 

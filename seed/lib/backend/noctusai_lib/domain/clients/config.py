@@ -42,10 +42,6 @@ class ClientStatus:
         _check_slug_label("ClientStatus", self.slug, self.label)
         _check_color("ClientStatus", self.slug, self.color)
 
-    def holds_time(self, session_status: str) -> bool:
-        """A session in this status takes its hour in the calendar (still to happen, or happened): not cancelled, not moved."""
-        return session_status == self.default_session_status or self.is_billable(session_status)
-
     def as_dict(self) -> dict:
         return {"slug": self.slug, "label": self.label, "color": self.color}
 
@@ -223,6 +219,10 @@ class ClientsConfig:
     def is_billable(self, session_status: str) -> bool:
         st = next((s for s in self.session_statuses if s.slug == session_status), None)  # type: ignore[union-attr]
         return bool(st and st.billable)
+
+    def holds_time(self, session_status: str) -> bool:
+        """A session in this status takes its hour in the calendar (still to happen, or happened): not cancelled, not moved."""
+        return session_status == self.default_session_status or self.is_billable(session_status)
 
     def as_dict(self) -> dict:
         return {

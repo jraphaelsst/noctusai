@@ -34,6 +34,13 @@ class PhotoBox:
         if path:
             run_coro_sync(lambda: self._storage.delete(bucket=self.bucket, key=path))
 
+    def remove_all(self, org_id: str, client_id: str) -> None:
+        """Every photo this client ever stored here, a replaced one that could not be deleted at the time included."""
+        while keys := run_coro_sync(lambda: self._storage.list_keys(bucket=self.bucket, prefix=f"{org_id}/{client_id}/")):
+            for key in keys:
+                if not run_coro_sync(lambda k=key: self._storage.delete(bucket=self.bucket, key=k)):
+                    raise RuntimeError("a listed photo could not be deleted")
+
     def url(self, path: Optional[str]) -> Optional[str]:
         if not path:
             return None

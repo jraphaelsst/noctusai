@@ -1,6 +1,7 @@
 """The patients' app as an app: exactly its own routes, strict 401s, hardened headers -- and nothing of it on the staff's."""
 from __future__ import annotations
 
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -13,11 +14,16 @@ from noctusai_lib.testing.organs import assert_organ_migration_current
 
 from app.portal_main import PORTAL_ROUTES, build_portal_app
 
+from .conftest import ORG_A
+
 #: AC2 -- contract §5 + §11, spelled out here on purpose: the test must not derive it from the code it checks.
 CONTRACT_ROUTES = {
     ("POST", "/api/portal/invites/inspect"), ("POST", "/api/portal/invites/claim"), ("POST", "/api/portal/logout"),
     ("GET", "/api/portal/me"), ("GET", "/api/portal/consent"), ("POST", "/api/portal/consent"),
-    ("PATCH", "/api/portal/me"), ("PUT", "/api/portal/me/photo"), ("DELETE", "/api/portal/me/photo"), ("POST", "/api/portal/me/closure"),
+    ("PATCH", "/api/portal/me"), ("PUT", "/api/portal/me/photo"), ("DELETE", "/api/portal/me/photo"), ("POST", "/api/portal/me/closure-request"),
+    ("GET", "/api/portal/sessions"), ("GET", "/api/portal/reschedule/slots"), ("GET", "/api/portal/reschedule"), ("POST", "/api/portal/reschedule"),
+    ("POST", "/api/portal/reschedule/{request_id}/accept"), ("POST", "/api/portal/reschedule/{request_id}/reply"),
+    ("POST", "/api/portal/reschedule/{request_id}/cancel"),
 }
 HEALTH = {("GET", "/api/health"), ("GET", "/_health"), ("GET", "/_ready"), ("GET", "/_version")}
 PUBLIC = {("POST", "/api/portal/invites/inspect")}
@@ -99,4 +105,13 @@ def test_ac2_the_staff_app_has_no_patient_route_and_gates_its_portal_admin(clien
 
 
 def test_the_migration_is_the_generators_output():
-    assert_organ_migration_current(Path(__file__).resolve().parents[2], "client_portal", schema="nosnolimiar")
+    for organ in ("client_portal", "field_crypto"):
+        assert_organ_migration_current(Path(__file__).resolve().parents[2], organ, schema="nosnolimiar")
+
+
+def test_a_text_she_writes_goes_through_the_registered_columns(p):
+    """The engine refuses a column the registry does not list: this fails when a new text column is not declared."""
+    cid = p.patient("ana")
+    s = p.clients.create_session(ORG_A, cid, {"starts_at": p.clock() + timedelta(days=3), "duration_min": 50})
+    r = p.call("ana", "POST", "/reschedule", {"session_id": str(s["id"]), "preference_text": "à noite"})
+    assert r.status_code == 201 and r.json()["data"]["preference_text"] == "à noite"

@@ -44,7 +44,7 @@ def field_crypto_migration(schema: str) -> str:
     s = schema
     sp = definer_search_path(s)
     return f"""{MIGRATION_HEADER}
-{set_search_path(s)}
+{set_search_path(s)};
 SET lock_timeout = '5s';
 
 CREATE TABLE IF NOT EXISTS {s}.cripto_chaves_org (

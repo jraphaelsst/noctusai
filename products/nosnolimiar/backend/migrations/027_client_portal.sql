@@ -2,6 +2,8 @@
 
 SET search_path = nosnolimiar, public;
 
+SET lock_timeout = '5s';
+
 -- New tables / sequences of this schema stop being born readable by a logged-in browser. A migration that wants one of
 -- them readable says so with its own GRANT.
 ALTER DEFAULT PRIVILEGES IN SCHEMA nosnolimiar REVOKE ALL ON TABLES FROM PUBLIC, anon, authenticated;
@@ -157,6 +159,159 @@ GRANT ALL ON nosnolimiar.portal_notices TO service_role;
 REVOKE ALL ON nosnolimiar.portal_notices FROM PUBLIC, anon, authenticated;
 COMMENT ON TABLE nosnolimiar.portal_notices IS 'tier:org';
 
+-- "Is this hour free?" is answered by reading several tables; the answer is only good while nobody changed them. Every
+-- write that depends on it compares and moves this counter in its own transaction, so two people never get one hour.
+CREATE TABLE IF NOT EXISTS nosnolimiar.calendar_versions (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id      UUID NOT NULL,
+    version     BIGINT NOT NULL DEFAULT 1,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_calendar_versions_org ON nosnolimiar.calendar_versions (org_id);
+ALTER TABLE nosnolimiar.calendar_versions ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "calendar_versions_select_own_org" ON nosnolimiar.calendar_versions;
+DROP POLICY IF EXISTS "service_role_bypass" ON nosnolimiar.calendar_versions;
+CREATE POLICY "service_role_bypass" ON nosnolimiar.calendar_versions FOR ALL TO service_role USING (true) WITH CHECK (true);
+REVOKE ALL ON nosnolimiar.calendar_versions FROM PUBLIC, anon, authenticated;
+GRANT ALL ON nosnolimiar.calendar_versions TO service_role;
+REVOKE ALL ON nosnolimiar.calendar_versions FROM PUBLIC, anon, authenticated;
+COMMENT ON TABLE nosnolimiar.calendar_versions IS 'tier:org';
+
+CREATE TABLE IF NOT EXISTS nosnolimiar.availability_slots (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id      UUID NOT NULL,
+    recurrence  TEXT NOT NULL,
+    weekday     SMALLINT,
+    slot_date   DATE,
+    start_time  TIME NOT NULL,
+    duration_min INTEGER NOT NULL,
+    starts_on   DATE NOT NULL,
+    ends_on     DATE,
+    status      TEXT NOT NULL DEFAULT 'aberto',
+    filled_schedule_id UUID REFERENCES nosnolimiar.client_schedules(id) ON DELETE SET NULL,
+    filled_session_id  UUID REFERENCES nosnolimiar.client_sessions(id) ON DELETE SET NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- weekday: Monday = 0, as in client_schedules
+    CONSTRAINT availability_slots_shape CHECK (
+        (recurrence = 'semanal' AND weekday IS NOT NULL AND weekday BETWEEN 0 AND 6 AND slot_date IS NULL)
+        OR (recurrence = 'unica' AND slot_date IS NOT NULL AND weekday IS NULL)),
+    CONSTRAINT availability_slots_status CHECK (status IN ('aberto', 'preenchido', 'encerrado')),
+    CONSTRAINT availability_slots_hours CHECK (duration_min BETWEEN 1 AND 1440 AND (ends_on IS NULL OR ends_on >= starts_on))
+);
+CREATE INDEX IF NOT EXISTS idx_availability_slots_open ON nosnolimiar.availability_slots (org_id) WHERE status = 'aberto';
+ALTER TABLE nosnolimiar.availability_slots ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "availability_slots_select_own_org" ON nosnolimiar.availability_slots;
+DROP POLICY IF EXISTS "service_role_bypass" ON nosnolimiar.availability_slots;
+CREATE POLICY "service_role_bypass" ON nosnolimiar.availability_slots FOR ALL TO service_role USING (true) WITH CHECK (true);
+REVOKE ALL ON nosnolimiar.availability_slots FROM PUBLIC, anon, authenticated;
+GRANT ALL ON nosnolimiar.availability_slots TO service_role;
+REVOKE ALL ON nosnolimiar.availability_slots FROM PUBLIC, anon, authenticated;
+COMMENT ON TABLE nosnolimiar.availability_slots IS 'tier:org';
+
+CREATE TABLE IF NOT EXISTS nosnolimiar.availability_slot_exceptions (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id      UUID NOT NULL,
+    slot_id     UUID NOT NULL REFERENCES nosnolimiar.availability_slots(id) ON DELETE CASCADE,
+    occurrence_date DATE NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_availability_slot_exceptions ON nosnolimiar.availability_slot_exceptions (slot_id, occurrence_date);
+CREATE INDEX IF NOT EXISTS idx_availability_slot_exceptions_org ON nosnolimiar.availability_slot_exceptions (org_id);
+ALTER TABLE nosnolimiar.availability_slot_exceptions ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "availability_slot_exceptions_select_own_org" ON nosnolimiar.availability_slot_exceptions;
+DROP POLICY IF EXISTS "service_role_bypass" ON nosnolimiar.availability_slot_exceptions;
+CREATE POLICY "service_role_bypass" ON nosnolimiar.availability_slot_exceptions FOR ALL TO service_role USING (true) WITH CHECK (true);
+REVOKE ALL ON nosnolimiar.availability_slot_exceptions FROM PUBLIC, anon, authenticated;
+GRANT ALL ON nosnolimiar.availability_slot_exceptions TO service_role;
+REVOKE ALL ON nosnolimiar.availability_slot_exceptions FROM PUBLIC, anon, authenticated;
+COMMENT ON TABLE nosnolimiar.availability_slot_exceptions IS 'tier:org';
+
+-- preference_text / reply_text hold field_crypto tokens, never what was typed.
+CREATE TABLE IF NOT EXISTS nosnolimiar.reschedule_requests (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id      UUID NOT NULL,
+    client_id   UUID NOT NULL REFERENCES nosnolimiar.clients(id) ON DELETE CASCADE,
+    session_id  UUID NOT NULL REFERENCES nosnolimiar.client_sessions(id) ON DELETE CASCADE,
+    session_starts_at TIMESTAMPTZ NOT NULL,
+    status      TEXT NOT NULL,
+    requested_starts_at TIMESTAMPTZ,
+    preference_text TEXT,
+    proposed_starts_at TIMESTAMPTZ,
+    reply_text  TEXT,
+    -- no FK: deleting that session later must not be blocked by, nor rewrite, the outcome of the request
+    new_session_id UUID,
+    resolved_at TIMESTAMPTZ,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT reschedule_requests_status CHECK (status IN ('aguardando_clinica', 'aguardando_paciente', 'confirmada', 'recusada', 'cancelada')),
+    CONSTRAINT reschedule_requests_confirmed CHECK (status <> 'confirmada' OR new_session_id IS NOT NULL),
+    CONSTRAINT reschedule_requests_proposed CHECK (status <> 'aguardando_paciente' OR proposed_starts_at IS NOT NULL)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_reschedule_requests_open ON nosnolimiar.reschedule_requests (session_id) WHERE status IN ('aguardando_clinica', 'aguardando_paciente');
+CREATE INDEX IF NOT EXISTS idx_reschedule_requests_client ON nosnolimiar.reschedule_requests (org_id, client_id, created_at);
+ALTER TABLE nosnolimiar.reschedule_requests ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "reschedule_requests_select_own_org" ON nosnolimiar.reschedule_requests;
+DROP POLICY IF EXISTS "service_role_bypass" ON nosnolimiar.reschedule_requests;
+CREATE POLICY "service_role_bypass" ON nosnolimiar.reschedule_requests FOR ALL TO service_role USING (true) WITH CHECK (true);
+REVOKE ALL ON nosnolimiar.reschedule_requests FROM PUBLIC, anon, authenticated;
+GRANT ALL ON nosnolimiar.reschedule_requests TO service_role;
+REVOKE ALL ON nosnolimiar.reschedule_requests FROM PUBLIC, anon, authenticated;
+COMMENT ON TABLE nosnolimiar.reschedule_requests IS 'tier:org';
+
+CREATE OR REPLACE FUNCTION nosnolimiar.portal_schedule_changed() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, nosnolimiar, pg_temp
+AS $fn$
+BEGIN
+    IF current_setting('noctus.portal_batch', true) IS DISTINCT FROM '1' THEN
+        INSERT INTO nosnolimiar.calendar_versions AS v (org_id, version) VALUES (COALESCE(NEW.org_id, OLD.org_id), 1)
+        ON CONFLICT (org_id) DO UPDATE SET version = v.version + 1, updated_at = now();
+    END IF;
+    RETURN NULL;
+END;
+$fn$;
+REVOKE EXECUTE ON FUNCTION nosnolimiar.portal_schedule_changed() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS portal_schedule_changed ON nosnolimiar.client_schedules;
+CREATE TRIGGER portal_schedule_changed AFTER INSERT OR UPDATE OR DELETE ON nosnolimiar.client_schedules
+    FOR EACH ROW EXECUTE FUNCTION nosnolimiar.portal_schedule_changed();
+
+CREATE OR REPLACE FUNCTION nosnolimiar.portal_session_changed() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, nosnolimiar, pg_temp
+AS $fn$
+BEGIN
+    IF current_setting('noctus.portal_batch', true) = '1' THEN
+        RETURN COALESCE(NEW, OLD);
+    END IF;
+    INSERT INTO nosnolimiar.calendar_versions AS v (org_id, version) VALUES (COALESCE(NEW.org_id, OLD.org_id), 1)
+        ON CONFLICT (org_id) DO UPDATE SET version = v.version + 1, updated_at = now();
+    IF TG_OP = 'DELETE' OR (TG_OP = 'UPDATE' AND (NEW.status, NEW.starts_at) IS DISTINCT FROM (OLD.status, OLD.starts_at)) THEN
+        WITH closed AS (
+            UPDATE nosnolimiar.reschedule_requests r SET status = 'cancelada', resolved_at = now(), updated_at = now()
+             WHERE r.session_id = OLD.id AND r.status IN ('aguardando_clinica', 'aguardando_paciente') RETURNING r.id, r.org_id, r.client_id
+        )
+        INSERT INTO nosnolimiar.portal_events (org_id, client_id, actor_kind, kind, ref_id, data)
+        SELECT c.org_id, c.client_id, 'sistema', 'remarcacao_cancelada', c.id, '{"motivo": "sessao_alterada"}'::jsonb FROM closed c;
+    END IF;
+    RETURN COALESCE(NEW, OLD);
+END;
+$fn$;
+REVOKE EXECUTE ON FUNCTION nosnolimiar.portal_session_changed() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS portal_session_written ON nosnolimiar.client_sessions;
+CREATE TRIGGER portal_session_written AFTER INSERT ON nosnolimiar.client_sessions
+    FOR EACH ROW EXECUTE FUNCTION nosnolimiar.portal_session_changed();
+DROP TRIGGER IF EXISTS portal_session_changed ON nosnolimiar.client_sessions;
+CREATE TRIGGER portal_session_changed AFTER UPDATE OF starts_at, duration_min, status ON nosnolimiar.client_sessions
+    FOR EACH ROW WHEN ((OLD.starts_at, OLD.duration_min, OLD.status) IS DISTINCT FROM (NEW.starts_at, NEW.duration_min, NEW.status))
+    EXECUTE FUNCTION nosnolimiar.portal_session_changed();
+-- BEFORE: the cascade takes the request away together with its session, and its end must be recorded first.
+DROP TRIGGER IF EXISTS portal_session_deleted ON nosnolimiar.client_sessions;
+CREATE TRIGGER portal_session_deleted BEFORE DELETE ON nosnolimiar.client_sessions
+    FOR EACH ROW EXECUTE FUNCTION nosnolimiar.portal_session_changed();
+
 -- One transaction for a batch of row writes. p_ops = [{"op": "insert|update|delete", "table": ..., "values": {},
 -- "match": {}, "expect": "one|any"}]. `match` must name org_id; expect "one" (default) aborts everything unless exactly
 -- one row matched -- that is the compare-and-set. Two more ops: {"op": "lock", "match": {"org_id"}} serializes the
@@ -184,11 +339,12 @@ BEGIN
         v_table := v_op->>'table';
         v_row := NULL;
         IF v_kind = 'lock' THEN
-            PERFORM pg_advisory_xact_lock(hashtextextended('nosnolimiar.portal_apply:' || (v_op->'match'->>'org_id'), 0));
+            PERFORM pg_advisory_xact_lock(hashtextextended('nosnolimiar.portal:' || (v_op->'match'->>'org_id'), 0));
+            PERFORM set_config('noctus.portal_batch', '1', true);
             v_out := v_out || jsonb_build_array(NULL::jsonb);
             CONTINUE;
         END IF;
-        IF v_table IS NULL OR NOT (v_table = ANY (ARRAY['portal_accounts', 'portal_invites', 'portal_consents', 'clinician_grants', 'portal_events', 'portal_notices', 'clients', 'client_schedules', 'client_sessions', 'client_events']::text[])) THEN
+        IF v_table IS NULL OR NOT (v_table = ANY (ARRAY['portal_accounts', 'portal_invites', 'portal_consents', 'clinician_grants', 'portal_events', 'portal_notices', 'calendar_versions', 'availability_slots', 'availability_slot_exceptions', 'reschedule_requests', 'clients', 'client_schedules', 'client_sessions', 'client_events']::text[])) THEN
             RAISE EXCEPTION 'portal_apply: table not allowed' USING ERRCODE = 'insufficient_privilege';
         END IF;
         SELECT string_agg(format('%I', k), ', ' ORDER BY k), string_agg(format('src.%I', k), ', ' ORDER BY k),
@@ -268,6 +424,40 @@ BEGIN
     END IF;
 END;
 $chk$;
+
+-- SECURITY DEFINER: the ONE sanctioned way to touch the append-only history. It removes who and what (login, client,
+-- reference, data) and keeps the kind and the date. The account goes first: a write of hers running now holds that row, so
+-- it either finishes and is erased here, or fails. Safe to run again.
+CREATE OR REPLACE FUNCTION nosnolimiar.portal_erase(p_org UUID, p_client UUID, p_actor UUID) RETURNS VOID
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, nosnolimiar, pg_temp
+AS $fn$
+DECLARE
+    v_n    BIGINT;
+    v_rows BIGINT := 0;
+BEGIN
+    PERFORM pg_advisory_xact_lock(hashtextextended('nosnolimiar.portal:' || p_org::text, 0));
+    IF NOT EXISTS (SELECT 1 FROM nosnolimiar.clients c WHERE c.id = p_client AND c.org_id = p_org) THEN
+        RAISE EXCEPTION 'portal_apply_conflict' USING ERRCODE = 'P0001';
+    END IF;
+    DELETE FROM nosnolimiar.portal_accounts x WHERE x.org_id = p_org AND x.client_id = p_client;
+
+    DELETE FROM nosnolimiar.portal_invites x WHERE x.org_id = p_org AND x.client_id = p_client;
+    DELETE FROM nosnolimiar.portal_notices x WHERE x.org_id = p_org AND x.client_id = p_client;
+    UPDATE nosnolimiar.portal_consents x SET user_id = NULL WHERE x.org_id = p_org AND x.client_id = p_client AND x.user_id IS NOT NULL;
+    UPDATE nosnolimiar.reschedule_requests x
+       SET preference_text = NULL, reply_text = NULL, updated_at = now(), resolved_at = COALESCE(x.resolved_at, now()),
+           status = CASE WHEN x.status IN ('aguardando_clinica', 'aguardando_paciente') THEN 'cancelada' ELSE x.status END
+     WHERE x.org_id = p_org AND x.client_id = p_client;
+    UPDATE nosnolimiar.portal_events x
+       SET client_id = NULL, ref_id = NULL, data = '{}'::jsonb, actor = CASE WHEN x.actor_kind = 'paciente' THEN NULL ELSE x.actor END
+     WHERE x.org_id = p_org AND x.client_id = p_client AND x.kind <> 'acesso_apagado';
+    INSERT INTO nosnolimiar.portal_events (org_id, client_id, actor_kind, actor, kind, data)
+    VALUES (p_org, p_client, 'equipe', p_actor, 'acesso_apagado', jsonb_build_object('linhas', v_rows));
+END;
+$fn$;
+REVOKE EXECUTE ON FUNCTION nosnolimiar.portal_erase(UUID, UUID, UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION nosnolimiar.portal_erase(UUID, UUID, UUID) TO service_role;
 
 
 -- Profile photos of the clients: private, service only; read through short signed URLs.

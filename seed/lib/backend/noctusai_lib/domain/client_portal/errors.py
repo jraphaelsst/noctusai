@@ -7,6 +7,7 @@ from __future__ import annotations
 from noctusai_lib.domain._organ_common import OrganError, error_factories, not_found
 
 SEM_VINCULO = "SEM_VINCULO"
+CONTA_SUSPENSA = "CONTA_SUSPENSA"
 AGUARDANDO_CONFIRMACAO = "AGUARDANDO_CONFIRMACAO"
 REAUTENTICAR = "REAUTENTICAR"
 CONTA_DE_EQUIPE = "CONTA_DE_EQUIPE"
@@ -26,6 +27,7 @@ ESTADO_INVALIDO = "ESTADO_INVALIDO"
 HORARIO_OBRIGATORIO = "HORARIO_OBRIGATORIO"
 FOTO_INVALIDA = "FOTO_INVALIDA"
 DATA_INVALIDA = "DATA_INVALIDA"
+CIFRA_INDISPONIVEL = "CIFRA_INDISPONIVEL"
 
 
 class ClientPortalError(OrganError):
@@ -41,6 +43,10 @@ def forbidden(code: str, message: str) -> ClientPortalError:
 
 def sem_vinculo() -> ClientPortalError:
     return forbidden(SEM_VINCULO, "Esta conta não está ligada a um cadastro ativo.")
+
+
+def conta_suspensa() -> ClientPortalError:
+    return forbidden(CONTA_SUSPENSA, "O acesso desta conta está suspenso. Fale com a clínica.")
 
 
 def aguardando_confirmacao() -> ClientPortalError:
@@ -68,6 +74,11 @@ def estado_invalido() -> ClientPortalError:
     return conflict(ESTADO_INVALIDO, "Este pedido já mudou de estado. Atualize a tela.")
 
 
+def cifra_indisponivel() -> ClientPortalError:
+    """The encryption keys are missing on this server: what she wrote can be neither stored nor read, and never in clear."""
+    return ClientPortalError(CIFRA_INDISPONIVEL, "Não foi possível abrir os textos agora. Tente mais tarde.", 503)
+
+
 def horario_indisponivel() -> ClientPortalError:
     return conflict(HORARIO_INDISPONIVEL, "Este horário não está mais disponível. Escolha outro.")
 
@@ -77,10 +88,10 @@ def sessao_nao_remarcavel() -> ClientPortalError:
 
 
 __all__ = [
-    "AGUARDANDO_CONFIRMACAO", "CONTA_DE_EQUIPE", "CONTA_JA_VINCULADA", "CONVITE_INVALIDO", "ClientPortalError", "DATA_INVALIDA", "EMAIL_NAO_CONFIRMADO",
+    "AGUARDANDO_CONFIRMACAO", "CIFRA_INDISPONIVEL", "CONTA_DE_EQUIPE", "CONTA_JA_VINCULADA", "CONTA_SUSPENSA", "CONVITE_INVALIDO", "ClientPortalError", "DATA_INVALIDA", "EMAIL_NAO_CONFIRMADO",
     "ESTADO_INVALIDO", "FOTO_INVALIDA", "HORARIO_INDISPONIVEL", "HORARIO_OBRIGATORIO", "HORARIO_OCUPADO", "LIMITE_DE_PEDIDOS",
     "LIMITE_PILOTO", "PEDIDO_ABERTO", "REAUTENTICAR", "SEM_VINCULO", "SESSAO_NAO_REMARCAVEL", "SOMENTE_TERAPEUTA",
-    "TERMO_DESATUALIZADO", "TERMO_PENDENTE", "aguardando_confirmacao", "conflict", "conta_ja_vinculada", "convite_invalido",
+    "TERMO_DESATUALIZADO", "TERMO_PENDENTE", "aguardando_confirmacao", "cifra_indisponivel", "conflict", "conta_ja_vinculada", "conta_suspensa", "convite_invalido",
     "estado_invalido", "forbidden", "horario_indisponivel", "invalid", "not_found", "sem_vinculo",
     "sessao_nao_remarcavel", "somente_terapeuta", "termo_pendente",
 ]

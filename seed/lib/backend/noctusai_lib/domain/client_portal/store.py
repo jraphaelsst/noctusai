@@ -19,7 +19,7 @@ from noctusai_lib.domain.clients import FakeClientsStore
 from noctusai_lib.domain.leads.store import as_dt
 from noctusai_lib.primitives.postgrest_errors import is_unique_violation
 
-from .sql import APPLY_CONFLICT, APPLY_LIMIT, APPLY_RPC, PORTAL_TABLES
+from .sql import APPLY_CONFLICT, APPLY_LIMIT, APPLY_RPC, ERASE_RPC, ERASED_EVENT, PORTAL_TABLES, REQUEST_OPEN
 
 _PAGE = 1000
 _MAX_IN = 100
@@ -82,6 +82,9 @@ class PortalStore(Protocol):
     def apply(self, ops: Sequence[Op]) -> list[Optional[dict]]:
         """Run the batch as one transaction; returns each op's row (None for `expect="any"`)."""
 
+    def erase_client(self, org_id: str, client_id: str, *, actor: Optional[str]) -> None:
+        """Everything the client wrote and her access, gone in one transaction; her record and money stay (`portal_erase_sql`)."""
+
 
 #: (guard name, columns, predicate) of each table's UNIQUE indexes -- the Fake refuses exactly what the DDL refuses
 _UNIQUE: dict[str, tuple[tuple[str, tuple[str, ...], Callable[[dict], bool]], ...]] = {
@@ -94,6 +97,9 @@ _UNIQUE: dict[str, tuple[tuple[str, tuple[str, ...], Callable[[dict], bool]], ..
         ("uq_portal_invites_pendente", ("client_id",), lambda r: r.get("status") == "pendente"),
     ),
     "clinician_grants": (("uq_clinician_grants_user", ("org_id", "user_id"), lambda r: True),),
+    "calendar_versions": (("uq_calendar_versions_org", ("org_id",), lambda r: True),),
+    "availability_slot_exceptions": (("uq_availability_slot_exceptions", ("slot_id", "occurrence_date"), lambda r: True),),
+    "reschedule_requests": (("uq_reschedule_requests_open", ("session_id",), lambda r: r.get("status") in REQUEST_OPEN),),
 }
 _APPEND_ONLY = ("portal_consents", "portal_events", "client_events")
 #: the clients organ's tables a batch may write, by their name in `FakeClientsStore`
@@ -103,12 +109,15 @@ _CLIENT_TABLES = {"clients": "clients", "client_schedules": "schedules", "client
 class FakePortalStore:
     """In-memory store with the database's semantics: atomic batches (a lock + copy-on-write), UNIQUE guards, the
     `ativa needs confirmed_at` CHECK and append-only tables. `clients` is the clients organ's fake store: a batch writes its
-    rows in the same step. `extra_tables` adds a product's own tables (its diary)."""
+    rows in the same step. `extra_tables` adds a product's own tables (its diary).
+    The triggers are NOT here (a change made through the clients organ closes no request and moves no calendar version):
+    what depends on them is tested on Postgres."""
 
     def __init__(self, clients: Optional[FakeClientsStore] = None, *, extra_tables: Sequence[str] = (),
                  clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> None:
         self.clients = clients or FakeClientsStore()
         self.tables: dict[str, list[dict]] = {t: [] for t in (*PORTAL_TABLES, *extra_tables)}
+        self._extra = tuple(extra_tables)
         self._clock = clock
         self._lock = threading.Lock()
 
@@ -128,6 +137,26 @@ class FakePortalStore:
                 self.clients.tables[own] = {r["id"]: r for r in draft.pop(name)}
             self.tables = draft
             return copy.deepcopy(out)
+
+    def erase_client(self, org_id, client_id, *, actor) -> None:
+        with self._lock:
+            if self.clients.get_client(str(org_id), str(client_id)) is None:
+                raise PortalConflict()
+            mine = {"org_id": org_id, "client_id": client_id}
+            for t in ("portal_accounts", "portal_invites", "portal_notices", *self._extra):
+                self.tables[t] = [r for r in self.tables[t] if not _matches(r, mine)]
+            now = self._clock().isoformat()
+            for r in (r for t in ("portal_consents", "reschedule_requests", "portal_events") for r in self.tables[t] if _matches(r, mine)):
+                if "text_sha256" in r:
+                    r["user_id"] = None
+                elif "session_id" in r:
+                    r.update(preference_text=None, reply_text=None, resolved_at=r.get("resolved_at") or now, updated_at=now,
+                             status="cancelada" if r["status"] in REQUEST_OPEN else r["status"])
+                elif r["kind"] != ERASED_EVENT:
+                    r.update(client_id=None, ref_id=None, data={}, actor=None if r["actor_kind"] == "paciente" else r["actor"])
+            self.tables["portal_events"].append({
+                "id": str(uuid4()), "org_id": org_id, "client_id": client_id, "actor_kind": "equipe", "actor": actor, "kind": ERASED_EVENT,
+                "ref_id": None, "data": {}, "occurred_at": now, "created_at": now, "updated_at": now})
 
     def _one(self, draft: dict[str, list[dict]], op: Op) -> Optional[dict]:
         if op.op == "lock":
@@ -174,9 +203,13 @@ def _matches(row: Mapping[str, Any], match: Mapping[str, Any]) -> bool:
 
 class SupabasePortalStore:
     """The Real store over a service-role PostgREST client pinned to the product schema. `rpc` is the rendered
-    `portal_apply_sql` function (the organ's, or a product's own instance for its tables)."""
+    `portal_apply_sql` function and `erase_rpc` the rendered `portal_erase_sql` (the organ's, or a product's own instances for
+    its tables: pass both, or an erasure would leave the product's rows behind)."""
 
-    def __init__(self, client: Any, *, rpc: str = APPLY_RPC) -> None:
+    def __init__(self, client: Any, *, rpc: str = APPLY_RPC, erase_rpc: str = ERASE_RPC) -> None:
+        if (rpc == APPLY_RPC) != (erase_rpc == ERASE_RPC):
+            raise ValueError("a product with its own tables renders both functions: pass rpc AND erase_rpc")
+        self._erase_rpc = erase_rpc
         self._client = client
         self._rpc = rpc
 
@@ -208,6 +241,8 @@ class SupabasePortalStore:
                 raise PortalConflict() from exc
             if APPLY_LIMIT in text:
                 raise PortalLimit() from exc
+            if "deadlock detected" in text:  # nothing was stored: the caller decides again, as with a lost compare-and-set
+                raise PortalConflict("deadlock") from exc
             if is_unique_violation(exc):
                 guards = [g for specs in _UNIQUE.values() for g, _c, _p in specs]
                 raise PortalConflict(next((g for g in guards if g in text), "unique")) from exc
@@ -216,9 +251,17 @@ class SupabasePortalStore:
             raise RuntimeError(f"{self._rpc} answered {type(data).__name__}, expected one result per op")
         return data
 
+    def erase_client(self, org_id, client_id, *, actor) -> None:
+        try:
+            self._client.rpc(self._erase_rpc, {"p_org": str(org_id), "p_client": str(client_id), "p_actor": actor}).execute()
+        except Exception as exc:  # noqa: BLE001 -- only "no such client" is translated
+            if APPLY_CONFLICT in str(exc):
+                raise PortalConflict() from exc
+            raise
+
 
 def build_portal_store(
-    client: Any = None, *, fake: bool = False, rpc: str = APPLY_RPC, clients: Optional[FakeClientsStore] = None,
+    client: Any = None, *, fake: bool = False, rpc: str = APPLY_RPC, erase_rpc: str = ERASE_RPC, clients: Optional[FakeClientsStore] = None,
 ) -> PortalStore:
     """Factory: `fake=True` (over the fake `clients` store) for tests / local; otherwise a client is REQUIRED (never a silent
     fall back to memory)."""
@@ -226,7 +269,7 @@ def build_portal_store(
         return FakePortalStore(clients)
     if client is None:
         raise ValueError("build_portal_store needs a PostgREST client (pass fake=True for the in-memory store)")
-    return SupabasePortalStore(client, rpc=rpc)
+    return SupabasePortalStore(client, rpc=rpc, erase_rpc=erase_rpc)
 
 
 __all__ = [

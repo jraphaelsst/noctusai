@@ -24,13 +24,16 @@ Segundo app ASGI sobre a mesma imagem e o mesmo schema: `app.portal_main:app`. M
 
 - **Convite → conta → confirmação.** A equipe gera um link de uso único (72 h; o banco guarda só o sha256). Quem usa o link fica em `aguardando_confirmacao` e não vê **nada** até a clínica confirmar que a conta é da paciente (`/api/portal-admin/clients/{id}/access/confirm`). Uma conta por paciente, uma paciente por conta. Login anterior ao convite perde todas as outras formas de entrar.
 - **Isolamento.** Paciente e organização vêm sempre da linha da conta (`require_patient`), nunca do pedido. Até 3 contas ativas enquanto o termo não tiver versão aprovada por advogado.
+- **Agenda.** `/api/portal-admin/calendar`: sessões, horários semanais previstos e horários livres num só lugar; a Mônica publica um horário livre e coloca uma paciente dentro dele. Quem ocupa um horário compara e move a versão da agenda na mesma transação, então duas pessoas nunca ficam com a mesma hora. A paciente vê só as sessões dela e, ao pedir para remarcar, até 6 horários livres.
+- **Remarcação.** Pedido → confirmação, contraproposta ou recusa (`/api/portal-admin/reschedule`); a sessão antiga, a nova e o pedido mudam juntos ou não mudam. Se a equipe mexe na sessão, o pedido aberto é encerrado.
+- **Texto cifrado.** O que a paciente escreve só entra no banco cifrado, com uma chave por paciente (`backend/campos_sensiveis.json` lista as colunas; tabelas em `028_field_crypto.sql`). Sem o arquivo de chaves-mestras as rotas com texto respondem 503.
 - **Quem lê.** Autorização nominal (`clinician_grants`, `/api/portal-admin/clinicians`); ser administrador não basta e o suporte da NoctusAI não entra.
 
 ## Stack
 
 - **Backend**: FastAPI via `create_product_app()` (porta 8020); `mount_leads` (gancho `on_stage_entered` → paciente), `mount_clients` (pacientes, sessões, horários, pagamentos, resumo do mês, histórico, anotação clínica) e a tarefa diária `app/scheduler.py` (`nosnolimiar_sessoes_materializar`, 00:10 + ao subir: cria a sessão da semana seguinte, idempotente, recupera dias perdidos), conexões + caixa de entrada do WhatsApp (`app/routers/whatsapp_router.py`), proxy `/api/contexto`, `mount_finance`.
 - **Frontend**: React via `createProductApp()` + `createProductLayout()` (porta 8240).
-- **Banco**: Supabase, schema `nosnolimiar` (migrations 001–027: leads, pacientes (`clients`, `client_sessions`, `client_schedules`, `client_payments`, `client_events` — log imutável, só INSERT/SELECT —, `client_session_notes` — anotação clínica, só service role; 025 revisão do órgão `clients`; 026 `cancelada` → `cancelada_paciente`), `whatsapp_connections|chats|messages`, finance (012 + rev2 020: `fin_ledger_signed_sum`, tables service-role only), `status_pagina`; 023 renames the schema `monica` → `nosnolimiar`).
+- **Banco**: Supabase, schema `nosnolimiar` (migrations 001–029: leads, pacientes (`clients`, `client_sessions`, `client_schedules`, `client_payments`, `client_events` — log imutável, só INSERT/SELECT —, `client_session_notes` — anotação clínica, só service role; 025 revisão do órgão `clients`; 026 `cancelada` → `cancelada_paciente`), `whatsapp_connections|chats|messages`, finance (012 + rev2 020: `fin_ledger_signed_sum`, tables service-role only), `status_pagina`; 023 renames the schema `monica` → `nosnolimiar`).
 
 ## Configuração (nomes; valores só no `.env` do servidor)
 
@@ -45,6 +48,7 @@ Segundo app ASGI sobre a mesma imagem e o mesmo schema: `app.portal_main:app`. M
 | `AGENTS_URL` / `PRODUCT_URL_AGENTS` | onde fica o produto `agents` (Contexto); `AGENTS_ALLOW_FAKE=true` só em dev |
 | `NOSNOLIMIAR_PORTAL_URL` | endereço público do app da paciente (links de convite); default `https://entresessoes.noctusai.com` |
 | `NOSNOLIMIAR_PORTAL_SPA_DIR` | bundle do app da paciente (default `frontend/dist-portal`) |
+| `NOCTUS_FIELD_CRYPTO_KEYS_FILE` | arquivo das chaves-mestras que cifram o que a paciente escreve (os dois apps; default `/run/secrets/noctus_field_crypto_keys`) |
 | `NOSNOLIMIAR_AGENT_KEY` | chave da definição de agente do Contexto (default `nosnolimiar-leads`) |
 
 ## Rodando

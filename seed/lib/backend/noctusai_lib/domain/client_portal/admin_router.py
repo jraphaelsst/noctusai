@@ -5,6 +5,7 @@
     DELETE /clients/{client_id}/invite                          [admin]  -> 204
     POST   /clients/{client_id}/access/confirm · /access/reject [admin]  -> access card
     POST   /clients/{client_id}/suspend · /reactivate           [admin]  -> access card
+    DELETE /clients/{client_id}/portal-data                     [own-org admin] -> 204, erases texts, photo and access for good
     GET    /clinicians                                          [admin]  -> [{user_id, granted_at}]
     PUT · DELETE /clinicians/{user_id}                          [own-org admin, never acting support] -> the list
 """
@@ -20,6 +21,7 @@ from noctusai_lib.primitives.responses import success_response
 
 from .errors import not_found
 from .schemas import EmptyBody
+from .sealer import ClientSealer
 from .service import ClientPortalService
 
 PORTAL_ADMIN_PREFIX = "/api/portal-admin"
@@ -34,7 +36,7 @@ def staff_of(auth: Any) -> tuple[str, Optional[str]]:
 def create_portal_access_admin_router(
     *, service_factory: Callable[[], ClientPortalService], get_current_user_org: Callable[..., Any],
     require_org_admin_dep: Callable[..., Any], require_own_org_admin: Callable[..., Any], is_member: Callable[[str, str], bool],
-    portal_url: str,
+    portal_url: str, sealer: ClientSealer,
 ) -> APIRouter:
     """`is_member(org_id, user_id)`: only an active member of the org can be granted the reading right."""
     router = make_router(tier="org", guard=get_current_user_org, prefix=PORTAL_ADMIN_PREFIX, tags=["portal-admin"])
@@ -83,6 +85,12 @@ def create_portal_access_admin_router(
         org_id, uid = staff_of(auth)
         service_factory().set_suspended(org_id, str(client_id), False, actor=uid)
         return _access(org_id, client_id)
+
+    @router.delete("/clients/{client_id}/portal-data", status_code=204, name="portal_admin_erase")
+    def erase_route(client_id: UUID, auth: Any = Depends(require_own_org_admin)) -> Response:
+        org_id, uid = staff_of(auth)
+        service_factory().erase_client(org_id, str(client_id), sealer, actor=uid)
+        return Response(status_code=204)
 
     @router.get("/clinicians", name="portal_admin_clinicians")
     def clinicians_route(auth: Any = Depends(require_org_admin_dep)) -> dict:

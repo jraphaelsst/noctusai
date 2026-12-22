@@ -15,15 +15,18 @@ from fastapi import Header, HTTPException
 from fastapi.testclient import TestClient
 
 from noctusai_lib.domain.client_portal import (
-    ClientPortalService, FakePortalAuthAdmin, FakePortalStore, PhotoBox, make_require_patient,
+    CalendarService, ClientPortalService, ClientSealer, FakePortalAuthAdmin, FakePortalStore, PhotoBox, RescheduleService,
+    make_require_patient,
 )
 from noctusai_lib.domain.clients import ClientsService, FakeClientsStore
 from noctusai_lib.domain.finance import FakeFinanceBooking
 from noctusai_lib.integrations.storage import FakeStorageBackend
+from noctusai_lib.security.field_crypto import ChavesMestras, FakeKeyStore, FieldCrypto, carregar_registro, gerar_arquivo_chaves
 
 from app.crm import CLIENTS_CONFIG
 from app.portal.terms import TERMS
-from app.portal.wiring import PORTAL_CONFIG, PortalWiring
+from app.portal.wiring import PORTAL_CONFIG, SENSITIVE_COLUMNS, PortalWiring
+from app.services.clients_service import SCHEMA
 
 ORG_A = "5b0e8f7a-1c2d-4e3f-9a8b-7c6d5e4f3a2b"
 ORG_B = "9c8d7e6f-5a4b-4c3d-8e2f-1a0b9c8d7e6f"
@@ -97,7 +100,10 @@ def p(tmp_path) -> Portal:
             raise HTTPException(status_code=401, detail="Not authenticated")
         return found
 
-    wiring = PortalWiring(service_factory=lambda: svc, gates=make_require_patient(login_auth, lambda: svc), portal_url="https://portal.example")
+    crypto = FieldCrypto(FakeKeyStore(), ChavesMestras.from_value(gerar_arquivo_chaves()), registro=carregar_registro(SENSITIVE_COLUMNS))
+    sealer = ClientSealer(lambda: crypto, SCHEMA)
+    wiring = PortalWiring(service_factory=lambda: svc, gates=make_require_patient(login_auth, lambda: svc), portal_url="https://portal.example",
+                          reschedule_factory=lambda: RescheduleService(CalendarService(svc), sealer), sealer=sealer)
     portal = Portal(clock, store, clients, svc, auth, wiring, users)
     portal.http = TestClient(build_portal_app(wiring, spa_dir=str(tmp_path)))
     return portal

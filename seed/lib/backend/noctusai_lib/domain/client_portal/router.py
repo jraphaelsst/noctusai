@@ -6,14 +6,17 @@
     GET  /me              [link]          -> {status} until the staff confirm, then Me
     GET · POST /consent   [confirmed]
     PATCH /me · PUT · DELETE /me/photo      [patient] -> Me
-    POST  /me/closure                       [patient] -> 204, asks the staff to close the account
+    POST  /me/closure-request               [patient] -> 204, asks the staff to close the account
+    GET   /sessions · /reschedule/slots?session_id= · /reschedule                [patient]
+    POST  /reschedule · /reschedule/{id}/accept · /reply · /cancel               [patient] -> Request
 
 No route takes a client or org id: both come from the caller's account (`PatientContext`). Handlers are plain `def`
 (blocking IO), so FastAPI runs them in its threadpool.
 """
 from __future__ import annotations
 
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Mapping, Optional
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Request, Response, UploadFile
 
@@ -23,7 +26,8 @@ from noctusai_lib.primitives.responses import success_response
 
 from .config import ClientPortalConfig
 from .deps import PatientGates
-from .schemas import Consent, ConsentBody, EmptyBody, Me, MePending, ProfilePatch, TokenBody
+from .schemas import Consent, ConsentBody, EmptyBody, Me, MePending, Offer, PortalSessions, ProfilePatch, RescheduleAsk, RescheduleRequest, TokenBody, Wish
+from .reschedule import RescheduleService
 from .service import ATIVA, ClientPortalService, PatientContext, PortalIdentity
 from .sql import PHOTO_MAX_BYTES
 
@@ -37,10 +41,17 @@ IDENTITY_ROUTES = (
 
 PROFILE_ROUTES = (
     ("PATCH", f"{PORTAL_PREFIX}/me"), ("PUT", f"{PORTAL_PREFIX}/me/photo"), ("DELETE", f"{PORTAL_PREFIX}/me/photo"),
-    ("POST", f"{PORTAL_PREFIX}/me/closure"),
+    ("POST", f"{PORTAL_PREFIX}/me/closure-request"),
 )
 #: the photo route's request cap, for `create_product_app(max_body_path_overrides=)`: the file plus its multipart envelope
 PROFILE_BODY_LIMITS = {f"{PORTAL_PREFIX}/me/photo": PHOTO_MAX_BYTES + 64 * 1024}
+
+
+SESSION_ROUTES = (
+    ("GET", f"{PORTAL_PREFIX}/sessions"), ("GET", f"{PORTAL_PREFIX}/reschedule/slots"), ("GET", f"{PORTAL_PREFIX}/reschedule"),
+    ("POST", f"{PORTAL_PREFIX}/reschedule"), ("POST", f"{PORTAL_PREFIX}/reschedule/{{request_id}}/accept"),
+    ("POST", f"{PORTAL_PREFIX}/reschedule/{{request_id}}/reply"), ("POST", f"{PORTAL_PREFIX}/reschedule/{{request_id}}/cancel"),
+)
 
 
 def present_me(service: ClientPortalService, ctx: PatientContext, *, clinic_name: str) -> dict:
@@ -137,7 +148,7 @@ def create_portal_profile_router(
         service = service_factory()
         return success_response(present_me(service, service.set_photo(ctx, None), clinic_name=clinic_name))
 
-    @router.post("/closure", status_code=204, name="portal_closure_ask")
+    @router.post("/closure-request", status_code=204, name="portal_closure_ask")
     def closure_route(body: EmptyBody, ctx: PatientContext = Depends(require_patient)) -> Response:
         service_factory().ask_closure(ctx)
         return Response(status_code=204)
@@ -145,7 +156,51 @@ def create_portal_profile_router(
     return router
 
 
+def create_portal_sessions_router(
+    *, gates: PatientGates, reschedule_factory: Callable[[], RescheduleService], config: ClientPortalConfig,
+    entries_of: Callable[[PatientContext], Mapping[str, int]] = lambda ctx: {}, rate_limit: Optional[RateLimit] = None,
+) -> APIRouter:
+    """`entries_of(ctx)`: `{session_id: how many diary entries}` of a product that has a diary."""
+    require_patient = gates.require_patient
+    router = make_router(tier="org", guard=require_patient, prefix=PORTAL_PREFIX, tags=["portal"])
+
+    def _request(row: dict) -> dict:
+        return success_response(RescheduleRequest(**row).model_dump())
+
+    @router.get("/sessions", name="portal_sessions")
+    def sessions_route(ctx: PatientContext = Depends(require_patient)) -> dict:
+        return success_response(PortalSessions(**reschedule_factory().sessions(ctx, entries_of(ctx))).model_dump())
+
+    @router.get("/reschedule/slots", name="portal_reschedule_slots")
+    def slots_route(session_id: UUID, ctx: PatientContext = Depends(require_patient)) -> dict:
+        return success_response([Offer(**s).model_dump() for s in reschedule_factory().slots(ctx, str(session_id))])
+
+    @router.get("/reschedule", name="portal_reschedule_list")
+    def list_route(ctx: PatientContext = Depends(require_patient)) -> dict:
+        return success_response([RescheduleRequest(**r).model_dump() for r in reschedule_factory().own(ctx)])
+
+    def ask_route(request: Request, body: RescheduleAsk, ctx: PatientContext = Depends(require_patient)) -> dict:
+        return _request(reschedule_factory().ask(ctx, str(body.session_id), starts_at=body.starts_at, preference=body.preference_text))
+
+    def reply_route(request: Request, request_id: UUID, body: Wish, ctx: PatientContext = Depends(require_patient)) -> dict:
+        return _request(reschedule_factory().reply(ctx, str(request_id), starts_at=body.starts_at, preference=body.preference_text))
+
+    def accept_route(request: Request, request_id: UUID, body: EmptyBody, ctx: PatientContext = Depends(require_patient)) -> dict:
+        return _request(reschedule_factory().accept(ctx, str(request_id)))
+
+    def cancel_route(request: Request, request_id: UUID, body: EmptyBody, ctx: PatientContext = Depends(require_patient)) -> dict:
+        return _request(reschedule_factory().cancel(ctx, str(request_id)))
+
+    for path, route, status, name in (
+        ("/reschedule", ask_route, 201, "portal_reschedule_ask"), ("/reschedule/{request_id}/reply", reply_route, 200, "portal_reschedule_reply"),
+        ("/reschedule/{request_id}/accept", accept_route, 200, "portal_reschedule_accept"),
+        ("/reschedule/{request_id}/cancel", cancel_route, 200, "portal_reschedule_cancel"),
+    ):
+        router.add_api_route(path, apply_rate_limit(rate_limit, config.write_rate_limit, route), methods=["POST"], status_code=status, name=name)
+    return router
+
+
 __all__ = [
-    "IDENTITY_ROUTES", "PORTAL_PREFIX", "PROFILE_BODY_LIMITS", "PROFILE_ROUTES", "create_portal_identity_routers",
-    "create_portal_profile_router", "present_me",
+    "IDENTITY_ROUTES", "PORTAL_PREFIX", "PROFILE_BODY_LIMITS", "PROFILE_ROUTES", "SESSION_ROUTES", "create_portal_identity_routers",
+    "create_portal_profile_router", "create_portal_sessions_router", "present_me",
 ]

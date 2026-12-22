@@ -317,7 +317,7 @@ def test_suspension_takes_effect_at_once_and_is_reversible(w):
     base = f"/api/portal-admin/clients/{cid}"
     assert w.staff.post(f"{base}/suspend", json={}, headers=w.h("admin")).json()["data"]["state"] == "suspensa"
     refused = w.http.get("/api/portal/me", headers=w.h("ana"))
-    assert (refused.status_code, code(refused)) == (403, "SEM_VINCULO")
+    assert (refused.status_code, code(refused)) == (403, "CONTA_SUSPENSA")
     assert w.staff.post(f"{base}/reactivate", json={}, headers=w.h("admin")).json()["data"]["state"] == "ativa"
     assert w.http.get("/api/portal/me", headers=w.h("ana")).status_code == 200
     assert {"conta_suspensa", "conta_reativada"} <= set(w.events())
@@ -343,7 +343,7 @@ def test_access_card_states(w):
     path = f"/api/portal-admin/clients/{cid}/access"
     get = lambda: w.staff.get(path, headers=w.h("staff")).json()["data"]  # noqa: E731
     assert get() == {"state": "sem_acesso", "invite_expires_at": None, "linked_at": None, "email": None, "last_seen_at": None,
-                     "claimed_email": None, "claimed_at": None}
+                     "claimed_email": None, "claimed_at": None, "closure_requested_at": None}
     _token, expires = w.svc.create_invite(ORG_A, cid, actor=None)
     assert get()["state"] == "convidada" and get()["invite_expires_at"] == expires
     w.clock.at += timedelta(hours=72)
