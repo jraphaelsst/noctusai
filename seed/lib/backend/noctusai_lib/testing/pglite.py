@@ -17,7 +17,7 @@ those calls by running the rendered SQL functions on a fresh PGlite. Promoted 20
 
 Limits (by construction, not by accident): PGlite is ONE connection, so nothing here can interleave two
 transactions -- a concurrency proof needs a real server (`noctusai_lib.testing.pgserver`). `PgliteClient`
-models `.rpc()` only; `PgliteRestClient(db)` adds the read builder (`.table().select().eq()...`), not table writes.
+models `.rpc()` only; `PgliteRestClient(db)` adds the table builder (`.table().select().eq()...`, inserts, updates, deletes).
 
 Needs `node` on PATH and the toolkit's PGlite install (`mcp/noctusai/node/node_modules/@electric-sql`, the
 same pin `noctus.dev.migration_replay` uses). `NOCTUS_PGLITE_NODE_DIR` overrides the node directory.
@@ -242,18 +242,38 @@ class PgliteClient:
         self.close()
 
 
-class _Select:
-    """`client.table(t).select("*")` + filters / order / range, as SQL. Reads only: writes go through `rpc`."""
+class _Table:
+    """`client.table(t)` as the Supabase stores use it: select / insert / upsert / update / delete + filters, as SQL. Values are
+    coerced by the table's own column types (`jsonb_populate_recordset`), and an update or delete without a filter is refused."""
 
     def __init__(self, pg: PgliteClient, table: str) -> None:
-        self.pg, self.table, self.where, self.params, self.orders, self.window = pg, table, [], [], [], ""
+        self.pg, self.name, self.where, self.params, self.orders, self.window = pg, f"{pg.schema}.{table}", [], [], [], ""
+        self.verb, self.rows, self.conflict = "select", [], ""
 
-    def select(self, _cols: str = "*") -> "_Select":
+    def select(self, _cols: str = "*") -> "_Table":
         return self
 
-    def _cond(self, col: str, op: str, value: Any) -> "_Select":
+    def insert(self, rows: Any) -> "_Table":
+        self.verb, self.rows = "insert", rows if isinstance(rows, list) else [rows]
+        return self
+
+    def upsert(self, rows: Any, *, on_conflict: str, ignore_duplicates: bool = False) -> "_Table":
+        self.insert(rows)
+        sets = ", ".join(f"{c} = EXCLUDED.{c}" for c in self.rows[0])
+        self.conflict = f"ON CONFLICT ({on_conflict}) DO " + ("NOTHING" if ignore_duplicates else f"UPDATE SET {sets}")
+        return self
+
+    def update(self, patch: dict) -> "_Table":
+        self.verb, self.rows = "update", [patch]
+        return self
+
+    def delete(self) -> "_Table":
+        self.verb = "delete"
+        return self
+
+    def _cond(self, col: str, op: str, value: Any) -> "_Table":
         self.params.append(value)
-        self.where.append(f"{col} {op} ${len(self.params)}")
+        self.where.append(f"t.{col} {op} ${len(self.params)}")
         return self
 
     def eq(self, col, v):
@@ -275,7 +295,25 @@ class _Select:
         return self._cond(col, ">", v)
 
     def is_(self, col, _null):
-        self.where.append(f"{col} IS NULL")
+        self.where.append(f"t.{col} IS NULL")
+        return self
+
+    @property
+    def not_(self) -> Any:
+        """`q.not_.is_(col, "null")`, the one negation the stores use."""
+        return SimpleNamespace(is_=lambda col, _null: self.where.append(f"t.{col} IS NOT NULL") or self)
+
+    def or_(self, expr: str) -> "_Table":
+        """`col.op.value,...` with `is.null` and the comparison operators."""
+        parts = []
+        for term in expr.split(","):
+            col, op, value = term.split(".", 2)
+            if op == "is":
+                parts.append(f"t.{col} IS NULL")
+                continue
+            self.params.append(value)
+            parts.append(f"t.{col} {dict(eq='=', lt='<', lte='<=', gt='>', gte='>=')[op]} ${len(self.params)}")
+        self.where.append(f"({' OR '.join(parts)})")
         return self
 
     def in_(self, col, values):
@@ -283,31 +321,49 @@ class _Select:
         for v in values:
             self.params.append(v)
             marks.append(f"${len(self.params)}")
-        self.where.append(f"{col} IN ({', '.join(marks)})")
+        self.where.append(f"t.{col} IN ({', '.join(marks)})")
         return self
 
     def order(self, col, *, desc=False):
-        self.orders.append(f"{col} {'DESC' if desc else 'ASC'}")
+        self.orders.append(f"t.{col} {'DESC' if desc else 'ASC'}")
         return self
 
     def range(self, a, b):
         self.window = f"LIMIT {b - a + 1} OFFSET {a}"
         return self
 
+    def limit(self, n):
+        return self.range(0, n - 1)
+
     def execute(self) -> Any:
-        order = f"ORDER BY {', '.join(self.orders)}" if self.orders else ""
-        sql = f"SELECT to_jsonb(t.*) AS r FROM {self.pg.schema}.{self.table} t WHERE {' AND '.join(self.where) or 'true'} {order} {self.window}"
+        where = " AND ".join(self.where)
+        if self.verb in ("update", "delete") and not where:
+            raise ValueError(f"{self.verb} on {self.name} without a filter")
+        if self.verb == "select":
+            order = f"ORDER BY {', '.join(self.orders)}" if self.orders else ""
+            sql = f"SELECT to_jsonb(t.*) AS r FROM {self.name} t WHERE {where or 'true'} {order} {self.window}"
+        elif self.verb == "delete":
+            sql = f"DELETE FROM {self.name} t WHERE {where} RETURNING to_jsonb(t.*) AS r"
+        else:
+            cols = list(self.rows[0])
+            self.params.append(json.dumps(self.rows))
+            src = f"jsonb_populate_recordset(NULL::{self.name}, ${len(self.params)}::jsonb) AS src"
+            if self.verb == "update":
+                sql = f"UPDATE {self.name} t SET {', '.join(f'{c} = src.{c}' for c in cols)} FROM {src} WHERE {where} RETURNING to_jsonb(t.*) AS r"
+            else:
+                sql = (f"INSERT INTO {self.name} AS t ({', '.join(cols)}) SELECT {', '.join(f'src.{c}' for c in cols)} FROM {src} "
+                       f"{self.conflict} RETURNING to_jsonb(t.*) AS r")
         return SimpleNamespace(data=[row["r"] for row in self.pg.query(sql, self.params)])
 
 
 class PgliteRestClient:
-    """A PgliteClient with the read builder a Supabase store uses beside its RPCs (`table().select().eq()...execute()`)."""
+    """A PgliteClient with the table builder a Supabase store uses beside its RPCs (`table().select().eq()...execute()`)."""
 
     def __init__(self, pg: PgliteClient) -> None:
         self.pg = pg
 
-    def table(self, name: str) -> _Query:
-        return _Select(self.pg, name)
+    def table(self, name: str) -> _Table:
+        return _Table(self.pg, name)
 
     def rpc(self, name: str, params: dict):
         return self.pg.rpc(name, params)

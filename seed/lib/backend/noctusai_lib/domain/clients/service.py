@@ -41,6 +41,7 @@ from noctusai_lib.primitives.identificador import cpf_dv_valido
 from noctusai_lib.primitives.phone import normalize_phone
 
 from .config import ClientsConfig
+from .dates import hhmm as _hhmm, iso_date as _iso_date, to_date as _to_date, utc_iso as _utc_iso
 from .errors import (
     AGENDA_INVALIDA,
     ANOTACAO_INVALIDA,
@@ -82,29 +83,6 @@ _NOT_NULL_CLIENT = ("name", "status", "started_at")
 def _clean(value: Optional[str]) -> Optional[str]:
     value = (value or "").strip() if isinstance(value, str) or value is None else str(value)
     return value or None
-
-
-def _iso_date(value: Any) -> Optional[str]:
-    if value is None:
-        return None
-    if isinstance(value, datetime):
-        return value.date().isoformat()
-    if isinstance(value, date):
-        return value.isoformat()
-    return str(value)[:10]
-
-
-def _to_date(value: Any) -> Optional[date]:
-    text = _iso_date(value)
-    return date.fromisoformat(text) if text else None
-
-
-def _utc_iso(dt: datetime) -> str:
-    return dt.astimezone(timezone.utc).isoformat()
-
-
-def _hhmm(value: Any) -> str:
-    return str(value or "")[:5]
 
 
 def _tags(values: Optional[Iterable[str]]) -> list[str]:
@@ -275,6 +253,13 @@ class ClientsService:
                 out[key] = _clean(value)
         return out
 
+    def client_patch(self, data: Mapping[str, Any]) -> dict:
+        """The validated, normalized columns of an edit (for a caller that writes them in its own transaction)."""
+        patch = self._normalize_client(data)
+        if ("name" in data and data["name"] is None) or ("name" in patch and not patch["name"]):
+            raise invalid("name", "O nome não pode ficar vazio.", NOME_OBRIGATORIO)
+        return patch
+
     # -- clients: reads -----------------------------------------------------------------------------
 
     def _client(self, org_id: str, client_id: str) -> dict:
@@ -404,11 +389,7 @@ class ClientsService:
     def update(self, org_id: str, client_id: str, data: Mapping[str, Any], *, is_admin: bool = False) -> dict:
         org_id = str(org_id)
         self._client(org_id, client_id)
-        patch = self._normalize_client(data)
-        if "name" in data and data["name"] is None:
-            raise invalid("name", "O nome não pode ficar vazio.", NOME_OBRIGATORIO)
-        if "name" in patch and not patch["name"]:
-            raise invalid("name", "O nome não pode ficar vazio.", NOME_OBRIGATORIO)
+        patch = self.client_patch(data)
         if patch:
             patch["updated_at"] = _utc_iso(self.now())
             if self.store.update_client(org_id, str(client_id), patch) is None:
@@ -498,9 +479,10 @@ class ClientsService:
         if starts_on and ends_on and ends_on < starts_on:
             raise invalid("ends_on", "O fim da agenda vem antes do início.", AGENDA_INVALIDA)
 
-    def create_schedule(self, org_id: str, client_id: str, data: Mapping[str, Any], *, user_id: Optional[str] = None) -> dict:
-        org_id = str(org_id)
-        client = self._client(org_id, client_id)
+    # The rows and events of a new schedule / session, apart from their writing: an organ that must store them together with
+    # its own rows (`client_portal`: a free hour and the client put into it) writes exactly what this service would.
+
+    def schedule_row(self, client: Mapping[str, Any], data: Mapping[str, Any]) -> dict:
         now = _utc_iso(self.now())
         first_day = self.today() + timedelta(days=self.config.schedule_min_lead_days)
         row = {
@@ -519,13 +501,22 @@ class ClientsService:
             "updated_at": now,
         }
         self._check_window(row["starts_on"], row["ends_on"])
-        saved = self.store.insert_schedule(org_id, row)
-        self._emit(
-            org_id, client["id"], "schedule_created", schedule_id=saved["id"], actor=user_id,
+        return row
+
+    def schedule_created_event(self, row: Mapping[str, Any], actor: Optional[str]) -> dict:
+        return self._event_row(
+            row["client_id"], "schedule_created", None, row["id"], actor=actor,
             data={"weekday": row["weekday"], "time": _hhmm(row["slot_time"]), "duration_min": row["duration_min"],
                   "price_cents": row["price_cents"], "starts_on": row["starts_on"], "ends_on": row["ends_on"],
                   "charge_absences": row["charge_absences"]},
         )
+
+    def create_schedule(self, org_id: str, client_id: str, data: Mapping[str, Any], *, user_id: Optional[str] = None) -> dict:
+        org_id = str(org_id)
+        client = self._client(org_id, client_id)
+        row = self.schedule_row(client, data)
+        saved = self.store.insert_schedule(org_id, row)
+        self._emit_many(org_id, [self.schedule_created_event(row, user_id)])
         return self.present_schedule(self._materialize(org_id, saved, client, actor=user_id))
 
     def update_schedule(
@@ -801,18 +792,15 @@ class ClientsService:
         rows = sorted(rows, key=lambda r: (as_dt(r["starts_at"]), str(r["id"])), reverse=True)
         return self._present_sessions(org_id, rows, {client["id"]: client})
 
-    def create_session(self, org_id: str, client_id: str, data: Mapping[str, Any], *, user_id: Optional[str] = None, rescheduled_from: Optional[str] = None) -> dict:
-        org_id = str(org_id)
-        client = self._client(org_id, client_id)
-        status = self._check_session_status(data.get("status") or self.config.default_session_status)
+    def session_row(self, client: Mapping[str, Any], data: Mapping[str, Any]) -> dict:
         now = _utc_iso(self.now())
-        row = {
+        return {
             "id": str(uuid4()),
             "client_id": str(client["id"]),
             "schedule_id": None,
             "starts_at": _utc_iso(self._aware(data["starts_at"])),
             "duration_min": int(data.get("duration_min") or client.get("session_duration_min") or self.config.default_duration_min),
-            "status": status,
+            "status": self._check_session_status(data.get("status") or self.config.default_session_status),
             "price_cents": data.get("price_cents"),
             "waive_charge": bool(data.get("waive_charge") or False),
             "charge_absence": bool(data.get("charge_absence", True)),
@@ -822,11 +810,21 @@ class ClientsService:
             "created_at": now,
             "updated_at": now,
         }
-        saved = self.store.insert_session(org_id, row)
-        self._emit(
-            org_id, client["id"], "session_created", session_id=saved["id"], actor=user_id, to_value=status,
+
+    def session_created_event(self, row: Mapping[str, Any], actor: Optional[str], *, rescheduled_from: Optional[str] = None) -> dict:
+        return self._event_row(
+            row["client_id"], "session_created", row["id"], actor=actor, to_value=row["status"],
             data={"starts_at": row["starts_at"], "source": "manual", **({"rescheduled_from": rescheduled_from} if rescheduled_from else {})},
         )
+
+    def session_status_event(self, row: Mapping[str, Any], status: str, actor: Optional[str]) -> dict:
+        return self._event_row(row["client_id"], "session_status_changed", row["id"], row.get("schedule_id"), row["status"], status, actor)
+
+    def create_session(self, org_id: str, client_id: str, data: Mapping[str, Any], *, user_id: Optional[str] = None, rescheduled_from: Optional[str] = None) -> dict:
+        org_id = str(org_id)
+        client = self._client(org_id, client_id)
+        saved = self.store.insert_session(org_id, self.session_row(client, data))
+        self._emit_many(org_id, [self.session_created_event(saved, user_id, rescheduled_from=rescheduled_from)])
         saved = self._sync_booking(org_id, client, saved, saved, price_changed=True)
         return self._present_sessions(org_id, [saved], {client["id"]: client})[0]
 
@@ -866,7 +864,7 @@ class ClientsService:
         cid, sid, sched = before["client_id"], before["id"], before.get("schedule_id")
         rows = []
         if "status" in patch:
-            rows.append(self._event_row(cid, "session_status_changed", sid, sched, before["status"], patch["status"], user_id))
+            rows.append(self.session_status_event(before, patch["status"], user_id))
         if "starts_at" in patch:
             rows.append(self._event_row(cid, "session_rescheduled", sid, sched, _utc_iso(as_dt(before["starts_at"])), patch["starts_at"], user_id))
         charge = {k: patch[k] for k in ("price_cents", "waive_charge", "charge_absence", "duration_min") if k in patch}

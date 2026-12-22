@@ -21,12 +21,16 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.testclient import TestClient
 
 from noctusai_lib.domain.client_portal import (
-    PORTAL_TABLES, ClientPortalConfig, ClientPortalService, FakePortalAuthAdmin, FakePortalStore, PortalHeadersMiddleware,
+    PORTAL_TABLES, ClientPortalConfig, ClientPortalService, FakePortalAuthAdmin, FakePortalStore, PhotoBox, PortalHeadersMiddleware,
     SupabasePortalStore, Terms, client_portal_ddl, create_portal_access_admin_router, create_portal_identity_routers,
+    create_portal_profile_router,
     make_require_patient,
 )
-from noctusai_lib.domain.clients import ClientsConfig, ClientsService, FakeClientsStore, SessionStatus
+from noctusai_lib.domain.clients import (
+    ClientsConfig, ClientsService, FakeClientsStore, SessionStatus, SupabaseClientsStore, clients_migration,
+)
 from noctusai_lib.domain.finance import FakeFinanceBooking
+from noctusai_lib.integrations.storage import FakeStorageBackend
 from noctusai_lib.primitives.exceptions import AppException, app_exception_handler, http_exception_handler, validation_exception_handler
 from noctusai_lib.testing.pglite import PgliteClient, PgliteRestClient, pglite_available
 
@@ -66,7 +70,8 @@ def pg_db():
             ALTER DEFAULT PRIVILEGES IN SCHEMA {SCHEMA} GRANT ALL ON SEQUENCES TO authenticated;
             CREATE TABLE IF NOT EXISTS auth.sessions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid);
             CREATE TABLE IF NOT EXISTS public.noctus_users (id uuid PRIMARY KEY);
-            CREATE TABLE {SCHEMA}.clients (id uuid PRIMARY KEY, org_id uuid NOT NULL);""")
+            CREATE OR REPLACE FUNCTION public.current_org_id_for(text) RETURNS uuid LANGUAGE sql AS 'SELECT NULL::uuid';""")
+        db.exec(clients_migration(SCHEMA, CLIENTS_CFG))
         db.exec(client_portal_ddl(SCHEMA))
         yield db
 
@@ -74,9 +79,9 @@ def pg_db():
 @pytest.fixture(params=["fake", "pg"])
 def store(request):
     if request.param == "fake":
-        return FakePortalStore()
+        return FakePortalStore(FakeClientsStore())
     db = request.getfixturevalue("pg_db")
-    db.exec("TRUNCATE " + ", ".join(f"{SCHEMA}.{t}" for t in (*PORTAL_TABLES, "clients")) + " CASCADE")
+    db.exec("TRUNCATE " + ", ".join(f"{SCHEMA}.{t}" for t in (*PORTAL_TABLES, "clients", "client_events")) + " CASCADE")
     return SupabasePortalStore(PgliteRestClient(db))
 
 
@@ -98,16 +103,14 @@ class World:
     clients: ClientsService
     svc: ClientPortalService
     auth: FakePortalAuthAdmin
+    storage: FakeStorageBackend
     #: login name -> (user, token)
     users: dict = field(default_factory=dict)
     http: Optional[TestClient] = None
     staff: Optional[TestClient] = None
 
     def client(self, org: str = ORG_A, name: str = "Ana", **data: Any) -> str:
-        cid = str(self.clients.create(org, {"name": name, **data})["id"])
-        if isinstance(self.store, SupabasePortalStore):
-            self.store._client.pg.query(f"INSERT INTO {SCHEMA}.clients (id, org_id) VALUES ($1, $2)", [cid, org])
-        return cid
+        return str(self.clients.create(org, {"name": name, **data})["id"])
 
     def login(self, name: str, *, confirmed: bool = True, created: Optional[datetime] = None, method: str = "password",
               providers: tuple[str, ...] = ("email",)) -> str:
@@ -173,10 +176,12 @@ def own_org_admin(a: tuple = Depends(staff_admin)) -> tuple:
 
 @pytest.fixture
 def w(store, clock) -> World:
-    clients = ClientsService(FakeClientsStore(), CLIENTS_CFG, FakeFinanceBooking(), clock=clock)
-    auth = FakePortalAuthAdmin()
-    svc = ClientPortalService(store, clients, ClientPortalConfig(), TERMS, auth, clock=clock)
-    world = World(store, clock, clients, svc, auth)
+    # the clients organ on the SAME database as the portal: a batch of ours writes its rows too
+    rows = store.clients if isinstance(store, FakePortalStore) else SupabaseClientsStore(store._client, CLIENTS_CFG)
+    clients = ClientsService(rows, CLIENTS_CFG, FakeFinanceBooking(), clock=clock)
+    auth, storage = FakePortalAuthAdmin(), FakeStorageBackend()
+    svc = ClientPortalService(store, clients, ClientPortalConfig(), TERMS, auth, photos=PhotoBox(storage, "photos"), clock=clock)
+    world = World(store, clock, clients, svc, auth, storage)
 
     def login_auth(authorization: Optional[str] = Header(None)) -> tuple:
         found = world.users.get((authorization or "").removeprefix("Bearer "))
@@ -188,6 +193,7 @@ def w(store, clock) -> World:
     app = handlers(FastAPI())
     for r in create_portal_identity_routers(gates=gates, service_factory=lambda: svc, config=svc.config, clinic_name="Clínica"):
         app.include_router(r)
+    app.include_router(create_portal_profile_router(gates=gates, service_factory=lambda: svc, config=svc.config, clinic_name="Clínica"))
     app.add_middleware(PortalHeadersMiddleware, prefix="/api/portal", csp="default-src 'self'")
     world.http = TestClient(app)
     admin_app = handlers(FastAPI())

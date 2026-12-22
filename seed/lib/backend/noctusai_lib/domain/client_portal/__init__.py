@@ -17,19 +17,25 @@ from .deps import (
 )
 from .errors import ClientPortalError
 from .guards import client_portal_guard_probes
-from .router import IDENTITY_ROUTES, PORTAL_PREFIX, create_portal_identity_routers, present_me
+from .photos import PhotoBox
+from .router import (
+    IDENTITY_ROUTES, PORTAL_PREFIX, PROFILE_BODY_LIMITS, PROFILE_ROUTES, create_portal_identity_routers, create_portal_profile_router,
+    present_me,
+)
 from .service import ClientPortalService, PatientContext, PortalIdentity
 from .sql import (
-    CLIENT_PORTAL_MIGRATION_HEADER, PORTAL_TABLES, client_portal_ddl, client_portal_migration, portal_apply_sql, portal_table_acl,
+    CLIENT_PORTAL_MIGRATION_HEADER, PORTAL_TABLES, client_portal_ddl, client_portal_migration, photo_bucket, portal_apply_sql,
+    portal_table_acl,
 )
 from .store import FakePortalStore, Op, PortalConflict, PortalLimit, PortalStore, SupabasePortalStore, build_portal_store
 
 __all__ = [
     "CLIENT_PORTAL_MIGRATION_HEADER", "ClientPortalConfig", "ClientPortalError", "ClientPortalService", "FakePortalAuthAdmin",
-    "FakePortalStore", "IDENTITY_ROUTES", "Op", "PORTAL_ADMIN_PREFIX", "PORTAL_PREFIX", "PORTAL_TABLES", "PatientContext",
-    "PatientGates", "PortalAuthAdmin", "PortalConflict", "PortalHeadersMiddleware", "PortalIdentity", "PortalLimit", "PortalStore",
+    "FakePortalStore", "IDENTITY_ROUTES", "Op", "PORTAL_ADMIN_PREFIX", "PORTAL_PREFIX", "PORTAL_TABLES", "PROFILE_BODY_LIMITS", "PROFILE_ROUTES",
+    "PatientContext",
+    "PatientGates", "PhotoBox", "PortalAuthAdmin", "PortalConflict", "PortalHeadersMiddleware", "PortalIdentity", "PortalLimit", "PortalStore",
     "SupabasePortalAuthAdmin", "SupabasePortalStore", "Terms", "assert_exact_routes", "build_portal_auth_admin", "build_portal_store",
     "client_portal_ddl", "client_portal_guard_probes", "client_portal_migration", "create_portal_access_admin_router",
-    "create_portal_identity_routers", "make_own_org_admin", "make_require_clinician", "make_require_patient", "portal_apply_sql",
+    "create_portal_identity_routers", "create_portal_profile_router", "make_own_org_admin", "make_require_clinician", "make_require_patient", "photo_bucket", "portal_apply_sql",
     "portal_table_acl", "present_me", "staff_of",
 ]

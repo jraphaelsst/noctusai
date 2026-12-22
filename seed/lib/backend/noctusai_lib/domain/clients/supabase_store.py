@@ -153,6 +153,9 @@ class SupabaseClientsStore:
         # the same predicate in Python: the cursor test is the contract, whatever the backend evaluated
         return [r for r in rows if r.get("materialized_until") is None or str(r["materialized_until"]) < through]
 
+    def active_schedules(self, org_id: str) -> list[dict]:
+        return sorted(self._all("schedules", org_id, eq={"active": True}), key=lambda r: str(r["id"]))
+
     def orgs_with_due_schedules(self, through: str) -> list[str]:
         orgs: set[str] = set()
         offset = 0

@@ -188,7 +188,7 @@ BEGIN
             v_out := v_out || jsonb_build_array(NULL::jsonb);
             CONTINUE;
         END IF;
-        IF v_table IS NULL OR NOT (v_table = ANY (ARRAY['portal_accounts', 'portal_invites', 'portal_consents', 'clinician_grants', 'portal_events', 'portal_notices']::text[])) THEN
+        IF v_table IS NULL OR NOT (v_table = ANY (ARRAY['portal_accounts', 'portal_invites', 'portal_consents', 'clinician_grants', 'portal_events', 'portal_notices', 'clients', 'client_schedules', 'client_sessions', 'client_events']::text[])) THEN
             RAISE EXCEPTION 'portal_apply: table not allowed' USING ERRCODE = 'insufficient_privilege';
         END IF;
         SELECT string_agg(format('%I', k), ', ' ORDER BY k), string_agg(format('src.%I', k), ', ' ORDER BY k),
@@ -268,3 +268,18 @@ BEGIN
     END IF;
 END;
 $chk$;
+
+
+-- Profile photos of the clients: private, service only; read through short signed URLs.
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('nosnolimiar-portal-photos', 'nosnolimiar-portal-photos', false)
+ON CONFLICT (id) DO NOTHING;
+UPDATE storage.buckets SET file_size_limit = 5242880, allowed_mime_types = ARRAY['image/jpeg', 'image/png', 'image/webp']::text[] WHERE id = 'nosnolimiar-portal-photos';
+DROP POLICY IF EXISTS "nosnolimiar-portal-photos_storage_select" ON storage.objects;
+DROP POLICY IF EXISTS "nosnolimiar-portal-photos_storage_insert" ON storage.objects;
+DROP POLICY IF EXISTS "nosnolimiar-portal-photos_storage_update" ON storage.objects;
+DROP POLICY IF EXISTS "nosnolimiar-portal-photos_storage_delete" ON storage.objects;
+DROP POLICY IF EXISTS "nosnolimiar-portal-photos_storage_service" ON storage.objects;
+CREATE POLICY "nosnolimiar-portal-photos_storage_service" ON storage.objects FOR ALL TO service_role
+  USING (bucket_id = 'nosnolimiar-portal-photos')
+  WITH CHECK (bucket_id = 'nosnolimiar-portal-photos');

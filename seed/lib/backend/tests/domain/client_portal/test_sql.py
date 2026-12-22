@@ -47,7 +47,7 @@ def test_only_the_service_role_runs_the_functions(pg_db, fn, role, allowed):
 
 
 @pytest.mark.parametrize("op,message", [
-    ({"op": "delete", "table": "clients", "match": {"org_id": ORG_A}}, "table not allowed"),
+    ({"op": "delete", "table": "client_payments", "match": {"org_id": ORG_A}}, "table not allowed"),
     ({"op": "update", "table": "portal_accounts", "values": {"status": "ativa"}, "match": {"status": "ativa"}}, "must name org_id"),
     ({"op": "truncate", "table": "portal_accounts"}, "unknown op"),
 ])

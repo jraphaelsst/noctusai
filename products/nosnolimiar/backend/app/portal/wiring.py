@@ -10,13 +10,15 @@ from typing import Any, Callable
 
 from noctusai_lib.api.auth import make_get_current_user_ungated
 from noctusai_lib.domain.client_portal import (
-    ClientPortalConfig, ClientPortalService, PatientGates, build_portal_auth_admin, build_portal_store, make_require_patient,
+    ClientPortalConfig, ClientPortalService, PatientGates, PhotoBox, build_portal_auth_admin, build_portal_store,
+    make_require_patient, photo_bucket,
 )
+from noctusai_lib.integrations.storage import make_storage_backend
 
 from app.config import settings
 from app.dependencies import _db, get_admin_client
 from app.portal.terms import TERMS
-from app.services.clients_service import build_service
+from app.services.clients_service import SCHEMA, build_service
 
 #: the company, as shown to a patient (the app itself is "Entre Sessões")
 CLINIC_NAME = "Nós no Limiar"
@@ -36,7 +38,9 @@ class PortalWiring:
 
 def _service() -> ClientPortalService:
     auth = build_portal_auth_admin(lambda: _db.get_core_client(), get_admin_client)
-    return ClientPortalService(build_portal_store(get_admin_client()), build_service(), PORTAL_CONFIG, TERMS, auth)
+    admin = get_admin_client()
+    photos = PhotoBox(make_storage_backend(kind="supabase", client=admin), photo_bucket(SCHEMA))
+    return ClientPortalService(build_portal_store(admin), build_service(), PORTAL_CONFIG, TERMS, auth, photos=photos)
 
 
 def production_wiring() -> PortalWiring:

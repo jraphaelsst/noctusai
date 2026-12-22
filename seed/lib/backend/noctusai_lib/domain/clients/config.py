@@ -42,6 +42,10 @@ class ClientStatus:
         _check_slug_label("ClientStatus", self.slug, self.label)
         _check_color("ClientStatus", self.slug, self.color)
 
+    def holds_time(self, session_status: str) -> bool:
+        """A session in this status takes its hour in the calendar (still to happen, or happened): not cancelled, not moved."""
+        return session_status == self.default_session_status or self.is_billable(session_status)
+
     def as_dict(self) -> dict:
         return {"slug": self.slug, "label": self.label, "color": self.color}
 

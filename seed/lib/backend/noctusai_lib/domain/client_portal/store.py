@@ -15,12 +15,14 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Mapping, Optional, Protocol, Sequence
 from uuid import uuid4
 
+from noctusai_lib.domain.clients import FakeClientsStore
 from noctusai_lib.domain.leads.store import as_dt
 from noctusai_lib.primitives.postgrest_errors import is_unique_violation
 
 from .sql import APPLY_CONFLICT, APPLY_LIMIT, APPLY_RPC, PORTAL_TABLES
 
 _PAGE = 1000
+_MAX_IN = 100
 
 
 class PortalConflict(Exception):
@@ -93,14 +95,19 @@ _UNIQUE: dict[str, tuple[tuple[str, tuple[str, ...], Callable[[dict], bool]], ..
     ),
     "clinician_grants": (("uq_clinician_grants_user", ("org_id", "user_id"), lambda r: True),),
 }
-_APPEND_ONLY = ("portal_consents", "portal_events")
+_APPEND_ONLY = ("portal_consents", "portal_events", "client_events")
+#: the clients organ's tables a batch may write, by their name in `FakeClientsStore`
+_CLIENT_TABLES = {"clients": "clients", "client_schedules": "schedules", "client_sessions": "sessions", "client_events": "events"}
 
 
 class FakePortalStore:
     """In-memory store with the database's semantics: atomic batches (a lock + copy-on-write), UNIQUE guards, the
-    `ativa needs confirmed_at` CHECK and append-only tables. `extra_tables` adds a product's own tables (its diary)."""
+    `ativa needs confirmed_at` CHECK and append-only tables. `clients` is the clients organ's fake store: a batch writes its
+    rows in the same step. `extra_tables` adds a product's own tables (its diary)."""
 
-    def __init__(self, *, extra_tables: Sequence[str] = (), clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> None:
+    def __init__(self, clients: Optional[FakeClientsStore] = None, *, extra_tables: Sequence[str] = (),
+                 clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> None:
+        self.clients = clients or FakeClientsStore()
         self.tables: dict[str, list[dict]] = {t: [] for t in (*PORTAL_TABLES, *extra_tables)}
         self._clock = clock
         self._lock = threading.Lock()
@@ -115,8 +122,11 @@ class FakePortalStore:
     def apply(self, ops: Sequence[Op]) -> list[Optional[dict]]:
         with self._lock:
             draft = copy.deepcopy(self.tables)
+            draft.update({name: copy.deepcopy(list(self.clients.tables[own].values())) for name, own in _CLIENT_TABLES.items()})
             out = [self._one(draft, op) for op in ops]
-            self.tables = draft  # commit: everything or nothing
+            for name, own in _CLIENT_TABLES.items():  # commit: everything or nothing
+                self.clients.tables[own] = {r["id"]: r for r in draft.pop(name)}
+            self.tables = draft
             return copy.deepcopy(out)
 
     def _one(self, draft: dict[str, list[dict]], op: Op) -> Optional[dict]:
@@ -173,13 +183,15 @@ class SupabasePortalStore:
     def select(self, table, *, eq, in_=None, gt=None, order="created_at", desc=False) -> list[dict]:
         if any(not len(vs) for vs in (in_ or {}).values()):
             return []
+        if any(len(vs) > _MAX_IN for vs in (in_ or {}).values()):
+            raise ValueError(f"in_ takes at most {_MAX_IN} values")
         out: list[dict] = []
         while True:
             q = self._client.table(table).select("*")
             for k, v in eq.items():
                 q = q.is_(k, "null") if v is None else q.eq(k, str(v))
             for k, vs in (in_ or {}).items():
-                q = q.in_(k, [str(v) for v in vs])
+                q = q.in_(k, [str(v) for v in vs])  # a few statuses or ids: `_MAX_IN` keeps the URL short
             for k, v in (gt or {}).items():
                 q = q.gt(k, v)
             page = q.order(order, desc=desc).order("id", desc=desc).range(len(out), len(out) + _PAGE - 1).execute().data or []
@@ -205,10 +217,13 @@ class SupabasePortalStore:
         return data
 
 
-def build_portal_store(client: Any = None, *, fake: bool = False, rpc: str = APPLY_RPC) -> PortalStore:
-    """Factory: `fake=True` for tests / local; otherwise a client is REQUIRED (never a silent fall back to memory)."""
+def build_portal_store(
+    client: Any = None, *, fake: bool = False, rpc: str = APPLY_RPC, clients: Optional[FakeClientsStore] = None,
+) -> PortalStore:
+    """Factory: `fake=True` (over the fake `clients` store) for tests / local; otherwise a client is REQUIRED (never a silent
+    fall back to memory)."""
     if fake:
-        return FakePortalStore()
+        return FakePortalStore(clients)
     if client is None:
         raise ValueError("build_portal_store needs a PostgREST client (pass fake=True for the in-memory store)")
     return SupabasePortalStore(client, rpc=rpc)

@@ -2,6 +2,7 @@
 included); what a client receives is a model built field by field, never a row or another organ's dict."""
 from __future__ import annotations
 
+from datetime import date
 from typing import Optional
 
 from pydantic import Field
@@ -19,6 +20,14 @@ class ConsentBody(StrictHttpModel):
 
 class EmptyBody(StrictHttpModel):
     """`{}` -- an action with no input; any key is refused."""
+
+
+class ProfilePatch(StrictHttpModel):
+    """What she may change herself. The e-mail is her login, so it is not a field here."""
+
+    name: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    phone: Optional[str] = Field(default=None, max_length=40)
+    birth_date: Optional[date] = None
 
 
 class MePending(StrictHttpModel):
@@ -45,4 +54,4 @@ class Consent(StrictHttpModel):
     accepted_at: Optional[str]
 
 
-__all__ = ["Consent", "ConsentBody", "EmptyBody", "Me", "MePending", "TokenBody"]
+__all__ = ["Consent", "ConsentBody", "EmptyBody", "Me", "MePending", "ProfilePatch", "TokenBody"]

@@ -17,6 +17,7 @@ from app.portal_main import PORTAL_ROUTES, build_portal_app
 CONTRACT_ROUTES = {
     ("POST", "/api/portal/invites/inspect"), ("POST", "/api/portal/invites/claim"), ("POST", "/api/portal/logout"),
     ("GET", "/api/portal/me"), ("GET", "/api/portal/consent"), ("POST", "/api/portal/consent"),
+    ("PATCH", "/api/portal/me"), ("PUT", "/api/portal/me/photo"), ("DELETE", "/api/portal/me/photo"), ("POST", "/api/portal/me/closure"),
 }
 HEALTH = {("GET", "/api/health"), ("GET", "/_health"), ("GET", "/_ready"), ("GET", "/_version")}
 PUBLIC = {("POST", "/api/portal/invites/inspect")}

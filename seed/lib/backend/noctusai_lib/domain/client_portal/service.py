@@ -17,21 +17,23 @@ import hashlib
 import logging
 import re
 import secrets
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Mapping, Optional
 from uuid import uuid4
 
 from noctusai_lib.api.token_link import TokenLinkError, resolve_token_link
-from noctusai_lib.domain.clients import ClientsService
+from noctusai_lib.domain.clients import ClientsService, dates
 from noctusai_lib.domain.leads.store import as_dt
 
 from .auth_admin import PortalAuthAdmin
 from .config import ClientPortalConfig, Terms
 from .errors import (
-    CONTA_DE_EQUIPE, EMAIL_NAO_CONFIRMADO, LIMITE_PILOTO, REAUTENTICAR, TERMO_DESATUALIZADO, aguardando_confirmacao, conflict,
-    conta_ja_vinculada, convite_invalido, estado_invalido, forbidden, not_found, sem_vinculo, somente_terapeuta, termo_pendente,
+    CONTA_DE_EQUIPE, DATA_INVALIDA, EMAIL_NAO_CONFIRMADO, LIMITE_PILOTO, REAUTENTICAR, TERMO_DESATUALIZADO, aguardando_confirmacao, conflict,
+    conta_ja_vinculada, convite_invalido, estado_invalido, forbidden, invalid, not_found,
+    sem_vinculo, somente_terapeuta, termo_pendente,
 )
+from .photos import PhotoBox
 from .store import Op, PortalConflict, PortalLimit, PortalStore, assert_max, delete, insert, lock, update
 
 logger = logging.getLogger(__name__)
@@ -97,8 +99,10 @@ def notice(org_id: str, kind: str, *, client_id: Optional[str], ref_id: Optional
 class ClientPortalService:
     def __init__(
         self, store: PortalStore, clients: ClientsService, config: ClientPortalConfig, terms: Terms, auth: PortalAuthAdmin, *,
-        clock: Optional[Callable[[], datetime]] = None,
+        photos: Optional[PhotoBox] = None, clock: Optional[Callable[[], datetime]] = None,
     ) -> None:
+        """`photos=None`: this portal has no profile photo (its routes answer 404)."""
+        self.photos = photos
         self.store = store
         self.clients = clients
         self.config = config
@@ -289,6 +293,75 @@ class ClientPortalService:
                                        "version": version, "text_sha256": self.terms.sha256, "accepted_at": now.isoformat()}),
             event(ctx.org_id, "termo_aceito", client_id=ctx.client_id, actor_kind=PACIENTE, actor=ctx.user_id, ref_id=consent_id,
                   data={"version": version}, at=now),
+        ])
+
+    # -- her own data --------------------------------------------------------------------------------
+
+    def update_profile(self, ctx: PatientContext, data: Mapping[str, Any]) -> None:
+        """Change the client's own registration data. The event says WHICH fields changed, never the values."""
+        if data.get("birth_date") is not None and data["birth_date"] > self.clients.today():
+            raise invalid("birth_date", "A data de nascimento está no futuro.", DATA_INVALIDA)
+        patch = self.clients.client_patch(data)
+        row = self.client_row(ctx.org_id, ctx.client_id)
+        changed = {k: v for k, v in patch.items() if (dates.iso_date(row.get(k)) if k == "birth_date" else row.get(k)) != v}
+        if not changed:
+            return
+        now = self.now()
+        self.store.apply([
+            update("clients", {"org_id": ctx.org_id, "id": ctx.client_id}, {**changed, "updated_at": now.isoformat()}),
+            event(ctx.org_id, "perfil_alterado", client_id=ctx.client_id, actor_kind=PACIENTE, actor=ctx.user_id, ref_id=ctx.account["id"],
+                  data={"campos": sorted(changed)}, at=now),
+            notice(ctx.org_id, "perfil_alterado", client_id=ctx.client_id, ref_id=ctx.account["id"], whatsapp=False),
+        ])
+
+    def photo_url(self, ctx: PatientContext) -> Optional[str]:
+        if self.photos is None or not ctx.account.get("photo_path"):
+            return None
+        try:
+            return self.photos.url(ctx.account["photo_path"])
+        except Exception:  # noqa: BLE001 -- the page must open without its picture; the failure is logged, not hidden
+            logger.exception("client_portal: photo url failed org=%s account=%s", ctx.org_id, ctx.account["id"])
+            return None
+
+    def set_photo(self, ctx: PatientContext, raw: Optional[bytes]) -> PatientContext:
+        """Replace (or with None, remove) the photo; returns the context with the new account row. The new file is stored
+        first and the old one deleted last, so the account never points at nothing."""
+        if self.photos is None:
+            raise not_found("Foto")
+        old = ctx.account.get("photo_path")
+        if raw is None and not old:
+            return ctx
+        path = self.photos.put(ctx.org_id, ctx.client_id, raw) if raw is not None else None
+        now = self.now()
+        try:
+            self.store.apply([
+                update("portal_accounts", {"org_id": ctx.org_id, "id": ctx.account["id"], "photo_path": old}, {"photo_path": path, "updated_at": now.isoformat()}),
+                event(ctx.org_id, "foto_alterada", client_id=ctx.client_id, actor_kind=PACIENTE, actor=ctx.user_id, ref_id=ctx.account["id"],
+                      data={"acao": "enviada" if path else "removida"}, at=now),
+            ])
+        except Exception as exc:
+            self._drop_photo(ctx.org_id, path)
+            if isinstance(exc, PortalConflict):
+                raise estado_invalido() from exc
+            raise
+        self._drop_photo(ctx.org_id, old)
+        return replace(ctx, account={**ctx.account, "photo_path": path})
+
+    def _drop_photo(self, org_id: str, path: Optional[str]) -> None:
+        """Nothing points at this file any more. A failure leaves an unreachable private object: logged, never raised."""
+        try:
+            self.photos.remove(path)
+        except Exception:  # noqa: BLE001 -- see the docstring
+            logger.exception("client_portal: photo object left behind org=%s path=%s", org_id, path)
+
+    def ask_closure(self, ctx: PatientContext) -> None:
+        """She asks for her account to be closed and what she wrote to be erased; the staff do it. Asking twice is one request."""
+        if self.store.select("portal_events", eq={"org_id": ctx.org_id, "kind": "encerramento_pedido", "ref_id": ctx.account["id"]}):
+            return
+        now = self.now()
+        self.store.apply([
+            event(ctx.org_id, "encerramento_pedido", client_id=ctx.client_id, actor_kind=PACIENTE, actor=ctx.user_id, ref_id=ctx.account["id"], at=now),
+            notice(ctx.org_id, "encerramento_pedido", client_id=ctx.client_id, ref_id=ctx.account["id"]),
         ])
 
     # -- staff side ----------------------------------------------------------------------------------

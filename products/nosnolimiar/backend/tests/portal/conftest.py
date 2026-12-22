@@ -15,10 +15,11 @@ from fastapi import Header, HTTPException
 from fastapi.testclient import TestClient
 
 from noctusai_lib.domain.client_portal import (
-    ClientPortalService, FakePortalAuthAdmin, FakePortalStore, make_require_patient,
+    ClientPortalService, FakePortalAuthAdmin, FakePortalStore, PhotoBox, make_require_patient,
 )
 from noctusai_lib.domain.clients import ClientsService, FakeClientsStore
 from noctusai_lib.domain.finance import FakeFinanceBooking
+from noctusai_lib.integrations.storage import FakeStorageBackend
 
 from app.crm import CLIENTS_CONFIG
 from app.portal.terms import TERMS
@@ -83,10 +84,11 @@ def p(tmp_path) -> Portal:
 
     (tmp_path / "index.html").write_text("<html></html>")
     clock = Clock()
-    store = FakePortalStore()
-    clients = ClientsService(FakeClientsStore(), CLIENTS_CONFIG, FakeFinanceBooking(), clock=clock)
+    rows = FakeClientsStore()
+    store = FakePortalStore(rows)
+    clients = ClientsService(rows, CLIENTS_CONFIG, FakeFinanceBooking(), clock=clock)
     auth = FakePortalAuthAdmin()
-    svc = ClientPortalService(store, clients, PORTAL_CONFIG, TERMS, auth, clock=clock)
+    svc = ClientPortalService(store, clients, PORTAL_CONFIG, TERMS, auth, photos=PhotoBox(FakeStorageBackend(), "photos"), clock=clock)
     users: dict = {}
 
     def login_auth(authorization: Optional[str] = Header(None)) -> tuple:
