@@ -203,7 +203,7 @@ def test_the_accepted_composition_becomes_the_generators_parcelas_and_the_confir
                                                                                      "cpf": {"valor": CPF_LIDO, "origem": "extraido"}}}])
     d = minuta_gerada.montar_dados(p, conf, None)
     assert [(x.tipo, str(x.valor)) for x in d.parcelas] == [("sinal", "50000"), ("intermediaria", "150000"), ("financiamento", "800000")]
-    assert str(d.parcelas[2].valor_fgts) == "50000" and d.parcelas[0].evento == "Em até 48 horas" and d.parcelas[1].evento == "Na assinatura"
+    assert str(d.parcelas[2].valor_fgts) == "50000" and d.parcelas[0].evento == "Em até 48 horas" and d.parcelas[1].evento == "Na assinatura do contrato particular"
     assert str(d.valor_negociado) == "1000000" and d.financiamento.existe and d.financiamento.fgts and d.origem == "gerado"
     [c] = d.compradores
     assert (c.nome, c.cpf, c.lado, c.papel) == ("Maria", CPF_LIDO, "comprador", "comprador") and d.vendedores == []

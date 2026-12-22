@@ -24,7 +24,7 @@ def test_a_visita_guarda_o_imovel_e_so_conta_quando_aconteceu(mundo):
     marcada = mundo.ok(cid, "marcar_visita", {"data": mundo.dia(0), "imovel_codigo": "ap002"}, GERENTE)
     assert marcada["visita_imovel"]["codigo"] == "AP002" and marcada["visitados"] == []       # booked, not happened yet: no proposal button for it
     feita = mundo.ok(cid, "visita_resultado", {"aconteceu": True}, GERENTE)
-    assert [i["codigo"] for i in feita["visitados"]] == ["AP002"] and feita["visitados"][0]["titulo"] == "Casa com quintal" and feita["visita_imovel"] is None
+    assert [i["codigo"] for i in feita["visitados"]] == ["AP002"] and feita["visitados"][0]["titulo"] == "AP002 - Casa com quintal" and feita["visita_imovel"] is None
 
 
 def test_visita_que_nao_aconteceu_nao_vira_imovel_visitado(mundo):

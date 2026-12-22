@@ -44,7 +44,7 @@ def test_pedir_credito_leva_o_lead_para_a_coluna_e_a_proposta_espera(mundo):
     cid = _visitou(mundo)
     c = mundo.ok(cid, "pedir_credito", {}, GERENTE)
     assert c["situacao"] == "credito" and c["rotulo"] == "Aprovação de crédito" and c["forma_pagamento"] == "financiado"
-    assert c["volta_em"] == mundo.dia(1) and c["credito"] == {"aprovado": False, "origem": None, "aprovado_em": None, "recusas": 0}
+    assert c["volta_em"] == mundo.dia(1) and c["credito"] == {"aprovado": False, "origem": None, "aprovado_em": None, "recusas": 0, "banco": None, "usa_fgts": None, "clt": None}
     assert any(h["texto"].startswith("Crédito pedido") for h in c["historico"])
     comandos = [a["comando"] for a in mundo.ler(cid, GERENTE)["acoes"]]
     assert "aprovar_credito" in comandos and "recusar_credito" in comandos and "registrar_proposta" not in comandos

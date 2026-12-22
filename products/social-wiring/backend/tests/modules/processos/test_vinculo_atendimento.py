@@ -356,7 +356,7 @@ def test_a_different_due_date_is_shown_and_the_sales_one_is_printed(mundo):
 
     card = card_v1()
     pid = venda(mundo, replace(card, parcelas=[card.parcelas[0], replace(card.parcelas[1], vencimento_marco=None, vencimento=date(2027, 3, 10)), card.parcelas[2]]))
-    assert campos_diferentes(prontidao(mundo, pid)) == {("venda", "prazo_2"): ("Na assinatura", "10/03/2027")}
+    assert campos_diferentes(prontidao(mundo, pid)) == {("venda", "prazo_2"): ("Na assinatura do contrato particular", "10/03/2027")}
 
 
 def test_an_installment_in_running_days_keeps_its_number_of_days(mundo):

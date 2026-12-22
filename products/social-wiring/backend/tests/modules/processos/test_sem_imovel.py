@@ -77,7 +77,7 @@ def test_vincular_depois_registra_o_evento_e_a_ficha_mostra_o_imovel(mundo):
     assert _ficha(mundo, pid)["pode"]["vincular_imovel"] is True
     mundo.ok(pid, "imovel_vinculado", {"imovel_codigo": "AP001"}, user=CORRETOR_A)          # the corretor of the sale may link it
     f = _ficha(mundo, pid)
-    assert f["imovel"]["codigo"] == "AP001" and f["imovel"]["titulo"] == "Apartamento 1" and f["pode"]["vincular_imovel"] is False
+    assert f["imovel"]["codigo"] == "AP001" and f["imovel"]["titulo"] == "AP001 - Apartamento 1" and f["pode"]["vincular_imovel"] is False
     assert [e.tipo for e in _eventos(mundo, pid)].count("imovel_vinculado") == 1
 
 

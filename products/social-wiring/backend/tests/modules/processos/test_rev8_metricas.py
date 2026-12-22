@@ -198,7 +198,7 @@ def test_open_cases_by_status_lines_losses_and_stalled(mundo_metricas):
     assert {x["codigo"]: x["quantidade"] for x in c["perdas"]} == {"recusada": 1, "desistida": 0, "preterida": 0, "cancelada": 1}   # C is lost; D was reopened
     assert [(x["processo_id"], x["dias_sem_movimento"]) for x in c["parados"]] == [(ids["E"], 30), (ids["F"], 29)]
     assert c["parados"][0]["comprador_nome"] == "Comprador E" and c["parados"][0]["status"]["codigo"] == "nova"
-    assert c["parados"][0]["imovel_titulo"] == "Imovel AP006"
+    assert c["parados"][0]["imovel_titulo"] == "AP006 - Imovel AP006"
 
 
 def test_months_stages_and_brokers(mundo_metricas):

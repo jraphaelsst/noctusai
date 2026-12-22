@@ -140,4 +140,5 @@ def test_every_person_tipo_the_checklist_files_is_registered(db):
              "cnd_trabalhista_tst", "tjsp_esaj", "tjsp_eproc", "cenprot", "certidao_unica_sp"}
     antigos = {"rg", "cpf", "comprovante_endereco", "ficha_cadastral", "pacto_antenupcial", "serasa_crednet", "extratos_fgts", "outro"}   # seeded before 438
     da_pessoa = {t for t in (*fontes.TIPO_DO_CHECKLIST.values(), *fontes.TIPO_SEM_CATEGORIA.values()) if t and fontes.caixa_do_tipo(t) == "pessoa"}
-    assert novos <= tem and da_pessoa <= novos | antigos
+    # every person tipo the checklist files is registered: by the migrations this database replays (435 seeded the financing ones), or before them
+    assert novos <= tem and da_pessoa <= tem | antigos, da_pessoa - tem - antigos
