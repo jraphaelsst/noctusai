@@ -290,9 +290,10 @@ occurrence → one 200, one 409. AC19 the calendar shows a weekly patient three 
 - **Editing a concluded entry is private until she publishes it.** `PATCH /diary/{id}` on a concluded entry stores an
   encrypted pending edit; Mônica keeps reading the published text. `POST /diary/{id}/conclude` publishes it (that is
   when `edited_at` and `anotacao_editada` happen); `DELETE /diary/{id}/pending` discards it → Entry. `Entry` gains
-  `pending: {the seven text/choice fields} | null`, patient API only. Idle logout and quick exit never publish. AC20.
+  `pending: {any of happened, mind, emotions, did, question_id, answer, awakened_ids, extra, bring} | null`,
+  patient API only; the `DELETE` also succeeds when nothing is pending. Idle logout and quick exit never publish. AC20.
 - **Account closure.** `POST /me/closure-request` `{}` → 204, idempotent while open; event `encerramento_pedido`, bell +
-  WhatsApp notice; staff access state gains `closure_requested_at`. Replaces the WhatsApp link in the profile.
+  WhatsApp notice; staff access state and the patient's `/me` gain `closure_requested_at` (ISO or null). Replaces the WhatsApp link in the profile.
 - **Why there is no access.** 403 codes: `SEM_VINCULO` (never linked, rejected or erased) and `CONTA_SUSPENSA`.
 - **Finance totals.** The organ's `open_cents` INCLUDES overdue. Portal shows two figures, "Pago" and "Em aberto", and
   when `overdue_cents > 0` a line inside "Em aberto": "sendo R$ X em atraso". Never two cards adding the same debt.
