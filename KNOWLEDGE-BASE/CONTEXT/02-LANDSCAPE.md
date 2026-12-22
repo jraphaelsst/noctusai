@@ -60,16 +60,16 @@ Architecture, stack, tenant isolation, and shared packages: see `03-SEED-ARCHITE
 | Community | 23 | 29 | 49 | 30 | 58 | 657 |
 | Store | 4 | 5 | 12 | 1 | 13 | 117 |
 | Commerce | 3 | 0 | 40 | 7 | 8 | 64 |
-| Nosnolimiar | 2 | 2 | 15 | 0 | 10 | 60 |
+| Nosnolimiar | 2 | 2 | 15 | 0 | 12 | 87 |
 | Assistant | 6 | 8 | 57 | 0 | 23 | 257 |
-| **Total** | **383** | **478** | **1000** | **577** | **1924** | **27,320** |
+| **Total** | **383** | **478** | **1000** | **577** | **1926** | **27,347** |
 <!-- kb-counts:end:inventory -->
 
 ## Database
 
 <!-- kb-counts:start:database -->
 - **Schemas DECLARED in migrations (21):** `public` + `academia_de_reciclagem` + `adconnect` + `agents` + `assistant` + `commerce` + `community` + `daily_life` + `dev_team` + `erp` + `igig` + `knowledge_extractor` + `monica` + `nosnolimiar` + `orbity` + `p_studio` + `personal-finance` + `seed` + `social_wiring` + `store` + `therapy`.
-- **Tables: 1432** declared across those schemas.
+- **Tables: 1433** declared across those schemas.
 - Counted from `products/*/backend/migrations/*.sql` — this is what the
   REPO declares, not what is provisioned on the Supabase project. A
   schema can appear here and not exist live (unapplied migrations, or
