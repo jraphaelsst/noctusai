@@ -21,11 +21,12 @@ from noctusai_seed import create_product_app
 
 from app.config import settings
 from app.portal.diary_router import DIARY_ROUTES, create_diary_router
+from app.portal.finance import FINANCE_ROUTES, create_finance_router
 from app.portal.wiring import CLINIC_NAME, PORTAL_APP_NAME, PortalWiring, production_wiring
 from app.rate_limit import limiter
 
 HEALTH_ROUTES = (("GET", "/api/health"), ("GET", "/_health"), ("GET", "/_ready"), ("GET", "/_version"))
-PORTAL_ROUTES = (*IDENTITY_ROUTES, *PROFILE_ROUTES, *SESSION_ROUTES, *DIARY_ROUTES, *HEALTH_ROUTES, ("MOUNT", "/"))
+PORTAL_ROUTES = (*IDENTITY_ROUTES, *PROFILE_ROUTES, *SESSION_ROUTES, *DIARY_ROUTES, *FINANCE_ROUTES, *HEALTH_ROUTES, ("MOUNT", "/"))
 #: FastAPI's own, only with DEBUG on
 _DEBUG_ROUTES = (("GET", "/docs"), ("GET", "/docs/oauth2-redirect"), ("GET", "/redoc"), ("GET", "/openapi.json"))
 
@@ -57,6 +58,7 @@ def build_portal_app(wiring: Optional[PortalWiring] = None, *, spa_dir: Optional
             create_portal_sessions_router(gates=w.gates, reschedule_factory=w.reschedule_factory, config=w.config,
                                           entries_of=lambda ctx: w.diary_factory().per_session(ctx), rate_limit=rate_limiter.limit),
             create_diary_router(gates=w.gates, diary_factory=w.diary_factory, rate_limit=rate_limiter.limit),
+            create_finance_router(gates=w.gates, service_factory=w.service_factory),
         ],
         max_body_path_overrides=PROFILE_BODY_LIMITS,
         # ALWAYS explicit: the image's SERVE_SPA_DIR points at the STAFF bundle, which must never be served here.

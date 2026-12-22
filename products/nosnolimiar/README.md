@@ -29,6 +29,8 @@ Segundo app ASGI sobre a mesma imagem e o mesmo schema: `app.portal_main:app`. M
 - **Texto cifrado.** O que a paciente escreve só entra no banco cifrado, com uma chave por paciente (`backend/campos_sensiveis.json` lista as colunas; tabelas em `028_field_crypto.sql`). Sem o arquivo de chaves-mestras as rotas com texto respondem 503.
 - **Diário.** Rascunho só dela; ao concluir, quem tem autorização lê. Editar depois guarda uma versão pendente, também só dela, até publicar de novo (`app/portal/diary.py`, `030_diary.sql`).
 - **Apagar tudo.** `DELETE /api/portal-admin/clients/{id}/portal-data` apaga textos, foto e acesso e destrói a chave dela; cadastro, sessões e financeiro ficam.
+- **Financeiro dela.** `GET /api/portal/finance`, só consulta; `open_cents` inclui o atrasado.
+- **Avisos à clínica.** Sino e WhatsApp, sem nome nem conteúdo (`app/portal/notices.py`, job a cada minuto); falha fica gravada em `portal_notices` com o motivo (`linha_desconectada`, `sem_numero`…).
 - **Quem lê.** Autorização nominal (`clinician_grants`, `/api/portal-admin/clinicians`); ser administrador não basta e o suporte da NoctusAI não entra.
 
 ## Stack
@@ -48,6 +50,7 @@ Segundo app ASGI sobre a mesma imagem e o mesmo schema: `app.portal_main:app`. M
 | `REDIS_URL` | tempo real da caixa de entrada (SSE entre workers). Sem Redis e sem a opção abaixo, o boot em produção recusa |
 | `NOSNOLIMIAR_INBOX_REALTIME_IN_PROCESS` | `true` declara 1 worker (sem Redis) |
 | `AGENTS_URL` / `PRODUCT_URL_AGENTS` | onde fica o produto `agents` (Contexto); `AGENTS_ALLOW_FAKE=true` só em dev |
+| `NOSNOLIMIAR_NOTICE_PHONE` | WhatsApp (E.164) que recebe os avisos do Entre Sessões; vazio = aviso registrado como falho, o sino continua |
 | `NOSNOLIMIAR_PORTAL_URL` | endereço público do app da paciente (links de convite); default `https://entresessoes.noctusai.com` |
 | `NOSNOLIMIAR_PORTAL_SPA_DIR` | bundle do app da paciente (default `frontend/dist-portal`) |
 | `NOCTUS_FIELD_CRYPTO_KEYS_FILE` | arquivo das chaves-mestras que cifram o que a paciente escreve (os dois apps; default `/run/secrets/noctus_field_crypto_keys`) |

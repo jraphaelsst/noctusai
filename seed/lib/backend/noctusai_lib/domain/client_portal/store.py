@@ -82,6 +82,9 @@ class PortalStore(Protocol):
     def apply(self, ops: Sequence[Op]) -> list[Optional[dict]]:
         """Run the batch as one transaction; returns each op's row (None for `expect="any"`)."""
 
+    def due_notices(self, now: str, limit: int) -> list[dict]:
+        """The oldest outbox rows of EVERY org with a channel still to tell and whose time has come."""
+
     def erase_client(self, org_id: str, client_id: str, *, actor: Optional[str]) -> None:
         """Everything the client wrote and her access, gone in one transaction; her record and money stay (`portal_erase_sql`)."""
 
@@ -137,6 +140,13 @@ class FakePortalStore:
                 self.clients.tables[own] = {r["id"]: r for r in draft.pop(name)}
             self.tables = draft
             return copy.deepcopy(out)
+
+    def due_notices(self, now, limit) -> list[dict]:
+        with self._lock:
+            rows = [copy.deepcopy(r) for r in self.tables["portal_notices"]]
+        due = [r for r in rows if "pendente" in (r["bell_status"], r["whatsapp_status"])
+               and as_dt(r.get("next_attempt_at") or r["created_at"]) <= as_dt(now)]
+        return sorted(due, key=lambda r: str(r.get("next_attempt_at") or r["created_at"]))[:limit]
 
     def erase_client(self, org_id, client_id, *, actor) -> None:
         with self._lock:
@@ -250,6 +260,10 @@ class SupabasePortalStore:
         if not isinstance(data, list) or len(data) != len(ops):
             raise RuntimeError(f"{self._rpc} answered {type(data).__name__}, expected one result per op")
         return data
+
+    def due_notices(self, now, limit) -> list[dict]:
+        q = self._client.table("portal_notices").select("*").or_("bell_status.eq.pendente,whatsapp_status.eq.pendente")
+        return [dict(r) for r in q.lte("next_attempt_at", now).order("next_attempt_at").limit(limit).execute().data or []]
 
     def erase_client(self, org_id, client_id, *, actor) -> None:
         try:

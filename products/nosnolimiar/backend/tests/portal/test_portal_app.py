@@ -30,6 +30,7 @@ CONTRACT_ROUTES = {
     ("GET", "/api/portal/diary"), ("POST", "/api/portal/diary"), ("GET", "/api/portal/diary/{entry_id}"),
     ("PATCH", "/api/portal/diary/{entry_id}"), ("DELETE", "/api/portal/diary/{entry_id}"),
     ("POST", "/api/portal/diary/{entry_id}/conclude"), ("DELETE", "/api/portal/diary/{entry_id}/pending"),
+    ("GET", "/api/portal/finance"),
 }
 HEALTH = {("GET", "/api/health"), ("GET", "/_health"), ("GET", "/_ready"), ("GET", "/_version")}
 PUBLIC = {("POST", "/api/portal/invites/inspect")}

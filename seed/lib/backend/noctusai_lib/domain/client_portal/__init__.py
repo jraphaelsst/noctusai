@@ -19,6 +19,7 @@ from .deps import (
 )
 from .errors import ClientPortalError
 from .guards import client_portal_guard_probes
+from .notices import NoticeUndeliverable, deliver_notices
 from .photos import PhotoBox
 from .reschedule import RescheduleService
 from .router import (
@@ -37,10 +38,11 @@ __all__ = [
     "CalendarService", "ClientSealer", "RescheduleService", "SESSION_ROUTES", "create_portal_calendar_admin_router",
     "create_portal_sessions_router",
     "CLIENT_PORTAL_MIGRATION_HEADER", "ClientPortalConfig", "ClientPortalError", "ClientPortalService", "FakePortalAuthAdmin",
-    "FakePortalStore", "IDENTITY_ROUTES", "Op", "PORTAL_ADMIN_PREFIX", "PORTAL_PREFIX", "PORTAL_TABLES", "PROFILE_BODY_LIMITS", "PROFILE_ROUTES",
+    "FakePortalStore", "IDENTITY_ROUTES", "NoticeUndeliverable", "Op", "PORTAL_ADMIN_PREFIX", "PORTAL_PREFIX", "PORTAL_TABLES", "PROFILE_BODY_LIMITS", "PROFILE_ROUTES",
     "PatientContext",
     "PatientGates", "PhotoBox", "PortalAuthAdmin", "PortalConflict", "PortalHeadersMiddleware", "PortalIdentity", "PortalLimit", "PortalStore",
     "SupabasePortalAuthAdmin", "SupabasePortalStore", "Terms", "assert_exact_routes", "build_portal_auth_admin", "build_portal_store",
+    "deliver_notices",
     "client_portal_ddl", "client_portal_guard_probes", "client_portal_migration", "create_portal_access_admin_router",
     "create_portal_identity_routers", "create_portal_profile_router", "make_own_org_admin", "make_require_clinician", "make_require_patient", "photo_bucket", "portal_apply_sql",
     "portal_erase_sql", "portal_table_acl", "present_me", "staff_of",

@@ -49,5 +49,9 @@ class SeedSettings(ProductSettings):
     # The patients' own SPA bundle (`frontend/portal` -> `dist-portal/`). Never SERVE_SPA_DIR: that is the staff bundle.
     nosnolimiar_portal_spa_dir: str = str(Path(__file__).resolve().parents[2] / "frontend" / "dist-portal")
 
+    # Who gets "há uma novidade" on WhatsApp when a patient does something (E.164), sent from the clinic's own line by the
+    # STAFF app. Unset => each notice is recorded as failed (`sem_numero`); the bell does not depend on it.
+    nosnolimiar_notice_phone: str = ""
+
 
 settings = SeedSettings()
