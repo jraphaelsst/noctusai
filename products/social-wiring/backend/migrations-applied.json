@@ -183,6 +183,7 @@
     "439_vendedores_do_imovel.sql": "0b58d4eb89c2f54d8b5cbc7daeb3b2d91127886d3f57f946e38d82094264c7fd",
     "440_vista_saida_validacao.sql": "7b967cec11e3925f872f371692c3d66b21b298082a019e1aeb18c44816c539e8",
     "441_vista_leads_leitura.sql": "69de703a0557bb427c9aa75bddc0014904474951f029c2131b61d721f3c603f2",
-    "442_certidao_eventos.sql": "20d0ff9c6ba858dc74591fbfcd7cb54e93d23cbd39e1e3461686be6360cfd616"
+    "442_certidao_eventos.sql": "20d0ff9c6ba858dc74591fbfcd7cb54e93d23cbd39e1e3461686be6360cfd616",
+    "443_registros_excluidos.sql": "dd253ec5a3cb97ec09a9ada4ff1ad51e328380a51e27093881659ac36e05d2df"
   }
 }
