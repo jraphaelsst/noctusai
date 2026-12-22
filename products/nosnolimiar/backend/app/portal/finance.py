@@ -50,7 +50,7 @@ def create_finance_router(*, gates: PatientGates, service_factory: Callable[[], 
 
     @router.get("", name="portal_finance")
     def finance_route(ctx: PatientContext = Depends(require_patient)) -> dict:
-        return success_response(finance_of(service_factory(), ctx).model_dump())
+        return success_response(finance_of(service_factory(), ctx).model_dump(mode="json"))
 
     return router
 

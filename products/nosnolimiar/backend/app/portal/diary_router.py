@@ -108,11 +108,11 @@ def create_diary_router(*, gates: PatientGates, diary_factory: Callable[[], Diar
     router = make_router(tier="org", guard=require_patient, prefix=f"{PORTAL_PREFIX}/diary", tags=["portal"])
 
     def _entry(row: dict) -> dict:
-        return success_response(Entry(**row).model_dump())
+        return success_response(Entry(**row).model_dump(mode="json"))
 
     @router.get("", name="portal_diary_list")
     def list_route(ctx: PatientContext = Depends(require_patient)) -> dict:
-        return success_response([Entry(**r).model_dump() for r in diary_factory().own(ctx)])
+        return success_response([Entry(**r).model_dump(mode="json") for r in diary_factory().own(ctx)])
 
     @router.get("/{entry_id}", name="portal_diary_get")
     def get_route(entry_id: UUID, ctx: PatientContext = Depends(require_patient)) -> dict:
@@ -151,7 +151,7 @@ def create_diary_admin_router(*, diary_factory: Callable[[], DiaryService], requ
         org_id, uid = staff_of(auth)
         found = diary_factory().read_by_staff(org_id, str(client_id), actor=uid)
         response.headers["Cache-Control"] = "no-store"
-        return success_response(StaffDiary(**found).model_dump())
+        return success_response(StaffDiary(**found).model_dump(mode="json"))
 
     return router
 
