@@ -284,3 +284,17 @@ extend by declared additive seams, do not fork.
 
 AC17 patient B never sees A's sessions, nor that an hour is taken, by whom or why. AC18 two concurrent fills of one
 occurrence → one 200, one 409. AC19 the calendar shows a weekly patient three weeks ahead as `previsto`.
+
+## 13 · Gaps closed after the first patient screens (2026-12-22)
+
+- **Editing a concluded entry is private until she publishes it.** `PATCH /diary/{id}` on a concluded entry stores an
+  encrypted pending edit; Mônica keeps reading the published text. `POST /diary/{id}/conclude` publishes it (that is
+  when `edited_at` and `anotacao_editada` happen); `DELETE /diary/{id}/pending` discards it → Entry. `Entry` gains
+  `pending: {the seven text/choice fields} | null`, patient API only. Idle logout and quick exit never publish. AC20.
+- **Account closure.** `POST /me/closure-request` `{}` → 204, idempotent while open; event `encerramento_pedido`, bell +
+  WhatsApp notice; staff access state gains `closure_requested_at`. Replaces the WhatsApp link in the profile.
+- **Why there is no access.** 403 codes: `SEM_VINCULO` (never linked, rejected or erased) and `CONTA_SUSPENSA`.
+- **Finance totals.** The organ's `open_cents` INCLUDES overdue. Portal shows two figures, "Pago" and "Em aberto", and
+  when `overdue_cents > 0` a line inside "Em aberto": "sendo R$ X em atraso". Never two cards adding the same debt.
+- **Header.** The avatar circle (photo or initials) sits beside "Sair" and opens the profile (owner asked for it).
+- **Home.** "Escrever um registro" is visible without scrolling at 360×640.
