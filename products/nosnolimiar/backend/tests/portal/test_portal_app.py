@@ -12,6 +12,9 @@ from fastapi.testclient import TestClient
 from noctusai_lib.domain.client_portal import assert_exact_routes
 from noctusai_lib.testing.organs import assert_organ_migration_current
 
+from noctusai_seed.rate_limit import create_product_limiter
+
+from app.config import settings
 from app.portal_main import PORTAL_ROUTES, build_portal_app
 
 from .conftest import ORG_A
@@ -24,6 +27,9 @@ CONTRACT_ROUTES = {
     ("GET", "/api/portal/sessions"), ("GET", "/api/portal/reschedule/slots"), ("GET", "/api/portal/reschedule"), ("POST", "/api/portal/reschedule"),
     ("POST", "/api/portal/reschedule/{request_id}/accept"), ("POST", "/api/portal/reschedule/{request_id}/reply"),
     ("POST", "/api/portal/reschedule/{request_id}/cancel"),
+    ("GET", "/api/portal/diary"), ("POST", "/api/portal/diary"), ("GET", "/api/portal/diary/{entry_id}"),
+    ("PATCH", "/api/portal/diary/{entry_id}"), ("DELETE", "/api/portal/diary/{entry_id}"),
+    ("POST", "/api/portal/diary/{entry_id}/conclude"), ("DELETE", "/api/portal/diary/{entry_id}/pending"),
 }
 HEALTH = {("GET", "/api/health"), ("GET", "/_health"), ("GET", "/_ready"), ("GET", "/_version")}
 PUBLIC = {("POST", "/api/portal/invites/inspect")}
@@ -51,7 +57,7 @@ def test_ac2_the_boot_fails_when_the_table_differs(p):
     with pytest.raises(RuntimeError, match="/api/clients"):
         assert_exact_routes(p.http.app, PORTAL_ROUTES)
     with pytest.raises(RuntimeError, match="missing"):
-        assert_exact_routes(build_portal_app(p.wiring), (*PORTAL_ROUTES, ("GET", "/api/portal/nova")))
+        assert_exact_routes(build_portal_app(p.wiring, rate_limiter=create_product_limiter(settings)), (*PORTAL_ROUTES, ("GET", "/api/portal/nova")))
 
 
 @pytest.mark.parametrize("path", ["/api/clients", "/api/team", "/api/me/access", "/api/finance/entries", "/api/leads", "/api/portal-admin/clinicians"])

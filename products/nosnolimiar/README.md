@@ -27,13 +27,15 @@ Segundo app ASGI sobre a mesma imagem e o mesmo schema: `app.portal_main:app`. M
 - **Agenda.** `/api/portal-admin/calendar`: sessões, horários semanais previstos e horários livres num só lugar; a Mônica publica um horário livre e coloca uma paciente dentro dele. Quem ocupa um horário compara e move a versão da agenda na mesma transação, então duas pessoas nunca ficam com a mesma hora. A paciente vê só as sessões dela e, ao pedir para remarcar, até 6 horários livres.
 - **Remarcação.** Pedido → confirmação, contraproposta ou recusa (`/api/portal-admin/reschedule`); a sessão antiga, a nova e o pedido mudam juntos ou não mudam. Se a equipe mexe na sessão, o pedido aberto é encerrado.
 - **Texto cifrado.** O que a paciente escreve só entra no banco cifrado, com uma chave por paciente (`backend/campos_sensiveis.json` lista as colunas; tabelas em `028_field_crypto.sql`). Sem o arquivo de chaves-mestras as rotas com texto respondem 503.
+- **Diário.** Rascunho só dela; ao concluir, quem tem autorização lê. Editar depois guarda uma versão pendente, também só dela, até publicar de novo (`app/portal/diary.py`, `030_diary.sql`).
+- **Apagar tudo.** `DELETE /api/portal-admin/clients/{id}/portal-data` apaga textos, foto e acesso e destrói a chave dela; cadastro, sessões e financeiro ficam.
 - **Quem lê.** Autorização nominal (`clinician_grants`, `/api/portal-admin/clinicians`); ser administrador não basta e o suporte da NoctusAI não entra.
 
 ## Stack
 
 - **Backend**: FastAPI via `create_product_app()` (porta 8020); `mount_leads` (gancho `on_stage_entered` → paciente), `mount_clients` (pacientes, sessões, horários, pagamentos, resumo do mês, histórico, anotação clínica) e a tarefa diária `app/scheduler.py` (`nosnolimiar_sessoes_materializar`, 00:10 + ao subir: cria a sessão da semana seguinte, idempotente, recupera dias perdidos), conexões + caixa de entrada do WhatsApp (`app/routers/whatsapp_router.py`), proxy `/api/contexto`, `mount_finance`.
 - **Frontend**: React via `createProductApp()` + `createProductLayout()` (porta 8240).
-- **Banco**: Supabase, schema `nosnolimiar` (migrations 001–029: leads, pacientes (`clients`, `client_sessions`, `client_schedules`, `client_payments`, `client_events` — log imutável, só INSERT/SELECT —, `client_session_notes` — anotação clínica, só service role; 025 revisão do órgão `clients`; 026 `cancelada` → `cancelada_paciente`), `whatsapp_connections|chats|messages`, finance (012 + rev2 020: `fin_ledger_signed_sum`, tables service-role only), `status_pagina`; 023 renames the schema `monica` → `nosnolimiar`).
+- **Banco**: Supabase, schema `nosnolimiar` (migrations 001–030: leads, pacientes (`clients`, `client_sessions`, `client_schedules`, `client_payments`, `client_events` — log imutável, só INSERT/SELECT —, `client_session_notes` — anotação clínica, só service role; 025 revisão do órgão `clients`; 026 `cancelada` → `cancelada_paciente`), `whatsapp_connections|chats|messages`, finance (012 + rev2 020: `fin_ledger_signed_sum`, tables service-role only), `status_pagina`; 023 renames the schema `monica` → `nosnolimiar`).
 
 ## Configuração (nomes; valores só no `.env` do servidor)
 

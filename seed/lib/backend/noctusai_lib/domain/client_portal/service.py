@@ -357,7 +357,7 @@ class ClientPortalService:
         except Exception:  # noqa: BLE001 -- see the docstring
             logger.exception("client_portal: photo object left behind org=%s path=%s", org_id, path)
 
-    def _closure_asked_at(self, account: Mapping[str, Any]) -> Optional[str]:
+    def closure_asked_at(self, account: Mapping[str, Any]) -> Optional[str]:
         asked = self.store.select("portal_events", eq={"org_id": str(account["org_id"]), "kind": "encerramento_pedido", "ref_id": str(account["id"])},
                                   order="occurred_at")
         return self.local(asked[0]["occurred_at"]) if asked else None
@@ -365,7 +365,7 @@ class ClientPortalService:
     def ask_closure(self, ctx: PatientContext) -> None:
         """She asks for her account to be closed and what she wrote to be erased; the staff do it. The request is open until
         they do, and asking again while it is open is the same request."""
-        if self._closure_asked_at(ctx.account) is not None:
+        if self.closure_asked_at(ctx.account) is not None:
             return
         now = self.now()
         self.store.apply([
@@ -398,7 +398,7 @@ class ClientPortalService:
             "last_seen_at": self.local(account.get("last_seen_at")) if account else None,
             "claimed_email": email if waiting else None,
             "claimed_at": self.local(account["linked_at"]) if waiting else None,
-            "closure_requested_at": self._closure_asked_at(account) if account else None,
+            "closure_requested_at": self.closure_asked_at(account) if account else None,
         }
 
     def _move_account(self, org_id: str, account: Mapping[str, Any], to: str, kind: str, *, actor: Optional[str],

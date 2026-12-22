@@ -9,7 +9,7 @@ routers the factory adds by itself (`platform_routers=False`). The boot FAILS if
 """
 from __future__ import annotations
 
-from typing import Optional
+from typing import Any, Optional
 
 from fastapi import FastAPI
 
@@ -20,11 +20,12 @@ from noctusai_lib.domain.client_portal import (
 from noctusai_seed import create_product_app
 
 from app.config import settings
+from app.portal.diary_router import DIARY_ROUTES, create_diary_router
 from app.portal.wiring import CLINIC_NAME, PORTAL_APP_NAME, PortalWiring, production_wiring
 from app.rate_limit import limiter
 
 HEALTH_ROUTES = (("GET", "/api/health"), ("GET", "/_health"), ("GET", "/_ready"), ("GET", "/_version"))
-PORTAL_ROUTES = (*IDENTITY_ROUTES, *PROFILE_ROUTES, *SESSION_ROUTES, *HEALTH_ROUTES, ("MOUNT", "/"))
+PORTAL_ROUTES = (*IDENTITY_ROUTES, *PROFILE_ROUTES, *SESSION_ROUTES, *DIARY_ROUTES, *HEALTH_ROUTES, ("MOUNT", "/"))
 #: FastAPI's own, only with DEBUG on
 _DEBUG_ROUTES = (("GET", "/docs"), ("GET", "/docs/oauth2-redirect"), ("GET", "/redoc"), ("GET", "/openapi.json"))
 
@@ -39,20 +40,23 @@ def portal_csp(supabase_url: str) -> str:
     ])
 
 
-def build_portal_app(wiring: Optional[PortalWiring] = None, *, spa_dir: Optional[str] = None) -> FastAPI:
+def build_portal_app(wiring: Optional[PortalWiring] = None, *, spa_dir: Optional[str] = None, rate_limiter: Any = limiter) -> FastAPI:
+    """One `rate_limiter` per app: it counts by route name, so two apps sharing one would count every call twice."""
     w = wiring or production_wiring()
-    common = dict(gates=w.gates, service_factory=w.service_factory, config=w.config, clinic_name=CLINIC_NAME, rate_limit=limiter.limit)
+    common = dict(gates=w.gates, service_factory=w.service_factory, config=w.config, clinic_name=CLINIC_NAME, rate_limit=rate_limiter.limit)
     app = create_product_app(
         name=PORTAL_APP_NAME,
         schema="nosnolimiar",
         settings=settings,
         version="0.1.0",
-        limiter=limiter,
+        limiter=rate_limiter,
         standard_routers=["health"],
         platform_routers=False,
         routers=[
             *create_portal_identity_routers(**common, forget_token=w.forget_token), create_portal_profile_router(**common),
-            create_portal_sessions_router(gates=w.gates, reschedule_factory=w.reschedule_factory, config=w.config, rate_limit=limiter.limit),
+            create_portal_sessions_router(gates=w.gates, reschedule_factory=w.reschedule_factory, config=w.config,
+                                          entries_of=lambda ctx: w.diary_factory().per_session(ctx), rate_limit=rate_limiter.limit),
+            create_diary_router(gates=w.gates, diary_factory=w.diary_factory, rate_limit=rate_limiter.limit),
         ],
         max_body_path_overrides=PROFILE_BODY_LIMITS,
         # ALWAYS explicit: the image's SERVE_SPA_DIR points at the STAFF bundle, which must never be served here.

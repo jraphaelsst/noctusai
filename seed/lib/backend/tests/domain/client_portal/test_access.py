@@ -100,7 +100,7 @@ def test_confirmation_opens_the_door(w):
     path = f"/api/portal-admin/clients/{cid}/access"
     assert w.staff.post(f"{path}/confirm", json={}, headers=w.h("admin")).json()["data"]["state"] == "ativa"
     assert w.http.get("/api/portal/me", headers=w.h("ana")).json()["data"] == {
-        "status": "ativa", "name": "Ana Souza", "email": "ana@example.com", "phone": None, "birth_date": None, "photo_url": None,
+        "status": "ativa", "name": "Ana Souza", "email": "ana@example.com", "phone": None, "birth_date": None, "photo_url": None, "closure_requested_at": None,
         "consent_pending": True, "clinic_name": "Clínica"}
     assert w.staff.post(f"{path}/confirm", json={}, headers=w.h("admin")).status_code == 200  # repeat: same state, no second event
     late = w.staff.post(f"{path}/reject", json={}, headers=w.h("admin"))

@@ -46,6 +46,8 @@ class Me(StrictHttpModel):
     birth_date: Optional[str]
     photo_url: Optional[str]
     consent_pending: bool
+    #: she asked for her account to be closed and the staff have not done it yet
+    closure_requested_at: Optional[str]
     clinic_name: str
 
 

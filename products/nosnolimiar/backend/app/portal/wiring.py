@@ -12,7 +12,7 @@ from typing import Any, Callable
 
 from noctusai_lib.api.auth import make_get_current_user_ungated
 from noctusai_lib.domain.client_portal import (
-    CalendarService, ClientPortalConfig, ClientPortalService, ClientSealer, PatientGates, PhotoBox, RescheduleService,
+    CalendarService, ClientPortalConfig, ClientPortalService, ClientSealer, PatientGates, PhotoBox, PortalStore, RescheduleService,
     build_portal_auth_admin, build_portal_store, make_require_patient, photo_bucket,
 )
 from noctusai_lib.integrations.storage import make_storage_backend
@@ -20,6 +20,8 @@ from noctusai_lib.security.field_crypto import FieldCrypto, carregar_chaves_mest
 
 from app.config import settings
 from app.dependencies import _db, get_admin_client
+from app.portal.diary import DiaryService
+from app.portal.diary_sql import APPLY, ERASE
 from app.portal.terms import TERMS
 from app.services.clients_service import SCHEMA, build_service
 
@@ -36,6 +38,7 @@ class PortalWiring:
     service_factory: Callable[[], ClientPortalService]
     gates: PatientGates
     reschedule_factory: Callable[[], RescheduleService]
+    diary_factory: Callable[[], DiaryService]
     sealer: ClientSealer
     portal_url: str
     config: ClientPortalConfig = PORTAL_CONFIG
@@ -43,11 +46,16 @@ class PortalWiring:
     forget_token: Callable[[str], Any] = lambda token: None
 
 
+def portal_store(client: Any) -> PortalStore:
+    """The write and erase functions rendered for this product (`diary_sql.py`): the organ's own do not know the diary."""
+    return build_portal_store(client, rpc=APPLY, erase_rpc=ERASE)
+
+
 def _service() -> ClientPortalService:
     auth = build_portal_auth_admin(lambda: _db.get_core_client(), get_admin_client)
     admin = get_admin_client()
     photos = PhotoBox(make_storage_backend(kind="supabase", client=admin), photo_bucket(SCHEMA))
-    return ClientPortalService(build_portal_store(admin), build_service(), PORTAL_CONFIG, TERMS, auth, photos=photos)
+    return ClientPortalService(portal_store(admin), build_service(), PORTAL_CONFIG, TERMS, auth, photos=photos)
 
 
 @lru_cache(maxsize=1)
@@ -63,13 +71,17 @@ def _reschedule() -> RescheduleService:
     return RescheduleService(CalendarService(_service()), SEALER)
 
 
+def _diary() -> DiaryService:
+    return DiaryService(_service(), SEALER)
+
+
 def production_wiring() -> PortalWiring:
     validate = make_get_current_user_ungated(lambda: _db.get_client())
     return PortalWiring(
         service_factory=_service, gates=make_require_patient(validate, _service), portal_url=settings.nosnolimiar_portal_url,
-        reschedule_factory=_reschedule, sealer=SEALER,
+        reschedule_factory=_reschedule, diary_factory=_diary, sealer=SEALER,
         forget_token=validate.token_cache.discard,
     )
 
 
-__all__ = ["CLINIC_NAME", "PORTAL_APP_NAME", "PORTAL_CONFIG", "PortalWiring", "production_wiring"]
+__all__ = ["CLINIC_NAME", "PORTAL_APP_NAME", "PORTAL_CONFIG", "PortalWiring", "portal_store", "production_wiring"]

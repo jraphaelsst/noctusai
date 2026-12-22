@@ -4,10 +4,11 @@ from __future__ import annotations
 from typing import Any, Callable
 
 from noctusai_lib.domain.client_portal import (
-    create_portal_access_admin_router, create_portal_calendar_admin_router, make_own_org_admin,
+    create_portal_access_admin_router, create_portal_calendar_admin_router, make_own_org_admin, make_require_clinician,
 )
 from noctusai_lib.domain.org_memberships import get_membership
 
+from app.portal.diary_router import create_diary_admin_router
 from app.portal.wiring import PortalWiring
 
 
@@ -24,6 +25,9 @@ def build_staff_routers(wiring: PortalWiring, *, auth: Callable[..., Any], admin
             sealer=wiring.sealer,
         ),
         create_portal_calendar_admin_router(reschedule_factory=wiring.reschedule_factory, get_current_user_org=auth, require_org_admin_dep=admin),
+        create_diary_admin_router(
+            diary_factory=wiring.diary_factory, require_clinician=make_require_clinician(auth, get_core_client, wiring.service_factory),
+        ),
     ]
 
 

@@ -117,11 +117,13 @@ def test_a_closure_request_is_recorded_once(w):
     cid = w.linked("ana")
     access = f"/api/portal-admin/clients/{cid}/access"
     assert w.staff.get(access, headers=w.h("staff")).json()["data"]["closure_requested_at"] is None
+    assert w.http.get(ME, headers=w.h("ana")).json()["data"]["closure_requested_at"] is None
     for _ in range(2):
         assert w.http.post(ME + "/closure-request", json={}, headers=w.h("ana")).status_code == 204
     assert w.events().count("encerramento_pedido") == 1
     assert len(w.store.select("portal_notices", eq={"org_id": ORG_A, "kind": "encerramento_pedido"})) == 1
     assert w.staff.get(access, headers=w.h("staff")).json()["data"]["closure_requested_at"] == "2026-12-21T09:00:00-03:00"
+    assert w.http.get(ME, headers=w.h("ana")).json()["data"]["closure_requested_at"] == "2026-12-21T09:00:00-03:00"
 
 
 def test_the_photo_bucket_is_private():

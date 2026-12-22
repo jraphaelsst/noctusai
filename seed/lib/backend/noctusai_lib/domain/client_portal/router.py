@@ -61,7 +61,8 @@ def present_me(service: ClientPortalService, ctx: PatientContext, *, clinic_name
     birth = row.get("birth_date")
     return Me(
         status=ATIVA, name=row["name"], email=ctx.email, phone=row.get("phone"), birth_date=str(birth)[:10] if birth else None,
-        photo_url=service.photo_url(ctx), consent_pending=service.accepted_at(ctx) is None, clinic_name=clinic_name,
+        photo_url=service.photo_url(ctx), consent_pending=service.accepted_at(ctx) is None,
+        closure_requested_at=service.closure_asked_at(ctx.account), clinic_name=clinic_name,
     ).model_dump(mode="json")
 
 
