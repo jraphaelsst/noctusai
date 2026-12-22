@@ -21,14 +21,21 @@ export default function Inicio() {
   const rascunho = registros.data?.find((r) => r.status === "rascunho");
 
   return (
-    <div className="grade">
-      <div className="grade__inteira saudacao">
+    <div className="grade inicio">
+      {/* Writing comes first: its button is on screen without scrolling at 360x640. The picture closes the page on a phone. */}
+      <div className="inicio__saudacao">
         <h1 className="titulo titulo--saudacao">
           {SAUDACAO.antes}{primeiroNome(me?.name ?? "")},<br />{SAUDACAO.depois}
         </h1>
-        <img src={colagem} alt="" width={560} height={373} className="saudacao__figura" />
       </div>
       <Atualizando ativo={sessoes.isFetching && !!sessoes.data} />
+
+      <section className="pilha" aria-labelledby="escrever">
+        <h2 id="escrever" className="titulo-secao">{rascunho ? t.continuarTitulo : t.escreverTitulo}</h2>
+        {rascunho && <Link to={`/diario/${rascunho.id}/escrever`} className="botao">{t.continuar}</Link>}
+        <Link to="/diario/novo" className={rascunho ? "botao botao--contorno" : "botao"}>{t.escrever}</Link>
+        {registros.isError && !registros.data && <Falha erro={registros.error} aoTentar={() => void registros.refetch()} tentando={registros.isFetching} />}
+      </section>
 
       <section className="pilha" aria-labelledby="proxima">
         <h2 id="proxima" className="titulo-secao">{t.proxima}</h2>
@@ -48,13 +55,7 @@ export default function Inicio() {
         {pedidos.isError && !pedidos.data && <Falha erro={pedidos.error} aoTentar={() => void pedidos.refetch()} tentando={pedidos.isFetching} />}
         {abertos.map((p) => <CartaoPedido key={p.id} pedido={p} comLink />)}
       </section>
-
-      <section className="pilha" aria-labelledby="escrever">
-        <h2 id="escrever" className="titulo-secao">{rascunho ? t.continuarTitulo : t.escreverTitulo}</h2>
-        {rascunho && <Link to={`/diario/${rascunho.id}/escrever`} className="botao">{t.continuar}</Link>}
-        <Link to="/diario/novo" className={rascunho ? "botao botao--contorno" : "botao"}>{t.escrever}</Link>
-        {registros.isError && !registros.data && <Falha erro={registros.error} aoTentar={() => void registros.refetch()} tentando={registros.isFetching} />}
-      </section>
+      <img src={colagem} alt="" width={560} height={373} className="inicio__figura" />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { useSaida } from "../infra/saida";
 import { abas, EMPRESA, geral } from "../textos/pendentes";
 import { CREDITO } from "../textos/oficiais";
 import faixa from "../assets/imagens/grod.webp";
+import { AvatarDoTopo } from "./Avatar";
 import { Carregando, Marca, Seguranca } from "./basicos";
 
 const ABAS = [
@@ -59,11 +60,13 @@ interface MolduraProps {
   /** "Sair" is on every screen that has a session. */
   sair?: boolean;
   acoes?: ReactNode;
+  /** The writer: tight header, so its two ways out and the name fit in one row on a phone. */
+  escrita?: boolean;
 }
 
-export function Moldura({ children, navegacao = false, sair = false, acoes }: MolduraProps) {
+export function Moldura({ children, navegacao = false, sair = false, acoes, escrita = false }: MolduraProps) {
   return (
-    <div className={navegacao ? "moldura moldura--abas" : "moldura"}>
+    <div className={navegacao ? "moldura moldura--abas" : escrita ? "moldura moldura--escrita" : "moldura"}>
       <a
         href="#conteudo"
         className="pular"
@@ -81,6 +84,7 @@ export function Moldura({ children, navegacao = false, sair = false, acoes }: Mo
           {navegacao && <Navegacao />}
           <div className="topo__acoes">
             {acoes}
+            {(navegacao || escrita) && <AvatarDoTopo />}
             {sair && <BotaoSair />}
           </div>
         </div>

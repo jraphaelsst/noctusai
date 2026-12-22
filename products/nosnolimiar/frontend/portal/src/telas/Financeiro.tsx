@@ -41,8 +41,9 @@ export default function Financeiro() {
         <>
           <dl className="totais">
             <div className="cartao"><dt>{t.pago}</dt><dd>{formatCents(dado.paid_cents)}</dd></div>
-            <div className="cartao"><dt>{t.aberto}</dt><dd>{formatCents(dado.open_cents)}</dd></div>
-            <div className="cartao"><dt>{t.atrasado}</dt><dd>{formatCents(dado.overdue_cents)}</dd></div>
+            <div className="cartao"><dt>{t.aberto}</dt><dd>{formatCents(dado.open_cents)}</dd>
+              {dado.overdue_cents > 0 && <dd className="totais__parte">{t.sendo} {formatCents(dado.overdue_cents)} {t.emAtraso}</dd>}
+            </div>
           </dl>
           {dado.entries.length === 0 ? (
             <p className="cartao">{t.vazio}</p>

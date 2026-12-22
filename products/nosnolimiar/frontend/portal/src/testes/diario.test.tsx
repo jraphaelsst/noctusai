@@ -124,17 +124,52 @@ describe("entries", () => {
     expect(await screen.findByText("<img src=x onerror=alert(1)> **forte**")).toBeInTheDocument();
   });
 
-  it("changing a concluded entry is sent once, when she says so, and warns that Mônica is told", async () => {
+  // AC-20
+  it("changes to a concluded entry are stored privately, and reach Mônica only when she sends them", async () => {
     abrir("/diario/e1/escrever");
     expect(await screen.findByText(escrita.avisoEdicao)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: escrita.enviarMudancas })).toBeNull();
     escrever("Versão nova.");
-    await act(() => new Promise((ok) => setTimeout(ok, 1500)));
-    expect(servidor.chamadas("PATCH /diary/e1")).toHaveLength(0);
-    for (const n of [2, 3, 4, 5, 6, 7]) seguir(n);
-    tocar(escrita.salvarMudancas);
-    expect(await screen.findByText(escrita.mudancasSalvas)).toBeInTheDocument();
-    expect(servidor.chamadas("PATCH /diary/e1").map((c) => c.corpo)).toEqual([{ happened: "Versão nova." }]);
+    expect(await screen.findByText(escrita.situacao.salvoEdicao, {}, { timeout: 4000 })).toBeInTheDocument();
     expect(servidor.chamadas("POST /diary/e1/conclude")).toHaveLength(0);
+    expect(servidor.estado.registros[0]).toMatchObject({ happened: "Minha mãe ligou.", edited_at: null, pending: { happened: "Versão nova." } });
+    tocar(escrita.enviarMudancas);
+    expect(await screen.findByText(escrita.mudancasEnviadas)).toBeInTheDocument();
+    expect(servidor.estado.registros[0]).toMatchObject({ happened: "Versão nova.", pending: null });
+    expect(servidor.chamadas("POST /diary/e1/conclude")).toHaveLength(1);
+    expect(guardadoNoAparelho()).not.toContain("Versão nova.");
+  });
+
+  // AC-20
+  it("the entry shows both versions, says which one Mônica reads, and can go back to it", async () => {
+    servidor.estado.registros[0]!.pending = { happened: "Versão nova." };
+    abrir("/diario/e1");
+    expect(await screen.findByText(diario.pendentes.texto)).toBeInTheDocument();
+    expect(screen.getByText("Minha mãe ligou.")).toBeInTheDocument();
+    tocar(escrita.descartarMudancas);
+    tocar(escrita.confirmarDescartar.nao);
+    expect(servidor.chamadas("DELETE /diary/e1/pending")).toHaveLength(0);
+    servidor.estado.proximas["DELETE /diary/e1/pending"] = [servidor.erro(500, "X")];
+    tocar(escrita.descartarMudancas);
+    tocar(escrita.confirmarDescartar.sim);
+    expect(await screen.findByText(erros.servidor!)).toBeInTheDocument();
+    expect(screen.getByText(diario.pendentes.texto)).toBeInTheDocument();
+    tocar(escrita.descartarMudancas);
+    tocar(escrita.confirmarDescartar.sim);
+    await waitFor(() => expect(screen.queryByText(diario.pendentes.texto)).toBeNull());
+    expect(screen.queryByText("Versão nova.")).toBeNull();
+    expect(servidor.estado.registros[0]).toMatchObject({ happened: "Minha mãe ligou.", pending: null });
+  });
+
+  // AC-20
+  it("the writer reopens her private changes and can discard them there", async () => {
+    servidor.estado.registros[0]!.pending = { happened: "Versão nova." };
+    abrir("/diario/e1/escrever");
+    expect(await screen.findByLabelText(escrita.campo)).toHaveValue("Versão nova.");
+    tocar(escrita.descartarMudancas);
+    tocar(escrita.confirmarDescartar.sim);
+    expect(await screen.findByText(escrita.mudancasDescartadas)).toBeInTheDocument();
+    expect(servidor.estado.registros[0]!.pending).toBeNull();
   });
 
   it("deletes only after she confirms, and only when the server agrees", async () => {
@@ -166,6 +201,21 @@ describe("entries", () => {
 
 describe("leaving", () => {
   const passarTempo = (minutos: number) => localStorage.setItem("es.ultima-atividade", String(Date.now() - minutos * 60_000));
+
+  // AC-20
+  it.each(["tempo", "rapida"] as const)("%s: leaving a concluded entry stores the change and never publishes it", async (modo) => {
+    const { navegador } = abrir("/diario/e1/escrever");
+    await screen.findByText(escrita.avisoEdicao);
+    escrever(TEXTO);
+    if (modo === "rapida") tocar(saida.rapida);
+    else {
+      passarTempo(15);
+      act(() => void window.dispatchEvent(new Event("focus")));
+    }
+    await waitFor(() => expect(navegador.substituir).toHaveBeenCalled());
+    expect(servidor.estado.registros[0]).toMatchObject({ happened: "Minha mãe ligou.", edited_at: null, pending: { happened: TEXTO } });
+    expect(servidor.chamadas("POST /diary/e1/conclude")).toHaveLength(0);
+  });
 
   it("S9: after 15 minutes the draft is stored BEFORE the session ends", async () => {
     const { navegador } = await abrirPrimeiroPasso();

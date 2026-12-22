@@ -18,7 +18,7 @@ export const leitura = {
   paragrafos: [
     "Quando você salva um registro, a Mônica pode ler o texto inteiro.",
     "Enquanto ele é um rascunho, só você vê. O rascunho fica guardado na sua conta, e você pode terminar depois.",
-    "Você pode mudar ou apagar um registro quando quiser. A Mônica fica sabendo que houve uma mudança.",
+    "Você pode mudar ou apagar um registro quando quiser. A mudança só aparece para a Mônica quando você enviar.",
     "Ela não acompanha o diário o tempo todo. Se precisar de ajuda agora, use os telefones no fim desta página.",
   ],
   entendi: "Entendi, quero escrever",
@@ -51,6 +51,7 @@ export const geral = {
   pularParaConteudo: "Ir para o conteúdo",
   sair: "Sair",
   menu: "Menu principal",
+  abrirPerfil: "Abrir seu perfil",
   falhaCarregar: "Não foi possível carregar esta parte agora.",
   falarComMonica: "Falar com a Mônica no WhatsApp",
   semDado: "Não informado",
@@ -190,7 +191,14 @@ export const espera = {
 
 export const semConvite = {
   titulo: "Falta ligar sua conta",
-  texto: "Esta conta ainda não está ligada a um convite, ou o acesso foi pausado. Abra de novo o link que a Mônica enviou ou fale com ela.",
+  texto: "Esta conta não está ligada a um convite. Abra de novo o link que a Mônica enviou ou peça um novo para ela.",
+} as const;
+
+export const acessoPausado = {
+  pagina: "Acesso pausado",
+  titulo: "Seu acesso está pausado",
+  texto: "Por enquanto, o diário e as sessões não abrem por aqui.",
+  oQueFazer: "Fale com a Mônica para saber mais ou para voltar a usar.",
 } as const;
 
 export const termo = {
@@ -218,6 +226,14 @@ export const diario = {
   vazio: { titulo: "Nenhum registro ainda", texto: "Quando algo marcar seu dia, escreva aqui. São 7 passos curtos." },
   rascunho: "Rascunho",
   editado: "Editado",
+  mudancasSoSuas: "Mudanças só suas",
+  pendentes: {
+    titulo: "Você tem mudanças que a Mônica ainda não vê",
+    texto: "Ela continua lendo a versão anterior até você enviar.",
+    ver: "Ver a versão nova",
+    versaoAtual: "Versão que a Mônica lê agora",
+    continuar: "Continuar mudando",
+  },
   levarSim: "Quero conversar",
   levarTalvez: "Talvez conversar",
   semTexto: "Rascunho sem texto no primeiro passo",
@@ -252,7 +268,7 @@ export const diario = {
 export const escrita = {
   pagina: "Escrever",
   editando: "Mudando um registro salvo",
-  avisoEdicao: "Quando você salvar, a Mônica passa a ler a versão nova e recebe um aviso de que o registro mudou.",
+  avisoEdicao: "A Mônica continua lendo a versão anterior até você tocar em \"Enviar mudanças para a Mônica\". Quando você enviar, ela recebe um aviso de que o registro mudou.",
   exemplo: "Um exemplo",
   campo: "Seu texto",
   resposta: "Sua resposta (opcional)",
@@ -262,14 +278,24 @@ export const escrita = {
     pendente: "Guardando seu texto",
     salvando: "Guardando seu texto",
     salvo: "Rascunho guardado",
+    salvoEdicao: "Mudanças guardadas. Só você vê por enquanto.",
     erro: "Seu texto ainda não foi guardado",
   },
   erroAjuda: "Ele continua nesta página. Não feche antes de guardar.",
   erroAjudaExpirou: "Ele continua nesta página. Abra o site em outra aba, entre de novo e volte aqui para guardar.",
   guardarAgora: "Guardar agora",
-  salvarMudancas: "Salvar mudanças",
-  salvandoMudancas: "Salvando",
-  mudancasSalvas: "Mudanças salvas. A Mônica recebeu um aviso.",
+  enviarMudancas: "Enviar mudanças para a Mônica",
+  enviandoMudancas: "Enviando mudanças",
+  mudancasEnviadas: "Mudanças enviadas. A Mônica já pode ler a versão nova.",
+  descartarMudancas: "Descartar mudanças",
+  mudancasDescartadas: "Mudanças descartadas. O registro ficou como estava.",
+  voltarRegistro: "Voltar para o registro",
+  confirmarDescartar: {
+    titulo: "Descartar as mudanças?",
+    texto: "O registro volta a ser o que a Mônica já lê. O que você mudou se perde.",
+    sim: "Descartar",
+    nao: "Manter mudanças",
+  },
   sairSemSalvar: {
     titulo: "Sair sem guardar?",
     texto: "O que você escreveu por último ainda não foi guardado e vai se perder.",
@@ -353,6 +379,8 @@ export const financeiro = {
   pago: "Pago",
   aberto: "Em aberto",
   atrasado: "Em atraso",
+  sendo: "sendo",
+  emAtraso: "em atraso",
   vazio: "Nenhum valor lançado ainda.",
   sessaoDe: "Sessão de",
   semSessao: "Outro valor",
@@ -410,9 +438,15 @@ export const perfil = {
   },
   encerrar: {
     titulo: "Encerrar a conta",
-    texto: "Você pode pedir para encerrar a conta e apagar seus registros. O pedido vai por mensagem para a Mônica, e é ela quem conclui. Suas sessões continuam normalmente.",
+    texto: "Você pode pedir para encerrar a conta e apagar seus registros. A Mônica recebe o pedido e é ela quem conclui. Suas sessões continuam normalmente.",
     botao: "Pedir para encerrar minha conta",
-    ajuda: "Abre o WhatsApp com a mensagem pronta. Ela só vai quando você tocar em enviar.",
-    mensagem: "Oi, Mônica! Quero encerrar minha conta no Entre Sessões e apagar meus registros.",
+    enviando: "Enviando o pedido",
+    enviado: "Pedido enviado. A Mônica vai falar com você.",
+    confirmar: {
+      titulo: "Pedir para encerrar a conta?",
+      texto: "A Mônica recebe um aviso. Sua conta e seus registros continuam aqui até ela concluir.",
+      sim: "Enviar o pedido",
+      nao: "Manter minha conta",
+    },
   },
 } as const;

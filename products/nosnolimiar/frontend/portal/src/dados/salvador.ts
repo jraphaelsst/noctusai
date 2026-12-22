@@ -7,8 +7,6 @@ export type SituacaoSalvar = "parado" | "pendente" | "salvando" | "salvo" | "err
 export interface OpcoesSalvador<C extends object> {
   enviar(campos: Partial<C>): Promise<void>;
   aoMudar(situacao: SituacaoSalvar, erro: unknown): void;
-  /** `false`: only `salvarAgora` sends (a concluded entry is stored when she says so). */
-  automatico: boolean;
   /** Is this failure worth trying again without her asking? */
   passageiro(erro: unknown): boolean;
   esperaMs?: number;
@@ -30,7 +28,7 @@ export class Salvador<C extends object> {
   definir(campos: Partial<C>): void {
     this.pendentes = { ...this.pendentes, ...campos };
     this.opcoes.aoMudar("pendente", null);
-    if (this.opcoes.automatico) this.agendar(this.opcoes.esperaMs ?? 1200);
+    this.agendar(this.opcoes.esperaMs ?? 1200);
   }
 
   /** Resolves when nothing is left to store; rejects when the last attempt failed (the text stays queued). */
@@ -65,7 +63,7 @@ export class Salvador<C extends object> {
       } catch (erro) {
         this.pendentes = { ...lote, ...this.pendentes };
         this.opcoes.aoMudar("erro", erro);
-        if (this.opcoes.automatico && this.opcoes.passageiro(erro)) this.agendar(this.opcoes.novaTentativaMs ?? 15_000);
+        if (this.opcoes.passageiro(erro)) this.agendar(this.opcoes.novaTentativaMs ?? 15_000);
         throw erro;
       }
       if (Object.keys(this.pendentes).length === 0) this.opcoes.aoMudar("salvo", null);

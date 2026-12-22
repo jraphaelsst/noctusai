@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useCacheWriteMutation } from "@noctusai/lib/cache-writes";
 import { useApi } from "../infra/dependencias";
 import { codigoDe } from "../infra/api";
@@ -17,6 +17,7 @@ export function useMe(opcoes: { ativo?: boolean; vigiar?: boolean } = {}) {
       api.get<Me>("/me").catch((erro: unknown): Me => {
         const codigo = codigoDe(erro);
         if (codigo === "SEM_VINCULO") return { status: "sem_vinculo" };
+        if (codigo === "CONTA_SUSPENSA") return { status: "suspensa" };
         if (codigo === "AGUARDANDO_CONFIRMACAO") return { status: "aguardando_confirmacao" };
         throw erro;
       }),
@@ -40,6 +41,12 @@ export function useSalvarMe() {
     mutationFn: (campos) => api.patch<Me>("/me", campos),
     targets: [{ queryKey: meChaves.all, commit: (_antes, me) => me }],
   });
+}
+
+/** Idempotent on the server while the request is open. Nothing on screen depends on it, so there is no cache to write. */
+export function usePedirEncerramento() {
+  const api = useApi();
+  return useMutation({ mutationFn: () => api.post<void>("/me/closure-request", {}) });
 }
 
 /** `null` removes the photo. */

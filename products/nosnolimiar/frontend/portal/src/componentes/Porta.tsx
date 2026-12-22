@@ -1,8 +1,9 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useSaida } from "../infra/saida";
 import { useSessao } from "../infra/sessao";
-import { useMe } from "../dados/useMe";
+import { ehAtiva, useMe } from "../dados/useMe";
 import Espera from "../telas/Espera";
+import AcessoPausado from "../telas/AcessoPausado";
 import SemConvite from "../telas/SemConvite";
 import { Carregando, Falha } from "./basicos";
 import { Moldura } from "./moldura";
@@ -29,7 +30,8 @@ export function Porta({ exigeTermo = true }: { exigeTermo?: boolean }) {
     );
   }
   if (me.data.status === "aguardando_confirmacao") return <Espera />;
-  if (me.data.status === "sem_vinculo" || me.data.status === "suspensa") return <SemConvite />;
-  if (exigeTermo && me.data.consent_pending && pathname !== "/termo") return <Navigate to="/termo" replace />;
+  if (me.data.status === "sem_vinculo") return <SemConvite />;
+  if (me.data.status === "suspensa") return <AcessoPausado />;
+  if (exigeTermo && ehAtiva(me.data) && me.data.consent_pending && pathname !== "/termo") return <Navigate to="/termo" replace />;
   return <Outlet />;
 }

@@ -32,7 +32,7 @@ export const registro = (campos: Partial<Registro> = {}): Registro => ({
   id: "e1", status: "concluida", session_id: "s-passada", happened: "Minha mãe ligou.", mind: null, emotions: ["culpa"], did: null,
   question_id: "p3", question_text: "Existe alguma coisa que você faz por costume, mas que hoje talvez já não combine tanto com quem você é?",
   answer: "Dizer que está tudo bem.", awakened_ids: ["d2"], extra: null, bring: "sim",
-  created_at: as(-3, 20), updated_at: as(-3, 20), concluded_at: as(-3, 20, 15), edited_at: null, ...campos,
+  created_at: as(-3, 20), updated_at: as(-3, 20), concluded_at: as(-3, 20, 15), edited_at: null, pending: null, ...campos,
 });
 
 export const sessao = (campos: Partial<Sessao> = {}): Sessao => ({
@@ -56,6 +56,8 @@ export function criarServidorFalso() {
   const estado = {
     me: { status: "ativa", name: "Ana Souza", email: EMAIL, phone: "+5511912345678", birth_date: "1990-05-10", photo_url: null, consent_pending: false, clinic_name: "Nós no Limiar" } as Record<string, unknown>,
     vinculo: true,
+    suspensa: false,
+    encerramento: false,
     termo: { version: "1", title: "Como o Entre Sessões cuida do que você escreve", body_md: "## Quem lê\n\nA Mônica lê os registros que você salva.\n\n- Rascunhos são só seus.", accepted_at: null as string | null },
     sessoes: { next: sessao() as Sessao | null, past: [sessao({ id: "s-passada", starts_at: as(-3, 14, 30), status: "realizada", status_label: "Realizada", entries_count: 1 })] },
     horarios: [{ starts_at: as(6, 10), duration_min: 50 }, { starts_at: as(6, 16, 30), duration_min: 50 }, { starts_at: as(8, 9), duration_min: 50 }],
@@ -82,6 +84,7 @@ export function criarServidorFalso() {
       estado.me = { ...estado.me, status: "aguardando_confirmacao" };
       return ok({ status: "aguardando_confirmacao" });
     }
+    if (estado.suspensa) return erro(403, "CONTA_SUSPENSA");
     if (!estado.vinculo) return erro(403, "SEM_VINCULO");
     if (estado.me.status === "aguardando_confirmacao") return caminho === "/me" ? ok({ status: "aguardando_confirmacao" }) : erro(403, "AGUARDANDO_CONFIRMACAO");
     if (caminho === "/consent") {
@@ -97,6 +100,10 @@ export function criarServidorFalso() {
       if (Object.keys(corpo).some((k) => !CAMPOS_ME.includes(k))) return erro(422, "CAMPO_DESCONHECIDO");
       Object.assign(estado.me, corpo);
       return ok({ ...estado.me });
+    }
+    if (caminho === "/me/closure-request") {
+      estado.encerramento = true;
+      return { status: 204 };
     }
     if (caminho === "/me/photo") {
       estado.me.photo_url = metodo === "PUT" ? `${SUPABASE}/storage/v1/object/sign/fotos/ana.png?token=x` : null;
@@ -133,12 +140,19 @@ export function criarServidorFalso() {
       const i = estado.registros.findIndex((r) => r.id === id);
       if (i < 0) return erro(404, "NAO_ENCONTRADO");
       const r = estado.registros[i]!;
-      if (acao === "conclude") {
+      if (acao === "pending") {
+        estado.registros[i] = { ...r, pending: null };
+      } else if (acao === "conclude" && r.status === "concluida") {
+        estado.registros[i] = r.pending ? ({ ...r, ...r.pending, pending: null, edited_at: as(0, 13) } as Registro) : r;
+      } else if (acao === "conclude") {
         const faltam = (["happened", "question_id", "bring"] as const).filter((c) => !r[c]);
         if (faltam.length) return erro(422, "ANOTACAO_INCOMPLETA", { fields: faltam });
         estado.registros[i] = { ...r, status: "concluida", concluded_at: as(0, 12) };
       } else if (metodo === "PATCH") {
-        estado.registros[i] = { ...r, ...corpo, ...(r.status === "concluida" && { edited_at: as(0, 13) }) } as Registro;
+        if (r.status === "concluida") {
+          const campos = Object.fromEntries(CAMPOS_REGISTRO.map((c) => [c, r[c as keyof Registro]]));
+          estado.registros[i] = { ...r, pending: { ...campos, ...r.pending, ...corpo } } as Registro;
+        } else estado.registros[i] = { ...r, ...corpo } as Registro;
       } else if (metodo === "DELETE") {
         estado.registros.splice(i, 1);
         return { status: 204 };

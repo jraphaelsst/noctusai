@@ -1,6 +1,4 @@
-/** Shapes of `/api/portal`, typed from `projects/entre-sessoes/CONTRACT.md` §5 and §11. */
-
-export type SituacaoConta = "aguardando_confirmacao" | "ativa" | "suspensa";
+/** Shapes of `/api/portal`, typed from `projects/entre-sessoes/CONTRACT.md` §5, §11 and §13. */
 
 /** While the clinic has not confirmed the account, `GET /me` answers `{ status }` and nothing else. */
 export interface MeEmEspera {
@@ -8,7 +6,7 @@ export interface MeEmEspera {
 }
 
 export interface MeAtiva {
-  status: "ativa" | "suspensa";
+  status: "ativa";
   name: string;
   email: string;
   phone: string | null;
@@ -18,12 +16,12 @@ export interface MeAtiva {
   clinic_name: string;
 }
 
-/** Made here, never sent by the server: the account is signed in but the clinic has no open link to it (403 `SEM_VINCULO`). */
-export interface MeSemVinculo {
-  status: "sem_vinculo";
+/** Made here from the 403 codes `SEM_VINCULO` (never linked, rejected or erased) and `CONTA_SUSPENSA` (paused). */
+export interface MeSemAcesso {
+  status: "sem_vinculo" | "suspensa";
 }
 
-export type Me = MeEmEspera | MeSemVinculo | MeAtiva;
+export type Me = MeEmEspera | MeSemAcesso | MeAtiva;
 
 export interface MeInput {
   name?: string;
@@ -96,7 +94,13 @@ export interface Registro {
   updated_at: string;
   concluded_at: string | null;
   edited_at: string | null;
+  /** Changes to a concluded entry that only she sees. The other fields stay as Mônica reads them. */
+  pending: MudancasPendentes | null;
 }
+
+export type MudancasPendentes = Partial<
+  Pick<Registro, "happened" | "mind" | "emotions" | "did" | "question_id" | "answer" | "awakened_ids" | "extra" | "bring">
+>;
 
 export interface RegistroInput {
   happened?: string;
@@ -121,6 +125,7 @@ export interface Lancamento {
 
 export interface Financeiro {
   paid_cents: number;
+  /** Already includes `overdue_cents`. */
   open_cents: number;
   overdue_cents: number;
   entries: Lancamento[];

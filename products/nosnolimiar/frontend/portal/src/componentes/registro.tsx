@@ -10,6 +10,13 @@ export const dataDoRegistro = (r: Registro) => r.concluded_at ?? r.created_at;
 /** The question as it was when she answered it; the catalogue is the fallback while the draft has no server copy. */
 export const textoDaPergunta = (r: Registro) => r.question_text ?? PERGUNTAS.find((p) => p.id === r.question_id)?.texto ?? null;
 
+/** The entry as she left it, with the changes Mônica does not see yet. */
+export function versaoNova(r: Registro): Registro {
+  if (!r.pending) return r;
+  const outraPergunta = "question_id" in r.pending && r.pending.question_id !== r.question_id;
+  return { ...r, ...r.pending, question_text: outraPergunta ? null : r.question_text };
+}
+
 export function CartaoRegistro({ registro: r }: { registro: Registro }) {
   const rascunho = r.status === "rascunho";
   const quando = diaLongo(dataDoRegistro(r));
@@ -26,6 +33,7 @@ export function CartaoRegistro({ registro: r }: { registro: Registro }) {
           {r.bring === "sim" && !rascunho && <span className="etiqueta etiqueta--vinho">{t.levarSim}</span>}
           {r.bring === "talvez" && !rascunho && <span className="etiqueta etiqueta--atencao">{t.levarTalvez}</span>}
           {r.edited_at && <span className="etiqueta">{t.editado}</span>}
+          {r.pending && <span className="etiqueta"><PencilLine aria-hidden="true" />{t.mudancasSoSuas}</span>}
         </p>
         <p className="cartao__trecho">{r.happened?.trim() || t.semTexto}</p>
         {r.emotions.length > 0 && <p className="ajuda">{r.emotions.map(rotuloEmocao).join(", ")}</p>}

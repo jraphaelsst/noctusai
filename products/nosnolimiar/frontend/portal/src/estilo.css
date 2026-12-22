@@ -131,8 +131,8 @@
   .grade { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
   .centro { text-align: center; align-items: stretch; }
   .figura { width: 100%; max-width: 22rem; height: auto; margin-inline: auto; }
-  .saudacao { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
-  .saudacao__figura { width: 100%; height: 11rem; object-fit: cover; border-radius: 1.5rem; }
+  .inicio { gap: 2rem; }
+  .inicio__figura { width: 100%; height: 11rem; object-fit: cover; border-radius: 1.5rem; }
   .abertura { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
   .abertura__capa { width: 100%; height: 13rem; object-fit: cover; object-position: 50% 42%; border-radius: 1.5rem; }
 
@@ -219,8 +219,11 @@
   .totais dd { margin: 0; font-family: var(--fonte-titulo); font-weight: 500; font-size: 1.5625rem; line-height: 1.3; }
   .linha-valor { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem 1.5rem; }
   .foto { display: flex; align-items: center; gap: 1.25rem; }
-  .foto__imagem { width: 6rem; height: 6rem; flex: none; border-radius: 999px; object-fit: cover; }
-  .foto__iniciais { display: flex; align-items: center; justify-content: center; background: var(--marrom-16); font-family: var(--fonte-titulo); font-size: 2rem; color: var(--vinho); }
+  .avatar { box-sizing: border-box; width: 2.75rem; height: 2.75rem; flex: none; border-radius: 999px; object-fit: cover; display: flex; align-items: center; justify-content: center; background: var(--marrom-16); color: var(--vinho); font: 700 1rem/1 var(--fonte-corpo); }
+  .avatar--grande { width: 6rem; height: 6rem; font: 500 2rem/1 var(--fonte-titulo); }
+  .topo__avatar { flex: none; border-radius: 999px; text-decoration: none; }
+  .topo__acoes .botao--texto { padding-inline: 0.5rem; }
+  .totais__parte.totais__parte { font: 400 1rem/1.5 var(--fonte-corpo); }
 
   .cobertura { position: fixed; inset: 0; z-index: 100; overflow: auto; display: grid; place-items: center; padding: var(--margem); background: var(--creme); }
   .cobertura--branca { background: #fff; }
@@ -239,6 +242,15 @@
 .termo :is(p, li, ul, ol) { font-size: 1.125rem; line-height: 1.6; }
 .termo :is(h1, h2, h3) { font-family: var(--fonte-titulo); font-weight: 500; border: 0; }
 
+/* The writer on a phone: name, quick exit and "Sair" in one row, each still 44 px or more. */
+@media (max-width: 599px) {
+  .moldura--escrita .topo__avatar { display: none; }
+  .moldura--escrita .topo__dentro { gap: 0.25rem; }
+  .moldura--escrita .topo__acoes { gap: 0.25rem; }
+  .moldura--escrita .marca { font-size: 1.25rem; }
+  .moldura--escrita .topo__acoes .botao { padding-inline: 0.625rem; }
+  .moldura--escrita .topo__acoes .botao svg { display: none; }
+}
 @media (max-width: 359px) {
   :root { --margem: 1rem; }
   .titulo--saudacao { font-size: 1.875rem; }
@@ -273,8 +285,9 @@
   .avisos { bottom: 2rem; }
   .grade { grid-template-columns: 1fr 1fr; gap: 3rem; }
   .grade__inteira { grid-column: 1 / -1; }
-  .saudacao { grid-template-columns: 1fr 1fr; align-items: center; }
-  .saudacao__figura { height: 14rem; }
+  .inicio { gap: 2.5rem 3rem; }
+  .inicio__saudacao { align-self: center; }
+  .inicio__figura { height: 14rem; grid-column: 2; grid-row: 1; }
   .conteudo:has(.abertura) { max-width: 64rem; }
   .abertura { grid-template-columns: 1fr 1fr; gap: 3rem; }
   .abertura__capa { height: 100%; max-height: 48rem; object-position: 50% 50%; }

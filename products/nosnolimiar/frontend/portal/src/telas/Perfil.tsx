@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -6,12 +6,13 @@ import { z } from "zod";
 import { formatPhone, isValidPhone, normalizePhone } from "@noctusai/lib/phone";
 import { prepareImageForUpload } from "@noctusai/lib/imageUpload";
 import { useConfirm } from "@noctusai/lib/components/confirm/ConfirmProvider";
-import { ehAtiva, useMeAtiva, useSalvarFoto, useSalvarMe } from "../dados/useMe";
+import { ehAtiva, useMeAtiva, usePedirEncerramento, useSalvarFoto, useSalvarMe } from "../dados/useMe";
 import type { MeAtiva } from "../dados/tipos";
 import { useDependencias } from "../infra/dependencias";
 import { useSaida } from "../infra/saida";
 import { useAvisar } from "../componentes/avisos";
-import { Campo, linkWhatsApp, Recusa, RecusaDe, Titulo, useTituloDaPagina } from "../componentes/basicos";
+import { Campo, Recusa, RecusaDe, Titulo, useTituloDaPagina } from "../componentes/basicos";
+import { Avatar } from "../componentes/Avatar";
 import { FormularioSenhaNova } from "../componentes/FormularioSenhaNova";
 import { perfil as t, saida } from "../textos/pendentes";
 import "../infra/senhas";
@@ -41,12 +42,7 @@ export default function Perfil() {
           <Link to="/termo" className="link">{t.termo.ver}</Link>
         </section>
         <Acesso />
-        <section className="pilha" aria-labelledby="encerrar">
-          <h2 id="encerrar" className="titulo-secao">{t.encerrar.titulo}</h2>
-          <p>{t.encerrar.texto}</p>
-          <a className="botao botao--contorno" href={linkWhatsApp(t.encerrar.mensagem)} target="_blank" rel="noopener noreferrer">{t.encerrar.botao}</a>
-          <p className="ajuda">{t.encerrar.ajuda}</p>
-        </section>
+        <Encerrar />
       </div>
     </div>
   );
@@ -60,8 +56,6 @@ function Foto({ me }: { me: MeAtiva }) {
   const avisar = useAvisar();
   const entrada = useRef<HTMLInputElement>(null);
   const [recusa, setRecusa] = useState<string | null>(null);
-  const [quebrada, setQuebrada] = useState(false);
-  useEffect(() => setQuebrada(false), [me.photo_url]);
 
   const enviar = async (original: File) => {
     setRecusa(null);
@@ -71,17 +65,11 @@ function Foto({ me }: { me: MeAtiva }) {
     if (foto.size > FOTO_MAX_BYTES) return setRecusa(t.foto.grande);
     salvar.mutate(foto, { onSuccess: () => avisar(t.foto.salva) });
   };
-  const iniciais = me.name.trim().split(/\s+/).filter(Boolean).map((p) => p[0]).filter((_, i, a) => i === 0 || i === a.length - 1).join("").toUpperCase();
   return (
     <section className="pilha" aria-labelledby="foto">
       <h2 id="foto" className="titulo-secao">{t.foto.titulo}</h2>
       <div className="foto">
-        {/* The address is signed and short-lived: when it lapses the initials take over. */}
-        {me.photo_url && !quebrada ? (
-          <img src={me.photo_url} alt={t.foto.alt} width={96} height={96} className="foto__imagem" onError={() => setQuebrada(true)} />
-        ) : (
-          <span className="foto__imagem foto__iniciais" aria-hidden="true">{iniciais}</span>
-        )}
+        <Avatar me={me} alt={t.foto.alt} grande />
         <div className="pilha pilha--curta">
           <input
             ref={entrada}
@@ -193,6 +181,28 @@ function Acesso() {
       <button type="button" className="botao botao--contorno" onClick={() => void sair()}>{t.sessao.sair}</button>
       <button type="button" className="botao botao--contorno" onClick={() => void sairDeTodos()}>{t.sessao.sairTodos}</button>
       {falhou && <Recusa>{saida.falhouTodos}</Recusa>}
+    </section>
+  );
+}
+
+function Encerrar() {
+  const pedir = usePedirEncerramento();
+  const confirmar = useConfirm();
+  const c = t.encerrar;
+  const aoPedir = async () => {
+    if (await confirmar({ title: c.confirmar.titulo, description: c.confirmar.texto, confirmLabel: c.confirmar.sim, cancelLabel: c.confirmar.nao })) pedir.mutate();
+  };
+  return (
+    <section className="pilha" aria-labelledby="encerrar">
+      <h2 id="encerrar" className="titulo-secao">{c.titulo}</h2>
+      <p>{c.texto}</p>
+      <p role="status">{pedir.isSuccess && <strong>{c.enviado}</strong>}</p>
+      {!pedir.isSuccess && (
+        <button type="button" className="botao botao--contorno" disabled={pedir.isPending} onClick={() => void aoPedir()}>
+          {pedir.isPending ? c.enviando : c.botao}
+        </button>
+      )}
+      <RecusaDe erro={pedir.error} />
     </section>
   );
 }

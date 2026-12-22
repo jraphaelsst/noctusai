@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { describe, expect, it } from "vitest";
 import { abrir, servidor } from "./montar";
 import { pedido } from "./servidorFalso";
-import { erros, financeiro, inicio, perfil, remarcar, saida, sessoes } from "../textos/pendentes";
+import { acessoPausado, erros, financeiro, geral, inicio, perfil, remarcar, saida, semConvite, sessoes } from "../textos/pendentes";
 
 const tocar = (nome: string | RegExp) => fireEvent.click(screen.getByRole("button", { name: nome }));
 
@@ -65,10 +65,14 @@ describe("sessões e financeiro", () => {
   });
 
   // AC-9 (the screen half: her own entries, nothing to press)
-  it("shows money in reais, overdue in words, and no way to pay or edit", async () => {
+  it("shows money in reais, overdue inside what is open, and no way to pay or edit", async () => {
     abrir("/financeiro");
     expect(await screen.findByText(/R\$\s400,00/)).toBeInTheDocument();
-    expect(screen.getAllByText(financeiro.atrasado).length).toBe(2);
+    // Two figures; what is overdue is part of "Em aberto", never a third one.
+    expect(document.querySelectorAll("dt")).toHaveLength(2);
+    const aberto = screen.getAllByText(financeiro.aberto).find((e) => e.tagName === "DT")!.parentElement!;
+    expect(aberto).toHaveTextContent(/sendo R\$\s[\d.,]+ em atraso/);
+    expect(screen.getAllByText(financeiro.atrasado)).toHaveLength(1);
     expect(within(screen.getByRole("main")).queryAllByRole("button")).toHaveLength(0);
   });
 });
@@ -109,17 +113,38 @@ describe("perfil", () => {
     await waitFor(() => expect(navegador.substituir).toHaveBeenCalledWith("/entrar?saiu=todos"));
   });
 
-  it("S10: offers to ask for the account to be closed, with a neutral message she sends herself", async () => {
+  it("S10: asks for the account to be closed, after she confirms, and says when it could not", async () => {
     abrir("/perfil");
-    const pedir = await screen.findByRole("link", { name: perfil.encerrar.botao });
-    expect(pedir.getAttribute("href")).toMatch(/^https:\/\/wa\.me\/5511975518400\?text=/);
+    fireEvent.click(await screen.findByRole("button", { name: perfil.encerrar.botao }));
+    tocar(perfil.encerrar.confirmar.nao);
+    expect(servidor.estado.encerramento).toBe(false);
+    servidor.estado.proximas["POST /me/closure-request"] = [servidor.erro(500, "X")];
+    tocar(perfil.encerrar.botao);
+    tocar(perfil.encerrar.confirmar.sim);
+    expect(await screen.findByText(erros.servidor!)).toBeInTheDocument();
+    tocar(perfil.encerrar.botao);
+    tocar(perfil.encerrar.confirmar.sim);
+    expect(await screen.findByText(perfil.encerrar.enviado)).toBeInTheDocument();
+    expect(servidor.estado.encerramento).toBe(true);
+    expect(screen.queryByRole("button", { name: perfil.encerrar.botao })).toBeNull();
+  });
+
+  it("the circle in the header opens the profile, with initials until there is a photo", async () => {
+    abrir("/");
+    const circulo = await screen.findByRole("link", { name: geral.abrirPerfil });
+    expect(circulo).toHaveTextContent(/^[A-Z]{1,2}$/);
+    fireEvent.click(circulo);
+    expect(await screen.findByRole("heading", { name: perfil.titulo })).toBeInTheDocument();
   });
 });
 
-it("access paused while the page is open: the next answer closes the screens", async () => {
+it.each([
+  ["vinculo", semConvite.titulo],
+  ["suspensa", acessoPausado.titulo],
+] as const)("access lost while the page is open (%s): the next answer closes the screens and says why", async (motivo, titulo) => {
   abrir("/");
   await screen.findByText(/que bom ter você aqui!/);
-  servidor.estado.vinculo = false;
+  servidor.estado[motivo] = motivo === "suspensa";
   await act(async () => void fireEvent.click(screen.getByRole("link", { name: "Financeiro" })));
-  expect(await screen.findByRole("heading", { name: "Falta ligar sua conta" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: titulo })).toBeInTheDocument();
 });

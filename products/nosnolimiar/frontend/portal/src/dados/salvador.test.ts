@@ -4,7 +4,7 @@ import { Salvador, type SituacaoSalvar } from "./salvador";
 type C = { a?: string; b?: string };
 function criar(enviar: (c: Partial<C>) => Promise<void>, extra: object = {}) {
   const situacoes: SituacaoSalvar[] = [];
-  const s = new Salvador<C>({ automatico: true, passageiro: () => true, esperaMs: 10, novaTentativaMs: 20, aoMudar: (x) => situacoes.push(x), enviar, ...extra });
+  const s = new Salvador<C>({ passageiro: () => true, esperaMs: 10, novaTentativaMs: 20, aoMudar: (x) => situacoes.push(x), enviar, ...extra });
   return { s, situacoes };
 }
 
@@ -36,15 +36,5 @@ describe("Salvador", () => {
     expect(s.temPendencia()).toBe(true);
     await vi.waitFor(() => expect(situacoes.at(-1)).toBe("salvo"));
     expect(enviar).toHaveBeenLastCalledWith({ a: "novo", b: "guardar" });
-  });
-
-  it("with autosave off, sends only when told", async () => {
-    const enviar = vi.fn(async () => undefined);
-    const { s } = criar(enviar, { automatico: false });
-    s.definir({ a: "1" });
-    await new Promise((ok) => setTimeout(ok, 30));
-    expect(enviar).not.toHaveBeenCalled();
-    await s.salvarAgora();
-    expect(enviar).toHaveBeenCalledOnce();
   });
 });

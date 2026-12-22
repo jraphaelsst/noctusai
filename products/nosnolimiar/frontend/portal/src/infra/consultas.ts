@@ -3,7 +3,7 @@ import { autoRetryDelayMs, shouldAutoRetry } from "@noctusai/lib/retry";
 import { codigoDe } from "./api";
 
 /** The account changed on the clinic's side: `/me` decides which screen she sees now. */
-const MUDA_DE_PORTA = new Set(["SEM_VINCULO", "TERMO_PENDENTE", "AGUARDANDO_CONFIRMACAO"]);
+const MUDA_DE_PORTA = new Set(["SEM_VINCULO", "CONTA_SUSPENSA", "TERMO_PENDENTE", "AGUARDANDO_CONFIRMACAO"]);
 export const CHAVE_ME = ["portal", "me"] as const;
 
 /**

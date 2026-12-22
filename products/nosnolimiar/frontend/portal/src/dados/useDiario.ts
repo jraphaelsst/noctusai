@@ -30,7 +30,7 @@ export function useRegistro(id: string, ativo = true) {
 const naLista = { queryKey: diarioChaves.lista(), commit: (lista: Registro[] | undefined, r: Registro) => listOps.replace(lista, r.id, r, "prepend") };
 const noDetalhe = (id: string) => ({ queryKey: diarioChaves.detalhe(id), commit: (_antes: unknown, r: Registro) => r });
 
-/** `id: null` creates the draft; afterwards every save patches it. */
+/** `id: null` creates the draft; afterwards every save patches it. On a concluded entry the server keeps it private. */
 export function useGuardarRegistro() {
   const api = useApi();
   const consultas = useQueryClient();
@@ -44,12 +44,22 @@ export function useGuardarRegistro() {
   });
 }
 
+/** Lets Mônica read it: a draft becomes an entry, or the private changes of an entry become its text. */
 export function useConcluirRegistro() {
   const api = useApi();
   return useCacheWriteMutation<Registro, string>({
     mutationFn: (id) => api.post<Registro>(`/diary/${encodeURIComponent(id)}/conclude`),
     targets: (id) => [naLista, noDetalhe(id)],
     invalidate: [sessoesChaves.all],
+  });
+}
+
+/** Drops the private changes of a concluded entry; what Mônica reads stays as it was. */
+export function useDescartarMudancas() {
+  const api = useApi();
+  return useCacheWriteMutation<Registro, string>({
+    mutationFn: (id) => api.apagar<Registro>(`/diary/${encodeURIComponent(id)}/pending`),
+    targets: (id) => [naLista, noDetalhe(id)],
   });
 }
 

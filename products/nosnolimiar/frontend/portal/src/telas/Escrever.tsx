@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { useBlocker, useNavigate, useParams } from "react-router-dom";
+import { Link, useBlocker, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, DoorOpen } from "lucide-react";
 import { useConfirm } from "@noctusai/lib/components/confirm/ConfirmProvider";
 import { ApiError } from "@noctusai/lib/api";
 import { isTransientError } from "@noctusai/lib/retry";
-import { useApagarRegistro, useConcluirRegistro, useGuardarRegistro, useRegistro, useRegistros } from "../dados/useDiario";
+import { useApagarRegistro, useConcluirRegistro, useDescartarMudancas, useGuardarRegistro, useRegistro, useRegistros } from "../dados/useDiario";
 import { Salvador, type SituacaoSalvar } from "../dados/salvador";
 import type { Registro, RegistroInput } from "../dados/tipos";
 import { codigoDe, mensagemDeErro } from "../infra/api";
@@ -12,6 +12,7 @@ import { useSaida } from "../infra/saida";
 import { useAvisar } from "../componentes/avisos";
 import { Carregando, Falha, Recusa, RecusaDe, Titulo, useTituloDaPagina } from "../componentes/basicos";
 import { Moldura } from "../componentes/moldura";
+import { versaoNova } from "../componentes/registro";
 import { AntesDeEscrever, NUMERO_DE_PASSOS, orientacaoDoPasso, Passo, type Valores } from "../componentes/passos";
 import { diario, escrita as t, leitura, saida as textoSaida } from "../textos/pendentes";
 import { AVISO_APAGADO, AVISO_SALVO, AVISO_SALVO_LEVAR, irParaPasso, PASSOS, passoDe, SALVAR_REGISTRO, VALIDACAO } from "../textos/oficiais";
@@ -36,7 +37,7 @@ function SaidaRapida() {
 }
 
 const MolduraDaEscrita = ({ children }: { children: React.ReactNode }) => (
-  <Moldura sair acoes={<SaidaRapida />}>
+  <Moldura sair escrita acoes={<SaidaRapida />}>
     <div className="pilha leitura">{children}</div>
   </Moldura>
 );
@@ -82,7 +83,9 @@ export function EscreverExistente() {
   );
 }
 
-const valoresDe = (r: Registro | null): Valores => ({
+const valoresDe = (registro: Registro | null): Valores => {
+  const r = registro && versaoNova(registro);
+  return {
   happened: r?.happened ?? "",
   mind: r?.mind ?? "",
   emotions: r?.emotions ?? [],
@@ -92,7 +95,8 @@ const valoresDe = (r: Registro | null): Valores => ({
   awakened_ids: r?.awakened_ids ?? [],
   extra: r?.extra ?? "",
   bring: r?.bring ?? null,
-});
+  };
+};
 
 function faltaNoPasso(passo: number, v: Valores): string | undefined {
   if (passo === 1 && !v.happened.trim()) return VALIDACAO.passo1;
@@ -113,12 +117,16 @@ function Escrita({ registro }: { registro: Registro | null }) {
   const [concluindo, setConcluindo] = useState(false);
   const [passoFaltando, setPassoFaltando] = useState<number | null>(null);
   const [mudouDePasso, setMudouDePasso] = useState(false);
+  /** Changes to a concluded entry that Mônica does not see yet, here or on the server. */
+  const [mudou, setMudou] = useState(Boolean(registro?.pending));
+  const mudancasNoServidor = useRef(Boolean(registro?.pending));
   const idAtual = useRef(registro?.id ?? null);
   const liberado = useRef(false);
 
   const guardar = useGuardarRegistro();
   const concluir = useConcluirRegistro();
   const apagar = useApagarRegistro();
+  const descartar = useDescartarMudancas();
   const { registrarEscritor, emSaida } = useSaida();
   const confirmar = useConfirm();
   const avisar = useAvisar();
@@ -130,13 +138,15 @@ function Escrita({ registro }: { registro: Registro | null }) {
 
   const [salvador] = useState(
     () =>
+      // By itself in both cases: a draft and the changes to a concluded entry are private until she sends them.
       new Salvador<RegistroInput>({
-        automatico: !editando,
         passageiro: isTransientError,
         aoMudar: (nome, erro) => setSituacao({ nome, erro }),
         enviar: async (campos) => {
           // Nothing written yet: an empty draft would only clutter the diary.
           if (!idAtual.current && !Object.values(todos.current).some((v) => v && String(v).trim())) return;
+          // Set before the answer: a save whose answer got lost may still have reached the server.
+          mudancasNoServidor.current = true;
           try {
             const salvo = await enviar.current({ id: idAtual.current, campos });
             idAtual.current = salvo.id;
@@ -170,7 +180,7 @@ function Escrita({ registro }: { registro: Registro | null }) {
     };
     // The page is going to the background: a phone may never bring it back.
     const esconder = () => {
-      if (document.visibilityState === "hidden" && !editando && salvador.temPendencia()) salvador.salvarAgora().catch(() => undefined);
+      if (document.visibilityState === "hidden" && salvador.temPendencia()) salvador.salvarAgora().catch(() => undefined);
     };
     window.addEventListener("beforeunload", segurar);
     document.addEventListener("visibilitychange", esconder);
@@ -178,18 +188,16 @@ function Escrita({ registro }: { registro: Registro | null }) {
       window.removeEventListener("beforeunload", segurar);
       document.removeEventListener("visibilitychange", esconder);
     };
-  }, [salvador, editando, emSaida]);
+  }, [salvador, emSaida]);
 
   const bloqueio = useBlocker(useCallback(() => salvador.temPendencia() && !liberado.current, [salvador]));
   useEffect(() => {
     if (bloqueio.state !== "blocked") return;
     let vivo = true;
     void (async () => {
-      if (!editando) {
-        const guardou = await salvador.salvarAgora().then(() => true, () => false);
-        if (!vivo) return;
-        if (guardou) return bloqueio.proceed();
-      }
+      const guardou = await salvador.salvarAgora().then(() => true, () => false);
+      if (!vivo) return;
+      if (guardou) return bloqueio.proceed();
       const c = t.sairSemSalvar;
       const sair = await confirmar({ title: c.titulo, description: c.texto, confirmLabel: c.sim, cancelLabel: c.nao, tone: "danger" });
       if (!vivo) return;
@@ -205,6 +213,7 @@ function Escrita({ registro }: { registro: Registro | null }) {
     todos.current = { ...todos.current, ...campos };
     setValores(todos.current);
     setErroDoPasso(undefined);
+    setMudou(true);
     salvador.definir(campos);
   };
 
@@ -225,9 +234,9 @@ function Escrita({ registro }: { registro: Registro | null }) {
       await salvador.salvarAgora();
       const id = idAtual.current;
       if (!id) return; // unreachable once step 1 is filled; the save above reports its own failure
-      if (!editando) await concluir.mutateAsync(id);
+      await concluir.mutateAsync(id);
       liberado.current = true;
-      avisar(editando ? t.mudancasSalvas : `${valores.bring === "sim" ? AVISO_SALVO_LEVAR : AVISO_SALVO} ${t.podeLer}`);
+      avisar(editando ? t.mudancasEnviadas : `${valores.bring === "sim" ? AVISO_SALVO_LEVAR : AVISO_SALVO} ${t.podeLer}`);
       navegar(`/diario/${id}`, { replace: true });
     } catch (erro) {
       if (codigoDe(erro) === "ANOTACAO_INCOMPLETA") setPassoFaltando(passoDoCampo(erro as ApiError));
@@ -244,6 +253,10 @@ function Escrita({ registro }: { registro: Registro | null }) {
       return;
     }
     if (passo < NUMERO_DE_PASSOS) return irPara(passo + 1);
+    concluirAgora();
+  };
+
+  const concluirAgora = () => {
     const incompleto = primeiroPassoIncompleto(valores);
     if (incompleto) {
       irPara(incompleto);
@@ -270,6 +283,24 @@ function Escrita({ registro }: { registro: Registro | null }) {
     navegar("/diario", { replace: true });
   };
 
+  const aoDescartar = async () => {
+    const c = t.confirmarDescartar;
+    if (!(await confirmar({ title: c.titulo, description: c.texto, confirmLabel: c.sim, cancelLabel: c.nao, tone: "danger" }))) return;
+    await salvador.descartar();
+    const id = idAtual.current;
+    if (id && mudancasNoServidor.current) {
+      try {
+        await descartar.mutateAsync(id);
+      } catch {
+        return; // shown below through `descartar.error`; the changes are still there
+      }
+    }
+    liberado.current = true;
+    avisar(t.mudancasDescartadas);
+    navegar(`/diario/${id}`, { replace: true });
+  };
+
+  const semMudancas = editando && !mudou;
   const ultimo = passo === NUMERO_DE_PASSOS;
   return (
     <form className="pilha escrita" noValidate onSubmit={aoEnviar}>
@@ -300,16 +331,28 @@ function Escrita({ registro }: { registro: Registro | null }) {
           <button type="button" className="botao botao--contorno botao--menor" onClick={() => void salvador.salvarAgora().catch(() => undefined)}>{t.guardarAgora}</button>
         </Recusa>
       ) : (
-        <p className="situacao" role="status">{editando || situacao.nome === "parado" ? "" : t.situacao[situacao.nome]}</p>
+        <p className="situacao" role="status">{situacao.nome === "parado" ? "" : editando && situacao.nome === "salvo" ? t.situacao.salvoEdicao : t.situacao[situacao.nome]}</p>
       )}
       {ultimo && <p className="nota">{editando ? t.avisoEdicao : leitura.aoSalvar}</p>}
       <RecusaDe erro={concluir.error} />
       {passoFaltando && (
         <button type="button" className="botao botao--contorno" onClick={() => irPara(passoFaltando)}>{t.irParaPassoFaltando(passoFaltando)}</button>
       )}
-      <button type="submit" className="botao" disabled={concluindo}>
-        {!ultimo ? irParaPasso(passo + 1) : editando ? (concluindo ? t.salvandoMudancas : t.salvarMudancas) : SALVAR_REGISTRO}
-      </button>
+      {!(ultimo && semMudancas) && (
+        <button type="submit" className="botao" disabled={concluindo}>
+          {!ultimo ? irParaPasso(passo + 1) : editando ? (concluindo ? t.enviandoMudancas : t.enviarMudancas) : SALVAR_REGISTRO}
+        </button>
+      )}
+      {editando && mudou && !ultimo && (
+        <button type="button" className="botao botao--contorno" disabled={concluindo} onClick={concluirAgora}>
+          {concluindo ? t.enviandoMudancas : t.enviarMudancas}
+        </button>
+      )}
+      {editando && mudou && (
+        <button type="button" className="botao botao--texto" disabled={concluindo || descartar.isPending} onClick={() => void aoDescartar()}>{t.descartarMudancas}</button>
+      )}
+      {editando && <Link to={`/diario/${registro.id}`} className="link">{t.voltarRegistro}</Link>}
+      <RecusaDe erro={descartar.error} />
       {!editando && idAtual.current && (
         <button type="button" className="botao botao--texto" disabled={apagar.isPending} onClick={() => void aoApagar()}>
           {apagar.isPending ? diario.apagando : diario.apagarRascunho}
