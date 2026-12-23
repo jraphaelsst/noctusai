@@ -633,3 +633,12 @@ def test_candidate_detail_fields_does_not_request_the_shadowed_trio():
     # Elevador/Portaria are NOT shadowed (verified live) — must stay.
     assert "Elevador" in CANDIDATE_IMOVEL_DETAIL_FIELDS
     assert "Portaria" in CANDIDATE_IMOVEL_DETAIL_FIELDS
+
+
+def test_property_data_address_leaves_out_the_complemento():
+    """Owner 2026-12-23: the unit/lot number inside a condomínio never reaches public metadata (YouTube)."""
+    from noctusai_lib.domain.real_estate import imovel_to_property_data
+
+    imovel = Imovel(codigo="ONE11253", logradouro="Do Capuava", numero="1700", complemento="120",
+                    bairro="Palm Hills - Km 26", cidade="Cotia")
+    assert imovel_to_property_data(imovel).address == "Do Capuava, 1700, Palm Hills - Km 26, Cotia"

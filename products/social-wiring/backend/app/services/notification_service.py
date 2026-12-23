@@ -384,7 +384,6 @@ class NotificationService:
         ]
         if link:
             text_lines.append(f"👉 Decidir: {link}")
-        text_lines.extend(["", "Enviado pelo Social Wiring."])
         text = "\n".join(text_lines)
 
         link_html = (
@@ -401,8 +400,6 @@ class NotificationService:
             f"<p style='margin:0 0 4px'>📄 Valor extraído "
             f"(fonte: {origem_proposto}, confiança: {confianca}): <b>{proposto}</b></p>"
             f"{link_html}"
-            "<p style='color:#888;font-size:12px;margin:24px 0 0'>"
-            "Enviado pelo Social Wiring.</p>"
             "</div>"
         )
         return {"subject": subject, "html": html, "text": text}
@@ -460,7 +457,6 @@ class NotificationService:
         ]
         if link:
             linhas.append(f"👉 Decidir: {link}")
-        linhas.extend(["", "Enviado pelo Social Wiring."])
         link_html = (
             f"<p style='margin:16px 0 0'><a href='{link}'>Comparar e decidir</a></p>"
             if link else ""
@@ -472,7 +468,6 @@ class NotificationService:
             f"<p style='margin:0 0 4px'>📝 Valor atual: <b>{anterior}</b></p>"
             f"<p style='margin:0 0 4px'>📄 Valor extraído (fonte: {origem}): <b>{proposto}</b></p>"
             f"{link_html}"
-            "<p style='color:#888;font-size:12px;margin:24px 0 0'>Enviado pelo Social Wiring.</p>"
             "</div>"
         )
         return {"subject": subject, "html": html, "text": "\n".join(linhas)}
@@ -530,7 +525,6 @@ class NotificationService:
         ]
         if link:
             linhas.append(f"👉 Decidir: {link}")
-        linhas.extend(["", "Enviado pelo Social Wiring."])
         link_html = (
             f"<p style='margin:16px 0 0'><a href='{link}'>Comparar e decidir</a></p>"
             if link else ""
@@ -542,7 +536,6 @@ class NotificationService:
             f"<p style='margin:0 0 4px'>📝 Valor atual: <b>{anterior}</b></p>"
             f"<p style='margin:0 0 4px'>📄 Valor extraído (fonte: {origem}): <b>{proposto}</b></p>"
             f"{link_html}"
-            "<p style='color:#888;font-size:12px;margin:24px 0 0'>Enviado pelo Social Wiring.</p>"
             "</div>"
         )
         return {"subject": subject, "html": html, "text": "\n".join(linhas)}
@@ -1110,7 +1103,6 @@ class NotificationService:
         text_lines = [f"🎬 Novo video publicado: {title}", f"📺 {url}"]
         if listing_url:
             text_lines.append(f"📋 Anúncio: {listing_url}")
-        text_lines.extend(["", "Enviado pelo Social Wiring."])
         text = "\n".join(text_lines)
 
         listing_html = (
@@ -1127,8 +1119,6 @@ class NotificationService:
             f"background:#cc0000;color:#fff;text-decoration:none;border-radius:6px'>"
             f"Assistir no YouTube</a></p>"
             f"{listing_html}"
-            "<p style='color:#888;font-size:12px;margin:24px 0 0'>"
-            "Enviado pelo Social Wiring.</p>"
             "</div>"
         )
         return {"subject": subject, "html": html, "text": text}
@@ -1250,7 +1240,7 @@ class NotificationService:
         )
         text = "\n".join(
             [f"{t}" + (f" {l}" if l else "") for t, l in linhas]
-            + ["", "Responda no card do cliente, aba Roteiros.", "", "Enviado pelo Social Wiring."]
+            + ["", "Responda no card do cliente, aba Roteiros."]
         )
         itens = "".join(
             f"<li>{t}" + (f" <a href='{l}'>abrir</a>" if l else "") + "</li>"
@@ -1260,8 +1250,7 @@ class NotificationService:
             "<div style='font-family:sans-serif;max-width:560px'>"
             "<h2 style='margin:0 0 8px'>Visita aconteceu?</h2>"
             f"<ul>{itens}</ul>"
-            "<p style='color:#888;font-size:12px;margin:24px 0 0'>"
-            "Enviado pelo Social Wiring.</p></div>"
+            "</div>"
         )
         return {"subject": subject, "html": html, "text": text}
 
@@ -1291,7 +1280,6 @@ class NotificationService:
         if campaign_name:
             text_lines.append(f"📢 Campanha: {campaign_name}")
         text_lines.append(f"🕐 Recebido em: {when}")
-        text_lines.extend(["", "Enviado pelo Social Wiring."])
         text = "\n".join(text_lines)
 
         email_html = (
@@ -1310,8 +1298,6 @@ class NotificationService:
             f"<p style='margin:0 0 4px'>📝 Formulário: {form_name}</p>"
             f"{campaign_html}"
             f"<p style='margin:0 0 16px'>🕐 Recebido em: {when}</p>"
-            "<p style='color:#888;font-size:12px;margin:24px 0 0'>"
-            "Enviado pelo Social Wiring.</p>"
             "</div>"
         )
         return {"subject": subject, "html": html, "text": text}

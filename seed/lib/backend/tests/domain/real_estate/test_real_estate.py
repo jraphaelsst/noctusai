@@ -157,9 +157,9 @@ def test_build_youtube_metadata_description_embeds_emoji_block():
     assert "💰 R$ 1.200.000" in desc
     assert "🛏️ 3 quartos" in desc
     assert "📐 120m²" in desc
-    # Embedded body + footer.
+    # Embedded body; no "Enviado pelo" footer (owner 2026-12-23).
     assert "Apartamento reformado em rua tranquila." in desc
-    assert "Enviado pelo Social Wiring." in desc
+    assert "Enviado pelo" not in desc
 
 
 def test_build_youtube_metadata_description_skips_missing_fields():
@@ -174,8 +174,8 @@ def test_build_youtube_metadata_description_skips_missing_fields():
     assert "💰" not in desc
     assert "🛏️" not in desc
     assert "📐" not in desc
-    # Footer still present.
-    assert "Enviado pelo Social Wiring." in desc
+    assert "Enviado pelo" not in desc
+    assert desc == "Apto"
 
 
 def test_build_youtube_metadata_tags_include_code_and_canonical_tags():
@@ -204,3 +204,22 @@ def test_build_youtube_metadata_tags_skip_address_when_absent():
     # Address shouldn't appear; canonical tags still do.
     assert all("Rua" not in tag for tag in tags if isinstance(tag, str))
     assert "ONE10010" in tags
+
+
+def test_build_youtube_metadata_opens_with_site_link_and_divider():
+    """Owner 2026-12-23: call line, the listing's site link, a divider, then the listing block."""
+    from noctusai_lib.domain.real_estate.metadata import CHAMADA_SITE, DIVISOR
+
+    link = "https://example.com.br/imovel/ONE10010"
+    desc = build_youtube_metadata(_prop_full(), "ONE10010", link_site=link)["description"]
+    linhas = desc.split("\n")
+    assert linhas[:5] == [CHAMADA_SITE, link, "", DIVISOR, ""]
+    assert linhas[5] == _prop_full().title
+    assert "Enviado pelo" not in desc
+
+
+def test_build_youtube_metadata_without_link_has_no_call_line():
+    desc = build_youtube_metadata(_prop_full(), "ONE10010")["description"]
+    from noctusai_lib.domain.real_estate.metadata import CHAMADA_SITE, DIVISOR
+
+    assert CHAMADA_SITE not in desc and DIVISOR not in desc

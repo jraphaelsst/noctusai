@@ -138,9 +138,7 @@ def _email_body(notice: BatchReadyNotice, title: str, body: str) -> tuple[str, s
         f"<p style='margin:0 0 16px'>{body}</p>"
         f"<p style='margin:0 0 16px'><a href='{link}' "
         "style='display:inline-block;padding:10px 16px;background:#2563eb;"
-        "color:#fff;text-decoration:none;border-radius:6px'>Revisar fotos</a></p>"
-        "<p style='color:#888;font-size:12px;margin:24px 0 0'>Enviado pelo "
-        "Social Wiring — Edição de Fotos.</p></div>"
+        "color:#fff;text-decoration:none;border-radius:6px'>Revisar fotos</a></p></div>"
     )
     return subject, html, body
 

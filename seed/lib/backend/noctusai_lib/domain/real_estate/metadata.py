@@ -68,7 +68,9 @@ def imovel_to_property_data(imovel: Imovel) -> PropertyData:
         or ""
     )
 
-    address = _join_present(imovel.endereco_completo, imovel.bairro, imovel.cidade)
+    # Street + number only: the complemento (the unit / lot inside a condomínio, e.g. the "120" of
+    # "Do Capuava, 1700, 120") never goes into public metadata (owner 2026-12-23).
+    address = _join_present(imovel.logradouro, imovel.numero, imovel.bairro, imovel.cidade)
 
     price = _format_brl(imovel.valor_venda or imovel.valor_locacao)
 
@@ -88,17 +90,30 @@ def imovel_to_property_data(imovel: Imovel) -> PropertyData:
     )
 
 
+#: The line above the listing's site link (owner 2026-12-23: every video points people to the site).
+CHAMADA_SITE = "Veja as fotos, o valor e todos os detalhes deste imóvel no site da One:"
+#: The divider between the site link and the listing text.
+DIVISOR = "————————————————"
+
+
 def build_youtube_metadata(
-    prop: PropertyData, product_code: str
+    prop: PropertyData, product_code: str, *, link_site: str | None = None
 ) -> dict[str, str | list[str]]:
     """Build YouTube video metadata from CRM property data.
+
+    Description standard (owner 2026-12-23): with ``link_site`` (the listing's page on the org's
+    site) it opens with `CHAMADA_SITE`, the link and `DIVISOR`, then the listing block; no
+    "Enviado pelo …" footer. Without a link the listing block stands alone (no broken link).
 
     Returns a dict with ``title``, ``description``, and ``tags`` ready
     to populate an upload job.
     """
     title = f"{product_code} — {prop.title}"[:100]
 
-    desc_parts = [prop.title]
+    desc_parts: list[str] = []
+    if link_site:
+        desc_parts.extend([CHAMADA_SITE, link_site, "", DIVISOR, ""])
+    desc_parts.append(prop.title)
     if prop.address:
         desc_parts.append(f"📍 {prop.address}")
     if prop.price:
@@ -110,9 +125,6 @@ def build_youtube_metadata(
     if prop.description:
         desc_parts.append("")
         desc_parts.append(prop.description)
-    desc_parts.append("")
-    desc_parts.append("—")
-    desc_parts.append("Enviado pelo Social Wiring.")
 
     description = "\n".join(desc_parts)[:5000]
 

@@ -559,6 +559,12 @@ class WhatsAppIntakeService:
         """Remove conversation state from Redis."""
         self._redis.delete(self._redis_key(phone))
 
+    def _link_site(self, code: str) -> str | None:
+        """The listing's page on the org's site, for the YouTube description (owner 2026-12-23)."""
+        from app.modules.youtube.services.upload_metadata import link_site_do_imovel
+
+        return link_site_do_imovel(self._admin, self._org_id, code)
+
     def _resolve_property_local(self, code: str) -> PropertyData | None:
         """Resolve `code` against the local `social_wiring.imoveis` mirror.
 
@@ -588,7 +594,7 @@ class WhatsAppIntakeService:
             return {"ok": False, "error": "imoveis_lookup_failed", "message": str(exc), "product_code": code}
         if not data:
             return {"ok": False, "error": "property_not_found", "product_code": code}
-        metadata = build_youtube_metadata(data, code)
+        metadata = build_youtube_metadata(data, code, link_site=self._link_site(code))
         return {
             "ok": True,
             "product_code": code,
@@ -735,7 +741,7 @@ class WhatsAppIntakeService:
             "title": crm_title,
         }
         if crm_data:
-            meta = build_youtube_metadata(crm_data, code)
+            meta = build_youtube_metadata(crm_data, code, link_site=self._link_site(code))
             result.update({
                 "address": crm_data.address,
                 "price": crm_data.price,
@@ -814,7 +820,7 @@ class WhatsAppIntakeService:
             "title": crm_title,
         }
         if crm_data:
-            meta = build_youtube_metadata(crm_data, code)
+            meta = build_youtube_metadata(crm_data, code, link_site=self._link_site(code))
             result.update(
                 {
                     "address": crm_data.address,
@@ -1176,7 +1182,7 @@ class WhatsAppIntakeService:
                 state="processing",
             )
             await self._set_state(phone, pending)
-            yt_meta = build_youtube_metadata(crm_data, product_code)
+            yt_meta = build_youtube_metadata(crm_data, product_code, link_site=self._link_site(product_code))
             await self._reply(
                 phone,
                 f"🚀 Iniciando upload — {product_code} ({yt_meta['title']}).\n"
@@ -1197,7 +1203,7 @@ class WhatsAppIntakeService:
 
         # Build confirmation message
         if crm_data:
-            yt_meta = build_youtube_metadata(crm_data, product_code)
+            yt_meta = build_youtube_metadata(crm_data, product_code, link_site=self._link_site(product_code))
             confirm_msg = _confirmation_prompt(
                 product_code=product_code,
                 title=crm_data.title,

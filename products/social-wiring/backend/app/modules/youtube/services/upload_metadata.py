@@ -11,7 +11,7 @@ Resolves against `social_wiring.imoveis` -- never a live Vista call. No fallback
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Optional
 from uuid import UUID
 
 from app.modules.youtube.schemas.upload import UploadMetadata
@@ -41,6 +41,15 @@ class MetadataLookupFailed(UploadMetadataError):
     """The local lookup itself failed (DB / transport problem)."""
 
 
+def link_site_do_imovel(admin_client: Any, org_id: Any, product_code: str) -> Optional[str]:
+    """The listing's page on the org's own site ("Meu negócio › Perfil do WhatsApp": site + link template), for the
+    YouTube description (owner 2026-12-23). None when the org has no site saved; `link_imovel_fn` logs an unreadable
+    profile, so the description then goes out without a link instead of with a broken one."""
+    from app.services import julia_conhecimento_service
+
+    return julia_conhecimento_service.link_imovel_fn(admin_client.schema("social_wiring"), org_id)(product_code)
+
+
 def resolve_metadata_from_product_code(
     admin_client: Any, *, product_code: str, privacy_status: str, org_id: UUID,
 ) -> UploadMetadata:
@@ -61,7 +70,7 @@ def resolve_metadata_from_product_code(
     if prop is None:
         raise PropertyNotFound(code)
 
-    yt_meta = build_youtube_metadata(prop, code)
+    yt_meta = build_youtube_metadata(prop, code, link_site=link_site_do_imovel(admin_client, org_id, code))
     return UploadMetadata(
         title=yt_meta["title"],
         description=yt_meta["description"],
@@ -74,6 +83,6 @@ def resolve_metadata_from_product_code(
 
 
 __all__ = [
-    "InvalidProductCode", "MetadataLookupFailed", "PropertyNotFound", "UploadMetadataError",
+    "InvalidProductCode", "MetadataLookupFailed", "PropertyNotFound", "UploadMetadataError", "link_site_do_imovel",
     "resolve_metadata_from_product_code",
 ]
