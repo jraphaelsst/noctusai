@@ -101,6 +101,13 @@ _MAX_WORKERS = 4
 #: flag. Add an entry here ONLY with a reviewed reason — never to silence a
 #: finding nobody looked at.
 _KNOWN_UNENFORCEABLE_CROSS_COLUMN_CHECKS: dict[str, str] = {
+    # nosnolimiar migration 030 (2026-12-22). "Every text a patient writes is stored sealed": one `LIKE 'enc:v1:%'` per
+    # column joined by AND, which sql_check does not model; no discriminant, so not a conditional-presence shape. Pinned
+    # per column on PGlite (tests/portal/test_diary.py::test_ac25_the_table_refuses_a_clear_value); the DB refusal is
+    # proven by the `verify_db_guards` probe on `diary_entries_sealed`.
+    "nosnolimiar/diary_entries/diary_entries_sealed": (
+        "per-column LIKE on the ciphertext prefix; pinned per column on PGlite, DB guard probed"
+    ),
     # Reviewed 2026-11-09 (agents migration 074). A key-scoped JSONB shape check (`#>>` + a regex), which sql_check
     # cannot parse; not a conditional-presence shape. Refused above the DB by
     # `RuntimeSettingsService._validate` (normalize_phone, 422 tested in test_admin_credentials_router.py); the
