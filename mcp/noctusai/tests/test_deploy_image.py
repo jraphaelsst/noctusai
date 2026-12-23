@@ -62,6 +62,7 @@ class FakeDocker:
         self.prod_ref_rc = prod_ref_rc      # non-zero => origin/prod unresolvable (unverifiable)
         self.smoke_rc = smoke_rc            # non-zero => in-image boot smoke fails
         self.log_text = "boot line\n"
+        self.compose_rc, self.compose_text = 0, f"services:\n  core:\n    image: {self.IMG}:latest\n"
         self.head_rc = 0                    # non-zero => VPS `git rev-parse HEAD` fails
         self.calls: list[list[str]] = []
 
@@ -70,6 +71,8 @@ class FakeDocker:
 
     def __call__(self, cmd):
         self.calls.append(cmd)
+        if cmd[0] == "cat" and cmd[1].endswith("docker-compose.prod.yml"):
+            return (self.compose_rc, self.compose_text, "" if self.compose_rc == 0 else "No such file")
         if cmd[0] in ("test", "grep", "cat"):  # Redis-auth override/marker probe: no lockdown on this fake host
             return (1, "", "")
         if cmd[:2] == ["docker", "inspect"]:

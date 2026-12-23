@@ -42,6 +42,10 @@ REQUIRED_PROD_ENV = {
     "DEBUG": "false",
 }
 
+#: service -> key it must NOT have. The patients' site runs no scheduled job: the staff container of the same image does
+#: (nosnolimiar, contract Entre Sessões S3), and two schedulers would run each job twice.
+FORBIDDEN_PROD_ENV = {"nosnolimiar-portal": {"NOCTUS_SCHEDULERS_ENABLED"}}
+
 
 def _services() -> dict[str, dict]:
     assert _COMPOSE.is_file(), f"prod compose file missing at {_COMPOSE}"
@@ -61,6 +65,10 @@ def test_every_service_resolves_the_prod_invariant(key: str, expected: str):
     offenders = []
     for name, spec in _services().items():
         env = spec.get("environment")
+        if key in FORBIDDEN_PROD_ENV.get(name, ()):
+            if key in (env or {}):
+                offenders.append(f"{name} (must not have it)")
+            continue
         if not isinstance(env, dict) or env.get(key) != expected:
             offenders.append(f"{name} (got {(env or {}).get(key)!r})")
     assert not offenders, (

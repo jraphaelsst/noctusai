@@ -1,0 +1,72 @@
+# PENDING, NOT LIVE: the container of Entre Sessões, the patients' site of Nós no Limiar.
+#
+# A service in docker-compose.prod.yml is a production exposure, and `check_prod_exposure_consent` refuses it until the
+# owner's consent is recorded in deploy/consent/nosnolimiar-portal.prod.yml. Until then the reviewed block waits here. No
+# tool reads this file and compose cannot run it: the anchors it uses exist only in the fleet file.
+# mcp/noctusai/tests/test_nosnolimiar_portal_container.py checks the block exactly as if it were in place.
+#
+# To activate (RELEASE.md, step 7): record the consent, MOVE everything below the line into docker-compose.prod.yml
+# (after `nosnolimiar:`), delete this file, add the names under "env" to env.fleet.keys, in ONE commit.
+# ---------------------------------------------------------------------------------------------------------------------
+  # ── nosnolimiar-portal 8022 — Entre Sessões, the PATIENTS' site (a second process of the nosnolimiar image). Runs
+  # `app.portal_main:app`: /api/portal/*, health and its own bundle, nothing of the staff's.
+  # Deliberately NOT <<: *prod-defaults / *prod-env: the root .env never enters this container (contract S3). Every variable
+  # it gets is named here; the app refuses to start in production if it finds a staff one (app/portal/container.py).
+  # No NOCTUS_SCHEDULERS_ENABLED: scheduled jobs, the notices included, belong to the staff container.
+  nosnolimiar-portal:
+    image: ghcr.io/jraphaelsst/noctus-nosnolimiar:${NOCTUS_IMAGE_TAG:-latest}
+    container_name: noctus-nosnolimiar-portal
+    command: ["uvicorn", "app.portal_main:app", "--host", "0.0.0.0", "--port", "8022", "--app-dir", "products/nosnolimiar/backend"]
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - noctus-net
+    environment:
+      APP_ENV: production
+      DEBUG: "false"
+      NOSNOLIMIAR_PORTAL_URL: https://entresessoes.noctusai.com
+      NOSNOLIMIAR_PORTAL_SPA_DIR: /app/products/nosnolimiar/frontend/dist-portal
+      NOCTUS_FIELD_CRYPTO_KEYS_FILE: /run/secrets/nosnolimiar-field-crypto/keys.json
+      # Same origin only; the default would allow the localhost origins of development.
+      CORS_ORIGINS: https://entresessoes.noctusai.com
+      # From .env.fleet. Missing = the app refuses to start (required_prod_config), never a site that looks healthy.
+      SUPABASE_URL: ${SUPABASE_URL}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+      # Its OWN two values, never the fleet's: the fleet JWT_SECRET signs staff sign-in tokens and the fleet session key opens
+      # the staff sessions kept in Redis. The seed asks for both names at boot; this app signs nothing and stores no session.
+      JWT_SECRET: ${NOSNOLIMIAR_PORTAL_JWT_SECRET}
+      REDIS_SESSION_ENCRYPTION_KEY: ${NOSNOLIMIAR_PORTAL_SESSION_KEY}
+      # Rate limits. After the Redis lockdown cutover the address carries this container's own user and password.
+      REDIS_URL: ${NOSNOLIMIAR_PORTAL_REDIS_URL}
+      # Empty = the breaker uses REDIS_URL, as the staff container does before the cutover. An address WITHOUT user and
+      # password makes the breaker refuse the connection and count in memory only.
+      NOCTUS_BREAKER_REDIS_URL: ${NOSNOLIMIAR_PORTAL_BREAKER_REDIS_URL:-}
+      # The breaker's alert mail to NoctusAI (no patient data). Not the mail the patients receive: that is Supabase's.
+      RESEND_API_KEY: ${RESEND_API_KEY}
+      NOCTUS_BREAKER_ALERT_EMAIL: ${NOCTUS_BREAKER_ALERT_EMAIL}
+    volumes:
+      - type: bind
+        source: /opt/noctus/secrets/nosnolimiar-field-crypto
+        target: /run/secrets/nosnolimiar-field-crypto
+        read_only: true
+        bind:
+          create_host_path: true
+    expose:
+      - "8022"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8022/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    mem_limit: 512m
+    memswap_limit: 512m
+    pids_limit: 256
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777,size=96m

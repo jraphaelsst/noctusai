@@ -362,6 +362,15 @@ _D_VITE: dict[str, str] = {
     "social-wiring": (
         _D_VITE_SEED + "ARG VITE_TURNSTILE_SITE_KEY=\nENV VITE_TURNSTILE_SITE_KEY=${VITE_TURNSTILE_SITE_KEY}\n"
     ),
+    # Entre Sessões (the patients' site, second bundle of the SAME image). Both are DEFAULTS IN THE IMAGE RECIPE on purpose:
+    # build-and-push.sh does not pass them, so turning Google sign-in on is a reviewed change here, never a CI variable.
+    "nosnolimiar": (
+        _D_VITE_SEED
+        + "# Entre Sessoes (patients' bundle). Google sign-in stays OFF until core stops confirming unproven e-mails (contract S2);\n"
+        "# \"1\" turns it on. Idle sign-out in minutes (contract S9).\n"
+        "ARG VITE_PORTAL_GOOGLE=\nENV VITE_PORTAL_GOOGLE=${VITE_PORTAL_GOOGLE}\n"
+        "ARG VITE_PORTAL_IDLE_MINUTES=15\nENV VITE_PORTAL_IDLE_MINUTES=${VITE_PORTAL_IDLE_MINUTES}\n"
+    ),
     "agents": (
         _D_VITE_SEED
         + "# Landing: Social Wiring cross-link host + the public Turnstile site key for the lead form (core verifies the token).\n"
@@ -481,6 +490,11 @@ _D_EXTRA: dict[str, str] = {
     "dev-team": _D_DEVTEAM_EXTRA,
     "knowledge-extractor": _D_KE_EXTRA,
     "agents": _D_AGENTS_EXTRA,
+}
+# slug -> (npm script, output dir) of a SECOND SPA bundle built into the same image and served by another process of it
+# (its own ASGI entry, `app/<name>_main.py`). The bundle never becomes SERVE_SPA_DIR: that env stays the main app's.
+_D_SECOND_BUNDLE: dict[str, tuple[str, str]] = {
+    "nosnolimiar": ("build:portal", "dist-portal"),
 }
 # The canonical non-root-user step (`useradd -m -u 1000 noctus && chown -R
 # noctus:noctus /app` then `USER noctus`) is a RECURSIVE chown that runs
@@ -701,6 +715,18 @@ def _render_dockerfile(canon: str, slug: str, port: str) -> str:
     s = s.replace('title="noctus-seed"', f'title="noctus-{slug}"')
     if slug in _D_MEDIA_BASE_SLUGS:
         s = s.replace(_D_BACKEND_FROM, _D_MEDIA_FROM, 1)
+    second_bundle = _D_SECOND_BUNDLE.get(slug)
+    if second_bundle:
+        script, out_dir = second_bundle
+        front = f"/app/products/{slug}/frontend"
+        for anchor, extra in (
+            (f"RUN npm run build   # → {front}/dist\n", f"RUN npm run {script}   # → {front}/{out_dir}\n"),
+            (f"COPY --from=frontend-build {front}/dist ./products/{slug}/frontend/dist\n",
+             f"COPY --from=frontend-build {front}/{out_dir} ./products/{slug}/frontend/{out_dir}\n"),
+        ):
+            if s.count(anchor) != 1:  # a moved anchor must not silently ship an image without the second site
+                raise ValueError(f"propagate: anchor {anchor!r} not found once in the canonical Dockerfile")
+            s = s.replace(anchor, anchor + extra, 1)
     # per-product post-chown ownership fixups (roadmap D1) — see
     # `_D_POST_CHOWN_EXTRA`'s docstring for why this can't just live in
     # `_D_EXTRA` above.

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
+from . import _companions
 from . import _redis_auth_compose as _redis_auth
 from . import release_steward as _steward
 from ._vps_ssh import run_remote as _throttled_ssh
@@ -207,7 +208,8 @@ def recreate(product: str, confirm: bool = False, ssh_host: str = DEFAULT_HOST,
              repo_dir: str = DEFAULT_REPO_DIR, compose_file: str = DEFAULT_COMPOSE,
              run_remote: Callable | None = None) -> dict[str, Any]:
     """`docker compose up -d --force-recreate <product>` — recreate a service on
-    its current image (e.g. after a compose/env edit). Confirm-gated."""
+    its current image (e.g. after a compose/env edit), together with its companion containers (same image, other
+    process: `_companions.py`), which would otherwise stay on the image they were started from. Confirm-gated."""
     if not product:
         return _err("product required")
     if not confirm:
@@ -219,10 +221,14 @@ def recreate(product: str, confirm: bool = False, ssh_host: str = DEFAULT_HOST,
     ra = _redis_auth.plan(run, cf, product)
     if ra["error"]:
         return _err(ra["error"])
-    rc, out, err = run(_redis_auth.compose_cmd(cf, ra["files"], "up", "-d", "--force-recreate", product))
+    companions, companions_error = _companions.on_host(run, cf, product)
+    if companions_error:
+        return _err(f"companion containers of '{product}' unknown: {companions_error}; nothing was recreated")
+    services = [product, *(c.service for c in companions)]
+    rc, out, err = run(_redis_auth.compose_cmd(cf, ra["files"], "up", "-d", "--force-recreate", *services))
     if rc != 0:
-        return _err(f"compose up -d --force-recreate {product} failed: {err.strip() or out.strip()}")
-    return {"ok": True, "status": "recreated", "exit_code": 0, "product": product}
+        return _err(f"compose up -d --force-recreate {' '.join(services)} failed: {err.strip() or out.strip()}")
+    return {"ok": True, "status": "recreated", "exit_code": 0, "product": product, "services": services}
 
 
 def prune(confirm: bool = False, ssh_host: str = DEFAULT_HOST,
