@@ -249,6 +249,20 @@ def test_month_summary_counts_charged_received_and_open(svc, clock):
     assert svc.month_summary(ORG_B, 2026, 11)["sessions"] == 0
 
 
+def test_month_summary_counts_a_moved_session_once(svc):
+    cid = _patient(svc)["id"]
+    _weekly(svc, cid)
+    current = _sessions(svc, cid)[0]
+    for day in (10, 11, 12):
+        current = svc.reschedule_session(ORG_A, current["id"], _at(date(2026, 11, day), 16))
+    m = svc.month_summary(ORG_A, 2026, 11)
+    assert m["sessions"] == 1
+    assert (m["by_status"]["agendada"], m["by_status"]["remarcada"]) == (1, 3)
+    svc.reschedule_session(ORG_A, current["id"], _at(date(2026, 12, 2), 16))  # moved out: it counts where it now is
+    assert svc.month_summary(ORG_A, 2026, 11)["sessions"] == 0
+    assert svc.month_summary(ORG_A, 2026, 12)["sessions"] == 1
+
+
 # -- events ---------------------------------------------------------------------------------------------
 
 
@@ -373,7 +387,7 @@ def test_summary_reschedule_and_events_over_http(api, clock):
     kinds = [e["kind"] for e in api.get(f"/api/clients/sessions/{sid}/events", headers=MEMBER).json()["data"]]
     assert kinds[:2] == ["session_materialized", "session_status_changed"]
     month = api.get("/api/clients/summary?month=2026-11", headers=MEMBER).json()["data"]
-    assert month["sessions"] == 2 and month["by_status"]["remarcada"] == 1
+    assert month["sessions"] == 1 and month["by_status"]["remarcada"] == 1  # moved, so counted once
     assert api.get("/api/clients/summary?month=2026-13", headers=MEMBER).status_code == 422
     sched = api.get(f"/api/clients/{cid}/schedules", headers=MEMBER).json()["data"][0]
     off = api.patch(f"/api/clients/schedules/{sched['id']}", json={"charge_absences": False, "apply_to_existing": False}, headers=MEMBER)
