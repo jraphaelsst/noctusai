@@ -219,6 +219,21 @@ describe("convite", () => {
     expect(screen.getByRole("link", { name: geral.falarComMonica })).toBeInTheDocument();
   });
 
+  it("an invite this very account already used leads to her account, not to a dead end", async () => {
+    // Found in the browser: the first tab claims by itself, then she opens the invite again in the tab of the e-mail.
+    servidor.estado.proximas["POST /invites/inspect"] = [servidor.erro(404, "CONVITE_INVALIDO")];
+    abrir(conviteUrl);
+    expect(await screen.findByText(/que bom ter você aqui/)).toBeInTheDocument();
+    expect(sessionStorage.getItem("es.convite")).toBeNull();
+  });
+
+  it("an invite that is not valid still says so to an account linked to none", async () => {
+    servidor.estado.vinculo = false;
+    servidor.estado.proximas["POST /invites/inspect"] = [servidor.erro(404, "CONVITE_INVALIDO")];
+    abrir(conviteUrl);
+    expect(await screen.findByRole("heading", { name: acesso.convite.invalido.titulo })).toBeInTheDocument();
+  });
+
   it("a confirmation link opened in another browser asks her to open the invite again", async () => {
     abrir("/convite?code=abc", { dentro: false });
     expect(await screen.findByText(acesso.outroNavegador)).toBeInTheDocument();
