@@ -15530,6 +15530,8 @@ END;
 
 #: Migration 444 -- clients who RETURN become leads too: one fact per (client, entry date), and that fact must name both.
 _M_444 = "444_vista_leads_retornos.sql"
+#: 445 names the 443 subject trigger as the violated constraint, so the sw443.eventos.*_fk probes can attribute the refusal.
+_M_445 = "445_empresa_eventos_guard_constraint.sql"
 _SW_444_PROBES: tuple[GuardProbe, ...] = (
     _sw_junction_probe(
         probe_id="sw444.vista_leads_eventos.tipo", guard_name="vista_leads_eventos_tipo_check", migration=_M_444,
@@ -15587,13 +15589,13 @@ _SW_434_PROBES: tuple[GuardProbe, ...] = (
         fixtures=("registry", "empresa"),
     ),
     _sw_junction_probe(
-        probe_id="sw443.eventos.empresa_fk", guard_name="empresa_eventos_sujeito_existe", migration=_M_443,
+        probe_id="sw443.eventos.empresa_fk", guard_name="empresa_eventos_sujeito_existe", migration=_M_445,
         rationale="A company event names a company that exists; an orphan event is history of nothing when it is written; the subject may be deleted later and the history stays (443).",
         fixtures=("registry", "empresa"), tabelas=_T_434, sqlstate_condition=_FK, what="a company event of a nonexistent company",
         ops_sql=_sw434_evento_ins(empresa_id="gen_random_uuid()"),
     ),
     _sw_junction_probe(
-        probe_id="sw443.eventos.cliente_fk", guard_name="empresa_eventos_sujeito_existe", migration=_M_443,
+        probe_id="sw443.eventos.cliente_fk", guard_name="empresa_eventos_sujeito_existe", migration=_M_445,
         rationale="A sócio event names a person that exists; an id from nowhere is a sócio nobody can open when it is written; the subject may be deleted later and the history stays (443).",
         fixtures=("registry", "empresa"), tabelas=_T_434, sqlstate_condition=_FK, what="a sócio event of a nonexistent person",
         ops_sql=_sw434_evento_ins(cliente_id="gen_random_uuid()"),
