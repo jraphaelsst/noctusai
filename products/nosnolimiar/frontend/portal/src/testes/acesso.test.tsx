@@ -202,6 +202,28 @@ describe("convite", () => {
     await waitFor(() => expect(localStorage.getItem("entre-sessoes.auth")).toBeNull());
   });
 
+  it("S2: 'Senha nova salva.' does not follow her to the screen that asks for a new password", async () => {
+    servidor.estado.vinculo = false;
+    servidor.estado.metodoDoLink = "recovery";
+    sessionStorage.setItem("es.convite", TOKEN_CONVITE);
+    const primeira = abrir("/recuperar-senha", { dentro: false });
+    fireEvent.change(await screen.findByLabelText(acesso.campos.email), { target: { value: "ana@example.com" } });
+    tocar(acesso.recuperar.botao);
+    await screen.findByText(acesso.recuperar.enviado);
+    primeira.unmount();
+    abrir("/recuperar-senha?code=def", { dentro: false });
+    fireEvent.change(await screen.findByLabelText(acesso.campos.senhaNova), { target: { value: "senha-correta" } });
+    digitar(acesso.campos.repetir, "senha-correta");
+    tocar(acesso.recuperar.salvar);
+    await screen.findByRole("heading", { name: passoSenha.titulo });
+    expect(screen.getByText(acesso.recuperar.salva)).toBeInTheDocument();
+    servidor.estado.proximas["POST /invites/claim"] = [servidor.erro(409, "REAUTENTICAR")];
+    digitar(acesso.campos.senha, "senha-correta");
+    tocar(passoSenha.botao);
+    await screen.findByRole("heading", { name: acesso.entrar.reautenticar.titulo });
+    await waitFor(() => expect(screen.queryByText(acesso.recuperar.salva)).toBeNull());
+  });
+
   it("S2: CONTA_DE_EQUIPE keeps the invite and asks for another e-mail", async () => {
     servidor.estado.proximas["POST /invites/claim"] = [servidor.erro(409, "CONTA_DE_EQUIPE")];
     abrir(conviteUrl);

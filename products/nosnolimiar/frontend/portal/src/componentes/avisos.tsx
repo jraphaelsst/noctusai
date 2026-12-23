@@ -3,12 +3,12 @@ import { X } from "lucide-react";
 import { geral } from "../textos/pendentes";
 
 const TEMPO_NA_TELA_MS = 7_000;
-const Contexto = createContext<(texto: string) => void>(() => undefined);
+const Contexto = createContext<(texto: string | null) => void>(() => undefined);
 
-/** Confirmation of something she just did ("Registro salvo."). Refusals are shown in place, never here. */
+/** Confirmation of something she just did ("Registro salvo."). Refusals are shown in place, never here. `avisar(null)` clears it. */
 export function AvisosProvider({ children }: { children: ReactNode }) {
   const [aviso, setAviso] = useState<{ texto: string; n: number } | null>(null);
-  const avisar = useCallback((texto: string) => setAviso((antes) => ({ texto, n: (antes?.n ?? 0) + 1 })), []);
+  const avisar = useCallback((texto: string | null) => setAviso((antes) => (texto === null ? null : { texto, n: (antes?.n ?? 0) + 1 })), []);
   const fechar = useCallback(() => setAviso(null), []);
 
   useEffect(() => {

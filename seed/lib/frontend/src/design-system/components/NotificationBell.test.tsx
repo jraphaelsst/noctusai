@@ -45,6 +45,25 @@ describe("NotificationBell link click", () => {
   });
 });
 
+describe("older notices", () => {
+  it("are reachable past the ten newest, and the offer goes away at the end", () => {
+    const todas = Array.from({ length: 13 }, (_, i) => ({ ...base, id: `n${i}` }));
+    const useNotificacoes = (_page = 1, tamanho = 20) => ({ data: { data: todas.slice(0, tamanho) as never[] } });
+    render(<NotificationBell hooks={{ ...hooks(todas), useNotificacoes }} />);
+    fireEvent.click(screen.getByLabelText("Notificacoes"));
+    expect(screen.queryByTestId("notificacao-n12")).toBeNull();
+    fireEvent.click(screen.getByText("Ver mais antigas"));
+    expect(screen.getByTestId("notificacao-n12")).toBeTruthy();
+    expect(screen.queryByText("Ver mais antigas")).toBeNull();
+  });
+
+  it("offers nothing more when everything is already shown", () => {
+    render(<NotificationBell hooks={hooks([{ ...base, id: "n1" }])} />);
+    fireEvent.click(screen.getByLabelText("Notificacoes"));
+    expect(screen.queryByText("Ver mais antigas")).toBeNull();
+  });
+});
+
 describe("cross-product notices", () => {
   const item = (extra: Record<string, unknown>) => ({ ...base, id: "x1", ...extra });
   const open = () => { fireEvent.click(screen.getByLabelText("Notificacoes")); };

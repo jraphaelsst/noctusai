@@ -1,6 +1,8 @@
+import { useEffect } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useSessao } from "../infra/sessao";
 import { BotaoGoogle } from "../componentes/BotaoGoogle";
+import { useAvisar } from "../componentes/avisos";
 import { useGoogleDisponivel } from "../dados/useAcesso";
 import { Carregando, Recusa, Titulo, useTituloDaPagina } from "../componentes/basicos";
 import { FormularioEntrar } from "../componentes/FormularioEntrar";
@@ -17,6 +19,11 @@ export default function Entrar() {
   const google = useGoogleDisponivel();
   const [busca] = useSearchParams();
   const reautenticar = busca.get("motivo") === "reautenticar";
+  const avisar = useAvisar();
+  // She may arrive right after "Senha nova salva.": here it contradicts the screen and covers its only button.
+  useEffect(() => {
+    if (reautenticar) avisar(null);
+  }, [reautenticar, avisar]);
   const saiu = busca.get("saiu");
   if (fase === "carregando") return <Moldura><Carregando /></Moldura>;
   if (fase === "dentro" && !reautenticar) return <Navigate to="/" replace />;

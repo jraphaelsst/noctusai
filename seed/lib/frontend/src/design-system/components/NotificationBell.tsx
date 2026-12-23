@@ -74,6 +74,10 @@ export function useNotificationBellMounted(): boolean {
   return useSyncExternalStore(subscribeBells, () => mountedBells > 0, () => false);
 }
 
+/** One "Ver mais antigas" step, and the most the backend answers in one page (`/api/notificacoes` page_size <= 100). */
+const PAGE = 10;
+const PAGE_MAX = 100;
+
 const PRODUCT_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
 /** The product a notice belongs to (`metadata.product`), only when it is a well-formed slug; else `null`. */
@@ -132,9 +136,10 @@ function timeAgo(dateStr: string): string {
 
 export function NotificationBell({ hooks, viewAllPath, onViewAll, footer, onNavigate, currentProduct, onNavigateProduct, countAsMounted = true }: NotificationBellProps) {
   const [open, setOpen] = useState(false);
+  const [tamanho, setTamanho] = useState(PAGE);
   const ref = useRef<HTMLDivElement>(null);
 
-  const { data: notificacoesResp, refetch: refetchLista, isError: listaErro } = hooks.useNotificacoes(1, 10);
+  const { data: notificacoesResp, refetch: refetchLista, isError: listaErro } = hooks.useNotificacoes(1, tamanho);
   const { data: contagem, refetch: refetchContagem } = hooks.useContagemNaoLidas();
 
   useEffect(() => {
@@ -148,6 +153,7 @@ export function NotificationBell({ hooks, viewAllPath, onViewAll, footer, onNavi
   function toggle() {
     const next = !open;
     setOpen(next);
+    if (!next) setTamanho(PAGE);
     if (next) { void refetchLista?.(); void refetchContagem?.(); }
   }
   const marcarLida = hooks.useMarcarComoLida();
@@ -284,6 +290,15 @@ export function NotificationBell({ hooks, viewAllPath, onViewAll, footer, onNavi
                   </div>
                   );
                 })}
+                {notificacoes.length >= tamanho && tamanho < PAGE_MAX && (
+                  <button
+                    type="button"
+                    className="w-full px-4 py-3 text-xs text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+                    onClick={() => setTamanho((t) => Math.min(t + 2 * PAGE, PAGE_MAX))}
+                  >
+                    Ver mais antigas
+                  </button>
+                )}
               </div>
             )}
           </div>
