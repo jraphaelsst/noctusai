@@ -85,6 +85,7 @@ from typing import Any, Callable
 from settings import REPO_ROOT
 from workspace import resolve_caller_root
 
+from . import _companions
 from . import build_scope as _build_scope
 from . import toolkit_freshness as _toolkit_freshness
 from . import vps_exec as _vps_exec
@@ -240,7 +241,11 @@ def _load_compose_roster(root: Path, compose_file: str) -> tuple[list[dict[str, 
         if expose:
             m = re.search(r"\d+", str(expose[0]))
             port = m.group(0) if m else None
-        roster.append({"slug": slug, "container": container, "port": port})
+        entry = {"slug": slug, "container": container, "port": port}
+        parent = _companions.image_product(svc)
+        if parent and parent != slug and parent in services:
+            entry["companion_of"] = parent  # same image, second process: judged by the parent's scope and revision
+        roster.append(entry)
     return roster, None
 
 
@@ -449,7 +454,7 @@ def _verify_one(
         out["verdict"] = "ok"
         out["note"] = "running revision exactly matches the prod tip."
     else:
-        diff = _diff_drift(run_local, slug, revision, expected_sha)
+        diff = _diff_drift(run_local, entry.get("companion_of") or slug, revision, expected_sha)
         out["changed_file_count"] = diff.get("changed_file_count")
         out["fleet_wide_change"] = diff.get("fleet_wide_change")
         if diff.get("build_relevant_files"):
@@ -501,6 +506,22 @@ def _verify_one(
         out["verdict"] = "degraded"
 
     return out
+
+
+def _judge_companions(entries: list[dict[str, Any]], results: list[dict[str, Any]]) -> None:
+    """A companion runs its parent's image, so both must run the SAME revision. An older revision that is harmless for a
+    product on its own ('no build input changed') is still half a deploy when its sibling moved on."""
+    by_slug = {r["product"]: r for r in results}
+    for entry in entries:
+        parent = by_slug.get(entry.get("companion_of") or "")
+        mine = by_slug[entry["slug"]]
+        if parent is None or not mine["actionable"]:
+            continue
+        mine["companion_of"] = parent["product"]
+        if mine["revision"] and parent["revision"] and mine["revision"] != parent["revision"]:
+            mine["verdict"] = "drift"
+            mine["note"] = (f"runs {mine['revision'][:12]} while '{parent['product']}' (same image) runs "
+                            f"{parent['revision'][:12]}: the two must move together. Redeploy '{parent['product']}'.")
 
 
 @_toolkit_freshness.warn_gate("deploy_verify")
@@ -563,7 +584,7 @@ def deploy_verify(
         entries = [
             {**by_slug.get(p, {"slug": p, "container": f"noctus-{p}", "port": None}), "actionable": True}
             for p in products
-        ]
+        ] + [{**r, "actionable": True} for r in roster if r.get("companion_of") in products and r["slug"] not in products]
     else:
         live_set, catalog_source, catalog_warning = _resolve_live_products(live_products_fn)
         if live_set is None:
@@ -592,11 +613,14 @@ def deploy_verify(
                 "slug": slug,
                 "container": comp["container"] if comp else f"noctus-{slug}",
                 "port": comp["port"] if comp else None,
-                "actionable": slug in live_set,
+                "actionable": slug in live_set or bool(comp and comp.get("companion_of") in live_set),
                 "service": slug in services,
+                "companion_of": comp.get("companion_of") if comp else None,
             })
 
     results = [_verify_one(e, expected_sha, ssh_host, run_remote, local_runner) for e in entries]
+
+    _judge_companions(entries, results)
 
     actionable_results = [r for r in results if r["actionable"]]
     missing = [r["product"] for r in actionable_results if r["verdict"] == "missing"]

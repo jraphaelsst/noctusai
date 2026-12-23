@@ -726,6 +726,19 @@ services:
       NOSNOLIMIAR_WAHA_SESSION: default
       # Line policy v1 (waha-instances.yml `line_policy`; KB § INTEGRATIONS/whatsapp.md § 6a). Keeper-checked == declared.
       NOSNOLIMIAR_WAHA_LINE_POLICY: '{"send":"enabled","mark_online":true,"full_sync":true,"auto_repair":true}'
+      # Entre Sessões, staff side (invites, reading the diary, notices). Runbook: products/nosnolimiar/projects/entre-sessoes/RELEASE.md
+      NOSNOLIMIAR_PORTAL_URL: https://entresessoes.noctusai.com
+      NOCTUS_FIELD_CRYPTO_KEYS_FILE: /run/secrets/nosnolimiar-field-crypto/keys.json
+      # The clinic's phone for the WhatsApp notices joins with the patients' container (deploy/fleet/pending/nosnolimiar-portal.yml).
+    volumes:
+      # The key that opens what the patients write. The DIRECTORY is mounted (a rotation replaces the file). Before the key
+      # exists the directory is empty and the container still starts: only the routes with patient text answer 503.
+      - type: bind
+        source: /opt/noctus/secrets/nosnolimiar-field-crypto
+        target: /run/secrets/nosnolimiar-field-crypto
+        read_only: true
+        bind:
+          create_host_path: true
     expose:
       - "8020"
     healthcheck:

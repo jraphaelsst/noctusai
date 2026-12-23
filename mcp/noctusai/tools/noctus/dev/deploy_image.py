@@ -90,6 +90,7 @@ from . import _catalog_scope_guard
 from . import _deploy_ledger
 from . import _http
 from . import release_steward as _steward
+from . import _companions
 from . import _redis_auth_compose as _redis_auth
 from . import toolkit_freshness as _toolkit_freshness
 from ._vps_ssh import run_remote as _throttled_ssh
@@ -427,6 +428,26 @@ def _poll_health(runner, sleep, container: str, timeout: int, interval: int,
 
 
 
+def _probe_container(runner, sleep, container: str, *, health_timeout: int, interval: int,
+                     startup_grace: int) -> tuple[str, list[str]]:
+    """Health of a COMPANION container, by its own healthcheck. One without a healthcheck (a queue worker) has nothing to
+    curl: it must be running, still be running two intervals later, and never have restarted -- `running` read once is
+    also what a crash loop shows between two crashes."""
+    port = _container_port(runner, container) if _healthcheck_uses_curl(runner, container) else None
+    path, start_period_s = _container_health_probe(runner, container)
+    health, states = _poll_health(runner, sleep, container, max(health_timeout, start_period_s + 90), interval, port=port,
+                                  startup_grace=max(startup_grace, start_period_s), path=path)
+    if health != "healthy" or port:
+        return health, states
+    _rc, test, _e = _docker(runner, "inspect", "-f", "{{if .State.Health}}checked{{end}}", container)
+    if (test or "").strip() == "checked":
+        return health, states
+    sleep(interval * 2)
+    rc, out, _e = _docker(runner, "inspect", "-f", "{{.State.Status}} {{.RestartCount}}", container)
+    seen = (out or "").strip()
+    return ("healthy" if rc == 0 and seen == "running 0" else "unhealthy"), states + [f"settled={seen or 'unreadable'}"]
+
+
 # ── Tunnel name — the cloudflared container that routes the public hostname
 #    to the product origin. One restart re-resolves all stale in-flight
 #    connections from the pre-recreate container. ──
@@ -554,6 +575,13 @@ def _deploy_image_impl(
     both verifiably match what was intended. `noctus.dev.deploy_verify` is
     the independent, standalone check for the same ground truth.
 
+    COMPANIONS (2026-12-22): a compose service that runs THIS product's image under another name (`_companions.py`,
+    derived from the compose file on the host) is recreated, health-probed, swap-verified and rolled back together with
+    the product: never one of them on an old version. Each running companion gets its OWN snapshot
+    (`:previous-<service>`), because `docker commit` bakes the container's environment into the image: restoring a
+    companion from the product's snapshot would hand it the product's secrets. A companion that did not exist before a
+    failed deploy is taken away again.
+
     status ∈ {planned, up_to_date, deployed, swap_unverified, unverified,
     rolled_back, refused_catalog_scope, error} — `unverified` = an SSH
     transport failure left the swap state unknown (no rollback; run
@@ -617,8 +645,25 @@ def _deploy_image_impl(
         }
     current_image_id = cur.strip()
 
+    companions, companions_error = _companions.on_host(runner, cf, product)
+    if companions_error:
+        return {"ok": False, "status": "error", "exit_code": 1, "product": product,
+                "error": f"companion containers of '{product}' unknown: {companions_error}. REFUSING (fail-closed): one of "
+                         "them could stay on the old image. Container untouched."}
+    companion_images: dict[str, str | None] = {}  # service -> running image id; None = no such container yet
+    for c in companions:
+        rc_c, img_c, err_c = _docker(runner, "inspect", "-f", "{{.Image}}", c.container)
+        if rc_c != 0 and _is_transport_failure(rc_c, err_c, img_c):
+            return {"ok": False, "status": "error", "exit_code": 1, "product": product, "transport_failure": True,
+                    "error": f"could not inspect companion '{c.container}': {_fmt_failure(rc_c, img_c, err_c)}. "
+                             "Container untouched."}
+        companion_images[c.service] = img_c.strip() if rc_c == 0 and img_c.strip() else None
+    services = [product, *(c.service for c in companions)]
+
     base: dict[str, Any] = {
         "ok": True, "product": product, "container": container, "ssh_host": ssh_host,
+        **({"companions": [{"service": c.service, "container": c.container, "previous_image_id": companion_images[c.service]}
+                           for c in companions]} if companions else {}),
         "image": f"{image}:{tag}", "source": source, "current_image_id": current_image_id,
         "previous_tag": f"{image}:previous",
         "catalog_scope": catalog_scope, "allow_inactive": allow_inactive,
@@ -632,18 +677,42 @@ def _deploy_image_impl(
         return {**base, "status": "planned", "exit_code": 0,
                 "message": (
                     f"would: tag {current_image_id[:19]} as {image}:previous → {acquire} → "
-                    f"up -d → health-probe → rollback on failure. Pass confirm=True to deploy."
+                    f"up -d {' '.join(services)} → health-probe → rollback on failure. Pass confirm=True to deploy."
                 )}
 
     prev = f"{image}:previous"
 
-    def _rollback(reason_prefix: str, new_image_id: str | None) -> dict[str, Any]:
+    def _companion_snapshot(service: str) -> str:
+        return f"{image}:previous-{service}"
+
+    def _rollback_companions() -> list[dict[str, Any]]:
+        """Each companion back on ITS OWN snapshot (see COMPANIONS above); a new one is taken away. Leaves :tag on the
+        product's snapshot."""
+        out: list[dict[str, Any]] = []
+        for c in companions:
+            if companion_images[c.service] is None:
+                _compose(runner, cf, "up", "-d", "--no-deps", "--scale", f"{c.service}=0", c.service, extra_files=ra_files)
+                rc_g, _o, err_g = _docker(runner, "inspect", "-f", "{{.State.Status}}", c.container)
+                gone = rc_g != 0 and not _is_transport_failure(rc_g, err_g)
+                out.append({"service": c.service, "restored": gone, "state": "absent, as before" if gone else
+                            f"STILL THERE on the new image: docker stop {c.container}"})
+                continue
+            _docker(runner, "tag", _companion_snapshot(c.service), f"{image}:{tag}")
+            _compose(runner, cf, "up", "-d", "--force-recreate", "--no-deps", c.service, extra_files=ra_files)
+            c_health, c_states = _probe_container(runner, napper, c.container, health_timeout=health_timeout,
+                                                  interval=poll_interval, startup_grace=startup_grace)
+            out.append({"service": c.service, "restored": c_health == "healthy", "state": c_health, "states": c_states})
+        if companions:
+            _docker(runner, "tag", prev, f"{image}:{tag}")
+        return out
+
+    def _rollback(reason_prefix: str, new_image_id: str | None, failed: str | None = None) -> dict[str, Any]:
         """Restore :tag from the verified :previous snapshot, force-recreate,
         re-probe, and VERIFY the container is actually back on the snapshot.
         Reports rollback_failed (loud, with a manual-recovery command) if not —
         never a false 'rolled_back'."""
         # Capture the FAILED container's logs BEFORE the recreate destroys them.
-        failed_logs = _failed_container_logs(runner, container)
+        failed_logs = _failed_container_logs(runner, failed or container)
         _docker(runner, "tag", prev, f"{image}:{tag}")  # retag :latest from the committed snapshot
         _compose(runner, cf, "up", "-d", "--force-recreate", product, extra_files=ra_files)
         rb_health, rb_states = _poll_health(runner, napper, container, probe_timeout,
@@ -654,7 +723,9 @@ def _deploy_image_impl(
         # Verify by HEALTH (robust): containerd digest forms make id-equality
         # unreliable, but the broken image is unhealthy and the restored snapshot
         # is healthy — so a healthy container after rollback == restored.
-        restored = rb_health == "healthy"
+        back = _rollback_companions()
+        stuck = [b for b in back if not b["restored"]]
+        restored = rb_health == "healthy" and not stuck
         return {
             **base, "status": "rolled_back" if restored else "rollback_failed",
             "exit_code": 1,  # either way the deploy did NOT land (status distinguishes safe vs broken)
@@ -664,13 +735,16 @@ def _deploy_image_impl(
             "failed_container_logs": failed_logs,
             "rollback_health": rb_health, "rollback_health_states": rb_states,
             "running_after": running_now,
+            **({"companions_after": back} if back else {}),
             "reason": (
                 f"{reason_prefix} "
                 + (f"Rolled back to the last-known-good image {current_image_id[:19]} (healthy)."
                    if restored else
                    f"⚠️ ROLLBACK FAILED — container is on {running_now[:19]} (health={rb_health}). "
                    f"MANUAL RECOVERY: docker tag {prev} {image}:{tag} && "
-                   f"docker compose -f {cf} {' '.join('-f ' + f for f in ra_files)} up -d --force-recreate {product}")
+                   f"docker compose -f {cf} {' '.join('-f ' + f for f in ra_files)} up -d --force-recreate {product}"
+                   + "".join(f" | companion {b['service']}: {b['state']} (its own snapshot is "
+                             f"{_companion_snapshot(b['service'])})" for b in stuck))
             ),
         }
 
@@ -696,6 +770,17 @@ def _deploy_image_impl(
                           + "REFUSING to deploy without a confirmed rollback target "
                             "(fail-safe). Container untouched."}
     base["snapshot_id"] = snapshot_id
+    for c in companions:
+        if companion_images[c.service] is None:
+            continue
+        snap = _companion_snapshot(c.service)
+        rc_cc, out_cc, err_cc = _docker(runner, "commit", c.container, snap)
+        rc_ci, id_ci, err_ci = _docker(runner, "image", "inspect", "-f", "{{.Id}}", snap)
+        if rc_cc != 0 or rc_ci != 0 or not id_ci.strip():
+            why = _fmt_failure(rc_cc, out_cc, err_cc) if rc_cc != 0 else _fmt_failure(rc_ci, id_ci, err_ci)
+            return {**base, "status": "error", "exit_code": 1,
+                    "reason": f"snapshot of companion '{c.container}' as {snap} failed ({why}); REFUSING to deploy without "
+                              "a confirmed rollback target for every container. Containers untouched."}
 
     # ── ACQUIRE the new image: pull from GHCR (source=pull, the live model) OR
     #    use an already-built local tag (source=local, the build-on-VPS model) ──
@@ -711,7 +796,7 @@ def _deploy_image_impl(
         return {**base, "status": "error", "exit_code": 1,
                 "reason": f"no image '{image}:{tag}' available to deploy (source={source}): "
                           f"{err_n.strip()}. For source=local, build + tag it on the box first."}
-    if new_image_id == current_image_id:
+    if new_image_id == current_image_id and all(i == new_image_id for i in companion_images.values()):
         return {**base, "status": "up_to_date", "exit_code": 0, "new_image_id": new_image_id,
                 "landed_revision": _image_revision(runner, f"{image}:{tag}"),  # what prod runs: lets the steward record `deployed`
                 "message": f"image '{image}:{tag}' == running image; no redeploy needed."}
@@ -811,7 +896,7 @@ def _deploy_image_impl(
 
     # ── DEPLOY (force-recreate so the swap ALWAYS takes — `up -d` alone can skip
     #    recreation when only the tag target changed) ──
-    rc_u, out_u, err_u = _compose(runner, cf, "up", "-d", "--force-recreate", product, extra_files=ra_files)
+    rc_u, out_u, err_u = _compose(runner, cf, "up", "-d", "--force-recreate", *services, extra_files=ra_files)
     if rc_u != 0 and _is_transport_failure(rc_u, err_u, out_u):
         # The SSH link dropped mid-`up` (e.g. a broken mux master): the recreate
         # may well have landed. Re-check ONCE over a fresh connection before
@@ -891,6 +976,26 @@ def _deploy_image_impl(
             }
         base["running_image_id"] = running_image_id
         base["landed_revision"] = landed_revision
+        landed_companions: list[dict[str, Any]] = []
+        for c in companions:
+            c_health, c_states = _probe_container(runner, napper, c.container, health_timeout=health_timeout,
+                                                  interval=poll_interval, startup_grace=startup_grace)
+            if c_health != "healthy":
+                r = _rollback(f"Companion '{c.service}' was {c_health} on the new image {new_image_id[:19]}.",
+                              new_image_id, failed=c.container)
+                return {**r, "health": health, "health_states": states, "failed_companion": c.service,
+                        "companion_health_states": c_states}
+            _rc_cr, c_running, _e_cr = _docker(runner, "inspect", "-f", "{{.Image}}", c.container)
+            landed_companions.append({"service": c.service, "container": c.container, "health": c_health,
+                                      "previous_image_id": companion_images[c.service], "running_image_id": c_running.strip()})
+        stale = [c["service"] for c in landed_companions if c["running_image_id"] != new_image_id]
+        if stale:
+            return {**base, "status": "swap_unverified", "exit_code": 1, "new_image_id": new_image_id, "health": health,
+                    "companions": landed_companions,
+                    "reason": f"'{product}' landed on {new_image_id[:19]} but companion(s) {stale} do not verifiably run it. "
+                              "Run `noctus.dev.deploy_verify`, then retry."}
+        if landed_companions:
+            base["companions"] = landed_companions
         # ── LEG (a): tunnel re-resolve — restart cloudflared so the stale
         #    pre-recreate origin connection is dropped. Only on real deploys
         #    (confirm=True + a recreate actually happened). ──
@@ -907,7 +1012,7 @@ def _deploy_image_impl(
             **base, "status": "deployed", "exit_code": 0,
             "new_image_id": new_image_id, "health": health, "health_states": states, "port": port,
             "tunnel_restart": tunnel_ok, "tunnel_msg": tunnel_msg,
-            "message": f"deployed {product} on {new_image_id[:19]} — healthy.",
+            "message": f"deployed {' + '.join(services)} on {new_image_id[:19]} — healthy.",
         }
         if base.get("transport_note"):
             result["message"] += f" NOTE: {base['transport_note']}"

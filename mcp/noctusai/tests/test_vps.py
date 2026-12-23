@@ -22,6 +22,8 @@ class FakeRemote:
 
     def __call__(self, cmd):
         self.calls.append(cmd)
+        if cmd[0] == "cat" and cmd[1].endswith("docker-compose.prod.yml"):
+            return (0, self.outs.get("compose", "services:\n  p:\n    image: x/noctus-p:latest\n"), "")
         if cmd[0] in ("test", "grep", "cat"):  # Redis-auth override/marker probe: no lockdown on this fake host
             return (1, "", "")
         if cmd[:2] == ["docker", "ps"]:

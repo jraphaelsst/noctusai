@@ -125,7 +125,9 @@ def mundo_de_pe(command: list[str] | None) -> int:
             procs.append(_app("clinica", "app.main:app", {**env, "SERVE_SPA_DIR": str(RUN / "site-clinica"), "NOCTUS_SCHEDULERS_ENABLED": "1"}))
             procs.append(_app("core", "app.main:app", env, "core"))  # the real sign-in bridge the team comes through
             # the patients' process gets the STAFF bundle in SERVE_SPA_DIR, as the image does: it must ignore it
-            procs.append(_app("paciente", "app.portal_main:app", {**env, "SERVE_SPA_DIR": str(RUN / "site-clinica"), "NOSNOLIMIAR_PORTAL_SPA_DIR": str(RUN / "site-paciente")}))
+            # and, as its container does, none of the staff's own variables: with one of them it refuses to start
+            hers = {k: v for k, v in env.items() if k != "ENCRYPTION_KEY"}
+            procs.append(_app("paciente", "app.portal_main:app", {**hers, "SERVE_SPA_DIR": str(RUN / "site-clinica"), "NOSNOLIMIAR_PORTAL_SPA_DIR": str(RUN / "site-paciente")}))
             for proc, name in zip(procs, ("clinica", "core", "paciente")):
                 _wait(f"{URL[name]}/api/health", name, proc)
             print(f"  up: clinic {URL['clinica']} | patient {URL['paciente']}")

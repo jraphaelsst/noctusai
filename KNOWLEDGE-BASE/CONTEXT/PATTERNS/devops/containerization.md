@@ -310,6 +310,16 @@ Docker-Desktop row.
 `redis` / `waha` under profiles (`redis` / `waha` / `full`) + the named
 volumes. Both files reference the external `noctus-net`.
 
+### 3.5 — Companion containers: one image, two processes
+
+A second process of a product (a queue worker, a second site with its own exposure) is a second SERVICE on the SAME image, never a second image: `social-wiring-criacao`, `nosnolimiar-portal`.
+
+- **They move together.** A companion is derived, never listed: any service whose `image:` is `noctus-<product>` under another name (`_companions.py`). `deploy_image` recreates, probes, verifies and rolls back all of them; `vps.recreate` takes them along; `deploy_verify` reports two revisions of one image as drift. The roster is read from the compose file on the host; unreadable = refused.
+- **Each rolls back from its OWN snapshot** (`:previous-<service>`). `docker commit` bakes the container's environment into the image, so a companion restored from the product's snapshot would receive the product's secrets.
+- **A second public site gets a named env list**, never `*prod-defaults` (that loads the root `.env`), and the app itself refuses to start with a forbidden name (`products/nosnolimiar/backend/app/portal/container.py`).
+- **A second bundle** is declared in `propagate.py` (`_D_SECOND_BUNDLE`), and a second ASGI entry named `app/<name>_main.py` is boot-smoked with its `/`.
+- **It is its own exposure**: its service name needs its own consent record (`KB § PATTERNS/devops/prod-exposure-consent.md`). Until then the reviewed block waits in `deploy/fleet/pending/`, which nothing reads except its test.
+
 ---
 
 ## 4 · Networks

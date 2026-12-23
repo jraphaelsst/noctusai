@@ -40,6 +40,12 @@ ARG VITE_SUPABASE_PUBLISHABLE_KEY=
 ENV VITE_SUPABASE_PUBLISHABLE_KEY=${VITE_SUPABASE_PUBLISHABLE_KEY}
 ARG VITE_CORE_URL=
 ENV VITE_CORE_URL=${VITE_CORE_URL}
+# Entre Sessoes (patients' bundle). Google sign-in stays OFF until core stops confirming unproven e-mails (contract S2);
+# "1" turns it on. Idle sign-out in minutes (contract S9).
+ARG VITE_PORTAL_GOOGLE=
+ENV VITE_PORTAL_GOOGLE=${VITE_PORTAL_GOOGLE}
+ARG VITE_PORTAL_IDLE_MINUTES=15
+ENV VITE_PORTAL_IDLE_MINUTES=${VITE_PORTAL_IDLE_MINUTES}
 COPY products/nosnolimiar/frontend/package*.json ./products/nosnolimiar/frontend/
 WORKDIR /app/products/nosnolimiar/frontend
 # Drop the host lockfile before install: package-lock.json is generated on
@@ -57,6 +63,7 @@ COPY products/nosnolimiar/frontend ./
 # build stage or `npm run build` throws.
 COPY products/nosnolimiar/backend/app/database.py ../backend/app/database.py
 RUN npm run build   # → /app/products/nosnolimiar/frontend/dist
+RUN npm run build:portal   # → /app/products/nosnolimiar/frontend/dist-portal
 
 # ── runtime: API + SPA on one port ──────────────────────────────────────
 FROM noctus-seed-backend-base:dev AS runtime
@@ -76,6 +83,7 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 # Product backend code + the built SPA.
 COPY products/nosnolimiar/backend/ ./products/nosnolimiar/backend/
 COPY --from=frontend-build /app/products/nosnolimiar/frontend/dist ./products/nosnolimiar/frontend/dist
+COPY --from=frontend-build /app/products/nosnolimiar/frontend/dist-portal ./products/nosnolimiar/frontend/dist-portal
 ENV SERVE_SPA_DIR=/app/products/nosnolimiar/frontend/dist
 
 # Non-root user — created LAST (pip install above ran as root, before this).

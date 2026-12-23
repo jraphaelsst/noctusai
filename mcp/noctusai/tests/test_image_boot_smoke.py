@@ -74,3 +74,26 @@ def test_build_script_smokes_every_image_before_the_push_section():
     assert src.index("boot_smoke() {") < src.index("# ── 3. login + push")
     assert "--network none" in src and "image_boot_smoke.py" in src
     assert "-e REDIS_URL=" in src  # no service reachable ⇒ declare no Redis
+
+
+# ── a second web app in the same image (a companion container runs it) ──────
+
+_OK = ("from fastapi import FastAPI\napp = FastAPI()\n"
+       "@app.get('/api/health')\ndef h():\n    return {'status': 'ok'}\n")
+
+
+def test_a_second_app_is_smoked_too(tmp_path):
+    cwd = _backend(tmp_path, _OK)
+    (cwd / "app/door_main.py").write_text(_OK + "@app.get('/')\ndef page():\n    return 'site'\n")
+    r = _run(cwd)
+    assert r.returncode == 0, r.stderr
+    assert "app.main" in r.stdout and "app.door_main" in r.stdout
+
+
+def test_a_second_app_without_its_bundle_fails(tmp_path):
+    cwd = _backend(tmp_path, _OK)
+    (cwd / "app/door_main.py").write_text(
+        _OK + "@app.get('/')\ndef page():\n    raise RuntimeError('StaticFiles directory does not exist')\n")
+    r = _run(cwd)
+    assert r.returncode == 1
+    assert "app.door_main" in r.stderr and "does not exist" in r.stderr

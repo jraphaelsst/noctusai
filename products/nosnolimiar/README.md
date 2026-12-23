@@ -54,14 +54,14 @@ Segundo app ASGI sobre a mesma imagem e o mesmo schema: `app.portal_main:app`. M
 | `NOSNOLIMIAR_NOTICE_PHONE` | WhatsApp (E.164) que recebe os avisos do Entre Sessões; vazio = aviso registrado como falho, o sino continua |
 | `NOSNOLIMIAR_PORTAL_URL` | endereço público do app da paciente (links de convite); default `https://entresessoes.noctusai.com` |
 | `NOSNOLIMIAR_PORTAL_SPA_DIR` | bundle do app da paciente (default `frontend/dist-portal`) |
-| `NOCTUS_FIELD_CRYPTO_KEYS_FILE` | arquivo das chaves-mestras que cifram o que a paciente escreve (os dois apps; default `/run/secrets/noctus_field_crypto_keys`) |
+| `NOCTUS_FIELD_CRYPTO_KEYS_FILE` | arquivo das chaves-mestras que cifram o que a paciente escreve (os dois apps; criar, conferir e recuperar: `app/portal/key_ops.py`, roteiro em `projects/entre-sessoes/RELEASE.md`; default `/run/secrets/noctus_field_crypto_keys`) |
 | `NOSNOLIMIAR_AGENT_KEY` | chave da definição de agente do Contexto (default `nosnolimiar-leads`) |
 
 ## Rodando
 
 ```bash
 uvicorn app.main:app --reload --port 8020 --app-dir products/nosnolimiar/backend
-uvicorn app.portal_main:app --reload --port 8021 --app-dir products/nosnolimiar/backend   # Entre Sessões
+uvicorn app.portal_main:app --reload --port 8022 --app-dir products/nosnolimiar/backend   # Entre Sessões
 cd products/nosnolimiar/frontend && npm run dev
 ```
 

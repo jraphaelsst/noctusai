@@ -1,14 +1,16 @@
 """
 Entre Sessões -- the PATIENTS' app. A second ASGI app over the same image, product and schema as `app.main`.
 
-Run with: uvicorn app.portal_main:app --reload --port 8021
+Run with: uvicorn app.portal_main:app --reload --port 8022
 
 It mounts `/api/portal/*` and the health probes, and nothing else: no staff router, no scheduler, no `team`, none of the
 routers the factory adds by itself (`platform_routers=False`). The boot FAILS if the route table is not exactly
-`PORTAL_ROUTES`. Its container gets a named list of environment variables, never the platform's `.env`.
+`PORTAL_ROUTES`, and in a deploy when the container holds a staff variable (`app/portal/container.py`) or lacks one it
+cannot work without. Its container gets a named list of environment variables, never the platform's `.env`.
 """
 from __future__ import annotations
 
+import os
 from typing import Any, Optional
 
 from fastapi import FastAPI
@@ -20,6 +22,7 @@ from noctusai_lib.domain.client_portal import (
 from noctusai_seed import create_product_app
 
 from app.config import settings
+from app.portal.container import refuse_staff_variables
 from app.portal.diary_router import DIARY_ROUTES, create_diary_router
 from app.portal.finance import FINANCE_ROUTES, create_finance_router
 from app.portal.wiring import CLINIC_NAME, PORTAL_APP_NAME, PortalWiring, production_wiring
@@ -53,6 +56,8 @@ def build_portal_app(wiring: Optional[PortalWiring] = None, *, spa_dir: Optional
         limiter=rate_limiter,
         standard_routers=["health"],
         platform_routers=False,
+        # Without these the process still starts, answers /api/health with 200 and serves no patient.
+        required_prod_config=["SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "JWT_SECRET"],
         routers=[
             *create_portal_identity_routers(**common, forget_token=w.forget_token), create_portal_profile_router(**common),
             create_portal_sessions_router(gates=w.gates, reschedule_factory=w.reschedule_factory, config=w.config,
@@ -70,4 +75,5 @@ def build_portal_app(wiring: Optional[PortalWiring] = None, *, spa_dir: Optional
     return app
 
 
+refuse_staff_variables(os.environ)
 app = build_portal_app()

@@ -36,6 +36,8 @@ class Host:
             if self.marker_rc not in (0, 1):
                 return (self.marker_rc, "", "ssh: connection reset")
             return ((0, "\n".join(self.marker) + "\n", "") if self.marker else (1, "", "No such file"))
+        if cmd == ["cat", BASE]:
+            return (0, "services:\n  core:\n    image: x/noctus-core:latest\n", "")
         if cmd[0] == "cat":
             body = "".join(f"  {svc}:\n    env_file:\n      - ./redis-auth/env/{svc}.env\n" for svc in sorted(self.listed))
             return (0, f"services:\n{body}\nnetworks:\n  noctus-data:\n", "")
