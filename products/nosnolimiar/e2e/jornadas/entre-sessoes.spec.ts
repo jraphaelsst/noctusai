@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
-import { abrir, chamar, CLINICA, dia, entrarNaClinica, entrarNoServidor, foto, linkDoEmail, mundo, Ouvidos, PACIENTE, porExtenso, palavrasInteiras, semRolagemLateral, SUPABASE, TELA } from "./apoio";
+import { abrir, chamar, CLINICA, dia, entrarNaClinica, entrarNoServidor, foto, guardadoNoBanco, linkDoEmail, mundo, Ouvidos, PACIENTE, porExtenso, palavrasInteiras, semRolagemLateral, SUPABASE, TELA, tokenDoNavegador } from "./apoio";
 
 test.describe.configure({ mode: "serial" });
 
@@ -54,6 +54,25 @@ async function criarConta(page: Page, link: string, quem: { email: string; senha
   await expect(page.getByRole("heading", { name: "Confirme seu e-mail" })).toBeVisible();
 }
 
+/** After an e-mail link the invite asks for the password once (contract §14). */
+async function entrarPeloConvite(page: Page, senha: string): Promise<void> {
+  await expect(page.getByRole("heading", { name: "Agora, entre com sua senha" })).toBeVisible();
+  await page.getByLabel("Senha", { exact: true }).fill(senha);
+  await page.getByRole("button", { name: "Entrar e usar o convite" }).click();
+}
+
+/** From the "new password" link on the screen to the saved password, through her mailbox. */
+async function criarSenhaNova(page: Page, email: string, senha: string): Promise<void> {
+  await page.getByRole("link", { name: "Criar uma senha nova" }).click();
+  await page.getByLabel("E-mail").fill(email);
+  await page.getByRole("button", { name: "Enviar o link" }).click();
+  await expect(page.getByText(/o link chega em alguns minutos/)).toBeVisible();
+  await page.goto(await linkDoEmail(email, "recovery"));
+  await page.getByLabel("Senha nova").fill(senha);
+  await page.getByLabel("Repita a senha").fill(senha);
+  await page.getByRole("button", { name: "Salvar a senha nova" }).click();
+}
+
 /** The last word of the page is the server's: what a screen shows must survive a reload. */
 async function proximaSessao(page: Page, quando: string, hora: string): Promise<void> {
   await page.goto(PACIENTE);
@@ -97,6 +116,16 @@ test("2. patient: invite, account, wait, confirmation, consent, next session", a
   await foto(ana, "2-convite");
   await criarConta(ana, convite, ANA);
   await ana.goto(await linkDoEmail(ANA.email, "signup"));
+
+  // the link proves the mailbox, not the password: the server refuses the invite and the invite stays good
+  await expect(ana.getByRole("heading", { name: "Agora, entre com sua senha" })).toBeVisible();
+  await expect(ana.getByLabel("E-mail")).toHaveValue(ANA.email);
+  const recusado = await chamar(PACIENTE, "POST", "/api/portal/invites/claim", await tokenDoNavegador(ana), { token: convite.split("#")[1] });
+  expect([recusado.status, recusado.corpo.error?.code ?? recusado.corpo.code]).toEqual([409, "ENTRE_COM_SENHA"]);
+  await semRolagemLateral(ana);
+  await foto(ana, "2-senha-depois-do-link", true);
+  await ana.reload(); // she may come back to it later
+  await entrarPeloConvite(ana, ANA.senha);
 
   await expect(ana.getByRole("heading", { name: "Sua conta foi criada" })).toBeVisible();
   await foto(ana, "2-espera");
@@ -143,10 +172,10 @@ test("2b. the mail link in a new tab, the first one closed; the clinic refuses t
   const page = await primeira.context().newPage();
   await primeira.close();
   await page.goto(await linkDoEmail(cida.email, "signup"));
-  await expect(page.getByText(/Seu e-mail foi confirmado/)).toBeVisible();
+  await expect(page.getByText(/Falta um passo\. Abra de novo o link do convite/)).toBeVisible();
   await foto(page, "2b-link-em-outra-aba");
   await page.goto(link);
-  await page.getByRole("button", { name: "Ligar esta conta ao convite" }).click();
+  await entrarPeloConvite(page, cida.senha);
   await expect(page.getByRole("heading", { name: "Sua conta foi criada" })).toBeVisible();
   await dona.goto(`${CLINICA}${ficha}?aba=acesso`);
   await dona.getByRole("button", { name: "Recusar conta" }).click();
@@ -156,6 +185,58 @@ test("2b. the mail link in a new tab, the first one closed; the clinic refuses t
   await expect(page.getByRole("heading", { name: "Falta ligar sua conta" })).toBeVisible();
   await page.context().close();
 });
+
+for (const antes of [true, false]) {
+  test(`2c. a password planted on her address ${antes ? "before" : "after"} the invite is dead once she is in`, async ({ browser }) => {
+    const ela = { nome: antes ? "Dora Quarta Paciente" : "Eva Quinta Paciente", email: antes ? "dora@paciente.test" : "eva@paciente.test", senha: "escada-verde-31" };
+    const plantada = "senha-de-outra-pessoa-1", nova = "telhado-claro-58", ultima = "varanda-longa-93";
+    const cabecalhos = { "Content-Type": "application/json", apikey: mundo.publishable };
+    const plantar = async () => expect((await fetch(`${SUPABASE}/auth/v1/signup`, { method: "POST", headers: cabecalhos, body: JSON.stringify({ email: ela.email, password: plantada }) })).status).toBe(200);
+    const ficha = await criarPaciente(dona, ela.nome);
+    if (antes) await plantar();
+    const link = await criarConvite(dona, ficha);
+    if (!antes) await plantar();
+
+    const page = await abrir(browser, ouvidos, "plantada", TELA.celular);
+    await criarConta(page, link, ela); // the auth service keeps the first password and says nothing
+    await page.goto(await linkDoEmail(ela.email, "signup"));
+    await entrarPeloConvite(page, ela.senha);
+    await expect(page.getByText(/este e-mail pode já ter tido outra/)).toBeVisible();
+    await foto(page, `2c-senha-recusada-${antes ? "antes" : "depois"}`, true);
+
+    // her click on the confirmation link made the planted password work: the other person is inside her login
+    const intrusa = (await entrarNoServidor(ela.email, plantada)) as { access_token: string; refresh_token: string };
+    const comAIntrusa = await chamar(PACIENTE, "POST", "/api/portal/invites/claim", intrusa.access_token, { token: "um-convite-que-ela-nao-tem" });
+    expect(comAIntrusa.status).toBe(404); // but holds no invite
+
+    await criarSenhaNova(page, ela.email, nova);
+    await expect(page.getByText("Senha nova salva.")).toBeVisible();
+    // one more mail link, asked for before the invite is used
+    await fetch(`${SUPABASE}/auth/v1/recover?redirect_to=${PACIENTE}/recuperar-senha`, { method: "POST", headers: cabecalhos, body: JSON.stringify({ email: ela.email }) });
+    const linkVelho = await linkDoEmail(ela.email, "recovery");
+    await entrarPeloConvite(page, nova);
+    if (antes) {
+      // an address that already had an account: every old way in is closed, her own included
+      await expect(page.getByRole("heading", { name: "Falta confirmar que é você" })).toBeVisible();
+      await foto(page, "2c-reautenticar", true);
+      await expect(entrarNoServidor(ela.email, nova)).rejects.toThrow(/invalid_credentials/);
+      const velho = await fetch(linkVelho, { redirect: "manual" });
+      expect(velho.headers.get("location")).toContain("otp_expired");
+      await criarSenhaNova(page, ela.email, ultima);
+    }
+    await expect(page.getByRole("heading", { name: "Sua conta foi criada" })).toBeVisible();
+
+    await expect(entrarNoServidor(ela.email, plantada)).rejects.toThrow(/invalid_credentials/);
+    const renovar = await fetch(`${SUPABASE}/auth/v1/token?grant_type=refresh_token`, { method: "POST", headers: cabecalhos, body: JSON.stringify({ refresh_token: intrusa.refresh_token }) });
+    expect(renovar.status).toBe(400);
+    // the validator may remember a token it already checked for up to 30 s (token_cache.py, the owner's trade-off): in that
+    // window it opens no data, and after it the token is dead
+    expect([401, 403]).toContain((await chamar(PACIENTE, "GET", "/api/portal/diary", intrusa.access_token)).status);
+    await expect.poll(async () => (await chamar(PACIENTE, "GET", "/api/portal/me", intrusa.access_token)).status, { timeout: 40_000 }).toBe(401);
+    await entrarNoServidor(ela.email, antes ? ultima : nova); // and hers opens
+    await page.context().close();
+  });
+}
 
 test("3. seven steps, leave half way, conclude; only who was authorised reads", async ({ browser }) => {
   await ana.getByRole("link", { name: "Escrever um registro" }).click();
@@ -219,6 +300,11 @@ test("3. seven steps, leave half way, conclude; only who was authorised reads", 
   for (const texto of [TEXTO.antes, TEXTO.mente, "Tristeza", TEXTO.resposta, "Lembrei de uma situação que vivi.", "Sim"]) await expect(lido.getByText(texto, { exact: true })).toBeVisible();
   await semRolagemLateral(terapeuta);
   await foto(terapeuta, "3-leitura-390", true);
+
+  // in the database neither what she typed nor what she picked can be read (contract §14, AC25)
+  const linha = JSON.parse(guardadoNoBanco(`SELECT row_to_json(d) FROM nosnolimiar.diary_entries d WHERE id = '${registro.split("/").at(-1)}'`)) as Record<string, unknown>;
+  for (const coluna of ["happened", "mind", "answer", "emotions", "question_id", "awakened_ids", "bring"]) expect(String(linha[coluna]), coluna).toMatch(/^[^\s]{40,}$/);
+  expect(JSON.stringify(linha)).not.toMatch(/tristeza|irm[ãa]|casa antiga|desenhar|"p\d+"|"sim"/i);
 
   // an administrator, and the owner herself, without the grant
   const admin = await entrarNaClinica(browser, ouvidos, "admin");
@@ -363,6 +449,16 @@ test("5. rescheduling: free hour confirmed, text answered, counter-proposal acce
   expect(agora.filter((e) => e.kind === "sessao" && e.status === "agendada").map((e) => e.quando)).toEqual([`${dia(7)}T11:00`]);
   expect(agora.filter((e) => e.kind === "livre").map((e) => e.quando)).toEqual([`${LIVRE_SEMANAL}T15:00`, `${LIVRE_UNICO}T16:00`, `${dia(11)}T15:00`]);
   expect(await horariosLivres()).toEqual([`${LIVRE_SEMANAL}T15:00`, `${LIVRE_UNICO}T16:00`, `${dia(11)}T15:00`]);
+  // a session that moved counts once in the month, where it now is
+  const { access_token } = await entrarNoServidor(mundo.equipe.dona.email, mundo.equipe.dona.senha);
+  let movidas = 0;
+  for (const mes of new Set([dia(0), dia(7), dia(14)].map((d) => d.slice(0, 7)))) {
+    const { corpo } = await chamar(CLINICA, "GET", `/api/clients/summary?month=${mes}`, access_token);
+    const { sessions, by_status } = corpo.data as { sessions: number; by_status: Record<string, number> };
+    movidas += by_status.remarcada;
+    expect(sessions, mes).toBe(Object.values(by_status).reduce((a, b) => a + b, 0) - by_status.remarcada);
+  }
+  expect(movidas).toBeGreaterThan(1);
   await celular.goto(`${CLINICA}/pacientes/agenda?v=lista&d=${dia(0)}`);
   await expect(celular.getByRole("button", { name: /Livre/ }).first()).toBeVisible();
   await semRolagemLateral(celular);
@@ -427,7 +523,9 @@ test("7. isolation between patients and between the two apps", async ({ browser 
   await criarConta(bia, convite, BIA);
   const aba = await bia.context().newPage();
   await aba.goto(await linkDoEmail(BIA.email, "signup"));
-  await expect(bia.getByRole("heading", { name: "Sua conta foi criada" })).toBeVisible(); // the first tab goes on by itself
+  await expect(aba.getByText(/Falta um passo\. Abra de novo o link do convite/)).toBeVisible();
+  await entrarPeloConvite(bia, BIA.senha); // the first tab, still open, is where she goes on
+  await expect(bia.getByRole("heading", { name: "Sua conta foi criada" })).toBeVisible();
   await aba.goto(convite); // and the used link, opened again, leads to her account too
   await expect(aba.getByRole("heading", { name: "Sua conta foi criada" })).toBeVisible();
   await bia.close();
@@ -494,8 +592,9 @@ test("7. isolation between patients and between the two apps", async ({ browser 
     if (r.status < 300) abertas.push(rota);
     expect(JSON.stringify(r.corpo), rota).not.toMatch(/Ana Paciente|ana@|Segredo/);
   }
-  // these five answer about the caller alone (her own empty bell, her own account); a sixth is a finding
-  expect(abertas).toEqual(["/api/auth/mfa/status", "/api/health", "/api/me/access", "/api/notificacoes", "/api/notificacoes/contagem"]);
+  // these six answer about the caller alone (her own empty bell, her own account, no organisation); a seventh is a finding
+  expect(abertas).toEqual(["/api/auth/mfa/status", "/api/health", "/api/me/access", "/api/me/org-choices", "/api/notificacoes", "/api/notificacoes/contagem"]);
+  expect((await chamar(CLINICA, "GET", "/api/me/org-choices", doToken)).corpo.orgs).toEqual([]);
   expect((await chamar(CLINICA, "GET", "/api/notificacoes", doToken)).corpo.data).toEqual([]);
   for (const rota of ["/api/portal/me", "/api/portal/diary", "/api/portal/sessions"]) {
     for (const token of [undefined, doToken, daDona]) expect((await chamar(CLINICA, "GET", rota, token)).status, `clinic app ${rota}`).toBe(404);
@@ -509,25 +608,119 @@ test("7. isolation between patients and between the two apps", async ({ browser 
 });
 
 test("8. the bell opens the right page", async () => {
-  // the staff app's scheduler moves the notices once a minute
+  // the staff app's scheduler moves the notices once a minute; the bell shows the newest 10
   const { access_token } = await entrarNoServidor(mundo.equipe.dona.email, mundo.equipe.dona.senha);
-  const paginas: [string, string][] = [
-    ["Pedido de remarcação", "/pacientes/remarcacoes"], ["Remarcação aceita", "/pacientes/remarcacoes"], ["Nova anotação", `${fichaDaAna}?aba=anotacoes`],
-    ["Anotação alterada", `${fichaDaAna}?aba=anotacoes`], ["Anotação apagada", `${fichaDaAna}?aba=anotacoes`], ["Acesso para confirmar", `/pacientes/[0-9a-f-]{36}?aba=acesso`],
-  ];
-  const chegaram = async () => JSON.stringify((await chamar(CLINICA, "GET", "/api/notificacoes?page_size=50", access_token)).corpo);
-  await expect.poll(async () => { const t = await chegaram(); return paginas.filter(([titulo]) => !t.includes(`"${titulo}"`)); }, { timeout: 100_000, intervals: [3_000] }).toEqual([]);
-  for (const [titulo, pagina] of paginas) {
+  const noSino = async (titulos: string[]) => {
+    const ler = async () => JSON.stringify((await chamar(CLINICA, "GET", "/api/notificacoes?page_size=10", access_token)).corpo);
+    await expect.poll(async () => { const t = await ler(); return titulos.filter((titulo) => !t.includes(`"${titulo}"`)); }, { timeout: 100_000, intervals: [3_000] }).toEqual([]);
+  };
+  const abrir = async (titulo: string, pagina: string) => {
     await dona.goto(CLINICA);
     await dona.getByRole("button", { name: "Notificacoes" }).click();
     const aviso = dona.getByRole("link").filter({ has: dona.getByText(titulo, { exact: true }) }).first();
     await expect(aviso).toBeVisible();
-    await expect(aviso).not.toContainText(/Ana|Beatriz/); // neutral
+    await expect(aviso).not.toContainText(new RegExp(`Ana|Beatriz|${mundo.equipe.admin.nome}|${mundo.equipe.terapeuta.nome}`)); // neutral
     if (titulo === "Pedido de remarcação") await foto(dona, "8-sino");
     await aviso.click();
     await expect(dona).toHaveURL(new RegExp(`^${CLINICA}${pagina.replace("?", "\\?")}$`));
+  };
+  const paginas: [string, string][] = [
+    ["Pedido de remarcação", "/pacientes/remarcacoes"], ["Remarcação aceita", "/pacientes/remarcacoes"], ["Nova anotação", `${fichaDaAna}?aba=anotacoes`],
+    ["Anotação alterada", `${fichaDaAna}?aba=anotacoes`], ["Anotação apagada", `${fichaDaAna}?aba=anotacoes`], ["Acesso para confirmar", `/pacientes/[0-9a-f-]{36}?aba=acesso`],
+  ];
+  await noSino(paginas.map(([titulo]) => titulo));
+  for (const [titulo, pagina] of paginas) {
+    await abrir(titulo, pagina);
     await expect(dona.getByTestId(pagina.endsWith("remarcacoes") ? "remarcacoes-page" : pagina.endsWith("acesso") ? "acesso-da-paciente" : "anotacoes-da-paciente")).toBeVisible();
   }
+  // a new reader is announced to every administrator, without a name
+  await dona.goto(`${CLINICA}/configuracoes/leitura`);
+  await dona.getByRole("button", { name: `Autorizar leitura de ${mundo.equipe.admin.nome}` }).click();
+  await dona.getByRole("button", { name: "Autorizar leitura", exact: true }).click();
+  await expect(dona.getByRole("button", { name: `Autorizar leitura de ${mundo.equipe.admin.nome}` })).toBeHidden();
+  await noSino(["Leitura autorizada"]);
+  await abrir("Leitura autorizada", "/configuracoes/leitura");
+  await expect(dona.getByTestId("leitura-page").getByText(mundo.equipe.admin.nome)).toBeVisible();
+});
+
+test("9. platform support, inside the clinic, cannot move anyone's access", async ({ browser }) => {
+  const suporte = await entrarNaClinica(browser, ouvidos, "suporte");
+  await suporte.getByRole("button", { name: "Clinica de Teste", exact: true }).click();
+  const semAcesso = await criarPaciente(dona, "Flora Sexta Paciente");
+  const recusa = suporte.getByText("Só quem administra esta clínica pode mudar o acesso da paciente. O suporte não pode fazer isto.");
+  await suporte.goto(`${CLINICA}${semAcesso}?aba=acesso`);
+  await expect(suporte.getByText("Sem acesso", { exact: true })).toBeVisible(); // support does see the state
+  await suporte.getByRole("button", { name: "Criar link de convite" }).click();
+  await expect(recusa).toBeVisible();
+  await foto(suporte, "9-suporte-recusado");
+  await suporte.goto(`${CLINICA}${fichaDaAna}?aba=acesso`);
+  await suporte.getByRole("button", { name: "Suspender acesso" }).click();
+  await suporte.getByRole("dialog").getByRole("button", { name: "Suspender acesso" }).click();
+  await expect(recusa).toBeVisible();
+  await suporte.getByRole("button", { name: "Apagar anotações e acesso" }).click();
+  await suporte.getByLabel("Digite APAGAR para continuar").fill("APAGAR");
+  await suporte.getByRole("button", { name: "Apagar para sempre" }).click();
+  await expect(recusa).toBeVisible();
+
+  // every button, straight at the API with the same session; the clinic's own admin is the proof that the door exists
+  const token = await suporte.evaluate(() => Object.keys(localStorage).map((k) => { try { return JSON.parse(localStorage.getItem(k)!).access_token; } catch { return undefined; } }).find(Boolean)) as string;
+  const id = idDe(fichaDaAna);
+  expect((await chamar(CLINICA, "GET", `/api/portal-admin/clients/${id}/access`, token)).status).toBe(200);
+  for (const [metodo, rota] of [["POST", "invite"], ["DELETE", "invite"], ["POST", "access/confirm"], ["POST", "access/reject"], ["POST", "suspend"], ["POST", "reactivate"], ["DELETE", "portal-data"]])
+    expect((await chamar(CLINICA, metodo, `/api/portal-admin/clients/${id}/${rota}`, token, metodo === "POST" ? {} : undefined)).status, `${metodo} ${rota}`).toBe(403);
+  for (const [metodo, quem] of [["PUT", "suporte"], ["DELETE", "terapeuta"]] as const)
+    expect((await chamar(CLINICA, metodo, `/api/portal-admin/clinicians/${mundo.equipe[quem].id}`, token, metodo === "PUT" ? {} : undefined)).status, `${metodo} clinicians`).toBe(403);
+  expect((await chamar(CLINICA, "GET", `/api/portal-admin/clients/${id}/diary`, token)).status).toBe(403);
+  await suporte.context().close();
+  const admin = await entrarNaClinica(browser, ouvidos, "admin");
+  await admin.goto(`${CLINICA}${fichaDaAna}?aba=acesso`);
+  await expect(admin.getByText("Acesso ativo")).toBeVisible(); // nothing moved
+  await admin.getByRole("button", { name: "Suspender acesso" }).click();
+  await admin.getByRole("dialog").getByRole("button", { name: "Suspender acesso" }).click();
+  await expect(admin.getByText("Acesso suspenso", { exact: true })).toBeVisible();
+  await ana.goto(PACIENTE);
+  await expect(ana.getByRole("heading", { name: "Seu acesso está pausado" })).toBeVisible();
+  await foto(ana, "9-suspensa");
+  await admin.getByRole("button", { name: "Reativar acesso" }).click();
+  await expect(admin.getByText("Acesso ativo")).toBeVisible();
+  await admin.context().close();
+  await ana.goto(PACIENTE);
+  await expect(ana.getByRole("heading", { name: /Olá, Ana/ })).toBeVisible();
+});
+
+test("10. deleting a patient who still has data in the patients' app is refused, with the way out", async ({ browser }) => {
+  const gil = { nome: "Gilda Setima Paciente", email: "gilda@paciente.test", senha: "mesa-redonda-64" };
+  const ficha = await criarPaciente(dona, gil.nome);
+  const page = await abrir(browser, ouvidos, "gilda", TELA.celular);
+  await criarConta(page, await criarConvite(dona, ficha), gil);
+  await page.goto(await linkDoEmail(gil.email, "signup"));
+  await entrarPeloConvite(page, gil.senha);
+  await expect(page.getByRole("heading", { name: "Sua conta foi criada" })).toBeVisible();
+  await page.context().close();
+
+  const excluir = async () => {
+    await dona.goto(`${CLINICA}${ficha}?aba=dados`);
+    await dona.getByTestId("client-delete").click();
+    await dona.getByRole("button", { name: "Excluir", exact: true }).click();
+  };
+  const resposta = dona.waitForResponse((r) => r.request().method() === "DELETE" && r.url().endsWith(`/api/clients/${idDe(ficha)}`));
+  await excluir();
+  const negada = await resposta;
+  expect(negada.status()).toBe(409);
+  expect(await negada.text()).toContain("TEM_DADOS_NO_PORTAL");
+  const aviso = dona.getByRole("alert").filter({ hasText: "ainda tem conta, anotações ou foto no Entre Sessões" });
+  await expect(aviso).toBeVisible();
+  await foto(dona, "10-excluir-recusado");
+  await aviso.getByRole("link", { name: /Acesso da paciente/ }).click();
+  await expect(dona).toHaveURL(`${CLINICA}${ficha}?aba=acesso`);
+  await dona.getByRole("button", { name: "Apagar anotações e acesso" }).click();
+  await dona.getByLabel("Digite APAGAR para continuar").fill("APAGAR");
+  await dona.getByRole("button", { name: "Apagar para sempre" }).click();
+  await expect(dona.getByText("Sem acesso", { exact: true })).toBeVisible();
+  await excluir();
+  await expect(dona).toHaveURL(`${CLINICA}/pacientes`);
+  await expect(dona.getByText("Flora Sexta Paciente")).toBeVisible(); // the list is there, without her
+  await expect(dona.getByText(gil.nome)).toHaveCount(0);
 });
 
 test("6b. closure request on both sides; the clinic erases; she is out", async () => {
@@ -566,8 +759,8 @@ test("6b. closure request on both sides; the clinic erases; she is out", async (
   await expect(ana.getByRole("heading", { name: "Falta ligar sua conta" })).toBeVisible();
   const { access_token: depois } = await entrarNoServidor(ANA.email, ANA.senha);
   for (const rota of ["/me", "/sessions", "/diary", "/finance"]) expect((await chamar(PACIENTE, "GET", `/api/portal${rota}`, depois)).status, rota).toBe(403);
-  await expect((await lerNaClinica(terapeuta)).getByText(TEXTO.antes)).toBeHidden();
-  await expect(terapeuta.getByText("Ela ainda não concluiu nenhuma anotação.")).toBeVisible();
+  await expect((await lerNaClinica(terapeuta)).getByText("Ela ainda não concluiu nenhuma anotação.")).toBeVisible();
+  await expect(terapeuta.getByText(TEXTO.antes)).toBeHidden();
   // the record of the patient stays, and so does the other patient
   await dona.goto(`${CLINICA}${fichaDaAna}?aba=financeiro`);
   await expect(dona.getByTestId("finance-paid")).toContainText("100,00");
@@ -580,6 +773,7 @@ test("nothing went wrong behind the screens", async ({ browser }) => {
     /^bia: 404 POST \S+\/invites\/inspect$/, // 7: the used invite opened again
     /^bia: 404 GET \S+\/diary\/[0-9a-f-]{36}$/, // 7: Ana's entry, by its address
     /^ana: 404 GET \S+\/diary\/[0-9a-f-]{36}$/, // 4: the page asks once more for the entry she just deleted, then leaves
+    /^dona: 404 GET \S+\/api\/clients\/[0-9a-f-]{36}$/, // 10: the same, on the clinic's side, for the patient just deleted
   ];
   expect(ouvidos.respostas.filter((r) => !esperadas.some((e) => e.test(r)))).toEqual([]);
   expect(ouvidos.respostas.length).toBeLessThanOrEqual(esperadas.length);

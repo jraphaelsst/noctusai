@@ -14,6 +14,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from noctusai_lib.testing.auth_schema import AUTH_LOGIN_TABLES_SQL
+
 REPO = Path(__file__).resolve().parents[4]
 STUBS = REPO / "mcp" / "noctusai" / "node" / "migration_replay" / "stubs.sql"
 SKIPPED = {"core/115_retrieval_organ.sql": "needs pgvector, which this server does not have; no Entre Sessões code reads it"}
@@ -26,11 +28,12 @@ ALTER TABLE auth.users ADD COLUMN encrypted_password text, ADD COLUMN banned_unt
 CREATE UNIQUE INDEX ON auth.users (lower(email));
 ALTER TABLE auth.identities ADD COLUMN created_at timestamptz DEFAULT now(), ADD COLUMN last_sign_in_at timestamptz DEFAULT now();
 ALTER TABLE auth.identities ADD FOREIGN KEY (user_id) REFERENCES auth.users (id) ON DELETE CASCADE;
-CREATE TABLE auth.sessions (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES auth.users (id) ON DELETE CASCADE,
-  created_at timestamptz DEFAULT now(), amr jsonb NOT NULL DEFAULT '[]');
-CREATE TABLE auth.refresh_tokens (
-  token text PRIMARY KEY, session_id uuid NOT NULL REFERENCES auth.sessions (id) ON DELETE CASCADE, revoked boolean DEFAULT false);
+""" + AUTH_LOGIN_TABLES_SQL + """
+-- what the local auth server keeps besides the columns above
+ALTER TABLE auth.sessions ADD COLUMN created_at timestamptz DEFAULT now(), ADD COLUMN amr jsonb NOT NULL DEFAULT '[]';
+ALTER TABLE auth.refresh_tokens ADD COLUMN revoked boolean DEFAULT false;
+ALTER TABLE auth.one_time_tokens ADD COLUMN challenge text, ADD COLUMN created_at timestamptz DEFAULT now();
+ALTER TABLE auth.flow_state ADD COLUMN challenge text, ADD COLUMN method text;
 GRANT USAGE ON SCHEMA public, extensions, auth TO anon, authenticated, service_role;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA auth, extensions TO anon, authenticated, service_role;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;

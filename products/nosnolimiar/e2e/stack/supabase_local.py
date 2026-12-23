@@ -47,8 +47,6 @@ class Auth:
         self._pool = Fila(6, dsn)
         self.secret, self.url = secret, url
         self.mail: list[dict] = []
-        self._links: dict[str, dict] = {}
-        self._codes: dict[str, dict] = {}
         self._otps: dict[str, tuple[str, str]] = {}
 
     def db(self, query: str, *args: Any) -> list[dict]:
@@ -131,7 +129,7 @@ class Auth:
             "session_id": sid, "is_anonymous": False,
         }, self.secret, SIGNED)
         refresh = secrets.token_urlsafe(12)
-        self.db("INSERT INTO refresh_tokens (token, session_id) VALUES (%s, %s)", refresh, sid)
+        self.db("INSERT INTO refresh_tokens (token, user_id, session_id) VALUES (%s, %s, %s)", refresh, str(uid), sid)
         return {"access_token": token, "token_type": "bearer", "expires_in": TOKEN_SECONDS, "expires_at": now + TOKEN_SECONDS, "refresh_token": refresh, "user": user}
 
     def refresh(self, token: str) -> dict:
@@ -152,20 +150,23 @@ class Auth:
     # -- e-mailed links -----------------------------------------------------------------------------------
     def send(self, kind: str, uid: str, email: str, redirect_to: str, challenge: Optional[str]) -> None:
         token = secrets.token_hex(20)
-        self._links[token] = {"kind": kind, "uid": uid, "challenge": challenge, "born": time.time()}
+        # in the table GoTrue uses, so that a credential reset really kills it; a newer link of the same kind replaces the last
+        self.db("DELETE FROM one_time_tokens WHERE user_id = %s AND token_type = %s", uid, kind)
+        self.db("INSERT INTO one_time_tokens (user_id, token_type, token_hash, relates_to, challenge) VALUES (%s, %s, %s, %s, %s)", uid, kind, token, email, challenge)
         link = f"{self.url}/auth/v1/verify?token={token}&type={kind}&redirect_to={redirect_to}"
         self.mail.append({"para": email, "tipo": kind, "link": link})
 
     def follow(self, token: str, redirect_to: str) -> str:
-        found = self._links.pop(token, None)
-        if not found or time.time() - found["born"] > TOKEN_SECONDS:
+        row = self.db("DELETE FROM one_time_tokens WHERE token_hash = %s AND created_at > now() - make_interval(secs => %s) RETURNING user_id, token_type, challenge", token, TOKEN_SECONDS)
+        if not row:
             return f"{redirect_to}?error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired"
-        self.db("UPDATE users SET email_confirmed_at = coalesce(email_confirmed_at, now()) WHERE id = %s", found["uid"])
-        if not found["challenge"]:
-            s = self.open(found["uid"], "otp")
-            return f"{redirect_to}#access_token={s['access_token']}&refresh_token={s['refresh_token']}&expires_in={TOKEN_SECONDS}&token_type=bearer&type={found['kind']}"
+        uid, kind, challenge = str(row[0]["user_id"]), row[0]["token_type"], row[0]["challenge"]
+        self.db("UPDATE users SET email_confirmed_at = coalesce(email_confirmed_at, now()) WHERE id = %s", uid)
+        if not challenge:
+            s = self.open(uid, "otp")
+            return f"{redirect_to}#access_token={s['access_token']}&refresh_token={s['refresh_token']}&expires_in={TOKEN_SECONDS}&token_type=bearer&type={kind}"
         code = str(uuid.uuid4())
-        self._codes[code] = {**found, "method": {"signup": "email/signup"}.get(found["kind"], found["kind"])}
+        self.db("INSERT INTO flow_state (user_id, auth_code, challenge, method) VALUES (%s, %s, %s, %s)", uid, code, challenge, {"signup": "email/signup"}.get(kind, kind))
         return f"{redirect_to}?code={code}"
 
     def mint_link(self, email: str, kind: str) -> dict:
@@ -185,14 +186,14 @@ class Auth:
         return self.open(held[1], "otp")
 
     def exchange(self, code: str, verifier: str) -> dict:
-        flow = self._codes.get(code)
+        flow = next(iter(self.db("SELECT * FROM flow_state WHERE auth_code = %s", code)), None)
         digest = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
         if not flow:
             raise AuthError(404, "flow_state_not_found", "invalid flow state, no valid flow state found")
         if digest != flow["challenge"]:
             raise AuthError(400, "bad_code_verifier", "code challenge does not match previously saved code verifier")
-        del self._codes[code]
-        return self.open(flow["uid"], flow["method"])
+        self.db("DELETE FROM flow_state WHERE id = %s", flow["id"])
+        return self.open(str(flow["user_id"]), flow["method"])
 
 
 def criar(dsn: str, secret: str, url: str, publishable: str, files: Path, schemas: tuple[str, ...]) -> FastAPI:

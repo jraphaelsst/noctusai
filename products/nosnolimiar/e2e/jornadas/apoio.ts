@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 /** What every journey needs: the world, people at a screen of a given size, dates of the clinic, and the ears for what goes wrong. */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -8,9 +9,10 @@ interface Pessoa { id: string; email: string; senha: string; nome: string; org: 
 interface Mundo {
   url: { supabase: string; core: string; clinica: string; paciente: string };
   publishable: string;
+  dsn: string;
   /** Every GET route of the clinic's app. */
   leituras_clinica: string[];
-  equipe: Record<"dona" | "admin" | "terapeuta" | "outra", Pessoa>;
+  equipe: Record<"dona" | "admin" | "terapeuta" | "outra" | "suporte", Pessoa>;
 }
 export const mundo: Mundo = JSON.parse(readFileSync(process.env.MUNDO ?? "", "utf-8"));
 export const { clinica: CLINICA, paciente: PACIENTE, supabase: SUPABASE } = mundo.url;
@@ -87,6 +89,12 @@ export async function linkDoEmail(email: string, tipo: "signup" | "recovery"): P
   if (!achado) throw new Error(`no ${tipo} e-mail for ${email}`);
   return achado.link;
 }
+
+/** The access token of the session this patient's browser holds right now. */
+export const tokenDoNavegador = (page: Page): Promise<string> => page.evaluate(() => JSON.parse(localStorage.getItem("entre-sessoes.auth")!).access_token);
+
+/** What the database really stores, read as its superuser: one JSON text per row. */
+export const guardadoNoBanco = (sql: string): string => execFileSync("psql", [mundo.dsn, "-X", "-A", "-t", "-c", sql], { encoding: "utf8" }).trim();
 
 /** No sideways scroll and nothing wider than the screen. */
 export async function semRolagemLateral(page: Page): Promise<void> {
