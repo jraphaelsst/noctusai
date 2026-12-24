@@ -18,6 +18,7 @@ from noctusai_lib.integrations.cnpj_registry import (
 from noctusai_lib.integrations.storage import FakeStorageBackend
 
 from app.modules.certidoes import registry, service
+from app.modules.certidoes.pedido_estado import dia_local
 from tests.modules.certidoes.test_tjsp_esaj_pedido import (
     AGORA,
     CNPJ,
@@ -168,7 +169,8 @@ class TestPedido:
 
 class TestNuncaRepete:
     def _aguardando(self, **kw) -> dict:
-        hoje = datetime.now(timezone.utc).date()
+        # The service counts the pedido age in the LOCAL (Brazil) day; a UTC date runs a day ahead from 21:00 to 24:00.
+        hoje = dia_local(datetime.now(timezone.utc))
         return _eproc(**{
             "status": "pendente", "pedido_numero": "998877", "pedido_data": hoje.isoformat(),
             "pedido_solicitado_em": f"{hoje}T00:00:00+00:00",
@@ -203,7 +205,7 @@ class TestNuncaRepete:
 
     def test_em_aberto_por_30_dias(self):
         assert service.pedido_em_aberto(self._aguardando())
-        velho = (datetime.now(timezone.utc) - timedelta(days=31)).date().isoformat()
+        velho = (dia_local(datetime.now(timezone.utc)) - timedelta(days=31)).isoformat()
         assert not service.pedido_em_aberto(self._aguardando(pedido_data=velho))
 
     def test_nao_disputa_a_fila_do_esaj(self):
