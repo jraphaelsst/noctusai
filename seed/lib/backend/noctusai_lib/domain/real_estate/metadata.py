@@ -91,7 +91,7 @@ def imovel_to_property_data(imovel: Imovel) -> PropertyData:
 
 
 #: The line above the listing's site link (owner 2026-12-23: every video points people to the site).
-CHAMADA_SITE = "Veja as fotos, o valor e todos os detalhes deste imóvel no site da One:"
+CHAMADA_SITE = "🏡 Para mais informações, visite nosso site e entre em contato!"
 #: The divider between the site link and the listing text.
 DIVISOR = "————————————————"
 
@@ -102,7 +102,8 @@ def build_youtube_metadata(
     """Build YouTube video metadata from CRM property data.
 
     Description standard (owner 2026-12-23): with ``link_site`` (the listing's page on the org's
-    site) it opens with `CHAMADA_SITE`, the link and `DIVISOR`, then the listing block; no
+    site) it opens with a header framed by `DIVISOR` -- `CHAMADA_SITE` and "👉 <link>" (owner wording,
+    2026-12-23) -- then the listing block; no
     "Enviado pelo …" footer. Without a link the listing block stands alone (no broken link).
 
     Returns a dict with ``title``, ``description``, and ``tags`` ready
@@ -112,7 +113,7 @@ def build_youtube_metadata(
 
     desc_parts: list[str] = []
     if link_site:
-        desc_parts.extend([CHAMADA_SITE, link_site, "", DIVISOR, ""])
+        desc_parts.extend([DIVISOR, "", CHAMADA_SITE, f"👉 {link_site}", "", DIVISOR, ""])
     desc_parts.append(prop.title)
     if prop.address:
         desc_parts.append(f"📍 {prop.address}")
