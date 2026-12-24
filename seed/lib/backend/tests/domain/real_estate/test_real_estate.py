@@ -207,14 +207,14 @@ def test_build_youtube_metadata_tags_skip_address_when_absent():
 
 
 def test_build_youtube_metadata_opens_with_site_link_and_divider():
-    """Owner 2026-12-23: call line, the listing's site link, a divider, then the listing block."""
+    """Owner 2026-12-23: a header framed by dividers (call line + the listing's site link), then the listing."""
     from noctusai_lib.domain.real_estate.metadata import CHAMADA_SITE, DIVISOR
 
     link = "https://example.com.br/imovel/ONE10010"
     desc = build_youtube_metadata(_prop_full(), "ONE10010", link_site=link)["description"]
     linhas = desc.split("\n")
-    assert linhas[:5] == [CHAMADA_SITE, link, "", DIVISOR, ""]
-    assert linhas[5] == _prop_full().title
+    assert linhas[:7] == [DIVISOR, "", CHAMADA_SITE, f"👉 {link}", "", DIVISOR, ""]
+    assert linhas[7] == _prop_full().title
     assert "Enviado pelo" not in desc
 
 
