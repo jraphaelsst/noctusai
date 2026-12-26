@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -595,6 +595,82 @@ class TestCriarConsulta:
 # ---------------------------------------------------------------------------
 # POST /consultas/manual
 # ---------------------------------------------------------------------------
+
+
+class TestPreviaConsulta:
+    """`POST /consultas/previa` + `pular_validas` (owner 2026-12-24): the page
+    asks before buying again what this document already holds — never a block,
+    the office re-emits valid certidões on purpose to renew the deadline."""
+
+    HOJE = date.today()
+
+    def _validas(self, db):
+        recente = (self.HOJE - timedelta(days=3)).isoformat()
+        vencida = (self.HOJE - timedelta(days=40)).isoformat()
+        _seed(
+            db,
+            consultas=[
+                _consulta(id="c-velha", documento="123.456.789-01"),
+                _consulta(id="c-outra-org", org_id=OTHER_ORG),
+            ],
+            resultados=[
+                _resultado(id="r1", consulta_id="c-velha", tipo="cnd_federal", status="sucesso",
+                           resultado="negativa", emitida_em=recente),
+                _resultado(id="r2", consulta_id="c-velha", tipo="trf3", status="sucesso",
+                           resultado="negativa", emitida_em=vencida),
+                _resultado(id="r3", consulta_id="c-velha", tipo="cnd_trabalhista_tst", status="processando"),
+                _resultado(id="r4", consulta_id="c-velha", tipo="cenprot", status="erro"),
+                _resultado(id="r5", consulta_id="c-outra-org", org_id=OTHER_ORG, tipo="trt2_digital",
+                           status="sucesso", resultado="negativa", emitida_em=recente),
+            ],
+        )
+
+    def test_lista_so_validas_e_em_emissao_do_mesmo_documento(self, client, certidoes_db):
+        db, _ = certidoes_db
+        self._validas(db)
+        resp = client.post(f"{BASE}/consultas/previa", json={"tipo_documento": "cpf", "documento": "12345678901"})
+        assert resp.status_code == 200
+        itens = {i["tipo"]: i for i in resp.json()["data"]["ja_validas"]}
+        # Valid (3 days) and being emitted count; the 40-day-old one, the error
+        # and the other org's row do not.
+        assert set(itens) == {"cnd_federal", "cnd_trabalhista_tst"}
+        assert itens["cnd_federal"]["situacao"] == "valida"
+        assert itens["cnd_federal"]["vence_em"] == (self.HOJE + timedelta(days=27)).isoformat()
+        assert itens["cnd_trabalhista_tst"]["situacao"] == "em_emissao"
+
+    def test_documento_sem_historico_nao_lista_nada(self, client, certidoes_db):
+        db, _ = certidoes_db
+        _seed(db)
+        resp = client.post(f"{BASE}/consultas/previa", json={"tipo_documento": "cpf", "documento": "98765432100"})
+        assert resp.status_code == 200
+        assert resp.json()["data"]["ja_validas"] == []
+
+    def test_pular_validas_emite_so_as_que_faltam(self, client, certidoes_db, override_service, credenciais):
+        db, _ = certidoes_db
+        self._validas(db)
+        override_service(processar_consulta=AsyncMock())
+        credenciais("tok")
+        resp = client.post(f"{BASE}/consultas", json={
+            "tipo_documento": "cpf", "documento": "12345678901", "nome": "João da Silva", "pular_validas": True,
+        })
+        assert resp.status_code == 200
+        assert resp.json()["data"]["total_certidoes"] == 6
+        # The mock records each inserted row (a list insert is flattened).
+        tipos = {r["tipo"] for r in db.table("certidao_resultados").inserted_payloads}
+        assert "cnd_federal" not in tipos and "cnd_trabalhista_tst" not in tipos
+        assert "trf3" in tipos  # the expired one is bought again
+        assert "pular_validas" not in db.table("certidao_consultas").inserted_payloads[0]
+
+    def test_sem_pular_validas_renova_todas(self, client, certidoes_db, override_service, credenciais):
+        db, _ = certidoes_db
+        self._validas(db)
+        override_service(processar_consulta=AsyncMock())
+        credenciais("tok")
+        resp = client.post(f"{BASE}/consultas", json={
+            "tipo_documento": "cpf", "documento": "12345678901", "nome": "João da Silva",
+        })
+        assert resp.status_code == 200
+        assert resp.json()["data"]["total_certidoes"] == 8
 
 
 class TestCriarConsultaManual:
@@ -1849,6 +1925,7 @@ class TestAuthBoundary:
             ("get", f"{BASE}/consultas"),
             ("post", f"{BASE}/consultas"),
             ("post", f"{BASE}/consultas/manual"),
+            ("post", f"{BASE}/consultas/previa"),
             ("get", f"{BASE}/consultas/consulta-001"),
             ("post", f"{BASE}/consultas/consulta-001/reprocessar"),
             ("post", f"{BASE}/consultas/consulta-001/cancelar"),

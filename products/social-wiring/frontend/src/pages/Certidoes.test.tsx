@@ -43,8 +43,10 @@ const mockMintUrl = vi.fn();
 
 const mockDownloadTranscricaoPdf = vi.fn();
 const mockCopiarTranscricao = vi.fn();
+const mockPrevia = vi.fn();
 
 vi.mock("@/hooks/useCertidoes", () => ({
+  previaConsulta: (...a: any[]) => mockPrevia(...a),
   useMintResultadoUrl: () => ({ mutate: mockMintUrl, isPending: false }),
   useCertidaoConsultas: (...a: any[]) => mockUseCertidaoConsultas(...a),
   useCertidaoConsulta: (...a: any[]) => mockUseCertidaoConsulta(...a),
@@ -167,6 +169,7 @@ const queryStub = (overrides: Record<string, any> = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockPrevia.mockResolvedValue([]);
   mockUseCertidaoConsultas.mockReturnValue(queryStub({ data: pagina([]) }));
   mockUseCertidaoConsulta.mockReturnValue(queryStub({ data: null }));
   mockUseTjspFila.mockReturnValue(queryStub({ data: undefined }));
@@ -717,6 +720,60 @@ describe("Certidoes — nova consulta form", () => {
     expect(payload.genero).toBeUndefined();
     expect(payload.rg).toBeUndefined();
     expect(payload.data_nascimento).toBeUndefined();
+  });
+});
+
+describe("Certidoes — confirm before re-emitting what the person already holds (owner 2026-12-24)", () => {
+  async function preencherEEnviar() {
+    const r = await renderCertidoes();
+    r.fireEvent.click(r.getByText("Nova Consulta"));
+    r.fireEvent.change(r.getByPlaceholderText("Apenas números"), { target: { value: "12345678901" } });
+    r.fireEvent.change(r.getByPlaceholderText("Nome completo ou razão social"), { target: { value: "Maria Souza" } });
+    r.fireEvent.click(r.getByText("Emitir Certidões"));
+    return r;
+  }
+
+  const itens = [
+    { tipo: "cnd_federal", nome: "CND Federal (Receita)", situacao: "valida", emitida_em: "2026-12-20", vence_em: "2027-01-19" },
+    { tipo: "trf3", nome: "TRF3", situacao: "em_emissao", emitida_em: null, vence_em: null },
+  ];
+
+  it("emits straight away when the person holds nothing", async () => {
+    const { waitFor } = await preencherEEnviar();
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
+    expect(mockPrevia).toHaveBeenCalledWith({ tipo_documento: "cpf", documento: "12345678901", incluir_tjsp: false });
+    expect(mockCreate.mock.calls[0][0].pular_validas).toBeUndefined();
+  });
+
+  it("asks first, listing what is held, and emits nothing until the operator picks", async () => {
+    mockPrevia.mockResolvedValue(itens);
+    const { findByTestId, getByText } = await preencherEEnviar();
+    const lista = await findByTestId("reemissao-itens");
+    expect(lista.textContent).toContain("CND Federal (Receita)");
+    expect(lista.textContent).toContain("sendo emitida agora");
+    expect(getByText("Esta pessoa já tem certidões")).toBeTruthy();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('"Emitir só as que faltam" asks the server to skip the held ones', async () => {
+    mockPrevia.mockResolvedValue(itens);
+    const { findByText, fireEvent } = await preencherEEnviar();
+    fireEvent.click(await findByText("Emitir só as que faltam"));
+    expect(mockCreate.mock.calls[0][0]).toMatchObject({ documento: "12345678901", pular_validas: true });
+  });
+
+  it('"Emitir todas de novo" renews everything', async () => {
+    mockPrevia.mockResolvedValue(itens);
+    const { findByText, fireEvent } = await preencherEEnviar();
+    fireEvent.click(await findByText("Emitir todas de novo"));
+    expect(mockCreate.mock.calls[0][0].pular_validas).toBeUndefined();
+  });
+
+  it("a failed check is said and nothing is emitted", async () => {
+    mockPrevia.mockRejectedValue(new Error("rede"));
+    const { waitFor } = await preencherEEnviar();
+    await waitFor(() => expect(mockToastError).toHaveBeenCalled());
+    expect(mockCreate).not.toHaveBeenCalled();
   });
 });
 

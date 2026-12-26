@@ -187,6 +187,31 @@ export interface ConsultaCreateData {
   nome_pai?: string;
   /** Opt-in TJSP automation — omitted/false ⇒ no TJSP resultado is created. */
   incluir_tjsp?: boolean;
+  /** "Emitir só as que faltam": the server re-checks and leaves out what this
+   *  document already holds (valid, being emitted, TJSP pedido waiting). */
+  pular_validas?: boolean;
+}
+
+/** One certidão this CPF/CNPJ already holds — `POST /consultas/previa`. */
+export interface CertidaoJaValida {
+  tipo: string;
+  nome: string;
+  situacao: "valida" | "em_emissao" | "pedido_em_aberto";
+  emitida_em: string | null;
+  vence_em: string | null;
+  pedido_data?: string | null;
+}
+
+/** What a new consulta would buy again (owner 2026-12-24). A one-off check run
+ *  right before emitting, not a cached read: nothing is written, nothing to
+ *  keep in the query cache. */
+export async function previaConsulta(body: {
+  tipo_documento: "cpf" | "cnpj";
+  documento: string;
+  incluir_tjsp?: boolean;
+}): Promise<CertidaoJaValida[]> {
+  const result = await api.post("/api/certidoes/consultas/previa", body);
+  return ((result.data as { ja_validas?: CertidaoJaValida[] })?.ja_validas) ?? [];
 }
 
 /** `POST /consultas/manual`'s body — `ConsultaCreateData` plus an optional,

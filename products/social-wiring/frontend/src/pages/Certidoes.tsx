@@ -109,6 +109,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  previaConsulta,
   useCancelarProcessamento,
   useCertidaoConsulta,
   useCertidaoConsultas,
@@ -120,7 +121,7 @@ import {
   useReprocessarConsulta,
   useTjspFila,
 } from "@/hooks/useCertidoes";
-import type { CertidaoConsulta, ConsultaCreateData } from "@/hooks/useCertidoes";
+import type { CertidaoConsulta, CertidaoJaValida, ConsultaCreateData } from "@/hooks/useCertidoes";
 import { api } from "@/lib/api";
 import { apiUrl } from "@/lib/apiBase";
 import { authenticatedFetch, downloadFile, triggerBlobDownload } from "@/lib/file-download";
@@ -304,8 +305,30 @@ export default function Certidoes() {
       nome_pai: data.nome_pai || undefined,
       incluir_tjsp: incluirTjsp,
     };
+    // [Owner 2026-12-24] Ask before buying again what this person already
+    // holds — never a block: the office re-emits valid certidões on purpose
+    // to renew the deadline. A failed check is said, never skipped silently.
+    setConferindo(true);
+    previaConsulta({ tipo_documento: payload.tipo_documento, documento: payload.documento, incluir_tjsp: incluirTjsp })
+      .then((itens) => {
+        if (itens.length) setReemissao({ payload, itens });
+        else emitir(payload);
+      })
+      .catch((e: unknown) => {
+        toast.error("Não consegui conferir as certidões já emitidas desta pessoa", {
+          description: e instanceof Error ? e.message : "Tente novamente.",
+        });
+      })
+      .finally(() => setConferindo(false));
+  };
+
+  const [conferindo, setConferindo] = useState(false);
+  const [reemissao, setReemissao] = useState<{ payload: ConsultaCreateData; itens: CertidaoJaValida[] } | null>(null);
+
+  const emitir = (payload: ConsultaCreateData) => {
     createMutation.mutate(payload, {
       onSuccess: () => {
+        setReemissao(null);
         setDialogAberto(false);
         reset();
       },
@@ -900,8 +923,8 @@ export default function Certidoes() {
               <Button type="button" variant="outline" onClick={() => setDialogAberto(false)}>
                 Cancelar
               </Button>
-              <Button type="submit" disabled={createMutation.isPending}>
-                {createMutation.isPending ? (
+              <Button type="submit" disabled={createMutation.isPending || conferindo}>
+                {createMutation.isPending || conferindo ? (
                   <>
                     <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                     Iniciando...
@@ -1242,6 +1265,49 @@ export default function Certidoes() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Re-emission confirmation (owner 2026-12-24) */}
+      <AlertDialog open={!!reemissao} onOpenChange={(aberto) => !aberto && setReemissao(null)}>
+        <AlertDialogContent data-testid="confirmar-reemissao">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Esta pessoa já tem certidões</AlertDialogTitle>
+            <AlertDialogDescription>
+              Estas certidões ainda estão válidas ou sendo emitidas. Emitir de novo renova o prazo, mas cada
+              uma é cobrada outra vez.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <ul className="space-y-1 text-sm" data-testid="reemissao-itens">
+            {reemissao?.itens.map((i) => (
+              <li key={i.tipo} className="flex justify-between gap-3">
+                <span>{i.nome}</span>
+                <span className="text-muted-foreground">
+                  {i.situacao === "valida"
+                    ? `válida até ${i.vence_em ? formatDate(i.vence_em) : "—"}`
+                    : i.situacao === "em_emissao"
+                      ? "sendo emitida agora"
+                      : "pedido ao TJSP aguardando"}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={createMutation.isPending}>Cancelar</AlertDialogCancel>
+            <Button
+              variant="outline"
+              disabled={createMutation.isPending}
+              onClick={() => reemissao && emitir({ ...reemissao.payload, pular_validas: true })}
+            >
+              Emitir só as que faltam
+            </Button>
+            <Button
+              disabled={createMutation.isPending}
+              onClick={() => reemissao && emitir(reemissao.payload)}
+            >
+              Emitir todas de novo
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Delete Confirmation */}
       <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>

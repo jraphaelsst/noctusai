@@ -40,6 +40,20 @@ class ConsultaCreate(StrictHttpModel):
     # email). Off ⇒ no TJSP resultado is created, so nothing is queued or
     # billed for it. The Nova Consulta modal carries the on/off switch.
     incluir_tjsp: bool = False
+    # [Owner 2026-12-24] The page asks before buying again what this document
+    # already holds (`POST /consultas/previa`). True = the operator chose
+    # "emitir só as que faltam": the server re-checks and leaves those tipos
+    # out. False (default) = emit everything, renewals included.
+    pular_validas: bool = False
+
+
+class PreviaConsultaRequest(StrictHttpModel):
+    """`POST /consultas/previa` — which certidões this CPF/CNPJ already holds
+    (valid, being emitted, or a TJSP pedido waiting) before a new consulta."""
+
+    tipo_documento: Literal["cpf", "cnpj"]
+    documento: str = Field(..., min_length=11, max_length=18)
+    incluir_tjsp: bool = False
 
 
 class ConsultaManualCreate(ConsultaCreate):

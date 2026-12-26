@@ -92,7 +92,7 @@ from app.modules.certidoes.deps import (
     get_certidoes_service,
     get_storage_backend,
 )
-from app.modules.certidoes import matriz_custom_rows
+from app.modules.certidoes import matriz_custom_rows, reemissao
 from app.modules.certidoes.registry import (
     aplicavel_a_tipo_documento,
     configs_solicitaveis,
@@ -103,6 +103,7 @@ from app.modules.certidoes.registry import (
 from app.modules.certidoes.schemas import (
     ConsultaCreate,
     ConsultaManualCreate,
+    PreviaConsultaRequest,
     ResultadoPatch,
     SituacaoCadastralPatch,
     VincularClienteRequest,
@@ -517,6 +518,24 @@ def listar_consultas(
     }
 
 
+@router.post("/consultas/previa")
+def previa_consulta(
+    body: PreviaConsultaRequest,
+    auth=Depends(get_current_user_org),
+    db=Depends(get_certidoes_client),
+):
+    """What a new consulta for this document would buy again (owner,
+    2026-12-24): the certidões still valid, being emitted, or with a TJSP
+    pedido waiting. Nothing is written; the page shows a confirmation when
+    the list is not empty."""
+    _user, _token, raw_org = auth
+    org_id = coerce_org_uuid(raw_org)
+    tipos = [c["tipo"] for c in configs_solicitaveis(com_tjsp=body.incluir_tjsp)]
+    return success_response({
+        "ja_validas": reemissao.ja_validas(db, org_id, body.tipo_documento, body.documento, tipos),
+    })
+
+
 @router.post("/consultas")
 def criar_consulta(
     body: ConsultaCreate,
@@ -548,6 +567,19 @@ def criar_consulta(
 
     # `incluir_tjsp` is a request switch, not a consulta column.
     configs = configs_solicitaveis(com_tjsp=body.incluir_tjsp)
+    if body.pular_validas:
+        # "Emitir só as que faltam": re-checked here, never trusted from the page.
+        ja = {
+            j["tipo"] for j in reemissao.ja_validas(
+                db, org_id, body.tipo_documento, body.documento, [c["tipo"] for c in configs],
+            )
+        }
+        configs = [c for c in configs if c["tipo"] not in ja]
+        if not configs:
+            raise HTTPException(
+                status_code=409,
+                detail="Todas as certidões desta pessoa já estão válidas ou sendo emitidas.",
+            )
 
     # Auto-link to the single cliente/empresa this document identifies, so the
     # consulta shows on that lead card's Certidões tab (ambiguous -> unlinked).
@@ -556,7 +588,7 @@ def criar_consulta(
     )
 
     consulta_data = {
-        **body.model_dump(mode="json", exclude_none=True, exclude={"incluir_tjsp"}),
+        **body.model_dump(mode="json", exclude_none=True, exclude={"incluir_tjsp", "pular_validas"}),
         "org_id": str(org_id),
         "created_by": str(user.id),
         "status": "pendente",
@@ -706,7 +738,7 @@ def criar_consulta_manual(
     consulta_data = {
         **body.model_dump(
             mode="json", exclude_none=True,
-            exclude={"atendimento_parte_id", "cliente_id", "incluir_tjsp"},
+            exclude={"atendimento_parte_id", "cliente_id", "incluir_tjsp", "pular_validas"},
         ),
         "org_id": str(org_id),
         "created_by": str(user.id),
