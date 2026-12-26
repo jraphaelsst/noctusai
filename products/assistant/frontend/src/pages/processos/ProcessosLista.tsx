@@ -1,6 +1,6 @@
 /**
  * `/processos` -- the module. ONE sidebar link opens it; the tabs are real URLs (`/processos/para-fazer`, `/propostas`, `/vendas`,
- * `/encerrados`, `/financeiro`). A compact header (title + "Nova proposta"), then the tab. The staff opens on "Para fazer".
+ * `/encerrados`, `/financeiro`, `/planilha` = every process one per row with its actions, most advanced stage first). A compact header (title + "Nova proposta"), then the tab. The staff opens on "Para fazer".
  * The tabs a person may see come from the role in `GET /eu` (UX only: the server enforces the same). A corretor sees what the
  * server shows him: his running cases and the closed ones.
  */
@@ -21,6 +21,7 @@ import { LIMITE_SERVIDOR } from "@/processos/components/ListaCasos";
 import { Painel } from "@/processos/components/Painel";
 import { AliquotaDoMes } from "@/processos/components/FinanceiroCard";
 import { ListaCasos } from "@/processos/components/ListaCasos";
+import { PlanilhaProcessos } from "@/processos/components/PlanilhaProcessos";
 import { Estados, ListSkeleton, Meta, PAGE, cx, useAoAbrir } from "@/processos/components/ui";
 
 /** The commission of a sale once it was launched (`versao_financeiro > 0`); null = not launched yet (or not read yet). */
@@ -81,6 +82,7 @@ function FinanceiroGeral() {
 const LEITURA: Record<string, ListaParams> = {
   "para-fazer": { filtro: "comigo", q: "", limite: 30 },
   todos: { filtro: "todos", q: "", limite: 30 },
+  planilha: { filtro: "abertos", q: "", limite: LIMITE_SERVIDOR },
   propostas: { filtro: "abertos", q: "", limite: LIMITE_SERVIDOR },
   vendas: { filtro: "abertos", q: "", limite: LIMITE_SERVIDOR },
   "em-andamento": { filtro: "abertos", q: "", limite: 30 },
@@ -121,6 +123,7 @@ export default function ProcessosLista() {
     { key: "para-fazer", label: "Minhas tarefas", visible: staff, badge: aFazer > 0 ? <span className="-ml-1 rounded-full bg-primary px-2 text-sm font-normal text-primary-foreground">{aFazer}<span className="sr-only"> para fazer</span></span> : undefined,
       render: () => <ListaCasos filtro="comigo" minhas /> },
     { key: "todos", label: "Todos", visible: staff, render: () => <ListaCasos filtro="todos" aba="todos" /> },
+    { key: "planilha", label: "Planilha", visible: staff, render: () => <PlanilhaProcessos /> },
     { key: "painel", label: "Painel", visible: staff, render: () => <Painel /> },
     { key: "propostas", label: "Propostas", visible: staff, render: () => <ListaCasos filtro="abertos" fase="proposta" aba="propostas" /> },
     { key: "vendas", label: "Vendas", visible: staff, render: () => <ListaCasos filtro="abertos" fase="em_andamento" aba="vendas" /> },

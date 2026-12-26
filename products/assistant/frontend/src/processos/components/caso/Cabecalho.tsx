@@ -4,7 +4,7 @@
  * the negotiation, the open stage); every OTHER step the server allows is in "Mais ações" next to the pill, so nothing is out of reach.
  * The buttons come from the server's `passos_possiveis`; this component only decides where they sit.
  */
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { BackLink, DetailTitle, StageBar, WORK_SECONDARY_TRIGGER } from "@noctusai/lib/components";
 
@@ -26,18 +26,43 @@ export const propsDoPasso = (caso: Caso, ctx: PassoCtx) => ({
   contexto: { imovel: caso.titulo, valor: caso.rodadas.length ? caso.rodadas.reduce((a, b) => (b.n > a.n ? b : a)).valor : null, outras: caso.concorrentes },
 });
 
+/** Closes an open menu on a click outside `raiz` or on Escape (the case header's "Mais ações" and each row of the Planilha). */
+export function useFecharFora(aberto: boolean, fechar: () => void, raiz: React.RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e: MouseEvent) => { if (!raiz.current?.contains(e.target as Node)) fechar(); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") fechar(); };
+    document.addEventListener("mousedown", fora);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", fora); document.removeEventListener("keydown", esc); };
+  }, [aberto, fechar, raiz]);
+}
+
+/** The rows of a quiet menu of steps: every step the server allows (the dangerous ones after a line) and the owner's archiving. */
+export function ItensDeAcoes({ passos, caso, ctx, voltarPara }: { passos: Passo[]; caso: Caso; ctx: PassoCtx; voltarPara: string }) {
+  const arquivar = caso.staff && (caso.arquivado ? caso.podeDesarquivar : caso.podeArquivar);
+  return (
+    <>
+      {passos.map((p, i) => (
+        <div key={p.comando + (p.trilha ?? "")} className={cx(p.tipo === "perigo" && i > 0 && passos[i - 1]?.tipo !== "perigo" && "mt-1 border-t border-border pt-1")}>
+          <PassoBotao passo={p} prefixo={`m-${p.comando}`} item {...propsDoPasso(caso, ctx)} />
+        </div>
+      ))}
+      {arquivar ? (
+        <div className={cx(passos.length > 0 && "mt-1 border-t border-border pt-1")}>
+          <ArquivarCaso processoId={ctx.id} desarquivar={!!caso.arquivado} voltarPara={voltarPara} />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 /** The quiet menu. Its rows stay mounted while it is closed, so a row's drawer survives the menu closing. */
 function MaisAcoes({ passos, caso, ctx, voltarPara }: { passos: Passo[]; caso: Caso; ctx: PassoCtx; voltarPara: string }) {
   const [aberto, setAberto] = useState(false);
   const raiz = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!aberto) return;
-    const fora = (e: MouseEvent) => { if (!raiz.current?.contains(e.target as Node)) setAberto(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setAberto(false); };
-    document.addEventListener("mousedown", fora);
-    document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", fora); document.removeEventListener("keydown", esc); };
-  }, [aberto]);
+  const fechar = useCallback(() => setAberto(false), []);
+  useFecharFora(aberto, fechar, raiz);
   // The owner's archiving is not a step of the sale: the server says whether it may (`pode`), also on an ended case.
   const arquivar = caso.staff && (caso.arquivado ? caso.podeDesarquivar : caso.podeArquivar);
   if (!passos.length && !arquivar) return null;
@@ -49,16 +74,7 @@ function MaisAcoes({ passos, caso, ctx, voltarPara }: { passos: Passo[]; caso: C
       </button>
       <div id="mais-acoes" hidden={!aberto} onClick={() => setAberto(false)}
         className="ws-shadow absolute right-0 z-30 mt-2 w-72 max-w-[calc(100vw-2rem)] space-y-0.5 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground">
-        {passos.map((p, i) => (
-          <div key={p.comando + (p.trilha ?? "")} className={cx(p.tipo === "perigo" && i > 0 && passos[i - 1]?.tipo !== "perigo" && "mt-1 border-t border-border pt-1")}>
-            <PassoBotao passo={p} prefixo={`m-${p.comando}`} item {...propsDoPasso(caso, ctx)} />
-          </div>
-        ))}
-        {arquivar ? (
-          <div className={cx(passos.length > 0 && "mt-1 border-t border-border pt-1")}>
-            <ArquivarCaso processoId={ctx.id} desarquivar={!!caso.arquivado} voltarPara={voltarPara} />
-          </div>
-        ) : null}
+        <ItensDeAcoes passos={passos} caso={caso} ctx={ctx} voltarPara={voltarPara} />
       </div>
     </div>
   );

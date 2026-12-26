@@ -64,15 +64,18 @@ export function politicaDoQuadro(from: string, to: string): Veredito {
 
 interface Pendente { card: ProcessoItem; para: string }
 
-export function Quadro({ colunas, minhas, quemCurto }: { colunas: ColunaQuadro[]; minhas: boolean; quemCurto: (id: string | null | undefined, nome: string) => string }) {
-  const navigate = useNavigate();
+/**
+ * The move of ONE card, shared by the board and the Planilha: ask -> the policy -> a reason when going back -> the write. `destinos` lists
+ * where a card may go among `etapas` (nothing for a corretor: only dono/admin move). `dialogo` is the reason dialog (render it once);
+ * `recusa` is the sentence of a refused move (the policy's or the server's).
+ */
+export function useMoverCartao() {
   const papel = usePapel();
   const mover = useMoverEtapa();
   const [pendente, setPendente] = useState<Pendente | null>(null);
   const [recusa, setRecusa] = useState<string | null>(null);
   const equipe = papel === "dono" || papel === "admin";
   const rotulo = (c: string) => STATUS[c]?.rotulo ?? c;
-  const etapas = colunas.map((c) => c.codigo);
 
   const salvar = async (p: ProcessoItem, para: string, motivo?: string): Promise<boolean> => {
     try {
@@ -84,7 +87,7 @@ export function Quadro({ colunas, minhas, quemCurto }: { colunas: ColunaQuadro[]
       return false;
     }
   };
-  /** Every entry point (a drop, the "Mover para…" menu) goes through here: refused on screen, asked for a reason, or saved at once. */
+  /** Every entry point (a drop, the "Mover para…" menu, a row of the Planilha) goes through here: refused on screen, asked for a reason, or saved at once. */
   const pedir = (p: ProcessoItem, para: string) => {
     const v = politicaDoQuadro(codigoDoItem(p), para);
     // This tsconfig has strictNullChecks off, so `!v.allowed` does not narrow the union: read each branch through its own member.
@@ -93,7 +96,26 @@ export function Quadro({ colunas, minhas, quemCurto }: { colunas: ColunaQuadro[]
     if ((v as Extract<Veredito, { allowed: true }>).needsReason) setPendente({ card: p, para });
     else void salvar(p, para);
   };
-  const destinos = (p: ProcessoItem) => (equipe ? etapas.filter((e) => politicaDoQuadro(codigoDoItem(p), e).allowed) : []);
+  const destinos = (p: ProcessoItem, etapas: readonly string[]) => (equipe ? etapas.filter((e) => politicaDoQuadro(codigoDoItem(p), e).allowed) : []);
+  const dialogo = pendente ? (
+    <MotivoMoveDialog
+      open required requiredMessage="Escreva o motivo para continuar."
+      title={`Voltar para ${rotulo(pendente.para)}`}
+      description="Escreva por que o cartão está voltando. Fica registrado no histórico."
+      placeholder="Motivo"
+      confirmLabel="Mover" busy={mover.isPending}
+      onCancel={() => setPendente(null)}
+      onConfirm={async (motivo) => { if (await salvar(pendente.card, pendente.para, motivo)) setPendente(null); }}
+    />
+  ) : null;
+  return { equipe, pedir, destinos, recusa, dialogo, rotulo };
+}
+
+export function Quadro({ colunas, minhas, quemCurto }: { colunas: ColunaQuadro[]; minhas: boolean; quemCurto: (id: string | null | undefined, nome: string) => string }) {
+  const navigate = useNavigate();
+  const { equipe, pedir, destinos: destinosEntre, recusa, dialogo, rotulo } = useMoverCartao();
+  const etapas = colunas.map((c) => c.codigo);
+  const destinos = (p: ProcessoItem) => destinosEntre(p, etapas);
 
   return (
     <>
@@ -110,17 +132,7 @@ export function Quadro({ colunas, minhas, quemCurto }: { colunas: ColunaQuadro[]
         isCardDraggable={(p) => destinos(p).length > 0}
         cardFooter={(p) => <MoveToMenu cardLabel={p.imovel.titulo} options={destinos(p).map((e) => ({ id: e, label: rotulo(e) }))} onPick={(para) => pedir(p, para)} />}
       />
-      {pendente ? (
-        <MotivoMoveDialog
-          open required requiredMessage="Escreva o motivo para continuar."
-          title={`Voltar para ${rotulo(pendente.para)}`}
-          description="Escreva por que o cartão está voltando. Fica registrado no histórico."
-          placeholder="Motivo"
-          confirmLabel="Mover" busy={mover.isPending}
-          onCancel={() => setPendente(null)}
-          onConfirm={async (motivo) => { if (await salvar(pendente.card, pendente.para, motivo)) setPendente(null); }}
-        />
-      ) : null}
+      {dialogo}
     </>
   );
 }
