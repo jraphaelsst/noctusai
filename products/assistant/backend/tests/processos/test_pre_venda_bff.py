@@ -137,6 +137,16 @@ def test_a_lead_document_upload_carries_its_bytes_and_content_type(client, fake_
     assert call.body == dados and call.content_type == "application/pdf" and call.path == f"{CID}/documentos/{DOC}/conteudo"
 
 
+def test_a_scanned_lead_document_over_the_1mb_platform_cap_goes_through(client, fake_sw):
+    # Check-up 2026-12-26: the route had no `_MAX_BODY_PATH_OVERRIDES` entry, so the platform's 1 MB cap refused every
+    # ordinary scanned PDF (2-10 MB) with 413 before the router's own 50 MB bound ran. 300 KB above never crossed it.
+    dados = b"%PDF" + b"x" * 2_000_000
+    resp = client.put(f"/api/pre-venda/{CID}/documentos/{DOC}/conteudo", content=dados, headers={"Content-Type": "application/pdf"})
+    assert resp.status_code == 200
+    (call,) = fake_sw.calls
+    assert call.body == dados
+
+
 def test_a_file_bigger_than_50_mb_never_reaches_sw(client, fake_sw):
     resp = client.put(f"/api/pre-venda/{CID}/documentos/{DOC}/conteudo", content=b"x", headers={"Content-Type": "application/pdf",
                                                                                                "Content-Length": str(51 * 1024 * 1024)})
