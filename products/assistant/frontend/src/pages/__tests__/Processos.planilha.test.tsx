@@ -64,9 +64,10 @@ describe("the Planilha", () => {
     fireEvent.click(within(linhaDe(CASA)!).getByRole("button", { name: /Ações/ }));
     const menu = screen.getByRole("group", { name: "Ações de Casa 2" });
     expect(within(menu).queryByRole("button", { name: "Mover para Documentos" })).toBeNull();   // never the current stage
-    fireEvent.click(within(menu).getByRole("button", { name: "Mover para Registro" }));
-    await waitFor(() => expect(linhaDe(CASA)).toHaveAttribute("data-status", "registro"));
-    expect(chamadas[0]).toMatchObject({ id: CASA, evento: "etapa_movida_manualmente", body: { etapa: "registro" } });
+    expect(within(menu).queryByRole("button", { name: "Mover para Registro" })).toBeNull();      // a cash sale has no Registro track
+    fireEvent.click(within(menu).getByRole("button", { name: "Mover para Escritura" }));
+    await waitFor(() => expect(linhaDe(CASA)).toHaveAttribute("data-status", "escritura"));
+    expect(chamadas[0]).toMatchObject({ id: CASA, evento: "etapa_movida_manualmente", body: { etapa: "escritura" } });
     expect(ordem()).toEqual([CASA, SOBRADO]);                       // now the most advanced: first
   });
 
@@ -81,8 +82,11 @@ describe("the Planilha", () => {
     expect(within(menu).getByRole("button", { name: "Cancelar a venda" })).toBeInTheDocument();
     expect(within(menu).getByRole("button", { name: "Arquivar" })).toBeInTheDocument();      // the owner's, because the server says `pode.arquivar`
 
-    fireEvent.click(within(menu).getByRole("button", { name: "Encerrar a venda" }));
+    expect(within(menu).getByRole("button", { name: "Encerrar a venda" })).toHaveAttribute("aria-disabled", "true");   // the server blocks it: steps missing
+
+    fireEvent.click(within(menu).getByRole("button", { name: "Cancelar a venda" }));
     const dialogo = await screen.findByRole("dialog");
+    fireEvent.change(within(dialogo).getByRole("textbox", { name: /Motivo/ }), { target: { value: "O comprador desistiu" } });
     fireEvent.click(within(dialogo).getByRole("button", { name: "Sim, confirmar" }));
     await waitFor(() => expect(linhaDe(CASA)).toBeNull());          // an ended sale leaves "Em andamento" in the same write
     expect(ordem()).toEqual([SOBRADO]);
