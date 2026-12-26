@@ -380,4 +380,26 @@ class GeradorMinuta:
         return res
 
 
-__all__ = ["GeradorMinuta", "imovel_por_codigo", "montar_dados", "parcelas", "pessoas"]
+#: who asks when the platform itself reads a sale's readiness (no person behind it): never a member, never written anywhere
+LEITOR_DO_SISTEMA = "00000000-0000-4000-8000-00000000c0de"
+
+
+def prontidao_da_minuta(org_id: str, processo_id: str, *, gerador: Optional[GeradorMinuta] = None) -> dict[str, Any]:
+    """READ-ONLY: what 'Gerar minuta' (`POST /{pid}/minuta/gerar`) would still miss for this sale, from the sale + its linked card + its linked
+    people -- exactly `avaliar`'s answer, with no version written and nothing generated. For the platform's own checks (no HTTP route, no MCP
+    tool). `{"pronto": False, "motivo": "proposta_nao_aceita"}` before the proposal is accepted (the generator refuses there)."""
+    if gerador is None:
+        from .deps import get_gerador_minuta, get_servico
+
+        gerador = get_gerador_minuta(get_servico())
+    leitor = Caller(user_id=LEITOR_DO_SISTEMA, org_id=org_id, papel="dono")
+    p = gerador.base.carregar(org_id, processo_id)
+    if not p.existe:
+        raise DomainError(404, "processo_nao_encontrado")
+    if not p.composicao_final:
+        return {"pronto": False, "motivo": "proposta_nao_aceita", "atendimento_vinculado": p.atendimento is not None}
+    leitura = gerador._avaliar(leitor, p)
+    return {"pronto": leitura.pronto, **leitura.publico(), "atendimento": leitura.atendimento, "atendimento_vinculado": p.atendimento is not None}
+
+
+__all__ = ["GeradorMinuta", "LEITOR_DO_SISTEMA", "imovel_por_codigo", "montar_dados", "parcelas", "pessoas", "prontidao_da_minuta"]

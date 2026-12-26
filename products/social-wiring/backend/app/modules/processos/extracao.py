@@ -26,7 +26,7 @@ import json
 import logging
 import time
 import uuid
-from datetime import date
+from datetime import date, datetime, timezone
 from typing import Any, Callable, Optional
 
 from pydantic import ValidationError
@@ -36,7 +36,10 @@ from noctusai_lib.domain.document_extraction import (
     EventLog,
     ExtractionEvent,
     OrcamentoExtracao,
+    PoliticaVarredura,
     executar_sob_orcamento,
+    mesclar_candidatos,
+    varrer,
 )
 from noctusai_lib.domain.document_extraction import (
     Resultado as ResultadoExtracao,  # the organ's outcome enum (`Resultado` here is the command result of `.service`)
@@ -171,28 +174,33 @@ class ExtracaoServico:
         `nova` = an explicit re-read (a fresh extraction id); otherwise the id is the document's own (a double confirm runs once)."""
         p = self._staff(caller, pid)
         row = self._doc(caller, p, doc)
+        if extracao_da_categoria(row.get("categoria")) is None and nova:
+            raise DomainError(409, "documento_nao_extraivel", "Este tipo de documento não tem leitura automática.")
+        return self._pedir(caller.org_id, p.id, row, extracao_id=str(uuid.uuid4()) if nova else str(uuid.uuid5(uuid.UUID(doc), "extracao")),
+                           actor_id=caller.user_id, actor_kind="user")
+
+    def _pedir(self, org: str, pid: str, row: dict[str, Any], *, extracao_id: str, actor_id: Optional[str], actor_kind: str) -> Optional[dict[str, Any]]:
+        """`documento_extracao_solicitada` + the job's arguments; None when the category is not read or this id was already asked."""
         alvo = extracao_da_categoria(row.get("categoria"))
         if alvo is None:
-            if nova:
-                raise DomainError(409, "documento_nao_extraivel", "Este tipo de documento não tem leitura automática.")
             return None
         if row["estado"] != "confirmado":
             raise DomainError(409, "upload_nao_confirmado", "O arquivo ainda não chegou.")
         parte, card_tipo, declarado = alvo
-        extracao_id = str(uuid.uuid4()) if nova else str(uuid.uuid5(uuid.UUID(doc), "extracao"))
+        doc = str(row["documento_id"])
         data = {"documento_id": doc, "extracao_id": extracao_id, "parte": parte, "categoria": row["categoria"], "tipo_documento": card_tipo}
-        out = self.base.store.append(caller.org_id, STREAM, p.id, [NewEvent("documento_extracao_solicitada", data,
+        out = self.base.store.append(org, STREAM, pid, [NewEvent("documento_extracao_solicitada", data,
                                      event_id=str(uuid.uuid5(uuid.UUID(extracao_id), "solicitada")),
-                                     metadata={"actor_id": caller.user_id, "actor_kind": "user", "correlation_id": extracao_id})],
+                                     metadata={"actor_id": actor_id, "actor_kind": actor_kind, "correlation_id": extracao_id})],
                                      expected_version=ANY_VERSION)
         if out.status == "replayed":
             return None
         if out.status != "ok":
-            logger.error("processos: documento_extracao_solicitada refused org=%s status=%s", caller.org_id, out.status)
+            logger.error("processos: documento_extracao_solicitada refused org=%s status=%s", org, out.status)
             raise DomainError(503, "servico_indisponivel")
-        return {"org_id": caller.org_id, "processo_id": p.id, "documento_id": doc, "extracao_id": extracao_id, "parte": parte,
+        return {"org_id": org, "processo_id": pid, "documento_id": doc, "extracao_id": extracao_id, "parte": parte,
                 "categoria": row["categoria"], "card_tipo": card_tipo, "tipo_declarado": declarado, "storage_key": row["storage_key"],
-                "mime": row["mime"], "nome": row["nome"], "actor_id": caller.user_id}
+                "mime": row["mime"], "nome": row["nome"], "actor_id": actor_id}
 
     # ---------------------------------------------------------------- the background job
 
@@ -246,10 +254,8 @@ class ExtracaoServico:
         return "falhou"
 
     def _adiada(self, job: dict[str, Any], base_row: dict[str, Any], *, t0: float, custo: Optional[float]) -> str:
-        """The organ refused the paid read (the org's spend could not be read): nothing was read, nothing is lost -- no sweep covers
-        a processo's documents, so the team asks for a new read (`POST .../extracao`)."""
-        # NOC-REMEDIATE[processo-extracao-sweep]: no recovery sweep re-reads an `adiada` (or interrupted) processo document; only the
-        # manual re-read does. Destination: an `AlvoVarredura` over `processo_documentos` for the organ's `varrer` -- 2026-12-14
+        """The organ refused the paid read (the org's spend could not be read): nothing was read, nothing is lost -- the recovery sweep
+        (`varrer_documentos`) reads it again once the spend can be read; the team may also ask for a new read (`POST .../extracao`)."""
         motivo = ERRO_ORCAMENTO_ESGOTADO
         self.base.repo.gravar_extracao(job["org_id"], {**base_row, "situacao": "adiada", "campos": {}, "modelo": None, "motivo_falha": motivo})
         self._fato(job, "documento_extracao_adiada", {"documento_id": job["documento_id"], "extracao_id": job["extracao_id"], "motivo": motivo})
@@ -380,3 +386,91 @@ def dados_confirmados(confirmacoes: list[dict[str, Any]]) -> dict[str, dict[str,
                 out.setdefault(c["parte"], {})[campo] = {"valor": v["valor"], "origem": v.get("origem"), "em": c.get("confirmado_em"),
                                                          "por": c.get("confirmado_por")}
     return out
+
+
+# ---------------------------------------------------------------- recovery sweep (the seed organ's `varrer`, target `processo_documentos`)
+
+#: one run looks at this many documents at most (the oldest first)
+VARREDURA_LIMITE = 50
+
+
+def _instante(v: Any) -> Optional[datetime]:
+    if v is None:
+        return None
+    if isinstance(v, datetime):
+        return v if v.tzinfo else v.replace(tzinfo=timezone.utc)
+    try:
+        d = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+class AlvoDaVenda:
+    """`AlvoVarredura` over the OPEN sales' confirmed documents of an extractable category: never asked (confirmed before reading existed, or
+    the confirm's request failed), asked and never answered (the process died mid-read), or answered `falhou` / `adiada`. Attempts =
+    `documento_extracao_solicitada` facts of the document (a re-read by the team counts too); past `max_tentativas` the last outcome
+    stays on screen and only the team asks again. Idle = the last request (else the confirmation) older than `stale_apos`."""
+
+    def __init__(self, servico: ExtracaoServico, politica: PoliticaVarredura, agora: Optional[datetime] = None) -> None:
+        self.s, self.politica = servico, politica
+        self.agora = agora or servico.base.clock()
+
+    def candidatos(self, limite: int) -> list[dict[str, Any]]:
+        base, corte = self.s.base, self.agora - self.politica.stale_apos
+        linhas: list[dict[str, Any]] = []
+        for org in base.repo.orgs_com_processos_abertos():
+            try:
+                abertos, _ = base.repo.listar_indice_abertos(org)
+                vendas = base.carregar_varios(org, [r["processo_id"] for r in abertos])
+            except Exception:  # noqa: BLE001 -- one org's read never stops the others; the next run tries again
+                logger.exception("processos: documents of org %s not looked at by the extraction sweep", org)
+                continue
+            for p in vendas:
+                if not p.existe or p.arquivado or p.terminal:
+                    continue
+                docs = [d for d in base.repo.listar_documentos(org, p.id) if d["estado"] == "confirmado" and extracao_da_categoria(d.get("categoria"))]
+                if not docs:
+                    continue
+                lidas: dict[str, list[dict[str, Any]]] = {}
+                for e in base.repo.listar_extracoes(org, p.id):
+                    lidas.setdefault(str(e["documento_id"]), []).append(e)
+                for d in docs:
+                    if (row := self._candidato(org, p, d, lidas.get(str(d["documento_id"]), []), corte)) is not None:
+                        linhas.append(row)
+        return mesclar_candidatos([linhas], limite)
+
+    def _candidato(self, org: str, p: Processo, d: dict[str, Any], lidas: list[dict[str, Any]], corte: datetime) -> Optional[dict[str, Any]]:
+        doc = str(d["documento_id"])
+        pedidos = [e for e in p.eventos if e.tipo == "documento_extracao_solicitada" and e.data.get("documento_id") == doc]
+        if len(pedidos) >= self.politica.max_tentativas:
+            return None
+        respondidas = {str(e["extracao_id"]): e["situacao"] for e in lidas}
+        ultima = respondidas.get(str(pedidos[-1].data.get("extracao_id"))) if pedidos else None
+        if ultima == "concluida":
+            return None
+        desde = _instante(pedidos[-1].em) if pedidos else _instante(d.get("confirmado_em") or d.get("criado_em"))
+        if desde is None or desde > corte:
+            return None
+        return {"id": doc, "org_id": org, "processo_id": p.id, "extracao_tentativas": len(pedidos), "ultima": ultima,
+                "extracao_em": desde.isoformat(), "documento": d}
+
+    def marcar_esgotado(self, row: dict[str, Any], tentativas: int, limite_tentativas: int) -> None:
+        # never reached in practice (`candidatos` leaves an exhausted document out); kept so the organ's contract holds
+        logger.warning("processos: document %s exhausted %d/%d extraction attempts (org %s)", row["id"], tentativas, limite_tentativas, row["org_id"])
+
+    async def retomar(self, row: dict[str, Any]) -> Any:
+        extracao_id = str(uuid.uuid5(uuid.UUID(row["id"]), f"varredura:{row['extracao_tentativas']}"))
+        job = self.s._pedir(row["org_id"], row["processo_id"], row["documento"], extracao_id=extracao_id, actor_id=None, actor_kind="system")
+        if job is None:                                             # this attempt was already asked by another run: it is running there
+            return "ja_pedida"
+        return await asyncio.to_thread(self.s.executar, job)
+
+    def aguardando_orcamento(self, row: dict[str, Any]) -> bool:
+        return row.get("ultima") == "adiada"
+
+
+async def varrer_documentos(servico: ExtracaoServico, *, limite: int = VARREDURA_LIMITE, agora: Optional[datetime] = None) -> dict[str, Any]:
+    """One recovery pass over the open sales' documents (the processos scheduler runs it hourly). Never raises on one document."""
+    politica = PoliticaVarredura()
+    return await varrer(AlvoDaVenda(servico, politica, agora), politica, orcamento=servico.orcamento, limite=limite)

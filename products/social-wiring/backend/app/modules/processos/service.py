@@ -32,7 +32,8 @@ from .errors import DomainError, conflict, forbidden, invalid, lista_422
 from .identidade import Identidade, resolver_papel
 from .repo import ProcessoRepo
 from .vinculo_lead import VinculoDoLead
-from .atendimentos import Atendimento, Atendimentos, escolher_automatico
+from .atendimentos import Atendimento, Atendimentos
+from . import vinculo_automatico
 from . import schemas
 
 logger = logging.getLogger(__name__)
@@ -76,11 +77,13 @@ def _erros_422(exc: ValidationError) -> Exception:
 class ProcessoServico:
     def __init__(self, *, store: Any, cursor: Any, repo: ProcessoRepo, identidade: Identidade, avisos: AvisoService, lead: VinculoDoLead,
                  atendimentos: Optional[Atendimentos] = None, regras_itbi: Optional[dict[str, int]] = None, clock: Optional[Callable[[], datetime]] = None,
-                 leads_sw: Optional[Any] = None, caixas: Optional[Any] = None) -> None:
+                 leads_sw: Optional[Any] = None, caixas: Optional[Any] = None, ler_no_card: Optional[Callable[[str, str, str, str], None]] = None) -> None:
         self.store, self.cursor, self.repo, self.identidade, self.avisos, self.lead = store, cursor, repo, identidade, avisos, lead
         self.atendimentos = atendimentos             # the card hub side of a sale (None = not wired: no sale is linked by itself)
         self.leads_sw = leads_sw                     # the SW people each party is linked to (`leads_das_partes.LeadsSW`; None = not wired)
         self.caixas = caixas                         # the owner boxes a checklist file is filed in (`caixas.Caixas`; None = not wired: it stays on the sale)
+        #: `(org, cliente_id, box document id, tipo)`: asks the card to read a file just filed in a PERSON's box (non-blocking; None = not wired)
+        self.ler_no_card = ler_no_card
         self.teto_metricas = metricas.TETO_CASOS     # cases one `GET /metricas` may read (a DI value: tests lower it)
         self.regras_itbi = dict(regras_itbi if regras_itbi is not None else pack.REGRAS_ITBI)
         self.clock = clock or (lambda: datetime.now(timezone.utc))
@@ -323,7 +326,8 @@ class ProcessoServico:
         ctx = self._ctx(caller, chave, codigo_imovel=body.get("imovel_codigo"))
         dec = domain.decidir_criacao(body, caller, ctx, pid)
         dec.eventos += self._vinculo_automatico(Processo(id=pid, org_id=caller.org_id, imovel_codigo=dec.eventos[0][1].get("imovel_codigo"), caso_id=caso_id),
-                                                refeito=self._ja_gravado(caller.org_id, pid))
+                                                refeito=self._ja_gravado(caller.org_id, pid),
+                                                identidades={"comprador": vinculo_automatico.Identidade(body.get("comprador_documento"), body.get("comprador_nome"))})
         res = self._aplicar(caller, Processo(id=pid, org_id=caller.org_id), dec, chave, ctx, esperado=0, status=201)
         # the link itself is IN the first event (same append); the lead's timeline mirrors it, idempotently, before the key is stored
         self.lead.espelhar(caller.org_id, caso_id, pid, body.get("forma"), agora, chave, str(uuid.uuid5(uuid.UUID(chave), "ev0")), caller.user_id)
@@ -335,22 +339,54 @@ class ProcessoServico:
         eventos = self.store.load(org_id, STREAM, pid).events if self.atendimentos is not None else []
         return domain.fold(org_id, pid, eventos) if eventos else None
 
-    def _vinculo_automatico(self, p: Processo, *, refeito: Optional[Processo] = None) -> list[tuple[str, dict[str, Any]]]:
-        """The link to the card_hub atendimento, recorded in the SAME append as the command that made it possible: only when exactly one open
-        atendimento of the sale's lead is about its property, and only while nobody decided a link yet. A card hub that does not answer never
-        stops a sale: it stays unlinked (the screen says so and the team picks), with the failure in the log. `refeito`: a repeated create must
-        repeat the events it wrote the first time, whatever the card hub says now."""
+    def _vinculo_automatico(self, p: Processo, *, refeito: Optional[Processo] = None, identidades: Optional[dict[str, Any]] = None,
+                            atendimento: Optional[Atendimento] = None) -> list[tuple[str, dict[str, Any]]]:
+        """The links the sale makes BY ITSELF (`vinculo_automatico`), recorded in the SAME append as the command that made them possible. A
+        card hub that does not answer never stops a sale: it stays unlinked (the screen says so and the team picks), with the failure in the
+        log. `refeito`: a repeated create repeats the events it wrote the first time, whatever the card hub says now. `atendimento`: the one
+        the command itself links (the team's pick): only its people are looked at."""
         if refeito is not None:
-            v = refeito.atendimento
-            return [domain.evento_do_vinculo(domain.ATENDIMENTO_VINCULADO, v["atendimento_id"], v["contrato_id"], v["como"], None)] if v else []
-        if self.atendimentos is None or p.atendimento_decidido or not p.caso_id or not p.imovel_codigo:
+            return vinculo_automatico.repetidos(refeito)
+        return self.vinculos_automaticos(p, identidades=identidades, atendimento=atendimento)
+
+    def vinculos_automaticos(self, p: Processo, *, identidades: Optional[dict[str, Any]] = None,
+                             atendimento: Optional[Atendimento] = None) -> list[tuple[str, dict[str, Any]]]:
+        """Rule 1 (the atendimento, while nobody decided one) then rule 2 (the people of each side nobody decided), for the sale as it is.
+        Never raises: what the card hub could not answer is logged and left for the next moment (or the sweep)."""
+        if self.atendimentos is None:
             return []
+        org, eventos = p.org_id, []
+        alvo = atendimento
         try:
-            achado = escolher_automatico(self._atendimentos_do_lead(p), p.imovel_codigo)
+            if alvo is None and p.atendimento:
+                alvo = self.atendimentos.por_id(org, p.atendimento["atendimento_id"])
+            elif alvo is None and not p.atendimento_decidido and p.imovel_codigo:
+                codigo = p.imovel_codigo
+                alvo = vinculo_automatico.escolher_atendimento(self._atendimentos_do_lead(p), lambda: self.atendimentos.do_imovel(org, codigo), codigo)
+                if alvo is not None:
+                    eventos.append(domain.evento_do_vinculo(domain.ATENDIMENTO_VINCULADO, alvo.id, None, vinculo_automatico.COMO, None))
         except Exception:  # noqa: BLE001 -- another module's reads: logged loudly, the sale goes on unlinked and visibly so
-            logger.exception("processos: atendimento of processo %s not looked up (org %s)", p.id, p.org_id)
+            logger.exception("processos: atendimento of processo %s not looked up (org %s)", p.id, org)
             return []
-        return [domain.evento_do_vinculo(domain.ATENDIMENTO_VINCULADO, achado.id, None, "automatico", None)] if achado else []
+        if alvo is None or (p.atendimento_decidido and not p.atendimento and atendimento is None):
+            return eventos
+        try:
+            pessoas = (lambda ids: self.leads_sw.pessoas(org, ids)) if self.leads_sw is not None else None
+            partes, motivos = vinculo_automatico.eventos_das_partes(p, self.atendimentos.partes(org, alvo),
+                                                                    identidades if identidades is not None else self._identidades(p), pessoas)
+        except Exception:  # noqa: BLE001 -- same: the atendimento link stands, the people wait for the next moment
+            logger.exception("processos: parties of processo %s not looked up (org %s)", p.id, org)
+            return eventos
+        for lado, motivo in motivos.items():
+            logger.info("processos: %s of processo %s left for the team (%s)", lado, p.id, motivo)
+        return eventos + partes
+
+    def _identidades(self, p: Processo) -> dict[str, Any]:
+        """What the sale itself knows of the buyer (the name and document typed on the proposal); the seller side is known from the card."""
+        if not p.existe:
+            return {}
+        t = self.repo.textos_do_processo(p.org_id, p.id, ("comprador_nome", "comprador_documento"))
+        return {"comprador": vinculo_automatico.Identidade(cpf=t.get("comprador_documento"), nome=t.get("comprador_nome"))} if t else {}
 
     def _atendimentos_do_lead(self, p: Processo) -> list[Atendimento]:
         if self.atendimentos is None or not p.caso_id:
@@ -446,6 +482,9 @@ class ProcessoServico:
         dec = domain.decidir(evento, body, p, caller, ctx)
         if evento in ("imovel_vinculado", "proposta_aceita"):           # the property arrived, or time passed: one atendimento may fit now
             dec.eventos += self._vinculo_automatico(replace(p, imovel_codigo=dec.eventos[0][1].get("imovel_codigo") or p.imovel_codigo))
+        elif evento in domain.EVENTOS_DO_ATENDIMENTO and ctx.atendimento is not None and any(
+                d.get("atendimento_id") == ctx.atendimento.id for t, d in dec.eventos if t in domain.EVENTOS_DO_ATENDIMENTO):
+            dec.eventos += self._vinculo_automatico(p, atendimento=ctx.atendimento)       # the team picked the card: its people come along
         if evento == "minuta_aprovada":                       # AFTER the role/grant check (403 first); then the version it points at
             from .minuta import MinutaServico
 
@@ -566,10 +605,16 @@ class ProcessoServico:
             if d is None or d.sujeitos is None:
                 continue
             try:
-                self.caixas.guardar(org_id, DOCS_DA_VENDA, r["documento_id"], d, movido=movido, por=por)
+                caixa_id = self.caixas.guardar(org_id, DOCS_DA_VENDA, r["documento_id"], d, movido=movido, por=por)
                 feitos += 1
             except Exception:  # noqa: BLE001 -- same: the file stays on the sale, readable and counted
                 logger.exception("processos: file %s of processo %s not filed in box %s (org %s)", r["documento_id"], pid, d.caixa, org_id)
+                continue
+            if d.caixa == "pessoa" and self.ler_no_card is not None and caixa_id:
+                try:                                                  # the person's card reads it now, not at its next hourly sweep
+                    self.ler_no_card(org_id, str(d.sujeitos.cliente_id), str(caixa_id), d.tipo)
+                except Exception:  # noqa: BLE001 -- the card's own sweep reads it later; logged loudly
+                    logger.exception("processos: card reading of box file %s not started (org %s)", caixa_id, org_id)
         return feitos
 
     def _congelar_aliquota(self, caller: Caller, pid: str) -> None:

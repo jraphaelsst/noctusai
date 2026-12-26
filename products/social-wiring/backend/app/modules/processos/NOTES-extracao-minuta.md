@@ -20,6 +20,13 @@ contrato já existem no `card_hub` (card do atendimento). Estas notas registram 
 - Saída: `IdentityFields` (valor + confiança + rótulo por campo, `error`, `tipo_provavel`, `roteamento.modelo_primario`).
   `identidade_extracao_service._valores_lidos(fields)` converte para as chaves das colunas de `clientes`; endereço vem em `fields.endereco`.
 - `extrair_identidade(...)` do card não serve aqui: está presa a `cliente_documentos` / `clientes` (preenche colunas do cliente).
+- **No ato do upload e depois** (2026-12-26): a confirmação do upload pede a leitura (`documento_extracao_solicitada`) e ela roda em segundo plano.
+  O que não terminou é lido de novo pela varredura `processos_extracao_varredura` (de hora em hora, órgão `varrer`, alvo `processo_documentos`):
+  documento confirmado nunca pedido, pedido sem resposta, `falhou` ou `adiada`, parado há mais de 20 minutos, no máximo 3 pedidos por documento
+  (depois só a equipe pede de novo). Um arquivo guardado na caixa da pessoa pede ao card dela que o leia já (`deps.ler_no_card`), se o card lê
+  aquele tipo e a linha nunca foi lida; os tipos genéricos da venda (`documento_identidade`, `certidao_estado_civil`) o card ainda não lê:
+  `NOC-REMEDIATE[card-le-tipos-da-venda]`, a venda já tem a própria leitura.
+- **Prontidão do contrato sem tela**: `minuta_gerada.prontidao_da_minuta(org, pid)` responde o que `avaliar` listaria como faltando, sem gravar.
 
 ## 3. Gerador de contrato
 
@@ -57,9 +64,16 @@ contrato já existem no `card_hub` (card do atendimento). Estas notas registram 
 - **É um fato da venda**, no stream dela: `atendimento_vinculado` e `vinculo_do_atendimento_corrigido` (`atendimento_id: null` tira a ligação),
   com `atendimento_id`, `contrato_id`, `como` (`automatico` | `escolha_da_equipe`), `anterior_atendimento_id` e quem fez. Só ids e enums. Nunca é
   recalculado numa leitura.
-- **Sozinho, só quando há exatamente um**: entre os atendimentos abertos do lead do caso, o único que trata do imóvel da venda, no registro da
-  proposta, quando o imóvel é vinculado ou quando a proposta é aceita. Nenhum ou vários: a equipe escolhe entre os candidatos (`GET /{pid}/atendimentos?q=`), também nas vendas
-  antigas sem caso. Não há carga em massa.
+- **Sozinho, só quando há exatamente um** (`vinculo_automatico.py`): entre os atendimentos abertos do lead do caso, o único que trata do imóvel da
+  venda; se o lead não tem nenhum atendimento aberto (ou a venda é antiga, sem caso), o único atendimento aberto sobre o imóvel (2026-12-26). Um
+  lead com atendimento aberto de outro imóvel não recebe o card de outra pessoa. Roda no registro da proposta, quando o imóvel é vinculado, quando
+  a proposta é aceita e, de hora em hora, na varredura `processos_vinculo_automatico` (vendas abertas que ninguém tocou; ids de evento derivados da
+  venda e da versão: repetir não grava duas vezes). Nenhum ou vários: a equipe escolhe entre os candidatos (`GET /{pid}/atendimentos?q=`).
+- **As pessoas vêm junto** (2026-12-26): com o atendimento ligado (sozinho ou pela equipe), cada lado sem ninguém, que a equipe nunca mexeu, recebe
+  quem assina naquele lado do card (o titular e os `comprador`; os `proprietario`) como `parte_vinculada_ao_lead{como: automatico}`, no mesmo
+  append. Só quando o que a venda sabe do lado (nome e documento digitados na proposta) aponta para uma dessas pessoas: CPF primeiro, depois o
+  nome exato (sem acento, caixa e espaços). A venda não sabe nada do lado (o vendedor, hoje): o card é o registro. Não bate ou o nome é de duas
+  pessoas: nada é ligado (o motivo vai ao log por código). Pessoa de outra org ou unificada nunca entra.
 - **Porta única**: `atendimentos.py` (`Atendimentos`: Fake + Supabase), sempre por org. De outra org e inexistente são a mesma resposta.
 - **Precedência** (`minuta_atendimento.combinar`): a composição aceita é o preço e o pagamento; o que a equipe confirmou na venda vence nas partes;
   o card só completa. Valores diferentes nos dois lados aparecem em `diferencas`. Pessoa ou imóvel que não é o mesmo para a geração pelo nome.

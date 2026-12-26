@@ -77,6 +77,21 @@ class Atendimento:
 
 
 @dataclass(frozen=True)
+class PessoaDoCard:
+    """One person who SIGNS on a side of the card's negotiation (the titular buys; `atendimento_partes` with the side's main role). Read to link
+    the sale's parties (`vinculo_automatico.partes_do_card`): ids + what a match needs, never stored anywhere."""
+
+    cliente_id: str
+    nome: Optional[str] = None
+    nome_cadastro: Optional[str] = None
+    cpf: Optional[str] = None
+
+
+#: the role that signs on each side of a card's negotiation (`card_hub.compradores_service.PAPEL_PADRAO_POR_LADO`)
+PAPEL_PRINCIPAL = {"comprador": "comprador", "vendedor": "proprietario"}
+
+
+@dataclass(frozen=True)
 class Conferencia:
     """The card's own check before a contract (`service.precondicao_gerar`): readings that contradict each other, and machine readings nobody
     looked at yet. Labels only, never the values."""
@@ -121,6 +136,9 @@ class Atendimentos(Protocol):
     def arquivos(self, org_id: str, atendimento: Atendimento, cliente_ids: Sequence[str], codigo: Optional[str], certidao_ids: Sequence[str]) -> Arquivos:
         """The files the card holds for exactly these people, this property and these certidão results. Ids only; nobody else is read."""
 
+    def partes(self, org_id: str, atendimento: Atendimento) -> dict[str, list[PessoaDoCard]]:
+        """`{lado: [PessoaDoCard]}`: who signs on each side of this atendimento OF THIS ORG (the titular first on the buyer's side)."""
+
     def qualificar(self, org_id: str, pessoas: Sequence[str], empresas: Sequence[str], usuario_id: Optional[str]) -> tuple[dict[str, Any], dict[str, Any]]:
         """`({cliente_id: Pessoa}, {empresa_id: ParteJuridica})`: the card generator's reading of these people and companies OF THIS ORG
         (the ones a sale names -- spouse, procurador, representante, company party -- that its card does not hold). Unknown ids are left out
@@ -147,6 +165,7 @@ class FakeAtendimentos:
     empresas: dict[str, Any] = field(default_factory=dict)              # empresa_id -> the card loader's `ParteJuridica`
     falha: Optional[Exception] = None
     lidos: list[tuple[str, Optional[str]]] = field(default_factory=list)
+    lados: dict[str, dict[str, list[PessoaDoCard]]] = field(default_factory=dict)   # atendimento id -> who signs on each side
 
     def adicionar(self, org_id: str, a: Atendimento, *, leads: Sequence[str] = ()) -> Atendimento:
         self.linhas[(org_id, a.id)] = a
@@ -193,6 +212,11 @@ class FakeAtendimentos:
         tudo = self.guardados[atendimento.id]
         return replace(tudo, clientes={c: t for c, t in tudo.clientes.items() if c in set(cliente_ids)}, imovel=tudo.imovel if codigo else {},
                        certidoes=tudo.certidoes & set(certidao_ids))
+
+    def partes(self, org_id, atendimento):
+        if (org_id, atendimento.id) not in self.linhas:
+            return {}
+        return {lado: list(xs) for lado, xs in self.lados.get(atendimento.id, {}).items()}
 
     def qualificar(self, org_id, pessoas, empresas, usuario_id):
         return ({c: self.qualificados[c] for c in pessoas if c in self.qualificados}, {e: self.empresas[e] for e in empresas if e in self.empresas})
@@ -341,6 +365,24 @@ class SupabaseAtendimentos:
                                         certidoes=[_certidao(x) for x in _certidoes_da_empresa(self.c, org, str(eid))])
         return gente, firmas
 
+    def partes(self, org_id, atendimento):
+        from app.services import table_reads
+
+        org = UUID(org_id)
+        if self.por_id(org_id, atendimento.id) is None:              # of another org (or gone): nobody
+            return {}
+        linhas = [(r["lado"], str(r["cliente_id"])) for r in table_reads.in_batched_rows(self.c, "atendimento_partes", org, "atendimento_id", [atendimento.id])
+                  if r.get("cliente_id") and r.get("papel") == PAPEL_PRINCIPAL.get(r.get("lado"))]
+        if atendimento.cliente_id:
+            linhas.insert(0, ("comprador", atendimento.cliente_id))
+        gente = {str(r["id"]): r for r in table_reads.in_batched_rows(self.c, "clientes", org, "id", sorted({c for _, c in linhas}))}
+        out: dict[str, list[PessoaDoCard]] = {}
+        for lado, cid in dict.fromkeys(linhas):
+            r = gente.get(cid)
+            if r is not None:
+                out.setdefault(lado, []).append(PessoaDoCard(cid, r.get("nome_oficial"), r.get("nome"), r.get("cpf")))
+        return out
+
     def arquivos(self, org_id, atendimento, cliente_ids, codigo, certidao_ids):
         from app.modules.card_hub.financiamento_service import STORE as DO_ATENDIMENTO
         from app.modules.certidoes.service import is_storage_key
@@ -378,4 +420,4 @@ def _por_tipo(linhas: Iterable[dict[str, Any]]) -> dict[str, tuple[str, ...]]:
     return out
 
 
-__all__ = ["Arquivos", "Atendimento", "Atendimentos", "Conferencia", "ContratoDoCard", "FakeAtendimentos", "SupabaseAtendimentos", "canonico", "escolher_automatico"]
+__all__ = ["Arquivos", "Atendimento", "Atendimentos", "Conferencia", "ContratoDoCard", "FakeAtendimentos", "PAPEL_PRINCIPAL", "PessoaDoCard", "SupabaseAtendimentos", "canonico", "escolher_automatico"]

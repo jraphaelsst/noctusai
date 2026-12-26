@@ -55,6 +55,7 @@ def _pg_quote(v: str) -> str:
 class ProcessoRepo(Protocol):
     def gravar_textos(self, org_id: str, processo_id: str, textos: Sequence[Any], por: Optional[str]) -> None: ...
     def ler_textos(self, org_id: str, ids: Sequence[str]) -> dict[str, str]: ...
+    def textos_do_processo(self, org_id: str, processo_id: str, tipos: Sequence[str]) -> dict[str, str]: ...
     def gravar_comentario(self, org_id: str, processo_id: str, row: dict[str, Any]) -> None: ...
     def listar_comentarios(self, org_id: str, processo_id: str) -> list[dict[str, Any]]: ...
     def ler_idempotencia(self, org_id: str, user_id: str, chave: str) -> Optional[dict[str, Any]]: ...
@@ -66,6 +67,7 @@ class ProcessoRepo(Protocol):
     def listar_indice(self, org_id: str, *, imovel_codigo: Optional[str] = None, corretor_user_id: Optional[str] = None,
                       limite: int = 200) -> list[dict[str, Any]]: ...
     def listar_indice_abertos(self, org_id: str, *, teto: int = ABERTOS_TETO) -> tuple[list[dict[str, Any]], bool]: ...
+    def orgs_com_processos_abertos(self) -> list[str]: ...
     def listar_indice_metricas(self, org_id: str, *, desde: Optional[str], teto: int) -> tuple[list[dict[str, Any]], bool]: ...
     def ids_do_participante(self, org_id: str, user_id: str) -> list[str]: ...
     def processos_do_envolvido(self, org_id: str, tipo: str, envolvido_id: str) -> list[str]: ...
@@ -141,6 +143,9 @@ class FakeProcessoRepo:
     def ler_textos(self, org_id, ids):
         return {i: self.textos[i]["texto"] for i in ids if i in self.textos and self.textos[i]["org_id"] == org_id}
 
+    def textos_do_processo(self, org_id, processo_id, tipos):
+        return {r["tipo"]: r["texto"] for r in self.textos.values() if r["org_id"] == org_id and r["processo_id"] == processo_id and r["tipo"] in tipos}
+
     def gravar_comentario(self, org_id, processo_id, row):
         with self._lock:
             if not any(c["comentario_id"] == row["comentario_id"] for c in self.comentarios):
@@ -199,6 +204,10 @@ class FakeProcessoRepo:
         out = sorted((r for r in rows if r["org_id"] == org_id and not r.get("arquivado") and not r["terminal"]),
                      key=lambda r: (r["atualizado_em"], r["processo_id"]))
         return out[:teto], len(out) > teto
+
+    def orgs_com_processos_abertos(self):
+        rows = list((self.es.tables.get(INDICE) or {}).values()) if self.es is not None else []
+        return sorted({r["org_id"] for r in rows if not r.get("arquivado") and not r["terminal"]})
 
     def listar_indice_metricas(self, org_id, *, desde=None, teto=1000):
         rows = list((self.es.tables.get(INDICE) or {}).values()) if self.es is not None else []
@@ -409,6 +418,12 @@ class SupabaseProcessoRepo:
             out.update({str(r["id"]): r["texto"] for r in rows})
         return out
 
+    def textos_do_processo(self, org_id, processo_id, tipos):
+        """`{tipo: texto}` of the case's free texts of these types (one read; a type written twice answers its last row)."""
+        rows = (self._t(TEXTOS).select("tipo,texto").eq("org_id", org_id).eq("processo_id", processo_id).in_("tipo", list(tipos))
+                .order("id").execute().data) or []
+        return {r["tipo"]: r["texto"] for r in rows}
+
     def gravar_comentario(self, org_id, processo_id, row):
         self._t(COMENTARIOS).upsert({**row, "org_id": org_id, "processo_id": processo_id}, on_conflict="comentario_id").execute()
 
@@ -464,6 +479,13 @@ class SupabaseProcessoRepo:
                     .order("atualizado_em").order("processo_id").range(a, b).execute().data)
         rows = list(islice(iter_paged_rows(pagina, id_key="processo_id", label=f"processo_indice abertos org_id={org_id}"), teto + 1))
         return rows[:teto], len(rows) > teto
+
+    def orgs_com_processos_abertos(self):
+        """PUBLIC (system jobs only). The orgs that have at least one open case, paged with the seed pager over the index (2 columns per row)."""
+        def pagina(a: int, b: int) -> Any:
+            return (self._t(INDICE).select("processo_id,org_id").eq("arquivado", False).eq("terminal", False)
+                    .order("processo_id").range(a, b).execute().data)
+        return sorted({str(r["org_id"]) for r in iter_paged_rows(pagina, id_key="processo_id", label="processo_indice abertos (orgs)")})
 
     def listar_indice_metricas(self, org_id, *, desde=None, teto=1000):
         """Every case the metrics can need, MOST RECENT FIRST, at most `teto`; the flag says more existed (the caller must say so). The open

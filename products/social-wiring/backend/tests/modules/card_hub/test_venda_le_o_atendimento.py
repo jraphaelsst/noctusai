@@ -77,3 +77,19 @@ def test_only_the_files_of_the_people_the_property_and_the_results_asked_for(sco
     assert a.imovel == {"matricula": (boa["id"],), "guia_iptu": (iptu["id"],)}
     assert a.atendimento == {"extratos_fgts": (fgts["id"],)}
     assert a.certidoes == {com["id"]}                                               # a link at the issuer, or no file, is not a document here
+
+
+def test_who_signs_on_each_side_is_read_from_the_card_rows_titular_first_and_no_one_else(scoped, hub):
+    ids = _seed_completo(scoped)
+    a = hub.por_id(ORG_ID, ids["atendimento"])
+    v = _vendedor(scoped, ids)
+    antigo, conjuge = str(uuid4()), str(uuid4())
+    base = {k: val for k, val in _rows(scoped, "atendimento_partes")[0].items() if k not in ("id", "cliente_id", "lado", "papel")}
+    _mais(scoped, "atendimento_partes", {**base, "id": str(uuid4()), "cliente_id": antigo, "lado": "vendedor", "papel": "antigo_proprietario"},
+          {**base, "id": str(uuid4()), "cliente_id": conjuge, "lado": "vendedor", "papel": "conjuge"},
+          {**base, "id": str(uuid4()), "cliente_id": None, "lado": "vendedor", "papel": "proprietario"})
+    lados = hub.partes(ORG_ID, a)
+    assert [p.cliente_id for p in lados["comprador"]] == [a.cliente_id]
+    assert [p.cliente_id for p in lados["vendedor"]] == [v]                            # a previous owner, a spouse and a company sign apart
+    assert lados["vendedor"][0].cpf and (lados["vendedor"][0].nome or lados["vendedor"][0].nome_cadastro)
+    assert hub.partes(OTHER_ORG_ID, a) == {}

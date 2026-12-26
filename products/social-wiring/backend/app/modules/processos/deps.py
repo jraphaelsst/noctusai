@@ -76,7 +76,42 @@ def _servico_real() -> ProcessoServico:
                            repo=repo, identidade=identidade, avisos=AvisoService(repo, identidade, sender),
                            lead=VinculoDoLead(store, lambda org: int((pre_venda.ler_config(org) or {}).get("versao") or 0)),
                            atendimentos=SupabaseAtendimentos(client), leads_sw=SupabaseLeadsSW(client, _storage_real()), caixas=SupabaseCaixas(client),
-                           clock=relogio_do_ambiente())
+                           ler_no_card=ler_no_card(client), clock=relogio_do_ambiente())
+
+
+def ler_no_card(client: Any) -> Callable[[str, str, str, str], None]:
+    """`(org, cliente_id, box document id, tipo)` -> the card reads a sale file just filed in the person's box, in the background, through the
+    card's ONE extraction seam (`card_hub.extracao.registry.extrair`: the org's budget, provenance, conflicts) -- only a tipo the card reads
+    and only a box row never read (a file already in the box was read there). A run that dies is the card's hourly sweep's to recover."""
+    import asyncio
+    import threading
+    from uuid import UUID
+
+    def disparar(org_id: str, cliente_id: str, documento_id: str, tipo: str) -> None:
+        from app.modules.card_hub import deps as card_deps
+        from app.modules.card_hub.extracao import registry
+
+        if not registry.deve_extrair(tipo):
+            # NOC-REMEDIATE[card-le-tipos-da-venda]: the card does not read the sale's generic slots (`documento_identidade`,
+            # `certidao_estado_civil`); the sale's own reading (extracao.py) supplies the contract. Destination: the card's capacidades
+            # learning these tipos (card_hub.proveniencia) -- 2026-12-26
+            return
+        linhas = (client.table("cliente_documentos").select("id,extracao_status").eq("org_id", org_id).eq("id", documento_id).limit(1)
+                  .execute().data) or []
+        if not linhas or linhas[0].get("extracao_status") is not None:
+            return
+
+        def rodar() -> None:
+            try:
+                asyncio.run(registry.extrair(tipo, client, _storage_real(), UUID(org_id), UUID(cliente_id), UUID(documento_id),
+                                             extractor_factory=card_deps.get_identity_extractor_factory(),
+                                             cep_lookup=card_deps.get_cep_lookup_adapter()))
+            except Exception:  # noqa: BLE001 -- the row stays unread; the card's hourly sweep reads it (logged loudly)
+                logger.exception("processos: card reading of box file %s failed (org %s)", documento_id, org_id)
+
+        threading.Thread(target=rodar, name="processos-card-leitura", daemon=True).start()
+
+    return disparar
 
 
 def get_servico() -> ProcessoServico:
