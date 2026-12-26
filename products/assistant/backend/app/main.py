@@ -55,9 +55,14 @@ async def stop_worker_and_replies() -> None:
 # credential is not config: it is the platform grant (no grant = the reply refuses to answer, declared, per org).
 assert_live_reply_config(settings)
 
-# The ONE route that carries a file: `PUT /api/processos/{processo}/documentos/{doc}/conteudo` (<= 50 MB, contract § 5.9). The
-# platform cap stays 1 MB everywhere else; the router repeats the 50 MB bound as its own defence.
-_MAX_BODY_PATH_OVERRIDES = {"/api/processos/*/documentos/*/conteudo": 50 * 1024 * 1024}
+# The routes that carry a file: a sale's document `PUT /api/processos/{processo}/documentos/{doc}/conteudo` (<= 50 MB, contract
+# § 5.9) and a lead's document `PUT /api/pre-venda/{caso}/documentos/{doc}/conteudo` (<= 50 MB, `pre_venda_router._MAX_UPLOAD`;
+# without its entry here the 1 MB platform cap refused every scanned PDF before the router ran). The platform cap stays 1 MB
+# everywhere else; each router repeats the 50 MB bound as its own defence.
+_MAX_BODY_PATH_OVERRIDES = {
+    "/api/processos/*/documentos/*/conteudo": 50 * 1024 * 1024,
+    "/api/pre-venda/*/documentos/*/conteudo": 50 * 1024 * 1024,
+}
 
 app = create_product_app(
     name="Assistant",

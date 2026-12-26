@@ -44,6 +44,9 @@ class TestSocialWiringMaxBodyPathOverrides:
             "/api/media-creation/cerebro/brains/11111111-1111-1111-1111-111111111111/answers/nucleo-de-influencia.01/audio": 15 * 1024 * 1024 + 512 * 1024,
             # Estruturas import (EST-1 declares it, EST-3 serves it): the ~2.9 MB reference file must not hit the 1 MB default.
             "/api/media-creation/estruturas/importacoes": 16 * 1024 * 1024,
+            # The assistant BFF hop for a sale's and a lead's document (<= 50 MB + framing).
+            "/api/assistant/processos/11111111-1111-1111-1111-111111111111/documentos/22222222-2222-2222-2222-222222222222/conteudo": 50 * 1024 * 1024 + 64 * 1024,
+            "/api/assistant/pre-venda/11111111-1111-1111-1111-111111111111/documentos/22222222-2222-2222-2222-222222222222/conteudo": 50 * 1024 * 1024 + 64 * 1024,
             # Pre-existing — asserted here too so a future edit to the
             # shared dict can't silently regress them.
             "/api/videos/upload": 500 * 1024 * 1024,
