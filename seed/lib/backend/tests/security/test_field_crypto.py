@@ -81,7 +81,9 @@ def test_roundtrip_and_token_format(motor: FieldCrypto) -> None:
     token = motor.selar("123.456.789-09", ctx)
     assert token.startswith(PREFIXO_TOKEN)
     assert token.split(":")[2] == ctx.cofre_id  # kid = the cofre
-    assert "123" not in token
+    # The plaintext never leaks into the token. Check the WHOLE CPF (formatted and bare digits): a 3-char
+    # fragment like "123" turns up in random base64 about once in 2,000 runs (CI red 2026-12-26, run 52017575255).
+    assert "123.456.789-09" not in token and "12345678909" not in token
     assert motor.abrir(token, ctx, finalidade="contrato") == "123.456.789-09"
 
 
