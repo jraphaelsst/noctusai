@@ -15,13 +15,16 @@
 # build-scope.txt (the `live` subset) is always ⊆ this file.
 #
 # Last refresh: 2026-12-29
-# Asleep (on disk, ativo=false): academia-de-reciclagem, commerce, community, daily-life, dev-team, erp-imobiliario, igig, knowledge-extractor, orbity, p-studio, personal-finance, store, therapy-platform
+# Asleep (on disk, ativo=false): academia-de-reciclagem, daily-life, erp-imobiliario, igig, knowledge-extractor, orbity, p-studio, personal-finance, store, therapy-platform
 # Active in catalog but no products/<slug>/ dir: none
 
 adconnect
 agents
 assistant
+commerce
+community
 core
+dev-team
 nosnolimiar
 seed
 social-wiring
