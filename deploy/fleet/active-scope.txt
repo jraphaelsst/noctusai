@@ -14,11 +14,11 @@
 #
 # build-scope.txt (the `live` subset) is always ⊆ this file.
 #
-# Last refresh: 2026-11-05
-# Asleep (on disk, ativo=false): academia-de-reciclagem, adconnect, commerce, community, daily-life, dev-team, erp-imobiliario, igig, knowledge-extractor, orbity, p-studio, personal-finance, store, therapy-platform
+# Last refresh: 2026-12-29
+# Asleep (on disk, ativo=false): academia-de-reciclagem, commerce, community, daily-life, dev-team, erp-imobiliario, igig, knowledge-extractor, orbity, p-studio, personal-finance, store, therapy-platform
 # Active in catalog but no products/<slug>/ dir: none
-# assistant: added by hand in feat/ac-s2-assistant-scaffold ahead of core migration 119 (catalog row, deploy_scope='dev'); the next --refresh-build-scope reproduces it.
 
+adconnect
 agents
 assistant
 core
