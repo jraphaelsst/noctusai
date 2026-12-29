@@ -205,6 +205,8 @@ code, migrations, docs or data, and **never a reference, pilot or model** for ne
 only writes allowed are the ladder's own steps (A1 salvage, A5 decouple, A6 retire) on a branch named `absorb-<source>-<step>`
 (`feat/` prefix accepted). Its findings are carried as absorption input and closed `accepted (erased)` at A6 — fix-on-contact does
 not apply to a source. The ERP template `templates/product-erp/` and the canons are never sources.
+The per-product keepers do not judge a source either (`compliance._active_product_dirs` leaves the ledger's sources out,
+2026-12-29): a red there is one nobody may fix, and it blocked every commit in every worktree the day `community` woke.
 
 **One registry, derived.** `noctus.dev.absorption_log kind=lifecycle slug=<source> stage=absorb_only canon=<canon>` (owner's
 decision; `stage=done` ends it); `noctus.dev.absorption_status stage=absorb_only` lists it. No gate keeps a slug list — each
