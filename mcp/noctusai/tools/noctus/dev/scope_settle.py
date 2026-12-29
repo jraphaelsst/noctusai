@@ -14,6 +14,9 @@ Artifacts settled (each is the regenerator of a `check_*` keeper fed by scope):
   .github/workflows/test.yml matrices   sync_ci_matrix_coverage   (check_ci_test_matrix_coverage)
   products/<slug>/docker-compose.yml +
   products/<slug>/backend/Dockerfile    propagate (--propagate --check keeper)
+  deploy/fleet/woken-debt-baseline.json wake_debt.record / drop_slept (check_wake_debt_baseline):
+                                        a WOKEN product's existing keeper debt is recorded so only new
+                                        debt blocks commits; a slept one's entry is dropped (2026-12-29)
 
 Not scope-derived (deliberately absent): the tunnel ingress snapshot follows
 prod-exposure consent, not `ativo`.
@@ -30,6 +33,7 @@ SETTLED_FILES = (
     "deploy/fleet/build-scope.txt",
     ".github/dependabot.yml",
     ".github/workflows/test.yml",
+    "deploy/fleet/woken-debt-baseline.json",
 )
 #: Generated per active product; staged by glob.
 SETTLED_GLOBS = ("products/*/docker-compose.yml", "products/*/backend/Dockerfile")
@@ -41,9 +45,11 @@ def settle_scope_artifacts(
     *,
     live: list[str] | None = None,
     active: list[str] | None = None,
+    wake_debt_keepers: list | None = None,
 ) -> dict:
     """Regenerate scope files then every derived artifact. `live` / `active` are
-    the catalog sets (None ⇒ read the catalog; the bot passes its payload)."""
+    the catalog sets (None ⇒ read the catalog; the bot passes its payload).
+    `wake_debt_keepers` (tests) replaces the keeper set the wake-debt record runs."""
     from .build_scope import refresh_build_scope
     from .ci_matrix_sync import sync_ci_matrix_coverage
     from .dependabot_sync import sync_dependabot_coverage
@@ -72,10 +78,21 @@ def settle_scope_artifacts(
         if name in steps and not steps[name].get("ok"):
             return {"ok": False, "failed": name, "error": steps[name].get("error"), "steps": steps}
 
+    woke, slept = sorted(set(after) - set(before)), sorted(set(before) - set(after))
+    if write:
+        from . import wake_debt
+
+        steps["wake_debt"] = {
+            "ok": True,
+            "dropped": wake_debt.drop_slept(base, slept),
+            "record": wake_debt.record(base, woke, confirm=True, woke_commit="this-commit",
+                                       keepers=wake_debt_keepers) if woke else {"status": "nothing_woke"},
+        }
+
     return {
         "ok": True,
-        "woke": sorted(set(after) - set(before)),
-        "slept": sorted(set(before) - set(after)),
+        "woke": woke,
+        "slept": slept,
         "slugs": after,
         "steps": steps,
     }

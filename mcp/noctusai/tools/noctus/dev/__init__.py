@@ -135,6 +135,7 @@ def register_all(server) -> None:
     from . import ledger_store
     from . import scaffold_keeper
     from . import gate_alignment
+    from . import wake_debt
     from . import notify
     from . import hw_admission
     from . import release_steward
@@ -329,6 +330,7 @@ def register_all(server) -> None:
     ledger_store.register(server)
     scaffold_keeper.register(server)
     gate_alignment.register(server)
+    wake_debt.register(server)
     notify.register(server)
     hw_admission.register(server)
     release_steward.register(server)

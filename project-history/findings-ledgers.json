@@ -15,6 +15,14 @@
    "extra": [
     "kind"
    ]
+  },
+  "wake-debt": {
+   "path": "project-history/wake-debt/findings.ndjson",
+   "summary": "project-history/wake-debt/FINDINGS.md",
+   "extra": [
+    "class",
+    "keeper"
+   ]
   }
  }
 }

@@ -2,13 +2,13 @@
 
 > GENERATED next to `findings.ndjson` by `noctus.dev.findings_ledger` (`cli.py --findings-ledger-reconcile gate-walls`). Never edit by hand. Read your scope's open rows before you touch it. KB § PATTERNS/common/living-findings-ledgers.md.
 
-**53 open / in-progress**, 4 fixed, 24 accepted (81 total).
+**60 open / in-progress**, 4 fixed, 24 accepted (88 total).
 
 | scope | open | critical | high | medium | in-progress | fixed |
 |---|---:|---:|---:|---:|---:|---:|
 | architect | 0 | 0 | 0 | 0 | 0 | 0 |
-| backend-engineer | 13 | 0 | 0 | 13 | 1 | 0 |
-| devops-engineer | 2 | 0 | 0 | 2 | 1 | 0 |
+| backend-engineer | 15 | 0 | 0 | 15 | 1 | 0 |
+| devops-engineer | 4 | 0 | 0 | 4 | 1 | 0 |
 | feat/julia-turn-redesign | 4 | 0 | 0 | 4 | 0 | 0 |
 | frontend-engineer | 3 | 0 | 0 | 3 | 0 | 0 |
 | keeper:check-applied-md-ledger-parity | 1 | 0 | 0 | 1 | 0 | 0 |
@@ -18,8 +18,9 @@
 | keeper:check-skill-listing-budget | 1 | 0 | 0 | 1 | 0 | 0 |
 | keeper:check-vendored-skill-register | 1 | 0 | 0 | 1 | 0 | 0 |
 | keeper:check-waha-image-freshness | 1 | 0 | 0 | 1 | 0 | 0 |
+| keeper:check-wake-debt-baseline | 1 | 0 | 0 | 1 | 0 | 0 |
 | lint:engineer-red-evidence | 1 | 0 | 0 | 1 | 0 | 0 |
-| tooling-engineer | 24 | 0 | 6 | 18 | 0 | 3 |
+| tooling-engineer | 26 | 0 | 6 | 20 | 0 | 3 |
 
 ## Open / in-progress (bulk rows are summarised below; every row is in the NDJSON)
 
@@ -31,9 +32,11 @@
 | GW-49b87ec8 | tooling-engineer | `keeper:check-eight-way-sync` | wall | high | open | keeper 2026-11-06 |
 | GW-53a628ad | tooling-engineer | `release_steward deliverable scoped set` | wall | high | open | tech-lead 2026-11-12 |
 | GW-a896193f | tooling-engineer | `release_steward deliverable scoped_green livetree stage: mcp/noctusai/tests/test_git_bypass_guard.py` | wall | high | open | noctusai-72 2026-11-17 |
+| GW-a5ae5ab0 | backend-engineer | `keeper:check-async-handler-sync-db:pre-commit:async-route-handler-s-call` | refusal-class | medium | open | refusal-recurrence 2026-12-29 |
 | GW-1022ce72 | backend-engineer | `keeper:check-http-detail-echoes-exception` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
 | GW-bc89cbbf | backend-engineer | `keeper:check-http-detail-echoes-exception:new_findings-baseline_size` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
 | GW-919bc7c3 | backend-engineer | `keeper:check-http-detail-echoes-exception:pre-commit:http-error-body-echoes-exception` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
+| GW-3efde083 | backend-engineer | `keeper:check-llm-usage-context-entry:pre-commit:metered-llm-call-chat_completion-in` | refusal-class | medium | open | refusal-recurrence 2026-12-29 |
 | GW-eb900c38 | backend-engineer | `keeper:check-migration-guard-has-probe` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
 | GW-b5fc846e | backend-engineer | `keeper:check-migration-guard-has-probe:manual:products/*/backend/migrations/*` | refusal-class | medium | open | refusal-recurrence 2026-11-27 |
 | GW-97778ff9 | backend-engineer | `keeper:check-migration-guard-has-probe:pre-commit:products/*/backend/migrations/*` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
@@ -44,7 +47,9 @@
 | GW-63f1d384 | backend-engineer | `keeper:check-stand-in-conformance:pre-commit:unknown` | refusal-class | medium | open | refusal-recurrence 2026-11-30 |
 | GW-1342894b | backend-engineer | `keeper:check-transition-log-hand-written:manual:products/*/backend/migrations/*` | refusal-class | medium | open | refusal-recurrence 2026-11-19 |
 | GW-557af972 | backend-engineer | `keeper:check-upload-route-body-override` | wall | medium | open | keeper 2026-11-06 |
+| GW-cc2172ae | devops-engineer | `keeper:check-license-gate-by-construction:pre-commit:uses-an-explicitly-license-ungated-auth` | refusal-class | medium | open | refusal-recurrence 2026-12-22 |
 | GW-7f9df787 | devops-engineer | `keeper:check-product-guide-cochange:manual:products/assistant-behaviour-change-staged-without` | refusal-class | medium | in-progress feat/guide-cochange-by-construction — reopened by the steward: 'accepted' was wrong. This recurring guide-cochange refusal (3x, 3 sessions, 14d) is exactly what the owner ordered (2026-12-14) to fix by construction: guide check at filing time naming the guide; an additive guide commit satisfies the entry range. Root fix being built by the tooling-engineer. | refusal-recurrence 2026-12-14 |
+| GW-5a6e3da3 | devops-engineer | `keeper:check-product-guide-cochange:manual:products/core-behaviour-change-staged-without` | refusal-class | medium | open | refusal-recurrence 2026-12-22 |
 | GW-ffcf7534 | devops-engineer | `keeper:check-product-guide-cochange:manual:products/social-wiring-behaviour-change-staged-without` | refusal-class | medium | open | refusal-recurrence 2026-12-14 |
 | GW-cc13ed14 | feat/julia-turn-redesign | `D8/gate` | matrix-pending | medium | open | keeper 2026-11-06 |
 | GW-7a02ce68 | feat/julia-turn-redesign | `D8/telemetry` | matrix-pending | medium | open | keeper 2026-11-06 |
@@ -59,7 +64,10 @@
 | GW-70c25281 | keeper:check-skill-listing-budget | `D46/branch` | matrix-pending | medium | open | agent 2026-11-28 |
 | GW-6e36790d | keeper:check-vendored-skill-register | `D49/branch` | matrix-pending | medium | open | scanner 2026-12-03 |
 | GW-57d15264 | keeper:check-waha-image-freshness | `D47/branch` | matrix-pending | medium | open | agent 2026-12-01 |
+| GW-1c3aecc1 | keeper:check-wake-debt-baseline | `D57/branch` | matrix-pending | medium | open | scanner 2026-12-29 |
 | GW-f6b88896 | lint:engineer-red-evidence | `D50/branch` | matrix-pending | medium | open | scanner 2026-12-04 |
+| GW-4c9bc45c | tooling-engineer | `keeper:check-absorption-source-frozen:pre-commit:products/*/backend/app/services/moderacao_ai_service` | refusal-class | medium | open | refusal-recurrence 2026-12-29 |
+| GW-c5520478 | tooling-engineer | `keeper:check-absorption-source-frozen:products/*/-is-an-absorption-source:-frozen-until-it` | refusal-class | medium | open | refusal-recurrence 2026-12-29 |
 | GW-5393b752 | tooling-engineer | `keeper:check-branch-tree-mirror` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
 | GW-490c87c3 | tooling-engineer | `keeper:check-branch-tree-mirror:pre-push:branch-pointer-for-engineer-feat/*` | refusal-class | medium | open | tooling-engineer 2026-11-18 |
 | GW-9c591659 | tooling-engineer | `keeper:check-branch-tree-mirror:pre-push:branch-pointer-for-orchestrator-feat/*` | refusal-class | medium | open | refusal-recurrence 2026-12-15 |

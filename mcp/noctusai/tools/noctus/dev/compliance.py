@@ -17970,7 +17970,14 @@ def check_migration_guard_has_probe(
             if (root / p).suffix == ".sql" and "backend/migrations" in (root / p).as_posix()
         )
     else:
-        sql_files = sorted((root / "products").glob("*/backend/migrations/*.sql"))  # product-scope: all — applied migration SQL describes the LIVE shared DB regardless of ativo (security)
+        # product-scope: all — applied migration SQL describes the LIVE shared DB regardless of ativo (security).
+        # Except an absorption SOURCE (2026-12-29): frozen, so a missing probe there is one nobody may add; its gaps are
+        # absorption input for the canon (same rule as `_active_product_dirs`).
+        _sources = _absorption_sources_of(str(root))
+        sql_files = sorted(
+            f for f in (root / "products").glob("*/backend/migrations/*.sql")  # product-scope: all (see above)
+            if f.parents[2].name not in _sources
+        )
 
     allowlisted = {(f, name) for f, name, _r in _GUARD_PROBE_ALLOWLIST}
 
@@ -31044,3 +31051,20 @@ def check_worker_idle_polling(repo_root: Path | None = None) -> list[dict]:
                         if not any(m in (stmt_src or seg) for m in _BOUNDED_READ_MARKERS):
                             add(rel, sub.lineno, f"unbounded `.select(` read in {node.name}: it runs every tick (and silently caps at 1000 rows). Bound it (`.limit(1)`/`.maybe_single()`/count) or cache the gate.")
     return issues
+
+
+def check_wake_debt_baseline(repo_root: Path | None = None) -> list[dict]:
+    """The wake-debt baseline (`deploy/fleet/woken-debt-baseline.json`) only shrinks: vs origin/dev no count grows and
+    a new product entry is explained by its wake. Backstop of the wake-debt ratchet (`wake_debt`); its construction
+    leg is the scope settle recording a product's debt the moment it wakes. KB § PATTERNS/architect/product-working-scope.md § 4f."""
+    from tools.noctus.dev import wake_debt
+
+    return wake_debt.check(repo_root or REPO_ROOT)
+
+
+# ─── Wake-debt ratchet (2026-12-29): installed LAST so it wraps every `check_*` defined above. A product's debt
+# recorded when it woke is hidden per file while it does not grow; it is a findings-ledger row (`wake-debt`), never
+# silently gone. KB § PATTERNS/architect/product-working-scope.md § 4f.
+from . import wake_debt as _wake_debt  # noqa: E402
+
+_wake_debt.install(globals(), __name__)

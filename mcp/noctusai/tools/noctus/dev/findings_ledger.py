@@ -89,6 +89,10 @@ def _load_builtin() -> None:
         from tools.noctus.dev import access_tier_findings  # noqa: F401  (registers on import)
     if "gate-walls" not in _REGISTRY:
         from tools.noctus.dev import gate_wall_findings  # noqa: F401  (registers on import)
+    if "wake-debt" not in _REGISTRY:
+        from tools.noctus.dev import wake_debt
+
+        wake_debt._register_ledger()
 
 
 def get(name: str) -> LedgerType:

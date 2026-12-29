@@ -77,7 +77,7 @@ def test_sleep_then_wake_leaves_no_derived_drift(tmp_path):
     root = _tree(tmp_path)
 
     # SLEEP orbity: the catalog payload now lists only core + igig.
-    r = settle_scope_artifacts(root=root, live=["igig"], active=["igig"])
+    r = settle_scope_artifacts(root=root, live=["igig"], active=["igig"], wake_debt_keepers=[])
     assert r["ok"], r
     assert r["steps"]["dependabot"]["pruned"] == ["orbity"]
     dep = (root / ".github" / "dependabot.yml").read_text()
@@ -86,14 +86,14 @@ def test_sleep_then_wake_leaves_no_derived_drift(tmp_path):
     _all_keepers_clean(root)
 
     # WAKE orbity again: block returns, still clean.
-    r = settle_scope_artifacts(root=root, live=["igig"], active=["igig", "orbity"])
+    r = settle_scope_artifacts(root=root, live=["igig"], active=["igig", "orbity"], wake_debt_keepers=[])
     assert r["ok"] and r["woke"] == ["orbity"]
     assert "/products/orbity/frontend" in (root / ".github" / "dependabot.yml").read_text()
     _all_keepers_clean(root)
 
     # Idempotent: a second identical run changes nothing.
     snap = {f: (root / f).read_text() for f in SETTLED_FILES if (root / f).exists()}
-    settle_scope_artifacts(root=root, live=["igig"], active=["igig", "orbity"])
+    settle_scope_artifacts(root=root, live=["igig"], active=["igig", "orbity"], wake_debt_keepers=[])
     assert snap == {f: (root / f).read_text() for f in snap}
 
 
@@ -101,3 +101,25 @@ def test_real_repo_derived_artifacts_match_scope():
     """The checked-in tree itself: no scope-fed keeper reports drift."""
     assert compliance.check_dependabot_product_coverage(repo_root=REPO) == []
     assert compliance.check_ci_test_matrix_coverage(repo_root=REPO) == []
+
+
+def test_wake_records_the_debt_baseline_and_sleep_drops_it(tmp_path):
+    """2026-12-29: a woken product's existing keeper debt is recorded in the SAME settle (only new debt blocks commits);
+    a slept product's entry goes (asleep = zero work)."""
+    import json
+
+    from tools.noctus.dev import wake_debt
+
+    root = _tree(tmp_path)
+    settle_scope_artifacts(root=root, live=["igig"], active=["igig"], wake_debt_keepers=[])
+
+    def check_k(repo_root=None):
+        return [{"file": "products/orbity/backend/app/x.py:3", "issue": "old debt"}]
+
+    r = settle_scope_artifacts(root=root, live=["igig"], active=["igig", "orbity"], wake_debt_keepers=[("check_k", check_k)])
+    assert r["steps"]["wake_debt"]["record"]["status"] == "recorded"
+    data = json.loads((root / wake_debt.BASELINE_REL).read_text())
+    assert data["products"]["orbity"]["keepers"] == {"check_k": {"products/orbity/backend/app/x.py": 1}}
+    r = settle_scope_artifacts(root=root, live=["igig"], active=["igig"], wake_debt_keepers=[])
+    assert r["steps"]["wake_debt"]["dropped"] == ["orbity"]
+    assert "orbity" not in json.loads((root / wake_debt.BASELINE_REL).read_text())["products"]

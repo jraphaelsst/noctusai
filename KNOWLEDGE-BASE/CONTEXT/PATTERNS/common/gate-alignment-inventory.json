@@ -3364,6 +3364,16 @@
    "class": "never-fires",
    "telemetry": "cli exit wrapper -> guard-events.ndjson"
   },
+  "keeper:check-wake-debt-baseline": {
+   "mechanism": "tool:wake_debt (scope_settle records a woken product's debt on wake; lower after a fix is the only shrink path)",
+   "owner": "tooling-engineer",
+   "placement": "warn",
+   "standard": "",
+   "new": true,
+   "declared": "2026-12-29",
+   "source": "KB § PATTERNS/architect/product-working-scope.md § 4f",
+   "shadow": null
+  },
   "keeper:check-worker-idle-polling": {
    "mechanism": "seed/lib/backend/noctusai_lib/domain/jobs/worker.py",
    "owner": "backend-engineer",
@@ -4241,6 +4251,18 @@
    "branch": "pending:keeper:check-documento-grava-pela-caixa",
    "gates": [
     "keeper:check-documento-grava-pela-caixa"
+   ]
+  },
+  {
+   "id": "D57",
+   "decision": "wake-debt ratchet: a woken product's pre-existing keeper debt is baselined per file (only new debt blocks), shrink-only, and filed as wake-debt findings (security-class labelled)",
+   "home": "2026-12-29 wake of adconnect/commerce/community/dev-team: full-tree keepers refused every product commit fleet-wide on the woken products' old debt",
+   "construction": "tool:wake_debt (scope_settle records a woken product's debt on wake; lower after a fix is the only shrink path)",
+   "gate": "keeper:check-wake-debt-baseline",
+   "telemetry": "cli exit wrapper -> guard-events.ndjson",
+   "branch": "pending:keeper:check-wake-debt-baseline",
+   "gates": [
+    "keeper:check-wake-debt-baseline"
    ]
   }
  ]

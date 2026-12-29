@@ -240,6 +240,25 @@ decided for itself what "asleep" meant, and a report asked those same surfaces w
 **Standing exceptions:** migration-SQL security keepers (the database is live whatever the switch says) and the access-tier scan
 (an explicit owner directive: "asleep code is still served the day it wakes"); neither may hand its asleep rows out as work.
 
+## 4f · Waking a product: its old debt is recorded, never a fleet-wide wall, never hidden (2026-12-29)
+
+The day the scope bot woke adconnect, commerce, community and dev-team, every full-tree keeper judged their OLD debt (adconnect
+alone: 10 `user_metadata` authz reads, 5 silent refusals, 4 organ re-implementations) and refused every commit that staged product
+code, in every worktree, for changes that never touched them. Point 5 of § 4e says drift found at wake-up is the first slice of
+the reactivation: it is that product's work, not the next committer's, and it must not disappear either. The **wake-debt ratchet**
+(`noctus.dev.wake_debt`, CLI `--wake-debt`):
+
+| Leg | What |
+|---|---|
+| Construction | `scope_settle.settle_scope_artifacts` (the scope bot and `--refresh-build-scope`) runs every keeper RAW once for each product that WOKE and writes the per-(keeper, file) counts into `deploy/fleet/woken-debt-baseline.json`, in the same commit as the wake. A slept product's entry is dropped. A keeper that cannot run is listed `unmeasured` (the bot prints a warning) — that debt is NOT baselined and still blocks. |
+| Ratchet | `compliance` wraps every `check_*`: an issue in a baselined file is hidden while that file's count is <= its baseline; one more and every issue of the file shows (per file, so moved lines never re-red). `--wake-debt lower --wake-debt-confirm` shrinks it after a fix; `check_wake_debt_baseline` (pre-commit when the file is staged; warn-only shadow until promoted) flags growth or a product entry no wake explains. `NOCTUS_WAKE_DEBT_RAW=1` shows the raw debt. |
+| Visibility | every baselined (product, keeper, file) is a row of the findings ledger `wake-debt` (scanner = the baseline), owned by the product; a SECURITY-class keeper's row is `class=security`, severity high, and says "route to the security agent". `--wake-debt file --wake-debt-confirm` files them (one store write; the bot runs it after the wake commit); `check_findings_ledgers` fails while a baselined item has no row. |
+| Telemetry | each keeper call that hides something prints `[wake-debt] <keeper>: N item(s) ...` (SECURITY flagged) and records gate event `wake-debt` (warn). |
+
+An absorption SOURCE (§ 4d) is not recorded: the keepers do not judge it at all (`_active_product_dirs`, and the full-tree
+`check_migration_guard_has_probe` skips it too); its gaps are absorption input for the canon. Admitting SECURITY-class debt to the
+baseline is a deliberate loosening (owner-visible): it stops blocking unrelated work, but never stops being an open high finding.
+
 ## 5 · Before you touch a product
 
 ```sql

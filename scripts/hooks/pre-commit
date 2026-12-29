@@ -906,16 +906,22 @@ if [[ -n "$STAGED_DETAIL_ECHO" ]] && have_py; then
 fi
 # (d) the living findings ledgers agree with the scanners (access-tier burn-down, Julia's mistakes, ...): a status that disagrees with
 #     reality fails. Fix: `cli.py --findings-ledger-reconcile <ledger>` (the tool is the only writer; never hand-edit a ledger).
-STAGED_LEDGER_SURFACE=$(git diff --cached --name-only 2>/dev/null | grep -E '^(products/[^/]+/backend/.*\.(py|sql)|seed/(framework|lib)/backend/.*\.py|project-history/(access-tiers|julia)/.*)$' || true)
+STAGED_LEDGER_SURFACE=$(git diff --cached --name-only 2>/dev/null | grep -E '^(products/[^/]+/backend/.*\.(py|sql)|seed/(framework|lib)/backend/.*\.py|project-history/(access-tiers|julia|wake-debt)/.*|deploy/fleet/woken-debt-baseline\.json)$' || true)
 if [[ -n "$STAGED_LEDGER_SURFACE" ]] && have_py; then
     if ! "$PY" "$CLI" --check-findings-ledgers --worktree-path "$REPO_ROOT" || ! "$PY" "$CLI" --check-findings-ledger-visibility --worktree-path "$REPO_ROOT"; then
         echo "[pre-commit] FINDINGS-LEDGER drift. Run: python mcp/noctusai/cli.py --findings-ledger-reconcile <ledger> (access-tier | ...) and stage the result. See KB § PATTERNS/common/living-findings-ledgers.md." >&2
         exit 1
     fi
 fi
+# (d1) wake-debt ratchet: the baseline of a woken product's pre-existing keeper debt only SHRINKS (written by
+#      noctus.dev.wake_debt: record on wake via the scope settle, lower after a fix). WARN-first SHADOW (new gate; promote
+#      after >=7 shadow days with the {since,fires,fix_rate} record). KB § PATTERNS/architect/product-working-scope.md § 4f.
+if git diff --cached --name-only 2>/dev/null | grep -qx 'deploy/fleet/woken-debt-baseline.json' && have_py; then
+    "$PY" "$CLI" --check-wake-debt-baseline --worktree-path "$REPO_ROOT" || echo "[pre-commit] WARNING (shadow): WAKE-DEBT baseline grew or gained an unexplained product. Lower it with: python mcp/noctusai/cli.py --wake-debt lower --wake-debt-confirm (never hand-edit)." >&2
+fi
 # (d2) a findings-ledger row marked FIXED must name a commit that is on origin/dev (WARN-first SHADOW; the write path
 #      `findings_ledger._gate_fixed` makes it true by construction -- this catches hand edits). Baseline: project-history/findings-ledgers/.
-STAGED_FIXED_ON_DEV=$(git diff --cached --name-only 2>/dev/null | grep -E '^project-history/(access-tiers|julia|gate-alignment|findings-ledgers)/' || true)
+STAGED_FIXED_ON_DEV=$(git diff --cached --name-only 2>/dev/null | grep -E '^project-history/(access-tiers|julia|gate-alignment|wake-debt|findings-ledgers)/' || true)
 if [[ -n "$STAGED_FIXED_ON_DEV" ]] && have_py; then
     "$PY" "$CLI" --check-findings-fixed-on-dev --worktree-path "$REPO_ROOT" || echo "[pre-commit] WARNING (shadow): findings-fixed-on-dev -- a row says fixed for a commit not on origin/dev. Re-file it via noctus.dev.findings_ledger (it writes in-progress and flips on landing). See KB § PATTERNS/common/living-findings-ledgers.md." >&2
 fi

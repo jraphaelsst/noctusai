@@ -324,6 +324,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--check-findings-fixed-on-dev", action="store_true", help="Keeper: every findings-ledger row marked fixed names a commit that is on origin/dev (the write path guarantees it; this catches hand edits / legacy rows). Shrink-only baseline project-history/findings-ledgers/fixed-on-dev-baseline.json. Unmeasurable (no origin/dev, shallow) never fails. KB § PATTERNS/common/living-findings-ledgers.md.")
     parser.add_argument("--check-findings-ledger-visibility", action="store_true", help="Backstop: the findings-injection hook is registered for SessionStart + SubagentStart and every registered ledger is on the roster it reads (visibility is injected by construction; nobody should hit this).")
     parser.add_argument("--findings-ledger-sarif", metavar="LEDGER", default=None, help="Export the ledger as SARIF 2.1.0 to stdout (or --out FILE) for GitHub code scanning (codeql-action/upload-sarif).")
+    parser.add_argument("--wake-debt", metavar="ACTION", choices=("status", "record", "lower", "file", "check"), default=None, help="Wake-debt ratchet (noctus.dev.wake_debt): status | record (--wake-debt-products a,b: run every keeper raw on newly-woken products and baseline their debt) | lower (shrink to what the keepers see now) | file (findings-ledger rows for baselined items) | check. Writes are DRY-RUN unless --wake-debt-confirm. KB § PATTERNS/architect/product-working-scope.md § 4f.")
+    parser.add_argument("--wake-debt-products", default="", help="With --wake-debt record: comma-separated newly-woken product slugs.")
+    parser.add_argument("--wake-debt-confirm", dest="wake_debt_confirm", action="store_true", help="With --wake-debt: perform the write.")
+    parser.add_argument("--check-wake-debt-baseline", action="store_true", help="Backstop keeper: deploy/fleet/woken-debt-baseline.json only shrinks vs origin/dev (no count grows; a new product entry is explained by its wake). Severity high; pre-commit shadow (warn) until promoted. KB § PATTERNS/architect/product-working-scope.md § 4f.")
     parser.add_argument("--findings-ledger-reconcile", metavar="LEDGER", default=None, help="The ledger's registered scanner writes it: add new rows, close fixed ones, reopen regressions (the tool is the only writer).")
     parser.add_argument("--access-tier-reconcile", action="store_true", help="Scanners write the findings ledger: add new findings, close fixed ones, reopen regressions (never hand-edit the ledger). With --access-tier-exposure FILE it reconciles the EFFECTIVE prod findings instead.")
     parser.add_argument("--found-by", default="keeper", help="With --access-tier-reconcile: who found it (keeper | audit | exposure-tool | <agent>).")
@@ -1603,6 +1607,22 @@ def main():
         else:
             print(doc)
         sys.exit(0)
+    elif args.wake_debt:
+        from settings import REPO_ROOT
+        from tools.noctus.dev import wake_debt
+        out = wake_debt.run(args.wake_debt, [x for x in args.wake_debt_products.split(",") if x], args.wake_debt_confirm, str(REPO_ROOT))
+        print(json.dumps(out, indent=1, default=str))
+        sys.exit(0 if out.get("ok") else 1)
+    elif args.check_wake_debt_baseline:
+        from tools.noctus.dev.compliance import check_wake_debt_baseline
+        issues = check_wake_debt_baseline()
+        if not issues:
+            print(f"  {GREEN}✓ wake-debt-baseline: clean (shrink-only; every entry explained by a wake).{RESET}")
+            sys.exit(0)
+        print(f"  {RED}✗ {len(issues)} wake-debt baseline issue(s):{RESET}")
+        for i in issues:
+            print(f"    {RED}[{i['severity']}]{RESET} {i.get('file','?')} — {i['issue']}")
+        sys.exit(1)
     elif args.findings_ledger_reconcile:
         from settings import REPO_ROOT
         from tools.noctus.dev import findings_ledger

@@ -1,6 +1,6 @@
 # Living findings ledgers — one mechanism, typed instances, never hand-edited
 
-> **Why (2026-11-05).** A burn-down that is a snapshot is stale the day after, and a second hand-built tracker (Julia's mistakes, the next audit) is a fork of the first. This pattern is the ONE mechanism: a *ledger* is a typed instance of `noctus.dev.findings_ledger`. Instances: `access-tier` (security burn-down, `project-history/access-tiers/`), Julia's mistakes ledger (registers the same way). KB § PATTERNS/security/access-tiers.md is the first consumer.
+> **Why (2026-11-05).** A burn-down that is a snapshot is stale the day after, and a second hand-built tracker (Julia's mistakes, the next audit) is a fork of the first. This pattern is the ONE mechanism: a *ledger* is a typed instance of `noctus.dev.findings_ledger`. Instances: `access-tier` (security burn-down, `project-history/access-tiers/`), `gate-walls`, `wake-debt` (a woken product's pre-existing keeper debt, scanner = `deploy/fleet/woken-debt-baseline.json`; KB § PATTERNS/architect/product-working-scope.md § 4f), Julia's mistakes ledger (registers the same way). KB § PATTERNS/security/access-tiers.md is the first consumer.
 
 ## The shape
 

@@ -37,7 +37,7 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 45  # a wake runs every keeper once to record the woken product's debt (wake_debt)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -74,8 +74,17 @@ jobs:
           print("active:", out["ACTIVE_JSON"]); print("live:", out["LIVE_JSON"])
           PY
 
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: "20"
+
       - name: Install toolkit deps
         run: pip install -q -r requirements.txt
+
+      # The wake-debt record runs the ts-morph keepers too; without this they are reported unmeasured.
+      - name: Install MCP toolkit node deps (ts-morph)
+        working-directory: mcp/noctusai/node
+        run: npm ci --no-audit --no-fund
 
       - name: Regenerate scope files
         id: regen
@@ -98,6 +107,10 @@ jobs:
               print(f"::error::scope settle failed at {r.get('failed')}: {r.get('error')}"); sys.exit(1)
           a = {"slugs": r["slugs"]}
           woke, slept = r["woke"], r["slept"]
+          wd = r["steps"].get("wake_debt", {}).get("record", {})
+          for u in wd.get("unmeasured", []):
+              print(f"::warning::wake-debt: {u['keeper']} unmeasured ({u['error']}) -- its existing debt in {woke} is NOT baselined and will block until fixed")
+          print(f"wake-debt: {wd.get('status')} {wd.get('products', {})}; security-class: {wd.get('security', {})}")
           print(f"active: {a['slugs']}\nwoke: {woke}\nslept: {slept}")
           with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
               fh.write(f"woke={' '.join(woke)}\nslept={' '.join(slept)}\n")
@@ -110,7 +123,7 @@ jobs:
           SLEPT: ${{ steps.regen.outputs.slept }}
         run: |
           set -euo pipefail
-          FILES="deploy/fleet/active-scope.txt deploy/fleet/build-scope.txt .github/dependabot.yml .github/workflows/test.yml"
+          FILES="deploy/fleet/active-scope.txt deploy/fleet/build-scope.txt .github/dependabot.yml .github/workflows/test.yml deploy/fleet/woken-debt-baseline.json"
           GLOBS=":(glob)products/*/docker-compose.yml :(glob)products/*/backend/Dockerfile"
           # shellcheck disable=SC2086  # FILES/GLOBS are intentionally word-split path lists
           if git diff --quiet -- $FILES $GLOBS; then
@@ -133,6 +146,12 @@ jobs:
           done
           echo "::error::could not push the scope sync to dev after 5 attempts"
           exit 1
+
+      # Visibility leg: every recorded item becomes a `wake-debt` findings-ledger row (origin/ledgers, one store write).
+      - name: File the woken products' debt as findings
+        if: steps.commit.outputs.pushed == 'true' && steps.regen.outputs.woke != ''
+        working-directory: mcp/noctusai
+        run: python3 cli.py --wake-debt file --wake-debt-confirm
 
       - name: Re-test woken products
         if: steps.commit.outputs.pushed == 'true' && steps.regen.outputs.woke != ''
