@@ -30,6 +30,7 @@ ADDING A NEW DETECTOR — read this first.
 # surfaces outline_python deliberately omits. Migration evaluated
 # 2026-05-02 by ast-callers-consolidation Phase 0 → accept.
 import ast
+import functools
 import os
 import hashlib
 import json
@@ -78,7 +79,7 @@ def env_state_keeper(fn):
     return _wrapped
 
 
-def _active_product_dirs(products_dir: Path) -> list[Path]:
+def _active_product_dirs(products_dir: Path, sources: "frozenset[str] | set[str] | None" = None) -> list[Path]:
     """Product directories to actually CHECK — active only, sorted.
 
     THE CHOKE POINT (2026-09-22). Every per-product compliance walk that
@@ -103,6 +104,14 @@ def _active_product_dirs(products_dir: Path) -> list[Path]:
     Missing `active-scope.txt` ⇒ `product_scope.filter_active` fails toward
     coverage (keeps every product + logs a WARNING) — losing the scope file
     must never silently turn every per-product check off.
+
+    An absorption SOURCE (`sources`, default derived from the absorptions
+    ledger) is left out too, even when awake (2026-12-29): it is frozen —
+    `check_absorption_source_frozen` refuses any change to it — so a keeper
+    red on its code is one nobody may fix, and it blocked every commit in
+    every worktree the day `community` woke. Its gaps are absorption input
+    for the canon (`KB § PATTERNS/architect/product-working-scope.md` § 4d).
+    An unreadable ledger leaves out nothing (fails toward coverage, logged).
     """
     if not products_dir.exists():
         return []
@@ -112,7 +121,21 @@ def _active_product_dirs(products_dir: Path) -> list[Path]:
     )
     from .product_scope import filter_active
     active = set(filter_active([d.name for d in dirs], products_dir.parent))
-    return [d for d in dirs if d.name in active]
+    if sources is None:
+        sources = _absorption_sources_of(str(products_dir.parent))
+    return [d for d in dirs if d.name in active and d.name not in sources]
+
+
+@functools.lru_cache(maxsize=8)
+def _absorption_sources_of(root: str) -> frozenset[str]:
+    """The absorption sources of the tree at `root` (one ledger read per process and tree)."""
+    from tools.noctus.dev import absorption_sources as _abs
+
+    sources, err = _abs.load_sources(root)
+    if err:
+        logger.warning("compliance: %s; no absorption source is left out of the per-product checks", err)
+        return frozenset()
+    return frozenset(sources)
 
 
 # Control-plane products OWN the identity/team/notifications/... routes — they
